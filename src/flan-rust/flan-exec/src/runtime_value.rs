@@ -11,8 +11,9 @@ use std::mem;
 use std::sync::{Arc, Mutex};
 
 use flan_data_model::{
-    ArrayItem, FabricArray, FabricArrayBuilder, FabricMessage, FabricRecord, IntraCompare,
-    MAX_ARRAY_LENGTH, MAX_COMPARE_DEPTH, MAX_SYMBOL_LENGTH, Problem, RuntimeError, Value,
+    ArrayItem, FabricArray, FabricArrayBuilder, FabricMessage, FabricPickle, FabricRecord,
+    IntraCompare, MAX_ARRAY_LENGTH, MAX_COMPARE_DEPTH, MAX_SYMBOL_LENGTH, Problem, RuntimeError,
+    Value,
 };
 use flan_fval1::internal::{format_debug_tag, format_key, format_name, write_value_at_indent};
 use flan_fval1::{FormatMode, Layout, OutputSink, SpanKind, TextSink};
@@ -844,6 +845,27 @@ pub struct ErrorObject {
     pub cause: Option<Arc<ErrorObject>>,
     /// Captured or explicitly supplied stack (`e.stack`).
     pub stack: ErrorStack,
+    /// Lazily materialized `.stack` array for [`ErrorStack::Raw`] so repeated
+    /// reads of `e.stack` return the exact same `Array` value (`Arc` identity).
+    cached_stack: std::sync::OnceLock<FabricArray>,
+}
+
+impl ErrorObject {
+    /// Constructs a new [`ErrorObject`].
+    pub fn new(
+        iota: i64,
+        problem: RuntimeValue,
+        cause: Option<Arc<ErrorObject>>,
+        stack: ErrorStack,
+    ) -> Self {
+        Self {
+            iota,
+            problem,
+            cause,
+            stack,
+            cached_stack: std::sync::OnceLock::new(),
+        }
+    }
 }
 
 impl Drop for ErrorObject {
@@ -875,11 +897,97 @@ impl Drop for ErrorObject {
 /// `FabricError.spanOfValue`.
 const MAX_SAFE_SPAN_INT: u64 = (1u64 << 53) - 1;
 
+/// Projects a `Data(Value::Pickle)` or `RuntimePickle` whose payload is a
+/// record into a pure-data [`FabricPickle`] containing all pure-data fields
+/// (ignoring any extra runtime-only properties such as `extra: Int`), so the
+/// shared catalog renderer handles both representations identically.
+pub(crate) fn project_problem_pickle(problem: &RuntimeValue) -> Option<FabricPickle> {
+    match problem {
+        RuntimeValue::Data(Value::Pickle(p)) => Some(p.clone()),
+        RuntimeValue::RuntimePickle(rp) => {
+            let (tag, payload) = rp.as_ref();
+            let RuntimeValue::RuntimeRecord(map) = payload else {
+                return None;
+            };
+            let mut data_map = BTreeMap::new();
+            for (k, v) in map.iter() {
+                if let RuntimeValue::Data(dv) = v {
+                    data_map.insert(k.clone(), dv.clone());
+                }
+            }
+            let rec = FabricRecord::from_map(data_map).ok()?;
+            FabricPickle::new(tag.clone(), Value::Record(rec)).ok()
+        }
+        _ => None,
+    }
+}
+
+/// Renders a problem pickle (`Data(Value::Pickle)` or `RuntimePickle`) through
+/// the shared problem catalog, returning `None` if it is unknown or missing
+/// required pure-data fields.
+#[allow(dead_code)]
+pub(crate) fn render_runtime_problem_message(problem: &RuntimeValue) -> Option<Wtf8String> {
+    let projected = project_problem_pickle(problem)?;
+    flan_data_model::render_problem_message(&projected)
+}
+
+/// First stack frame span preserving raw WTF-8 `path` (including unpaired
+/// surrogates) so user-supplied paths are never corrupted by `to_string_lossy`.
+struct FirstFrameSpan {
+    path: Option<Wtf8String>,
+    start: Option<usize>,
+    length: Option<usize>,
+}
+
+impl FirstFrameSpan {
+    fn as_utf8_span(&self) -> Option<Span> {
+        let path = match &self.path {
+            None => None,
+            Some(p) => Some(p.as_str()?.to_owned()),
+        };
+        Some(Span {
+            path,
+            start: self.start,
+            length: self.length,
+        })
+    }
+
+    fn format_location(&self, text: Option<&str>, default_path: Option<&str>) -> Option<String> {
+        if let Some(sp) = self.as_utf8_span() {
+            return flan_util::format_span_location(text, default_path, &sp)
+                .filter(|s| !s.is_empty());
+        }
+        // Path contains unpaired surrogates (cannot match UTF-8 source text):
+        // escape via `visible_of_wtf8` and append `@start[+length]`.
+        let mut out = self
+            .path
+            .as_ref()
+            .map(flan_util::visible_of_wtf8)
+            .unwrap_or_default();
+        if let Some(start) = self.start {
+            out.push('@');
+            out.push_str(&start.to_string());
+            if let Some(len) = self.length
+                && len > 0
+            {
+                out.push('+');
+                out.push_str(&len.to_string());
+            }
+        }
+        if out.is_empty() { None } else { Some(out) }
+    }
+}
+
 impl ErrorObject {
-    /// Returns the span of the first stack frame, if any (`FabricError.#firstSpan`).
-    pub fn first_span(&self) -> Option<Span> {
+    fn first_frame_span(&self) -> Option<FirstFrameSpan> {
         match &self.stack {
-            ErrorStack::Raw(frames) => frames.first().and_then(|f| f.span.clone()),
+            ErrorStack::Raw(frames) => frames.first().and_then(|f| {
+                f.span.as_ref().map(|sp| FirstFrameSpan {
+                    path: sp.path.as_deref().map(Wtf8String::from),
+                    start: sp.start,
+                    length: sp.length,
+                })
+            }),
             ErrorStack::Value(arr) => {
                 let first = arr.get(0)?;
                 let Value::Record(frame_rec) = first else {
@@ -889,7 +997,7 @@ impl ErrorObject {
                     return None;
                 };
                 let path = match span_rec.get(&Wtf8String::from("path")) {
-                    Some(Value::String(s)) => Some(s.to_string_lossy().into_owned()),
+                    Some(Value::String(s)) => Some(s.clone()),
                     _ => None,
                 };
                 let start = match span_rec.get(&Wtf8String::from("start")) {
@@ -909,7 +1017,7 @@ impl ErrorObject {
                 if path.is_none() && start.is_none() && length.is_none() {
                     None
                 } else {
-                    Some(Span {
+                    Some(FirstFrameSpan {
                         path,
                         start,
                         length,
@@ -919,75 +1027,107 @@ impl ErrorObject {
         }
     }
 
+    /// Returns the UTF-8 span of the first stack frame, if any (`FabricError.#firstSpan`),
+    /// returning `None` if the frame's path contains unpaired surrogates.
+    pub fn first_span(&self) -> Option<Span> {
+        self.first_frame_span()?.as_utf8_span()
+    }
+
     /// Converts this `Error` into a [`RuntimeError`] when its problem is a
-    /// pure-data [`FabricPickle`], or returns `None` when its problem is a
-    /// [`RuntimeValue::RuntimePickle`] holding identity-bearing objects.
+    /// pure-data [`FabricPickle`] AND its display span (if needed) has a valid
+    /// UTF-8 path; otherwise returns `None` so callers format it via
+    /// [`ErrorObject::format_uncaught`] without losing runtime fields or WTF-8
+    /// surrogates.
     pub fn to_runtime_error(&self) -> Option<RuntimeError> {
         let RuntimeValue::Data(Value::Pickle(ref p)) = self.problem else {
             return None;
         };
         let mut err = RuntimeError::thrown(p.clone());
         if !err.is_self_located()
-            && let Some(sp) = self.first_span()
+            && let Some(frame_span) = self.first_frame_span()
         {
+            let sp = frame_span.as_utf8_span()?;
             err = err.with_span(sp);
         }
         Some(err)
     }
 
-    /// Formats this uncaught `Error` whose problem is a runtime pickle
-    /// (`FabricError.messageOf` fallback: compact `debug` form wrapped in
-    /// `visible_of`, prefixed with the first stack frame's location if any).
+    /// Formats this uncaught `Error` using the shared problem catalog (for
+    /// both pure-data pickles and runtime pickles with extra non-data fields),
+    /// falling back to the compact `debug` form wrapped in `visible_of`,
+    /// prefixed with the first stack frame's location (preserving WTF-8 paths).
     pub fn format_uncaught(&self, text: Option<&str>, default_path: Option<&str>) -> String {
+        if let Some(projected) = project_problem_pickle(&self.problem) {
+            let err = RuntimeError::thrown(projected);
+            if let Some(catalog_msg) = err.message() {
+                let msg = catalog_msg.to_string_lossy().into_owned();
+                if err.is_self_located() {
+                    return match err.format_location(text, default_path) {
+                        Some(loc) => format!("{loc}: {msg}"),
+                        None => msg,
+                    };
+                }
+                if let Some(frame_span) = self.first_frame_span()
+                    && let Some(loc) = frame_span.format_location(text, default_path)
+                {
+                    return format!("{loc}: {msg}");
+                }
+                return msg;
+            }
+        }
         let compact =
             stringify_runtime_debug(&self.problem, flan_fval1::Layout::Compact).unwrap_or_default();
         let msg = flan_util::visible_of(&compact);
-        if let Some(sp) = self.first_span()
-            && let Some(loc) =
-                flan_util::format_span_location(text, default_path, &sp).filter(|s| !s.is_empty())
+        if let Some(frame_span) = self.first_frame_span()
+            && let Some(loc) = frame_span.format_location(text, default_path)
         {
             return format!("{loc}: {msg}");
         }
         msg
     }
 
-    /// Materializes `.stack` as a pure data `Value::Array`.
+    /// Returns `.stack` as a pure data `Value::Array`, caching the
+    /// materialized array for [`ErrorStack::Raw`] so repeated reads return the
+    /// exact same value (`Arc` identity).
     pub fn stack_value(&self) -> Value {
         match &self.stack {
             ErrorStack::Value(arr) => Value::Array(arr.clone()),
             ErrorStack::Raw(frames) => {
-                let mut out = Vec::with_capacity(frames.len());
-                for f in frames {
-                    let mut span_map = BTreeMap::new();
-                    if let Some(ref sp) = f.span {
-                        if let Some(len) = sp.length {
-                            span_map.insert(Wtf8String::from("length"), Value::int(len));
+                let arr = self.cached_stack.get_or_init(|| {
+                    let mut out = Vec::with_capacity(frames.len());
+                    for f in frames {
+                        let mut span_map = BTreeMap::new();
+                        if let Some(ref sp) = f.span {
+                            if let Some(len) = sp.length {
+                                span_map.insert(Wtf8String::from("length"), Value::int(len));
+                            }
+                            if let Some(ref p) = sp.path {
+                                span_map
+                                    .insert(Wtf8String::from("path"), Value::string(p.as_str()));
+                            }
+                            if let Some(start) = sp.start {
+                                span_map.insert(Wtf8String::from("start"), Value::int(start));
+                            }
                         }
-                        if let Some(ref p) = sp.path {
-                            span_map.insert(Wtf8String::from("path"), Value::string(p.as_str()));
+                        let span_rec = Value::Record(
+                            FabricRecord::from_map(span_map)
+                                .expect("span keys fit MAX_SYMBOL_LENGTH"),
+                        );
+                        let mut frame_map = BTreeMap::new();
+                        if let Some(ref name) = f.name
+                            && let Ok(sym) = Value::symbol(name.clone())
+                        {
+                            frame_map.insert(Wtf8String::from("name"), sym);
                         }
-                        if let Some(start) = sp.start {
-                            span_map.insert(Wtf8String::from("start"), Value::int(start));
-                        }
+                        frame_map.insert(Wtf8String::from("span"), span_rec);
+                        out.push(Value::Record(
+                            FabricRecord::from_map(frame_map)
+                                .expect("frame keys fit MAX_SYMBOL_LENGTH"),
+                        ));
                     }
-                    let span_rec = Value::Record(
-                        FabricRecord::from_map(span_map).expect("span keys fit MAX_SYMBOL_LENGTH"),
-                    );
-                    let mut frame_map = BTreeMap::new();
-                    if let Some(ref name) = f.name
-                        && let Ok(sym) = Value::symbol(name.clone())
-                    {
-                        frame_map.insert(Wtf8String::from("name"), sym);
-                    }
-                    frame_map.insert(Wtf8String::from("span"), span_rec);
-                    out.push(Value::Record(
-                        FabricRecord::from_map(frame_map)
-                            .expect("frame keys fit MAX_SYMBOL_LENGTH"),
-                    ));
-                }
-                Value::Array(
-                    FabricArray::from_values(out).expect("stack frames fit MAX_ARRAY_LENGTH"),
-                )
+                    FabricArray::from_values(out).expect("stack frames fit MAX_ARRAY_LENGTH")
+                });
+                Value::Array(arr.clone())
             }
         }
     }
@@ -3120,19 +3260,19 @@ mod tests {
         let handle = std::thread::Builder::new()
             .stack_size(1024 * 1024)
             .spawn(|| {
-                let mut err = Arc::new(ErrorObject {
-                    iota: 10,
-                    problem: RuntimeValue::Data(Value::Null),
-                    cause: None,
-                    stack: ErrorStack::Raw(Vec::new()),
-                });
+                let mut err = Arc::new(ErrorObject::new(
+                    10,
+                    RuntimeValue::Data(Value::Null),
+                    None,
+                    ErrorStack::Raw(Vec::new()),
+                ));
                 for i in 11..110_011i64 {
-                    err = Arc::new(ErrorObject {
-                        iota: i,
-                        problem: RuntimeValue::Data(Value::Null),
-                        cause: Some(err),
-                        stack: ErrorStack::Raw(Vec::new()),
-                    });
+                    err = Arc::new(ErrorObject::new(
+                        i,
+                        RuntimeValue::Data(Value::Null),
+                        Some(err),
+                        ErrorStack::Raw(Vec::new()),
+                    ));
                 }
                 drop(err);
             })

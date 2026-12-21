@@ -50,10 +50,11 @@ how it is built:
 * A breaker takes a number only where its block uses `breaker k`, as the
   manual allows.
 * The Rust implementation (`src/flan-rust`) numbers its built-ins differently
-  from the JS: `intrinsics` is `0`, `stdout` `1`, `stderr` `2`, so a
-  program's first `iota` is `3` (where the JS's is `10`); its shared built-in
-  classes agree with the JS on 14 of 16 checked, differing on `Message` (`-35`
-  in Rust vs `-37` in JS) and `Function` (`-41` vs `-39`).
+  from the JS: `intrinsics` is `0`, `stdout` `1`, `stderr` `2`, and
+  `intrinsics.exit` `3`, so a program's first `iota` is `4` (where the JS's is
+  `10`); its shared built-in classes agree with the JS on 14 of 16 checked,
+  differing on `Message` (`-35` in Rust vs `-37` in JS) and `Function` (`-41`
+  vs `-39`).
 
 Closing it takes a rule in the manual for every number which code can see,
 which each implementation then follows: the objects a vat has before its

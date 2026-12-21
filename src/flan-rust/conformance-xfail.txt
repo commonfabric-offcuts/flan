@@ -1,8 +1,9 @@
 # Expected failures for `out/flan-rust/flan` across `conformance/`, each with
-# its reason. Any command listed here that begins passing is flagged as XPASS
-# (exit 1) so it is promoted into `src/flan-rust/conformance-cases.txt`.
+# its first missing prerequisite. Any command listed here that begins passing
+# is flagged as XPASS (exit 1) so it is promoted into
+# `src/flan-rust/conformance-cases.txt`.
 
-cli/flan/flan-ast/main.case.txt:16 # needs serialized fval1: AST input
+cli/flan/flan-ast/main.case.txt:16 # needs Rust `fvi`
 cli/flan/flan-ast/main.case.txt:28 # needs --debug-ast
 cli/flan/flan-ast/main.case.txt:72 # needs --debug-ast
 cli/flan/flan-ast/main.case.txt:121 # needs serialized fval1: AST input
@@ -10,8 +11,8 @@ cli/flan/flan-ast/main.case.txt:125 # needs serialized fval1: AST input
 cli/flan/flan-ast/main.case.txt:129 # needs serialized fval1: AST input
 cli/flan/flan-ast/main.case.txt:143 # needs serialized fval1: AST input
 cli/flan/flan-ast/main.case.txt:147 # needs serialized fval1: AST input
-cli/flan/flan-ast/main.case.txt:184 # needs serialized fval1: AST input
-cli/flan/flan-ast/main.case.txt:191 # needs serialized fval1: AST input
+cli/flan/flan-ast/main.case.txt:184 # needs Rust `fvi`
+cli/flan/flan-ast/main.case.txt:191 # needs Rust `fvi`
 cli/flan/flan-ast/main.case.txt:204 # needs serialized fval1: AST input
 cli/flan/flan-ast/main.case.txt:211 # needs serialized fval1: AST input
 cli/flan/flan-ast/main.case.txt:218 # needs serialized fval1: AST input
@@ -29,53 +30,105 @@ cli/flan/flan-ast/main.case.txt:299 # needs serialized fval1: AST input
 cli/flan/flan-ast/main.case.txt:306 # needs serialized fval1: AST input
 cli/flan/flan-ast/main.case.txt:316 # needs serialized fval1: AST input
 cli/flan/flan-debugAst/main.case.txt # needs --debug-ast
-cli/flan/flan-errors/main.case.txt:38 # needs import statements (PR C)
-cli/flan/flan-errors/main.case.txt:81 # needs unsupported feature (class/new)
-cli/flan/flan-files/main.case.txt:16 # needs import statements (PR C)
-cli/flan/flan-files/main.case.txt:26 # needs host grant (stdin/fileSystem/vats/terminal/debugger)
-cli/flan/flan-files/main.case.txt:39 # needs host grant (stdin/fileSystem/vats/terminal/debugger)
-cli/flan/flan-files/main.case.txt:43 # needs import statements (PR C)
-cli/flan/flan-files/main.case.txt:62 # needs host grant (stdin/fileSystem/vats/terminal/debugger)
-cli/flan/flan-files/main.case.txt:67 # needs host grant (stdin/fileSystem/vats/terminal/debugger)
-cli/flan/flan-files/main.case.txt:73 # needs import statements (PR C)
-cli/flan/flan-files/main.case.txt:87 # needs host grant (stdin/fileSystem/vats/terminal/debugger)
-cli/flan/flan-files/main.case.txt:93 # needs host grant (stdin/fileSystem/vats/terminal/debugger)
-cli/flan/flan-files/main.case.txt:103 # needs host grant (stdin/fileSystem/vats/terminal/debugger)
-cli/flan/flan-files/main.case.txt:113 # needs host grant (stdin/fileSystem/vats/terminal/debugger)
-cli/flan/flan-files/main.case.txt:120 # needs host grant (stdin/fileSystem/vats/terminal/debugger)
-cli/flan/flan-files/main.case.txt:127 # needs host grant (stdin/fileSystem/vats/terminal/debugger)
-cli/flan/flan-files/main.case.txt:139 # needs host grant (stdin/fileSystem/vats/terminal/debugger)
-cli/flan/flan-files/main.case.txt:146 # needs host grant (stdin/fileSystem/vats/terminal/debugger)
-cli/flan/flan-files/main.case.txt:153 # needs host grant (stdin/fileSystem/vats/terminal/debugger)
-cli/flan/flan-files/main.case.txt:165 # needs host grant (stdin/fileSystem/vats/terminal/debugger)
-cli/flan/flan-files/main.case.txt:189 # needs host grant (stdin/fileSystem/vats/terminal/debugger)
-cli/flan/flan-files/main.case.txt:193 # needs host grant (stdin/fileSystem/vats/terminal/debugger)
-cli/flan/flan-running/main.case.txt:12 # needs import statements (PR C)
-cli/flan/flan-running/main.case.txt:17 # needs import statements (PR C)
-cli/flan/flan-running/main.case.txt:33 # needs import statements (PR C)
-cli/flan/flan-running/main.case.txt:45 # needs import statements (PR C)
-cli/flan/flan-running/main.case.txt:50 # needs collection/string higher-order or search methods (PR D)
-cli/flan/flan-running/main.case.txt:61 # needs import statements (PR C)
-cli/flan/flan-running/main.case.txt:82 # needs import statements (PR C)
-cli/flan/flan-running/main.case.txt:86 # needs import statements (PR C)
-cli/flan/flan-running/main.case.txt:151 # uses fvi Flan expression evaluator (not yet implemented in Rust fvi)
-cli/flan/flan-running/main.case.txt:169 # needs import statements (PR C)
-cli/flan/flan-running/main.case.txt:175 # needs import statements (PR C)
-cli/flan/flan-running/main.case.txt:184 # uses fvi Flan expression evaluator (not yet implemented in Rust fvi)
-cli/flan/flan-running/main.case.txt:191 # needs import statements (PR C)
-cli/flan/flan-running/main.case.txt:200 # needs import statements (PR C)
-cli/flan/flan-running/main.case.txt:209 # needs import statements (PR C)
-cli/flan/flan-stdin/main.case.txt # needs host grant (stdin/fileSystem/vats/terminal/debugger); needs import statements (PR C)
-cli/prelude/prelude-bindings/main.case.txt:30 # needs host grant (stdin/fileSystem/vats/terminal/debugger)
-cli/prelude/prelude-bindings/main.case.txt:50 # needs import statements (PR C)
-cli/prelude/prelude-bindings/main.case.txt:69 # needs import statements (PR C)
-cli/prelude/prelude-bindings/main.case.txt:134 # needs import statements (PR C)
+cli/flan/flan-errors/main.case.txt:38 # needs import statements
+cli/flan/flan-errors/main.case.txt:81 # differs (exit 1 vs 1)
+cli/flan/flan-files/main.case.txt:16 # needs import statements
+cli/flan/flan-files/main.case.txt:26 # needs grant `fileSystem`
+cli/flan/flan-files/main.case.txt:39 # needs grant `fileSystem`
+cli/flan/flan-files/main.case.txt:43 # needs import statements
+cli/flan/flan-files/main.case.txt:62 # needs grant `fileSystem`
+cli/flan/flan-files/main.case.txt:67 # needs grant `fileSystem`
+cli/flan/flan-files/main.case.txt:73 # needs import statements
+cli/flan/flan-files/main.case.txt:87 # needs grant `fileSystem`
+cli/flan/flan-files/main.case.txt:93 # needs grant `fileSystem`
+cli/flan/flan-files/main.case.txt:103 # needs grant `fileSystem`
+cli/flan/flan-files/main.case.txt:113 # needs grant `fileSystem`
+cli/flan/flan-files/main.case.txt:120 # needs grant `fileSystem`
+cli/flan/flan-files/main.case.txt:127 # needs grant `fileSystem`
+cli/flan/flan-files/main.case.txt:139 # needs grant `fileSystem`
+cli/flan/flan-files/main.case.txt:146 # needs grant `fileSystem`
+cli/flan/flan-files/main.case.txt:153 # needs grant `fileSystem`
+cli/flan/flan-files/main.case.txt:165 # needs grant `fileSystem`
+cli/flan/flan-files/main.case.txt:189 # needs grant `fileSystem`
+cli/flan/flan-files/main.case.txt:193 # needs grant `fileSystem`
+cli/flan/flan-running/main.case.txt:12 # needs import statements
+cli/flan/flan-running/main.case.txt:17 # needs import statements
+cli/flan/flan-running/main.case.txt:33 # needs import statements
+cli/flan/flan-running/main.case.txt:45 # needs import statements
+cli/flan/flan-running/main.case.txt:50 # needs `Record.filter`
+cli/flan/flan-running/main.case.txt:61 # needs import statements
+cli/flan/flan-running/main.case.txt:82 # needs import statements
+cli/flan/flan-running/main.case.txt:86 # needs import statements
+cli/flan/flan-running/main.case.txt:151 # needs Rust `fvi`
+cli/flan/flan-running/main.case.txt:169 # needs import statements
+cli/flan/flan-running/main.case.txt:175 # needs import statements
+cli/flan/flan-running/main.case.txt:184 # needs Rust `fvi`
+cli/flan/flan-running/main.case.txt:191 # needs import statements
+cli/flan/flan-running/main.case.txt:200 # needs import statements
+cli/flan/flan-running/main.case.txt:209 # needs import statements
+cli/flan/flan-stdin/main.case.txt:22 # needs grant `stdin`
+cli/flan/flan-stdin/main.case.txt:36 # needs grant `stdin`
+cli/flan/flan-stdin/main.case.txt:46 # needs grant `stdin`
+cli/flan/flan-stdin/main.case.txt:56 # needs grant `stdin`
+cli/flan/flan-stdin/main.case.txt:65 # needs grant `stdin`
+cli/flan/flan-stdin/main.case.txt:73 # needs grant `stdin`
+cli/flan/flan-stdin/main.case.txt:81 # needs import statements
+cli/flan/flan-stdin/main.case.txt:92 # needs import statements
+cli/flan/flan-stdin/main.case.txt:104 # needs import statements
+cli/flan/flan-stdin/main.case.txt:111 # needs import statements
+cli/flan/flan-stdin/main.case.txt:119 # needs grant `stdin`
+cli/flan/flan-stdin/main.case.txt:126 # needs grant `stdin`
+cli/flan/flan-stdin/main.case.txt:133 # needs grant `stdin`
+cli/flan/flan-stdin/main.case.txt:147 # needs import statements
+cli/flan/flan-stdin/main.case.txt:163 # needs import statements
+cli/flan/flan-stdin/main.case.txt:172 # needs import statements
+cli/flan/flan-stdin/main.case.txt:179 # needs import statements
+cli/flan/flan-stdin/main.case.txt:190 # needs import statements
+cli/flan/flan-stdin/main.case.txt:203 # needs import statements
+cli/flan/flan-stdin/main.case.txt:229 # needs import statements
+cli/flan/flan-stdin/main.case.txt:239 # needs import statements
+cli/flan/flan-stdin/main.case.txt:254 # needs import statements
+cli/flan/flan-stdin/main.case.txt:263 # needs import statements
+cli/flan/flan-stdin/main.case.txt:271 # needs import statements
+cli/flan/flan-stdin/main.case.txt:278 # needs import statements
+cli/flan/flan-stdin/main.case.txt:292 # needs import statements
+cli/flan/flan-stdin/main.case.txt:302 # needs import statements
+cli/flan/flan-stdin/main.case.txt:306 # needs import statements
+cli/flan/flan-stdin/main.case.txt:318 # needs import statements
+cli/flan/flan-stdin/main.case.txt:329 # needs import statements
+cli/flan/flan-stdin/main.case.txt:333 # needs import statements
+cli/flan/flan-stdin/main.case.txt:340 # needs import statements
+cli/flan/flan-stdin/main.case.txt:347 # needs import statements
+cli/flan/flan-stdin/main.case.txt:364 # needs import statements
+cli/flan/flan-stdin/main.case.txt:372 # needs import statements
+cli/flan/flan-stdin/main.case.txt:385 # needs import statements
+cli/flan/flan-stdin/main.case.txt:393 # needs import statements
+cli/flan/flan-stdin/main.case.txt:414 # needs import statements
+cli/flan/flan-stdin/main.case.txt:421 # needs import statements
+cli/flan/flan-stdin/main.case.txt:428 # needs import statements
+cli/flan/flan-stdin/main.case.txt:435 # needs import statements
+cli/flan/flan-stdin/main.case.txt:442 # needs import statements
+cli/flan/flan-stdin/main.case.txt:454 # needs import statements
+cli/flan/flan-stdin/main.case.txt:461 # needs import statements
+cli/flan/flan-stdin/main.case.txt:468 # needs import statements
+cli/flan/flan-stdin/main.case.txt:475 # needs import statements
+cli/flan/flan-stdin/main.case.txt:482 # needs import statements
+cli/flan/flan-stdin/main.case.txt:489 # needs import statements
+cli/flan/flan-stdin/main.case.txt:496 # needs import statements
+cli/flan/flan-stdin/main.case.txt:500 # needs import statements
+cli/flan/flan-stdin/main.case.txt:507 # needs import statements
+cli/flan/flan-stdin/main.case.txt:515 # needs grant `stdin`
+cli/flan/flan-stdin/main.case.txt:523 # needs grant `stdin`
+cli/prelude/prelude-bindings/main.case.txt:30 # needs grant `stdin`
+cli/prelude/prelude-bindings/main.case.txt:50 # needs import statements
+cli/prelude/prelude-bindings/main.case.txt:69 # needs import statements
+cli/prelude/prelude-bindings/main.case.txt:134 # needs import statements
 cli/prelude/prelude-bindings/main.case.txt:153 # needs --debug-ast
 cli/prelude/prelude-bindings/main.case.txt:246 # needs serialized fval1: AST input
 cli/prelude/prelude-bindings/main.case.txt:253 # needs serialized fval1: AST input
-cli/prelude/prelude-universal/main.case.txt:23 # needs import statements (PR C)
-cli/prelude/prelude-universal/main.case.txt:27 # needs import statements (PR C)
-cli/prelude/prelude-universal/main.case.txt:44 # needs import statements (PR C)
+cli/prelude/prelude-universal/main.case.txt:23 # needs import statements
+cli/prelude/prelude-universal/main.case.txt:27 # needs import statements
+cli/prelude/prelude-universal/main.case.txt:44 # needs import statements
 cli/prelude/prelude-universal/main.case.txt:118 # needs --debug-ast
 cli/prelude/prelude-universal/main.case.txt:170 # needs serialized fval1: AST input
 cli/prelude/prelude-universal/main.case.txt:173 # needs serialized fval1: AST input
@@ -84,25 +137,63 @@ cli/prelude/prelude-universal/main.case.txt:181 # needs serialized fval1: AST in
 cli/prelude/prelude-universal/main.case.txt:192 # needs --debug-ast
 flan/arguments/arguments-optional.case.txt:88 # needs --debug-ast
 flan/blocks/blocks-definitions.case.txt:72 # needs --debug-ast
-flan/blocks/blocks-unusedResults.case.txt:140 # needs import statements (PR C)
+flan/blocks/blocks-unusedResults.case.txt:140 # needs import statements
 flan/classes/classes-instanceof.case.txt # needs --debug-ast
 flan/classes/classes-new.case.txt # needs --debug-ast
-flan/coercion/coercion-results/main.case.txt # needs --debug-ast; unsupported: Classes are not supported yet.
+flan/coercion/coercion-results/main.case.txt:65 # needs classes
+flan/coercion/coercion-results/main.case.txt:76 # needs --debug-ast
 flan/coercion/coercion-spreads.case.txt:100 # needs --debug-ast
 flan/coercion/coercion-spreads.case.txt:159 # needs --debug-ast
 flan/coercion/coercion-spreads.case.txt:209 # needs --debug-ast
 flan/coercion/coercion-spreads.case.txt:269 # needs --debug-ast
-flan/computedValues/computedValues-evaluationErrors.case.txt:169 # needs array/record spreads or indexed entries (PR D)
-flan/conditional/conditional-results/main.case.txt:104 # needs import statements (PR C)
-flan/coreOptions/coreOptions-descriptions/main.case.txt # needs import statements (PR C)
-flan/coreOptions/coreOptions-parsing/main.case.txt # needs import statements (PR C)
-flan/coreOptions/coreOptions-problems/main.case.txt # needs import statements (PR C)
-flan/coreOptions/coreOptions-stopping/main.case.txt # needs import statements (PR C)
-flan/dataFormats/dataFormats-flanCode/main.case.txt # needs import statements (PR C)
-flan/dataFormats/dataFormats-indent/main.case.txt # needs core:* prelude namespaces (PR C); needs import statements (PR C) (+more)
-flan/dataFormats/dataFormats-objects.case.txt # needs import statements (PR C)
-flan/dataFormats/dataFormats-parse.case.txt # needs import statements (PR C)
-flan/debugger/debugger-basics/main.case.txt # needs core:* prelude namespaces (PR C); needs host grant (stdin/fileSystem/vats/terminal/debugger) (+more)
+flan/computedValues/computedValues-evaluationErrors.case.txt:169 # needs indexed array entries
+flan/conditional/conditional-results/main.case.txt:104 # needs import statements
+flan/coreOptions/coreOptions-descriptions/main.case.txt # needs import statements
+flan/coreOptions/coreOptions-parsing/main.case.txt # needs import statements
+flan/coreOptions/coreOptions-problems/main.case.txt # needs import statements
+flan/coreOptions/coreOptions-stopping/main.case.txt # needs import statements
+flan/dataFormats/dataFormats-flanCode/main.case.txt # needs import statements
+flan/dataFormats/dataFormats-indent/main.case.txt:10 # needs prelude `dataFormats`
+flan/dataFormats/dataFormats-indent/main.case.txt:19 # needs prelude `dataFormats`
+flan/dataFormats/dataFormats-indent/main.case.txt:27 # needs prelude `dataFormats`
+flan/dataFormats/dataFormats-indent/main.case.txt:35 # needs prelude `dataFormats`
+flan/dataFormats/dataFormats-indent/main.case.txt:47 # needs import statements
+flan/dataFormats/dataFormats-indent/main.case.txt:60 # needs template literals
+flan/dataFormats/dataFormats-indent/main.case.txt:70 # needs template literals
+flan/dataFormats/dataFormats-indent/main.case.txt:78 # needs prelude `dataFormats`
+flan/dataFormats/dataFormats-indent/main.case.txt:85 # needs prelude `dataFormats`
+flan/dataFormats/dataFormats-indent/main.case.txt:92 # needs prelude `dataFormats`
+flan/dataFormats/dataFormats-indent/main.case.txt:99 # needs prelude `dataFormats`
+flan/dataFormats/dataFormats-indent/main.case.txt:106 # needs prelude `dataFormats`
+flan/dataFormats/dataFormats-indent/main.case.txt:113 # needs template literals
+flan/dataFormats/dataFormats-indent/main.case.txt:124 # needs prelude `dataFormats`
+flan/dataFormats/dataFormats-objects.case.txt # needs import statements
+flan/dataFormats/dataFormats-parse.case.txt # needs import statements
+flan/debugger/debugger-basics/main.case.txt:8 # needs prelude `base`
+flan/debugger/debugger-basics/main.case.txt:22 # needs grant `debugger`
+flan/debugger/debugger-basics/main.case.txt:35 # needs Rust `fvi`
+flan/debugger/debugger-basics/main.case.txt:45 # needs classes
+flan/debugger/debugger-basics/main.case.txt:63 # needs template literals
+flan/debugger/debugger-basics/main.case.txt:75 # needs grant `debugger`
+flan/debugger/debugger-basics/main.case.txt:82 # needs grant `debugger`
+flan/debugger/debugger-basics/main.case.txt:89 # needs grant `debugger`
+flan/debugger/debugger-basics/main.case.txt:96 # needs grant `debugger`
+flan/debugger/debugger-basics/main.case.txt:103 # needs grant `debugger`
+flan/debugger/debugger-basics/main.case.txt:115 # needs grant `debugger`
+flan/debugger/debugger-basics/main.case.txt:126 # needs grant `debugger`
+flan/debugger/debugger-basics/main.case.txt:134 # needs grant `debugger`
+flan/debugger/debugger-basics/main.case.txt:141 # needs grant `debugger`
+flan/debugger/debugger-basics/main.case.txt:148 # needs grant `debugger`
+flan/debugger/debugger-basics/main.case.txt:161 # needs prelude `base`
+flan/debugger/debugger-basics/main.case.txt:171 # needs classes
+flan/debugger/debugger-basics/main.case.txt:176 # needs grant `debugger`
+flan/debugger/debugger-basics/main.case.txt:183 # needs grant `debugger`
+flan/debugger/debugger-basics/main.case.txt:190 # needs grant `debugger`
+flan/debugger/debugger-basics/main.case.txt:197 # needs grant `debugger`
+flan/debugger/debugger-basics/main.case.txt:209 # needs Rust `fvi`
+flan/debugger/debugger-basics/main.case.txt:220 # needs Rust `fvi`
+flan/debugger/debugger-basics/main.case.txt:227 # needs Rust `fvi`
+flan/debugger/debugger-basics/main.case.txt:236 # needs prelude `dataFormats`
 flan/declarations/declarations-constGuards/main.case.txt:226 # needs --debug-ast
 flan/declarations/declarations-constGuards/main.case.txt:284 # needs serialized fval1: AST input
 flan/declarations/declarations-constGuards/main.case.txt:288 # needs serialized fval1: AST input
@@ -111,72 +202,107 @@ flan/declarations/declarations-constGuards/main.case.txt:298 # needs serialized 
 flan/declarations/declarations-constGuards/main.case.txt:305 # needs serialized fval1: AST input
 flan/declarations/declarations-constGuards/main.case.txt:312 # needs serialized fval1: AST input
 flan/declarations/declarations-constGuards/main.case.txt:319 # needs serialized fval1: AST input
-flan/declarations/declarations-letGuards/main.case.txt:69 # needs classes / new (deferred past Phase 2)
-flan/declarations/declarations-letGuards/main.case.txt:194 # needs classes / new (deferred past Phase 2)
-flan/declarations/declarations-letGuards/main.case.txt:198 # needs classes / new (deferred past Phase 2)
+flan/declarations/declarations-letGuards/main.case.txt:69 # needs classes
+flan/declarations/declarations-letGuards/main.case.txt:194 # needs classes
+flan/declarations/declarations-letGuards/main.case.txt:198 # needs classes
 flan/declarations/declarations-letGuards/main.case.txt:289 # needs --debug-ast
 flan/declarations/declarations-letGuards/main.case.txt:365 # needs serialized fval1: AST input
 flan/declarations/declarations-letGuards/main.case.txt:369 # needs serialized fval1: AST input
 flan/declarations/declarations-letGuards/main.case.txt:376 # needs serialized fval1: AST input
 flan/declarations/declarations-letGuards/main.case.txt:383 # needs serialized fval1: AST input
 flan/declarations/declarations-rejects/main.case.txt # needs serialized fval1: AST input
-flan/declarations/declarations-unused.case.txt:28 # needs classes / new (deferred past Phase 2)
-flan/declarations/declarations-unused.case.txt:49 # needs import statements (PR C)
-flan/declarations/declarations-unused.case.txt:56 # needs import statements (PR C)
-flan/declarations/declarations-unused.case.txt:63 # needs classes / new (deferred past Phase 2)
-flan/declarations/declarations-unused.case.txt:70 # needs classes / new (deferred past Phase 2)
-flan/declarations/declarations-unused.case.txt:77 # needs classes / new (deferred past Phase 2)
-flan/declarations/declarations-unused.case.txt:84 # needs classes / new (deferred past Phase 2)
-flan/declarations/declarations-unused.case.txt:91 # needs classes / new (deferred past Phase 2)
-flan/declarations/declarations-unused.case.txt:123 # needs classes / new (deferred past Phase 2)
-flan/declarations/declarations-unused.case.txt:135 # needs collection/string higher-order or search methods (PR D)
-flan/declarations/declarations-unused.case.txt:142 # needs classes / new (deferred past Phase 2)
-flan/declarations/declarations-unused.case.txt:152 # needs classes / new (deferred past Phase 2)
-flan/declarations/declarations-unused.case.txt:156 # needs classes / new (deferred past Phase 2)
-flan/declarations/declarations-unused.case.txt:196 # needs classes / new (deferred past Phase 2)
-flan/declarations/declarations-unused.case.txt:227 # needs classes / new (deferred past Phase 2)
-flan/declarations/declarations-unused.case.txt:234 # needs classes / new (deferred past Phase 2)
-flan/declarations/declarations-unused.case.txt:248 # needs classes / new (deferred past Phase 2)
+flan/declarations/declarations-unused.case.txt:28 # needs classes
+flan/declarations/declarations-unused.case.txt:49 # needs import statements
+flan/declarations/declarations-unused.case.txt:56 # needs import statements
+flan/declarations/declarations-unused.case.txt:63 # needs classes
+flan/declarations/declarations-unused.case.txt:70 # needs classes
+flan/declarations/declarations-unused.case.txt:77 # needs classes
+flan/declarations/declarations-unused.case.txt:84 # needs classes
+flan/declarations/declarations-unused.case.txt:91 # needs classes
+flan/declarations/declarations-unused.case.txt:123 # needs classes
+flan/declarations/declarations-unused.case.txt:135 # needs `Array.map`
+flan/declarations/declarations-unused.case.txt:142 # needs classes
+flan/declarations/declarations-unused.case.txt:152 # needs classes
+flan/declarations/declarations-unused.case.txt:156 # needs classes
+flan/declarations/declarations-unused.case.txt:196 # needs classes
+flan/declarations/declarations-unused.case.txt:227 # needs classes
+flan/declarations/declarations-unused.case.txt:234 # needs classes
+flan/declarations/declarations-unused.case.txt:248 # needs classes
 flan/declarations/declarations-unused.case.txt:261 # needs serialized fval1: AST input
 flan/declarations/declarations-unused.case.txt:268 # needs serialized fval1: AST input
 flan/declarations/declarations-unused.case.txt:275 # needs serialized fval1: AST input
-flan/docComments/docComments-attachment/main.case.txt # needs --debug-ast; needs doc comments (deferred past Phase 2) (+more)
-flan/docComments/docComments-rejects/main.case.txt:7 # needs doc comments (deferred past Phase 2)
-flan/docComments/docComments-rejects/main.case.txt:14 # needs doc comments (deferred past Phase 2)
-flan/docComments/docComments-rejects/main.case.txt:21 # needs doc comments (deferred past Phase 2)
-flan/docComments/docComments-rejects/main.case.txt:28 # needs doc comments (deferred past Phase 2)
-flan/docComments/docComments-rejects/main.case.txt:35 # needs doc comments (deferred past Phase 2)
-flan/docComments/docComments-rejects/main.case.txt:42 # needs doc comments (deferred past Phase 2)
-flan/docComments/docComments-rejects/main.case.txt:49 # needs doc comments (deferred past Phase 2)
-flan/docComments/docComments-rejects/main.case.txt:56 # needs doc comments (deferred past Phase 2)
-flan/docComments/docComments-rejects/main.case.txt:63 # needs doc comments (deferred past Phase 2)
-flan/docComments/docComments-rejects/main.case.txt:84 # unsupported: Classes are not supported yet.
-flan/docComments/docComments-sections/main.case.txt # needs --debug-ast; needs doc comments (deferred past Phase 2) (+more)
-flan/equality/equality-limit/main.case.txt # needs import statements (PR C)
-flan/errors/errors-problems/main.case.txt # needs import statements (PR C)
-flan/errors/errors-stack/main.case.txt:14 # needs import statements (PR C)
-flan/errors/errors-stack/main.case.txt:47 # needs import statements (PR C)
-flan/errors/errors-stack/main.case.txt:79 # needs import statements (PR C)
-flan/errors/errors-throw/main.case.txt:159 # needs core:* prelude namespaces (PR C)
+flan/docComments/docComments-attachment/main.case.txt:12 # needs doc comments
+flan/docComments/docComments-attachment/main.case.txt:19 # needs --debug-ast
+flan/docComments/docComments-attachment/main.case.txt:92 # needs --debug-ast
+flan/docComments/docComments-attachment/main.case.txt:153 # needs --debug-ast
+flan/docComments/docComments-attachment/main.case.txt:194 # needs --debug-ast
+flan/docComments/docComments-attachment/main.case.txt:240 # needs --debug-ast
+flan/docComments/docComments-attachment/main.case.txt:292 # needs --debug-ast
+flan/docComments/docComments-attachment/main.case.txt:303 # needs serialized fval1: AST input
+flan/docComments/docComments-attachment/main.case.txt:310 # needs --debug-ast
+flan/docComments/docComments-attachment/main.case.txt:324 # needs serialized fval1: AST input
+flan/docComments/docComments-attachment/main.case.txt:339 # needs doc comments
+flan/docComments/docComments-attachment/main.case.txt:343 # needs --debug-ast
+flan/docComments/docComments-attachment/main.case.txt:347 # needs Rust `fvi`
+flan/docComments/docComments-rejects/main.case.txt:7 # needs doc comments
+flan/docComments/docComments-rejects/main.case.txt:14 # needs doc comments
+flan/docComments/docComments-rejects/main.case.txt:21 # needs doc comments
+flan/docComments/docComments-rejects/main.case.txt:28 # needs doc comments
+flan/docComments/docComments-rejects/main.case.txt:35 # needs doc comments
+flan/docComments/docComments-rejects/main.case.txt:42 # needs doc comments
+flan/docComments/docComments-rejects/main.case.txt:49 # needs doc comments
+flan/docComments/docComments-rejects/main.case.txt:56 # needs doc comments
+flan/docComments/docComments-rejects/main.case.txt:63 # needs doc comments
+flan/docComments/docComments-rejects/main.case.txt:84 # needs classes
+flan/docComments/docComments-sections/main.case.txt:20 # needs doc comments
+flan/docComments/docComments-sections/main.case.txt:24 # needs --debug-ast
+flan/docComments/docComments-sections/main.case.txt:33 # needs Rust `fvi`
+flan/docComments/docComments-sections/main.case.txt:42 # needs --debug-ast
+flan/docComments/docComments-sections/main.case.txt:50 # needs doc comments
+flan/docComments/docComments-sections/main.case.txt:57 # needs doc comments
+flan/docComments/docComments-sections/main.case.txt:64 # needs doc comments
+flan/docComments/docComments-sections/main.case.txt:71 # needs doc comments
+flan/docComments/docComments-sections/main.case.txt:78 # needs doc comments
+flan/docComments/docComments-sections/main.case.txt:85 # needs doc comments
+flan/docComments/docComments-sections/main.case.txt:92 # needs doc comments
+flan/docComments/docComments-sections/main.case.txt:99 # needs doc comments
+flan/docComments/docComments-sections/main.case.txt:106 # needs doc comments
+flan/docComments/docComments-sections/main.case.txt:113 # needs doc comments
+flan/docComments/docComments-sections/main.case.txt:120 # needs doc comments
+flan/docComments/docComments-sections/main.case.txt:127 # needs doc comments
+flan/equality/equality-limit/main.case.txt # needs import statements
+flan/errors/errors-problems/main.case.txt # needs import statements
+flan/errors/errors-stack/main.case.txt:14 # needs import statements
+flan/errors/errors-stack/main.case.txt:47 # needs import statements
+flan/errors/errors-stack/main.case.txt:79 # needs import statements
+flan/errors/errors-throw/main.case.txt:159 # needs prelude `dataFormats`
 flan/errors/errors-throw/main.case.txt:225 # needs --debug-ast
 flan/errors/errors-throw/main.case.txt:248 # needs --debug-ast
 flan/errors/errors-try.case.txt # needs --debug-ast
-flan/exit/exit-status.case.txt:25 # needs import statements (PR C)
-flan/exit/exit-status.case.txt:66 # needs import statements (PR C)
-flan/functions/functions-argGuards/main.case.txt # needs --debug-ast; needs core:* prelude namespaces (PR C) (+more)
-flan/functions/functions-constructionGuards/main.case.txt:94 # needs classes / new (deferred past Phase 2)
-flan/functions/functions-constructionGuards/main.case.txt:127 # needs classes / new (deferred past Phase 2)
-flan/functions/functions-constructionGuards/main.case.txt:134 # needs classes / new (deferred past Phase 2)
-flan/functions/functions-constructionGuards/main.case.txt:141 # needs classes / new (deferred past Phase 2)
-flan/functions/functions-constructionGuards/main.case.txt:162 # needs classes / new (deferred past Phase 2)
-flan/functions/functions-constructionGuards/main.case.txt:169 # needs classes / new (deferred past Phase 2)
-flan/functions/functions-definitions/main.case.txt:169 # needs classes / new (deferred past Phase 2)
-flan/functions/functions-guardNames/main.case.txt:76 # needs classes / new (deferred past Phase 2)
-flan/functions/functions-guardNames/main.case.txt:83 # needs classes / new (deferred past Phase 2)
-flan/functions/functions-guardNames/main.case.txt:90 # needs classes / new (deferred past Phase 2)
-flan/functions/functions-guardNames/main.case.txt:97 # needs classes / new (deferred past Phase 2)
-flan/functions/functions-guardNames/main.case.txt:104 # needs classes / new (deferred past Phase 2)
-flan/functions/functions-guardNames/main.case.txt:111 # needs classes / new (deferred past Phase 2)
+flan/exit/exit-status.case.txt:25 # needs import statements
+flan/exit/exit-status.case.txt:66 # needs import statements
+flan/functions/functions-argGuards/main.case.txt:154 # needs prelude `dataFormats`
+flan/functions/functions-argGuards/main.case.txt:189 # needs --debug-ast
+flan/functions/functions-argGuards/main.case.txt:294 # needs serialized fval1: AST input
+flan/functions/functions-argGuards/main.case.txt:298 # needs serialized fval1: AST input
+flan/functions/functions-argGuards/main.case.txt:305 # needs serialized fval1: AST input
+flan/functions/functions-argGuards/main.case.txt:312 # needs serialized fval1: AST input
+flan/functions/functions-argGuards/main.case.txt:316 # needs serialized fval1: AST input
+flan/functions/functions-argGuards/main.case.txt:323 # needs serialized fval1: AST input
+flan/functions/functions-argGuards/main.case.txt:515 # needs import statements
+flan/functions/functions-constructionGuards/main.case.txt:94 # needs classes
+flan/functions/functions-constructionGuards/main.case.txt:127 # needs classes
+flan/functions/functions-constructionGuards/main.case.txt:134 # needs classes
+flan/functions/functions-constructionGuards/main.case.txt:141 # needs classes
+flan/functions/functions-constructionGuards/main.case.txt:162 # needs classes
+flan/functions/functions-constructionGuards/main.case.txt:169 # needs classes
+flan/functions/functions-definitions/main.case.txt:169 # needs classes
+flan/functions/functions-guardNames/main.case.txt:76 # needs classes
+flan/functions/functions-guardNames/main.case.txt:83 # needs classes
+flan/functions/functions-guardNames/main.case.txt:90 # needs classes
+flan/functions/functions-guardNames/main.case.txt:97 # needs classes
+flan/functions/functions-guardNames/main.case.txt:104 # needs classes
+flan/functions/functions-guardNames/main.case.txt:111 # needs classes
 flan/functions/functions-optionalResult/main.case.txt:188 # needs --debug-ast
 flan/functions/functions-optionalResult/main.case.txt:236 # needs serialized fval1: AST input
 flan/functions/functions-optionalResult/main.case.txt:240 # needs serialized fval1: AST input
@@ -186,127 +312,283 @@ flan/functions/functions-optionalResult/main.case.txt:258 # needs serialized fva
 flan/functions/functions-optionalResult/main.case.txt:265 # needs serialized fval1: AST input
 flan/functions/functions-optionalResult/main.case.txt:272 # needs serialized fval1: AST input
 flan/functions/functions-optionalResult/main.case.txt:279 # needs serialized fval1: AST input
-flan/functions/functions-placeholders.case.txt # needs --debug-ast; needs serialized fval1: AST input
-flan/functions/functions-resultGuards/main.case.txt # needs --debug-ast; needs import statements (PR C) (+more)
-flan/functions/functions-results/main.case.txt:131 # needs import statements (PR C)
-flan/functions/functions-results/main.case.txt:232 # needs import statements (PR C)
-flan/functions/functions-voidResult/main.case.txt # needs --debug-ast; needs serialized fval1: AST input
+flan/functions/functions-placeholders.case.txt:198 # needs --debug-ast
+flan/functions/functions-placeholders.case.txt:252 # needs serialized fval1: AST input
+flan/functions/functions-placeholders.case.txt:256 # needs serialized fval1: AST input
+flan/functions/functions-placeholders.case.txt:260 # needs serialized fval1: AST input
+flan/functions/functions-placeholders.case.txt:267 # needs serialized fval1: AST input
+flan/functions/functions-placeholders.case.txt:274 # needs serialized fval1: AST input
+flan/functions/functions-resultGuards/main.case.txt:295 # needs --debug-ast
+flan/functions/functions-resultGuards/main.case.txt:367 # needs serialized fval1: AST input
+flan/functions/functions-resultGuards/main.case.txt:371 # needs serialized fval1: AST input
+flan/functions/functions-resultGuards/main.case.txt:378 # needs serialized fval1: AST input
+flan/functions/functions-resultGuards/main.case.txt:385 # needs serialized fval1: AST input
+flan/functions/functions-resultGuards/main.case.txt:392 # needs serialized fval1: AST input
+flan/functions/functions-resultGuards/main.case.txt:399 # needs serialized fval1: AST input
+flan/functions/functions-resultGuards/main.case.txt:418 # needs import statements
+flan/functions/functions-results/main.case.txt:131 # needs import statements
+flan/functions/functions-results/main.case.txt:232 # needs import statements
+flan/functions/functions-voidResult/main.case.txt:184 # needs --debug-ast
+flan/functions/functions-voidResult/main.case.txt:242 # needs serialized fval1: AST input
+flan/functions/functions-voidResult/main.case.txt:246 # needs serialized fval1: AST input
+flan/functions/functions-voidResult/main.case.txt:250 # needs serialized fval1: AST input
+flan/functions/functions-voidResult/main.case.txt:257 # needs serialized fval1: AST input
+flan/functions/functions-voidResult/main.case.txt:264 # needs serialized fval1: AST input
+flan/functions/functions-voidResult/main.case.txt:271 # needs serialized fval1: AST input
+flan/functions/functions-voidResult/main.case.txt:278 # needs serialized fval1: AST input
+flan/functions/functions-voidResult/main.case.txt:285 # needs serialized fval1: AST input
 flan/import/import-export.case.txt:49 # needs serialized fval1: AST input
 flan/import/import-export.case.txt:52 # needs serialized fval1: AST input
 flan/import/import-export.case.txt:59 # needs serialized fval1: AST input
 flan/import/import-export.case.txt:66 # needs serialized fval1: AST input
 flan/import/import-export.case.txt:73 # needs serialized fval1: AST input
 flan/import/import-export.case.txt:80 # needs serialized fval1: AST input
-flan/import/import-sources/main.case.txt # needs core:* prelude namespaces (PR C); needs host grant (stdin/fileSystem/vats/terminal/debugger) (+more)
-flan/import/import-syntax/main.case.txt:12 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:25 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:34 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:41 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:48 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:55 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:62 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:69 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:76 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:132 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:149 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:191 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:198 # needs import statements (PR C)
+flan/import/import-sources/main.case.txt:14 # needs import statements
+flan/import/import-sources/main.case.txt:21 # needs import statements
+flan/import/import-sources/main.case.txt:37 # needs import statements
+flan/import/import-sources/main.case.txt:47 # needs import statements
+flan/import/import-sources/main.case.txt:61 # needs import statements
+flan/import/import-sources/main.case.txt:71 # needs import statements
+flan/import/import-sources/main.case.txt:86 # needs import statements
+flan/import/import-sources/main.case.txt:94 # needs import statements
+flan/import/import-sources/main.case.txt:106 # needs import statements
+flan/import/import-sources/main.case.txt:115 # needs import statements
+flan/import/import-sources/main.case.txt:119 # needs import statements
+flan/import/import-sources/main.case.txt:131 # needs import statements
+flan/import/import-sources/main.case.txt:138 # needs grant `terminal`
+flan/import/import-sources/main.case.txt:158 # needs import statements
+flan/import/import-sources/main.case.txt:165 # needs import statements
+flan/import/import-sources/main.case.txt:178 # needs import statements
+flan/import/import-sources/main.case.txt:185 # needs import statements
+flan/import/import-sources/main.case.txt:192 # needs import statements
+flan/import/import-sources/main.case.txt:199 # needs import statements
+flan/import/import-sources/main.case.txt:206 # needs import statements
+flan/import/import-sources/main.case.txt:219 # needs import statements
+flan/import/import-sources/main.case.txt:245 # needs import statements
+flan/import/import-sources/main.case.txt:252 # needs import statements
+flan/import/import-sources/main.case.txt:259 # needs import statements
+flan/import/import-sources/main.case.txt:266 # needs import statements
+flan/import/import-sources/main.case.txt:294 # needs import statements
+flan/import/import-sources/main.case.txt:302 # needs import statements
+flan/import/import-sources/main.case.txt:309 # needs import statements
+flan/import/import-sources/main.case.txt:313 # needs import statements
+flan/import/import-sources/main.case.txt:327 # needs import statements
+flan/import/import-sources/main.case.txt:333 # needs import statements
+flan/import/import-sources/main.case.txt:339 # needs prelude `dataFormats`
+flan/import/import-sources/main.case.txt:348 # needs import statements
+flan/import/import-sources/main.case.txt:355 # needs import statements
+flan/import/import-sources/main.case.txt:370 # needs import statements
+flan/import/import-sources/main.case.txt:379 # needs import statements
+flan/import/import-sources/main.case.txt:386 # needs import statements
+flan/import/import-sources/main.case.txt:393 # needs import statements
+flan/import/import-sources/main.case.txt:400 # needs import statements
+flan/import/import-sources/main.case.txt:407 # needs import statements
+flan/import/import-syntax/main.case.txt:12 # needs import statements
+flan/import/import-syntax/main.case.txt:25 # needs import statements
+flan/import/import-syntax/main.case.txt:34 # needs import statements
+flan/import/import-syntax/main.case.txt:41 # needs import statements
+flan/import/import-syntax/main.case.txt:48 # needs import statements
+flan/import/import-syntax/main.case.txt:55 # needs import statements
+flan/import/import-syntax/main.case.txt:62 # needs import statements
+flan/import/import-syntax/main.case.txt:69 # needs import statements
+flan/import/import-syntax/main.case.txt:76 # needs import statements
+flan/import/import-syntax/main.case.txt:132 # needs import statements
+flan/import/import-syntax/main.case.txt:149 # needs import statements
+flan/import/import-syntax/main.case.txt:191 # needs import statements
+flan/import/import-syntax/main.case.txt:198 # needs import statements
 flan/import/import-syntax/main.case.txt:210 # needs --debug-ast
-flan/import/import-syntax/main.case.txt:279 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:283 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:290 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:296 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:303 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:310 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:317 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:324 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:331 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:338 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:345 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:352 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:359 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:385 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:392 # needs import statements (PR C)
+flan/import/import-syntax/main.case.txt:279 # needs import statements
+flan/import/import-syntax/main.case.txt:283 # needs import statements
+flan/import/import-syntax/main.case.txt:290 # needs import statements
+flan/import/import-syntax/main.case.txt:296 # needs import statements
+flan/import/import-syntax/main.case.txt:303 # needs import statements
+flan/import/import-syntax/main.case.txt:310 # needs import statements
+flan/import/import-syntax/main.case.txt:317 # needs import statements
+flan/import/import-syntax/main.case.txt:324 # needs import statements
+flan/import/import-syntax/main.case.txt:331 # needs import statements
+flan/import/import-syntax/main.case.txt:338 # needs import statements
+flan/import/import-syntax/main.case.txt:345 # needs import statements
+flan/import/import-syntax/main.case.txt:352 # needs import statements
+flan/import/import-syntax/main.case.txt:359 # needs import statements
+flan/import/import-syntax/main.case.txt:385 # needs import statements
+flan/import/import-syntax/main.case.txt:392 # needs import statements
 flan/import/import-syntax/main.case.txt:405 # needs --debug-ast
-flan/keywords/keywords-rest-rejects.case.txt:88 # needs import statements (PR C)
+flan/keywords/keywords-rest-rejects.case.txt:88 # needs import statements
 flan/keywords/keywords-rest.case.txt # needs --debug-ast
 flan/keywords/keywords-results.case.txt # needs --debug-ast
-flan/literals/literals-symbolLength/main.case.txt:8 # needs core:* prelude namespaces (PR C)
-flan/literals/literals-symbolLength/main.case.txt:35 # needs import statements (PR C)
-flan/literals/literals-symbolLength/main.case.txt:159 # needs import statements (PR C)
-flan/namedBreak/namedBreak-results/main.case.txt:123 # needs import statements (PR C)
-flan/namedBreak/namedBreak-results/main.case.txt:172 # needs import statements (PR C)
-flan/namedBreak/namedBreak-results/main.case.txt:211 # needs serialized fval1 AST input
-flan/ordering/ordering-intraLimit/main.case.txt # needs import statements (PR C)
-flan/ordering/ordering-limit/main.case.txt # needs import statements (PR C)
+flan/literals/literals-symbolLength/main.case.txt:8 # needs prelude `implementation`
+flan/literals/literals-symbolLength/main.case.txt:35 # needs import statements
+flan/literals/literals-symbolLength/main.case.txt:159 # needs import statements
+flan/namedBreak/namedBreak-results/main.case.txt:123 # needs import statements
+flan/namedBreak/namedBreak-results/main.case.txt:172 # needs import statements
+flan/namedBreak/namedBreak-results/main.case.txt:211 # needs serialized fval1: AST input
+flan/ordering/ordering-intraLimit/main.case.txt # needs import statements
+flan/ordering/ordering-limit/main.case.txt # needs import statements
 flan/producesVoid/producesVoid-builtAsts/main.case.txt # needs serialized fval1: AST input
 flan/slices/slices-results.case.txt # needs --debug-ast
-flan/streams/streams-rewindable/main.case.txt # needs host grant (stdin/fileSystem/vats/terminal/debugger); needs import statements (PR C)
-flan/systemFlan/systemFlan-fviErrors/main.case.txt # needs import statements (PR C)
-flan/systemFlan/systemFlan-ttyPolicy/main.case.txt # needs import statements (PR C)
-flan/templates/templates-array.case.txt # needs template literals (PR D)
+flan/streams/streams-rewindable/main.case.txt:35 # needs import statements
+flan/streams/streams-rewindable/main.case.txt:54 # needs import statements
+flan/streams/streams-rewindable/main.case.txt:61 # needs import statements
+flan/streams/streams-rewindable/main.case.txt:68 # needs import statements
+flan/streams/streams-rewindable/main.case.txt:75 # needs import statements
+flan/streams/streams-rewindable/main.case.txt:82 # needs import statements
+flan/streams/streams-rewindable/main.case.txt:93 # needs import statements
+flan/streams/streams-rewindable/main.case.txt:113 # needs import statements
+flan/streams/streams-rewindable/main.case.txt:132 # needs import statements
+flan/streams/streams-rewindable/main.case.txt:189 # needs import statements
+flan/streams/streams-rewindable/main.case.txt:203 # needs import statements
+flan/streams/streams-rewindable/main.case.txt:214 # needs import statements
+flan/streams/streams-rewindable/main.case.txt:221 # needs import statements
+flan/streams/streams-rewindable/main.case.txt:233 # needs import statements
+flan/streams/streams-rewindable/main.case.txt:251 # needs import statements
+flan/streams/streams-rewindable/main.case.txt:272 # needs import statements
+flan/streams/streams-rewindable/main.case.txt:291 # needs grant `stdin`
+flan/streams/streams-rewindable/main.case.txt:298 # needs grant `stdin`
+flan/streams/streams-rewindable/main.case.txt:305 # needs grant `stdin`
+flan/streams/streams-rewindable/main.case.txt:312 # needs import statements
+flan/streams/streams-rewindable/main.case.txt:320 # needs import statements
+flan/streams/streams-rewindable/main.case.txt:337 # needs import statements
+flan/streams/streams-rewindable/main.case.txt:363 # needs import statements
+flan/streams/streams-rewindable/main.case.txt:384 # needs import statements
+flan/streams/streams-rewindable/main.case.txt:400 # needs import statements
+flan/streams/streams-rewindable/main.case.txt:414 # needs import statements
+flan/streams/streams-rewindable/main.case.txt:421 # needs import statements
+flan/streams/streams-rewindable/main.case.txt:428 # needs import statements
+flan/systemFlan/systemFlan-fviErrors/main.case.txt # needs import statements
+flan/systemFlan/systemFlan-ttyPolicy/main.case.txt # needs import statements
+flan/templates/templates-array.case.txt # needs template literals
 flan/templates/templates-ast.case.txt # needs --debug-ast
-flan/templates/templates-escapes/main.case.txt # needs template literals (PR D); unsupported: Method `interpolate` on `Intrinsics` is not supported yet. (+more)
-flan/terminal/terminal-object.case.txt # needs host grant (stdin/fileSystem/vats/terminal/debugger)
-flan/userClasses/userClasses-ast/main.case.txt # needs --debug-ast; needs serialized fval1: AST input (+more)
-flan/userClasses/userClasses-classParts.case.txt # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-classReady/main.case.txt # needs classes / new (deferred past Phase 2); needs import statements (PR C) (+more)
-flan/userClasses/userClasses-constMemberGuards/main.case.txt # needs --debug-ast; needs classes / new (deferred past Phase 2) (+more)
-flan/userClasses/userClasses-debug/main.case.txt # uses fvi Flan expression evaluator (not yet implemented in Rust fvi)
-flan/userClasses/userClasses-definitions/main.case.txt # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-docComments/main.case.txt # unsupported: Classes are not supported yet.; uses fvi Flan expression evaluator (not yet implemented in Rust fvi)
-flan/userClasses/userClasses-expressions/main.case.txt:10 # unsupported: Classes are not supported yet.
-flan/userClasses/userClasses-expressions/main.case.txt:19 # unsupported: Classes are not supported yet.
-flan/userClasses/userClasses-expressions/main.case.txt:27 # unsupported: Classes are not supported yet.
-flan/userClasses/userClasses-expressions/main.case.txt:30 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-expressions/main.case.txt:42 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-expressions/main.case.txt:55 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-expressions/main.case.txt:83 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-expressions/main.case.txt:96 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-expressions/main.case.txt:103 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-expressions/main.case.txt:110 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-expressions/main.case.txt:117 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-expressions/main.case.txt:124 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-expressions/main.case.txt:138 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-expressions/main.case.txt:145 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-expressions/main.case.txt:152 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-expressions/main.case.txt:163 # needs doc comments (deferred past Phase 2)
+flan/templates/templates-escapes/main.case.txt:47 # needs template literals
+flan/templates/templates-escapes/main.case.txt:61 # needs template literals
+flan/templates/templates-escapes/main.case.txt:68 # needs template literals
+flan/templates/templates-escapes/main.case.txt:78 # needs template literals
+flan/templates/templates-escapes/main.case.txt:85 # needs template literals
+flan/templates/templates-escapes/main.case.txt:92 # needs template literals
+flan/templates/templates-escapes/main.case.txt:99 # needs template literals
+flan/templates/templates-escapes/main.case.txt:106 # needs template literals
+flan/templates/templates-escapes/main.case.txt:113 # needs template literals
+flan/templates/templates-escapes/main.case.txt:120 # needs template literals
+flan/templates/templates-escapes/main.case.txt:127 # needs template literals
+flan/templates/templates-escapes/main.case.txt:134 # needs template literals
+flan/templates/templates-escapes/main.case.txt:141 # needs template literals
+flan/templates/templates-escapes/main.case.txt:152 # needs --debug-ast
+flan/templates/templates-escapes/main.case.txt:156 # needs `Intrinsics.interpolate`
+flan/templates/templates-escapes/main.case.txt:163 # needs `Intrinsics.interpolate`
+flan/templates/templates-escapes/main.case.txt:170 # needs `Intrinsics.interpolate`
+flan/terminal/terminal-object.case.txt # needs grant `terminal`
+flan/userClasses/userClasses-ast/main.case.txt:8 # needs --debug-ast
+flan/userClasses/userClasses-ast/main.case.txt:178 # needs serialized fval1: AST input
+flan/userClasses/userClasses-ast/main.case.txt:190 # needs serialized fval1: AST input
+flan/userClasses/userClasses-ast/main.case.txt:204 # needs serialized fval1: AST input
+flan/userClasses/userClasses-ast/main.case.txt:211 # needs serialized fval1: AST input
+flan/userClasses/userClasses-ast/main.case.txt:220 # needs serialized fval1: AST input
+flan/userClasses/userClasses-ast/main.case.txt:223 # needs serialized fval1: AST input
+flan/userClasses/userClasses-ast/main.case.txt:230 # needs serialized fval1: AST input
+flan/userClasses/userClasses-ast/main.case.txt:237 # needs serialized fval1: AST input
+flan/userClasses/userClasses-ast/main.case.txt:244 # needs serialized fval1: AST input
+flan/userClasses/userClasses-ast/main.case.txt:255 # needs Rust `fvi`
+flan/userClasses/userClasses-classParts.case.txt # needs classes
+flan/userClasses/userClasses-classReady/main.case.txt:22 # needs classes
+flan/userClasses/userClasses-classReady/main.case.txt:33 # needs classes
+flan/userClasses/userClasses-classReady/main.case.txt:42 # needs classes
+flan/userClasses/userClasses-classReady/main.case.txt:51 # needs classes
+flan/userClasses/userClasses-classReady/main.case.txt:61 # needs classes
+flan/userClasses/userClasses-classReady/main.case.txt:73 # needs classes
+flan/userClasses/userClasses-classReady/main.case.txt:80 # needs classes
+flan/userClasses/userClasses-classReady/main.case.txt:90 # needs classes
+flan/userClasses/userClasses-classReady/main.case.txt:101 # needs classes
+flan/userClasses/userClasses-classReady/main.case.txt:108 # needs classes
+flan/userClasses/userClasses-classReady/main.case.txt:117 # needs classes
+flan/userClasses/userClasses-classReady/main.case.txt:121 # needs classes
+flan/userClasses/userClasses-classReady/main.case.txt:128 # needs classes
+flan/userClasses/userClasses-classReady/main.case.txt:132 # needs classes
+flan/userClasses/userClasses-classReady/main.case.txt:139 # needs classes
+flan/userClasses/userClasses-classReady/main.case.txt:146 # needs import statements
+flan/userClasses/userClasses-constMemberGuards/main.case.txt:55 # needs classes
+flan/userClasses/userClasses-constMemberGuards/main.case.txt:62 # needs classes
+flan/userClasses/userClasses-constMemberGuards/main.case.txt:69 # needs classes
+flan/userClasses/userClasses-constMemberGuards/main.case.txt:76 # needs classes
+flan/userClasses/userClasses-constMemberGuards/main.case.txt:83 # needs classes
+flan/userClasses/userClasses-constMemberGuards/main.case.txt:90 # needs classes
+flan/userClasses/userClasses-constMemberGuards/main.case.txt:140 # needs classes
+flan/userClasses/userClasses-constMemberGuards/main.case.txt:147 # needs classes
+flan/userClasses/userClasses-constMemberGuards/main.case.txt:154 # needs classes
+flan/userClasses/userClasses-constMemberGuards/main.case.txt:161 # needs classes
+flan/userClasses/userClasses-constMemberGuards/main.case.txt:168 # needs classes
+flan/userClasses/userClasses-constMemberGuards/main.case.txt:175 # needs classes
+flan/userClasses/userClasses-constMemberGuards/main.case.txt:182 # needs classes
+flan/userClasses/userClasses-constMemberGuards/main.case.txt:189 # needs classes
+flan/userClasses/userClasses-constMemberGuards/main.case.txt:196 # needs classes
+flan/userClasses/userClasses-constMemberGuards/main.case.txt:213 # needs classes
+flan/userClasses/userClasses-constMemberGuards/main.case.txt:220 # needs classes
+flan/userClasses/userClasses-constMemberGuards/main.case.txt:227 # needs classes
+flan/userClasses/userClasses-constMemberGuards/main.case.txt:238 # needs classes
+flan/userClasses/userClasses-constMemberGuards/main.case.txt:245 # needs classes
+flan/userClasses/userClasses-constMemberGuards/main.case.txt:252 # needs classes
+flan/userClasses/userClasses-constMemberGuards/main.case.txt:264 # needs classes
+flan/userClasses/userClasses-constMemberGuards/main.case.txt:271 # needs classes
+flan/userClasses/userClasses-constMemberGuards/main.case.txt:282 # needs --debug-ast
+flan/userClasses/userClasses-constMemberGuards/main.case.txt:409 # needs serialized fval1: AST input
+flan/userClasses/userClasses-constMemberGuards/main.case.txt:413 # needs serialized fval1: AST input
+flan/userClasses/userClasses-constMemberGuards/main.case.txt:420 # needs serialized fval1: AST input
+flan/userClasses/userClasses-debug/main.case.txt:10 # needs import statements
+flan/userClasses/userClasses-debug/main.case.txt:15 # needs Rust `fvi`
+flan/userClasses/userClasses-definitions/main.case.txt # needs classes
+flan/userClasses/userClasses-docComments/main.case.txt:9 # needs --debug-ast
+flan/userClasses/userClasses-docComments/main.case.txt:18 # needs --debug-ast
+flan/userClasses/userClasses-docComments/main.case.txt:27 # needs classes
+flan/userClasses/userClasses-expressions/main.case.txt:10 # needs classes
+flan/userClasses/userClasses-expressions/main.case.txt:19 # needs classes
+flan/userClasses/userClasses-expressions/main.case.txt:27 # needs classes
+flan/userClasses/userClasses-expressions/main.case.txt:30 # needs classes
+flan/userClasses/userClasses-expressions/main.case.txt:42 # needs classes
+flan/userClasses/userClasses-expressions/main.case.txt:55 # needs classes
+flan/userClasses/userClasses-expressions/main.case.txt:83 # needs classes
+flan/userClasses/userClasses-expressions/main.case.txt:96 # needs classes
+flan/userClasses/userClasses-expressions/main.case.txt:103 # needs classes
+flan/userClasses/userClasses-expressions/main.case.txt:110 # needs classes
+flan/userClasses/userClasses-expressions/main.case.txt:117 # needs classes
+flan/userClasses/userClasses-expressions/main.case.txt:124 # needs classes
+flan/userClasses/userClasses-expressions/main.case.txt:138 # needs classes
+flan/userClasses/userClasses-expressions/main.case.txt:145 # needs classes
+flan/userClasses/userClasses-expressions/main.case.txt:152 # needs classes
+flan/userClasses/userClasses-expressions/main.case.txt:163 # needs doc comments
 flan/userClasses/userClasses-expressions/main.case.txt:175 # needs --debug-ast
 flan/userClasses/userClasses-expressions/main.case.txt:258 # needs serialized fval1: AST input
 flan/userClasses/userClasses-expressions/main.case.txt:262 # needs serialized fval1: AST input
-flan/userClasses/userClasses-extends/main.case.txt:104 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-extends/main.case.txt:111 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-extends/main.case.txt:118 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-extends/main.case.txt:125 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-extends/main.case.txt:132 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-extends/main.case.txt:144 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-extends/main.case.txt:151 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-extends/main.case.txt:164 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-extends/main.case.txt:172 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-extends/main.case.txt:184 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-extends/main.case.txt:191 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-extends/main.case.txt:198 # needs user classes
-flan/userClasses/userClasses-extends/main.case.txt:208 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-extends/main.case.txt:215 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-extends/main.case.txt:222 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-extends/main.case.txt:229 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-extends/main.case.txt:236 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-extends/main.case.txt:254 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-extends/main.case.txt:261 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-extends/main.case.txt:268 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-extends/main.case.txt:271 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-extends/main.case.txt:278 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-extends/main.case.txt:291 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-extends/main.case.txt:295 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-extends/main.case.txt:302 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-extends/main.case.txt:309 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-extends/main.case.txt:322 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-extends/main.case.txt:329 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-extends/main.case.txt:336 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-extends/main.case.txt:339 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-extends/main.case.txt:342 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-extends/main.case.txt:351 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-extends/main.case.txt:354 # needs classes / new (deferred past Phase 2)
+flan/userClasses/userClasses-extends/main.case.txt:104 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:111 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:118 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:125 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:132 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:144 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:151 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:164 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:172 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:184 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:191 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:198 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:208 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:215 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:222 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:229 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:236 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:254 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:261 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:268 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:271 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:278 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:291 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:295 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:302 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:309 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:322 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:329 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:336 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:339 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:342 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:351 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:354 # needs classes
 flan/userClasses/userClasses-extends/main.case.txt:380 # needs --debug-ast
 flan/userClasses/userClasses-extends/main.case.txt:553 # needs serialized fval1: AST input
 flan/userClasses/userClasses-extends/main.case.txt:557 # needs serialized fval1: AST input
@@ -314,126 +596,203 @@ flan/userClasses/userClasses-extends/main.case.txt:564 # needs serialized fval1:
 flan/userClasses/userClasses-extends/main.case.txt:571 # needs serialized fval1: AST input
 flan/userClasses/userClasses-extends/main.case.txt:583 # needs serialized fval1: AST input
 flan/userClasses/userClasses-extends/main.case.txt:590 # needs serialized fval1: AST input
-flan/userClasses/userClasses-final/main.case.txt # needs --debug-ast; needs classes / new (deferred past Phase 2) (+more)
-flan/userClasses/userClasses-gettersOperators/main.case.txt # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-helpers/main.case.txt # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-let/main.case.txt # needs --debug-ast; needs classes / new (deferred past Phase 2) (+more)
-flan/userClasses/userClasses-letMemberGuards/main.case.txt # needs classes / new (deferred past Phase 2); needs serialized fval1: AST input
-flan/userClasses/userClasses-members/main.case.txt # needs --debug-ast; needs classes / new (deferred past Phase 2) (+more)
-flan/userClasses/userClasses-metaclassSurfaces.case.txt # needs classes / new (deferred past Phase 2); needs import statements (PR C)
-flan/userClasses/userClasses-ready/main.case.txt # needs classes / new (deferred past Phase 2); unsupported: Classes are not supported yet.
-flan/userClasses/userClasses-rejects.case.txt:36 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-rejects.case.txt:39 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-rejects.case.txt:42 # unsupported: Classes are not supported yet.
-flan/userClasses/userClasses-rejects.case.txt:56 # unsupported: Classes are not supported yet.
-flan/userClasses/userClasses-rejects.case.txt:69 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-rejects.case.txt:76 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-rejects.case.txt:83 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-rejects.case.txt:90 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-rejects.case.txt:97 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-rejects.case.txt:109 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-rejects.case.txt:116 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-rejects.case.txt:123 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-rejects.case.txt:130 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-rejects.case.txt:142 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-rejects.case.txt:157 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-rejects.case.txt:164 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-rejects.case.txt:171 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-rejects.case.txt:178 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-rejects.case.txt:185 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-rejects.case.txt:192 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-rejects.case.txt:199 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-rejects.case.txt:213 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-rejects.case.txt:220 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-rejects.case.txt:227 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-rejects.case.txt:240 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-rejects.case.txt:247 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-rejects.case.txt:254 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-rejects.case.txt:261 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-rejects.case.txt:268 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-rejects.case.txt:275 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-rejects.case.txt:282 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-rejects.case.txt:289 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-rejects.case.txt:302 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-rejects.case.txt:316 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-rejects.case.txt:323 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-rejects.case.txt:326 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-rejects.case.txt:335 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-rejects.case.txt:338 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-rejects.case.txt:349 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-rejects.case.txt:356 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-rejects.case.txt:369 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-rejects.case.txt:376 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-rejects.case.txt:388 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-rejects.case.txt:395 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:35 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:46 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:61 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:65 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:72 # needs user classes
-flan/userClasses/userClasses-statics/main.case.txt:88 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:98 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:106 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:123 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:132 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:140 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:147 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:160 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:167 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:174 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:181 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:188 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:196 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:203 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:207 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:220 # needs import statements (PR C)
-flan/userClasses/userClasses-statics/main.case.txt:236 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:248 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:270 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:280 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:290 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:294 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:298 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:302 # needs classes / new (deferred past Phase 2)
+flan/userClasses/userClasses-final/main.case.txt:7 # needs classes
+flan/userClasses/userClasses-final/main.case.txt:14 # needs classes
+flan/userClasses/userClasses-final/main.case.txt:18 # needs classes
+flan/userClasses/userClasses-final/main.case.txt:24 # needs classes
+flan/userClasses/userClasses-final/main.case.txt:35 # needs classes
+flan/userClasses/userClasses-final/main.case.txt:42 # needs classes
+flan/userClasses/userClasses-final/main.case.txt:49 # needs classes
+flan/userClasses/userClasses-final/main.case.txt:57 # needs classes
+flan/userClasses/userClasses-final/main.case.txt:70 # needs classes
+flan/userClasses/userClasses-final/main.case.txt:77 # needs classes
+flan/userClasses/userClasses-final/main.case.txt:84 # needs classes
+flan/userClasses/userClasses-final/main.case.txt:91 # needs classes
+flan/userClasses/userClasses-final/main.case.txt:102 # needs --debug-ast
+flan/userClasses/userClasses-final/main.case.txt:106 # needs serialized fval1: AST input
+flan/userClasses/userClasses-final/main.case.txt:113 # needs serialized fval1: AST input
+flan/userClasses/userClasses-gettersOperators/main.case.txt # needs classes
+flan/userClasses/userClasses-helpers/main.case.txt # needs classes
+flan/userClasses/userClasses-let/main.case.txt:27 # needs classes
+flan/userClasses/userClasses-let/main.case.txt:34 # needs classes
+flan/userClasses/userClasses-let/main.case.txt:41 # needs classes
+flan/userClasses/userClasses-let/main.case.txt:48 # needs classes
+flan/userClasses/userClasses-let/main.case.txt:66 # needs classes
+flan/userClasses/userClasses-let/main.case.txt:73 # needs classes
+flan/userClasses/userClasses-let/main.case.txt:80 # needs classes
+flan/userClasses/userClasses-let/main.case.txt:93 # needs classes
+flan/userClasses/userClasses-let/main.case.txt:100 # needs classes
+flan/userClasses/userClasses-let/main.case.txt:107 # needs classes
+flan/userClasses/userClasses-let/main.case.txt:114 # needs classes
+flan/userClasses/userClasses-let/main.case.txt:121 # needs classes
+flan/userClasses/userClasses-let/main.case.txt:128 # needs classes
+flan/userClasses/userClasses-let/main.case.txt:149 # needs --debug-ast
+flan/userClasses/userClasses-let/main.case.txt:153 # needs serialized fval1: AST input
+flan/userClasses/userClasses-letMemberGuards/main.case.txt:21 # needs classes
+flan/userClasses/userClasses-letMemberGuards/main.case.txt:28 # needs classes
+flan/userClasses/userClasses-letMemberGuards/main.case.txt:44 # needs classes
+flan/userClasses/userClasses-letMemberGuards/main.case.txt:51 # needs classes
+flan/userClasses/userClasses-letMemberGuards/main.case.txt:58 # needs classes
+flan/userClasses/userClasses-letMemberGuards/main.case.txt:65 # needs classes
+flan/userClasses/userClasses-letMemberGuards/main.case.txt:82 # needs classes
+flan/userClasses/userClasses-letMemberGuards/main.case.txt:89 # needs classes
+flan/userClasses/userClasses-letMemberGuards/main.case.txt:105 # needs classes
+flan/userClasses/userClasses-letMemberGuards/main.case.txt:112 # needs classes
+flan/userClasses/userClasses-letMemberGuards/main.case.txt:158 # needs classes
+flan/userClasses/userClasses-letMemberGuards/main.case.txt:165 # needs classes
+flan/userClasses/userClasses-letMemberGuards/main.case.txt:172 # needs classes
+flan/userClasses/userClasses-letMemberGuards/main.case.txt:179 # needs classes
+flan/userClasses/userClasses-letMemberGuards/main.case.txt:186 # needs classes
+flan/userClasses/userClasses-letMemberGuards/main.case.txt:193 # needs classes
+flan/userClasses/userClasses-letMemberGuards/main.case.txt:200 # needs classes
+flan/userClasses/userClasses-letMemberGuards/main.case.txt:207 # needs classes
+flan/userClasses/userClasses-letMemberGuards/main.case.txt:218 # needs serialized fval1: AST input
+flan/userClasses/userClasses-letMemberGuards/main.case.txt:222 # needs serialized fval1: AST input
+flan/userClasses/userClasses-letMemberGuards/main.case.txt:229 # needs serialized fval1: AST input
+flan/userClasses/userClasses-members/main.case.txt:28 # needs classes
+flan/userClasses/userClasses-members/main.case.txt:35 # needs classes
+flan/userClasses/userClasses-members/main.case.txt:42 # needs classes
+flan/userClasses/userClasses-members/main.case.txt:62 # needs classes
+flan/userClasses/userClasses-members/main.case.txt:69 # needs classes
+flan/userClasses/userClasses-members/main.case.txt:76 # needs classes
+flan/userClasses/userClasses-members/main.case.txt:79 # needs classes
+flan/userClasses/userClasses-members/main.case.txt:82 # needs classes
+flan/userClasses/userClasses-members/main.case.txt:85 # needs classes
+flan/userClasses/userClasses-members/main.case.txt:88 # needs classes
+flan/userClasses/userClasses-members/main.case.txt:95 # needs classes
+flan/userClasses/userClasses-members/main.case.txt:116 # needs classes
+flan/userClasses/userClasses-members/main.case.txt:130 # needs classes
+flan/userClasses/userClasses-members/main.case.txt:133 # needs classes
+flan/userClasses/userClasses-members/main.case.txt:140 # needs classes
+flan/userClasses/userClasses-members/main.case.txt:147 # needs classes
+flan/userClasses/userClasses-members/main.case.txt:154 # needs classes
+flan/userClasses/userClasses-members/main.case.txt:161 # needs classes
+flan/userClasses/userClasses-members/main.case.txt:168 # needs classes
+flan/userClasses/userClasses-members/main.case.txt:182 # needs --debug-ast
+flan/userClasses/userClasses-members/main.case.txt:186 # needs --debug-ast
+flan/userClasses/userClasses-members/main.case.txt:193 # needs serialized fval1: AST input
+flan/userClasses/userClasses-members/main.case.txt:200 # needs serialized fval1: AST input
+flan/userClasses/userClasses-members/main.case.txt:207 # needs serialized fval1: AST input
+flan/userClasses/userClasses-members/main.case.txt:211 # needs serialized fval1: AST input
+flan/userClasses/userClasses-members/main.case.txt:218 # needs serialized fval1: AST input
+flan/userClasses/userClasses-members/main.case.txt:225 # needs serialized fval1: AST input
+flan/userClasses/userClasses-metaclassSurfaces.case.txt:9 # needs import statements
+flan/userClasses/userClasses-metaclassSurfaces.case.txt:50 # needs classes
+flan/userClasses/userClasses-metaclassSurfaces.case.txt:57 # needs classes
+flan/userClasses/userClasses-metaclassSurfaces.case.txt:64 # needs classes
+flan/userClasses/userClasses-ready/main.case.txt # needs classes
+flan/userClasses/userClasses-rejects.case.txt:36 # needs classes
+flan/userClasses/userClasses-rejects.case.txt:39 # needs classes
+flan/userClasses/userClasses-rejects.case.txt:42 # needs classes
+flan/userClasses/userClasses-rejects.case.txt:56 # needs classes
+flan/userClasses/userClasses-rejects.case.txt:69 # needs classes
+flan/userClasses/userClasses-rejects.case.txt:76 # needs classes
+flan/userClasses/userClasses-rejects.case.txt:83 # needs classes
+flan/userClasses/userClasses-rejects.case.txt:90 # needs classes
+flan/userClasses/userClasses-rejects.case.txt:97 # needs classes
+flan/userClasses/userClasses-rejects.case.txt:109 # needs classes
+flan/userClasses/userClasses-rejects.case.txt:116 # needs classes
+flan/userClasses/userClasses-rejects.case.txt:123 # needs classes
+flan/userClasses/userClasses-rejects.case.txt:130 # needs classes
+flan/userClasses/userClasses-rejects.case.txt:142 # needs classes
+flan/userClasses/userClasses-rejects.case.txt:157 # needs classes
+flan/userClasses/userClasses-rejects.case.txt:164 # needs classes
+flan/userClasses/userClasses-rejects.case.txt:171 # needs classes
+flan/userClasses/userClasses-rejects.case.txt:178 # needs classes
+flan/userClasses/userClasses-rejects.case.txt:185 # needs classes
+flan/userClasses/userClasses-rejects.case.txt:192 # needs classes
+flan/userClasses/userClasses-rejects.case.txt:199 # needs classes
+flan/userClasses/userClasses-rejects.case.txt:213 # needs classes
+flan/userClasses/userClasses-rejects.case.txt:220 # needs classes
+flan/userClasses/userClasses-rejects.case.txt:227 # needs classes
+flan/userClasses/userClasses-rejects.case.txt:240 # needs classes
+flan/userClasses/userClasses-rejects.case.txt:247 # needs classes
+flan/userClasses/userClasses-rejects.case.txt:254 # needs classes
+flan/userClasses/userClasses-rejects.case.txt:261 # needs classes
+flan/userClasses/userClasses-rejects.case.txt:268 # needs classes
+flan/userClasses/userClasses-rejects.case.txt:275 # needs classes
+flan/userClasses/userClasses-rejects.case.txt:282 # needs classes
+flan/userClasses/userClasses-rejects.case.txt:289 # needs classes
+flan/userClasses/userClasses-rejects.case.txt:302 # needs classes
+flan/userClasses/userClasses-rejects.case.txt:316 # needs classes
+flan/userClasses/userClasses-rejects.case.txt:323 # needs classes
+flan/userClasses/userClasses-rejects.case.txt:326 # needs classes
+flan/userClasses/userClasses-rejects.case.txt:335 # needs classes
+flan/userClasses/userClasses-rejects.case.txt:338 # needs classes
+flan/userClasses/userClasses-rejects.case.txt:349 # needs classes
+flan/userClasses/userClasses-rejects.case.txt:356 # needs classes
+flan/userClasses/userClasses-rejects.case.txt:369 # needs classes
+flan/userClasses/userClasses-rejects.case.txt:376 # needs classes
+flan/userClasses/userClasses-rejects.case.txt:388 # needs classes
+flan/userClasses/userClasses-rejects.case.txt:395 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:35 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:46 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:61 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:65 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:72 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:88 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:98 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:106 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:123 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:132 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:140 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:147 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:160 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:167 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:174 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:181 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:188 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:196 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:203 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:207 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:220 # needs import statements
+flan/userClasses/userClasses-statics/main.case.txt:236 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:248 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:270 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:280 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:290 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:294 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:298 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:302 # needs classes
 flan/userClasses/userClasses-statics/main.case.txt:316 # needs --debug-ast
-flan/userClasses/userClasses-statics/main.case.txt:460 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:467 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:474 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:481 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:488 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:495 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:508 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:515 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:522 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:533 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:540 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:547 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:554 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:565 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:572 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:579 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:593 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:604 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:611 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:618 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:625 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:632 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:639 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:646 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:653 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:664 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:671 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:678 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:685 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:692 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:699 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:711 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:718 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:725 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:732 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:739 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:746 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:753 # unsupported: Classes are not supported yet.
+flan/userClasses/userClasses-statics/main.case.txt:460 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:467 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:474 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:481 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:488 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:495 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:508 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:515 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:522 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:533 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:540 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:547 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:554 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:565 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:572 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:579 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:593 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:604 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:611 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:618 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:625 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:632 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:639 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:646 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:653 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:664 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:671 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:678 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:685 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:692 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:699 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:711 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:718 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:725 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:732 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:739 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:746 # needs classes
+flan/userClasses/userClasses-statics/main.case.txt:753 # needs classes
 flan/userClasses/userClasses-statics/main.case.txt:767 # needs serialized fval1: AST input
 flan/userClasses/userClasses-statics/main.case.txt:771 # needs serialized fval1: AST input
 flan/userClasses/userClasses-statics/main.case.txt:778 # needs serialized fval1: AST input
@@ -454,16 +813,76 @@ flan/variables/variables-assign-rejects.case.txt:77 # needs serialized fval1: AS
 flan/variables/variables-assign-rejects.case.txt:84 # needs serialized fval1: AST input
 flan/variables/variables-assign-rejects.case.txt:91 # needs serialized fval1: AST input
 flan/variables/variables-assign-rejects.case.txt:98 # needs serialized fval1: AST input
-flan/variables/variables-let.case.txt:75 # needs array spreads
-flan/vats/vats-callbacks/main.case.txt # needs core:* prelude namespaces (PR C)
-flan/vats/vats-calls/main.case.txt # needs core:* prelude namespaces (PR C)
-flan/vats/vats-children/main.case.txt # needs core:* prelude namespaces (PR C)
-flan/vats/vats-crossing/main.case.txt # needs core:* prelude namespaces (PR C); needs import statements (PR C)
-flan/vats/vats-driver/main.case.txt # needs import statements (PR C)
-flan/vats/vats-ending/main.case.txt # needs core:* prelude namespaces (PR C)
-flan/vats/vats-errors/main.case.txt # needs core:* prelude namespaces (PR C); needs host grant (stdin/fileSystem/vats/terminal/debugger) (+more)
-flan/vats/vats-grants/main.case.txt # needs core:* prelude namespaces (PR C)
-flan/vats/vats-iotas/main.case.txt # needs core:* prelude namespaces (PR C); needs import statements (PR C) (+more)
-flan/vats/vats-topLevel/main.case.txt # needs core:* prelude namespaces (PR C); uses fvi Flan expression evaluator (not yet implemented in Rust fvi)
-flan/while/while-results.case.txt:52 # needs import statements (PR C)
-flan/while/while-results.case.txt:64 # needs import statements (PR C)
+flan/variables/variables-let.case.txt:75 # differs: Array spreads (`...`) are not supported yet.
+flan/vats/vats-callbacks/main.case.txt # needs prelude `dataFormats`
+flan/vats/vats-calls/main.case.txt # needs prelude `dataFormats`
+flan/vats/vats-children/main.case.txt # needs prelude `dataFormats`
+flan/vats/vats-crossing/main.case.txt:15 # needs prelude `dataFormats`
+flan/vats/vats-crossing/main.case.txt:37 # needs prelude `dataFormats`
+flan/vats/vats-crossing/main.case.txt:48 # needs prelude `dataFormats`
+flan/vats/vats-crossing/main.case.txt:65 # needs prelude `dataFormats`
+flan/vats/vats-crossing/main.case.txt:83 # needs prelude `dataFormats`
+flan/vats/vats-crossing/main.case.txt:106 # needs prelude `dataFormats`
+flan/vats/vats-crossing/main.case.txt:131 # needs prelude `dataFormats`
+flan/vats/vats-crossing/main.case.txt:148 # needs prelude `dataFormats`
+flan/vats/vats-crossing/main.case.txt:159 # needs prelude `dataFormats`
+flan/vats/vats-crossing/main.case.txt:169 # needs prelude `dataFormats`
+flan/vats/vats-crossing/main.case.txt:185 # needs prelude `dataFormats`
+flan/vats/vats-crossing/main.case.txt:205 # needs prelude `dataFormats`
+flan/vats/vats-crossing/main.case.txt:215 # needs import statements
+flan/vats/vats-crossing/main.case.txt:224 # needs import statements
+flan/vats/vats-crossing/main.case.txt:237 # needs import statements
+flan/vats/vats-crossing/main.case.txt:248 # needs import statements
+flan/vats/vats-crossing/main.case.txt:255 # needs import statements
+flan/vats/vats-crossing/main.case.txt:262 # needs prelude `dataFormats`
+flan/vats/vats-crossing/main.case.txt:279 # needs prelude `dataFormats`
+flan/vats/vats-crossing/main.case.txt:283 # needs prelude `dataFormats`
+flan/vats/vats-crossing/main.case.txt:290 # needs prelude `dataFormats`
+flan/vats/vats-crossing/main.case.txt:300 # needs prelude `dataFormats`
+flan/vats/vats-crossing/main.case.txt:310 # needs prelude `dataFormats`
+flan/vats/vats-crossing/main.case.txt:327 # needs import statements
+flan/vats/vats-crossing/main.case.txt:342 # needs import statements
+flan/vats/vats-crossing/main.case.txt:372 # needs import statements
+flan/vats/vats-crossing/main.case.txt:426 # needs prelude `dataFormats`
+flan/vats/vats-crossing/main.case.txt:437 # needs prelude `dataFormats`
+flan/vats/vats-crossing/main.case.txt:451 # needs prelude `dataFormats`
+flan/vats/vats-crossing/main.case.txt:467 # needs prelude `dataFormats`
+flan/vats/vats-crossing/main.case.txt:499 # needs prelude `dataFormats`
+flan/vats/vats-crossing/main.case.txt:503 # needs prelude `dataFormats`
+flan/vats/vats-driver/main.case.txt # needs import statements
+flan/vats/vats-ending/main.case.txt # needs prelude `dataFormats`
+flan/vats/vats-errors/main.case.txt:11 # needs prelude `dataFormats`
+flan/vats/vats-errors/main.case.txt:24 # needs prelude `dataFormats`
+flan/vats/vats-errors/main.case.txt:39 # needs prelude `dataFormats`
+flan/vats/vats-errors/main.case.txt:51 # needs prelude `dataFormats`
+flan/vats/vats-errors/main.case.txt:67 # needs prelude `dataFormats`
+flan/vats/vats-errors/main.case.txt:85 # needs prelude `dataFormats`
+flan/vats/vats-errors/main.case.txt:104 # needs prelude `dataFormats`
+flan/vats/vats-errors/main.case.txt:113 # needs prelude `dataFormats`
+flan/vats/vats-errors/main.case.txt:127 # needs grant `vats`
+flan/vats/vats-errors/main.case.txt:134 # needs prelude `dataFormats`
+flan/vats/vats-errors/main.case.txt:141 # needs prelude `dataFormats`
+flan/vats/vats-errors/main.case.txt:148 # needs prelude `dataFormats`
+flan/vats/vats-errors/main.case.txt:159 # needs prelude `dataFormats`
+flan/vats/vats-errors/main.case.txt:180 # needs prelude `dataFormats`
+flan/vats/vats-errors/main.case.txt:192 # needs prelude `dataFormats`
+flan/vats/vats-grants/main.case.txt # needs prelude `dataFormats`
+flan/vats/vats-iotas/main.case.txt:12 # needs Rust `fvi`
+flan/vats/vats-iotas/main.case.txt:32 # needs prelude `dataFormats`
+flan/vats/vats-iotas/main.case.txt:39 # needs prelude `dataFormats`
+flan/vats/vats-iotas/main.case.txt:56 # needs import statements
+flan/vats/vats-topLevel/main.case.txt:20 # needs prelude `dataFormats`
+flan/vats/vats-topLevel/main.case.txt:37 # needs prelude `dataFormats`
+flan/vats/vats-topLevel/main.case.txt:49 # needs prelude `dataFormats`
+flan/vats/vats-topLevel/main.case.txt:55 # needs prelude `dataFormats`
+flan/vats/vats-topLevel/main.case.txt:62 # needs prelude `dataFormats`
+flan/vats/vats-topLevel/main.case.txt:73 # needs prelude `dataFormats`
+flan/vats/vats-topLevel/main.case.txt:88 # needs prelude `dataFormats`
+flan/vats/vats-topLevel/main.case.txt:102 # needs prelude `dataFormats`
+flan/vats/vats-topLevel/main.case.txt:109 # needs prelude `dataFormats`
+flan/vats/vats-topLevel/main.case.txt:119 # needs prelude `dataFormats`
+flan/vats/vats-topLevel/main.case.txt:127 # needs Rust `fvi`
+flan/vats/vats-topLevel/main.case.txt:140 # needs prelude `dataFormats`
+flan/vats/vats-topLevel/main.case.txt:150 # needs prelude `dataFormats`
+flan/while/while-results.case.txt:52 # needs import statements
+flan/while/while-results.case.txt:64 # needs import statements

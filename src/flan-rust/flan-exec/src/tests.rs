@@ -2006,3 +2006,66 @@ fn record_literal_stretches_match_with_and_without_semantics() {
         );
     }
 }
+
+#[test]
+fn runtime_pickle_catalog_rendering_wtf8_stack_paths_cached_stack_and_initial_iotas() {
+    // 1. Runtime pickle with an extra non-data field still renders through the
+    //    catalog (`#core.problem.DivisionByZero@1 { extra: Int }` -> "Division by zero.").
+    let msg = eval_err_msg(
+        "throw #core.problem.DivisionByZero@1 { extra: Int }",
+        ParseMode::Eval,
+    );
+    assert!(
+        msg.ends_with(": Division by zero."),
+        "expected catalog rendering for runtime pickle, got: {msg}"
+    );
+
+    // 2. Stack frame path containing an unpaired surrogate preserves `\u{d800}`
+    //    both when thrown directly and when caught and rethrown.
+    let direct_src = r#"throw { #a@1(1), stack: [{ span: { path: "\u{d800}", start: 0 } }] }"#;
+    let direct_msg = eval_err_msg(direct_src, ParseMode::Eval);
+    assert_eq!(direct_msg, r"\u{d800}@0: #a@1(1)");
+
+    let rethrow_src = r#"
+try {
+  throw { #a@1(1), stack: [{ span: { path: "\u{d800}", start: 0 } }] }
+} catch (e) {
+  throw e
+}
+"#;
+    let rethrow_msg = eval_err_msg(rethrow_src, ParseMode::Program);
+    assert_eq!(rethrow_msg, r"\u{d800}@0: #a@1(1)");
+
+    // 3. Repeated reads of a raw error's `.stack` return the exact same Array
+    //    value (`Arc` identity, surviving 512 array wrappers under `:==:`).
+    let wrap = |inner: &str, depth: usize| -> String {
+        let mut s = String::with_capacity(inner.len() + depth * 2);
+        for _ in 0..depth {
+            s.push('[');
+        }
+        s.push_str(inner);
+        for _ in 0..depth {
+            s.push(']');
+        }
+        s
+    };
+    let deep_s = wrap("e.stack", 512);
+    let stack_id_src = format!("=> try {{ 1 / 0 }} catch (e) {{ => {deep_s} :==: {deep_s} }}");
+    assert_eq!(
+        eval_debug(&stack_id_src, ParseMode::Program).0.as_deref(),
+        Some("true")
+    );
+
+    // 4. Initial iota sequence numbers match `determinism-shortfalls.md`
+    //    (`intrinsics` 0, `stdout` 1, `stderr` 2, `intrinsics.exit` 3, first
+    //    explicit `intrinsics.iota()` 4).
+    assert_eq!(
+        eval_debug(
+            "[intrinsics.iota.sequence, stdout.iota.sequence, stderr.iota.sequence, intrinsics.exit.iota.sequence, intrinsics.iota().sequence]",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("[0,1,2,3,4]")
+    );
+}

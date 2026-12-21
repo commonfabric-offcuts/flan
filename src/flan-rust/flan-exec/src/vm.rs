@@ -845,12 +845,7 @@ impl<'a> Vm<'a> {
     ) -> Arc<ErrorObject> {
         let iota = *self.next_iota_id;
         *self.next_iota_id += 1;
-        Arc::new(ErrorObject {
-            iota,
-            problem,
-            cause,
-            stack,
-        })
+        Arc::new(ErrorObject::new(iota, problem, cause, stack))
     }
 
     fn has_try_handler(&self) -> bool {

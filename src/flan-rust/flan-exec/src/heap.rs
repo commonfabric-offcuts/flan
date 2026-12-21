@@ -597,12 +597,15 @@ fn trace_runtime_value<'a>(
             mark_breaker_id(bh.id, mark_gen, breaker_marks);
         }
         RuntimeValue::Error(err) => {
-            let mut cur: Option<&crate::runtime_value::ErrorObject> = Some(err.as_ref());
-            while let Some(e) = cur {
-                if e.problem.needs_gc_trace() {
-                    val_stack.push(&e.problem);
+            let mut cur: Option<&Arc<crate::runtime_value::ErrorObject>> = Some(err);
+            while let Some(arc) = cur {
+                if !seen_containers.insert(Arc::as_ptr(arc) as usize) {
+                    break;
                 }
-                cur = e.cause.as_deref();
+                if arc.problem.needs_gc_trace() {
+                    val_stack.push(&arc.problem);
+                }
+                cur = arc.cause.as_ref();
             }
         }
         RuntimeValue::Intrinsics { exit, .. } => {
