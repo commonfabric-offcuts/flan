@@ -1,5 +1,4 @@
-//! Span-based output stream shared by FVAL1, `debug`, and styled terminal
-//! renderers.
+//! Span-based output stream shared by the FVAL1 and `debug` writers.
 
 /// Classification of an emitted output token, matching the kinds defined in
 /// `docs/manual/formats/styled-output.md`.
@@ -41,32 +40,6 @@ pub enum SpanKind {
     RightMargin,
     /// Outer border spaces.
     Border,
-}
-
-impl SpanKind {
-    /// Returns the palette key name for this span kind.
-    pub const fn as_palette_key(self) -> &'static str {
-        match self {
-            Self::Punctuation => "punctuation",
-            Self::Delimiter => "delimiter",
-            Self::Key => "key",
-            Self::String => "string",
-            Self::Int => "int",
-            Self::Float => "float",
-            Self::Boolean => "boolean",
-            Self::Null => "null",
-            Self::Type => "type",
-            Self::Keyword => "keyword",
-            Self::Blob => "blob",
-            Self::Symbol => "symbol",
-            Self::Prefix => "prefix",
-            Self::Indent => "indent",
-            Self::Whitespace => "whitespace",
-            Self::Continuation => "continuation",
-            Self::RightMargin => "rightMargin",
-            Self::Border => "border",
-        }
-    }
 }
 
 /// A single styled output span.

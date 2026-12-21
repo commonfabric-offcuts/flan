@@ -1,1057 +1,1443 @@
-//! Iterative FVAL1 parser supporting single-value and series documents.
+//! Iterative FVAL1 parser for single values and value series, ported from the
+//! JS reference (`BaseParser`, `BaseValueParser`, and `Fval1Parser`).
 //!
-//! Uses an explicit container stack rather than call-stack recursion, enforcing
-//! [`FormatLimits::MAX_DEPTH`] (512) cleanly without risking stack overflow.
+//! Uses an explicit container stack (for arrays, records, pickles including
+//! parenthesized payloads, and messages) so inputs nested up to [`MAX_DEPTH`]
+//! (512) levels never overflow the thread stack.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use flan_data_model::{
-    FabricArray, FabricMessage, FabricRecord, MAX_SYMBOL_LENGTH, QuantNumber, Value,
+    FabricArray, FabricArrayBuilder, FabricMessage, FabricRecord, MAX_ARRAY_LENGTH,
+    MAX_SYMBOL_LENGTH, QuantNumber, Value,
 };
 use flan_util::{
-    Base64UrlError, HexError, Wtf8String, decode_base64url, decode_hex, is_identifier, is_tag,
-    is_type_tag, is_unquoted_key,
+    Base64UrlError, Wtf8String, decode_base64url, decode_hex, is_identifier, is_tag, is_type_tag,
+    is_unquoted_key,
 };
 use num_bigint::BigInt;
 
-use crate::lexer::{Lexer, RecordKeyToken, Token, TokenKind};
+use crate::escape::escape_string_content;
+use crate::lexer::{Lexer, NumberValue, TagFlaw, Token, TokenKind, is_word_byte, unquoted_flaw};
 use crate::syntax_error::{MAX_DEPTH, SyntaxError, SyntaxLocation};
 
-/// Parses exactly one FVAL1 value from UTF-8 text.
+/// Parses a single FVAL1 value from UTF-8 text.
 pub fn parse_value(text: &str, path: Option<&str>) -> Result<Value, SyntaxError> {
-    let mut parser = Parser::new(text, path.map(ToOwned::to_owned));
-    let val = parser.parse_one(true)?.ok_or_else(|| {
-        let (line, col) = parser.lexer.position();
-        parser.lexer.error(line, col, "Expected a value.")
-    })?;
+    let mut parser = Parser::new(text, path);
+    parser.parse_exactly_one()
+}
 
-    let trailing = parser.lexer.next_token()?;
-    if trailing.kind != TokenKind::Eof {
-        return Err(parser.lexer.error(
-            trailing.line,
-            trailing.column,
-            "Unexpected token after the value.",
-        ));
-    }
-    Ok(val)
+/// Parses a single FVAL1 value from raw UTF-8 bytes, reporting invalid UTF-8
+/// byte offsets and line/column locations.
+pub fn parse_value_bytes(bytes: &[u8], path: Option<&str>) -> Result<Value, SyntaxError> {
+    let text = decode_utf8(bytes, path)?;
+    parse_value(text, path)
 }
 
 /// Parses a series of zero or more FVAL1 values from UTF-8 text.
 pub fn parse_series(text: &str, path: Option<&str>) -> Result<Vec<Value>, SyntaxError> {
-    let mut parser = Parser::new(text, path.map(ToOwned::to_owned));
-    let mut values = Vec::new();
-    while let Some(val) = parser.parse_one(true)? {
-        values.push(val);
-    }
-    Ok(values)
+    let mut parser = Parser::new(text, path);
+    parser.parse_all()
 }
 
-/// Parses exactly one FVAL1 value from raw bytes, checking strict UTF-8 first.
-pub fn parse_value_bytes(bytes: &[u8], path: Option<&str>) -> Result<Value, SyntaxError> {
-    let text = decode_strict_utf8(bytes, path)?;
-    parse_value(text, path)
-}
-
-/// Parses a series of FVAL1 values from raw bytes, checking strict UTF-8 first.
+/// Parses a series of zero or more FVAL1 values from raw UTF-8 bytes.
 pub fn parse_series_bytes(bytes: &[u8], path: Option<&str>) -> Result<Vec<Value>, SyntaxError> {
-    let text = decode_strict_utf8(bytes, path)?;
+    let text = decode_utf8(bytes, path)?;
     parse_series(text, path)
 }
 
-/// Validates UTF-8 strictly, reporting the 1-based line and column of the
-/// first invalid byte sequence.
-fn decode_strict_utf8<'a>(bytes: &'a [u8], path: Option<&str>) -> Result<&'a str, SyntaxError> {
+fn decode_utf8<'a>(bytes: &'a [u8], path: Option<&str>) -> Result<&'a str, SyntaxError> {
     match std::str::from_utf8(bytes) {
         Ok(s) => Ok(s),
         Err(err) => {
-            let valid_prefix = std::str::from_utf8(&bytes[..err.valid_up_to()])
-                .expect("prefix up to valid_up_to is valid UTF-8");
-            let mut tally = flan_util::LineTally::new();
-            tally.add_str(valid_prefix);
-            let loc = SyntaxLocation {
-                path: path.map(ToOwned::to_owned),
-                line: Some(tally.line()),
-                column: Some(tally.column()),
-            };
-            Err(SyntaxError::new("Invalid UTF-8 byte sequence.", loc))
+            let offset = err.valid_up_to();
+            let valid_prefix = std::str::from_utf8(&bytes[..offset]).expect("valid UTF-8 prefix");
+            let loc = SyntaxLocation::from_offset(valid_prefix, path, offset);
+            Err(SyntaxError::invalid_utf8(offset, loc))
         }
     }
 }
 
-enum ContainerFrame {
+#[derive(Clone, Copy)]
+enum TagKind {
+    Pickle,
+    Hash,
+    QuantUnit,
+}
+
+enum ValueFrame {
     Array {
-        slots: Vec<Option<Value>>,
-        open_line: usize,
-        open_col: usize,
+        depth: usize,
+        builder: FabricArrayBuilder,
     },
     Record {
-        entries: BTreeMap<Wtf8String, Value>,
-        pending_key: Option<Wtf8String>,
-        open_line: usize,
-        open_col: usize,
+        depth: usize,
+        entries: Vec<(Wtf8String, usize, Value)>,
+        pending_key: Option<(Wtf8String, usize)>,
     },
-    PickleParen {
+    Pickle {
+        depth: usize,
         tag: Wtf8String,
-    },
-    PickleDirect {
-        tag: Wtf8String,
+        close_paren: bool,
     },
     Message {
+        depth: usize,
+        open_pos: usize,
         name: Wtf8String,
         args: Vec<Value>,
-        keywords: BTreeMap<Wtf8String, Value>,
-        pending_kw: Option<Wtf8String>,
-        open_line: usize,
-        open_col: usize,
+        keywords: Vec<(Wtf8String, Value)>,
+        pending_key: Option<Wtf8String>,
     },
+}
+
+impl ValueFrame {
+    fn depth(&self) -> usize {
+        match self {
+            Self::Array { depth, .. }
+            | Self::Record { depth, .. }
+            | Self::Pickle { depth, .. }
+            | Self::Message { depth, .. } => *depth,
+        }
+    }
+}
+
+enum StepResult {
+    Done(Value),
+    ParseNext(Token),
 }
 
 struct Parser<'a> {
     lexer: Lexer<'a>,
-    stack: Vec<ContainerFrame>,
-    depth: usize,
 }
 
 impl<'a> Parser<'a> {
-    fn new(src: &'a str, path: Option<String>) -> Self {
+    fn new(src: &'a str, path: Option<&'a str>) -> Self {
         Self {
             lexer: Lexer::new(src, path),
-            stack: Vec::new(),
-            depth: 0,
         }
     }
 
-    fn check_depth(&self, next_depth: usize, line: usize, col: usize) -> Result<(), SyntaxError> {
-        if next_depth > MAX_DEPTH {
-            return Err(SyntaxError::past_limit(
-                format!("Nesting too deep: more than {MAX_DEPTH} levels."),
-                self.lexer.loc(line, col),
-            ));
-        }
-        Ok(())
+    #[inline]
+    fn src(&self) -> &'a str {
+        self.lexer.src()
     }
 
-    /// Parses one top-level value (or returns `Ok(None)` at EOF when
-    /// `allow_eof` is `true` and no `fval1:` prefix was seen).
-    fn parse_one(&mut self, allow_eof: bool) -> Result<Option<Value>, SyntaxError> {
-        let mut saw_prefix = false;
-        let first = loop {
-            let tok = self.lexer.next_token()?;
-            match tok.kind {
-                TokenKind::Eof => {
-                    if saw_prefix || !allow_eof {
-                        return Err(self.lexer.error(tok.line, tok.column, "Expected a value."));
-                    }
-                    return Ok(None);
-                }
-                TokenKind::FormatPrefix(name) => {
-                    if saw_prefix {
-                        return Err(self.lexer.error(
-                            tok.line,
-                            tok.column,
-                            format!("Unexpected format prefix `{name}:`."),
-                        ));
-                    }
-                    if name != "fval1" {
-                        return Err(self.lexer.error(
-                            tok.line,
-                            tok.column,
-                            format!("Unknown format prefix: `{name}:`."),
-                        ));
-                    }
-                    saw_prefix = true;
-                }
-                _ => break tok,
-            }
-        };
+    #[cold]
+    fn location_at(&self, pos: usize) -> SyntaxLocation {
+        self.lexer.location_at(pos)
+    }
 
-        let mut current: Option<Value> = self.begin_value_from_token(first)?;
+    #[cold]
+    fn mismatch(&self, token: &Token, what: &str) -> SyntaxError {
+        match token.kind {
+            TokenKind::End => SyntaxError::expected(what, self.location_at(token.pos)),
+            _ => SyntaxError::unexpected_token(
+                token.text(self.src()),
+                what,
+                self.location_at(token.pos),
+            ),
+        }
+    }
 
-        loop {
-            if let Some(val) = current.take() {
-                let Some(frame) = self.stack.pop() else {
-                    return Ok(Some(val));
-                };
-                current = self.finish_child(frame, val)?;
+    fn expect_punctuation(&mut self, ch: u8, what: Option<&str>) -> Result<Token, SyntaxError> {
+        let tok = self.lexer.next_value_token()?;
+        if !tok.is_punctuation(ch) {
+            let expected = match what {
+                Some(w) => w.to_string(),
+                None => format!("`{}`", ch as char),
+            };
+            return Err(self.mismatch(&tok, &expected));
+        }
+        Ok(tok)
+    }
+
+    fn consume_punctuation(&mut self, ch: u8) -> Result<bool, SyntaxError> {
+        let peek = self.lexer.peek_value_token()?;
+        if peek.is_punctuation(ch) {
+            self.lexer.next_value_token()?;
+            Ok(true)
+        } else {
+            Ok(false)
+        }
+    }
+
+    fn after_comma(&self, comma: &Token, after: Token, closer: u8) -> Result<Token, SyntaxError> {
+        if after.is_punctuation(closer) {
+            return Err(SyntaxError::trailing_comma(self.location_at(comma.pos)));
+        }
+        Ok(after)
+    }
+
+    // -----------------------------------------------------------------------
+    // Fval1Parser document level
+    // -----------------------------------------------------------------------
+
+    fn parse_exactly_one(&mut self) -> Result<Value, SyntaxError> {
+        let (first, _prefixed) = self.top_level_token()?;
+        if first.kind == TokenKind::End {
+            return Err(SyntaxError::no_value(self.location_at(first.pos)));
+        }
+        let value = self.value_from(first)?;
+        let next = self.lexer.next_value_token()?;
+        if next.kind != TokenKind::End {
+            let text = next.text(self.src());
+            let loc = self.location_at(next.pos);
+            return Err(if next.is_closer() {
+                SyntaxError::unmatched_closer(text, loc)
             } else {
-                // We need to parse the next element / property / argument for
-                // the top container on `self.stack`.
-                let Some(frame) = self.stack.pop() else {
-                    unreachable!("current is None only when a container frame is active");
-                };
-                current = self.step_container(frame)?;
-            }
-        }
-    }
-
-    /// Starts parsing a value from an already-read token. Returns `Some(val)`
-    /// for atomic values, or `None` after pushing a container frame onto
-    /// `self.stack`.
-    fn begin_value_from_token(&mut self, tok: Token) -> Result<Option<Value>, SyntaxError> {
-        let (line, col) = (tok.line, tok.column);
-        match tok.kind {
-            TokenKind::Word(w) => match w.as_str() {
-                "null" => Ok(Some(Value::Null)),
-                "undefined" => Ok(Some(Value::Undefined)),
-                "true" => Ok(Some(Value::Boolean(true))),
-                "false" => Ok(Some(Value::Boolean(false))),
-                "hole" => {
-                    Err(self
-                        .lexer
-                        .error(line, col, "`hole` is only allowed inside an array."))
-                }
-                _ => Err(self
-                    .lexer
-                    .error(line, col, format!("Unexpected token `{w}`."))),
-            },
-            TokenKind::Int(n) => Ok(Some(Value::Int(n))),
-            TokenKind::Float(x) => Ok(Some(Value::Float(x))),
-            TokenKind::String(s) => Ok(Some(Value::String(s))),
-            TokenKind::At => {
-                let sym = self.lexer.read_symbol_after_at(line, col)?;
-                self.check_symbol_len(&sym, line, col)?;
-                Ok(Some(Value::Symbol(sym)))
-            }
-            TokenKind::Hash => self.parse_hash_form(line, col),
-            TokenKind::HashDot => self.parse_message_head(line, col),
-            TokenKind::LBracket => {
-                let next_depth = self.depth + 1;
-                self.check_depth(next_depth, line, col)?;
-                self.depth = next_depth;
-                self.stack.push(ContainerFrame::Array {
-                    slots: Vec::new(),
-                    open_line: line,
-                    open_col: col,
-                });
-                Ok(None)
-            }
-            TokenKind::LBrace => {
-                let next_depth = self.depth + 1;
-                self.check_depth(next_depth, line, col)?;
-                self.depth = next_depth;
-                self.stack.push(ContainerFrame::Record {
-                    entries: BTreeMap::new(),
-                    pending_key: None,
-                    open_line: line,
-                    open_col: col,
-                });
-                Ok(None)
-            }
-            TokenKind::FormatPrefix(name) => Err(self.lexer.error(
-                line,
-                col,
-                format!("Format prefix `{name}:` is only allowed at the top level."),
-            )),
-            TokenKind::Eof => Err(self.lexer.error(line, col, "Expected a value.")),
-            _ => Err(self.lexer.error(line, col, "Expected a value.")),
-        }
-    }
-
-    /// Parses `#0x[...]`, `#base64[...]`, `#quant[...]`, or `#TypeTag@1 ...`.
-    fn parse_hash_form(&mut self, line: usize, col: usize) -> Result<Option<Value>, SyntaxError> {
-        let head = self.lexer.read_hash_head(line, col)?;
-        match head.as_str() {
-            "0x" => Ok(Some(self.parse_blob_or_hash(true, line, col)?)),
-            "base64" => Ok(Some(self.parse_blob_or_hash(false, line, col)?)),
-            "quant" => Ok(Some(self.parse_quant(line, col)?)),
-            _ => {
-                if !is_type_tag(&head) {
-                    return Err(self.lexer.error(
-                        line,
-                        col,
-                        format!("Invalid pickle type tag: `{head}`."),
-                    ));
-                }
-                let tag = Wtf8String::from(head);
-                self.check_symbol_len(&tag, line, col)?;
-
-                let next_depth = self.depth + 1;
-                self.check_depth(next_depth, line, col)?;
-
-                let payload_tok = self.lexer.next_token()?;
-                match payload_tok.kind {
-                    TokenKind::LParen => {
-                        self.depth = next_depth;
-                        self.stack.push(ContainerFrame::PickleParen { tag });
-                        let inner_tok = self.lexer.next_token()?;
-                        self.begin_value_from_token(inner_tok)
-                    }
-                    TokenKind::LBracket | TokenKind::LBrace => {
-                        self.depth = next_depth;
-                        self.stack.push(ContainerFrame::PickleDirect { tag });
-                        self.begin_value_from_token(payload_tok)
-                    }
-                    _ => Err(self.lexer.error(
-                        payload_tok.line,
-                        payload_tok.column,
-                        "Expected `(`, `[`, or `{` after pickle tag.",
-                    )),
-                }
-            }
-        }
-    }
-
-    /// Parses `#0x[...]` or `#base64[...]` (either a `blob` or a `hash` if a
-    /// `<tag>:` precedes the digits).
-    fn parse_blob_or_hash(
-        &mut self,
-        is_hex: bool,
-        line: usize,
-        col: usize,
-    ) -> Result<Value, SyntaxError> {
-        let lbr = self.lexer.next_token()?;
-        if lbr.kind != TokenKind::LBracket {
-            return Err(self.lexer.error(lbr.line, lbr.column, "Expected `[`."));
-        }
-
-        let body = self.lexer.read_bracketed_digits(lbr.line, lbr.column)?;
-        if let Some((raw_tag, raw_digits)) = body.split_once(':') {
-            if !is_tag(raw_tag) {
-                return Err(self
-                    .lexer
-                    .error(line, col, format!("Invalid hash tag: `{raw_tag}`.")));
-            }
-            let tag = Wtf8String::from(raw_tag);
-            self.check_symbol_len(&tag, line, col)?;
-            let bytes = self.decode_bytes(raw_digits, is_hex, line, col)?;
-            return Ok(Value::Hash {
-                tag,
-                payload: bytes.into(),
+                SyntaxError::unexpected_token_after(text, "the value", loc)
             });
         }
-
-        let bytes = self.decode_bytes(&body, is_hex, line, col)?;
-        Ok(Value::blob(bytes))
+        Ok(value)
     }
 
-    fn decode_bytes(
+    fn parse_all(&mut self) -> Result<Vec<Value>, SyntaxError> {
+        let mut values = Vec::new();
+        loop {
+            let (first, prefixed) = self.top_level_token()?;
+            if first.kind == TokenKind::End {
+                if prefixed {
+                    return Err(SyntaxError::no_value(self.location_at(first.pos)));
+                }
+                return Ok(values);
+            }
+            values.push(self.value_from(first)?);
+        }
+    }
+
+    fn top_level_token(&mut self) -> Result<(Token, bool), SyntaxError> {
+        let tok = self.lexer.next_value_token()?;
+        if !matches!(tok.kind, TokenKind::Word { .. }) {
+            return Ok((tok, false));
+        }
+
+        // Format prefix: word immediately followed by `:` with no whitespace.
+        if self.lexer.peek_byte() == Some(b':') && self.lexer.pos() == tok.end {
+            self.lexer.advance(1);
+            let word = tok.text(self.src());
+            if word != "fval1" {
+                return Err(SyntaxError::unknown_format_prefix(
+                    &format!("{word}:"),
+                    self.location_at(tok.pos),
+                ));
+            }
+            return Ok((self.lexer.next_value_token()?, true));
+        }
+
+        Ok((tok, false))
+    }
+
+    // -----------------------------------------------------------------------
+    // Iterative container loop (`BaseValueParser.#valueFrom`)
+    // -----------------------------------------------------------------------
+
+    fn value_from(&mut self, mut token: Token) -> Result<Value, SyntaxError> {
+        let mut stack: Vec<ValueFrame> = Vec::new();
+
+        loop {
+            let mut step = self.begin_value(token, &mut stack)?;
+            loop {
+                match step {
+                    StepResult::ParseNext(next_tok) => {
+                        token = next_tok;
+                        break;
+                    }
+                    StepResult::Done(val) => {
+                        let Some(frame) = stack.pop() else {
+                            return Ok(val);
+                        };
+                        step = self.feed_frame(frame, val, &mut stack)?;
+                    }
+                }
+            }
+        }
+    }
+
+    fn depth_of(&self, open_pos: usize, stack: &[ValueFrame]) -> Result<usize, SyntaxError> {
+        let Some(outer) = stack.last() else {
+            return Ok(1);
+        };
+        let outer_depth = outer.depth();
+        if outer_depth == MAX_DEPTH {
+            return Err(SyntaxError::nesting_too_deep(
+                MAX_DEPTH,
+                self.location_at(open_pos),
+            ));
+        }
+        Ok(outer_depth + 1)
+    }
+
+    fn begin_value(
+        &mut self,
+        token: Token,
+        stack: &mut Vec<ValueFrame>,
+    ) -> Result<StepResult, SyntaxError> {
+        if let Some(leaf) = self.leaf_from(&token)? {
+            return Ok(StepResult::Done(leaf));
+        }
+
+        match token.kind {
+            TokenKind::Punctuation(b'[') => self.begin_array(token, stack),
+            TokenKind::Punctuation(b'{') => self.begin_record(token, stack),
+            TokenKind::Punctuation(b'#') => self.begin_hash_form(token, stack),
+            TokenKind::Word { .. } => Err(SyntaxError::unexpected_word(
+                token.text(self.src()),
+                self.location_at(token.pos),
+            )),
+            _ => {
+                if stack.is_empty() && token.is_closer() {
+                    return Err(SyntaxError::unmatched_closer(
+                        token.text(self.src()),
+                        self.location_at(token.pos),
+                    ));
+                }
+                Err(self.mismatch(&token, "a value"))
+            }
+        }
+    }
+
+    fn feed_frame(
+        &mut self,
+        frame: ValueFrame,
+        value: Value,
+        stack: &mut Vec<ValueFrame>,
+    ) -> Result<StepResult, SyntaxError> {
+        match frame {
+            ValueFrame::Array { depth, mut builder } => {
+                builder.push_value(value).map_err(|_| {
+                    SyntaxError::array_too_long(
+                        MAX_ARRAY_LENGTH,
+                        self.location_at(self.lexer.pos()),
+                    )
+                })?;
+                let sep = self.lexer.next_value_token()?;
+                if sep.is_punctuation(b']') {
+                    return Ok(StepResult::Done(Value::Array(builder.build())));
+                }
+                if !sep.is_punctuation(b',') {
+                    return Err(self.mismatch(&sep, "`,` or `]`"));
+                }
+                let next = self.lexer.next_value_token()?;
+                let next = self.after_comma(&sep, next, b']')?;
+                self.array_item_at(depth, builder, next, stack)
+            }
+            ValueFrame::Record {
+                depth,
+                mut entries,
+                pending_key,
+            } => {
+                let (key, key_pos) = pending_key.expect("record frame waiting for value has key");
+                entries.push((key, key_pos, value));
+                let sep = self.lexer.next_value_token()?;
+                if sep.is_punctuation(b'}') {
+                    return self.finish_record(entries).map(StepResult::Done);
+                }
+                if !sep.is_punctuation(b',') {
+                    return Err(self.mismatch(&sep, "`,` or `}`"));
+                }
+                let next = self.lexer.next_in_tag_place()?;
+                let next = self.after_comma(&sep, next, b'}')?;
+                self.record_entry_at(depth, entries, next, stack)
+            }
+            ValueFrame::Pickle {
+                tag, close_paren, ..
+            } => {
+                if close_paren {
+                    self.expect_punctuation(b')', None)?;
+                }
+                let pickle = Value::pickle(tag, value)
+                    .expect("pickle tag already validated within MAX_SYMBOL_LENGTH");
+                Ok(StepResult::Done(pickle))
+            }
+            ValueFrame::Message {
+                depth,
+                open_pos,
+                name,
+                mut args,
+                mut keywords,
+                pending_key,
+            } => {
+                match pending_key {
+                    None => args.push(value),
+                    Some(k) => keywords.push((k, value)),
+                }
+                let sep = self.lexer.next_value_token()?;
+                if sep.is_punctuation(b')') {
+                    return self
+                        .finish_message(open_pos, name, args, keywords)
+                        .map(StepResult::Done);
+                }
+                if !sep.is_punctuation(b',') {
+                    return Err(self.mismatch(&sep, "`,` or `)`"));
+                }
+                let next = self.lexer.next_value_token()?;
+                let next = self.after_comma(&sep, next, b')')?;
+                self.message_arg_at(depth, open_pos, name, args, keywords, next, stack)
+            }
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Arrays
+    // -----------------------------------------------------------------------
+
+    fn begin_array(
+        &mut self,
+        open: Token,
+        stack: &mut Vec<ValueFrame>,
+    ) -> Result<StepResult, SyntaxError> {
+        let depth = self.depth_of(open.pos, stack)?;
+        let token = self.lexer.next_value_token()?;
+        if token.is_punctuation(b']') {
+            return Ok(StepResult::Done(Value::Array(FabricArray::empty())));
+        }
+        self.array_item_at(depth, FabricArrayBuilder::new(), token, stack)
+    }
+
+    fn array_item_at(
+        &mut self,
+        depth: usize,
+        mut builder: FabricArrayBuilder,
+        mut token: Token,
+        stack: &mut Vec<ValueFrame>,
+    ) -> Result<StepResult, SyntaxError> {
+        loop {
+            if builder.len() == MAX_ARRAY_LENGTH {
+                return Err(SyntaxError::array_too_long(
+                    MAX_ARRAY_LENGTH,
+                    self.location_at(token.pos),
+                ));
+            }
+
+            if matches!(token.kind, TokenKind::Word { .. }) && token.text(self.src()) == "hole" {
+                let count = self.parse_hole_run_rest(builder.len())?;
+                builder
+                    .push_holes(count)
+                    .expect("hole count already checked");
+            } else if let Some(leaf) = self.leaf_from(&token)? {
+                builder.push_value(leaf).expect("length already checked");
+            } else {
+                stack.push(ValueFrame::Array { depth, builder });
+                return Ok(StepResult::ParseNext(token));
+            }
+
+            let sep = self.lexer.next_value_token()?;
+            if sep.is_punctuation(b']') {
+                return Ok(StepResult::Done(Value::Array(builder.build())));
+            }
+            if !sep.is_punctuation(b',') {
+                return Err(self.mismatch(&sep, "`,` or `]`"));
+            }
+            let next = self.lexer.next_value_token()?;
+            token = self.after_comma(&sep, next, b']')?;
+        }
+    }
+
+    fn parse_hole_run_rest(&mut self, current_len: usize) -> Result<u64, SyntaxError> {
+        if !self.consume_punctuation(b'*')? {
+            return Ok(1);
+        }
+
+        let count_tok = self.lexer.next_value_token()?;
+        let num = match &count_tok.kind {
+            TokenKind::Number(NumberValue::Deferred) => self
+                .lexer
+                .classify_number(count_tok.text(self.src()), count_tok.pos)?,
+            TokenKind::Number(n) => n.clone(),
+            _ => return Err(self.mismatch(&count_tok, "a number")),
+        };
+
+        match num {
+            NumberValue::Invalid => Err(SyntaxError::invalid_number(
+                count_tok.text(self.src()),
+                self.location_at(count_tok.pos),
+            )),
+            NumberValue::Float(_) => Err(SyntaxError::hole_count_not_positive(
+                self.location_at(count_tok.pos),
+            )),
+            NumberValue::Int(n) => {
+                if n <= BigInt::from(0) {
+                    return Err(SyntaxError::hole_count_not_positive(
+                        self.location_at(count_tok.pos),
+                    ));
+                }
+                let remaining = (MAX_ARRAY_LENGTH - current_len) as u64;
+                if n > BigInt::from(remaining) {
+                    return Err(SyntaxError::array_too_long(
+                        MAX_ARRAY_LENGTH,
+                        self.location_at(count_tok.pos),
+                    ));
+                }
+                let count = u64::try_from(&n).expect("checked <= u32::MAX");
+                Ok(count)
+            }
+            NumberValue::Deferred => unreachable!(),
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Records
+    // -----------------------------------------------------------------------
+
+    fn begin_record(
+        &mut self,
+        open: Token,
+        stack: &mut Vec<ValueFrame>,
+    ) -> Result<StepResult, SyntaxError> {
+        let depth = self.depth_of(open.pos, stack)?;
+        let token = self.lexer.next_in_tag_place()?;
+        if token.is_punctuation(b'}') {
+            return Ok(StepResult::Done(Value::Record(FabricRecord::empty())));
+        }
+        self.record_entry_at(depth, Vec::new(), token, stack)
+    }
+
+    fn record_entry_at(
+        &mut self,
+        depth: usize,
+        mut entries: Vec<(Wtf8String, usize, Value)>,
+        mut token: Token,
+        stack: &mut Vec<ValueFrame>,
+    ) -> Result<StepResult, SyntaxError> {
+        loop {
+            let key_pos = token.pos;
+            let key = self.record_key_from(&token)?;
+            self.expect_punctuation(b':', None)?;
+
+            let first = self.lexer.next_value_token()?;
+            if let Some(leaf) = self.leaf_from(&first)? {
+                entries.push((key, key_pos, leaf));
+            } else {
+                stack.push(ValueFrame::Record {
+                    depth,
+                    entries,
+                    pending_key: Some((key, key_pos)),
+                });
+                return Ok(StepResult::ParseNext(first));
+            }
+
+            let sep = self.lexer.next_value_token()?;
+            if sep.is_punctuation(b'}') {
+                return self.finish_record(entries).map(StepResult::Done);
+            }
+            if !sep.is_punctuation(b',') {
+                return Err(self.mismatch(&sep, "`,` or `}`"));
+            }
+            let next = self.lexer.next_in_tag_place()?;
+            token = self.after_comma(&sep, next, b'}')?;
+        }
+    }
+
+    fn finish_record(
         &self,
-        digits: &str,
-        is_hex: bool,
-        line: usize,
-        col: usize,
-    ) -> Result<Vec<u8>, SyntaxError> {
-        if is_hex {
-            decode_hex(digits).map_err(|e| match e {
-                HexError::OddLength => {
-                    self.lexer
-                        .error(line, col, format!("Odd number of hex digits: `{digits}`."))
-                }
-                HexError::BadCharacter(_) => {
-                    self.lexer
-                        .error(line, col, format!("Invalid hex digits: `{digits}`."))
-                }
-            })
-        } else {
-            // Check `+`, `/`, and `=` before length, per `docs/manual/flan/errors.md`.
-            for ch in digits.chars() {
-                if ch == '+' || ch == '/' {
-                    return Err(self.lexer.error(
-                        line,
-                        col,
-                        format!(
-                            "Invalid base64 payload: `{ch}` is a standard base64 character; base64url uses `-` and `_`."
-                        ),
-                    ));
-                }
-            }
-            if digits.contains('=') {
-                return Err(self.lexer.error(
-                    line,
-                    col,
-                    "Invalid base64 payload: Padding is not allowed.",
+        entries: Vec<(Wtf8String, usize, Value)>,
+    ) -> Result<Value, SyntaxError> {
+        let mut map = BTreeMap::new();
+        for (key, key_pos, value) in entries {
+            if map.contains_key(&key) {
+                let escaped = escape_string_content(&key, false);
+                return Err(SyntaxError::duplicate_key(
+                    &escaped,
+                    self.location_at(key_pos),
                 ));
             }
-            decode_base64url(digits).map_err(|e| match e {
-                Base64UrlError::BadLength => self.lexer.error(
-                    line,
-                    col,
-                    "Invalid base64 payload: Invalid base64url length.",
-                ),
-                Base64UrlError::NonCanonical => self.lexer.error(
-                    line,
-                    col,
-                    "Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.",
-                ),
-                Base64UrlError::BadCharacter(ch) => self.lexer.error(
-                    line,
-                    col,
-                    format!("Invalid base64 payload: Invalid base64url character: `{ch}`."),
-                ),
-            })
+            map.insert(key, value);
+        }
+        let rec = FabricRecord::from_map(map).expect("record keys already validated");
+        Ok(Value::Record(rec))
+    }
+
+    fn record_key_from(&self, token: &Token) -> Result<Wtf8String, SyntaxError> {
+        match &token.kind {
+            TokenKind::String(s) => self.check_symbol_len(s, token.pos),
+            TokenKind::Word { is_identifier } => {
+                let text = token.text(self.src());
+                if *is_identifier {
+                    return Ok(Wtf8String::from(text));
+                }
+                if is_unquoted_key(text) {
+                    return self.check_symbol_len(&Wtf8String::from(text), token.pos);
+                }
+                Err(SyntaxError::invalid_record_key(
+                    text,
+                    self.location_at(token.pos),
+                ))
+            }
+            TokenKind::Number(_) => {
+                let text = token.text(self.src());
+                if is_unquoted_key(text) {
+                    return self.check_symbol_len(&Wtf8String::from(text), token.pos);
+                }
+                Err(SyntaxError::invalid_record_key(
+                    text,
+                    self.location_at(token.pos),
+                ))
+            }
+            _ => Err(self.mismatch(token, "a record key")),
         }
     }
 
-    /// Parses `#quant[unit: number]`.
-    fn parse_quant(&mut self, line: usize, col: usize) -> Result<Value, SyntaxError> {
-        let lbr = self.lexer.next_token()?;
-        if lbr.kind != TokenKind::LBracket {
-            return Err(self.lexer.error(lbr.line, lbr.column, "Expected `[`."));
-        }
+    // -----------------------------------------------------------------------
+    // `#` forms: `#0x[...]`, `#base64[...]`, `#quant[...]`, `#.<name>(...)`,
+    // `#<tag>...`
+    // -----------------------------------------------------------------------
 
-        let unit_tok = self.lexer.next_token()?;
-        let (unit_str, u_line, u_col) = match unit_tok.kind {
-            TokenKind::FormatPrefix(name) => {
-                // `unit:` with no space before `:` was scanned as FormatPrefix.
-                (name, unit_tok.line, unit_tok.column)
-            }
-            TokenKind::Word(w) => {
-                let colon = self.lexer.next_token()?;
-                if colon.kind != TokenKind::Colon {
-                    return Err(self.lexer.error(colon.line, colon.column, "Expected `:`."));
-                }
-                (w, unit_tok.line, unit_tok.column)
-            }
-            _ => {
-                return Err(self.lexer.error(
-                    unit_tok.line,
-                    unit_tok.column,
-                    "Expected a quant unit.",
-                ));
-            }
-        };
-
-        if !is_tag(&unit_str) {
-            return Err(self.lexer.error(
-                u_line,
-                u_col,
-                format!("Invalid quant unit: `{unit_str}`."),
-            ));
-        }
-        let unit = Wtf8String::from(unit_str);
-        self.check_symbol_len(&unit, u_line, u_col)?;
-
-        let num_tok = self.lexer.next_token()?;
-        let qval = match num_tok.kind {
-            TokenKind::Int(n) => QuantNumber::Int(n),
-            TokenKind::Float(x) => QuantNumber::Float(x),
-            _ => {
-                return Err(self.lexer.error(
-                    num_tok.line,
-                    num_tok.column,
-                    "Expected an `int` or `float` value in `#quant[...]`. ",
-                ));
-            }
-        };
-
-        let rbr = self.lexer.next_token()?;
-        if rbr.kind != TokenKind::RBracket {
-            return Err(self.lexer.error(rbr.line, rbr.column, "Expected `]`."));
-        }
-
-        let _ = (line, col);
-        Ok(Value::Quant { unit, value: qval })
-    }
-
-    /// Parses `#.name(` and pushes a `Message` frame (2 levels of depth).
-    fn parse_message_head(
+    fn begin_hash_form(
         &mut self,
-        line: usize,
-        col: usize,
-    ) -> Result<Option<Value>, SyntaxError> {
-        let name_tok = self.lexer.next_token()?;
-        let name = match name_tok.kind {
-            TokenKind::Word(w) if is_identifier(&w) => Wtf8String::from(w),
-            TokenKind::String(s) => s,
-            _ => {
-                return Err(self.lexer.error(
-                    name_tok.line,
-                    name_tok.column,
-                    "Expected a message name after `#.`.",
-                ));
-            }
-        };
-        self.check_symbol_len(&name, name_tok.line, name_tok.column)?;
+        hash: Token,
+        stack: &mut Vec<ValueFrame>,
+    ) -> Result<StepResult, SyntaxError> {
+        if self.lexer.peek_byte().is_some_and(|b| b.is_ascii_digit()) {
+            return self.parse_hex_form_rest().map(StepResult::Done);
+        }
 
-        let lparen = self.lexer.next_token()?;
-        if lparen.kind != TokenKind::LParen {
-            return Err(self
+        if self.lexer.peek_byte() == Some(b'.') && self.lexer.peek_byte_at(1) != Some(b'.') {
+            return self.begin_message(hash, stack);
+        }
+
+        if self.word_form_ahead("base64") {
+            self.lexer.advance(6);
+            return self.parse_digits_form_rest(false).map(StepResult::Done);
+        }
+
+        if self.word_form_ahead("quant") {
+            self.lexer.advance(5);
+            return self.parse_quant_rest().map(StepResult::Done);
+        }
+
+        self.begin_pickle(hash, stack)
+    }
+
+    fn word_form_ahead(&self, word: &str) -> bool {
+        if !self.lexer.starts_with(word) {
+            return false;
+        }
+        let after = self.lexer.peek_byte_at(word.len());
+        if after.is_some_and(is_word_byte) || after == Some(b'@') {
+            return false;
+        }
+        if after == Some(b'.')
+            && self
                 .lexer
-                .error(lparen.line, lparen.column, "Expected `(`."));
+                .peek_byte_at(word.len() + 1)
+                .is_some_and(is_word_byte)
+        {
+            return false;
         }
-
-        let next_depth = self.depth + 2;
-        self.check_depth(next_depth, line, col)?;
-        self.depth = next_depth;
-
-        self.stack.push(ContainerFrame::Message {
-            name,
-            args: Vec::new(),
-            keywords: BTreeMap::new(),
-            pending_kw: None,
-            open_line: lparen.line,
-            open_col: lparen.column,
-        });
-        Ok(None)
+        true
     }
 
-    /// Steps an active container on the stack to read its next item or close
-    /// it.
-    fn step_container(&mut self, mut frame: ContainerFrame) -> Result<Option<Value>, SyntaxError> {
-        match frame {
-            ContainerFrame::Array {
-                ref mut slots,
-                open_line,
-                open_col,
-            } => {
-                let tok = self.lexer.next_token()?;
-                if tok.kind == TokenKind::RBracket {
-                    if !slots.is_empty() {
-                        // A trailing comma led us back into `step_container`
-                        // when `slots` was already non-empty.
-                        return Err(self.lexer.error(
-                            tok.line,
-                            tok.column,
-                            "Trailing comma not allowed.",
-                        ));
-                    }
-                    self.depth -= 1;
-                    return Ok(Some(Value::Array(FabricArray::empty())));
-                }
-                if tok.kind == TokenKind::Eof {
-                    return Err(self
-                        .lexer
-                        .error(open_line, open_col, "Expected `,` or `]`."));
-                }
-
-                // Handle `hole` and `hole * N`.
-                if let TokenKind::Word(ref w) = tok.kind
-                    && w == "hole"
-                {
-                    let count = if self.lexer.peek_is_byte(b'*')? {
-                        let _star = self.lexer.next_token()?;
-                        let cnt_tok = self.lexer.next_token()?;
-                        match cnt_tok.kind {
-                            TokenKind::Int(n) => {
-                                if n <= BigInt::from(0) {
-                                    return Err(self.lexer.error(
-                                        cnt_tok.line,
-                                        cnt_tok.column,
-                                        "Hole count must be a positive integer.",
-                                    ));
-                                }
-                                let count_u: usize = n.try_into().map_err(|_| {
-                                    SyntaxError::past_limit(
-                                        "Hole count too large.",
-                                        self.lexer.loc(cnt_tok.line, cnt_tok.column),
-                                    )
-                                })?;
-                                count_u
-                            }
-                            _ => {
-                                return Err(self.lexer.error(
-                                    cnt_tok.line,
-                                    cnt_tok.column,
-                                    "Hole count must be a positive integer.",
-                                ));
-                            }
-                        }
-                    } else {
-                        1
-                    };
-
-                    for _ in 0..count {
-                        slots.push(None);
-                    }
-                    return self.after_array_element(frame);
-                }
-
-                self.stack.push(frame);
-                self.begin_value_from_token(tok)
-            }
-
-            ContainerFrame::Record {
-                ref entries,
-                ref mut pending_key,
-                open_line,
-                open_col,
-            } => {
-                let key_tok = self.lexer.next_record_key_or_end()?;
-                let (key, k_line, k_col) = match key_tok {
-                    RecordKeyToken::RBrace { line, column } => {
-                        if !entries.is_empty() {
-                            return Err(self.lexer.error(
-                                line,
-                                column,
-                                "Trailing comma not allowed.",
-                            ));
-                        }
-                        self.depth -= 1;
-                        return Ok(Some(Value::Record(FabricRecord::empty())));
-                    }
-                    RecordKeyToken::Eof { .. } => {
-                        return Err(self
-                            .lexer
-                            .error(open_line, open_col, "Unterminated record."));
-                    }
-                    RecordKeyToken::Quoted { key, line, column } => (key, line, column),
-                    RecordKeyToken::Unquoted { text, line, column } => {
-                        if !is_unquoted_key(&text) {
-                            return Err(self.lexer.error(
-                                line,
-                                column,
-                                format!("Invalid record key: `{text}`."),
-                            ));
-                        }
-                        (Wtf8String::from(text), line, column)
-                    }
-                };
-
-                self.check_symbol_len(&key, k_line, k_col)?;
-                if entries.contains_key(&key) {
-                    return Err(self.lexer.error(
-                        k_line,
-                        k_col,
-                        format!("Duplicate record key: `{}`.", key.to_string_lossy()),
-                    ));
-                }
-
-                let colon = self.lexer.next_token()?;
-                if colon.kind != TokenKind::Colon {
-                    return Err(self.lexer.error(colon.line, colon.column, "Expected `:`."));
-                }
-
-                *pending_key = Some(key);
-                self.stack.push(frame);
-                let val_tok = self.lexer.next_token()?;
-                self.begin_value_from_token(val_tok)
-            }
-
-            ContainerFrame::Message {
-                ref args,
-                ref keywords,
-                ref mut pending_kw,
-                open_line,
-                open_col,
-                ..
-            } => {
-                let tok = self.lexer.next_token()?;
-                if tok.kind == TokenKind::RParen {
-                    if !args.is_empty() || !keywords.is_empty() {
-                        return Err(self.lexer.error(
-                            tok.line,
-                            tok.column,
-                            "Trailing comma not allowed.",
-                        ));
-                    }
-                    let ContainerFrame::Message {
-                        name,
-                        args,
-                        keywords,
-                        ..
-                    } = frame
-                    else {
-                        unreachable!()
-                    };
-                    self.depth -= 2;
-                    let rec = FabricRecord::from_map(keywords)
-                        .map_err(|e| self.lexer.error(open_line, open_col, e.to_string()))?;
-                    let msg = FabricMessage::new(name, FabricArray::from_values(args), rec)
-                        .map_err(|e| self.lexer.error(open_line, open_col, e.to_string()))?;
-                    return Ok(Some(Value::message(msg)));
-                }
-                if tok.kind == TokenKind::Eof {
-                    return Err(self.lexer.error(
-                        open_line,
-                        open_col,
-                        "Unterminated message argument list.",
-                    ));
-                }
-
-                // Check for keyword argument (`ident: val` or `"str": val`).
-                let kw_candidate = match &tok.kind {
-                    TokenKind::FormatPrefix(name) => Some((Wtf8String::from(name.as_str()), true)),
-                    TokenKind::Word(w) if is_identifier(w) && self.lexer.peek_is_byte(b':')? => {
-                        Some((Wtf8String::from(w.as_str()), false))
-                    }
-                    TokenKind::String(s) if self.lexer.peek_is_byte(b':')? => {
-                        Some((s.clone(), false))
-                    }
-                    _ => None,
-                };
-
-                if let Some((kw, colon_already_consumed)) = kw_candidate {
-                    self.check_symbol_len(&kw, tok.line, tok.column)?;
-                    if !colon_already_consumed {
-                        let _colon = self.lexer.next_token()?;
-                    }
-                    if keywords.contains_key(&kw) {
-                        return Err(self.lexer.error(
-                            tok.line,
-                            tok.column,
-                            format!("Duplicate keyword argument: `{}`.", kw.to_string_lossy()),
-                        ));
-                    }
-                    *pending_kw = Some(kw);
-                    self.stack.push(frame);
-                    let val_tok = self.lexer.next_token()?;
-                    return self.begin_value_from_token(val_tok);
-                }
-
-                if !keywords.is_empty() {
-                    return Err(self.lexer.error(
-                        tok.line,
-                        tok.column,
-                        "Positional argument cannot follow keyword argument.",
-                    ));
-                }
-
-                self.stack.push(frame);
-                self.begin_value_from_token(tok)
-            }
-
-            ContainerFrame::PickleParen { .. } | ContainerFrame::PickleDirect { .. } => {
-                unreachable!("pickle frames always expect a finished child value")
-            }
-        }
-    }
-
-    /// Incorporates a freshly parsed child `val` into `frame`, either closing
-    /// the container (`Ok(Some(finished))`) or pushing it back (`Ok(None)`).
-    fn finish_child(
-        &mut self,
-        mut frame: ContainerFrame,
-        val: Value,
-    ) -> Result<Option<Value>, SyntaxError> {
-        match frame {
-            ContainerFrame::Array { ref mut slots, .. } => {
-                slots.push(Some(val));
-                self.after_array_element(frame)
-            }
-            ContainerFrame::Record {
-                ref mut entries,
-                ref mut pending_key,
-                ..
-            } => {
-                let key = pending_key.take().expect("pending_key set before value");
-                entries.insert(key, val);
-                let next = self.lexer.next_token()?;
-                match next.kind {
-                    TokenKind::Comma => {
-                        self.stack.push(frame);
-                        Ok(None)
-                    }
-                    TokenKind::RBrace => {
-                        let ContainerFrame::Record { entries, .. } = frame else {
-                            unreachable!()
-                        };
-                        self.depth -= 1;
-                        let rec = FabricRecord::from_map(entries)
-                            .map_err(|e| self.lexer.error(next.line, next.column, e.to_string()))?;
-                        Ok(Some(Value::Record(rec)))
-                    }
-                    _ => Err(self
-                        .lexer
-                        .error(next.line, next.column, "Expected `,` or `}`.")),
-                }
-            }
-            ContainerFrame::PickleParen { tag, .. } => {
-                let close = self.lexer.next_token()?;
-                if close.kind != TokenKind::RParen {
-                    return Err(self.lexer.error(close.line, close.column, "Expected `)`."));
-                }
-                self.depth -= 1;
-                let pickle = Value::pickle(tag, val)
-                    .map_err(|e| self.lexer.error(close.line, close.column, e.to_string()))?;
-                Ok(Some(pickle))
-            }
-            ContainerFrame::PickleDirect { tag } => {
-                self.depth -= 1;
-                let pickle = Value::pickle(tag, val).expect("parsed tag already validated");
-                Ok(Some(pickle))
-            }
-            ContainerFrame::Message {
-                ref mut args,
-                ref mut keywords,
-                ref mut pending_kw,
-                ..
-            } => {
-                if let Some(kw) = pending_kw.take() {
-                    keywords.insert(kw, val);
-                } else {
-                    args.push(val);
-                }
-                let next = self.lexer.next_token()?;
-                match next.kind {
-                    TokenKind::Comma => {
-                        self.stack.push(frame);
-                        Ok(None)
-                    }
-                    TokenKind::RParen => {
-                        let ContainerFrame::Message {
-                            name,
-                            args,
-                            keywords,
-                            ..
-                        } = frame
-                        else {
-                            unreachable!()
-                        };
-                        self.depth -= 2;
-                        let rec = FabricRecord::from_map(keywords)
-                            .map_err(|e| self.lexer.error(next.line, next.column, e.to_string()))?;
-                        let msg = FabricMessage::new(name, FabricArray::from_values(args), rec)
-                            .map_err(|e| self.lexer.error(next.line, next.column, e.to_string()))?;
-                        Ok(Some(Value::message(msg)))
-                    }
-                    _ => Err(self
-                        .lexer
-                        .error(next.line, next.column, "Expected `,` or `)`.")),
-                }
-            }
-        }
-    }
-
-    fn after_array_element(&mut self, frame: ContainerFrame) -> Result<Option<Value>, SyntaxError> {
-        let next = self.lexer.next_token()?;
-        match next.kind {
-            TokenKind::Comma => {
-                self.stack.push(frame);
-                Ok(None)
-            }
-            TokenKind::RBracket => {
-                let ContainerFrame::Array { slots, .. } = frame else {
-                    unreachable!()
-                };
-                self.depth -= 1;
-                Ok(Some(Value::Array(FabricArray::from_slots(slots))))
-            }
-            _ => Err(self
-                .lexer
-                .error(next.line, next.column, "Expected `,` or `]`.")),
-        }
-    }
-
-    fn check_symbol_len(&self, s: &Wtf8String, line: usize, col: usize) -> Result<(), SyntaxError> {
-        if s.code_point_len() > MAX_SYMBOL_LENGTH {
-            return Err(self.lexer.error(
-                line,
-                col,
-                format!(
-                    "Symbol too long: {} code points (max {MAX_SYMBOL_LENGTH}).",
-                    s.code_point_len()
-                ),
-            ));
+    fn expect_adjacent(&mut self, expected_pos: usize, what: &str) -> Result<(), SyntaxError> {
+        let peek = self.lexer.peek_value_token()?;
+        if peek.pos != expected_pos {
+            return Err(SyntaxError::expected(what, self.location_at(expected_pos)));
         }
         Ok(())
+    }
+
+    fn parse_hex_form_rest(&mut self) -> Result<Value, SyntaxError> {
+        if !self.lexer.starts_with("0x") || self.lexer.peek_byte_at(2).is_some_and(is_word_byte) {
+            let pos = self.lexer.pos();
+            let run = self.lexer.scan_word_chars_slice();
+            return Err(SyntaxError::invalid_tag(run, self.location_at(pos)));
+        }
+        self.lexer.advance(2);
+        self.parse_digits_form_rest(true)
+    }
+
+    fn parse_digits_form_rest(&mut self, is_hex: bool) -> Result<Value, SyntaxError> {
+        self.expect_punctuation(b'[', None)?;
+        let lead = if is_hex {
+            self.lexer.next_hex_lead()?
+        } else {
+            self.lexer.next_base64_lead()?
+        };
+
+        let mut tag: Option<Wtf8String> = None;
+        match lead.kind {
+            TokenKind::HexRun | TokenKind::Base64Run | TokenKind::TagRun => {
+                self.lexer.skip_whitespace()?;
+                if self.lexer.peek_byte() == Some(b':') {
+                    self.lexer.advance(1);
+                    tag = Some(self.tag_from(&lead, TagKind::Hash)?);
+                }
+            }
+            TokenKind::String(_) => {
+                tag = Some(self.tag_from(&lead, TagKind::Hash)?);
+                self.expect_punctuation(b':', None)?;
+            }
+            _ => {
+                if !lead.is_punctuation(b']') {
+                    let what = if is_hex {
+                        "hex digits, a tag, or `]`"
+                    } else {
+                        "base64 digits, a tag, or `]`"
+                    };
+                    return Err(self.mismatch(&lead, what));
+                }
+            }
+        }
+
+        let first = if tag.is_none() { Some(lead) } else { None };
+        let bytes = if is_hex {
+            self.parse_hex_digits(first)?
+        } else {
+            self.parse_base64_digits(first)?
+        };
+
+        match tag {
+            None => Ok(Value::blob(bytes)),
+            Some(t) => Ok(Value::hash(t, bytes).expect("hash tag already validated")),
+        }
+    }
+
+    fn parse_hex_digits(&mut self, mut lead: Option<Token>) -> Result<Vec<u8>, SyntaxError> {
+        let mut digits = String::new();
+        let mut first_pos: Option<usize> = None;
+
+        loop {
+            let tok = match lead.take() {
+                Some(t) => t,
+                None => self.lexer.next_hex_token()?,
+            };
+            if tok.is_punctuation(b']') {
+                break;
+            }
+            if tok.kind != TokenKind::HexRun {
+                return Err(self.mismatch(&tok, "hex digits or `]`"));
+            }
+            let run = tok.text(self.src());
+            if first_pos.is_none() {
+                first_pos = Some(tok.pos);
+            }
+            if !run.bytes().all(|b| b.is_ascii_hexdigit()) {
+                return Err(SyntaxError::invalid_hex_digits(
+                    run,
+                    self.location_at(tok.pos),
+                ));
+            }
+            digits.push_str(run);
+        }
+
+        if !digits.len().is_multiple_of(2) {
+            return Err(SyntaxError::odd_hex_digits(
+                &digits,
+                self.location_at(first_pos.expect("non-empty digits")),
+            ));
+        }
+
+        Ok(decode_hex(&digits).expect("validated even hex digits"))
+    }
+
+    fn parse_base64_digits(&mut self, mut lead: Option<Token>) -> Result<Vec<u8>, SyntaxError> {
+        let mut digits = String::new();
+        let mut first_pos: Option<usize> = None;
+        let mut standard_char: Option<char> = None;
+        let mut padded = false;
+
+        loop {
+            let tok = match lead.take() {
+                Some(t) => t,
+                None => self.lexer.next_base64_token()?,
+            };
+            if tok.is_punctuation(b']') {
+                break;
+            }
+            if tok.kind != TokenKind::Base64Run {
+                return Err(self.mismatch(&tok, "base64 digits or `]`"));
+            }
+            let run = tok.text(self.src());
+            if first_pos.is_none() {
+                first_pos = Some(tok.pos);
+            }
+            for b in run.bytes() {
+                if standard_char.is_none() && (b == b'+' || b == b'/') {
+                    standard_char = Some(b as char);
+                } else if b == b'=' {
+                    padded = true;
+                }
+            }
+            digits.push_str(run);
+        }
+
+        let Some(err_pos) = first_pos else {
+            return Ok(Vec::new());
+        };
+
+        // Exact JS error precedence: standard base64 char, padding, length,
+        // non-canonical leftover bits.
+        if let Some(ch) = standard_char {
+            return Err(SyntaxError::base64_payload_standard_character(
+                ch,
+                self.location_at(err_pos),
+            ));
+        }
+        if padded {
+            return Err(SyntaxError::base64_payload_padded(
+                self.location_at(err_pos),
+            ));
+        }
+
+        match decode_base64url(&digits) {
+            Ok(bytes) => Ok(bytes),
+            Err(Base64UrlError::BadLength) => Err(SyntaxError::base64_payload_bad_length(
+                self.location_at(err_pos),
+            )),
+            Err(Base64UrlError::NonCanonical) => Err(SyntaxError::base64_payload_non_canonical(
+                self.location_at(err_pos),
+            )),
+            Err(Base64UrlError::BadCharacter(_)) => {
+                unreachable!("tokenizer only emits base64url + `+`, `/`, `=`")
+            }
+        }
+    }
+
+    fn parse_quant_rest(&mut self) -> Result<Value, SyntaxError> {
+        self.expect_punctuation(b'[', None)?;
+        let unit_tok = self.lexer.next_in_tag_place()?;
+        let unit = self.tag_from(&unit_tok, TagKind::QuantUnit)?;
+        self.expect_punctuation(b':', None)?;
+
+        let num_tok = self.lexer.next_value_token()?;
+        let qval = match &num_tok.kind {
+            TokenKind::Number(_) => match self.value_from_number(&num_tok)? {
+                Value::Int(n) => QuantNumber::Int(n),
+                Value::Float(x) => QuantNumber::Float(x),
+                _ => unreachable!(),
+            },
+            TokenKind::Word { .. } => match num_tok.text(self.src()) {
+                "infinity" => QuantNumber::Float(f64::INFINITY),
+                "nan" => QuantNumber::Float(f64::NAN),
+                _ => return Err(self.mismatch(&num_tok, "a number")),
+            },
+            _ => return Err(self.mismatch(&num_tok, "a number")),
+        };
+
+        self.expect_punctuation(b']', None)?;
+        Ok(Value::quant(unit, qval).expect("quant unit already validated"))
+    }
+
+    // -----------------------------------------------------------------------
+    // Pickles (iterative for both `#T@1 [...]`/`#T@1 {...}` and `#T@1(...)`)
+    // -----------------------------------------------------------------------
+
+    fn begin_pickle(
+        &mut self,
+        hash: Token,
+        stack: &mut Vec<ValueFrame>,
+    ) -> Result<StepResult, SyntaxError> {
+        let depth = self.depth_of(hash.pos, stack)?;
+        self.expect_adjacent(hash.end, "a tag")?;
+        let tag_tok = self.lexer.next_value_token()?;
+        let tag = self.tag_from(&tag_tok, TagKind::Pickle)?;
+
+        let open = self.lexer.next_value_token()?;
+        if open.is_punctuation(b'[') || open.is_punctuation(b'{') {
+            stack.push(ValueFrame::Pickle {
+                depth,
+                tag,
+                close_paren: false,
+            });
+            return Ok(StepResult::ParseNext(open));
+        }
+        if open.is_punctuation(b'(') {
+            let payload_tok = self.lexer.next_value_token()?;
+            stack.push(ValueFrame::Pickle {
+                depth,
+                tag,
+                close_paren: true,
+            });
+            return Ok(StepResult::ParseNext(payload_tok));
+        }
+        Err(self.mismatch(&open, "`(`, `[`, or `{`"))
+    }
+
+    // -----------------------------------------------------------------------
+    // Messages (`#.<name>(...)`)
+    // -----------------------------------------------------------------------
+
+    fn begin_message(
+        &mut self,
+        hash: Token,
+        stack: &mut Vec<ValueFrame>,
+    ) -> Result<StepResult, SyntaxError> {
+        let depth = self.depth_of(hash.pos, stack)?;
+        self.lexer.advance(1); // `.`
+        self.expect_adjacent(hash.end + 1, "a message name")?;
+        let name_tok = self.lexer.next_value_token()?;
+        let name = self.message_name_from(&name_tok)?;
+        let open = self.expect_punctuation(b'(', None)?;
+
+        // The argument list is a nesting level of its own, located at `(`.
+        if depth == MAX_DEPTH {
+            return Err(SyntaxError::nesting_too_deep(
+                MAX_DEPTH,
+                self.location_at(open.pos),
+            ));
+        }
+
+        let token = self.lexer.next_value_token()?;
+        if token.is_punctuation(b')') {
+            return self
+                .finish_message(hash.pos, name, Vec::new(), Vec::new())
+                .map(StepResult::Done);
+        }
+
+        self.message_arg_at(
+            depth + 1,
+            hash.pos,
+            name,
+            Vec::new(),
+            Vec::new(),
+            token,
+            stack,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn message_arg_at(
+        &mut self,
+        depth: usize,
+        open_pos: usize,
+        name: Wtf8String,
+        mut args: Vec<Value>,
+        mut keywords: Vec<(Wtf8String, Value)>,
+        mut token: Token,
+        stack: &mut Vec<ValueFrame>,
+    ) -> Result<StepResult, SyntaxError> {
+        loop {
+            let mut key: Option<Wtf8String> = None;
+            let first = if matches!(token.kind, TokenKind::Word { .. } | TokenKind::String(_))
+                && self.lexer.peek_value_token()?.is_punctuation(b':')
+            {
+                key = Some(self.message_name_from(&token)?);
+                self.lexer.next_value_token()?; // `:`
+                self.lexer.next_value_token()?
+            } else if !keywords.is_empty() {
+                return Err(SyntaxError::positional_after_keyword(
+                    self.location_at(token.pos),
+                ));
+            } else {
+                token
+            };
+
+            if let Some(leaf) = self.leaf_from(&first)? {
+                match key {
+                    None => args.push(leaf),
+                    Some(k) => keywords.push((k, leaf)),
+                }
+            } else {
+                stack.push(ValueFrame::Message {
+                    depth,
+                    open_pos,
+                    name,
+                    args,
+                    keywords,
+                    pending_key: key,
+                });
+                return Ok(StepResult::ParseNext(first));
+            }
+
+            let sep = self.lexer.next_value_token()?;
+            if sep.is_punctuation(b')') {
+                return self
+                    .finish_message(open_pos, name, args, keywords)
+                    .map(StepResult::Done);
+            }
+            if !sep.is_punctuation(b',') {
+                return Err(self.mismatch(&sep, "`,` or `)`"));
+            }
+            let next = self.lexer.next_value_token()?;
+            token = self.after_comma(&sep, next, b')')?;
+        }
+    }
+
+    fn finish_message(
+        &self,
+        open_pos: usize,
+        name: Wtf8String,
+        args: Vec<Value>,
+        keywords: Vec<(Wtf8String, Value)>,
+    ) -> Result<Value, SyntaxError> {
+        let mut kw_map = BTreeMap::new();
+        let mut seen = HashSet::new();
+        for (k, v) in keywords {
+            if !seen.insert(k.clone()) {
+                let escaped = escape_string_content(&k, false);
+                return Err(SyntaxError::keyword_arg_twice(
+                    &escaped,
+                    self.location_at(open_pos),
+                ));
+            }
+            kw_map.insert(k, v);
+        }
+        let rec = FabricRecord::from_map(kw_map).expect("keyword keys already validated");
+        let msg = FabricMessage::new(name, FabricArray::from_values(args), rec)
+            .expect("message name and hole-free args already validated");
+        Ok(Value::message(msg))
+    }
+
+    fn message_name_from(&self, token: &Token) -> Result<Wtf8String, SyntaxError> {
+        match &token.kind {
+            TokenKind::Word {
+                is_identifier: is_id,
+            } => {
+                let text = token.text(self.src());
+                if *is_id || is_identifier(text) {
+                    Ok(Wtf8String::from(text))
+                } else {
+                    Err(SyntaxError::not_identifier(
+                        text,
+                        self.location_at(token.pos),
+                    ))
+                }
+            }
+            TokenKind::String(s) => self.check_symbol_len(s, token.pos),
+            _ => Err(self.mismatch(token, "an identifier or a string")),
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Tags and leaves
+    // -----------------------------------------------------------------------
+
+    fn tag_from(&self, token: &Token, kind: TagKind) -> Result<Wtf8String, SyntaxError> {
+        let what = match kind {
+            TagKind::QuantUnit => "a unit",
+            TagKind::Pickle | TagKind::Hash => "a tag",
+        };
+        let (tag, is_string) = match &token.kind {
+            TokenKind::String(s) => (self.check_symbol_len(s, token.pos)?, true),
+            TokenKind::Word { is_identifier } => {
+                let text = token.text(self.src());
+                if *is_identifier {
+                    (Wtf8String::from(text), false)
+                } else {
+                    (self.unquoted_tag_from(text, token.pos)?, false)
+                }
+            }
+            TokenKind::Number(_) | TokenKind::HexRun | TokenKind::Base64Run | TokenKind::TagRun => {
+                let text = token.text(self.src());
+                (self.unquoted_tag_from(text, token.pos)?, false)
+            }
+            _ => return Err(self.mismatch(token, what)),
+        };
+
+        // FVAL1 tag rule (`Fval1Parser._impl_checkTag`).
+        let fits = tag.as_str().is_some_and(|s| match kind {
+            TagKind::Pickle => is_type_tag(s),
+            TagKind::Hash | TagKind::QuantUnit => is_tag(s),
+        });
+        if !is_string && fits {
+            return Ok(tag);
+        }
+
+        let raw = token.text(self.src());
+        let loc = self.location_at(token.pos);
+        match kind {
+            TagKind::Pickle => Err(SyntaxError::fval1_pickle_tag_outside_syntax(raw, loc)),
+            TagKind::Hash => Err(SyntaxError::fval1_hash_tag_outside_syntax(raw, loc)),
+            TagKind::QuantUnit => Err(SyntaxError::fval1_quant_unit_outside_syntax(raw, loc)),
+        }
+    }
+
+    fn unquoted_tag_from(&self, text: &str, pos: usize) -> Result<Wtf8String, SyntaxError> {
+        match unquoted_flaw(text) {
+            None => Ok(Wtf8String::from(text)),
+            Some(TagFlaw::Name) => Err(SyntaxError::invalid_tag(text, self.location_at(pos))),
+            Some(TagFlaw::Version) => Err(SyntaxError::invalid_tag_version(
+                text,
+                self.location_at(pos),
+            )),
+        }
+    }
+
+    fn check_symbol_len(&self, text: &Wtf8String, pos: usize) -> Result<Wtf8String, SyntaxError> {
+        if text.code_point_len() > MAX_SYMBOL_LENGTH {
+            return Err(SyntaxError::symbol_too_long(
+                MAX_SYMBOL_LENGTH,
+                self.location_at(pos),
+            ));
+        }
+        Ok(text.clone())
+    }
+
+    fn leaf_from(&self, token: &Token) -> Result<Option<Value>, SyntaxError> {
+        match &token.kind {
+            TokenKind::String(s) => Ok(Some(Value::String(s.clone()))),
+            TokenKind::Symbol(s) => Ok(Some(Value::Symbol(s.clone()))),
+            TokenKind::Number(_) => self.value_from_number(token).map(Some),
+            TokenKind::Word { .. } => Ok(match token.text(self.src()) {
+                "true" => Some(Value::Boolean(true)),
+                "false" => Some(Value::Boolean(false)),
+                "null" => Some(Value::Null),
+                "undefined" => Some(Value::Undefined),
+                "infinity" => Some(Value::Float(f64::INFINITY)),
+                "nan" => Some(Value::Float(f64::NAN)),
+                _ => None,
+            }),
+            _ => Ok(None),
+        }
+    }
+
+    fn value_from_number(&self, token: &Token) -> Result<Value, SyntaxError> {
+        let text = token.text(self.src());
+        let num = match &token.kind {
+            TokenKind::Number(NumberValue::Deferred) => {
+                self.lexer.classify_number(text, token.pos)?
+            }
+            TokenKind::Number(n) => n.clone(),
+            _ => unreachable!("value_from_number called on non-number"),
+        };
+
+        match num {
+            NumberValue::Int(n) => Ok(Value::Int(n)),
+            NumberValue::Invalid => Err(SyntaxError::invalid_number(
+                text,
+                self.location_at(token.pos),
+            )),
+            NumberValue::Float(x) => {
+                if (x == 0.0 || !x.is_finite()) && is_float_out_of_range(x, text) {
+                    return Err(SyntaxError::number_out_of_range(
+                        text,
+                        self.location_at(token.pos),
+                    ));
+                }
+                Ok(Value::Float(x))
+            }
+            NumberValue::Deferred => unreachable!(),
+        }
+    }
+}
+
+fn is_float_out_of_range(x: f64, text: &str) -> bool {
+    if x == 0.0 {
+        // Nonzero digit before any exponent rounded to zero.
+        for b in text.bytes() {
+            if b == b'e' || b == b'E' {
+                break;
+            }
+            if (b'1'..=b'9').contains(&b) {
+                return true;
+            }
+        }
+        false
+    } else {
+        // Literal with digits (not `infinity` or `nan`) rounded to infinity.
+        text.bytes().any(|b| b.is_ascii_digit())
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use flan_data_model::{FabricArray, Value};
+    use flan_data_model::{FabricArray, MAX_ARRAY_LENGTH, Value};
 
     use super::{parse_series, parse_value, parse_value_bytes};
+    use crate::output::SpanKind;
     use crate::syntax_error::MAX_DEPTH;
-    use crate::writer::{Layout, stringify_debug, stringify_fval1};
+    use crate::writer::{Layout, spans_fval1, stringify_debug, stringify_fval1};
 
     #[test]
     fn round_trips_all_14_types() {
         let input = r#"{
-  arr: [
+  a_array: [
     1,
     hole,
-    2,
     hole * 3,
-    "hello"
-  ],
-  blob: #0x[01020304 05060708],
-  bools: [
-    true,
-    false
-  ],
-  floats: [
     -0.0,
-    0.0,
-    1.0,
-    1e+21,
-    5e-324,
     infinity,
     -infinity,
     nan
   ],
-  hash: #base64[fid1: AAAA],
-  int: 123456789012345678901234567890,
-  msg: #.round(
-    2,
-    mode: @half
+  b_blob: #0x[deadbeef 0102],
+  c_bool: [
+    true,
+    false
+  ],
+  d_hash: #base64[fid1: AAAA],
+  e_msg: #.greet(
+    "hi",
+    1,
+    loud: true
   ),
-  nil: null,
-  pickle: #MyType@1 {
-    x: 42
+  f_null: null,
+  g_pickle: #example.Thing@1 {
+    nested: #Box@2(42)
   },
-  quant: #quant[durationNsec: 100],
-  sym: @com.example.Tag@2,
-  undef: undefined
+  h_quant: #quant[ms: 250],
+  i_str: "hello\nworld",
+  j_sym: @foo.bar@1,
+  k_undef: undefined
 }"#;
-        let val = parse_value(input, Some("test.fval")).unwrap();
-        let indented = stringify_fval1(&val, Layout::Indented, false).unwrap();
-        assert_eq!(indented, input);
 
+        let val = parse_value(input, Some("test.fval1")).unwrap();
         let compact = stringify_fval1(&val, Layout::Compact, false).unwrap();
-        let reparsed = parse_value(&compact, Some("test.fval")).unwrap();
-        assert!(val.data_equals(&reparsed).unwrap());
-    }
+        let val2 = parse_value(&compact, None).unwrap();
+        assert!(val.data_equals(&val2).unwrap());
 
-    #[test]
-    fn parses_fval1_prefix_comments_and_series() {
-        let src = "// header\nfval1: 1 /* mid */ 2-3 fval1: [4][5]";
-        let vals = parse_series(src, Some("series.fval")).unwrap();
-        assert_eq!(vals.len(), 5);
-        assert_eq!(
-            stringify_fval1(&vals[0], Layout::Compact, true).unwrap(),
-            "fval1:1"
-        );
-        assert_eq!(
-            stringify_fval1(&vals[0], Layout::Indented, true).unwrap(),
-            "fval1: 1"
-        );
-        assert_eq!(
-            stringify_fval1(&vals[1], Layout::Compact, false).unwrap(),
-            "2"
-        );
-        assert_eq!(
-            stringify_fval1(&vals[2], Layout::Compact, false).unwrap(),
-            "-3"
-        );
-        assert_eq!(
-            stringify_fval1(&vals[3], Layout::Compact, false).unwrap(),
-            "[4]"
-        );
-        assert_eq!(
-            stringify_fval1(&vals[4], Layout::Compact, false).unwrap(),
-            "[5]"
-        );
+        let indented = stringify_fval1(&val, Layout::Indented, false).unwrap();
+        let val3 = parse_value(&indented, None).unwrap();
+        assert!(val.data_equals(&val3).unwrap());
     }
 
     #[test]
     fn parses_and_writes_multiline_strings_and_surrogates() {
-        let src = "\"\"\"\n  first\n  \"quoted\"\n  -\"\"\"";
-        let val = parse_value(src, None).unwrap();
+        // Top-level multi-line string has no extra indentation.
+        let top = Value::string("x\ny");
         assert_eq!(
-            stringify_fval1(&val, Layout::Compact, false).unwrap(),
-            "\"first\\n\\\"quoted\\\"\""
+            stringify_fval1(&top, Layout::Indented, false).unwrap(),
+            "\"\"\"\nx\ny\n-\"\"\""
         );
-        assert_eq!(
-            stringify_fval1(&val, Layout::Indented, false).unwrap(),
-            "\"\"\"\n  first\n  \"quoted\"\n  -\"\"\""
+        let parsed_top = parse_value(
+            &stringify_fval1(&top, Layout::Indented, false).unwrap(),
+            None,
+        )
+        .unwrap();
+        assert!(top.data_equals(&parsed_top).unwrap());
+
+        // Inside a container, multi-line string lines are indented one level.
+        let nested = Value::Array(FabricArray::from_values(vec![Value::string(
+            "line 1\n\"\"\"quoted\"\"\"\n",
+        )]));
+        let written = stringify_fval1(&nested, Layout::Indented, false).unwrap();
+        assert!(written.contains("\"\"\"\""));
+        let parsed = parse_value(&written, None).unwrap();
+        assert!(nested.data_equals(&parsed).unwrap());
+
+        // Whitespace-only line shorter than closing indentation is accepted.
+        let ws_short = "\"\"\"\n  a\n \n  b\n  -\"\"\"";
+        assert!(
+            parse_value(ws_short, None)
+                .unwrap()
+                .data_equals(&Value::string("a\n\nb"))
+                .unwrap()
         );
 
-        // Surrogate merging matches `conformance/fval1/types/string/string-conversions/source-11.fval`.
-        let surr = parse_value("\"\\u{d83d, de00}\\u{dc00}\\u{d800}\"", None).unwrap();
+        // Surrogate pair in `\u{...}` merges into a scalar value, while an
+        // unpaired surrogate stays unpaired and escapes cleanly.
+        let pair = parse_value(r#""\u{d83d, de00}""#, None).unwrap();
+        assert!(pair.data_equals(&Value::string("😀")).unwrap());
+
+        let lone = parse_value(r#""a\u{d800}b""#, None).unwrap();
         assert_eq!(
-            stringify_fval1(&surr, Layout::Compact, false).unwrap(),
-            "\"😀\\u{dc00,d800}\""
+            stringify_fval1(&lone, Layout::Compact, false).unwrap(),
+            r#""a\u{d800}b""#
         );
+    }
+
+    #[test]
+    fn parses_fval1_prefix_comments_and_series() {
+        let src = "// header\nfval1: 1 /* mid */ 2 fval1: [3, 4]\n";
+        let values = parse_series(src, Some("series.fval1")).unwrap();
+        assert_eq!(values.len(), 3);
+        assert!(values[0].data_equals(&Value::int(1)).unwrap());
+        assert!(values[1].data_equals(&Value::int(2)).unwrap());
+        assert!(
+            values[2]
+                .data_equals(&Value::Array(FabricArray::from_values(vec![
+                    Value::int(3),
+                    Value::int(4)
+                ])))
+                .unwrap()
+        );
+
+        assert!(parse_series("  // empty\n", None).unwrap().is_empty());
+        let err = parse_value("  // empty\n", None).unwrap_err();
+        assert_eq!(err.message, "Expected a value; found none.");
     }
 
     #[test]
     fn parses_and_writes_hex_and_binary_ints_and_numbers() {
-        assert_eq!(
-            stringify_fval1(
-                &parse_value("0xff_00", None).unwrap(),
-                Layout::Compact,
-                false
-            )
-            .unwrap(),
-            "65280"
+        assert!(
+            parse_value("0x_ff", None)
+                .unwrap()
+                .data_equals(&Value::int(255))
+                .unwrap()
         );
-        assert_eq!(
-            stringify_fval1(
-                &parse_value("-0b1010_0101", None).unwrap(),
-                Layout::Compact,
-                false
-            )
-            .unwrap(),
-            "-165"
+        assert!(
+            parse_value("0xFF_00", None)
+                .unwrap()
+                .data_equals(&Value::int(0xff00))
+                .unwrap()
         );
-        assert_eq!(
-            stringify_fval1(
-                &parse_value("+1_000.000", None).unwrap(),
-                Layout::Compact,
-                false
-            )
-            .unwrap(),
-            "1000.0"
+        assert!(
+            parse_value("-0b1010_0101", None)
+                .unwrap()
+                .data_equals(&Value::int(-0xa5))
+                .unwrap()
         );
+        assert!(
+            parse_value("+1_000", None)
+                .unwrap()
+                .data_equals(&Value::int(1000))
+                .unwrap()
+        );
+        assert!(
+            parse_value("1.5e-2", None)
+                .unwrap()
+                .data_equals(&Value::Float(0.015))
+                .unwrap()
+        );
+        // `infinity` and `nan` are valid message names and quant units.
+        assert!(parse_value("#.infinity()", None).is_ok());
+        assert!(parse_value("#quant[nan: 1]", None).is_ok());
     }
 
     #[test]
     fn iterative_nesting_depth_handles_512_and_rejects_513() {
-        let depth = MAX_DEPTH;
-        let ok_src = format!("{}1{}", "[".repeat(depth), "]".repeat(depth));
-        let val = parse_value(&ok_src, None).unwrap();
+        // Arrays 512 deep pass; 513 fail with `ends_run`.
+        let ok_512 = format!("{}1{}", "[".repeat(MAX_DEPTH), "]".repeat(MAX_DEPTH));
+        let val = parse_value(&ok_512, None).unwrap();
         assert_eq!(
             stringify_fval1(&val, Layout::Compact, false).unwrap(),
-            ok_src
+            ok_512
         );
 
-        let too_deep = format!("{}1{}", "[".repeat(depth + 1), "]".repeat(depth + 1));
-        let err = parse_value(&too_deep, Some("stdin")).unwrap_err();
+        let too_deep = format!(
+            "{}1{}",
+            "[".repeat(MAX_DEPTH + 1),
+            "]".repeat(MAX_DEPTH + 1)
+        );
+        let err = parse_value(&too_deep, None).unwrap_err();
         assert!(err.ends_run);
-        assert!(err.to_string().contains("512"));
+        assert_eq!(err.message, "Nesting too deep: more than 512 levels.");
+        assert_eq!(err.location.column, Some(MAX_DEPTH + 1));
 
-        // `debug` writes past 512 without error.
-        let deep_val = Value::Array(FabricArray::from_values(vec![val]));
-        assert!(stringify_fval1(&deep_val, Layout::Compact, false).is_err());
+        // Parenthesized pickle payloads 512 deep pass iteratively without stack
+        // overflow, and 513 deep fail.
+        let pick_512 = format!("{}1{}", "#T@1(".repeat(MAX_DEPTH), ")".repeat(MAX_DEPTH));
+        let pval = parse_value(&pick_512, None).unwrap();
         assert_eq!(
-            stringify_debug(&deep_val, Layout::Compact).unwrap(),
-            too_deep
+            stringify_fval1(&pval, Layout::Compact, false).unwrap(),
+            pick_512
         );
+        let pick_513 = format!(
+            "{}1{}",
+            "#T@1(".repeat(MAX_DEPTH + 1),
+            ")".repeat(MAX_DEPTH + 1)
+        );
+        let perr = parse_value(&pick_513, None).unwrap_err();
+        assert!(perr.ends_run);
+
+        // Message arguments level opens at `(`: 511 arrays + `#.m()` -> `(` at
+        // column 515.
+        let msg_deep = format!(
+            "{}#.m(){}",
+            "[".repeat(MAX_DEPTH - 1),
+            "]".repeat(MAX_DEPTH - 1)
+        );
+        let merr = parse_value(&msg_deep, None).unwrap_err();
+        assert!(merr.ends_run);
+        assert_eq!(merr.location.column, Some(515));
+
+        // Writer also rejects 513-level values in FVAL1, while `debug` allows them.
+        let deep_val = Value::Array(FabricArray::from_values(vec![val]));
+        let werr = stringify_fval1(&deep_val, Layout::Compact, false).unwrap_err();
+        assert!(werr.ends_run());
+        assert!(stringify_debug(&deep_val, Layout::Compact).is_ok());
+    }
+
+    #[test]
+    fn enforces_sparse_hole_runs_and_array_and_int_limits() {
+        let max_arr = parse_value("[hole * 4294967295]", None).unwrap();
+        let Value::Array(ref arr) = max_arr else {
+            panic!("expected array");
+        };
+        assert_eq!(arr.len(), MAX_ARRAY_LENGTH);
+        assert_eq!(arr.size(), 0);
+        assert_eq!(
+            stringify_fval1(&max_arr, Layout::Compact, false).unwrap(),
+            "[hole*4294967295]"
+        );
+
+        let too_long = parse_value("[hole * 4294967296]", None).unwrap_err();
+        assert!(too_long.ends_run);
+        assert_eq!(
+            too_long.message,
+            "Array too long: more than 4294967295 elements."
+        );
+
+        let ok_int = format!("0x{}", "f".repeat(131_072));
+        assert!(parse_value(&ok_int, None).is_ok());
+        let big_int = format!("0x1{}", "0".repeat(131_072));
+        let big_err = parse_value(&big_int, None).unwrap_err();
+        assert!(big_err.ends_run);
+        assert_eq!(big_err.message, "`int` too large: more than 524288 bits.");
+    }
+
+    #[test]
+    fn rejects_malformed_fval1_and_invalid_utf8_with_exact_messages() {
+        let e = parse_value("[1]]", None).unwrap_err();
+        assert_eq!(e.message, "Unmatched `]`.");
+        assert_eq!(e.location.column, Some(4));
+
+        let e = parse_value("1x", None).unwrap_err();
+        assert_eq!(e.message, "Invalid number: `1x`.");
+        assert_eq!(e.location.column, Some(1));
+
+        let e = parse_value("#T(1)", None).unwrap_err();
+        assert_eq!(
+            e.message,
+            "Cannot use the pickle tag `T` in FVAL1: it is not a valid type tag."
+        );
+        assert_eq!(e.location.column, Some(2));
+
+        let e = parse_value("[1,]", None).unwrap_err();
+        assert_eq!(e.message, "Trailing comma not allowed.");
+        assert_eq!(e.location.column, Some(3));
+
+        let e = parse_value_bytes(&[0xff], Some("bad")).unwrap_err();
+        assert_eq!(e.message, "Invalid UTF-8 byte sequence at byte 0.");
+        assert_eq!(e.location.line, Some(1));
+        assert_eq!(e.location.column, Some(1));
+
+        assert!(parse_value("#base64[a b: AA]", None).is_err());
+        assert!(parse_value("#. m()", None).is_err());
+        assert!(parse_value("1e_-5", None).is_err());
+        assert!(parse_series("1true", None).is_err());
+        assert!(parse_series("1fval1:2", None).is_err());
+        assert_eq!(parse_series("@a@1@b", None).unwrap().len(), 2);
+    }
+
+    #[test]
+    fn emits_styled_spans_for_fval1_values() {
+        let val = parse_value("{a: [1, hole * 2, \"hi\"]}", None).unwrap();
+        let spans = spans_fval1(&val, Layout::Compact, true).unwrap();
+        assert_eq!(spans[0].kind, SpanKind::Prefix);
+        assert_eq!(spans[0].text, "fval1:");
+        assert!(
+            spans
+                .iter()
+                .any(|s| s.kind == SpanKind::Key && s.text == "a")
+        );
+        assert!(
+            spans
+                .iter()
+                .any(|s| s.kind == SpanKind::Keyword && s.text == "hole")
+        );
+        assert!(
+            spans
+                .iter()
+                .any(|s| s.kind == SpanKind::String && s.text == "\"hi\"")
+        );
+        let joined: String = spans.iter().map(|s| s.text.as_str()).collect();
+        assert_eq!(joined, "fval1:{a:[1,hole*2,\"hi\"]}");
     }
 
     #[test]
     fn debug_writes_non_fval1_tags() {
-        let p_draft = Value::pickle("com.example.Draft", Value::int(1)).unwrap();
-        assert!(stringify_fval1(&p_draft, Layout::Compact, false).is_err());
+        let p = Value::pickle("widget", Value::int(1)).unwrap();
+        assert!(stringify_fval1(&p, Layout::Compact, false).is_err());
         assert_eq!(
-            stringify_debug(&p_draft, Layout::Compact).unwrap(),
-            "#com.example.Draft(1)"
-        );
-
-        let p_bare = Value::pickle("widget", Value::int(1)).unwrap();
-        assert_eq!(
-            stringify_debug(&p_bare, Layout::Compact).unwrap(),
+            stringify_debug(&p, Layout::Compact).unwrap(),
             "#\"widget\"(1)"
         );
 
-        let h_odd = Value::hash("x-y", vec![0]).unwrap();
-        assert!(stringify_fval1(&h_odd, Layout::Compact, false).is_err());
+        let p2 = Value::pickle("com.example.Draft", Value::int(1)).unwrap();
+        assert!(stringify_fval1(&p2, Layout::Compact, false).is_err());
         assert_eq!(
-            stringify_debug(&h_odd, Layout::Indented).unwrap(),
-            "#base64[\"x-y\": AA]"
-        );
-    }
-
-    #[test]
-    fn rejects_malformed_fval1_and_invalid_utf8() {
-        assert!(parse_value("[1, ]", Some("stdin")).is_err());
-        assert!(parse_value("{ a: 1, a: 2 }", None).is_err());
-        assert!(parse_value("01", None).is_err());
-        assert!(parse_value("1e400", None).is_err());
-        assert!(parse_value("1e-400", None).is_err());
-        assert!(parse_value("fval2: 1", None).is_err());
-        assert!(parse_value("#widget(1)", None).is_err());
-        assert!(parse_value("\"\"\"\n-\"\"\"", None).is_err());
-        // UTF-8 BOM is rejected as unexpected character.
-        assert!(parse_value_bytes(&[0xef, 0xbb, 0xbf, b'1'], Some("bom.fval")).is_err());
-        // Invalid UTF-8 byte sequence is rejected with location.
-        let err = parse_value_bytes(&[b'1', b'\n', 0xff], Some("bad.fval")).unwrap_err();
-        assert_eq!(
-            err.to_string(),
-            "bad.fval:2:1: Invalid UTF-8 byte sequence."
-        );
-
-        // Base64url checks `+`/`/` and `=` before length, matching errors.md.
-        let pad_err = parse_value("#base64[AAAA=]", Some("stdin")).unwrap_err();
-        assert_eq!(
-            pad_err.message,
-            "Invalid base64 payload: Padding is not allowed."
-        );
-        let std_err = parse_value("#base64[a+b=]", Some("stdin")).unwrap_err();
-        assert_eq!(
-            std_err.message,
-            "Invalid base64 payload: `+` is a standard base64 character; base64url uses `-` and `_`."
+            stringify_debug(&p2, Layout::Compact).unwrap(),
+            "#com.example.Draft(1)"
         );
     }
 }

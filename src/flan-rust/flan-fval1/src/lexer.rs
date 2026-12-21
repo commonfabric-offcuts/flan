@@ -1,1036 +1,1211 @@
-//! Hand-written FVAL1 lexer supporting comments, single-line and multi-line
-//! strings, `\u{...}` escapes, `_`-spaced integers and floats, symbols,
-//! `#`-prefixed forms, and `fval1:` prefixes.
+//! Lexer and specialized tokenizers for FVAL1, ported from the JS reference
+//! (`WhitespaceTokenizer`, `StringTokenizer`, `ValueTokenizer`, `HexTokenizer`,
+//! and `Base64UrlTokenizer`).
+//!
+//! Tokens record byte offsets into the source `&str` rather than tracking line
+//! and column numbers on every character; line/column locations are computed
+//! via [`flan_util::position_of`] only when constructing a [`SyntaxError`].
 
-use flan_util::{LineTally, Wtf8Buf, Wtf8String, is_identifier, is_unquoted_tag};
-use num_bigint::BigInt;
+use flan_data_model::{MAX_INT_BITS, MAX_SYMBOL_LENGTH};
+use flan_util::{MAX_IDENTIFIER_LENGTH, Wtf8Buf, Wtf8String, is_unquoted_tag};
+use num_bigint::{BigInt, Sign};
 
 use crate::syntax_error::{SyntaxError, SyntaxLocation};
 
-/// A lexed FVAL1 token with its 1-based start line and column.
+/// Kind of token produced by the FVAL1 tokenizers.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Token {
-    /// The token's kind and payload.
-    pub kind: TokenKind,
-    /// 1-based line where the token starts.
-    pub line: usize,
-    /// 1-based column (in Unicode code points) where the token starts.
-    pub column: usize,
-}
-
-/// FVAL1 token kinds.
-#[derive(Clone, Debug, PartialEq)]
-pub enum TokenKind {
-    /// `[`
-    LBracket,
-    /// `]`
-    RBracket,
-    /// `{`
-    LBrace,
-    /// `}`
-    RBrace,
-    /// `(`
-    LParen,
-    /// `)`
-    RParen,
-    /// `,`
-    Comma,
-    /// `:`
-    Colon,
-    /// `*`
-    Star,
-    /// `#`
-    Hash,
-    /// `#.`
-    HashDot,
-    /// `@`
-    At,
-    /// Format prefix `fval1:` (single token with no space before `:`).
-    FormatPrefix(String),
-    /// A decoded string literal (single-line or multi-line).
-    String(Wtf8String),
-    /// A decoded integer literal.
-    Int(BigInt),
-    /// A decoded float literal.
-    Float(f64),
-    /// An unquoted word (identifier, keyword, tag, or minimal whole number
-    /// when scanned as a record key). Also stores raw text for numbers when
-    /// needed as unquoted record keys.
-    Word(String),
+pub(crate) enum TokenKind {
     /// End of input.
-    Eof,
+    End,
+    /// Single-character punctuation from FVAL's punctuation set.
+    Punctuation(u8),
+    /// A word (`[A-Za-z_][0-9A-Za-z_]*`, plus `.` parts in a tag's place and
+    /// an optional `@` version part). `is_identifier` is true iff the scan
+    /// showed a single run of at most 100 word characters.
+    Word { is_identifier: bool },
+    /// A decoded single-line or multi-line string literal.
+    String(Wtf8String),
+    /// A decoded `@name` or `@"..."` symbol literal.
+    Symbol(Wtf8String),
+    /// A greedily scanned number token, classified as an `int`, `float`,
+    /// invalid number, or deferred (in a tag's place).
+    Number(NumberValue),
+    /// A run of word characters inside `#0x[...]`.
+    HexRun,
+    /// A run of base64 characters (including `+`, `/`, `=`) inside
+    /// `#base64[...]`.
+    Base64Run,
+    /// A leading run in `#0x[...]` or `#base64[...]` that continued across
+    /// `.` or `@` (a hash tag candidate, never valid digits).
+    TagRun,
 }
 
-/// Lexes FVAL1 text into tokens on demand, tracking 1-based line and column
-/// positions.
-pub struct Lexer<'a> {
+/// Decoded classification of a [`TokenKind::Number`] token.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum NumberValue {
+    /// Valid arbitrary-precision integer (within [`MAX_INT_BITS`]).
+    Int(BigInt),
+    /// Valid IEEE 754 binary64 float (range checked by the parser).
+    Float(f64),
+    /// Lexed as a number token but not a valid integer or float literal.
+    Invalid,
+    /// Scanned in a tag's place (such as a record key); convert only if used
+    /// as a value.
+    Deferred,
+}
+
+/// A scanned token with its byte range in the source text.
+#[derive(Clone, Debug)]
+pub(crate) struct Token {
+    pub(crate) kind: TokenKind,
+    pub(crate) pos: usize,
+    pub(crate) end: usize,
+}
+
+impl Token {
+    /// Returns the raw source slice of this token.
+    #[inline]
+    pub(crate) fn text<'a>(&self, src: &'a str) -> &'a str {
+        &src[self.pos..self.end]
+    }
+
+    #[inline]
+    pub(crate) fn is_punctuation(&self, ch: u8) -> bool {
+        matches!(self.kind, TokenKind::Punctuation(c) if c == ch)
+    }
+
+    #[inline]
+    pub(crate) fn is_closer(&self) -> bool {
+        matches!(self.kind, TokenKind::Punctuation(b']' | b'}' | b')'))
+    }
+}
+
+/// Reason a string fails the unquoted tag form (`TagSyntax.unquotedFlaw`).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum TagFlaw {
+    Name,
+    Version,
+}
+
+/// Classifies why `text` is outside the unquoted tag form, or returns `None`
+/// if it is valid.
+pub(crate) fn unquoted_flaw(text: &str) -> Option<TagFlaw> {
+    if is_unquoted_tag(text) {
+        return None;
+    }
+    let name = match text.find('@') {
+        Some(at) => &text[..at],
+        None => text,
+    };
+    if is_unquoted_tag(name) {
+        Some(TagFlaw::Version)
+    } else {
+        Some(TagFlaw::Name)
+    }
+}
+
+/// Streaming cursor and tokenizers over an FVAL1 source `&str`.
+pub(crate) struct Lexer<'a> {
     src: &'a str,
     bytes: &'a [u8],
+    path: Option<&'a str>,
     pos: usize,
-    tally: LineTally,
-    path: Option<String>,
+    tag_position: Option<usize>,
+    after_tag_open: bool,
 }
 
 impl<'a> Lexer<'a> {
-    /// Creates a new lexer over `src`, with an optional source `path` for
-    /// error messages.
-    pub fn new(src: &'a str, path: Option<String>) -> Self {
+    pub(crate) fn new(src: &'a str, path: Option<&'a str>) -> Self {
         Self {
             src,
             bytes: src.as_bytes(),
-            pos: 0,
-            tally: LineTally::new(),
             path,
+            pos: 0,
+            tag_position: None,
+            after_tag_open: false,
         }
     }
 
-    /// Returns the current 1-based `(line, column)`.
-    pub fn position(&self) -> (usize, usize) {
-        (self.tally.line(), self.tally.column())
+    #[inline]
+    pub(crate) fn src(&self) -> &'a str {
+        self.src
     }
 
-    /// Creates a [`SyntaxLocation`] at `(line, column)` with this lexer's path.
-    pub fn loc(&self, line: usize, column: usize) -> SyntaxLocation {
-        SyntaxLocation {
-            path: self.path.clone(),
-            line: Some(line),
-            column: Some(column),
-        }
+    #[inline]
+    pub(crate) fn pos(&self) -> usize {
+        self.pos
     }
 
-    /// Creates a [`SyntaxError`] at `(line, column)`.
-    pub fn error(&self, line: usize, column: usize, message: impl Into<String>) -> SyntaxError {
-        SyntaxError::new(message, self.loc(line, column))
+    #[inline]
+    pub(crate) fn advance(&mut self, n: usize) {
+        self.pos += n;
     }
 
-    /// Skips whitespace and comments (`//` and `/* */`).
-    pub fn skip_ws_and_comments(&mut self) -> Result<(), SyntaxError> {
-        loop {
-            while let Some(&b) = self.bytes.get(self.pos) {
-                match b {
-                    b' ' | b'\t' | b'\n' | b'\r' => {
-                        self.advance_ascii();
-                    }
-                    _ => break,
+    #[inline]
+    pub(crate) fn peek_byte(&self) -> Option<u8> {
+        self.bytes.get(self.pos).copied()
+    }
+
+    #[inline]
+    pub(crate) fn peek_byte_at(&self, offset: usize) -> Option<u8> {
+        self.bytes.get(self.pos + offset).copied()
+    }
+
+    #[inline]
+    pub(crate) fn starts_with(&self, s: &str) -> bool {
+        self.bytes[self.pos..].starts_with(s.as_bytes())
+    }
+
+    /// Computes a [`SyntaxLocation`] for `byte_offset` in the source text.
+    #[cold]
+    pub(crate) fn location_at(&self, byte_offset: usize) -> SyntaxLocation {
+        SyntaxLocation::from_offset(self.src, self.path, byte_offset)
+    }
+
+    /// Marks the next token scanned by [`Self::next_value_token`] as being in a
+    /// tag's place (such as a record key or quant unit).
+    #[inline]
+    pub(crate) fn expect_tag(&mut self) {
+        self.after_tag_open = true;
+    }
+
+    /// Skips whitespace (` `, `\t`, `\n`, `\r`), line comments (`//...`), and
+    /// block comments (`/*...*/`).
+    pub(crate) fn skip_whitespace(&mut self) -> Result<(), SyntaxError> {
+        while self.pos < self.bytes.len() {
+            match self.bytes[self.pos] {
+                b' ' | b'\t' | b'\n' | b'\r' => {
+                    self.pos += 1;
                 }
-            }
-
-            if self.bytes.get(self.pos) == Some(&b'/') {
-                match self.bytes.get(self.pos + 1) {
-                    Some(&b'/') => {
-                        self.advance_ascii();
-                        self.advance_ascii();
-                        while let Some(ch) = self.peek_char() {
-                            if ch == '\n' || ch == '\r' {
-                                break;
-                            }
-                            self.advance_char();
-                        }
-                        continue;
+                b'/' if self.peek_byte_at(1) == Some(b'/') => {
+                    self.pos += 2;
+                    while self.pos < self.bytes.len()
+                        && self.bytes[self.pos] != b'\n'
+                        && self.bytes[self.pos] != b'\r'
+                    {
+                        self.pos += 1;
                     }
-                    Some(&b'*') => {
-                        let (line, col) = self.position();
-                        self.advance_ascii();
-                        self.advance_ascii();
-                        let mut closed = false;
-                        while self.pos < self.bytes.len() {
-                            if self.bytes[self.pos] == b'*'
-                                && self.bytes.get(self.pos + 1) == Some(&b'/')
-                            {
-                                self.advance_ascii();
-                                self.advance_ascii();
-                                closed = true;
-                                break;
-                            }
-                            self.advance_char();
-                        }
-                        if !closed {
-                            return Err(self.error(line, col, "Unterminated block comment."));
-                        }
-                        continue;
-                    }
-                    _ => break,
                 }
+                b'/' if self.peek_byte_at(1) == Some(b'*') => {
+                    let start = self.pos;
+                    self.pos += 2;
+                    loop {
+                        while self.pos < self.bytes.len() && self.bytes[self.pos] != b'*' {
+                            self.pos += 1;
+                        }
+                        if self.pos + 1 < self.bytes.len()
+                            && self.bytes[self.pos] == b'*'
+                            && self.bytes[self.pos + 1] == b'/'
+                        {
+                            self.pos += 2;
+                            break;
+                        }
+                        if self.pos >= self.bytes.len() {
+                            return Err(SyntaxError::unterminated_block_comment(
+                                self.location_at(start),
+                            ));
+                        }
+                        self.pos += 1;
+                    }
+                }
+                _ => break,
             }
-
-            break;
         }
         Ok(())
     }
 
-    /// Reads the next token.
-    pub fn next_token(&mut self) -> Result<Token, SyntaxError> {
-        self.skip_ws_and_comments()?;
-        let (line, column) = self.position();
+    /// Peeks the next ordinary value token without advancing the cursor or
+    /// consuming tag-place state.
+    pub(crate) fn peek_value_token(&mut self) -> Result<Token, SyntaxError> {
+        let saved_pos = self.pos;
+        let saved_tag_pos = self.tag_position;
+        let saved_after = self.after_tag_open;
+        let result = self.next_value_token();
+        self.pos = saved_pos;
+        self.tag_position = saved_tag_pos;
+        self.after_tag_open = saved_after;
+        result
+    }
 
-        let Some(&b) = self.bytes.get(self.pos) else {
+    /// Reads the next ordinary value token (`ValueTokenizer._impl_next`).
+    pub(crate) fn next_value_token(&mut self) -> Result<Token, SyntaxError> {
+        self.skip_whitespace()?;
+        let start = self.pos;
+        if start >= self.bytes.len() {
+            self.after_tag_open = false;
             return Ok(Token {
-                kind: TokenKind::Eof,
-                line,
-                column,
+                kind: TokenKind::End,
+                pos: start,
+                end: start,
             });
-        };
+        }
 
-        let kind = match b {
-            b'[' => {
-                self.advance_ascii();
-                TokenKind::LBracket
-            }
-            b']' => {
-                self.advance_ascii();
-                TokenKind::RBracket
-            }
-            b'{' => {
-                self.advance_ascii();
-                TokenKind::LBrace
-            }
-            b'}' => {
-                self.advance_ascii();
-                TokenKind::RBrace
-            }
-            b'(' => {
-                self.advance_ascii();
-                TokenKind::LParen
-            }
-            b')' => {
-                self.advance_ascii();
-                TokenKind::RParen
-            }
-            b',' => {
-                self.advance_ascii();
-                TokenKind::Comma
-            }
-            b':' => {
-                self.advance_ascii();
-                TokenKind::Colon
-            }
-            b'*' => {
-                self.advance_ascii();
-                TokenKind::Star
-            }
-            b'@' => {
-                self.advance_ascii();
-                TokenKind::At
-            }
-            b'#' => {
-                self.advance_ascii();
-                if self.bytes.get(self.pos) == Some(&b'.') {
-                    self.advance_ascii();
-                    TokenKind::HashDot
-                } else {
-                    TokenKind::Hash
-                }
-            }
-            b'"' => TokenKind::String(self.read_string(line, column)?),
-            b'+' | b'-' => self.read_signed_number(line, column)?,
-            b'0'..=b'9' => self.read_number(line, column, None)?,
-            _ if b.is_ascii_alphabetic() || b == b'_' => self.read_word_or_prefix(line, column)?,
-            _ => {
-                let ch = self.peek_char().expect("non-empty slice");
-                return Err(self.error(line, column, format!("Unexpected character: `{ch}`.")));
-            }
-        };
+        if self.after_tag_open {
+            self.tag_position = Some(start);
+        } else if self.tag_position != Some(start) {
+            self.tag_position = None;
+        }
+        let is_tag = self.tag_position == Some(start);
 
-        Ok(Token { kind, line, column })
+        let token = self.scan_value_token(start, is_tag)?;
+        self.after_tag_open = token.is_punctuation(b'#');
+        Ok(token)
     }
 
-    /// Reads the raw digit body inside `#0x[...]` or `#base64[...]` (up to the
-    /// matching `]`), skipping whitespace and comments and validating that
-    /// digits are closed by `]`.
-    pub fn read_bracketed_digits(
-        &mut self,
-        open_line: usize,
-        open_col: usize,
-    ) -> Result<String, SyntaxError> {
-        let mut digits = String::new();
-        loop {
-            self.skip_ws_and_comments()?;
-            match self.bytes.get(self.pos) {
-                None => {
-                    return Err(self.error(open_line, open_col, "Unterminated `[` block."));
-                }
-                Some(&b']') => {
-                    self.advance_ascii();
-                    return Ok(digits);
-                }
-                Some(_) => {
-                    let ch = self.advance_char().expect("non-empty");
-                    digits.push(ch);
-                }
-            }
-        }
+    /// Reads the next token in a tag's place (`BaseParser._prot_nextInTagPlace`).
+    pub(crate) fn next_in_tag_place(&mut self) -> Result<Token, SyntaxError> {
+        self.expect_tag();
+        self.next_value_token()
     }
 
-    /// Peeks whether the next non-whitespace/comment character is `target`,
-    /// without consuming it.
-    pub fn peek_is_byte(&mut self, target: u8) -> Result<bool, SyntaxError> {
-        self.skip_ws_and_comments()?;
-        Ok(self.bytes.get(self.pos) == Some(&target))
+    /// Consumes a run of word characters (`[0-9A-Za-z_]*`) at the current
+    /// position and returns the slice (used for `#<digit>...` bad-base errors).
+    pub(crate) fn scan_word_chars_slice(&mut self) -> &'a str {
+        let start = self.pos;
+        while self.pos < self.bytes.len() && is_word_byte(self.bytes[self.pos]) {
+            self.pos += 1;
+        }
+        &self.src[start..self.pos]
     }
 
-    /// Reads an unquoted symbol name directly after `@` (no whitespace allowed
-    /// between `@` and the name).
-    pub fn read_symbol_after_at(
-        &mut self,
-        at_line: usize,
-        at_col: usize,
-    ) -> Result<Wtf8String, SyntaxError> {
-        let Some(&b) = self.bytes.get(self.pos) else {
-            return Err(self.error(at_line, at_col, "Expected a symbol name after `@`."));
-        };
-        if b == b'"' {
-            let (line, col) = self.position();
-            return self.read_string(line, col);
-        }
-        if !(b.is_ascii_alphabetic() || b == b'_') {
-            return Err(self.error(at_line, at_col, "Expected a symbol name after `@`."));
-        }
-        let (line, col) = self.position();
-        let word = self.scan_tag_word();
-        if !is_unquoted_tag(&word) {
-            return Err(self.error(line, col, format!("Invalid symbol: `@{word}`.")));
-        }
-        Ok(Wtf8String::from(word))
-    }
-
-    /// Reads a tag or quoted string immediately after `#` (no whitespace
-    /// allowed between `#` and the tag).
-    pub fn read_hash_head(
-        &mut self,
-        hash_line: usize,
-        hash_col: usize,
-    ) -> Result<String, SyntaxError> {
-        let Some(&b) = self.bytes.get(self.pos) else {
-            return Err(self.error(hash_line, hash_col, "Expected a tag after `#`."));
-        };
-        if b == b'0' && self.bytes.get(self.pos + 1) == Some(&b'x') {
-            self.advance_ascii();
-            self.advance_ascii();
-            return Ok("0x".to_string());
-        }
-        if !(b.is_ascii_alphabetic() || b == b'_') {
-            return Err(self.error(hash_line, hash_col, "Expected a tag after `#`."));
-        }
-        Ok(self.scan_tag_word())
-    }
-
-    /// Reads a record key token or `}` for the parser.
-    ///
-    /// A bare non-negative integer token like `0` or `10` (with no sign, no
-    /// `_`, no fraction, no exponent) is also valid as an unquoted record key.
-    pub fn next_record_key_or_end(&mut self) -> Result<RecordKeyToken, SyntaxError> {
-        self.skip_ws_and_comments()?;
-        let (line, column) = self.position();
-
-        let Some(&b) = self.bytes.get(self.pos) else {
-            return Ok(RecordKeyToken::Eof { line, column });
-        };
-
+    fn scan_value_token(&mut self, start: usize, is_tag: bool) -> Result<Token, SyntaxError> {
+        let b = self.bytes[start];
         match b {
-            b'}' => {
-                self.advance_ascii();
-                Ok(RecordKeyToken::RBrace { line, column })
-            }
             b'"' => {
-                let s = self.read_string(line, column)?;
-                Ok(RecordKeyToken::Quoted {
-                    key: s,
-                    line,
-                    column,
+                let s = self.read_string()?;
+                Ok(Token {
+                    kind: TokenKind::String(s),
+                    pos: start,
+                    end: self.pos,
                 })
             }
-            b'0'..=b'9' => {
-                let start = self.pos;
-                while let Some(&c) = self.bytes.get(self.pos) {
-                    if c.is_ascii_alphanumeric() || c == b'_' {
-                        self.advance_ascii();
-                    } else {
-                        break;
-                    }
-                }
-                let text = self.src[start..self.pos].to_string();
-                Ok(RecordKeyToken::Unquoted { text, line, column })
+            b'@' => self.scan_symbol(start),
+            b'0'..=b'9' | b'+' | b'-' => self.scan_number(start, is_tag),
+            b'A'..=b'Z' | b'a'..=b'z' | b'_' => {
+                let is_run = self.scan_word_rest(is_tag);
+                let is_identifier = is_run && (self.pos - start) <= MAX_IDENTIFIER_LENGTH;
+                Ok(Token {
+                    kind: TokenKind::Word { is_identifier },
+                    pos: start,
+                    end: self.pos,
+                })
             }
-            _ if b.is_ascii_alphabetic() || b == b'_' => {
-                let text = self.scan_tag_word();
-                Ok(RecordKeyToken::Unquoted { text, line, column })
+            b'[' | b']' | b'{' | b'}' | b'(' | b')' | b',' | b':' | b'*' | b'.' | b';' | b'#' => {
+                self.pos += 1;
+                Ok(Token {
+                    kind: TokenKind::Punctuation(b),
+                    pos: start,
+                    end: self.pos,
+                })
             }
             _ => {
-                let ch = self.peek_char().expect("non-empty");
-                Err(self.error(line, column, format!("Unexpected character: `{ch}`.")))
+                let ch = self.src[start..].chars().next().expect("non-empty slice");
+                Err(SyntaxError::unexpected_character(
+                    ch,
+                    self.location_at(start),
+                ))
             }
         }
     }
 
-    /// Scans a tag-like word: identifier chars, `.`, and `@` followed by
-    /// digits/identifier chars (stopping at delimiter/whitespace/punctuation).
-    fn scan_tag_word(&mut self) -> String {
+    // -----------------------------------------------------------------------
+    // HexTokenizer and Base64UrlTokenizer
+    // -----------------------------------------------------------------------
+
+    /// Reads the leading token of `#0x[...]` (`HexTokenizer.nextLead`).
+    pub(crate) fn next_hex_lead(&mut self) -> Result<Token, SyntaxError> {
+        let token = self.next_hex_token()?;
+        if token.kind == TokenKind::HexRun && matches!(self.peek_byte(), Some(b'.' | b'@')) {
+            while self.pos < self.bytes.len() && is_hex_tag_run_byte(self.bytes[self.pos]) {
+                self.pos += 1;
+            }
+            return Ok(Token {
+                kind: TokenKind::TagRun,
+                pos: token.pos,
+                end: self.pos,
+            });
+        }
+        Ok(token)
+    }
+
+    /// Reads the next token inside `#0x[...]` (`HexTokenizer._impl_next`).
+    pub(crate) fn next_hex_token(&mut self) -> Result<Token, SyntaxError> {
+        self.skip_whitespace()?;
         let start = self.pos;
-        while let Some(&c) = self.bytes.get(self.pos) {
-            if c.is_ascii_alphanumeric() || c == b'_' || c == b'.' || c == b'@' {
-                self.advance_ascii();
-            } else {
-                break;
-            }
+        if start >= self.bytes.len() {
+            return Ok(Token {
+                kind: TokenKind::End,
+                pos: start,
+                end: start,
+            });
         }
-        self.src[start..self.pos].to_string()
+
+        while self.pos < self.bytes.len() && is_word_byte(self.bytes[self.pos]) {
+            self.pos += 1;
+        }
+        if self.pos > start {
+            return Ok(Token {
+                kind: TokenKind::HexRun,
+                pos: start,
+                end: self.pos,
+            });
+        }
+
+        if let Some(p) = self.scan_punctuation(start) {
+            return Ok(p);
+        }
+
+        // Fallback to ordinary value tokenizer so wrong tokens are named.
+        self.after_tag_open = false;
+        self.tag_position = None;
+        self.scan_value_token(start, false)
     }
 
-    /// Reads an identifier/word, recognizing `infinity`, `nan`, and `<ident>:`
-    /// format prefixes.
-    fn read_word_or_prefix(&mut self, line: usize, col: usize) -> Result<TokenKind, SyntaxError> {
-        let word = self.scan_tag_word();
+    /// Reads the leading token of `#base64[...]` (`Base64UrlTokenizer.nextLead`).
+    pub(crate) fn next_base64_lead(&mut self) -> Result<Token, SyntaxError> {
+        let token = self.next_base64_token()?;
+        if token.kind == TokenKind::Base64Run && matches!(self.peek_byte(), Some(b'.' | b'@')) {
+            while self.pos < self.bytes.len() && is_base64_tag_run_byte(self.bytes[self.pos]) {
+                self.pos += 1;
+            }
+            return Ok(Token {
+                kind: TokenKind::TagRun,
+                pos: token.pos,
+                end: self.pos,
+            });
+        }
+        Ok(token)
+    }
 
-        // Check for a format prefix `<ident>:` directly adjacent to `:`.
-        // Note: inside records, `next_record_key_or_end` is used instead, so a
-        // bare word followed immediately by `:` in value position is always a
-        // format prefix candidate (`fval1:`, or an invalid prefix like `fval2:`).
-        if self.bytes.get(self.pos) == Some(&b':') && is_identifier(&word) {
-            self.advance_ascii();
-            return Ok(TokenKind::FormatPrefix(word));
+    /// Reads the next token inside `#base64[...]`
+    /// (`Base64UrlTokenizer._impl_next`).
+    pub(crate) fn next_base64_token(&mut self) -> Result<Token, SyntaxError> {
+        self.skip_whitespace()?;
+        let start = self.pos;
+        if start >= self.bytes.len() {
+            return Ok(Token {
+                kind: TokenKind::End,
+                pos: start,
+                end: start,
+            });
         }
 
-        match word.as_str() {
-            "infinity" => Ok(TokenKind::Float(f64::INFINITY)),
-            "nan" => Ok(TokenKind::Float(f64::NAN)),
-            _ => {
-                let _ = (line, col);
-                Ok(TokenKind::Word(word))
+        loop {
+            while self.pos < self.bytes.len() && is_base64_run_byte(self.bytes[self.pos]) {
+                self.pos += 1;
             }
+            // A `/` goes into the run unless it begins a `//` or `/*` comment.
+            if self.peek_byte() == Some(b'/') && !matches!(self.peek_byte_at(1), Some(b'/' | b'*'))
+            {
+                self.pos += 1;
+                continue;
+            }
+            break;
+        }
+        if self.pos > start {
+            return Ok(Token {
+                kind: TokenKind::Base64Run,
+                pos: start,
+                end: self.pos,
+            });
+        }
+
+        if let Some(p) = self.scan_punctuation(start) {
+            return Ok(p);
+        }
+
+        // Fallback to ordinary value tokenizer so wrong tokens are named.
+        self.after_tag_open = false;
+        self.tag_position = None;
+        self.scan_value_token(start, false)
+    }
+
+    fn scan_punctuation(&mut self, start: usize) -> Option<Token> {
+        let b = self.bytes[start];
+        if matches!(
+            b,
+            b'[' | b']' | b'{' | b'}' | b'(' | b')' | b',' | b':' | b'*' | b'.' | b';' | b'#'
+        ) {
+            self.pos += 1;
+            Some(Token {
+                kind: TokenKind::Punctuation(b),
+                pos: start,
+                end: self.pos,
+            })
+        } else {
+            None
         }
     }
 
-    /// Reads a signed number (`+...` or `-...`), including `+infinity` and
-    /// `-infinity`.
-    fn read_signed_number(&mut self, line: usize, col: usize) -> Result<TokenKind, SyntaxError> {
-        let sign = self.bytes[self.pos];
-        self.advance_ascii();
+    // -----------------------------------------------------------------------
+    // Words, symbols, and numbers (`ValueTokenizer`)
+    // -----------------------------------------------------------------------
 
-        // Check for `+infinity` or `-infinity`.
-        if self.src[self.pos..].starts_with("infinity")
-            && !self
-                .bytes
-                .get(self.pos + "infinity".len())
-                .is_some_and(|&b| b.is_ascii_alphanumeric() || b == b'_')
+    fn scan_word_rest(&mut self, is_tag: bool) -> bool {
+        let mut is_run = true;
+        while self.pos < self.bytes.len() && is_word_byte(self.bytes[self.pos]) {
+            self.pos += 1;
+        }
+        while is_tag
+            && self.peek_byte() == Some(b'.')
+            && self.peek_byte_at(1).is_some_and(is_word_byte)
         {
-            for _ in 0.."infinity".len() {
-                self.advance_ascii();
+            is_run = false;
+            self.pos += 1;
+            while self.pos < self.bytes.len() && is_word_byte(self.bytes[self.pos]) {
+                self.pos += 1;
             }
-            return Ok(TokenKind::Float(if sign == b'-' {
+        }
+        if self.peek_byte() == Some(b'@') {
+            is_run = false;
+            self.pos += 1;
+            while self.pos < self.bytes.len() && is_word_byte(self.bytes[self.pos]) {
+                self.pos += 1;
+            }
+        }
+        is_run
+    }
+
+    fn scan_symbol(&mut self, start: usize) -> Result<Token, SyntaxError> {
+        self.pos += 1; // `@`
+        if self.peek_byte() == Some(b'"') {
+            let name = self.read_string()?;
+            if name.code_point_len() > MAX_SYMBOL_LENGTH {
+                return Err(SyntaxError::symbol_too_long(
+                    MAX_SYMBOL_LENGTH,
+                    self.location_at(start),
+                ));
+            }
+            return Ok(Token {
+                kind: TokenKind::Symbol(name),
+                pos: start,
+                end: self.pos,
+            });
+        }
+
+        let name_pos = self.pos;
+        let Some(first) = self.peek_byte() else {
+            return Err(SyntaxError::expected(
+                "an identifier",
+                self.location_at(name_pos),
+            ));
+        };
+        if !is_word_byte(first) {
+            return Err(SyntaxError::expected(
+                "an identifier",
+                self.location_at(name_pos),
+            ));
+        }
+
+        let is_run = self.scan_word_rest(true);
+        let name = &self.src[name_pos..self.pos];
+        if is_run && is_ident_start_byte(first) && name.len() <= MAX_IDENTIFIER_LENGTH {
+            return Ok(Token {
+                kind: TokenKind::Symbol(Wtf8String::from(name)),
+                pos: start,
+                end: self.pos,
+            });
+        }
+
+        match unquoted_flaw(name) {
+            None => Ok(Token {
+                kind: TokenKind::Symbol(Wtf8String::from(name)),
+                pos: start,
+                end: self.pos,
+            }),
+            Some(TagFlaw::Name) => Err(SyntaxError::invalid_symbol(
+                name,
+                self.location_at(name_pos),
+            )),
+            Some(TagFlaw::Version) => Err(SyntaxError::invalid_symbol_version(
+                name,
+                self.location_at(name_pos),
+            )),
+        }
+    }
+
+    fn scan_number(&mut self, start: usize, is_tag: bool) -> Result<Token, SyntaxError> {
+        if matches!(self.peek_byte(), Some(b'+' | b'-')) {
+            self.pos += 1;
+        }
+        self.scan_number_run();
+
+        let text_so_far = &self.src[start..self.pos];
+        if matches!(text_so_far.as_bytes().last(), Some(b'e' | b'E'))
+            && matches!(self.peek_byte(), Some(b'+' | b'-'))
+            && matches_to_exponent(text_so_far)
+        {
+            self.pos += 1;
+            self.scan_number_run();
+        }
+
+        let end = self.pos;
+        let val = if is_tag {
+            NumberValue::Deferred
+        } else {
+            self.classify_number(&self.src[start..end], start)?
+        };
+        Ok(Token {
+            kind: TokenKind::Number(val),
+            pos: start,
+            end,
+        })
+    }
+
+    fn scan_number_run(&mut self) {
+        while self.pos < self.bytes.len() && is_word_byte(self.bytes[self.pos]) {
+            self.pos += 1;
+        }
+        while self.peek_byte() == Some(b'.')
+            && self.peek_byte_at(1).is_some_and(|b| b.is_ascii_digit())
+        {
+            self.pos += 1;
+            while self.pos < self.bytes.len() && is_word_byte(self.bytes[self.pos]) {
+                self.pos += 1;
+            }
+        }
+    }
+
+    /// Classifies a scanned number token's text (`ValueTokenizer.#numberFromText`),
+    /// enforcing [`MAX_INT_BITS`] for integers.
+    pub(crate) fn classify_number(
+        &self,
+        text: &str,
+        pos: usize,
+    ) -> Result<NumberValue, SyntaxError> {
+        let (negative, unsigned) = match text.as_bytes().first() {
+            Some(b'+') => (false, &text[1..]),
+            Some(b'-') => (true, &text[1..]),
+            _ => (false, text),
+        };
+
+        if unsigned == "infinity" {
+            return Ok(NumberValue::Float(if negative {
                 f64::NEG_INFINITY
             } else {
                 f64::INFINITY
             }));
         }
-
-        if !self.bytes.get(self.pos).is_some_and(u8::is_ascii_digit) {
-            return Err(self.error(
-                line,
-                col,
-                format!("Invalid number: unexpected `{}`.", sign as char),
-            ));
-        }
-
-        self.read_number(line, col, Some(sign))
-    }
-
-    /// Reads an integer or float token. `sign` is `Some(b'+')`, `Some(b'-')`,
-    /// or `None`.
-    fn read_number(
-        &mut self,
-        line: usize,
-        col: usize,
-        sign: Option<u8>,
-    ) -> Result<TokenKind, SyntaxError> {
-        let neg = sign == Some(b'-');
-
-        // Hex (`0x`) or binary (`0b`) integer literals.
-        if self.bytes.get(self.pos) == Some(&b'0')
-            && matches!(
-                self.bytes.get(self.pos + 1),
-                Some(b'x' | b'X' | b'b' | b'B')
-            )
-        {
-            let prefix_char = self.bytes[self.pos + 1];
-            let radix = if matches!(prefix_char, b'x' | b'X') {
-                16
+        if unsigned == "nan" {
+            return Ok(if text.len() == unsigned.len() {
+                NumberValue::Float(f64::NAN)
             } else {
-                2
-            };
-            self.advance_ascii();
-            self.advance_ascii();
-
-            let body_start = self.pos;
-            while let Some(&c) = self.bytes.get(self.pos) {
-                if c.is_ascii_alphanumeric() || c == b'_' {
-                    self.advance_ascii();
-                } else {
-                    break;
-                }
-            }
-            let body = &self.src[body_start..self.pos];
-            if body.is_empty() || body.starts_with('_') || body.ends_with('_') {
-                return Err(self.error(line, col, "Invalid integer literal."));
-            }
-
-            let mut cleaned = String::with_capacity(body.len());
-            for ch in body.chars() {
-                if ch == '_' {
-                    continue;
-                }
-                let ok = if radix == 16 {
-                    ch.is_ascii_hexdigit()
-                } else {
-                    ch == '0' || ch == '1'
-                };
-                if !ok {
-                    return Err(self.error(line, col, "Invalid integer literal."));
-                }
-                cleaned.push(ch);
-            }
-
-            let mag = BigInt::parse_bytes(cleaned.as_bytes(), radix)
-                .ok_or_else(|| self.error(line, col, "Invalid integer literal."))?;
-            let val = if neg { -mag } else { mag };
-            return Ok(TokenKind::Int(val));
-        }
-
-        // Decimal integer or float.
-        let int_start = self.pos;
-        while let Some(&c) = self.bytes.get(self.pos) {
-            if c.is_ascii_digit() || c == b'_' {
-                self.advance_ascii();
-            } else {
-                break;
-            }
-        }
-        let int_part = &self.src[int_start..self.pos];
-
-        // A `.` is part of a float only when directly followed by a digit.
-        let mut is_float = false;
-        let mut frac_part = "";
-        if self.bytes.get(self.pos) == Some(&b'.')
-            && self.bytes.get(self.pos + 1).is_some_and(u8::is_ascii_digit)
-        {
-            if int_part.ends_with('_') {
-                return Err(self.error(line, col, "Invalid number: `_` cannot precede `.`."));
-            }
-            is_float = true;
-            self.advance_ascii(); // consume '.'
-            let frac_start = self.pos;
-            while let Some(&c) = self.bytes.get(self.pos) {
-                if c.is_ascii_digit() || c == b'_' {
-                    self.advance_ascii();
-                } else {
-                    break;
-                }
-            }
-            frac_part = &self.src[frac_start..self.pos];
-        }
-
-        // Optional exponent (`e` / `E`).
-        let mut exp_sign: Option<u8> = None;
-        let mut exp_part = "";
-        if matches!(self.bytes.get(self.pos), Some(b'e' | b'E')) {
-            is_float = true;
-            self.advance_ascii();
-            // Allow `_` between `e` and sign or digits (per float.md: `_`
-            // allowed between any two characters except start/end/next to `.`).
-            while self.bytes.get(self.pos) == Some(&b'_') {
-                self.advance_ascii();
-            }
-            if matches!(self.bytes.get(self.pos), Some(b'+' | b'-')) {
-                exp_sign = Some(self.bytes[self.pos]);
-                self.advance_ascii();
-                while self.bytes.get(self.pos) == Some(&b'_') {
-                    self.advance_ascii();
-                }
-            }
-            let exp_start = self.pos;
-            while let Some(&c) = self.bytes.get(self.pos) {
-                if c.is_ascii_digit() || c == b'_' {
-                    self.advance_ascii();
-                } else {
-                    break;
-                }
-            }
-            exp_part = &self.src[exp_start..self.pos];
-            if exp_part.is_empty() || exp_part.ends_with('_') {
-                return Err(self.error(line, col, "Invalid float exponent."));
-            }
-        }
-
-        // Check trailing `_` on the token as a whole.
-        if !is_float && int_part.ends_with('_') {
-            return Err(self.error(line, col, "Invalid number: trailing `_`."));
-        }
-        if is_float && exp_part.is_empty() && frac_part.ends_with('_') {
-            return Err(self.error(line, col, "Invalid number: trailing `_`."));
-        }
-
-        let clean_int: String = int_part.chars().filter(|&c| c != '_').collect();
-        if clean_int.is_empty() {
-            return Err(self.error(line, col, "Invalid number."));
-        }
-        if clean_int.len() > 1 && clean_int.starts_with('0') {
-            return Err(self.error(line, col, "Leading zeros are not allowed."));
-        }
-
-        if !is_float {
-            let mag = BigInt::parse_bytes(clean_int.as_bytes(), 10)
-                .ok_or_else(|| self.error(line, col, "Invalid integer literal."))?;
-            let val = if neg { -mag } else { mag };
-            return Ok(TokenKind::Int(val));
-        }
-
-        let clean_frac: String = frac_part.chars().filter(|&c| c != '_').collect();
-        let clean_exp: String = exp_part.chars().filter(|&c| c != '_').collect();
-
-        let mut repr =
-            String::with_capacity(clean_int.len() + clean_frac.len() + clean_exp.len() + 4);
-        if neg {
-            repr.push('-');
-        }
-        repr.push_str(&clean_int);
-        if !clean_frac.is_empty() {
-            repr.push('.');
-            repr.push_str(&clean_frac);
-        }
-        if !clean_exp.is_empty() {
-            repr.push('e');
-            if let Some(s) = exp_sign {
-                repr.push(s as char);
-            }
-            repr.push_str(&clean_exp);
-        }
-
-        let parsed: f64 = repr
-            .parse()
-            .map_err(|_| self.error(line, col, "Invalid float literal."))?;
-
-        let has_nonzero_digit =
-            clean_int.bytes().any(|b| b != b'0') || clean_frac.bytes().any(|b| b != b'0');
-        if parsed.is_infinite() || (has_nonzero_digit && parsed == 0.0) {
-            return Err(self.error(line, col, "Number out of range."));
-        }
-
-        Ok(TokenKind::Float(parsed))
-    }
-
-    /// Reads a single-line or multi-line FVAL1 string literal.
-    fn read_string(
-        &mut self,
-        start_line: usize,
-        start_col: usize,
-    ) -> Result<Wtf8String, SyntaxError> {
-        let mut quote_count = 0usize;
-        while self.bytes.get(self.pos + quote_count) == Some(&b'"') {
-            quote_count += 1;
-        }
-
-        if quote_count >= 3 {
-            for _ in 0..quote_count {
-                self.advance_ascii();
-            }
-            return self.read_multiline_string(start_line, start_col, quote_count);
-        }
-
-        // Single-line string (handles `""` as empty string too).
-        self.advance_ascii(); // opening `"`
-        let mut out = Wtf8Buf::new();
-
-        loop {
-            let (ch_line, ch_col) = self.position();
-            let Some(ch) = self.peek_char() else {
-                return Err(self.error(start_line, start_col, "Unterminated string."));
-            };
-
-            match ch {
-                '"' => {
-                    self.advance_ascii();
-                    return Ok(out.into_string());
-                }
-                '\n' | '\r' => {
-                    return Err(self.error(ch_line, ch_col, "Unterminated string."));
-                }
-                '\\' => {
-                    self.advance_ascii();
-                    self.read_escape(&mut out, ch_line, ch_col)?;
-                }
-                c if is_forbidden_raw_control(c) => {
-                    return Err(self.error(
-                        ch_line,
-                        ch_col,
-                        format!("Unescaped control character in string: U+{:04X}.", c as u32),
-                    ));
-                }
-                c => {
-                    self.advance_char();
-                    out.push_char(c);
-                }
-            }
-        }
-    }
-
-    /// Reads a multi-line string whose opening run of `quote_count` (`>= 3`)
-    /// quotes has just been consumed.
-    fn read_multiline_string(
-        &mut self,
-        start_line: usize,
-        start_col: usize,
-        quote_count: usize,
-    ) -> Result<Wtf8String, SyntaxError> {
-        // Opening quotes must be immediately followed by a line break.
-        let (lb_line, lb_col) = self.position();
-        if !self.consume_line_break() {
-            return Err(self.error(
-                lb_line,
-                lb_col,
-                "Expected a line break after opening multi-line string quotes.",
-            ));
-        }
-
-        struct RawLine {
-            indent: String,
-            content: Wtf8String,
-            suppress_newline: bool,
-            is_blank: bool,
-            line_no: usize,
-            col_no: usize,
-        }
-
-        let mut lines: Vec<RawLine> = Vec::new();
-
-        loop {
-            let (line_no, col_no) = self.position();
-            if self.pos >= self.bytes.len() {
-                return Err(self.error(start_line, start_col, "Unterminated multi-line string."));
-            }
-
-            // Scan leading indentation (spaces and tabs).
-            let indent_start = self.pos;
-            while matches!(self.bytes.get(self.pos), Some(b' ' | b'\t')) {
-                self.advance_ascii();
-            }
-            let indent = self.src[indent_start..self.pos].to_string();
-
-            // Check for closing delimiter (`"`*quote_count or `-` + `"`*quote_count).
-            let (has_dash, delim_start) = if self.bytes.get(self.pos) == Some(&b'-')
-                && self.count_quotes_at(self.pos + 1) == quote_count
-            {
-                (true, self.pos + 1)
-            } else if self.count_quotes_at(self.pos) == quote_count {
-                (false, self.pos)
-            } else {
-                (false, usize::MAX)
-            };
-
-            if delim_start != usize::MAX {
-                let (dash_line, dash_col) = self.position();
-                if has_dash {
-                    if lines.is_empty() {
-                        return Err(self.error(
-                            dash_line,
-                            dash_col,
-                            "Cannot use `-` to end a multi-line string with no lines.",
-                        ));
-                    }
-                    self.advance_ascii(); // `-`
-                }
-                for _ in 0..quote_count {
-                    self.advance_ascii();
-                }
-
-                // Validate indentation of all non-blank content lines against
-                // the closing delimiter's indentation.
-                let mut out = Wtf8Buf::new();
-                let line_count = lines.len();
-                for (idx, raw) in lines.into_iter().enumerate() {
-                    if !raw.is_blank {
-                        if !raw.indent.starts_with(&indent) {
-                            return Err(self.error(
-                                raw.line_no,
-                                raw.col_no,
-                                "A line of a multi-line string must match the indentation of its closing quotes.",
-                            ));
-                        }
-                        let extra_indent = &raw.indent[indent.len()..];
-                        out.push_str(extra_indent);
-                        out.push_wtf8(&raw.content);
-                    }
-                    let is_last = idx + 1 == line_count;
-                    if !raw.suppress_newline && !(is_last && has_dash) {
-                        out.push_char('\n');
-                    }
-                }
-                return Ok(out.into_string());
-            }
-
-            // Empty line (blank line with no content before line break).
-            if self.consume_line_break() {
-                // Only truly blank (empty) lines skip indentation check; lines
-                // containing spaces/tabs must still match closing indentation.
-                lines.push(RawLine {
-                    is_blank: indent.is_empty(),
-                    indent,
-                    content: Wtf8String::empty(),
-                    suppress_newline: false,
-                    line_no,
-                    col_no,
-                });
-                continue;
-            }
-
-            // Content line: read characters up to line break.
-            let mut content = Wtf8Buf::new();
-            let mut suppress_newline = false;
-            loop {
-                let (ch_line, ch_col) = self.position();
-                let Some(ch) = self.peek_char() else {
-                    return Err(self.error(
-                        start_line,
-                        start_col,
-                        "Unterminated multi-line string.",
-                    ));
-                };
-
-                if ch == '\n' || ch == '\r' {
-                    self.consume_line_break();
-                    break;
-                }
-
-                if ch == '\\' {
-                    self.advance_ascii();
-                    // A `\` directly before a line break suppresses that break.
-                    if self.consume_line_break() {
-                        suppress_newline = true;
-                        break;
-                    }
-                    self.read_escape(&mut content, ch_line, ch_col)?;
-                    continue;
-                }
-
-                if is_forbidden_raw_control(ch) {
-                    return Err(self.error(
-                        ch_line,
-                        ch_col,
-                        format!(
-                            "Unescaped control character in string: U+{:04X}.",
-                            ch as u32
-                        ),
-                    ));
-                }
-
-                self.advance_char();
-                content.push_char(ch);
-            }
-
-            lines.push(RawLine {
-                indent,
-                content: content.into_string(),
-                suppress_newline,
-                is_blank: false,
-                line_no,
-                col_no,
+                NumberValue::Invalid
             });
         }
-    }
 
-    /// Reads an escape sequence after `\` has been consumed.
-    fn read_escape(
-        &mut self,
-        out: &mut Wtf8Buf,
-        esc_line: usize,
-        esc_col: usize,
-    ) -> Result<(), SyntaxError> {
-        let Some(ch) = self.peek_char() else {
-            return Err(self.error(esc_line, esc_col, "Unterminated escape sequence."));
+        // `_` is allowed only inside a number (not at start/end, not adjacent
+        // to `.`).
+        if unsigned.starts_with('_')
+            || unsigned.ends_with('_')
+            || unsigned.contains("_.")
+            || unsigned.contains("._")
+        {
+            return Ok(NumberValue::Invalid);
+        }
+
+        // Decimal integer: `0` or `[1-9]([0-9_]*[0-9])?`.
+        if is_decimal_int(unsigned) {
+            let n = self.parse_checked_bigint(negative, unsigned, 10, pos)?;
+            return Ok(NumberValue::Int(n));
+        }
+
+        // Prefixed hex or binary integer: `0x`/`0X` or `0b`/`0B` + digits/`_`.
+        if let Some((radix, body)) = split_prefixed_int(unsigned) {
+            let n = self.parse_checked_bigint(negative, body, radix, pos)?;
+            return Ok(NumberValue::Int(n));
+        }
+
+        // Float literal (after stripping `_`): requires `.` with digits on both
+        // sides, or an exponent; no unnecessary leading zero.
+        let stripped: String = if unsigned.contains('_') {
+            unsigned
+                .bytes()
+                .filter(|&b| b != b'_')
+                .map(char::from)
+                .collect()
+        } else {
+            unsigned.to_string()
         };
-        match ch {
-            '\\' => {
-                self.advance_ascii();
-                out.push_char('\\');
-            }
-            '"' => {
-                self.advance_ascii();
-                out.push_char('"');
-            }
-            'n' => {
-                self.advance_ascii();
-                out.push_char('\n');
-            }
-            'r' => {
-                self.advance_ascii();
-                out.push_char('\r');
-            }
-            't' => {
-                self.advance_ascii();
-                out.push_char('\t');
-            }
-            'e' => {
-                self.advance_ascii();
-                out.push_char('\x1b');
-            }
-            'u' => {
-                self.advance_ascii();
-                if self.bytes.get(self.pos) != Some(&b'{') {
-                    return Err(self.error(esc_line, esc_col, "Expected `{` after `\\u`."));
-                }
-                self.advance_ascii();
 
-                let mut first = true;
-                loop {
-                    if !first {
-                        while self.bytes.get(self.pos) == Some(&b' ') {
-                            self.advance_ascii();
-                        }
-                    }
-                    let hex_start = self.pos;
-                    while let Some(&b) = self.bytes.get(self.pos) {
-                        if b.is_ascii_hexdigit() {
-                            self.advance_ascii();
-                        } else {
-                            break;
-                        }
-                    }
-                    let hex = &self.src[hex_start..self.pos];
-                    if hex.is_empty() {
-                        return Err(self.error(esc_line, esc_col, "Invalid `\\u{...}` escape."));
-                    }
-                    let cp = u32::from_str_radix(hex, 16)
-                        .map_err(|_| self.error(esc_line, esc_col, "Code point out of range."))?;
-                    out.push_code_point(cp)
-                        .map_err(|_| self.error(esc_line, esc_col, "Code point out of range."))?;
-                    first = false;
-
-                    match self.bytes.get(self.pos) {
-                        Some(&b'}') => {
-                            self.advance_ascii();
-                            break;
-                        }
-                        Some(&b',') => {
-                            self.advance_ascii();
-                        }
-                        Some(&b' ') => {
-                            while self.bytes.get(self.pos) == Some(&b' ') {
-                                self.advance_ascii();
-                            }
-                            if self.bytes.get(self.pos) != Some(&b',') {
-                                return Err(self.error(
-                                    esc_line,
-                                    esc_col,
-                                    "Invalid `\\u{...}` escape.",
-                                ));
-                            }
-                            self.advance_ascii();
-                        }
-                        _ => {
-                            return Err(self.error(
-                                esc_line,
-                                esc_col,
-                                "Invalid `\\u{...}` escape.",
-                            ));
-                        }
-                    }
-                }
-            }
-            other => {
-                return Err(self.error(
-                    esc_line,
-                    esc_col,
-                    format!("Unknown escape sequence: `\\{other}`."),
-                ));
-            }
+        if !is_float_body(&stripped) {
+            return Ok(NumberValue::Invalid);
         }
-        Ok(())
+        if stripped.len() >= 2
+            && stripped.starts_with('0')
+            && stripped.as_bytes()[1].is_ascii_digit()
+        {
+            return Ok(NumberValue::Invalid);
+        }
+
+        let full = if negative {
+            format!("-{stripped}")
+        } else {
+            stripped
+        };
+        match full.parse::<f64>() {
+            Ok(x) => Ok(NumberValue::Float(x)),
+            Err(_) => Ok(NumberValue::Invalid),
+        }
     }
 
-    fn count_quotes_at(&self, mut pos: usize) -> usize {
-        let mut count = 0;
-        while self.bytes.get(pos) == Some(&b'"') {
-            count += 1;
-            pos += 1;
+    fn parse_checked_bigint(
+        &self,
+        negative: bool,
+        body_with_underscores: &str,
+        radix: u32,
+        pos: usize,
+    ) -> Result<BigInt, SyntaxError> {
+        let digits: std::borrow::Cow<'_, str> = if body_with_underscores.contains('_') {
+            std::borrow::Cow::Owned(
+                body_with_underscores
+                    .bytes()
+                    .filter(|&b| b != b'_')
+                    .map(char::from)
+                    .collect(),
+            )
+        } else {
+            std::borrow::Cow::Borrowed(body_with_underscores)
+        };
+
+        let trimmed = digits.trim_start_matches('0');
+        if trimmed.is_empty() {
+            return Ok(BigInt::from(0));
         }
-        count
+
+        // Fast lower-bound bit check before converting very long digit runs.
+        let least_bits: u64 = match radix {
+            16 => (trimmed.len() as u64 - 1) * 4 + 1,
+            2 => trimmed.len() as u64,
+            10 => ((trimmed.len() as f64 - 1.0) * std::f64::consts::LOG2_10).floor() as u64,
+            _ => unreachable!(),
+        };
+        if least_bits > MAX_INT_BITS {
+            return Err(SyntaxError::int_too_large(
+                MAX_INT_BITS,
+                self.location_at(pos),
+            ));
+        }
+
+        let magnitude = BigInt::parse_bytes(trimmed.as_bytes(), radix)
+            .expect("digits already validated for radix");
+        if magnitude.bits() > MAX_INT_BITS {
+            return Err(SyntaxError::int_too_large(
+                MAX_INT_BITS,
+                self.location_at(pos),
+            ));
+        }
+
+        if negative {
+            Ok(BigInt::from_biguint(Sign::Minus, magnitude.into_parts().1))
+        } else {
+            Ok(magnitude)
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // StringTokenizer (single-line and multi-line strings)
+    // -----------------------------------------------------------------------
+
+    fn read_string(&mut self) -> Result<Wtf8String, SyntaxError> {
+        debug_assert_eq!(self.peek_byte(), Some(b'"'));
+        self.pos += 1;
+
+        if self.peek_byte() == Some(b'"') && self.peek_byte_at(1) == Some(b'"') {
+            return self.read_multiline_string();
+        }
+
+        let mut buf = Wtf8Buf::new();
+        loop {
+            let run_start = self.pos;
+            while self.pos < self.bytes.len() && is_single_line_string_byte(self.bytes[self.pos]) {
+                self.pos += 1;
+            }
+            if self.pos > run_start {
+                buf.push_str(&self.src[run_start..self.pos]);
+            }
+
+            match self.peek_byte() {
+                Some(b'"') => {
+                    self.pos += 1;
+                    return Ok(buf.into_string());
+                }
+                Some(b'\\') => {
+                    self.scan_escape(&mut buf)?;
+                }
+                None | Some(b'\n' | b'\r') => {
+                    return Err(SyntaxError::unterminated_string(self.location_at(self.pos)));
+                }
+                Some(b) => {
+                    return Err(SyntaxError::string_control_character(
+                        u32::from(b),
+                        self.location_at(self.pos),
+                    ));
+                }
+            }
+        }
+    }
+
+    fn read_multiline_string(&mut self) -> Result<Wtf8String, SyntaxError> {
+        let mut count = 1usize;
+        while self.peek_byte() == Some(b'"') {
+            self.pos += 1;
+            count += 1;
+        }
+
+        if !self.consume_line_break() {
+            return if self.pos >= self.bytes.len() {
+                Err(SyntaxError::unterminated_string(self.location_at(self.pos)))
+            } else {
+                Err(SyntaxError::expected(
+                    "a line break after the opening quotes of a multi-line string",
+                    self.location_at(self.pos),
+                ))
+            };
+        }
+
+        let content_start = self.pos;
+        let indentation = self.scan_to_closing_run(count);
+        self.pos = content_start;
+
+        let mut buf = Wtf8Buf::new();
+        let mut has_lines = false;
+        let mut owes_newline = false;
+
+        loop {
+            let line_pos = self.pos;
+            let leading = self.scan_indent_slice();
+            let lead_at = self.pos;
+            let has_dash = self.peek_byte() == Some(b'-') && self.peek_byte_at(1) == Some(b'"');
+
+            let mut lead_quotes_start = lead_at;
+            let mut has_lead_quotes = false;
+
+            if has_dash || self.peek_byte() == Some(b'"') {
+                if has_dash {
+                    self.pos += 1;
+                }
+                let q_start = self.pos;
+                while self.peek_byte() == Some(b'"') {
+                    self.pos += 1;
+                }
+                let q_len = self.pos - q_start;
+                if q_len == count {
+                    if !has_dash {
+                        if owes_newline {
+                            buf.push_char('\n');
+                        }
+                    } else if !has_lines {
+                        return Err(SyntaxError::multi_line_string_dash_no_lines(
+                            self.location_at(lead_at),
+                        ));
+                    } else if !owes_newline {
+                        return Err(SyntaxError::multi_line_string_dash_no_newline(
+                            self.location_at(lead_at),
+                        ));
+                    }
+                    return Ok(buf.into_string());
+                } else if q_len > count {
+                    return Err(SyntaxError::multi_line_string_quotes(
+                        q_len,
+                        count,
+                        has_dash,
+                        self.location_at(lead_at),
+                    ));
+                }
+                lead_quotes_start = lead_at;
+                has_lead_quotes = true;
+            }
+            let lead_text = if has_lead_quotes {
+                &self.src[lead_quotes_start..self.pos]
+            } else {
+                ""
+            };
+
+            let extra_indent = if let Some(ind) = indentation {
+                if let Some(rest) = leading.strip_prefix(ind) {
+                    rest
+                } else {
+                    let is_blank_line =
+                        lead_text.is_empty() && matches!(self.peek_byte(), Some(b'\n' | b'\r'));
+                    if !is_blank_line {
+                        return Err(SyntaxError::multi_line_string_indentation(
+                            self.location_at(line_pos),
+                        ));
+                    }
+                    ""
+                }
+            } else {
+                ""
+            };
+
+            if owes_newline {
+                buf.push_char('\n');
+            }
+            if !extra_indent.is_empty() {
+                buf.push_str(extra_indent);
+            }
+            if !lead_text.is_empty() {
+                buf.push_str(lead_text);
+            }
+
+            has_lines = true;
+            owes_newline = self.scan_multiline_line_rest(&mut buf)?;
+        }
+    }
+
+    fn scan_to_closing_run(&mut self, count: usize) -> Option<&'a str> {
+        loop {
+            let indentation = self.scan_indent_slice();
+            let has_dash = self.peek_byte() == Some(b'-') && self.peek_byte_at(1) == Some(b'"');
+            if has_dash || self.peek_byte() == Some(b'"') {
+                if has_dash {
+                    self.pos += 1;
+                }
+                let q_start = self.pos;
+                while self.peek_byte() == Some(b'"') {
+                    self.pos += 1;
+                }
+                let q_len = self.pos - q_start;
+                if q_len >= count {
+                    return (q_len == count).then_some(indentation);
+                }
+            }
+            while self.pos < self.bytes.len()
+                && self.bytes[self.pos] != b'\n'
+                && self.bytes[self.pos] != b'\r'
+            {
+                self.pos += 1;
+            }
+            if !self.consume_line_break() {
+                return None;
+            }
+        }
+    }
+
+    fn scan_multiline_line_rest(&mut self, buf: &mut Wtf8Buf) -> Result<bool, SyntaxError> {
+        loop {
+            let run_start = self.pos;
+            while self.pos < self.bytes.len() && is_multiline_line_byte(self.bytes[self.pos]) {
+                self.pos += 1;
+            }
+            if self.pos > run_start {
+                buf.push_str(&self.src[run_start..self.pos]);
+            }
+
+            match self.peek_byte() {
+                Some(b'\\') => {
+                    if matches!(self.peek_byte_at(1), Some(b'\n' | b'\r')) {
+                        self.pos += 1;
+                        self.consume_line_break();
+                        return Ok(false);
+                    }
+                    self.scan_escape(buf)?;
+                }
+                Some(b'\n' | b'\r') => {
+                    self.consume_line_break();
+                    return Ok(true);
+                }
+                None => {
+                    return Err(SyntaxError::unterminated_string(self.location_at(self.pos)));
+                }
+                Some(b) => {
+                    return Err(SyntaxError::string_control_character(
+                        u32::from(b),
+                        self.location_at(self.pos),
+                    ));
+                }
+            }
+        }
+    }
+
+    fn scan_indent_slice(&mut self) -> &'a str {
+        let start = self.pos;
+        while self.pos < self.bytes.len() && matches!(self.bytes[self.pos], b' ' | b'\t') {
+            self.pos += 1;
+        }
+        &self.src[start..self.pos]
     }
 
     fn consume_line_break(&mut self) -> bool {
-        match self.bytes.get(self.pos) {
-            Some(&b'\n') => {
-                self.advance_ascii();
+        match self.peek_byte() {
+            Some(b'\n') => {
+                self.pos += 1;
                 true
             }
-            Some(&b'\r') => {
-                self.advance_ascii();
-                if self.bytes.get(self.pos) == Some(&b'\n') {
-                    self.advance_ascii();
-                }
+            Some(b'\r') => {
+                self.pos += if self.peek_byte_at(1) == Some(b'\n') {
+                    2
+                } else {
+                    1
+                };
                 true
             }
             _ => false,
         }
     }
 
-    #[inline]
-    fn peek_char(&self) -> Option<char> {
-        self.src[self.pos..].chars().next()
+    fn scan_escape(&mut self, buf: &mut Wtf8Buf) -> Result<(), SyntaxError> {
+        let esc_pos = self.pos;
+        self.pos += 1; // `\`
+        match self.peek_byte() {
+            Some(b'\\') => {
+                self.pos += 1;
+                buf.push_char('\\');
+                Ok(())
+            }
+            Some(b'"') => {
+                self.pos += 1;
+                buf.push_char('"');
+                Ok(())
+            }
+            Some(b'n') => {
+                self.pos += 1;
+                buf.push_char('\n');
+                Ok(())
+            }
+            Some(b't') => {
+                self.pos += 1;
+                buf.push_char('\t');
+                Ok(())
+            }
+            Some(b'r') => {
+                self.pos += 1;
+                buf.push_char('\r');
+                Ok(())
+            }
+            Some(b'e') => {
+                self.pos += 1;
+                buf.push_char('\x1b');
+                Ok(())
+            }
+            Some(b'u') => {
+                self.pos += 1;
+                if self.peek_byte() != Some(b'{') {
+                    return Err(SyntaxError::expected(
+                        "`{` after `\\u`",
+                        self.location_at(esc_pos),
+                    ));
+                }
+                self.pos += 1; // `{`
+                let first = self.scan_hex_digits_slice();
+                if first.is_empty() {
+                    return Err(SyntaxError::invalid_unicode_escape(
+                        self.location_at(esc_pos),
+                    ));
+                }
+                if self.peek_byte() == Some(b'}') {
+                    self.pos += 1;
+                    return self.push_unicode_hex(first, esc_pos, buf);
+                }
+
+                // Multiple code points separated by ` *, *`. Validate full
+                // syntax before checking individual code point ranges.
+                let mut hexes = vec![first];
+                loop {
+                    while self.peek_byte() == Some(b' ') {
+                        self.pos += 1;
+                    }
+                    if self.peek_byte() != Some(b',') {
+                        return Err(SyntaxError::invalid_unicode_escape(
+                            self.location_at(esc_pos),
+                        ));
+                    }
+                    self.pos += 1;
+                    while self.peek_byte() == Some(b' ') {
+                        self.pos += 1;
+                    }
+                    let hex = self.scan_hex_digits_slice();
+                    if hex.is_empty() {
+                        return Err(SyntaxError::invalid_unicode_escape(
+                            self.location_at(esc_pos),
+                        ));
+                    }
+                    hexes.push(hex);
+                    if self.peek_byte() == Some(b'}') {
+                        self.pos += 1;
+                        break;
+                    }
+                }
+                for hex in hexes {
+                    self.push_unicode_hex(hex, esc_pos, buf)?;
+                }
+                Ok(())
+            }
+            None | Some(b'\n' | b'\r') => {
+                Err(SyntaxError::unterminated_string(self.location_at(esc_pos)))
+            }
+            Some(_) => {
+                let ch = self.src[self.pos..]
+                    .chars()
+                    .next()
+                    .expect("non-empty slice");
+                Err(SyntaxError::invalid_escape(ch, self.location_at(esc_pos)))
+            }
+        }
     }
 
-    #[inline]
-    fn advance_ascii(&mut self) {
-        let ch = self.bytes[self.pos] as char;
-        self.pos += 1;
-        self.tally.add_char(ch);
+    fn scan_hex_digits_slice(&mut self) -> &'a str {
+        let start = self.pos;
+        while self.pos < self.bytes.len() && self.bytes[self.pos].is_ascii_hexdigit() {
+            self.pos += 1;
+        }
+        &self.src[start..self.pos]
     }
 
-    #[inline]
-    fn advance_char(&mut self) -> Option<char> {
-        let ch = self.src[self.pos..].chars().next()?;
-        self.pos += ch.len_utf8();
-        self.tally.add_char(ch);
-        Some(ch)
+    fn push_unicode_hex(
+        &self,
+        hex: &str,
+        esc_pos: usize,
+        buf: &mut Wtf8Buf,
+    ) -> Result<(), SyntaxError> {
+        let trimmed = hex.trim_start_matches('0');
+        let cp = if trimmed.is_empty() {
+            0u32
+        } else if trimmed.len() > 6 {
+            return Err(SyntaxError::code_point_out_of_range(
+                hex,
+                self.location_at(esc_pos),
+            ));
+        } else {
+            u32::from_str_radix(trimmed, 16).expect("validated hex digits")
+        };
+        if buf.push_code_point(cp).is_err() {
+            return Err(SyntaxError::code_point_out_of_range(
+                hex,
+                self.location_at(esc_pos),
+            ));
+        }
+        Ok(())
     }
-}
-
-/// Token returned when expecting a record key or `}`.
-#[derive(Clone, Debug, PartialEq)]
-pub enum RecordKeyToken {
-    /// `}`
-    RBrace {
-        /// 1-based line.
-        line: usize,
-        /// 1-based column.
-        column: usize,
-    },
-    /// A quoted string key.
-    Quoted {
-        /// Key content.
-        key: Wtf8String,
-        /// 1-based line.
-        line: usize,
-        /// 1-based column.
-        column: usize,
-    },
-    /// An unquoted word or whole-number key.
-    Unquoted {
-        /// Raw token text.
-        text: String,
-        /// 1-based line.
-        line: usize,
-        /// 1-based column.
-        column: usize,
-    },
-    /// End of input.
-    Eof {
-        /// 1-based line.
-        line: usize,
-        /// 1-based column.
-        column: usize,
-    },
 }
 
 #[inline]
-const fn is_forbidden_raw_control(c: char) -> bool {
-    let cp = c as u32;
-    (cp < 0x20 && cp != 0x09) || cp == 0x7f
+pub(crate) const fn is_word_byte(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b == b'_'
+}
+
+#[inline]
+const fn is_ident_start_byte(b: u8) -> bool {
+    b.is_ascii_alphabetic() || b == b'_'
+}
+
+#[inline]
+const fn is_single_line_string_byte(b: u8) -> bool {
+    b >= 0x80 || b == b'\t' || (b >= 0x20 && b <= 0x7e && b != b'"' && b != b'\\')
+}
+
+#[inline]
+const fn is_multiline_line_byte(b: u8) -> bool {
+    b >= 0x80 || b == b'\t' || (b >= 0x20 && b <= 0x7e && b != b'\\')
+}
+
+#[inline]
+const fn is_hex_tag_run_byte(b: u8) -> bool {
+    is_word_byte(b) || b == b'.' || b == b'@'
+}
+
+#[inline]
+const fn is_base64_run_byte(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'+' | b'=')
+}
+
+#[inline]
+const fn is_base64_tag_run_byte(b: u8) -> bool {
+    is_base64_run_byte(b) || b == b'.' || b == b'@'
+}
+
+/// Matches `^[+-]?(?![0-9]*[xXbB])[0-9_.]*[eE]$`.
+fn matches_to_exponent(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    let rest = match bytes.first() {
+        Some(b'+' | b'-') => &bytes[1..],
+        _ => bytes,
+    };
+    let Some((last, prefix)) = rest.split_last() else {
+        return false;
+    };
+    matches!(last, b'e' | b'E')
+        && prefix
+            .iter()
+            .all(|&b| b.is_ascii_digit() || b == b'_' || b == b'.')
+}
+
+/// Matches `0` or `[1-9]([0-9_]*[0-9])?`.
+fn is_decimal_int(unsigned: &str) -> bool {
+    let bytes = unsigned.as_bytes();
+    match bytes {
+        [b'0'] => true,
+        [first, rest @ ..] if (b'1'..=b'9').contains(first) => {
+            rest.iter().all(|&b| b.is_ascii_digit() || b == b'_')
+                && !matches!(rest.last(), Some(b'_'))
+        }
+        _ => false,
+    }
+}
+
+/// Checks `0x`/`0X` or `0b`/`0B` prefixed integer syntax (`ValueTokenizer.#isPrefixedInt`).
+fn split_prefixed_int(unsigned: &str) -> Option<(u32, &str)> {
+    let bytes = unsigned.as_bytes();
+    if bytes.len() <= 2 || bytes[0] != b'0' || *bytes.last().unwrap() == b'_' {
+        return None;
+    }
+    let body = &unsigned[2..];
+    match bytes[1] {
+        b'x' | b'X' => {
+            if body.bytes().all(|b| b.is_ascii_hexdigit() || b == b'_') {
+                Some((16, body))
+            } else {
+                None
+            }
+        }
+        b'b' | b'B' => {
+            if body.bytes().all(|b| matches!(b, b'0' | b'1' | b'_')) {
+                Some((2, body))
+            } else {
+                None
+            }
+        }
+        _ => None,
+    }
+}
+
+/// Matches `^[0-9]+(\.[0-9]+([eE][+-]?[0-9]+)?|[eE][+-]?[0-9]+)$`.
+fn is_float_body(s: &str) -> bool {
+    let bytes = s.as_bytes();
+    let mut i = 0;
+    let int_start = i;
+    while i < bytes.len() && bytes[i].is_ascii_digit() {
+        i += 1;
+    }
+    if i == int_start {
+        return false;
+    }
+    let mut has_dot_or_exp = false;
+    if i < bytes.len() && bytes[i] == b'.' {
+        i += 1;
+        let frac_start = i;
+        while i < bytes.len() && bytes[i].is_ascii_digit() {
+            i += 1;
+        }
+        if i == frac_start {
+            return false;
+        }
+        has_dot_or_exp = true;
+    }
+    if i < bytes.len() && matches!(bytes[i], b'e' | b'E') {
+        i += 1;
+        if i < bytes.len() && matches!(bytes[i], b'+' | b'-') {
+            i += 1;
+        }
+        let exp_start = i;
+        while i < bytes.len() && bytes[i].is_ascii_digit() {
+            i += 1;
+        }
+        if i == exp_start {
+            return false;
+        }
+        has_dot_or_exp = true;
+    }
+    has_dot_or_exp && i == bytes.len()
 }

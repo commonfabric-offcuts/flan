@@ -1,25 +1,28 @@
-flan-fval1
-==========
+`flan-fval1`
+============
 
-FVAL1 reader, canonical FVAL1 writer, and `debug` writer for `FabricValue`
-data, built as pure Rust with no OS I/O (targeting native hosts and
-`wasm32-wasip2`).
+FVAL1 reader, canonical FVAL1 writer, `debug` writer, and span-based output
+abstraction for Flan's 14 interchange data types:
 
-* `output`: span-based output stream (`SpanKind`, `OutputSink`, `TextSink`,
-  `SpanSink`) shared by plain and styled terminal renderers.
-* `escape`: single-line and multi-line FVAL1 string escaping.
-* `writer`: iterative canonical FVAL1 writer (indented and compact, with
-  optional `fval1:` prefix) and `debug` writer for data values (supporting
-  non-FVAL1 tags).
-* `lexer`: hand-written FVAL1 lexer supporting comments, single-line and
-  multi-line strings, `\u{...}` escapes, `_`-spaced integers and floats,
-  symbols, blobs, hashes, quants, pickles, and messages.
-* `parser`: iterative FVAL1 parser (single-value and series) enforcing the
-  512-level nesting depth limit without call-stack recursion.
+* `output`: `SpanKind`, `OutputSpan`, `OutputSink`, `TextSink`, and `SpanSink`.
+* `syntax_error`: `MAX_DEPTH` (512), `SyntaxLocation`, and `SyntaxError`
+  (converting to `core.problem.NotWellFormed@1` while preserving `ends_run`).
+* `parser`: `parse_value`, `parse_value_bytes`, `parse_series`, and
+  `parse_series_bytes`, reading iteratively up to 512 levels of nesting,
+  enforcing array-length and `int`-bit limits, and computing line/column
+  locations only on error.
+* `writer`: `Layout`, `FormatMode`, `write_value`, `stringify_fval1`,
+  `stringify_debug`, `spans_fval1`, and `spans_debug`.
 
 ## References
 
-* `docs/manual/formats/fval1/README.md`: the FVAL1 grammar, lexical rules, and
-  canonical output forms.
-* `docs/manual/formats/debug.md`: the `debug` output form.
-* `docs/manual/formats/styled-output.md`: the span kinds emitted by `output`.
+* `docs/manual/formats/fval1/` and `docs/manual/formats/debug.md`: FVAL1
+  grammar, multi-line strings, canonical indentation, and `debug` output form.
+* `docs/manual/formats/styled-output.md`: `SpanKind` categories.
+* `docs/manual/flan/errors.md` and `docs/manual/limits.md`: syntax error
+  wording, token model, error locations, and reader/writer limits.
+* JavaScript reference implementation in `src/flan-js/`: `WhitespaceTokenizer`,
+  `StringTokenizer`, `ValueTokenizer`, `HexTokenizer`, `Base64UrlTokenizer`,
+  `BaseParser`, and `BaseValueParser` (`fval-syntax/`); `Fval1Parser` and
+  `Fval1Writer` (`codec-fval1/`); `FlanSyntaxError` (`error/`); and
+  `Utf8Decoder` (`util/`).

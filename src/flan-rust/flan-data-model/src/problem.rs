@@ -1,7 +1,7 @@
 //! System problems and runtime errors raised by data-model and format
 //! operations.
 //!
-//! Each catalog problem is declared once in [`define_problems!`] with its name
+//! Each catalog problem is declared once in `define_problems!` with its name
 //! (`core.problem.<Name>@1`), whether it ends the run, whether its message
 //! carries its own location, its payload fields, and its WTF-8 message
 //! template. Message rendering always reads from the problem's

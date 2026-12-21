@@ -1,8 +1,8 @@
 //! Iterative canonical FVAL1 and `debug` writers for [`Value`].
 //!
 //! Uses an explicit work stack rather than call-stack recursion so deep values
-//! (up to [`FormatLimits::MAX_DEPTH`] in FVAL1 and unbounded in `debug`) never
-//! overflow the thread stack.
+//! (up to [`MAX_DEPTH`] in FVAL1 and unbounded in `debug`) never overflow the
+//! thread stack.
 
 use flan_data_model::{
     ArrayItem, FabricArray, FabricMessage, FabricRecord, Problem, QuantNumber, RuntimeError, Value,
@@ -185,7 +185,10 @@ fn write_one<'a>(
         Value::Float(x) => sink.emit(SpanKind::Float, &format_float(*x)),
         Value::String(s) => {
             if indented && s.as_bytes().contains(&b'\n') {
-                write_multiline_string(s, indent_level + 1, sink);
+                // A multi-line string that is the whole value has no extra
+                // indentation; one inside a container is indented one level.
+                let content_indent = if depth == 0 { 0 } else { indent_level + 1 };
+                write_multiline_string(s, content_indent, sink);
             } else {
                 sink.emit(SpanKind::String, &format_quoted_string(s, indented));
             }
