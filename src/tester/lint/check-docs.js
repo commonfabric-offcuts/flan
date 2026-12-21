@@ -10,7 +10,7 @@
  *   as the fenced blocks following "The `light` palette:" and "The `dark`
  *   palette:" in `docs/manual/runtime/tty.md`.
  * * Flan's reserved words: the words of `WORDS` in
- *   `src/flan-js/flan-parse/export/ReservedWords.js` must be exactly the
+ *   `src/flan-js/flan-ast/export/ReservedWords.js` must be exactly the
  *   words in the table of the "Reserved words" section of
  *   `docs/manual/flan/grammar.md`, in the same order.
  *
@@ -144,7 +144,7 @@ function main() {
   }
 
   const wordsInCode = reservedWordsInCode(readFileSync(
-    `${projectDir}/src/flan-js/flan-parse/export/ReservedWords.js`, 'utf-8'));
+    `${projectDir}/src/flan-js/flan-ast/export/ReservedWords.js`, 'utf-8'));
   const wordsInDocs = reservedWordsInDocs(readFileSync(
     `${projectDir}/docs/manual/flan/grammar.md`, 'utf-8'));
 

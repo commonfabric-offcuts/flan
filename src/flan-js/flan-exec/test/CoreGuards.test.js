@@ -271,6 +271,12 @@ describe('`core:guards` in Flan', () => {
 
     expect(() => run(`
       import { exact } from core:guards
+      => exact(1, span: { start: 9007199254740992 })
+    `)).toThrow(
+      'Keyword argument `span` must be a span record: `start` too large: more than 9007199254740991.');
+
+    expect(() => run(`
+      import { exact } from core:guards
       => exact(1, span: { line: 3 })
     `)).toThrow(
       'Keyword argument `span` must be a span record: It has an unknown key, `line`.');

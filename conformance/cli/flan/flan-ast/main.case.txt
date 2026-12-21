@@ -248,6 +248,28 @@ program: At the root: Expected a `Program`; got a `VarSet`.
 exit 1
 
 #
+# A span's counts are `int`s from 0 through 2^53 - 1.
+#
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Literal@1 { value: 1, span: { length: -1 } } }'
+--
+stderr:
+program: At `body.span.length`: Expected a non-negative `int`; got a value of class `Int`.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Literal@1 { value: 1, span: { start: 9007199254740992 } } }'
+--
+stderr:
+program: At `body.span.start`: `start` too large: more than 9007199254740991.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Literal@1 { value: 1, span: { start: 9007199254740991, length: 9007199254740991 } } }'
+1
+--
+
+#
 # A stated result which goes nowhere is an AST error, as the same program's
 # text is a syntax error: here a `Block`'s `result` in an `If` whose value
 # is not used.
