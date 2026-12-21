@@ -476,12 +476,15 @@ above; <code>--only=<i>text</i></code> restricts it to the cases whose case
 file's path contains the text (so <code>/<i>area</i>-<i>what</i>.</code> selects
 one case which is a single file, and <code>/<i>area</i>-<i>what</i>/</code> one
 which is a directory), <code>--only-file=<i>path</i></code> selects the exact
-case file paths listed one per line in _path_, `--flan-only` (with
-<code>--flan=<i>path</i></code> or an implementation that provides `flan`) runs
-only `flan` commands, `--shell-only` restricts the run to the command lines
-that the in-process run skips, and <code>--timeout=<i>seconds</i></code> sets
-the per-command timeout before the command's process group is killed and the
-case fails as timed out (default `60`; `0` disables the timeout).
+case file paths listed one per line in _path_, `--flan-only` runs only `flan`
+commands (by default against the JS and native Rust implementations, or the
+chosen `--js`, `--rust`, `--sea`, or `--flan` implementations), `--shell-only`
+restricts the run to the command lines that the in-process run skips, and
+<code>--timeout=<i>seconds</i></code> sets the per-command timeout before the
+command's process group is killed and the case fails as timed out (default
+`60`; `0` disables the timeout; positive values must round to at least `1` ms
+and fit in a 32-bit signed millisecond timer, i.e., `0.0005` to `2147483.647`
+seconds).
 
 ### Updating expectations
 

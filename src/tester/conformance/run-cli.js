@@ -270,6 +270,7 @@ async function updateFiles(dir, sources, results, quoted) {
 
 async function main() {
   let   jobs       = availableParallelism();
+  /** @type {?number} */
   let   timeoutMs  = ShellHarness.DEFAULT_TIMEOUT_MS;
   let   only       = null;
   let   onlyFile   = null;

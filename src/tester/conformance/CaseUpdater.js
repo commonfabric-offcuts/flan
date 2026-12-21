@@ -169,8 +169,9 @@ export class CaseUpdater {
    * commands.
    *
    * @param {object} file The `CaseFile`.
-   * @param {Array<{ status: ?number, stdout: Uint8Array, stderr: Uint8Array
-   *   }>} observations The outcomes, one per command, in order.
+   * @param {Array<{ status: ?number, stdout: Uint8Array, stderr: Uint8Array,
+   *   timedOut?: boolean }>} observations The outcomes, one per command, in
+   *   order.
    * @param {{ contentOf: Function }} quoted The `QuotedOutput` comparer.
    * @returns {{ text: string, changed: number, kept: Array<{ command:
    *   object, note: string }> }} The new text (the same as the old when

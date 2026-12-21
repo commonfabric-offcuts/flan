@@ -7,6 +7,8 @@
 //! via [`SyntaxLocation::from_offset`] with [`flan_util::LineTally`] only when
 //! constructing a [`SyntaxError`].
 
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use flan_data_model::{MAX_INT_BITS, MAX_SYMBOL_LENGTH};
 use flan_util::{MAX_IDENTIFIER_LENGTH, Wtf8Buf, Wtf8String, is_unquoted_tag};
 use num_bigint::{BigInt, Sign};
@@ -115,9 +117,12 @@ pub fn unquoted_flaw(text: &str) -> Option<TagFlaw> {
     }
 }
 
+static NEXT_LEXER_ID: AtomicU64 = AtomicU64::new(1);
+
 /// Saved cursor and tag-place state for backtracking in [`Lexer`].
 #[derive(Clone, Copy, Debug)]
 pub struct LexerMark {
+    lexer_id: u64,
     pos: usize,
     tag_position: Option<usize>,
     tag_expected: bool,
@@ -125,6 +130,7 @@ pub struct LexerMark {
 
 /// Streaming cursor and tokenizers over an FVAL1 source `&str`.
 pub struct Lexer<'a> {
+    id: u64,
     src: &'a str,
     bytes: &'a [u8],
     path: Option<&'a str>,
@@ -137,6 +143,7 @@ impl<'a> Lexer<'a> {
     /// Creates a new lexer over `src` with optional `path`.
     pub fn new(src: &'a str, path: Option<&'a str>) -> Self {
         Self {
+            id: NEXT_LEXER_ID.fetch_add(1, Ordering::Relaxed),
             src,
             bytes: src.as_bytes(),
             path,
@@ -150,18 +157,29 @@ impl<'a> Lexer<'a> {
     #[inline]
     pub fn mark(&self) -> LexerMark {
         LexerMark {
+            lexer_id: self.id,
             pos: self.pos,
             tag_position: self.tag_position,
             tag_expected: self.tag_expected,
         }
     }
 
-    /// Restores the lexer's position and tag-place state from `mark`.
+    /// Restores the lexer's position and tag-place state from `mark` if it
+    /// belongs to this lexer and points to a valid UTF-8 character boundary.
+    /// Returns `false` without changing the cursor otherwise.
     #[inline]
-    pub fn reset(&mut self, mark: LexerMark) {
-        self.pos = mark.pos;
-        self.tag_position = mark.tag_position;
-        self.tag_expected = mark.tag_expected;
+    pub fn reset(&mut self, mark: LexerMark) -> bool {
+        if mark.lexer_id == self.id
+            && mark.pos <= self.bytes.len()
+            && self.src.is_char_boundary(mark.pos)
+        {
+            self.pos = mark.pos;
+            self.tag_position = mark.tag_position;
+            self.tag_expected = mark.tag_expected;
+            true
+        } else {
+            false
+        }
     }
 
     /// Rewinds or moves the byte cursor to `pos` if `pos` is a valid UTF-8
@@ -1415,5 +1433,23 @@ mod tests {
         assert!(lex.try_set_pos(0));
         assert_eq!(lex.advance_char(), Some('é'));
         assert_eq!(lex.pos(), 2);
+
+        // A mark from another lexer must not move this lexer onto an invalid
+        // byte offset or cause `advance_char()` to panic.
+        let mut other = Lexer::new("ab", None);
+        assert!(other.try_advance(1));
+        let foreign_mark = other.mark();
+        let mut euro = Lexer::new("€", None);
+        assert!(!euro.reset(foreign_mark));
+        assert_eq!(euro.pos(), 0);
+        assert_eq!(euro.advance_char(), Some('€'));
+
+        // `location_at` clamps and aligns mid-char / out-of-bounds offsets.
+        let euro_loc = Lexer::new("€", None).location_at(1);
+        assert_eq!(euro_loc.line, Some(1));
+        assert_eq!(euro_loc.column, Some(1));
+        let oob_loc = crate::SyntaxLocation::from_offset("ab", None, 5);
+        assert_eq!(oob_loc.line, Some(1));
+        assert_eq!(oob_loc.column, Some(3));
     }
 }
