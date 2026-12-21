@@ -228,6 +228,44 @@ describe('FabricFileSystem', () => {
       .toThrow(thrown);
   });
 
+  test('a write which fails is a runtime error naming the file, with the host\'s code', () => {
+    const iota   = new FabricIota(-14n, 'fileSystem');
+    const failed = () => { throw new Error('ENOSPC'); };
+    const fs     = new FabricFileSystem(iota, new IotaFactory(), {
+      openSource: failed,
+      openOutput: () => ({
+        write: failed, writeBytes: failed, close: () => null
+      })
+    });
+    const stream = fs._model_openWrite(new FabricString('full.txt'));
+    const error  = new FlanRuntimeError('Cannot write to `full.txt`: ENOSPC.');
+
+    expect(() => stream._model_printStr(new FabricString('x')))
+      .toThrow(error);
+    expect(() => stream._model_writeBytes(new FabricBlob(Utf8.encode('x'))))
+      .toThrow(error);
+  });
+
+  test('a failure of the engine, or a `FlanError`, in writing goes as it is', () => {
+    const iota = new FabricIota(-14n, 'fileSystem');
+
+    for (const thrown of [
+      new RangeError('Maximum call stack size exceeded'),
+      FlanRuntimeError.streamClosed('x', false)
+    ]) {
+      const fs     = new FabricFileSystem(iota, new IotaFactory(), {
+        openSource: () => { throw thrown; },
+        openOutput: () => ({
+          write: () => { throw thrown; }, close: () => null
+        })
+      });
+      const stream = fs._model_openWrite(new FabricString('x'));
+
+      expect(() => stream._model_printStr(new FabricString('x')))
+        .toThrow(thrown);
+    }
+  });
+
   test('`closeAll()` closes the streams still open, each once', () => {
     const { fs, log } = fileSystemOver({ 'e.txt': 'e' });
     const reading     = fs._model_openRead(new FabricString('e.txt'));

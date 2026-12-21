@@ -142,7 +142,7 @@ pub(crate) fn is_reserved_word(word: &str) -> bool {
 /// Formats a variable name as Flan source (`VarRef.referenceTextOf`).
 pub fn reference_text_of(name: &Wtf8String) -> String {
     if let Some(s) = name.as_str() {
-        if is_identifier(s) && !is_reserved_word(s) {
+        if matches!(s, "this" | "super" | "class") || (is_identifier(s) && !is_reserved_word(s)) {
             return s.to_string();
         }
         if let Some(rest) = s.strip_prefix("break ")
@@ -3180,7 +3180,7 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_ident_form_rest(&mut self) -> Result<Wtf8String, ParseError> {
-        self.lexer.inner_mut().advance("ident".len());
+        debug_assert!(self.lexer.inner_mut().try_advance("ident".len()));
         let open = self.expect_punct("(", None)?;
         let name_tok = self.lexer.next_token()?;
         let FlanTokenKind::String(s) = name_tok.kind else {
@@ -3313,12 +3313,12 @@ impl<'a> Parser<'a> {
                         ));
                     }
                     if word_form_ahead(self.lexer.inner(), "base64") {
-                        self.lexer.inner_mut().advance("base64".len());
+                        debug_assert!(self.lexer.inner_mut().try_advance("base64".len()));
                         let val = self.parse_base64_form_with_line_mode()?;
                         return Ok(Step::Done(Ret::Value(ValueItem::Lit(val))));
                     }
                     if word_form_ahead(self.lexer.inner(), "quant") {
-                        self.lexer.inner_mut().advance("quant".len());
+                        debug_assert!(self.lexer.inner_mut().try_advance("quant".len()));
                         let val = self.parse_quant_form_with_line_mode()?;
                         return Ok(Step::Done(Ret::Value(ValueItem::Lit(val))));
                     }
@@ -3424,7 +3424,7 @@ impl<'a> Parser<'a> {
             && !self.lexer.inner().peek_byte_at(2).is_some_and(is_word_byte)
         {
             let mark = self.lexer.mark();
-            self.lexer.inner_mut().advance(2);
+            debug_assert!(self.lexer.inner_mut().try_advance(2));
             let peek = self.lexer.peek_token()?;
             if !peek.is_punct("[") {
                 return Err(self.mismatch(&peek, "`[`"));

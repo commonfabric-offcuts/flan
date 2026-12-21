@@ -7,13 +7,13 @@
 //! [`MAX_ARRAY_LENGTH`] (`2^32 - 1`) take no memory in proportion to their
 //! length.
 
+use std::fmt;
 use std::sync::Arc;
 
 use crate::problem::{MAX_ARRAY_LENGTH, RuntimeError};
-use crate::value::{Value, drop_array_storage};
+use crate::value::{Value, drop_array_storage, fmt_array_debug};
 
 /// Internal storage of a [`FabricArray`].
-#[derive(Debug)]
 pub(crate) enum ArrayStorage {
     /// Dense array with no holes: every index `0..values.len()` is present.
     Dense(Box<[Value]>),
@@ -47,9 +47,15 @@ pub enum ArrayItem<'a> {
 
 /// An immutable Flan `array`: an ordered sequence of up to
 /// [`MAX_ARRAY_LENGTH`] slots, each either a present [`Value`] or a hole.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct FabricArray {
     storage: Option<Arc<ArrayStorage>>,
+}
+
+impl fmt::Debug for FabricArray {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt_array_debug(self, f)
+    }
 }
 
 impl FabricArray {
@@ -60,10 +66,14 @@ impl FabricArray {
         }
     }
 
-    /// Creates an array from a `Vec<Option<Value>>`, where `None` is a hole.
-    pub fn from_slots(slots: Vec<Option<Value>>) -> Self {
+    /// Creates an array from a `Vec<Option<Value>>`, where `None` is a hole,
+    /// returning `ArrayTooLong` if `slots.len()` exceeds [`MAX_ARRAY_LENGTH`].
+    pub fn from_slots(slots: Vec<Option<Value>>) -> Result<Self, RuntimeError> {
+        if slots.len() > MAX_ARRAY_LENGTH {
+            return Err(RuntimeError::array_too_long());
+        }
         if slots.is_empty() {
-            return Self::empty();
+            return Ok(Self::empty());
         }
         let has_holes = slots.iter().any(Option::is_none);
         if !has_holes {
@@ -76,22 +86,26 @@ impl FabricArray {
             .enumerate()
             .filter_map(|(i, slot)| slot.map(|v| (i, v)))
             .collect();
-        Self {
+        Ok(Self {
             storage: Some(Arc::new(ArrayStorage::Sparse {
                 len,
                 entries: entries.into_boxed_slice(),
             })),
-        }
+        })
     }
 
-    /// Creates a dense array with no holes from a `Vec<Value>`.
-    pub fn from_values(values: Vec<Value>) -> Self {
+    /// Creates a dense array with no holes from a `Vec<Value>`, returning
+    /// `ArrayTooLong` if `values.len()` exceeds [`MAX_ARRAY_LENGTH`].
+    pub fn from_values(values: Vec<Value>) -> Result<Self, RuntimeError> {
+        if values.len() > MAX_ARRAY_LENGTH {
+            return Err(RuntimeError::array_too_long());
+        }
         if values.is_empty() {
-            return Self::empty();
+            return Ok(Self::empty());
         }
-        Self {
+        Ok(Self {
             storage: Some(Arc::new(ArrayStorage::Dense(values.into_boxed_slice()))),
-        }
+        })
     }
 
     fn storage_ref(&self) -> Option<&ArrayStorage> {
@@ -155,7 +169,7 @@ impl FabricArray {
 
     /// Iterates over the array's elements and maximal runs of holes in index
     /// order, taking O(1) time per run of holes regardless of its length.
-    pub fn items(&self) -> impl Iterator<Item = ArrayItem<'_>> {
+    pub fn items(&self) -> ArrayItems<'_> {
         ArrayItems {
             storage: self.storage_ref(),
             entry_pos: 0,
@@ -204,7 +218,8 @@ impl Drop for FabricArray {
     }
 }
 
-struct ArrayItems<'a> {
+/// Resumable iterator over a [`FabricArray`]'s elements and hole runs.
+pub struct ArrayItems<'a> {
     storage: Option<&'a ArrayStorage>,
     entry_pos: usize,
     cursor: usize,
@@ -305,8 +320,10 @@ impl FabricArrayBuilder {
         Ok(())
     }
 
-    /// Appends `count` consecutive holes in O(1) time and memory, returning
-    /// `ArrayTooLong` if the array would exceed [`MAX_ARRAY_LENGTH`].
+    /// Appends `count` consecutive holes in time and memory independent of
+    /// `count` (the first hole in a previously dense builder converts existing
+    /// elements into sparse storage), returning `ArrayTooLong` if the array
+    /// would exceed [`MAX_ARRAY_LENGTH`].
     pub fn push_holes(&mut self, count: u64) -> Result<(), RuntimeError> {
         if count == 0 {
             return Ok(());

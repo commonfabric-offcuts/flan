@@ -1,12 +1,18 @@
-//! Iterative canonical FVAL1 and `debug` writers for [`Value`].
+//! Iterative canonical FVAL1 and `debug` writers for [`Value`], ported from
+//! the JavaScript reference's `Fval1Stringifier` / `Fval1Writer`
+//! (`src/flan-js/codec-fval1/`) and `DebugStringifier`
+//! (`src/flan-js/codec-debug/`).
 //!
-//! Uses an explicit work stack rather than call-stack recursion so deep values
-//! (up to [`MAX_DEPTH`] in FVAL1 and unbounded in `debug`) never overflow the
-//! thread stack.
+//! Uses an explicit work stack with one resumable iterator per open container
+//! so deep values (up to [`MAX_DEPTH`] in FVAL1 and unbounded in `debug`) never
+//! overflow the thread stack and wide containers stream without collecting
+//! their entries up front.
+
+use std::collections::btree_map;
 
 use flan_data_model::{
-    ArrayItem, FabricArray, FabricMessage, FabricPickle, FabricRecord, Problem, QuantNumber,
-    RuntimeError, Value, format_float, render_problem_message,
+    ArrayItem, ArrayItems, FabricArray, FabricMessage, FabricPickle, FabricRecord, Problem,
+    QuantNumber, RuntimeError, Value, format_float, render_problem_message,
 };
 use flan_util::{
     Wtf8String, encode_base64url, encode_hex, is_identifier, is_tag, is_type_tag, is_unquoted_key,
@@ -164,12 +170,6 @@ pub fn write_value_at_indent(
     while let Some(step) = stack.pop() {
         match step {
             WriteStep::Emit(kind, text) => sink.emit(kind, text),
-            WriteStep::EmitOwned(kind, text) => sink.emit(kind, &text),
-            WriteStep::Newline(level) => {
-                let spaces = indent_str(level);
-                sink.newline(&spaces);
-            }
-            WriteStep::Holes(count) => write_holes(count, indented, sink),
             WriteStep::Value {
                 value,
                 indent_level,
@@ -186,6 +186,144 @@ pub fn write_value_at_indent(
                     &mut stack,
                 )?;
             }
+            WriteStep::ArrayIter {
+                mut iter,
+                indent_level,
+                next_depth,
+                first,
+            } => {
+                if let Some(item) = iter.next() {
+                    if !first {
+                        sink.emit(SpanKind::Punctuation, ",");
+                    }
+                    let inner = indent_level + 1;
+                    if indented {
+                        sink.newline(&indent_str(inner));
+                    }
+                    stack.push(WriteStep::ArrayIter {
+                        iter,
+                        indent_level,
+                        next_depth,
+                        first: false,
+                    });
+                    match item {
+                        ArrayItem::Value { value: v, .. } => stack.push(WriteStep::Value {
+                            value: v,
+                            indent_level: inner,
+                            depth: next_depth,
+                        }),
+                        ArrayItem::Holes { count: n, .. } => write_holes(n, indented, sink),
+                    }
+                } else {
+                    if indented {
+                        sink.newline(&indent_str(indent_level));
+                    }
+                    sink.emit(SpanKind::Delimiter, "]");
+                }
+            }
+            WriteStep::RecordIter {
+                mut iter,
+                indent_level,
+                next_depth,
+                first,
+            } => {
+                if let Some((k, v)) = iter.next() {
+                    if !first {
+                        sink.emit(SpanKind::Punctuation, ",");
+                    }
+                    let inner = indent_level + 1;
+                    if indented {
+                        sink.newline(&indent_str(inner));
+                    }
+                    sink.emit(SpanKind::Key, &format_key(k, indented));
+                    sink.emit(SpanKind::Punctuation, ":");
+                    if indented {
+                        sink.emit(SpanKind::Whitespace, " ");
+                    }
+                    stack.push(WriteStep::RecordIter {
+                        iter,
+                        indent_level,
+                        next_depth,
+                        first: false,
+                    });
+                    stack.push(WriteStep::Value {
+                        value: v,
+                        indent_level: inner,
+                        depth: next_depth,
+                    });
+                } else {
+                    if indented {
+                        sink.newline(&indent_str(indent_level));
+                    }
+                    sink.emit(SpanKind::Delimiter, "}");
+                }
+            }
+            WriteStep::MessageIter {
+                mut args,
+                mut keywords,
+                indent_level,
+                args_depth,
+                first,
+            } => {
+                let next_pos = loop {
+                    match args.next() {
+                        Some(ArrayItem::Value { value, .. }) => break Some(value),
+                        Some(ArrayItem::Holes { .. }) => continue,
+                        None => break None,
+                    }
+                };
+                if let Some(v) = next_pos {
+                    if !first {
+                        sink.emit(SpanKind::Punctuation, ",");
+                    }
+                    let inner = indent_level + 1;
+                    if indented {
+                        sink.newline(&indent_str(inner));
+                    }
+                    stack.push(WriteStep::MessageIter {
+                        args,
+                        keywords,
+                        indent_level,
+                        args_depth,
+                        first: false,
+                    });
+                    stack.push(WriteStep::Value {
+                        value: v,
+                        indent_level: inner,
+                        depth: args_depth,
+                    });
+                } else if let Some((k, v)) = keywords.next() {
+                    if !first {
+                        sink.emit(SpanKind::Punctuation, ",");
+                    }
+                    let inner = indent_level + 1;
+                    if indented {
+                        sink.newline(&indent_str(inner));
+                    }
+                    sink.emit(SpanKind::Key, &format_name(k, indented));
+                    sink.emit(SpanKind::Punctuation, ":");
+                    if indented {
+                        sink.emit(SpanKind::Whitespace, " ");
+                    }
+                    stack.push(WriteStep::MessageIter {
+                        args,
+                        keywords,
+                        indent_level,
+                        args_depth,
+                        first: false,
+                    });
+                    stack.push(WriteStep::Value {
+                        value: v,
+                        indent_level: inner,
+                        depth: args_depth,
+                    });
+                } else {
+                    if indented {
+                        sink.newline(&indent_str(indent_level));
+                    }
+                    sink.emit(SpanKind::Delimiter, ")");
+                }
+            }
         }
     }
 
@@ -199,9 +337,25 @@ enum WriteStep<'a> {
         depth: usize,
     },
     Emit(SpanKind, &'static str),
-    EmitOwned(SpanKind, String),
-    Newline(usize),
-    Holes(usize),
+    ArrayIter {
+        iter: ArrayItems<'a>,
+        indent_level: usize,
+        next_depth: usize,
+        first: bool,
+    },
+    RecordIter {
+        iter: btree_map::Iter<'a, Wtf8String, Value>,
+        indent_level: usize,
+        next_depth: usize,
+        first: bool,
+    },
+    MessageIter {
+        args: ArrayItems<'a>,
+        keywords: btree_map::Iter<'a, Wtf8String, Value>,
+        indent_level: usize,
+        args_depth: usize,
+        first: bool,
+    },
 }
 
 #[derive(Clone, Copy)]
@@ -307,9 +461,10 @@ fn check_write_depth(depth: usize, max_depth: Option<usize>) -> Result<(), Runti
     if let Some(limit) = max_depth
         && depth > limit
     {
-        return Err(RuntimeError::new(Problem::WrittenTooDeep {
+        return Err(RuntimeError::try_new(Problem::WrittenTooDeep {
             max: BigInt::from(limit),
-        }));
+        })
+        .expect("MAX_DEPTH fits within MAX_INT_BITS"));
     }
     Ok(())
 }
@@ -380,20 +535,23 @@ fn format_tag(
                 }
             }
             match kind {
-                TagKind::Pickle => Err(RuntimeError::new(Problem::TagNotWritable {
+                TagKind::Pickle => Err(RuntimeError::try_new(Problem::TagNotWritable {
                     format_name: Wtf8String::from("fval1"),
                     kind: Wtf8String::from("pickle"),
                     tag: tag.clone(),
-                })),
-                TagKind::Hash => Err(RuntimeError::new(Problem::TagNotWritable {
+                })
+                .expect("validated pickle tag fits within MAX_SYMBOL_LENGTH")),
+                TagKind::Hash => Err(RuntimeError::try_new(Problem::TagNotWritable {
                     format_name: Wtf8String::from("fval1"),
                     kind: Wtf8String::from("hash"),
                     tag: tag.clone(),
-                })),
-                TagKind::QuantUnit => Err(RuntimeError::new(Problem::QuantUnitNotWritable {
+                })
+                .expect("validated hash tag fits within MAX_SYMBOL_LENGTH")),
+                TagKind::QuantUnit => Err(RuntimeError::try_new(Problem::QuantUnitNotWritable {
                     format_name: Wtf8String::from("fval1"),
                     unit: tag.clone(),
-                })),
+                })
+                .expect("validated quant unit fits within MAX_SYMBOL_LENGTH")),
             }
         }
         FormatMode::Debug => {
@@ -606,7 +764,7 @@ fn push_array<'a>(
     arr: &'a FabricArray,
     indent_level: usize,
     next_depth: usize,
-    indented: bool,
+    _indented: bool,
     sink: &mut dyn OutputSink,
     stack: &mut Vec<WriteStep<'a>>,
 ) {
@@ -615,38 +773,19 @@ fn push_array<'a>(
         sink.emit(SpanKind::Delimiter, "]");
         return;
     }
-
-    let items: Vec<ArrayItem<'a>> = arr.items().collect();
-
-    stack.push(WriteStep::Emit(SpanKind::Delimiter, "]"));
-    if indented {
-        stack.push(WriteStep::Newline(indent_level));
-    }
-
-    let inner = indent_level + 1;
-    for (idx, item) in items.into_iter().enumerate().rev() {
-        match item {
-            ArrayItem::Value { value: v, .. } => stack.push(WriteStep::Value {
-                value: v,
-                indent_level: inner,
-                depth: next_depth,
-            }),
-            ArrayItem::Holes { count: n, .. } => stack.push(WriteStep::Holes(n)),
-        }
-        if indented {
-            stack.push(WriteStep::Newline(inner));
-        }
-        if idx != 0 {
-            stack.push(WriteStep::Emit(SpanKind::Punctuation, ","));
-        }
-    }
+    stack.push(WriteStep::ArrayIter {
+        iter: arr.items(),
+        indent_level,
+        next_depth,
+        first: true,
+    });
 }
 
 fn push_record<'a>(
     rec: &'a FabricRecord,
     indent_level: usize,
     next_depth: usize,
-    indented: bool,
+    _indented: bool,
     sink: &mut dyn OutputSink,
     stack: &mut Vec<WriteStep<'a>>,
 ) {
@@ -655,32 +794,12 @@ fn push_record<'a>(
         sink.emit(SpanKind::Delimiter, "}");
         return;
     }
-
-    stack.push(WriteStep::Emit(SpanKind::Delimiter, "}"));
-    if indented {
-        stack.push(WriteStep::Newline(indent_level));
-    }
-
-    let inner = indent_level + 1;
-    let entries: Vec<_> = rec.iter().collect();
-    for (idx, (k, v)) in entries.into_iter().enumerate().rev() {
-        stack.push(WriteStep::Value {
-            value: v,
-            indent_level: inner,
-            depth: next_depth,
-        });
-        if indented {
-            stack.push(WriteStep::Emit(SpanKind::Whitespace, " "));
-        }
-        stack.push(WriteStep::Emit(SpanKind::Punctuation, ":"));
-        stack.push(WriteStep::EmitOwned(SpanKind::Key, format_key(k, indented)));
-        if indented {
-            stack.push(WriteStep::Newline(inner));
-        }
-        if idx != 0 {
-            stack.push(WriteStep::Emit(SpanKind::Punctuation, ","));
-        }
-    }
+    stack.push(WriteStep::RecordIter {
+        iter: rec.iter(),
+        indent_level,
+        next_depth,
+        first: true,
+    });
 }
 
 fn push_message<'a>(
@@ -697,65 +816,18 @@ fn push_message<'a>(
     );
     sink.emit(SpanKind::Delimiter, "(");
 
-    let total = msg.args().len() + msg.keywords().len();
-    if total == 0 {
+    if msg.args().is_empty() && msg.keywords().is_empty() {
         sink.emit(SpanKind::Delimiter, ")");
         return;
     }
 
-    stack.push(WriteStep::Emit(SpanKind::Delimiter, ")"));
-    if indented {
-        stack.push(WriteStep::Newline(indent_level));
-    }
-
-    let inner = indent_level + 1;
-    let kw_entries: Vec<_> = msg.keywords().iter().collect();
-    let pos_len = msg.args().len();
-
-    for (k_idx, (k, v)) in kw_entries.into_iter().enumerate().rev() {
-        let overall = pos_len + k_idx;
-        stack.push(WriteStep::Value {
-            value: v,
-            indent_level: inner,
-            depth: args_depth,
-        });
-        if indented {
-            stack.push(WriteStep::Emit(SpanKind::Whitespace, " "));
-        }
-        stack.push(WriteStep::Emit(SpanKind::Punctuation, ":"));
-        stack.push(WriteStep::EmitOwned(
-            SpanKind::Key,
-            format_name(k, indented),
-        ));
-        if indented {
-            stack.push(WriteStep::Newline(inner));
-        }
-        if overall != 0 {
-            stack.push(WriteStep::Emit(SpanKind::Punctuation, ","));
-        }
-    }
-
-    let pos_items: Vec<&'a Value> = msg
-        .args()
-        .items()
-        .filter_map(|item| match item {
-            ArrayItem::Value { value, .. } => Some(value),
-            ArrayItem::Holes { .. } => None,
-        })
-        .collect();
-    for (idx, v) in pos_items.into_iter().enumerate().rev() {
-        stack.push(WriteStep::Value {
-            value: v,
-            indent_level: inner,
-            depth: args_depth,
-        });
-        if indented {
-            stack.push(WriteStep::Newline(inner));
-        }
-        if idx != 0 {
-            stack.push(WriteStep::Emit(SpanKind::Punctuation, ","));
-        }
-    }
+    stack.push(WriteStep::MessageIter {
+        args: msg.args().items(),
+        keywords: msg.keywords().iter(),
+        indent_level,
+        args_depth,
+        first: true,
+    });
 }
 
 #[cfg(test)]
@@ -778,10 +850,11 @@ mod tests {
 
         // Catalog problem preserves lone surrogates in WTF-8.
         let lone_lead = Wtf8String::from_code_points([0xd800]).unwrap();
-        let unit_err = RuntimeError::new(Problem::ComparedUnitsDiffer {
+        let unit_err = RuntimeError::try_new(Problem::ComparedUnitsDiffer {
             first: lone_lead.clone(),
             second: Wtf8String::from("s"),
-        });
+        })
+        .unwrap();
         assert_eq!(
             message_of(unit_err.problem()).as_str(),
             Some("Cannot compare quants of different units: `\\u{d800}`, `s`.")
@@ -826,5 +899,160 @@ mod tests {
             message_of(&malformed).as_str(),
             Some("#core.problem.SymbolTooLong@1{}")
         );
+    }
+
+    #[test]
+    fn streams_wide_shallow_containers_to_discarding_sink() {
+        struct CountingDiscardSink {
+            bytes: usize,
+            spans: usize,
+        }
+        impl crate::output::OutputSink for CountingDiscardSink {
+            fn emit(&mut self, _kind: crate::output::SpanKind, text: &str) {
+                self.bytes += text.len();
+                self.spans += 1;
+            }
+            fn newline(&mut self, indent: &str) {
+                self.bytes += 1 + indent.len();
+                self.spans += 1 + usize::from(!indent.is_empty());
+            }
+        }
+
+        let mut map = BTreeMap::new();
+        for i in 0..50_000usize {
+            map.insert(Wtf8String::from(format!("k{i:05}")), Value::int(i));
+        }
+        let rec = Value::Record(FabricRecord::from_map(map).unwrap());
+        let mut sink = CountingDiscardSink { bytes: 0, spans: 0 };
+        super::write_value(
+            &rec,
+            super::Layout::Compact,
+            super::FormatMode::Fval1 { prefixed: false },
+            &mut sink,
+        )
+        .unwrap();
+        assert!(sink.bytes > 500_000);
+        assert!(sink.spans >= 200_000);
+    }
+
+    #[test]
+    fn matches_js_span_kinds_and_text_fixture() {
+        use super::{Layout, spans_debug, spans_fval1};
+        use crate::parser::parse_value;
+
+        fn parse_json_str(s: &str) -> String {
+            let bytes = s.as_bytes();
+            assert!(bytes.len() >= 2 && bytes[0] == b'"' && bytes[bytes.len() - 1] == b'"');
+            let mut out = String::new();
+            let mut i = 1;
+            while i + 1 < bytes.len() {
+                if bytes[i] == b'\\' {
+                    i += 1;
+                    match bytes[i] {
+                        b'"' => out.push('"'),
+                        b'\\' => out.push('\\'),
+                        b'n' => out.push('\n'),
+                        b'r' => out.push('\r'),
+                        b't' => out.push('\t'),
+                        b'u' => {
+                            let hex = &s[i + 1..i + 5];
+                            let cp = u32::from_str_radix(hex, 16).unwrap();
+                            out.push(char::from_u32(cp).unwrap());
+                            i += 4;
+                        }
+                        other => panic!("unexpected escape \\{}", other as char),
+                    }
+                    i += 1;
+                } else {
+                    let ch = s[i..s.len() - 1].chars().next().unwrap();
+                    out.push(ch);
+                    i += ch.len_utf8();
+                }
+            }
+            out
+        }
+
+        struct SpanCase {
+            mode: String,
+            src: String,
+            expected: Vec<(String, String)>,
+        }
+        const FIXTURE: &str = include_str!("js_spans_fixture.txt");
+        let mut cur_case: Option<SpanCase> = None;
+        let mut checked = 0usize;
+
+        let check_case = |mode: &str, src: &str, expected: &[(String, String)]| {
+            let val = parse_value(src, None).unwrap_or_else(|e| panic!("parse `{src}`: {e}"));
+            let actual = match mode {
+                "fval1-compact" => spans_fval1(&val, Layout::Compact, false).unwrap(),
+                "fval1-indented" => spans_fval1(&val, Layout::Indented, false).unwrap(),
+                "fval1-compact-prefixed" => spans_fval1(&val, Layout::Compact, true).unwrap(),
+                "fval1-indented-prefixed" => spans_fval1(&val, Layout::Indented, true).unwrap(),
+                "debug-compact" => spans_debug(&val, Layout::Compact).unwrap(),
+                "debug-indented" => spans_debug(&val, Layout::Indented).unwrap(),
+                other => panic!("unknown mode {other}"),
+            };
+            let span_kind_name = |k: crate::output::SpanKind| -> &'static str {
+                use crate::output::SpanKind;
+                match k {
+                    SpanKind::Punctuation => "punctuation",
+                    SpanKind::Delimiter => "delimiter",
+                    SpanKind::Key => "key",
+                    SpanKind::String => "string",
+                    SpanKind::Int => "int",
+                    SpanKind::Float => "float",
+                    SpanKind::Boolean => "boolean",
+                    SpanKind::Null => "null",
+                    SpanKind::Type => "type",
+                    SpanKind::Keyword => "keyword",
+                    SpanKind::Blob => "blob",
+                    SpanKind::Symbol => "symbol",
+                    SpanKind::Prefix => "prefix",
+                    SpanKind::Indent => "indent",
+                    SpanKind::Whitespace => "whitespace",
+                    SpanKind::Continuation => "continuation",
+                    SpanKind::RightMargin => "rightMargin",
+                    SpanKind::Border => "border",
+                }
+            };
+            let actual_pairs: Vec<(String, String)> = actual
+                .into_iter()
+                .map(|sp| (span_kind_name(sp.kind).to_string(), sp.text))
+                .collect();
+            assert_eq!(actual_pairs, expected, "span mismatch for {mode} `{src}`");
+        };
+
+        for raw in FIXTURE.lines() {
+            let line = raw.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            if let Some(rest) = line.strip_prefix("CASE ") {
+                if let Some(case) = cur_case.take() {
+                    check_case(&case.mode, &case.src, &case.expected);
+                    checked += 1;
+                }
+                let (mode, json_src) = rest.split_once(' ').unwrap();
+                cur_case = Some(SpanCase {
+                    mode: mode.to_string(),
+                    src: parse_json_str(json_src),
+                    expected: Vec::new(),
+                });
+            } else if let Some(rest) = line.strip_prefix("SPAN ") {
+                let (kind, json_text) = rest.split_once(' ').unwrap();
+                cur_case
+                    .as_mut()
+                    .unwrap()
+                    .expected
+                    .push((kind.to_string(), parse_json_str(json_text)));
+            } else {
+                panic!("unexpected fixture line: {line}");
+            }
+        }
+        if let Some(case) = cur_case.take() {
+            check_case(&case.mode, &case.src, &case.expected);
+            checked += 1;
+        }
+        assert_eq!(checked, 204);
     }
 }

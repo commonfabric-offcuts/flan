@@ -379,3 +379,22 @@ stderr:
 program:1:47-50: Cannot use an expression which produces `void` as the value of an instance variable.
 --
 exit 1
+
+#
+# So is one as the value of a static variable, from an initializer or an
+# assignment in the static constructor.
+#
+
+$ flan --eval 'class A { unused static const x = void }; A'
+--
+stderr:
+program:1:35-38: Cannot use an expression which produces `void` as the value of a static variable.
+--
+exit 1
+
+$ flan --eval 'class A { unused static const x; static { x = void } }; A'
+--
+stderr:
+program:1:47-50: Cannot use an expression which produces `void` as the value of a static variable.
+--
+exit 1

@@ -8,6 +8,7 @@ export { OutputBuffer } from '#x/OutputBuffer';
 export { PaletteOverride } from '#x/PaletteOverride';
 export { ProgramChecks } from '#x/ProgramChecks';
 export { SpanLocations } from '#x/SpanLocations';
+export { StandardStreams } from '#x/StandardStreams';
 export { StreamStyles } from '#x/StreamStyles';
 export { TerminalReply } from '#x/TerminalReply';
 export { TextInput } from '#x/TextInput';

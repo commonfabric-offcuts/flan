@@ -1,5 +1,7 @@
 #
-# An error names its source: a file path, or `--read-value #<N>`.
+# An error names its source: a file path, or `--read-value #<N>`. The name is
+# shown as it is but for the characters which are not graphic, each run of
+# them in a `\u{...}` escape, as a location shows its path.
 #
 
 bad.fval:
@@ -35,5 +37,32 @@ $ fvi --read-value=1 --read-value=2 'it[0]'
 --
 stderr:
 --read-value #1: program:1:1-5: Cannot index a value of class `Int`.
+--
+exit 1
+
+#
+# A file whose path has a tab and an escape character in it, named with the
+# shell's `$'...'`, so that only a shell runs these: in an error of the
+# program, in one of reading, and in a file which cannot be opened.
+#
+
+$ cp one.fval $'one\t\e.fval' && fvi --read-from=$'one\t\e.fval' 'it[0]'
+--
+stderr:
+one\u{9,1b}.fval: program:1:1-5: Cannot index a value of class `Int`.
+--
+exit 1
+
+$ cp bad.fval $'bad\t\e.fval' && fvi --read-from=$'bad\t\e.fval'
+--
+stderr:
+bad\u{9,1b}.fval:2:1: Expected `,` or `]`.
+--
+exit 1
+
+$ fvi --read-from=$'no\t\esuch.fval'
+--
+stderr:
+fvi: no\u{9,1b}such.fval: Cannot open file: ENOENT.
 --
 exit 1

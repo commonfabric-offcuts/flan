@@ -64,12 +64,10 @@ Contents:
 
 A **vat** is where a program runs: one thread of control, and the
 [identity-bearing objects](#identity-bearing-objects) made in it. Evaluation
-in a vat is deterministic: nothing in a vat varies from one run of the same
-program to another but what comes in from outside it as explicit input, such
-as the values `fvi` reads and the [`args`, `argv`, and `env`](./args.md) the
-host provides.
-So the order in which a program makes its objects is the same in every run
-and in every implementation, and so is the order of their
+in a vat is deterministic, and the same in every implementation: nothing in a
+vat varies but its input (see [determinism](#determinism)). So the order in
+which a program makes its objects is the same in every run and in every
+implementation, and so is the order of their
 [sequence numbers](./iota.md#sequence-numbers).
 
 One run of `fvi` is one vat, however many values it reads. A program
@@ -81,6 +79,93 @@ An object means something only in its own vat. Nothing tells the objects of
 two vats apart, or says which vat an object is of: two vats give the same
 sequence numbers to unrelated objects. Keeping vats apart, and identifying
 one durably, is the business of whatever runs them.
+
+### Determinism
+
+The code running in a vat never observes a divergence from the behavior which
+this manual and the [reference](../../../src/flan-system/) specify. Given the
+same input, every implementation which complies behaves as they specify, and
+nothing which the code can see differs from one such implementation to another,
+or from one run to another. So two implementations can evaluate a vat in step,
+and a vat can be [replayed](../future-directions/replaying-a-vat.md) on any
+implementation which complies. This is about a single vat: what can happen in
+it, and what it can observe. It makes no claim that a network of vats is
+replayable together.
+
+What comes into a vat from outside it is its **input**, which may differ from
+one run, and from one implementation, to another. That is no divergence, and a
+replay gives a vat its input again, from a log. The input is:
+
+* `args`, `argv`, and `env`, as the host makes them (see [`args`, `argv`, and
+  `env`](./args.md)).
+* What the vat's capabilities give it: which of them its grant holds, and what
+  each call of one returns or raises. That covers the bytes read from `stdin`
+  or from a file, as the values `fvi` reads are; whether a file opens, and the
+  host's error code (`why`) where it does not; whether an output stream is a
+  terminal, and its `.columns`; and whether there is a terminal, and how it
+  answers a query, if it does in the time allowed.
+* The program's text, and the names which its host gives the program and its
+  streams, as spans' `path`s hold them (`program`, a file's path, `stdin`).
+* What [`core:implementation`](./implementation.md) holds: the build's name and
+  version, and the figures of the implementation's own limits.
+* In an [interactive session](../flan-cmd/README.md#interactive-session), each
+  entry, as it is typed.
+
+An implementation which complies departs from the specification in one way
+alone: by failing. An **engine failure** is a failure of what runs the
+program, not of the program: the engine running out of stack, or failing
+otherwise, which is the problem
+[`EngineFailure`](../flan/errors.md#enginefailure), or running out of memory,
+which ends the process. An error past one of the implementation's [own
+limits](../limits.md#limits-of-this-implementation) (its bound on strings,
+say) is a failure of the same kind. Each is outside the specification by
+definition: where one implementation fails, another need not. What keeps the
+vat in which one happens from observing that divergence is the rule that no
+code in a vat can catch such a failure: it ends the run at once (or, in a vat
+which a program made, that vat), and no `catch` or `finally` in the vat runs
+on its way out (see [errors which end the
+run](../flan/errors.md#errors-which-end-the-run)). Without that rule, a
+program could catch the failure and go on, and its behavior could turn on
+where one implementation's limits fall.
+
+A child which a vat makes may be run entirely inside its maker, or run by the
+system for it. What a vat observes of another vat's failure is one of three
+things:
+
+* A child run entirely inside its maker fails because of how its maker runs
+  it. With the maker's engine working to the specification, the child's
+  failure follows from that deterministically, and the maker may observe it as
+  it observes any other result of code which it chooses to run.
+* Where running such a child makes the maker itself fail, as by its own stack
+  overflowing, the failure is the maker's, which it cannot catch, and the child
+  goes with it.
+* A child which the system runs for its maker, or a vat on the other side of a
+  link between vats, fails apart from the vat which observes it, and what that
+  vat learns of the failure is input. It may infer from it something of the
+  engine which ran the other vat, such as its limits, which does not affect its
+  own replay.
+
+These are gaps in the specification, which it has yet to close:
+
+* The exact [sequence numbers](./iota.md#sequence-numbers) of `iota`s are not
+  specified, but code can observe them: by `.sequence`, in the [`debug`
+  form](../formats/debug.md#identity-bearing-objects), and in a [`flan`
+  hash](../data-model/hashing.md#the-flan-algorithm).
+* A string's [display
+  width](../../../src/flan-system/skeletons/core/base/String.flan#display-width),
+  and which characters a message [quotes as
+  escapes](../flan/errors.md#quoting-in-messages), depend on the
+  implementation's Unicode data.
+* After a read fails, how much of the input it took is not specified, and so
+  neither is what a later read of the stream gives (see [mixing
+  reads](./streams.md#mixing-reads)).
+* Past one of an implementation's [FVJ1
+  guarantees](../formats/fvj1.md#implementation-guarantees), nothing is
+  promised of what becomes of a value.
+
+An interactive session departs from all of this on purpose: after a failure
+which ends the run, it goes on in the same vat, which may keep traces of the
+entry which failed (see [checkpoints](../flan-cmd/README.md#checkpoints)).
 
 ## The global environment
 

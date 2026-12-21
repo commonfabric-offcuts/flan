@@ -3,6 +3,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
+#[cfg(test)]
 use std::io::Write;
 
 use flan_ast::{
@@ -19,8 +20,11 @@ use num_bigint::{BigInt, Sign};
 use crate::methods::{
     eval_binary, eval_getter, eval_index, eval_method_call, eval_unary, missing_method_error,
 };
+use crate::problem_err;
+#[cfg(test)]
+use crate::runtime_value::IoStreamWriter;
 use crate::runtime_value::{
-    BuiltinClass, ClassObject, OutputStreamHandle, RuntimeArrayBuilder, RuntimeValue,
+    BuiltinClass, ClassObject, OutputStreamHandle, RuntimeArrayBuilder, RuntimeValue, StreamWriter,
 };
 
 /// Command-line prelude namespace names (`CommandLinePrelude.NAMESPACES`).
@@ -33,6 +37,9 @@ pub enum EvalError {
     Parse(ParseError),
     /// Runtime error raised during evaluation.
     Runtime(RuntimeError),
+    /// The reader of `stdout` or `stderr` went away (`EPIPE`): ends the run
+    /// quietly with exit status 141, bypassing `catch` and `finally`.
+    ReaderGone,
     /// A recognized built-in method or feature outside the currently
     /// implemented subset.
     Unsupported(String),
@@ -44,6 +51,7 @@ impl EvalError {
         match self {
             Self::Parse(e) => e.format_with_source(text, default_path),
             Self::Runtime(e) => flan_fval1::format_runtime_error(e, text, default_path),
+            Self::ReaderGone => String::new(),
             Self::Unsupported(msg) => msg.clone(),
         }
     }
@@ -53,6 +61,7 @@ impl EvalError {
         match self {
             Self::Parse(e) => e.ends_run(),
             Self::Runtime(e) => e.ends_run(),
+            Self::ReaderGone => true,
             Self::Unsupported(_) => false,
         }
     }
@@ -63,6 +72,7 @@ impl fmt::Display for EvalError {
         match self {
             Self::Parse(e) => fmt::Display::fmt(e, f),
             Self::Runtime(e) => f.write_str(&flan_fval1::format_runtime_error(e, None, None)),
+            Self::ReaderGone => Ok(()),
             Self::Unsupported(msg) => f.write_str(msg),
         }
     }
@@ -85,13 +95,13 @@ impl From<RuntimeError> for EvalError {
 /// Host grants supplied to a [`Session`].
 pub struct HostGrants {
     /// Writer backing the `stdout` grant.
-    pub stdout_writer: Box<dyn Write + Send>,
+    pub stdout_writer: Box<dyn StreamWriter>,
     /// Whether `stdout` targets a terminal.
     pub stdout_is_tty: bool,
     /// Optional terminal column width for `stdout`.
     pub stdout_cols: Option<usize>,
     /// Writer backing the `stderr` grant.
-    pub stderr_writer: Box<dyn Write + Send>,
+    pub stderr_writer: Box<dyn StreamWriter>,
     /// Whether `stderr` targets a terminal.
     pub stderr_is_tty: bool,
     /// Optional terminal column width for `stderr`.
@@ -170,14 +180,14 @@ impl Session {
             );
         }
 
-        let stdout = OutputStreamHandle::new(
+        let stdout = OutputStreamHandle::with_stream_writer(
             stdout_id,
             "stdout",
             host.stdout_writer,
             host.stdout_is_tty,
             host.stdout_cols,
         );
-        let stderr = OutputStreamHandle::new(
+        let stderr = OutputStreamHandle::with_stream_writer(
             stderr_id,
             "stderr",
             host.stderr_writer,
@@ -185,12 +195,14 @@ impl Session {
             host.stderr_cols,
         );
 
-        let args_val = Value::Array(FabricArray::from_values(
-            host.args.into_iter().map(Value::string).collect(),
-        ));
-        let argv_val = Value::Array(FabricArray::from_values(
-            host.argv.into_iter().map(Value::string).collect(),
-        ));
+        let args_val = Value::Array(
+            FabricArray::from_values(host.args.into_iter().map(Value::string).collect())
+                .expect("process args fit within array limit"),
+        );
+        let argv_val = Value::Array(
+            FabricArray::from_values(host.argv.into_iter().map(Value::string).collect())
+                .expect("process argv fits within array limit"),
+        );
         let mut env_map = BTreeMap::new();
         for (k, v) in host.env {
             let wk = Wtf8String::from(k.as_str());
@@ -247,10 +259,10 @@ impl Session {
         stderr_cols: Option<usize>,
     ) -> Self {
         Self::with_grants(HostGrants {
-            stdout_writer,
+            stdout_writer: IoStreamWriter::boxed(stdout_writer),
             stdout_is_tty,
             stdout_cols,
-            stderr_writer,
+            stderr_writer: IoStreamWriter::boxed(stderr_writer),
             stderr_is_tty,
             stderr_cols,
             args: Vec::new(),
@@ -477,7 +489,7 @@ enum Frame<'a> {
         cur_optional: bool,
         cur_span: &'a Span,
         evaluated: Vec<RuntimeValue>,
-        arg_spans: Vec<Span>,
+        omitted_args: Vec<usize>,
         span: &'a Span,
     },
     /// Receiver of `target[key]` evaluated.
@@ -655,7 +667,7 @@ impl<'a> EvalCtx<'_> {
             slot.value = value;
             return Ok(());
         }
-        Err(RuntimeError::new(Problem::UnboundVariable {
+        Err(problem_err(Problem::UnboundVariable {
             reference: Wtf8String::from(flan_parse::reference_text_of(name)),
             span: Some(span.clone()),
         })
@@ -718,7 +730,7 @@ impl<'a> EvalCtx<'_> {
             Expr::Var { name, span } => match self.lookup(name) {
                 Some(val) => Ok(EvalAction::Value(val)),
                 None => Err(EvalError::Runtime(
-                    RuntimeError::new(Problem::UnboundVariable {
+                    problem_err(Problem::UnboundVariable {
                         reference: Wtf8String::from(flan_parse::reference_text_of(name)),
                         span: Some(span.clone()),
                     })
@@ -961,7 +973,7 @@ impl<'a> EvalCtx<'_> {
                                     Some(Some(v)) => Some(v),
                                     Some(None) => {
                                         return Err(EvalError::Runtime(
-                                            RuntimeError::new(Problem::VoidUsed {
+                                            problem_err(Problem::VoidUsed {
                                                 use_desc: Wtf8String::from("a method argument"),
                                             })
                                             .with_span(name_span.clone()),
@@ -969,7 +981,7 @@ impl<'a> EvalCtx<'_> {
                                     }
                                     None => {
                                         return Err(EvalError::Runtime(
-                                            RuntimeError::new(Problem::UnboundVariable {
+                                            problem_err(Problem::UnboundVariable {
                                                 reference: Wtf8String::from(
                                                     flan_parse::reference_text_of(name),
                                                 ),
@@ -1036,7 +1048,7 @@ impl<'a> EvalCtx<'_> {
                 }
                 if val.is_none() && !optional {
                     return Err(EvalError::Runtime(
-                        RuntimeError::new(Problem::VoidUsed {
+                        problem_err(Problem::VoidUsed {
                             use_desc: Wtf8String::from("the result of this block"),
                         })
                         .with_span(expr_span.clone()),
@@ -1051,7 +1063,7 @@ impl<'a> EvalCtx<'_> {
             } => {
                 if val.is_none() && !optional {
                     return Err(EvalError::Runtime(
-                        RuntimeError::new(Problem::VoidUsed {
+                        problem_err(Problem::VoidUsed {
                             use_desc: Wtf8String::from("the value of a `const`"),
                         })
                         .with_span(value_span.clone()),
@@ -1073,7 +1085,7 @@ impl<'a> EvalCtx<'_> {
             } => {
                 if val.is_none() && !optional {
                     return Err(EvalError::Runtime(
-                        RuntimeError::new(Problem::VoidUsed {
+                        problem_err(Problem::VoidUsed {
                             use_desc: Wtf8String::from("the value of a `let`"),
                         })
                         .with_span(value_span.clone()),
@@ -1104,7 +1116,7 @@ impl<'a> EvalCtx<'_> {
                         .map_err(|e| EvalError::Runtime(e.with_span(stmt_span.clone())))?;
                     let new_val = res.ok_or_else(|| {
                         EvalError::Runtime(
-                            RuntimeError::new(Problem::VoidUsed {
+                            problem_err(Problem::VoidUsed {
                                 use_desc: Wtf8String::from("the value of an assignment"),
                             })
                             .with_span(stmt_span.clone()),
@@ -1114,7 +1126,7 @@ impl<'a> EvalCtx<'_> {
                 } else {
                     if val.is_none() && !optional {
                         return Err(EvalError::Runtime(
-                            RuntimeError::new(Problem::VoidUsed {
+                            problem_err(Problem::VoidUsed {
                                 use_desc: Wtf8String::from("the value of an assignment"),
                             })
                             .with_span(value_span.clone()),
@@ -1210,7 +1222,7 @@ impl<'a> EvalCtx<'_> {
                 let use_desc = receiver_use_desc(method_name);
                 let recv = require_val(val, use_desc, span)?;
                 if args.is_empty() {
-                    return self.finish_call(recv, method_name, &[], &[], span);
+                    return self.finish_call(recv, method_name, &[], &[], &[], span);
                 }
                 let (first_expr, cur_optional) = match &args[0] {
                     CallArg::Positional(e) => (e, false),
@@ -1224,7 +1236,7 @@ impl<'a> EvalCtx<'_> {
                     cur_optional,
                     cur_span: exec_span(first_expr),
                     evaluated: Vec::with_capacity(args.len()),
-                    arg_spans: Vec::with_capacity(args.len()),
+                    omitted_args: Vec::new(),
                     span,
                 });
                 Ok(EvalAction::Expr(first_expr))
@@ -1237,19 +1249,19 @@ impl<'a> EvalCtx<'_> {
                 cur_optional,
                 cur_span,
                 mut evaluated,
-                mut arg_spans,
+                mut omitted_args,
                 span,
             } => {
                 if cur_optional {
                     if let Some(v) = val {
                         evaluated.push(v);
-                        arg_spans.push(cur_span.clone());
+                    } else {
+                        omitted_args.push(next_arg - 1);
                     }
                 } else {
                     let arg_use = arg_use_desc(method_name);
                     let v = require_val(val, arg_use, cur_span)?;
                     evaluated.push(v);
-                    arg_spans.push(cur_span.clone());
                 }
 
                 if next_arg < args.len() {
@@ -1265,12 +1277,12 @@ impl<'a> EvalCtx<'_> {
                         cur_optional: next_opt,
                         cur_span: exec_span(next_expr),
                         evaluated,
-                        arg_spans,
+                        omitted_args,
                         span,
                     });
                     Ok(EvalAction::Expr(next_expr))
                 } else {
-                    self.finish_call(receiver, method_name, &evaluated, &arg_spans, span)
+                    self.finish_call(receiver, method_name, &evaluated, args, &omitted_args, span)
                 }
             }
             Frame::IndexTarget { key, span } => {
@@ -1321,7 +1333,7 @@ impl<'a> EvalCtx<'_> {
                             RuntimeValue::Data(Value::Int(ref k)) => {
                                 if k.sign() == Sign::Minus {
                                     return Err(EvalError::Runtime(
-                                        RuntimeError::new(Problem::ArgNegative {
+                                        problem_err(Problem::ArgNegative {
                                             callee: Wtf8String::from("method"),
                                             name: Wtf8String::from("emptyArray"),
                                             index: BigInt::from(1),
@@ -1340,7 +1352,7 @@ impl<'a> EvalCtx<'_> {
                             }
                             other => {
                                 return Err(EvalError::Runtime(
-                                    RuntimeError::new(Problem::ArgWrongClass {
+                                    problem_err(Problem::ArgWrongClass {
                                         callee: Wtf8String::from("method"),
                                         name: Wtf8String::from("emptyArray"),
                                         index: BigInt::from(1),
@@ -1491,7 +1503,7 @@ impl<'a> EvalCtx<'_> {
                         RuntimeValue::Data(Value::Symbol(ref s)) => s.as_wtf8().clone(),
                         other => {
                             return Err(EvalError::Runtime(
-                                RuntimeError::new(Problem::PartWrongClass {
+                                problem_err(Problem::PartWrongClass {
                                     part: Wtf8String::from("pickle tag"),
                                     expected: vec![Wtf8String::from("Symbol")],
                                     class_name: Wtf8String::from(other.class_name().as_ref()),
@@ -1513,13 +1525,20 @@ impl<'a> EvalCtx<'_> {
         recv: RuntimeValue,
         method_name: Option<&Wtf8String>,
         args: &[RuntimeValue],
-        arg_spans: &[Span],
+        call_args: &[CallArg],
+        omitted_args: &[usize],
         span: &Span,
     ) -> Result<EvalAction<'a>, EvalError> {
         if let Some(name) = method_name {
-            let out =
-                eval_method_call(&recv, name, args, arg_spans, &mut self.session.next_iota_id)
-                    .map_err(|e| attach_span(e, span))?;
+            let out = eval_method_call(
+                &recv,
+                name,
+                args,
+                call_args,
+                omitted_args,
+                &mut self.session.next_iota_id,
+            )
+            .map_err(|e| attach_span(e, span))?;
             Ok(EvalAction::Value(out))
         } else {
             Err(EvalError::Runtime(
@@ -2067,7 +2086,7 @@ fn expect_record_key_val(
         RuntimeValue::Data(Value::Symbol(s)) => Ok(s.as_wtf8().clone()),
         RuntimeValue::Data(Value::String(s)) => Ok(s.clone()),
         other => Err(EvalError::Runtime(
-            RuntimeError::new(Problem::ArgWrongClass {
+            problem_err(Problem::ArgWrongClass {
                 callee: Wtf8String::from("method"),
                 name: Wtf8String::from(method_name),
                 index: BigInt::from(index),
@@ -2081,7 +2100,7 @@ fn expect_record_key_val(
 
 /// Effective span of an expression as evaluated (`BlockResultExec.span` is the
 /// result expression's span for non-optional `=> expr` blocks).
-fn exec_span(expr: &Expr) -> &Span {
+pub(crate) fn exec_span(expr: &Expr) -> &Span {
     match expr {
         Expr::Block {
             result: Some(res), ..
@@ -2106,7 +2125,7 @@ fn require_val(
 ) -> Result<RuntimeValue, EvalError> {
     val.ok_or_else(|| {
         EvalError::Runtime(
-            RuntimeError::new(Problem::VoidUsed {
+            problem_err(Problem::VoidUsed {
                 use_desc: Wtf8String::from(use_desc),
             })
             .with_span(span.clone()),
@@ -2124,7 +2143,7 @@ fn require_bool(
     match v {
         RuntimeValue::Data(Value::Boolean(b)) => Ok(b),
         other => Err(EvalError::Runtime(
-            RuntimeError::new(Problem::PartWrongClass {
+            problem_err(Problem::PartWrongClass {
                 part: Wtf8String::from(part),
                 expected: vec![Wtf8String::from("Boolean")],
                 class_name: Wtf8String::from(other.class_name().as_ref()),
@@ -2545,7 +2564,7 @@ mod tests {
     }
 
     #[test]
-    fn review_verify_191_fixes_and_float_pow() {
+    fn void_form_names_multiline_debug_and_float_pow() {
         let eval_err = |src: &str| {
             let out = SharedBuf::default();
             let err = SharedBuf::default();
@@ -2605,5 +2624,293 @@ mod tests {
         // #201: correctly rounded Float ** Float (CORE-MATH cr_pow).
         let (pow_debug, _) = eval_debug("1988580363009869.0 ** 0.3125", ParseMode::Eval);
         assert_eq!(pow_debug.as_deref(), Some("60366.32440738044"));
+    }
+
+    #[test]
+    fn changed_copies_preserve_same_value_and_compare_replacements_past_limit() {
+        let wrap = |inner: &str, depth: usize| -> String {
+            let mut s = String::with_capacity(inner.len() + depth * 2);
+            for _ in 0..depth {
+                s.push('[');
+            }
+            s.push_str(inner);
+            for _ in 0..depth {
+                s.push(']');
+            }
+            s
+        };
+        let eval_err = |src: &str| -> String {
+            let mut session = Session::with_streams(
+                Box::new(SharedBuf::default()),
+                false,
+                None,
+                Box::new(SharedBuf::default()),
+                false,
+                None,
+            );
+            session
+                .eval(src, Some("program"), ParseMode::Program)
+                .unwrap_err()
+                .format_with_source(Some(src), Some("program"))
+        };
+
+        // 512-deep wrapper around a variable `x` vs changed copies that keep
+        // the same value (must evaluate to `true`, never `ComparedTooDeep`).
+        let deep_a = wrap("a", 512);
+        let deep_b = wrap("b", 512);
+        for (setup, expr) in [
+            ("const a = [1];", "const b = a.append();"),
+            ("const a = [1];", "const b = a.concat([]);"),
+            ("const a = [1];", "const b = [].concat(a);"),
+            ("const a = [1];", "const b = a.with(0, 1);"),
+            ("const a = [1, hole];", "const b = a.without(1);"),
+            ("const a = [1];", "const b = a.without();"),
+            ("const a = [1];", "const b = a.overlay([hole]);"),
+            ("const a = [1];", "const b = [hole].overlay(a);"),
+            ("const a = [1];", "const b = a.overlay([1]);"),
+            ("const a = { k: 1 };", "const b = a.with(@k, 1);"),
+            ("const a = { k: 1 };", "const b = a.without(@missing);"),
+            ("const a = { k: 1 };", "const b = a.overlay({});"),
+            ("const a = { k: 1 };", "const b = {}.overlay(a);"),
+            // Runtime-object containers (containing `stdout`) preserve identity too.
+            ("const a = [stdout];", "const b = a.append();"),
+            ("const a = [stdout];", "const b = a.with(0, stdout);"),
+            ("const a = [stdout];", "const b = a.overlay([stdout]);"),
+            ("const a = { s: stdout };", "const b = a.with(@s, stdout);"),
+            ("const a = { s: stdout };", "const b = a.without(@other);"),
+            ("const a = { s: stdout };", "const b = {}.overlay(a);"),
+        ] {
+            let src = format!("{setup} {expr} => {deep_a} :==: {deep_b}");
+            let (res, _) = eval_debug(&src, ParseMode::Program);
+            assert_eq!(res.as_deref(), Some("true"), "failed on `{src}`");
+        }
+
+        // Reverse direction: distinct 512-deep literals compared during `with`
+        // or `overlay` must reach `ComparedTooDeep` instead of silently
+        // rebuilding.
+        let deep_zero = wrap("0", 512);
+        let src_arr_with =
+            format!("const x = {deep_zero}; const y = {deep_zero}; => [[x]].with(0, [y]).size");
+        assert!(
+            eval_err(&src_arr_with)
+                .ends_with("Cannot compare the values: nesting too deep: more than 512 levels.")
+        );
+
+        let src_arr_overlay =
+            format!("const x = {deep_zero}; const y = {deep_zero}; => [[x]].overlay([[y]]).size");
+        assert!(
+            eval_err(&src_arr_overlay)
+                .ends_with("Cannot compare the values: nesting too deep: more than 512 levels.")
+        );
+
+        let src_rec_with = format!(
+            "const x = {deep_zero}; const y = {deep_zero}; => {{ a: [x] }}.with(@a, [y]).size"
+        );
+        assert!(
+            eval_err(&src_rec_with)
+                .ends_with("Cannot compare the values: nesting too deep: more than 512 levels.")
+        );
+
+        // Runtime-object containers also compare replacements in order.
+        let src_rt_with = format!(
+            "const x = {deep_zero}; const y = {deep_zero}; => [[x], stdout].with(0, [y]).size"
+        );
+        assert!(
+            eval_err(&src_rt_with)
+                .ends_with("Cannot compare the values: nesting too deep: more than 512 levels.")
+        );
+
+        // When length changes, `with` compares nothing; when an earlier key
+        // differs first, `with` stops before comparing later keys.
+        let src_len_change = format!(
+            "const x = {deep_zero}; const y = {deep_zero}; => [[x]].with(0, [y], 1, 2).length"
+        );
+        assert_eq!(
+            eval_debug(&src_len_change, ParseMode::Program).0.as_deref(),
+            Some("2")
+        );
+        let src_first_differs = format!(
+            "const x = {deep_zero}; const y = {deep_zero}; => {{ a: 1, b: [x] }}.with(@a, 2, @b, [y]).size"
+        );
+        assert_eq!(
+            eval_debug(&src_first_differs, ParseMode::Program)
+                .0
+                .as_deref(),
+            Some("2")
+        );
+        // First-seen key order: `@a` appears first even when updated later.
+        let src_reordered = format!(
+            "const x = {deep_zero}; const y = {deep_zero}; => {{ a: 1, b: [x] }}.with(@a, 1, @b, [y], @a, 2).size"
+        );
+        assert_eq!(
+            eval_debug(&src_reordered, ParseMode::Program).0.as_deref(),
+            Some("2")
+        );
+    }
+
+    #[test]
+    fn output_stream_surfaces_write_flush_and_broken_pipe_errors() {
+        struct FailOnWrite;
+        impl Write for FailOnWrite {
+            fn write(&mut self, _buf: &[u8]) -> io::Result<usize> {
+                Err(io::Error::from_raw_os_error(9)) // EBADF
+            }
+            fn flush(&mut self) -> io::Result<()> {
+                Ok(())
+            }
+        }
+
+        struct FailOnlyOnFlush;
+        impl Write for FailOnlyOnFlush {
+            fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+                Ok(buf.len())
+            }
+            fn flush(&mut self) -> io::Result<()> {
+                Err(io::Error::other("ENOSPC"))
+            }
+        }
+
+        struct BrokenPipeWriter;
+        impl Write for BrokenPipeWriter {
+            fn write(&mut self, _buf: &[u8]) -> io::Result<usize> {
+                Err(io::Error::new(io::ErrorKind::BrokenPipe, "EPIPE"))
+            }
+            fn flush(&mut self) -> io::Result<()> {
+                Ok(())
+            }
+        }
+
+        let mut s1 = Session::with_streams(
+            Box::new(FailOnWrite),
+            false,
+            None,
+            Box::new(SharedBuf::default()),
+            false,
+            None,
+        );
+        let err1 = s1
+            .eval(
+                "stdout.writeBytes(#0x[41])",
+                Some("program"),
+                ParseMode::Eval,
+            )
+            .unwrap_err();
+        assert!(!err1.ends_run());
+        assert_eq!(
+            err1.format_with_source(Some("stdout.writeBytes(#0x[41])"), Some("program")),
+            "program:1:1-26: Cannot write to `stdout`: EBADF."
+        );
+
+        let mut s2 = Session::with_streams(
+            Box::new(FailOnlyOnFlush),
+            false,
+            None,
+            Box::new(SharedBuf::default()),
+            false,
+            None,
+        );
+        let err2 = s2
+            .eval("stdout.printStr(\"hi\")", Some("program"), ParseMode::Eval)
+            .unwrap_err();
+        assert!(!err2.ends_run());
+        assert_eq!(
+            err2.format_with_source(Some("stdout.printStr(\"hi\")"), Some("program")),
+            "program:1:1-21: Cannot write to `stdout`: ENOSPC."
+        );
+
+        let mut s3 = Session::with_streams(
+            Box::new(BrokenPipeWriter),
+            false,
+            None,
+            Box::new(SharedBuf::default()),
+            false,
+            None,
+        );
+        let err3 = s3
+            .eval("stdout.printStr(\"hi\")", Some("program"), ParseMode::Eval)
+            .unwrap_err();
+        assert!(matches!(err3, super::EvalError::ReaderGone));
+        assert!(err3.ends_run());
+    }
+
+    #[test]
+    fn enforces_tag_place_and_reserved_reference_words() {
+        let eval_err = |src: &str| -> String {
+            let mut session = Session::with_streams(
+                Box::new(SharedBuf::default()),
+                false,
+                None,
+                Box::new(SharedBuf::default()),
+                false,
+                None,
+            );
+            session
+                .eval(src, Some("program"), ParseMode::Eval)
+                .unwrap_err()
+                .format_with_source(Some(src), Some("program"))
+        };
+
+        assert_eq!(
+            eval_debug("#a.b(1).tag", ParseMode::Eval).0.as_deref(),
+            Some("@a.b")
+        );
+        assert_eq!(
+            eval_debug("#quant[a.b: 1].unit", ParseMode::Eval)
+                .0
+                .as_deref(),
+            Some("@a.b")
+        );
+        for (src, expected) in [
+            ("{ a.b: 1 }", "program:1:3: Invalid record key: `a.b`."),
+            (
+                "{ a: 1, b.c: 2 }",
+                "program:1:9: Invalid record key: `b.c`.",
+            ),
+            (
+                "#base64 a.b",
+                "program:1:9: Unexpected token `a`; expected `[`.",
+            ),
+            (
+                "#base64 a.b@1",
+                "program:1:9: Unexpected token `a`; expected `[`.",
+            ),
+            (
+                "#0x a.b",
+                "program:1:5: Unexpected token `a`; expected `[`.",
+            ),
+            (
+                "#0x Aa.b: [",
+                "program:1:5: Unexpected token `Aa`; expected `[`.",
+            ),
+            (
+                "#quant a.b",
+                "program:1:8: Unexpected token `a`; expected `[`.",
+            ),
+            (
+                "#T@1 a.b",
+                "program:1:6: Unexpected token `a`; expected `(`, `[`, or `{`.",
+            ),
+            (
+                "#T@1 a.b@1",
+                "program:1:6: Unexpected token `a`; expected `(`, `[`, or `{`.",
+            ),
+        ] {
+            assert_eq!(eval_err(src), expected, "wrong error for `{src}`");
+        }
+
+        // #206: `this`, `super`, and `class` are written bare by
+        // `reference_text_of`, while other reserved words and `breaker this`
+        // use `#ident(...)`.
+        assert_eq!(flan_parse::reference_text_of(&"this".into()), "this");
+        assert_eq!(flan_parse::reference_text_of(&"super".into()), "super");
+        assert_eq!(flan_parse::reference_text_of(&"class".into()), "class");
+        assert_eq!(
+            flan_parse::reference_text_of(&"import".into()),
+            "#ident(\"import\")"
+        );
+        assert_eq!(
+            flan_parse::reference_text_of(&"break this".into()),
+            "#ident(\"break this\")"
+        );
     }
 }

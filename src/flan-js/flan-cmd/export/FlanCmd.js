@@ -1,4 +1,4 @@
-import { Exit } from '@this/cli-common';
+import { StandardStreams } from '@this/cli-common';
 import { FlanArgError } from '@this/error';
 
 import { FlanRunner } from '#p/FlanRunner';
@@ -12,7 +12,8 @@ import { FlanRunner } from '#p/FlanRunner';
  * as `Fvi` does, so that the conformance tests run it in-process.
  *
  * Exit status: 0 on success; 1 if the program cannot be read or parsed, binds
- * no variable it uses, or fails as it runs; 2 for a usage error.
+ * no variable it uses, or fails as it runs; 2 for a usage error; 141 if a
+ * write finds the reader of stdout or stderr gone.
  */
 export class FlanCmd {
   // @defaultConstructor
@@ -49,15 +50,17 @@ export class FlanCmd {
       throw FlanArgError.mustBe('io', 'object');
     }
 
+    const streams = new StandardStreams(io);
+
     try {
-      const { interactive, tty } = FlanRunner.parseInteractive(args, io);
+      const { interactive, tty } =
+        FlanRunner.parseInteractive(args, streams.io);
 
       return { interactive, tty, exitStatus: null };
     } catch (e) {
-      if (e instanceof Exit) {
-        return { interactive: false, tty: null, exitStatus: e.status };
-      }
-      throw e;
+      return {
+        interactive: false, tty: null, exitStatus: streams.endingStatusOf(e)
+      };
     }
   }
 
@@ -82,19 +85,25 @@ export class FlanCmd {
    *   isPresent(), queryBackground() }`, the first whether there is one and
    *   the second asking it for its background color as `{ r, g, b }` or
    *   `null`; without it, `terminal` answers as "no terminal");
-   *   `write(fd, text)` (writes to stdout, `1`, or stderr, `2`);
-   *   `writeBytes(fd, bytes)` (optional: writes a `Uint8Array` as it is;
-   *   without it, bytes a program writes to `stdout` or `stderr` go as
-   *   text, and must be UTF-8); `openSource(path)`, which
+   *   `write(fd, text)` (writes to stdout, `1`, or stderr, `2`, or throws
+   *   an `Error` whose message is the host's error code if it cannot:
+   *   `EPIPE` for a reader gone); `writeBytes(fd, bytes)` (optional: writes
+   *   a `Uint8Array` as it is, failing as `write` does; without it, bytes a
+   *   program writes to `stdout` or `stderr` go as text, and must be UTF-8);
+   *   `exit(status)` (optional: ends the process at once with the status,
+   *   which a write that finds the reader of stdout or stderr gone calls;
+   *   without it, such a write fails as any other does, see
+   *   `StandardStreams`); `openSource(path)`, which
    *   opens a file (`-` for stdin) as `{ read(buffer), close() }`, `read`
    *   filling the start of a `Uint8Array` and returning how many bytes it
    *   read (`0` at the end), or throws an `Error` whose message says why it
    *   could not be opened (and whose `code`, if it has one, is the host's
    *   error code, such as `ENOENT`); and `openOutput(path, append)`
    *   (optional), which opens a file to write, emptied first or appended
-   *   to, as `{ write(text), writeBytes(bytes), close() }`, or throws as
-   *   `openSource` does. With `openOutput`, the program has `fileSystem`,
-   *   which opens files with these two; without it, it has none. The output
+   *   to, as `{ write(text), writeBytes(bytes), close() }` (whose writes
+   *   fail as `write` does), or throws as `openSource` does. With
+   *   `openOutput`, the program has `fileSystem`, which opens files with
+   *   these two; without it, it has none. The output
    *   is written in batches: what is held is written before each read of
    *   stdin or of a file, and all of it before `run()` returns or throws.
    * @returns {number} The exit status.
@@ -109,14 +118,7 @@ export class FlanCmd {
       throw FlanArgError.mustBe('io.argv', 'Array<string>');
     }
 
-    try {
-      return FlanRunner.run(args, io, FlanCmd.OUTPUT_BUFFER_SIZE);
-    } catch (e) {
-      if (e instanceof Exit) {
-        return e.status;
-      }
-      throw e;
-    }
+    return FlanRunner.run(args, io, FlanCmd.OUTPUT_BUFFER_SIZE);
   }
 
   static {

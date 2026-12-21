@@ -1,7 +1,7 @@
 import { fval1 } from core:dataFormats
 const rules = fviErrors()
-fn show(problem) :: void {
-  fval1.write(stdout, rules[@inputErrorLine](problem, "in.txt"),
+fn show(problem, ?name) :: void {
+  fval1.write(stdout, rules[@inputErrorLine](problem, name ?? "in.txt"),
     layout: @compact)
 }
 // A syntax error: its message, located in the input already.
@@ -13,3 +13,7 @@ show(#core.problem.FileOpenFailed@1({ why: "ENOENT" }))
 show(#core.problem.StreamReadFailed@1({ objectName: @stdin, why: "EIO" }))
 // Anything else: after the source's name.
 show(#core.problem.TextTooLong@1({ max: 10 }))
+// A source's name with characters which are not graphic: each run of them
+// in an escape, as a location shows its path.
+show(#core.problem.FileOpenFailed@1({ why: "ENOENT" }), "in\t\e.txt")
+show(#core.problem.TextTooLong@1({ max: 10 }), "in\t\e.txt")

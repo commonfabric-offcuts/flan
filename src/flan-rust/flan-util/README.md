@@ -24,8 +24,10 @@ so that the crate compiles cleanly for both native hosts and `wasm32-wasip2`:
 
 * `icu_properties` (2.4.0, `Unicode-3.0`, Unicode 18.0.0): used by
   `message_text` to classify non-graphic Unicode code points (`Cc`, `Cf`, `Cn`,
-  `Co`, `Cs`, `Zl`, `Zp`, `Zs`), matching Node 26's Unicode 18.0.0 tables on
-  all 1,114,112 code points.
+  `Co`, `Cs`, `Zl`, `Zp`, `Zs`), matching Node 26.15.0 (ICU 79.1, Unicode 18.0)
+  on all 1,114,112 code points. (Older Node builds, such as the standalone
+  binary's Node 26.13.1 on Unicode 17.0, differ on Unicode 18.0 additions; see
+  `docs/development/determinism-shortfalls.md`.)
 
 ## References
 

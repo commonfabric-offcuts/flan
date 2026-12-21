@@ -942,4 +942,47 @@ mod tests {
             assert_same_f64(m4, 0.75, float_pow(m4, 0.75), m3);
         }
     }
+
+    #[test]
+    fn matches_js_bit_level_cross_check_fixture() {
+        const FIXTURE: &str = include_str!("js_results.txt");
+        let mut count = 0usize;
+        for (line_no, raw) in FIXTURE.lines().enumerate() {
+            let line = raw.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let mut parts = line.split_ascii_whitespace();
+            let x_bits = u64::from_str_radix(parts.next().expect("x hex"), 16)
+                .unwrap_or_else(|e| panic!("line {}: invalid x hex: {e}", line_no + 1));
+            let y_bits = u64::from_str_radix(parts.next().expect("y hex"), 16)
+                .unwrap_or_else(|e| panic!("line {}: invalid y hex: {e}", line_no + 1));
+            let expected_bits = u64::from_str_radix(parts.next().expect("result hex"), 16)
+                .unwrap_or_else(|e| panic!("line {}: invalid result hex: {e}", line_no + 1));
+            assert!(
+                parts.next().is_none(),
+                "line {}: unexpected trailing tokens",
+                line_no + 1
+            );
+            let x = f64::from_bits(x_bits);
+            let y = f64::from_bits(y_bits);
+            let actual = float_pow(x, y);
+            let actual_bits = if actual.is_nan() {
+                0x7ff8_0000_0000_0000
+            } else {
+                actual.to_bits()
+            };
+            assert_eq!(
+                actual_bits,
+                expected_bits,
+                "line {}: float_pow({x_bits:016x}, {y_bits:016x}) got {actual_bits:016x}, expected {expected_bits:016x}",
+                line_no + 1
+            );
+            count += 1;
+        }
+        assert!(
+            count >= 2000,
+            "expected >= 2000 cross-check rows, got {count}"
+        );
+    }
 }

@@ -245,6 +245,25 @@ Try `fvi --help`.
 --
 exit 2
 
+#
+# A width out of range is quoted exactly, whatever its size.
+#
+$ fvi --tty='{ width: 9007199254740993 }' < a-list.fval
+--
+stderr:
+fvi: --tty: The tty option `width` must be an integer from 50 through 10000, `@none`, or `@auto`; got 9007199254740993.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --tty='{ width: -99999999999999999999999 }' < a-list.fval
+--
+stderr:
+fvi: --tty: The tty option `width` must be an integer from 50 through 10000, `@none`, or `@auto`; got -99999999999999999999999.
+Try `fvi --help`.
+--
+exit 2
+
 $ fvi --tty='{ paletteOverrides: [] }' < a-list.fval
 --
 stderr:

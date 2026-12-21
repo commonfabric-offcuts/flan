@@ -631,10 +631,11 @@ fn check_unbound_variables(
                             )));
                         }
                         return Err(ParseError::Runtime(
-                            RuntimeError::new(Problem::UnboundVariable {
+                            RuntimeError::try_new(Problem::UnboundVariable {
                                 reference: Wtf8String::from(reference_text_of(name)),
                                 span: Some(span.clone()),
                             })
+                            .expect("unbound variable fields fit within data-model bounds")
                             .with_span(span.clone()),
                         ));
                     }

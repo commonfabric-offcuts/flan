@@ -464,6 +464,16 @@ describe('ClassChecks.firstOf(), of static members', () => {
         .toBe('Cannot use `class.k` in the class\'s static code.');
     });
 
+    test('finds a getter call through `class` in the class\'s static code, '
+        + 'shown as it is written', () => {
+      for (const [name, text] of [['g', 'g'], ['name', 'name'],
+        ['a b', '"a b"'], ['get g', '"get g"']]) {
+        expect(messageOf(sCls({ ...statics,
+          staticMethods: [named('t', get('class', name))] })))
+          .toBe(`Cannot use \`class.${text}\` in the class's static code.`);
+      }
+    });
+
     test('finds `class` other than as a call\'s target', () => {
       expect(messageOf(sCls(statics, [], [named('m', ref('class'))])))
         .toBe('Cannot use `class` except to begin a class statement or '

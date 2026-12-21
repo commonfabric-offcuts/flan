@@ -8,10 +8,12 @@ world.
 Two things about a vat make this possible. Everything which reaches it from
 outside, and every effect it has there, goes through a capability it was
 [granted](../runtime/imports.md#the-grant), or is a call into it. And what it
-does between those is meant to depend on nothing else. So a log of what crosses
-the vat's boundary, each call in and out and each result, is enough to run the
-vat again: each call out gets its result from the log, and the world is not
-touched.
+does between those depends on nothing else, and is the same in every
+implementation which complies (see
+[determinism](../runtime/README.md#determinism)). So a log of what crosses the
+vat's boundary, each call in and out and each result, is enough to run the vat
+again, on the implementation which made the log or on any other which complies:
+each call out gets its result from the log, and the world is not touched.
 
 It is of interest for:
 
@@ -32,11 +34,14 @@ vat "can roll back to its last checkpoint, be reincarnated, and proceed from
 there" ([_Event Loop
 Concurrency_](http://www.erights.org/elib/concurrency/event-loop.html)).
 
-Decided so far: a vat and the vats it made are replayed as one. A child is not
-separate from its parent. It [ends when its parent
-does](../runtime/vats.md#ending), and likewise, restoring the parent restores
-the child. So what passes between them is not input, and the log has only what
-crosses the boundary around them all.
+Decided so far: a vat and the children run entirely inside it are replayed as
+one. Such a child is not separate from its parent: it is part of what its
+parent runs (see [determinism](../runtime/README.md#determinism)). It [ends
+when its parent does](../runtime/vats.md#ending), and likewise, restoring the
+parent restores the child. So what passes between them is not input, and the
+log has only what crosses the boundary around them all. What a vat learns of a
+child which the system runs for it, or of a vat on the other side of a link
+between vats, is input, and so is in the log.
 
 Open:
 
@@ -47,9 +52,14 @@ Open:
   Objects which a replay makes in the same order could have the same
   [`iota`](../runtime/iota.md#sequence-numbers)s, by which to find the new one
   for each.
-* What else a run depends on: how deep the stack may go differs by host, and a
-  person may interrupt a run at any moment. [Deterministic
-  metering](./per-vat-metering.md) bears on the first.
+* What else a run depends on: how deep the stack may go differs by host and by
+  implementation, so a replay may meet an engine failure where the run it
+  replays did not, or the other way round; and a person may interrupt a run at
+  any moment. [Deterministic metering](./per-vat-metering.md) bears on the
+  first.
+* How a replay on another implementation gives the vat what
+  [`core:implementation`](../runtime/implementation.md) held in the run it
+  replays, which the vat imports rather than being granted.
 * Whether a replay must start from the beginning, which takes longer the longer
   the vat has run, or can start from a saved state.
 * What the log holds and how it is written, given that every value has a
