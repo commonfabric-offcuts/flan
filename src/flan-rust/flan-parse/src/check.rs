@@ -140,13 +140,13 @@ fn check_ignored_results(
                 Expr::Array { items, .. } => {
                     for it in items.iter().rev() {
                         match it {
-                            ArrayItem::Element(e) | ArrayItem::OptionalElement(e) => {
+                            ArrayItem::Element(e) | ArrayItem::OptionalElement { expr: e, .. } => {
                                 stack.push(IgnoredWork::Expr(e, DiscardKind::Used));
                             }
-                            ArrayItem::Hole { count: Some(c), .. } => {
+                            ArrayItem::HoleRun { count: c, .. } => {
                                 stack.push(IgnoredWork::Expr(c, DiscardKind::Used));
                             }
-                            ArrayItem::Hole { count: None, .. } => {}
+                            ArrayItem::LitHoles { .. } => {}
                         }
                     }
                 }
@@ -666,9 +666,11 @@ fn push_expr_children<'a, T>(expr: &'a Expr, stack: &mut Vec<T>, wrap: fn(&'a Ex
         Expr::Array { items, .. } => {
             for it in items.iter().rev() {
                 match it {
-                    ArrayItem::Element(e) | ArrayItem::OptionalElement(e) => stack.push(wrap(e)),
-                    ArrayItem::Hole { count: Some(c), .. } => stack.push(wrap(c)),
-                    ArrayItem::Hole { count: None, .. } => {}
+                    ArrayItem::Element(e) | ArrayItem::OptionalElement { expr: e, .. } => {
+                        stack.push(wrap(e))
+                    }
+                    ArrayItem::HoleRun { count: c, .. } => stack.push(wrap(c)),
+                    ArrayItem::LitHoles { .. } => {}
                 }
             }
         }
