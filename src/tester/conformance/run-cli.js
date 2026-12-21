@@ -4,10 +4,10 @@
  * build, and the harness contract it implements is specified in
  * `conformance/README.md` ("The harness").
  *
- *     node run-cli.js [--jobs=<n>] [--only=<text>] [--only-file=<path>] \
- *         [--flan-only] [--shell-only] [--library=<index.js>] \
- *         [--flan=<path>] [--flan-system=<dir>] [--update] \
- *         <conformance-dir> [<command> [<arg>...]]
+ *     node run-cli.js [--jobs=<n>] [--timeout=<seconds>] [--only=<text>] \
+ *         [--only-file=<path>] [--flan-only] [--shell-only] \
+ *         [--library=<index.js>] [--flan=<path>] [--flan-system=<dir>] \
+ *         [--update] <conformance-dir> [<command> [<arg>...]]
  *
  * `<command>` plus `<arg>`s is how to run `fvi`: the runner puts a wrapper
  * named `fvi` which runs exactly that, and a `quote` wrapper, first on the
@@ -24,8 +24,10 @@
  * `<command>` optional); `--shell-only` restricts it to the command lines
  * outside the shape `CommandLine` recognizes, the ones the in-process run (the
  * unit test `flan/test/conformance.test.js`) skips; `--jobs` sets how many
- * commands run at once (default: `os.availableParallelism()`). As commands
- * finish, it writes a progress line every ten case files done (see
+ * commands run at once (default: `os.availableParallelism()`); `--timeout`
+ * sets the per-command timeout in seconds (default: `60`), after which the
+ * command's process group is killed and the case fails as timed out. As
+ * commands finish, it writes a progress line every ten case files done (see
  * `RunProgress`). `--library` names the library's entry point, used to decode
  * `values` sections and to read `| quote` outputs (default: the built JS tree
  * beside this tooling). `--flan` names the implementation's `flan` (a `.js`
@@ -148,12 +150,17 @@ function stdoutProblemOf(command, stdout, quoted) {
  * Checks one command's outcome against its expectations.
  *
  * @param {object} command The `CommandSection`.
- * @param {{ status: ?number, stdout: Buffer, stderr: Buffer }} result The
- *   outcome.
+ * @param {{ status: ?number, stdout: Buffer, stderr: Buffer,
+ *   timedOut?: boolean }} result The outcome.
  * @param {{ compare: Function }} quoted The comparer for `| quote` outputs.
+ * @param {number} timeoutSeconds Timeout limit in seconds, for reporting.
  * @returns {?string} A problem description, or `null` if it passed.
  */
-function problemOf(command, result, quoted) {
+function problemOf(command, result, quoted, timeoutSeconds) {
+  if (result.timedOut) {
+    return `timed out after ${timeoutSeconds}s`;
+  }
+
   const problems = [];
 
   if (result.status !== command.status) {
@@ -263,6 +270,7 @@ async function updateFiles(dir, sources, results, quoted) {
 
 async function main() {
   let   jobs       = availableParallelism();
+  let   timeoutSec = ShellHarness.DEFAULT_TIMEOUT_MS / 1000;
   let   only       = null;
   let   onlyFile   = null;
   let   flanOnly   = false;
@@ -278,6 +286,8 @@ async function main() {
       rest.push(arg);
     } else if (arg.startsWith('--jobs=')) {
       jobs = Number(arg.slice('--jobs='.length));
+    } else if (arg.startsWith('--timeout=')) {
+      timeoutSec = Number(arg.slice('--timeout='.length));
     } else if (arg.startsWith('--only=')) {
       only = arg.slice('--only='.length);
     } else if (arg.startsWith('--only-file=')) {
@@ -305,14 +315,17 @@ async function main() {
     : rawCommand;
 
   if (!(dir && (command.length > 0) && (!flanOnly || (flan !== null))
-      && Number.isInteger(jobs) && (jobs > 0))) {
-    console.error('Usage: run-cli.js [--jobs=<n>] [--only=<text>] '
-      + '[--only-file=<path>] [--flan-only] [--shell-only] '
+      && Number.isInteger(jobs) && (jobs > 0)
+      && Number.isFinite(timeoutSec) && (timeoutSec > 0))) {
+    console.error('Usage: run-cli.js [--jobs=<n>] [--timeout=<seconds>] '
+      + '[--only=<text>] [--only-file=<path>] [--flan-only] [--shell-only] '
       + '[--library=<index.js>] [--flan=<path>] [--flan-system=<dir>] '
       + '[--update] <conformance-dir> '
       + '[<command> [<arg>...]]');
     return 2;
   }
+
+  const timeoutMs = Math.round(timeoutSec * 1000);
 
   /** @type {?Set<string>} */
   let onlySet = null;
@@ -414,12 +427,19 @@ async function main() {
         total++;
         left++;
         tasks.push(async () => {
-          const result  = await harness.run(cmd.text, workDir);
+          const result  = await harness.run(cmd.text, workDir, timeoutMs);
 
           // An update does not judge: the expectation as written is about
           // to be replaced, and need not even be readable (a new case's is
-          // typically empty).
-          const problem = update ? null : problemOf(cmd, result, quoted);
+          // typically empty). A timed-out command still fails even under
+          // `--update`.
+          let problem = null;
+
+          if (result.timedOut) {
+            problem = `timed out after ${timeoutSec}s`;
+          } else if (!update) {
+            problem = problemOf(cmd, result, quoted, timeoutSec);
+          }
 
           left--;
           if (left === 0) {
@@ -438,7 +458,15 @@ async function main() {
     const results = await ShellHarness.runAll(tasks, jobs);
 
     if (update) {
-      kept = await updateFiles(dir, sources, results, quoted);
+      for (const { file, cmd, problem, result } of results) {
+        if (problem !== null) {
+          failed++;
+          report(file.path, cmd, problem, result, quoted);
+        }
+      }
+      if (failed === 0) {
+        kept = await updateFiles(dir, sources, results, quoted);
+      }
     } else {
       for (const { file, cmd, problem, result } of results) {
         if (problem !== null) {
@@ -459,7 +487,7 @@ async function main() {
 
     // A command kept for review is a case which does not pass, and whose
     // expectation the update left as it was.
-    return (kept === 0) ? 0 : 1;
+    return ((failed === 0) && (kept === 0)) ? 0 : 1;
   }
 
   console.log(`Conformance: ${total} case(s) in ${files.length} file(s); ${passed} passed, ${failed} failed. (${seconds.toFixed(1)}s)`);

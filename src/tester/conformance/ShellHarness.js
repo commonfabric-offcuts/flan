@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { chmod, mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { env, execPath } from 'node:process';
+import { env, execPath, kill } from 'node:process';
 
 /**
  * The shell side of the conformance harness, as `conformance/README.md`
@@ -47,27 +47,64 @@ export class ShellHarness {
    *
    * @param {string} commandText The command line.
    * @param {string} cwd The working directory, which is also `HOME`.
-   * @returns {Promise<{ status: ?number, stdout: Buffer, stderr: Buffer }>}
-   *   The outcome.
+   * @param {number} [timeoutMs] Milliseconds before the command's process group
+   *   is killed with `SIGKILL` (default:
+   *   {@link ShellHarness.DEFAULT_TIMEOUT_MS}; `0` disables the timeout).
+   * @returns {Promise<{ status: ?number, stdout: Buffer, stderr: Buffer,
+   *   timedOut: boolean }>} The outcome.
    */
-  run(commandText, cwd) {
+  run(commandText, cwd, timeoutMs = ShellHarness.DEFAULT_TIMEOUT_MS) {
     return new Promise((resolvePromise, reject) => {
       const child = spawn('bash', ['-c', `set -o pipefail\n${commandText}`], {
         cwd,
         env:      { PATH: `${this.#binDir}:${env.PATH ?? ''}`, HOME: cwd },
         stdio:    ['ignore', 'pipe', 'pipe'],
-        // A new session (`setsid()`), which has no controlling terminal.
+        // A new session (`setsid()`), which has no controlling terminal and
+        // puts the command and all its descendants in their own process group.
         detached: true
       });
-      const out = [];
-      const err = [];
+      const out      = [];
+      const err      = [];
+      let   timedOut = false;
+      let   timer    = null;
+
+      if (timeoutMs > 0) {
+        timer = setTimeout(() => {
+          timedOut = true;
+          if (child.pid !== undefined) {
+            try {
+              kill(-child.pid, 'SIGKILL');
+            } catch {
+              try {
+                child.kill('SIGKILL');
+              } catch {
+                // Process already exited.
+              }
+            }
+          }
+        }, timeoutMs);
+      }
+
+      const clear = () => {
+        if (timer !== null) {
+          clearTimeout(timer);
+          timer = null;
+        }
+      };
 
       child.stdout.on('data', (chunk) => out.push(chunk));
       child.stderr.on('data', (chunk) => err.push(chunk));
-      child.on('error', reject);
+      child.on('error', (e) => {
+        clear();
+        reject(e);
+      });
       child.on('close', (status) => {
+        clear();
         resolvePromise({
-          status, stdout: Buffer.concat(out), stderr: Buffer.concat(err)
+          status,
+          stdout:   Buffer.concat(out),
+          stderr:   Buffer.concat(err),
+          timedOut
         });
       });
     });
@@ -76,6 +113,11 @@ export class ShellHarness {
   //
   // Static members
   //
+
+  /**
+   * @type {number} Default per-command timeout in milliseconds (60 seconds).
+   */
+  static DEFAULT_TIMEOUT_MS = 60_000;
 
   /**
    * Gets how to run a tool given by its path: under this process's Node for a

@@ -5,7 +5,8 @@
 #
 #     scripts/dev-conformance [--build] [--js] [--rust] [--wasm] [--sea] \
 #         [--only=<text>] [--only-file=<path>] [--flan-only] [--shell-only] \
-#         [--jobs=<n>] [--fvi=<path>] [--flan=<path>] [--update]
+#         [--jobs=<n>] [--timeout=<seconds>] [--fvi=<path>] [--flan=<path>] \
+#         [--update]
 #
 # With none of `--js`, `--rust`, `--wasm`, `--sea`, or `--fvi`, runs against
 # the three implementations a default build makes: the JS CLI
@@ -20,8 +21,8 @@
 # `--build` runs `scripts/dev-build` first, building what the selected
 # implementations need: always `--js` (the runner is part of it), `--rust`
 # for the Rust CLIs, and `--sea` for the standalone binary.
-# `--only`, `--only-file`, `--flan-only`, `--shell-only`, and `--jobs` pass
-# through to the runner, `src/tester/conformance/run-cli.js`, which runs each
+# `--only`, `--only-file`, `--flan-only`, `--shell-only`, `--jobs`, and
+# `--timeout` pass through to the runner, `src/tester/conformance/run-cli.js`, which runs each
 # case's command line through a real shell with the chosen implementation as
 # `fvi` (or `flan` alone under `--flan-only`); see `conformance/README.md` for
 # the harness contract. `--update` rewrites the case files' expectations to what
@@ -73,7 +74,7 @@ for arg in "$@"; do
             doUpdate=1
             runnerArgs+=("${arg}")
             ;;
-        --only=*|--only-file=*|--shell-only|--jobs=*)
+        --only=*|--only-file=*|--shell-only|--jobs=*|--timeout=*)
             runnerArgs+=("${arg}")
             ;;
         --help|-h)

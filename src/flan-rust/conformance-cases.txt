@@ -10,6 +10,7 @@
 
 flan/arithmetic/arithmetic-results.case.txt
 flan/blocks/blocks-void.case.txt
+flan/conditional/conditional-rejects/main.case.txt
 flan/if/if-results/main.case.txt
 flan/voidBracket/voidBracket-results.case.txt
 fval1/types/record/record-methods/main.case.txt

@@ -7,7 +7,7 @@ use std::io::{self, BufRead, IsTerminal, Read, Write};
 use std::process::ExitCode;
 
 use flan::{
-    Layout, ParseMode, Session, SyntaxLocation, is_incomplete_input, stringify_runtime_debug,
+    HostGrants, Layout, ParseMode, Session, SyntaxLocation, fval1, stringify_runtime_debug,
 };
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -37,8 +37,7 @@ Exit status: 0 on success; 1 if the program could not be read or parsed, or
 failed as it ran; 2 for a usage error.";
 
 const REPL_HELP: &str = "\
-Interactive flan session. Enter Flan expressions or statements; press Return
-on an incomplete form to continue on the next line.
+Interactive flan session. Enter a Flan expression or statement per line.
 Commands:
   /help   Show this help message.
   /exit   End the session (or press Ctrl-D).";
@@ -104,6 +103,10 @@ fn parse_cli(raw_args: &[String], stdin_is_tty: bool) -> CliAction {
             _ => return CliAction::UsageError(format!("Unknown option: {arg}")),
         }
         at += 1;
+    }
+
+    if saw_tty {
+        return CliAction::UsageError("`--tty` is not supported yet.".to_string());
     }
 
     if debug_ast {
@@ -201,7 +204,7 @@ fn run_batch(
                 let _ = writeln!(
                     err_out,
                     "{}",
-                    e.format_with_source(Some(text), Some(source_path))
+                    fval1::format_runtime_error(&e, Some(text), Some(source_path))
                 );
                 1
             }
@@ -226,35 +229,24 @@ fn run_repl(
     interactive_prompts: bool,
 ) -> u8 {
     let mut entry_num = 0usize;
-    let mut buffer = String::new();
     let mut line = String::new();
 
     loop {
         if interactive_prompts {
-            let prompt = if buffer.is_empty() { "> " } else { "│ " };
-            let _ = write!(stdout, "{prompt}");
+            let _ = write!(stdout, "> ");
             let _ = stdout.flush();
         }
         line.clear();
         match stdin.read_line(&mut line) {
             Ok(0) => {
-                if !buffer.trim().is_empty() {
-                    entry_num += 1;
-                    eval_repl_entry(session, &buffer, entry_num, stdout, stderr);
-                }
                 if interactive_prompts {
                     let _ = writeln!(stdout);
                 }
                 return 0;
             }
             Ok(_) => {
-                buffer.push_str(&line);
-                if is_incomplete_input(&buffer) {
-                    continue;
-                }
-                let trimmed = buffer.trim();
+                let trimmed = line.trim();
                 if trimmed.is_empty() {
-                    buffer.clear();
                     continue;
                 }
                 if trimmed == "/exit" || trimmed == "/quit" {
@@ -262,12 +254,10 @@ fn run_repl(
                 }
                 if trimmed == "/help" {
                     let _ = writeln!(stdout, "{REPL_HELP}");
-                    buffer.clear();
                     continue;
                 }
                 entry_num += 1;
-                eval_repl_entry(session, &buffer, entry_num, stdout, stderr);
-                buffer.clear();
+                eval_repl_entry(session, &line, entry_num, stdout, stderr);
             }
             Err(e) => {
                 let _ = writeln!(stderr, "flan: {e}");
@@ -291,14 +281,41 @@ fn eval_repl_entry(
                 let _ = writeln!(stdout, "{rendered}");
             }
             Err(e) => {
-                let _ = writeln!(stderr, "{}", e.format_with_source(Some(text), Some(&path)));
+                let _ = writeln!(
+                    stderr,
+                    "{}",
+                    fval1::format_runtime_error(&e, Some(text), Some(&path))
+                );
             }
         },
         Ok(None) => {}
         Err(e) => {
             let _ = writeln!(stderr, "{}", e.format_with_source(Some(text), Some(&path)));
+            if e.ends_run() {
+                let _ = writeln!(stderr, "Note: Checkpoint restored from before this entry.");
+            }
         }
     }
+}
+
+fn stdio_session(
+    stdout_is_tty: bool,
+    stderr_is_tty: bool,
+    args: Vec<String>,
+    argv: Vec<String>,
+    env: BTreeMap<String, String>,
+) -> Session {
+    Session::with_grants(HostGrants {
+        stdout_writer: Box::new(io::stdout()),
+        stdout_is_tty,
+        stdout_cols: None,
+        stderr_writer: Box::new(io::stderr()),
+        stderr_is_tty,
+        stderr_cols: None,
+        args,
+        argv,
+        env,
+    })
 }
 
 fn main() -> ExitCode {
@@ -328,15 +345,7 @@ fn main() -> ExitCode {
             2
         }
         CliAction::Eval { program, args } => {
-            let mut session = Session::stdio(
-                stdout_is_tty,
-                None,
-                stderr_is_tty,
-                None,
-                args,
-                raw_argv,
-                env_map,
-            );
+            let mut session = stdio_session(stdout_is_tty, stderr_is_tty, args, raw_argv, env_map);
             let mut out = io::stdout();
             let mut err = io::stderr();
             run_batch(
@@ -351,15 +360,8 @@ fn main() -> ExitCode {
         }
         CliAction::File { path, args } => match read_program_file(&path) {
             Ok((text, source_path)) => {
-                let mut session = Session::stdio(
-                    stdout_is_tty,
-                    None,
-                    stderr_is_tty,
-                    None,
-                    args,
-                    raw_argv,
-                    env_map,
-                );
+                let mut session =
+                    stdio_session(stdout_is_tty, stderr_is_tty, args, raw_argv, env_map);
                 let mut out = io::stdout();
                 let mut err = io::stderr();
                 run_batch(
@@ -378,15 +380,8 @@ fn main() -> ExitCode {
             }
         },
         CliAction::Interactive => {
-            let mut session = Session::stdio(
-                stdout_is_tty,
-                None,
-                stderr_is_tty,
-                None,
-                Vec::new(),
-                raw_argv,
-                env_map,
-            );
+            let mut session =
+                stdio_session(stdout_is_tty, stderr_is_tty, Vec::new(), raw_argv, env_map);
             let stdin = io::stdin();
             let mut stdin_lock = stdin.lock();
             let mut out = io::stdout();
@@ -404,7 +399,7 @@ mod tests {
     use std::io::{self, Cursor, Write};
     use std::sync::{Arc, Mutex};
 
-    use flan::{ParseMode, Session};
+    use flan::{HostGrants, ParseMode, Session};
 
     use super::{CliAction, decode_source_utf8, parse_cli, run_batch, run_repl};
 
@@ -465,17 +460,17 @@ mod tests {
         let err = SharedBuf::default();
         let mut res_out = Vec::new();
         let mut err_out = Vec::new();
-        let mut session = Session::with_grants(
-            Box::new(out.clone()),
-            false,
-            None,
-            Box::new(err.clone()),
-            false,
-            None,
-            Vec::new(),
-            s(&["flan", "--eval"]),
-            BTreeMap::new(),
-        );
+        let mut session = Session::with_grants(HostGrants {
+            stdout_writer: Box::new(out.clone()),
+            stdout_is_tty: false,
+            stdout_cols: None,
+            stderr_writer: Box::new(err.clone()),
+            stderr_is_tty: false,
+            stderr_cols: None,
+            args: Vec::new(),
+            argv: s(&["flan", "--eval"]),
+            env: BTreeMap::new(),
+        });
         let code = run_batch(
             &mut session,
             "const n = [1, 2, 3].length; => [n, n]",
@@ -498,7 +493,7 @@ mod tests {
     }
 
     #[test]
-    fn runs_interactive_repl_with_multiline_and_error_recovery() {
+    fn runs_interactive_repl_with_underscore_error_recovery_and_rollback() {
         let out_stream = SharedBuf::default();
         let err_stream = SharedBuf::default();
         let mut session = Session::with_streams(
@@ -509,17 +504,16 @@ mod tests {
             false,
             None,
         );
-        let script = "const x = 10\n{\n  => x + 5\n}\n1 / 0\nx * 2\n/exit\n";
+        let script = "let x = 10\n{ => x + 5 }\n_ + 1\n1 / 0\nx = 99; 2 ** 600000\nx * 2\n/exit\n";
         let mut input = Cursor::new(script.as_bytes());
         let mut out = Vec::new();
         let mut err = Vec::new();
 
         let code = run_repl(&mut input, &mut out, &mut err, &mut session, false);
         assert_eq!(code, 0);
-        assert_eq!(String::from_utf8(out).unwrap(), "15\n20\n");
-        assert_eq!(
-            String::from_utf8(err).unwrap(),
-            "entry3:1:1-5: Division by zero.\n"
-        );
+        assert_eq!(String::from_utf8(out).unwrap(), "15\n16\n20\n");
+        let err_text = String::from_utf8(err).unwrap();
+        assert!(err_text.contains("entry4:1:1-5: Division by zero.\n"));
+        assert!(err_text.contains("Note: Checkpoint restored from before this entry.\n"));
     }
 }
