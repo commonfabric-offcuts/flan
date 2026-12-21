@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 
 use flan_data_model::{
     FabricRecord, MAX_ARRAY_LENGTH, MAX_COMPARE_DEPTH, MAX_INT_BITS, MAX_STRING_LENGTH,
-    MAX_SYMBOL_LENGTH, Problem, RuntimeError, Value,
+    MAX_SYMBOL_LENGTH, Problem, Value,
 };
 use flan_fval1::{Layout, MAX_DEPTH};
 use flan_tty::{
@@ -20,7 +20,8 @@ use num_bigint::BigInt;
 
 use crate::problem_err;
 use crate::runtime_value::{
-    BuiltinClass, BuiltinFn, ClassObject, DataFormatKind, RuntimeValue, stringify_runtime_debug,
+    BuiltinClass, BuiltinFn, ClassObject, DataFormatKind, RuntimeValue,
+    render_runtime_problem_message, stringify_runtime_debug,
 };
 use crate::session::EvalError;
 
@@ -41,37 +42,55 @@ const FVJ1_STRING_LENGTH: u64 = 1u64 << 24;
 /// `FabricErrors.#locationOf`.
 const MAX_SAFE_SPAN_INT: u64 = (1u64 << 53) - 1;
 
-/// Resolves a `core:` import source by its path (`"base"`, `"dataFormats"`,
-/// `"errors"`, `"implementation"`, `"intrinsics"`, `"tty"`, or `""` for the
-/// naked `core:` namespace), returning its namespace record or `None` if no
-/// such source exists.
-pub(crate) fn resolve_core_source(path: &str) -> Option<RuntimeValue> {
+/// Returns `true` if `source` is a supported `core:` import source.
+pub(crate) fn is_known_core_source(source: &Wtf8String) -> bool {
+    let Some(s) = source.as_str() else {
+        return false;
+    };
+    let Some(path) = s.strip_prefix("core:") else {
+        return false;
+    };
+    matches!(
+        path,
+        "" | "base" | "dataFormats" | "errors" | "implementation" | "intrinsics" | "tty"
+    )
+}
+
+/// Resolves a single binding `key` from a known `core:` import source,
+/// invoking `resolve_tty` lazily only when `core:tty` itself (or `tty` from
+/// the naked `core:` namespace) is needed.
+pub(crate) fn resolve_core_binding(
+    source: &Wtf8String,
+    key: &Wtf8String,
+    resolve_tty: &mut impl FnMut() -> RuntimeValue,
+) -> Option<RuntimeValue> {
+    let path = source.as_str()?.strip_prefix("core:")?;
     match path {
-        "base" => Some(core_base_record()),
-        "dataFormats" => Some(core_data_formats_record()),
-        "errors" => Some(core_errors_record()),
-        "implementation" => Some(core_implementation_record()),
-        "intrinsics" => Some(core_intrinsics_record()),
-        "tty" => Some(core_tty_record()),
-        "" => Some(core_root_record()),
+        "tty" => {
+            let tty = resolve_tty();
+            lookup_source_binding(&tty, key)
+        }
+        "" => match key.as_str()? {
+            "base" => Some(core_base_record()),
+            "dataFormats" => Some(core_data_formats_record()),
+            "errors" => Some(core_errors_record()),
+            "implementation" => Some(core_implementation_record()),
+            "intrinsics" => Some(core_intrinsics_record()),
+            "tty" => Some(resolve_tty()),
+            _ => None,
+        },
+        "base" => lookup_source_binding(&core_base_record(), key),
+        "dataFormats" => lookup_source_binding(&core_data_formats_record(), key),
+        "errors" => lookup_source_binding(&core_errors_record(), key),
+        "implementation" => lookup_source_binding(&core_implementation_record(), key),
+        "intrinsics" => lookup_source_binding(&core_intrinsics_record(), key),
         _ => None,
     }
 }
 
-/// Resolves a full `<scheme>:<path>` import source string, returning the
-/// namespace record if it is a known `core:` source or `None` otherwise.
-pub(crate) fn resolve_import_source(source: &Wtf8String) -> Option<RuntimeValue> {
-    let s = source.as_str()?;
-    let path = s.strip_prefix("core:")?;
-    resolve_core_source(path)
-}
-
 /// Looks up a single key on a resolved namespace record (`Data(Record)` or
 /// `RuntimeRecord`).
-pub(crate) fn lookup_source_binding(
-    record: &RuntimeValue,
-    key: &Wtf8String,
-) -> Option<RuntimeValue> {
+fn lookup_source_binding(record: &RuntimeValue, key: &Wtf8String) -> Option<RuntimeValue> {
     match record {
         RuntimeValue::Data(Value::Record(r)) => r.get(key).cloned().map(RuntimeValue::Data),
         RuntimeValue::RuntimeRecord(m) => m.get(key).cloned(),
@@ -116,7 +135,7 @@ fn core_implementation_record() -> RuntimeValue {
     build.insert(Wtf8String::from("name"), Value::string("flan-rust"));
     build.insert(
         Wtf8String::from("version"),
-        Value::string(env!("CARGO_PKG_VERSION")),
+        Value::string(env!("FLAN_VERSION")),
     );
 
     let mut fvj1 = BTreeMap::new();
@@ -195,7 +214,9 @@ fn core_intrinsics_record() -> RuntimeValue {
     RuntimeValue::from_record_map(map).expect("core:intrinsics keys fit MAX_SYMBOL_LENGTH")
 }
 
-fn core_tty_record() -> RuntimeValue {
+/// Builds a vat-local `core:tty` record whose `resolvePalette` and
+/// `overlayPalette` functions carry the vat's allocated iota sequence numbers.
+pub(crate) fn core_tty_record(resolve_palette_id: i64, overlay_palette_id: i64) -> RuntimeValue {
     let mut palettes = BTreeMap::new();
     palettes.insert(
         Wtf8String::from("dark"),
@@ -217,27 +238,13 @@ fn core_tty_record() -> RuntimeValue {
     );
     map.insert(
         Wtf8String::from("overlayPalette"),
-        RuntimeValue::BuiltinFn(BuiltinFn::TtyOverlayPalette),
+        RuntimeValue::BuiltinFn(BuiltinFn::TtyOverlayPalette(overlay_palette_id)),
     );
     map.insert(
         Wtf8String::from("resolvePalette"),
-        RuntimeValue::BuiltinFn(BuiltinFn::TtyResolvePalette),
+        RuntimeValue::BuiltinFn(BuiltinFn::TtyResolvePalette(resolve_palette_id)),
     );
     RuntimeValue::from_record_map(map).expect("core:tty keys fit MAX_SYMBOL_LENGTH")
-}
-
-fn core_root_record() -> RuntimeValue {
-    let mut map = BTreeMap::new();
-    map.insert(Wtf8String::from("base"), core_base_record());
-    map.insert(Wtf8String::from("dataFormats"), core_data_formats_record());
-    map.insert(Wtf8String::from("errors"), core_errors_record());
-    map.insert(
-        Wtf8String::from("implementation"),
-        core_implementation_record(),
-    );
-    map.insert(Wtf8String::from("intrinsics"), core_intrinsics_record());
-    map.insert(Wtf8String::from("tty"), core_tty_record());
-    RuntimeValue::from_record_map(map).expect("core: keys fit MAX_SYMBOL_LENGTH")
 }
 
 // ---------------------------------------------------------------------------
@@ -342,11 +349,11 @@ pub(crate) fn call_builtin_fn(
             fn_check_arity(name, 1, 1, args.len())?;
             call_tty_mode_of(&args[0])
         }
-        BuiltinFn::TtyOverlayPalette => {
+        BuiltinFn::TtyOverlayPalette(_) => {
             fn_check_arity(name, 2, 2, args.len())?;
             call_tty_overlay_palette(&args[0], &args[1])
         }
-        BuiltinFn::TtyResolvePalette => {
+        BuiltinFn::TtyResolvePalette(_) => {
             fn_check_arity(name, 2, 2, args.len())?;
             call_tty_resolve_palette(&args[0], &args[1])
         }
@@ -354,19 +361,14 @@ pub(crate) fn call_builtin_fn(
 }
 
 /// Renders a problem pickle's message (`FabricError.messageOf`).
-pub(crate) fn problem_message_of(problem: &RuntimeValue) -> Result<String, EvalError> {
+pub(crate) fn problem_message_of(problem: &RuntimeValue) -> Result<Wtf8String, EvalError> {
     match problem {
-        RuntimeValue::Data(Value::Pickle(p)) => {
-            let err = RuntimeError::thrown(p.clone());
-            if let Some(msg) = err.message() {
-                return Ok(msg.to_string_lossy().into_owned());
+        RuntimeValue::Data(Value::Pickle(_)) | RuntimeValue::RuntimePickle(_) => {
+            if let Some(msg) = render_runtime_problem_message(problem) {
+                return Ok(msg);
             }
             let compact = stringify_runtime_debug(problem, Layout::Compact)?;
-            Ok(visible_of(&compact))
-        }
-        RuntimeValue::RuntimePickle(_) => {
-            let compact = stringify_runtime_debug(problem, Layout::Compact)?;
-            Ok(visible_of(&compact))
+            Ok(Wtf8String::from(visible_of(&compact)))
         }
         _ => Err(fn_arg_class("messageOf", 1, &["Pickle"], problem)),
     }
@@ -378,9 +380,7 @@ fn call_errors_message_of(arg: &RuntimeValue) -> Result<Option<RuntimeValue>, Ev
         other => other,
     };
     let msg = problem_message_of(target)?;
-    Ok(Some(RuntimeValue::Data(Value::String(Wtf8String::from(
-        msg,
-    )))))
+    Ok(Some(RuntimeValue::Data(Value::String(msg))))
 }
 
 fn position_of_wtf8(text: &Wtf8String, index: usize) -> (usize, usize) {

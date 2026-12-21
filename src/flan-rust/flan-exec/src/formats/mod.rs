@@ -1,0 +1,948 @@
+//! Built-in data format methods (`.parse`, `.write`, `.reader`, `.readToEnd`)
+//! and host dispatch over the pure JSON/JSONC (`json`) and FVJ1 (`fvj1`)
+//! codecs, based on the JS reference's `FabricDataFormat`,
+//! `FabricDebugFormat`, `FabricValueFormat`, `FabricStringFormat`,
+//! `FabricFlanCodeFormat`, `PrintFormat`, and `ValueFormatter`.
+
+mod fvj1;
+mod json;
+
+use std::borrow::Cow;
+use std::cell::Cell;
+use std::collections::BTreeMap;
+use std::rc::Rc;
+
+use flan_data_model::{MAX_STRING_LENGTH, Problem, RuntimeError, Value};
+use flan_fval1::{
+    FormatMode, Layout, OutputSink, SpanKind, SyntaxError, SyntaxLocation, parse_value_wtf8,
+};
+use flan_tty::{AnsiRenderer, MAX_WIDTH, MIN_WIDTH, Palette, PaletteKey, RenderWidth};
+use flan_util::{LineTally, Wtf8String, exceeds_utf16_len, wtf8_utf16_len};
+use num_bigint::BigInt;
+
+use crate::problem_err;
+use crate::runtime_value::{
+    DataFormatKind, OutputStreamHandle, RuntimeValue, write_runtime_value_with_indent_step,
+};
+use crate::session::EvalError;
+
+use self::fvj1::{parse_fvj1_value, write_fvj1_value};
+use self::json::{parse_json_value, write_json_value};
+
+/// Default indentation step in spaces (`PrintFormat.DEFAULT_INDENT`).
+const DEFAULT_INDENT: usize = 2;
+/// Minimum indentation step in spaces (`PrintFormat.MIN_INDENT`).
+const MIN_INDENT: usize = 1;
+/// Maximum indentation step in spaces (`PrintFormat.MAX_INDENT`).
+const MAX_INDENT: usize = 16;
+
+/// JSONC prefix comment line (`JsonStringifier.JSONC_PREFIX`).
+const JSONC_PREFIX: &str = "// -*- jsonc -*-";
+
+/// Allowed keyword arguments for `.write()`.
+const WRITE_KEYWORDS: &[&str] = &[
+    "layout",
+    "indent",
+    "prefixed",
+    "incrementalWrites",
+    "palette",
+    "width",
+];
+
+/// Evaluates a method call on a built-in [`DataFormatKind`] object, or returns
+/// `None` when the format does not support `method_name` so the caller reports
+/// `ObjectLacksMethod`.
+pub(crate) fn eval_data_format_method(
+    df: DataFormatKind,
+    method_name: &Wtf8String,
+    args: &[RuntimeValue],
+    keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    at_arg: impl Fn(RuntimeError, usize) -> EvalError,
+) -> Option<Result<Option<RuntimeValue>, EvalError>> {
+    match (df, method_name.as_str()) {
+        // `.write(stream, value, layout:, indent:, prefixed:, incrementalWrites:, palette:, width:)`
+        (
+            DataFormatKind::Debug
+            | DataFormatKind::Fval1
+            | DataFormatKind::Fvj1
+            | DataFormatKind::Json
+            | DataFormatKind::Jsonc,
+            Some("write"),
+        ) => Some(eval_write(df, method_name, args, keywords, &at_arg)),
+
+        // `.parse(text, path:)`
+        (
+            DataFormatKind::Fval1
+            | DataFormatKind::Fvj1
+            | DataFormatKind::Json
+            | DataFormatKind::Jsonc
+            | DataFormatKind::String,
+            Some("parse"),
+        ) => Some(eval_parse(df, method_name, args, keywords, &at_arg)),
+
+        (DataFormatKind::FlanCode, Some("parse")) => Some(Err(EvalError::Unsupported(
+            "Method `parse` on `FlanCodeFormat` is not supported yet.".into(),
+        ))),
+
+        // `.reader(stream)` / `string.reader(stream, split:)`
+        (
+            DataFormatKind::Fval1
+            | DataFormatKind::Fvj1
+            | DataFormatKind::Json
+            | DataFormatKind::Jsonc,
+            Some("reader"),
+        ) => Some(eval_reader_check(
+            method_name,
+            args,
+            keywords,
+            false,
+            &at_arg,
+        )),
+        (DataFormatKind::String, Some("reader")) => Some(eval_reader_check(
+            method_name,
+            args,
+            keywords,
+            true,
+            &at_arg,
+        )),
+
+        // `.readToEnd(stream)`
+        (
+            DataFormatKind::FlanCode
+            | DataFormatKind::Fval1
+            | DataFormatKind::Fvj1
+            | DataFormatKind::Json
+            | DataFormatKind::Jsonc
+            | DataFormatKind::String,
+            Some("readToEnd"),
+        ) => Some(eval_read_to_end_check(method_name, args, keywords, &at_arg)),
+
+        _ => None,
+    }
+}
+
+fn check_allowed_keywords(
+    method_name: &Wtf8String,
+    keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    allowed: &[&str],
+) -> Result<(), EvalError> {
+    for key in keywords.keys() {
+        let ok = key.as_str().is_some_and(|s| allowed.contains(&s));
+        if !ok {
+            return Err(EvalError::Runtime(problem_err(Problem::KeywordUnknown {
+                callee: Wtf8String::from("method"),
+                name: Some(method_name.clone()),
+                key: key.clone(),
+            })));
+        }
+    }
+    Ok(())
+}
+
+fn check_method_arity(
+    method_name: &Wtf8String,
+    expected: usize,
+    actual: usize,
+) -> Result<(), EvalError> {
+    if actual != expected {
+        return Err(EvalError::Runtime(problem_err(Problem::ArgCount {
+            callee: Wtf8String::from("method"),
+            name: Some(method_name.clone()),
+            min: BigInt::from(expected),
+            max: Some(BigInt::from(expected)),
+            actual: BigInt::from(actual),
+        })));
+    }
+    Ok(())
+}
+
+fn method_arg_class(
+    method_name: &Wtf8String,
+    index: usize,
+    expected: &[&'static str],
+    actual: &RuntimeValue,
+) -> RuntimeError {
+    problem_err(Problem::ArgWrongClass {
+        callee: Wtf8String::from("method"),
+        name: method_name.clone(),
+        index: BigInt::from(index),
+        expected: expected.iter().map(|&s| Wtf8String::from(s)).collect(),
+        class_name: Wtf8String::from(actual.class_name().as_ref()),
+    })
+}
+
+fn eval_reader_check(
+    method_name: &Wtf8String,
+    args: &[RuntimeValue],
+    keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    allow_split: bool,
+    at_arg: &impl Fn(RuntimeError, usize) -> EvalError,
+) -> Result<Option<RuntimeValue>, EvalError> {
+    check_method_arity(method_name, 1, args.len())?;
+    let allowed: &[&str] = if allow_split { &["split"] } else { &[] };
+    check_allowed_keywords(method_name, keywords, allowed)?;
+    Err(at_arg(
+        method_arg_class(method_name, 1, &["RewindableInputStream"], &args[0]),
+        1,
+    ))
+}
+
+fn eval_read_to_end_check(
+    method_name: &Wtf8String,
+    args: &[RuntimeValue],
+    keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    at_arg: &impl Fn(RuntimeError, usize) -> EvalError,
+) -> Result<Option<RuntimeValue>, EvalError> {
+    check_method_arity(method_name, 1, args.len())?;
+    check_allowed_keywords(method_name, keywords, &[])?;
+    Err(at_arg(
+        method_arg_class(method_name, 1, &["InputStream"], &args[0]),
+        1,
+    ))
+}
+
+// ---------------------------------------------------------------------------
+// `.parse(text, path:)`
+// ---------------------------------------------------------------------------
+
+fn eval_parse(
+    df: DataFormatKind,
+    method_name: &Wtf8String,
+    args: &[RuntimeValue],
+    keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    at_arg: &impl Fn(RuntimeError, usize) -> EvalError,
+) -> Result<Option<RuntimeValue>, EvalError> {
+    check_method_arity(method_name, 1, args.len())?;
+    check_allowed_keywords(method_name, keywords, &["path"])?;
+
+    let raw_path: Wtf8String = match keywords.get(&Wtf8String::from("path")) {
+        None => Wtf8String::from("text"),
+        Some(RuntimeValue::Data(Value::String(s))) => s.clone(),
+        Some(other) => {
+            return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
+                key: Wtf8String::from("path"),
+                expected: vec![Wtf8String::from("String")],
+                class_name: Wtf8String::from(other.class_name().as_ref()),
+                subject: Wtf8String::from("keyword"),
+            })));
+        }
+    };
+
+    let text: Cow<'_, Wtf8String> = match &args[0] {
+        RuntimeValue::Data(Value::String(s)) => Cow::Borrowed(s),
+        RuntimeValue::Data(Value::Blob(b)) => {
+            let decoded = decode_utf8_blob(b.as_ref(), df.name(), &raw_path)?;
+            Cow::Owned(Wtf8String::from(decoded))
+        }
+        other => {
+            return Err(at_arg(
+                method_arg_class(method_name, 1, &["String", "Blob"], other),
+                1,
+            ));
+        }
+    };
+    if exceeds_utf16_len(text.as_bytes(), MAX_STRING_LENGTH) {
+        return Err(EvalError::Runtime(problem_err(Problem::TextTooLong {
+            max: BigInt::from(MAX_STRING_LENGTH),
+        })));
+    }
+
+    let format_name = df.name();
+    let wrap_err = |e: SyntaxError| {
+        EvalError::Runtime(
+            e.into_runtime_error_with_path(Some(format_name), Some(&raw_path))
+                .expect("static format name fits MAX_SYMBOL_LENGTH"),
+        )
+    };
+    let val = match df {
+        DataFormatKind::String => Value::String(text.into_owned()),
+        DataFormatKind::Fval1 => parse_value_wtf8(&text, None).map_err(wrap_err)?,
+        DataFormatKind::Json => parse_json_value(&text, false).map_err(wrap_err)?,
+        DataFormatKind::Jsonc => parse_json_value(&text, true).map_err(wrap_err)?,
+        DataFormatKind::Fvj1 => parse_fvj1_value(&text).map_err(wrap_err)?,
+        DataFormatKind::Debug | DataFormatKind::FlanCode => unreachable!(),
+    };
+    Ok(Some(RuntimeValue::Data(val)))
+}
+
+/// Strictly decodes raw bytes as UTF-8, reporting `NotWellFormed` with exact
+/// byte offset and 1-based line/column across `\r`, `\n`, and `\r\n` on the
+/// first invalid byte sequence (matching `Utf8.decode`).
+fn decode_utf8_blob(
+    bytes: &[u8],
+    format_name: &'static str,
+    raw_path: &Wtf8String,
+) -> Result<String, EvalError> {
+    match std::str::from_utf8(bytes) {
+        Ok(s) => Ok(s.to_string()),
+        Err(err) => {
+            let offset = err.valid_up_to();
+            let valid_prefix = std::str::from_utf8(&bytes[..offset]).expect("valid UTF-8 prefix");
+            let mut tally = LineTally::new();
+            tally.add_str(valid_prefix);
+            let syn = SyntaxError::new(
+                format!("Invalid UTF-8 byte sequence at byte {offset}."),
+                SyntaxLocation {
+                    path: None,
+                    line: Some(tally.line()),
+                    column: Some(tally.column()),
+                },
+            );
+            Err(EvalError::Runtime(
+                syn.into_runtime_error_with_path(Some(format_name), Some(raw_path))
+                    .expect("static format name fits MAX_SYMBOL_LENGTH"),
+            ))
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// `.write(stream, value, ...)`
+// ---------------------------------------------------------------------------
+
+struct WriteOptions<'a> {
+    layout: Layout,
+    indent: usize,
+    prefixed: bool,
+    incremental_writes: bool,
+    palette: Option<&'a RuntimeValue>,
+    width: Option<WidthSpec>,
+}
+
+enum WidthSpec {
+    Unlimited,
+    Int(BigInt),
+}
+
+fn parse_write_options<'a>(
+    df: DataFormatKind,
+    keywords: &'a BTreeMap<Wtf8String, RuntimeValue>,
+) -> Result<WriteOptions<'a>, EvalError> {
+    let format_name = df.name();
+    let subject = Wtf8String::from("keyword");
+    let mut layout_sym: Option<Wtf8String> = None;
+    let mut prefixed: Option<bool> = None;
+    let mut indent: Option<usize> = None;
+    let mut incremental_writes = false;
+    let mut palette: Option<&'a RuntimeValue> = None;
+    let mut width: Option<WidthSpec> = None;
+
+    for (key, value) in keywords {
+        match key.as_str() {
+            Some("layout") => {
+                let RuntimeValue::Data(Value::Symbol(sym)) = value else {
+                    return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
+                        key: key.clone(),
+                        expected: vec![Wtf8String::from("Symbol")],
+                        class_name: Wtf8String::from(value.class_name().as_ref()),
+                        subject,
+                    })));
+                };
+                if !matches!(sym.as_str(), Some("compact" | "indented")) {
+                    return Err(EvalError::Runtime(problem_err(
+                        Problem::PrintLayoutUnknown {
+                            name: sym.as_wtf8().clone(),
+                        },
+                    )));
+                }
+                layout_sym = Some(sym.as_wtf8().clone());
+            }
+            Some("prefixed") => {
+                let RuntimeValue::Data(Value::Boolean(b)) = value else {
+                    return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
+                        key: key.clone(),
+                        expected: vec![Wtf8String::from("Boolean")],
+                        class_name: Wtf8String::from(value.class_name().as_ref()),
+                        subject,
+                    })));
+                };
+                prefixed = Some(*b);
+            }
+            Some("indent") => {
+                let RuntimeValue::Data(Value::Int(n)) = value else {
+                    return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
+                        key: key.clone(),
+                        expected: vec![Wtf8String::from("Int")],
+                        class_name: Wtf8String::from(value.class_name().as_ref()),
+                        subject,
+                    })));
+                };
+                let bi = n.as_bigint();
+                if bi < &BigInt::from(MIN_INDENT) || bi > &BigInt::from(MAX_INDENT) {
+                    return Err(EvalError::Runtime(problem_err(Problem::OptionWrongValue {
+                        key: key.clone(),
+                        expected: Wtf8String::from(format!(
+                            "an integer from {MIN_INDENT} through {MAX_INDENT}"
+                        )),
+                        actual: Wtf8String::from(bi.to_string()),
+                        subject,
+                    })));
+                }
+                indent = Some(usize::try_from(bi).expect("1..=16 fits usize"));
+            }
+            Some("incrementalWrites") => {
+                let RuntimeValue::Data(Value::Boolean(b)) = value else {
+                    return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
+                        key: key.clone(),
+                        expected: vec![Wtf8String::from("Boolean")],
+                        class_name: Wtf8String::from(value.class_name().as_ref()),
+                        subject,
+                    })));
+                };
+                incremental_writes = *b;
+            }
+            Some("palette") => {
+                if !matches!(
+                    value,
+                    RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_)
+                ) {
+                    return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
+                        key: key.clone(),
+                        expected: vec![Wtf8String::from("Record")],
+                        class_name: Wtf8String::from(value.class_name().as_ref()),
+                        subject,
+                    })));
+                }
+                palette = Some(value);
+            }
+            Some("width") => match value {
+                RuntimeValue::Data(Value::Int(n)) => {
+                    width = Some(WidthSpec::Int(n.as_bigint().clone()));
+                }
+                RuntimeValue::Data(Value::Symbol(sym)) => {
+                    if sym.as_str() != Some("none") {
+                        return Err(EvalError::Runtime(problem_err(Problem::WidthUnknown {
+                            subject,
+                            name: sym.as_wtf8().clone(),
+                        })));
+                    }
+                    width = Some(WidthSpec::Unlimited);
+                }
+                _ => {
+                    return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
+                        key: key.clone(),
+                        expected: vec![Wtf8String::from("Int"), Wtf8String::from("Symbol")],
+                        class_name: Wtf8String::from(value.class_name().as_ref()),
+                        subject,
+                    })));
+                }
+            },
+            _ => {
+                return Err(EvalError::Runtime(problem_err(Problem::OptionUnknown {
+                    key: key.clone(),
+                    subject,
+                })));
+            }
+        }
+    }
+
+    let takes_prefix = matches!(df, DataFormatKind::Fval1 | DataFormatKind::Jsonc);
+    if df == DataFormatKind::Fvj1 && layout_sym.is_some() {
+        return Err(EvalError::Runtime(problem_err(
+            Problem::OptionNotForFormat {
+                key: Wtf8String::from("layout"),
+                format_name: Wtf8String::from(format_name),
+                subject,
+            },
+        )));
+    }
+    if prefixed.is_some() && !takes_prefix {
+        return Err(EvalError::Runtime(problem_err(
+            Problem::OptionNotForFormat {
+                key: Wtf8String::from("prefixed"),
+                format_name: Wtf8String::from(format_name),
+                subject,
+            },
+        )));
+    }
+    if indent.is_some() && df == DataFormatKind::Fvj1 {
+        return Err(EvalError::Runtime(problem_err(
+            Problem::OptionNotForFormat {
+                key: Wtf8String::from("indent"),
+                format_name: Wtf8String::from(format_name),
+                subject,
+            },
+        )));
+    }
+    if indent.is_some() && layout_sym.as_ref().and_then(Wtf8String::as_str) == Some("compact") {
+        return Err(EvalError::Runtime(problem_err(Problem::OptionExcluded {
+            key: Wtf8String::from("indent"),
+            other: Wtf8String::from("layout: @compact"),
+            subject,
+        })));
+    }
+
+    let layout = if df == DataFormatKind::Fvj1
+        || layout_sym.as_ref().and_then(Wtf8String::as_str) == Some("compact")
+    {
+        Layout::Compact
+    } else {
+        Layout::Indented
+    };
+
+    Ok(WriteOptions {
+        layout,
+        indent: indent.unwrap_or(DEFAULT_INDENT),
+        prefixed: prefixed.unwrap_or(false),
+        incremental_writes,
+        palette,
+        width,
+    })
+}
+
+fn parse_explicit_style(
+    opts: &WriteOptions<'_>,
+    subject: &str,
+) -> Result<(Option<Palette>, Option<RenderWidth>), EvalError> {
+    let explicit_width = match &opts.width {
+        None => None,
+        Some(WidthSpec::Unlimited) => Some(RenderWidth::Unlimited),
+        Some(WidthSpec::Int(bi)) => {
+            if bi < &BigInt::from(MIN_WIDTH) || bi > &BigInt::from(MAX_WIDTH) {
+                return Err(EvalError::Runtime(problem_err(Problem::OptionWrongValue {
+                    key: Wtf8String::from("width"),
+                    expected: Wtf8String::from(format!(
+                        "an integer from {MIN_WIDTH} through {MAX_WIDTH}, or `@none`"
+                    )),
+                    actual: Wtf8String::from(bi.to_string()),
+                    subject: Wtf8String::from(subject),
+                })));
+            }
+            let cols = usize::try_from(bi).expect("MIN_WIDTH..=MAX_WIDTH fits usize");
+            Some(RenderWidth::Columns(cols))
+        }
+    };
+
+    let explicit_palette = match opts.palette {
+        None => None,
+        Some(RuntimeValue::Data(v)) => Some(Palette::from_value(v).map_err(|why| {
+            EvalError::Runtime(problem_err(Problem::OptionNotWellFormed {
+                key: Wtf8String::from("palette"),
+                expected: Wtf8String::from("a palette record"),
+                why: Wtf8String::from(why),
+                subject: Wtf8String::from(subject),
+            }))
+        })?),
+        Some(RuntimeValue::RuntimeRecord(_)) => {
+            return Err(EvalError::Runtime(problem_err(
+                Problem::OptionNotWellFormed {
+                    key: Wtf8String::from("palette"),
+                    expected: Wtf8String::from("a palette record"),
+                    why: Wtf8String::from("`style` must be a `Record` or a `Null`."),
+                    subject: Wtf8String::from(subject),
+                },
+            )));
+        }
+        Some(_) => unreachable!("checked Record"),
+    };
+
+    if explicit_width == Some(RenderWidth::Unlimited)
+        && explicit_palette
+            .as_ref()
+            .is_some_and(|p| p.has(PaletteKey::Kind(SpanKind::Border)))
+    {
+        return Err(EvalError::Runtime(problem_err(
+            Problem::BorderWithoutWidth {},
+        )));
+    }
+
+    Ok((explicit_palette, explicit_width))
+}
+
+fn build_standalone_renderer(
+    explicit_palette: Option<Palette>,
+    explicit_width: Option<RenderWidth>,
+    subject: &str,
+) -> Result<Option<AnsiRenderer>, EvalError> {
+    let width = explicit_width.unwrap_or(RenderWidth::Unlimited);
+    if width == RenderWidth::Unlimited
+        && explicit_palette
+            .as_ref()
+            .is_some_and(|p| p.has(PaletteKey::Kind(SpanKind::Border)))
+    {
+        return Err(EvalError::Runtime(problem_err(
+            Problem::BorderWithoutWidth {},
+        )));
+    }
+    if explicit_palette.is_none() && width.is_unlimited() {
+        return Ok(None);
+    }
+    let renderer = AnsiRenderer::new(explicit_palette.unwrap_or_default(), width).map_err(
+        |why| {
+            EvalError::Runtime(problem_err(Problem::OptionNotWellFormed {
+                key: Wtf8String::from("palette"),
+                expected: Wtf8String::from("a palette record"),
+                why: Wtf8String::from(why),
+                subject: Wtf8String::from(subject),
+            }))
+        },
+    )?;
+    Ok(Some(renderer))
+}
+
+fn build_stream_renderer(
+    stream: &OutputStreamHandle,
+    explicit_palette: Option<Palette>,
+    explicit_width: Option<RenderWidth>,
+    subject: &str,
+) -> Result<Option<AnsiRenderer>, EvalError> {
+    let (default_palette, width) =
+        stream.resolve_default_style(explicit_palette.is_some(), explicit_width)?;
+    let palette = explicit_palette.or(default_palette);
+
+    if width == RenderWidth::Unlimited
+        && palette
+            .as_ref()
+            .is_some_and(|p| p.has(PaletteKey::Kind(SpanKind::Border)))
+    {
+        return Err(EvalError::Runtime(problem_err(
+            Problem::BorderWithoutWidth {},
+        )));
+    }
+
+    if palette.is_none() && width.is_unlimited() {
+        return Ok(None);
+    }
+
+    let renderer = AnsiRenderer::new(palette.unwrap_or_default(), width).map_err(|why| {
+        EvalError::Runtime(problem_err(Problem::OptionNotWellFormed {
+            key: Wtf8String::from("palette"),
+            expected: Wtf8String::from("a palette record"),
+            why: Wtf8String::from(why),
+            subject: Wtf8String::from(subject),
+        }))
+    })?;
+    Ok(Some(renderer))
+}
+
+fn eval_write(
+    df: DataFormatKind,
+    method_name: &Wtf8String,
+    args: &[RuntimeValue],
+    keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    at_arg: &impl Fn(RuntimeError, usize) -> EvalError,
+) -> Result<Option<RuntimeValue>, EvalError> {
+    check_method_arity(method_name, 2, args.len())?;
+    check_allowed_keywords(method_name, keywords, WRITE_KEYWORDS)?;
+
+    let RuntimeValue::OutputStream(stream) = &args[0] else {
+        return Err(at_arg(
+            method_arg_class(method_name, 1, &["OutputStream"], &args[0]),
+            1,
+        ));
+    };
+
+    let opts = parse_write_options(df, keywords)?;
+    let (explicit_palette, explicit_width) = parse_explicit_style(&opts, "print")?;
+    let renderer = build_stream_renderer(stream, explicit_palette, explicit_width, "print")?;
+    write_formatted_to_stream(df, stream, &args[1], &opts, renderer.as_ref())?;
+    Ok(None)
+}
+
+/// Renders `value` to text in `df` with template hole `options` (defaulting to
+/// `@compact` unless `layout` or `indent` is present or `df` is `Fvj1`),
+/// matching `TemplateRenderer.#print`.
+pub(crate) fn render_value_in_format(
+    df: DataFormatKind,
+    value: &RuntimeValue,
+    options: &BTreeMap<Wtf8String, RuntimeValue>,
+) -> Result<Wtf8String, EvalError> {
+    let mut all = options.clone();
+    let has_layout = all.contains_key(&Wtf8String::from("layout"));
+    let has_indent = all.contains_key(&Wtf8String::from("indent"));
+    if df != DataFormatKind::Fvj1 && !has_layout && !has_indent {
+        all.insert(
+            Wtf8String::from("layout"),
+            RuntimeValue::Data(Value::symbol(Wtf8String::from("compact"))?),
+        );
+    }
+    let opts = parse_write_options(df, &all)?;
+    let (explicit_palette, explicit_width) = parse_explicit_style(&opts, "print")?;
+    let renderer = build_standalone_renderer(explicit_palette, explicit_width, "print")?;
+    let text = render_formatted_string(df, value, &opts, renderer.as_ref())?;
+    Ok(Wtf8String::from(text))
+}
+
+fn render_formatted_string(
+    df: DataFormatKind,
+    value: &RuntimeValue,
+    opts: &WriteOptions<'_>,
+    renderer: Option<&AnsiRenderer>,
+) -> Result<String, EvalError> {
+    let stopped = Rc::new(Cell::new(false));
+    let mut bounded = BoundedTextSink::new(MAX_STRING_LENGTH, Rc::clone(&stopped));
+    if let Some(r) = renderer {
+        let mut rendering = r.start_rendering(|chunk| bounded.push_str(chunk));
+        let mut sink = StoppableSink {
+            inner: &mut rendering,
+            stopped: Rc::clone(&stopped),
+        };
+        emit_value_in_format(df, value, opts, &mut sink)?;
+        if !stopped.get() {
+            rendering.finish();
+        }
+    } else {
+        emit_value_in_format(df, value, opts, &mut bounded)?;
+    }
+
+    if bounded.overflow {
+        return Err(EvalError::Runtime(problem_err(Problem::WrittenTooLong {
+            max: BigInt::from(MAX_STRING_LENGTH),
+        })));
+    }
+    Ok(bounded.text)
+}
+
+/// Batching threshold for incremental text writes (matching `TextPassSink`).
+const INCREMENTAL_BATCH_BYTES: usize = 8192;
+
+struct IncrementalTextSink<'a> {
+    stream: &'a OutputStreamHandle,
+    buf: String,
+    write_err: Option<EvalError>,
+    stopped: Rc<Cell<bool>>,
+}
+
+impl<'a> IncrementalTextSink<'a> {
+    fn new(stream: &'a OutputStreamHandle, stopped: Rc<Cell<bool>>) -> Self {
+        Self {
+            stream,
+            buf: String::new(),
+            write_err: None,
+            stopped,
+        }
+    }
+
+    fn push_str(&mut self, text: &str) {
+        if self.write_err.is_some() {
+            return;
+        }
+        self.buf.push_str(text);
+        if self.buf.len() >= INCREMENTAL_BATCH_BYTES {
+            self.flush();
+        }
+    }
+
+    fn flush(&mut self) {
+        if self.write_err.is_some() || self.buf.is_empty() {
+            return;
+        }
+        if let Err(e) = self.stream.print_str(self.buf.as_bytes()) {
+            self.write_err = Some(e);
+            self.stopped.set(true);
+        }
+        self.buf.clear();
+    }
+}
+
+impl OutputSink for IncrementalTextSink<'_> {
+    fn emit(&mut self, _kind: SpanKind, text: &str) {
+        self.push_str(text);
+    }
+
+    fn newline(&mut self, indent: &str) {
+        self.push_str("\n");
+        self.push_str(indent);
+    }
+
+    fn should_stop(&self) -> bool {
+        self.stopped.get()
+    }
+}
+
+/// Sink that collects non-incremental output while checking [`MAX_STRING_LENGTH`]
+/// (in UTF-16 code units) on every chunk so oversized writes halt traversal
+/// immediately without allocating past the limit.
+struct BoundedTextSink {
+    text: String,
+    utf16_units: usize,
+    max_units: usize,
+    overflow: bool,
+    stopped: Rc<Cell<bool>>,
+}
+
+impl BoundedTextSink {
+    fn new(max_units: usize, stopped: Rc<Cell<bool>>) -> Self {
+        Self {
+            text: String::new(),
+            utf16_units: 0,
+            max_units,
+            overflow: false,
+            stopped,
+        }
+    }
+
+    fn push_str(&mut self, chunk: &str) {
+        if self.overflow {
+            return;
+        }
+        let add = wtf8_utf16_len(chunk.as_bytes());
+        let next = self.utf16_units.saturating_add(add);
+        if next > self.max_units {
+            self.overflow = true;
+            self.stopped.set(true);
+            return;
+        }
+        self.utf16_units = next;
+        self.text.push_str(chunk);
+    }
+}
+
+impl OutputSink for BoundedTextSink {
+    fn emit(&mut self, _kind: SpanKind, text: &str) {
+        self.push_str(text);
+    }
+
+    fn newline(&mut self, indent: &str) {
+        self.push_str("\n");
+        self.push_str(indent);
+    }
+
+    fn should_stop(&self) -> bool {
+        self.stopped.get()
+    }
+}
+
+/// Adapter that exposes an external `stopped` flag through [`OutputSink::should_stop`]
+/// for sinks (such as `flan_tty::AnsiRendering`) whose write callbacks latch
+/// I/O or length errors.
+struct StoppableSink<'a, S: OutputSink> {
+    inner: &'a mut S,
+    stopped: Rc<Cell<bool>>,
+}
+
+impl<S: OutputSink> OutputSink for StoppableSink<'_, S> {
+    fn emit(&mut self, kind: SpanKind, text: &str) {
+        if !self.stopped.get() {
+            self.inner.emit(kind, text);
+        }
+    }
+
+    fn newline(&mut self, indent: &str) {
+        if !self.stopped.get() {
+            self.inner.newline(indent);
+        }
+    }
+
+    fn should_stop(&self) -> bool {
+        self.stopped.get() || self.inner.should_stop()
+    }
+}
+
+fn write_formatted_to_stream(
+    df: DataFormatKind,
+    stream: &OutputStreamHandle,
+    value: &RuntimeValue,
+    opts: &WriteOptions<'_>,
+    renderer: Option<&AnsiRenderer>,
+) -> Result<(), EvalError> {
+    if opts.incremental_writes {
+        let stopped = Rc::new(Cell::new(false));
+        if let Some(r) = renderer {
+            let mut batch = IncrementalTextSink::new(stream, Rc::clone(&stopped));
+            let res = {
+                let mut rendering = r.start_rendering(|chunk| batch.push_str(chunk));
+                let mut sink = StoppableSink {
+                    inner: &mut rendering,
+                    stopped: Rc::clone(&stopped),
+                };
+                let r = emit_value_in_format(df, value, opts, &mut sink);
+                if r.is_ok() && !stopped.get() {
+                    rendering.finish();
+                }
+                r
+            };
+            if res.is_ok() && !stopped.get() {
+                batch.push_str("\n");
+            }
+            batch.flush();
+            if let Some(write_err) = batch.write_err {
+                return Err(write_err);
+            }
+            return res.map_err(EvalError::Runtime);
+        }
+        let mut sink = IncrementalTextSink::new(stream, stopped);
+        let res = emit_value_in_format(df, value, opts, &mut sink);
+        if res.is_ok() && !sink.should_stop() {
+            sink.push_str("\n");
+        }
+        sink.flush();
+        if let Some(write_err) = sink.write_err {
+            return Err(write_err);
+        }
+        return res.map_err(EvalError::Runtime);
+    }
+
+    let mut text = render_formatted_string(df, value, opts, renderer)?;
+    text.push('\n');
+    stream.print_str(text.as_bytes())
+}
+
+fn emit_value_in_format(
+    df: DataFormatKind,
+    value: &RuntimeValue,
+    opts: &WriteOptions<'_>,
+    sink: &mut dyn OutputSink,
+) -> Result<(), RuntimeError> {
+    match df {
+        DataFormatKind::Debug => write_runtime_value_with_indent_step(
+            value,
+            opts.layout,
+            FormatMode::Debug,
+            opts.indent,
+            sink,
+        ),
+        DataFormatKind::Fval1 => write_runtime_value_with_indent_step(
+            value,
+            opts.layout,
+            FormatMode::Fval1 {
+                prefixed: opts.prefixed,
+            },
+            opts.indent,
+            sink,
+        ),
+        DataFormatKind::Json | DataFormatKind::Jsonc => {
+            if opts.prefixed {
+                sink.emit(SpanKind::Prefix, JSONC_PREFIX);
+                sink.emit(SpanKind::Whitespace, "\n");
+            }
+            write_json_value(value, opts.layout, opts.indent, sink)
+        }
+        DataFormatKind::Fvj1 => write_fvj1_value(value, sink),
+        DataFormatKind::FlanCode | DataFormatKind::String => unreachable!(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    use flan_data_model::Value;
+    use flan_fval1::{Layout, OutputSink};
+    use flan_util::Wtf8String;
+
+    use crate::formats::BoundedTextSink;
+    use crate::formats::json::write_json_value;
+    use crate::runtime_value::RuntimeValue;
+
+    #[test]
+    fn bounded_text_sink_stops_traversal_at_limit_without_allocating_full_output() {
+        let big = RuntimeValue::Data(Value::String(Wtf8String::from("a".repeat(200))));
+        let arr = RuntimeValue::Data(Value::Array(
+            flan_data_model::FabricArray::from_values(vec![
+                Value::String(Wtf8String::from("a".repeat(200))),
+                Value::String(Wtf8String::from("b".repeat(200))),
+                Value::String(Wtf8String::from("c".repeat(200))),
+            ])
+            .unwrap(),
+        ));
+        let stopped = Rc::new(Cell::new(false));
+        let mut sink = BoundedTextSink::new(250, Rc::clone(&stopped));
+        write_json_value(&arr, Layout::Compact, 2, &mut sink).unwrap();
+        assert!(sink.overflow);
+        assert!(sink.should_stop());
+        assert!(sink.text.len() <= 250);
+        drop(big);
+    }
+}

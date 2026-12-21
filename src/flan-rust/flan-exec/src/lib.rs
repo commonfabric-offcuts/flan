@@ -18,7 +18,7 @@ mod templates;
 mod tests;
 mod vm;
 
-pub use heap::{BreakerHandle, BreakerId, CellId, FuncHandle, FuncId};
+pub use heap::{BreakerHandle, FuncHandle};
 pub use runtime_value::{
     BuiltinClass, BuiltinFn, ClassObject, DataFormatKind, IoStreamWriter, IotaObject,
     OutputStreamHandle, RuntimeMessageObject, RuntimeValue, STANDARD_INTRINSICS_ID,
@@ -26,7 +26,6 @@ pub use runtime_value::{
     stringify_runtime_debug, stringify_runtime_fval1, write_runtime_debug,
 };
 pub use session::{EvalError, HostGrants, Session};
-pub use source::{SourceEntry, SourceStore};
 
 /// Constructs a [`RuntimeError`] from a catalog [`Problem`] without panicking.
 pub(crate) fn problem_err(problem: Problem) -> RuntimeError {

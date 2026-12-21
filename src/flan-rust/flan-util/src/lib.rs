@@ -35,10 +35,11 @@ pub use identifier::{
 };
 pub use location::{LineCol, LineTally, Span, format_span_location, position_of};
 pub use message_text::{
-    content_of, content_of_wtf8, is_non_graphic, name_text_of, name_text_of_wtf8, visible_of,
-    visible_of_wtf8,
+    content_of, content_of_wtf8, is_non_graphic, name_text_of_wtf8, visible_of, visible_of_wtf8,
+    visible_of_wtf8_bytes,
 };
 pub use string_escapes::{EscapeError, EscapeErrorKind, cook_str_escapes, cook_string_escapes};
 pub use wtf8::{
-    InvalidCodePoint, Wtf8Buf, Wtf8CodePoints, Wtf8String, exceeds_utf16_len, wtf8_utf16_len,
+    InvalidCodePoint, Wtf8Buf, Wtf8CodePoints, Wtf8String, decode_wtf8_next, exceeds_utf16_len,
+    is_wtf8_boundary, wtf8_utf16_len,
 };

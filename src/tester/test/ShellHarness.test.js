@@ -9,15 +9,19 @@ import { ShellHarness } from 'flan-tester/conformance/ShellHarness.js';
 describe('ShellHarness.parseTimeoutMs', () => {
   test('accepts 0 and representable positive millisecond values', () => {
     expect(ShellHarness.parseTimeoutMs('0')).toBe(0);
+    expect(ShellHarness.parseTimeoutMs('0.0')).toBe(0);
+    expect(ShellHarness.parseTimeoutMs('0e10')).toBe(0);
     expect(ShellHarness.parseTimeoutMs('0.001')).toBe(1);
     expect(ShellHarness.parseTimeoutMs('0.0005')).toBe(1);
     expect(ShellHarness.parseTimeoutMs('60')).toBe(60_000);
     expect(ShellHarness.parseTimeoutMs('2147483.647')).toBe(2_147_483_647);
   });
 
-  test('rejects sub-millisecond positives, 32-bit overflow, negatives, and non-numbers', () => {
+  test('rejects sub-millisecond positives, underflow to zero, 32-bit overflow, negatives, and non-numbers', () => {
     expect(ShellHarness.parseTimeoutMs('0.0004')).toBeNull();
     expect(ShellHarness.parseTimeoutMs('0.0001')).toBeNull();
+    expect(ShellHarness.parseTimeoutMs('1e-400')).toBeNull();
+    expect(ShellHarness.parseTimeoutMs('0.1e-400')).toBeNull();
     expect(ShellHarness.parseTimeoutMs('2147483.648')).toBeNull();
     expect(ShellHarness.parseTimeoutMs('3000000')).toBeNull();
     expect(ShellHarness.parseTimeoutMs('-1')).toBeNull();
@@ -72,5 +76,43 @@ describe('CaseUpdater timeout handling', () => {
     expect(update.text).toBe(source);
     expect(update.kept).toHaveLength(1);
     expect(update.kept[0].note).toBe('kept: the command timed out');
+  });
+});
+
+describe('ShellHarness.unexpectedFailureOf', () => {
+  const normalCmd = { status: 0, stderr: Buffer.alloc(0) };
+
+  test('flags timeouts, signals, crashes, panics, and missing-binary errors', () => {
+    expect(ShellHarness.unexpectedFailureOf(
+      normalCmd,
+      { status: null, signal: 'SIGKILL', stderr: Buffer.alloc(0), timedOut: true },
+      0.001)).toBe('timed out after 0.001s');
+    expect(ShellHarness.unexpectedFailureOf(
+      normalCmd,
+      { status: null, signal: 'SIGSEGV', stderr: Buffer.alloc(0), timedOut: false },
+      60)).toBe('terminated by signal SIGSEGV');
+    expect(ShellHarness.unexpectedFailureOf(
+      normalCmd,
+      { status: 139, signal: null, stderr: Buffer.alloc(0), timedOut: false },
+      60)).toBe('terminated by signal (exit status 139)');
+    expect(ShellHarness.unexpectedFailureOf(
+      normalCmd,
+      { status: 127, signal: null, stderr: Buffer.alloc(0), timedOut: false },
+      60)).toBe('harness command error (exit status 127)');
+    expect(ShellHarness.unexpectedFailureOf(
+      normalCmd,
+      { status: 101, signal: null, stderr: Buffer.from('thread panicked at foo'), timedOut: false },
+      60)).toBe('process panicked (exit status 101)');
+  });
+
+  test('allows ordinary non-zero exits and expected signal statuses', () => {
+    expect(ShellHarness.unexpectedFailureOf(
+      normalCmd,
+      { status: 1, signal: null, stderr: Buffer.from('unsupported\n'), timedOut: false },
+      60)).toBeNull();
+    expect(ShellHarness.unexpectedFailureOf(
+      { status: 141, stderr: Buffer.alloc(0) },
+      { status: 141, signal: null, stderr: Buffer.alloc(0), timedOut: false },
+      60)).toBeNull();
   });
 });

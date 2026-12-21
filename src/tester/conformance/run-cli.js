@@ -155,15 +155,19 @@ function stdoutProblemOf(command, stdout, quoted) {
  * Checks one command's outcome against its expectations.
  *
  * @param {object} command The `CommandSection`.
- * @param {{ status: ?number, stdout: Buffer, stderr: Buffer,
+ * @param {{ status: ?number, signal?: ?string, stdout: Buffer, stderr: Buffer,
  *   timedOut?: boolean }} result The outcome.
  * @param {{ compare: Function }} quoted The comparer for `| quote` outputs.
  * @param {number} timeoutSeconds Timeout limit in seconds, for reporting.
- * @returns {?string} A problem description, or `null` if it passed.
+ * @returns {?{ text: string, unexpected: boolean }} A problem description, or
+ *   `null` if it passed.
  */
 function problemOf(command, result, quoted, timeoutSeconds) {
-  if (result.timedOut) {
-    return `timed out after ${timeoutSeconds}s`;
+  const abnormal = ShellHarness.unexpectedFailureOf(
+    command, result, timeoutSeconds);
+
+  if (abnormal !== null) {
+    return { text: abnormal, unexpected: true };
   }
 
   const problems = [];
@@ -181,7 +185,9 @@ function problemOf(command, result, quoted, timeoutSeconds) {
     problems.push('stderr differs');
   }
 
-  return (problems.length === 0) ? null : problems.join('; ');
+  return (problems.length === 0)
+    ? null
+    : { text: problems.join('; '), unexpected: false };
 }
 
 /**
@@ -514,11 +520,14 @@ async function main() {
           xfailSelector?.reasonFor(file.path, cmd.line) ?? null;
 
         if (problem !== null) {
-          if (xfailReason !== null) {
+          if ((xfailReason !== null) && !problem.unexpected) {
             xfailed++;
           } else {
             failed++;
-            report(file.path, cmd, problem, result, quoted);
+            const label = (xfailReason !== null)
+              ? `${problem.text} (xfail does not mask abnormal failure: ${xfailReason})`
+              : problem.text;
+            report(file.path, cmd, label, result, quoted);
           }
         } else if (xfailReason !== null) {
           xpassed++;

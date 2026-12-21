@@ -11,7 +11,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use flan_ast::{BinaryOp, CompoundOp, UnaryOp};
-use flan_data_model::{ArrayItem, Problem, RuntimeError, Value};
+use flan_data_model::{ArrayItem, FabricRecord, Problem, RuntimeError, Value};
 use flan_util::{Span, Wtf8Buf, Wtf8String, content_of_wtf8};
 use num_bigint::{BigInt, Sign};
 
@@ -25,9 +25,9 @@ use crate::heap::{
     BreakerId, CaptureSlot, CellId, CheckpointLog, FuncEntry, FuncId, GcMarker, SessionHeap,
 };
 use crate::methods::{
-    array_len, array_size, check_no_keywords, check_positional_count, eval_as, eval_binary,
-    eval_getter, eval_index, eval_method_call, eval_unary, extract_dense_array_args,
-    missing_method_error, record_map,
+    OrderedChanges, array_len, array_size, check_no_keywords, check_positional_count, eval_as,
+    eval_binary, eval_getter, eval_index, eval_method_call, eval_unary, extract_dense_array_args,
+    missing_method_error, record_map, record_overlay, record_with_pairs, record_without_keys,
 };
 use crate::problem_err;
 use crate::runtime_value::{
@@ -52,9 +52,6 @@ pub(crate) enum LocalSlot {
     Val(Option<RuntimeValue>),
     /// Heap-allocated mutable `let` cell handle.
     Cell(CellId),
-    /// Heap-allocated breaker handle.
-    #[allow(dead_code)]
-    Breaker(BreakerId),
 }
 
 /// Active activation frame on the VM call stack.
@@ -252,74 +249,6 @@ enum RecordCurState {
     },
 }
 
-struct RuntimeRecordBuilder {
-    passthrough: Option<RuntimeValue>,
-    map: BTreeMap<Wtf8String, RuntimeValue>,
-}
-
-impl RuntimeRecordBuilder {
-    fn new() -> Self {
-        Self {
-            passthrough: None,
-            map: BTreeMap::new(),
-        }
-    }
-
-    fn values_iter(&self) -> impl Iterator<Item = &RuntimeValue> {
-        self.passthrough.iter().chain(self.map.values())
-    }
-
-    fn materialize_passthrough(&mut self) {
-        if let Some(rec) = self.passthrough.take() {
-            self.map = record_map(&rec);
-        }
-    }
-
-    fn insert(&mut self, key: Wtf8String, val: RuntimeValue) {
-        self.materialize_passthrough();
-        self.map.insert(key, val);
-    }
-
-    fn remove(&mut self, key: &Wtf8String) {
-        if let Some(ref rec) = self.passthrough {
-            let has_key = match rec {
-                RuntimeValue::Data(Value::Record(r)) => r.get(key).is_some(),
-                RuntimeValue::RuntimeRecord(r) => r.get(key).is_some(),
-                _ => false,
-            };
-            if !has_key {
-                return;
-            }
-            self.materialize_passthrough();
-        }
-        self.map.remove(key);
-    }
-
-    fn extend_from_record(&mut self, rec: &RuntimeValue) {
-        let add_len = match rec {
-            RuntimeValue::Data(Value::Record(r)) => r.len(),
-            RuntimeValue::RuntimeRecord(r) => r.len(),
-            _ => unreachable!("extend_from_record expects a Record"),
-        };
-        if add_len == 0 {
-            return;
-        }
-        if self.map.is_empty() && self.passthrough.is_none() {
-            self.passthrough = Some(rec.clone());
-            return;
-        }
-        self.materialize_passthrough();
-        self.map.extend(record_map(rec));
-    }
-
-    fn finish(mut self) -> Result<RuntimeValue, RuntimeError> {
-        if let Some(rec) = self.passthrough.take() {
-            return Ok(rec);
-        }
-        RuntimeValue::from_record_map(self.map)
-    }
-}
-
 enum PendingPickleTag {
     Static(Wtf8String),
     Computed(RuntimeValue),
@@ -508,7 +437,8 @@ enum Cont {
         state: RecordCurState,
         pending_pairs: Vec<(PendingRecordKey, RuntimeValue)>,
         pending_keys: Vec<PendingRecordKey>,
-        builder: RuntimeRecordBuilder,
+        pending_overlays: Vec<RuntimeValue>,
+        record: RuntimeValue,
         span: Span,
     },
     /// Evaluating computed tag of `Expr::Pickle`.
@@ -754,7 +684,8 @@ impl Cont {
                 state,
                 pending_pairs,
                 pending_keys,
-                builder,
+                pending_overlays,
+                record,
                 ..
             } => {
                 match state {
@@ -778,9 +709,10 @@ impl Cont {
                         marker.mark_value(val);
                     }
                 }
-                for v in builder.values_iter() {
-                    marker.mark_value(v);
+                for ov in pending_overlays {
+                    marker.mark_value(ov);
                 }
+                marker.mark_value(record);
             }
             Self::PicklePayload {
                 tag: PendingPickleTag::Computed(v),
@@ -1085,7 +1017,6 @@ impl<'a> Vm<'a> {
                     match slot {
                         LocalSlot::Val(v) => marker.mark_opt_value(v),
                         LocalSlot::Cell(cid) => marker.mark_cell(*cid),
-                        LocalSlot::Breaker(bid) => marker.mark_breaker(*bid),
                     }
                 }
             }
@@ -1115,19 +1046,16 @@ impl<'a> Vm<'a> {
             VarLoc::LocalVal(slot) => match &frame.locals[slot as usize] {
                 LocalSlot::Val(v) => Ok(v.clone()),
                 LocalSlot::Cell(cid) => Ok(self.heap.cell(*cid).value.clone()),
-                LocalSlot::Breaker(_) => Ok(None),
             },
             VarLoc::LocalCell(slot) => match &frame.locals[slot as usize] {
                 LocalSlot::Cell(cid) => Ok(self.heap.cell(*cid).value.clone()),
                 LocalSlot::Val(v) => Ok(v.clone()),
-                LocalSlot::Breaker(_) => Ok(None),
             },
             VarLoc::CaptureVal(idx) => {
                 let fid = frame.func_id.expect("CaptureVal inside function frame");
                 match &self.heap.func(fid).captures[idx as usize] {
                     CaptureSlot::Value(v) => Ok(v.clone()),
                     CaptureSlot::Cell(cid) => Ok(self.heap.cell(*cid).value.clone()),
-                    CaptureSlot::Breaker(_) => Ok(None),
                 }
             }
             VarLoc::CaptureCell(idx) => {
@@ -1135,7 +1063,6 @@ impl<'a> Vm<'a> {
                 match &self.heap.func(fid).captures[idx as usize] {
                     CaptureSlot::Cell(cid) => Ok(self.heap.cell(*cid).value.clone()),
                     CaptureSlot::Value(v) => Ok(v.clone()),
-                    CaptureSlot::Breaker(_) => Ok(None),
                 }
             }
             VarLoc::Unbound => {
@@ -1202,7 +1129,6 @@ impl<'a> Vm<'a> {
                 CaptureSpec::FromLocal(slot) => match &frame.locals[slot as usize] {
                     LocalSlot::Val(v) => caps.push(CaptureSlot::Value(v.clone())),
                     LocalSlot::Cell(cid) => caps.push(CaptureSlot::Cell(*cid)),
-                    LocalSlot::Breaker(bid) => caps.push(CaptureSlot::Breaker(*bid)),
                 },
                 CaptureSpec::FromCapture(idx) => {
                     let fid = frame.func_id.expect("FromCapture inside function frame");
@@ -1254,12 +1180,7 @@ impl<'a> Vm<'a> {
     ) -> Arc<ErrorObject> {
         let iota = *self.next_iota_id;
         *self.next_iota_id += 1;
-        Arc::new(ErrorObject {
-            iota,
-            problem,
-            cause,
-            stack,
-        })
+        Arc::new(ErrorObject::new(iota, problem, cause, stack))
     }
 
     fn has_try_handler(&self) -> bool {
@@ -1543,7 +1464,8 @@ impl<'a> Vm<'a> {
                     0,
                     Vec::new(),
                     Vec::new(),
-                    RuntimeRecordBuilder::new(),
+                    Vec::new(),
+                    RuntimeValue::Data(Value::Record(FabricRecord::empty())),
                     stamped,
                 )
             }
@@ -1987,7 +1909,6 @@ impl<'a> Vm<'a> {
                         }
                         CompiledStmt::Let {
                             slot,
-                            optional,
                             boxed,
                             guard,
                             value: None,
@@ -1998,7 +1919,7 @@ impl<'a> Vm<'a> {
                                 None => None,
                             };
                             if *boxed {
-                                let cid = self.heap.alloc_cell(None, *optional, eval_guard);
+                                let cid = self.heap.alloc_cell(None, eval_guard);
                                 self.frame_mut().locals[*slot as usize] = LocalSlot::Cell(cid);
                             } else {
                                 self.frame_mut().locals[*slot as usize] = LocalSlot::Val(None);
@@ -2326,7 +2247,7 @@ impl<'a> Vm<'a> {
                     self.check_guard_sync(gv, v, gspan)?;
                 }
                 if boxed {
-                    let cid = self.heap.alloc_cell(val, optional, guard);
+                    let cid = self.heap.alloc_cell(val, guard);
                     self.frame_mut().locals[slot as usize] = LocalSlot::Cell(cid);
                 } else {
                     self.frame_mut().locals[slot as usize] = LocalSlot::Val(val);
@@ -2716,7 +2637,7 @@ impl<'a> Vm<'a> {
                         (m.name().clone(), args, kw)
                     }
                     RuntimeValue::RuntimeMessage(m) => {
-                        (m.name.clone(), m.args.clone(), m.keywords.clone())
+                        (m.name.clone(), m.args_vec(), m.keywords_map())
                     }
                     other => {
                         return Err(EvalError::Runtime(
@@ -2905,7 +2826,8 @@ impl<'a> Vm<'a> {
                 state,
                 mut pending_pairs,
                 mut pending_keys,
-                mut builder,
+                mut pending_overlays,
+                mut record,
                 span,
             } => match state {
                 RecordCurState::PairKey {
@@ -2924,7 +2846,8 @@ impl<'a> Vm<'a> {
                         },
                         pending_pairs,
                         pending_keys,
-                        builder,
+                        pending_overlays,
+                        record,
                         span,
                     });
                     Ok(VmAction::Eval(val_expr))
@@ -2938,7 +2861,8 @@ impl<'a> Vm<'a> {
                         entry_idx,
                         pending_pairs,
                         pending_keys,
-                        builder,
+                        pending_overlays,
+                        record,
                         span,
                     )
                 }
@@ -2951,7 +2875,8 @@ impl<'a> Vm<'a> {
                         entry_idx,
                         pending_pairs,
                         pending_keys,
-                        builder,
+                        pending_overlays,
+                        record,
                         span,
                     )
                 }
@@ -2966,7 +2891,8 @@ impl<'a> Vm<'a> {
                         },
                         pending_pairs,
                         pending_keys,
-                        builder,
+                        pending_overlays,
+                        record,
                         span,
                     });
                     Ok(VmAction::Eval(val_expr))
@@ -2995,12 +2921,10 @@ impl<'a> Vm<'a> {
                         }
                     };
                     if let Some(v) = val {
-                        if k.code_point_len() > flan_data_model::MAX_SYMBOL_LENGTH {
-                            return Err(EvalError::Runtime(
-                                RuntimeError::symbol_too_long().with_span(call_span),
-                            ));
-                        }
-                        builder.insert(k, v);
+                        let mut changes = OrderedChanges::new();
+                        changes.set(k, v);
+                        record = record_with_pairs(&record, changes)
+                            .map_err(|e| attach_span_stamped(e, &call_span))?;
                     }
                     let next_step = step_idx + 1;
                     let next_entry = steps.get(next_step).map_or(entries.len(), |s| s.start);
@@ -3010,7 +2934,8 @@ impl<'a> Vm<'a> {
                         next_entry,
                         pending_pairs,
                         pending_keys,
-                        builder,
+                        pending_overlays,
+                        record,
                         span,
                     )
                 }
@@ -3019,14 +2944,15 @@ impl<'a> Vm<'a> {
                     let rec_cls = RuntimeValue::Class(ClassObject::Class(BuiltinClass::Record));
                     let rec = eval_as(&v, &rec_cls)
                         .map_err(|e| EvalError::Runtime(e.with_span(expr_span)))?;
-                    builder.extend_from_record(&rec);
+                    pending_overlays.push(rec);
                     self.advance_record(
                         expr_id,
                         step_idx,
                         entry_idx,
                         pending_pairs,
                         pending_keys,
-                        builder,
+                        pending_overlays,
+                        record,
                         span,
                     )
                 }
@@ -4838,7 +4764,8 @@ impl<'a> Vm<'a> {
         mut entry_idx: usize,
         mut pending_pairs: Vec<(PendingRecordKey, RuntimeValue)>,
         mut pending_keys: Vec<PendingRecordKey>,
-        mut builder: RuntimeRecordBuilder,
+        mut pending_overlays: Vec<RuntimeValue>,
+        mut record: RuntimeValue,
         span: Span,
     ) -> Result<VmAction, EvalError> {
         let code = Rc::clone(&self.frame().code);
@@ -4850,6 +4777,8 @@ impl<'a> Vm<'a> {
             let step = &steps[step_idx];
             match step.kind {
                 RecordStepKind::Literal => {
+                    let call_span = self.stamp(&step.call_span);
+                    let mut lit_map = BTreeMap::new();
                     for entry in &entries[step.start..step.end] {
                         let CompiledRecordEntry::Pair {
                             key: CompiledRecordKey::Static(k),
@@ -4859,7 +4788,15 @@ impl<'a> Vm<'a> {
                         else {
                             unreachable!("literal piece has static key and literal value");
                         };
-                        builder.insert(k.clone(), v.clone());
+                        lit_map.insert(k.clone(), v.clone());
+                    }
+                    let lit_rec = RuntimeValue::from_record_map(lit_map)
+                        .map_err(|e| EvalError::Runtime(e.with_span(call_span.clone())))?;
+                    if step_idx == 0 {
+                        record = lit_rec;
+                    } else {
+                        record = record_overlay(&record, std::slice::from_ref(&lit_rec))
+                            .map_err(|e| EvalError::Runtime(e.with_span(call_span)))?;
                     }
                 }
                 RecordStepKind::Pairs { method_name } => {
@@ -4890,7 +4827,8 @@ impl<'a> Vm<'a> {
                                     },
                                     pending_pairs,
                                     pending_keys,
-                                    builder,
+                                    pending_overlays,
+                                    record,
                                     span,
                                 });
                                 return Ok(VmAction::Eval(*ve));
@@ -4911,7 +4849,8 @@ impl<'a> Vm<'a> {
                                     },
                                     pending_pairs,
                                     pending_keys,
-                                    builder,
+                                    pending_overlays,
+                                    record,
                                     span,
                                 });
                                 return Ok(VmAction::Eval(*ke));
@@ -4920,19 +4859,36 @@ impl<'a> Vm<'a> {
                     }
 
                     let call_span = self.stamp(&step.call_span);
-                    for (i, (key, val)) in pending_pairs.drain(..).enumerate() {
-                        let k = match key {
-                            PendingRecordKey::Static(s) => s,
-                            PendingRecordKey::Computed { val: kv, key_span } => {
-                                expect_record_key_val(&kv, method_name, 2 * i + 1, &key_span)?
-                            }
-                        };
-                        if k.code_point_len() > flan_data_model::MAX_SYMBOL_LENGTH {
-                            return Err(EvalError::Runtime(
-                                RuntimeError::symbol_too_long().with_span(call_span),
-                            ));
+                    if step_idx == 0 {
+                        // First stretch: `intrinsics.record(k1, v1, ...)` validates
+                        // all key classes before symbol lengths.
+                        let mut map = BTreeMap::new();
+                        for (i, (key, val)) in pending_pairs.drain(..).enumerate() {
+                            let k = match key {
+                                PendingRecordKey::Static(s) => s,
+                                PendingRecordKey::Computed { val: kv, key_span } => {
+                                    expect_record_key_val(&kv, method_name, 2 * i + 1, &key_span)?
+                                }
+                            };
+                            map.insert(k, val);
                         }
-                        builder.insert(k, val);
+                        record = RuntimeValue::from_record_map(map)
+                            .map_err(|e| EvalError::Runtime(e.with_span(call_span)))?;
+                    } else {
+                        // Subsequent stretch: `.with(k1, v1, ...)` checks key
+                        // classes first, then compares in first-seen key order.
+                        let mut changes = OrderedChanges::new();
+                        for (i, (key, val)) in pending_pairs.drain(..).enumerate() {
+                            let k = match key {
+                                PendingRecordKey::Static(s) => s,
+                                PendingRecordKey::Computed { val: kv, key_span } => {
+                                    expect_record_key_val(&kv, method_name, 2 * i + 1, &key_span)?
+                                }
+                            };
+                            changes.set(k, val);
+                        }
+                        record = record_with_pairs(&record, changes)
+                            .map_err(|e| attach_span_stamped(e, &call_span))?;
                     }
                 }
                 RecordStepKind::Removals => {
@@ -4958,7 +4914,8 @@ impl<'a> Vm<'a> {
                                     state: RecordCurState::RemovalKey { key_span: ksp },
                                     pending_pairs,
                                     pending_keys,
-                                    builder,
+                                    pending_overlays,
+                                    record,
                                     span,
                                 });
                                 return Ok(VmAction::Eval(*ke));
@@ -4966,6 +4923,8 @@ impl<'a> Vm<'a> {
                         }
                     }
 
+                    let call_span = self.stamp(&step.call_span);
+                    let mut keys = Vec::with_capacity(pending_keys.len());
                     for (i, key) in pending_keys.drain(..).enumerate() {
                         let k = match key {
                             PendingRecordKey::Static(s) => s,
@@ -4973,8 +4932,10 @@ impl<'a> Vm<'a> {
                                 expect_record_key_val(&kv, "without", i + 1, &key_span)?
                             }
                         };
-                        builder.remove(&k);
+                        keys.push(k);
                     }
+                    record = record_without_keys(&record, keys)
+                        .map_err(|e| attach_span_stamped(e, &call_span))?;
                 }
                 RecordStepKind::Opt => {
                     let step_start = step.start;
@@ -4999,7 +4960,8 @@ impl<'a> Vm<'a> {
                                 },
                                 pending_pairs,
                                 pending_keys,
-                                builder,
+                                pending_overlays,
+                                record,
                                 span,
                             });
                             return Ok(VmAction::Eval(ve));
@@ -5019,7 +4981,8 @@ impl<'a> Vm<'a> {
                                 },
                                 pending_pairs,
                                 pending_keys,
-                                builder,
+                                pending_overlays,
+                                record,
                                 span,
                             });
                             return Ok(VmAction::Eval(*ke));
@@ -5027,21 +4990,38 @@ impl<'a> Vm<'a> {
                     }
                 }
                 RecordStepKind::Overlay => {
+                    let call_span = self.stamp(&step.call_span);
                     while entry_idx < step.end {
-                        let entry = &entries[entry_idx];
-                        entry_idx += 1;
-                        match entry {
+                        match &entries[entry_idx] {
                             CompiledRecordEntry::Pair {
-                                key: CompiledRecordKey::Static(k),
-                                value: CompiledRecordValue::Lit(v),
+                                key: CompiledRecordKey::Static(_),
+                                value: CompiledRecordValue::Lit(_),
                                 ..
                             } => {
-                                builder.insert(k.clone(), v.clone());
+                                // Group maximal consecutive literal entries into a
+                                // single literal record argument to `.overlay(...)`.
+                                let mut lit_map = BTreeMap::new();
+                                while entry_idx < step.end {
+                                    let CompiledRecordEntry::Pair {
+                                        key: CompiledRecordKey::Static(k),
+                                        value: CompiledRecordValue::Lit(v),
+                                        ..
+                                    } = &entries[entry_idx]
+                                    else {
+                                        break;
+                                    };
+                                    lit_map.insert(k.clone(), v.clone());
+                                    entry_idx += 1;
+                                }
+                                let lit_rec = RuntimeValue::from_record_map(lit_map)
+                                    .map_err(|e| EvalError::Runtime(e.with_span(call_span.clone())))?;
+                                pending_overlays.push(lit_rec);
                             }
                             CompiledRecordEntry::Spread {
                                 expr: se,
                                 expr_span,
                             } => {
+                                entry_idx += 1;
                                 let esp = self.stamp(expr_span);
                                 self.cont_stack.push(Cont::Record {
                                     expr_id,
@@ -5050,7 +5030,8 @@ impl<'a> Vm<'a> {
                                     state: RecordCurState::Spread { expr_span: esp },
                                     pending_pairs,
                                     pending_keys,
-                                    builder,
+                                    pending_overlays,
+                                    record,
                                     span,
                                 });
                                 return Ok(VmAction::Eval(*se));
@@ -5060,6 +5041,9 @@ impl<'a> Vm<'a> {
                             }
                         }
                     }
+                    record = record_overlay(&record, &pending_overlays)
+                        .map_err(|e| EvalError::Runtime(e.with_span(call_span)))?;
+                    pending_overlays.clear();
                 }
             }
 
@@ -5069,10 +5053,7 @@ impl<'a> Vm<'a> {
             }
         }
 
-        let rec = builder
-            .finish()
-            .map_err(|e| EvalError::Runtime(e.with_span(span)))?;
-        Ok(VmAction::Value(Some(rec)))
+        Ok(VmAction::Value(Some(record)))
     }
 }
 

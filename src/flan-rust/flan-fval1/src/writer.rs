@@ -20,7 +20,7 @@ use flan_util::{
 };
 use num_bigint::BigInt;
 
-use crate::escape::{escape_multiline_line, format_quoted_string};
+use crate::escape::{finish_escape_run, format_quoted_string, push_escaped_code_point};
 use crate::output::{OutputSink, OutputSpan, SpanKind, SpanSink, TextSink};
 use crate::syntax_error::MAX_DEPTH;
 
@@ -160,6 +160,22 @@ pub fn write_value_at_indent_step(
     indent_step: usize,
     sink: &mut dyn OutputSink,
 ) -> Result<(), RuntimeError> {
+    write_value_at_indent_step_and_depth(value, layout, mode, indent_level, indent_step, 0, sink)
+}
+
+/// Writes `value` into `sink` in the chosen `layout` and `mode`, starting at
+/// `indent_level`, `indent_step` spaces per level, and an existing container
+/// nesting depth `initial_depth` (so mixed runtime/data trees enforce
+/// [`MAX_DEPTH`] across the boundary).
+pub fn write_value_at_indent_step_and_depth(
+    value: &Value,
+    layout: Layout,
+    mode: FormatMode,
+    indent_level: usize,
+    indent_step: usize,
+    initial_depth: usize,
+    sink: &mut dyn OutputSink,
+) -> Result<(), RuntimeError> {
     let indented = layout == Layout::Indented;
     if let FormatMode::Fval1 { prefixed: true } = mode {
         sink.emit(SpanKind::Prefix, "fval1:");
@@ -176,10 +192,13 @@ pub fn write_value_at_indent_step(
     let mut stack = vec![WriteStep::Value {
         value,
         indent_level,
-        depth: 0,
+        depth: initial_depth,
     }];
 
     while let Some(step) = stack.pop() {
+        if sink.should_stop() {
+            return Ok(());
+        }
         match step {
             WriteStep::Emit(kind, text) => sink.emit(kind, text),
             WriteStep::Value {
@@ -720,35 +739,30 @@ fn write_multiline_string(
 
     sink.emit(SpanKind::String, &quotes);
 
-    let bytes = s.as_bytes();
-    let ends_with_newline = bytes.last() == Some(&b'\n');
+    let ends_with_newline = s.as_bytes().last() == Some(&b'\n');
 
-    let mut line_start_cp = 0usize;
-    let total_cps = s.code_point_len();
+    let mut line = String::new();
+    let mut in_u_run = false;
 
-    for (cp_idx, cp) in s.code_points().enumerate() {
+    for cp in s.code_points() {
         if cp == b'\n' as u32 {
-            let line = s.slice_code_points(line_start_cp, cp_idx);
-            let escaped = escape_multiline_line(&line, true);
-            if escaped.is_empty() {
+            finish_escape_run(&mut line, &mut in_u_run);
+            if line.is_empty() {
                 sink.newline("");
             } else {
                 sink.newline(&indentation);
-                sink.emit(SpanKind::String, &escaped);
+                sink.emit(SpanKind::String, &line);
+                line.clear();
             }
-            line_start_cp = cp_idx + 1;
+        } else {
+            push_escaped_code_point(&mut line, &mut in_u_run, cp, true, false);
         }
     }
 
-    if !ends_with_newline && line_start_cp < total_cps {
-        let line = s.slice_code_points(line_start_cp, total_cps);
-        let escaped = escape_multiline_line(&line, true);
-        if escaped.is_empty() {
-            sink.newline("");
-        } else {
-            sink.newline(&indentation);
-            sink.emit(SpanKind::String, &escaped);
-        }
+    finish_escape_run(&mut line, &mut in_u_run);
+    if !ends_with_newline && !line.is_empty() {
+        sink.newline(&indentation);
+        sink.emit(SpanKind::String, &line);
     }
 
     sink.newline(&indentation);
@@ -1087,5 +1101,87 @@ mod tests {
             checked += 1;
         }
         assert_eq!(checked, 204);
+    }
+
+    #[test]
+    fn message_of_falls_back_when_not_well_formed_lacks_column() {
+        let mut fields = BTreeMap::new();
+        fields.insert(Wtf8String::from("message"), Value::string("Oops."));
+        fields.insert(Wtf8String::from("line"), Value::int(1));
+        let pickle = FabricPickle::new(
+            "core.problem.NotWellFormed@1",
+            Value::Record(FabricRecord::from_map(fields).unwrap()),
+        )
+        .unwrap();
+        assert_eq!(
+            message_of(&pickle).as_str(),
+            Some("#core.problem.NotWellFormed@1{line:1,message:\"Oops.\"}")
+        );
+    }
+
+    #[test]
+    fn writes_long_multiline_strings_and_surrogate_line_boundaries_in_linear_time() {
+        use crate::{Layout, parse_value, stringify_fval1};
+
+        // Lone surrogates and control runs on either side of `\n` stay
+        // separated per line and round-trip cleanly.
+        let boundary = Wtf8String::from_code_points([
+            0xd800,
+            b'\n' as u32,
+            0xdc00,
+            0x01,
+            b'\n' as u32,
+            b'\n' as u32,
+            0x1f600,
+            0xd83d,
+        ])
+        .unwrap();
+        let val = Value::String(boundary.clone());
+        let rendered = stringify_fval1(&val, Layout::Indented, false).unwrap();
+        assert_eq!(
+            rendered,
+            "\"\"\"\n\\u{d800}\n\\u{dc00, 1}\n\n😀\\u{d83d}\n-\"\"\""
+        );
+        assert!(
+            parse_value(&rendered, None)
+                .unwrap()
+                .data_equals(&val)
+                .unwrap()
+        );
+
+        // 4,000-line string (trailing newline and non-trailing newline) writes
+        // identically to line-by-line escaping and round-trips cleanly.
+        let mut cps = Vec::with_capacity(4_000 * 4);
+        for i in 0..4_000u32 {
+            if i % 3 == 0 {
+                cps.push(0xd800);
+            } else {
+                cps.push(b'x' as u32);
+            }
+            if i % 5 == 0 {
+                cps.push(0x1f600);
+            }
+            cps.push(b'\n' as u32);
+        }
+        let long_trailing = Value::String(Wtf8String::from_code_points(cps.clone()).unwrap());
+        let rendered_trailing = stringify_fval1(&long_trailing, Layout::Indented, false).unwrap();
+        assert!(
+            parse_value(&rendered_trailing, None)
+                .unwrap()
+                .data_equals(&long_trailing)
+                .unwrap()
+        );
+
+        cps.pop(); // drop final '\n' to test `-"""` terminator as well
+        let long_no_trailing = Value::String(Wtf8String::from_code_points(cps).unwrap());
+        let rendered_no_trailing =
+            stringify_fval1(&long_no_trailing, Layout::Indented, false).unwrap();
+        assert!(rendered_no_trailing.ends_with("-\"\"\""));
+        assert!(
+            parse_value(&rendered_no_trailing, None)
+                .unwrap()
+                .data_equals(&long_no_trailing)
+                .unwrap()
+        );
     }
 }

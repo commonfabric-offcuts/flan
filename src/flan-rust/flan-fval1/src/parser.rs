@@ -27,302 +27,12 @@ pub fn parse_value(text: &str, path: Option<&str>) -> Result<Value, SyntaxError>
     Parser::new(&mut lexer, true).parse_exactly_one()
 }
 
-/// Parses a single FVAL1 value from WTF-8 text, preserving unpaired surrogates
-/// inside string literals and comments while locating any syntax error at its
-/// original 1-based line and column.
+/// Parses a single FVAL1 value from WTF-8 text in token order, preserving
+/// unpaired surrogates inside string literals and comments while locating any
+/// syntax error at its original 1-based line and column.
 pub fn parse_value_wtf8(text: &Wtf8String, path: Option<&str>) -> Result<Value, SyntaxError> {
-    if let Some(utf8) = text.as_str() {
-        return parse_value(utf8, path);
-    }
-    let cps: Vec<u32> = text.code_points().collect();
-    let mut sanitized = String::with_capacity(text.as_bytes().len());
-    // Per-line column expansions `(sanitized_end_col, added_cols)` so any
-    // syntax error after an expanded lone surrogate maps back to its exact
-    // original column.
-    let mut line_shifts: Vec<(usize, usize, usize)> = Vec::new();
-    let mut line = 1usize;
-    let mut col = 1usize;
-    let mut san_col = 1usize;
-    let mut i = 0usize;
-
-    #[derive(Clone, Copy, PartialEq, Eq)]
-    enum ScanState {
-        Normal,
-        LineComment,
-        BlockComment,
-        SingleString,
-        MultiString(usize),
-    }
-
-    let mut state = ScanState::Normal;
-    let mut multi_line_start = false;
-    let mut multi_seen_dash = false;
-
-    while i < cps.len() {
-        let cp = cps[i];
-        let is_surrogate = (0xD800..=0xDFFF).contains(&cp);
-
-        if cp == b'\r' as u32 {
-            if state == ScanState::LineComment {
-                state = ScanState::Normal;
-            }
-            sanitized.push('\r');
-            if i + 1 < cps.len() && cps[i + 1] == b'\n' as u32 {
-                sanitized.push('\n');
-                i += 2;
-            } else {
-                i += 1;
-            }
-            line += 1;
-            col = 1;
-            san_col = 1;
-            if matches!(state, ScanState::MultiString(_)) {
-                multi_line_start = true;
-                multi_seen_dash = false;
-            }
-            continue;
-        }
-        if cp == b'\n' as u32 {
-            if state == ScanState::LineComment {
-                state = ScanState::Normal;
-            }
-            sanitized.push('\n');
-            i += 1;
-            line += 1;
-            col = 1;
-            san_col = 1;
-            if matches!(state, ScanState::MultiString(_)) {
-                multi_line_start = true;
-                multi_seen_dash = false;
-            }
-            continue;
-        }
-
-        match state {
-            ScanState::Normal => {
-                if is_surrogate {
-                    return Err(SyntaxError::new(
-                        format!("Unexpected character: `\\u{{{cp:x}}}`."),
-                        SyntaxLocation {
-                            path: path.map(str::to_string),
-                            line: Some(line),
-                            column: Some(col),
-                        },
-                    ));
-                }
-                if cp == b'/' as u32 && i + 1 < cps.len() && cps[i + 1] == b'/' as u32 {
-                    sanitized.push_str("//");
-                    i += 2;
-                    col += 2;
-                    san_col += 2;
-                    state = ScanState::LineComment;
-                    continue;
-                }
-                if cp == b'/' as u32 && i + 1 < cps.len() && cps[i + 1] == b'*' as u32 {
-                    sanitized.push_str("/*");
-                    i += 2;
-                    col += 2;
-                    san_col += 2;
-                    state = ScanState::BlockComment;
-                    continue;
-                }
-                if cp == b'"' as u32 {
-                    let mut q = 0usize;
-                    while i + q < cps.len() && cps[i + q] == b'"' as u32 {
-                        q += 1;
-                    }
-                    if q >= 3 {
-                        for _ in 0..q {
-                            sanitized.push('"');
-                        }
-                        i += q;
-                        col += q;
-                        san_col += q;
-                        state = ScanState::MultiString(q);
-                        multi_line_start = false;
-                        multi_seen_dash = false;
-                        continue;
-                    }
-                    sanitized.push('"');
-                    i += 1;
-                    col += 1;
-                    san_col += 1;
-                    state = ScanState::SingleString;
-                    continue;
-                }
-                sanitized.push(char::from_u32(cp).expect("non-surrogate Unicode scalar"));
-                i += 1;
-                col += 1;
-                san_col += 1;
-            }
-            ScanState::LineComment => {
-                if is_surrogate {
-                    sanitized.push(' ');
-                } else {
-                    sanitized.push(char::from_u32(cp).expect("non-surrogate Unicode scalar"));
-                }
-                i += 1;
-                col += 1;
-                san_col += 1;
-            }
-            ScanState::BlockComment => {
-                if cp == b'*' as u32 && i + 1 < cps.len() && cps[i + 1] == b'/' as u32 {
-                    sanitized.push_str("*/");
-                    i += 2;
-                    col += 2;
-                    san_col += 2;
-                    state = ScanState::Normal;
-                    continue;
-                }
-                if is_surrogate {
-                    sanitized.push(' ');
-                } else {
-                    sanitized.push(char::from_u32(cp).expect("non-surrogate Unicode scalar"));
-                }
-                i += 1;
-                col += 1;
-                san_col += 1;
-            }
-            ScanState::SingleString => {
-                if cp == b'\\' as u32 {
-                    if i + 1 < cps.len() && (0xD800..=0xDFFF).contains(&cps[i + 1]) {
-                        let bad = cps[i + 1];
-                        return Err(SyntaxError::new(
-                            format!("Invalid escape sequence: `\\\\u{{{bad:x}}}`."),
-                            SyntaxLocation {
-                                path: path.map(str::to_string),
-                                line: Some(line),
-                                column: Some(col),
-                            },
-                        ));
-                    }
-                    sanitized.push('\\');
-                    i += 1;
-                    col += 1;
-                    san_col += 1;
-                    if i < cps.len() && cps[i] != b'\n' as u32 && cps[i] != b'\r' as u32 {
-                        sanitized
-                            .push(char::from_u32(cps[i]).expect("non-surrogate Unicode scalar"));
-                        i += 1;
-                        col += 1;
-                        san_col += 1;
-                    }
-                    continue;
-                }
-                if cp == b'"' as u32 {
-                    sanitized.push('"');
-                    i += 1;
-                    col += 1;
-                    san_col += 1;
-                    state = ScanState::Normal;
-                    continue;
-                }
-                if is_surrogate {
-                    let esc = format!("\\u{{{cp:x}}}");
-                    let added = esc.len() - 1;
-                    sanitized.push_str(&esc);
-                    san_col += esc.len();
-                    line_shifts.push((line, san_col, added));
-                    i += 1;
-                    col += 1;
-                    continue;
-                }
-                sanitized.push(char::from_u32(cp).expect("non-surrogate Unicode scalar"));
-                i += 1;
-                col += 1;
-                san_col += 1;
-            }
-            ScanState::MultiString(quote_count) => {
-                if multi_line_start && cp == b' ' as u32 && !multi_seen_dash {
-                    sanitized.push(' ');
-                    i += 1;
-                    col += 1;
-                    san_col += 1;
-                    continue;
-                }
-                if multi_line_start && cp == b'-' as u32 && !multi_seen_dash {
-                    sanitized.push('-');
-                    i += 1;
-                    col += 1;
-                    san_col += 1;
-                    multi_seen_dash = true;
-                    continue;
-                }
-                if multi_line_start && cp == b'"' as u32 {
-                    let mut q = 0usize;
-                    while i + q < cps.len() && cps[i + q] == b'"' as u32 {
-                        q += 1;
-                    }
-                    for _ in 0..q {
-                        sanitized.push('"');
-                    }
-                    i += q;
-                    col += q;
-                    san_col += q;
-                    multi_line_start = false;
-                    if q == quote_count {
-                        state = ScanState::Normal;
-                    }
-                    continue;
-                }
-                multi_line_start = false;
-                if cp == b'\\' as u32 {
-                    if i + 1 < cps.len() && (0xD800..=0xDFFF).contains(&cps[i + 1]) {
-                        let bad = cps[i + 1];
-                        return Err(SyntaxError::new(
-                            format!("Invalid escape sequence: `\\\\u{{{bad:x}}}`."),
-                            SyntaxLocation {
-                                path: path.map(str::to_string),
-                                line: Some(line),
-                                column: Some(col),
-                            },
-                        ));
-                    }
-                    sanitized.push('\\');
-                    i += 1;
-                    col += 1;
-                    san_col += 1;
-                    if i < cps.len() && cps[i] != b'\n' as u32 && cps[i] != b'\r' as u32 {
-                        sanitized
-                            .push(char::from_u32(cps[i]).expect("non-surrogate Unicode scalar"));
-                        i += 1;
-                        col += 1;
-                        san_col += 1;
-                    }
-                    continue;
-                }
-                if is_surrogate {
-                    let esc = format!("\\u{{{cp:x}}}");
-                    let added = esc.len() - 1;
-                    sanitized.push_str(&esc);
-                    san_col += esc.len();
-                    line_shifts.push((line, san_col, added));
-                    i += 1;
-                    col += 1;
-                    continue;
-                }
-                sanitized.push(char::from_u32(cp).expect("non-surrogate Unicode scalar"));
-                i += 1;
-                col += 1;
-                san_col += 1;
-            }
-        }
-    }
-
-    parse_value(&sanitized, path).map_err(|mut err| {
-        if let (Some(err_line), Some(err_col)) = (err.location.line, err.location.column) {
-            let mut subtract = 0usize;
-            for &(sline, send_col, added) in &line_shifts {
-                if sline == err_line && err_col >= send_col {
-                    subtract += added;
-                }
-            }
-            if subtract > 0 {
-                err.location.column = Some(err_col.saturating_sub(subtract).max(1));
-            }
-        }
-        err
-    })
+    let mut lexer = Lexer::new_wtf8(text, path);
+    Parser::new(&mut lexer, true).parse_exactly_one()
 }
 
 /// Parses a single FVAL1 value from raw UTF-8 bytes, reporting invalid UTF-8
@@ -480,8 +190,8 @@ impl<'b, 'a> Parser<'b, 'a> {
     }
 
     #[inline]
-    fn src(&self) -> &'a str {
-        self.lexer.src()
+    fn token_str(&self, token: &Token) -> &'a str {
+        self.lexer.slice_utf8(token.pos, token.end).unwrap_or("")
     }
 
     #[cold]
@@ -493,8 +203,8 @@ impl<'b, 'a> Parser<'b, 'a> {
     fn mismatch(&self, token: &Token, what: &str) -> SyntaxError {
         match token.kind {
             TokenKind::End => SyntaxError::expected(what, self.location_at(token.pos)),
-            _ => SyntaxError::unexpected_token(
-                token.text(self.src()),
+            _ => SyntaxError::unexpected_token_bytes(
+                self.lexer.slice_bytes(token.pos, token.end),
                 what,
                 self.location_at(token.pos),
             ),
@@ -542,12 +252,15 @@ impl<'b, 'a> Parser<'b, 'a> {
         let value = self.value_from(first)?;
         let next = self.lexer.next_value_token()?;
         if next.kind != TokenKind::End {
-            let text = next.text(self.src());
             let loc = self.location_at(next.pos);
             return Err(if next.is_closer() {
-                SyntaxError::unmatched_closer(text, loc)
+                SyntaxError::unmatched_closer(self.token_str(&next), loc)
             } else {
-                SyntaxError::unexpected_token_after(text, "the value", loc)
+                SyntaxError::unexpected_token_after_bytes(
+                    self.lexer.slice_bytes(next.pos, next.end),
+                    "the value",
+                    loc,
+                )
             });
         }
         Ok(value)
@@ -576,7 +289,7 @@ impl<'b, 'a> Parser<'b, 'a> {
         // Format prefix: word immediately followed by `:` with no whitespace.
         if self.lexer.peek_byte() == Some(b':') && self.lexer.pos() == tok.end {
             assert!(self.lexer.try_advance(1), "expected `:` after format word");
-            let word = tok.text(self.src());
+            let word = self.token_str(&tok);
             if word != "fval1" {
                 return Err(SyntaxError::unknown_format_prefix(
                     &format!("{word}:"),
@@ -643,13 +356,13 @@ impl<'b, 'a> Parser<'b, 'a> {
             TokenKind::Punctuation(b'{') => self.begin_record(token, stack),
             TokenKind::Punctuation(b'#') => self.begin_hash_form(token, stack),
             TokenKind::Word { .. } => Err(SyntaxError::unexpected_word(
-                token.text(self.src()),
+                self.token_str(&token),
                 self.location_at(token.pos),
             )),
             _ => {
                 if stack.is_empty() && token.is_closer() {
                     return Err(SyntaxError::unmatched_closer(
-                        token.text(self.src()),
+                        self.token_str(&token),
                         self.location_at(token.pos),
                     ));
                 }
@@ -774,7 +487,7 @@ impl<'b, 'a> Parser<'b, 'a> {
                 ));
             }
 
-            if matches!(token.kind, TokenKind::Word { .. }) && token.text(self.src()) == "hole" {
+            if matches!(token.kind, TokenKind::Word { .. }) && self.token_str(&token) == "hole" {
                 let count = self.parse_hole_run_rest(builder.len())?;
                 builder
                     .push_holes(count)
@@ -807,14 +520,14 @@ impl<'b, 'a> Parser<'b, 'a> {
         let num = match &count_tok.kind {
             TokenKind::Number(NumberValue::Deferred) => self
                 .lexer
-                .classify_number(count_tok.text(self.src()), count_tok.pos)?,
+                .classify_number(self.token_str(&count_tok), count_tok.pos)?,
             TokenKind::Number(n) => n.clone(),
             _ => return Err(self.mismatch(&count_tok, "a number")),
         };
 
         match num {
             NumberValue::Invalid => Err(SyntaxError::invalid_number(
-                count_tok.text(self.src()),
+                self.token_str(&count_tok),
                 self.location_at(count_tok.pos),
             )),
             NumberValue::Float(_) => Err(SyntaxError::hole_count_not_positive(
@@ -913,7 +626,7 @@ impl<'b, 'a> Parser<'b, 'a> {
         match &token.kind {
             TokenKind::String(s) => self.check_symbol_len(s, token.pos),
             TokenKind::Word { is_identifier } => {
-                let text = token.text(self.src());
+                let text = self.token_str(token);
                 if *is_identifier {
                     return Ok(Wtf8String::from(text));
                 }
@@ -926,7 +639,7 @@ impl<'b, 'a> Parser<'b, 'a> {
                 ))
             }
             TokenKind::Number(_) => {
-                let text = token.text(self.src());
+                let text = self.token_str(token);
                 if is_unquoted_key(text) {
                     return self.check_symbol_len(&Wtf8String::from(text), token.pos);
                 }
@@ -1089,7 +802,7 @@ impl<'b, 'a> Parser<'b, 'a> {
             if tok.kind != TokenKind::HexRun {
                 return Err(self.mismatch(&tok, "hex digits or `]`"));
             }
-            let run = tok.text(self.src());
+            let run = self.token_str(&tok);
             if first_pos.is_none() {
                 first_pos = Some(tok.pos);
             }
@@ -1133,7 +846,7 @@ impl<'b, 'a> Parser<'b, 'a> {
             if tok.kind != TokenKind::Base64Run {
                 return Err(self.mismatch(&tok, "base64 digits or `]`"));
             }
-            let run = tok.text(self.src());
+            let run = self.token_str(&tok);
             if first_pos.is_none() {
                 first_pos = Some(tok.pos);
             }
@@ -1192,7 +905,7 @@ impl<'b, 'a> Parser<'b, 'a> {
                 Value::Float(x) => QuantNumber::Float(x),
                 _ => unreachable!(),
             },
-            TokenKind::Word { .. } => match num_tok.text(self.src()) {
+            TokenKind::Word { .. } => match self.token_str(&num_tok) {
                 "infinity" => QuantNumber::Float(f64::INFINITY),
                 "nan" => QuantNumber::Float(f64::NAN),
                 _ => return Err(self.mismatch(&num_tok, "a number")),
@@ -1374,7 +1087,7 @@ impl<'b, 'a> Parser<'b, 'a> {
             TokenKind::Word {
                 is_identifier: is_id,
             } => {
-                let text = token.text(self.src());
+                let text = self.token_str(token);
                 if *is_id || is_identifier(text) {
                     Ok(Wtf8String::from(text))
                 } else {
@@ -1401,7 +1114,7 @@ impl<'b, 'a> Parser<'b, 'a> {
         let (tag, is_string) = match &token.kind {
             TokenKind::String(s) => (self.check_symbol_len(s, token.pos)?, true),
             TokenKind::Word { is_identifier } => {
-                let text = token.text(self.src());
+                let text = self.token_str(token);
                 if *is_identifier {
                     (Wtf8String::from(text), false)
                 } else {
@@ -1409,7 +1122,7 @@ impl<'b, 'a> Parser<'b, 'a> {
                 }
             }
             TokenKind::Number(_) | TokenKind::HexRun | TokenKind::Base64Run | TokenKind::TagRun => {
-                let text = token.text(self.src());
+                let text = self.token_str(token);
                 (self.unquoted_tag_from(text, token.pos)?, false)
             }
             _ => return Err(self.mismatch(token, what)),
@@ -1424,7 +1137,7 @@ impl<'b, 'a> Parser<'b, 'a> {
                 && !tag.as_str().is_some_and(is_unquoted_pickle_tag)
             {
                 return Err(SyntaxError::identifier_pickle_tag(
-                    token.text(self.src()),
+                    self.token_str(token),
                     self.location_at(token.pos),
                 ));
             }
@@ -1440,7 +1153,7 @@ impl<'b, 'a> Parser<'b, 'a> {
             return Ok(tag);
         }
 
-        let raw = token.text(self.src());
+        let raw = self.token_str(token);
         let loc = self.location_at(token.pos);
         match kind {
             TagKind::Pickle => Err(SyntaxError::fval1_pickle_tag_outside_syntax(raw, loc)),
@@ -1477,7 +1190,7 @@ impl<'b, 'a> Parser<'b, 'a> {
                 SyntaxError::symbol_too_long(MAX_SYMBOL_LENGTH, self.location_at(token.pos))
             }),
             TokenKind::Number(_) => self.value_from_number(token).map(Some),
-            TokenKind::Word { .. } => Ok(match token.text(self.src()) {
+            TokenKind::Word { .. } => Ok(match self.token_str(token) {
                 "true" => Some(Value::Boolean(true)),
                 "false" => Some(Value::Boolean(false)),
                 "null" => Some(Value::Null),
@@ -1491,7 +1204,7 @@ impl<'b, 'a> Parser<'b, 'a> {
     }
 
     fn value_from_number(&self, token: &Token) -> Result<Value, SyntaxError> {
-        let text = token.text(self.src());
+        let text = self.token_str(token);
         let num = match &token.kind {
             TokenKind::Number(NumberValue::Deferred) => {
                 self.lexer.classify_number(text, token.pos)?

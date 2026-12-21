@@ -9,6 +9,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use flan_util::{Span, Wtf8String};
 
@@ -20,15 +21,15 @@ const GC_MIN_THRESHOLD: usize = 1024;
 
 /// Arena handle for a heap-allocated mutable `let` cell.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
-pub struct CellId(pub(crate) u32);
+pub(crate) struct CellId(pub(crate) u32);
 
 /// Arena handle for a heap-allocated function closure.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
-pub struct FuncId(pub(crate) u32);
+pub(crate) struct FuncId(pub(crate) u32);
 
 /// Arena handle for a heap-allocated breaker.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
-pub struct BreakerId(pub(crate) u32);
+pub(crate) struct BreakerId(pub(crate) u32);
 
 /// Lightweight value-level handle to a user-defined `Function` stored in the
 /// session heap.
@@ -39,7 +40,7 @@ pub struct BreakerId(pub(crate) u32);
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct FuncHandle {
     /// Arena slot in the session heap.
-    pub id: FuncId,
+    pub(crate) id: FuncId,
     /// Unique monotonic `iota` sequence number.
     pub iota: i64,
     /// Declared function name, or `None` for an anonymous function.
@@ -50,7 +51,7 @@ pub struct FuncHandle {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct BreakerHandle {
     /// Arena slot in the session heap.
-    pub id: BreakerId,
+    pub(crate) id: BreakerId,
     /// Unique monotonic `iota` sequence number.
     pub iota: i64,
     /// Optional `iota` name (`Some("exit")` for `intrinsics.exit`, `None` for
@@ -61,19 +62,16 @@ pub struct BreakerHandle {
 /// One flat capture slot stored inside a [`FuncEntry`].
 #[derive(Clone, Debug)]
 pub(crate) enum CaptureSlot {
-    /// Immutable captured value (`const`, parameter, sibling function, or `void`).
+    /// Immutable captured value (`const`, parameter, sibling function, breaker,
+    /// or `void`).
     Value(Option<RuntimeValue>),
     /// Captured mutable `let` cell (unguarded or guarded).
     Cell(CellId),
-    /// Captured breaker handle.
-    Breaker(BreakerId),
 }
 
 /// Heap-allocated mutable `let` cell (guarded or captured/top-level unguarded).
 pub(crate) struct CellEntry {
     pub(crate) value: Option<RuntimeValue>,
-    #[allow(dead_code)]
-    pub(crate) optional: bool,
     pub(crate) guard: Option<(RuntimeValue, Span)>,
     pub(crate) created_epoch: u64,
 }
@@ -137,6 +135,8 @@ pub(crate) struct SessionHeap {
     mark_gen: u32,
     allocs_since_gc: usize,
     gc_threshold: usize,
+    #[cfg(test)]
+    last_gc_trace_steps: usize,
 }
 
 impl Default for SessionHeap {
@@ -164,6 +164,8 @@ impl SessionHeap {
             mark_gen: 0,
             allocs_since_gc: 0,
             gc_threshold: GC_MIN_THRESHOLD,
+            #[cfg(test)]
+            last_gc_trace_steps: 0,
         }
     }
 
@@ -174,8 +176,16 @@ impl SessionHeap {
     }
 
     /// Returns `(live_funcs, live_cells)`.
+    #[cfg(test)]
     pub(crate) fn live_counts(&self) -> (usize, usize) {
         (self.live_funcs, self.live_cells)
+    }
+
+    /// Returns the number of `RuntimeValue` tracing steps taken by the most
+    /// recent GC cycle (used by DAG traversal tests).
+    #[cfg(test)]
+    pub(crate) fn last_gc_trace_steps(&self) -> usize {
+        self.last_gc_trace_steps
     }
 
     /// Returns `true` when enough allocations have occurred since the last GC
@@ -188,12 +198,10 @@ impl SessionHeap {
     pub(crate) fn alloc_cell(
         &mut self,
         value: Option<RuntimeValue>,
-        optional: bool,
         guard: Option<(RuntimeValue, Span)>,
     ) -> CellId {
         let entry = CellEntry {
             value,
-            optional,
             guard,
             created_epoch: self.current_epoch,
         };
@@ -364,6 +372,8 @@ impl SessionHeap {
 
         let mut id_worklist: Vec<GcId> = Vec::new();
         let mut seen_codes: HashSet<*const CodeUnit> = HashSet::new();
+        let mut seen_containers: HashSet<usize> = HashSet::new();
+        let mut trace_steps: usize = 0;
         {
             let mut marker = GcMarker {
                 mark_gen,
@@ -372,6 +382,8 @@ impl SessionHeap {
                 breaker_marks: &mut self.breaker_marks,
                 id_worklist: &mut id_worklist,
                 seen_codes: &mut seen_codes,
+                seen_containers: &mut seen_containers,
+                trace_steps: &mut trace_steps,
             };
             seed_roots(&mut marker);
         }
@@ -410,9 +422,6 @@ impl SessionHeap {
                                         &mut id_worklist,
                                     );
                                 }
-                                CaptureSlot::Breaker(bid) => {
-                                    mark_breaker_id(*bid, mark_gen, &mut self.breaker_marks);
-                                }
                             }
                         }
                         for (gv, _) in func.arg_guards.iter().flatten() {
@@ -426,16 +435,25 @@ impl SessionHeap {
             }
 
             while let Some(val) = val_stack.pop() {
+                trace_steps += 1;
                 trace_runtime_value(
                     val,
                     mark_gen,
                     &mut self.func_marks,
                     &mut self.breaker_marks,
                     &mut id_worklist,
+                    &mut seen_containers,
                     &mut val_stack,
                 );
             }
         }
+
+        #[cfg(test)]
+        {
+            self.last_gc_trace_steps = trace_steps;
+        }
+        #[cfg(not(test))]
+        let _ = trace_steps;
 
         // Sweep unmarked slots back onto free lists.
         for i in 0..self.cells.len() {
@@ -480,6 +498,8 @@ pub(crate) struct GcMarker<'a> {
     breaker_marks: &'a mut [u32],
     id_worklist: &'a mut Vec<GcId>,
     seen_codes: &'a mut HashSet<*const CodeUnit>,
+    seen_containers: &'a mut HashSet<usize>,
+    trace_steps: &'a mut usize,
 }
 
 impl GcMarker<'_> {
@@ -498,12 +518,14 @@ impl GcMarker<'_> {
     pub(crate) fn mark_value(&mut self, val: &RuntimeValue) {
         let mut stack = vec![val];
         while let Some(v) = stack.pop() {
+            *self.trace_steps += 1;
             trace_runtime_value(
                 v,
                 self.mark_gen,
                 self.func_marks,
                 self.breaker_marks,
                 self.id_worklist,
+                self.seen_containers,
                 &mut stack,
             );
         }
@@ -564,6 +586,7 @@ fn trace_runtime_value<'a>(
     func_marks: &mut [u32],
     breaker_marks: &mut [u32],
     worklist: &mut Vec<GcId>,
+    seen_containers: &mut HashSet<usize>,
     val_stack: &mut Vec<&'a RuntimeValue>,
 ) {
     match val {
@@ -574,12 +597,15 @@ fn trace_runtime_value<'a>(
             mark_breaker_id(bh.id, mark_gen, breaker_marks);
         }
         RuntimeValue::Error(err) => {
-            let mut cur: Option<&crate::runtime_value::ErrorObject> = Some(err.as_ref());
-            while let Some(e) = cur {
-                if e.problem.needs_gc_trace() {
-                    val_stack.push(&e.problem);
+            let mut cur: Option<&Arc<crate::runtime_value::ErrorObject>> = Some(err);
+            while let Some(arc) = cur {
+                if !seen_containers.insert(Arc::as_ptr(arc) as usize) {
+                    break;
                 }
-                cur = e.cause.as_deref();
+                if arc.problem.needs_gc_trace() {
+                    val_stack.push(&arc.problem);
+                }
+                cur = arc.cause.as_ref();
             }
         }
         RuntimeValue::Intrinsics {
@@ -589,24 +615,28 @@ fn trace_runtime_value<'a>(
         }
         RuntimeValue::Intrinsics { exit: None, .. } => {}
         RuntimeValue::RuntimeArray(arr) => {
-            for (_, elem) in arr.entries() {
-                val_stack.push(elem);
+            if seen_containers.insert(Arc::as_ptr(arr) as usize) {
+                for (_, elem) in arr.entries() {
+                    val_stack.push(elem);
+                }
             }
         }
         RuntimeValue::RuntimeRecord(map) => {
-            for elem in map.values() {
-                val_stack.push(elem);
+            if seen_containers.insert(Arc::as_ptr(map) as usize) {
+                for elem in map.values() {
+                    val_stack.push(elem);
+                }
             }
         }
         RuntimeValue::RuntimePickle(p) => {
-            val_stack.push(&p.1);
+            if seen_containers.insert(Arc::as_ptr(p) as usize) {
+                val_stack.push(&p.1);
+            }
         }
         RuntimeValue::RuntimeMessage(m) => {
-            for arg in &m.args {
-                val_stack.push(arg);
-            }
-            for elem in m.keywords.values() {
-                val_stack.push(elem);
+            if seen_containers.insert(Arc::as_ptr(m) as usize) {
+                val_stack.push(&m.args);
+                val_stack.push(&m.keywords);
             }
         }
         RuntimeValue::Data(_)

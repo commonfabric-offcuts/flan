@@ -134,9 +134,24 @@ fn diagnose_hex_error(text: &str) -> HexError {
     HexError::OddLength
 }
 
+/// Exact output length of unpadded base64url encoding `input_len` bytes,
+/// computed as `n + ceil(n / 3)` so intermediate arithmetic never overflows
+/// `usize` on 32-bit targets (e.g. `n = 2^30` gives `1_431_655_766`).
+#[inline]
+const fn base64url_encoded_len(input_len: usize) -> usize {
+    input_len.saturating_add(input_len.div_ceil(3))
+}
+
+/// Upper-bound output length of unpadded base64url decoding `input_len` bytes,
+/// computed as `n - ceil(n / 4)` without multiplying first.
+#[inline]
+const fn base64url_decoded_len(input_len: usize) -> usize {
+    input_len - input_len.div_ceil(4)
+}
+
 /// Encodes `bytes` as canonical unpadded base64url (RFC 4648 section 5).
 pub fn encode_base64url(bytes: &[u8]) -> String {
-    let out_len = (bytes.len() * 4).div_ceil(3);
+    let out_len = base64url_encoded_len(bytes.len());
     let mut out = String::with_capacity(out_len);
 
     let (chunks, remainder) = bytes.as_chunks::<3>();
@@ -186,7 +201,7 @@ pub fn decode_base64url(text: &str) -> Result<Vec<u8>, Base64UrlError> {
         return Err(diagnose_base64url_error(text));
     }
 
-    let mut out = Vec::with_capacity((bytes.len() * 3) / 4);
+    let mut out = Vec::with_capacity(base64url_decoded_len(bytes.len()));
     for &[b0, b1, b2, b3] in chunks {
         let v0 = BASE64URL_DECODE[b0 as usize];
         let v1 = BASE64URL_DECODE[b1 as usize];
@@ -315,5 +330,24 @@ mod tests {
         // Canonical zero trailing bits succeed.
         assert_eq!(decode_base64url("AA"), Ok(vec![0]));
         assert_eq!(decode_base64url("AAA"), Ok(vec![0, 0]));
+    }
+
+    #[test]
+    fn base64url_length_arithmetic_avoids_32bit_overflow() {
+        for n in 0usize..=32 {
+            assert_eq!(super::base64url_encoded_len(n), (n * 4).div_ceil(3));
+            assert_eq!(super::base64url_decoded_len(n), (n * 3) / 4);
+        }
+
+        // At 2^30 input bytes, `(n * 4)` overflows 32-bit `usize`, while
+        // `n + ceil(n / 3)` = 1,431,655,766 fits cleanly.
+        let n32: u32 = 1 << 30;
+        let enc32 = n32.checked_add(n32.div_ceil(3));
+        assert_eq!(enc32, Some(1_431_655_766));
+        assert_eq!(super::base64url_encoded_len(n32 as usize), 1_431_655_766);
+
+        let dec32 = 1_431_655_766u32 - 1_431_655_766u32.div_ceil(4);
+        assert_eq!(dec32, n32);
+        assert_eq!(super::base64url_decoded_len(1_431_655_766), n32 as usize);
     }
 }

@@ -13,7 +13,7 @@ use flan_parse::{
 };
 use flan_util::{Span, Wtf8String, name_text_of_wtf8};
 
-use crate::builtins::{lookup_source_binding, resolve_import_source};
+use crate::builtins::{core_tty_record, is_known_core_source, resolve_core_binding};
 use crate::compile::{CompileEnv, TopLevelEntry, TopLevelSlot, compile_program};
 use crate::heap::{BreakerId, CheckpointLog, SessionHeap};
 use crate::problem_err;
@@ -140,6 +140,7 @@ pub struct Session {
     last_value: Option<RuntimeValue>,
     next_iota_id: i64,
     exit_breaker_id: BreakerId,
+    core_tty_cache: Option<RuntimeValue>,
     heap: SessionHeap,
     sources: SourceStore,
 }
@@ -267,9 +268,23 @@ impl Session {
             last_value: None,
             next_iota_id: 4,
             exit_breaker_id,
+            core_tty_cache: None,
             heap,
             sources: SourceStore::new(),
         }
+    }
+
+    fn resolve_core_tty(&mut self) -> RuntimeValue {
+        if let Some(cached) = &self.core_tty_cache {
+            return cached.clone();
+        }
+        let resolve_id = self.next_iota_id;
+        self.next_iota_id += 1;
+        let overlay_id = self.next_iota_id;
+        self.next_iota_id += 1;
+        let record = core_tty_record(resolve_id, overlay_id);
+        self.core_tty_cache = Some(record.clone());
+        record
     }
 
     /// Creates a new session using the provided `stdout` and `stderr` sinks
@@ -298,8 +313,28 @@ impl Session {
 
     /// Returns `(live_funcs, live_cells)` currently allocated in this session's
     /// arena heap (useful for bounded-memory / cycle-collection tests).
-    pub fn live_heap_counts(&self) -> (usize, usize) {
+    #[cfg(test)]
+    pub(crate) fn live_heap_counts(&self) -> (usize, usize) {
         self.heap.live_counts()
+    }
+
+    /// Returns the number of retained named session source entries.
+    #[cfg(test)]
+    pub(crate) fn retained_source_count(&self) -> usize {
+        self.sources.retained_count()
+    }
+
+    /// Returns `true` if a live source entry is still retained for `path`.
+    #[cfg(test)]
+    pub(crate) fn has_retained_source(&self, path: &str) -> bool {
+        self.sources.get(path).is_some()
+    }
+
+    /// Returns the number of `RuntimeValue` trace steps taken by the most
+    /// recent GC cycle.
+    #[cfg(test)]
+    pub(crate) fn last_gc_trace_steps(&self) -> usize {
+        self.heap.last_gc_trace_steps()
     }
 
     /// Formats a [`RuntimeError`] using recorded source text when its span
@@ -328,7 +363,7 @@ impl Session {
     }
 
     /// Formats an [`EvalError`], resolving runtime error spans inside functions
-    /// defined by earlier REPL entries against this session's [`SourceStore`].
+    /// defined by earlier REPL entries against this session's source store.
     pub fn format_error(
         &self,
         err: &EvalError,
@@ -361,7 +396,7 @@ impl Session {
     /// persist in this [`Session`] across calls (committed only when the entry
     /// completes without error), `_` tracks the last non-`void` result until
     /// the user declares `_`, and `ends_run` errors roll back all mutations to
-    /// pre-existing cells by [`CellId`](crate::CellId) identity.
+    /// pre-existing cells by cell identity.
     pub fn eval(
         &mut self,
         source: &str,
@@ -421,6 +456,8 @@ impl Session {
             top_scope,
         )?;
 
+        self.sources.clear_error_pins();
+
         let mut resolved_imports: HashMap<Wtf8String, RuntimeValue> = HashMap::new();
         let attach_path = |sp: &Span| -> Span {
             Span {
@@ -459,7 +496,7 @@ impl Session {
                     "Import source `core:guards` is not supported yet.".to_string(),
                 ));
             }
-            let Some(record) = resolve_import_source(&src) else {
+            if !is_known_core_source(&src) {
                 return Err(EvalError::Runtime(
                     problem_err(Problem::ImportNoSource {
                         source: src,
@@ -467,8 +504,12 @@ impl Session {
                     })
                     .with_span(ref_span),
                 ));
-            };
-            let Some(val) = lookup_source_binding(&record, &r.key) else {
+            }
+            if src.as_str() == Some("core:tty") {
+                let _ = self.resolve_core_tty();
+            }
+            let val = resolve_core_binding(&src, &r.key, &mut || self.resolve_core_tty());
+            let Some(val) = val else {
                 let reference = format!(
                     "{}.{}",
                     reference_text_of(&r.namespace),
@@ -499,7 +540,7 @@ impl Session {
                     "Import source `core:guards` is not supported yet.".to_string(),
                 ));
             }
-            let Some(record) = resolve_import_source(&imp.source) else {
+            if !is_known_core_source(&imp.source) {
                 return Err(EvalError::Runtime(
                     problem_err(Problem::ImportNoSource {
                         source: imp.source.clone(),
@@ -507,7 +548,10 @@ impl Session {
                     })
                     .with_span(imp_span),
                 ));
-            };
+            }
+            if imp.source.as_str() == Some("core:tty") {
+                let _ = self.resolve_core_tty();
+            }
             for b in &imp.bindings {
                 if imp.source.as_str() == Some("core:") && b.key.as_str() == Some("options") {
                     return Err(EvalError::Unsupported(
@@ -519,7 +563,9 @@ impl Session {
                         "Import source `core:guards` is not supported yet.".to_string(),
                     ));
                 }
-                let Some(val) = lookup_source_binding(&record, &b.key) else {
+                let val =
+                    resolve_core_binding(&imp.source, &b.key, &mut || self.resolve_core_tty());
+                let Some(val) = val else {
                     if let Some(ref ns) = imp.namespace {
                         let ref_span = attach_path(&b.span);
                         let reference =
@@ -635,13 +681,22 @@ impl Session {
                         self.last_value = Some(v.clone());
                     }
                 }
+                drop(code);
                 drop(checkpoint);
                 if self.heap.should_gc() {
                     self.collect_session_roots(root_res.value.as_ref());
+                } else if let Some(p) = path {
+                    self.sources.prune_if_dead(p);
                 }
                 Ok(root_res.value)
             }
             Err(err) => {
+                if let EvalError::Runtime(ref re) = err
+                    && let Some(sp_path) = re.span().and_then(|s| s.path.as_deref())
+                {
+                    self.sources.pin_for_error(sp_path);
+                }
+                drop(code);
                 if is_repl && err.ends_run() {
                     if let Some(cp) = checkpoint.take() {
                         self.heap.rollback(cp);
@@ -651,6 +706,8 @@ impl Session {
                 }
                 if self.heap.should_gc() {
                     self.collect_session_roots(None);
+                } else if let Some(p) = path {
+                    self.sources.prune_if_dead(p);
                 }
                 Err(err)
             }
@@ -676,5 +733,6 @@ impl Session {
                 marker.mark_value(v);
             }
         });
+        self.sources.prune();
     }
 }

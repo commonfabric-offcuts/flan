@@ -2932,3 +2932,512 @@ fn fval1_ast_prefix_accepts_only_fval1_whitespace() {
         "program:1:1: Unexpected character: `\\u{a0}`."
     );
 }
+
+#[test]
+fn return_breaker_slot_is_not_reused_and_arrow_fn_does_not_hijack_outer_binding() {
+    // 1. Referring to `#ident("break return")` inside an inner block must not
+    //    let a subsequent sibling binding (`const x = 3`) reuse its slot.
+    let src1 = r#"
+fn f() {
+  if (false) { return #ident("break return") }
+  const x = 3
+  => [x, #ident("break return").class.name]
+}
+=> f()
+"#;
+    assert_eq!(
+        eval_debug(src1, ParseMode::Program).0.as_deref(),
+        Some("[3,@Breaker]")
+    );
+
+    // 2. An arrow-body function has no `break return` block, so calling
+    //    `.break(3)` on a captured `const #ident("break return") = 1` must
+    //    fail with a missing-method error instead of returning `3`.
+    let src2 = r#"
+const #ident("break return") = 1
+fn f() => #ident("break return").break(3)
+=> f()
+"#;
+    assert!(
+        eval_err_msg(src2, ParseMode::Program)
+            .ends_with("Cannot call `.break()` on a value of class `Int`."),
+        "got: {}",
+        eval_err_msg(src2, ParseMode::Program)
+    );
+}
+
+#[test]
+fn intrinsics_message_preserves_container_identity_and_validates_keywords_before_holes() {
+    let wrap = |inner: &str, depth: usize| -> String {
+        let mut s = String::with_capacity(inner.len() + depth * 2);
+        for _ in 0..depth {
+            s.push('[');
+        }
+        s.push_str(inner);
+        for _ in 0..depth {
+            s.push(']');
+        }
+        s
+    };
+
+    // Container identity at 512 wrappers (`:==:` succeeds only via Arc identity).
+    let deep_a = wrap("a", 512);
+    let deep_m_args = wrap("m.args", 512);
+    let deep_kw = wrap("kw", 512);
+    let deep_m_kw = wrap("m.keywords", 512);
+
+    for src in [
+        format!(
+            "const a = [1]; const m = intrinsics.message(@m, a); => {deep_a} :==: {deep_m_args}"
+        ),
+        format!(
+            "const kw = {{ k: 1 }}; const m = intrinsics.message(@m, [], kw); => {deep_kw} :==: {deep_m_kw}"
+        ),
+        format!(
+            "const a = [Int]; const m = intrinsics.message(@m, a); => {deep_a} :==: {deep_m_args}"
+        ),
+        format!(
+            "const kw = {{ k: Int }}; const m = intrinsics.message(@m, [], kw); => {deep_kw} :==: {deep_m_kw}"
+        ),
+        format!(
+            "const m = #.foo(Int, k: Int); => {deep_m_args} :==: {deep_m_args} && {deep_m_kw} :==: {deep_m_kw}"
+        ),
+    ] {
+        assert_eq!(
+            eval_debug(&src, ParseMode::Program).0.as_deref(),
+            Some("true"),
+            "failed container identity check: {src}"
+        );
+    }
+
+    // Keywords class check precedes hole scanning in `args`.
+    let err = eval_err_msg("intrinsics.message(@m, [hole], 1)", ParseMode::Eval);
+    assert!(
+        err.ends_with("Keyword arguments must be a `Record`; got a value of class `Int`."),
+        "expected keywords class error before hole error, got: {err}"
+    );
+}
+
+#[test]
+fn sparse_huge_arrays_reject_holes_without_dense_allocation() {
+    let err_blob = eval_err_msg("intrinsics.emptyArray(4294967295) as Blob", ParseMode::Eval);
+    assert!(
+        err_blob.contains("element 0 is a hole"),
+        "expected hole error for huge sparse array as Blob, got: {err_blob}"
+    );
+
+    let err_msg = eval_err_msg(
+        "intrinsics.message(@m, intrinsics.emptyArray(4294967295))",
+        ParseMode::Eval,
+    );
+    assert!(
+        err_msg.contains("hole") && err_msg.contains("0"),
+        "expected hole error for huge sparse array in intrinsics.message, got: {err_msg}"
+    );
+}
+
+#[test]
+fn gc_traces_shared_runtime_container_dag_once_per_collection() {
+    let (mut s, _) = new_session();
+    // Build a 25-level diamond DAG holding `Int` (2^25 = 33.5M paths, 26 unique
+    // `Arc<SparseRuntimeArray>` nodes), then allocate 1,050 short-lived
+    // functions to trigger GC.
+    let mut prog = String::from("let x = Int\n");
+    for _ in 0..25 {
+        prog.push_str("x = [x, x]\n");
+    }
+    prog.push_str("fn make() => fn() => 1\n");
+    for _ in 0..1050 {
+        prog.push_str("make()\n");
+    }
+    prog.push_str("=> x.length\n");
+
+    let res = s
+        .eval(&prog, Some("dag.flan"), ParseMode::Program)
+        .expect("DAG program should succeed quickly");
+    assert_eq!(
+        stringify_runtime_debug(&res.unwrap(), Layout::Compact).unwrap(),
+        "2"
+    );
+    let steps = s.last_gc_trace_steps();
+    assert!(
+        steps > 0 && steps < 5_000,
+        "expected O(V) GC trace steps for 25-deep diamond DAG, got {steps}"
+    );
+}
+
+#[test]
+fn repl_session_prunes_unused_entry_sources_while_keeping_live_function_sources() {
+    let (mut s, _) = new_session();
+
+    // 500 constant-only entries retain 0 sources.
+    for i in 1..=500 {
+        let path = format!("entry{i}");
+        let res = s
+            .eval("1 + 2", Some(&path), ParseMode::Repl)
+            .expect("constant entry succeeds");
+        assert!(res.is_some());
+    }
+    assert_eq!(
+        s.retained_source_count(),
+        0,
+        "constant-only entries must not retain source text"
+    );
+
+    // Live function retains its entry source so errors resolve line:column.
+    s.eval(
+        "let f = fn() { => 1 / 0 }",
+        Some("entry501"),
+        ParseMode::Repl,
+    )
+    .expect("fn entry succeeds");
+    assert_eq!(s.retained_source_count(), 1);
+    let err = s
+        .eval("f()", Some("entry502"), ParseMode::Repl)
+        .unwrap_err();
+    assert_eq!(
+        s.format_error(&err, Some("f()"), Some("entry502")),
+        "entry501:1:19-23: Division by zero."
+    );
+
+    // Overwriting `f` and triggering GC reclaims `entry501`'s source too.
+    s.eval("f = 0", Some("entry503"), ParseMode::Repl)
+        .expect("overwrite f");
+    for i in 504..=1600 {
+        let path = format!("entry{i}");
+        s.eval("fn() => 1", Some(&path), ParseMode::Repl)
+            .expect("short-lived fn");
+    }
+    // Clear `_` so the last short-lived fn is also collectable, then trigger GC.
+    s.eval("1", Some("entry1601"), ParseMode::Repl)
+        .expect("clear _");
+    for i in 1602..=2700 {
+        let path = format!("entry{i}");
+        s.eval("{ (fn() => 1)(); => 0 }", Some(&path), ParseMode::Repl)
+            .expect("trigger gc");
+    }
+    assert!(
+        s.retained_source_count() < 1024,
+        "retained sources must stay bounded by live heap, got {}",
+        s.retained_source_count()
+    );
+    assert!(
+        !s.has_retained_source("entry501"),
+        "collected function entry `entry501` must be pruned"
+    );
+}
+
+#[test]
+fn record_literal_stretches_match_with_and_without_semantics() {
+    let wrap = |inner: &str, depth: usize| -> String {
+        let mut s = String::with_capacity(inner.len() + depth * 2);
+        for _ in 0..depth {
+            s.push('[');
+        }
+        s.push_str(inner);
+        for _ in 0..depth {
+            s.push(']');
+        }
+        s
+    };
+    let deep_zero = wrap("0", 512);
+    for src in [
+        format!("const x = {deep_zero}; const y = {deep_zero}; => {{ a: [x], a: ?[y] }}.size"),
+        format!(
+            "const x = {deep_zero}; const y = {deep_zero}; => {{ a: [x], b: delete, a: [y] }}.size"
+        ),
+    ] {
+        assert!(
+            eval_err_msg(&src, ParseMode::Program)
+                .ends_with("Cannot compare the values: nesting too deep: more than 512 levels."),
+            "expected ComparedTooDeep on `{src}`, got: {}",
+            eval_err_msg(&src, ParseMode::Program)
+        );
+    }
+}
+
+#[test]
+fn runtime_pickle_catalog_rendering_wtf8_stack_paths_cached_stack_and_initial_iotas() {
+    // 1. Runtime pickle with an extra non-data field still renders through the
+    //    catalog (`#core.problem.DivisionByZero@1 { extra: Int }` -> "Division by zero.").
+    let msg = eval_err_msg(
+        "throw #core.problem.DivisionByZero@1 { extra: Int }",
+        ParseMode::Eval,
+    );
+    assert!(
+        msg.ends_with(": Division by zero."),
+        "expected catalog rendering for runtime pickle, got: {msg}"
+    );
+
+    // 2. Stack frame path containing an unpaired surrogate preserves `\u{d800}`
+    //    both when thrown directly and when caught and rethrown.
+    let direct_src = r#"throw { #a@1(1), stack: [{ span: { path: "\u{d800}", start: 0 } }] }"#;
+    let direct_msg = eval_err_msg(direct_src, ParseMode::Eval);
+    assert_eq!(direct_msg, r"\u{d800}@0: #a@1(1)");
+
+    let rethrow_src = r#"
+try {
+  throw { #a@1(1), stack: [{ span: { path: "\u{d800}", start: 0 } }] }
+} catch (e) {
+  throw e
+}
+"#;
+    let rethrow_msg = eval_err_msg(rethrow_src, ParseMode::Program);
+    assert_eq!(rethrow_msg, r"\u{d800}@0: #a@1(1)");
+
+    // 3. Repeated reads of a raw error's `.stack` return the exact same Array
+    //    value (`Arc` identity, surviving 512 array wrappers under `:==:`).
+    let wrap = |inner: &str, depth: usize| -> String {
+        let mut s = String::with_capacity(inner.len() + depth * 2);
+        for _ in 0..depth {
+            s.push('[');
+        }
+        s.push_str(inner);
+        for _ in 0..depth {
+            s.push(']');
+        }
+        s
+    };
+    let deep_s = wrap("e.stack", 512);
+    let stack_id_src = format!("=> try {{ 1 / 0 }} catch (e) {{ => {deep_s} :==: {deep_s} }}");
+    assert_eq!(
+        eval_debug(&stack_id_src, ParseMode::Program).0.as_deref(),
+        Some("true")
+    );
+
+    // 4. Initial iota sequence numbers match `determinism-shortfalls.md`
+    //    (`intrinsics` 0, `stdout` 1, `stderr` 2, `intrinsics.exit` 3, first
+    //    explicit `intrinsics.iota()` 4).
+    assert_eq!(
+        eval_debug(
+            "[intrinsics.iota.sequence, stdout.iota.sequence, stderr.iota.sequence, intrinsics.exit.iota.sequence, intrinsics.iota().sequence]",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("[0,1,2,3,4]")
+    );
+}
+
+#[test]
+fn fvj1_message_keywords_validation_standard_pickles_and_message_writer() {
+    // Item 1: `Message@1` keywords decoding to non-record must return catchable
+    // `NotWellFormed` at the keywords column (never panic!).
+    let (res1, _) = eval_debug(
+        r#"try { => dataFormats.fvj1.parse("fvj1:{\"/Message@1\":{\"args\":[],\"keywords\":{\"/Symbol@1\":\"s\"},\"name\":\"m\"}}") } catch (e) { => [e.problem.tag, e.problem.payload[@column], e.problem.payload[@message]] }"#,
+        ParseMode::Eval,
+    );
+    assert_eq!(
+        res1.as_deref(),
+        Some(
+            r#"[@core.problem.NotWellFormed@1,42,"Bad state for `Message@1`: `keywords` must be a record."]"#
+        )
+    );
+
+    let (res2, _) = eval_debug(
+        r#"try { => dataFormats.fvj1.parse("fvj1:{\"/Message@1\":{\"args\":[],\"keywords\":{\"/quote\":5},\"name\":\"m\"}}") } catch (e) { => [e.problem.tag, e.problem.payload[@column], e.problem.payload[@message]] }"#,
+        ParseMode::Eval,
+    );
+    assert_eq!(
+        res2.as_deref(),
+        Some(
+            r#"[@core.problem.NotWellFormed@1,42,"Bad state for `Message@1`: `keywords` must be a record."]"#
+        )
+    );
+
+    // Item 4: Standard pickle tags (`KeyPair@1` and `Unavailable@1`) validated
+    // on both parse and write.
+    let (kp_ok, _) = eval_debug(
+        r#"dataFormats.fvj1.parse("fvj1:{\"/KeyPair@1\":{\"algorithm\":\"Ed25519\",\"privateKey\":{\"/Bytes@1\":\"Aw\"},\"publicKey\":{\"/Bytes@1\":\"AQI\"}}}")"#,
+        ParseMode::Eval,
+    );
+    assert_eq!(
+        kp_ok.as_deref(),
+        Some(r#"#KeyPair@1{algorithm:"Ed25519",privateKey:#0x[03],publicKey:#0x[0102]}"#)
+    );
+
+    let (kp_bad_parse, _) = eval_debug(
+        r#"try { => dataFormats.fvj1.parse("fvj1:{\"/KeyPair@1\":{}}") } catch (e) { => e.problem.payload[@message] }"#,
+        ParseMode::Eval,
+    );
+    assert_eq!(
+        kp_bad_parse.as_deref(),
+        Some(r#""Bad state for `KeyPair@1`: missing property `algorithm`.""#)
+    );
+
+    let (unavail_bad_parse, _) = eval_debug(
+        r#"try { => dataFormats.fvj1.parse("fvj1:{\"/Unavailable@1\":{}}") } catch (e) { => e.problem.payload[@message] }"#,
+        ParseMode::Eval,
+    );
+    assert_eq!(
+        unavail_bad_parse.as_deref(),
+        Some(r#""Bad state for `Unavailable@1`: missing property `reason`.""#)
+    );
+
+    let (unavail_err_kind, _) = eval_debug(
+        r#"try { => dataFormats.fvj1.parse("fvj1:{\"/Unavailable@1\":{\"reason\":\"error\"}}") } catch (e) { => e.problem.payload[@message] }"#,
+        ParseMode::Eval,
+    );
+    assert_eq!(
+        unavail_err_kind.as_deref(),
+        Some(
+            r#""Bad state for `Unavailable@1`: Unavailable reason `error` requires an error kind.""#
+        )
+    );
+
+    assert_eq!(
+        eval_err_msg(
+            "dataFormats.fvj1.write(stdout, #Unavailable@1 {})",
+            ParseMode::Eval
+        ),
+        "e:1:1-49: Cannot write a pickle tagged `Unavailable@1` as FVJ1: missing property `reason`."
+    );
+    assert_eq!(
+        eval_err_msg(
+            "dataFormats.fvj1.write(stdout, #KeyPair@1(1))",
+            ParseMode::Eval
+        ),
+        "e:1:1-45: Cannot write a pickle tagged `KeyPair@1` as FVJ1: expected a `Record`; got a value of class `Int`."
+    );
+    assert_eq!(
+        eval_err_msg(
+            "dataFormats.fvj1.write(stdout, #EpochDay@1(7))",
+            ParseMode::Eval
+        ),
+        "e:1:1-46: Cannot write a pickle tagged `EpochDay@1` as FVJ1: the tag is FVJ1's form of a `quant`, written `#quant[epochDay: <int>]`."
+    );
+
+    // Item 6: Message writer uses ordinary record/array frames (`/quote` for
+    // literal `/`-keyed keywords, blames `metaclass Int` for `#.foo(Int)`).
+    let (_, out_msg) = eval_debug(
+        r#"dataFormats.fvj1.write(stdout, intrinsics.message(@foo, [], {"/a": true}))"#,
+        ParseMode::Eval,
+    );
+    assert_eq!(
+        out_msg,
+        "fvj1:{\"/Message@1\":{\"args\":[],\"keywords\":{\"/quote\":{\"/a\":true}},\"name\":\"foo\"}}\n"
+    );
+    assert_eq!(
+        eval_err_msg(
+            "dataFormats.fvj1.write(stdout, #.foo(Int))",
+            ParseMode::Eval
+        ),
+        "e:1:1-42: Cannot write a value of class `metaclass Int` as FVJ1."
+    );
+}
+
+#[test]
+fn fval1_wtf8_token_order_mixed_depth_json_diagnostics_version_tty_and_catalog() {
+    // Item 2: WTF-8 FVAL1 parsing reads in token order (no surrogate prescan).
+    let err_arr = eval_err_msg(
+        r#"try { => dataFormats.fval1.parse("[hole * 4294967296] \u{d800}") } catch (e) { => e.problem }"#,
+        ParseMode::Eval,
+    );
+    assert_eq!(
+        err_arr,
+        "text:1:9: Array too long: more than 4294967295 elements."
+    );
+
+    let (err_q, _) = eval_debug(
+        r#"try { => dataFormats.fval1.parse("? \u{d800}") } catch (e) { => [e.problem.payload[@column], e.problem.payload[@message]] }"#,
+        ParseMode::Eval,
+    );
+    assert_eq!(
+        err_q.as_deref(),
+        Some(r#"[1,"Unexpected character: `?`."]"#)
+    );
+
+    // Item 3: Mixed runtime/data trees carry nesting depth across boundary in
+    // both orders at depths 511, 512, 513.
+    let err_512_first = eval_err_msg(
+        "import dataFormats from core:dataFormats; let v = 0; let i = 0; while (i < 512) { v = [v]; i += 1 }; => try { dataFormats.fval1.write(stdout, [v, Int], layout: @compact); => 0 } catch { => 7 }",
+        ParseMode::Program,
+    );
+    assert!(
+        err_512_first
+            .ends_with(": Cannot write the value: nesting too deep: more than 512 levels."),
+        "expected uncaught WrittenTooDeep, got: {err_512_first}"
+    );
+    let (res_511_first, _) = eval_debug(
+        "import dataFormats from core:dataFormats; let v = 0; let i = 0; while (i < 511) { v = [v]; i += 1 }; => try { dataFormats.fval1.write(stdout, [v, Int], layout: @compact); => 0 } catch { => 7 }",
+        ParseMode::Program,
+    );
+    assert_eq!(res_511_first.as_deref(), Some("7"));
+    let (res_int_first, _) = eval_debug(
+        "import dataFormats from core:dataFormats; let v = 0; let i = 0; while (i < 512) { v = [v]; i += 1 }; => try { dataFormats.fval1.write(stdout, [Int, v], layout: @compact); => 0 } catch { => 7 }",
+        ParseMode::Program,
+    );
+    assert_eq!(res_int_first.as_deref(), Some("7"));
+
+    // Item 5: `core:tty`'s `resolvePalette` and `overlayPalette` are per-vat
+    // (after `stdout.iota`) both via `core:tty` and via naked `core:`.
+    let (tty_direct, _) = eval_debug(
+        "import { resolvePalette, overlayPalette } from core:tty; => [stdout.iota :<: resolvePalette.iota, stdout.iota :<: overlayPalette.iota]",
+        ParseMode::Program,
+    );
+    assert_eq!(tty_direct.as_deref(), Some("[true,true]"));
+
+    let (tty_naked, _) = eval_debug(
+        "import { tty } from core:; import { resolvePalette } from core:tty; => [stdout.iota :<: tty[@resolvePalette].iota, stdout.iota :<: tty[@overlayPalette].iota, tty[@resolvePalette] :==: resolvePalette]",
+        ParseMode::Program,
+    );
+    assert_eq!(tty_naked.as_deref(), Some("[true,true,true]"));
+
+    // Item 7: JSON/JSONC diagnostics match `docs/manual/flan/errors.md`.
+    for (input, exp_col, exp_msg) in [
+        ("01", 1, "Invalid number: `01`."),
+        ("\"a", 3, "Unterminated string."),
+        ("\"a\\", 3, "Unterminated string."),
+        ("\"\\x\"", 2, "Invalid escape: `\\x`."),
+        (
+            "\"\\u12\"",
+            2,
+            "Invalid `\\u` escape; four hex digits must follow.",
+        ),
+        (
+            "\"a\nb\"",
+            3,
+            "Control character in a string must be escaped.",
+        ),
+    ] {
+        let escaped =
+            flan_fval1::internal::escape_string_content(&flan_util::Wtf8String::from(input), false);
+        let src = format!(
+            r#"try {{ => dataFormats.json.parse("{escaped}", path: "p.json") }} catch (e) {{ => [e.problem.payload[@path], e.problem.payload[@column], e.problem.payload[@message]] }}"#
+        );
+        let (got, _) = eval_debug(&src, ParseMode::Eval);
+        let expected_esc = flan_fval1::internal::escape_string_content(
+            &flan_util::Wtf8String::from(exp_msg),
+            false,
+        );
+        assert_eq!(
+            got.as_deref(),
+            Some(format!(r#"["p.json",{exp_col},"{expected_esc}"]"#).as_str()),
+            "mismatch for JSON input {input:?}"
+        );
+    }
+
+    // Item 8: `core:implementation.build[@version]` matches the release version.
+    let (ver, _) = eval_debug(
+        "import { build } from core:implementation; => build[@version]",
+        ParseMode::Program,
+    );
+    assert_eq!(
+        ver.as_deref(),
+        Some(format!("\"{}\"", env!("FLAN_VERSION")).as_str())
+    );
+
+    // Item 9: `core:errors.messageOf` uses shared runtime-pickle projection and
+    // complete catalog (including `ReadFailed`).
+    let (msg_div, _) = eval_debug(
+        "errors.messageOf(#core.problem.DivisionByZero@1 { extra: Int })",
+        ParseMode::Eval,
+    );
+    assert_eq!(msg_div.as_deref(), Some("\"Division by zero.\""));
+
+    let (msg_read, _) = eval_debug(
+        r#"errors.messageOf(#core.problem.ReadFailed@1 { why: "EIO" })"#,
+        ParseMode::Eval,
+    );
+    assert_eq!(msg_read.as_deref(), Some("\"Cannot read: EIO.\""));
+}

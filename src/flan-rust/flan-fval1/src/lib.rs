@@ -31,6 +31,6 @@ pub mod internal {
     };
     pub use crate::writer::{
         format_debug_tag, format_key, format_name, write_value_at_indent,
-        write_value_at_indent_step,
+        write_value_at_indent_step, write_value_at_indent_step_and_depth,
     };
 }

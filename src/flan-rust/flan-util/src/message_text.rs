@@ -11,7 +11,7 @@ use icu_properties::CodePointMapData;
 use icu_properties::props::GeneralCategory;
 
 use crate::identifier::is_identifier;
-use crate::wtf8::Wtf8String;
+use crate::wtf8::{Wtf8String, decode_wtf8_next};
 
 /// Returns `true` if `cp` is not a graphic character for message quoting:
 /// Unicode general category `C` (`Cc`, `Cf`, `Cs`, `Co`, `Cn`), `Zl`, `Zp`,
@@ -62,9 +62,22 @@ pub fn visible_of_wtf8(text: &Wtf8String) -> String {
     format_code_points(text.code_points(), false)
 }
 
+/// Like [`visible_of`], for a well-formed WTF-8 byte slice (including unpaired
+/// surrogates).
+pub fn visible_of_wtf8_bytes(bytes: &[u8]) -> String {
+    let mut pos = 0usize;
+    let iter = std::iter::from_fn(move || {
+        let (cp, next) = decode_wtf8_next(bytes, pos)?;
+        pos = next;
+        Some(cp)
+    });
+    format_code_points(iter, false)
+}
+
 /// Formats a member name as Flan writes it after `.` in an error message: bare
 /// if it is an identifier, otherwise `"<content_of>"`.
-pub fn name_text_of(name: &str) -> String {
+#[cfg(test)]
+pub(crate) fn name_text_of(name: &str) -> String {
     if is_identifier(name) {
         name.to_owned()
     } else {
@@ -72,7 +85,8 @@ pub fn name_text_of(name: &str) -> String {
     }
 }
 
-/// Like [`name_text_of`], for a [`Wtf8String`].
+/// Formats a member name as Flan writes it after `.` in an error message: bare
+/// if it is an identifier, otherwise `"<content_of_wtf8>"`.
 pub fn name_text_of_wtf8(name: &Wtf8String) -> String {
     if let Some(s) = name.as_str()
         && is_identifier(s)

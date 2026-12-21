@@ -5,15 +5,19 @@
 use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
+use std::fmt;
 use std::io::{self, Write};
 use std::mem;
 use std::sync::{Arc, Mutex};
 
 use flan_data_model::{
-    ArrayItem, FabricArray, FabricArrayBuilder, FabricMessage, FabricRecord, IntraCompare,
-    MAX_ARRAY_LENGTH, MAX_COMPARE_DEPTH, MAX_SYMBOL_LENGTH, Problem, RuntimeError, Value,
+    ArrayItem, FabricArray, FabricArrayBuilder, FabricMessage, FabricPickle, FabricRecord,
+    IntraCompare, MAX_ARRAY_LENGTH, MAX_COMPARE_DEPTH, MAX_SYMBOL_LENGTH, Problem, RuntimeError,
+    Value,
 };
-use flan_fval1::internal::{format_debug_tag, format_key, format_name, write_value_at_indent_step};
+use flan_fval1::internal::{
+    format_debug_tag, format_key, format_name, write_value_at_indent_step_and_depth,
+};
 use flan_fval1::{FormatMode, Layout, OutputSink, SpanKind, TextSink};
 use flan_tty::{Palette, RenderWidth};
 use flan_util::{Span, Wtf8String, content_of_wtf8};
@@ -652,6 +656,18 @@ impl OutputStreamHandle {
             .default_print_style(explicit_palette, explicit_width))
     }
 
+    /// Fails with [`Problem::StreamClosed`] if this stream has been closed.
+    pub fn check_open(&self) -> Result<(), EvalError> {
+        let guard = self.state.lock().expect("stream mutex not poisoned");
+        if guard.closed {
+            return Err(EvalError::Runtime(problem_err(Problem::StreamClosed {
+                object_name: Some(self.name.clone()),
+                kind: Wtf8String::from("output"),
+            })));
+        }
+        Ok(())
+    }
+
     fn map_write_error(&self, err: StreamWriteError) -> EvalError {
         match err {
             StreamWriteError::ReaderGone => EvalError::ReaderGone,
@@ -712,7 +728,7 @@ impl OutputStreamHandle {
 }
 
 /// Sparse runtime array holding at least one non-data [`RuntimeValue`].
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct SparseRuntimeArray {
     len: usize,
     entries: Vec<(usize, RuntimeValue)>,
@@ -972,14 +988,68 @@ impl RuntimeArrayBuilder {
 
 /// Runtime `Message` whose arguments or keywords contain at least one
 /// identity-bearing object.
-#[derive(Clone, Debug)]
+///
+/// Stores the original dense `Array` (`args`) and `Record` (`keywords`)
+/// containers so container identity is preserved through `intrinsics.message`
+/// construction and `.args`/`.keywords` reads.
+#[derive(Clone)]
 pub struct RuntimeMessageObject {
     /// Message method name.
     pub name: Wtf8String,
-    /// Dense positional arguments.
-    pub args: Vec<RuntimeValue>,
-    /// Keyword arguments in sorted key order.
-    pub keywords: BTreeMap<Wtf8String, RuntimeValue>,
+    /// Dense positional arguments container (`Data(Value::Array)` or
+    /// `RuntimeArray`).
+    pub args: RuntimeValue,
+    /// Keyword arguments container (`Data(Value::Record)` or `RuntimeRecord`).
+    pub keywords: RuntimeValue,
+}
+
+impl RuntimeMessageObject {
+    /// Returns the number of positional arguments.
+    pub fn args_len(&self) -> usize {
+        match &self.args {
+            RuntimeValue::Data(Value::Array(a)) => a.len(),
+            RuntimeValue::RuntimeArray(a) => a.len(),
+            _ => unreachable!("RuntimeMessageObject.args is always an Array"),
+        }
+    }
+
+    /// Returns the number of keyword arguments.
+    pub fn keywords_len(&self) -> usize {
+        match &self.keywords {
+            RuntimeValue::Data(Value::Record(r)) => r.len(),
+            RuntimeValue::RuntimeRecord(r) => r.len(),
+            _ => unreachable!("RuntimeMessageObject.keywords is always a Record"),
+        }
+    }
+
+    /// Clones positional arguments into a dense `Vec<RuntimeValue>` (for
+    /// `target(*message)` dispatch).
+    pub(crate) fn args_vec(&self) -> Vec<RuntimeValue> {
+        match &self.args {
+            RuntimeValue::Data(Value::Array(a)) => a
+                .items()
+                .filter_map(|it| match it {
+                    ArrayItem::Value { value, .. } => Some(RuntimeValue::Data(value.clone())),
+                    ArrayItem::Holes { .. } => None,
+                })
+                .collect(),
+            RuntimeValue::RuntimeArray(a) => a.entries().iter().map(|(_, v)| v.clone()).collect(),
+            _ => unreachable!("RuntimeMessageObject.args is always an Array"),
+        }
+    }
+
+    /// Clones keyword arguments into a `BTreeMap` (for `target(*message)`
+    /// dispatch).
+    pub(crate) fn keywords_map(&self) -> BTreeMap<Wtf8String, RuntimeValue> {
+        match &self.keywords {
+            RuntimeValue::Data(Value::Record(r)) => r
+                .iter()
+                .map(|(k, v)| (k.clone(), RuntimeValue::Data(v.clone())))
+                .collect(),
+            RuntimeValue::RuntimeRecord(r) => (**r).clone(),
+            _ => unreachable!("RuntimeMessageObject.keywords is always a Record"),
+        }
+    }
 }
 
 /// A single captured stack frame (`{ span, name? }`) on an [`ErrorObject`].
@@ -1016,6 +1086,27 @@ pub struct ErrorObject {
     pub cause: Option<Arc<ErrorObject>>,
     /// Captured or explicitly supplied stack (`e.stack`).
     pub stack: ErrorStack,
+    /// Lazily materialized `.stack` array for [`ErrorStack::Raw`] so repeated
+    /// reads of `e.stack` return the exact same `Array` value (`Arc` identity).
+    cached_stack: std::sync::OnceLock<FabricArray>,
+}
+
+impl ErrorObject {
+    /// Constructs a new [`ErrorObject`].
+    pub fn new(
+        iota: i64,
+        problem: RuntimeValue,
+        cause: Option<Arc<ErrorObject>>,
+        stack: ErrorStack,
+    ) -> Self {
+        Self {
+            iota,
+            problem,
+            cause,
+            stack,
+            cached_stack: std::sync::OnceLock::new(),
+        }
+    }
 }
 
 impl Drop for ErrorObject {
@@ -1047,11 +1138,97 @@ impl Drop for ErrorObject {
 /// `FabricError.spanOfValue`.
 const MAX_SAFE_SPAN_INT: u64 = (1u64 << 53) - 1;
 
+/// Projects a `Data(Value::Pickle)` or `RuntimePickle` whose payload is a
+/// record into a pure-data [`FabricPickle`] containing all pure-data fields
+/// (ignoring any extra runtime-only properties such as `extra: Int`), so the
+/// shared catalog renderer handles both representations identically.
+pub(crate) fn project_problem_pickle(problem: &RuntimeValue) -> Option<FabricPickle> {
+    match problem {
+        RuntimeValue::Data(Value::Pickle(p)) => Some(p.clone()),
+        RuntimeValue::RuntimePickle(rp) => {
+            let (tag, payload) = rp.as_ref();
+            let RuntimeValue::RuntimeRecord(map) = payload else {
+                return None;
+            };
+            let mut data_map = BTreeMap::new();
+            for (k, v) in map.iter() {
+                if let RuntimeValue::Data(dv) = v {
+                    data_map.insert(k.clone(), dv.clone());
+                }
+            }
+            let rec = FabricRecord::from_map(data_map).ok()?;
+            FabricPickle::new(tag.clone(), Value::Record(rec)).ok()
+        }
+        _ => None,
+    }
+}
+
+/// Renders a problem pickle (`Data(Value::Pickle)` or `RuntimePickle`) through
+/// the shared problem catalog, returning `None` if it is unknown or missing
+/// required pure-data fields.
+#[allow(dead_code)]
+pub(crate) fn render_runtime_problem_message(problem: &RuntimeValue) -> Option<Wtf8String> {
+    let projected = project_problem_pickle(problem)?;
+    flan_data_model::render_problem_message(&projected)
+}
+
+/// First stack frame span preserving raw WTF-8 `path` (including unpaired
+/// surrogates) so user-supplied paths are never corrupted by `to_string_lossy`.
+struct FirstFrameSpan {
+    path: Option<Wtf8String>,
+    start: Option<usize>,
+    length: Option<usize>,
+}
+
+impl FirstFrameSpan {
+    fn as_utf8_span(&self) -> Option<Span> {
+        let path = match &self.path {
+            None => None,
+            Some(p) => Some(p.as_str()?.to_owned()),
+        };
+        Some(Span {
+            path,
+            start: self.start,
+            length: self.length,
+        })
+    }
+
+    fn format_location(&self, text: Option<&str>, default_path: Option<&str>) -> Option<String> {
+        if let Some(sp) = self.as_utf8_span() {
+            return flan_util::format_span_location(text, default_path, &sp)
+                .filter(|s| !s.is_empty());
+        }
+        // Path contains unpaired surrogates (cannot match UTF-8 source text):
+        // escape via `visible_of_wtf8` and append `@start[+length]`.
+        let mut out = self
+            .path
+            .as_ref()
+            .map(flan_util::visible_of_wtf8)
+            .unwrap_or_default();
+        if let Some(start) = self.start {
+            out.push('@');
+            out.push_str(&start.to_string());
+            if let Some(len) = self.length
+                && len > 0
+            {
+                out.push('+');
+                out.push_str(&len.to_string());
+            }
+        }
+        if out.is_empty() { None } else { Some(out) }
+    }
+}
+
 impl ErrorObject {
-    /// Returns the span of the first stack frame, if any (`FabricError.#firstSpan`).
-    pub fn first_span(&self) -> Option<Span> {
+    fn first_frame_span(&self) -> Option<FirstFrameSpan> {
         match &self.stack {
-            ErrorStack::Raw(frames) => frames.first().and_then(|f| f.span.clone()),
+            ErrorStack::Raw(frames) => frames.first().and_then(|f| {
+                f.span.as_ref().map(|sp| FirstFrameSpan {
+                    path: sp.path.as_deref().map(Wtf8String::from),
+                    start: sp.start,
+                    length: sp.length,
+                })
+            }),
             ErrorStack::Value(arr) => {
                 let first = arr.get(0)?;
                 let Value::Record(frame_rec) = first else {
@@ -1061,7 +1238,7 @@ impl ErrorObject {
                     return None;
                 };
                 let path = match span_rec.get(&Wtf8String::from("path")) {
-                    Some(Value::String(s)) => Some(s.to_string_lossy().into_owned()),
+                    Some(Value::String(s)) => Some(s.clone()),
                     _ => None,
                 };
                 let start = match span_rec.get(&Wtf8String::from("start")) {
@@ -1081,7 +1258,7 @@ impl ErrorObject {
                 if path.is_none() && start.is_none() && length.is_none() {
                     None
                 } else {
-                    Some(Span {
+                    Some(FirstFrameSpan {
                         path,
                         start,
                         length,
@@ -1091,75 +1268,107 @@ impl ErrorObject {
         }
     }
 
+    /// Returns the UTF-8 span of the first stack frame, if any (`FabricError.#firstSpan`),
+    /// returning `None` if the frame's path contains unpaired surrogates.
+    pub fn first_span(&self) -> Option<Span> {
+        self.first_frame_span()?.as_utf8_span()
+    }
+
     /// Converts this `Error` into a [`RuntimeError`] when its problem is a
-    /// pure-data [`FabricPickle`], or returns `None` when its problem is a
-    /// [`RuntimeValue::RuntimePickle`] holding identity-bearing objects.
+    /// pure-data [`FabricPickle`] AND its display span (if needed) has a valid
+    /// UTF-8 path; otherwise returns `None` so callers format it via
+    /// [`ErrorObject::format_uncaught`] without losing runtime fields or WTF-8
+    /// surrogates.
     pub fn to_runtime_error(&self) -> Option<RuntimeError> {
         let RuntimeValue::Data(Value::Pickle(ref p)) = self.problem else {
             return None;
         };
         let mut err = RuntimeError::thrown(p.clone());
         if !err.is_self_located()
-            && let Some(sp) = self.first_span()
+            && let Some(frame_span) = self.first_frame_span()
         {
+            let sp = frame_span.as_utf8_span()?;
             err = err.with_span(sp);
         }
         Some(err)
     }
 
-    /// Formats this uncaught `Error` whose problem is a runtime pickle
-    /// (`FabricError.messageOf` fallback: compact `debug` form wrapped in
-    /// `visible_of`, prefixed with the first stack frame's location if any).
+    /// Formats this uncaught `Error` using the shared problem catalog (for
+    /// both pure-data pickles and runtime pickles with extra non-data fields),
+    /// falling back to the compact `debug` form wrapped in `visible_of`,
+    /// prefixed with the first stack frame's location (preserving WTF-8 paths).
     pub fn format_uncaught(&self, text: Option<&str>, default_path: Option<&str>) -> String {
+        if let Some(projected) = project_problem_pickle(&self.problem) {
+            let err = RuntimeError::thrown(projected);
+            if let Some(catalog_msg) = err.message() {
+                let msg = catalog_msg.to_string_lossy().into_owned();
+                if err.is_self_located() {
+                    return match err.format_location(text, default_path) {
+                        Some(loc) => format!("{loc}: {msg}"),
+                        None => msg,
+                    };
+                }
+                if let Some(frame_span) = self.first_frame_span()
+                    && let Some(loc) = frame_span.format_location(text, default_path)
+                {
+                    return format!("{loc}: {msg}");
+                }
+                return msg;
+            }
+        }
         let compact =
             stringify_runtime_debug(&self.problem, flan_fval1::Layout::Compact).unwrap_or_default();
         let msg = flan_util::visible_of(&compact);
-        if let Some(sp) = self.first_span()
-            && let Some(loc) =
-                flan_util::format_span_location(text, default_path, &sp).filter(|s| !s.is_empty())
+        if let Some(frame_span) = self.first_frame_span()
+            && let Some(loc) = frame_span.format_location(text, default_path)
         {
             return format!("{loc}: {msg}");
         }
         msg
     }
 
-    /// Materializes `.stack` as a pure data `Value::Array`.
+    /// Returns `.stack` as a pure data `Value::Array`, caching the
+    /// materialized array for [`ErrorStack::Raw`] so repeated reads return the
+    /// exact same value (`Arc` identity).
     pub fn stack_value(&self) -> Value {
         match &self.stack {
             ErrorStack::Value(arr) => Value::Array(arr.clone()),
             ErrorStack::Raw(frames) => {
-                let mut out = Vec::with_capacity(frames.len());
-                for f in frames {
-                    let mut span_map = BTreeMap::new();
-                    if let Some(ref sp) = f.span {
-                        if let Some(len) = sp.length {
-                            span_map.insert(Wtf8String::from("length"), Value::int(len));
+                let arr = self.cached_stack.get_or_init(|| {
+                    let mut out = Vec::with_capacity(frames.len());
+                    for f in frames {
+                        let mut span_map = BTreeMap::new();
+                        if let Some(ref sp) = f.span {
+                            if let Some(len) = sp.length {
+                                span_map.insert(Wtf8String::from("length"), Value::int(len));
+                            }
+                            if let Some(ref p) = sp.path {
+                                span_map
+                                    .insert(Wtf8String::from("path"), Value::string(p.as_str()));
+                            }
+                            if let Some(start) = sp.start {
+                                span_map.insert(Wtf8String::from("start"), Value::int(start));
+                            }
                         }
-                        if let Some(ref p) = sp.path {
-                            span_map.insert(Wtf8String::from("path"), Value::string(p.as_str()));
+                        let span_rec = Value::Record(
+                            FabricRecord::from_map(span_map)
+                                .expect("span keys fit MAX_SYMBOL_LENGTH"),
+                        );
+                        let mut frame_map = BTreeMap::new();
+                        if let Some(ref name) = f.name
+                            && let Ok(sym) = Value::symbol(name.clone())
+                        {
+                            frame_map.insert(Wtf8String::from("name"), sym);
                         }
-                        if let Some(start) = sp.start {
-                            span_map.insert(Wtf8String::from("start"), Value::int(start));
-                        }
+                        frame_map.insert(Wtf8String::from("span"), span_rec);
+                        out.push(Value::Record(
+                            FabricRecord::from_map(frame_map)
+                                .expect("frame keys fit MAX_SYMBOL_LENGTH"),
+                        ));
                     }
-                    let span_rec = Value::Record(
-                        FabricRecord::from_map(span_map).expect("span keys fit MAX_SYMBOL_LENGTH"),
-                    );
-                    let mut frame_map = BTreeMap::new();
-                    if let Some(ref name) = f.name
-                        && let Ok(sym) = Value::symbol(name.clone())
-                    {
-                        frame_map.insert(Wtf8String::from("name"), sym);
-                    }
-                    frame_map.insert(Wtf8String::from("span"), span_rec);
-                    out.push(Value::Record(
-                        FabricRecord::from_map(frame_map)
-                            .expect("frame keys fit MAX_SYMBOL_LENGTH"),
-                    ));
-                }
-                Value::Array(
-                    FabricArray::from_values(out).expect("stack frames fit MAX_ARRAY_LENGTH"),
-                )
+                    FabricArray::from_values(out).expect("stack frames fit MAX_ARRAY_LENGTH")
+                });
+                Value::Array(arr.clone())
             }
         }
     }
@@ -1359,7 +1568,12 @@ impl DataFormatKind {
     }
 }
 
-/// Built-in shared function objects exported by `core:errors` and `core:tty`.
+/// Built-in function objects exported by `core:errors` and `core:tty`.
+///
+/// `locationOf`, `messageOf`, and `modeOf` are shared built-in objects with
+/// negative iota IDs; `resolvePalette` and `overlayPalette` are allocated per
+/// vat on first import of `core:tty` (or `tty` from `core:`) and carry their
+/// vat-assigned non-negative iota IDs.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub enum BuiltinFn {
     /// `core:errors.locationOf`
@@ -1368,10 +1582,10 @@ pub enum BuiltinFn {
     ErrorsMessageOf,
     /// `core:tty.modeOf`
     TtyModeOf,
-    /// `core:tty.overlayPalette`
-    TtyOverlayPalette,
-    /// `core:tty.resolvePalette`
-    TtyResolvePalette,
+    /// `core:tty.overlayPalette` (vat-owned identity).
+    TtyOverlayPalette(i64),
+    /// `core:tty.resolvePalette` (vat-owned identity).
+    TtyResolvePalette(i64),
 }
 
 impl BuiltinFn {
@@ -1381,19 +1595,20 @@ impl BuiltinFn {
             Self::ErrorsLocationOf => "locationOf",
             Self::ErrorsMessageOf => "messageOf",
             Self::TtyModeOf => "modeOf",
-            Self::TtyOverlayPalette => "overlayPalette",
-            Self::TtyResolvePalette => "resolvePalette",
+            Self::TtyOverlayPalette(_) => "overlayPalette",
+            Self::TtyResolvePalette(_) => "resolvePalette",
         }
     }
 
-    /// Returns this function's shared negative iota ID.
+    /// Returns this function's iota ID (negative for shared built-ins,
+    /// non-negative vat sequence number for vat-owned `core:tty` functions).
     pub const fn iota_id(self) -> i64 {
         match self {
             Self::ErrorsLocationOf => -1020,
             Self::ErrorsMessageOf => -1021,
             Self::TtyModeOf => -1022,
-            Self::TtyOverlayPalette => -1023,
-            Self::TtyResolvePalette => -1024,
+            Self::TtyOverlayPalette(id) => id,
+            Self::TtyResolvePalette(id) => id,
         }
     }
 }
@@ -1405,7 +1620,7 @@ impl BuiltinFn {
 /// container variants so `stdout`, `Int`, `intrinsics.iota()`, functions,
 /// breakers, errors, etc. can live inside arrays, records, pickles, and
 /// messages.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub enum RuntimeValue {
     /// Any pure interchange data value.
     Data(Value),
@@ -1445,6 +1660,163 @@ pub enum RuntimeValue {
     /// A message whose arguments or keywords contain at least one
     /// identity-bearing object.
     RuntimeMessage(Arc<RuntimeMessageObject>),
+}
+
+impl fmt::Debug for SparseRuntimeArray {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt_runtime_array_debug(self, f)
+    }
+}
+
+impl fmt::Debug for RuntimeMessageObject {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut stack = vec![
+            RuntimeDebugStep::Str(" }"),
+            RuntimeDebugStep::Val(&self.keywords),
+            RuntimeDebugStep::Str(", keywords: "),
+            RuntimeDebugStep::Val(&self.args),
+            RuntimeDebugStep::Str(", args: "),
+        ];
+        write!(f, "RuntimeMessageObject {{ name: {:?}", self.name)?;
+        drive_runtime_debug_stack(&mut stack, f)
+    }
+}
+
+impl fmt::Debug for RuntimeValue {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt_runtime_value_debug(self, f)
+    }
+}
+
+fn fmt_runtime_array_debug(arr: &SparseRuntimeArray, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    let mut stack = vec![
+        RuntimeDebugStep::Str("] }"),
+        RuntimeDebugStep::ArrayEntries {
+            entries: &arr.entries,
+            pos: 0,
+        },
+        RuntimeDebugStep::Str(", entries: ["),
+    ];
+    write!(f, "SparseRuntimeArray {{ len: {}", arr.len)?;
+    drive_runtime_debug_stack(&mut stack, f)
+}
+
+fn fmt_runtime_value_debug(root: &RuntimeValue, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    let mut stack: Vec<RuntimeDebugStep<'_>> = vec![RuntimeDebugStep::Val(root)];
+    drive_runtime_debug_stack(&mut stack, f)
+}
+
+enum RuntimeDebugStep<'a> {
+    Val(&'a RuntimeValue),
+    Error(&'a ErrorObject),
+    Str(&'static str),
+    ArrayEntries {
+        entries: &'a [(usize, RuntimeValue)],
+        pos: usize,
+    },
+    RecordEntries {
+        iter: std::collections::btree_map::Iter<'a, Wtf8String, RuntimeValue>,
+        first: bool,
+    },
+}
+
+fn drive_runtime_debug_stack(
+    stack: &mut Vec<RuntimeDebugStep<'_>>,
+    f: &mut fmt::Formatter<'_>,
+) -> fmt::Result {
+    while let Some(step) = stack.pop() {
+        match step {
+            RuntimeDebugStep::Str(s) => f.write_str(s)?,
+            RuntimeDebugStep::Val(val) => match val {
+                RuntimeValue::Data(v) => write!(f, "Data({v:?})")?,
+                RuntimeValue::Iota(i) => write!(f, "Iota({i:?})")?,
+                RuntimeValue::Class(c) => write!(f, "Class({c:?})")?,
+                RuntimeValue::Intrinsics { id, exit } => {
+                    write!(f, "Intrinsics {{ id: {id:?}, exit: {exit:?} }}")?
+                }
+                RuntimeValue::OutputStream(s) => write!(f, "OutputStream({s:?})")?,
+                RuntimeValue::Function(fh) => write!(f, "Function({fh:?})")?,
+                RuntimeValue::Breaker(bh) => write!(f, "Breaker({bh:?})")?,
+                RuntimeValue::DataFormat(df) => write!(f, "DataFormat({df:?})")?,
+                RuntimeValue::BuiltinFn(bf) => write!(f, "BuiltinFn({bf:?})")?,
+                RuntimeValue::Error(err) => {
+                    stack.push(RuntimeDebugStep::Str(")"));
+                    stack.push(RuntimeDebugStep::Error(err));
+                    stack.push(RuntimeDebugStep::Str("Error("));
+                }
+                RuntimeValue::RuntimeArray(arr) => {
+                    write!(f, "RuntimeArray(SparseRuntimeArray {{ len: {}", arr.len)?;
+                    stack.push(RuntimeDebugStep::Str("] })"));
+                    stack.push(RuntimeDebugStep::ArrayEntries {
+                        entries: &arr.entries,
+                        pos: 0,
+                    });
+                    stack.push(RuntimeDebugStep::Str(", entries: ["));
+                }
+                RuntimeValue::RuntimeRecord(map) => {
+                    f.write_str("RuntimeRecord({")?;
+                    stack.push(RuntimeDebugStep::Str("})"));
+                    stack.push(RuntimeDebugStep::RecordEntries {
+                        iter: map.iter(),
+                        first: true,
+                    });
+                }
+                RuntimeValue::RuntimePickle(inner) => {
+                    write!(f, "RuntimePickle(({:?}, ", inner.0)?;
+                    stack.push(RuntimeDebugStep::Str("))"));
+                    stack.push(RuntimeDebugStep::Val(&inner.1));
+                }
+                RuntimeValue::RuntimeMessage(msg) => {
+                    write!(
+                        f,
+                        "RuntimeMessage(RuntimeMessageObject {{ name: {:?}",
+                        msg.name
+                    )?;
+                    stack.push(RuntimeDebugStep::Str(" })"));
+                    stack.push(RuntimeDebugStep::Val(&msg.keywords));
+                    stack.push(RuntimeDebugStep::Str(", keywords: "));
+                    stack.push(RuntimeDebugStep::Val(&msg.args));
+                    stack.push(RuntimeDebugStep::Str(", args: "));
+                }
+            },
+            RuntimeDebugStep::Error(err) => {
+                write!(f, "ErrorObject {{ iota: {}, problem: ", err.iota)?;
+                stack.push(RuntimeDebugStep::Str(" }"));
+                if let Some(ref cause) = err.cause {
+                    stack.push(RuntimeDebugStep::Str(")"));
+                    stack.push(RuntimeDebugStep::Error(cause));
+                    stack.push(RuntimeDebugStep::Str(", cause: Some("));
+                }
+                stack.push(RuntimeDebugStep::Val(&err.problem));
+            }
+            RuntimeDebugStep::ArrayEntries { entries, pos } => {
+                if pos < entries.len() {
+                    if pos > 0 {
+                        f.write_str(", ")?;
+                    }
+                    let (idx, ref elem) = entries[pos];
+                    write!(f, "({idx}, ")?;
+                    stack.push(RuntimeDebugStep::ArrayEntries {
+                        entries,
+                        pos: pos + 1,
+                    });
+                    stack.push(RuntimeDebugStep::Str(")"));
+                    stack.push(RuntimeDebugStep::Val(elem));
+                }
+            }
+            RuntimeDebugStep::RecordEntries { mut iter, first } => {
+                if let Some((k, v)) = iter.next() {
+                    if !first {
+                        f.write_str(", ")?;
+                    }
+                    write!(f, "{k:?}: ")?;
+                    stack.push(RuntimeDebugStep::RecordEntries { iter, first: false });
+                    stack.push(RuntimeDebugStep::Val(v));
+                }
+            }
+        }
+    }
+    Ok(())
 }
 
 impl Drop for RuntimeValue {
@@ -1491,12 +1863,11 @@ fn drain_runtime_children(val: &mut RuntimeValue, stack: &mut Vec<RuntimeValue>)
         }
         RuntimeValue::RuntimeMessage(arc) => {
             if let Some(msg) = Arc::get_mut(arc) {
-                for a in mem::take(&mut msg.args) {
-                    stack.push(a);
-                }
-                for (_, v) in mem::take(&mut msg.keywords) {
-                    stack.push(v);
-                }
+                stack.push(mem::replace(&mut msg.args, RuntimeValue::Data(Value::Null)));
+                stack.push(mem::replace(
+                    &mut msg.keywords,
+                    RuntimeValue::Data(Value::Null),
+                ));
             }
         }
         _ => {}
@@ -1548,6 +1919,37 @@ impl RuntimeValue {
         }
     }
 
+    /// Builds a message from already-validated dense `Array` (`args`) and
+    /// `Record` (`keywords`, defaulting to the empty record when `None`),
+    /// preserving the exact supplied containers (`Arc` identity) through
+    /// construction and `.args`/`.keywords` reads.
+    pub fn from_message_containers(
+        name: Wtf8String,
+        args: RuntimeValue,
+        keywords: Option<RuntimeValue>,
+    ) -> Result<Self, RuntimeError> {
+        if name.code_point_len() > MAX_SYMBOL_LENGTH {
+            return Err(RuntimeError::symbol_too_long());
+        }
+        let keywords =
+            keywords.unwrap_or_else(|| RuntimeValue::Data(Value::Record(FabricRecord::empty())));
+        match (&args, &keywords) {
+            (RuntimeValue::Data(Value::Array(a)), RuntimeValue::Data(Value::Record(r))) => {
+                let msg = FabricMessage::new(name, a.clone(), r.clone())?;
+                Ok(Self::Data(Value::Message(msg)))
+            }
+            (
+                RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_),
+                RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_),
+            ) => Ok(Self::RuntimeMessage(Arc::new(RuntimeMessageObject {
+                name,
+                args,
+                keywords,
+            }))),
+            _ => unreachable!("from_message_containers requires validated Array and Record"),
+        }
+    }
+
     /// Builds a message from name, dense positional arguments, and keyword
     /// arguments, collapsing to `Data(Value::Message)` when every argument and
     /// keyword value is pure data.
@@ -1562,43 +1964,13 @@ impl RuntimeValue {
         if args.len() > MAX_ARRAY_LENGTH {
             return Err(RuntimeError::array_too_long());
         }
-        for key in keywords.keys() {
-            if key.code_point_len() > MAX_SYMBOL_LENGTH {
-                return Err(RuntimeError::symbol_too_long());
-            }
+        let mut arr_builder = RuntimeArrayBuilder::new();
+        for arg in args {
+            arr_builder.push(arg)?;
         }
-        let all_data = args.iter().all(|v| matches!(v, RuntimeValue::Data(_)))
-            && keywords
-                .values()
-                .all(|v| matches!(v, RuntimeValue::Data(_)));
-        if all_data {
-            let data_args: Vec<Value> = args
-                .into_iter()
-                .map(|v| match v {
-                    RuntimeValue::Data(ref dv) => dv.clone(),
-                    _ => unreachable!(),
-                })
-                .collect();
-            let data_kw: BTreeMap<Wtf8String, Value> = keywords
-                .into_iter()
-                .map(|(k, v)| match v {
-                    RuntimeValue::Data(ref dv) => (k, dv.clone()),
-                    _ => unreachable!(),
-                })
-                .collect();
-            let msg = FabricMessage::new(
-                name,
-                FabricArray::from_values(data_args)?,
-                FabricRecord::from_map(data_kw)?,
-            )?;
-            Ok(Self::Data(Value::Message(msg)))
-        } else {
-            Ok(Self::RuntimeMessage(Arc::new(RuntimeMessageObject {
-                name,
-                args,
-                keywords,
-            })))
-        }
+        let args_val = arr_builder.finish()?;
+        let kw_val = RuntimeValue::from_record_map(keywords)?;
+        Self::from_message_containers(name, args_val, Some(kw_val))
     }
 
     /// Returns `true` if this value may transitively reference heap-allocated
@@ -1894,34 +2266,11 @@ enum RtEqFrame<'a> {
         b: RecordIter<'a>,
         depth: usize,
     },
-    DenseSlice {
-        a: DenseArgsView<'a>,
-        b: DenseArgsView<'a>,
-        pos: usize,
+    Pair {
+        a: CmpVal<'a>,
+        b: CmpVal<'a>,
         depth: usize,
     },
-}
-
-#[derive(Clone, Copy)]
-enum DenseArgsView<'a> {
-    Data(&'a FabricArray),
-    Runtime(&'a [RuntimeValue]),
-}
-
-impl<'a> DenseArgsView<'a> {
-    fn len(self) -> usize {
-        match self {
-            Self::Data(a) => a.len(),
-            Self::Runtime(s) => s.len(),
-        }
-    }
-
-    fn get(self, index: usize) -> Option<CmpVal<'a>> {
-        match self {
-            Self::Data(a) => a.get(index).map(CmpVal::Data),
-            Self::Runtime(s) => s.get(index).map(CmpVal::Runtime),
-        }
-    }
 }
 
 fn data_equals_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<bool, RuntimeError> {
@@ -2012,27 +2361,23 @@ fn data_equals_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<bool, Runt
                     let msg_depth = depth + 1;
                     check_depth(msg_depth)?;
                     if x.name != y.name
-                        || x.args.len() != y.args.len()
-                        || x.keywords.len() != y.keywords.len()
+                        || x.args_len() != y.args_len()
+                        || x.keywords_len() != y.keywords_len()
                     {
                         return Ok(false);
                     }
-                    let inner_depth = msg_depth + 1;
-                    if !x.keywords.is_empty() {
-                        check_depth(inner_depth)?;
-                        frames.push(RtEqFrame::Record {
-                            a: RecordIter::Runtime(x.keywords.iter()),
-                            b: RecordIter::Runtime(y.keywords.iter()),
-                            depth: inner_depth,
+                    if x.keywords_len() > 0 {
+                        frames.push(RtEqFrame::Pair {
+                            a: CmpVal::Runtime(&x.keywords),
+                            b: CmpVal::Runtime(&y.keywords),
+                            depth: msg_depth,
                         });
                     }
-                    if !x.args.is_empty() {
-                        check_depth(inner_depth)?;
-                        frames.push(RtEqFrame::DenseSlice {
-                            a: DenseArgsView::Runtime(&x.args),
-                            b: DenseArgsView::Runtime(&y.args),
-                            pos: 0,
-                            depth: inner_depth,
+                    if x.args_len() > 0 {
+                        frames.push(RtEqFrame::Pair {
+                            a: CmpVal::Runtime(&x.args),
+                            b: CmpVal::Runtime(&y.args),
+                            depth: msg_depth,
                         });
                     }
                 }
@@ -2041,56 +2386,128 @@ fn data_equals_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<bool, Runt
                 let msg_depth = depth + 1;
                 check_depth(msg_depth)?;
                 if x.name() != &y.name
-                    || x.args().len() != y.args.len()
-                    || x.keywords().len() != y.keywords.len()
+                    || x.args().len() != y.args_len()
+                    || x.keywords().len() != y.keywords_len()
                 {
                     return Ok(false);
                 }
-                let inner_depth = msg_depth + 1;
-                if !y.keywords.is_empty() {
-                    check_depth(inner_depth)?;
-                    frames.push(RtEqFrame::Record {
-                        a: RecordIter::Data(x.keywords().iter()),
-                        b: RecordIter::Runtime(y.keywords.iter()),
-                        depth: inner_depth,
-                    });
+                if y.args_len() > 0 {
+                    match &y.args {
+                        RuntimeValue::Data(Value::Array(ya)) => {
+                            if !Value::Array(x.args().clone())
+                                .data_equals_from_depth(&Value::Array(ya.clone()), msg_depth)?
+                            {
+                                return Ok(false);
+                            }
+                        }
+                        RuntimeValue::RuntimeArray(ya) => {
+                            let inner_depth = msg_depth + 1;
+                            check_depth(inner_depth)?;
+                            frames.push(RtEqFrame::Array {
+                                a: ArrayView::Data(x.args()),
+                                b: ArrayView::Runtime(ya),
+                                pos: 0,
+                                depth: inner_depth,
+                            });
+                        }
+                        _ => unreachable!(),
+                    }
                 }
-                if !y.args.is_empty() {
-                    check_depth(inner_depth)?;
-                    frames.push(RtEqFrame::DenseSlice {
-                        a: DenseArgsView::Data(x.args()),
-                        b: DenseArgsView::Runtime(&y.args),
-                        pos: 0,
-                        depth: inner_depth,
-                    });
+                if y.keywords_len() > 0 {
+                    match &y.keywords {
+                        RuntimeValue::Data(Value::Record(yk)) => {
+                            if !Value::Record(x.keywords().clone())
+                                .data_equals_from_depth(&Value::Record(yk.clone()), msg_depth)?
+                            {
+                                return Ok(false);
+                            }
+                        }
+                        RuntimeValue::RuntimeRecord(yk) => {
+                            let inner_depth = msg_depth + 1;
+                            check_depth(inner_depth)?;
+                            let pos = if y.args_len() > 0
+                                && matches!(&y.args, RuntimeValue::RuntimeArray(_))
+                            {
+                                frames.len() - 1
+                            } else {
+                                frames.len()
+                            };
+                            frames.insert(
+                                pos,
+                                RtEqFrame::Record {
+                                    a: RecordIter::Data(x.keywords().iter()),
+                                    b: RecordIter::Runtime(yk.iter()),
+                                    depth: inner_depth,
+                                },
+                            );
+                        }
+                        _ => unreachable!(),
+                    }
                 }
             }
             (CmpVal::Runtime(RuntimeValue::RuntimeMessage(x)), CmpVal::Data(Value::Message(y))) => {
                 let msg_depth = depth + 1;
                 check_depth(msg_depth)?;
                 if &x.name != y.name()
-                    || x.args.len() != y.args().len()
-                    || x.keywords.len() != y.keywords().len()
+                    || x.args_len() != y.args().len()
+                    || x.keywords_len() != y.keywords().len()
                 {
                     return Ok(false);
                 }
-                let inner_depth = msg_depth + 1;
-                if !x.keywords.is_empty() {
-                    check_depth(inner_depth)?;
-                    frames.push(RtEqFrame::Record {
-                        a: RecordIter::Runtime(x.keywords.iter()),
-                        b: RecordIter::Data(y.keywords().iter()),
-                        depth: inner_depth,
-                    });
+                if x.args_len() > 0 {
+                    match &x.args {
+                        RuntimeValue::Data(Value::Array(xa)) => {
+                            if !Value::Array(xa.clone()).data_equals_from_depth(
+                                &Value::Array(y.args().clone()),
+                                msg_depth,
+                            )? {
+                                return Ok(false);
+                            }
+                        }
+                        RuntimeValue::RuntimeArray(xa) => {
+                            let inner_depth = msg_depth + 1;
+                            check_depth(inner_depth)?;
+                            frames.push(RtEqFrame::Array {
+                                a: ArrayView::Runtime(xa),
+                                b: ArrayView::Data(y.args()),
+                                pos: 0,
+                                depth: inner_depth,
+                            });
+                        }
+                        _ => unreachable!(),
+                    }
                 }
-                if !x.args.is_empty() {
-                    check_depth(inner_depth)?;
-                    frames.push(RtEqFrame::DenseSlice {
-                        a: DenseArgsView::Runtime(&x.args),
-                        b: DenseArgsView::Data(y.args()),
-                        pos: 0,
-                        depth: inner_depth,
-                    });
+                if x.keywords_len() > 0 {
+                    match &x.keywords {
+                        RuntimeValue::Data(Value::Record(xk)) => {
+                            if !Value::Record(xk.clone()).data_equals_from_depth(
+                                &Value::Record(y.keywords().clone()),
+                                msg_depth,
+                            )? {
+                                return Ok(false);
+                            }
+                        }
+                        RuntimeValue::RuntimeRecord(xk) => {
+                            let inner_depth = msg_depth + 1;
+                            check_depth(inner_depth)?;
+                            let pos = if x.args_len() > 0
+                                && matches!(&x.args, RuntimeValue::RuntimeArray(_))
+                            {
+                                frames.len() - 1
+                            } else {
+                                frames.len()
+                            };
+                            frames.insert(
+                                pos,
+                                RtEqFrame::Record {
+                                    a: RecordIter::Runtime(xk.iter()),
+                                    b: RecordIter::Data(y.keywords().iter()),
+                                    depth: inner_depth,
+                                },
+                            );
+                        }
+                        _ => unreachable!(),
+                    }
                 }
             }
             (
@@ -2256,21 +2673,15 @@ fn data_equals_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<bool, Runt
                     }
                     frames.pop();
                 }
-                RtEqFrame::DenseSlice {
-                    a: av,
-                    b: bv,
-                    pos,
+                RtEqFrame::Pair {
+                    a: pa,
+                    b: pb,
                     depth: d,
                 } => {
-                    let p = *pos;
-                    if p < av.len() {
-                        let va = av.get(p).expect("dense message arg");
-                        let vb = bv.get(p).expect("dense message arg");
-                        *pos = p + 1;
-                        next_pair = Some((va, vb, *d));
-                        break;
-                    }
+                    let pair = (*pa, *pb, *d);
                     frames.pop();
+                    next_pair = Some(pair);
+                    break;
                 }
             }
         }
@@ -2299,10 +2710,9 @@ enum RtCmpFrame<'a> {
         b: RecordIter<'a>,
         depth: usize,
     },
-    DenseSlice {
-        a: DenseArgsView<'a>,
-        b: DenseArgsView<'a>,
-        pos: usize,
+    Pair {
+        a: CmpVal<'a>,
+        b: CmpVal<'a>,
         depth: usize,
     },
 }
@@ -2477,22 +2887,18 @@ fn data_compare_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<Ordering,
                         if nord != Ordering::Equal {
                             return Ok(nord);
                         }
-                        let inner_depth = msg_depth + 1;
-                        if !x.keywords.is_empty() || !y.keywords.is_empty() {
-                            check_depth(inner_depth)?;
-                            frames.push(RtCmpFrame::Record {
-                                a: RecordIter::Runtime(x.keywords.iter()),
-                                b: RecordIter::Runtime(y.keywords.iter()),
-                                depth: inner_depth,
+                        if x.keywords_len() > 0 || y.keywords_len() > 0 {
+                            frames.push(RtCmpFrame::Pair {
+                                a: CmpVal::Runtime(&x.keywords),
+                                b: CmpVal::Runtime(&y.keywords),
+                                depth: msg_depth,
                             });
                         }
-                        if !x.args.is_empty() || !y.args.is_empty() {
-                            check_depth(inner_depth)?;
-                            frames.push(RtCmpFrame::DenseSlice {
-                                a: DenseArgsView::Runtime(&x.args),
-                                b: DenseArgsView::Runtime(&y.args),
-                                pos: 0,
-                                depth: inner_depth,
+                        if x.args_len() > 0 || y.args_len() > 0 {
+                            frames.push(RtCmpFrame::Pair {
+                                a: CmpVal::Runtime(&x.args),
+                                b: CmpVal::Runtime(&y.args),
+                                depth: msg_depth,
                             });
                         }
                     }
@@ -2508,22 +2914,50 @@ fn data_compare_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<Ordering,
                         return Ok(nord);
                     }
                     let inner_depth = msg_depth + 1;
-                    if !x.keywords().is_empty() || !y.keywords.is_empty() {
-                        check_depth(inner_depth)?;
-                        frames.push(RtCmpFrame::Record {
-                            a: RecordIter::Data(x.keywords().iter()),
-                            b: RecordIter::Runtime(y.keywords.iter()),
-                            depth: inner_depth,
-                        });
+                    if !x.keywords().is_empty() || y.keywords_len() > 0 {
+                        match &y.keywords {
+                            RuntimeValue::Data(Value::Record(yk)) => {
+                                check_depth(inner_depth)?;
+                                frames.push(RtCmpFrame::Record {
+                                    a: RecordIter::Data(x.keywords().iter()),
+                                    b: RecordIter::Data(yk.iter()),
+                                    depth: inner_depth,
+                                });
+                            }
+                            RuntimeValue::RuntimeRecord(yk) => {
+                                check_depth(inner_depth)?;
+                                frames.push(RtCmpFrame::Record {
+                                    a: RecordIter::Data(x.keywords().iter()),
+                                    b: RecordIter::Runtime(yk.iter()),
+                                    depth: inner_depth,
+                                });
+                            }
+                            _ => unreachable!(),
+                        }
                     }
-                    if !x.args().is_empty() || !y.args.is_empty() {
-                        check_depth(inner_depth)?;
-                        frames.push(RtCmpFrame::DenseSlice {
-                            a: DenseArgsView::Data(x.args()),
-                            b: DenseArgsView::Runtime(&y.args),
-                            pos: 0,
-                            depth: inner_depth,
-                        });
+                    if !x.args().is_empty() || y.args_len() > 0 {
+                        match &y.args {
+                            RuntimeValue::Data(Value::Array(ya)) => {
+                                let ord = Value::Array(x.args().clone()).data_compare_from_depth(
+                                    &Value::Array(ya.clone()),
+                                    msg_depth,
+                                )?;
+                                if ord != Ordering::Equal {
+                                    return Ok(ord);
+                                }
+                            }
+                            RuntimeValue::RuntimeArray(ya) => {
+                                check_depth(inner_depth)?;
+                                frames.push(RtCmpFrame::Array {
+                                    a: ArrayView::Data(x.args()),
+                                    b: ArrayView::Runtime(ya),
+                                    pos_a: 0,
+                                    pos_b: 0,
+                                    depth: inner_depth,
+                                });
+                            }
+                            _ => unreachable!(),
+                        }
                     }
                 }
                 (
@@ -2537,22 +2971,50 @@ fn data_compare_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<Ordering,
                         return Ok(nord);
                     }
                     let inner_depth = msg_depth + 1;
-                    if !x.keywords.is_empty() || !y.keywords().is_empty() {
-                        check_depth(inner_depth)?;
-                        frames.push(RtCmpFrame::Record {
-                            a: RecordIter::Runtime(x.keywords.iter()),
-                            b: RecordIter::Data(y.keywords().iter()),
-                            depth: inner_depth,
-                        });
+                    if x.keywords_len() > 0 || !y.keywords().is_empty() {
+                        match &x.keywords {
+                            RuntimeValue::Data(Value::Record(xk)) => {
+                                check_depth(inner_depth)?;
+                                frames.push(RtCmpFrame::Record {
+                                    a: RecordIter::Data(xk.iter()),
+                                    b: RecordIter::Data(y.keywords().iter()),
+                                    depth: inner_depth,
+                                });
+                            }
+                            RuntimeValue::RuntimeRecord(xk) => {
+                                check_depth(inner_depth)?;
+                                frames.push(RtCmpFrame::Record {
+                                    a: RecordIter::Runtime(xk.iter()),
+                                    b: RecordIter::Data(y.keywords().iter()),
+                                    depth: inner_depth,
+                                });
+                            }
+                            _ => unreachable!(),
+                        }
                     }
-                    if !x.args.is_empty() || !y.args().is_empty() {
-                        check_depth(inner_depth)?;
-                        frames.push(RtCmpFrame::DenseSlice {
-                            a: DenseArgsView::Runtime(&x.args),
-                            b: DenseArgsView::Data(y.args()),
-                            pos: 0,
-                            depth: inner_depth,
-                        });
+                    if x.args_len() > 0 || !y.args().is_empty() {
+                        match &x.args {
+                            RuntimeValue::Data(Value::Array(xa)) => {
+                                let ord = Value::Array(xa.clone()).data_compare_from_depth(
+                                    &Value::Array(y.args().clone()),
+                                    msg_depth,
+                                )?;
+                                if ord != Ordering::Equal {
+                                    return Ok(ord);
+                                }
+                            }
+                            RuntimeValue::RuntimeArray(xa) => {
+                                check_depth(inner_depth)?;
+                                frames.push(RtCmpFrame::Array {
+                                    a: ArrayView::Runtime(xa),
+                                    b: ArrayView::Data(y.args()),
+                                    pos_a: 0,
+                                    pos_b: 0,
+                                    depth: inner_depth,
+                                });
+                            }
+                            _ => unreachable!(),
+                        }
                     }
                 }
                 _ => {
@@ -2618,26 +3080,15 @@ fn data_compare_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<Ordering,
                         break;
                     }
                 },
-                RtCmpFrame::DenseSlice {
-                    a: av,
-                    b: bv,
-                    pos,
+                RtCmpFrame::Pair {
+                    a: pa,
+                    b: pb,
                     depth: d,
                 } => {
-                    let p = *pos;
-                    let min_len = av.len().min(bv.len());
-                    if p < min_len {
-                        let va = av.get(p).expect("dense message arg");
-                        let vb = bv.get(p).expect("dense message arg");
-                        *pos = p + 1;
-                        next_pair = Some((va, vb, *d));
-                        break;
-                    }
-                    let lord = av.len().cmp(&bv.len());
-                    if lord != Ordering::Equal {
-                        return Ok(lord);
-                    }
+                    let pair = (*pa, *pb, *d);
                     frames.pop();
+                    next_pair = Some(pair);
+                    break;
                 }
             }
         }
@@ -2686,6 +3137,11 @@ pub fn stringify_runtime_fval1(
 enum WriteTask<'a> {
     Value {
         val: &'a RuntimeValue,
+        indent_level: usize,
+        depth: usize,
+    },
+    DataValue {
+        val: &'a Value,
         indent_level: usize,
         depth: usize,
     },
@@ -2742,20 +3198,39 @@ pub(crate) fn write_runtime_value_with_indent_step(
     }];
 
     while let Some(task) = stack.pop() {
+        if sink.should_stop() {
+            return Ok(());
+        }
         match task {
             WriteTask::Emit(kind, text) => sink.emit(kind, &text),
+            WriteTask::DataValue {
+                val,
+                indent_level,
+                depth,
+            } => {
+                write_value_at_indent_step_and_depth(
+                    val,
+                    layout,
+                    child_mode,
+                    indent_level,
+                    indent_step,
+                    depth,
+                    sink,
+                )?;
+            }
             WriteTask::Value {
                 val,
                 indent_level,
                 depth,
             } => match val {
                 RuntimeValue::Data(v) => {
-                    write_value_at_indent_step(
+                    write_value_at_indent_step_and_depth(
                         v,
                         layout,
                         child_mode,
                         indent_level,
                         indent_step,
+                        depth,
                         sink,
                     )?;
                 }
@@ -2860,7 +3335,7 @@ pub(crate) fn write_runtime_value_with_indent_step(
                         &format!("#.{}", format_name(&msg.name, indented)),
                     );
                     sink.emit(SpanKind::Delimiter, "(");
-                    let total = msg.args.len() + msg.keywords.len();
+                    let total = msg.args_len() + msg.keywords_len();
                     if total == 0 {
                         sink.emit(SpanKind::Delimiter, ")");
                         continue;
@@ -2885,9 +3360,9 @@ pub(crate) fn write_runtime_value_with_indent_step(
                         stack.push(WriteTask::Emit(SpanKind::Whitespace, Cow::Borrowed("\n")));
                     }
                     let mut idx = total;
-                    for (k, v) in msg.keywords.iter().rev() {
-                        idx -= 1;
-                        if idx + 1 < total {
+                    let push_kw_prefix = |stack: &mut Vec<WriteTask<'_>>, idx: &mut usize| {
+                        *idx -= 1;
+                        if *idx + 1 < total {
                             if indented {
                                 stack.push(WriteTask::Emit(
                                     SpanKind::Whitespace,
@@ -2896,11 +3371,8 @@ pub(crate) fn write_runtime_value_with_indent_step(
                             }
                             stack.push(WriteTask::Emit(SpanKind::Punctuation, Cow::Borrowed(",")));
                         }
-                        stack.push(WriteTask::Value {
-                            val: v,
-                            indent_level: indent_level + 1,
-                            depth: args_depth,
-                        });
+                    };
+                    let push_kw_key = |stack: &mut Vec<WriteTask<'_>>, k: &Wtf8String| {
                         if indented {
                             stack.push(WriteTask::Emit(SpanKind::Whitespace, Cow::Borrowed(" ")));
                         }
@@ -2915,29 +3387,97 @@ pub(crate) fn write_runtime_value_with_indent_step(
                                 Cow::Owned(child_indent.clone()),
                             ));
                         }
-                    }
-                    for arg in msg.args.iter().rev() {
-                        idx -= 1;
-                        if idx + 1 < total {
-                            if indented {
-                                stack.push(WriteTask::Emit(
-                                    SpanKind::Whitespace,
-                                    Cow::Borrowed("\n"),
-                                ));
+                    };
+                    match &msg.keywords {
+                        RuntimeValue::Data(Value::Record(r)) => {
+                            for (k, v) in r.iter().rev() {
+                                push_kw_prefix(&mut stack, &mut idx);
+                                stack.push(WriteTask::DataValue {
+                                    val: v,
+                                    indent_level: indent_level + 1,
+                                    depth: args_depth,
+                                });
+                                push_kw_key(&mut stack, k);
                             }
-                            stack.push(WriteTask::Emit(SpanKind::Punctuation, Cow::Borrowed(",")));
                         }
-                        stack.push(WriteTask::Value {
-                            val: arg,
-                            indent_level: indent_level + 1,
-                            depth: args_depth,
-                        });
-                        if indented {
-                            stack.push(WriteTask::Emit(
-                                SpanKind::Indent,
-                                Cow::Owned(child_indent.clone()),
-                            ));
+                        RuntimeValue::RuntimeRecord(r) => {
+                            for (k, v) in r.iter().rev() {
+                                push_kw_prefix(&mut stack, &mut idx);
+                                stack.push(WriteTask::Value {
+                                    val: v,
+                                    indent_level: indent_level + 1,
+                                    depth: args_depth,
+                                });
+                                push_kw_key(&mut stack, k);
+                            }
                         }
+                        _ => unreachable!(),
+                    }
+                    match &msg.args {
+                        RuntimeValue::Data(Value::Array(a)) => {
+                            let vals: Vec<&Value> = a
+                                .items()
+                                .filter_map(|it| match it {
+                                    ArrayItem::Value { value, .. } => Some(value),
+                                    ArrayItem::Holes { .. } => None,
+                                })
+                                .collect();
+                            for arg in vals.into_iter().rev() {
+                                idx -= 1;
+                                if idx + 1 < total {
+                                    if indented {
+                                        stack.push(WriteTask::Emit(
+                                            SpanKind::Whitespace,
+                                            Cow::Borrowed("\n"),
+                                        ));
+                                    }
+                                    stack.push(WriteTask::Emit(
+                                        SpanKind::Punctuation,
+                                        Cow::Borrowed(","),
+                                    ));
+                                }
+                                stack.push(WriteTask::DataValue {
+                                    val: arg,
+                                    indent_level: indent_level + 1,
+                                    depth: args_depth,
+                                });
+                                if indented {
+                                    stack.push(WriteTask::Emit(
+                                        SpanKind::Indent,
+                                        Cow::Owned(child_indent.clone()),
+                                    ));
+                                }
+                            }
+                        }
+                        RuntimeValue::RuntimeArray(a) => {
+                            for (_, arg) in a.entries().iter().rev() {
+                                idx -= 1;
+                                if idx + 1 < total {
+                                    if indented {
+                                        stack.push(WriteTask::Emit(
+                                            SpanKind::Whitespace,
+                                            Cow::Borrowed("\n"),
+                                        ));
+                                    }
+                                    stack.push(WriteTask::Emit(
+                                        SpanKind::Punctuation,
+                                        Cow::Borrowed(","),
+                                    ));
+                                }
+                                stack.push(WriteTask::Value {
+                                    val: arg,
+                                    indent_level: indent_level + 1,
+                                    depth: args_depth,
+                                });
+                                if indented {
+                                    stack.push(WriteTask::Emit(
+                                        SpanKind::Indent,
+                                        Cow::Owned(child_indent.clone()),
+                                    ));
+                                }
+                            }
+                        }
+                        _ => unreachable!(),
                     }
                 }
                 RuntimeValue::RuntimeArray(arr) => {
@@ -3208,19 +3748,19 @@ mod tests {
         let handle = std::thread::Builder::new()
             .stack_size(1024 * 1024)
             .spawn(|| {
-                let mut err = Arc::new(ErrorObject {
-                    iota: 10,
-                    problem: RuntimeValue::Data(Value::Null),
-                    cause: None,
-                    stack: ErrorStack::Raw(Vec::new()),
-                });
+                let mut err = Arc::new(ErrorObject::new(
+                    10,
+                    RuntimeValue::Data(Value::Null),
+                    None,
+                    ErrorStack::Raw(Vec::new()),
+                ));
                 for i in 11..110_011i64 {
-                    err = Arc::new(ErrorObject {
-                        iota: i,
-                        problem: RuntimeValue::Data(Value::Null),
-                        cause: Some(err),
-                        stack: ErrorStack::Raw(Vec::new()),
-                    });
+                    err = Arc::new(ErrorObject::new(
+                        i,
+                        RuntimeValue::Data(Value::Null),
+                        Some(err),
+                        ErrorStack::Raw(Vec::new()),
+                    ));
                 }
                 drop(err);
             })
