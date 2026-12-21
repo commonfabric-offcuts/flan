@@ -499,8 +499,8 @@ since a reference states intent; and one that cannot be written in this format
 kept and reported. So is the expectation of a command which timed out or did
 not exit normally. An update which keeps any expectation exits with status 1,
 as a run with a failing case does, so that an update which exits 0 and changes
-nothing is a run in which every case passed. A `| quote` command's expectation is
-written from the string the command printed: as a single-line string if the
+nothing is a run in which every case passed. A `| quote` command's expectation
+is written from the string the command printed: as a single-line string if the
 string has no newline and fits in 80 columns, and otherwise as a multi-line
 string with its closing run unindented, one line of the string per line,
 and a `-` before the closing run if the string does not end with a newline.

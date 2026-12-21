@@ -7,9 +7,11 @@ an interactive session.
 
 ## Interactive session limitations
 
-The interactive session currently reads one line at a time in cooked mode with
-`Ctrl-C` handling at the prompt (press twice to exit), `Ctrl-D` to exit, and
-`/help` and `/exit` commands. It does not yet implement:
+The interactive session reads one line at a time in non-canonical raw mode when
+`stdin` and `stdout` are both terminals (with backspace, `Ctrl-C` line clear /
+double-press exit on an empty line, `Ctrl-D` on an empty line, cooked-mode
+restoration while entries run and on signals, and `/help` and `/exit` commands).
+It does not yet implement:
 
 * Colored or width-wrapped terminal output (`--tty`).
 * Intra-line editing or `Up`/`Down` entry history.
