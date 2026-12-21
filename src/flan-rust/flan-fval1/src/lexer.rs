@@ -112,7 +112,7 @@ pub(crate) struct Lexer<'a> {
     path: Option<&'a str>,
     pos: usize,
     tag_position: Option<usize>,
-    after_tag_open: bool,
+    tag_expected: bool,
 }
 
 impl<'a> Lexer<'a> {
@@ -123,7 +123,7 @@ impl<'a> Lexer<'a> {
             path,
             pos: 0,
             tag_position: None,
-            after_tag_open: false,
+            tag_expected: false,
         }
     }
 
@@ -164,10 +164,11 @@ impl<'a> Lexer<'a> {
     }
 
     /// Marks the next token scanned by [`Self::next_value_token`] as being in a
-    /// tag's place (such as a record key or quant unit).
+    /// tag's place (such as a record key or quant unit), after any whitespace
+    /// or comments (`ValueTokenizer.expectTag`).
     #[inline]
     pub(crate) fn expect_tag(&mut self) {
-        self.after_tag_open = true;
+        self.tag_expected = true;
     }
 
     /// Skips whitespace (` `, `\t`, `\n`, `\r`), line comments (`//...`), and
@@ -220,20 +221,24 @@ impl<'a> Lexer<'a> {
     pub(crate) fn peek_value_token(&mut self) -> Result<Token, SyntaxError> {
         let saved_pos = self.pos;
         let saved_tag_pos = self.tag_position;
-        let saved_after = self.after_tag_open;
+        let saved_expected = self.tag_expected;
         let result = self.next_value_token();
         self.pos = saved_pos;
         self.tag_position = saved_tag_pos;
-        self.after_tag_open = saved_after;
+        self.tag_expected = saved_expected;
         result
     }
 
     /// Reads the next ordinary value token (`ValueTokenizer._impl_next`).
+    ///
+    /// A tag's place is only the token starting immediately after `#` (with no
+    /// intervening whitespace, comments, or parser-consumed prefix such as
+    /// `0x`, `base64`, `quant`, or `.`) or the token after [`Self::expect_tag`].
     pub(crate) fn next_value_token(&mut self) -> Result<Token, SyntaxError> {
         self.skip_whitespace()?;
         let start = self.pos;
         if start >= self.bytes.len() {
-            self.after_tag_open = false;
+            self.tag_expected = false;
             return Ok(Token {
                 kind: TokenKind::End,
                 pos: start,
@@ -241,7 +246,8 @@ impl<'a> Lexer<'a> {
             });
         }
 
-        if self.after_tag_open {
+        if self.tag_expected {
+            self.tag_expected = false;
             self.tag_position = Some(start);
         } else if self.tag_position != Some(start) {
             self.tag_position = None;
@@ -249,7 +255,9 @@ impl<'a> Lexer<'a> {
         let is_tag = self.tag_position == Some(start);
 
         let token = self.scan_value_token(start, is_tag)?;
-        self.after_tag_open = token.is_punctuation(b'#');
+        if token.is_punctuation(b'#') {
+            self.tag_position = Some(self.pos);
+        }
         Ok(token)
     }
 
@@ -357,7 +365,7 @@ impl<'a> Lexer<'a> {
         }
 
         // Fallback to ordinary value tokenizer so wrong tokens are named.
-        self.after_tag_open = false;
+        self.tag_expected = false;
         self.tag_position = None;
         self.scan_value_token(start, false)
     }
@@ -416,7 +424,7 @@ impl<'a> Lexer<'a> {
         }
 
         // Fallback to ordinary value tokenizer so wrong tokens are named.
-        self.after_tag_open = false;
+        self.tag_expected = false;
         self.tag_position = None;
         self.scan_value_token(start, false)
     }
