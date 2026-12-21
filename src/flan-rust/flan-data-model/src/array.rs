@@ -266,8 +266,8 @@ impl<'a> Iterator for ArrayItems<'a> {
     }
 }
 
-/// Builder for [`FabricArray`] that enforces [`MAX_ARRAY_LENGTH`] and appends
-/// runs of holes in O(1) time and space.
+/// Builder for [`FabricArray`] that enforces [`MAX_ARRAY_LENGTH`] and stores
+/// sparse hole runs compactly (see [`push_holes`](Self::push_holes)).
 #[derive(Debug, Default)]
 pub struct FabricArrayBuilder {
     len: usize,
