@@ -90,3 +90,14 @@ stderr:
 program:1:2: Invalid `\u{...}` escape.
 --
 exit 2
+
+#
+# An invalid escape in a program, of a character outside the Basic
+# Multilingual Plane, which the message shows whole.
+#
+$ fvi '"\😀"' < null.fval
+--
+stderr:
+program:1:2: Invalid escape: `\😀`.
+--
+exit 2

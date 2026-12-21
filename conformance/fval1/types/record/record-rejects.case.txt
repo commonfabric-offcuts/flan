@@ -200,3 +200,39 @@ stderr:
 stdin:1:13: Duplicate key: `a.b@1`.
 --
 exit 1
+
+#
+# A repeated key is shown as a message shows a string, its content as a
+# string literal writes it, without the quotes: here an escape character,
+# and then a control character and an unpaired surrogate, a run which one
+# escape writes.
+#
+reject-18.fval:
+{ "a\e\u{0}\u{d800}b": 1, "a\e\u{0, d800}b": 2 }
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-18.fval
+--
+stderr:
+stdin:1:27: Duplicate key: `a\e\u{0,d800}b`.
+--
+exit 1
+
+#
+# Every character which is not graphic is in a `\u{...}` escape, so that the
+# message carries none as itself: here a C1 control (`U+009B`, which a
+# terminal reads as beginning a control sequence), a line separator, and a
+# byte-order mark, which the string syntax would write as themselves, and an
+# unpaired surrogate; an escape character and a tab are the escapes of their
+# own.
+#
+reject-19.fval:
+{ "a\e\u{9b, 2028, feff}\t\u{d800}b": 1, "a\e\u{9b, 2028, feff}\t\u{d800}b": 2 }
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-19.fval
+--
+stderr:
+stdin:1:42: Duplicate key: `a\e\u{9b,2028,feff}\t\u{d800}b`.
+--
+exit 1

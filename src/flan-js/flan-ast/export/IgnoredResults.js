@@ -3,6 +3,7 @@ import { FlanArgError, FlanInternalError } from '@this/error';
 import { AstWalk } from '#p/AstWalk';
 import { Block } from '#x/Block';
 import { Loop } from '#x/Loop';
+import { VarRef } from '#x/VarRef';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 /** @typedef {import('#x/Block').Block} BlockNode */
@@ -184,8 +185,9 @@ export class IgnoredResults {
         }
 
         case 'namedBlock': {
-          text = `Cannot use a \`=>\` statement in \`block ${name}\`, whose `
-            + 'value is not used';
+          text = 'Cannot use a `=>` statement in'
+            + ` \`block ${VarRef.referenceTextOf(/** @type {string} */ (name))}\`,`
+            + ' whose value is not used';
           break;
         }
 
@@ -204,8 +206,10 @@ export class IgnoredResults {
         }
 
         case 'namedBlock': {
-          text = `Cannot \`break ${name}\` with a value out of `
-            + `\`block ${name}\`, whose value is not used`;
+          const shown = VarRef.referenceTextOf(/** @type {string} */ (name));
+
+          text = `Cannot \`break ${shown}\` with a value out of `
+            + `\`block ${shown}\`, whose value is not used`;
           break;
         }
 

@@ -1,0 +1,130 @@
+#
+# What a message quotes, as the manual's errors page states ("Quoting in
+# messages"): a name which a program writes as Flan source (a method's or a
+# getter's after a `.`, a variable's) as Flan writes it, and a key, a
+# keyword, a tag, or a name standing for itself as a message shows a string,
+# its content as a string literal writes it, without the quotes. Either way,
+# every character which is not graphic is in a `\u{...}` escape, so that a
+# message carries no character which a terminal would act on, and can always
+# be printed. Each name or key here is an escape character, a C1 control
+# (`U+009B`, which a terminal reads as beginning a control sequence), a line
+# separator, a byte-order mark, a tab, and an unpaired surrogate.
+#
+
+#
+# The syntax errors of a program: a record literal's repeated key, a keyword
+# given twice in a call and in a message, a keyword declared twice, a keyword
+# a braced `throw` does not take, and a variable's name, as a reference to it
+# is written.
+#
+
+$ fvi --no-read \
+  '{ "\e\u{9b,2028,feff}\t\u{d800}": 1, "\e\u{9b,2028,feff}\t\u{d800}": 2 }'
+--
+stderr:
+program:1:38: Duplicate key: `\e\u{9b,2028,feff}\t\u{d800}`.
+--
+exit 2
+
+$ fvi --no-read \
+  'x("\e\u{9b,2028,feff}\t\u{d800}": 1, "\e\u{9b,2028,feff}\t\u{d800}": 2)'
+--
+stderr:
+program:1:38: Cannot give the keyword argument `\e\u{9b,2028,feff}\t\u{d800}` twice.
+--
+exit 2
+
+$ fvi --no-read \
+  '#.m("\e\u{9b,2028,feff}\t\u{d800}": 1, "\e\u{9b,2028,feff}\t\u{d800}": 2)'
+--
+stderr:
+program:1:40: Cannot give the keyword argument `\e\u{9b,2028,feff}\t\u{d800}` twice.
+--
+exit 2
+
+$ fvi --no-read --load-from=keywordDecl.flan
+--
+stderr:
+keywordDecl.flan:3:3: Cannot declare the keyword argument `\e\u{9b,2028,feff}\t\u{d800}` twice.
+--
+exit 2
+
+$ fvi --no-read 'throw { #a@1(1), "\e\u{9b,2028,feff}\t\u{d800}": 1 }'
+--
+stderr:
+program:1:18: Cannot use `\e\u{9b,2028,feff}\t\u{d800}` in a `throw`: it takes the keyword arguments `cause` and `stack`, each at most once.
+--
+exit 2
+
+$ fvi --no-read 'fn (k: a, #ident("\e\u{9b,2028,feff}\t\u{d800}")) => a'
+--
+stderr:
+program:1:11: Cannot put the positional argument `#ident("\e\u{9b,2028,feff}\t\u{d800}")` after a keyword argument.
+--
+exit 2
+
+$ fvi --no-read --load-from=staticCode.flan
+--
+stderr:
+staticCode.flan:4:24: Cannot use instance variable `#ident("\e\u{9b,2028,feff}\t\u{d800}")` in the class's static code.
+--
+exit 2
+
+$ fvi --no-read '#ident("\e\u{9b,2028,feff}\t\u{d800}")'
+--
+stderr:
+program:1:1-38: Unbound variable: `#ident("\e\u{9b,2028,feff}\t\u{d800}")`.
+--
+exit 2
+
+#
+# The runtime errors: a keyword a method does not take; a method's and a
+# getter's name, which is no identifier, after the `.`, as Flan writes it;
+# and a pickle's tag, which FVAL1 cannot write.
+#
+
+$ fvi --no-read '[1].map(fn (x) => x, "\e\u{9b,2028,feff}\t\u{d800}": 1)'
+--
+stderr:
+program:1:1-55: Method `.map()` takes no keyword argument `\e\u{9b,2028,feff}\t\u{d800}`.
+--
+exit 1
+
+$ fvi --no-read '1."\e\u{9b,2028,feff}\t\u{d800}"()'
+--
+stderr:
+program:1:1-34: Cannot call `."\e\u{9b,2028,feff}\t\u{d800}"()` on a value of class `Int`.
+--
+exit 1
+
+$ fvi --no-read '1."\e\u{9b,2028,feff}\t\u{d800}"'
+--
+stderr:
+program:1:1-32: Cannot get `."\e\u{9b,2028,feff}\t\u{d800}"` of a value of class `Int`.
+--
+exit 1
+
+$ fvi --no-read '#"\e\u{9b,2028,feff}\t\u{d800}"(1)'
+--
+stderr:
+Cannot write the pickle tag `\e\u{9b,2028,feff}\t\u{d800}` as FVAL1.
+--
+exit 1
+
+#
+# A system problem a program makes, whose message `messageOf()` renders as
+# the system's own is; and a problem of a program's own, whose message is its
+# compact `debug` form, but for the characters which are not graphic, there
+# and when it is thrown and not caught.
+#
+
+$ fvi --no-read --write-format=compact --load-from=messageOf.flan
+["Method `.map()` takes no keyword argument `\\e\\u{9b,2028,feff}\\t\\u{d800}`.","#my.Oops@1{why:\"\\e\\u{9b,2028,feff}\\t\\u{d800}\"}"]
+--
+
+$ fvi --no-read 'throw #my.Oops@1 { why: "\e\u{9b,2028,feff}\t\u{d800}" }'
+--
+stderr:
+program:1:1-56: #my.Oops@1{why:"\e\u{9b,2028,feff}\t\u{d800}"}
+--
+exit 1

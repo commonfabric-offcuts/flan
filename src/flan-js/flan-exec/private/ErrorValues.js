@@ -7,6 +7,7 @@ import {
 } from '@this/error';
 import { Call } from '@this/flan-ast';
 import { FabricBreaker, FabricError } from '@this/std-core';
+import { MessageText } from '@this/text-syntax';
 
 import { Frames } from '#p/Frames';
 
@@ -373,7 +374,7 @@ export class ErrorValues {
    * @returns {string} The description.
    */
   static #describe(value) {
-    return `a value of class \`${value.className}\``;
+    return `a value of class \`${MessageText.contentOf(value.className)}\``;
   }
 
   static {

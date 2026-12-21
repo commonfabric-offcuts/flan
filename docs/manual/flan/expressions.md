@@ -35,10 +35,11 @@ backticks below are those of the [grammar](./grammar.md#grammar).
   empty [block](./blocks.md#blocks), as `{ void }` is), so where a value is
   required, it is the usual error for an expression which produces `void`.
   `hole` and `delete` are syntax of the literals only: an array
-  [hole](../data-model/array.md#fval1-syntax), and a record's
-  [`delete` entry](../data-model/record.md#flan-syntax), which removes a
-  key; anywhere else either is a syntax error. A word which is not an
-  identifier (`Tag@1`, `a@b`) is a syntax error.
+  [hole](../../../src/flan-system/skeletons/core/base/Array.flan#fval1-syntax),
+  and a record's [`delete`
+  entry](../../../src/flan-system/skeletons/core/base/Record.flan#flan-syntax),
+  which removes a key; anywhere else either is a syntax error. A word which is
+  not an identifier (`Tag@1`, `a@b`) is a syntax error.
 
   A variable is also written <code>#ident("<i>name</i>")</code>: the word
   `ident` directly after a `#`, then one string in parentheses, whose content is
@@ -62,15 +63,14 @@ backticks below are those of the [grammar](./grammar.md#grammar).
   have no other spelling.
 
   The string is a literal, in either of its
-  [forms](../data-model/string.md#fval1-syntax), and nothing else: what is
-  between the parentheses is not an expression, so the name is fixed by the
-  text, as a quoted symbol's is, and is never computed. Whitespace and
-  comments may stand before the `(` and on either side of the string, as
-  they may within `#quant[...]`; none may stand between the `#` and the
-  word. Anything but one string between the parentheses is a syntax error.
-  `ident` is this form's word only when it is the whole of what follows the
-  `#`: `#ident@1(...)` and `#ident.x@1(...)` are pickles, whose tags
-  those are.
+  [forms](../../../src/flan-system/skeletons/core/base/String.flan#fval1-syntax),
+  and nothing else: what is between the parentheses is not an expression, so the
+  name is fixed by the text, as a quoted symbol's is, and is never computed.
+  Whitespace and comments may stand before the `(` and on either side of the
+  string, as they may within `#quant[...]`; none may stand between the `#` and
+  the word. Anything but one string between the parentheses is a syntax error.
+  `ident` is this form's word only when it is the whole of what follows the `#`:
+  `#ident@1(...)` and `#ident.x@1(...)` are pickles, whose tags those are.
 
   ```console
   $ flan
@@ -93,8 +93,8 @@ backticks below are those of the [grammar](./grammar.md#grammar).
   is Flan's, which is FVAL1's with one extension: a pickle or hash tag, or a
   `quant` unit, may be outside its FVAL1 syntax, quoted or unquoted
   (`#"Odd Tag"(1)`, `#"widget"(1)`, `#com.example.Draft {}`), as the
-  [`pickle`](../data-model/pickle.md#flan-syntax) page describes. In FVAL1
-  input, such tags are a syntax error.
+  [`pickle`](../../../src/flan-system/skeletons/core/base/Pickle.flan#flan-syntax)
+  page describes. In FVAL1 input, such tags are a syntax error.
 * The **value positions** of a compound literal are an array element, the
   count of a hole run, and a record value, and each holds an expression,
   written as it stands, which ends at the `,` or the closing bracket after it:
@@ -195,13 +195,13 @@ backticks below are those of the [grammar](./grammar.md#grammar).
   as for an optional argument (with the same rules for the operand). So
   `[a, ?b, c]` has two elements or three, and `{ a: 1, b: ?x }` has the
   key `b` only where `x` has a value; `{ :?x }`, the shorthand, is
-  `{ x: ?x }` (see [record](../data-model/record.md#flan-syntax)). An
-  omitted element leaves no hole (the
-  elements after it moving up), and an omitted entry removes nothing (an
-  earlier entry or spread's property of the same key stays). A `?` marks no
-  key, nor a spread (`{ ?a: 1 }` and `[...?x]` are syntax errors), and at
-  the start of an expression, `[?x]` is an array literal with one optional
-  element.
+  `{ x: ?x }` (see
+  [record](../../../src/flan-system/skeletons/core/base/Record.flan#flan-syntax)).
+  An omitted element leaves no hole (the elements after it moving up), and an
+  omitted entry removes nothing (an earlier entry or spread's property of the
+  same key stays). A `?` marks no key, nor a spread (`{ ?a: 1 }` and `[...?x]`
+  are syntax errors), and at the start of an expression, `[?x]` is an array
+  literal with one optional element.
 * An array literal may end with **indexed entries**, after its elements,
   spreads, and runs of holes (if any), each an index, `:`, and a value,
   which set the element at that index of the array the rest of the literal
@@ -256,18 +256,20 @@ backticks below are those of the [grammar](./grammar.md#grammar).
 * What follows a literal applies to the literal's value, as a whole: after a
   pickle with an array or record payload, a getter call applies to the
   pickle, not the payload (see
-  [`pickle`](../data-model/pickle.md#flan-syntax)).
+  [`pickle`](../../../src/flan-system/skeletons/core/base/Pickle.flan#flan-syntax)).
 * Whitespace is allowed between any two tokens of an expression, so `it [1]`
   and `it[ 1 ]` mean the same as `it[1]`. As with values, a string
   or a number is a single token, in which whitespace is no separator. So is an
   unquoted symbol, and a `.` can belong to the token of a symbol:
   `@sym.string` is a single token, not a getter call on a literal.
   Parentheses, `(@sym).string`, set the literal apart from the getter call,
-  as the [`symbol`](../data-model/symbol.md#flan-syntax) page describes. A
-  number takes a `.` only where a digit directly follows it, so `1.class`
-  and `1.5.class` are getter calls on `1` and `1.5`, as the
-  [`int`](../data-model/int.md#flan-syntax) and
-  [`float`](../data-model/float.md#flan-syntax) pages describe.
+  as the
+  [`symbol`](../../../src/flan-system/skeletons/core/base/Symbol.flan#flan-syntax)
+  page describes. A number takes a `.` only where a digit directly follows it,
+  so `1.class` and `1.5.class` are getter calls on `1` and `1.5`, as the
+  [`int`](../../../src/flan-system/skeletons/core/base/Int.flan#flan-syntax) and
+  [`float`](../../../src/flan-system/skeletons/core/base/Float.flan#flan-syntax)
+  pages describe.
 
 ## Getter calls, method calls, bracket forms, and calls
 
@@ -320,23 +322,22 @@ expression operator is what may follow an expression to go on with it.
   default (`it[@name] ?? "anonymous"`), and anywhere a value is required, the
   `void` is the error it is there.
 * `[start..end]` and `[start..!end]` are the **slice forms**: on an
-  [array](../data-model/array.md), a [string](../data-model/string.md), or a
-  [`blob`](../data-model/blob.md), each yields a value of the receiver's type
-  holding its elements (code points, bytes) from index `start` through `end`,
-  included with `..` and not included with `..!`. With no end (`[start..]`,
-  `[start..!]`), the slice runs to the end of the value; with no start
-  (`[..end]`, `[..!end]`), the start is `0`. A slice with neither (`[..]`,
-  `[..!]`) is a syntax error, since it would be the value itself. The start and
-  the end are each one expression, which a `..`, a `..!`, or the `]` ends, so
-  `it[n - 1..n + 1]` needs no parentheses; `..` and `..!` are each one
-  token, and not operators, so an inclusive end which is a negation is
-  written in parentheses (`it[0..(!x)]`). The start must be a non-negative
-  `int`, and the end an `int` not less than the start; both ends are
-  clamped to the length, as the [data
-  model](../data-model/README.md#slices)
-  defines them. A slice form is never in a position which
-  [accepts `void`](./evaluation.md#producing-void) on its own account: it has no
-  form
+  [array](../../../src/flan-system/skeletons/core/base/Array.flan), a
+  [string](../../../src/flan-system/skeletons/core/base/String.flan), or a
+  [`blob`](../../../src/flan-system/skeletons/core/base/Blob.flan), each yields
+  a value of the receiver's type holding its elements (code points, bytes) from
+  index `start` through `end`, included with `..` and not included with `..!`.
+  With no end (`[start..]`, `[start..!]`), the slice runs to the end of the
+  value; with no start (`[..end]`, `[..!end]`), the start is `0`. A slice with
+  neither (`[..]`, `[..!]`) is a syntax error, since it would be the value
+  itself. The start and the end are each one expression, which a `..`, a `..!`,
+  or the `]` ends, so `it[n - 1..n + 1]` needs no parentheses; `..` and `..!`
+  are each one token, and not operators, so an inclusive end which is a negation
+  is written in parentheses (`it[0..(!x)]`). The start must be a non-negative
+  `int`, and the end an `int` not less than the start; both ends are clamped to
+  the length, as the [data model](../data-model/README.md#slices) defines them.
+  A slice form is never in a position which [accepts
+  `void`](./evaluation.md#producing-void) on its own account: it has no form
   which produces `void`.
 
   A number takes a `.` only where a digit directly follows it, so `0..3` is
@@ -379,10 +380,11 @@ expression operator is what may follow an expression to go on with it.
   it calls the receiver's method which the message names, with the
   message's arguments, as the method call written out would; the message
   is an expression, and the only thing in the parentheses (see
-  [applying a message](../data-model/message.md#applying-a-message)):
-  `it(*m)`, `it(*#.hash(@fid1))`, `it(*ms[0])`. After a method call's
-  name, the parentheses hold its arguments, never a message:
-  `(it.length)(*m)` applies one to a getter's value.
+  [applying a
+  message](../../../src/flan-system/skeletons/core/base/Message.flan#applying-a-message)):
+  `it(*m)`, `it(*#.hash(@fid1))`, `it(*ms[0])`. After a method call's name, the
+  parentheses hold its arguments, never a message: `(it.length)(*m)` applies one
+  to a getter's value.
 * In a method call and in a getter call, the `name` after the `.` is an
   identifier or a string literal, the quoted form a record key, a tag, or a
   symbol's name may also take: the string's content is the name, so
@@ -550,6 +552,18 @@ $ flan
 The syntax errors of expressions, each with where it is located. See [syntax
 errors](./errors.md#syntax-errors) for how syntax errors are reported.
 
+* ``Cannot use `<word>` as a name: it is a reserved word.`` -- A
+  [reserved word](./grammar.md#reserved-words) where a `name` refers to
+  something rather than declaring it: as a variable, where the word is no form
+  of an expression of its own (`[unused]`, `(unused)`, `1 + export`); as the
+  name of a [shorthand
+  entry](../../../src/flan-system/skeletons/core/base/Record.flan#flan-syntax)
+  or of a keyword argument's shorthand (`{ :if }`, `f(:if)`); after `breaker`
+  or a named `break` (`breaker if`); and as the name of an [argument
+  guard](./functions.md#argument-guards), a [result
+  guard](./functions.md#result-guards), or a [declaration
+  guard](./guards.md#where-a-guard-is-written) (`fn f(x :: this)`,
+  `fn f() :: this => 1`, `const x :: this = 1`). Located at the word.
 * ``Cannot apply a message in a method call: to apply one to the value of
   a getter, write `(<target>.<name>)(*<message>)`.`` -- A method call whose
   arguments begin with `*` (`it.m(*msg)`), where only a
@@ -557,9 +571,10 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
   message. Located at the `*`.
 * ``Cannot use `*` except as the only argument of a call, as
   `<target>(*<message>)`.`` -- An
-  [application of a message](../data-model/message.md#applying-a-message)
-  with other arguments (`f(*msg, 1)`, `f(1, *msg)`), or a `*` in the
-  arguments of a `new` or of a message. Located at the `*`.
+  [application of a
+  message](../../../src/flan-system/skeletons/core/base/Message.flan#applying-a-message)
+  with other arguments (`f(*msg, 1)`, `f(1, *msg)`), or a `*` in the arguments
+  of a `new` or of a message. Located at the `*`.
 * ``A slice needs a start, an end, or both; `x[<separator>]` would be `x`
   itself.`` -- A [slice
   form](#getter-calls-method-calls-bracket-forms-and-calls)
@@ -569,8 +584,8 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
   -- A record literal's entry which is a name alone, an identifier which is
   not a reserved word followed by a `,` or the `}` (`{ a }`, `{ x: 1, a }`),
   a reserved form; the [shorthand
-  entry](../data-model/record.md#flan-syntax) for `a: a` is `:a`. Located at
-  the name.
+  entry](../../../src/flan-system/skeletons/core/base/Record.flan#flan-syntax)
+  for `a: a` is `:a`. Located at the name.
 * ``Cannot use a spread in a bracket form; write it in a method call,
   `."op []"(...)`.`` -- A `...` at the start of a
   bracket form's key (`it[...k]`), where an

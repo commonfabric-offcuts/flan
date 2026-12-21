@@ -26,6 +26,12 @@ $ fvi --no-read --write-format=compact '`\u{d800}`.length'
 1
 --
 
+# A lone lead surrogate and a lone trail side by side are one code point,
+# from pieces or holes alike.
+$ fvi --no-read --write-format=compact '[`${"\u{d83d}"}${"\u{de00}"}` as Array, `\u{d83d}${"\u{de00}"}` as Array, `${"\u{de00}"}\u{d83d}` as Array]'
+[["😀"],["😀"],["\u{de00}","\u{d83d}"]]
+--
+
 #
 # `` $` `` is a backtick, and so a `$` directly before the closing backtick
 # begins one: a template which ends with a `$` ends with `$$`.

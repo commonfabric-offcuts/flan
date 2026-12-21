@@ -1,0 +1,16 @@
+fn nest(n) {
+  let value = 1
+  let i = 0
+  while (i < n) {
+    value = [value]
+    i += 1
+  }
+  => value
+}
+
+const x = nest(512)
+const y = nest(512)
+[[hole, x, 1] :<=>: [1, y, hole], [1, x] :<=>: [hole, y], [hole, hole, x] :<=>: [hole, 1, y], [x, 1] :<=>: [x, 2]]
+[{ b: 1, c: x } :<=>: { b: 2, c: y }, { a: x } :<=>: { b: y }, { a: 1, b: x } :<=>: { a: 2 }]
+[#T@1(x) :<=>: #U@1(y), #.m(x) :<=>: #.n(y), #.m(1, x) :<=>: #.m(2, y)]
+[[hole, x, 1] <=> [1, y, hole], [hole, x] < [1, y], { b: 1, c: x } > { b: 2, c: y }]

@@ -1,7 +1,8 @@
-import { FlanArgError } from '@this/error';
+import { FlanArgError, FlanSyntaxError } from '@this/error';
 
 import { HostUtf8Encoder } from '#p/HostUtf8Encoder';
 import { PortableUtf8Encoder } from '#p/PortableUtf8Encoder';
+import { LineTally } from '#x/LineTally';
 import { Utf8Decoder } from '#x/Utf8Decoder';
 import { Utf8Problem } from '#x/Utf8Problem';
 
@@ -23,7 +24,9 @@ export class Utf8 {
 
   /**
    * Decodes bytes as UTF-8, or throws a syntax error locating the first
-   * invalid sequence.
+   * invalid sequence, by its byte offset, and by the line and column at
+   * which it begins, which we count over the text before it only once there
+   * is one.
    *
    * @param {Uint8Array} bytes The bytes.
    * @param {?string} [path] The file path or other designation of the
@@ -33,9 +36,24 @@ export class Utf8 {
    *   well-formed UTF-8.
    */
   static decode(bytes, path = null) {
-    const decoder = new Utf8Decoder(path);
+    if ((path !== null) && (typeof path !== 'string')) {
+      throw FlanArgError.mustBeOneOf('path', ['string', 'null']);
+    }
 
-    return decoder.decode(bytes) + decoder.finish();
+    const decoder = new Utf8Decoder();
+    const text    = decoder.finish(bytes);
+    const offset  = decoder.problemOffset;
+
+    if (offset !== null) {
+      const tally = new LineTally();
+
+      tally.add(text);
+
+      throw FlanSyntaxError.invalidUtf8(
+        offset, { path, line: tally.line, column: tally.column });
+    }
+
+    return text;
   }
 
   /**

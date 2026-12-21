@@ -150,9 +150,8 @@ export class ValueStreamReader {
      * @yields {string} Non-empty decoded text chunks.
      */
     function* textChunks() {
-      const decoder = new Utf8Decoder(path);
+      const decoder = new Utf8Decoder();
       const tally   = LineTally.startingAt(origin);
-      let   pending = StreamProtocol.EMPTY_BYTES;
       let   rawAt   = 0;
       let   chars   = 0;
       let   piece   = StreamProtocol.FIRST_PIECE_SIZE;
@@ -187,17 +186,12 @@ export class ValueStreamReader {
 
         if (bytes === null) {
           mark.release();
+          decoder.finish();
 
-          try {
-            decoder.finish();
-          } catch (e) {
-            if (e instanceof FlanSyntaxError) {
-              throw FlanSyntaxError.invalidUtf8(
-                origin.byte + decoder.byteOffset,
-                { path, line: tally.line, column: tally.column });
-            }
-
-            throw e;
+          if (decoder.problemOffset !== null) {
+            throw FlanSyntaxError.invalidUtf8(
+              origin.byte + decoder.problemOffset,
+              { path, line: tally.line, column: tally.column });
           }
 
           return;
@@ -210,33 +204,29 @@ export class ValueStreamReader {
         rawAt = rawEnd;
         piece = Math.min(piece * 2, StreamProtocol.BLOCK_SIZE);
 
-        const decoded = StreamProtocol.decodeWithPending(
-          decoder, pending, bytes, byteStart, rawEnd);
-
-        pending = decoded.pending;
-
+        const text  = decoder.decode(bytes);
         const entry = {
           mark,
           rawStart,
           rawEnd,
-          text:      decoded.text,
+          text,
           charStart: chars,
-          charEnd:   chars + decoded.text.length,
+          charEnd:   chars + text.length,
           byteStart,
           byteEnd:   decoder.byteOffset
         };
 
         chunks.push(entry);
-        chars += decoded.text.length;
+        chars += text.length;
 
-        if (decoded.text !== '') {
-          tally.add(decoded.text);
-          yield decoded.text;
+        if (text !== '') {
+          tally.add(text);
+          yield text;
         }
 
-        if (decoded.problem !== null) {
+        if (decoder.problemOffset !== null) {
           throw FlanSyntaxError.invalidUtf8(
-            origin.byte + decoded.problem,
+            origin.byte + decoder.problemOffset,
             { path, line: tally.line, column: tally.column });
         }
       }
@@ -320,8 +310,7 @@ export class ValueStreamReader {
    * @yields {string} Non-empty decoded text chunks.
    */
   static *textChunksFast(state, series, path) {
-    const decoder = new Utf8Decoder(path);
-    let   pending = StreamProtocol.EMPTY_BYTES;
+    const decoder = new Utf8Decoder();
     let   chars   = 0;
     let   piece   = StreamProtocol.FIRST_PIECE_SIZE;
 
@@ -335,14 +324,10 @@ export class ValueStreamReader {
       const view = state.peekAt(at, piece, path);
 
       if (view === null) {
-        try {
-          decoder.finish();
-        } catch (e) {
-          if (e instanceof FlanSyntaxError) {
-            throw state.utf8ErrorAt(decoder.byteOffset - series.bytes, path);
-          }
+        decoder.finish();
 
-          throw e;
+        if (decoder.problemOffset !== null) {
+          throw state.utf8ErrorAt(decoder.problemOffset - series.bytes, path);
         }
 
         return;
@@ -353,25 +338,22 @@ export class ValueStreamReader {
       series.fed += view.length;
       piece       = Math.min(piece * 2, StreamProtocol.BLOCK_SIZE);
 
-      const decoded = StreamProtocol.decodeWithPending(
-        decoder, pending, view, byteStart, series.fed);
+      const text = decoder.decode(view);
 
-      pending = decoded.pending;
-
-      if (decoded.text !== '') {
+      if (text !== '') {
         series.chunks.push({
-          text:      decoded.text,
+          text,
           charStart: chars,
-          charEnd:   chars + decoded.text.length,
+          charEnd:   chars + text.length,
           byteStart,
           byteEnd:   decoder.byteOffset
         });
-        chars += decoded.text.length;
-        yield decoded.text;
+        chars += text.length;
+        yield text;
       }
 
-      if (decoded.problem !== null) {
-        throw state.utf8ErrorAt(decoded.problem - series.bytes, path);
+      if (decoder.problemOffset !== null) {
+        throw state.utf8ErrorAt(decoder.problemOffset - series.bytes, path);
       }
     }
   }

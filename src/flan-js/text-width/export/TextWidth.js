@@ -11,15 +11,17 @@ import { TextCell } from '#x/TextCell';
  *
  * The unit is the grapheme cluster (UAX #29, through `Intl.Segmenter`), so
  * a base character with its combining marks, a flag, a keycap, or an emoji
- * ZWJ sequence is one cell. A cell's width comes from `string-width`: `2`
- * for East Asian wide and fullwidth characters (UAX #11) and for emoji
- * presentation (UTS #51), `0` for a cluster with no visible character
- * (combining marks on their own, variation selectors, zero-width joiners
- * and spaces, and control characters, tabs and newlines included, except
- * `SUB`; see {@link TextWidth.#widthOfCluster}), and `1` otherwise, East
- * Asian ambiguous characters counting as narrow. What a
- * particular terminal draws can still differ; this is the implementation's
- * expectation, which the manual's `data-model/string.md` states.
+ * ZWJ sequence is one cell. A cell's width comes from `string-width`, at
+ * most `2`: `2` for East Asian wide and fullwidth characters (UAX #11), for
+ * emoji (UTS #51), and for a character with a spacing mark after it; `0`
+ * for a cluster with no visible character (nonspacing marks on their own,
+ * variation selectors, zero-width joiners and spaces, and control
+ * characters, tabs and newlines included, except `SUB`; see {@link
+ * TextWidth.#widthOfCluster}); and `1` otherwise, East Asian ambiguous
+ * characters counting as narrow. What a particular terminal draws can still
+ * differ; this is the implementation's expectation, which the skeleton of
+ * `String` states, in its "Display width" and "The width of a grapheme
+ * cluster" (`src/flan-system/skeletons/core/base/String.flan`).
  */
 export class TextWidth {
   //

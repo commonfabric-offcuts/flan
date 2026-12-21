@@ -28,6 +28,64 @@ an argument of the wrong host-language type, in whatever way is idiomatic for
 its host. Those reports are about the implementation, not the formats or
 Flan, and this page does not specify them.
 
+## Quoting in messages
+
+A message quotes what it is about between backticks, in one of two forms, by
+what it is. In either, every character which is not graphic is in a `\u{...}`
+escape, so that no message holds such a character as itself, and every message
+can be printed. A character is not graphic if its Unicode general category is
+one of the other characters (`C`: a control, format, surrogate, private-use, or
+unassigned code point), a line separator or a paragraph separator (`Zl`, `Zp`),
+or a space separator (`Zs`) other than the space itself, `U+0020`. So a tab, an
+escape character, `U+009B` (a C1 control), `U+00A0`, `U+2028`, `U+E000`,
+`U+FEFF`, and an unpaired surrogate are not graphic, and `é` and `😀` are. The
+escape has the code point in minimal lower case hex, one escape holding each run
+of such characters, their code points separated by `,` (`\u{9b,2028}`), as a
+string literal may write it. The categories are those of the implementation's
+Unicode data, in this one the host engine's, as its regular expressions have
+them: a code point which a newer version of Unicode assigns may appear as
+itself in one implementation or host and as its escape in another.
+
+The two forms:
+
+* **As written**, for what the message quotes as text written in a syntax:
+  * A token or a word of the text: ``Unexpected token `2` after the value.``,
+    ``Invalid number: `1e_`.``; and a character of the text, on its own, whole,
+    one outside the Basic Multilingual Plane included, in ``Unexpected
+    character: `<char>`.`` and ``Invalid escape: `\<char>`.``. So a string
+    after the value, with a tab in it, is ``Unexpected token `"a\u{9}b"` after
+    the value.``
+  * A name which the message shows as Flan source, as a program writes it: a
+    method's or a getter's name (`` `."get length"()` ``) as an identifier where
+    it is one, and otherwise as a string literal; and a variable's (an
+    argument's, a class's member's, a namespace's, a named block's), as a
+    reference to it is written (`` `#ident("a b")` ``), the name where it is an
+    identifier which is not a reserved word, and otherwise the `#ident(...)`
+    form. Such a string literal's content is as the next form shows a string.
+  * A value whose class may vary, in its rendering in Flan's own syntax, so a
+    string shows with its double quotes, as in `` `"x"` ``, and an `int` as
+    `` `5` ``.
+* **As a string**, for anything else the message quotes from a value or from
+  the text read, which may be any string: a key, a keyword, a tag or a unit, a
+  class's or a function's name, a source, a command-line option or argument,
+  and any other name or word which stands for itself. It is the string's
+  content as a single-line string literal writes it in the compact form of the
+  [canonical output
+  syntax](../../../src/flan-system/skeletons/core/base/String.flan#canonical-output-syntax),
+  without the quotes, but with every character which is not graphic in a
+  `\u{...}` escape: `\"`, `\\`, `\n`, `\r`, `\t`, and `\e` for the characters
+  with escapes of their own, and a `\u{...}` escape for every other one, a C1
+  control, `U+2028`, and `U+FEFF` among them. So a key of an escape character, a
+  C1 control, and an `a` is ``Duplicate key: `\e\u{9b}a`.``, in every format,
+  and a keyword given twice is ``Cannot give the keyword argument `\e\u{9b}a`
+  twice.`` in a message of FVAL1 and in a program alike.
+
+What a message holds but does not quote follows the same rule: the path its
+location begins with, a phrase it reads as is (what an argument must be, say),
+and the compact `debug` form which is the message of a program's own problem
+(see [errors as values](#errors-as-values)) are as they are, but for the
+characters which are not graphic.
+
 ## Syntax errors
 
 A syntax error's message has the form
@@ -96,11 +154,11 @@ ordinary syntax are:
   [prefix operator](./operators.md#prefix-operators)'s token, so `-x` is two
   tokens in a program and one invalid number in FVAL1 text.
 * A string, in either
-  [form](../data-model/string.md#fval1-syntax): a single-line string, from
-  `"` through the matching `"`, or a multi-line string, from its opening run
-  of quotes through its closing run. Its contents are tokenized as runs of
-  ordinary characters and escape sequences, so an invalid escape is located
-  at its backslash.
+  [form](../../../src/flan-system/skeletons/core/base/String.flan#fval1-syntax):
+  a single-line string, from `"` through the matching `"`, or a multi-line
+  string, from its opening run of quotes through its closing run. Its contents
+  are tokenized as runs of ordinary characters and escape sequences, so an
+  invalid escape is located at its backslash.
 * In a program, a [template](./templates.md#templates)'s opening backticks
   (and, for a multi-line one, the rest of its opener line). The template's
   text is read character by character after that, and its holes'
@@ -114,18 +172,19 @@ ordinary syntax are:
   (`@a.b.c@2` is one token). A `.` that ends the name or doubles another is
   not part of the symbol.
 
-The base of a [`blob`](../data-model/blob.md#fval1-syntax) or
-[`hash`](../data-model/hash.md#fval1-syntax) value comes right after the
-`#`: `0x` is read from the text itself, and `base64` is a word. Inside the
-brackets, the tokens are runs of digits and punctuation: for hex, runs of word
-characters (validated as hex digits, the runs taken together); for base64,
-runs of base64url characters, extended with `+`, `/` (where it begins no
-comment), and `=` so that digits written in standard base64 or with padding
-are reported as such.
-The first run inside the brackets also takes in a `.` or `@` and what follows
-it, as a tag would, and is a hash's tag if a `:` follows it. Whitespace and
-comments between tokens are not tokens. A character which begins no token at
-all (such as `'`, `$`, or a lone `=`) is an error in itself.
+The base of a
+[`blob`](../../../src/flan-system/skeletons/core/base/Blob.flan#fval1-syntax) or
+[`hash`](../../../src/flan-system/skeletons/core/base/Hash.flan#fval1-syntax)
+value comes right after the `#`: `0x` is read from the text itself, and `base64`
+is a word. Inside the brackets, the tokens are runs of digits and punctuation:
+for hex, runs of word characters (validated as hex digits, the runs taken
+together); for base64, runs of base64url characters, extended with `+`, `/`
+(where it begins no comment), and `=` so that digits written in standard base64
+or with padding are reported as such. The first run inside the brackets also
+takes in a `.` or `@` and what follows it, as a tag would, and is a hash's tag
+if a `:` follows it. Whitespace and comments between tokens are not tokens. A
+character which begins no token at all (such as `'`, `$`, or a lone `=`) is an
+error in itself.
 
 ### Location
 
@@ -201,11 +260,9 @@ Each entry gives the message template, with `<...>` standing for a part filled
 in from the text, and states when it arises and where it is located. Backticks
 are part of the text. Every message ends with a period.
 
-A literal taken from the text or the value (a token, a word, a name, a key)
-appears in a message between backticks, as is. Where a message shows a value
-whose class may vary, the value's rendering in Flan's own syntax goes
-between the backticks instead, so a string shows with its double quotes, as in
-`` `"x"` ``, and an `int` as `` `5` ``.
+What a message quotes from the text or the value (a token, a word, a
+character, a name, a key, a value) appears between backticks, as [quoting in
+messages](#quoting-in-messages) states.
 
 #### Something missing or out of place
 
@@ -257,8 +314,8 @@ _what_ is one of the following, each used in the situation it describes:
   * `an identifier or a string` -- where a
     [`memberName`](./grammar.md#productions) is required: after `.` in an
     expression, after `public` in a [class](./classes.md)'s body, and in a
-    [message](../data-model/message.md#fval1-syntax), FVAL1's included, its
-    name and each keyword.
+    [message](../../../src/flan-system/skeletons/core/base/Message.flan#fval1-syntax),
+    FVAL1's included, its name and each keyword.
   * `a message name` -- after a message's `#.` (in FVAL1 and in a program)
     whenever whitespace or a comment comes next, located just past the `.`,
     as with a pickle's tag below.
@@ -365,20 +422,19 @@ Each of these is located at the start of the offending token.
 * ``Unexpected character: `<char>`.`` -- A character which begins no token at
   all, such as `'`, `$`, `=`, or a `/` that does not begin a comment (`/x`,
   `/ x`). (A `]` or a `:` where a value is required is a token, and so an
-  `Unexpected token`.) A character that is
-  not graphic (a control,
-  format, or separator character, such as `U+FEFF`) is shown as its `\u{...}`
-  escape.
+  `Unexpected token`.) The character is shown as [quoting in
+  messages](#quoting-in-messages) states: one that is not graphic, such as
+  `U+FEFF`, as its `\u{...}` escape.
 * ``Control character `\u{<hex>}` in a string must be escaped.`` -- An ASCII
   control character (`U+0000` through `U+001F`, or `U+007F`) other than a tab or
   one of a line break, appearing raw inside a string literal. _hex_ is
   the code point in minimal lower case hex. Located at the character.
 * <code>Cannot begin a line of a multi-line string with <i>count</i> quotes; the
   string opens with <i>opening</i>.</code> -- A line of a [multi-line
-  string](../data-model/string.md#multi-line-strings) begins, after any
-  spaces and tabs, with a longer run of quotes than the string opens with.
-  Located at the run. Where a `-` is directly before the run, the message
-  reads ``with `-` and <count> quotes``, and is located at the `-`.
+  string](../../../src/flan-system/skeletons/core/base/String.flan#multi-line-strings)
+  begins, after any spaces and tabs, with a longer run of quotes than the string
+  opens with. Located at the run. Where a `-` is directly before the run, the
+  message reads ``with `-` and <count> quotes``, and is located at the `-`.
 * ``Cannot use `-` to end a multi-line string with no lines.`` -- The
   closing run of a multi-line string has a `-` before it, which takes off the
   last content line's newline, and the string has no content lines. Located
@@ -387,10 +443,10 @@ Each of these is located at the start of the offending token.
   -- The closing run of a multi-line string has a `-` before it, and the
   last content line ends with a `\`, which has suppressed its newline
   already. Located at the `-`.
-* `Cannot begin a line of a multi-line string without the indentation of its
-  closing quotes.` -- A line of a multi-line string which holds more than
-  spaces and tabs does not begin with the indentation of the closing run.
-  Located at the start of the line.
+* `A line of a multi-line string must match the indentation of its closing
+  quotes.` -- A line of a multi-line string which holds more than spaces and
+  tabs does not begin with the indentation of the closing run. Located at the
+  start of the line.
 * ``Unexpected word: `<word>`.`` -- A word which is not one of `true`, `false`,
   `null`, `undefined`, `infinity`, or `nan`, where a value was expected: in
   FVAL1 text, and in a program for `void` (`it.f(void)`), which is a
@@ -415,33 +471,37 @@ Each of these is located at the start of the offending token.
 * `` `symbol` too long: more than <max> code points. `` -- A symbol, record
   key, pickle tag, or name (`#ident(...)`, or a string literal after `.` or as
   a method's name) whose string is longer than a symbol may be (see
-  [`symbol`](../data-model/symbol.md#overview-and-semantics)); _max_ is 1024.
-  The same text for an object key in JSON, JSONC, or FVJ1 text. Located at the
-  literal or key. Made at run time, the same is the catchable
+  [`symbol`](../../../src/flan-system/skeletons/core/base/Symbol.flan#overview-and-semantics));
+  _max_ is 1024. The same text for an object key in JSON, JSONC, or FVJ1 text.
+  Located at the literal or key. Made at run time, the same is the catchable
   [`SymbolTooLong`](#symboltoolong).
 * ``Invalid record key: `<word>`.`` -- An unquoted record key (a word or number
   token) which is neither in the tag syntax nor a minimal whole number, such
   as `01`, `a.b` (a prefixed name with no version), or `a@0`.
 * `` Duplicate key: `<key>`. `` -- A record literal naming one key twice,
-  however it is written: `{ a: 1, "a": 2 }`. Located at the first key which
+  however it is written: `{ a: 1, "a": 2 }`. _key_ is shown as [quoting in
+  messages](#quoting-in-messages) states. Located at the first key which
   repeats an earlier one. The check is made when the record's closing `}` is
   read, so any syntax error before that point, a duplicate key in a nested
   record included, is the one reported. (A Flan record literal with an
   expression or a `delete` entry in it may repeat a key, the later
   winning;
-  see the [`record`](../data-model/record.md#flan-syntax) page.) JSON and FVJ1
-  objects have the same message, [below](#json-syntax-errors).
+  see the
+  [`record`](../../../src/flan-system/skeletons/core/base/Record.flan#flan-syntax)
+  page.) JSON and FVJ1 objects have the same message,
+  [below](#json-syntax-errors).
 * ``Invalid tag: `<word>`.`` -- An unquoted pickle or hash tag, or `quant`
   unit (for a pickle or a unit, a word or number token; for a hash, the
   first run inside the brackets, which a `:` follows) whose name is not a
   `.`-joined sequence of identifiers, such as `a.1` or `a.1_`, or, for a
   hash, `x-y` or a run of digits written before a `:` (`#0x[01:02]`). Also a
   `#` followed by a decimal digit, which begins a
-  [`blob`](../data-model/blob.md#fval1-syntax) or
-  [`hash`](../data-model/hash.md#fval1-syntax) value in hex, with something
-  other than its base `0x` (`#0X[01]`, `#0b[01]`, `#1abc(1)`); there _word_
-  is the run of letters, digits, and `_` after the `#`, located just past the
-  `#`.
+  [`blob`](../../../src/flan-system/skeletons/core/base/Blob.flan#fval1-syntax)
+  or
+  [`hash`](../../../src/flan-system/skeletons/core/base/Hash.flan#fval1-syntax)
+  value in hex, with something other than its base `0x` (`#0X[01]`, `#0b[01]`,
+  `#1abc(1)`); there _word_ is the run of letters, digits, and `_` after the
+  `#`, located just past the `#`.
 * ``Invalid tag version: `<word>`.`` -- A pickle or hash tag, or `quant`
   unit, whose
   <code>@<i>version</i></code> is not a decimal integer of at least 1 with no
@@ -455,20 +515,23 @@ Each of these is located at the start of the offending token.
   in both syntaxes is `Invalid tag` or `Invalid tag version` instead.
 * ``The pickle tag `<word>` must be quoted: write `#"<word>"`.`` -- In
   Flan, a `#` followed by an identifier other than
-  `base64` and `quant` (which begin a [`blob`](../data-model/blob.md) or
-  [`hash`](../data-model/hash.md) value in base64 and a
-  [`quant`](../data-model/quant.md)), an unquoted tag of a single component
-  with no version, whatever comes after it:
+  `base64` and `quant` (which begin a
+  [`blob`](../../../src/flan-system/skeletons/core/base/Blob.flan) or
+  [`hash`](../../../src/flan-system/skeletons/core/base/Hash.flan) value in
+  base64 and a
+  [`quant`](../../../src/flan-system/skeletons/core/base/Quant.flan)), an
+  unquoted tag of a single component with no version, whatever comes after it:
   `#widget(1)`, `#Foo`, and `#Foo + 1` alike. Such a pickle tag is written
-  quoted (see [`pickle`](../data-model/pickle.md#flan-syntax)). _word_
-  is as written.
+  quoted (see
+  [`pickle`](../../../src/flan-system/skeletons/core/base/Pickle.flan#flan-syntax)).
+  _word_ is as written.
 * ``Cannot use the hash tag `<tag>` in FVAL1: it is not a valid tag.`` -- The
   same, for a hash's algorithm tag outside the
   [tag syntax](../data-model/README.md#tags), such as `"x-y"` or `a.b`.
 * ``Cannot use the quant unit `<unit>` in FVAL1: it is not a valid tag.`` -- The
   same, for a
-  [`quant`](../data-model/quant.md#fval1-syntax)'s unit outside the tag
-  syntax, such as `"x-y"` or `a.b`.
+  [`quant`](../../../src/flan-system/skeletons/core/base/Quant.flan#fval1-syntax)'s
+  unit outside the tag syntax, such as `"x-y"` or `a.b`.
 * ``Unknown format prefix `<prefix>`.`` -- An identifier immediately followed
   by `:` at the top level of a text, where only the format prefix `fval1:` is
   recognized, such as `fval2:` or `fval:`. _prefix_ is as written, colon
@@ -492,7 +555,10 @@ Each of these is located at the start of the offending token.
   a literal takes no format prefix (recognized or not). _prefix_ is as
   written, colon included. Located at the identifier.
 * ``Invalid escape: `\<char>`.`` -- A backslash followed by a character that is
-  not one of the recognized escapes, such as `\q`.
+  not one of the recognized escapes, such as `\q`. _char_ is the whole
+  character (`\😀`), shown as [quoting in messages](#quoting-in-messages)
+  states, so that a tab after the backslash is ``Invalid escape:
+  `\\u{9}`.``
 * ``Invalid `\u{...}` escape.`` -- A `\u{` not followed by one or more code
   points of hex digits, separated by commas with only spaces around them, and
   then a `}`: for example `\u{}`, `\u{ 1b}`, `\u{1b,}`, `\u{1b,,5b}`, or a
@@ -517,8 +583,15 @@ Each of these is located at the start of the offending token.
   * `` `<char>` is a standard base64 character; base64url uses `-` and `_`. ``
     -- the payload contains `+` or `/`; _char_ is the first of them.
   * `Padding is not allowed.` -- the payload contains `=`.
-  * `Invalid base64url length.` -- the length is 1 more than a multiple of 4.
+  * `Invalid base64url length.` -- the digits number 1 more than a multiple of
+    4.
   * `Non-canonical base64url: leftover bits are not zero.`
+
+  Any other character among the digits, but whitespace and comments, is an
+  error where it is read, before the digits are taken together: an `Unexpected
+  character`, as `😀` is in `#base64[AAAA😀]`, or an `Unexpected token`, as `,`
+  is in `#base64[AQ,ID]`. So the digits are all ASCII, and their count is their
+  length in code points.
 
 ## Flan AST errors
 
@@ -658,13 +731,15 @@ token (a key's location is that of the key):
 
 * `` Number out of range: `<token>`. `` -- A number literal too large in
   magnitude for a double. (An FVAL1 float literal out of a double's range has
-  the same message; see [`float`](../data-model/float.md#fval1-syntax).)
+  the same message; see
+  [`float`](../../../src/flan-system/skeletons/core/base/Float.flan#fval1-syntax).)
 * `` Invalid `\u` escape; four hex digits must follow. `` -- A `\u` not
   followed by four hex digits. Located at the backslash.
 * `Control character in a string must be escaped.` -- A character below U+0020
   inside a string, unescaped. Located at the character.
-* `` Duplicate key: `<key>`. `` -- An object naming one key twice. Located at
-  the second occurrence. (A record literal in FVAL1 has the same message,
+* `` Duplicate key: `<key>`. `` -- An object naming one key twice, _key_ shown
+  as [quoting in messages](#quoting-in-messages) states. Located at the second
+  occurrence. (A record literal in FVAL1 has the same message,
   [above](#something-present-but-wrong).)
 
 ### FVJ1 syntax errors
@@ -701,9 +776,12 @@ The messages particular to FVJ1, on top of JSON's:
   * `` `<key>` must be non-empty. `` -- a `KeyPair@1` algorithm.
   * `` `tag` is outside the tag syntax. `` -- a `Hash@1` algorithm tag, such
     as `""` or `a.b`.
-  * `Invalid base64url length.`, `Invalid base64url padding.`,
-    `` Invalid base64url character: `<char>`. ``, and
-    `Non-canonical base64url: leftover bits are not zero.`
+  * `Invalid base64url padding.`, `Invalid base64url length.`, `` Invalid
+    base64url character: `<char>`. `` (_char_ being the first outside the
+    alphabet), and `Non-canonical base64url: leftover bits are not zero.` -- a
+    base64url state which breaks the rules of [FVJ1
+    reading](../formats/fvj1.md#reading), reported for the first it breaks, in
+    this order.
   * `an integer needs at least one byte.` and `integer bytes are not minimal.`
   * <code>a symbol's string is at most <i>max</i> code points.</code> -- a
     `Symbol@1` state past a symbol's limit (_max_ is 1024); and
@@ -715,11 +793,6 @@ The messages particular to FVJ1, on top of JSON's:
     `` Unavailable reason `error` requires an error kind. ``,
     `` Unavailable reason `<reason>` does not take an error kind. ``, and
     `` Unavailable reason `<reason>` does not take a message. ``.
-
-In a message, a key is written as Flan's own string syntax writes
-its content in the compact form (without the quotes), so a control character
-or unpaired surrogate in it appears in a `\u{...}` escape and the message
-stays on one line.
 
 ## Runtime errors
 
@@ -824,9 +897,11 @@ before reading any input:
 * ``Cannot import `<name>` from `<source>`: it has no `<name>`.`` -- An
   import of a name its source does not bind. _name_ is the source's
   binding's name, as the import writes it before any renaming.
-* ``Cannot import `<namespace>.<name>`: `<source>` has no `<name>`.`` -- A
+* ``Cannot import `<reference>`: `<source>` has no `<name>`.`` -- A
   reference to a namespace import's binding of a name its source does not
-  bind. Located at the first such reference.
+  bind, _reference_ as a program writes it,
+  <code><i>namespace</i>.<i>name</i></code>. Located at the first such
+  reference.
 * ``Cannot use `<reference>` as a guard: it is a `let` variable.`` -- A
   [guard](./guards.md#names-in-a-guard) whose name refers to a mutable
   [`let`](./declarations.md#let-declarations-and-assignments) variable (in a
@@ -1184,12 +1259,12 @@ message has a location only when it comes from a method call:
   `detail` a string, the payload problem as the message reads it.
 * `` Cannot write a pickle tagged `<tag>` as FVJ1: the tag is FVJ1's form of
   a `quant`, written `#quant[<unit>: <int>]`. `` -- The tag is FVJ1's tag of
-  one of the [standard quant units](../data-model/quant.md#overview-and-semantics)
-  (`EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, and `DurationDay@1`),
-  which reads back as a `quant` rather than as a pickle. _unit_ is the
-  unit whose tag it is.
-  Its problem is `core.problem.Fvj1TagIsQuantForm@1 { tag :: Symbol, unit ::
-  Symbol }`.
+  one of the [standard quant
+  units](../../../src/flan-system/skeletons/core/base/Quant.flan#overview-and-semantics)
+  (`EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, and `DurationDay@1`), which
+  reads back as a `quant` rather than as a pickle. _unit_ is the unit whose tag
+  it is. Its problem is `core.problem.Fvj1TagIsQuantForm@1 { tag :: Symbol, unit
+  :: Symbol }`.
 * `` Cannot write the hash tag `<tag>` as FVJ1. `` -- A hash's algorithm tag
   outside the [tag syntax](../data-model/README.md#tags), as for FVAL1 above.
   Its problem is `core.problem.TagNotWritable@1 { formatName :: Symbol, kind ::
