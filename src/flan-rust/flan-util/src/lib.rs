@@ -1,7 +1,7 @@
 //! Shared foundational utilities for the Rust Flan implementation.
 //!
-//! This crate has zero external dependencies and performs no OS I/O, so it
-//! compiles cleanly for both native hosts and `wasm32-wasip2`.
+//! This crate performs no OS I/O, so it compiles cleanly for both native hosts
+//! and `wasm32-wasip2`.
 //!
 //! * [`wtf8`]: WTF-8 strings holding arbitrary Unicode code points, unpaired
 //!   surrogates included.
@@ -10,10 +10,13 @@
 //! * [`location`]: Source spans, 1-based line/column tracking, and formatted
 //!   error locations.
 //! * [`byte_codec`]: Strict hex and unpadded base64url encoding and decoding.
+//! * [`message_text`]: Error-message quoting rules for strings, syntax tokens,
+//!   and Flan member names.
 
 pub mod byte_codec;
 pub mod identifier;
 pub mod location;
+pub mod message_text;
 pub mod wtf8;
 
 pub use byte_codec::{
@@ -25,4 +28,8 @@ pub use identifier::{
     is_unquoted_tag,
 };
 pub use location::{LineCol, LineTally, Span, format_span_location, position_of};
+pub use message_text::{
+    content_of, content_of_wtf8, is_non_graphic, name_text_of, name_text_of_wtf8, visible_of,
+    visible_of_wtf8,
+};
 pub use wtf8::{InvalidCodePoint, Wtf8Buf, Wtf8CodePoints, Wtf8String};

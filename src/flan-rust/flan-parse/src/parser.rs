@@ -19,11 +19,11 @@ use flan_data_model::{
     FabricArrayBuilder, FabricRecord, MAX_ARRAY_LENGTH, MAX_SYMBOL_LENGTH, RuntimeError, Value,
 };
 use flan_fval1::internal::{
-    NumberValue, TagKind, escape_string_content, is_word_byte, parse_base64_form_broad_with,
-    parse_broad_tag, parse_hex_form_broad_with, value_from_number_token, word_form_ahead,
+    NumberValue, TagKind, is_word_byte, parse_base64_form_broad_with, parse_broad_tag,
+    parse_hex_form_broad_with, value_from_number_token, word_form_ahead,
 };
 use flan_fval1::{MAX_DEPTH, SyntaxError, SyntaxLocation};
-use flan_util::{Span, Wtf8String, is_identifier, is_unquoted_key};
+use flan_util::{Span, Wtf8String, content_of_wtf8, is_identifier, is_unquoted_key, visible_of};
 use num_bigint::{BigInt, Sign};
 
 use crate::check::{BindingKind, ScopeBindings};
@@ -140,45 +140,19 @@ pub(crate) fn is_reserved_word(word: &str) -> bool {
 }
 
 /// Formats a variable name as Flan source (`VarRef.referenceTextOf`).
-pub(crate) fn reference_text_of(name: &Wtf8String) -> String {
+pub fn reference_text_of(name: &Wtf8String) -> String {
     if let Some(s) = name.as_str() {
-        let is_bare = is_identifier(s)
-            && !matches!(
-                s,
-                "const"
-                    | "let"
-                    | "if"
-                    | "else"
-                    | "breaker"
-                    | "block"
-                    | "while"
-                    | "break"
-                    | "continue"
-                    | "fn"
-                    | "return"
-                    | "as"
-                    | "instanceof"
-                    | "true"
-                    | "false"
-                    | "null"
-                    | "undefined"
-                    | "infinity"
-                    | "nan"
-                    | "void"
-                    | "hole"
-                    | "delete"
-            );
-        if is_bare {
+        if is_identifier(s) && !is_reserved_word(s) {
             return s.to_string();
         }
         if let Some(rest) = s.strip_prefix("break ")
             && is_identifier(rest)
-            && reference_text_of(&Wtf8String::from(rest)) == rest
+            && !is_reserved_word(rest)
         {
             return format!("breaker {rest}");
         }
     }
-    format!("#ident(\"{}\")", escape_string_content(name, false))
+    format!("#ident(\"{}\")", content_of_wtf8(name))
 }
 
 /// Parses `source` in `mode` with the given `prelude` and `prior_bindings`,
@@ -2794,7 +2768,10 @@ impl<'a> Parser<'a> {
                     }
                     return Err(self.syn_msg(
                         token.pos,
-                        format!("Cannot use the format prefix `{prefix}` in an expression."),
+                        format!(
+                            "Cannot use the format prefix `{}` in an expression.",
+                            visible_of(&prefix)
+                        ),
                     ));
                 }
 
@@ -2930,7 +2907,7 @@ impl<'a> Parser<'a> {
                     "true" | "false" | "null" | "undefined" | "infinity" | "nan" | "hole"
                     | "delete" | "as" | "instanceof" => {}
                     _ => {
-                        let name = self.name_from(&token, true)?;
+                        let name = self.name_from(&token, false)?;
                         return Ok(Step::Done(Ret::Primary(
                             self.reference_of(name, token.pos)?,
                         )));
@@ -3062,7 +3039,7 @@ impl<'a> Parser<'a> {
     ) -> Result<PrimaryResult, ParseError> {
         if self.declaration_of(&name) == Some(DeclKind::Namespace) {
             if !self.lexer.peek_token()?.is_punct(".") {
-                let ns = name.to_string_lossy();
+                let ns = reference_text_of(&name);
                 return Err(self.syn_msg(
                     start,
                     format!(
@@ -3939,10 +3916,11 @@ impl<'a> Parser<'a> {
                 {
                     let text = kt.text(self.src());
                     if (id || is_identifier(text)) && !is_reserved_word(text) {
+                        let shown = visible_of(text);
                         return Err(self.syn_msg(
                             kt.pos,
                             format!(
-                                "A record entry needs a `:`; write `:{text}` for `{text}: {text}`."
+                                "A record entry needs a `:`; write `:{shown}` for `{shown}: {shown}`."
                             ),
                         ));
                     }
@@ -4163,10 +4141,7 @@ impl<'a> Parser<'a> {
                     unreachable!();
                 };
                 if map.contains_key(&k) {
-                    return Err(self.syn(SyntaxError::duplicate_key(
-                        &escape_string_content(&k, false),
-                        self.loc(entry.key_pos),
-                    )));
+                    return Err(self.syn(SyntaxError::duplicate_key(&k, self.loc(entry.key_pos))));
                 }
                 map.insert(k, v);
             }
@@ -4324,7 +4299,10 @@ impl<'a> Parser<'a> {
                     "Cannot assign to an expression; only to a variable.",
                 )
             } else {
-                self.syn_msg(token.pos, format!("Cannot use `{text}` in an expression."))
+                self.syn_msg(
+                    token.pos,
+                    format!("Cannot use `{}` in an expression.", visible_of(text)),
+                )
             };
         }
         if token.is_punct(":") && closer == Some("]") && comma_ends {
@@ -4711,5 +4689,33 @@ mod tests {
         assert_eq!(e1, "test:1:9: Hole count must be a positive integer.");
         let e2 = parse_eval("[hole * 1e999]").unwrap_err().to_string();
         assert_eq!(e2, "test:1:9: Hole count must be a positive integer.");
+    }
+
+    #[test]
+    fn reports_reserved_word_in_reference_positions_and_quotes_errors() {
+        for (src, expected) in [
+            (
+                "[unused]",
+                "test:1:2: Cannot use `unused` as a name: it is a reserved word.",
+            ),
+            (
+                "(unused)",
+                "test:1:2: Cannot use `unused` as a name: it is a reserved word.",
+            ),
+            (
+                "1 + unused",
+                "test:1:5: Cannot use `unused` as a name: it is a reserved word.",
+            ),
+            (
+                "1 + export",
+                "test:1:5: Cannot use `export` as a name: it is a reserved word.",
+            ),
+            (
+                "{ \"\\e\\u{9b,2028,feff}\\t\\u{d800}\": 1, \"\\e\\u{9b,2028,feff}\\t\\u{d800}\": 2 }",
+                "test:1:38: Duplicate key: `\\e\\u{9b,2028,feff}\\t\\u{d800}`.",
+            ),
+        ] {
+            assert_eq!(parse_eval(src).unwrap_err().to_string(), expected);
+        }
     }
 }

@@ -155,7 +155,12 @@ fn parse_cli(raw_args: &[String], stdin_is_tty: bool) -> CliAction {
                     Err(msg) => return CliAction::UsageError(msg),
                 }
             }
-            _ => return CliAction::UsageError(format!("Unknown option: {arg}")),
+            _ => {
+                return CliAction::UsageError(format!(
+                    "Unknown option: {}",
+                    flan::util::content_of(arg)
+                ));
+            }
         }
         at += 1;
     }
@@ -233,8 +238,13 @@ fn read_program_file(path: &str) -> Result<(String, String), String> {
         let text = decode_source_utf8(bytes, "stdin")?;
         Ok((text, "stdin".to_string()))
     } else {
-        let bytes = fs::read(path)
-            .map_err(|e| format!("flan: {path}: Cannot open file: {}.", errno_code_of(&e)))?;
+        let bytes = fs::read(path).map_err(|e| {
+            format!(
+                "flan: {}: Cannot open file: {}.",
+                flan::util::visible_of(path),
+                errno_code_of(&e)
+            )
+        })?;
         let text = decode_source_utf8(bytes, path)?;
         Ok((text, path.to_string()))
     }

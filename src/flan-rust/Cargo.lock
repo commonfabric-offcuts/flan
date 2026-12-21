@@ -85,7 +85,6 @@ dependencies = [
  "flan-data-model",
  "flan-util",
  "num-bigint",
- "unicode-general-category",
 ]
 
 [[package]]
@@ -121,6 +120,9 @@ dependencies = [
 [[package]]
 name = "flan-util"
 version = "0.0.1"
+dependencies = [
+ "unicode-general-category",
+]
 
 [[package]]
 name = "flan-wasm"
