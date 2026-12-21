@@ -30,6 +30,47 @@ program:1:5-8: Cannot use an expression which produces `void` as an if test.
 exit 1
 
 #
+# The test is located as a whole, whatever it is: a block, all of it and not
+# its result, with or without a statement before a declaration; an
+# expression in parentheses, inside them; a getter call; and a method call.
+#
+
+$ fvi --no-read 'if ({ const v = @b; => v }) { => 2 }'
+--
+stderr:
+program:1:5-26: If test must be a `Boolean`; got a value of class `Symbol`.
+--
+exit 1
+
+$ fvi --no-read 'if ({ 1; const v = @b; => v }) { => 2 }'
+--
+stderr:
+program:1:5-29: If test must be a `Boolean`; got a value of class `Symbol`.
+--
+exit 1
+
+$ fvi --no-read 'if ((@b)) { => 2 }'
+--
+stderr:
+program:1:6-7: If test must be a `Boolean`; got a value of class `Symbol`.
+--
+exit 1
+
+$ fvi --no-read 'if (@b.name) { => 2 }'
+--
+stderr:
+program:1:5-11: If test must be a `Boolean`; got a value of class `Symbol`.
+--
+exit 1
+
+$ fvi --no-read 'if ([@b].locate(@b)) { => 2 }'
+--
+stderr:
+program:1:5-19: If test must be a `Boolean`; got a value of class `Int`.
+--
+exit 1
+
+#
 # An error in the test, or in the chosen branch, is located there.
 #
 

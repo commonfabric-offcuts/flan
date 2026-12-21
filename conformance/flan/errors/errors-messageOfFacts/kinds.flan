@@ -1,0 +1,23 @@
+import { messageOf } from core:errors
+
+messageOf(#core.problem.IndexNotInt@1 { className: "Symbol" })
+messageOf(#core.problem.IndexNotInt@1 { className: @Symbol, extra: 1 })
+messageOf(#core.problem.ReadFailed@1 { why: "" })
+messageOf(#core.problem.PartWrongClass@1 {
+  part: "",
+  expected: [@Boolean],
+  className: @Int
+})
+messageOf(#core.problem.ArgWrongClass@1 {
+  callee: @method,
+  name: @f,
+  index: 1,
+  expected: [],
+  className: @Int
+})
+messageOf(#core.problem.HashAlgorithmUnknown@1 { algorithm: @"" })
+messageOf(#core.problem.Fvj1QuantUnitUnsupported@1 { unit: @x, units: [@a] })
+messageOf(#core.problem.Fvj1QuantUnitUnsupported@1 {
+  unit: @x,
+  units: [@a, @b]
+})

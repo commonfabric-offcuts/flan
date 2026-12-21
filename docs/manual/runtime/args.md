@@ -32,6 +32,37 @@ library provides its own.
 
 Each is data, written and hashed as any value of its type is.
 
+## From the command line
+
+`fvi` and `flan` make these from the command-line arguments and the environment
+variables of the process, which are bytes:
+
+* Each argument, and each variable's name and value, is decoded as UTF-8. Bytes
+  which are not well-formed UTF-8 are no error there, unlike in text read from
+  a file or stdin: each maximal subpart of an ill-formed sequence becomes one
+  `U+FFFD` (the replacement character), as the Unicode Standard recommends (see
+  the [references](#references)). So the byte `ff`, which begins no character,
+  is one `U+FFFD`, and so is `e2 82`, a character's encoding cut short; `c0 80`,
+  an overlong form, and `ed a0 80`, which would encode a surrogate, are one for
+  each of their bytes.
+* What `fvi` and `flan` read from their arguments, they read from that text: an
+  option and its value, a program, an argument which `fvi`'s
+  [`--arg-format`](../fvi/README.md#arguments) parses, and a path, which then
+  names the file whose name is that text in UTF-8 (so a file whose name is not
+  well-formed UTF-8 cannot be named).
+* A variable whose name is not well-formed UTF-8, or is longer than a record key
+  may be (1,024 code points, the limit of a
+  [`symbol`](../../../src/flan-system/skeletons/core/base/Symbol.flan#overview-and-semantics)),
+  is left out of `env`, as if it were not there. Nothing is reported.
+
+```console
+$ fvi --no-read --write-format=compact 'args' $'\xff' $'a\xe2\x82b' $'\xed\xa0\x80'
+["�","a�b","���"]
+
+$ FOO=$'p\xffq' flan --eval 'env[@FOO]'
+"p�q"
+```
+
 ## Examples
 
 From `flan`, and, for arguments read as FVAL1, from `fvi`:
@@ -60,3 +91,12 @@ $ flan
 > env.class.name
 @Record
 ```
+
+## References
+
+* The Unicode Standard,
+  [chapter 3](https://www.unicode.org/versions/latest/core-spec/chapter-3/)
+  section 3.9 (Unicode Encoding Forms), "U+FFFD Substitution of Maximal
+  Subparts": the maximal subpart of an ill-formed subsequence (definition D93b),
+  and the practice of replacing each with one `U+FFFD`, by which `fvi` and
+  `flan` decode their arguments and environment.

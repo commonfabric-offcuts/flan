@@ -279,9 +279,11 @@ export class FabricError extends FabricObject {
 
   /**
    * Renders a problem's message: the catalog's message for a system
-   * problem (see `ProblemCatalog`), and for any other pickle, its `debug`
-   * form, compact, as it is but for the characters which are not graphic
-   * (see `MessageText.visibleOf()`).
+   * problem (see `ProblemCatalog`), and for any other pickle, and a system
+   * problem whose payload the catalog cannot make its message from (see
+   * {@link #factsOf}, and `ProblemCatalog.messageOf()`), its `debug` form,
+   * compact, as it is but for the characters which are not graphic (see
+   * `MessageText.visibleOf()`).
    *
    * @param {FabricPickle} problem The problem.
    * @returns {string} The message.
@@ -311,13 +313,16 @@ export class FabricError extends FabricObject {
    * the catalog's `FactKind`): an `int` as a `bigint`, a `string` or
    * `symbol` as its text, an array of symbols as an array of their texts,
    * a `boolean` as one, and a span as one (see {@link #spanOfValue}); and
-   * an absent field which may be absent as `null`.
+   * an absent field which may be absent as `null`. A field the catalog does
+   * not name is passed over.
    *
    * @param {BaseFabricValue} payload The payload.
-   * @param {ReadonlyArray<{ name: string, kind: string, opt: boolean }>}
-   *   fields The fields.
+   * @param {ReadonlyArray<{ name: string, kind: string, opt: boolean,
+   *   filled: boolean }>} fields The fields.
    * @returns {?Record<string, *>} The facts, or `null` if the payload is not
-   *   a record with every field it requires, each of the kind it says.
+   *   a record with every field it requires, each of the kind it says, and
+   *   none empty (a text or a list with nothing in it) which the catalog
+   *   says must not be.
    */
   static #factsOf(payload, fields) {
     if (!(payload instanceof FabricRecord)) {
@@ -327,7 +332,7 @@ export class FabricError extends FabricObject {
     /** @type {Record<string, *>} */
     const result = {};
 
-    for (const { name, kind, opt } of fields) {
+    for (const { name, kind, opt, filled } of fields) {
       const value = payload.getElseNull(name);
 
       if (value === null) {
@@ -341,7 +346,7 @@ export class FabricError extends FabricObject {
 
       const fact = FabricError.#factOf(kind, value);
 
-      if (fact === null) {
+      if ((fact === null) || (filled && (fact.length === 0))) {
         return null;
       }
 
