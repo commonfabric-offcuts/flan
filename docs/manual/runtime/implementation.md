@@ -21,7 +21,9 @@ of itself, as values a program can read. Its bindings, as a record's shape:
 ```
 
 * `build`: this build's `name` (`"flan-js"`, for the JavaScript
-  implementation) and its `version` (the version of the build's packages).
+  implementation) and its `version`, which names the
+  [release](./README.md#determinism) of the runtime which the build is of (the
+  version of the build's packages).
 * `limits`: the implementation's [limits](../limits.md):
   * `arrayLength`: the most elements an array holds, holes counted (see
     [arrays and integers](../limits.md#arrays-and-integers)).
@@ -109,3 +111,34 @@ in every vat, of two records, `build` and `limits` (which holds a third,
 `implementation` (see [the command-line
 prelude](./imports.md#the-command-line-prelude)), so a one-liner writes
 `implementation.limits[@intBits]`.
+
+## The Unicode version
+
+A release of the runtime provides one version of Unicode, whose data every
+implementation of the release follows wherever this manual specifies behavior
+by the properties which Unicode gives characters (see
+[determinism](./README.md#determinism)). This release provides Unicode 18.0,
+whose data decides:
+
+* Which characters a message [quotes as
+  escapes](../flan/errors.md#quoting-in-messages), by their general categories.
+* A string's [display
+  width](../../../src/flan-system/skeletons/core/base/String.flan#display-width):
+  how the string divides into grapheme clusters, and how many columns each one
+  counts, by the properties which [the width of a grapheme
+  cluster](../../../src/flan-system/skeletons/core/base/String.flan#the-width-of-a-grapheme-cluster)
+  names. So it decides what counts columns by display width too: a
+  [template](../flan/templates.md) hole's `minWidth` and `maxWidth`, and the
+  [layout](../formats/styled-output.md#layout) of styled output.
+
+Nothing else which this manual specifies depends on the version: the escapes of
+FVAL1 and JSON, for one, are of fixed sets of code points.
+
+This implementation takes its Unicode data from the JavaScript engine which
+runs it, but for East Asian widths, for which it has tables of its own, of
+Unicode 18.0. So the rest of its data is of the host's version: Unicode 17.0 in
+the standalone binaries, whose Node is 26.13.1, and elsewhere that of the engine
+running it, Unicode 18.0 on Node 26.15.0. Where the host's version is not the
+release's, code in a vat can observe the difference, a divergence from the
+specification which the [determinism
+shortfalls](../../development/determinism-shortfalls.md#unicode-data) record.
