@@ -1,0 +1,37 @@
+//! Shared foundational utilities for the Rust Flan implementation.
+//!
+//! This crate performs no OS I/O, so it compiles cleanly for both native hosts
+//! and `wasm32-wasip2`.
+//!
+//! * [`wtf8`]: WTF-8 strings holding arbitrary Unicode code points, unpaired
+//!   surrogates included.
+//! * [`identifier`]: Predicates and limits for identifiers, tags, type tags,
+//!   whole numbers, and unquoted record keys.
+//! * [`location`]: Source spans and 1-based line/column tracking.
+//! * [`byte_codec`]: Strict hex and unpadded base64url encoding and decoding.
+//! * [`mod@float_pow`]: Correctly rounded binary64 power (`x ** y`) with
+//!   ECMA-262 special cases.
+//! * [`message_text`]: Error-message quoting rules for strings, syntax tokens,
+//!   and Flan member names.
+
+pub mod byte_codec;
+pub mod float_pow;
+pub mod identifier;
+pub mod location;
+pub mod message_text;
+pub mod wtf8;
+
+pub use byte_codec::{
+    Base64UrlError, HexError, decode_base64url, decode_hex, encode_base64url, encode_hex,
+};
+pub use float_pow::float_pow;
+pub use identifier::{
+    MAX_IDENTIFIER_LENGTH, MAX_TAG_COMPONENTS, MAX_VERSION_DIGITS, is_identifier,
+    is_minimal_whole_number, is_tag, is_type_tag, is_unquoted_key, is_unquoted_pickle_tag,
+    is_unquoted_tag,
+};
+pub use location::{LineCol, LineTally, Span, position_of};
+pub use message_text::{
+    content_of, content_of_wtf8, is_non_graphic, name_text_of_wtf8, visible_of, visible_of_wtf8,
+};
+pub use wtf8::{InvalidCodePoint, Wtf8Buf, Wtf8CodePoints, Wtf8String};

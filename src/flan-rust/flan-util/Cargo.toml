@@ -1,0 +1,9 @@
+[package]
+name = "flan-util"
+description = "Flan shared utilities: WTF-8 strings, tag syntax, byte codecs, locations, and errors"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+icu_properties.workspace = true
