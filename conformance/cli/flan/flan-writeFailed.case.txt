@@ -46,3 +46,15 @@ $ flan --eval 'stdout.printStr("x\n"); stderr.printStr("y\n")' 2< /dev/null
 x
 --
 exit 1
+
+#
+# Stderr opened only to read, at a usage error, whose message has nowhere to
+# go: the status is the failed write's, not the usage error's.
+#
+$ flan --no-such-option 2< /dev/null
+--
+exit 1
+
+$ flan --eval 2< /dev/null
+--
+exit 1

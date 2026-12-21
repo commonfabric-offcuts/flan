@@ -430,11 +430,15 @@ language must implement alike:
   one string value, which is how a case pins colored or otherwise unprintable
   output in FVAL1's own string form (`\e` for an escape
   character).
-* The environment holds only `PATH` (the harness's directory, then the
-  runner's own) and `HOME` (the working directory). So the developer's
-  terminal never leaks into the suite: a case that needs `TERM` or
-  `COLORTERM` sets it on its own command line, as `TERM=xterm-256color fvi
-  ...`.
+* The command line's environment holds only `PATH` (the harness's
+  directory, then the runner's own) and `HOME` (the working directory). So
+  the developer's terminal never leaks into the suite: a case that needs
+  `TERM` or `COLORTERM` sets it on its own command line, as
+  `TERM=xterm-256color fvi ...`. A program's `env` has a few more, which
+  vary from one run or host to another, so that no case depends on them:
+  `bash` gives what it runs `PWD`, `SHLVL`, and `_`, as it always does, and
+  on macOS the process has `__CF_USER_TEXT_ENCODING` too (see [`args`,
+  `argv`, and `env`](../docs/manual/runtime/args.md#from-the-command-line)).
 * The command line runs in a session of its own (`setsid()`), so with no
   controlling terminal, and with stdin empty: so a program's `terminal` is
   never present (`terminal.isPresent` is `false`), wherever the suite is
