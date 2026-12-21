@@ -68,6 +68,10 @@ pub const MAX_ARRAY_LENGTH: usize = u32::MAX as usize;
 /// Maximum bit length of an `int`'s magnitude (`2^19` bits).
 pub const MAX_INT_BITS: u64 = 524_288;
 
+/// Maximum length of a `string` in UTF-16 code units (`2^28 - 16`, matching
+/// `core:implementation.limits.stringLength`).
+pub const MAX_STRING_LENGTH: usize = (1 << 28) - 16;
+
 const PROBLEM_TAG_PREFIX: &str = "core.problem.";
 const PROBLEM_TAG_SUFFIX: &str = "@1";
 
@@ -2028,6 +2032,20 @@ define_problems! {
         },
     },
 
+    /// Text exceeded the implementation's maximum string length in UTF-16 code units.
+    TextTooLong {
+        ends_run: true,
+        fields: {
+            /// Maximum string length in UTF-16 code units.
+            max: Int = "max",
+        },
+        render: |f, out| {
+            out.push_str("Text too long: more than ");
+            out.push_str(&f.max.to_string());
+            out.push_str(" UTF-16 code units.");
+        },
+    },
+
     /// Writing a value exceeded the format's maximum nesting depth.
     WrittenTooDeep {
         ends_run: true,
@@ -2039,6 +2057,21 @@ define_problems! {
             out.push_str("Cannot write the value: nesting too deep: more than ");
             out.push_str(&f.max.to_string());
             out.push_str(" levels.");
+        },
+    },
+
+    /// Writing a value non-incrementally exceeded the implementation's maximum
+    /// string length in UTF-16 code units.
+    WrittenTooLong {
+        ends_run: true,
+        fields: {
+            /// Maximum string length in UTF-16 code units.
+            max: Int = "max",
+        },
+        render: |f, out| {
+            out.push_str("Cannot write the value: its text would be more than ");
+            out.push_str(&f.max.to_string());
+            out.push_str(" UTF-16 code units.");
         },
     },
 }

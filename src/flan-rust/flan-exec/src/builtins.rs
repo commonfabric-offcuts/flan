@@ -7,8 +7,8 @@
 use std::collections::BTreeMap;
 
 use flan_data_model::{
-    FabricRecord, MAX_ARRAY_LENGTH, MAX_COMPARE_DEPTH, MAX_INT_BITS, MAX_SYMBOL_LENGTH, Problem,
-    RuntimeError, Value,
+    FabricRecord, MAX_ARRAY_LENGTH, MAX_COMPARE_DEPTH, MAX_INT_BITS, MAX_STRING_LENGTH,
+    MAX_SYMBOL_LENGTH, Problem, RuntimeError, Value,
 };
 use flan_fval1::{Layout, MAX_DEPTH};
 use flan_tty::{
@@ -29,9 +29,6 @@ const SOURCE_NESTING_DEPTH: u64 = 64;
 
 /// Guaranteed Flan function recursion depth (`FabricImplementation.RECURSION_DEPTH`).
 const RECURSION_DEPTH: u64 = 256;
-
-/// Implementation string length figure reported in `core:implementation.limits`.
-const IMPLEMENTATION_STRING_LENGTH: u64 = (1u64 << 28) - 16;
 
 /// FVJ1 guarantee constants matching `Fvj1Guarantees`.
 const FVJ1_ARRAY_LENGTH: u64 = 1u64 << 24;
@@ -168,7 +165,7 @@ fn core_implementation_record() -> RuntimeValue {
     );
     limits.insert(
         Wtf8String::from("stringLength"),
-        Value::int(IMPLEMENTATION_STRING_LENGTH),
+        Value::int(MAX_STRING_LENGTH),
     );
     limits.insert(
         Wtf8String::from("symbolLength"),

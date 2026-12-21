@@ -445,6 +445,15 @@ impl SyntaxError {
         )
     }
 
+    /// Token too long (past string-length limit).
+    #[doc(hidden)]
+    pub fn token_too_long(max: usize, location: SyntaxLocation) -> Self {
+        Self::past_limit(
+            format!("Token too long: more than {max} UTF-16 code units."),
+            location,
+        )
+    }
+
     pub fn int_too_large(max: u64, location: SyntaxLocation) -> Self {
         Self::past_limit(format!("`int` too large: more than {max} bits."), location)
     }

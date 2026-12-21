@@ -1909,9 +1909,123 @@ fn parses_and_writes_deep_json_and_fvj1_iteratively_on_1mib_stack() {
                 s.format_error(&err, Some(&too_deep), Some("program")),
                 "text:1:513: Nesting too deep: more than 512 levels."
             );
+
+            // FVJ1 513 nested arrays include exact column location `text:1:518`.
+            let fvj1_too_deep = format!("dataFormats.fvj1.parse(\"fvj1:{depth_513}\")");
+            let err = s
+                .eval(&fvj1_too_deep, Some("program"), ParseMode::Eval)
+                .unwrap_err();
+            assert!(err.ends_run());
+            assert_eq!(
+                s.format_error(&err, Some(&fvj1_too_deep), Some("program")),
+                "text:1:518: Nesting too deep: more than 512 levels."
+            );
         })
         .expect("spawn 1 MiB thread");
     handle
         .join()
         .expect("1 MiB thread parsed and wrote 512-deep JSON/FVJ1 cleanly");
+}
+
+#[test]
+fn data_format_incremental_writes_messages_core_guards_and_string_limit() {
+    let (mut s, out) = new_session();
+
+    // `incrementalWrites: true` streams `[1.5,` before failing on `Int`.
+    let src =
+        "dataFormats.json.write(stdout, [1.5, Int], layout: @compact, incrementalWrites: true)";
+    let err = s.eval(src, Some("program"), ParseMode::Eval).unwrap_err();
+    assert_eq!(
+        s.format_error(&err, Some(src), Some("program")),
+        "program:1:1-85: Cannot write a value of class `metaclass Int` as JSON."
+    );
+    assert_eq!(
+        String::from_utf8(out.0.lock().unwrap().clone()).unwrap(),
+        "[1.5,"
+    );
+
+    // `core:guards` and `core:`'s `guards` report unsupported rather than missing.
+    for src in [
+        "import g from core:guards; g.exact",
+        "import { guards } from core:; guards",
+        "import c from core:; c.guards",
+    ] {
+        let err = s.eval(src, Some("program"), ParseMode::Eval).unwrap_err();
+        assert!(
+            matches!(err, EvalError::Unsupported(_)),
+            "expected Unsupported for {src:?}, got {err:?}"
+        );
+    }
+
+    // `.hash()` on a data format reports unsupported rather than `ObjectLacksMethod`.
+    let err = s
+        .eval("dataFormats.debug.hash()", Some("program"), ParseMode::Eval)
+        .unwrap_err();
+    assert!(
+        matches!(err, EvalError::Unsupported(_)),
+        "expected Unsupported for dataFormats.debug.hash(), got {err:?}"
+    );
+
+    // Exact messages and check ordering.
+    for (src, expected) in [
+        (
+            "dataFormats.fvj1.parse(\"42\")",
+            "text:1:1: Expected the `fvj1:` prefix.",
+        ),
+        (
+            "dataFormats.fval1.write(stdout, Int)",
+            "program:1:1-36: Cannot write a value of class `metaclass Int` as FVAL1.",
+        ),
+        (
+            "dataFormats.json.parse(\"x\")",
+            "text:1:1: Unexpected word: `x`.",
+        ),
+        (
+            "dataFormats.jsonc.parse(\"x\")",
+            "text:1:1: Unexpected word: `x`.",
+        ),
+        (
+            "dataFormats.fvj1.parse(\"fvj1:x\")",
+            "text:1:6: Unexpected word: `x`.",
+        ),
+        (
+            "dataFormats.debug.write(stdout, k: 1)",
+            "program:1:1-37: Method `.write()` takes 2 arguments; got 1.",
+        ),
+        (
+            "import a from nope:x; dataFormats.nope; a.b",
+            "program:1:23-38: Cannot import `dataFormats.nope`: `core:dataFormats` has no `nope`.",
+        ),
+    ] {
+        let err = s.eval(src, Some("program"), ParseMode::Eval).unwrap_err();
+        assert_eq!(
+            s.format_error(&err, Some(src), Some("program")),
+            expected,
+            "for source {src:?}"
+        );
+    }
+
+    // `limits.stringLength` (268,435,440) is enforced on string literals.
+    let limit = flan_data_model::MAX_STRING_LENGTH;
+    assert_eq!(limit, 268_435_440);
+    assert_eq!(
+        eval_debug("implementation.limits[@stringLength]", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("268435440")
+    );
+    let mut over_lit = String::with_capacity(limit + 3);
+    over_lit.push('"');
+    for _ in 0..=limit {
+        over_lit.push('a');
+    }
+    over_lit.push('"');
+    let err = s
+        .eval(&over_lit, Some("program"), ParseMode::Eval)
+        .unwrap_err();
+    assert!(err.ends_run());
+    assert_eq!(
+        s.format_error(&err, Some(&over_lit), Some("program")),
+        "Text too long: more than 268435440 UTF-16 code units."
+    );
 }

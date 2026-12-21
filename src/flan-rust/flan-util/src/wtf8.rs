@@ -27,6 +27,25 @@ const SURROGATE_END: u32 = 0xdfff;
 /// Highest valid Unicode code point (`U+10FFFF`).
 pub const MAX_CODE_POINT: u32 = 0x10_ffff;
 
+/// Returns the number of UTF-16 code units encoded in a well-formed UTF-8 or
+/// WTF-8 byte slice (1 per 1..=3-byte sequence, 2 per 4-byte sequence).
+pub fn wtf8_utf16_len(bytes: &[u8]) -> usize {
+    let mut units = 0usize;
+    for &b in bytes {
+        if (b & 0xc0) != 0x80 {
+            units += 1 + usize::from(b >= 0xf0);
+        }
+    }
+    units
+}
+
+/// Returns `true` if a well-formed UTF-8 or WTF-8 byte slice encodes more than
+/// `max` UTF-16 code units, with an O(1) short-circuit whenever `bytes.len() <= max`
+/// (since UTF-16 length never exceeds WTF-8 byte length).
+pub fn exceeds_utf16_len(bytes: &[u8], max: usize) -> bool {
+    bytes.len() > max && wtf8_utf16_len(bytes) > max
+}
+
 /// Error returned when a `u32` exceeds [`MAX_CODE_POINT`].
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct InvalidCodePoint(pub u32);
@@ -233,6 +252,12 @@ impl Wtf8String {
         // Every code point starts with a byte that is not a UTF-8 continuation
         // byte (`10xxxxxx`, i.e., `0x80..=0xbf`).
         self.bytes.iter().filter(|&&b| (b & 0xc0) != 0x80).count()
+    }
+
+    /// Returns the number of UTF-16 code units in the string (1 for BMP code
+    /// points and unpaired surrogates, 2 for supplementary scalar values).
+    pub fn utf16_len(&self) -> usize {
+        wtf8_utf16_len(&self.bytes)
     }
 
     /// Returns the code point at the given 0-based code-point index, or `None`

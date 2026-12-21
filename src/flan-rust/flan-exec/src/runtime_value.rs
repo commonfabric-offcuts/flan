@@ -15,6 +15,7 @@ use flan_data_model::{
 };
 use flan_fval1::internal::{format_debug_tag, format_key, format_name, write_value_at_indent_step};
 use flan_fval1::{FormatMode, Layout, OutputSink, SpanKind, TextSink};
+use flan_tty::{Palette, RenderWidth};
 use flan_util::{Span, Wtf8String, content_of_wtf8};
 use num_bigint::BigInt;
 
@@ -451,6 +452,17 @@ pub trait StreamWriter: Send {
 
     /// Flushes any buffered output.
     fn flush(&mut self) -> Result<(), StreamWriteError>;
+
+    /// Resolves default `(Option<Palette>, RenderWidth)` for value writes when
+    /// the caller omits `palette` and/or `width`. Default returns no palette
+    /// and unlimited width (matching a non-terminal stream with no `--tty`).
+    fn default_print_style(
+        &mut self,
+        _explicit_palette: bool,
+        explicit_width: Option<RenderWidth>,
+    ) -> (Option<Palette>, RenderWidth) {
+        (None, explicit_width.unwrap_or(RenderWidth::Unlimited))
+    }
 }
 
 /// Maps a standard POSIX errno number to its symbolic code name when known.
@@ -618,6 +630,26 @@ impl OutputStreamHandle {
     /// Closes this stream so further writes return [`Problem::StreamClosed`].
     pub fn close(&self) {
         self.state.lock().expect("stream mutex not poisoned").closed = true;
+    }
+
+    /// Resolves the stream's default `(Option<Palette>, RenderWidth)` for a
+    /// formatted write, failing with [`Problem::StreamClosed`] if the stream is
+    /// already closed (without querying any terminal).
+    pub(crate) fn resolve_default_style(
+        &self,
+        explicit_palette: bool,
+        explicit_width: Option<RenderWidth>,
+    ) -> Result<(Option<Palette>, RenderWidth), EvalError> {
+        let mut guard = self.state.lock().expect("stream mutex not poisoned");
+        if guard.closed {
+            return Err(EvalError::Runtime(problem_err(Problem::StreamClosed {
+                object_name: Some(self.name.clone()),
+                kind: Wtf8String::from("output"),
+            })));
+        }
+        Ok(guard
+            .writer
+            .default_print_style(explicit_palette, explicit_width))
     }
 
     fn map_write_error(&self, err: StreamWriteError) -> EvalError {
@@ -2643,6 +2675,12 @@ pub(crate) fn write_runtime_value_with_indent_step(
                     )?;
                 }
                 RuntimeValue::Class(cls) => {
+                    if matches!(mode, FormatMode::Fval1 { .. }) {
+                        return Err(problem_err(Problem::ClassNotWritable {
+                            format_name: Wtf8String::from("fval1"),
+                            class_name: Wtf8String::from(cls.class_name().as_ref()),
+                        }));
+                    }
                     let name = Wtf8String::from(cls.name().as_ref());
                     write_identity_object(
                         "Class",
