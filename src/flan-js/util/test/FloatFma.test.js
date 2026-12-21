@@ -1,3 +1,5 @@
+import { NATIVE_FMA_RESULTS } from './nativeFmaResults.js';
+
 import { FloatFma } from '#p/FloatFma';
 
 /**
@@ -242,6 +244,40 @@ describe('FloatFma.fma()', () => {
     ${1 + pow2(-27)}          | ${1 - pow2(-27)}          | ${pow2(-150)}              | ${1}
   `('gives $expected for $a * $b + $c', ({ a, b, c, expected }) => {
     expect(FloatFma.fma(a, b, c)).toBe(expected);
+  });
+});
+
+describe('FloatFma, against a native fused multiply-add', () => {
+  // Each line: `a`, `b`, `c`, `fma(a, b, c)`, and `fma(a, b, -(a * b))`, as
+  // the bits of their encodings (see `nativeFmaResults.js`). Any `nan`
+  // matches any `nan`.
+  const records = NATIVE_FMA_RESULTS.trim().split('\n')
+    .map((line) => line.split(' ').map((hex) => fromBits(BigInt(`0x${hex}`))));
+  const same    = (x, y) => Object.is(x, y)
+    || (Number.isNaN(x) && Number.isNaN(y));
+
+  test('has its records', () => {
+    expect(records.length).toBe(1640);
+  });
+
+  test('gives `fma()` exactly as the native one does', () => {
+    for (const [a, b, c, expected] of records) {
+      const got = FloatFma.fma(a, b, c);
+
+      if (!same(got, expected)) {
+        expect([a, b, c, got]).toStrictEqual([a, b, c, expected]);
+      }
+    }
+  });
+
+  test('gives `mulLow()` exactly as the native `fma()` does', () => {
+    for (const [a, b, , , expected] of records) {
+      const got = FloatFma.mulLow(a, b, a * b);
+
+      if (!same(got, expected)) {
+        expect([a, b, got]).toStrictEqual([a, b, expected]);
+      }
+    }
   });
 });
 
