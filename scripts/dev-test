@@ -135,6 +135,8 @@ done
 if (( doRust )); then
     echo '=== Rust (cargo test)'
     cargo-in-workspace test || (( errors++ ))
+    echo '=== Rust (cargo test --release)'
+    cargo-in-workspace test --release || (( errors++ ))
 fi
 
 echo ''
