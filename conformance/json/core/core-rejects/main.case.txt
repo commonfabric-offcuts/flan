@@ -129,6 +129,13 @@ stderr:
 --
 exit 1
 
+$ fvi --read-format=json --read-value='"\😀"'
+--
+stderr:
+--read-value #1:1:2: Invalid escape: `\😀`.
+--
+exit 1
+
 $ fvi --read-format=json --read-value='"\u12"'
 --
 stderr:

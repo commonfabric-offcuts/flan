@@ -492,7 +492,11 @@ Each of these is located at the start of the offending token.
   a literal takes no format prefix (recognized or not). _prefix_ is as
   written, colon included. Located at the identifier.
 * ``Invalid escape: `\<char>`.`` -- A backslash followed by a character that is
-  not one of the recognized escapes, such as `\q`.
+  not one of the recognized escapes, such as `\q`. _char_ is the whole
+  character, one outside the Basic Multilingual Plane included (`\😀`), shown
+  as `Unexpected character` shows its character: one that is not graphic as
+  its `\u{...}` escape, so that a tab after the backslash is ``Invalid escape:
+  `\\u{9}`.``
 * ``Invalid `\u{...}` escape.`` -- A `\u{` not followed by one or more code
   points of hex digits, separated by commas with only spaces around them, and
   then a `}`: for example `\u{}`, `\u{ 1b}`, `\u{1b,}`, `\u{1b,,5b}`, or a

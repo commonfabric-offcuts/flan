@@ -326,13 +326,17 @@ export class FlanSyntaxError extends FlanError {
 
   /**
    * A backslash escape in a string which is not one of the recognized ones.
+   * The message shows the character after the backslash as
+   * {@link #unexpectedCharacter} shows its character.
    *
-   * @param {string} char The character after the backslash.
+   * @param {string} char The character after the backslash, whole (both
+   *   halves of a surrogate pair).
    * @param {object} location Where.
    * @returns {FlanSyntaxError} The error.
    */
   static invalidEscape(char, location) {
-    return new FlanSyntaxError(`Invalid escape: \`\\${char}\`.`, location);
+    return new FlanSyntaxError(
+      `Invalid escape: \`\\${FlanSyntaxError.#charText(char)}\`.`, location);
   }
 
   /**
@@ -2246,16 +2250,15 @@ export class FlanSyntaxError extends FlanError {
    * that is not graphic (a control, format, separator, or otherwise invisible
    * character) as its `\u{...}` escape, so that it shows something visible.
    *
-   * @param {string} char The character.
+   * @param {string} char The character, whole (both halves of a surrogate
+   *   pair).
    * @param {object} location Where.
    * @returns {FlanSyntaxError} The error.
    */
   static unexpectedCharacter(char, location) {
-    const shown = FlanSyntaxError.#NON_GRAPHIC_REGEX.test(char)
-      ? `\\u{${char.codePointAt(0).toString(16)}}`
-      : char;
-
-    return new FlanSyntaxError(`Unexpected character: \`${shown}\`.`, location);
+    return new FlanSyntaxError(
+      `Unexpected character: \`${FlanSyntaxError.#charText(char)}\`.`,
+      location);
   }
 
   /**
@@ -2721,6 +2724,19 @@ export class FlanSyntaxError extends FlanError {
    */
   static #badState(tag, why, location) {
     return new FlanSyntaxError(`Bad state for \`${tag}\`: ${why}`, location);
+  }
+
+  /**
+   * Makes the text a message shows for a character of the text: the
+   * character itself if it is graphic, and otherwise its `\u{...}` escape.
+   *
+   * @param {string} char The character, whole.
+   * @returns {string} The text.
+   */
+  static #charText(char) {
+    return FlanSyntaxError.#NON_GRAPHIC_REGEX.test(char)
+      ? `\\u{${char.codePointAt(0).toString(16)}}`
+      : char;
   }
 
   static {
