@@ -1418,3 +1418,14 @@ fn reports_void_used_descriptions_error_extents_and_unsupported_print_str_style(
         "expected Unsupported for printStr style:, got {err:?}"
     );
 }
+
+#[test]
+fn call_spread_arg_errors_locate_operand_span() {
+    let (mut s, _) = new_session();
+    let src = "intrinsics.\"infix instanceof\"(...[1, 2])";
+    let err = s.eval(src, Some("program"), ParseMode::Eval).unwrap_err();
+    assert_eq!(
+        s.format_error(&err, Some(src), Some("program")),
+        "program:1:34-39: Cannot use `instanceof` with a value of class `Int`: it is not a class."
+    );
+}
