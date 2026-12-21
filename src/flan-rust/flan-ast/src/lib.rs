@@ -7,6 +7,49 @@ use std::mem;
 use flan_data_model::Value;
 use flan_util::{Span, Wtf8String};
 
+/// One binding in a top-of-program `import` declaration.
+#[derive(Clone, Debug)]
+pub struct ImportBinding {
+    /// Exported key in the source record.
+    pub key: Wtf8String,
+    /// Local binding name in this program (for namespace imports,
+    /// `"<namespace>.<key>"`).
+    pub name: Wtf8String,
+    /// Span of the binding (for named imports, the binding name; for
+    /// namespace imports, the first `<namespace>.<key>` reference).
+    pub span: Span,
+}
+
+/// A top-of-program `import` declaration (`import { ... } from <source>`
+/// or `import <ns> from <source>`).
+#[derive(Clone, Debug)]
+pub struct ImportDecl {
+    /// Namespace name for `import <ns> from <source>`, or `None` for
+    /// named imports (`import { ... } from <source>`).
+    pub namespace: Option<Wtf8String>,
+    /// Import source string (`"<scheme>:<path>"`).
+    pub source: Wtf8String,
+    /// Bindings imported from `source`. For namespace imports, this holds
+    /// one entry per distinct `<ns>.<key>` referenced in the program.
+    pub bindings: Vec<ImportBinding>,
+    /// Whole `import` statement span.
+    pub span: Span,
+}
+
+/// A reference `<ns>.<key>` to an outer namespace (such as a command-line
+/// prelude namespace or a REPL session namespace from an earlier entry).
+#[derive(Clone, Debug)]
+pub struct NamespaceRefUse {
+    /// Namespace binding name.
+    pub namespace: Wtf8String,
+    /// Key accessed on the namespace.
+    pub key: Wtf8String,
+    /// Combined internal variable name `"<namespace>.<key>"`.
+    pub name: Wtf8String,
+    /// Span of the first `<namespace>.<key>` reference in the program.
+    pub span: Span,
+}
+
 /// A parsed Flan program (a block without braces, or a single expression for
 /// `flan --eval` or single-expression REPL entries).
 pub struct Program {
@@ -16,6 +59,10 @@ pub struct Program {
     /// Whether this program's body is a single standalone expression
     /// (`flan --eval '<expr>'`) rather than a block.
     pub is_single_expr: bool,
+    /// Top-of-program `import` declarations in source order.
+    pub imports: Vec<ImportDecl>,
+    /// References `<ns>.<key>` to outer (prelude or prior REPL) namespaces.
+    pub namespace_refs: Vec<NamespaceRefUse>,
     /// Statements in evaluation order.
     pub statements: Vec<Statement>,
     /// Optional top-level `=>` result (or synthesized last-expression result

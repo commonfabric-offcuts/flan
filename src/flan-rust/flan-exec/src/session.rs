@@ -6,14 +6,17 @@ use std::fmt;
 use std::io::Write;
 use std::sync::Arc;
 
-use flan_data_model::{FabricArray, FabricRecord, RuntimeError, Value};
+use flan_data_model::{FabricArray, FabricRecord, Problem, RuntimeError, Value};
 use flan_parse::{
     BindingInfo, BindingKind, ParseError, ParseMode, ScopeBindings, check_program, parse_program,
+    reference_text_of,
 };
-use flan_util::Wtf8String;
+use flan_util::{Span, Wtf8String, name_text_of_wtf8};
 
+use crate::builtins::{lookup_source_binding, resolve_import_source};
 use crate::compile::{CompileEnv, TopLevelEntry, TopLevelSlot, compile_program};
 use crate::heap::{BreakerId, CheckpointLog, SessionHeap};
+use crate::problem_err;
 #[cfg(test)]
 use crate::runtime_value::IoStreamWriter;
 use crate::runtime_value::{
@@ -127,10 +130,12 @@ pub struct Session {
     prelude: HashMap<Wtf8String, RuntimeValue>,
     universal_prelude_scope: ScopeBindings,
     cli_prelude_scope: ScopeBindings,
+    cli_prelude_namespaces: HashMap<Wtf8String, Wtf8String>,
     grants: HashMap<Wtf8String, RuntimeValue>,
     grants_scope: ScopeBindings,
     top_level: HashMap<Wtf8String, TopLevelEntry>,
     top_level_scope: ScopeBindings,
+    top_level_namespaces: HashMap<Wtf8String, Wtf8String>,
     auto_last_value: bool,
     last_value: Option<RuntimeValue>,
     next_iota_id: i64,
@@ -172,7 +177,7 @@ impl Session {
             intr_key.clone(),
             RuntimeValue::Intrinsics {
                 id: intrinsics_id,
-                exit: exit_breaker,
+                exit: Some(exit_breaker),
             },
         );
         universal_prelude_scope.insert(
@@ -183,12 +188,17 @@ impl Session {
         );
 
         let mut cli_prelude_scope = universal_prelude_scope.clone();
+        let mut cli_prelude_namespaces = HashMap::new();
         for &ns in CLI_PRELUDE_NAMESPACES {
             cli_prelude_scope.insert(
                 Wtf8String::from(ns),
                 BindingInfo {
                     kind: BindingKind::Namespace,
                 },
+            );
+            cli_prelude_namespaces.insert(
+                Wtf8String::from(ns),
+                Wtf8String::from(format!("core:{ns}")),
             );
         }
 
@@ -249,10 +259,12 @@ impl Session {
             prelude,
             universal_prelude_scope,
             cli_prelude_scope,
+            cli_prelude_namespaces,
             grants,
             grants_scope,
             top_level: HashMap::new(),
             top_level_scope: HashMap::new(),
+            top_level_namespaces: HashMap::new(),
             auto_last_value: true,
             last_value: None,
             next_iota_id: 4,
@@ -400,8 +412,100 @@ impl Session {
             top_scope,
         )?;
 
+        let mut resolved_imports: HashMap<Wtf8String, RuntimeValue> = HashMap::new();
+        let attach_path = |sp: &Span| -> Span {
+            Span {
+                path: sp.path.clone().or_else(|| path.map(str::to_string)),
+                start: sp.start,
+                length: sp.length,
+            }
+        };
+
+        for imp in &program.imports {
+            let imp_span = attach_path(&imp.span);
+            let Some(record) = resolve_import_source(&imp.source) else {
+                return Err(EvalError::Runtime(
+                    problem_err(Problem::ImportNoSource {
+                        source: imp.source.clone(),
+                        span: Some(imp_span.clone()),
+                    })
+                    .with_span(imp_span),
+                ));
+            };
+            for b in &imp.bindings {
+                let Some(val) = lookup_source_binding(&record, &b.key) else {
+                    if let Some(ref ns) = imp.namespace {
+                        let ref_span = attach_path(&b.span);
+                        let reference = format!(
+                            "{}.{}",
+                            reference_text_of(ns),
+                            name_text_of_wtf8(&b.key)
+                        );
+                        return Err(EvalError::Runtime(
+                            problem_err(Problem::ImportNoNamespaceName {
+                                reference: Wtf8String::from(reference),
+                                name: b.key.clone(),
+                                source: imp.source.clone(),
+                                span: Some(ref_span.clone()),
+                            })
+                            .with_span(ref_span),
+                        ));
+                    }
+                    return Err(EvalError::Runtime(
+                        problem_err(Problem::ImportNoName {
+                            name: b.key.clone(),
+                            source: imp.source.clone(),
+                            span: Some(imp_span.clone()),
+                        })
+                        .with_span(imp_span),
+                    ));
+                };
+                resolved_imports.insert(b.name.clone(), val);
+            }
+        }
+
+        for r in &program.namespace_refs {
+            let src = if is_repl {
+                self.top_level_namespaces
+                    .get(&r.namespace)
+                    .or_else(|| self.cli_prelude_namespaces.get(&r.namespace))
+            } else {
+                self.cli_prelude_namespaces.get(&r.namespace)
+            }
+            .cloned()
+            .expect("namespace ref belongs to known namespace");
+            let ref_span = attach_path(&r.span);
+            let Some(record) = resolve_import_source(&src) else {
+                return Err(EvalError::Runtime(
+                    problem_err(Problem::ImportNoSource {
+                        source: src,
+                        span: Some(ref_span.clone()),
+                    })
+                    .with_span(ref_span),
+                ));
+            };
+            let Some(val) = lookup_source_binding(&record, &r.key) else {
+                let reference = format!(
+                    "{}.{}",
+                    reference_text_of(&r.namespace),
+                    name_text_of_wtf8(&r.key)
+                );
+                return Err(EvalError::Runtime(
+                    problem_err(Problem::ImportNoNamespaceName {
+                        reference: Wtf8String::from(reference),
+                        name: r.key.clone(),
+                        source: src,
+                        span: Some(ref_span.clone()),
+                    })
+                    .with_span(ref_span),
+                ));
+            };
+            resolved_imports.insert(r.name.clone(), val);
+        }
+
         let source_entry = self.sources.record(path, source, is_repl);
         let compile_env = CompileEnv {
+            imports: &resolved_imports,
             prelude: &self.prelude,
             grants: &self.grants,
             top_level: &self.top_level,
@@ -432,6 +536,41 @@ impl Session {
             Ok(root_res) => {
                 if is_repl {
                     let underscore = Wtf8String::from("_");
+                    for imp in &program.imports {
+                        if let Some(ref ns) = imp.namespace {
+                            if ns == &underscore {
+                                self.auto_last_value = false;
+                            }
+                            self.top_level_scope.insert(
+                                ns.clone(),
+                                BindingInfo {
+                                    kind: BindingKind::Namespace,
+                                },
+                            );
+                            self.top_level_namespaces
+                                .insert(ns.clone(), imp.source.clone());
+                        } else {
+                            for b in &imp.bindings {
+                                if b.name == underscore {
+                                    self.auto_last_value = false;
+                                }
+                                self.top_level_scope.insert(
+                                    b.name.clone(),
+                                    BindingInfo {
+                                        kind: BindingKind::Import,
+                                    },
+                                );
+                                self.top_level.insert(
+                                    b.name.clone(),
+                                    TopLevelEntry {
+                                        slot: TopLevelSlot::Val(
+                                            resolved_imports.get(&b.name).cloned(),
+                                        ),
+                                    },
+                                );
+                            }
+                        }
+                    }
                     for spec in &code.root_top_bindings {
                         if spec.name == underscore {
                             self.auto_last_value = false;

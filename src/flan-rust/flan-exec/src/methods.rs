@@ -138,10 +138,7 @@ fn unsupported_builtin_method(target: &RuntimeValue, name: &Wtf8String) -> Optio
             matches!(s, "filter" | "forEach" | "map")
         }
         RuntimeValue::Class(_) => s == "op new",
-        RuntimeValue::Intrinsics { .. } => matches!(
-            s,
-            "get FileSystem" | "get InputStream" | "get Terminal" | "interpolate" | "template"
-        ),
+        RuntimeValue::Intrinsics { .. } => matches!(s, "interpolate" | "template"),
         RuntimeValue::OutputStream(_) => matches!(s, "print" | "printValue"),
         _ => false,
     };
@@ -971,8 +968,14 @@ pub(crate) fn eval_getter(
         (RuntimeValue::Intrinsics { .. }, Some("Error")) => Ok(Some(RuntimeValue::Class(
             ClassObject::Class(BuiltinClass::Error),
         ))),
+        (RuntimeValue::Intrinsics { .. }, Some("FileSystem")) => Ok(Some(RuntimeValue::Class(
+            ClassObject::Class(BuiltinClass::FileSystem),
+        ))),
         (RuntimeValue::Intrinsics { .. }, Some("Function")) => Ok(Some(RuntimeValue::Class(
             ClassObject::Class(BuiltinClass::Function),
+        ))),
+        (RuntimeValue::Intrinsics { .. }, Some("InputStream")) => Ok(Some(RuntimeValue::Class(
+            ClassObject::Class(BuiltinClass::InputStream),
         ))),
         (RuntimeValue::Intrinsics { .. }, Some("Intrinsics")) => Ok(Some(RuntimeValue::Class(
             ClassObject::Class(BuiltinClass::Intrinsics),
@@ -983,9 +986,18 @@ pub(crate) fn eval_getter(
         (RuntimeValue::Intrinsics { .. }, Some("Record")) => Ok(Some(RuntimeValue::Class(
             ClassObject::Class(BuiltinClass::Record),
         ))),
-        (RuntimeValue::Intrinsics { exit, .. }, Some("exit")) => {
+        (RuntimeValue::Intrinsics { .. }, Some("Terminal")) => Ok(Some(RuntimeValue::Class(
+            ClassObject::Class(BuiltinClass::Terminal),
+        ))),
+        (RuntimeValue::Intrinsics { exit: Some(exit), .. }, Some("exit")) => {
             Ok(Some(RuntimeValue::Breaker(exit.clone())))
         }
+        (RuntimeValue::DataFormat(df), Some("name")) => Ok(Some(RuntimeValue::Data(
+            Value::symbol(df.name()).expect("data format name fits MAX_SYMBOL_LENGTH"),
+        ))),
+        (RuntimeValue::BuiltinFn(bf), Some("name")) => Ok(Some(RuntimeValue::Data(
+            Value::symbol(bf.name()).expect("builtin function name fits MAX_SYMBOL_LENGTH"),
+        ))),
         (RuntimeValue::Error(e), Some("problem")) => Ok(Some(e.problem.clone())),
         (RuntimeValue::Error(e), Some("cause")) => Ok(e
             .cause
@@ -1222,8 +1234,18 @@ pub(crate) fn eval_method_call(
             Ok(None)
         }
 
+        // DataFormat methods.
+        (RuntimeValue::DataFormat(df), _) => {
+            if let Some(res) =
+                crate::formats::eval_data_format_method(*df, name, args, keywords, &at_arg)
+            {
+                return res;
+            }
+            return Err(EvalError::Runtime(missing_method_error(target, name)));
+        }
+
         // Intrinsics methods.
-        (RuntimeValue::Intrinsics { .. }, Some("iota")) => {
+        (RuntimeValue::Intrinsics { exit: Some(_), .. }, Some("iota")) => {
             check_arg_count(name, 0, Some(0), args.len())?;
             let id = *next_iota_id;
             *next_iota_id += 1;

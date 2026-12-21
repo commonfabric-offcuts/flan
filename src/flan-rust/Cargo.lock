@@ -94,8 +94,10 @@ dependencies = [
  "flan-fval1",
  "flan-parse",
  "flan-text-width",
+ "flan-tty",
  "flan-util",
  "num-bigint",
+ "ryu-js",
 ]
 
 [[package]]

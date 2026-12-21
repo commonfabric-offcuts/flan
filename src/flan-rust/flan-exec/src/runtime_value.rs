@@ -13,7 +13,9 @@ use flan_data_model::{
     ArrayItem, FabricArray, FabricArrayBuilder, FabricMessage, FabricRecord, IntraCompare,
     MAX_ARRAY_LENGTH, MAX_COMPARE_DEPTH, MAX_SYMBOL_LENGTH, Problem, RuntimeError, Value,
 };
-use flan_fval1::internal::{format_debug_tag, format_key, format_name, write_value_at_indent};
+use flan_fval1::internal::{
+    format_debug_tag, format_key, format_name, write_value_at_indent_step,
+};
 use flan_fval1::{FormatMode, Layout, OutputSink, SpanKind, TextSink};
 use flan_util::{Span, Wtf8String, content_of_wtf8};
 use num_bigint::BigInt;
@@ -78,15 +80,93 @@ pub enum BuiltinClass {
     Error,
     /// `Breaker`
     Breaker,
+    /// `DataFormat`
+    DataFormat,
+    /// `DebugFormat`
+    DebugFormat,
+    /// `Debugger`
+    Debugger,
+    /// `DebuggerFormat`
+    DebuggerFormat,
+    /// `FileSystem`
+    FileSystem,
+    /// `FlanCodeFormat`
+    FlanCodeFormat,
+    /// `FormatReader`
+    FormatReader,
+    /// `Forwarder`
+    Forwarder,
     /// `Function`
     Function,
+    /// `Guard`
+    Guard,
+    /// `InputStream`
+    InputStream,
     /// `OutputStream`
     OutputStream,
     /// `Intrinsics`
     Intrinsics,
+    /// `RewindableInputStream`
+    RewindableInputStream,
+    /// `StreamMark`
+    StreamMark,
+    /// `StringFormat`
+    StringFormat,
+    /// `Terminal`
+    Terminal,
+    /// `ValueFormat`
+    ValueFormat,
+    /// `Vat`
+    Vat,
+    /// `Vats`
+    Vats,
 }
 
 impl BuiltinClass {
+    /// All 41 built-in classes exposed in `core:base` (matching `CoreSources.#BASE`).
+    pub const ALL: &[Self] = &[
+        Self::Any,
+        Self::Array,
+        Self::Blob,
+        Self::Boolean,
+        Self::Breaker,
+        Self::Class,
+        Self::DataFormat,
+        Self::DebugFormat,
+        Self::Debugger,
+        Self::DebuggerFormat,
+        Self::Error,
+        Self::FileSystem,
+        Self::FlanCodeFormat,
+        Self::Float,
+        Self::FormatReader,
+        Self::Forwarder,
+        Self::Function,
+        Self::Guard,
+        Self::Hash,
+        Self::InputStream,
+        Self::Int,
+        Self::Intrinsics,
+        Self::Iota,
+        Self::Message,
+        Self::Null,
+        Self::Object,
+        Self::OutputStream,
+        Self::Pickle,
+        Self::Quant,
+        Self::Record,
+        Self::RewindableInputStream,
+        Self::StreamMark,
+        Self::String,
+        Self::StringFormat,
+        Self::Symbol,
+        Self::Terminal,
+        Self::Undefined,
+        Self::Value,
+        Self::ValueFormat,
+        Self::Vat,
+        Self::Vats,
+    ];
     /// The 19 built-in classes exposed in the universal prelude (matching
     /// `UniversalPrelude.CLASS_NAMES`).
     pub const PRELUDE: &[Self] = &[
@@ -121,9 +201,26 @@ impl BuiltinClass {
             Self::Iota => "Iota",
             Self::Error => "Error",
             Self::Breaker => "Breaker",
+            Self::DataFormat => "DataFormat",
+            Self::DebugFormat => "DebugFormat",
+            Self::Debugger => "Debugger",
+            Self::DebuggerFormat => "DebuggerFormat",
+            Self::FileSystem => "FileSystem",
+            Self::FlanCodeFormat => "FlanCodeFormat",
+            Self::FormatReader => "FormatReader",
+            Self::Forwarder => "Forwarder",
             Self::Function => "Function",
+            Self::Guard => "Guard",
+            Self::InputStream => "InputStream",
             Self::OutputStream => "OutputStream",
             Self::Intrinsics => "Intrinsics",
+            Self::RewindableInputStream => "RewindableInputStream",
+            Self::StreamMark => "StreamMark",
+            Self::StringFormat => "StringFormat",
+            Self::Terminal => "Terminal",
+            Self::ValueFormat => "ValueFormat",
+            Self::Vat => "Vat",
+            Self::Vats => "Vats",
             Self::Array => "Array",
             Self::Blob => "Blob",
             Self::Boolean => "Boolean",
@@ -157,11 +254,28 @@ impl BuiltinClass {
             Self::Any => None,
             Self::Value | Self::Object | Self::Iota => Some(Self::Any),
             Self::Class
+            | Self::DataFormat
+            | Self::Debugger
             | Self::Error
+            | Self::FileSystem
+            | Self::FormatReader
+            | Self::Forwarder
             | Self::Breaker
             | Self::Function
+            | Self::Guard
+            | Self::InputStream
             | Self::OutputStream
-            | Self::Intrinsics => Some(Self::Object),
+            | Self::Intrinsics
+            | Self::StreamMark
+            | Self::Terminal
+            | Self::Vat
+            | Self::Vats => Some(Self::Object),
+            Self::DebugFormat
+            | Self::DebuggerFormat
+            | Self::FlanCodeFormat
+            | Self::StringFormat
+            | Self::ValueFormat => Some(Self::DataFormat),
+            Self::RewindableInputStream => Some(Self::InputStream),
             Self::Array
             | Self::Blob
             | Self::Boolean
@@ -1046,6 +1160,119 @@ pub fn validate_stack_array(val: &RuntimeValue) -> Result<FabricArray, String> {
     }
 }
 
+/// Shared negative iota ID for the standard `core:intrinsics` object (which
+/// belongs to no vat and has neither `.iota()` nor `.exit`).
+pub const STANDARD_INTRINSICS_ID: i64 = -1001;
+
+/// Built-in data format objects exported by `core:dataFormats` (matching
+/// `FabricDataFormats`).
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+pub enum DataFormatKind {
+    /// `debug` (`DebugFormat`, write-only).
+    Debug,
+    /// `flanCode` (`FlanCodeFormat`, read-only).
+    FlanCode,
+    /// `fval1` (`ValueFormat`, read/write).
+    Fval1,
+    /// `fvj1` (`ValueFormat`, read/write).
+    Fvj1,
+    /// `json` (`ValueFormat`, read/write).
+    Json,
+    /// `jsonc` (`ValueFormat`, read/write).
+    Jsonc,
+    /// `string` (`StringFormat`, read-only).
+    String,
+}
+
+impl DataFormatKind {
+    /// All seven built-in data formats in canonical name order.
+    pub const ALL: &[Self] = &[
+        Self::Debug,
+        Self::FlanCode,
+        Self::Fval1,
+        Self::Fvj1,
+        Self::Json,
+        Self::Jsonc,
+        Self::String,
+    ];
+
+    /// Returns this format's Flan name.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Debug => "debug",
+            Self::FlanCode => "flanCode",
+            Self::Fval1 => "fval1",
+            Self::Fvj1 => "fvj1",
+            Self::Json => "json",
+            Self::Jsonc => "jsonc",
+            Self::String => "string",
+        }
+    }
+
+    /// Returns this format's built-in class (`DebugFormat`, `FlanCodeFormat`,
+    /// `ValueFormat`, or `StringFormat`).
+    pub const fn class(self) -> BuiltinClass {
+        match self {
+            Self::Debug => BuiltinClass::DebugFormat,
+            Self::FlanCode => BuiltinClass::FlanCodeFormat,
+            Self::Fval1 | Self::Fvj1 | Self::Json | Self::Jsonc => BuiltinClass::ValueFormat,
+            Self::String => BuiltinClass::StringFormat,
+        }
+    }
+
+    /// Returns this format's shared negative iota ID.
+    pub const fn iota_id(self) -> i64 {
+        match self {
+            Self::Debug => -1010,
+            Self::FlanCode => -1011,
+            Self::Fval1 => -1012,
+            Self::Fvj1 => -1013,
+            Self::Json => -1014,
+            Self::Jsonc => -1015,
+            Self::String => -1016,
+        }
+    }
+}
+
+/// Built-in shared function objects exported by `core:errors` and `core:tty`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+pub enum BuiltinFn {
+    /// `core:errors.locationOf`
+    ErrorsLocationOf,
+    /// `core:errors.messageOf`
+    ErrorsMessageOf,
+    /// `core:tty.modeOf`
+    TtyModeOf,
+    /// `core:tty.overlayPalette`
+    TtyOverlayPalette,
+    /// `core:tty.resolvePalette`
+    TtyResolvePalette,
+}
+
+impl BuiltinFn {
+    /// Returns this function's Flan name.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::ErrorsLocationOf => "locationOf",
+            Self::ErrorsMessageOf => "messageOf",
+            Self::TtyModeOf => "modeOf",
+            Self::TtyOverlayPalette => "overlayPalette",
+            Self::TtyResolvePalette => "resolvePalette",
+        }
+    }
+
+    /// Returns this function's shared negative iota ID.
+    pub const fn iota_id(self) -> i64 {
+        match self {
+            Self::ErrorsLocationOf => -1020,
+            Self::ErrorsMessageOf => -1021,
+            Self::TtyModeOf => -1022,
+            Self::TtyOverlayPalette => -1023,
+            Self::TtyResolvePalette => -1024,
+        }
+    }
+}
+
 /// A value produced during Flan evaluation.
 ///
 /// Pure interchange data values stay wrapped in [`RuntimeValue::Data`];
@@ -1061,14 +1288,21 @@ pub enum RuntimeValue {
     Iota(IotaObject),
     /// A built-in `Class` or metaclass object.
     Class(ClassObject),
-    /// The `intrinsics` object (carrying its iota ID and the vat's `exit`
-    /// breaker).
+    /// An `intrinsics` object: either a vat's own (`id >= 0`, `exit: Some(_)`,
+    /// with `.iota()` and `.exit`) or the shared standard `core:intrinsics`
+    /// (`id == STANDARD_INTRINSICS_ID`, `exit: None`, lacking `.iota()` and
+    /// `.exit`).
     Intrinsics {
         /// Monotonic iota ID of `intrinsics`.
         id: i64,
-        /// The vat's `exit` breaker (`intrinsics.exit`).
-        exit: BreakerHandle,
+        /// The vat's `exit` breaker (`intrinsics.exit`), or `None` for the
+        /// shared standard `core:intrinsics`.
+        exit: Option<BreakerHandle>,
     },
+    /// A shared built-in `DataFormat` object from `core:dataFormats`.
+    DataFormat(DataFormatKind),
+    /// A shared built-in `Function` object from `core:errors` or `core:tty`.
+    BuiltinFn(BuiltinFn),
     /// An `OutputStream` object (`stdout`, `stderr`).
     OutputStream(OutputStreamHandle),
     /// A user-defined `Function` closure stored in the session heap.
@@ -1145,6 +1379,15 @@ fn drain_runtime_children(val: &mut RuntimeValue, stack: &mut Vec<RuntimeValue>)
 }
 
 impl RuntimeValue {
+    /// Returns the shared standard `core:intrinsics` object (belonging to no
+    /// vat, without `.iota()` or `.exit`).
+    pub const fn standard_intrinsics() -> Self {
+        Self::Intrinsics {
+            id: STANDARD_INTRINSICS_ID,
+            exit: None,
+        }
+    }
+
     /// Builds a record from runtime entries, collapsing to `Data(Value::Record)`
     /// whenever every entry value is pure data.
     pub fn from_record_map(map: BTreeMap<Wtf8String, RuntimeValue>) -> Result<Self, RuntimeError> {
@@ -1241,7 +1484,7 @@ impl RuntimeValue {
             Self::Function(_)
                 | Self::Breaker(_)
                 | Self::Error(_)
-                | Self::Intrinsics { .. }
+                | Self::Intrinsics { exit: Some(_), .. }
                 | Self::RuntimeArray(_)
                 | Self::RuntimeRecord(_)
                 | Self::RuntimePickle(_)
@@ -1256,6 +1499,8 @@ impl RuntimeValue {
             Self::Iota(_) => ClassObject::Class(BuiltinClass::Iota),
             Self::Class(cls) => cls.class_of(),
             Self::Intrinsics { .. } => ClassObject::Class(BuiltinClass::Intrinsics),
+            Self::DataFormat(df) => ClassObject::Class(df.class()),
+            Self::BuiltinFn(_) => ClassObject::Class(BuiltinClass::Function),
             Self::OutputStream(_) => ClassObject::Class(BuiltinClass::OutputStream),
             Self::Function(_) => ClassObject::Class(BuiltinClass::Function),
             Self::Breaker(_) => ClassObject::Class(BuiltinClass::Breaker),
@@ -1282,6 +1527,8 @@ impl RuntimeValue {
             Self::Iota(_) => "Iota",
             Self::Class(_)
             | Self::Intrinsics { .. }
+            | Self::DataFormat(_)
+            | Self::BuiltinFn(_)
             | Self::OutputStream(_)
             | Self::Function(_)
             | Self::Breaker(_)
@@ -1300,6 +1547,8 @@ impl RuntimeValue {
             self,
             Self::Class(_)
                 | Self::Intrinsics { .. }
+                | Self::DataFormat(_)
+                | Self::BuiltinFn(_)
                 | Self::OutputStream(_)
                 | Self::Function(_)
                 | Self::Breaker(_)
@@ -1313,6 +1562,8 @@ impl RuntimeValue {
         match self {
             Self::Class(cls) => Some(Wtf8String::from(cls.name().as_ref())),
             Self::Intrinsics { .. } => Some(Wtf8String::from("intrinsics")),
+            Self::DataFormat(df) => Some(Wtf8String::from(df.name())),
+            Self::BuiltinFn(bf) => Some(Wtf8String::from(bf.name())),
             Self::OutputStream(s) => Some(s.name().clone()),
             Self::Function(f) => f.name.clone(),
             Self::Breaker(b) => b.iota_name.clone(),
@@ -1327,6 +1578,14 @@ impl RuntimeValue {
             Self::Intrinsics { id, .. } => Some(IotaObject {
                 id: *id,
                 name: Some(Wtf8String::from("intrinsics")),
+            }),
+            Self::DataFormat(df) => Some(IotaObject {
+                id: df.iota_id(),
+                name: Some(Wtf8String::from(df.name())),
+            }),
+            Self::BuiltinFn(bf) => Some(IotaObject {
+                id: bf.iota_id(),
+                name: Some(Wtf8String::from(bf.name())),
             }),
             Self::OutputStream(s) => Some(IotaObject {
                 id: s.id(),
@@ -1357,6 +1616,16 @@ impl RuntimeValue {
                 Cow::Borrowed("Intrinsics"),
                 BuiltinClass::Intrinsics.id(),
                 *id,
+            )),
+            Self::DataFormat(df) => Some((
+                Cow::Borrowed(df.class().name()),
+                df.class().id(),
+                df.iota_id(),
+            )),
+            Self::BuiltinFn(bf) => Some((
+                Cow::Borrowed("Function"),
+                BuiltinClass::Function.id(),
+                bf.iota_id(),
             )),
             Self::OutputStream(s) => Some((
                 Cow::Borrowed("OutputStream"),
@@ -1560,6 +1829,22 @@ fn data_equals_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<bool, Runt
             (
                 CmpVal::Runtime(RuntimeValue::Intrinsics { id: x, .. }),
                 CmpVal::Runtime(RuntimeValue::Intrinsics { id: y, .. }),
+            ) => {
+                if x != y {
+                    return Ok(false);
+                }
+            }
+            (
+                CmpVal::Runtime(RuntimeValue::DataFormat(x)),
+                CmpVal::Runtime(RuntimeValue::DataFormat(y)),
+            ) => {
+                if x != y {
+                    return Ok(false);
+                }
+            }
+            (
+                CmpVal::Runtime(RuntimeValue::BuiltinFn(x)),
+                CmpVal::Runtime(RuntimeValue::BuiltinFn(y)),
             ) => {
                 if x != y {
                     return Ok(false);
@@ -2291,15 +2576,29 @@ pub fn write_runtime_debug(
     write_runtime_value(value, layout, FormatMode::Debug, sink)
 }
 
-/// Iteratively writes `value` to `sink` in FVAL1 or `debug` format, delegating
-/// pure data subtrees to `flan_fval1`'s writer.
+/// Iteratively writes `value` to `sink` in FVAL1 or `debug` format using the
+/// default 2-space indent step.
 pub(crate) fn write_runtime_value(
     value: &RuntimeValue,
     layout: Layout,
     mode: FormatMode,
     sink: &mut dyn OutputSink,
 ) -> Result<(), RuntimeError> {
+    write_runtime_value_with_indent_step(value, layout, mode, 2, sink)
+}
+
+/// Iteratively writes `value` to `sink` in FVAL1 or `debug` format with the
+/// given `indent_step` (spaces per level, 1..=16), delegating pure data
+/// subtrees to `flan_fval1`'s writer.
+pub(crate) fn write_runtime_value_with_indent_step(
+    value: &RuntimeValue,
+    layout: Layout,
+    mode: FormatMode,
+    indent_step: usize,
+    sink: &mut dyn OutputSink,
+) -> Result<(), RuntimeError> {
     let indented = layout == Layout::Indented;
+    let indent_unit = " ".repeat(indent_step);
     let child_mode = match mode {
         FormatMode::Fval1 { .. } => FormatMode::Fval1 { prefixed: false },
         FormatMode::Debug => FormatMode::Debug,
@@ -2326,7 +2625,14 @@ pub(crate) fn write_runtime_value(
                 depth,
             } => match val {
                 RuntimeValue::Data(v) => {
-                    write_value_at_indent(v, layout, child_mode, indent_level, sink)?;
+                    write_value_at_indent_step(
+                        v,
+                        layout,
+                        child_mode,
+                        indent_level,
+                        indent_step,
+                        sink,
+                    )?;
                 }
                 RuntimeValue::Iota(iota) => {
                     write_identity_object(
@@ -2352,6 +2658,21 @@ pub(crate) fn write_runtime_value(
                 RuntimeValue::Intrinsics { id, .. } => {
                     let name = Wtf8String::from("intrinsics");
                     write_identity_object("Intrinsics", Some(&name), *id, mode, indented, sink)?;
+                }
+                RuntimeValue::DataFormat(df) => {
+                    let name = Wtf8String::from(df.name());
+                    write_identity_object(
+                        df.class().name(),
+                        Some(&name),
+                        df.iota_id(),
+                        mode,
+                        indented,
+                        sink,
+                    )?;
+                }
+                RuntimeValue::BuiltinFn(bf) => {
+                    let name = Wtf8String::from(bf.name());
+                    write_identity_object("Function", Some(&name), bf.iota_id(), mode, indented, sink)?;
                 }
                 RuntimeValue::OutputStream(s) => {
                     write_identity_object(
@@ -2410,12 +2731,12 @@ pub(crate) fn write_runtime_value(
                         sink.emit(SpanKind::Whitespace, "\n");
                     }
                     let child_indent = if indented {
-                        "  ".repeat(indent_level + 1)
+                        indent_unit.repeat(indent_level + 1)
                     } else {
                         String::new()
                     };
                     let close_indent = if indented {
-                        "  ".repeat(indent_level)
+                        indent_unit.repeat(indent_level)
                     } else {
                         String::new()
                     };
@@ -2497,12 +2818,12 @@ pub(crate) fn write_runtime_value(
                         sink.emit(SpanKind::Whitespace, "\n");
                     }
                     let child_indent = if indented {
-                        "  ".repeat(indent_level + 1)
+                        indent_unit.repeat(indent_level + 1)
                     } else {
                         String::new()
                     };
                     let close_indent = if indented {
-                        "  ".repeat(indent_level)
+                        indent_unit.repeat(indent_level)
                     } else {
                         String::new()
                     };
@@ -2587,12 +2908,12 @@ pub(crate) fn write_runtime_value(
                         sink.emit(SpanKind::Whitespace, "\n");
                     }
                     let child_indent = if indented {
-                        "  ".repeat(indent_level + 1)
+                        indent_unit.repeat(indent_level + 1)
                     } else {
                         String::new()
                     };
                     let close_indent = if indented {
-                        "  ".repeat(indent_level)
+                        indent_unit.repeat(indent_level)
                     } else {
                         String::new()
                     };
@@ -2717,11 +3038,11 @@ mod tests {
     fn test_intrinsics() -> RuntimeValue {
         RuntimeValue::Intrinsics {
             id: 0,
-            exit: BreakerHandle {
+            exit: Some(BreakerHandle {
                 id: BreakerId(0),
                 iota: 3,
                 iota_name: Some(Wtf8String::from("exit")),
-            },
+            }),
         }
     }
 

@@ -20,8 +20,11 @@ pub enum BindingKind {
     /// Universal prelude import or `intrinsics` (top-level; cannot be
     /// redeclared at top level or assigned).
     Prelude,
-    /// Command-line prelude namespace import (`base`, `dataFormats`, `errors`,
-    /// `implementation`, `tty`).
+    /// Top-level user `import` binding (immutable; cannot be redeclared at top
+    /// level or assigned).
+    Import,
+    /// Namespace import (`import ns from ...` or command-line prelude
+    /// namespaces `base`, `dataFormats`, `errors`, `implementation`, `tty`).
     Namespace,
     /// Host grant (such as `stdout`, `stderr`, `args`, `argv`, `env`, or
     /// automatic REPL `_`; bound outside the program so it may be read free or
@@ -985,6 +988,30 @@ fn check_unused_bindings(
     let mut scopes: Vec<HashMap<Wtf8String, Option<usize>>> = vec![HashMap::new()];
     let mut stack: Vec<UnusedWork<'_>> = Vec::new();
 
+    for imp in &program.imports {
+        if let Some(ref ns) = imp.namespace {
+            tracked.push(TrackedBinding {
+                name: ns.clone(),
+                what: "import",
+                span: imp.span.clone(),
+                marked_unused: false,
+                used: !imp.bindings.is_empty() || mode == ParseMode::Repl,
+            });
+        } else {
+            for b in &imp.bindings {
+                let idx = tracked.len();
+                tracked.push(TrackedBinding {
+                    name: b.name.clone(),
+                    what: "import",
+                    span: imp.span.clone(),
+                    marked_unused: false,
+                    used: mode == ParseMode::Repl,
+                });
+                scopes[0].insert(b.name.clone(), Some(idx));
+            }
+        }
+    }
+
     if let Some(res) = &program.result {
         stack.push(UnusedWork::Expr(&res.expr));
     }
@@ -1208,16 +1235,13 @@ fn check_unused_bindings(
 
     for b in &tracked {
         if !b.marked_unused && !b.used {
-            return Err(syn_err_at(
-                source,
-                path,
-                &b.span,
-                format!(
-                    "Unused {} `{}`: use it, or mark it `unused`.",
-                    b.what,
-                    reference_text_of(&b.name)
-                ),
-            ));
+            let shown = reference_text_of(&b.name);
+            let msg = if b.what == "import" {
+                format!("Unused import `{shown}`: use it, or remove it.")
+            } else {
+                format!("Unused {} `{shown}`: use it, or mark it `unused`.", b.what)
+            };
+            return Err(syn_err_at(source, path, &b.span, msg));
         }
         if b.marked_unused && b.used {
             return Err(syn_err_at(
@@ -1266,7 +1290,16 @@ fn check_unbound_variables(
         let is_mut = matches!(info.kind, BindingKind::Let { .. });
         base.insert(k.clone(), is_mut);
     }
-    let mut scopes: Vec<HashMap<Wtf8String, bool>> = vec![base, HashMap::new()];
+    let mut top = HashMap::new();
+    for imp in &program.imports {
+        for b in &imp.bindings {
+            top.insert(b.name.clone(), false);
+        }
+    }
+    for r in &program.namespace_refs {
+        top.insert(r.name.clone(), false);
+    }
+    let mut scopes: Vec<HashMap<Wtf8String, bool>> = vec![base, top];
     let mut stack: Vec<UnboundWork<'_>> = Vec::new();
 
     if let Some(res) = &program.result {

@@ -27,6 +27,304 @@ pub fn parse_value(text: &str, path: Option<&str>) -> Result<Value, SyntaxError>
     Parser::new(&mut lexer, true).parse_exactly_one()
 }
 
+/// Parses a single FVAL1 value from WTF-8 text, preserving unpaired surrogates
+/// inside string literals and comments while locating any syntax error at its
+/// original 1-based line and column.
+pub fn parse_value_wtf8(text: &Wtf8String, path: Option<&str>) -> Result<Value, SyntaxError> {
+    if let Some(utf8) = text.as_str() {
+        return parse_value(utf8, path);
+    }
+    let cps: Vec<u32> = text.code_points().collect();
+    let mut sanitized = String::with_capacity(text.as_bytes().len());
+    // Per-line column expansions `(sanitized_end_col, added_cols)` so any
+    // syntax error after an expanded lone surrogate maps back to its exact
+    // original column.
+    let mut line_shifts: Vec<(usize, usize, usize)> = Vec::new();
+    let mut line = 1usize;
+    let mut col = 1usize;
+    let mut san_col = 1usize;
+    let mut i = 0usize;
+
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum ScanState {
+        Normal,
+        LineComment,
+        BlockComment,
+        SingleString,
+        MultiString(usize),
+    }
+
+    let mut state = ScanState::Normal;
+    let mut multi_line_start = false;
+    let mut multi_seen_dash = false;
+
+    while i < cps.len() {
+        let cp = cps[i];
+        let is_surrogate = (0xD800..=0xDFFF).contains(&cp);
+
+        if cp == b'\r' as u32 {
+            if state == ScanState::LineComment {
+                state = ScanState::Normal;
+            }
+            sanitized.push('\r');
+            if i + 1 < cps.len() && cps[i + 1] == b'\n' as u32 {
+                sanitized.push('\n');
+                i += 2;
+            } else {
+                i += 1;
+            }
+            line += 1;
+            col = 1;
+            san_col = 1;
+            if matches!(state, ScanState::MultiString(_)) {
+                multi_line_start = true;
+                multi_seen_dash = false;
+            }
+            continue;
+        }
+        if cp == b'\n' as u32 {
+            if state == ScanState::LineComment {
+                state = ScanState::Normal;
+            }
+            sanitized.push('\n');
+            i += 1;
+            line += 1;
+            col = 1;
+            san_col = 1;
+            if matches!(state, ScanState::MultiString(_)) {
+                multi_line_start = true;
+                multi_seen_dash = false;
+            }
+            continue;
+        }
+
+        match state {
+            ScanState::Normal => {
+                if is_surrogate {
+                    return Err(SyntaxError::new(
+                        format!("Unexpected character: `\\u{{{cp:x}}}`."),
+                        SyntaxLocation {
+                            path: path.map(str::to_string),
+                            line: Some(line),
+                            column: Some(col),
+                        },
+                    ));
+                }
+                if cp == b'/' as u32 && i + 1 < cps.len() && cps[i + 1] == b'/' as u32 {
+                    sanitized.push_str("//");
+                    i += 2;
+                    col += 2;
+                    san_col += 2;
+                    state = ScanState::LineComment;
+                    continue;
+                }
+                if cp == b'/' as u32 && i + 1 < cps.len() && cps[i + 1] == b'*' as u32 {
+                    sanitized.push_str("/*");
+                    i += 2;
+                    col += 2;
+                    san_col += 2;
+                    state = ScanState::BlockComment;
+                    continue;
+                }
+                if cp == b'"' as u32 {
+                    let mut q = 0usize;
+                    while i + q < cps.len() && cps[i + q] == b'"' as u32 {
+                        q += 1;
+                    }
+                    if q >= 3 {
+                        for _ in 0..q {
+                            sanitized.push('"');
+                        }
+                        i += q;
+                        col += q;
+                        san_col += q;
+                        state = ScanState::MultiString(q);
+                        multi_line_start = false;
+                        multi_seen_dash = false;
+                        continue;
+                    }
+                    sanitized.push('"');
+                    i += 1;
+                    col += 1;
+                    san_col += 1;
+                    state = ScanState::SingleString;
+                    continue;
+                }
+                sanitized.push(char::from_u32(cp).expect("non-surrogate Unicode scalar"));
+                i += 1;
+                col += 1;
+                san_col += 1;
+            }
+            ScanState::LineComment => {
+                if is_surrogate {
+                    sanitized.push(' ');
+                } else {
+                    sanitized.push(char::from_u32(cp).expect("non-surrogate Unicode scalar"));
+                }
+                i += 1;
+                col += 1;
+                san_col += 1;
+            }
+            ScanState::BlockComment => {
+                if cp == b'*' as u32 && i + 1 < cps.len() && cps[i + 1] == b'/' as u32 {
+                    sanitized.push_str("*/");
+                    i += 2;
+                    col += 2;
+                    san_col += 2;
+                    state = ScanState::Normal;
+                    continue;
+                }
+                if is_surrogate {
+                    sanitized.push(' ');
+                } else {
+                    sanitized.push(char::from_u32(cp).expect("non-surrogate Unicode scalar"));
+                }
+                i += 1;
+                col += 1;
+                san_col += 1;
+            }
+            ScanState::SingleString => {
+                if cp == b'\\' as u32 {
+                    if i + 1 < cps.len() && (0xD800..=0xDFFF).contains(&cps[i + 1]) {
+                        let bad = cps[i + 1];
+                        return Err(SyntaxError::new(
+                            format!("Invalid escape sequence: `\\\\u{{{bad:x}}}`."),
+                            SyntaxLocation {
+                                path: path.map(str::to_string),
+                                line: Some(line),
+                                column: Some(col),
+                            },
+                        ));
+                    }
+                    sanitized.push('\\');
+                    i += 1;
+                    col += 1;
+                    san_col += 1;
+                    if i < cps.len() && cps[i] != b'\n' as u32 && cps[i] != b'\r' as u32 {
+                        sanitized
+                            .push(char::from_u32(cps[i]).expect("non-surrogate Unicode scalar"));
+                        i += 1;
+                        col += 1;
+                        san_col += 1;
+                    }
+                    continue;
+                }
+                if cp == b'"' as u32 {
+                    sanitized.push('"');
+                    i += 1;
+                    col += 1;
+                    san_col += 1;
+                    state = ScanState::Normal;
+                    continue;
+                }
+                if is_surrogate {
+                    let esc = format!("\\u{{{cp:x}}}");
+                    let added = esc.len() - 1;
+                    sanitized.push_str(&esc);
+                    san_col += esc.len();
+                    line_shifts.push((line, san_col, added));
+                    i += 1;
+                    col += 1;
+                    continue;
+                }
+                sanitized.push(char::from_u32(cp).expect("non-surrogate Unicode scalar"));
+                i += 1;
+                col += 1;
+                san_col += 1;
+            }
+            ScanState::MultiString(quote_count) => {
+                if multi_line_start && cp == b' ' as u32 && !multi_seen_dash {
+                    sanitized.push(' ');
+                    i += 1;
+                    col += 1;
+                    san_col += 1;
+                    continue;
+                }
+                if multi_line_start && cp == b'-' as u32 && !multi_seen_dash {
+                    sanitized.push('-');
+                    i += 1;
+                    col += 1;
+                    san_col += 1;
+                    multi_seen_dash = true;
+                    continue;
+                }
+                if multi_line_start && cp == b'"' as u32 {
+                    let mut q = 0usize;
+                    while i + q < cps.len() && cps[i + q] == b'"' as u32 {
+                        q += 1;
+                    }
+                    for _ in 0..q {
+                        sanitized.push('"');
+                    }
+                    i += q;
+                    col += q;
+                    san_col += q;
+                    multi_line_start = false;
+                    if q == quote_count {
+                        state = ScanState::Normal;
+                    }
+                    continue;
+                }
+                multi_line_start = false;
+                if cp == b'\\' as u32 {
+                    if i + 1 < cps.len() && (0xD800..=0xDFFF).contains(&cps[i + 1]) {
+                        let bad = cps[i + 1];
+                        return Err(SyntaxError::new(
+                            format!("Invalid escape sequence: `\\\\u{{{bad:x}}}`."),
+                            SyntaxLocation {
+                                path: path.map(str::to_string),
+                                line: Some(line),
+                                column: Some(col),
+                            },
+                        ));
+                    }
+                    sanitized.push('\\');
+                    i += 1;
+                    col += 1;
+                    san_col += 1;
+                    if i < cps.len() && cps[i] != b'\n' as u32 && cps[i] != b'\r' as u32 {
+                        sanitized
+                            .push(char::from_u32(cps[i]).expect("non-surrogate Unicode scalar"));
+                        i += 1;
+                        col += 1;
+                        san_col += 1;
+                    }
+                    continue;
+                }
+                if is_surrogate {
+                    let esc = format!("\\u{{{cp:x}}}");
+                    let added = esc.len() - 1;
+                    sanitized.push_str(&esc);
+                    san_col += esc.len();
+                    line_shifts.push((line, san_col, added));
+                    i += 1;
+                    col += 1;
+                    continue;
+                }
+                sanitized.push(char::from_u32(cp).expect("non-surrogate Unicode scalar"));
+                i += 1;
+                col += 1;
+                san_col += 1;
+            }
+        }
+    }
+
+    parse_value(&sanitized, path).map_err(|mut err| {
+        if let (Some(err_line), Some(err_col)) = (err.location.line, err.location.column) {
+            let mut subtract = 0usize;
+            for &(sline, send_col, added) in &line_shifts {
+                if sline == err_line && err_col >= send_col {
+                    subtract += added;
+                }
+            }
+            if subtract > 0 {
+                err.location.column = Some(err_col.saturating_sub(subtract).max(1));
+            }
+        }
+        err
+    })
+}
+
 /// Parses a single FVAL1 value from raw UTF-8 bytes, reporting invalid UTF-8
 /// byte offsets and line/column locations.
 pub fn parse_value_bytes(bytes: &[u8], path: Option<&str>) -> Result<Value, SyntaxError> {

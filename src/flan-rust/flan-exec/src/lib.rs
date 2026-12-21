@@ -5,7 +5,9 @@
 use flan_data_model::{Problem, ProblemError, RuntimeError};
 use flan_util::Wtf8String;
 
+mod builtins;
 mod compile;
+mod formats;
 mod heap;
 mod methods;
 mod runtime_value;
@@ -17,10 +19,10 @@ mod vm;
 
 pub use heap::{BreakerHandle, BreakerId, CellId, FuncHandle, FuncId};
 pub use runtime_value::{
-    BuiltinClass, ClassObject, IoStreamWriter, IotaObject, OutputStreamHandle,
-    RuntimeMessageObject, RuntimeValue, SparseRuntimeArray, StreamWriteError, StreamWriter,
-    io_error_to_stream_error, stringify_runtime_debug, stringify_runtime_fval1,
-    write_runtime_debug,
+    BuiltinClass, BuiltinFn, ClassObject, DataFormatKind, IoStreamWriter, IotaObject,
+    OutputStreamHandle, RuntimeMessageObject, RuntimeValue, STANDARD_INTRINSICS_ID,
+    SparseRuntimeArray, StreamWriteError, StreamWriter, io_error_to_stream_error,
+    stringify_runtime_debug, stringify_runtime_fval1, write_runtime_debug,
 };
 pub use session::{EvalError, HostGrants, Session};
 pub use source::{SourceEntry, SourceStore};

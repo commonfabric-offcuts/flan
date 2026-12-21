@@ -253,6 +253,34 @@ fn push_subject(out: &mut Wtf8Buf, callee: &Wtf8String, name: Option<&Wtf8String
     }
 }
 
+fn push_opt_start(out: &mut Wtf8Buf, subject: &Wtf8String) {
+    match subject.as_str() {
+        Some("keyword") => out.push_str("Keyword argument"),
+        Some("print") => out.push_str("Print option"),
+        _ => {
+            out.push_str("The ");
+            out.push_str(&content_of_wtf8(subject));
+            out.push_str(" option");
+        }
+    }
+}
+
+fn push_opt_noun(out: &mut Wtf8Buf, subject: &Wtf8String) {
+    if subject.as_str() == Some("keyword") {
+        out.push_str("keyword argument");
+    } else {
+        out.push_str(&content_of_wtf8(subject));
+        out.push_str(" option");
+    }
+}
+
+fn push_opt_word(out: &mut Wtf8Buf, subject: &Wtf8String) {
+    if subject.as_str() != Some("keyword") {
+        out.push_str(&content_of_wtf8(subject));
+        out.push_char(' ');
+    }
+}
+
 fn format_extracted_span(s: &ExtractedSpan<'_>) -> Option<String> {
     let span = Span {
         path: s.path.map(visible_of_wtf8),
@@ -619,6 +647,32 @@ define_problems! {
         },
     },
 
+    /// Argument was not well-formed.
+    ArgNotWellFormed {
+        fields: {
+            /// `"method"` or `"function"`.
+            callee: Symbol = "callee",
+            /// Method or function name.
+            name: Symbol = "name",
+            /// 1-based argument index.
+            index: Int = "index",
+            /// Description of expected shape.
+            expected: NonEmptyString = "expected",
+            /// Explanation of the defect.
+            why: NonEmptyString = "why",
+        },
+        render: |f, out| {
+            out.push_str("Argument ");
+            out.push_str(&f.index.to_string());
+            out.push_str(" of ");
+            push_call(out, f.callee, f.name);
+            out.push_str(" must be ");
+            out.push_str(&visible_of_wtf8(f.expected));
+            out.push_str(": ");
+            out.push_str(&visible_of_wtf8(f.why));
+        },
+    },
+
     /// Integer argument was out of range.
     ArgOutOfRange {
         fields: {
@@ -872,6 +926,26 @@ define_problems! {
         },
     },
 
+    /// Unknown color name in an option or keyword argument.
+    ColorUnknown {
+        fields: {
+            /// Option subject (`"keyword"`, `"print"`, ...).
+            subject: Symbol = "subject",
+            /// Unknown color name.
+            name: Symbol = "name",
+        },
+        render: |f, out| {
+            if f.subject.is_empty() {
+                return false;
+            }
+            out.push_str("Unknown ");
+            push_opt_word(out, f.subject);
+            out.push_str("color: `");
+            out.push_str(&content_of_wtf8(f.name));
+            out.push_str("`.");
+        },
+    },
+
     /// An intra-type comparison was given values of two different classes.
     ComparedClassesDiffer {
         fields: {
@@ -966,6 +1040,28 @@ define_problems! {
         },
     },
 
+    /// Named import of a key absent from its source.
+    ImportNoName {
+        fields: {
+            /// Name of the missing source binding.
+            name: Symbol = "name",
+            /// Import source (`<scheme>:<path>`).
+            source: String = "source",
+            /// Optional source span.
+            span: Opt(Span) = "span",
+        },
+        render: |f, out| {
+            let _ = &f.span;
+            out.push_str("Cannot import `");
+            push_member_name(out, f.name);
+            out.push_str("` from `");
+            out.push_str(&content_of_wtf8(f.source));
+            out.push_str("`: it has no `");
+            push_member_name(out, f.name);
+            out.push_str("`.");
+        },
+    },
+
     /// Namespace import reference to a name absent from its source.
     ImportNoNamespaceName {
         fields: {
@@ -990,6 +1086,22 @@ define_problems! {
         },
     },
 
+    /// Import from an unknown source.
+    ImportNoSource {
+        fields: {
+            /// Import source (`<scheme>:<path>`).
+            source: String = "source",
+            /// Optional source span.
+            span: Opt(Span) = "span",
+        },
+        render: |f, out| {
+            let _ = &f.span;
+            out.push_str("Cannot import from `");
+            out.push_str(&content_of_wtf8(f.source));
+            out.push_str("`: no such source.");
+        },
+    },
+
     /// Indexing an array, string, or blob with a non-`Int` key.
     IndexNotInt {
         fields: {
@@ -1000,6 +1112,27 @@ define_problems! {
             out.push_str("Index must be an `Int`; got a value of class `");
             out.push_str(&content_of_wtf8(f.class_name));
             out.push_str("`.");
+        },
+    },
+
+    /// A non-finite float (`NaN`, `+inf`, `-inf`) cannot be written as JSON.
+    JsonFloatNotWritable {
+        fields: {
+            /// Rendered float text (`"NaN"`, `"+inf"`, `"-inf"`).
+            text: String = "text",
+        },
+        render: |f, out| {
+            out.push_str("Cannot write the float `");
+            out.push_str(&visible_of_wtf8(f.text));
+            out.push_str("` as JSON.");
+        },
+    },
+
+    /// An array with holes cannot be written as JSON.
+    JsonHolesNotWritable {
+        fields: {},
+        render: |_f, out| {
+            out.push_str("Cannot write an array with holes as JSON.");
         },
     },
 
@@ -1380,6 +1513,203 @@ define_problems! {
         },
     },
 
+    /// An option cannot be combined with another option.
+    OptionExcluded {
+        fields: {
+            /// Option subject (`"keyword"`, `"print"`, ...).
+            subject: Symbol = "subject",
+            /// Option key name.
+            key: Symbol = "key",
+            /// Conflicting option description.
+            other: String = "other",
+        },
+        render: |f, out| {
+            if f.subject.is_empty() {
+                return false;
+            }
+            out.push_str("Cannot use the ");
+            push_opt_noun(out, f.subject);
+            out.push_str(" `");
+            out.push_str(&content_of_wtf8(f.key));
+            out.push_str("` with `");
+            out.push_str(&visible_of_wtf8(f.other));
+            out.push_str("`.");
+        },
+    },
+
+    /// A numeric option was negative.
+    OptionNegative {
+        fields: {
+            /// Option subject (`"keyword"`, `"print"`, ...).
+            subject: Symbol = "subject",
+            /// Option key name.
+            key: Symbol = "key",
+            /// Actual negative integer.
+            value: Int = "value",
+        },
+        render: |f, out| {
+            if f.subject.is_empty() {
+                return false;
+            }
+            push_opt_start(out, f.subject);
+            out.push_str(" `");
+            out.push_str(&content_of_wtf8(f.key));
+            out.push_str("` must not be negative; got `");
+            out.push_str(&f.value.to_string());
+            out.push_str("`.");
+        },
+    },
+
+    /// An option is not valid for the given format.
+    OptionNotForFormat {
+        fields: {
+            /// Option subject (`"keyword"`, `"print"`, ...).
+            subject: Symbol = "subject",
+            /// Option key name.
+            key: Symbol = "key",
+            /// Format name.
+            format_name: Symbol = "formatName",
+        },
+        render: |f, out| {
+            if f.subject.is_empty() {
+                return false;
+            }
+            out.push_str("Cannot use the ");
+            push_opt_noun(out, f.subject);
+            out.push_str(" `");
+            out.push_str(&content_of_wtf8(f.key));
+            out.push_str("` with the format `");
+            out.push_str(&content_of_wtf8(f.format_name));
+            out.push_str("`.");
+        },
+    },
+
+    /// An option value was not well-formed.
+    OptionNotWellFormed {
+        fields: {
+            /// Option subject (`"keyword"`, `"print"`, ...).
+            subject: Symbol = "subject",
+            /// Option key name.
+            key: Symbol = "key",
+            /// Expected shape description.
+            expected: NonEmptyString = "expected",
+            /// Defect sentence.
+            why: NonEmptyString = "why",
+        },
+        render: |f, out| {
+            if f.subject.is_empty() {
+                return false;
+            }
+            push_opt_start(out, f.subject);
+            out.push_str(" `");
+            out.push_str(&content_of_wtf8(f.key));
+            out.push_str("` must be ");
+            out.push_str(&visible_of_wtf8(f.expected));
+            out.push_str(": ");
+            out.push_str(&visible_of_wtf8(f.why));
+        },
+    },
+
+    /// An unknown option key was supplied.
+    OptionUnknown {
+        fields: {
+            /// Option subject (`"keyword"`, `"print"`, ...).
+            subject: Symbol = "subject",
+            /// Unknown option key.
+            key: Symbol = "key",
+        },
+        render: |f, out| {
+            if f.subject.is_empty() {
+                return false;
+            }
+            out.push_str("Unknown ");
+            push_opt_noun(out, f.subject);
+            out.push_str(": `");
+            out.push_str(&content_of_wtf8(f.key));
+            out.push_str("`.");
+        },
+    },
+
+    /// An option received a value of the wrong class.
+    OptionWrongClass {
+        fields: {
+            /// Option subject (`"keyword"`, `"print"`, ...).
+            subject: Symbol = "subject",
+            /// Option key name.
+            key: Symbol = "key",
+            /// Expected class names.
+            expected: Symbols = "expected",
+            /// Actual class name.
+            class_name: Symbol = "className",
+        },
+        render: |f, out| {
+            if f.subject.is_empty() {
+                return false;
+            }
+            push_opt_start(out, f.subject);
+            out.push_str(" `");
+            out.push_str(&content_of_wtf8(f.key));
+            out.push_str("` must be ");
+            push_classes(out, &f.expected);
+            out.push_str("; got a value of class `");
+            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str("`.");
+        },
+    },
+
+    /// An option received a disallowed value.
+    OptionWrongValue {
+        fields: {
+            /// Option subject (`"keyword"`, `"print"`, ...).
+            subject: Symbol = "subject",
+            /// Option key name.
+            key: Symbol = "key",
+            /// Expected value description.
+            expected: NonEmptyString = "expected",
+            /// Actual value description.
+            actual: NonEmptyString = "actual",
+        },
+        render: |f, out| {
+            if f.subject.is_empty() {
+                return false;
+            }
+            push_opt_start(out, f.subject);
+            out.push_str(" `");
+            out.push_str(&content_of_wtf8(f.key));
+            out.push_str("` must be ");
+            out.push_str(&visible_of_wtf8(f.expected));
+            out.push_str("; got ");
+            out.push_str(&visible_of_wtf8(f.actual));
+            out.push_char('.');
+        },
+    },
+
+    /// Unknown print format name.
+    PrintFormatUnknown {
+        fields: {
+            /// Unknown format name.
+            name: Symbol = "name",
+        },
+        render: |f, out| {
+            out.push_str("Unknown print format: `");
+            out.push_str(&content_of_wtf8(f.name));
+            out.push_str("`.");
+        },
+    },
+
+    /// Unknown print layout name.
+    PrintLayoutUnknown {
+        fields: {
+            /// Unknown layout name.
+            name: Symbol = "name",
+        },
+        render: |f, out| {
+            out.push_str("Unknown print layout: `");
+            out.push_str(&content_of_wtf8(f.name));
+            out.push_str("`.");
+        },
+    },
+
     /// A syntactic part (such as an `if` test) had the wrong class.
     PartWrongClass {
         fields: {
@@ -1597,6 +1927,16 @@ define_problems! {
         },
     },
 
+    /// A `border` palette entry was used without a finite column `width`.
+    BorderWithoutWidth {
+        fields: {},
+        render: |_f, out| {
+            out.push_str(
+                "Cannot use a `border` palette entry without a print option `width` of a number of columns.",
+            );
+        },
+    },
+
     /// A `throw` was given a value of the wrong class.
     ThrowWrongValue {
         ends_run: true,
@@ -1615,6 +1955,26 @@ define_problems! {
             } else {
                 out.push_str("a `throw` takes an `Error` or a pickle.");
             }
+        },
+    },
+
+    /// Unknown symbolic `width` option.
+    WidthUnknown {
+        fields: {
+            /// Option subject (`@print`, `@keyword`, ...).
+            subject: Symbol = "subject",
+            /// Unknown width symbol.
+            name: Symbol = "name",
+        },
+        render: |f, out| {
+            if f.subject.is_empty() {
+                return false;
+            }
+            out.push_str("Unknown ");
+            push_opt_word(out, f.subject);
+            out.push_str("width: `");
+            out.push_str(&content_of_wtf8(f.name));
+            out.push_str("`.");
         },
     },
 

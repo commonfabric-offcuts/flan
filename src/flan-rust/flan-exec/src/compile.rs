@@ -44,6 +44,7 @@ pub(crate) struct ConstIdx(pub(crate) u32);
 /// External environment snapshot supplied by [`Session`](crate::Session) when
 /// compiling a program or REPL entry.
 pub(crate) struct CompileEnv<'a> {
+    pub(crate) imports: &'a HashMap<Wtf8String, RuntimeValue>,
     pub(crate) prelude: &'a HashMap<Wtf8String, RuntimeValue>,
     pub(crate) grants: &'a HashMap<Wtf8String, RuntimeValue>,
     pub(crate) top_level: &'a HashMap<Wtf8String, TopLevelEntry>,
@@ -854,6 +855,9 @@ impl<'a> Compiler<'a> {
     /// Resolves `name` in the external environment (prior REPL top-level,
     /// prelude, grants, automatic `_`).
     fn resolve_external(&mut self, name: &Wtf8String) -> ResolvedOuter {
+        if let Some(v) = self.env.imports.get(name) {
+            return ResolvedOuter::Const(Some(self.intern_const(v.clone())));
+        }
         if self.env.is_repl
             && let Some(entry) = self.env.top_level.get(name)
         {

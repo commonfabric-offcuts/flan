@@ -86,10 +86,25 @@ impl SyntaxError {
     /// `core.problem.NotWellFormed@1`, preserving `ends_run` for errors past
     /// implementation limits.
     pub fn into_runtime_error(&self, format_name: Option<&'static str>) -> RuntimeError {
+        self.into_runtime_error_with_path(format_name, None)
+    }
+
+    /// Converts this syntax error into a [`RuntimeError`] carrying
+    /// `core.problem.NotWellFormed@1`, overriding `path` with a raw
+    /// [`Wtf8String`] when supplied so unpaired surrogates in the path are
+    /// preserved in the problem's payload and only escaped for display.
+    pub fn into_runtime_error_with_path(
+        &self,
+        format_name: Option<&'static str>,
+        raw_path: Option<&Wtf8String>,
+    ) -> RuntimeError {
+        let path = raw_path
+            .cloned()
+            .or_else(|| self.location.path.as_deref().map(Wtf8String::from));
         let err = RuntimeError::try_new(Problem::NotWellFormed {
             format_name: format_name.map(Wtf8String::from),
             message: Wtf8String::from(self.message.as_str()),
-            path: self.location.path.as_deref().map(Wtf8String::from),
+            path,
             line: self.location.line.map(BigInt::from),
             column: self.location.column.map(BigInt::from),
         })
@@ -114,7 +129,7 @@ impl SyntaxError {
         Self::new(format!("Expected {what}."), location)
     }
 
-    pub(crate) fn no_value(location: SyntaxLocation) -> Self {
+    pub fn no_value(location: SyntaxLocation) -> Self {
         Self::new("Expected a value; found none.", location)
     }
 
@@ -430,7 +445,7 @@ impl SyntaxError {
         )
     }
 
-    pub(crate) fn int_too_large(max: u64, location: SyntaxLocation) -> Self {
+    pub fn int_too_large(max: u64, location: SyntaxLocation) -> Self {
         Self::past_limit(format!("`int` too large: more than {max} bits."), location)
     }
 

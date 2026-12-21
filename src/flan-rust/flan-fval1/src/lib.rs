@@ -9,7 +9,9 @@ mod syntax_error;
 mod writer;
 
 pub use output::{OutputSink, OutputSpan, SpanKind, SpanSink, TextSink};
-pub use parser::{parse_series, parse_series_bytes, parse_value, parse_value_bytes};
+pub use parser::{
+    parse_series, parse_series_bytes, parse_value, parse_value_bytes, parse_value_wtf8,
+};
 pub use syntax_error::{MAX_DEPTH, SyntaxError, SyntaxLocation};
 pub use writer::{
     FormatMode, Layout, format_runtime_error, message_of, spans_debug, spans_fval1,
@@ -27,5 +29,8 @@ pub mod internal {
         TagKind, parse_base64_form_broad_with, parse_broad_tag, parse_hex_form_broad_with,
         value_from_number_token, word_form_ahead,
     };
-    pub use crate::writer::{format_debug_tag, format_key, format_name, write_value_at_indent};
+    pub use crate::writer::{
+        format_debug_tag, format_key, format_name, write_value_at_indent,
+        write_value_at_indent_step,
+    };
 }

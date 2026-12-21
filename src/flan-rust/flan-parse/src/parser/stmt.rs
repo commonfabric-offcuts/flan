@@ -2,9 +2,10 @@
 //! parsing for [`Parser`].
 
 use flan_ast::{
-    AssignStmt, BlockResult, CallArg, CompoundOp, ConstDecl, Expr, GuardRef, LetDecl, Statement,
+    AssignStmt, BlockResult, CallArg, CompoundOp, ConstDecl, Expr, GuardRef, ImportBinding,
+    ImportDecl, LetDecl, Statement,
 };
-use flan_util::{Span, Wtf8String};
+use flan_util::{Span, Wtf8String, is_identifier};
 
 use crate::lexer::{FlanToken, FlanTokenKind};
 
@@ -332,9 +333,10 @@ impl<'a> Parser<'a> {
 
             if first.is_word(self.src(), "import") {
                 if at_top && self.imports_open {
-                    return Err(ParseError::Unsupported(
-                        "`import` statements are not supported yet.".into(),
-                    ));
+                    let decl = self.parse_import_rest(&first)?;
+                    self.imports.push(decl);
+                    self.consume_punct(";")?;
+                    continue;
                 }
                 return Err(self.syn_msg(
                     first.pos,
@@ -521,7 +523,13 @@ impl<'a> Parser<'a> {
         separated: bool,
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
-        let kind = self.declaration_of(&name);
+        let is_ns_ref =
+            self.namespace_refs.contains(&name) && self.declaration_of(&name).is_none();
+        let kind = if is_ns_ref {
+            Some(DeclKind::Import)
+        } else {
+            self.declaration_of(&name)
+        };
         let peek = self.lexer.peek_token()?;
 
         // At a REPL entry's top level, plain `x = expr` on an undeclared name
@@ -557,7 +565,11 @@ impl<'a> Parser<'a> {
         }
 
         if !matches!(kind, Some(DeclKind::Let | DeclKind::LetOpt)) {
-            let shown = reference_text_of(&name);
+            let shown = if is_ns_ref {
+                name.to_string_lossy().into_owned()
+            } else {
+                reference_text_of(&name)
+            };
             let msg = match kind {
                 None => format!("Cannot assign to undeclared variable `{shown}`."),
                 Some(DeclKind::Const) => format!("Cannot bind `const {shown}`."),
@@ -734,25 +746,174 @@ impl<'a> Parser<'a> {
     pub(super) fn parse_guard_name(&mut self) -> Result<GuardRef, ParseError> {
         let tok = self.lexer.next_token()?;
         let name = self.name_from(&tok, false)?;
-        if self.declaration_of(&name) == Some(DeclKind::Namespace) {
-            if !self.lexer.peek_token()?.is_punct(".") {
-                let ns = reference_text_of(&name);
-                return Err(self.syn_msg(
-                    tok.pos,
-                    format!(
-                        "Cannot use namespace `{ns}` as a value; name one of its bindings, `{ns}.<name>`."
-                    ),
-                ));
-            }
-            return Err(ParseError::Unsupported(format!(
-                "Command-line prelude namespace `{}` is not supported yet.",
-                name.to_string_lossy()
-            )));
+        if self.declaration_of(&name) == Some(DeclKind::Namespace)
+            && !self.lexer.peek_token()?.is_punct(".")
+        {
+            let ns = reference_text_of(&name);
+            return Err(self.syn_msg(
+                tok.pos,
+                format!(
+                    "Cannot use namespace `{ns}` as a value; name one of its bindings, `{ns}.<name>`."
+                ),
+            ));
         }
         Ok(GuardRef {
             name,
             span: self.span_from(tok.pos),
         })
+    }
+
+    fn parse_import_rest(&mut self, keyword: &FlanToken) -> Result<ImportDecl, ParseError> {
+        if !self.lexer.peek_token()?.is_punct("{") {
+            return self.parse_namespace_import_rest(keyword);
+        }
+
+        let open = self.expect_punct("{", None)?;
+        let saved_line_mode = self.lexer.save_line_mode();
+        let mut bindings: Vec<ImportBinding> = Vec::new();
+        let mut declared: Vec<Wtf8String> = Vec::new();
+
+        loop {
+            let key_tok = self.lexer.next_token()?;
+            let mut name_tok = key_tok.clone();
+            let mut key: Option<Wtf8String> = None;
+
+            if matches!(
+                key_tok.kind,
+                FlanTokenKind::Word { .. } | FlanTokenKind::String(_)
+            ) && self.lexer.peek_token()?.is_punct(":")
+            {
+                key = Some(self.member_name_from_token(&key_tok)?);
+                self.lexer.next_token()?;
+                name_tok = self.lexer.next_token()?;
+            }
+
+            let name = self.name_from(&name_tok, true)?;
+            let key = key.unwrap_or_else(|| name.clone());
+
+            if self.declared.contains_key(&name) || declared.contains(&name) {
+                return Err(self.syn_msg(
+                    name_tok.pos,
+                    format!("Cannot declare `{}` twice.", reference_text_of(&name)),
+                ));
+            }
+
+            bindings.push(ImportBinding {
+                key,
+                name: name.clone(),
+                span: self.span_of(name_tok.pos, name_tok.end),
+            });
+            declared.push(name);
+
+            let after = self.lexer.next_token()?;
+            if after.is_punct("}") {
+                break;
+            }
+            if !after.is_punct(",") {
+                return Err(self.mismatch(&after, "`,` or `}`"));
+            }
+
+            self.lexer.skip_whitespace()?;
+            let peek = self.lexer.peek_token()?;
+            self.after_comma(&after, peek, "}")?;
+        }
+
+        self.lexer.restore_line_mode(saved_line_mode, open.pos);
+
+        let from = self.lexer.next_token()?;
+        if !from.is_word(self.src(), "from") {
+            return Err(self.mismatch(&from, "`from`"));
+        }
+
+        let source = self.parse_import_source()?;
+        let end = self.lexer.peek_token()?;
+        if end.kind != FlanTokenKind::End && !end.is_punct(";") {
+            return Err(self.mismatch(&end, "end of statement"));
+        }
+
+        for name in declared {
+            self.declared.insert(name, DeclKind::Import);
+        }
+
+        Ok(ImportDecl {
+            namespace: None,
+            source,
+            bindings,
+            span: self.span_from(keyword.pos),
+        })
+    }
+
+    fn parse_namespace_import_rest(
+        &mut self,
+        keyword: &FlanToken,
+    ) -> Result<ImportDecl, ParseError> {
+        let name_tok = self.lexer.next_token()?;
+        let name = self.name_from(&name_tok, true)?;
+
+        if self.declared.contains_key(&name) {
+            return Err(self.syn_msg(
+                name_tok.pos,
+                format!("Cannot declare `{}` twice.", reference_text_of(&name)),
+            ));
+        }
+
+        let from = self.lexer.next_token()?;
+        if !from.is_word(self.src(), "from") {
+            return Err(self.mismatch(&from, "`from`"));
+        }
+
+        let source = self.parse_import_source()?;
+        let end = self.lexer.peek_token()?;
+        if end.kind != FlanTokenKind::End && !end.is_punct(";") {
+            return Err(self.mismatch(&end, "end of statement"));
+        }
+
+        self.declared.insert(name.clone(), DeclKind::Namespace);
+        let idx = self.imports.len();
+        self.ns_import_index.insert(name.clone(), idx);
+
+        Ok(ImportDecl {
+            namespace: Some(name),
+            source,
+            bindings: Vec::new(),
+            span: self.span_from(keyword.pos),
+        })
+    }
+
+    fn parse_import_source(&mut self) -> Result<Wtf8String, ParseError> {
+        let what = "an import source, `<scheme>:<path>`";
+        let scheme = self.lexer.next_token()?;
+        let scheme_ok = match scheme.kind {
+            FlanTokenKind::Word { is_identifier: id } => id || is_identifier(scheme.text(self.src())),
+            _ => false,
+        };
+        if !scheme_ok {
+            return Err(self.mismatch(&scheme, what));
+        }
+
+        let colon = self.lexer.peek_token()?;
+        if !colon.is_punct(":") || colon.pos != scheme.end {
+            return Err(self.mismatch(&colon, "`:` right after the scheme"));
+        }
+        self.lexer.next_token()?;
+
+        let path = self.lexer.peek_token()?;
+        if !matches!(path.kind, FlanTokenKind::Word { .. }) || path.pos != colon.end {
+            return Ok(Wtf8String::from(format!("{}:", scheme.text(self.src()))));
+        }
+        let path_ok = match path.kind {
+            FlanTokenKind::Word { is_identifier: id } => id || is_identifier(path.text(self.src())),
+            _ => false,
+        };
+        if !path_ok {
+            return Err(self.mismatch(&path, what));
+        }
+        self.lexer.next_token()?;
+        Ok(Wtf8String::from(format!(
+            "{}:{}",
+            scheme.text(self.src()),
+            path.text(self.src())
+        )))
     }
 
     pub(super) fn start_return(
