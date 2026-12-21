@@ -42,7 +42,8 @@ impl Qint {
     );
 
     /// Approximation of `2^12 / log(2)` (`LOG2_INV_Q`).
-    pub(super) const LOG2_INV: Self = Self::new(0xb8aa_3b29_5c17_f0bc_0000_0000_0000_0000, 0, 12, 0);
+    pub(super) const LOG2_INV: Self =
+        Self::new(0xb8aa_3b29_5c17_f0bc_0000_0000_0000_0000, 0, 12, 0);
 
     /// Zero (`ZERO_Q`).
     pub(super) const ZERO: Self = Self::new(0, 0, 0, 0);
@@ -74,12 +75,7 @@ impl Qint {
 
     #[inline]
     const fn limbs_u128(self) -> [u128; 4] {
-        [
-            self.rh >> 64,
-            self.rh & M64,
-            self.rl >> 64,
-            self.rl & M64,
-        ]
+        [self.rh >> 64, self.rh & M64, self.rl >> 64, self.rl & M64]
     }
 
     /// Converts a finite nonzero `f64` exactly (`qint_fromd()`).
@@ -89,7 +85,12 @@ impl Qint {
         let m = (bits & 0x000f_ffff_ffff_ffff) + if e != 0 { 0x0010_0000_0000_0000 } else { 0 };
         let t = m.leading_zeros();
         let adj = if t > 11 { (t - 12) as i32 } else { 0 };
-        Self::new(((m << t) as u128) << 64, 0, e - 0x3ff - adj, u8::from(x < 0.0))
+        Self::new(
+            ((m << t) as u128) << 64,
+            0,
+            e - 0x3ff - adj,
+            u8::from(x < 0.0),
+        )
     }
 
     fn compare_abs(self, other: Self) -> Ordering {
@@ -100,9 +101,7 @@ impl Qint {
     }
 
     fn compare_abs_22(self, other: Self) -> Ordering {
-        self.ex
-            .cmp(&other.ex)
-            .then_with(|| self.rh.cmp(&other.rh))
+        self.ex.cmp(&other.ex).then_with(|| self.rh.cmp(&other.rh))
     }
 
     #[inline]
@@ -310,9 +309,7 @@ impl Qint {
 
     #[inline]
     fn product_of(r33: u128, t5: u128, t4: u128, c5: u128, c4: u128, a: Self, b: Self) -> Self {
-        let t6 = r33
-            .wrapping_add((c5 << 64) | (t5 >> 64))
-            .wrapping_add(c4);
+        let t6 = r33.wrapping_add((c5 << 64) | (t5 >> 64)).wrapping_add(c4);
         Self::normalized_product(t6, (t5 << 64) | (t4 & M64), a, b)
     }
 
@@ -527,11 +524,7 @@ impl Qint {
             let hh = self.hh();
             let rb = hh >> 63;
             let sb = (hh << 1) != 0 || self.hl() != 0 || self.rl != 0;
-            let result = if rb == 0 || !sb {
-                0.0
-            } else {
-                pow2_f64(-1074)
-            };
+            let result = if rb == 0 || !sb { 0.0 } else { pow2_f64(-1074) };
             return if self.sgn != 0 { -result } else { result };
         }
 
