@@ -113,9 +113,7 @@ fn push_format_name(out: &mut Wtf8Buf, s: &Wtf8String) {
     let mut upper = Wtf8Buf::new();
     for cp in s.code_points() {
         if let Some(ch) = char::from_u32(cp) {
-            for u in ch.to_uppercase() {
-                upper.push_char(u);
-            }
+            upper.push_char(ch.to_ascii_uppercase());
         } else {
             let _ = upper.push_code_point(cp);
         }
@@ -1014,6 +1012,25 @@ mod tests {
         assert_eq!(
             thrown.message().as_ref().and_then(Wtf8String::as_str),
             Some("Array too long: more than 1 elements.")
+        );
+
+        // Format name uppercasing is ASCII-only (`ßfval1` -> `ßFVAL1`).
+        let mut fmt_map = BTreeMap::new();
+        fmt_map.insert(
+            Wtf8String::from("formatName"),
+            Value::symbol("ßfval1").unwrap(),
+        );
+        fmt_map.insert(Wtf8String::from("unit"), Value::symbol("px").unwrap());
+        let fmt_pickle = FabricPickle::new(
+            "core.problem.QuantUnitNotWritable@1",
+            Value::Record(FabricRecord::from_map(fmt_map).unwrap()),
+        )
+        .unwrap();
+        assert_eq!(
+            render_problem_message(&fmt_pickle)
+                .as_ref()
+                .and_then(Wtf8String::as_str),
+            Some("Cannot write the quant unit `px` as ßFVAL1.")
         );
     }
 }
