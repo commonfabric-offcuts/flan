@@ -267,7 +267,36 @@ pub enum StreamWriteError {
     ReaderGone,
     /// Any other host write or flush failure, reported as catchable
     /// `core.problem.StreamWriteFailed@1 { objectName?, why }`.
-    Failed(String),
+    ///
+    /// When `stream` is `Some(name)` (for example, `"stdout"` when flushing
+    /// held-back stdout fails during a write to `stderr`), it overrides the
+    /// target handle's own name so the error blames the failing stream.
+    Failed {
+        /// Optional name of the stream whose write or flush failed.
+        stream: Option<String>,
+        /// Host error code or reason string (e.g., `"EBADF"`).
+        why: String,
+    },
+}
+
+impl StreamWriteError {
+    /// Creates a [`StreamWriteError::Failed`] without overriding the stream
+    /// name.
+    pub fn failed(why: impl Into<String>) -> Self {
+        Self::Failed {
+            stream: None,
+            why: why.into(),
+        }
+    }
+
+    /// Creates a [`StreamWriteError::Failed`] attributed to a specific stream
+    /// name (such as `"stdout"` or `"stderr"`).
+    pub fn failed_on(stream: impl Into<String>, why: impl Into<String>) -> Self {
+        Self::Failed {
+            stream: Some(stream.into()),
+            why: why.into(),
+        }
+    }
 }
 
 /// Host sink backing an [`OutputStreamHandle`].
@@ -320,9 +349,9 @@ pub fn io_error_to_stream_error(err: io::Error) -> StreamWriteError {
     }
     if let Some(code) = err.raw_os_error() {
         if let Some(name) = posix_errno_name(code) {
-            return StreamWriteError::Failed(name.to_string());
+            return StreamWriteError::failed(name);
         }
-        return StreamWriteError::Failed(format!("ERRNO_{code}"));
+        return StreamWriteError::failed(format!("ERRNO_{code}"));
     }
     let msg = err.to_string();
     let why = if msg.is_empty() {
@@ -330,7 +359,7 @@ pub fn io_error_to_stream_error(err: io::Error) -> StreamWriteError {
     } else {
         msg
     };
-    StreamWriteError::Failed(why)
+    StreamWriteError::failed(why)
 }
 
 /// Adapts any [`Write`] + [`Send`] sink into a [`StreamWriter`], surfacing
@@ -457,14 +486,17 @@ impl OutputStreamHandle {
     fn map_write_error(&self, err: StreamWriteError) -> EvalError {
         match err {
             StreamWriteError::ReaderGone => EvalError::ReaderGone,
-            StreamWriteError::Failed(why) => {
+            StreamWriteError::Failed { stream, why } => {
                 let why = if why.is_empty() {
                     "write failed".to_string()
                 } else {
                     why
                 };
+                let object_name = stream
+                    .map(Wtf8String::from)
+                    .unwrap_or_else(|| self.name.clone());
                 EvalError::Runtime(problem_err(Problem::StreamWriteFailed {
-                    object_name: Some(self.name.clone()),
+                    object_name: Some(object_name),
                     why: Wtf8String::from(why),
                 }))
             }

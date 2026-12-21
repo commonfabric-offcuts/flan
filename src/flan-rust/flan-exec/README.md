@@ -5,7 +5,8 @@ Core Flan runtime values, universal prelude, host grants, built-in methods, and
 iterative evaluator. Its value classes, method dispatch, and evaluation rules
 follow the JS reference's `BaseFabricValue`, `FabricClass`, `FabricObject`,
 `FabricIota`, `FabricIntrinsics`, `FabricOutputStream`, `MethodCaller`,
-`Evaluator`, `ReplSession`, and `CommandLinePrelude`.
+`Evaluation`, `FlanRuntime`, `Translator`, the `*Exec` classes, `ReplSession`,
+and `CommandLinePrelude`.
 
 `flan-ast` holds an internal syntax tree (keeping operators and container
 literals as variants) rather than the manual's interoperable pickle AST of

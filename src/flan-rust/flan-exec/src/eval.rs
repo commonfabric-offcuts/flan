@@ -267,7 +267,7 @@ impl Session {
             stderr_cols,
             args: Vec::new(),
             argv: Vec::new(),
-            env: BTreeMap::new(),
+            env: std::collections::BTreeMap::new(),
         })
     }
 
@@ -2831,6 +2831,50 @@ mod tests {
             .unwrap_err();
         assert!(matches!(err3, super::EvalError::ReaderGone));
         assert!(err3.ends_run());
+
+        struct HeldStdoutFailOnStderr;
+        impl crate::StreamWriter for HeldStdoutFailOnStderr {
+            fn write_text(&mut self, _bytes: &[u8]) -> Result<(), crate::StreamWriteError> {
+                Err(crate::StreamWriteError::failed_on("stdout", "EBADF"))
+            }
+            fn flush(&mut self) -> Result<(), crate::StreamWriteError> {
+                Ok(())
+            }
+        }
+
+        let mut s4 = Session::with_grants(super::HostGrants {
+            stdout_writer: crate::IoStreamWriter::boxed(SharedBuf::default()),
+            stdout_is_tty: false,
+            stdout_cols: None,
+            stderr_writer: Box::new(HeldStdoutFailOnStderr),
+            stderr_is_tty: false,
+            stderr_cols: None,
+            args: Vec::new(),
+            argv: Vec::new(),
+            env: std::collections::BTreeMap::new(),
+        });
+        let err4 = s4
+            .eval(
+                "stderr.printStr(\"y\\n\")",
+                Some("program"),
+                ParseMode::Eval,
+            )
+            .unwrap_err();
+        assert_eq!(
+            err4.format_with_source(Some("stderr.printStr(\"y\\n\")"), Some("program")),
+            "program:1:1-22: Cannot write to `stdout`: EBADF."
+        );
+        let err5 = s4
+            .eval(
+                "stderr.writeBytes(#0x[01])",
+                Some("program"),
+                ParseMode::Eval,
+            )
+            .unwrap_err();
+        assert_eq!(
+            err5.format_with_source(Some("stderr.writeBytes(#0x[01])"), Some("program")),
+            "program:1:1-26: Cannot write to `stdout`: EBADF."
+        );
     }
 
     #[test]
