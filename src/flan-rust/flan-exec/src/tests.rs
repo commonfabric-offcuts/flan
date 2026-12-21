@@ -1853,3 +1853,332 @@ fn parses_and_writes_deep_json_and_fvj1_iteratively_on_1mib_stack() {
         .join()
         .expect("1 MiB thread parsed and wrote 512-deep JSON/FVJ1 cleanly");
 }
+
+#[test]
+fn spreads_indexed_arrays_record_shorthand_and_slices() {
+    let (mut s, _) = new_session();
+
+    for (src, expected) in [
+        // Array spreads (arrays, strings, blobs, records coerced via `as Array`).
+        ("[...[1, 2], ...[3, hole, 4]]", "[1,2,3,hole,4]"),
+        ("[...\"a😀\", ...#0x[01ff]]", "[\"a\",\"😀\",1,255]"),
+        ("[...{ b: 2, a: 1 }]", "[{key:@a,value:1},{key:@b,value:2}]"),
+        // Indexed array entries (static, computed, optional, hole).
+        ("[1, 2, 0: 10, (1 + 2): 40]", "[10,2,hole,40]"),
+        ("[1, 2, 3, 1: hole, 2: ?void, (0): ?9]", "[9,hole,3]"),
+        // Record spreads and shorthand (`:name`, `:?name`).
+        (
+            "const a = 1; const ?b = void; const r = { a: 0, c: 3 }; => { ...r, :a, :?b, d: 4 }",
+            "{a:1,c:3,d:4}",
+        ),
+        ("const a = 1; const ?b = 2; => { :a, :?b }", "{a:1,b:2}"),
+        // Array slices (dense, sparse, open ends, clamping).
+        ("[10, 20, 30, 40][1..2]", "[20,30]"),
+        ("[10, 20, 30, 40][1..!3]", "[20,30]"),
+        ("[10, 20, 30, 40][..1]", "[10,20]"),
+        ("[10, 20, 30, 40][..!2]", "[10,20]"),
+        ("[10, 20, 30, 40][2..]", "[30,40]"),
+        ("[10, 20, 30, 40][2..!]", "[30,40]"),
+        ("[1, hole * 3, 2][1..4]", "[hole*3,2]"),
+        ("[1, 2][5..10]", "[]"),
+        // String slices (code-point indexing with emoji and lone surrogates).
+        ("\"a😀b\"[1..2]", "\"😀b\""),
+        ("\"a😀b\"[..!2]", "\"a😀\""),
+        ("\"a\\u{d800}b\"[1..!2]", "\"\\u{d800}\""),
+        // Blob slices.
+        ("#0x[0a0b0c0d][1..2]", "#0x[0b0c]"),
+        ("#0x[0a0b0c0d][..!2]", "#0x[0a0b]"),
+        ("#0x[0a0b0c0d][2..]", "#0x[0c0d]"),
+    ] {
+        let val = s
+            .eval(src, Some("program"), ParseMode::Eval)
+            .unwrap_or_else(|e| panic!("failed `{src}`: {e}"))
+            .unwrap();
+        assert_eq!(
+            stringify_runtime_debug(&val, Layout::Compact).unwrap(),
+            expected,
+            "mismatch for `{src}`"
+        );
+    }
+
+    // Slice bound error messages and argument span attribution.
+    for (src, expected) in [
+        (
+            "[1, 2][\"a\"..1]",
+            "program:1:8-10: Slice start must be an `Int`; got a value of class `String`.",
+        ),
+        (
+            "[1, 2][-1..1]",
+            "program:1:8-9: Slice start must not be negative; got `-1`.",
+        ),
+        (
+            "[1, 2][2..1]",
+            "program:1:11: Slice end must not be less than its start (`2`); got `1`.",
+        ),
+    ] {
+        let err = s.eval(src, Some("program"), ParseMode::Eval).unwrap_err();
+        assert_eq!(
+            s.format_error(&err, Some(src), Some("program")),
+            expected,
+            "error mismatch for `{src}`"
+        );
+    }
+}
+
+#[test]
+fn collection_search_split_and_higher_order_methods() {
+    let (mut s, _) = new_session();
+
+    for (src, expected) in [
+        // String search & split (code-point semantics, never splits surrogates).
+        ("\"a😀b\".startsWith(\"a\")", "true"),
+        ("\"a😀b\".endsWith(\"b\")", "true"),
+        ("\"😀\".startsWith(\"\\u{d83d}\")", "false"),
+        ("\"a😀b😀c\".locate(\"😀\")", "1"),
+        ("\"a😀b😀c\".locate(\"😀\", from: 2)", "3"),
+        ("\"a😀b😀c\".locateLast(\"😀\", from: 2)", "1"),
+        ("\"a😀b\".locateSeq(\"😀b\")", "1"),
+        ("\"abc\".locateSeq(\"\", from: 2)", "2"),
+        ("\"abc\".locateLastSeq(\"bc\", from: 1)", "1"),
+        ("\"a,b,,c\".split(\",\")", "[\"a\",\"b\",\"\",\"c\"]"),
+        ("\"a😀b\".split(\"\")", "[\"a\",\"😀\",\"b\"]"),
+        ("\"\".split(\"\")", "[]"),
+        // Blob search.
+        ("#0x[01020302].startsWith(1)", "true"),
+        ("#0x[01020302].endsWith(2)", "true"),
+        ("#0x[01020302].startsWithSeq(#0x[0102])", "true"),
+        ("#0x[01020302].endsWithSeq(#0x[0302])", "true"),
+        ("#0x[01020302].locate(2)", "1"),
+        ("#0x[01020302].locate(2, from: 2)", "3"),
+        ("#0x[01020302].locateLast(2, from: 2)", "1"),
+        ("#0x[01020302].locateSeq(#0x[0203])", "1"),
+        ("#0x[01020302].locateLastSeq(#0x[0203], from: 1)", "1"),
+        // Array search (with sparse holes).
+        ("[1, hole, 2, 1].startsWith(1)", "true"),
+        ("[hole, 1].startsWith(1)", "false"),
+        ("[1, 2, 3, 2, 3].locateSeq([2, 3], from: 2)", "3"),
+        ("[1, 2, 3, 2, 3].locateLastSeq([2, 3], from: 2)", "1"),
+        ("[1, hole, 2].locate(2)", "2"),
+        ("[1, hole, 2, 1].locateLast(1, from: 2)", "0"),
+        // Higher-order `forEach`, `map`, `filter`.
+        (
+            "let sum = 0; [10, hole, 30].forEach(fn (i, v) { sum += i + v }); => sum",
+            "42",
+        ),
+        (
+            "[1, hole, 3, 4].map(fn (i, v) => ?(v == 3 ? void : i + v))",
+            "[1,hole*2,7]",
+        ),
+        (
+            "[1, hole, 2, 3, 4].filter(fn (-, v) => (v % 2) == 0)",
+            "[2,4]",
+        ),
+        (
+            "{ a: 1, b: 2, c: 3 }.map(fn (k, v) => ?(k == @b ? void : v * 10))",
+            "{a:10,c:30}",
+        ),
+        (
+            "{ a: 1, b: 2, c: 3 }.filter(fn (-, v) => v != 2)",
+            "{a:1,c:3}",
+        ),
+        (
+            "\"ab\".map(fn (i, -) => i == 0 ? \"\\u{d83d}\" : \"\\u{de00}\")",
+            "\"😀\"",
+        ),
+        ("#0x[010203].map(fn (i, b) => b + i)", "#0x[010305]"),
+        // Non-local `break` unwinding cleanly out of `forEach` / `map`.
+        (
+            "block done { [1, 2, 3, 4].forEach(fn (i, v) { if (v == 3) { break done i } }); => -1 }",
+            "2",
+        ),
+        (
+            "try { [1, 7, 9].forEach(fn (-, v) { if (v > 5) { throw #test.Found@1(v) } }); => 0 } catch (e) { => e.problem.payload }",
+            "7",
+        ),
+    ] {
+        let val = s
+            .eval(src, Some("program"), ParseMode::Eval)
+            .unwrap_or_else(|e| panic!("failed `{src}`: {e}"))
+            .unwrap();
+        assert_eq!(
+            stringify_runtime_debug(&val, Layout::Compact).unwrap(),
+            expected,
+            "mismatch for `{src}`"
+        );
+    }
+
+    // Callback validation and non-callable errors.
+    for (src, expected) in [
+        (
+            "[1].map(5)",
+            "program:1:9: Cannot call a value of class `Int`.",
+        ),
+        (
+            "[1].filter(fn (-, -) => 1)",
+            "program:1:1-26: The result of the function given to `.filter()` must be a `Boolean`; got a value of class `Int`.",
+        ),
+        (
+            "\"a\".map(fn (-, -) => \"ab\")",
+            "program:1:1-26: The result of the function given to `.map()` must be a one-code-point `string`; got a `string` of 2 code points.",
+        ),
+        (
+            "#0x[01].map(fn (-, -) => 256)",
+            "program:1:1-29: The result of the function given to `.map()` must be an `int` from 0 to 255; got `256`.",
+        ),
+    ] {
+        let err = s.eval(src, Some("program"), ParseMode::Eval).unwrap_err();
+        assert_eq!(
+            s.format_error(&err, Some(src), Some("program")),
+            expected,
+            "error mismatch for `{src}`"
+        );
+    }
+}
+
+#[test]
+fn templates_directives_widths_wtf8_truncation_and_interpolate() {
+    let (mut s, _) = new_session();
+
+    for (src, expected) in [
+        ("``", "\"\""),
+        (
+            "const x = 42; => `val=${x}, $$ and $`ok`",
+            "\"val=42, $ and `ok\"",
+        ),
+        // Shadowing `intrinsics` inside a block does not affect template literals.
+        ("{ const intrinsics = 1; => `n=${intrinsics}` }", "\"n=1\""),
+        // Optional hole producing void renders empty string.
+        ("`[${?void}]`", "\"[]\""),
+        // Directives: quote, fval1, json, debug, compact default vs indent.
+        ("`$quote{\"a\\nb\"}`", "\"\\\"a\\\\nb\\\"\""),
+        ("`$json{{ a: 1.5 }}`", "\"{\\\"a\\\":1.5}\""),
+        ("`$fval1{[1, 2], indent: 2}`", "\"[\\n  1,\\n  2\\n]\""),
+        // Multi-line templates with indentation, `-`, and declared `$$` marker.
+        ("```\n  line ${1}\n  line 2\n  -```", "\"line 1\\nline 2\""),
+        ("```$$\n  $literal $${1 + 1}\n  -```", "\"$literal 2\""),
+        // Widths: padding + WTF-8 grapheme/control-string-safe truncation.
+        ("`${\"hi\", minWidth: 5}`", "\"hi   \""),
+        ("`${\"a字b\", maxWidth: 2}`", "\"a\""),
+        (
+            "const s = \"\\u{1f469}\\u{200d}\\u{1f680}x\\u{d800}\"; => `${s, maxWidth: 2}`",
+            "\"\u{1f469}\u{200d}\u{1f680}\"",
+        ),
+        (
+            "const s = \"\\e]0;\\u{d800}\\u{7}ab\\e[31mcd\"; => `${s, maxWidth: 2}`",
+            "\"\\e]0;\\u{d800,7}ab\\e[31m\"",
+        ),
+        // Array keyword with sep, pairSep, lastSep, open, close, empty, map, and nesting.
+        (
+            "`${[1, 2, 3], array: { sep: \", \", lastSep: \" and \", open: \"[\", close: \"]\", map: fn (i, v) => `${i}=${v}` }}`",
+            "\"[0=1, 1=2 and 2=3]\"",
+        ),
+        (
+            "`${[], array: { sep: \",\", empty: \"none\" }}`",
+            "\"none\"",
+        ),
+        // Keyword spread inside a template hole.
+        (
+            "const kw = { minWidth: 4, maxWidth: 4 }; => `${\"abcdef\", ...: kw}`",
+            "\"abcd\"",
+        ),
+        // Standard `core:intrinsics` also supports `interpolate`.
+        (
+            "import { intrinsics: std } from core:intrinsics; => std.interpolate([\"a=\", \"!\"], { value: 7 })",
+            "\"a=7!\"",
+        ),
+    ] {
+        let val = s
+            .eval(src, Some("program"), ParseMode::Eval)
+            .unwrap_or_else(|e| panic!("failed `{src}`: {e}"))
+            .unwrap();
+        assert_eq!(
+            stringify_runtime_debug(&val, Layout::Compact).unwrap(),
+            expected,
+            "mismatch for `{src}`"
+        );
+    }
+
+    // `maxWidth < minWidth`, unknown directive, unknown keyword, quote non-string.
+    for (src, expected) in [
+        (
+            "`${\"x\", minWidth: 5, maxWidth: 2}`",
+            "program:1:2-33: Keyword argument `maxWidth` must not be less than `minWidth` (`5`); got `2`.",
+        ),
+        (
+            "`$bogus{1}`",
+            "program:1:2-10: Unknown template directive: `bogus`.",
+        ),
+        (
+            "`${1, nope: 2}`",
+            "program:1:2-14: A template hole without a directive takes no keyword argument `nope`.",
+        ),
+        (
+            "`$quote{1}`",
+            "program:1:2-10: Template directive `quote` needs a `String`; got a value of class `Int`.",
+        ),
+        ("intrinsics.interpolate([\"a\"])", "\"a\""),
+    ] {
+        if expected.starts_with('"') {
+            let val = s
+                .eval(src, Some("program"), ParseMode::Eval)
+                .unwrap()
+                .unwrap();
+            assert_eq!(
+                stringify_runtime_debug(&val, Layout::Compact).unwrap(),
+                expected
+            );
+        } else {
+            let err = s.eval(src, Some("program"), ParseMode::Eval).unwrap_err();
+            assert_eq!(
+                s.format_error(&err, Some(src), Some("program")),
+                expected,
+                "error mismatch for `{src}`"
+            );
+        }
+    }
+}
+
+#[test]
+fn runs_nested_higher_order_and_template_map_callbacks_iteratively_on_1mib_stack() {
+    let handle = std::thread::Builder::new()
+        .stack_size(1024 * 1024)
+        .spawn(|| {
+            let (mut s, _) = new_session();
+            // Nested `Array.map` inside template `array: { map }` inside `while`
+            // loop across thousands of iterations: exercises O(1) native stack
+            // continuation dispatch and bounded GC heap collection.
+            let src = r#"
+                let total = 0
+                let i = 0
+                while (i < 500) {
+                    const xs = [1, 2, 3, 4].map(fn (idx, v) => v + (idx * 2))
+                    const ys = xs.filter(fn (-, v) => (v % 2) == 0)
+                    const text = `${ys, array: { sep: ",", map: fn (-, v) => `${v * 2}` }}`
+                    total += text.length
+                    i += 1
+                }
+                => total
+            "#;
+            let res = s
+                .eval(src, Some("program"), ParseMode::Eval)
+                .expect("iterative higher-order + template loop succeeds")
+                .unwrap();
+            assert_eq!(
+                stringify_runtime_debug(&res, Layout::Compact).unwrap(),
+                "2000"
+            );
+            let (live_funcs, live_cells) = s.live_heap_counts();
+            assert!(
+                live_funcs < 2048,
+                "expected bounded live_funcs after GC, got {live_funcs}"
+            );
+            assert!(
+                live_cells < 2048,
+                "expected bounded live_cells after GC, got {live_cells}"
+            );
+        })
+        .expect("spawn 1 MiB thread");
+    handle
+        .join()
+        .expect("1 MiB thread ran higher-order + template callbacks cleanly");
+}
