@@ -25,7 +25,7 @@ use flan::{
     fval1, parse_value, stringify_runtime_debug, write_runtime_debug,
 };
 
-use crate::editor::{LineEditor, PromptInput, PromptRead, TimedRead, read_cooked_prompt_line};
+use crate::editor::{LineEditor, PromptInput, PromptRead, TimedRead};
 use crate::streams::{PartialLineFlag, READER_GONE_STATUS, StandardStreams, WRITE_FAILED_STATUS};
 use crate::usage::{SESSION_HELP, SIGINT_HINT, VERSION, usage_text};
 
@@ -465,15 +465,19 @@ struct PendingReader<'a, R: Read, P: FnMut() -> Vec<u8>> {
     /// `terminal::wait_stdin_readable` so late OSC 11 / DA1 replies enforce
     /// the 25 ms inter-byte limit.
     timed_stdin: bool,
+    /// When `true` (cooked mode), propagate `EINTR` so the prompt loop checks
+    /// `SIGINT`; in raw mode `ISIG` is off and `EINTR` is retried.
+    propagate_eintr: bool,
 }
 
 impl<'a, R: Read, P: FnMut() -> Vec<u8>> PendingReader<'a, R, P> {
-    fn new(inner: &'a mut R, take_pending: P, timed_stdin: bool) -> Self {
+    fn new(inner: &'a mut R, take_pending: P, timed_stdin: bool, propagate_eintr: bool) -> Self {
         Self {
             inner,
             pending: VecDeque::new(),
             take_pending,
             timed_stdin,
+            propagate_eintr,
         }
     }
 
@@ -496,7 +500,9 @@ impl<R: Read, P: FnMut() -> Vec<u8>> PromptInput for PendingReader<'_, R, P> {
             match self.inner.read(&mut b) {
                 Ok(0) => return Ok(None),
                 Ok(_) => return Ok(Some(b[0])),
-                Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+                Err(e) if e.kind() == io::ErrorKind::Interrupted && !self.propagate_eintr => {
+                    continue;
+                }
                 Err(e) => return Err(e),
             }
         }
@@ -517,22 +523,13 @@ impl<R: Read, P: FnMut() -> Vec<u8>> PromptInput for PendingReader<'_, R, P> {
     }
 }
 
-impl<R: Read, P: FnMut() -> Vec<u8>> Read for PendingReader<'_, R, P> {
-    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
-        self.pull_pending();
-        if !self.pending.is_empty() {
-            let mut n = 0usize;
-            while n < buf.len() {
-                let Some(b) = self.pending.pop_front() else {
-                    break;
-                };
-                buf[n] = b;
-                n += 1;
-            }
-            return Ok(n);
-        }
-        self.inner.read(buf)
-    }
+struct SessionMode {
+    interactive_prompts: bool,
+    both_tty: bool,
+    raw_input: bool,
+    use_termios: bool,
+    filter_late_replies: bool,
+    timed_stdin: bool,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -542,19 +539,27 @@ fn run_session<R: Read, Q: FnMut() -> Option<Rgb>, F: FnMut() -> bool, P: FnMut(
     session: &mut Session,
     styles: &mut StreamStyles<Q>,
     partial: &PartialLineFlag,
-    interactive_prompts: bool,
-    both_tty: bool,
-    raw_input: bool,
-    use_termios: bool,
+    mode: SessionMode,
     mut check_sigint: F,
     take_pending: P,
 ) -> u8 {
-    // Enter raw mode before `styles.warm()` so the controlling terminal never
-    // briefly returns to `ECHO` between the OSC 11 query finishing and the
-    // first prompt; keep default SIGINT termination until after `styles.warm()`
-    // so Ctrl-C / SIGTERM during the query still exits and restores cooked mode
-    // via `handle_fatal` (`SAVED_TERMIOS`).
+    let SessionMode {
+        interactive_prompts,
+        both_tty,
+        raw_input,
+        use_termios,
+        filter_late_replies,
+        timed_stdin,
+    } = mode;
+
+    // Install fatal termios restoration handlers before entering raw mode so
+    // any terminating signal arriving before, during, or right after
+    // `styles.warm()` still restores `stdin` (and `/dev/tty` if a query is in
+    // flight) with no unguarded window. Enter raw mode before `styles.warm()`
+    // so the controlling terminal never briefly returns to `ECHO` between the
+    // OSC 11 query finishing and the first prompt.
     let mut raw_guard = if use_termios && both_tty {
+        terminal::install_fatal_termios_handlers();
         Some(terminal::enter_raw_mode())
     } else {
         None
@@ -579,7 +584,7 @@ fn run_session<R: Read, Q: FnMut() -> Option<Rgb>, F: FnMut() -> bool, P: FnMut(
         }
     }
 
-    let mut pending_stdin = PendingReader::new(stdin, take_pending, use_termios && both_tty);
+    let mut pending_stdin = PendingReader::new(stdin, take_pending, timed_stdin, !raw_input);
     let mut entry_num = 0usize;
     let mut saw_sigint = false;
     let mut raw_buf = Vec::new();
@@ -608,7 +613,12 @@ fn run_session<R: Read, Q: FnMut() -> Option<Rgb>, F: FnMut() -> bool, P: FnMut(
             };
             editor.read_raw_line(&mut pending_stdin, &mut echo, prompt, cols)
         } else {
-            read_cooked_prompt_line(&mut pending_stdin, &mut raw_buf, &mut check_sigint)
+            editor.read_cooked_line(
+                &mut pending_stdin,
+                &mut raw_buf,
+                filter_late_replies,
+                &mut check_sigint,
+            )
         };
 
         let bytes = match read_res {
@@ -964,10 +974,14 @@ fn main() -> ExitCode {
                 &mut session,
                 &mut styles,
                 &partial,
-                true,
-                both_tty,
-                both_tty,
-                both_tty,
+                SessionMode {
+                    interactive_prompts: true,
+                    both_tty,
+                    raw_input: both_tty,
+                    use_termios: both_tty,
+                    filter_late_replies: stdin_is_tty,
+                    timed_stdin: stdin_is_tty,
+                },
                 terminal::take_sigint,
                 terminal::take_terminal_input,
             )
@@ -988,8 +1002,8 @@ mod tests {
     use flan::{HostGrants, ParseMode, Session};
 
     use super::{
-        CliAction, PartialLineFlag, SESSION_HELP, SIGINT_HINT, StandardStreams, VERSION,
-        decode_source_utf8, js_trim, parse_cli, parse_slash_command, parse_tty_option,
+        CliAction, PartialLineFlag, SESSION_HELP, SIGINT_HINT, SessionMode, StandardStreams,
+        VERSION, decode_source_utf8, js_trim, parse_cli, parse_slash_command, parse_tty_option,
         read_program_file, run_batch, run_session,
     };
     use crate::streams::RawFdIo;
@@ -1218,10 +1232,14 @@ mod tests {
             &mut session,
             &mut styles,
             &partial,
-            true,
-            true,
-            false,
-            false,
+            SessionMode {
+                interactive_prompts: true,
+                both_tty: true,
+                raw_input: false,
+                use_termios: false,
+                filter_late_replies: false,
+                timed_stdin: false,
+            },
             || false,
             Vec::new,
         );
@@ -1268,10 +1286,14 @@ mod tests {
             &mut session,
             &mut styles,
             &partial,
-            true,
-            true,
-            false,
-            false,
+            SessionMode {
+                interactive_prompts: true,
+                both_tty: true,
+                raw_input: false,
+                use_termios: false,
+                filter_late_replies: false,
+                timed_stdin: false,
+            },
             || true,
             Vec::new,
         );
@@ -1318,10 +1340,14 @@ mod tests {
             &mut session,
             &mut styles,
             &partial,
-            true,
-            true,
-            true,
-            false,
+            SessionMode {
+                interactive_prompts: true,
+                both_tty: true,
+                raw_input: true,
+                use_termios: false,
+                filter_late_replies: true,
+                timed_stdin: false,
+            },
             || false,
             Vec::new,
         );
@@ -1353,10 +1379,14 @@ mod tests {
             &mut session2,
             &mut styles2,
             &partial2,
-            true,
-            false,
-            false,
-            false,
+            SessionMode {
+                interactive_prompts: true,
+                both_tty: false,
+                raw_input: false,
+                use_termios: false,
+                filter_late_replies: false,
+                timed_stdin: false,
+            },
             || false,
             Vec::new,
         );
@@ -1409,10 +1439,14 @@ mod tests {
             &mut session,
             &mut styles,
             &partial,
-            true,
-            true,
-            true,
-            false,
+            SessionMode {
+                interactive_prompts: true,
+                both_tty: true,
+                raw_input: true,
+                use_termios: false,
+                filter_late_replies: true,
+                timed_stdin: false,
+            },
             || false,
             || std::mem::take(&mut *pending.lock().unwrap()),
         );

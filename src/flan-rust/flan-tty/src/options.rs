@@ -368,8 +368,8 @@ impl<Q: FnMut() -> Option<Rgb>> StreamStyles<Q> {
     }
 
     /// Resolves both stdout and stderr styles up front so any OSC 11 terminal
-    /// background query runs before interactive raw mode and before the session
-    /// banner (matching `FlanRepl.warmStyles`).
+    /// background query runs before the session banner (matching
+    /// `FlanRepl.warmStyles`).
     pub fn warm(&mut self) {
         let _ = self.stream_style(true);
         let _ = self.stream_style(false);

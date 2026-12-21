@@ -12,10 +12,10 @@ system modules at runtime.
 
 Provides:
 
-* `Color`, `ColorDepth`, `ColorMode`, `Rgb`, and `DepthColor`: named ANSI-16,
-  `xterm0`..`xterm255`, and CSS `#rgb`/`#rrggbb` colors; nearest-color
-  derivation across depths; SGR parameter encoding; and BT.601 luma light/dark
-  classification.
+* `Color`, `Ansi16Index`, `ColorDepth`, `ColorMode`, `Rgb`, and `DepthColor`:
+  named ANSI-16, `xterm0`..`xterm255`, and CSS `#rgb`/`#rrggbb` colors;
+  nearest-color derivation across depths; SGR parameter encoding; and BT.601
+  luma light/dark classification.
 * `Style`, `Palette`, `PaletteKey`, `PaletteOverride`, and default light/dark
   palettes with flat and per-mode (`light`/`dark`) override layering.
 * `AnsiRenderer` and `AnsiRendering`: `flan_fval1::OutputSink` implementation
@@ -25,7 +25,7 @@ Provides:
   sentinel parsing while preserving interleaved user input bytes.
 * `TtyOptions` and `StreamStyles`: `--tty` record validation, environment-based
   color depth detection (`NO_COLOR`, `COLORTERM`, `TERM`), and per-stream style
-  resolution (including `StreamStyles::warm` to query before entering raw mode).
+  resolution (including `StreamStyles::warm` to resolve both streams up front).
 
 ## References
 

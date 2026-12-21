@@ -17,6 +17,9 @@ static SIGINT_RECEIVED: AtomicBool = AtomicBool::new(false);
 static SESSION_HANDLERS_INSTALLED: AtomicBool = AtomicBool::new(false);
 
 #[cfg(unix)]
+static FATAL_HANDLERS_INSTALLED: AtomicBool = AtomicBool::new(false);
+
+#[cfg(unix)]
 static RAW_MODE_ACTIVE: AtomicBool = AtomicBool::new(false);
 
 #[cfg(unix)]
@@ -86,17 +89,38 @@ impl Drop for RawModeGuard {
     }
 }
 
-#[cfg(unix)]
-fn fatal_signal_set() -> libc::sigset_t {
-    let mut set: libc::sigset_t = unsafe { std::mem::zeroed() };
-    // SAFETY: `sigemptyset`/`sigaddset` operate on a local `sigset_t`.
-    unsafe {
-        libc::sigemptyset(&mut set);
-        libc::sigaddset(&mut set, libc::SIGINT);
-        libc::sigaddset(&mut set, libc::SIGTERM);
-        libc::sigaddset(&mut set, libc::SIGHUP);
+/// Installs async-signal-safe fatal termios restoration handlers for `SIGINT`,
+/// `SIGTERM`, and `SIGHUP` (preserving `SIG_IGN` if inherited).
+///
+/// Called before entering raw mode in interactive sessions so a terminating
+/// signal arriving before or after the initial OSC 11 query still restores
+/// `stdin` (and `/dev/tty` if a query is in flight) before terminating.
+pub fn install_fatal_termios_handlers() {
+    #[cfg(unix)]
+    {
+        let block_set = fatal_signal_set();
+        let mut old_mask: libc::sigset_t = unsafe { std::mem::zeroed() };
+        let mut sa_fatal: libc::sigaction = unsafe { std::mem::zeroed() };
+        sa_fatal.sa_sigaction = handle_fatal as *const () as usize;
+        sa_fatal.sa_mask = block_set;
+        sa_fatal.sa_flags = 0;
+
+        // SAFETY: Mask fatal signals while inspecting and installing
+        // async-signal-safe `handle_fatal` so no signal sees partial state.
+        unsafe {
+            libc::sigprocmask(libc::SIG_BLOCK, &block_set, &mut old_mask);
+            for sig in [libc::SIGINT, libc::SIGTERM, libc::SIGHUP] {
+                let mut old: libc::sigaction = std::mem::zeroed();
+                if libc::sigaction(sig, std::ptr::null(), &mut old) == 0
+                    && old.sa_sigaction != libc::SIG_IGN
+                {
+                    libc::sigaction(sig, &sa_fatal, std::ptr::null_mut());
+                }
+            }
+            FATAL_HANDLERS_INSTALLED.store(true, Ordering::Release);
+            libc::sigprocmask(libc::SIG_SETMASK, &old_mask, std::ptr::null_mut());
+        }
     }
-    set
 }
 
 /// Switches `stdin` into non-canonical mode with `ECHO`, `ISIG`, `IEXTEN`,
@@ -317,24 +341,37 @@ pub fn install_session_signal_handlers() {
             SIGINT_RECEIVED.store(true, Ordering::SeqCst);
         }
 
+        let block_set = fatal_signal_set();
+        let mut old_mask: libc::sigset_t = unsafe { std::mem::zeroed() };
+
         let mut sa_int: libc::sigaction = unsafe { std::mem::zeroed() };
         sa_int.sa_sigaction = handle_sigint as *const () as usize;
         sa_int.sa_flags = 0;
 
         let mut sa_fatal: libc::sigaction = unsafe { std::mem::zeroed() };
         sa_fatal.sa_sigaction = handle_fatal as *const () as usize;
-        sa_fatal.sa_mask = fatal_signal_set();
+        sa_fatal.sa_mask = block_set;
         sa_fatal.sa_flags = 0;
 
-        // SAFETY: `sigemptyset` initializes masks and `sigaction` installs
-        // async-signal-safe handlers.
+        // SAFETY: Mask fatal signals across the handoff from `handle_fatal` on
+        // `SIGINT` to `handle_sigint` and while ensuring `SIGTERM`/`SIGHUP`
+        // stay protected by `handle_fatal` (preserving `SIG_IGN` if inherited).
         unsafe {
+            libc::sigprocmask(libc::SIG_BLOCK, &block_set, &mut old_mask);
             libc::sigemptyset(&mut sa_int.sa_mask);
             libc::sigaction(libc::SIGINT, &sa_int, std::ptr::null_mut());
-            libc::sigaction(libc::SIGTERM, &sa_fatal, std::ptr::null_mut());
-            libc::sigaction(libc::SIGHUP, &sa_fatal, std::ptr::null_mut());
+            for sig in [libc::SIGTERM, libc::SIGHUP] {
+                let mut old: libc::sigaction = std::mem::zeroed();
+                if libc::sigaction(sig, std::ptr::null(), &mut old) == 0
+                    && old.sa_sigaction != libc::SIG_IGN
+                {
+                    libc::sigaction(sig, &sa_fatal, std::ptr::null_mut());
+                }
+            }
+            FATAL_HANDLERS_INSTALLED.store(true, Ordering::Release);
+            SESSION_HANDLERS_INSTALLED.store(true, Ordering::Release);
+            libc::sigprocmask(libc::SIG_SETMASK, &old_mask, std::ptr::null_mut());
         }
-        SESSION_HANDLERS_INSTALLED.store(true, Ordering::Release);
     }
 }
 
@@ -376,12 +413,14 @@ mod unix {
     use flan::tty::{Rgb, TERMINAL_QUERY, scan_terminal_reply};
 
     use super::{
-        QUERY_FD, QUERY_SAVED_TERMIOS, QUERY_TERMIOS_ACTIVE, SESSION_HANDLERS_INSTALLED,
-        fatal_signal_set, handle_fatal,
+        FATAL_HANDLERS_INSTALLED, QUERY_FD, QUERY_SAVED_TERMIOS, QUERY_TERMIOS_ACTIVE,
+        SESSION_HANDLERS_INSTALLED, SIGINT_RECEIVED, fatal_signal_set, handle_fatal,
     };
 
     const TIMEOUT: Duration = Duration::from_millis(1000);
     const DEV_TTY: &CStr = c"/dev/tty";
+    const MAX_DRAIN_BYTES: usize = 64 * 1024;
+    const MAX_DRAIN_READS: usize = 256;
 
     static PENDING_TERMINAL_INPUT: Mutex<Vec<u8>> = Mutex::new(Vec::new());
 
@@ -393,13 +432,23 @@ mod unix {
     }
 
     impl RawTtyGuard {
+        /// Drains unread bytes from `fd` with a strict upper bound on read
+        /// count and bytes so a continuous input stream cannot hold fatal
+        /// signals blocked indefinitely while restoring `/dev/tty`.
         fn drain_nonblocking(fd: libc::c_int, out: &mut Vec<u8>) {
             let mut buf = [0u8; 256];
-            loop {
+            let mut drained = 0usize;
+            for _ in 0..MAX_DRAIN_READS {
+                if drained >= MAX_DRAIN_BYTES {
+                    break;
+                }
+                let max_read = buf.len().min(MAX_DRAIN_BYTES - drained);
                 // SAFETY: `fd` is open with `O_NONBLOCK` and `buf` is valid.
-                let n = unsafe { libc::read(fd, buf.as_mut_ptr().cast(), buf.len()) };
+                let n = unsafe { libc::read(fd, buf.as_mut_ptr().cast(), max_read) };
                 if n > 0 {
-                    out.extend_from_slice(&buf[..n as usize]);
+                    let count = n as usize;
+                    out.extend_from_slice(&buf[..count]);
+                    drained += count;
                 } else if n < 0
                     && std::io::Error::last_os_error().raw_os_error() == Some(libc::EINTR)
                 {
@@ -494,7 +543,9 @@ mod unix {
     /// `SIGINT`, `SIGTERM`, and `SIGHUP` restore `/dev/tty` before terminating
     /// by signal (preserving `SIG_IGN` if inherited).
     fn install_batch_query_handlers() -> Vec<(libc::c_int, libc::sigaction)> {
-        if SESSION_HANDLERS_INSTALLED.load(Ordering::Acquire) {
+        if SESSION_HANDLERS_INSTALLED.load(Ordering::Acquire)
+            || FATAL_HANDLERS_INSTALLED.load(Ordering::Acquire)
+        {
             return Vec::new();
         }
         let mut sa_fatal: libc::sigaction = unsafe { std::mem::zeroed() };
@@ -621,7 +672,12 @@ mod unix {
             };
             match wait_fd(fd, false, rem) {
                 WaitResult::Ready => return true,
-                WaitResult::Interrupted => continue,
+                WaitResult::Interrupted => {
+                    if SIGINT_RECEIVED.load(Ordering::SeqCst) {
+                        return false;
+                    }
+                    continue;
+                }
                 WaitResult::Timeout | WaitResult::Error => return false,
             }
         }
