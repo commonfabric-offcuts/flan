@@ -28,10 +28,12 @@ A Cargo workspace (`Cargo.toml` here) of three crates:
   for `wasm32-wasip2`, so it is not a default workspace member: plain
   `cargo build` and `cargo test` skip it.
 
-Cargo's output goes to `out/rust-target` (see `.cargo/config.toml`), and
-`scripts/dev-build` collects the deliverables into `out/flan-rust/`:
-`fvi`, `fvi.wasm`, `flan.wasm`, and the extracted `flan.wit`. The one
-file a build may write here is `Cargo.lock`, which is checked in.
+Cargo's output goes to `out/rust-target`, from wherever in the project Cargo
+is run (as the project's [`.cargo/config.toml`](../../.cargo/config.toml)
+sets), and `scripts/dev-build` collects the deliverables into
+`out/flan-rust/`: `fvi`, `fvi.wasm`, `flan.wasm`, and the extracted
+`flan.wit`. The one file a build may write here is `Cargo.lock`, which is
+checked in.
 
 See `docs/development/building.md` for the commands.
 

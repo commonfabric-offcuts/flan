@@ -1,6 +1,0 @@
-# Cargo's output goes under the project's `out/`, not into a `target/` here;
-# see `docs/development/building.md`. The path is relative to the directory
-# containing this `.cargo/`.
-
-[build]
-target-dir = "../../out/rust-target"

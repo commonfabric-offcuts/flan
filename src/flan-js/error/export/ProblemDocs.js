@@ -292,8 +292,9 @@ export class ProblemDocs {
           + '`int` are the same error. The same method call written '
           + '<code>."get <i>name</i>"()</code> reports '
           + '[`ClassLacksMethod`](#classlacksmethod) instead.) In this and the '
-          + 'method entries, _name_ is written as an identifier when it is one '
-          + 'and as a string literal otherwise: `."op []"`.'
+          + 'method entries, _name_ is shown as [quoting in '
+          + 'messages](#quoting-in-messages) states: as an identifier when it '
+          + 'is one, and as a string literal otherwise, `."op []"`.'
       }],
 
       ['ClassLacksMethod', {
@@ -428,7 +429,8 @@ export class ProblemDocs {
           'A class statement\'s `extends` which uses the name of a function '
           + 'or class statement of its run which comes at or after it: a '
           + 'run\'s definitions are evaluated in order (see '
-          + '[subclasses](./classes.md#subclasses)).'
+          + '[subclasses](./classes.md#subclasses)). _reference_ is the name '
+          + 'as a reference to it is written.'
       }],
 
       ['DivisionByZero', {
@@ -596,7 +598,10 @@ export class ProblemDocs {
         doc:
           'A reference to a namespace [import](./imports.md#imports)\'s '
           + 'binding of a name its source does not bind, found when the '
-          + 'program is prepared, before any of it is evaluated. Located at '
+          + 'program is prepared, before any of it is evaluated. _reference_ '
+          + 'is the reference as a program writes it, '
+          + '<code><i>namespace</i>.<i>name</i></code>, and _name_ the '
+          + 'source\'s binding\'s name, as the reference writes it. Located at '
           + 'the first such reference. _span_, present where '
           + '[`vats.make()`](../../../src/flan-system/skeletons/core/base/Vats.flan#make) '
           + 'raises it, is that reference\'s span in the program the vat is '

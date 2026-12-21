@@ -3,6 +3,7 @@ import {
   FabricString, FabricSymbol
 } from '@this/data-model';
 import { FlanArgError } from '@this/error';
+import { MessageText } from '@this/text-syntax';
 
 import { AstPayload } from '#p/AstPayload';
 import { AstWalk } from '#p/AstWalk';
@@ -581,7 +582,7 @@ export class AstReader {
 
     if (match === null) {
       throw FlanAstErrors.notANode(FlanAstErrors.pathText(path),
-        `a pickle tagged \`${tag}\``);
+        `a pickle tagged \`${MessageText.contentOf(tag)}\``);
     }
 
     const [, typeName, version] = match;

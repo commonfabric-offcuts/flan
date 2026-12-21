@@ -30,55 +30,61 @@ Flan, and this page does not specify them.
 
 ## Quoting in messages
 
-A message quotes what it is about between backticks, in one of these forms, by
-what it is:
+A message quotes what it is about between backticks, in one of two forms, by
+what it is. In either, every character which is not graphic is in a `\u{...}`
+escape, so that no message holds such a character as itself, and every message
+can be printed. A character is not graphic if its Unicode general category is
+one of the other characters (`C`: a control, format, surrogate, private-use, or
+unassigned code point), a line separator or a paragraph separator (`Zl`, `Zp`),
+or a space separator (`Zs`) other than the space itself, `U+0020`. So a tab, an
+escape character, `U+009B` (a C1 control), `U+00A0`, `U+2028`, `U+E000`,
+`U+FEFF`, and an unpaired surrogate are not graphic, and `é` and `😀` are. The
+escape has the code point in minimal lower case hex, one escape holding each run
+of such characters, their code points separated by `,` (`\u{9b,2028}`), as a
+string literal may write it. The categories are those of the implementation's
+Unicode data, in this one the host engine's, as its regular expressions have
+them: a code point which a newer version of Unicode assigns may appear as
+itself in one implementation or host and as its escape in another.
 
-* **A token or a word of the text** appears as it is written: ``Unexpected
-  token `2` after the value.``, ``Invalid number: `1e_`.``.
-* **A character of the text, on its own**, in ``Unexpected character:
-  `<char>`.`` and ``Invalid escape: `\<char>`.``, is the whole character, one
-  outside the Basic Multilingual Plane included, and appears as itself if it is
-  graphic, and otherwise as its `\u{...}` escape, its code point in minimal
-  lower case hex. A character is not graphic if its Unicode general category
-  is one of the other characters (`C`: a control, format, surrogate,
-  private-use, or unassigned code point), a line separator or a paragraph
-  separator (`Zl`, `Zp`), or a space separator (`Zs`) other than the space
-  itself, `U+0020`. So a tab, `U+00A0`, `U+2028`, `U+E000`, and `U+FEFF` are
-  not graphic, and `é` and `😀` are. The categories are those of the
-  implementation's Unicode data, in this one the host engine's, as its regular
-  expressions have them: a code point which a newer version of Unicode assigns
-  may appear as itself in one implementation or host and as its escape in
-  another.
-* **A value** whose class may vary appears in its rendering in Flan's own
-  syntax, so a string shows with its double quotes, as in `` `"x"` ``, and an
-  `int` as `` `5` ``.
-* **A name or a key**, which may come from a string literal, a JSON string, or
-  a value, and so be any string, appears in one of three ways:
-  * As a program writes it, where the message shows it in a form of Flan's
-    syntax: a method's or a getter's name after a `.` (`` `."get length"()`
-    ``), and a variable's reference (`` `#ident("a b")` ``), each as an
-    identifier where it is one, and otherwise as a string literal, in the
-    [canonical output
-    syntax](../../../src/flan-system/skeletons/core/base/String.flan#canonical-output-syntax)
-    of a single-line string in the compact form.
-  * As that syntax writes a string's content, without the quotes: the key in
-    ``Duplicate key: `<key>`.`` for a record of FVAL1 or of a literal in a
-    program, the keyword in ``Cannot give the keyword argument `<key>` twice.``
-    for a message of FVAL1, and the key in FVJ1's ``Reserved key `<key>` must
-    be a type tag.`` and ``Reserved key `<key>` must be the only key of its
-    object.`` So a key of an escape character and an `a` is ``Duplicate key:
-    `\ea`.``, and in one of `U+2028`, `U+FEFF`, or `😀`, the character is
-    itself.
-  * As it is, with nothing escaped, everywhere else. Among those: the key in
-    ``Duplicate key: `<key>`.`` for an object of JSON, JSONC, or FVJ1, and in
-    FVJ1's ``unexpected property `<key>`.``; the keyword in ``Cannot give the
-    keyword argument `<key>` twice.`` for a call or a message in a program and
-    for a `Message` of an AST, in ``Cannot declare the keyword argument `<key>`
-    twice.``, and the keyword a braced `throw` does not take; the name in
-    ``Cannot put the positional argument `<name>` after a keyword argument.``;
-    and every name or key a runtime error's message shows but a method's or a
-    getter's, such as the keyword in ``Method `.map()` takes no keyword
-    argument `<key>`.``, a pickle's tag, and a name to import.
+The two forms:
+
+* **As written**, for what the message quotes as text written in a syntax:
+  * A token or a word of the text: ``Unexpected token `2` after the value.``,
+    ``Invalid number: `1e_`.``; and a character of the text, on its own, whole,
+    one outside the Basic Multilingual Plane included, in ``Unexpected
+    character: `<char>`.`` and ``Invalid escape: `\<char>`.``. So a string
+    after the value, with a tab in it, is ``Unexpected token `"a\u{9}b"` after
+    the value.``
+  * A name which the message shows as Flan source, as a program writes it: a
+    method's or a getter's name (`` `."get length"()` ``) as an identifier where
+    it is one, and otherwise as a string literal; and a variable's (an
+    argument's, a class's member's, a namespace's, a named block's), as a
+    reference to it is written (`` `#ident("a b")` ``), the name where it is an
+    identifier which is not a reserved word, and otherwise the `#ident(...)`
+    form. Such a string literal's content is as the next form shows a string.
+  * A value whose class may vary, in its rendering in Flan's own syntax, so a
+    string shows with its double quotes, as in `` `"x"` ``, and an `int` as
+    `` `5` ``.
+* **As a string**, for anything else the message quotes from a value or from
+  the text read, which may be any string: a key, a keyword, a tag or a unit, a
+  class's or a function's name, a source, a command-line option or argument,
+  and any other name or word which stands for itself. It is the string's
+  content as a single-line string literal writes it in the compact form of the
+  [canonical output
+  syntax](../../../src/flan-system/skeletons/core/base/String.flan#canonical-output-syntax),
+  without the quotes, but with every character which is not graphic in a
+  `\u{...}` escape: `\"`, `\\`, `\n`, `\r`, `\t`, and `\e` for the characters
+  with escapes of their own, and a `\u{...}` escape for every other one, a C1
+  control, `U+2028`, and `U+FEFF` among them. So a key of an escape character, a
+  C1 control, and an `a` is ``Duplicate key: `\e\u{9b}a`.``, in every format,
+  and a keyword given twice is ``Cannot give the keyword argument `\e\u{9b}a`
+  twice.`` in a message of FVAL1 and in a program alike.
+
+What a message holds but does not quote follows the same rule: the path its
+location begins with, a phrase it reads as is (what an argument must be, say),
+and the compact `debug` form which is the message of a program's own problem
+(see [errors as values](#errors-as-values)) are as they are, but for the
+characters which are not graphic.
 
 ## Syntax errors
 
@@ -788,11 +794,6 @@ The messages particular to FVJ1, on top of JSON's:
     `` Unavailable reason `<reason>` does not take an error kind. ``, and
     `` Unavailable reason `<reason>` does not take a message. ``.
 
-In a message, a key is written as Flan's own string syntax writes
-its content in the compact form (without the quotes), so a control character
-or unpaired surrogate in it appears in a `\u{...}` escape and the message
-stays on one line.
-
 ## Runtime errors
 
 A runtime error arises while evaluating an [expression](./README.md) in an
@@ -896,9 +897,11 @@ before reading any input:
 * ``Cannot import `<name>` from `<source>`: it has no `<name>`.`` -- An
   import of a name its source does not bind. _name_ is the source's
   binding's name, as the import writes it before any renaming.
-* ``Cannot import `<namespace>.<name>`: `<source>` has no `<name>`.`` -- A
+* ``Cannot import `<reference>`: `<source>` has no `<name>`.`` -- A
   reference to a namespace import's binding of a name its source does not
-  bind. Located at the first such reference.
+  bind, _reference_ as a program writes it,
+  <code><i>namespace</i>.<i>name</i></code>. Located at the first such
+  reference.
 * ``Cannot use `<reference>` as a guard: it is a `let` variable.`` -- A
   [guard](./guards.md#names-in-a-guard) whose name refers to a mutable
   [`let`](./declarations.md#let-declarations-and-assignments) variable (in a

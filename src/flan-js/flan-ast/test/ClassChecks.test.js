@@ -481,6 +481,17 @@ describe('ClassChecks.firstOf(), of static members', () => {
       expect(messageOf(sCls(statics, [], [named('m', node)]))).toBe(message);
     });
 
+    test('shows the names of a `StaticRef` as a program writes them', () => {
+      const odd = Class.of('C\x1b', ...desugared([], null),
+        [named('m', state('C\x1b', 'z\u2028'))], [], null, false, null,
+        { ...statics, staticVars: (statics.staticVars ?? []).map(cvar) },
+        ref('Object'));
+
+      expect(messageOf(odd)).toBe('Cannot use `#ident("C\\e")."z\\u{2028}"`:'
+        + ' class `C\\e` has no static variable, static member class, or'
+        + ' static helper function `#ident("z\\u{2028}")`.');
+    });
+
     test('finds a `StaticRef` its class\'s getter answers to', () => {
       const withGetter = withVars([['g', lit(1)]], {
         staticMethods: [named('get g', lit(2))] });

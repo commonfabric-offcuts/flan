@@ -197,7 +197,7 @@ exit 1
 
 $ flan --eval 'try { unused class A extends B {}; class B {} } catch (e) { => e.problem }'
 #core.problem.DefinitionNotEvaluated@1 {
-  name: @B
+  reference: "B"
 }
 --
 

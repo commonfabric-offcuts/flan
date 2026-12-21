@@ -8,6 +8,7 @@ import { PrintFormat, PrintStyle } from '@this/std-print';
 import {
   AnsiRenderer, DefaultPalette, DepthColor, Palette
 } from '@this/std-tty';
+import { MessageText } from '@this/text-syntax';
 
 import { ColorMode } from '#x/ColorMode';
 import { PaletteOverride } from '#x/PaletteOverride';
@@ -559,7 +560,7 @@ export class TtyOptions {
     if (value.typeName !== 'record') {
       throw new FlanRuntimeError(
         `The ${subject} options must be a \`Record\`; got a value of class`
-        + ` \`${value.className}\`.`);
+        + ` \`${MessageText.contentOf(value.className)}\`.`);
     }
 
     const parts   = {};
@@ -584,7 +585,7 @@ export class TtyOptions {
 
           if (!ColorMode.OPTION_VALUES.includes(name)) {
             throw new FlanRuntimeError(
-              `Unknown ${subject} color mode: \`${name}\`.`);
+              `Unknown ${subject} color mode: \`${MessageText.contentOf(name)}\`.`);
           }
 
           parts.colorMode = name;

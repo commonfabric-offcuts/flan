@@ -169,3 +169,19 @@ stderr:
 stdin: Cannot write a pickle tagged `KeyPair@1` as FVJ1: expected a `Record`; got a value of class `Undefined`.
 --
 exit 1
+
+#
+# The same, written: the reason is shown as a message shows a string, with
+# every character which is not graphic in a `\u{...}` escape.
+#
+
+refusal-16.fval:
+#Unavailable@1 { reason: "a\e\u{9b, 2028, feff}\t\u{d800}" }
+--
+
+$ fvi --write-format=fvj1 < refusal-16.fval
+--
+stderr:
+stdin: Cannot write a pickle tagged `Unavailable@1` as FVJ1: Unknown unavailable reason: `a\e\u{9b,2028,feff}\t\u{d800}`.
+--
+exit 1
