@@ -1038,11 +1038,11 @@ together. In those lines, `...` elides any text, line breaks included.
 
 The check runs each example block as one shell session, in a fresh empty
 directory with empty stdin, under the conformance harness's environment (see
-"The harness" in `conformance/README.md`): just `PATH` and `HOME`, with
-`fvi` the implementation under test. Since the commands of a block share the
-session, an exit status is shown as it would be by hand, with `$ echo $?`.
-Color is shown through `| cat -v` or `| fvi --read-format=string:whole-file`,
-as a person would see it.
+"The harness" in `conformance/README.md`), whose command lines start with just
+`PATH` and `HOME`, with `fvi` the implementation under test. Since the commands
+of a block share the session, an exit status is shown as it would be by hand,
+with `$ echo $?`. Color is shown through `| cat -v` or
+`| fvi --read-format=string:whole-file`, as a person would see it.
 
 So an example is self-contained when its input is a here-string, a
 `--read-value`, or `--no-read`. One that depends on the host (files it does

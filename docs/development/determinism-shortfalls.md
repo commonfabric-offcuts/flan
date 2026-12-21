@@ -96,8 +96,9 @@ else make the maker itself fail, which the maker cannot catch.
 
 ## Unicode data
 
-Two things which code can observe depend on the Unicode data which an
-implementation carries:
+Two things which code can observe depend on the data of the version of Unicode
+which the release provides, 18.0 (see [the Unicode
+version](../manual/runtime/implementation.md#the-unicode-version)):
 
 * Which characters a message [quotes as
   escapes](../manual/flan/errors.md#quoting-in-messages), which code reads
@@ -108,19 +109,23 @@ implementation carries:
   width](../../src/flan-system/skeletons/core/base/String.flan#display-width),
   and so a template hole's `minWidth` and `maxWidth`, and a layout to a width.
   `TextWidth` takes grapheme clusters from `Intl.Segmenter` (the engine's ICU,
-  with the host's default locale), and `string-width` (version 8.3.0) tests
-  the engine's `\p{RGI_Emoji}`, `\p{Extended_Pictographic}`,
+  with the host's default locale), and `string-width` (version 8.3.0), which
+  makes an `Intl.Segmenter` of its own, with the host's default locale too,
+  tests the engine's `\p{RGI_Emoji}`, `\p{Extended_Pictographic}`,
   `\p{Default_Ignorable_Code_Point}`, and other properties, and takes East
-  Asian width from the tables of `get-east-asian-width` (version 1.7.0).
+  Asian width from the tables of `get-east-asian-width` (version 1.7.0), which
+  are of Unicode 18.0.
 
-So the results depend on the Node which runs the JS, and its ICU. The
-standalone binary's Node, 26.13.1, has ICU 78.3, of Unicode 17.0, and Node
-26.15.0 has ICU 79.1, of Unicode 18.0: the two differ on whether 13,007 code
-points are graphic, so that the same program's message reads ``Unexpected
-character: `՘`.`` under one and ``Unexpected character: `\u{558}`.`` under the
-other. An implementation which takes its data from tables of its own differs
-wherever their version does: a table of general categories of Unicode 16.0
-differs from Node's of Unicode 18.0 on 17,810 code points.
+So, but for East Asian width, the results follow the Unicode version of the Node
+which runs the JS, by its ICU, which need not be the release's. The standalone
+binary's Node, 26.13.1, has ICU 78.3, of Unicode 17.0, and Node 26.15.0 has ICU
+79.1, of Unicode 18.0: the two differ on whether 13,007 code points are graphic,
+so that the same program's message reads ``Unexpected character: `\u{558}`.``
+under the first and, as the release specifies, ``Unexpected character: `՘`.``
+under the second. An implementation which takes its data from tables of its own
+diverges wherever their version is not the release's: a table of general
+categories of Unicode 16.0 differs from Node's of Unicode 18.0 on 17,810 code
+points.
 
 The Rust implementation (`src/flan-rust`) takes its Unicode data from crates
 pinned in `Cargo.lock` (Unicode 18.0, matching Node 26.15.0, and so differing
@@ -129,9 +134,20 @@ from the standalone JS build's Node 26.13.1, Unicode 17.0, until aligned).
 The escapes of FVAL1 and JSON (`StringEscapes`, `JsonText`) test only `\p{Cc}`
 and `\p{Cs}`, which no version of Unicode changes.
 
-Closing it takes one version of the Unicode data, which every implementation
-carries, rather than its host's. That means shipping tables, which the project
-prefers not to check in as generated files, so how is a design question.
+Two places take whitespace by ECMAScript's `String.prototype.trim()` and its
+kin, whose white space includes every code point of the engine's `\p{Zs}`, and
+so follow the Unicode version of the Node which runs the JS too, in principle:
+`SourceText`'s `spanOf()` trims a span to its text, which code sees in an AST's
+spans; and `FlanRepl`'s `evaluate()` trims an entry to tell whether it is blank
+or a command. This is theoretical today: `\p{Zs}` has had the same 17 code
+points since Unicode 6.3, and Node 26.13.1 and 26.15.0 agree on the 25 code
+points which `trim()` takes. Testing for a set of code points written out would
+close it.
+
+Closing it takes the implementation carrying its own Unicode data, of the
+release's version, rather than taking its host's. That means shipping tables,
+which the project prefers not to check in as generated files, so how is a
+design question.
 
 ## `core:implementation`
 
@@ -158,6 +174,62 @@ by catching the error and reading again. Nor is it specified which error a
 read gives where the input has a syntax error and the stream's source then
 fails. Closing it takes the manual to state what a failed read takes, and
 which error comes first.
+
+## Writes in batches
+
+`flan` and `fvi` hold back the text written to `stdout` and write it out in
+batches: before each read, before anything else is written to either standard
+stream, and at the end of the run, as [writes which
+fail](../manual/runtime/streams.md#writes-which-fail) states; and otherwise, as
+the manual leaves to the implementation, once it reaches 65,536 UTF-16 code
+units, the limit of the `OutputBuffer` which each tool makes with its
+`OUTPUT_BUFFER_SIZE` (`FlanCmd`'s and `Fvi`'s). A write which fails, other than
+by finding the reader gone, is `StreamWriteFailed`, which a `catch` catches, at
+the call which wrote out what was held, so code observes when that is: with
+`stdout` open only to read, a loop of one-character prints catches the failure
+at the 65,536th print, after 65,535 have returned (or at the 32,768th, of a
+character outside the Basic Multilingual Plane, which is two code units), where
+an implementation which wrote out each print at once would catch it at the
+first. And where the prints come to less than that, and no read or write to
+`stderr` follows them, the program catches nothing: the failure is found as the
+run ends, and reported with no location, with status 1.
+
+A write which finds the reader gone (the host's `EPIPE`) is no shortfall: it
+ends the run at once, quietly, with status 141, so no code sees which call
+found it.
+
+Closing it takes the manual to fix when held-back output is written out, as at
+each call or at a size which it states; or else a failure in writing it out to
+be found where no code can observe which call found it, as by ending the run,
+as a reader's going away does.
+
+## The same value
+
+The manual leaves it open whether some values are the [same
+value](../manual/limits.md#the-same-value), and the JS makes each the same:
+
+* What one literal gives each time it is evaluated, and one message whose
+  arguments are all literals: the parser reads a literal with no expression in
+  it into its value once, `MessageExec` makes such a message once, and each
+  evaluation gives that value.
+* The keyword arguments of messages which have none: `FabricMessage` gives
+  each such message one empty record.
+* The records which `intrinsics.record()` makes of no arguments:
+  `FabricIntrinsics` gives one empty record each time.
+* A value which crosses into another vat, with no identity-bearing object in
+  it: it crosses as itself.
+
+Code observes this by a [comparison past the
+limit](../manual/limits.md#comparisons-past-the-limit) on depth, which is
+equal for the same value without looking into it: with `f` a function which
+returns a literal of 512 levels, `[f()] :==: [f()]` is `true` in the JS,
+where an implementation which made the value again for each evaluation would
+end the run with `ComparedTooDeep`; and the same goes for
+`[nest(511, intrinsics.record())] :==: [nest(511, intrinsics.record())]`, with
+`nest(n, v)` putting `v` in `n` arrays, one inside another, and for
+`[x] :==: [echo(x)]`, with `x` 512 levels deep and `echo` a child vat's
+function which returns its argument. Closing it takes the manual to state, of
+each, whether the values are the same.
 
 ## Past the implementation's limits
 
@@ -211,8 +283,3 @@ but by starting a new session.
   compares or formats by locale.
 * **Order.** A record's keys are in code point order, `env`'s included, and no
   value is unordered.
-* **Writes to `stdout` and `stderr`.** A write which fails ends the run, which
-  no code in it can catch: with `EngineFailure`, for one to a file descriptor
-  which is not open for writing, and quietly, for one whose reader has gone
-  (`EPIPE`). That `flan` and `fvi` write them in batches decides
-  at which call a failure is found, which no code sees, as the run ends.
