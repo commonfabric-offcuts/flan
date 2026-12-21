@@ -411,7 +411,8 @@ export class ProblemDocs {
       ['ComparedUnitsDiffer', {
         doc:
           'An intra-type comparison of two '
-          + '[`quant`](../data-model/quant.md)s whose units differ, the first '
+          + '[`quant`](../../../src/flan-system/skeletons/core/base/Quant.flan)s '
+          + 'whose units differ, the first '
           + 'value\'s unit named first. So `#quant[m: 1.0] == #quant[s: 1.0]` '
           + 'reports ``Cannot compare quants of different units: `m`, `s`.`` '
           + 'Two of one unit whose values are an `int` and a `float` report '
@@ -506,7 +507,7 @@ export class ProblemDocs {
         doc:
           'Writing as FVJ1 a pickle whose tag is FVJ1\'s tag of one of the '
           + '[standard quant '
-          + 'units](../data-model/quant.md#overview-and-semantics) '
+          + 'units](../../../src/flan-system/skeletons/core/base/Quant.flan#overview-and-semantics) '
           + '(`EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, and '
           + '`DurationDay@1`), which reads back as a `quant`. _unit_ is the '
           + 'unit whose tag it is.'

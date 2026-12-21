@@ -13,21 +13,178 @@ is that, so this is a type which is described.
 const Callable = from(fn (-) { throw #core.DocSkeleton@1 {} })
 
 ---
-A `blob`, a sequence of zero or more bytes. The manual's page on the type
-[`blob`](../../../../../docs/manual/data-model/blob.md) specifies it, with the
-forms a literal may have.
+A `blob`, a sequence of zero or more bytes.
 
 A program writes one as a literal, in hex or in base64, `#0x[01ab]` or
 `#base64[Aas]`, or makes one of an array of bytes with `as Blob`. A blob never
 changes: a method which makes a different one, such as `.map()`, leaves this one
 as it is.
 
-A blob's elements are its bytes, each given as an `int` from `0` through `255`,
-and indexed from zero.
+## Overview and semantics
 
-Two blobs are equal when they have the same bytes in the same order. They are
-ordered by the first byte at which they differ, and a blob which is the
-beginning of another is before it.
+A `blob` (a/k/a byte array, byte buffer, or byte string) is an ordered sequence
+of zero or more bytes, each an integer in the range 0 through 255. Bytes are
+addressed by zero-based index. It corresponds to JavaScript's `Uint8Array`, and
+to `FabricBytes` in the Common Fabric
+[`labs`](https://github.com/commonfabric/labs) project's data model.
+
+Two `blob`s are
+[equal](../../../../../docs/manual/data-model/README.md#equality) when they have
+the same bytes in the same order.
+
+Two `blob`s are [ordered](../../../../../docs/manual/data-model/README.md#order)
+by the first byte at which they differ, and a `blob` which is the beginning of
+another is before it.
+
+The [intra-type
+comparisons](../../../../../docs/manual/data-model/README.md#the-intra-type-comparisons)
+compare any two `blob`s, as they are equal and ordered.
+
+## FVAL1 syntax
+
+```
+blob        ::= "#" base "[" byteDigits "]"
+base        ::= "0x" | "base64"
+byteDigits  ::= hexDigit* | base64Digit*
+hexDigit    ::= "0" | ... | "9" | "a" | ... | "f" | "A" | ... | "F"
+base64Digit ::= "A" | ... | "Z" | "a" | ... | "z" | "0" | ... | "9" | "-" | "_"
+```
+
+A `blob` is written as a `#`, a **base**, and the digits of the bytes in that
+base, in brackets: `#0x[01ab]` in hex, and `#base64[AQID]` in base64. A
+[`hash`](./Hash.flan) is written in the same form, with its tag and a `:` before
+the digits, and these rules for the base and the digits are a hash's too.
+
+* The base is `0x` for hex or `base64` for base64, in lowercase, right after
+  the `#` with no whitespace or comment between, as a pickle's tag follows
+  its `#`. The hex base is the prefix of a hex
+  [`int`](./Int.flan#fval1-syntax) literal; base64, for which number literals
+  have no prefix, has a word instead.
+* A tag begins with a letter or `_`, so a `#` followed by a digit begins no
+  tag, and anything there other than the base `0x` is a syntax error,
+  reported as an invalid tag: `#0X[01]` is ``Invalid tag: `0X`.``, and
+  `#0b[01]` and `#0o[01]` are errors too.
+* The word `base64` begins a base only as itself: any other word after a `#`
+  (`#Base64`, `#base64s`, `#base64_x`, and `#base64@1` too) is a pickle's
+  tag. `#base64` followed by anything other than a `[` (after any whitespace
+  and comments) is a syntax error: `#base64(AQ)` is
+  ``Unexpected token `(`; expected `[`.``.
+* Whitespace and comments between the base and the `[` are optional, as
+  between a pickle's tag and its bracket: `#0x[01]` and `#0x [01]` are
+  the same.
+* In hex, each byte is two digits, in either case. The digits are taken
+  together, so they must be even in number however they are spaced:
+  `#0x[1 2]` is the byte `0x12`, and `#0x[123]` is a syntax error.
+* In base64, the digits are the URL-safe base64 encoding of the bytes, taken
+  together: the alphabet `A`-`Z`, `a`-`z`, `0`-`9`, `-`, and `_` only (the
+  standard base64 characters `+` and `/` are syntax errors), with no `=`
+  padding, any leftover bits in the final digit zero (`AA` is fine, and `AB`
+  is a syntax error), and a count of digits never one more than a multiple
+  of four.
+* Whitespace and comments may come anywhere among the digits, before the
+  first, and after the last; they are for clarity only. Nothing else may
+  separate digits: `#0x[12,34]` and `#0x[12_34]` are syntax errors.
+* With no digits, the value is the empty `blob`: `#0x[]` and `#base64[]`.
+* A `:` after the first run of digits (and any whitespace and comments) makes
+  that run a hash's tag, and the value a
+  [`hash`](./Hash.flan#fval1-syntax). A `:` anywhere else among the digits is a
+  syntax error.
+
+Examples:
+
+```json5
+#0x[]
+#0x[12345678]
+#0x [12345678]
+#0x[01ab9927 5678]
+#0x[01AB9927 5678]
+#base64[AauZJ1Z4]
+#base64[Aau ZJ1 Z4]
+#0x[
+  01ab9927 // Some bytes.
+  5678
+]
+```
+
+## Canonical output syntax
+
+* Output is always in hex, whichever base the input used, with alpha hex
+  digits in lower case.
+* In compact form there is no whitespace: `#0x[01ab99275678]`, and `#0x[]`
+  for the empty `blob`.
+* In indented form, as in compact form, nothing comes between the
+  base and the `[` or just inside the brackets. With 32 bytes or fewer, the
+  value is on a single line, with a space every four bytes:
+  `#0x[01ab9927 5678]`, and `#0x[]` for the empty `blob`.
+* In indented form, with more than 32 bytes:
+  * `#0x[` ending the first line.
+  * Content lines at one deeper indentation level, with up to 32 bytes per
+    line and a space every four bytes.
+  * `]` on its own line.
+
+```console
+$ fvi <<<'#0x[1234 5678 9a]'
+#0x[12345678 9a]
+
+$ fvi <<<'#base64[AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCU]'
+#0x[
+  00010203 04050607 08090a0b 0c0d0e0f 10111213 14151617 18191a1b 1c1d1e1f
+  20212223 2425
+]
+
+$ fvi --write-format=compact <<<'#0x[01AB 99 27]'
+#0x[01ab9927]
+```
+
+## Flan syntax
+
+Flan adds nothing to the FVAL1 syntax of a `blob`. Nothing inside its brackets
+is a value position: its digits are never a
+[part](../../../../../docs/manual/flan/expressions.md#expressions), and a `(`
+among them is a syntax error. After an expression, `[start..end]` and
+`[start..!end]` are the [slice
+forms](../../../../../docs/manual/flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls),
+which call the methods `op [..]` and `op [..!]` (see
+[slices](../../../../../docs/manual/data-model/README.md#slices)).
+
+```console
+$ flan
+> const x = #0x[01020304]
+> x[1..2]
+#0x[0203]
+> x[..!1]
+#0x[01]
+```
+
+## What the methods share
+
+Every value of type `blob` is of the
+[class](../../../../../docs/manual/runtime/class.md) `Blob`, which is under
+`Value`. Besides the [universal
+methods](../../../../../docs/manual/data-model/README.md#universal-methods), a
+`blob` has the ones on this page.
+
+A blob's elements are its bytes, each an `int` from 0 through 255, indexed from
+zero. The [visiting
+methods](../../../../../docs/manual/data-model/README.md#the-visiting-methods)
+(`forEach` and `map`), the [search
+methods](../../../../../docs/manual/data-model/README.md#the-search-methods)
+(`locate` and the rest), and the
+[slices](../../../../../docs/manual/data-model/README.md#slices) are those of
+the array-like types, whose overview gives the rules for a function's calls,
+`from:`, the clamping of a slice's ends, and the edge cases. An item to look for
+that is not an `int` from 0 to 255, and a sequence that is not a `blob`, are
+errors.
+
+## References
+
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project's
+  [`1-fabric-values.md`](../../../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md),
+  [section
+  1.4.10](../../../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#1410-fabricbytes):
+  `FabricBytes`.
+* [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: the base64url
+  alphabet the `base64` base uses, unpadded.
 ---
 export final class Blob extends Value {
   ---

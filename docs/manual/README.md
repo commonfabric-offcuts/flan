@@ -12,8 +12,9 @@ everything it touches afterward.
 
 Contents:
 
-* [Data model](./data-model/README.md): the types of `FabricValue`s, each
-  with its FVAL1 syntax, canonical output, Flan syntax, and methods.
+* [Data model](./data-model/README.md): the types of `FabricValue`s and what
+  they share, with a link to each type's page, which has its FVAL1 syntax,
+  canonical output, Flan syntax, and methods.
   * [Hashing](./data-model/hashing.md): `.hash()` and the hash
     algorithms.
 * Formats, the syntaxes in which values are read and written:

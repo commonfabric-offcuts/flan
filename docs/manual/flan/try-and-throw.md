@@ -3,8 +3,9 @@ Errors as values: `try` and `throw`
 
 A program may catch an error and carry on, and raise one of its own. An
 error is an object of the class `Error` (in [`core:base`](../runtime/error.md)),
-carrying three things: its **problem**, a [pickle](../data-model/pickle.md)
-saying what went wrong (the error's data: the system's problems are tagged
+carrying three things: its **problem**, a
+[pickle](../../../src/flan-system/skeletons/core/base/Pickle.flan) saying what
+went wrong (the error's data: the system's problems are tagged
 <code>core.problem.<i>Name</i>@1</code>, and a program's own may be tagged
 however it likes); its **stack**, the frames which were being evaluated where
 the error was made; and its **cause**, the error it wraps, if any.

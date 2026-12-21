@@ -37,8 +37,9 @@ settled that way, the `lactoserv` form stands.
   without them: FVAL names a family of formats, of which
   [FVAL1](../../manual/formats/fval1/README.md) is the current version, and
   the version every type tag carries is the data model's convention for
-  evolving the agreement on a [`pickle`](../../manual/data-model/pickle.md)
-  payload over time.
+  evolving the agreement on a
+  [`pickle`](../../../src/flan-system/skeletons/core/base/Pickle.flan) payload
+  over time.
 * **Timeouts, sleeps, retries, and polling.** `labs` forbids them, for reasons
   specific to its own setting. They are used here where the task calls for
   them: the deadline and the pauses with which `TerminalQuery` waits for the

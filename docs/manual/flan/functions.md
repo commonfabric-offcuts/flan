@@ -210,9 +210,10 @@ A keyword may also be **computed**:
 <code>(<i>key</i>): <i>expression</i></code> and
 <code>(<i>key</i>): ?<i>operand</i></code> take the keyword from what the
 expression in parentheses produces, a `symbol`, or a `string` naming the
-keyword, as a [record literal](../data-model/record.md#flan-syntax)'s computed
-key does. Since the keyword is known only as the call runs, a computed keyword
-may give a keyword which another keyword argument gives too, which is no
+keyword, as a [record
+literal](../../../src/flan-system/skeletons/core/base/Record.flan#flan-syntax)'s
+computed key does. Since the keyword is known only as the call runs, a computed
+keyword may give a keyword which another keyword argument gives too, which is no
 error: as with the spreads below, a later one replaces an earlier one.
 
 ```console
@@ -232,13 +233,13 @@ Among the keyword arguments, a **keyword spread**, <code>...:
 <i>expression</i></code>, gives the entries of the record the expression
 produces as keyword arguments, each entry's key the keyword. Spreads and the
 other keyword arguments may come in any order, and a keyword given more than
-once that way is no error: as in a [record literal](../data-model/record.md), a
-later one replaces an earlier one. A value which is not a record is converted to
-one by [`as`](./operators.md#spreads-and-as), as a record literal's spread is,
-and one
-which does not convert is a runtime error. A keyword rest argument and
-a keyword spread together let a function pass on the keyword arguments it
-does not declare itself:
+once that way is no error: as in a [record
+literal](../../../src/flan-system/skeletons/core/base/Record.flan), a later one
+replaces an earlier one. A value which is not a record is converted to one by
+[`as`](./operators.md#spreads-and-as), as a record literal's spread is, and one
+which does not convert is a runtime error. A keyword rest argument and a keyword
+spread together let a function pass on the keyword arguments it does not declare
+itself:
 
 ```console
 $ flan
@@ -663,8 +664,9 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
 * ``Cannot give the keyword argument `<keyword>` twice.`` -- A call with two
   [keyword arguments](#keyword-arguments) of the same keyword, each written
   as a name (a computed keyword is no error). Located at the second one; in
-  FVAL1's [message](../data-model/message.md#fval1-syntax), whose arguments
-  are a call's, at the message's `#`.
+  FVAL1's
+  [message](../../../src/flan-system/skeletons/core/base/Message.flan#fval1-syntax),
+  whose arguments are a call's, at the message's `#`.
 * ``Cannot mark the placeholder argument `-` `unused`: it binds nothing.``
   -- A [placeholder argument](#placeholder-arguments) with the word `unused`
   before it. Located at the word.

@@ -19,6 +19,24 @@ which the `,` or the closing bracket after it ends; a `property`'s key and a
 take a `spread`; and `formPayload`, a pickle's payload, takes an `expression`
 between its parentheses.
 
+What Flan adds to each type's literal, and what each of its positions takes, is
+on the type's page, under "Flan syntax":
+[`array`](../../../src/flan-system/skeletons/core/base/Array.flan#flan-syntax),
+[`blob`](../../../src/flan-system/skeletons/core/base/Blob.flan#flan-syntax),
+[`boolean`](../../../src/flan-system/skeletons/core/base/Boolean.flan#flan-syntax),
+[`float`](../../../src/flan-system/skeletons/core/base/Float.flan#flan-syntax),
+[`hash`](../../../src/flan-system/skeletons/core/base/Hash.flan#flan-syntax),
+[`int`](../../../src/flan-system/skeletons/core/base/Int.flan#flan-syntax),
+[`message`](../../../src/flan-system/skeletons/core/base/Message.flan#flan-syntax),
+[`null`](../../../src/flan-system/skeletons/core/base/Null.flan#flan-syntax),
+[`pickle`](../../../src/flan-system/skeletons/core/base/Pickle.flan#flan-syntax),
+[`quant`](../../../src/flan-system/skeletons/core/base/Quant.flan#flan-syntax),
+[`record`](../../../src/flan-system/skeletons/core/base/Record.flan#flan-syntax),
+[`string`](../../../src/flan-system/skeletons/core/base/String.flan#flan-syntax),
+[`symbol`](../../../src/flan-system/skeletons/core/base/Symbol.flan#flan-syntax),
+and
+[`undefined`](../../../src/flan-system/skeletons/core/base/Undefined.flan#flan-syntax).
+
 ## Reserved words
 
 A reserved word names nothing a program names with an identifier: no
@@ -243,22 +261,20 @@ is the binary operator; otherwise, directly before a digit or the word
 a `prefixOp`. A `key` ends at the `]`
 after it, and each `arg` at the `,` or the `)` after it. A `*` after a
 call's `(` begins the
-[application of a message](../data-model/message.md#applying-a-message),
-whose message is the call's only argument; no other `args` (a method
-call's, a `new`'s, a `superRef`'s, or a message's) take one. An `arg` which
-begins with a `part` followed by a `:` is a `keywordArg`. Here `recordKey`,
-`component`, `version`, `base`,
-`byteDigits`, and `number` are FVAL1's, and so is `record`, made of the
-`property` above. An `indexed` entry's `int` is an `int` literal that is not
-negative. As in FVAL1, a pickle's tag, a
-`base`, and the word `quant` immediately follow the `#`. A hole's count which
-is an `int` literal by itself is a literal count. A message's `.` immediately follows its `#`, and its
+[application of a
+message](../../../src/flan-system/skeletons/core/base/Message.flan#applying-a-message),
+whose message is the call's only argument; no other `args` (a method call's, a
+`new`'s, a `superRef`'s, or a message's) take one. An `arg` which begins with a
+`part` followed by a `:` is a `keywordArg`. Here `recordKey`, `component`,
+`version`, `base`, `byteDigits`, and `number` are FVAL1's, and so is `record`,
+made of the `property` above. An `indexed` entry's `int` is an `int` literal
+that is not negative. As in FVAL1, a pickle's tag, a `base`, and the word
+`quant` immediately follow the `#`. A hole's count which is an `int` literal by
+itself is a literal count. A message's `.` immediately follows its `#`, and its
 `memberName` or `part` the `.`; a `#` followed by `..` begins no message. A
-message is never a value, but a computed value, whatever its arguments.
-Which `literal`s are values
-and which are
-computed values is as the [expressions](./expressions.md#expressions) section
-states.
+message is never a value, but a computed value, whatever its arguments. Which
+`literal`s are values and which are computed values is as the
+[expressions](./expressions.md#expressions) section states.
 
 A `guard` gives what it follows its [guard](./guards.md), a `name`, never
 `void`. Its `?`, which applies to the whole of the guard after it, [allows

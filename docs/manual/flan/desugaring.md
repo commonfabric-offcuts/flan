@@ -12,19 +12,20 @@ the AST page's [from text to nodes](./ast/from-text.md).
 ## The core
 
 The core of an expression is a variable, a literal, a parenthesized
-expression, a [message](../data-model/message.md#flan-syntax)
-`#.name(arguments)` whose arguments are plain, where `name` is an identifier
-or a string and each argument is an expression, and the
-[application](../data-model/message.md#applying-a-message) of a message to an
-expression, `a(*m)`. The method call `.name(arguments)` is the application of
-the message of its name and arguments: `a.name(x, k: y)` is
+expression, a
+[message](../../../src/flan-system/skeletons/core/base/Message.flan#flan-syntax)
+`#.name(arguments)` whose arguments are plain, where `name` is an identifier or
+a string and each argument is an expression, and the
+[application](../../../src/flan-system/skeletons/core/base/Message.flan#applying-a-message)
+of a message to an expression, `a(*m)`. The method call `.name(arguments)` is
+the application of the message of its name and arguments: `a.name(x, k: y)` is
 `a(*#.name(x, k: y))`, and the two parse to the same node. A message whose
 arguments are not plain (with a spread, an optional argument, a computed
 keyword, or a keyword spread), or whose name is computed, is the call of the
-intrinsics object's method `message` (see
-[literals with expressions in them](#literals-with-expressions-in-them)). A variable's two spellings, the identifier and
-<code>#ident("<i>name</i>")</code>, are one form written two ways: neither is
-defined by the other. (A [`const`
+intrinsics object's method `message` (see [literals with expressions in
+them](#literals-with-expressions-in-them)). A variable's two spellings, the
+identifier and <code>#ident("<i>name</i>")</code>, are one form written two
+ways: neither is defined by the other. (A [`const`
 declaration](./declarations.md#const-declarations) and a [function
 statement](./functions.md#function-statements) are statements, and no form of
 expression is defined by them or defines them.)
@@ -208,10 +209,11 @@ they build:
   <code>intrinsics.pickle(<i>tag</i>, <i>payload</i>)</code>, a call of the
   intrinsics object's method
   [`.pickle()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#pickle).
-* A [message](../data-model/message.md#flan-syntax) whose name is computed or
-  whose arguments are not plain (see [the core](#the-core)) is
-  <code>intrinsics.message(<i>name</i>, <i>args</i>, <i>keywords</i>)</code>, a
-  call of the intrinsics object's method
+* A
+  [message](../../../src/flan-system/skeletons/core/base/Message.flan#flan-syntax)
+  whose name is computed or whose arguments are not plain (see [the
+  core](#the-core)) is <code>intrinsics.message(<i>name</i>, <i>args</i>,
+  <i>keywords</i>)</code>, a call of the intrinsics object's method
   [`.message()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#message),
   its positional arguments the array literal of the same items, and its keyword
   arguments the record literal of the same entries, left out where it has none:

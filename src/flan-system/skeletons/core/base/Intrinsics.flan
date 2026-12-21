@@ -64,8 +64,7 @@ export final class Intrinsics extends Object {
 
   ---
   Makes an [`array`](./Array.flan) of the arguments, in order. An [array
-  literal](../../../../../docs/manual/data-model/array.md#flan-syntax) such as
-  `[x, y]` calls this.
+  literal](./Array.flan#flan-syntax) such as `[x, y]` calls this.
 
   ```console
   $ flan
@@ -859,8 +858,7 @@ export final class Intrinsics extends Object {
 
   ---
   Makes a [`message`](./Message.flan) of its parts. A
-  [message](../../../../../docs/manual/data-model/message.md#flan-syntax) with
-  an expression in it calls this.
+  [message](./Message.flan#flan-syntax) with an expression in it calls this.
 
   ```console
   $ flan
@@ -900,8 +898,7 @@ export final class Intrinsics extends Object {
 
   ---
   Makes a [`pickle`](./Pickle.flan) of a tag and a payload. A [pickle
-  literal](../../../../../docs/manual/data-model/pickle.md#flan-syntax) with an
-  expression in it calls this.
+  literal](./Pickle.flan#flan-syntax) with an expression in it calls this.
 
   ```console
   $ flan

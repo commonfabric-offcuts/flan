@@ -1458,8 +1458,8 @@ command to run. It takes a few seconds, and the same input makes the same files.
   suits it (see `StyleDemo.js`). The navigation lists a directory's pages in the
   order in which its `index.html` does. A directory with no `index.html` needs a
   label, in `SiteNav.js`. An `index.html` which lists a whole page of another
-  part of the site, as the data model's lists the pages of the classes `Int` and
-  `String`, has a link to it there too, labeled with the link's text.
+  part of the site, as the data model's lists the pages of its types, their
+  classes' pages, has a link to it there too, labeled with the link's text.
 * **Links.** A link from one page to another is relative, so that the site can
   be served from any path, and a link to any other file is to that file on
   GitHub, on `main`. A link to the `.flan` file of a module or a skeleton, in

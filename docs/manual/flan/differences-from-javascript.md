@@ -82,11 +82,12 @@ JavaScript has one number type, the IEEE 754 double, beside the separate
 `bigint`, and its arithmetic converts strings and booleans to numbers
 freely, though it does not mix a `bigint` with a number. In Flan, an
 [`int`](../../../src/flan-system/skeletons/core/base/Int.flan) is an integer
-with no fixed width and a [`float`](../data-model/float.md) is a double: `1`
-and `1.0` are values of different types, and never equal. Arithmetic does not
-mix them: `1 + 1.0` is a runtime error, and so is `1 == 1.0`. `/` on two `int`s
-gives an `int`, truncated toward zero, as in the C family. A conversion is
-written with [`as`](./operators.md#the-coercion-operator-as), and is exact or
+with no fixed width and a
+[`float`](../../../src/flan-system/skeletons/core/base/Float.flan) is a double:
+`1` and `1.0` are values of different types, and never equal. Arithmetic does
+not mix them: `1 + 1.0` is a runtime error, and so is `1 == 1.0`. `/` on two
+`int`s gives an `int`, truncated toward zero, as in the C family. A conversion
+is written with [`as`](./operators.md#the-coercion-operator-as), and is exact or
 an error: a lossy one is written out, as `x.round() as Int`.
 
 Why: a `float` may carry error from its own computation, so an `int` and a
@@ -94,17 +95,18 @@ Why: a `float` may carry error from its own computation, so an `int` and a
 made loud rather than quietly right or wrong ("death before confusion").
 
 Defined in: [`int`](../../../src/flan-system/skeletons/core/base/Int.flan),
-[`float`](../data-model/float.md), [Arithmetic
+[`float`](../../../src/flan-system/skeletons/core/base/Float.flan), [Arithmetic
 operators](./operators.md#arithmetic-operators).
 
 ### Symbols are names, and have a literal
 
 JavaScript's `Symbol.for("name")` makes a registered symbol, which has no
 literal syntax and is rarely used as data. Flan's
-[`symbol`](../data-model/symbol.md) is a name used as a value, written
-`@name` (or `@"any name"`), and is everywhere a name is: every record key
-is a symbol, as are a class's name, a pickle's tag, and a message's
-name. A symbol is not a string: `@abc` and `"abc"` are different values.
+[`symbol`](../../../src/flan-system/skeletons/core/base/Symbol.flan) is a name
+used as a value, written `@name` (or `@"any name"`), and is everywhere a name
+is: every record key is a symbol, as are a class's name, a pickle's tag, and a
+message's name. A symbol is not a string: `@abc` and `"abc"` are different
+values.
 
 Why: a `symbol` is for the program's own names, behind the scenes, and a
 `string` is for text a person reads. A symbol's length is limited (1024
@@ -112,67 +114,76 @@ code points) so that symbols stay names and are not used as strings of
 another type. A `string` is still accepted where a key is given by an
 expression (`r["a"]`, `{ ("a"): 1 }`), for familiarity.
 
-Defined in: [`symbol`](../data-model/symbol.md),
-[`record`](../data-model/record.md).
+Defined in:
+[`symbol`](../../../src/flan-system/skeletons/core/base/Symbol.flan),
+[`record`](../../../src/flan-system/skeletons/core/base/Record.flan).
 
 ### A record's keys have no order
 
 A JavaScript object keeps its properties in an order: integer-like keys
 first, ascending, then the others in the order they were added. A
-Flan [`record`](../data-model/record.md)'s properties have no order: two
-records with the same properties are equal, whatever order they were
-written in, and each format writes the properties sorted by key.
+Flan [`record`](../../../src/flan-system/skeletons/core/base/Record.flan)'s
+properties have no order: two records with the same properties are equal,
+whatever order they were written in, and each format writes the properties
+sorted by key.
 
 Why: values are data, so a value is its content and nothing else, and the
 text of a record is fully determined by its content.
 
-Defined in: [`record`](../data-model/record.md#overview-and-semantics).
+Defined in:
+[`record`](../../../src/flan-system/skeletons/core/base/Record.flan#overview-and-semantics).
 
 ### `undefined` and `null` are ordinary values
 
 Flan keeps both of JavaScript's empty values, as values of types of their
-own, [`undefined`](../data-model/undefined.md) and
-[`null`](../data-model/null.md), each equal only to itself. Neither means
-that something is missing: a record property whose value is `undefined` is
-a property, and `null ?? 1` is `null`. Absence is [`void`](#absence-void).
+own, [`undefined`](../../../src/flan-system/skeletons/core/base/Undefined.flan)
+and [`null`](../../../src/flan-system/skeletons/core/base/Null.flan), each equal
+only to itself. Neither means that something is missing: a record property whose
+value is `undefined` is a property, and `null ?? 1` is `null`. Absence is
+[`void`](#absence-void).
 
 Why: the data model represents what JavaScript programs hold, `undefined`
 and `null` included, so a value is carried as it is; and absence, which
 JavaScript writes with those values, is not a value at all in Flan.
 
-Defined in: [`undefined`](../data-model/undefined.md),
-[`null`](../data-model/null.md), [Types](../data-model/README.md#types).
+Defined in:
+[`undefined`](../../../src/flan-system/skeletons/core/base/Undefined.flan),
+[`null`](../../../src/flan-system/skeletons/core/base/Null.flan),
+[Types](../data-model/README.md#types).
 
 ### Holes in arrays are written `hole`
 
 A JavaScript array may be sparse, and reading one of its holes gives
-`undefined`. A Flan [array](../data-model/array.md) may have holes too,
-written `hole` (`[1, hole, 3]`, `[hole * 5]`), and a hole is no value:
-reading one produces [`void`](#absence-void). A record literal's entry
-which removes a key is written `delete` (`{ ...r, a: delete }`).
+`undefined`. A Flan
+[array](../../../src/flan-system/skeletons/core/base/Array.flan) may have holes
+too, written `hole` (`[1, hole, 3]`, `[hole * 5]`), and a hole is no value:
+reading one produces [`void`](#absence-void). A record literal's entry which
+removes a key is written `delete` (`{ ...r, a: delete }`).
 
 Why: a hole is something a reader can see in a value, and so has a
 written form of its own, as it has in FVAL1 and FVJ1; and removing a key is
 an act, not a value, so it is written as one, apart from `void`.
 
-Defined in: [`array`](../data-model/array.md#fval1-syntax),
-[`record`](../data-model/record.md#flan-syntax).
+Defined in:
+[`array`](../../../src/flan-system/skeletons/core/base/Array.flan#fval1-syntax),
+[`record`](../../../src/flan-system/skeletons/core/base/Record.flan#flan-syntax).
 
 ### Typed data is a pickle
 
 JavaScript gives typed data its type with a class and a prototype. In
 Flan's data, the type of a value beyond the built-in ones is a tag: a
-[`pickle`](../data-model/pickle.md) pairs a tag, with a version, with a
-payload of any value, as in `#Point@1 { x: 1, y: 2 }`. A pickle is never
-mistaken for a value of another type, and an
-[error](./try-and-throw.md#errors-as-values-try-and-throw)'s problem is
-one.
+[`pickle`](../../../src/flan-system/skeletons/core/base/Pickle.flan) pairs a
+tag, with a version, with a payload of any value, as in
+`#Point@1 { x: 1, y: 2 }`. A pickle is never mistaken for a value of another
+type, and an [error](./try-and-throw.md#errors-as-values-try-and-throw)'s
+problem is one.
 
 Why: values are data. A tag and a payload are what is carried between
 programs and implementations; what the tag means is for the programs which
 exchange it to agree on, and the version is how that agreement evolves.
 
-Defined in: [`pickle`](../data-model/pickle.md),
+Defined in:
+[`pickle`](../../../src/flan-system/skeletons/core/base/Pickle.flan),
 [Tags](../data-model/README.md#tags).
 
 ## Absence: `void`
@@ -267,7 +278,7 @@ strings](../../../src/flan-system/skeletons/core/base/String.flan#multi-line-str
 
 Defined in:
 [`int`](../../../src/flan-system/skeletons/core/base/Int.flan#fval1-syntax),
-[`float`](../data-model/float.md#fval1-syntax).
+[`float`](../../../src/flan-system/skeletons/core/base/Float.flan#fval1-syntax).
 
 ### No trailing commas
 
@@ -570,7 +581,8 @@ error which says to write `:a`.
 Why: one shorthand, the same for a record entry and a keyword argument,
 whose `:` shows what it stands for.
 
-Defined in: [`record`](../data-model/record.md#flan-syntax),
+Defined in:
+[`record`](../../../src/flan-system/skeletons/core/base/Record.flan#flan-syntax),
 [Keyword arguments](./functions.md#keyword-arguments).
 
 ### A record's properties are reached with brackets
@@ -640,17 +652,19 @@ calls](./expressions.md#getter-calls-method-calls-bracket-forms-and-calls),
 
 JavaScript has no value for a method call itself: a call can be made, but
 not held, passed, or taken apart (short of a function which makes it).
-Flan's [`message`](../data-model/message.md) is a method call with its
-target taken away, `#.round(2, mode: @half)`, as data, and
-<code><i>target</i>(&#42;<i>message</i>)</code> applies one: it is
-written as the call it is, with a `*` before the message, as C writes the
-following of a pointer.
+Flan's [`message`](../../../src/flan-system/skeletons/core/base/Message.flan) is
+a method call with its target taken away, `#.round(2, mode: @half)`, as data,
+and <code><i>target</i>(&#42;<i>message</i>)</code> applies one: it is written
+as the call it is, with a `*` before the message, as C writes the following of a
+pointer.
 
 Why: so that a call can be held, passed, compared, and taken apart, as any
 value can.
 
-Defined in: [`message`](../data-model/message.md),
-[Applying a message](../data-model/message.md#applying-a-message).
+Defined in:
+[`message`](../../../src/flan-system/skeletons/core/base/Message.flan),
+[Applying a
+message](../../../src/flan-system/skeletons/core/base/Message.flan#applying-a-message).
 
 ## Errors
 
@@ -659,9 +673,9 @@ Defined in: [`message`](../data-model/message.md),
 JavaScript throws any value. Flan throws an [`Error`](../runtime/error.md):
 `throw` takes an `Error`, or a pickle, which becomes the problem of a new
 one, and anything else is an error. An error's problem is a
-[pickle](../data-model/pickle.md), data which says what went wrong: the
-system's own are tagged <code>core.problem.<i>Name</i>@1</code>. `try` is
-an expression.
+[pickle](../../../src/flan-system/skeletons/core/base/Pickle.flan), data which
+says what went wrong: the system's own are tagged
+<code>core.problem.<i>Name</i>@1</code>. `try` is an expression.
 
 Why: what a `catch` catches is known by its class, with no test of its
 shape; and what went wrong is said by a tagged, versioned value, data a
