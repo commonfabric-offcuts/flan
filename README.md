@@ -103,7 +103,7 @@ To build it and try it yourself, see the
   library](./docs/manual/runtime/README.md), the [`fvi` CLI
   tool](./docs/manual/fvi/README.md), the [`flan`
   library](./docs/manual/library.md), and the [limits](./docs/manual/limits.md)
-  of the formats and of this implementation.
+  of the formats, of the language, and of this implementation.
 * [`src/flan-system`](./src/flan-system): Flan source which is part of the
   implementation, whose doc comments are the
   [reference](https://commonfabric-offcuts.github.io/flan/reference/) to the
