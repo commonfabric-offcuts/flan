@@ -30,6 +30,29 @@ $ fvi --no-read --write-format=compact '`${1}`; `${1}${2}${"three"}`; `${"a"}b${
 --
 
 #
+# Text outside ASCII is as written, in a template's text and beside its holes
+# alike: a character of two, three, or four bytes in UTF-8 (`é`, `€`, `😀`),
+# and a combining mark (the `ä` here is `a` and U+0308), which stays where it
+# is written, whether the template's own text or a hole's is before it.
+#
+
+$ fvi --no-read --write-format=compact '`é`; `€`; `😀`; `ä`; `é€😀ä`'
+"é"
+"€"
+"😀"
+"ä"
+"é€😀ä"
+--
+
+$ fvi --no-read --write-format=compact \
+  '`é${1}€${"😀"}😀${2}ä`; `${"€"}é${"😀"}`; `😀${1}😀`; `${"a"}̈${1}̈`'
+"é1€😀😀2ä"
+"€é😀"
+"😀1😀"
+"ä1̈"
+--
+
+#
 # A value which is not a `string` renders in the `debug` format, compact.
 #
 

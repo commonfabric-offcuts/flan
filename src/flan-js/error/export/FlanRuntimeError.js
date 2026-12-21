@@ -1046,6 +1046,21 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
+   * A method which takes any number of arguments after its required ones,
+   * called with fewer arguments than it takes at least.
+   *
+   * @param {string} name The method's bare name, without the dot (the
+   *   message quotes it if it is not an identifier).
+   * @param {number} least The fewest arguments it takes.
+   * @param {number} actual How many it was given.
+   * @returns {FlanRuntimeError} The error.
+   */
+  static methodArgCountAtLeast(name, least, actual) {
+    return FlanRuntimeError.ofProblem('ArgCount',
+      { callee: 'method', name, min: least, max: null, actual });
+  }
+
+  /**
    * A guard whose name refers to a mutable `let` variable (block, top-level,
    * instance, or static). Found when the program is prepared, before anything
    * is evaluated.
