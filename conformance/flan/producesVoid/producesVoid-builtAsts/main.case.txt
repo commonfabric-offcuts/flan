@@ -1,0 +1,37 @@
+#
+# The places where a value is required which only an AST made otherwise than
+# by parsing has produce `void`: the arguments' and the keyword arguments'
+# expressions of a call whose message is made as it runs (named by the form
+# whose method the call calls), and the keyword arguments' expression of a
+# braced `throw`. A parsed program's are an array's and a record's, which
+# always produce a value. These nodes have no spans, so the errors have no
+# location.
+#
+
+$ flan method-args.fval1
+--
+stderr:
+Cannot use an expression which produces `void` as the arguments of a method call.
+--
+exit 1
+
+$ flan call-args.fval1
+--
+stderr:
+Cannot use an expression which produces `void` as the arguments of a call.
+--
+exit 1
+
+$ flan bracket-keywords.fval1
+--
+stderr:
+Cannot use an expression which produces `void` as the keyword arguments of a bracket form.
+--
+exit 1
+
+$ flan throw-keywords.fval1
+--
+stderr:
+Cannot use an expression which produces `void` as the keyword arguments of a `throw`.
+--
+exit 1
