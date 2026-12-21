@@ -227,17 +227,33 @@ export class FloatFma {
    * `v = odd(tl + ul)` and `z = th + v`, without the rounding to odd.
    *
    * Let `s` be `tl + ul` rounded to nearest, and `e` its exact error. Where
-   * `e` is zero, the sum is exactly `th + s`. Otherwise neither `tl` nor `ul`
-   * is zero, and, as the proof of Theorem 4 shows, `|tl + ul|` is at most
-   * `2 ** -51 * |th|`, so that `s`'s unit in the last place `u` is at most
-   * `2 ** -103` times the power of two at or below `|th|`. `th + s` is an
-   * integer multiple of `u`, and so is each point halfway between two
-   * `number`s near it, whose spacing is at least `2 ** -53` times that power
-   * of two; and `0 < |e| <= u / 2`. So `th + s + e` rounds as `th + s` does,
-   * unless `th + s` is such a point, in which case it rounds to the `number`
-   * on the side of `e`. That is what the rounding to odd ensures in the
-   * algorithm; here, where `th + s` rounds to `z` with exact error `d`, it is
-   * halfway exactly where `z + 2 * d` is the `number` next to `z`.
+   * `e` is zero, the sum is exactly `th + s`. Otherwise:
+   *
+   * * Neither `tl` nor `ul` is zero, since a sum with a zero is exact; so
+   *   `c + uh` is not exact. And `s` is normal, since a sum which rounds to a
+   *   subnormal `number` is exact.
+   * * `2 * |th| >= |uh|`, as the proof of Theorem 4 has it: otherwise `c` and
+   *   `uh` would have opposite signs, with `|uh| / 2 <= |c| <= 2 * |uh|`, and
+   *   `c + uh` would be exact, by Sterbenz's lemma. So `|th| >= 2 ** -901`,
+   *   since `|uh| >= 2 ** -900` here, and `th` is normal.
+   * * `|tl| <= 2 ** -53 * |th|` and `|ul| <= 2 ** -53 * |uh|`, each the error
+   *   of a rounding to nearest, so, with the bound above,
+   *   `|tl + ul| <= 3 * 2 ** -53 * |th|`, within the proof's bound
+   *   `2 ** -51 * |th|`, which, being a `number`, bounds `|s|` too.
+   * * Let `P` be the power of two with `P <= |th| < 2 * P`. Then
+   *   `|s| < 2 ** -50 * P`, so that `s`'s unit in the last place, `u`, is at
+   *   most `2 ** -103 * P`; and `|th + s| > P / 2`, so that every point
+   *   halfway between two `number`s near `th + s` is an integer multiple of
+   *   `2 ** -54 * P`, and so of `u`. `th`, a multiple of `2 ** -52 * P`, and
+   *   `s` are multiples of `u` too, and so is `th + s`; and
+   *   `0 < |e| <= u / 2`.
+   *
+   * So a halfway point is either `th + s` itself or at least `u` from it,
+   * and `th + s + e` rounds as `th + s` does, unless `th + s` is such a
+   * point, in which case it rounds to the `number` on the side of `e`. That
+   * is what the rounding to odd ensures in the algorithm; here, where
+   * `th + s` rounds to `z` with exact error `d`, it is halfway exactly where
+   * `z + 2 * d` is the `number` next to `z`.
    *
    * @param {number} th The high part of the sum.
    * @param {number} tl The low part of the sum.
