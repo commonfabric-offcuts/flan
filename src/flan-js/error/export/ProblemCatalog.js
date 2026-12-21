@@ -341,6 +341,13 @@ export class ProblemCatalog {
     const text    = (s) => MessageText.contentOf(s);
     const shown   = (s) => MessageText.visibleOf(s);
 
+    // A message changes the case of ASCII letters alone, so that no message
+    // depends on Unicode's data: a text in capitals (`upper`), and a text
+    // which begins a message, its first character capitalized if it is a
+    // lower-case ASCII letter (`capital`).
+    const upper   = (s) => s.replace(/[a-z]+/g, (run) => run.toUpperCase());
+    const capital = (s) => s.replace(/^[a-z]/, (c) => c.toUpperCase());
+
     // A value a message names but does not show, by its class.
     const value  = (f) => `a value of class \`${text(f.className)}\``;
 
@@ -369,7 +376,7 @@ export class ProblemCatalog {
     const optWord  = (f) => ProblemCatalog.#subjectWord(f.subject);
 
     // A data format's name as a message writes it (`FVAL1`, `JSON`).
-    const fmt = (f) => text(f.formatName.toUpperCase());
+    const fmt = (f) => text(upper(f.formatName));
 
     // Every argument problem's fields begin with these: the call, and which
     // of its arguments the problem is about.
@@ -827,11 +834,8 @@ export class ProblemCatalog {
           + ` ${shown(f.expected)}; got ${shown(f.actual)}.`],
 
       ['PartWrongClass', 'part:string+ expected:symbols+ className:symbol',
-        (f) => {
-          const part = shown(f.part[0].toUpperCase() + f.part.slice(1));
-
-          return `${part} must be ${classes(f.expected)}; got ${value(f)}.`;
-        }],
+        (f) => `${shown(capital(f.part))} must be ${classes(f.expected)};`
+          + ` got ${value(f)}.`],
 
       ['PrintFormatUnknown', 'name:symbol',
         (f) => `Unknown print format: \`${text(f.name)}\`.`],
