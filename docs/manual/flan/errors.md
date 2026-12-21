@@ -41,10 +41,9 @@ escape character, `U+009B` (a C1 control), `U+00A0`, `U+2028`, `U+E000`,
 `U+FEFF`, and an unpaired surrogate are not graphic, and `é` and `😀` are. The
 escape has the code point in minimal lower case hex, one escape holding each run
 of such characters, their code points separated by `,` (`\u{9b,2028}`), as a
-string literal may write it. The categories are those of the implementation's
-Unicode data, in this one the host engine's, as its regular expressions have
-them: a code point which a newer version of Unicode assigns may appear as
-itself in one implementation or host and as its escape in another.
+string literal may write it. The categories are those of the [version of
+Unicode](../runtime/implementation.md#the-unicode-version) which the release
+provides.
 
 The two forms:
 
