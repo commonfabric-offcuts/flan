@@ -387,10 +387,10 @@ Each of these is located at the start of the offending token.
   -- The closing run of a multi-line string has a `-` before it, and the
   last content line ends with a `\`, which has suppressed its newline
   already. Located at the `-`.
-* `Cannot begin a line of a multi-line string without the indentation of its
-  closing quotes.` -- A line of a multi-line string which holds more than
-  spaces and tabs does not begin with the indentation of the closing run.
-  Located at the start of the line.
+* `A line of a multi-line string must match the indentation of its closing
+  quotes.` -- A line of a multi-line string which holds more than spaces and
+  tabs does not begin with the indentation of the closing run. Located at the
+  start of the line.
 * ``Unexpected word: `<word>`.`` -- A word which is not one of `true`, `false`,
   `null`, `undefined`, `infinity`, or `nan`, where a value was expected: in
   FVAL1 text, and in a program for `void` (`it.f(void)`), which is a
