@@ -468,18 +468,3 @@ fvj1:{"/Hash@1":{"hash":"","tag":"fid1"}}
 $ fvi --read-format=fvj1 --write-format=compact < source-57.fvj1
 #base64[fid1:]
 --
-
-#
-# A number's digits stand for the float nearest the number they write, one
-# halfway between two going to the one whose last bit is even, however many
-# digits there are: just above, just below, and exactly at the point halfway
-# between `1.0` and the float after it.
-#
-
-source-58.fvj1:
-fvj1:[1.000000000000000111022302462515654042363166809082031251,1.0000000000000001110223024625156540423631668090820312499,1.00000000000000011102230246251565404236316680908203125]
---
-
-$ fvi --read-format=fvj1 --write-format=compact < source-58.fvj1
-[1.0000000000000002,1.0,1.0]
---

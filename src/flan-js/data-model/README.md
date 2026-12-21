@@ -73,10 +73,6 @@ immutable value. The linter allows
 * [ECMA-262](https://tc39.es/ecma262/#sec-array-exotic-objects) section
   10.4.2, Array Exotic Objects: `ArrayCreate()`'s bound of 2^32 - 1 on an
   array's length, which `FabricArray.MAX_LENGTH` is.
-* [ECMA-262](https://tc39.es/ecma262/#sec-numeric-types-number-exponentiate)
-  section 6.1.6.1.3, `Number::exponentiate`: the special cases of a `float`'s
-  `**`, which `FabricFloat` gets from the engine's `**`, and the latitude it
-  leaves the engine in any other power.
 * The engines' bounds on a `bigint`: SpiderMonkey's `BigInt::MaxBitLength`,
   in `js/src/vm/BigIntType.h`, and JavaScriptCore's
   `JSBigInt::maxLengthBits`, in `Source/JavaScriptCore/runtime/JSBigInt.h`,

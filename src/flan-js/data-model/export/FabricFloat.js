@@ -178,12 +178,9 @@ export class FabricFloat extends BaseFabricValue {
   /**
    * The model method `op **`, which the binary operator `**` calls (through
    * the intrinsics object): this value raised to the power of the other, as
-   * JS's `**` gives it. Its special cases are exactly those of ECMA-262's
-   * `Number::exponentiate`, which differ from IEEE 754's `pow` in three:
-   * `1.0 ** nan` is `nan` (IEEE gives `1.0`), and `1.0` or `-1.0` to an
-   * infinite power is `nan` (IEEE gives `1.0`). Any other power is the
-   * engine's approximation, which ECMA-262 leaves to it, and which may differ
-   * in the last place from another implementation's.
+   * JS's `**` defines it. That is IEEE 754's `pow` except where JS's
+   * definition differs: `1.0 ** nan` is `nan` (IEEE gives `1.0`), and `1.0` or
+   * `-1.0` to an infinite power is `nan` (IEEE gives `1.0`).
    *
    * @param {BaseFabricValue} other The exponent.
    * @returns {FabricFloat} The result.

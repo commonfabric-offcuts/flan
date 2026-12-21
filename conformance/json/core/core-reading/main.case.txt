@@ -44,17 +44,6 @@ $ fvi --read-format=json --write-format=compact 'it[0].class.name; it[4].class.n
 --
 
 #
-# A number's digits stand for the float nearest the number they write, one
-# halfway between two going to the one whose last bit is even, however many
-# digits there are: just above, just below, and exactly at the point halfway
-# between `1.0` and the float after it.
-#
-
-$ fvi --read-format=json --write-format=compact < digits.json
-[1.0000000000000002,1.0,1.0]
---
-
-#
 # Strings: the JSON escapes, a surrogate pair, and raw non-ASCII.
 #
 

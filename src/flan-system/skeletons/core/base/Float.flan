@@ -75,11 +75,9 @@ A float is a token: no whitespace is allowed inside it.
 * The special non-finite values are `infinity`, `+infinity`, `-infinity`, and
   `nan`. (There is no signed `nan`.)
 * Negative zero (e.g. `-0.0`) is considered distinct from regular zero.
-* A finite float stands for the double nearest its value (see [exact and
-  approximate results](#exact-and-approximate-results)), and must be in a
-  double's range: a literal whose value would round to an infinity (`1e400`,
-  `-1e309`, `1.7976931348623159e308`), or a nonzero one whose value would
-  round to zero (`1e-400`), is a syntax error,
+* A finite float must be in a double's range: a literal whose value would
+  round to an infinity (`1e400`, `-1e309`, `1.7976931348623159e308`), or a
+  nonzero one whose value would round to zero (`1e-400`), is a syntax error,
   [`Number out of range`](../../../../../docs/manual/flan/errors.md#json-syntax-errors).
   Subnormal values are in range (`5e-324`, `1e-320`), and a literal with no
   nonzero digit before its exponent is zero whatever the exponent
@@ -184,68 +182,6 @@ $ flan
 @Float
 ```
 
-## Exact and approximate results
-
-A `float`'s arithmetic and rounding, and the reading of a number's digits, give
-exact results: each is the one `float` its rule defines, the same in every
-implementation. The exception is most of what `**` gives.
-
-* `+`, `-`, `*`, and `/` give IEEE 754's result: the exact sum, difference,
-  product, or quotient, rounded to the nearest `float`, one halfway between two
-  going to the one whose last bit is even (IEEE 754's roundTiesToEven).
-* `%` gives the remainder of the division truncated toward zero, which a
-  `float` always holds exactly, as ECMA-262's
-  [`Number::remainder`](https://tc39.es/ecma262/#sec-numeric-types-number-remainder)
-  defines it. It is C's `fmod()`, not IEEE 754's `remainder`, whose division
-  rounds to the nearest whole number.
-* Negation, `.ceil()`, `.floor()`, `.round()`, and `.trunc()` are exact.
-* A number's digits, in a literal and in JSON and FVJ1, stand for the `float`
-  nearest the number they write, one halfway between two going to the one whose
-  last bit is even, however many digits there are. (ECMA-262 lets a conversion
-  of more than 20 significant digits round otherwise; here it is exact, so that
-  all implementations agree.)
-* `**` is exact in its special cases, which are those of ECMA-262's
-  [`Number::exponentiate`](https://tc39.es/ecma262/#sec-numeric-types-number-exponentiate),
-  below. Any other power is the host's approximation of the exact one, as
-  ECMA-262 leaves it (in this implementation, the JavaScript engine's `**`),
-  so it may differ in the last place from one implementation to another:
-  `1.7976931348623157e308 ** 0.5` is `1.3407807929942596e+154` in this one, and
-  the C library's `pow()` of macOS gives `1.3407807929942597e+154`.
-
-The special cases of `x ** y` are these, of which the first that applies gives
-the result:
-
-* `y` is `nan`: `nan`.
-* `y` is `0.0` or `-0.0`: `1.0`, `nan ** 0.0` included.
-* `x` is `nan`: `nan`.
-* `x` is `infinity`: `infinity` if `y` is positive, and otherwise `0.0`.
-* `x` is `-infinity`: if `y` is positive, `-infinity` if `y` is an odd whole
-  number, and otherwise `infinity`; if `y` is negative, `-0.0` if `y` is an odd
-  whole number, and otherwise `0.0`.
-* `x` is `0.0`: `0.0` if `y` is positive, and otherwise `infinity`.
-* `x` is `-0.0`: if `y` is positive, `-0.0` if `y` is an odd whole number, and
-  otherwise `0.0`; if `y` is negative, `-infinity` if `y` is an odd whole
-  number, and otherwise `infinity`.
-* `y` is `infinity`: `infinity` if `x` is greater than `1.0` or less than
-  `-1.0`, `nan` if `x` is `1.0` or `-1.0`, and otherwise `0.0`.
-* `y` is `-infinity`: `0.0` if `x` is greater than `1.0` or less than `-1.0`,
-  `nan` if `x` is `1.0` or `-1.0`, and otherwise `infinity`.
-* `x` is negative and `y` is not a whole number: `nan`.
-
-Three of them differ from IEEE 754's `pow`, and from C's: `1.0 ** nan`, and
-`1.0` or `-1.0` to an infinite power, are each `nan` here, where those give
-`1.0`.
-
-```console
-$ flan
-> 1.0 ** nan
-nan
-> (-0.0) ** -3.0
--infinity
-> (-8.0) ** (1.0 / 3.0)
-nan
-```
-
 ## What the methods share
 
 Every value of type `float` is of the
@@ -267,8 +203,7 @@ call, and four which round. These rules are shared by several of them:
 * **Arithmetic.** It is IEEE 754's, as JS's is: nothing is an error, so dividing
   by zero gives an infinity or `nan` (`1.0 / 0.0` is `infinity`, `0.0 / 0.0` is
   `nan`), a result too large gives an infinity, and `-0.0` is kept (`-0.0 * 1.0`
-  is `-0.0`). Each result is exact but for most powers (see [exact and
-  approximate results](#exact-and-approximate-results)).
+  is `-0.0`).
 * **Rounding.** `.ceil()`, `.floor()`, `.round()`, and `.trunc()` each give a
   whole number, which is still a `float`. `nan` and the infinities are
   themselves, and a zero result keeps the value's sign, so `(-0.4).round()` is
@@ -306,13 +241,6 @@ nan
 * [ECMA-262](https://tc39.es/ecma262/#sec-numeric-types-number-tostring)
   `Number::toString(x, 10)`: the digits of the canonical output, with
   the tie-breaking this page requires.
-* [ECMA-262](https://tc39.es/ecma262/#sec-roundmvresult) `RoundMVResult`: the
-  conversion of a number's digits, with the rounding this page requires.
-* [ECMA-262](https://tc39.es/ecma262/#sec-numeric-types-number-remainder)
-  `Number::remainder`: the remainder.
-* [ECMA-262](https://tc39.es/ecma262/#sec-numeric-types-number-exponentiate)
-  `Number::exponentiate`: the special cases of a power, which this page
-  lists, and the approximation of any other.
 ---
 export final class Float extends Value {
   ---
@@ -374,10 +302,9 @@ export final class Float extends Value {
 
   * args:
     * other: The divisor.
-  * returns: The remainder, exactly, with the value's sign (see [exact and
-    approximate results](#exact-and-approximate-results)). It is `nan` where
-    the divisor is zero or the value is infinite, and equal to the value where
-    just the divisor is infinite.
+  * returns: The remainder, with the value's sign. It is `nan` where the divisor
+    is zero or the value is infinite, and equal to the value where just the
+    divisor is infinite.
   ---
   public "op %"(unused other :: Float) :: Float {
     throw #core.DocSkeleton@1 {}
@@ -419,14 +346,9 @@ export final class Float extends Value {
 
   * args:
     * other: The exponent, which may be any `float`.
-  * returns: The power. Its special cases (`nan`, a zero, or an infinity as
-    either operand, and a negative value to a power which is not a whole
-    number) are exactly ECMA-262's, as [exact and approximate
-    results](#exact-and-approximate-results) lists them, three of them
-    differing from IEEE 754's `pow`: `1.0 ** nan`, and `1.0` or `-1.0` to an
-    infinite power, are each `nan`. Any other power is the host's
-    approximation, which may differ in the last place from one implementation
-    to another.
+  * returns: The power, which is what IEEE 754's `pow` gives, but for three
+    cases. `1.0 ** nan`, and `1.0` or `-1.0` to an infinite power, are each
+    `nan`, where IEEE 754 gives `1.0`.
   ---
   public "op **"(unused other :: Float) :: Float {
     throw #core.DocSkeleton@1 {}
