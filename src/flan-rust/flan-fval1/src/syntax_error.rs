@@ -373,7 +373,9 @@ fn is_non_graphic(ch: char) -> bool {
     }
 }
 
-fn format_char_for_error(ch: char) -> String {
+/// Formats a character for syntax error messages, escaping non-graphic
+/// characters as `\u{...}` to match `FlanSyntaxError`.
+pub fn format_char_for_error(ch: char) -> String {
     if is_non_graphic(ch) {
         format!("\\u{{{:x}}}", ch as u32)
     } else {

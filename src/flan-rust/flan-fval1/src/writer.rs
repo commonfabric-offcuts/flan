@@ -105,6 +105,22 @@ pub fn message_of(problem: &FabricPickle) -> Wtf8String {
     Wtf8String::from(text)
 }
 
+/// Formats a [`RuntimeError`] with its span resolved against `text` (or
+/// `<path>@<start>+<length>` when `text` is `None`), using [`message_of`] so
+/// arbitrary problem pickles render in compact `debug` form and leaving out
+/// the outer span for self-located problems.
+pub fn format_runtime_error(
+    err: &RuntimeError,
+    text: Option<&str>,
+    default_path: Option<&str>,
+) -> String {
+    let msg = message_of(err.problem()).to_string_lossy().into_owned();
+    match err.format_location(text, default_path) {
+        Some(loc) => format!("{loc}: {msg}"),
+        None => msg,
+    }
+}
+
 /// Writes `value` into `sink` in the chosen `layout` and `mode`.
 pub fn write_value(
     value: &Value,

@@ -12,6 +12,6 @@ pub use output::{OutputSink, OutputSpan, SpanKind, SpanSink, TextSink};
 pub use parser::{parse_series, parse_series_bytes, parse_value, parse_value_bytes};
 pub use syntax_error::{MAX_DEPTH, SyntaxError, SyntaxLocation};
 pub use writer::{
-    FormatMode, Layout, message_of, spans_debug, spans_fval1, stringify_debug, stringify_fval1,
-    write_value,
+    FormatMode, Layout, format_runtime_error, message_of, spans_debug, spans_fval1,
+    stringify_debug, stringify_fval1, write_value,
 };

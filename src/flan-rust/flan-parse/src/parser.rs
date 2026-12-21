@@ -47,7 +47,7 @@ impl ParseError {
     pub fn format_with_source(&self, text: Option<&str>, default_path: Option<&str>) -> String {
         match self {
             Self::Syntax(e) => e.to_string(),
-            Self::Runtime(e) => e.format_with_source(text, default_path),
+            Self::Runtime(e) => flan_fval1::format_runtime_error(e, text, default_path),
         }
     }
 
@@ -64,7 +64,7 @@ impl fmt::Display for ParseError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Syntax(e) => fmt::Display::fmt(e, f),
-            Self::Runtime(e) => f.write_str(&e.format_with_source(None, None)),
+            Self::Runtime(e) => f.write_str(&flan_fval1::format_runtime_error(e, None, None)),
         }
     }
 }

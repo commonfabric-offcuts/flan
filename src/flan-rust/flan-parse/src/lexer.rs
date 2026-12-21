@@ -6,6 +6,7 @@
 //! for AST nodes and runtime error locations.
 
 use flan_data_model::{MAX_INT_BITS, MAX_SYMBOL_LENGTH, QuantNumber, Value};
+use flan_fval1::syntax_error::format_char_for_error;
 use flan_fval1::{SyntaxError, SyntaxLocation};
 use flan_util::{
     Span, Wtf8Buf, Wtf8String, decode_base64url, decode_hex, is_unquoted_pickle_tag,
@@ -1552,22 +1553,6 @@ impl<'a> FlanLexer<'a> {
 
 fn is_ident_continue_byte(b: Option<u8>) -> bool {
     matches!(b, Some(c) if c.is_ascii_alphanumeric() || c == b'_')
-}
-
-/// Formats a character for error messages (escaping non-graphic characters as
-/// `\u{...}` to match `FlanSyntaxError`).
-fn format_char_for_error(ch: char) -> String {
-    let cp = ch as u32;
-    if ch.is_control()
-        || matches!(
-            cp,
-            0x00a0 | 0x00ad | 0x2000..=0x200f | 0x2028..=0x202f | 0xfeff | 0xfff9..=0xfffb
-        )
-    {
-        format!("\\u{{{cp:x}}}")
-    } else {
-        ch.to_string()
-    }
 }
 
 /// Whether `kind` ends an operand so a directly following `+` or `-` is the

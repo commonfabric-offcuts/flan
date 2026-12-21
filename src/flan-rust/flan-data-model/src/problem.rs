@@ -1149,24 +1149,19 @@ impl RuntimeError {
         render_problem_message(&self.inner.problem)
     }
 
-    /// Formats the error with its span resolved against `text` (or
-    /// `<path>@<start>+<length>` when `text` is `None`), leaving out the outer
-    /// span for self-located problems.
-    pub fn format_with_source(&self, text: Option<&str>, default_path: Option<&str>) -> String {
-        let msg = match self.message() {
-            Some(m) => m.to_string_lossy().into_owned(),
-            None => format!("#{}", self.inner.problem.tag().to_string_lossy()),
-        };
+    /// Formats the error's outer span location against `text` (or
+    /// `<path>@<start>+<length>` when `text` is `None`), returning `None` for
+    /// self-located problems or errors without a span.
+    pub fn format_location(
+        &self,
+        text: Option<&str>,
+        default_path: Option<&str>,
+    ) -> Option<String> {
         if self.is_self_located() {
-            return msg;
+            return None;
         }
-        match &self.inner.span {
-            Some(span) => match format_span_location(text, default_path, span) {
-                Some(loc) if !loc.is_empty() => format!("{loc}: {msg}"),
-                _ => msg,
-            },
-            None => msg,
-        }
+        let span = self.inner.span.as_ref()?;
+        format_span_location(text, default_path, span).filter(|loc| !loc.is_empty())
     }
 }
 
@@ -1207,8 +1202,8 @@ mod tests {
             length: Some(6),
         });
         assert_eq!(
-            with_span.format_with_source(Some("1 == 1.0"), Some("program")),
-            "program:1:1-6: Cannot compare a value of class `Point` with one of class `Int`."
+            with_span.format_location(Some("1 == 1.0"), Some("program")),
+            Some("program:1:1-6".to_string())
         );
 
         // Unpaired surrogate in a fact is preserved in the rendered WTF-8 message.
@@ -1247,10 +1242,7 @@ mod tests {
         });
         assert!(not_wf.is_self_located());
         // Self-located problems do not get an outer span prefix.
-        assert_eq!(
-            not_wf.format_with_source(Some("x"), Some("program")),
-            "input.fval1:2:5: Expected a value."
-        );
+        assert_eq!(not_wf.format_location(Some("x"), Some("program")), None);
 
         let arg_err = RuntimeError::new(Problem::ArgWrongClass {
             callee: Wtf8String::from("method"),
