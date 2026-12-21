@@ -286,7 +286,7 @@ evaluated; 2 for a usage error.`;
     const input = CommandLine.TOOL.openOptionFile(io, 'load-from', path);
 
     try {
-      return TextInput.wholeTextOf(TextInput.readChunks(input, path));
+      return TextInput.readText(input, path);
     } catch (e) {
       if (e instanceof FlanRuntimeError) {
         return CommandLine.TOOL.usageError(io,

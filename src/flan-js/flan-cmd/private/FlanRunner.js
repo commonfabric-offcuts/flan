@@ -374,7 +374,7 @@ failed as it ran; 2 for a usage error.`;
 
     try {
       return {
-        text: TextInput.wholeTextOf(TextInput.readChunks(input, name)),
+        text: TextInput.readText(input, name),
         name
       };
     } catch (e) {
