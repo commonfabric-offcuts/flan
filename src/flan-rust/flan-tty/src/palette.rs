@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 
 use flan_data_model::{FabricRecord, Value};
 use flan_fval1::{SpanKind, parse_value};
-use flan_util::{Wtf8String, content_of_wtf8, visible_of_wtf8};
+use flan_util::{Wtf8String, content_of_wtf8};
 
 use crate::color::{Color, ColorDepth, ColorMode, DepthColor};
 
@@ -345,7 +345,7 @@ pub fn check_palette_record(value: &Value) -> Result<(), String> {
                 if matches!(k.as_str(), Some("color" | "background"))
                     && !matches!(member, Value::Null)
                 {
-                    DepthColor::from_value_for_palette_option(member)?;
+                    DepthColor::from_value(member)?;
                 }
             }
         }
@@ -370,7 +370,7 @@ pub fn check_palette_record(value: &Value) -> Result<(), String> {
                         _ => {
                             return Err(format!(
                                 "`style` has unrecognized option `{}`.",
-                                visible_of_wtf8(k)
+                                content_of_wtf8(k)
                             ));
                         }
                     }
@@ -385,7 +385,7 @@ pub fn check_palette_record(value: &Value) -> Result<(), String> {
     // Pass 3: check palette keys.
     for (k, _) in rec.iter() {
         if k.as_str().and_then(PaletteKey::from_name).is_none() {
-            return Err(format!("Unknown span kind: `{}`.", visible_of_wtf8(k)));
+            return Err(format!("Unknown span kind: `{}`.", content_of_wtf8(k)));
         }
     }
 

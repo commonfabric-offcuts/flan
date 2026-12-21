@@ -17,7 +17,6 @@ use flan_ast::{
     ParamKind, PickleTag, Program, RecordEntry, RecordKey, RecordValue, ResultGuard, Statement,
     UnaryOp,
 };
-use flan_data_model::Value;
 use flan_parse::BindingKind;
 use flan_util::{Span, Wtf8String};
 
@@ -2515,7 +2514,3 @@ fn plan_record_steps(entries: &[RecordEntry], literal_span: &Span) -> Vec<Record
 
     steps
 }
-
-/// Unused helper guard so `Value` import is only needed when used.
-#[allow(dead_code)]
-fn _assert_value_used(_: &Value) {}

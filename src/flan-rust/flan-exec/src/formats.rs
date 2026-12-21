@@ -274,16 +274,28 @@ fn eval_parse(
     let val = match df {
         DataFormatKind::String => Value::String(text.into_owned()),
         DataFormatKind::Fval1 => parse_value_wtf8(&text, None).map_err(|e| {
-            EvalError::Runtime(e.into_runtime_error_with_path(Some(format_name), Some(&raw_path)))
+            EvalError::Runtime(
+                e.into_runtime_error_with_path(Some(format_name), Some(&raw_path))
+                    .expect("static format name fits MAX_SYMBOL_LENGTH"),
+            )
         })?,
         DataFormatKind::Json => parse_json_value(&text, false).map_err(|e| {
-            EvalError::Runtime(e.into_runtime_error_with_path(Some(format_name), Some(&raw_path)))
+            EvalError::Runtime(
+                e.into_runtime_error_with_path(Some(format_name), Some(&raw_path))
+                    .expect("static format name fits MAX_SYMBOL_LENGTH"),
+            )
         })?,
         DataFormatKind::Jsonc => parse_json_value(&text, true).map_err(|e| {
-            EvalError::Runtime(e.into_runtime_error_with_path(Some(format_name), Some(&raw_path)))
+            EvalError::Runtime(
+                e.into_runtime_error_with_path(Some(format_name), Some(&raw_path))
+                    .expect("static format name fits MAX_SYMBOL_LENGTH"),
+            )
         })?,
         DataFormatKind::Fvj1 => parse_fvj1_value(&text).map_err(|e| {
-            EvalError::Runtime(e.into_runtime_error_with_path(Some(format_name), Some(&raw_path)))
+            EvalError::Runtime(
+                e.into_runtime_error_with_path(Some(format_name), Some(&raw_path))
+                    .expect("static format name fits MAX_SYMBOL_LENGTH"),
+            )
         })?,
         DataFormatKind::Debug | DataFormatKind::FlanCode => unreachable!(),
     };
@@ -313,10 +325,10 @@ fn decode_utf8_blob(
                     column: Some(tally.column()),
                 },
             );
-            Err(EvalError::Runtime(syn.into_runtime_error_with_path(
-                Some(format_name),
-                Some(raw_path),
-            )))
+            Err(EvalError::Runtime(
+                syn.into_runtime_error_with_path(Some(format_name), Some(raw_path))
+                    .expect("static format name fits MAX_SYMBOL_LENGTH"),
+            ))
         }
     }
 }
