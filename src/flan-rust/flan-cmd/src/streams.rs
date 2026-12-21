@@ -93,7 +93,7 @@ fn write_all_unix_fd(fd: i32, mut bytes: &[u8]) -> Result<(), StreamWriteError> 
             continue;
         }
         if n == 0 {
-            return Err(StreamWriteError::Failed("EIO".to_string()));
+            return Err(StreamWriteError::failed("EIO"));
         }
         let err = std::io::Error::last_os_error();
         if err.kind() == std::io::ErrorKind::Interrupted {
@@ -115,7 +115,27 @@ struct StreamsInner {
     partial: Option<PartialLineFlag>,
 }
 
+fn stream_name_for_fd(fd: i32) -> &'static str {
+    if fd == 1 { "stdout" } else { "stderr" }
+}
+
+fn tag_stream_error(fd: i32, err: StreamWriteError) -> StreamWriteError {
+    match err {
+        StreamWriteError::ReaderGone => StreamWriteError::ReaderGone,
+        StreamWriteError::Failed { stream, why } => StreamWriteError::Failed {
+            stream: stream.or_else(|| Some(stream_name_for_fd(fd).to_string())),
+            why,
+        },
+    }
+}
+
 impl StreamsInner {
+    fn write_fd_tagged(&mut self, fd: i32, bytes: &[u8]) -> Result<(), StreamWriteError> {
+        self.io
+            .write_fd(fd, bytes)
+            .map_err(|e| tag_stream_error(fd, e))
+    }
+
     fn flush_held_before(
         &mut self,
         waiting_fd: i32,
@@ -125,7 +145,7 @@ impl StreamsInner {
             return Ok(());
         }
         let held = std::mem::take(&mut self.stdout_buf);
-        match self.io.write_fd(1, &held) {
+        match self.write_fd_tagged(1, &held) {
             Ok(()) => Ok(()),
             Err(StreamWriteError::ReaderGone) => {
                 // Deliver what the waiting write to the other healthy stream
@@ -151,7 +171,7 @@ impl StreamsInner {
             return Ok(());
         }
         self.flush_held_before(fd, bytes)?;
-        self.io.write_fd(fd, bytes)
+        self.write_fd_tagged(fd, bytes)
     }
 
     fn write_bytes(&mut self, fd: i32, bytes: &[u8]) -> Result<(), StreamWriteError> {
@@ -159,7 +179,7 @@ impl StreamsInner {
             flag.note_bytes(bytes);
         }
         self.flush_held_before(fd, bytes)?;
-        self.io.write_fd(fd, bytes)
+        self.write_fd_tagged(fd, bytes)
     }
 
     fn flush(&mut self) -> Result<(), StreamWriteError> {
@@ -167,7 +187,7 @@ impl StreamsInner {
     }
 
     fn write_stderr_direct(&mut self, bytes: &[u8]) -> Result<(), StreamWriteError> {
-        self.io.write_fd(2, bytes)
+        self.write_fd_tagged(2, bytes)
     }
 }
 
@@ -226,6 +246,7 @@ impl StandardStreams {
 
     /// Writes text to `stderr`, flushing any held-back `stdout` first (and
     /// still delivering `bytes` to `stderr` if flushing `stdout` hits `EPIPE`).
+    #[cfg(test)]
     pub fn write_stderr_text(&self, bytes: &[u8]) -> Result<(), StreamWriteError> {
         self.inner
             .lock()
@@ -233,16 +254,39 @@ impl StandardStreams {
             .write_text(2, bytes)
     }
 
-    /// Writes a diagnostic/error line to `stderr` (with trailing `\n`),
-    /// returning `Err(READER_GONE_STATUS)` on `EPIPE` and swallowing any other
-    /// write failure on `stderr` (since the diagnostic has nowhere else to go).
+    /// Writes a diagnostic/error line to `stderr` (with trailing `\n`) after
+    /// flushing any held-back `stdout`.
+    ///
+    /// * Returns `Ok(())` if the write succeeded.
+    /// * Returns `Err(READER_GONE_STATUS)` on `EPIPE`.
+    /// * If flushing held-back `stdout` fails with a non-`EPIPE` error, writes
+    ///   the unlocated `Cannot write to `stdout`: <why>.` message directly to
+    ///   `stderr` (matching JS `StandardStreams.endingStatusOf`) and returns
+    ///   `Err(WRITE_FAILED_STATUS)` (or `Err(READER_GONE_STATUS)` if that
+    ///   secondary write hits `EPIPE`).
+    /// * If writing directly to `stderr` fails with a non-`EPIPE` error,
+    ///   returns `Err(WRITE_FAILED_STATUS)` quietly (matching JS's rule that a
+    ///   failed write ends the run with status `1`, even for usage errors).
     pub fn write_stderr_line(&self, line: &str) -> Result<(), u8> {
         let mut msg = Vec::with_capacity(line.len() + 1);
         msg.extend_from_slice(line.as_bytes());
         msg.push(b'\n');
-        match self.write_stderr_text(&msg) {
-            Ok(()) | Err(StreamWriteError::Failed(_)) => Ok(()),
+        let mut guard = self.inner.lock().expect("streams mutex not poisoned");
+        match guard.write_text(2, &msg) {
+            Ok(()) => Ok(()),
             Err(StreamWriteError::ReaderGone) => Err(READER_GONE_STATUS),
+            Err(StreamWriteError::Failed { stream, why }) => {
+                if stream.as_deref() == Some("stdout") {
+                    let report = format!("Cannot write to `stdout`: {why}.\n");
+                    if matches!(
+                        guard.write_stderr_direct(report.as_bytes()),
+                        Err(StreamWriteError::ReaderGone)
+                    ) {
+                        return Err(READER_GONE_STATUS);
+                    }
+                }
+                Err(WRITE_FAILED_STATUS)
+            }
         }
     }
 
@@ -257,8 +301,9 @@ impl StandardStreams {
         match guard.flush() {
             Ok(()) => current_status,
             Err(StreamWriteError::ReaderGone) => READER_GONE_STATUS,
-            Err(StreamWriteError::Failed(why)) => {
-                let msg = format!("Cannot write to `stdout`: {why}.\n");
+            Err(StreamWriteError::Failed { stream, why }) => {
+                let name = stream.as_deref().unwrap_or("stdout");
+                let msg = format!("Cannot write to `{name}`: {why}.\n");
                 match guard.write_stderr_direct(msg.as_bytes()) {
                     Err(StreamWriteError::ReaderGone) => READER_GONE_STATUS,
                     _ => WRITE_FAILED_STATUS,
@@ -360,7 +405,7 @@ mod tests {
     #[test]
     fn held_stdout_ebadf_reports_unlocated_message_at_finish_run() {
         let state = Arc::new(Mutex::new(MockIoState {
-            stdout_err: Some(StreamWriteError::Failed("EBADF".to_string())),
+            stdout_err: Some(StreamWriteError::failed("EBADF")),
             ..Default::default()
         }));
         let streams = StandardStreams::with_io(Box::new(MockIo(state.clone())), true, None);
@@ -374,33 +419,60 @@ mod tests {
     }
 
     #[test]
-    fn stderr_ebadf_flushes_stdout_first_and_swallows_secondary_stderr_error() {
+    fn held_stdout_ebadf_before_stderr_write_blames_stdout_and_reports_unlocated_error() {
         let state = Arc::new(Mutex::new(MockIoState {
-            stderr_err: Some(StreamWriteError::Failed("EBADF".to_string())),
+            stdout_err: Some(StreamWriteError::failed("EBADF")),
+            ..Default::default()
+        }));
+        let streams = StandardStreams::with_io(Box::new(MockIo(state.clone())), true, None);
+        streams.write_stdout_text(b"x\n").unwrap();
+
+        // A stderr grant write flushing held stdout returns a failure attributed to `stdout`.
+        assert_eq!(
+            streams.stderr_grant().write_text(b"y\n"),
+            Err(StreamWriteError::failed_on("stdout", "EBADF"))
+        );
+
+        // A diagnostic write after a held stdout write reports the unlocated stdout failure.
+        streams.write_stdout_text(b"x\n").unwrap();
+        assert_eq!(
+            streams.write_stderr_line("program error"),
+            Err(WRITE_FAILED_STATUS)
+        );
+        assert_eq!(
+            String::from_utf8(state.lock().unwrap().stderr.clone()).unwrap(),
+            "Cannot write to `stdout`: EBADF.\n"
+        );
+    }
+
+    #[test]
+    fn stderr_ebadf_flushes_stdout_first_and_returns_write_failed_status() {
+        let state = Arc::new(Mutex::new(MockIoState {
+            stderr_err: Some(StreamWriteError::failed("EBADF")),
             ..Default::default()
         }));
         let streams = StandardStreams::with_io(Box::new(MockIo(state.clone())), true, None);
         streams.write_stdout_text(b"x\n").unwrap();
         assert_eq!(
             streams.write_stderr_text(b"y\n"),
-            Err(StreamWriteError::Failed("EBADF".to_string()))
+            Err(StreamWriteError::failed_on("stderr", "EBADF"))
         );
         assert_eq!(state.lock().unwrap().stdout, b"x\n");
-        // Diagnostic line on broken stderr does not panic or return 141.
-        assert_eq!(streams.write_stderr_line("err"), Ok(()));
+        // Diagnostic line on broken stderr returns status 1 (not 141 or 2).
+        assert_eq!(streams.write_stderr_line("err"), Err(WRITE_FAILED_STATUS));
     }
 
     #[test]
     fn write_bytes_flushes_and_fails_immediately() {
         let state = Arc::new(Mutex::new(MockIoState {
-            stdout_err: Some(StreamWriteError::Failed("EBADF".to_string())),
+            stdout_err: Some(StreamWriteError::failed("EBADF")),
             ..Default::default()
         }));
         let streams = StandardStreams::with_io(Box::new(MockIo(state)), true, None);
         let mut grant = streams.stdout_grant();
         assert_eq!(
             grant.write_bytes(b"A\n"),
-            Err(StreamWriteError::Failed("EBADF".to_string()))
+            Err(StreamWriteError::failed_on("stdout", "EBADF"))
         );
     }
 }

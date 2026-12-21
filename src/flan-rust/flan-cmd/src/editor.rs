@@ -42,18 +42,21 @@ impl LineEditor {
     }
 
     /// Reads one entry in non-canonical raw mode, handling editing keys,
-    /// history, escape sequences, and display-width-aware redraws.
+    /// history, escape sequences, and display-width-aware wrapped redraws.
     pub fn read_raw_line<R: Read>(
         &mut self,
         reader: &mut R,
         echo_out: &mut dyn Write,
         prompt: &str,
+        cols: usize,
     ) -> PromptRead {
+        let cols = cols.max(1);
         let mut chars: Vec<char> = Vec::new();
         let mut cursor = 0usize; // char index in `chars`
         let mut history_idx = self.history.len();
         let mut saved_draft: Option<Vec<char>> = None;
         let mut utf8_pending: Vec<u8> = Vec::new();
+        let mut render = RenderState::for_prompt(prompt, cols);
 
         loop {
             let b = match read_one_byte(reader) {
@@ -88,9 +91,18 @@ impl LineEditor {
                         if let Ok(s) = std::str::from_utf8(&utf8_pending)
                             && let Some(ch) = s.chars().next()
                         {
-                            chars.insert(cursor, ch);
-                            cursor += 1;
-                            redraw_line(echo_out, prompt, &chars, cursor);
+                            let ch_w = char_display_width(ch);
+                            if cursor == chars.len() && ch_w > 0 {
+                                chars.push(ch);
+                                cursor += 1;
+                                let _ = echo_out.write_all(&utf8_pending);
+                                let _ = echo_out.flush();
+                                render.advance_append(ch_w);
+                            } else {
+                                chars.insert(cursor, ch);
+                                cursor += 1;
+                                redraw_line(echo_out, prompt, &chars, cursor, &mut render);
+                            }
                         }
                         utf8_pending.clear();
                     }
@@ -102,7 +114,8 @@ impl LineEditor {
             match b {
                 0x03 => {
                     // Ctrl-C: leave the prompt and typed text visible on the
-                    // current line and advance to a fresh line, matching JS.
+                    // current entry and advance to a fresh line below it.
+                    move_below_entry(echo_out, &render);
                     let _ = echo_out.write_all(b"\n");
                     let _ = echo_out.flush();
                     if chars.is_empty() {
@@ -118,17 +131,19 @@ impl LineEditor {
                     }
                     if cursor < chars.len() {
                         chars.remove(cursor);
-                        redraw_line(echo_out, prompt, &chars, cursor);
+                        redraw_line(echo_out, prompt, &chars, cursor, &mut render);
                     }
                 }
                 b'\r' => {
                     self.last_was_cr = true;
+                    move_below_entry(echo_out, &render);
                     let _ = echo_out.write_all(b"\n");
                     let _ = echo_out.flush();
                     let line: String = chars.into_iter().collect();
                     return PromptRead::Line(line.into_bytes());
                 }
                 b'\n' => {
+                    move_below_entry(echo_out, &render);
                     let _ = echo_out.write_all(b"\n");
                     let _ = echo_out.flush();
                     let line: String = chars.into_iter().collect();
@@ -138,41 +153,42 @@ impl LineEditor {
                     // Ctrl-A (Home)
                     if cursor > 0 {
                         cursor = 0;
-                        redraw_line(echo_out, prompt, &chars, cursor);
+                        redraw_line(echo_out, prompt, &chars, cursor, &mut render);
                     }
                 }
                 0x02 => {
                     // Ctrl-B (Left)
                     if cursor > 0 {
                         cursor -= 1;
-                        redraw_line(echo_out, prompt, &chars, cursor);
+                        redraw_line(echo_out, prompt, &chars, cursor, &mut render);
                     }
                 }
                 0x05 => {
                     // Ctrl-E (End)
                     if cursor < chars.len() {
                         cursor = chars.len();
-                        redraw_line(echo_out, prompt, &chars, cursor);
+                        redraw_line(echo_out, prompt, &chars, cursor, &mut render);
                     }
                 }
                 0x06 => {
                     // Ctrl-F (Right)
                     if cursor < chars.len() {
                         cursor += 1;
-                        redraw_line(echo_out, prompt, &chars, cursor);
+                        redraw_line(echo_out, prompt, &chars, cursor, &mut render);
                     }
                 }
                 0x0b => {
                     // Ctrl-K (kill to end of line)
                     if cursor < chars.len() {
                         chars.truncate(cursor);
-                        redraw_line(echo_out, prompt, &chars, cursor);
+                        redraw_line(echo_out, prompt, &chars, cursor, &mut render);
                     }
                 }
                 0x0c => {
                     // Ctrl-L (clear screen and redraw)
                     let _ = echo_out.write_all(b"\x1b[2J\x1b[H");
-                    redraw_line(echo_out, prompt, &chars, cursor);
+                    render.reset_origin();
+                    redraw_line(echo_out, prompt, &chars, cursor, &mut render);
                 }
                 0x0e => {
                     // Ctrl-N (history down)
@@ -183,6 +199,7 @@ impl LineEditor {
                         &mut saved_draft,
                         echo_out,
                         prompt,
+                        &mut render,
                     );
                 }
                 0x10 => {
@@ -194,6 +211,7 @@ impl LineEditor {
                         &mut saved_draft,
                         echo_out,
                         prompt,
+                        &mut render,
                     );
                 }
                 0x15 => {
@@ -201,7 +219,7 @@ impl LineEditor {
                     if cursor > 0 {
                         chars.drain(..cursor);
                         cursor = 0;
-                        redraw_line(echo_out, prompt, &chars, cursor);
+                        redraw_line(echo_out, prompt, &chars, cursor, &mut render);
                     }
                 }
                 0x17 => {
@@ -210,7 +228,7 @@ impl LineEditor {
                         let new_cur = prev_word_start(&chars, cursor);
                         chars.drain(new_cur..cursor);
                         cursor = new_cur;
-                        redraw_line(echo_out, prompt, &chars, cursor);
+                        redraw_line(echo_out, prompt, &chars, cursor, &mut render);
                     }
                 }
                 0x7f | 0x08 => {
@@ -218,7 +236,7 @@ impl LineEditor {
                     if cursor > 0 {
                         cursor -= 1;
                         chars.remove(cursor);
-                        redraw_line(echo_out, prompt, &chars, cursor);
+                        redraw_line(echo_out, prompt, &chars, cursor, &mut render);
                     }
                 }
                 0x1b => {
@@ -227,13 +245,13 @@ impl LineEditor {
                         Ok(EscapeKey::Left) => {
                             if cursor > 0 {
                                 cursor -= 1;
-                                redraw_line(echo_out, prompt, &chars, cursor);
+                                redraw_line(echo_out, prompt, &chars, cursor, &mut render);
                             }
                         }
                         Ok(EscapeKey::Right) => {
                             if cursor < chars.len() {
                                 cursor += 1;
-                                redraw_line(echo_out, prompt, &chars, cursor);
+                                redraw_line(echo_out, prompt, &chars, cursor, &mut render);
                             }
                         }
                         Ok(EscapeKey::Up) => {
@@ -244,6 +262,7 @@ impl LineEditor {
                                 &mut saved_draft,
                                 echo_out,
                                 prompt,
+                                &mut render,
                             );
                         }
                         Ok(EscapeKey::Down) => {
@@ -254,38 +273,39 @@ impl LineEditor {
                                 &mut saved_draft,
                                 echo_out,
                                 prompt,
+                                &mut render,
                             );
                         }
                         Ok(EscapeKey::Home) => {
                             if cursor > 0 {
                                 cursor = 0;
-                                redraw_line(echo_out, prompt, &chars, cursor);
+                                redraw_line(echo_out, prompt, &chars, cursor, &mut render);
                             }
                         }
                         Ok(EscapeKey::End) => {
                             if cursor < chars.len() {
                                 cursor = chars.len();
-                                redraw_line(echo_out, prompt, &chars, cursor);
+                                redraw_line(echo_out, prompt, &chars, cursor, &mut render);
                             }
                         }
                         Ok(EscapeKey::Delete) => {
                             if cursor < chars.len() {
                                 chars.remove(cursor);
-                                redraw_line(echo_out, prompt, &chars, cursor);
+                                redraw_line(echo_out, prompt, &chars, cursor, &mut render);
                             }
                         }
                         Ok(EscapeKey::WordLeft) => {
                             let new_cur = prev_word_start(&chars, cursor);
                             if new_cur != cursor {
                                 cursor = new_cur;
-                                redraw_line(echo_out, prompt, &chars, cursor);
+                                redraw_line(echo_out, prompt, &chars, cursor, &mut render);
                             }
                         }
                         Ok(EscapeKey::WordRight) => {
                             let new_cur = next_word_end(&chars, cursor);
                             if new_cur != cursor {
                                 cursor = new_cur;
-                                redraw_line(echo_out, prompt, &chars, cursor);
+                                redraw_line(echo_out, prompt, &chars, cursor, &mut render);
                             }
                         }
                         Ok(EscapeKey::Ignored) => {}
@@ -295,7 +315,7 @@ impl LineEditor {
                 b'\t' => {
                     chars.insert(cursor, '\t');
                     cursor += 1;
-                    redraw_line(echo_out, prompt, &chars, cursor);
+                    redraw_line(echo_out, prompt, &chars, cursor, &mut render);
                 }
                 0x20..=0x7e => {
                     let ch = b as char;
@@ -304,10 +324,11 @@ impl LineEditor {
                         cursor += 1;
                         let _ = echo_out.write_all(&[b]);
                         let _ = echo_out.flush();
+                        render.advance_append(1);
                     } else {
                         chars.insert(cursor, ch);
                         cursor += 1;
-                        redraw_line(echo_out, prompt, &chars, cursor);
+                        redraw_line(echo_out, prompt, &chars, cursor, &mut render);
                     }
                 }
                 0xc2..=0xf4 => {
@@ -320,6 +341,7 @@ impl LineEditor {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn history_up(
         &self,
         chars: &mut Vec<char>,
@@ -328,6 +350,7 @@ impl LineEditor {
         saved_draft: &mut Option<Vec<char>>,
         echo_out: &mut dyn Write,
         prompt: &str,
+        render: &mut RenderState,
     ) {
         if *history_idx == 0 || self.history.is_empty() {
             return;
@@ -338,9 +361,10 @@ impl LineEditor {
         *history_idx -= 1;
         *chars = self.history[*history_idx].chars().collect();
         *cursor = chars.len();
-        redraw_line(echo_out, prompt, chars, *cursor);
+        redraw_line(echo_out, prompt, chars, *cursor, render);
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn history_down(
         &self,
         chars: &mut Vec<char>,
@@ -349,6 +373,7 @@ impl LineEditor {
         saved_draft: &mut Option<Vec<char>>,
         echo_out: &mut dyn Write,
         prompt: &str,
+        render: &mut RenderState,
     ) {
         if *history_idx >= self.history.len() {
             return;
@@ -360,7 +385,7 @@ impl LineEditor {
             *chars = self.history[*history_idx].chars().collect();
         }
         *cursor = chars.len();
-        redraw_line(echo_out, prompt, chars, *cursor);
+        redraw_line(echo_out, prompt, chars, *cursor, render);
     }
 }
 
@@ -580,24 +605,153 @@ fn char_display_width(ch: char) -> usize {
     1
 }
 
-/// Redraws the entire prompt and current line from column 0, clearing to the
-/// end of the line so backspace over wide glyphs or combining marks never
-/// leaves half-erased cells or blanks base characters.
-fn redraw_line(echo_out: &mut dyn Write, prompt: &str, chars: &[char], cursor: usize) {
-    let mut out = String::with_capacity(prompt.len() + chars.len() * 2 + 16);
+/// Tracks the wrapped screen geometry of the currently rendered entry so
+/// redraws move back to the entry's starting row before clearing and
+/// repainting.
+struct RenderState {
+    cols: usize,
+    cursor_row: usize,
+    cursor_col: usize,
+    total_rows: usize,
+}
+
+impl RenderState {
+    fn for_prompt(prompt: &str, cols: usize) -> Self {
+        let mut row = 0usize;
+        let mut col = 0usize;
+        for ch in prompt.chars() {
+            advance_cell(&mut row, &mut col, char_display_width(ch), cols);
+        }
+        Self {
+            cols,
+            cursor_row: row,
+            cursor_col: col,
+            total_rows: row,
+        }
+    }
+
+    fn reset_origin(&mut self) {
+        self.cursor_row = 0;
+        self.cursor_col = 0;
+        self.total_rows = 0;
+    }
+
+    fn advance_append(&mut self, w: usize) {
+        advance_cell(&mut self.cursor_row, &mut self.cursor_col, w, self.cols);
+        self.total_rows = self.cursor_row;
+    }
+}
+
+/// Advances `(row, col)` by a glyph of display width `w` in a terminal with
+/// `cols` columns and VT100/xterm deferred auto-wrap.
+fn advance_cell(row: &mut usize, col: &mut usize, w: usize, cols: usize) {
+    if w == 0 {
+        return;
+    }
+    if *col >= cols {
+        *row += 1;
+        *col = 0;
+    }
+    if w > 1 && *col + w > cols && *col > 0 {
+        *row += 1;
+        *col = 0;
+    }
+    *col += w;
+}
+
+/// Computes `(end_row, end_col, cur_row, cur_col)` for `prompt + chars` with
+/// the logical cursor at `cursor` in a terminal of width `cols`.
+fn layout_cells(
+    prompt: &str,
+    chars: &[char],
+    cursor: usize,
+    cols: usize,
+) -> (usize, usize, usize, usize) {
+    let mut row = 0usize;
+    let mut col = 0usize;
+    for ch in prompt.chars() {
+        advance_cell(&mut row, &mut col, char_display_width(ch), cols);
+    }
+    let mut cur_row = row;
+    let mut cur_col = col;
+    for (idx, &ch) in chars.iter().enumerate() {
+        let w = char_display_width(ch);
+        if idx == cursor {
+            if (w > 0 && col >= cols) || (w > 1 && col + w > cols && col > 0) {
+                cur_row = row + 1;
+                cur_col = 0;
+            } else {
+                cur_row = row;
+                cur_col = col;
+            }
+        }
+        advance_cell(&mut row, &mut col, w, cols);
+    }
+    if cursor >= chars.len() {
+        cur_row = row;
+        cur_col = col;
+    }
+    (row, col, cur_row, cur_col)
+}
+
+/// Moves the terminal cursor down to the bottom row of a wrapped entry before
+/// emitting `\n` on Enter or Ctrl-C.
+fn move_below_entry(echo_out: &mut dyn Write, render: &RenderState) {
+    if render.cursor_row < render.total_rows {
+        let down = render.total_rows - render.cursor_row;
+        let _ = write!(echo_out, "\x1b[{down}B");
+    }
+}
+
+/// Redraws the entire prompt and current entry from the start of row 0,
+/// clearing any wrapped rows below before repainting and positioning the
+/// cursor at its exact wrapped `(row, col)`.
+fn redraw_line(
+    echo_out: &mut dyn Write,
+    prompt: &str,
+    chars: &[char],
+    cursor: usize,
+    render: &mut RenderState,
+) {
+    let (end_row, end_col, cur_row, cur_col) = layout_cells(prompt, chars, cursor, render.cols);
+    let mut out = String::with_capacity(prompt.len() + chars.len() * 2 + 32);
+
+    if render.cursor_row > 0 {
+        out.push_str(&format!("\x1b[{}A", render.cursor_row));
+    }
     out.push('\r');
-    out.push_str(prompt);
-    for &ch in chars {
-        out.push(ch);
+
+    if render.total_rows > 0 || end_row > 0 {
+        out.push_str("\x1b[J");
+        out.push_str(prompt);
+        for &ch in chars {
+            out.push(ch);
+        }
+    } else {
+        out.push_str(prompt);
+        for &ch in chars {
+            out.push(ch);
+        }
+        out.push_str("\x1b[K");
     }
-    out.push_str("\x1b[K");
-    let suffix_width: usize = chars[cursor..]
-        .iter()
-        .map(|&ch| char_display_width(ch))
-        .sum();
-    if suffix_width > 0 {
-        out.push_str(&format!("\x1b[{suffix_width}D"));
+
+    if cursor < chars.len() {
+        let up = end_row.saturating_sub(cur_row);
+        if up > 0 {
+            out.push_str(&format!("\x1b[{up}A"));
+        }
+        out.push('\r');
+        if cur_col > 0 {
+            out.push_str(&format!("\x1b[{cur_col}C"));
+        }
+        render.cursor_row = cur_row;
+        render.cursor_col = cur_col;
+    } else {
+        render.cursor_row = end_row;
+        render.cursor_col = end_col;
     }
+    render.total_rows = end_row;
+
     let _ = echo_out.write_all(out.as_bytes());
     let _ = echo_out.flush();
 }
@@ -609,9 +763,13 @@ mod tests {
     use super::{LineEditor, PromptRead};
 
     fn read_str(editor: &mut LineEditor, input: &[u8]) -> (PromptRead, String) {
+        read_str_cols(editor, input, 80)
+    }
+
+    fn read_str_cols(editor: &mut LineEditor, input: &[u8], cols: usize) -> (PromptRead, String) {
         let mut cur = Cursor::new(input);
         let mut echo = Vec::new();
-        let res = editor.read_raw_line(&mut cur, &mut echo, "> ");
+        let res = editor.read_raw_line(&mut cur, &mut echo, "> ", cols);
         (res, String::from_utf8_lossy(&echo).into_owned())
     }
 
@@ -652,13 +810,13 @@ mod tests {
         let mut ed = LineEditor::new();
         let mut cur = Cursor::new(b"1\r\n2\r\n");
         let mut echo = Vec::new();
-        let PromptRead::Line(first) = ed.read_raw_line(&mut cur, &mut echo, "> ") else {
+        let PromptRead::Line(first) = ed.read_raw_line(&mut cur, &mut echo, "> ", 80) else {
             panic!("expected first line");
         };
-        let PromptRead::Line(second) = ed.read_raw_line(&mut cur, &mut echo, "> ") else {
+        let PromptRead::Line(second) = ed.read_raw_line(&mut cur, &mut echo, "> ", 80) else {
             panic!("expected second line");
         };
-        let PromptRead::Eof = ed.read_raw_line(&mut cur, &mut echo, "> ") else {
+        let PromptRead::Eof = ed.read_raw_line(&mut cur, &mut echo, "> ", 80) else {
             panic!("expected Eof after two CRLF lines");
         };
         assert_eq!(first, b"1");
@@ -688,5 +846,143 @@ mod tests {
             panic!("expected Line");
         };
         assert_eq!(bytes, b"3");
+    }
+
+    /// Minimal VT100/xterm screen simulator verifying wrapped redraws stay
+    /// single-copy and O(N) on wide pastes and mid-line edits.
+    fn simulate_terminal(initial_prompt: &str, stream: &str, cols: usize) -> Vec<String> {
+        let mut rows: Vec<Vec<char>> = vec![Vec::new()];
+        let mut r = 0usize;
+        let mut c = 0usize;
+        let put_char = |rows: &mut Vec<Vec<char>>, r: &mut usize, c: &mut usize, ch: char| {
+            if *c >= cols {
+                *r += 1;
+                *c = 0;
+                if *r >= rows.len() {
+                    rows.resize(*r + 1, Vec::new());
+                }
+            }
+            if *c >= rows[*r].len() {
+                rows[*r].resize(*c + 1, ' ');
+            }
+            rows[*r][*c] = ch;
+            *c += 1;
+        };
+        for ch in initial_prompt.chars() {
+            put_char(&mut rows, &mut r, &mut c, ch);
+        }
+        let mut chars = stream.chars().peekable();
+        while let Some(ch) = chars.next() {
+            match ch {
+                '\r' => c = 0,
+                '\n' => {
+                    r += 1;
+                    c = 0;
+                    if r >= rows.len() {
+                        rows.resize(r + 1, Vec::new());
+                    }
+                }
+                '\x1b' => {
+                    if chars.peek() == Some(&'[') {
+                        chars.next();
+                        let mut num = String::new();
+                        let mut cmd = '\0';
+                        for next in chars.by_ref() {
+                            if next.is_ascii_digit() {
+                                num.push(next);
+                            } else {
+                                cmd = next;
+                                break;
+                            }
+                        }
+                        let n: usize = num.parse().unwrap_or(1).max(1);
+                        match cmd {
+                            'A' => r = r.saturating_sub(n),
+                            'B' => {
+                                r += n;
+                                if r >= rows.len() {
+                                    rows.resize(r + 1, Vec::new());
+                                }
+                            }
+                            'C' => c = (c + n).min(cols),
+                            'D' => c = c.saturating_sub(n),
+                            'K' => {
+                                if c < rows[r].len() {
+                                    rows[r].truncate(c);
+                                }
+                            }
+                            'J' => {
+                                if c < rows[r].len() {
+                                    rows[r].truncate(c);
+                                }
+                                rows.truncate(r + 1);
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+                _ => put_char(&mut rows, &mut r, &mut c, ch),
+            }
+        }
+        rows.into_iter()
+            .map(|row| row.into_iter().collect::<String>())
+            .filter(|line| !line.is_empty())
+            .collect()
+    }
+
+    #[test]
+    fn wrapped_entries_and_large_utf8_pastes_redraw_without_duplicating_rows() {
+        // 1. `"` + 100 `é` + `".length` in 80 columns -> 2 screen rows, no duplicated first row.
+        let mut ed = LineEditor::new();
+        let entry1 = format!("\"{}\".length", "é".repeat(100));
+        let (res1, echo1) = read_str_cols(&mut ed, format!("{entry1}\r").as_bytes(), 80);
+        let PromptRead::Line(bytes1) = res1 else {
+            panic!("expected Line");
+        };
+        assert_eq!(bytes1, entry1.as_bytes());
+        let screen1 = simulate_terminal("> ", &echo1, 80);
+        assert_eq!(screen1.len(), 2, "unexpected wrapped rows: {screen1:?}");
+        assert_eq!(screen1.concat(), format!("> {entry1}"));
+
+        // 2. 2,000 `é` paste -> O(N) bytes (no quadratic redraws) and 26 screen rows.
+        let entry2 = "é".repeat(2000);
+        let (res2, echo2) = read_str_cols(&mut ed, format!("{entry2}\r").as_bytes(), 80);
+        let PromptRead::Line(bytes2) = res2 else {
+            panic!("expected Line");
+        };
+        assert_eq!(bytes2, entry2.as_bytes());
+        assert!(
+            echo2.len() < entry2.len() + 32,
+            "2000-é paste emitted {} bytes (should be O(N))",
+            echo2.len()
+        );
+        let screen2 = simulate_terminal("> ", &echo2, 80);
+        assert_eq!(
+            screen2.len(),
+            26,
+            "expected 26 wrapped rows, got {}",
+            screen2.len()
+        );
+
+        // 3. `"aaa...(100)".size`, 6 Lefts, `x`, Enter -> 2 rows, zero duplicate copies.
+        let base = format!("\"{}\".size", "a".repeat(100));
+        let mut input3 = base.into_bytes();
+        for _ in 0..6 {
+            input3.extend_from_slice(b"\x1b[D");
+        }
+        input3.extend_from_slice(b"x\r");
+        let (res3, echo3) = read_str_cols(&mut ed, &input3, 80);
+        let PromptRead::Line(bytes3) = res3 else {
+            panic!("expected Line");
+        };
+        let expected3 = format!("\"{}x\".size", "a".repeat(100));
+        assert_eq!(bytes3, expected3.as_bytes());
+        let screen3 = simulate_terminal("> ", &echo3, 80);
+        assert_eq!(
+            screen3.len(),
+            2,
+            "mid-line edit duplicated rows: {screen3:?}"
+        );
+        assert_eq!(screen3.concat(), format!("> {expected3}"));
     }
 }

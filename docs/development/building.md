@@ -1334,14 +1334,17 @@ the run to cases whose case file's path contains the text (an area path such as
 `fval1/types/float/` or a group such as `fvj1/` is the usual choice);
 <code>--only-file=<i>path</i></code> restricts the run to the exact case file
 paths listed one per line in _path_ (`#` comments and blank lines ignored);
-`--flan-only` runs only `flan` commands (and needs `--flan`, or `--js`,
-`--rust`, or `--sea`); `--shell-only` restricts the run to the command lines
+`--flan-only` runs only `flan` commands (by default against the JS and native
+Rust implementations, or the chosen `--js`, `--rust`, `--sea`, or `--flan`
+implementations); `--shell-only` restricts the run to the command lines
 that the in-process run (see below) skips, which only a real shell checks;
 <code>--jobs=<i>n</i></code> sets how many processes run at once (by default,
 as many as Node's `os.availableParallelism()` reports); and
 <code>--timeout=<i>seconds</i></code> sets the per-command timeout before the
 command's process group is killed and reported as timed out (default `60`; `0`
-disables the timeout). `--build` runs `scripts/dev-build` first, with `--js`
+disables the timeout; positive values must round to at least `1` ms and fit in
+a 32-bit signed millisecond timer, i.e., `0.0005` to `2147483.647` seconds).
+`--build` runs `scripts/dev-build` first, with `--js`
 (the runner is part of the JS build), and `--rust` and `--sea` as the chosen
 implementations need.
 
