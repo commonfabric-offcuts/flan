@@ -117,6 +117,10 @@ other. An implementation which takes its data from tables of its own differs
 wherever their version does: a table of general categories of Unicode 16.0
 differs from Node's of Unicode 18.0 on 17,810 code points.
 
+The Rust implementation (`src/flan-rust`) takes its Unicode data from crates
+pinned in `Cargo.lock` (Unicode 18.0, matching Node 26.15.0, and so differing
+from the standalone JS build's Node 26.13.1, Unicode 17.0, until aligned).
+
 The escapes of FVAL1 and JSON (`StringEscapes`, `JsonText`) test only `\p{Cc}`
 and `\p{Cs}`, which no version of Unicode changes.
 
@@ -188,7 +192,9 @@ but by starting a new session.
   rounds correctly, `Math.abs`, `Math.round`, and the like). An implementation
   which takes a power from its host's `pow` (C's `pow()`, Rust's `f64::powf`)
   can differ from it in the last place. `Math.log2` estimates the size of an
-  `int` power, only to bound it.
+  `int` power, only to bound it. The Rust implementation (`flan-util`'s
+  `float_pow`) computes `**` with the same correct rounding and uses no other
+  host math.
 * **Time.** Nothing a program calls reads a clock. The one deadline is the
   terminal query's, whose answer, or none, is input.
 * **Case and locale.** The changes of case are of ASCII alone, and nothing
