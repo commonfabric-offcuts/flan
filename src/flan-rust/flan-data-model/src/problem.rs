@@ -209,7 +209,6 @@ fn push_subject(out: &mut Wtf8Buf, callee: &Wtf8String, name: Option<&Wtf8String
 
 fn unbound_hint(reference: &Wtf8String) -> &'static str {
     match reference.as_str() {
-        Some("intrinsics") => "; import it with `import { intrinsics } from core:intrinsics`",
         Some("iota") => "; make an `iota` with `intrinsics.iota()`",
         Some("exit") => "; use the vat's own, `intrinsics.exit`",
         Some("core") => {
