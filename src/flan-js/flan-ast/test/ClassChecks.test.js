@@ -466,7 +466,14 @@ describe('ClassChecks.firstOf(), of static members', () => {
 
     test('finds `class` other than as a call\'s target', () => {
       expect(messageOf(sCls(statics, [], [named('m', ref('class'))])))
-        .toBe('Cannot use `class` except to begin a class statement or '
+        .toBe('Cannot use `class` except to begin a class or '
+          + '`class.<name>`.');
+    });
+
+    test('finds `class` as a variable\'s guard', () => {
+      expect(messageOf(cls([{ name: 'x', guard: ref('class'), expr: lit(1) }],
+        null)))
+        .toBe('Cannot use `class` except to begin a class or '
           + '`class.<name>`.');
     });
 

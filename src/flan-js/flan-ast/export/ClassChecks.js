@@ -552,8 +552,8 @@ export class ClassChecks {
           return problem(`Cannot use ${side} variable \`${VarRef.referenceTextOf(v.name)}\``
             + ' before it is assigned.', where, guardAt);
         } else if (guardName === Class.KEYWORD) {
-          return problem('Cannot use `class` except to begin a class '
-            + 'statement or `class.<name>`.', where, guardAt);
+          return problem('Cannot use `class` except to begin a class or '
+            + '`class.<name>`.', where, guardAt);
         }
       }
 
@@ -674,8 +674,8 @@ export class ClassChecks {
               && !shadow.has(Class.THIS_NAME) && !targets.has(n)) {
             // `class` other than as the target of a call (which only an AST
             // read as data can have).
-            return problem('Cannot use `class` except to begin a class '
-              + 'statement or `class.<name>`.', n.span ?? where, nAt);
+            return problem('Cannot use `class` except to begin a class or '
+              + '`class.<name>`.', n.span ?? where, nAt);
           }
 
           return null;
