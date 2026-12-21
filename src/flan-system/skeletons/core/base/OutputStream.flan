@@ -15,6 +15,11 @@ and `stderr`, where the evaluating context has them, or by opening a file with a
   [`StreamClosed`](../../../../../docs/manual/flan/errors.md#streamclosed),
   located at the call. The evaluating context may close a stream, as well as the
   program.
+* A print or a write which fails where the output goes is the error
+  [`StreamWriteFailed`](../../../../../docs/manual/flan/errors.md#streamwritefailed),
+  but for one in `flan` or `fvi` which finds the reader of `stdout` or `stderr`
+  gone, which ends the run (see [writes which
+  fail](../../../../../docs/manual/runtime/streams.md#writes-which-fail)).
 * `.columns` and `.isTerminal` are what the evaluating context says of where the
   output goes. In `flan` and `fvi`, those of `stdout` and `stderr` are of the
   process's standard output and standard error. They may be asked of a closed

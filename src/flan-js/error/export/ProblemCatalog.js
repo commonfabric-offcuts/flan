@@ -902,6 +902,15 @@ export class ProblemCatalog {
             + ' Make a new one.';
         }],
 
+      ['StreamWriteFailed', 'objectName?:symbol why:string+',
+        (f) => {
+          const stream = (f.objectName === null)
+            ? 'an output stream'
+            : `\`${text(f.objectName)}\``;
+
+          return `Cannot write to ${stream}: ${shown(f.why)}.`;
+        }],
+
       ['SuperLacksMethod', 'className:symbol name:symbol',
         (f) => {
           // As a getter call or a method call writes the name.

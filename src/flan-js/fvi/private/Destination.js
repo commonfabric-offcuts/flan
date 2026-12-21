@@ -1,8 +1,13 @@
+import { StandardStreams } from '@this/cli-common';
+
 /**
  * Where a run of `fvi` writes its results: stdout, or the file named by
  * `--write-to` or `--append-to`, opened through the I/O environment; with the
  * facts about it that decide how results are written: whether it is a
- * terminal, and the terminal's width.
+ * terminal, and the terminal's width. A write to it which fails is as
+ * `StandardStreams` has it: for stdout, the end of the run if the reader is
+ * gone, and otherwise, for stdout and for a file alike, the runtime error
+ * `StreamWriteFailed`, named for it (`stdout`, or the file's path).
  */
 export class Destination {
   /** @type {(text: string) => void} Function that writes text to it. */
@@ -102,7 +107,9 @@ export class Destination {
    * (created if absent and emptied if present) or for appending (created if
    * absent, its contents kept).
    *
-   * @param {object} io The I/O environment.
+   * @param {StandardStreams} streams The run's writes to stdout and stderr,
+   *   over the I/O environment, which has the facts about stdout and opens
+   *   the file (`streams.io`).
    * @param {string} path The path, or `-` for stdout.
    * @param {boolean} append Whether to append to the file, rather than empty
    *   it first.
@@ -110,14 +117,17 @@ export class Destination {
    * @throws {Error} Thrown (by `openOutput()`) if the file cannot be opened,
    *   with a message stating why.
    */
-  static open(io, path, append) {
+  static open(streams, path, append) {
+    const io = streams.io;
+
     if (path === '-') {
       const isTTY = Boolean(io.isTTY);
 
+      // The output which the run holds back, written to stdout as it is.
       return new Destination({
-        write:      (text) => io.write(1, text),
+        write:      (text) => streams.write(1, text),
         writeBytes: (typeof io.writeBytes === 'function')
-          ? (bytes) => io.writeBytes(1, bytes)
+          ? (bytes) => streams.writeBytes(1, bytes)
           : null,
         close:      () => null,
         isTTY,
@@ -129,9 +139,21 @@ export class Destination {
     const isTTY  = Boolean(opened.isTTY);
 
     return new Destination({
-      write:      (text) => opened.write(text),
+      write: (text) => {
+        try {
+          opened.write(text);
+        } catch (e) {
+          throw StandardStreams.writeFailureOf(path, e);
+        }
+      },
       writeBytes: (typeof opened.writeBytes === 'function')
-        ? (bytes) => opened.writeBytes(bytes)
+        ? (bytes) => {
+          try {
+            opened.writeBytes(bytes);
+          } catch (e) {
+            throw StandardStreams.writeFailureOf(path, e);
+          }
+        }
         : null,
       close:      () => opened.close(),
       isTTY,

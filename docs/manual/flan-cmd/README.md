@@ -228,7 +228,10 @@ flan 0.3.0 (Opt-Enter for a new line, /exit to exit)
   prompt; while a result is being printed, stops printing, prints
   `Interrupted while printing.`, and keeps the completed entry's bindings and
   `_` (without restoring a checkpoint).
-* `Ctrl-D`: on an empty line, exits the session with status 0.
+* `Ctrl-D`: on an empty entry, exits the session with status 0. In an entry
+  with anything in it, a line break or a space included, it deletes the
+  character after the cursor, as Delete does, or does nothing with the cursor
+  at the end of the entry.
 * `/help` and `/exit`: an entry whose whole trimmed text is a single line of
   `/` followed by a command name (letters, digits, and `-`, starting with a
   letter) is handled as a session command rather than Flan code. `/help` prints
@@ -238,6 +241,15 @@ flan 0.3.0 (Opt-Enter for a new line, /exit to exit)
   change `_`. Anything else (such as `/exit/`, `/exit/g`, `/ exit`, a
   multi-line entry containing `/exit`, or any line starting with `.`) is passed
   to Flan as it is.
+
+The session trims an entry before it looks at it: it takes off both ends the
+characters which ECMAScript's `String.prototype.trim()` does, its white space
+and line terminators, which are tab, line feed, vertical tab, form feed,
+carriage return, space, `U+00A0`, `U+1680`, `U+2000` through `U+200A`,
+`U+2028`, `U+2029`, `U+202F`, `U+205F`, `U+3000`, and `U+FEFF`, and no other
+(not `U+0085`, say). An entry which trimming leaves empty runs nothing, and does
+not use up an `entry` number; one whose trimmed text is a command, as above, is
+that command; and any other is passed to Flan as it was typed, untrimmed.
 
 ### Printing, errors, and leaving
 
@@ -424,9 +436,12 @@ The exit status is `0` when the program runs to its end (or an interactive
 session ends normally); `1` when the program
 cannot be read or does not parse (or, given as an AST, is not one), uses a
 variable that is not bound, or fails
-as it runs; `2` for a usage error (an unknown or malformed option, or no
-program where one is required); and whatever the program or session
-gives <code>intrinsics.exit.break(<i>status</i>)</code>,
+as it runs, a write of its output which fails included; `2` for a usage error
+(an unknown or malformed option, or no program where one is required); `141`
+when a write finds that the reader of stdout or stderr has gone away, which
+ends the run at once, whatever status it was to end with (see [writes which
+fail](../runtime/streams.md#writes-which-fail)); and whatever the program or
+session gives <code>intrinsics.exit.break(<i>status</i>)</code>,
 which ends it early (0 to 255, so a program may use `1` and `2` too, as it
 likes).
 
@@ -586,3 +601,9 @@ which [`--debug-ast`](#writing-the-ast) writes. `flan`'s own messages are plain.
   [Standards for Command Line
   Interfaces](https://www.gnu.org/prep/standards/html_node/Command_002dLine-Interfaces.html):
   `--help` and `--version`.
+* ECMA-262 (ECMAScript), section 22.1.3.32,
+  [`String.prototype.trim()`](https://tc39.es/ecma262/#sec-string.prototype.trim),
+  with section 12.2, [White Space](https://tc39.es/ecma262/#sec-white-space),
+  and section 12.3, [Line
+  Terminators](https://tc39.es/ecma262/#sec-line-terminators): the characters
+  which the interactive session trims off an entry.

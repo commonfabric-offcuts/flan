@@ -299,6 +299,25 @@ $ fvi --write-format=compact 'it.displayWidth' < value-13.fval
 --
 
 #
+# An unpaired surrogate is divided into clusters as a character of the
+# `Grapheme_Cluster_Break` `Other` is, and not as a control: a `Prepend`
+# character before it is in its cluster, as an `Extend`, `SpacingMark`, or
+# `ZWJ` one after it is. It is invisible, so its cluster counts by its other
+# characters: `\u{d4e, d800, e33}` is one cluster, which counts one, where
+# three clusters would count two.
+#
+
+$ fvi --write-format=compact 'it.displayWidth' < value-14.fval
+0
+0
+0
+1
+1
+1
+2
+--
+
+#
 # The search methods: `locate`, `locateLast`, `locateSeq`, `locateLastSeq`,
 # and `startsWith`, `endsWith`, `startsWithSeq`, `endsWithSeq` (see also
 # `flan/iteration/iteration-search.txt`). Indexes count code points, a

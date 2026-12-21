@@ -1,9 +1,9 @@
-import { Exit } from '@this/cli-common';
+import { Exit, StandardStreams } from '@this/cli-common';
 import {
   FabricArray, FabricBlob, FabricRecord, FabricString, FabricSymbol,
   IotaFactory
 } from '@this/data-model';
-import { FlanInternalError } from '@this/error';
+import { FlanInternalError, FlanRuntimeError } from '@this/error';
 import { FabricDataFormat } from '@this/std-builtins';
 import { FabricOutputStream } from '@this/std-core';
 import { PrintFormat } from '@this/std-print';
@@ -19,11 +19,12 @@ import { ResultFileSink } from '#p/ResultFileSink';
  *
  * @param {Array<string>} events The log.
  * @param {object} [options] Options: `outputs`, the names of the files that
- *   may be written; `ttys`, the names of those that are terminals.
+ *   may be opened to write; `ttys`, the names of those that are terminals;
+ *   `full`, the names of those each write to which fails (`ENOSPC`).
  * @returns {object} The I/O environment.
  */
 function ioOf(events, options = {}) {
-  const { outputs = [], ttys = [] } = options;
+  const { outputs = [], ttys = [], full = [] } = options;
 
   return {
     version:    'test',
@@ -43,7 +44,13 @@ function ioOf(events, options = {}) {
       events.push(`open ${path} ${append ? 'append' : 'write'}`);
 
       return {
-        write:   (text) => events.push(`${path}: ${text}`),
+        write:   (text) => {
+          if (full.includes(path)) {
+            throw new Error('ENOSPC');
+          }
+
+          events.push(`${path}: ${text}`);
+        },
         close:   () => events.push(`close ${path}`),
         isTTY:   ttys.includes(path),
         columns: ttys.includes(path) ? 60 : null
@@ -60,7 +67,10 @@ function ioOf(events, options = {}) {
  * @returns {ResultFileSink} The sink.
  */
 function sinkOf(args, io) {
-  return new ResultFileSink(io, CommandLine.parse(args, io), 1000, null);
+  const streams = new StandardStreams(io);
+
+  return new ResultFileSink(
+    streams, CommandLine.parse(args, streams.io), 1000, null);
 }
 
 describe('ResultFileSink', () => {
@@ -122,6 +132,27 @@ describe('ResultFileSink', () => {
 
     expect(events.slice(1).join('')).toBe(
       'out: a\nfvj1:["x"]\nout: b\nclose out');
+  });
+
+  test('writes out the results held before a write to stderr', () => {
+    const events = [];
+    const sink   = sinkOf(['--write-to=out'], ioOf(events, { outputs: ['out'] }));
+
+    sink.open();
+    sink.printStr('a\n', null);
+    sink.io.write(2, 'b\n');
+
+    expect(events).toStrictEqual(['open out write', 'out: a\n', '2: b\n']);
+  });
+
+  test('reports a write to the output file which fails as a runtime error naming the file', () => {
+    const io   = ioOf([], { outputs: ['out'], full: ['out'] });
+    const sink = sinkOf(['--write-to=out'], io);
+
+    sink.open();
+    sink.printStr('a\n', null);
+    expect(() => sink.flush())
+      .toThrow(new FlanRuntimeError('Cannot write to `out`: ENOSPC.'));
   });
 
   test('writes nothing, and gives no facts, before the output is open', () => {

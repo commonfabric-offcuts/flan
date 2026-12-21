@@ -1,6 +1,11 @@
 //! System problems and runtime errors raised by data-model and format
 //! operations.
 //!
+//! Problem names, payload fields, message templates, and `ends_run` /
+//! `self_located` flags follow the JavaScript reference's `ProblemCatalog`
+//! (`src/flan-js/error/export/ProblemCatalog.js`) and `ProblemDocs`
+//! (`src/flan-js/error/export/ProblemDocs.js`).
+//!
 //! Each catalog problem is declared once in `define_problems!` with its name
 //! (`core.problem.<Name>@1`), whether it ends the run, whether its message
 //! carries its own location, its payload fields, and its WTF-8 message
@@ -9,6 +14,7 @@
 //! message and `core:errors`'s `messageOf()` cannot disagree.
 
 use std::collections::BTreeMap;
+use std::fmt;
 
 use flan_util::{Wtf8Buf, Wtf8String, content_of_wtf8, visible_of_wtf8};
 use num_bigint::BigInt;
@@ -16,6 +22,35 @@ use num_bigint::BigInt;
 use crate::pickle::FabricPickle;
 use crate::record::FabricRecord;
 use crate::value::{FabricInt, FabricSymbol, Value};
+
+/// Error returned when constructing a [`RuntimeError`] from a [`Problem`] whose
+/// fields violate data-model or catalog constraints.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ProblemError {
+    /// A `symbol` field exceeded [`MAX_SYMBOL_LENGTH`] code points.
+    SymbolTooLong,
+    /// An `int` field exceeded [`MAX_INT_BITS`] magnitude bits.
+    IntTooLarge,
+    /// A required non-empty string field was empty.
+    EmptyField(&'static str),
+}
+
+impl fmt::Display for ProblemError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::SymbolTooLong => write!(
+                f,
+                "problem symbol field exceeds MAX_SYMBOL_LENGTH ({MAX_SYMBOL_LENGTH})"
+            ),
+            Self::IntTooLarge => {
+                write!(f, "problem int field exceeds MAX_INT_BITS ({MAX_INT_BITS})")
+            }
+            Self::EmptyField(field) => write!(f, "problem field `{field}` must not be empty"),
+        }
+    }
+}
+
+impl std::error::Error for ProblemError {}
 
 /// Maximum length of a `symbol` (or record key), in Unicode code points.
 pub const MAX_SYMBOL_LENGTH: usize = 1024;
@@ -60,6 +95,13 @@ fn value_as_string(v: &Value) -> Option<&Wtf8String> {
     }
 }
 
+fn value_as_non_empty_string(v: &Value) -> Option<&Wtf8String> {
+    match v {
+        Value::String(s) if !s.is_empty() => Some(s),
+        _ => None,
+    }
+}
+
 fn push_format_name(out: &mut Wtf8Buf, s: &Wtf8String) {
     let mut upper = Wtf8Buf::new();
     for cp in s.code_points() {
@@ -84,6 +126,9 @@ macro_rules! field_owned_type {
     (String) => {
         Wtf8String
     };
+    (NonEmptyString) => {
+        Wtf8String
+    };
     (Opt($inner:ident)) => {
         Option<field_owned_type!($inner)>
     };
@@ -99,33 +144,40 @@ macro_rules! field_borrowed_type {
     (String, $lt:lifetime) => {
         &$lt Wtf8String
     };
+    (NonEmptyString, $lt:lifetime) => {
+        &$lt Wtf8String
+    };
     (Opt($inner:ident), $lt:lifetime) => {
         Option<field_borrowed_type!($inner, $lt)>
     };
 }
 
 macro_rules! field_to_value {
-    (Int, $val:expr) => {
-        Value::Int(FabricInt::new($val).expect("problem int field fits within MAX_INT_BITS"))
+    (Int, $key:expr, $val:expr) => {
+        Value::Int(FabricInt::new($val).map_err(|_| ProblemError::IntTooLarge)?)
     };
-    (Symbol, $val:expr) => {
-        Value::Symbol(
-            FabricSymbol::new($val).expect("problem symbol field fits within MAX_SYMBOL_LENGTH"),
-        )
+    (Symbol, $key:expr, $val:expr) => {
+        Value::Symbol(FabricSymbol::new($val).map_err(|_| ProblemError::SymbolTooLong)?)
     };
-    (String, $val:expr) => {
+    (String, $key:expr, $val:expr) => {
         Value::String($val)
     };
+    (NonEmptyString, $key:expr, $val:expr) => {{
+        if $val.is_empty() {
+            return Err(ProblemError::EmptyField($key));
+        }
+        Value::String($val)
+    }};
 }
 
 macro_rules! field_insert {
     (Opt($inner:ident), $fields:expr, $key:expr, $val:expr) => {
         if let Some(v) = $val {
-            $fields.insert(Wtf8String::from($key), field_to_value!($inner, v));
+            $fields.insert(Wtf8String::from($key), field_to_value!($inner, $key, v));
         }
     };
     ($kind:ident, $fields:expr, $key:expr, $val:expr) => {
-        $fields.insert(Wtf8String::from($key), field_to_value!($kind, $val));
+        $fields.insert(Wtf8String::from($key), field_to_value!($kind, $key, $val));
     };
 }
 
@@ -138,6 +190,9 @@ macro_rules! value_as {
     };
     (String, $v:expr) => {
         value_as_string($v)
+    };
+    (NonEmptyString, $v:expr) => {
+        value_as_non_empty_string($v)
     };
 }
 
@@ -199,8 +254,10 @@ macro_rules! define_problems {
 
         impl Problem {
             /// Converts this problem into its canonical
-            /// `#core.problem.<Name>@1 { ... }` [`FabricPickle`].
-            fn into_pickle(self) -> FabricPickle {
+            /// `#core.problem.<Name>@1 { ... }` [`FabricPickle`], failing
+            /// without panicking if any field exceeds data-model or catalog
+            /// bounds.
+            pub fn try_into_pickle(self) -> Result<FabricPickle, ProblemError> {
                 match self {
                     $(
                         Self::$name { $($field),* } => {
@@ -211,11 +268,11 @@ macro_rules! define_problems {
                             )*
                             let payload = FabricRecord::from_map(fields)
                                 .expect("problem payload keys are short ASCII identifiers");
-                            FabricPickle::new(
+                            Ok(FabricPickle::new(
                                 concat!("core.problem.", stringify!($name), "@1"),
                                 Value::Record(payload),
                             )
-                            .expect("problem type tag is a short ASCII type tag")
+                            .expect("problem type tag is a short ASCII type tag"))
                         }
                     )*
                 }
@@ -255,6 +312,8 @@ macro_rules! define_problems {
     };
 }
 
+// Catalog entries adapted from `src/flan-js/error/export/ProblemCatalog.js`
+// and `src/flan-js/error/export/ProblemDocs.js`.
 define_problems! {
     /// A `message` was constructed with an argument array containing a hole.
     ArgsHaveHole {
@@ -398,6 +457,30 @@ define_problems! {
         },
     },
 
+    /// Writing to an output stream failed (`StreamWriteFailed`).
+    StreamWriteFailed {
+        fields: {
+            /// Output stream name (e.g. `stdout`, `stderr`, or a file path), if
+            /// known.
+            object_name: Opt(Symbol) = "objectName",
+            /// Non-empty host error code or reason (e.g. `EBADF`, `ENOSPC`).
+            why: NonEmptyString = "why",
+        },
+        render: |f, out| {
+            out.push_str("Cannot write to ");
+            if let Some(name) = f.object_name {
+                out.push_str("`");
+                out.push_str(&content_of_wtf8(name));
+                out.push_str("`");
+            } else {
+                out.push_str("an output stream");
+            }
+            out.push_str(": ");
+            out.push_str(&visible_of_wtf8(f.why));
+            out.push_str(".");
+        },
+    },
+
     /// A `symbol` or record key exceeded [`MAX_SYMBOL_LENGTH`] code points.
     SymbolTooLong {
         fields: {
@@ -492,9 +575,11 @@ pub struct RuntimeError {
 }
 
 impl RuntimeError {
-    /// Creates a runtime error from a typed catalog [`Problem`].
-    pub fn new(problem: Problem) -> Self {
-        Self::from_pickle(problem.into_pickle())
+    /// Creates a runtime error from a typed catalog [`Problem`], returning an
+    /// error instead of panicking if any field exceeds data-model or catalog
+    /// limits.
+    pub fn try_new(problem: Problem) -> Result<Self, ProblemError> {
+        Ok(Self::from_pickle(problem.try_into_pickle()?))
     }
 
     /// Creates a runtime error for a system-raised [`FabricPickle`], deriving
@@ -532,23 +617,26 @@ impl RuntimeError {
 
     /// Creates a `SymbolTooLong` error for [`MAX_SYMBOL_LENGTH`].
     pub fn symbol_too_long() -> Self {
-        Self::new(Problem::SymbolTooLong {
+        Self::try_new(Problem::SymbolTooLong {
             max: BigInt::from(MAX_SYMBOL_LENGTH),
         })
+        .expect("MAX_SYMBOL_LENGTH fits within MAX_INT_BITS")
     }
 
     /// Creates an `ArrayTooLong` error for [`MAX_ARRAY_LENGTH`].
     pub fn array_too_long() -> Self {
-        Self::new(Problem::ArrayTooLong {
+        Self::try_new(Problem::ArrayTooLong {
             max: BigInt::from(MAX_ARRAY_LENGTH),
         })
+        .expect("MAX_ARRAY_LENGTH fits within MAX_INT_BITS")
     }
 
     /// Creates an `IntTooLarge` error for [`MAX_INT_BITS`].
     pub fn int_too_large() -> Self {
-        Self::new(Problem::IntTooLarge {
+        Self::try_new(Problem::IntTooLarge {
             max: BigInt::from(MAX_INT_BITS),
         })
+        .expect("MAX_INT_BITS fits within MAX_INT_BITS")
     }
 
     /// Returns the underlying problem [`FabricPickle`].
@@ -584,7 +672,8 @@ mod tests {
     use num_bigint::BigInt;
 
     use super::{
-        MAX_COMPARE_DEPTH, MAX_SYMBOL_LENGTH, Problem, RuntimeError, render_problem_message,
+        MAX_COMPARE_DEPTH, MAX_INT_BITS, MAX_SYMBOL_LENGTH, Problem, ProblemError, RuntimeError,
+        render_problem_message,
     };
     use crate::pickle::FabricPickle;
     use crate::record::FabricRecord;
@@ -592,10 +681,11 @@ mod tests {
 
     #[test]
     fn renders_catalog_problems_from_payload_and_preserves_wtf8() {
-        let classes = RuntimeError::new(Problem::ComparedClassesDiffer {
+        let classes = RuntimeError::try_new(Problem::ComparedClassesDiffer {
             first_class_name: Wtf8String::from("Point"),
             second_class_name: Wtf8String::from("Int"),
-        });
+        })
+        .unwrap();
         assert_eq!(
             classes.problem().tag().as_str(),
             Some("core.problem.ComparedClassesDiffer@1")
@@ -610,10 +700,11 @@ mod tests {
         // Non-graphic code points and unpaired surrogates in symbol facts are
         // escaped per `MessageText.contentOf()`.
         let lone_lead = Wtf8String::from_code_points([0x1b, 0x9b, 0x2028, 0xd800]).unwrap();
-        let units = RuntimeError::new(Problem::ComparedUnitsDiffer {
+        let units = RuntimeError::try_new(Problem::ComparedUnitsDiffer {
             first: lone_lead,
             second: Wtf8String::from("s"),
-        });
+        })
+        .unwrap();
         assert_eq!(
             units.message().as_ref().and_then(Wtf8String::as_str),
             Some("Cannot compare quants of different units: `\\e\\u{9b,2028,d800}`, `s`.")
@@ -635,7 +726,7 @@ mod tests {
             Some("`symbol` too long: more than -1 code points.")
         );
 
-        let huge_err = RuntimeError::new(Problem::SymbolTooLong { max: huge });
+        let huge_err = RuntimeError::try_new(Problem::SymbolTooLong { max: huge }).unwrap();
         assert_eq!(
             huge_err.message().as_ref().and_then(Wtf8String::as_str),
             Some("`symbol` too long: more than 1000000000000000000000000000000 code points.")
@@ -648,30 +739,33 @@ mod tests {
             Some(format!("`symbol` too long: more than {MAX_SYMBOL_LENGTH} code points.").as_str())
         );
 
-        let deep = RuntimeError::new(Problem::ComparedTooDeep {
+        let deep = RuntimeError::try_new(Problem::ComparedTooDeep {
             max: BigInt::from(MAX_COMPARE_DEPTH),
-        });
+        })
+        .unwrap();
         assert!(deep.ends_run());
         assert_eq!(
             deep.message().as_ref().and_then(Wtf8String::as_str),
             Some("Cannot compare the values: nesting too deep: more than 512 levels.")
         );
 
-        let hole = RuntimeError::new(Problem::ArgsHaveHole {
+        let hole = RuntimeError::try_new(Problem::ArgsHaveHole {
             index: BigInt::from(2),
-        });
+        })
+        .unwrap();
         assert_eq!(
             hole.message().as_ref().and_then(Wtf8String::as_str),
             Some("Arguments must not have holes; index 2 is a hole.")
         );
 
-        let not_wf = RuntimeError::new(Problem::NotWellFormed {
+        let not_wf = RuntimeError::try_new(Problem::NotWellFormed {
             format_name: Some(Wtf8String::from("fval1")),
             message: Wtf8String::from("Expected a value."),
             path: Some(Wtf8String::from("input.fval1")),
             line: Some(BigInt::from(2)),
             column: Some(BigInt::from(5)),
-        });
+        })
+        .unwrap();
         assert!(not_wf.is_self_located());
         assert!(!not_wf.ends_run());
         assert_eq!(
@@ -679,32 +773,81 @@ mod tests {
             Some("input.fval1:2:5: Expected a value.")
         );
 
-        let tag_err = RuntimeError::new(Problem::TagNotWritable {
+        let tag_err = RuntimeError::try_new(Problem::TagNotWritable {
             format_name: Wtf8String::from("fval1"),
             kind: Wtf8String::from("pickle"),
             tag: Wtf8String::from("BadTag"),
-        });
+        })
+        .unwrap();
         assert_eq!(
             tag_err.message().as_ref().and_then(Wtf8String::as_str),
             Some("Cannot write the pickle tag `BadTag` as FVAL1.")
         );
 
-        let unit_err = RuntimeError::new(Problem::QuantUnitNotWritable {
+        let unit_err = RuntimeError::try_new(Problem::QuantUnitNotWritable {
             format_name: Wtf8String::from("fval1"),
             unit: Wtf8String::from("bad unit"),
-        });
+        })
+        .unwrap();
         assert_eq!(
             unit_err.message().as_ref().and_then(Wtf8String::as_str),
             Some("Cannot write the quant unit `bad unit` as FVAL1.")
         );
 
-        let write_deep = RuntimeError::new(Problem::WrittenTooDeep {
+        let write_deep = RuntimeError::try_new(Problem::WrittenTooDeep {
             max: BigInt::from(512),
-        });
+        })
+        .unwrap();
         assert!(write_deep.ends_run());
         assert_eq!(
             write_deep.message().as_ref().and_then(Wtf8String::as_str),
             Some("Cannot write the value: nesting too deep: more than 512 levels.")
+        );
+
+        // `StreamWriteFailed` renders with and without `objectName`.
+        let write_named = RuntimeError::try_new(Problem::StreamWriteFailed {
+            object_name: Some(Wtf8String::from("stdout")),
+            why: Wtf8String::from("EBADF"),
+        })
+        .unwrap();
+        assert!(!write_named.ends_run());
+        assert_eq!(
+            write_named.message().as_ref().and_then(Wtf8String::as_str),
+            Some("Cannot write to `stdout`: EBADF.")
+        );
+        let write_anon = RuntimeError::try_new(Problem::StreamWriteFailed {
+            object_name: None,
+            why: Wtf8String::from("ENOSPC"),
+        })
+        .unwrap();
+        assert_eq!(
+            write_anon.message().as_ref().and_then(Wtf8String::as_str),
+            Some("Cannot write to an output stream: ENOSPC.")
+        );
+
+        // Fallible construction never panics on oversized symbols, oversized ints,
+        // or empty required strings.
+        let over_sym = Wtf8String::from("a".repeat(MAX_SYMBOL_LENGTH + 1));
+        assert_eq!(
+            RuntimeError::try_new(Problem::ComparedClassesDiffer {
+                first_class_name: over_sym,
+                second_class_name: Wtf8String::from("Int"),
+            })
+            .unwrap_err(),
+            ProblemError::SymbolTooLong
+        );
+        let over_int = BigInt::from(1u8) << MAX_INT_BITS;
+        assert_eq!(
+            RuntimeError::try_new(Problem::SymbolTooLong { max: over_int }).unwrap_err(),
+            ProblemError::IntTooLarge
+        );
+        assert_eq!(
+            RuntimeError::try_new(Problem::StreamWriteFailed {
+                object_name: None,
+                why: Wtf8String::empty(),
+            })
+            .unwrap_err(),
+            ProblemError::EmptyField("why")
         );
     }
 

@@ -8,6 +8,7 @@ import { Destination } from '#p/Destination';
 import { ResultsOutput } from '#p/ResultsOutput';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+/** @typedef {import('@this/cli-common').StandardStreams} StandardStreams */
 /** @typedef {import('@this/data-model').FabricRecord} FabricRecord */
 /** @typedef {import('@this/std-print').PrintTextStyle} PrintTextStyle */
 /** @typedef {import('#p/Options').Options} Options */
@@ -30,7 +31,13 @@ import { ResultsOutput } from '#p/ResultsOutput';
  * it is open.
  */
 export class ResultFileSink {
-  /** @type {object} The I/O environment. */
+  /** @type {StandardStreams} The run's writes to stdout and stderr. */
+  #streams;
+
+  /**
+   * @type {object} The I/O environment, as the run does its I/O through it:
+   * `streams.io`.
+   */
   #io;
 
   /** @type {Options} The options. */
@@ -90,7 +97,8 @@ export class ResultFileSink {
   /**
    * Constructs an instance, whose output is not yet open.
    *
-   * @param {object} io The I/O environment (see `Fvi.run()`).
+   * @param {StandardStreams} streams The run's writes to stdout and stderr,
+   *   over the I/O environment (see `Fvi.run()`).
    * @param {Options} options The options.
    * @param {number} outputBufferSize How much output text, in UTF-16 code
    *   units, to hold before writing it.
@@ -98,8 +106,9 @@ export class ResultFileSink {
    *   the program (`HostGrants.stdinOf()`), or `null` if it cannot be
    *   opened.
    */
-  constructor(io, options, outputBufferSize, stdin) {
-    this.#io               = io;
+  constructor(streams, options, outputBufferSize, stdin) {
+    this.#streams          = streams;
+    this.#io               = streams.io;
     this.#options          = options;
     this.#outputBufferSize = outputBufferSize;
     this.#stdin            = stdin;
@@ -204,11 +213,12 @@ export class ResultFileSink {
     }
 
     const io                           = this.#io;
+    const streams                      = this.#streams;
     const options                      = this.#options;
     const { outputPath, appendOutput } = options;
     const output = CommandLine.TOOL.openOptionFile(io,
       appendOutput ? 'append-to' : 'write-to', outputPath,
-      () => Destination.open(io, outputPath, appendOutput));
+      () => Destination.open(streams, outputPath, appendOutput));
 
     // The terminal is asked for its background color at most once, for
     // whatever needs the answer: the results, wherever they go, and the
@@ -223,6 +233,8 @@ export class ResultFileSink {
       (text) => output.write(text), this.#outputBufferSize);
     const bufferedIo      =
       ResultFileSink.#bufferedIoOf(io, buffer, output, this.#stdin);
+
+    streams.holdBack(() => buffer.flush());
 
     this.#output     = output;
     this.#buffer     = buffer;
@@ -308,8 +320,9 @@ export class ResultFileSink {
    * the held output before each read of an input, so that whoever reads the
    * output sees the results of all the input read so far, whether or not
    * more is on its way; and before writing anything to stderr, so that the
-   * results before an error message come before it. ({@link #finish} flushes
-   * it at the end, however the run ends.)
+   * results before an error message come before it, which the given I/O
+   * environment's writes do, as the run's `StandardStreams` holds the output
+   * back. ({@link #finish} flushes it at the end, however the run ends.)
    *
    * The same goes for bytes, which a program writes with a stream's
    * `writeBytes()`: `writeBytes(1, ...)` writes them to the output, and
@@ -321,7 +334,8 @@ export class ResultFileSink {
    * program, which writes the output held before each read itself, and
    * which closes for both once the run has read it.
    *
-   * @param {object} io The I/O environment.
+   * @param {object} io The I/O environment, whose writes write the output
+   *   held first (`StandardStreams#io`).
    * @param {OutputBuffer} buffer The buffer for the output.
    * @param {Destination} output The output.
    * @param {?object} stdin Stdin, as the byte source the run shares with
@@ -334,7 +348,6 @@ export class ResultFileSink {
       if (fd === 1) {
         buffer.write(text);
       } else {
-        buffer.flush();
         io.write(fd, text);
       }
     };
@@ -357,10 +370,7 @@ export class ResultFileSink {
 
     // A write to stdout or stderr itself, whatever the output is: the
     // output held goes first, as before a write to stderr.
-    const writeOutside = (fd, text) => {
-      buffer.flush();
-      io.write(fd, text);
-    };
+    const writeOutside = (fd, text) => io.write(fd, text);
 
     const writeBytes = (fd, bytes) => {
       if (fd !== 1) {
@@ -376,8 +386,6 @@ export class ResultFileSink {
     };
 
     const writeBytesOutside = (fd, bytes) => {
-      buffer.flush();
-
       if (typeof io.writeBytes === 'function') {
         io.writeBytes(fd, bytes);
       } else {

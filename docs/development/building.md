@@ -1208,7 +1208,9 @@ host platform and architecture. So the binary is the same whatever Node the
 dev scripts run on; one build of Node both prepares the application (with its
 code cache) and holds it, as Node requires; and it is a build compiled with
 SEA support, which the Homebrew build of Node is not. The running Node only
-bundles the CLI and starts that `node`.
+bundles the CLI and starts that `node`. The binary's Unicode data is that
+`node`'s, then, which can differ from the running Node's (see [determinism
+shortfalls](./determinism-shortfalls.md#unicode-data)).
 
 `src/tester/build/SeaNodeRelease.js` names the version and holds the SHA-256
 of its archive for each platform the standalone build supports: macOS and

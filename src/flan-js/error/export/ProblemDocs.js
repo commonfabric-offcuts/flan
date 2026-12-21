@@ -1104,6 +1104,20 @@ export class ProblemDocs {
         ]
       }],
 
+      ['StreamWriteFailed', {
+        doc:
+          'A print or write to an output stream which failed where the '
+          + 'output goes, as a write does to a full disk (see [writes which '
+          + 'fail](../runtime/streams.md#writes-which-fail)). _objectName_ is '
+          + 'the stream\'s name, absent for one with none; _why_ is the '
+          + 'host\'s error code. Located at the call which found it; one in '
+          + 'writing out what a tool held back of `stdout` at the end of a '
+          + 'run has no location. A write which finds that the reader of a '
+          + 'tool\'s `stdout` or `stderr` has gone away is not this error: it '
+          + 'ends the run.',
+        forms: [{}, { objectName: null }]
+      }],
+
       ['SuperLacksMethod', {
         doc:
           'A call on `super`, in a class\'s code (see '
@@ -1323,9 +1337,10 @@ export class ProblemDocs {
           'An expression which [produces '
           + '`void`](./evaluation.md#producing-void) where a value is '
           + 'required. _use_ says what the value was for: `the receiver of a '
-          + 'getter call` (or of `a method call`, `a bracket form`, `a call`); '
-          + '`a method argument`, `a call argument`, `a bracket key`, `a '
-          + 'keyword argument` (a plain one, `k: e`); `the arguments of a '
+          + 'getter call` (or of `a method call`, `a bracket form`, `a slice '
+          + 'form`, `a call`); `a method argument`, `a call argument`, `a '
+          + 'bracket key`, `a slice bound`, `a keyword argument` (a plain '
+          + 'one, `k: e`); `the arguments of a '
           + 'call` (or of `a method call`, and so on: those of a call with an '
           + 'argument spread); ``the value of a `const` ``, ``the value of a '
           + '`let` ``, and `the value of an assignment`; ``the value of a '
@@ -1338,7 +1353,22 @@ export class ProblemDocs {
           + 'record literal\'s computed keys and values and spreads\' operands '
           + 'are method arguments: see '
           + '[`intrinsics`](../runtime/intrinsics.md), '
-          + '[arrays](./ast/from-text.md#arrays), and [records](./ast/from-text.md#records).)'
+          + '[arrays](./ast/from-text.md#arrays), and [records](./ast/from-text.md#records).) '
+          + 'The form named is the one whose method the call calls, by the '
+          + 'method\'s name (see [access '
+          + 'forms](./desugaring.md#access-forms)), however the call is '
+          + 'written: a call of `op []` is a bracket form, whose argument is a '
+          + 'bracket key; of `op [..]` or `op [..!]`, a slice form, whose '
+          + 'arguments are slice bounds; of `op ()`, a call, whose arguments '
+          + 'are call arguments; of a getter\'s method (`get length`), a '
+          + 'getter call; and of any other method, `op new` and an '
+          + 'operator\'s among them, a method call. An argument of a getter\'s '
+          + 'method or of `op new` is a method argument. So '
+          + '`("a"[5])."op []"(1)`, the same '
+          + '[`Call`](./ast/CallAst.md) as `("a"[5])[1]`, is about `the '
+          + 'receiver of a bracket form`, `("a"[5])."get length"()` `the '
+          + 'receiver of a getter call`, and `"abc"."op [..]"("a"[5], 1)` `a '
+          + 'slice bound`.'
       }],
 
       ['WidthUnknown', {

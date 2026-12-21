@@ -65,13 +65,14 @@ The top level groups the areas by what their cases are mostly about:
 * `cli/` holds the areas for the commands as programs. For `fvi`: read modes and
   sources, loading the program from a file (`cli/loadFrom/`), encoding errors,
   usage errors, source names in errors, `--help` and `--version`, output through
-  a pipe (`cli/output/`), results written to a file (`cli/outputFiles/`), each
+  a pipe, and writes which fail, as when the reader of a pipe has gone
+  (`cli/output/`), results written to a file (`cli/outputFiles/`), each
   result written whole or as it is made (`cli/incrementalWrites/`), the
   program's `stdin` and `fileSystem` (`cli/grants/`), and the
   terminal as a device (`cli/tty/`: the `--tty` option, so color at each depth
   and mode, palettes, width, the right margin, the border, and wrapping, with
   color and without). For `flan`, `cli/flan/`: running a program from a file,
-  stdin, or `--eval`, its errors, and `--debug-ast`.
+  stdin, or `--eval`, its errors, writes which fail, and `--debug-ast`.
 * `labs/` holds everything imported from the Common Fabric
   [`labs`](https://github.com/commonfabric/labs) project: the generated areas
   `labs/fvj1Fixture/` and `labs/hashFixture/`, beside the fixture copies

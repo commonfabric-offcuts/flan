@@ -1,0 +1,48 @@
+#
+# A write to stdout or stderr which fails other than by finding the reader
+# gone is the runtime error `StreamWriteFailed`, with the host's error code,
+# and ends the run with status 1: here, a write to a stream opened only to
+# read, `/dev/null`, which fails with `EBADF`. One which a call of the
+# program's finds is located at the call, and a program can catch it; one in
+# writing out the output held, at the end, has no location.
+#
+
+#
+# At the end of the run.
+#
+$ flan --eval 'stdout.printStr("x\n")' 1< /dev/null
+--
+stderr:
+Cannot write to `stdout`: EBADF.
+--
+exit 1
+
+#
+# At a call of the program's.
+#
+$ flan --eval 'stdout.writeBytes(#0x[41 0a])' 1< /dev/null
+--
+stderr:
+program:1:1-29: Cannot write to `stdout`: EBADF.
+--
+exit 1
+
+#
+# Caught by the program, which goes on.
+#
+$ flan --eval \
+    'try { stdout.writeBytes(#0x[41]) } catch { stderr.printStr("caught\n") }' \
+    1< /dev/null
+--
+stderr:
+caught
+--
+
+#
+# Stderr opened only to read, after a print to stdout, which stays written;
+# the message of the failure has nowhere to go.
+#
+$ flan --eval 'stdout.printStr("x\n"); stderr.printStr("y\n")' 2< /dev/null
+x
+--
+exit 1

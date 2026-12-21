@@ -1049,6 +1049,9 @@ it was:
 * `1`: A value error: something about the input, or about evaluating the
   program against a value.
 * `2`: A usage error: something about the command line.
+* `141`: A write found that the reader of stdout or stderr had gone away,
+  which ends the run at once, quietly, whatever status it was to end with
+  (see [writes which fail](../runtime/streams.md#writes-which-fail)).
 
 The program itself may end the run early, with any status from 0 to 255,
 by calling <code>exit.break(<i>status</i>)</code> (or `exit.break()`, for 0;
@@ -1078,6 +1081,9 @@ A value error (status `1`) is any of:
 * A result cannot be written in the write format: a value with a tag FVAL1
   cannot carry, a value JSON has no form for, or a pickle whose tag FVJ1
   cannot carry.
+* A write to stdout, to stderr, or to the file `--write-to` or `--append-to`
+  names fails where the output goes, as when a disk fills up, other than by
+  finding the reader of stdout or stderr gone (status `141`).
 
 A usage error (status `2`) is any of:
 
