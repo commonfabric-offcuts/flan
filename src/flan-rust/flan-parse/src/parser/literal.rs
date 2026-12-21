@@ -34,7 +34,10 @@ impl<'a> Parser<'a> {
         hash_pos: usize,
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
-        debug_assert!(self.lexer.inner_mut().try_advance(1)); // consume `.`
+        assert!(
+            self.lexer.inner_mut().try_advance(1),
+            "expected `.` after `#`"
+        );
         let first = self.lexer.next_token()?;
         if first.pos != hash_pos + 2 {
             return Err(self.syn(SyntaxError::expected(
@@ -193,12 +196,18 @@ impl<'a> Parser<'a> {
                         return self.start_at_value_position(token, pos, stack);
                     }
                     if word_form_ahead(self.lexer.inner(), "base64") {
-                        debug_assert!(self.lexer.inner_mut().try_advance("base64".len()));
+                        assert!(
+                            self.lexer.inner_mut().try_advance("base64".len()),
+                            "expected `base64` word"
+                        );
                         let val = self.parse_base64_form_with_line_mode()?;
                         return Ok(Step::Done(Ret::Value(ValueItem::Lit(val))));
                     }
                     if word_form_ahead(self.lexer.inner(), "quant") {
-                        debug_assert!(self.lexer.inner_mut().try_advance("quant".len()));
+                        assert!(
+                            self.lexer.inner_mut().try_advance("quant".len()),
+                            "expected `quant` word"
+                        );
                         let val = self.parse_quant_form_with_line_mode()?;
                         return Ok(Step::Done(Ret::Value(ValueItem::Lit(val))));
                     }
@@ -304,7 +313,10 @@ impl<'a> Parser<'a> {
             && !self.lexer.inner().peek_byte_at(2).is_some_and(is_word_byte)
         {
             let mark = self.lexer.mark();
-            debug_assert!(self.lexer.inner_mut().try_advance(2));
+            assert!(
+                self.lexer.inner_mut().try_advance(2),
+                "expected `0x` prefix"
+            );
             let peek = self.lexer.peek_token()?;
             if !peek.is_punct("[") {
                 return Err(self.mismatch(&peek, "`[`"));

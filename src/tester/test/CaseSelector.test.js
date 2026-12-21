@@ -12,6 +12,23 @@ describe('CaseSelector', () => {
     }
   ];
 
+  /**
+   * Parses selector text and asserts it succeeds.
+   *
+   * @param {string} text Selector file text.
+   * @param {{ requireReason?: boolean }} [options] Parse options.
+   * @returns {CaseSelector} Parsed selector.
+   */
+  function parseOk(text, options) {
+    const { selector, error } = CaseSelector.parse(text, options);
+
+    expect(error).toBeNull();
+    if (selector === null) {
+      throw new Error('Expected CaseSelector instance.');
+    }
+    return selector;
+  }
+
   test('parses whole-file and per-command entries and validates them', () => {
     const text = [
       '# Whole file and single command',
@@ -21,9 +38,8 @@ describe('CaseSelector', () => {
       ''
     ].join('\n');
 
-    const { selector, error } = CaseSelector.parse(text);
+    const selector = parseOk(text);
 
-    expect(error).toBeNull();
     expect(selector.validateAgainst(sampleFiles, '--only-file')).toBeNull();
     expect(selector.matchesFile('flan/while/while-results.case.txt')).toBe(true);
     expect(selector.matchesCommand('flan/while/while-results.case.txt', 3)).toBe(true);
@@ -40,31 +56,30 @@ describe('CaseSelector', () => {
     expect(missing.selector).toBeNull();
     expect(missing.error).toMatch(/expected `# <reason>`/);
 
-    const ok = CaseSelector.parse([
+    const ok = parseOk([
       'flan/while/while-results.case.txt # loops not implemented yet',
       'flan/functions/functions-results.case.txt:20 # needs classes'
     ].join('\n'), { requireReason: true });
 
-    expect(ok.error).toBeNull();
-    expect(ok.selector.validateAgainst(sampleFiles, '--xfail-file')).toBeNull();
-    expect(ok.selector.reasonFor('flan/while/while-results.case.txt', 3))
+    expect(ok.validateAgainst(sampleFiles, '--xfail-file')).toBeNull();
+    expect(ok.reasonFor('flan/while/while-results.case.txt', 3))
       .toBe('loops not implemented yet');
-    expect(ok.selector.reasonFor('flan/functions/functions-results.case.txt', 20))
+    expect(ok.reasonFor('flan/functions/functions-results.case.txt', 20))
       .toBe('needs classes');
-    expect(ok.selector.reasonFor('flan/functions/functions-results.case.txt', 12))
+    expect(ok.reasonFor('flan/functions/functions-results.case.txt', 12))
       .toBeNull();
   });
 
   test('rejects unknown file paths and unknown command line numbers', () => {
-    const badFile = CaseSelector.parse('flan/missing/missing-one.case.txt\n');
+    const badFile = parseOk('flan/missing/missing-one.case.txt\n');
 
-    expect(badFile.selector.validateAgainst(sampleFiles, '--only-file'))
+    expect(badFile.validateAgainst(sampleFiles, '--only-file'))
       .toMatch(/Unknown conformance case/);
 
-    const badLine = CaseSelector.parse(
+    const badLine = parseOk(
       'flan/functions/functions-results.case.txt:99\n');
 
-    expect(badLine.selector.validateAgainst(sampleFiles, '--only-file'))
+    expect(badLine.validateAgainst(sampleFiles, '--only-file'))
       .toMatch(/Unknown conformance command line/);
   });
 });

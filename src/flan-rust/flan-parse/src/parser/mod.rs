@@ -1024,7 +1024,10 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_ident_form_rest(&mut self) -> Result<Wtf8String, ParseError> {
-        debug_assert!(self.lexer.inner_mut().try_advance("ident".len()));
+        assert!(
+            self.lexer.inner_mut().try_advance("ident".len()),
+            "expected `ident` word"
+        );
         let open = self.expect_punct("(", None)?;
         let name_tok = self.lexer.next_token()?;
         let FlanTokenKind::String(s) = name_tok.kind else {

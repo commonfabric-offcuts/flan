@@ -22,7 +22,8 @@ export class CaseSelector {
   #fileReasons;
 
   /**
-   * @type {Array<{ raw: string, path: string, line: ?number, reason: string }>}
+   * @type {ReadonlyArray<{ raw: string, path: string, line: ?number,
+   *   reason: string }>}
    * Entries in source order, for validation against the loaded case files.
    */
   #entries;
