@@ -1,6 +1,6 @@
 [package]
 name = "flan-cmd"
-description = "Native `flan` CLI and interactive REPL"
+description = "Native `flan` CLI and interactive session"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true

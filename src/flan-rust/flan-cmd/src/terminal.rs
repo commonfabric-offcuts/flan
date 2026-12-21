@@ -1,9 +1,17 @@
-//! Platform terminal queries: column width (`TIOCGWINSZ`) and OSC 11
-//! background-color query against `/dev/tty`.
+//! Platform terminal helpers: column width (`TIOCGWINSZ`), OSC 11
+//! background-color query against `/dev/tty`, and `SIGINT` handling at the
+//! interactive session prompt.
 //!
-//! Based on `src/flan-js/cli-node/export/TerminalQuery.js`.
+//! Based on `src/flan-js/cli-node/export/TerminalQuery.js`, `NodeIo.js`, and
+//! `NodeRepl.js`.
+
+#[cfg(unix)]
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use flan::tty::Rgb;
+
+#[cfg(unix)]
+static SIGINT_RECEIVED: AtomicBool = AtomicBool::new(false);
 
 /// Returns the column width of `stdout`, if attached to a terminal that
 /// reports a positive column count.
@@ -42,6 +50,42 @@ pub fn query_background() -> Option<Rgb> {
     #[cfg(not(unix))]
     {
         None
+    }
+}
+
+/// Installs a non-restarting `SIGINT` handler so `Ctrl-C` interrupts a
+/// blocking read at the interactive session prompt with `EINTR` instead of
+/// terminating the process.
+pub fn install_sigint_handler() {
+    #[cfg(unix)]
+    {
+        extern "C" fn handle_sigint(_sig: libc::c_int) {
+            SIGINT_RECEIVED.store(true, Ordering::SeqCst);
+        }
+
+        let mut sa: libc::sigaction = unsafe { std::mem::zeroed() };
+        sa.sa_sigaction = handle_sigint as *const () as usize;
+        // Leave `SA_RESTART` clear so `read()` on stdin returns `EINTR`.
+        sa.sa_flags = 0;
+        // SAFETY: `sigemptyset` initializes `sa_mask` and `sigaction` installs
+        // an async-signal-safe handler that only sets an `AtomicBool`.
+        unsafe {
+            libc::sigemptyset(&mut sa.sa_mask);
+            libc::sigaction(libc::SIGINT, &sa, std::ptr::null_mut());
+        }
+    }
+}
+
+/// Returns `true` if a `SIGINT` has arrived since the last call, clearing the
+/// flag.
+pub fn take_sigint() -> bool {
+    #[cfg(unix)]
+    {
+        SIGINT_RECEIVED.swap(false, Ordering::SeqCst)
+    }
+    #[cfg(not(unix))]
+    {
+        false
     }
 }
 

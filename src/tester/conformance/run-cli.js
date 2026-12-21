@@ -314,9 +314,13 @@ async function main() {
     ? ['false']
     : rawCommand;
 
+  if (flanOnly && (flan === null)) {
+    console.error('`--flan-only` requires `--flan=<path>`.');
+  }
+
   if (!(dir && (command.length > 0) && (!flanOnly || (flan !== null))
       && Number.isInteger(jobs) && (jobs > 0)
-      && Number.isFinite(timeoutSec) && (timeoutSec > 0))) {
+      && Number.isFinite(timeoutSec) && (timeoutSec >= 0))) {
     console.error('Usage: run-cli.js [--jobs=<n>] [--timeout=<seconds>] '
       + '[--only=<text>] [--only-file=<path>] [--flan-only] [--shell-only] '
       + '[--library=<index.js>] [--flan=<path>] [--flan-system=<dir>] '
@@ -431,15 +435,12 @@ async function main() {
 
           // An update does not judge: the expectation as written is about
           // to be replaced, and need not even be readable (a new case's is
-          // typically empty). A timed-out command still fails even under
-          // `--update`.
-          let problem = null;
-
-          if (result.timedOut) {
-            problem = `timed out after ${timeoutSec}s`;
-          } else if (!update) {
-            problem = problemOf(cmd, result, quoted, timeoutSec);
-          }
+          // typically empty). A timed-out command keeps its expectation and is
+          // reported by `CaseUpdater`, like any command that did not exit
+          // normally.
+          const problem = update
+            ? null
+            : problemOf(cmd, result, quoted, timeoutSec);
 
           left--;
           if (left === 0) {
@@ -458,15 +459,7 @@ async function main() {
     const results = await ShellHarness.runAll(tasks, jobs);
 
     if (update) {
-      for (const { file, cmd, problem, result } of results) {
-        if (problem !== null) {
-          failed++;
-          report(file.path, cmd, problem, result, quoted);
-        }
-      }
-      if (failed === 0) {
-        kept = await updateFiles(dir, sources, results, quoted);
-      }
+      kept = await updateFiles(dir, sources, results, quoted);
     } else {
       for (const { file, cmd, problem, result } of results) {
         if (problem !== null) {

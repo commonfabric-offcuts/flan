@@ -778,6 +778,13 @@ impl<'a> ArrayView<'a> {
             Self::Runtime(a) => a.entries().get(pos).map(|(i, v)| (*i, CmpVal::Runtime(v))),
         }
     }
+
+    fn get(self, index: usize) -> Option<CmpVal<'a>> {
+        match self {
+            Self::Data(a) => a.get(index).map(CmpVal::Data),
+            Self::Runtime(a) => a.get(index).map(CmpVal::Runtime),
+        }
+    }
 }
 
 enum RecordIter<'a> {
@@ -986,11 +993,14 @@ fn data_equals_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<bool, Runt
                     pos,
                     depth: d,
                 } => {
+                    // Walk the first array's present elements by index (skipping
+                    // its holes). At each index, a hole in the second array
+                    // means they differ; otherwise compare the two elements.
                     let p = *pos;
-                    if let (Some((ia, va)), Some((ib, vb))) = (av.present_at(p), bv.present_at(p)) {
-                        if ia != ib {
+                    if let Some((ia, va)) = av.present_at(p) {
+                        let Some(vb) = bv.get(ia) else {
                             return Ok(false);
-                        }
+                        };
                         *pos = p + 1;
                         next_pair = Some((va, vb, *d));
                         break;

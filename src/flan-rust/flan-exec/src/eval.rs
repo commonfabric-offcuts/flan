@@ -237,7 +237,8 @@ impl Session {
 
     /// Creates a new session using the provided `stdout` and `stderr` sinks
     /// with empty `args`, `argv`, and `env`.
-    pub fn with_streams(
+    #[cfg(test)]
+    pub(crate) fn with_streams(
         stdout_writer: Box<dyn Write + Send>,
         stdout_is_tty: bool,
         stdout_cols: Option<usize>,
@@ -487,19 +488,26 @@ enum Frame<'a> {
         key_span: &'a Span,
         span: &'a Span,
     },
-    /// Evaluating items of an `Expr::Array`.
+    /// Evaluating items of an `Expr::Array` in desugared stretch order.
     Array {
         items: &'a [ArrayItem],
-        next_idx: usize,
+        steps: Vec<ArrayStep>,
+        step_idx: usize,
+        item_idx: usize,
         cur_kind: ArrayCurKind<'a>,
+        pending: Vec<ArrayPendingPart>,
         builder: RuntimeArrayBuilder,
         span: &'a Span,
     },
-    /// Evaluating entries of an `Expr::Record`.
+    /// Evaluating entries of an `Expr::Record` in desugared stretch order.
     Record {
         entries: &'a [RecordEntry],
-        next_idx: usize,
+        steps: Vec<RecordStep>,
+        step_idx: usize,
+        entry_idx: usize,
         state: RecordCurState<'a>,
+        pending_pairs: Vec<(RecordEntryKey<'a>, RuntimeValue)>,
+        pending_keys: Vec<RecordEntryKey<'a>>,
         map: BTreeMap<Wtf8String, RuntimeValue>,
         span: &'a Span,
     },
@@ -522,24 +530,70 @@ enum PicklePayloadTag {
     Computed(RuntimeValue),
 }
 
+enum ArrayStepKind {
+    /// Maximal stretch of literal elements / literal holes (`Literal` array).
+    Literal,
+    /// Maximal stretch of non-literal elements (`intrinsics.array` / `.append`).
+    Elements,
+    /// Single `hole * expr` as the first piece (`intrinsics.emptyArray(expr)`).
+    InitialHoleRun { hole_span: Span },
+    /// Maximal stretch of `Literal` / `HoleRun` / `Optional` pieces (`.concat`).
+    Concat,
+}
+
+struct ArrayStep {
+    kind: ArrayStepKind,
+    start: usize,
+    end: usize,
+    call_span: Span,
+}
+
+enum ArrayPendingPart {
+    Elem(RuntimeValue),
+    Holes(usize),
+}
+
 enum ArrayCurKind<'a> {
     Element(&'a Span),
     Optional,
     HoleCount {
         count_span: &'a Span,
-        hole_span: &'a Span,
+        hole_span: Span,
     },
 }
 
+enum RecordStepKind {
+    Literal,
+    Pairs { method_name: &'static str },
+    Removals,
+    Opt,
+}
+
+struct RecordStep {
+    kind: RecordStepKind,
+    start: usize,
+    end: usize,
+    call_span: Span,
+}
+
 enum RecordCurState<'a> {
-    Key {
+    PairKey {
         key_span: &'a Span,
-        val: &'a RecordValue,
+        val_expr: &'a Expr,
     },
-    Val {
+    PairVal {
         key: RecordEntryKey<'a>,
-        optional: bool,
         val_span: &'a Span,
+    },
+    RemovalKey {
+        key_span: &'a Span,
+    },
+    OptKey {
+        key_span: &'a Span,
+        val_expr: &'a Expr,
+    },
+    OptVal {
+        key: RecordEntryKey<'a>,
     },
 }
 
@@ -773,10 +827,31 @@ impl<'a> EvalCtx<'_> {
                 Ok(EvalAction::Expr(target))
             }
             Expr::Array { items, span } => {
-                self.advance_array(items, 0, RuntimeArrayBuilder::new(), span, frames)
+                let steps = plan_array_steps(items, span);
+                self.advance_array(
+                    items,
+                    steps,
+                    0,
+                    0,
+                    Vec::new(),
+                    RuntimeArrayBuilder::new(),
+                    span,
+                    frames,
+                )
             }
             Expr::Record { entries, span } => {
-                self.advance_record(entries, 0, BTreeMap::new(), span, frames)
+                let steps = plan_record_steps(entries, span);
+                self.advance_record(
+                    entries,
+                    steps,
+                    0,
+                    0,
+                    Vec::new(),
+                    Vec::new(),
+                    BTreeMap::new(),
+                    span,
+                    frames,
+                )
             }
             Expr::Pickle { tag, payload, span } => match tag {
                 PickleTag::Static(t) => {
@@ -1227,23 +1302,22 @@ impl<'a> EvalCtx<'_> {
             }
             Frame::Array {
                 items,
-                next_idx,
+                steps,
+                step_idx,
+                item_idx,
                 cur_kind,
-                mut builder,
+                mut pending,
+                builder,
                 span,
             } => {
                 match cur_kind {
                     ArrayCurKind::Element(e_span) => {
                         let v = require_val(val, "a method argument", e_span)?;
-                        builder
-                            .push(v)
-                            .map_err(|e| EvalError::Runtime(e.with_span(span.clone())))?;
+                        pending.push(ArrayPendingPart::Elem(v));
                     }
                     ArrayCurKind::Optional => {
                         if let Some(v) = val {
-                            builder
-                                .push(v)
-                                .map_err(|e| EvalError::Runtime(e.with_span(span.clone())))?;
+                            pending.push(ArrayPendingPart::Elem(v));
                         }
                     }
                     ArrayCurKind::HoleCount {
@@ -1264,11 +1338,13 @@ impl<'a> EvalCtx<'_> {
                                         .with_span(count_span.clone()),
                                     ));
                                 }
-                                usize::try_from(k.as_bigint()).map_err(|_| {
-                                    EvalError::Runtime(
-                                        RuntimeError::array_too_long().with_span(hole_span.clone()),
-                                    )
-                                })?
+                                let max_len = BigInt::from(flan_data_model::MAX_ARRAY_LENGTH);
+                                if k.as_bigint() > &max_len {
+                                    return Err(EvalError::Runtime(
+                                        RuntimeError::array_too_long().with_span(hole_span),
+                                    ));
+                                }
+                                usize::try_from(k.as_bigint()).expect("fits in MAX_ARRAY_LENGTH")
                             }
                             other => {
                                 return Err(EvalError::Runtime(
@@ -1283,94 +1359,119 @@ impl<'a> EvalCtx<'_> {
                                 ));
                             }
                         };
-                        builder
-                            .push_holes(n)
-                            .map_err(|e| EvalError::Runtime(e.with_span(hole_span.clone())))?;
+                        pending.push(ArrayPendingPart::Holes(n));
                     }
                 }
-                self.advance_array(items, next_idx, builder, span, frames)
+                self.advance_array(
+                    items, steps, step_idx, item_idx, pending, builder, span, frames,
+                )
             }
             Frame::Record {
                 entries,
-                next_idx,
+                steps,
+                step_idx,
+                entry_idx,
                 state,
+                mut pending_pairs,
+                mut pending_keys,
                 mut map,
                 span,
             } => match state {
-                RecordCurState::Key {
-                    key_span,
-                    val: rec_val,
-                } => {
+                RecordCurState::PairKey { key_span, val_expr } => {
                     let kv = require_val(val, "a method argument", key_span)?;
-                    match rec_val {
-                        RecordValue::Expr(ve) => {
-                            frames.push(Frame::Record {
-                                entries,
-                                next_idx,
-                                state: RecordCurState::Val {
-                                    key: RecordEntryKey::Computed { val: kv, key_span },
-                                    optional: false,
-                                    val_span: exec_span(ve),
-                                },
-                                map,
-                                span,
-                            });
-                            Ok(EvalAction::Expr(ve))
-                        }
-                        RecordValue::Optional(ve) => {
-                            frames.push(Frame::Record {
-                                entries,
-                                next_idx,
-                                state: RecordCurState::Val {
-                                    key: RecordEntryKey::Computed { val: kv, key_span },
-                                    optional: true,
-                                    val_span: exec_span(ve),
-                                },
-                                map,
-                                span,
-                            });
-                            Ok(EvalAction::Expr(ve))
-                        }
-                        RecordValue::Delete(_) => {
-                            let key = expect_record_key_val(&kv, "without", key_span)?;
-                            map.remove(&key);
-                            self.advance_record(entries, next_idx, map, span, frames)
-                        }
-                    }
+                    frames.push(Frame::Record {
+                        entries,
+                        steps,
+                        step_idx,
+                        entry_idx,
+                        state: RecordCurState::PairVal {
+                            key: RecordEntryKey::Computed { val: kv, key_span },
+                            val_span: exec_span(val_expr),
+                        },
+                        pending_pairs,
+                        pending_keys,
+                        map,
+                        span,
+                    });
+                    Ok(EvalAction::Expr(val_expr))
                 }
-                RecordCurState::Val {
-                    key,
-                    optional,
-                    val_span,
-                } => {
-                    let resolved_val = if optional {
-                        val
-                    } else {
-                        Some(require_val(val, "a method argument", val_span)?)
-                    };
-                    let key_name = match key {
-                        RecordEntryKey::Static(k) => k,
-                        RecordEntryKey::Computed { val: kv, key_span } => {
-                            let method_name = if !optional && next_idx == 1 {
-                                "record"
-                            } else {
-                                "with"
-                            };
-                            let k = expect_record_key_val(&kv, method_name, key_span)?;
-                            if resolved_val.is_some()
-                                && k.code_point_len() > flan_data_model::MAX_SYMBOL_LENGTH
-                            {
-                                return Err(EvalError::Runtime(
-                                    RuntimeError::symbol_too_long().with_span(span.clone()),
-                                ));
-                            }
-                            k
+                RecordCurState::PairVal { key, val_span } => {
+                    let v = require_val(val, "a method argument", val_span)?;
+                    pending_pairs.push((key, v));
+                    self.advance_record(
+                        entries,
+                        steps,
+                        step_idx,
+                        entry_idx,
+                        pending_pairs,
+                        pending_keys,
+                        map,
+                        span,
+                        frames,
+                    )
+                }
+                RecordCurState::RemovalKey { key_span } => {
+                    let kv = require_val(val, "a method argument", key_span)?;
+                    pending_keys.push(RecordEntryKey::Computed { val: kv, key_span });
+                    self.advance_record(
+                        entries,
+                        steps,
+                        step_idx,
+                        entry_idx,
+                        pending_pairs,
+                        pending_keys,
+                        map,
+                        span,
+                        frames,
+                    )
+                }
+                RecordCurState::OptKey { key_span, val_expr } => {
+                    let kv = require_val(val, "a method argument", key_span)?;
+                    frames.push(Frame::Record {
+                        entries,
+                        steps,
+                        step_idx,
+                        entry_idx,
+                        state: RecordCurState::OptVal {
+                            key: RecordEntryKey::Computed { val: kv, key_span },
+                        },
+                        pending_pairs,
+                        pending_keys,
+                        map,
+                        span,
+                    });
+                    Ok(EvalAction::Expr(val_expr))
+                }
+                RecordCurState::OptVal { key } => {
+                    let step = &steps[step_idx];
+                    let entry = &entries[step.start];
+                    let k = match key {
+                        RecordEntryKey::Static(s) => s,
+                        RecordEntryKey::Computed { val: kv, .. } => {
+                            expect_record_key_val(&kv, "with", 1, &entry.span)?
                         }
                     };
-                    if let Some(v) = resolved_val {
-                        map.insert(key_name, v);
+                    if let Some(v) = val {
+                        if k.code_point_len() > flan_data_model::MAX_SYMBOL_LENGTH {
+                            return Err(EvalError::Runtime(
+                                RuntimeError::symbol_too_long().with_span(step.call_span.clone()),
+                            ));
+                        }
+                        map.insert(k, v);
                     }
-                    self.advance_record(entries, next_idx, map, span, frames)
+                    let next_step = step_idx + 1;
+                    let next_entry = steps.get(next_step).map_or(entries.len(), |s| s.start);
+                    self.advance_record(
+                        entries,
+                        steps,
+                        next_step,
+                        next_entry,
+                        pending_pairs,
+                        pending_keys,
+                        map,
+                        span,
+                        frames,
+                    )
                 }
             },
             Frame::PickleTag {
@@ -1435,139 +1536,520 @@ impl<'a> EvalCtx<'_> {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn advance_array(
         &mut self,
         items: &'a [ArrayItem],
-        mut idx: usize,
+        steps: Vec<ArrayStep>,
+        mut step_idx: usize,
+        mut item_idx: usize,
+        mut pending: Vec<ArrayPendingPart>,
         mut builder: RuntimeArrayBuilder,
         span: &'a Span,
         frames: &mut Vec<Frame<'a>>,
     ) -> Result<EvalAction<'a>, EvalError> {
-        while idx < items.len() {
-            let item = &items[idx];
-            idx += 1;
-            match item {
-                ArrayItem::Hole {
-                    count: None,
-                    span: hspan,
-                } => {
-                    builder
-                        .push_holes(1)
-                        .map_err(|e| EvalError::Runtime(e.with_span(hspan.clone())))?;
-                }
-                ArrayItem::Hole {
-                    count: Some(ce),
-                    span: hspan,
-                } => {
-                    frames.push(Frame::Array {
-                        items,
-                        next_idx: idx,
-                        cur_kind: ArrayCurKind::HoleCount {
-                            count_span: exec_span(ce),
-                            hole_span: hspan,
-                        },
-                        builder,
-                        span,
-                    });
-                    return Ok(EvalAction::Expr(ce));
-                }
-                ArrayItem::Element(e) => {
-                    frames.push(Frame::Array {
-                        items,
-                        next_idx: idx,
-                        cur_kind: ArrayCurKind::Element(exec_span(e)),
-                        builder,
-                        span,
-                    });
-                    return Ok(EvalAction::Expr(e));
-                }
-                ArrayItem::OptionalElement(e) => {
-                    frames.push(Frame::Array {
-                        items,
-                        next_idx: idx,
-                        cur_kind: ArrayCurKind::Optional,
-                        builder,
-                        span,
-                    });
-                    return Ok(EvalAction::Expr(e));
+        while step_idx < steps.len() {
+            let step = &steps[step_idx];
+            while item_idx < step.end {
+                let item = &items[item_idx];
+                item_idx += 1;
+                match item {
+                    ArrayItem::LitHoles { count, .. } => {
+                        pending.push(ArrayPendingPart::Holes(*count));
+                    }
+                    ArrayItem::Element(Expr::Literal { value, .. }) => {
+                        pending.push(ArrayPendingPart::Elem(RuntimeValue::Data(value.clone())));
+                    }
+                    ArrayItem::Element(e) => {
+                        frames.push(Frame::Array {
+                            items,
+                            steps,
+                            step_idx,
+                            item_idx,
+                            cur_kind: ArrayCurKind::Element(exec_span(e)),
+                            pending,
+                            builder,
+                            span,
+                        });
+                        return Ok(EvalAction::Expr(e));
+                    }
+                    ArrayItem::OptionalElement { expr, .. } => {
+                        frames.push(Frame::Array {
+                            items,
+                            steps,
+                            step_idx,
+                            item_idx,
+                            cur_kind: ArrayCurKind::Optional,
+                            pending,
+                            builder,
+                            span,
+                        });
+                        return Ok(EvalAction::Expr(expr));
+                    }
+                    ArrayItem::HoleRun {
+                        count: ce,
+                        span: hspan,
+                    } => {
+                        let hole_span = match &step.kind {
+                            ArrayStepKind::InitialHoleRun { hole_span } => hole_span.clone(),
+                            _ => hspan.clone(),
+                        };
+                        frames.push(Frame::Array {
+                            items,
+                            steps,
+                            step_idx,
+                            item_idx,
+                            cur_kind: ArrayCurKind::HoleCount {
+                                count_span: exec_span(ce),
+                                hole_span,
+                            },
+                            pending,
+                            builder,
+                            span,
+                        });
+                        return Ok(EvalAction::Expr(ce));
+                    }
                 }
             }
+
+            // Finish this desugared step (`array` / `append` / `emptyArray` / `concat`).
+            let call_span = step.call_span.clone();
+            for part in pending.drain(..) {
+                match part {
+                    ArrayPendingPart::Elem(v) => {
+                        builder
+                            .push(v)
+                            .map_err(|e| EvalError::Runtime(e.with_span(call_span.clone())))?;
+                    }
+                    ArrayPendingPart::Holes(n) => {
+                        builder
+                            .push_holes(n)
+                            .map_err(|e| EvalError::Runtime(e.with_span(call_span.clone())))?;
+                    }
+                }
+            }
+
+            step_idx += 1;
+            if let Some(next_step) = steps.get(step_idx) {
+                item_idx = next_step.start;
+            }
         }
+
         let arr = builder
             .finish()
             .map_err(|e| EvalError::Runtime(e.with_span(span.clone())))?;
         Ok(EvalAction::Value(Some(arr)))
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn advance_record(
         &mut self,
         entries: &'a [RecordEntry],
-        mut idx: usize,
+        steps: Vec<RecordStep>,
+        mut step_idx: usize,
+        mut entry_idx: usize,
+        mut pending_pairs: Vec<(RecordEntryKey<'a>, RuntimeValue)>,
+        mut pending_keys: Vec<RecordEntryKey<'a>>,
         mut map: BTreeMap<Wtf8String, RuntimeValue>,
         span: &'a Span,
         frames: &mut Vec<Frame<'a>>,
     ) -> Result<EvalAction<'a>, EvalError> {
-        while idx < entries.len() {
-            let entry = &entries[idx];
-            idx += 1;
-            match &entry.key {
-                RecordKey::Static(k) => match &entry.value {
-                    RecordValue::Delete(_) => {
-                        map.remove(k);
+        while step_idx < steps.len() {
+            let step = &steps[step_idx];
+            match step.kind {
+                RecordStepKind::Literal => {
+                    for entry in &entries[step.start..step.end] {
+                        let RecordKey::Static(ref k) = entry.key else {
+                            unreachable!("literal piece has static key");
+                        };
+                        let RecordValue::Expr(Expr::Literal { ref value, .. }) = entry.value else {
+                            unreachable!("literal piece has literal value");
+                        };
+                        map.insert(k.clone(), RuntimeValue::Data(value.clone()));
                     }
-                    RecordValue::Expr(ve) => {
-                        frames.push(Frame::Record {
-                            entries,
-                            next_idx: idx,
-                            state: RecordCurState::Val {
-                                key: RecordEntryKey::Static(k.clone()),
-                                optional: false,
-                                val_span: exec_span(ve),
-                            },
-                            map,
-                            span,
-                        });
-                        return Ok(EvalAction::Expr(ve));
+                }
+                RecordStepKind::Pairs { method_name } => {
+                    if entry_idx < step.end {
+                        let entry = &entries[entry_idx];
+                        entry_idx += 1;
+                        let RecordValue::Expr(ref ve) = entry.value else {
+                            unreachable!("pairs piece has Expr value");
+                        };
+                        match &entry.key {
+                            RecordKey::Static(k) => {
+                                frames.push(Frame::Record {
+                                    entries,
+                                    steps,
+                                    step_idx,
+                                    entry_idx,
+                                    state: RecordCurState::PairVal {
+                                        key: RecordEntryKey::Static(k.clone()),
+                                        val_span: exec_span(ve),
+                                    },
+                                    pending_pairs,
+                                    pending_keys,
+                                    map,
+                                    span,
+                                });
+                                return Ok(EvalAction::Expr(ve));
+                            }
+                            RecordKey::Computed(ke) => {
+                                frames.push(Frame::Record {
+                                    entries,
+                                    steps,
+                                    step_idx,
+                                    entry_idx,
+                                    state: RecordCurState::PairKey {
+                                        key_span: exec_span(ke),
+                                        val_expr: ve,
+                                    },
+                                    pending_pairs,
+                                    pending_keys,
+                                    map,
+                                    span,
+                                });
+                                return Ok(EvalAction::Expr(ke));
+                            }
+                        }
                     }
-                    RecordValue::Optional(ve) => {
-                        frames.push(Frame::Record {
-                            entries,
-                            next_idx: idx,
-                            state: RecordCurState::Val {
-                                key: RecordEntryKey::Static(k.clone()),
-                                optional: true,
-                                val_span: exec_span(ve),
-                            },
-                            map,
-                            span,
-                        });
-                        return Ok(EvalAction::Expr(ve));
+
+                    // All entries in this stretch are evaluated; now execute `record` / `with`.
+                    for (i, (key, val)) in pending_pairs.drain(..).enumerate() {
+                        let k = match key {
+                            RecordEntryKey::Static(s) => s,
+                            RecordEntryKey::Computed { val: kv, key_span } => {
+                                expect_record_key_val(&kv, method_name, 2 * i + 1, key_span)?
+                            }
+                        };
+                        if k.code_point_len() > flan_data_model::MAX_SYMBOL_LENGTH {
+                            return Err(EvalError::Runtime(
+                                RuntimeError::symbol_too_long().with_span(step.call_span.clone()),
+                            ));
+                        }
+                        map.insert(k, val);
                     }
-                },
-                RecordKey::Computed(ke) => {
-                    frames.push(Frame::Record {
-                        entries,
-                        next_idx: idx,
-                        state: RecordCurState::Key {
-                            key_span: exec_span(ke),
-                            val: &entry.value,
-                        },
-                        map,
-                        span,
-                    });
-                    return Ok(EvalAction::Expr(ke));
+                }
+                RecordStepKind::Removals => {
+                    while entry_idx < step.end {
+                        let entry = &entries[entry_idx];
+                        entry_idx += 1;
+                        match &entry.key {
+                            RecordKey::Static(k) => {
+                                pending_keys.push(RecordEntryKey::Static(k.clone()));
+                            }
+                            RecordKey::Computed(ke) => {
+                                frames.push(Frame::Record {
+                                    entries,
+                                    steps,
+                                    step_idx,
+                                    entry_idx,
+                                    state: RecordCurState::RemovalKey {
+                                        key_span: exec_span(ke),
+                                    },
+                                    pending_pairs,
+                                    pending_keys,
+                                    map,
+                                    span,
+                                });
+                                return Ok(EvalAction::Expr(ke));
+                            }
+                        }
+                    }
+
+                    // All keys in this delete stretch are evaluated; now execute `without`.
+                    for (i, key) in pending_keys.drain(..).enumerate() {
+                        let k = match key {
+                            RecordEntryKey::Static(s) => s,
+                            RecordEntryKey::Computed { val: kv, key_span } => {
+                                expect_record_key_val(&kv, "without", i + 1, key_span)?
+                            }
+                        };
+                        map.remove(&k);
+                    }
+                }
+                RecordStepKind::Opt => {
+                    let step_start = step.start;
+                    let step_end = step.end;
+                    let entry = &entries[step_start];
+                    let RecordValue::Optional(ref ve) = entry.value else {
+                        unreachable!("opt piece has Optional value");
+                    };
+                    match &entry.key {
+                        RecordKey::Static(k) => {
+                            frames.push(Frame::Record {
+                                entries,
+                                steps,
+                                step_idx,
+                                entry_idx: step_end,
+                                state: RecordCurState::OptVal {
+                                    key: RecordEntryKey::Static(k.clone()),
+                                },
+                                pending_pairs,
+                                pending_keys,
+                                map,
+                                span,
+                            });
+                            return Ok(EvalAction::Expr(ve));
+                        }
+                        RecordKey::Computed(ke) => {
+                            frames.push(Frame::Record {
+                                entries,
+                                steps,
+                                step_idx,
+                                entry_idx: step_end,
+                                state: RecordCurState::OptKey {
+                                    key_span: exec_span(ke),
+                                    val_expr: ve,
+                                },
+                                pending_pairs,
+                                pending_keys,
+                                map,
+                                span,
+                            });
+                            return Ok(EvalAction::Expr(ke));
+                        }
+                    }
                 }
             }
+
+            step_idx += 1;
+            if let Some(next_step) = steps.get(step_idx) {
+                entry_idx = next_step.start;
+            }
         }
+
         let rec = RuntimeValue::from_record_map(map)
             .map_err(|e| EvalError::Runtime(e.with_span(span.clone())))?;
         Ok(EvalAction::Value(Some(rec)))
     }
 }
 
+fn span_over(first: &Span, last: &Span) -> Span {
+    match (first.start, last.start, last.length) {
+        (Some(s1), Some(s2), Some(len2)) if s2 + len2 >= s1 => Span {
+            path: first.path.clone().or_else(|| last.path.clone()),
+            start: Some(s1),
+            length: Some((s2 + len2) - s1),
+        },
+        _ => first.clone(),
+    }
+}
+
+fn plan_array_steps(items: &[ArrayItem], literal_span: &Span) -> Vec<ArrayStep> {
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum PieceKind {
+        Literal,
+        Elements,
+        HoleRun,
+        Optional,
+    }
+    struct RawPiece {
+        kind: PieceKind,
+        start: usize,
+        end: usize,
+        span: Span,
+    }
+
+    let mut pieces: Vec<RawPiece> = Vec::new();
+    for (idx, item) in items.iter().enumerate() {
+        let kind = match item {
+            ArrayItem::LitHoles { .. } | ArrayItem::Element(Expr::Literal { .. }) => {
+                PieceKind::Literal
+            }
+            ArrayItem::Element(_) => PieceKind::Elements,
+            ArrayItem::HoleRun { .. } => PieceKind::HoleRun,
+            ArrayItem::OptionalElement { .. } => PieceKind::Optional,
+        };
+        let item_span = item.span();
+        if matches!(kind, PieceKind::Literal | PieceKind::Elements)
+            && let Some(last) = pieces.last_mut()
+            && last.kind == kind
+        {
+            last.end = idx + 1;
+            last.span = span_over(&last.span, item_span);
+            continue;
+        }
+        pieces.push(RawPiece {
+            kind,
+            start: idx,
+            end: idx + 1,
+            span: item_span.clone(),
+        });
+    }
+
+    if pieces.is_empty() {
+        return Vec::new();
+    }
+    if pieces.len() == 1 {
+        let only = &pieces[0];
+        let kind = match only.kind {
+            PieceKind::Literal => ArrayStepKind::Literal,
+            PieceKind::Elements => ArrayStepKind::Elements,
+            PieceKind::HoleRun => ArrayStepKind::InitialHoleRun {
+                hole_span: literal_span.clone(),
+            },
+            PieceKind::Optional => ArrayStepKind::Concat,
+        };
+        return vec![ArrayStep {
+            kind,
+            start: only.start,
+            end: only.end,
+            call_span: literal_span.clone(),
+        }];
+    }
+
+    let mut steps = Vec::new();
+    let mut chain_start: Option<Span> = None;
+    let mut at = 0usize;
+
+    match pieces[0].kind {
+        PieceKind::Literal => {
+            steps.push(ArrayStep {
+                kind: ArrayStepKind::Literal,
+                start: pieces[0].start,
+                end: pieces[0].end,
+                call_span: pieces[0].span.clone(),
+            });
+            chain_start = Some(pieces[0].span.clone());
+            at = 1;
+        }
+        PieceKind::Elements => {
+            steps.push(ArrayStep {
+                kind: ArrayStepKind::Elements,
+                start: pieces[0].start,
+                end: pieces[0].end,
+                call_span: pieces[0].span.clone(),
+            });
+            chain_start = Some(pieces[0].span.clone());
+            at = 1;
+        }
+        PieceKind::HoleRun => {
+            steps.push(ArrayStep {
+                kind: ArrayStepKind::InitialHoleRun {
+                    hole_span: pieces[0].span.clone(),
+                },
+                start: pieces[0].start,
+                end: pieces[0].end,
+                call_span: pieces[0].span.clone(),
+            });
+            chain_start = Some(pieces[0].span.clone());
+            at = 1;
+        }
+        PieceKind::Optional => {
+            // Starts from `[]`, so piece 0 enters the concat group below.
+        }
+    }
+
+    while at < pieces.len() {
+        if pieces[at].kind == PieceKind::Elements {
+            let p = &pieces[at];
+            let first = chain_start.get_or_insert_with(|| p.span.clone());
+            let call_span = if at + 1 == pieces.len() {
+                literal_span.clone()
+            } else {
+                span_over(first, &p.span)
+            };
+            steps.push(ArrayStep {
+                kind: ArrayStepKind::Elements,
+                start: p.start,
+                end: p.end,
+                call_span,
+            });
+            at += 1;
+        } else {
+            let group_start = at;
+            while at < pieces.len() && pieces[at].kind != PieceKind::Elements {
+                at += 1;
+            }
+            let first = chain_start.get_or_insert_with(|| pieces[group_start].span.clone());
+            let call_span = if at == pieces.len() {
+                literal_span.clone()
+            } else {
+                span_over(first, &pieces[at - 1].span)
+            };
+            steps.push(ArrayStep {
+                kind: ArrayStepKind::Concat,
+                start: pieces[group_start].start,
+                end: pieces[at - 1].end,
+                call_span,
+            });
+        }
+    }
+
+    steps
+}
+
+fn plan_record_steps(entries: &[RecordEntry], literal_span: &Span) -> Vec<RecordStep> {
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum PieceKind {
+        Literal,
+        Pairs,
+        Removals,
+        Opt,
+    }
+    struct RawPiece {
+        kind: PieceKind,
+        start: usize,
+        end: usize,
+        span: Span,
+    }
+
+    let mut pieces: Vec<RawPiece> = Vec::new();
+    for (idx, entry) in entries.iter().enumerate() {
+        let kind = match (&entry.key, &entry.value) {
+            (RecordKey::Static(_), RecordValue::Expr(Expr::Literal { .. })) => PieceKind::Literal,
+            (_, RecordValue::Expr(_)) => PieceKind::Pairs,
+            (_, RecordValue::Delete(_)) => PieceKind::Removals,
+            (_, RecordValue::Optional(_)) => PieceKind::Opt,
+        };
+        if kind != PieceKind::Opt
+            && let Some(last) = pieces.last_mut()
+            && last.kind == kind
+        {
+            last.end = idx + 1;
+            last.span = span_over(&last.span, &entry.span);
+            continue;
+        }
+        pieces.push(RawPiece {
+            kind,
+            start: idx,
+            end: idx + 1,
+            span: entry.span.clone(),
+        });
+    }
+
+    let mut steps = Vec::with_capacity(pieces.len());
+    let mut chain_start: Option<Span> = None;
+    for (p_idx, p) in pieces.iter().enumerate() {
+        let first = chain_start.get_or_insert_with(|| p.span.clone());
+        let call_span = if p_idx + 1 == pieces.len() {
+            literal_span.clone()
+        } else {
+            span_over(first, &p.span)
+        };
+        let kind = match p.kind {
+            PieceKind::Literal => RecordStepKind::Literal,
+            PieceKind::Pairs => RecordStepKind::Pairs {
+                method_name: if p_idx == 0 { "record" } else { "with" },
+            },
+            PieceKind::Removals => RecordStepKind::Removals,
+            PieceKind::Opt => RecordStepKind::Opt,
+        };
+        steps.push(RecordStep {
+            kind,
+            start: p.start,
+            end: p.end,
+            call_span,
+        });
+    }
+
+    steps
+}
+
 fn expect_record_key_val(
     kv: &RuntimeValue,
     method_name: &str,
+    index: usize,
     key_span: &Span,
 ) -> Result<Wtf8String, EvalError> {
     match kv {
@@ -1577,7 +2059,7 @@ fn expect_record_key_val(
             RuntimeError::new(Problem::ArgWrongClass {
                 callee: Wtf8String::from("method"),
                 name: Wtf8String::from(method_name),
-                index: BigInt::from(1),
+                index: BigInt::from(index),
                 expected: vec![Wtf8String::from("Symbol"), Wtf8String::from("String")],
                 class_name: Wtf8String::from(other.class_name().as_ref()),
             })
@@ -1966,6 +2448,88 @@ mod tests {
         assert_eq!(
             eval_err("#ident(\"\\e\\u{9b,2028,feff}\\t\\u{d800}\")"),
             "e:1:1-38: Unbound variable: `#ident(\"\\e\\u{9b,2028,feff}\\t\\u{d800}\")`."
+        );
+        // `!` is a method call, so errors stay at the whole `!x` call span.
+        assert_eq!(
+            eval_err("!{ 1; const v = @b; => v }"),
+            "e:1:1-26: Cannot call `.\"op !\"()` on a value of class `Symbol`."
+        );
+    }
+
+    #[test]
+    fn runtime_array_equality_record_stretches_and_hole_run_spans() {
+        let eval_with_out = |src: &str| {
+            let out = SharedBuf::default();
+            let err = SharedBuf::default();
+            let mut session = Session::with_streams(
+                Box::new(out.clone()),
+                false,
+                None,
+                Box::new(err),
+                false,
+                None,
+            );
+            let res = session
+                .eval(src, Some("e"), ParseMode::Eval)
+                .map_err(|e| e.format_with_source(Some(src), Some("e")));
+            let printed = String::from_utf8(out.0.lock().unwrap().clone()).unwrap();
+            (res, printed)
+        };
+
+        // Item 1: runtime array equality walks first array's present elements by index.
+        let deep = format!("{}1{}", "[".repeat(512), "]".repeat(512));
+        let eq_src = format!(
+            "const x = {deep}; const y = {deep}; [stdout, hole, x, 1] :==: [stdout, 1, y, hole]"
+        );
+        let (res, _) = eval_with_out(&eq_src);
+        assert!(
+            res.unwrap_err()
+                .contains("Cannot compare the values: nesting too deep: more than 512 levels."),
+            "expected nesting error when comparing index 2 before noticing hole at index 3"
+        );
+
+        // Item 3: computed record key stretches evaluate all arguments before checking keys
+        // and locate `SymbolTooLong` at the stretch span.
+        let long_key = "a".repeat(1025);
+        let rec_side_effect =
+            format!("{{ (\"{long_key}\"): 1, b: {{ stdout.printStr(\"b\"); => 1 }} }}");
+        let (res, printed) = eval_with_out(&rec_side_effect);
+        assert_eq!(printed, "b");
+        assert_eq!(
+            res.unwrap_err(),
+            "e:1:1-1071: `symbol` too long: more than 1024 code points."
+        );
+
+        let rec_stretch = format!("{{ (\"{long_key}\"): 1, b: 2 }}");
+        let (res, _) = eval_with_out(&rec_stretch);
+        assert_eq!(
+            res.unwrap_err(),
+            "e:1:3-1034: `symbol` too long: more than 1024 code points."
+        );
+
+        // Item 4: hole-run `ArrayTooLong` spans follow the desugaring.
+        let (res, _) = eval_with_out("const n = 4294967295; [(1), hole * n]");
+        assert_eq!(
+            res.unwrap_err(),
+            "e:1:23-37: Array too long: more than 4294967295 elements."
+        );
+        let (res, _) = eval_with_out("const n = 4294967295; [hole * n, hole * 1]");
+        assert_eq!(
+            res.unwrap_err(),
+            "e:1:23-42: Array too long: more than 4294967295 elements."
+        );
+        let (res, printed) = eval_with_out(
+            "const n = 4294967295; [hole * n, hole * 1, { stdout.printStr(\"x\"); => 1 }]",
+        );
+        assert_eq!(printed, "");
+        assert_eq!(
+            res.unwrap_err(),
+            "e:1:24-41: Array too long: more than 4294967295 elements."
+        );
+        let (res, _) = eval_with_out("const n = 4294967296; [1, hole * n]");
+        assert_eq!(
+            res.unwrap_err(),
+            "e:1:27-34: Array too long: more than 4294967295 elements."
         );
     }
 

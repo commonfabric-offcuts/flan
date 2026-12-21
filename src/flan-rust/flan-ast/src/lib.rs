@@ -201,14 +201,38 @@ pub enum ArrayItem {
     /// Required element expression.
     Element(Expr),
     /// Optional element `?operand` (omitted if `void`).
-    OptionalElement(Expr),
-    /// `hole` or `hole * count_expr`.
-    Hole {
-        /// Optional hole count expression (`None` means `1`).
-        count: Option<Expr>,
-        /// Span of the hole entry.
+    OptionalElement {
+        /// Optional element expression.
+        expr: Expr,
+        /// Span from `?` through the end of the operand.
         span: Span,
     },
+    /// Literal hole or `hole * <int literal>` (part of a literal array piece).
+    LitHoles {
+        /// Positive number of holes.
+        count: usize,
+        /// Span of the hole entry (`hole` or `hole * N`).
+        span: Span,
+    },
+    /// Computed hole run `hole * <expr>` (`intrinsics.emptyArray(expr)`).
+    HoleRun {
+        /// Count expression.
+        count: Expr,
+        /// Span from `hole` through the end of the count expression.
+        span: Span,
+    },
+}
+
+impl ArrayItem {
+    /// Returns the source span of this array item.
+    pub fn span(&self) -> &Span {
+        match self {
+            Self::Element(e) => e.span(),
+            Self::OptionalElement { span, .. }
+            | Self::LitHoles { span, .. }
+            | Self::HoleRun { span, .. } => span,
+        }
+    }
 }
 
 /// Key of an entry in a computed record literal `{ ... }`.
@@ -238,6 +262,8 @@ pub struct RecordEntry {
     pub key: RecordKey,
     /// Entry value.
     pub value: RecordValue,
+    /// Span covering the entry from key start through value end.
+    pub span: Span,
 }
 
 /// Tag of a computed pickle literal `#tag(...)`.
@@ -470,9 +496,11 @@ fn take_expr_children(expr: &mut Expr, stack: &mut Vec<Expr>) {
         Expr::Array { items, .. } => {
             for item in mem::take(items) {
                 match item {
-                    ArrayItem::Element(e) | ArrayItem::OptionalElement(e) => stack.push(e),
-                    ArrayItem::Hole { count: Some(e), .. } => stack.push(e),
-                    ArrayItem::Hole { count: None, .. } => {}
+                    ArrayItem::Element(e) | ArrayItem::OptionalElement { expr: e, .. } => {
+                        stack.push(e)
+                    }
+                    ArrayItem::HoleRun { count: e, .. } => stack.push(e),
+                    ArrayItem::LitHoles { .. } => {}
                 }
             }
         }

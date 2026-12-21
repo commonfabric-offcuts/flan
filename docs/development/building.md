@@ -1318,26 +1318,35 @@ cannot hide in a suppressed category. A deliberate increase is recorded with
 
 <pre>
 scripts/dev-conformance [--build] [--js] [--rust] [--wasm] [--sea] \
-    [--only=<i>text</i>] [--shell-only] \
-    [--jobs=<i>n</i>] [--fvi=<i>path</i>] [--update]
+    [--only=<i>text</i>] [--only-file=<i>path</i>] [--flan-only] [--shell-only] \
+    [--jobs=<i>n</i>] [--timeout=<i>seconds</i>] [--fvi=<i>path</i>] [--flan=<i>path</i>] \
+    [--update]
 </pre>
 
 Runs the conformance cases in `conformance/` against the built `fvi`
 implementations, by default all three: the JS CLI, the native Rust CLI, and
 the Rust `wasip2` CLI under `wasmtime`. <code>--fvi=<i>path</i></code> runs
-against any other executable instead. <code>--only=<i>text</i></code> restricts
+against any other executable instead, with <code>--flan=<i>path</i></code>
+naming its `flan` binary. <code>--only=<i>text</i></code> restricts
 the run to cases whose case file's path contains the text (an area path such as
 `fval1/types/float/` or a group such as `fvj1/` is the usual choice);
-`--shell-only` restricts it to the command lines that the in-process run (see
-below) skips, which only a real shell checks; and
-<code>--jobs=<i>n</i></code> sets how many `fvi` processes run at once (by
-default, as many as Node's `os.availableParallelism()` reports).
-`--build` runs `scripts/dev-build` first, with `--js` (the runner is part of the
-JS build), and `--rust` and `--sea` as the chosen implementations need.
+<code>--only-file=<i>path</i></code> restricts the run to the exact case file
+paths listed one per line in _path_ (`#` comments and blank lines ignored);
+`--flan-only` runs only `flan` commands (and needs `--flan`, or `--js`,
+`--rust`, or `--sea`); `--shell-only` restricts the run to the command lines
+that the in-process run (see below) skips, which only a real shell checks;
+<code>--jobs=<i>n</i></code> sets how many processes run at once (by default,
+as many as Node's `os.availableParallelism()` reports); and
+<code>--timeout=<i>seconds</i></code> sets the per-command timeout before the
+command's process group is killed and reported as timed out (default `60`; `0`
+disables the timeout). `--build` runs `scripts/dev-build` first, with `--js`
+(the runner is part of the JS build), and `--rust` and `--sea` as the chosen
+implementations need.
 
 The runner is `src/tester/conformance/run-cli.js`; it runs each case's
 command line through a real shell under the harness contract that
-`conformance/README.md` specifies, with the chosen implementation as `fvi`.
+`conformance/README.md` specifies, with the chosen implementation as `fvi` (or
+`flan` alone under `--flan-only`).
 It is the one judge for every implementation: one is complete when it
 passes every case. As it goes, it writes a line every ten case files done,
 <code>Working... <i>n</i> of <i>m</i> files done.</code>, the plain run and
