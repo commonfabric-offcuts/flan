@@ -1,8 +1,7 @@
 import { FabricPickle } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 import { BaseValueParser } from '@this/fval-syntax';
-import { IdentifierUtil } from '@this/text-syntax';
-import { StringUtil } from '@this/util';
+import { IdentifierUtil, MessageText } from '@this/text-syntax';
 
 import { AstPayload } from '#p/AstPayload';
 import { Block } from '#x/Block';
@@ -104,7 +103,10 @@ export class VarRef extends FabricPickle {
    * identifier which is not a reserved word); for the name a `block` binds
    * its breaker under, `break <name>`, the form `breaker <name>`; and
    * otherwise the `#ident("<name>")` form (as for the names loops and
-   * functions bind theirs under, `break break` and the like).
+   * functions bind theirs under, `break break` and the like), its string
+   * literal's content as a message shows a string's
+   * (`MessageText.contentOf()`). As messages write a variable's name, and as
+   * a doc comment's `* args:` names an argument.
    *
    * @param {string} name The name.
    * @returns {string} The text.
@@ -140,8 +142,7 @@ export class VarRef extends FabricPickle {
       }
     }
 
-    return `#${VarRef.FORM_WORD}(${
-      StringUtil.quoted(StringUtil.escapeContent(name))})`;
+    return `#${VarRef.FORM_WORD}("${MessageText.contentOf(name)}")`;
   }
 
   static {
