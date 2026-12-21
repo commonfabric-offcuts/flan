@@ -1,3 +1,5 @@
+import { MessageText } from '@this/text-syntax';
+
 import { FlanError } from '#x/FlanError';
 import { ProblemCatalog } from '#x/ProblemCatalog';
 
@@ -170,14 +172,15 @@ export class FlanRuntimeError extends FlanError {
    * whose source has no binding of the name. Found when the program is
    * prepared, before anything is evaluated.
    *
-   * @param {string} namespace The namespace's name.
+   * @param {string} reference The reference, as a program writes it
+   *   (`<namespace>.<name>`).
    * @param {string} name The name of the source's binding.
    * @param {string} source The source, `<scheme>:<path>`.
    * @returns {FlanRuntimeError} The error.
    */
-  static importNoNamespaceName(namespace, name, source) {
+  static importNoNamespaceName(reference, name, source) {
     return FlanRuntimeError.ofProblem('ImportNoNamespaceName',
-      { namespace, name, source });
+      { reference, name, source });
   }
 
   /**
@@ -1696,11 +1699,13 @@ export class FlanRuntimeError extends FlanError {
    * evaluated: the run's definitions are evaluated in order, and a class's
    * superclass expression as its class is.
    *
-   * @param {string} name The name.
+   * @param {string} reference The reference to the name, as a program writes
+   *   it.
    * @returns {FlanRuntimeError} The error.
    */
-  static definitionNotEvaluated(name) {
-    return FlanRuntimeError.ofProblem('DefinitionNotEvaluated', { name });
+  static definitionNotEvaluated(reference) {
+    return FlanRuntimeError.ofProblem('DefinitionNotEvaluated',
+      { reference });
   }
 
   /**
@@ -1969,13 +1974,15 @@ export class FlanRuntimeError extends FlanError {
    * Gets the location a message begins with, for a span:
    * `<path>@<start>+<length>`, or as much of that as the span has (no
    * `+<length>` for a length which is absent or `0`), or `null` if it has
-   * neither a path nor a start.
+   * neither a path nor a start. The path is as it is but for the
+   * characters which are not graphic (see `MessageText.visibleOf()`).
    *
    * @param {ErrorSpan} span The span.
    * @returns {?string} The location, or `null` for none.
    */
   static #locationOf(span) {
-    const path   = span.path ?? null;
+    const given  = span.path ?? null;
+    const path   = (given === null) ? null : MessageText.visibleOf(given);
     const start  = span.start ?? null;
     const length = span.length ?? 0;
 

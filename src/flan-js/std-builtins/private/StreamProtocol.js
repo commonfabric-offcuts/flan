@@ -6,6 +6,7 @@ import {
   FabricForwarder, FabricInputStream, FabricRewindableInputStream,
   FabricStreamMark
 } from '@this/std-core';
+import { MessageText } from '@this/text-syntax';
 import { LineTally, Utf8, Utf8Decoder } from '@this/util';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
@@ -412,7 +413,7 @@ export class StreamProtocol {
   static #gotText(value) {
     return (value === null)
       ? '`void`'
-      : `a value of class \`${value.className}\``;
+      : `a value of class \`${MessageText.contentOf(value.className)}\``;
   }
 
   /**

@@ -3,6 +3,7 @@ import {
   FabricString, FabricSymbol, IotaFactory
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
+import { MessageText } from '@this/text-syntax';
 
 import { FabricGuard } from '#x/FabricGuard';
 
@@ -153,7 +154,8 @@ export class FabricGuards {
         result[key] = Number(fieldValue.value);
       } else {
         throw FlanRuntimeError.optionNotWellFormed(
-          'span', 'a span record', `It has an unknown key, \`${key}\`.`,
+          'span', 'a span record',
+          `It has an unknown key, \`${MessageText.contentOf(key)}\`.`,
           'keyword');
       }
     }
@@ -191,7 +193,7 @@ export class FabricGuards {
 
       if (!FabricGuard.isGuard(member)) {
         throw FlanRuntimeError.methodArgValue('union', i + 1, 'a guard',
-          `a value of class \`${member.className}\``);
+          `a value of class \`${MessageText.contentOf(member.className)}\``);
       }
     }
 
@@ -226,7 +228,7 @@ export class FabricGuards {
   static #arrayOf(element, keywords) {
     if (!FabricGuard.isGuard(element)) {
       throw FlanRuntimeError.methodArgValue('arrayOf', 1, 'a guard',
-        `a value of class \`${element.className}\``);
+        `a value of class \`${MessageText.contentOf(element.className)}\``);
     }
 
     const { name, span } = FabricGuards.#parseKeywords(keywords);

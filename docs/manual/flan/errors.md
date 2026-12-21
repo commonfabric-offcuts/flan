@@ -886,9 +886,11 @@ before reading any input:
 * ``Cannot import `<name>` from `<source>`: it has no `<name>`.`` -- An
   import of a name its source does not bind. _name_ is the source's
   binding's name, as the import writes it before any renaming.
-* ``Cannot import `<namespace>.<name>`: `<source>` has no `<name>`.`` -- A
+* ``Cannot import `<reference>`: `<source>` has no `<name>`.`` -- A
   reference to a namespace import's binding of a name its source does not
-  bind. Located at the first such reference.
+  bind, _reference_ as a program writes it,
+  <code><i>namespace</i>.<i>name</i></code>. Located at the first such
+  reference.
 * ``Cannot use `<reference>` as a guard: it is a `let` variable.`` -- A
   [guard](./guards.md#names-in-a-guard) whose name refers to a mutable
   [`let`](./declarations.md#let-declarations-and-assignments) variable (in a

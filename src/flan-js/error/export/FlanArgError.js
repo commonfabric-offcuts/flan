@@ -1,3 +1,5 @@
+import { MessageText } from '@this/text-syntax';
+
 import { FlanError } from '#x/FlanError';
 
 /**
@@ -89,7 +91,7 @@ export class FlanArgError extends FlanError {
    * @returns {FlanArgError} The error.
    */
   static base64urlBadCharacter(char) {
-    return new FlanArgError(`Invalid base64url character: \`${char}\`.`);
+    return new FlanArgError(`Invalid base64url character: \`${MessageText.visibleOf(char)}\`.`);
   }
 
   /**
@@ -391,7 +393,7 @@ export class FlanArgError extends FlanError {
    * @returns {FlanArgError} The error.
    */
   static unknownOption(argName, key) {
-    return new FlanArgError(`\`${argName}\` has unrecognized option \`${key}\`.`);
+    return new FlanArgError(`\`${argName}\` has unrecognized option \`${MessageText.contentOf(key)}\`.`);
   }
 
   /**
@@ -402,7 +404,7 @@ export class FlanArgError extends FlanError {
    * @returns {FlanArgError} The error.
    */
   static mixedPaletteRecord(key) {
-    return new FlanArgError(`A per-mode palette record may only have the keys \`light\` and \`dark\`; got \`${key}\`.`);
+    return new FlanArgError(`A per-mode palette record may only have the keys \`light\` and \`dark\`; got \`${MessageText.contentOf(key)}\`.`);
   }
 
   /**
@@ -473,7 +475,7 @@ export class FlanArgError extends FlanError {
    * @returns {FlanArgError} The error.
    */
   static unknownColorName(name) {
-    return new FlanArgError(`Unknown color name: \`${name}\`.`);
+    return new FlanArgError(`Unknown color name: \`${MessageText.contentOf(String(name))}\`.`);
   }
 
   /**
@@ -483,7 +485,7 @@ export class FlanArgError extends FlanError {
    * @returns {FlanArgError} The error.
    */
   static unknownSpanKind(name) {
-    return new FlanArgError(`Unknown span kind: \`${name}\`.`);
+    return new FlanArgError(`Unknown span kind: \`${MessageText.contentOf(String(name))}\`.`);
   }
 
   /**

@@ -973,7 +973,14 @@ manual's `try` and `throw`).
   value. A name fact is the bare name; a template writes a method's or a
   getter's name as Flan does after a `.` (`@this/text-syntax`'s
   `IdentifierUtil.nameTextOf()`, below the error classes for that reason),
-  quoted when it is not an identifier. The errors re-attributed to an
+  quoted when it is not an identifier, and shows any other name, key, or
+  word as a message shows a string (`MessageText.contentOf()`), and a phrase
+  or a reference as it is but for the characters which are not graphic
+  (`MessageText.visibleOf()`), as the manual's "Quoting in messages" states;
+  the factories of syntax and AST errors show what they quote the same way.
+  A variable's name, which only a layer with Flan's reserved words can write
+  as a reference to it (`flan-ast`'s `VarRef.referenceTextOf()`), is a fact
+  of a problem as that reference, a `string`. The errors re-attributed to an
   argument (`forArg()`) or reworded for a built-in function (`forFunction()`,
   which makes the problem's `callee` `@function`) keep their problems.
 * **A syntax error raised as a program runs** (a data format's `parse` or
