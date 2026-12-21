@@ -144,7 +144,6 @@ enum CallArgWait {
     OptionalPositional,
     Spread {
         expr_span: Span,
-        span: Span,
     },
     KeywordComputedKey {
         key_span: Span,
@@ -597,18 +596,34 @@ impl<'a> Vm<'a> {
             cont_stack: Vec::new(),
         };
 
-        let value = if is_single {
+        let run_res = if is_single {
             if let Some(eid) = root_expr {
-                vm.run_loop(VmAction::Eval(eid))?
+                vm.run_loop(VmAction::Eval(eid))
             } else {
-                None
+                Ok(None)
             }
         } else {
             vm.cont_stack.push(Cont::Block {
                 stmts_expr: None,
                 next_stmt: 0,
             });
-            vm.run_loop(VmAction::Value(None))?
+            vm.run_loop(VmAction::Value(None))
+        };
+
+        let value = match run_res {
+            Ok(v) => v,
+            Err(err) => {
+                for cont in vm.cont_stack.drain(..) {
+                    if let Cont::FnReturn {
+                        return_breaker: Some(bid),
+                        ..
+                    } = cont
+                    {
+                        vm.heap.finish_breaker(bid);
+                    }
+                }
+                return Err(err);
+            }
         };
 
         let root_frame = vm.call_stack.pop().expect("root call frame present");
@@ -1946,7 +1961,9 @@ impl<'a> Vm<'a> {
                 span,
             } => {
                 let rv = require_val(val, "a method argument", &right_span)?;
-                let err_span = if op == BinaryOp::InstanceOf {
+                let err_span = if op == BinaryOp::InstanceOf
+                    || (op == BinaryOp::As && !matches!(rv, RuntimeValue::Class(_)))
+                {
                     right_span
                 } else {
                     span
@@ -2060,19 +2077,29 @@ impl<'a> Vm<'a> {
                 mut keywords,
                 span,
             } => {
-                let arg_use = match &kind {
-                    CallKind::Direct => "a call argument",
-                    CallKind::Method {
-                        is_escape_call: true,
-                        ..
-                    } => "the value of a `break` or `return`",
-                    CallKind::Method {
-                        name: m,
-                        is_escape_call: false,
-                    } => arg_use_desc(Some(m)),
-                    CallKind::MessageLiteral { .. } | CallKind::MessageLiteralComputed { .. } => {
-                        "a method argument"
+                let is_dynamic = matches!(kind, CallKind::MessageLiteralComputed { .. })
+                    || call_args_are_dynamic(&self.frame().code, expr_id);
+                let arg_use = if is_dynamic {
+                    "a method argument"
+                } else {
+                    match &kind {
+                        CallKind::Direct => "a call argument",
+                        CallKind::Method {
+                            is_escape_call: true,
+                            ..
+                        } => "the value of a `break` or `return`",
+                        CallKind::Method {
+                            name: m,
+                            is_escape_call: false,
+                        } => arg_use_desc(Some(m)),
+                        CallKind::MessageLiteral { .. }
+                        | CallKind::MessageLiteralComputed { .. } => "a message argument",
                     }
+                };
+                let kw_use = if is_dynamic {
+                    "a method argument"
+                } else {
+                    "a keyword argument"
                 };
                 match wait {
                     CallArgWait::Positional(arg_span) => {
@@ -2092,16 +2119,13 @@ impl<'a> Vm<'a> {
                             pos_origins = Some((0..pos_args.len() as u32).collect());
                         }
                     }
-                    CallArgWait::Spread {
-                        expr_span,
-                        span: spread_span,
-                    } => {
+                    CallArgWait::Spread { expr_span } => {
                         let v = require_val(val, arg_use, &expr_span)?;
                         let arr_cls = RuntimeValue::Class(ClassObject::Class(BuiltinClass::Array));
                         let arr = eval_as(&v, &arr_cls)
-                            .map_err(|e| EvalError::Runtime(e.with_span(expr_span)))?;
+                            .map_err(|e| EvalError::Runtime(e.with_span(expr_span.clone())))?;
                         let elems = extract_dense_array_args(&arr)
-                            .map_err(|e| EvalError::Runtime(e.with_span(spread_span)))?;
+                            .map_err(|e| EvalError::Runtime(e.with_span(expr_span)))?;
                         let origins =
                             pos_origins.get_or_insert_with(|| (0..pos_args.len() as u32).collect());
                         for _ in 0..elems.len() {
@@ -2158,7 +2182,7 @@ impl<'a> Vm<'a> {
                                 keywords.insert(k, v);
                             }
                         } else {
-                            let v = require_val(val, arg_use, &val_span)?;
+                            let v = require_val(val, kw_use, &val_span)?;
                             keywords.insert(k, v);
                         }
                     }
@@ -2186,7 +2210,7 @@ impl<'a> Vm<'a> {
                 message_span,
                 span,
             } => {
-                let recv = require_val(val, "the receiver of a method call", &span)?;
+                let recv = require_val(val, "the receiver of an applied message", &span)?;
                 self.cont_stack.push(Cont::ApplyMessageMsg {
                     receiver: recv,
                     message_span,
@@ -2199,7 +2223,7 @@ impl<'a> Vm<'a> {
                 message_span,
                 span,
             } => {
-                let msg_val = require_val(val, "a method argument", &message_span)?;
+                let msg_val = require_val(val, "a message to apply", &message_span)?;
                 let (msg_name, pos_args, keywords) = match &msg_val {
                     RuntimeValue::Data(Value::Message(m)) => {
                         let args = m
@@ -2585,21 +2609,15 @@ impl<'a> Vm<'a> {
                     return Ok(VmAction::Eval(*expr));
                 }
                 CompiledCallArg::Spread {
-                    expr,
-                    expr_span,
-                    span: spread_span,
+                    expr, expr_span, ..
                 } => {
                     let esp = self.stamp(expr_span);
-                    let ssp = self.stamp(spread_span);
                     self.cont_stack.push(Cont::CallArgs {
                         expr_id,
                         receiver,
                         kind,
                         next_arg: next_idx,
-                        wait: CallArgWait::Spread {
-                            expr_span: esp,
-                            span: ssp,
-                        },
+                        wait: CallArgWait::Spread { expr_span: esp },
                         pos_args,
                         pos_origins,
                         keywords,
@@ -2910,8 +2928,7 @@ impl<'a> Vm<'a> {
                     kind: Wtf8String::from("stackOverflow"),
                     message: None,
                 })
-                .ending_run()
-                .with_span(call_span),
+                .ending_run(),
             ));
         }
 
@@ -3344,6 +3361,25 @@ fn resolve_call_arg_span(
         | CompiledCallArg::KeywordSpread { span, .. } => span,
     };
     Some(stamp_span(raw, &caller_code.source))
+}
+
+/// Returns `true` when any argument of `expr_id` makes the call's message
+/// constructed dynamically at runtime (optional positional/keyword, positional
+/// or keyword spread, or computed keyword). Per `CallAst.md` and
+/// `desugaring.md`, all arguments of such a call report `"a method argument"`
+/// on `VoidUsed`.
+fn call_args_are_dynamic(code: &CodeUnit, expr_id: ExprId) -> bool {
+    call_args_of(code, expr_id).iter().any(|arg| {
+        !matches!(
+            arg,
+            CompiledCallArg::Positional { .. }
+                | CompiledCallArg::Keyword {
+                    key: CompiledRecordKey::Static(_),
+                    optional: false,
+                    ..
+                }
+        )
+    })
 }
 
 fn receiver_use_desc(method_name: Option<&Wtf8String>) -> &'static str {

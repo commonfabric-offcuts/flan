@@ -6,10 +6,11 @@
 #
 # With none of `--node`, `--browser`, or `--rust`, runs all three: Jest under
 # Node and the bundled tests in headless Chromium (both from the built JS tree
-# under `out/`), and `cargo test` in the Rust workspace. `--build` runs
-# `scripts/dev-build --js` first, for the JS runs (`cargo test` builds what
-# it tests). `--tree` selects a JS tree, and can be repeated; the default is
-# `flan-js` and `tester` (the test tooling's own tests).
+# under `out/`), and `cargo test` plus `cargo test --release` in the Rust
+# workspace. `--build` runs `scripts/dev-build --js` first, for the JS runs
+# (`cargo test` builds what it tests, in debug and release). `--tree` selects
+# a JS tree, and can be repeated; the default is `flan-js` and `tester` (the
+# test tooling's own tests).
 #
 # Reaches no network. Checks first that what the selected runs need is in
 # place: Node and `npm`, the `npm` packages of each JS tree, and Playwright's
