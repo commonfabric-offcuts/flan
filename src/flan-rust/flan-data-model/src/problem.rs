@@ -10,7 +10,10 @@
 
 use std::collections::BTreeMap;
 
-use flan_util::{Span, Wtf8Buf, Wtf8String, format_span_location, is_identifier};
+use flan_util::{
+    Span, Wtf8Buf, Wtf8String, content_of_wtf8, format_span_location, name_text_of_wtf8,
+    visible_of_wtf8,
+};
 use num_bigint::BigInt;
 
 use crate::array::{ArrayItem, FabricArray};
@@ -139,47 +142,22 @@ fn span_to_value(span: Span) -> Value {
     Value::Record(FabricRecord::from_map(map).expect("span keys are short ASCII identifiers"))
 }
 
-fn push_wtf8_upper(out: &mut Wtf8Buf, s: &Wtf8String) {
+fn push_format_name(out: &mut Wtf8Buf, s: &Wtf8String) {
+    let mut upper = Wtf8Buf::new();
     for cp in s.code_points() {
         if let Some(ch) = char::from_u32(cp) {
-            for upper in ch.to_uppercase() {
-                out.push_char(upper);
+            for u in ch.to_uppercase() {
+                upper.push_char(u);
             }
         } else {
-            let _ = out.push_code_point(cp);
+            let _ = upper.push_code_point(cp);
         }
     }
+    out.push_str(&content_of_wtf8(&upper.into_string()));
 }
 
 fn push_member_name(out: &mut Wtf8Buf, name: &Wtf8String) {
-    if let Some(s) = name.as_str()
-        && is_identifier(s)
-    {
-        out.push_str(s);
-        return;
-    }
-    out.push_char('"');
-    for cp in name.code_points() {
-        match cp {
-            0x22 => out.push_str("\\\""),
-            0x5c => out.push_str("\\\\"),
-            0x0a => out.push_str("\\n"),
-            0x0d => out.push_str("\\r"),
-            0x09 => out.push_str("\\t"),
-            0x1b => out.push_str("\\e"),
-            c if (0x20..=0x7e).contains(&c) => out.push_char(c as u8 as char),
-            c => {
-                if let Some(ch) = char::from_u32(c)
-                    && !ch.is_control()
-                {
-                    out.push_char(ch);
-                } else {
-                    out.push_str(&format!("\\u{{{c:x}}}"));
-                }
-            }
-        }
-    }
-    out.push_char('"');
+    out.push_str(&name_text_of_wtf8(name));
 }
 
 fn push_classes(out: &mut Wtf8Buf, names: &[&Wtf8String]) {
@@ -193,7 +171,7 @@ fn push_classes(out: &mut Wtf8Buf, names: &[&Wtf8String]) {
             "a `"
         };
         out.push_str(article);
-        out.push_wtf8(c);
+        out.push_str(&content_of_wtf8(c));
         out.push_char('`');
     }
 }
@@ -201,7 +179,7 @@ fn push_classes(out: &mut Wtf8Buf, names: &[&Wtf8String]) {
 fn push_call(out: &mut Wtf8Buf, callee: &Wtf8String, name: &Wtf8String) {
     if callee.as_str() == Some("function") {
         out.push_char('`');
-        out.push_wtf8(name);
+        out.push_str(&content_of_wtf8(name));
         out.push_str("()`");
     } else {
         out.push_str("`.");
@@ -215,7 +193,7 @@ fn push_subject(out: &mut Wtf8Buf, callee: &Wtf8String, name: Option<&Wtf8String
         match name {
             Some(n) => {
                 out.push_str("Function `");
-                out.push_wtf8(n);
+                out.push_str(&content_of_wtf8(n));
                 out.push_char('`');
             }
             None => out.push_str("Function"),
@@ -568,7 +546,7 @@ define_problems! {
             out.push_str(" must be ");
             push_classes(out, &f.expected);
             out.push_str("; got a value of class `");
-            out.push_wtf8(f.class_name);
+            out.push_str(&content_of_wtf8(f.class_name));
             out.push_str("`.");
         },
     },
@@ -636,7 +614,7 @@ define_problems! {
             out.push_str("Cannot get `.");
             push_member_name(out, f.name);
             out.push_str("` of a value of class `");
-            out.push_wtf8(f.class_name);
+            out.push_str(&content_of_wtf8(f.class_name));
             out.push_str("`.");
         },
     },
@@ -653,7 +631,7 @@ define_problems! {
             out.push_str("Cannot call `.");
             push_member_name(out, f.name);
             out.push_str("()` on a value of class `");
-            out.push_wtf8(f.class_name);
+            out.push_str(&content_of_wtf8(f.class_name));
             out.push_str("`.");
         },
     },
@@ -668,9 +646,9 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot write a value of class `");
-            out.push_wtf8(f.class_name);
+            out.push_str(&content_of_wtf8(f.class_name));
             out.push_str("` as ");
-            push_wtf8_upper(out, f.format_name);
+            push_format_name(out, f.format_name);
             out.push_char('.');
         },
     },
@@ -685,9 +663,9 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot compare a value of class `");
-            out.push_wtf8(f.first_class_name);
+            out.push_str(&content_of_wtf8(f.first_class_name));
             out.push_str("` with one of class `");
-            out.push_wtf8(f.second_class_name);
+            out.push_str(&content_of_wtf8(f.second_class_name));
             out.push_str("`.");
         },
     },
@@ -717,10 +695,23 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot compare quants of different units: `");
-            out.push_wtf8(f.first);
+            out.push_str(&content_of_wtf8(f.first));
             out.push_str("`, `");
-            out.push_wtf8(f.second);
+            out.push_str(&content_of_wtf8(f.second));
             out.push_str("`.");
+        },
+    },
+
+    /// Reference to a top-level definition before it is evaluated.
+    DefinitionNotEvaluated {
+        fields: {
+            /// The reference, as a program writes it.
+            reference: String = "reference",
+        },
+        render: |f, out| {
+            out.push_str("Cannot use `");
+            out.push_str(&visible_of_wtf8(f.reference));
+            out.push_str("` before its definition is evaluated.");
         },
     },
 
@@ -745,11 +736,35 @@ define_problems! {
                 out.push_str("The engine failed: the stack overflowed.");
             } else if let Some(msg) = f.message {
                 out.push_str("The engine failed: ");
-                out.push_wtf8(msg);
+                out.push_str(&visible_of_wtf8(msg));
                 out.push_char('.');
             } else {
                 out.push_str("The engine failed.");
             }
+        },
+    },
+
+    /// Namespace import reference to a name absent from its source.
+    ImportNoNamespaceName {
+        fields: {
+            /// The reference, as a program writes it (`<namespace>.<name>`).
+            reference: String = "reference",
+            /// Name of the missing source binding.
+            name: Symbol = "name",
+            /// Import source (`<scheme>:<path>`).
+            source: String = "source",
+            /// Optional source span.
+            span: Opt(Span) = "span",
+        },
+        render: |f, out| {
+            let _ = &f.span;
+            out.push_str("Cannot import `");
+            out.push_str(&visible_of_wtf8(f.reference));
+            out.push_str("`: `");
+            out.push_str(&content_of_wtf8(f.source));
+            out.push_str("` has no `");
+            push_member_name(out, f.name);
+            out.push_str("`.");
         },
     },
 
@@ -761,7 +776,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Index must be an `Int`; got a value of class `");
-            out.push_wtf8(f.class_name);
+            out.push_str(&content_of_wtf8(f.class_name));
             out.push_str("`.");
         },
     },
@@ -801,7 +816,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot bind `");
-            out.push_wtf8(f.reference);
+            out.push_str(&visible_of_wtf8(f.reference));
             out.push_str("`: it is not a `let` variable.");
         },
     },
@@ -816,9 +831,9 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot use `");
-            out.push_wtf8(f.operator);
+            out.push_str(&content_of_wtf8(f.operator));
             out.push_str("` with a value of class `");
-            out.push_wtf8(f.class_name);
+            out.push_str(&content_of_wtf8(f.class_name));
             out.push_str("`: it is not a class.");
         },
     },
@@ -831,7 +846,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot call a value of class `");
-            out.push_wtf8(f.class_name);
+            out.push_str(&content_of_wtf8(f.class_name));
             out.push_str("`.");
         },
     },
@@ -844,7 +859,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot index a value of class `");
-            out.push_wtf8(f.class_name);
+            out.push_str(&content_of_wtf8(f.class_name));
             out.push_str("`.");
         },
     },
@@ -857,7 +872,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot slice a value of class `");
-            out.push_wtf8(f.class_name);
+            out.push_str(&content_of_wtf8(f.class_name));
             out.push_str("`.");
         },
     },
@@ -881,7 +896,7 @@ define_problems! {
             let _ = f.format_name;
             if let Some(line) = f.line {
                 if let Some(path) = f.path {
-                    out.push_wtf8(path);
+                    out.push_str(&visible_of_wtf8(path));
                     out.push_str(":");
                 }
                 out.push_str(&line.to_string());
@@ -893,7 +908,7 @@ define_problems! {
                 }
                 out.push_str(": ");
             }
-            out.push_wtf8(f.message);
+            out.push_str(&visible_of_wtf8(f.message));
         },
     },
 
@@ -916,7 +931,7 @@ define_problems! {
             let push_obj = |out: &mut Wtf8Buf| match f.object_name {
                 Some(on) => {
                     out.push_char('`');
-                    out.push_wtf8(on);
+                    out.push_str(&content_of_wtf8(on));
                     out.push_char('`');
                 }
                 None => out.push_str("an object"),
@@ -950,7 +965,7 @@ define_problems! {
                     out.push_str(lacks);
                     out.push_str(" no method `");
                     if let Some(n) = f.name {
-                        out.push_wtf8(n);
+                        out.push_str(&content_of_wtf8(n));
                     }
                     out.push_str("`.");
                 }
@@ -980,11 +995,11 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot ");
-            out.push_wtf8(f.verb);
+            out.push_str(&visible_of_wtf8(f.verb));
             out.push_str(" a value of class `");
-            out.push_wtf8(f.first_class_name);
+            out.push_str(&content_of_wtf8(f.first_class_name));
             out.push_str("` and one of class `");
-            out.push_wtf8(f.second_class_name);
+            out.push_str(&content_of_wtf8(f.second_class_name));
             out.push_str("`.");
         },
     },
@@ -1000,23 +1015,25 @@ define_problems! {
             class_name: Symbol = "className",
         },
         render: |f, out| {
+            let mut cap = Wtf8Buf::new();
             let mut cps = f.part.code_points();
             if let Some(first_cp) = cps.next() {
                 if let Some(ch) = char::from_u32(first_cp) {
                     for u in ch.to_uppercase() {
-                        out.push_char(u);
+                        cap.push_char(u);
                     }
                 } else {
-                    let _ = out.push_code_point(first_cp);
+                    let _ = cap.push_code_point(first_cp);
                 }
                 for cp in cps {
-                    let _ = out.push_code_point(cp);
+                    let _ = cap.push_code_point(cp);
                 }
             }
+            out.push_str(&visible_of_wtf8(&cap.into_string()));
             out.push_str(" must be ");
             push_classes(out, &f.expected);
             out.push_str("; got a value of class `");
-            out.push_wtf8(f.class_name);
+            out.push_str(&content_of_wtf8(f.class_name));
             out.push_str("`.");
         },
     },
@@ -1031,9 +1048,9 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot write the quant unit `");
-            out.push_wtf8(f.unit);
+            out.push_str(&content_of_wtf8(f.unit));
             out.push_str("` as ");
-            push_wtf8_upper(out, f.format_name);
+            push_format_name(out, f.format_name);
             out.push_str(".");
         },
     },
@@ -1046,7 +1063,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Record key must be a `Symbol` or a `String`; got a value of class `");
-            out.push_wtf8(f.class_name);
+            out.push_str(&content_of_wtf8(f.class_name));
             out.push_str("`.");
         },
     },
@@ -1069,7 +1086,7 @@ define_problems! {
             match f.object_name {
                 Some(name) => {
                     out.push_char('`');
-                    out.push_wtf8(name);
+                    out.push_str(&content_of_wtf8(name));
                     out.push_char('`');
                 }
                 None => out.push_str(if is_input {
@@ -1107,11 +1124,11 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot write the ");
-            out.push_wtf8(f.kind);
+            out.push_str(&content_of_wtf8(f.kind));
             out.push_str(" tag `");
-            out.push_wtf8(f.tag);
+            out.push_str(&content_of_wtf8(f.tag));
             out.push_str("` as ");
-            push_wtf8_upper(out, f.format_name);
+            push_format_name(out, f.format_name);
             out.push_str(".");
         },
     },
@@ -1127,7 +1144,7 @@ define_problems! {
         render: |f, out| {
             let _ = &f.span;
             out.push_str("Unbound variable: `");
-            out.push_wtf8(f.reference);
+            out.push_str(&visible_of_wtf8(f.reference));
             out.push_char('`');
             out.push_str(unbound_hint(f.reference));
             out.push_char('.');
@@ -1150,7 +1167,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot use an expression which produces `void` as ");
-            out.push_wtf8(f.use_desc);
+            out.push_str(&visible_of_wtf8(f.use_desc));
             out.push_char('.');
         },
     },
@@ -1376,15 +1393,17 @@ mod tests {
             Some("program:1:1-6".to_string())
         );
 
-        // Unpaired surrogate in a fact is preserved in the rendered WTF-8 message.
-        let lone_lead = Wtf8String::from_code_points([0xd800]).unwrap();
+        // Non-graphic code points and unpaired surrogates in symbol facts are
+        // escaped per `MessageText.contentOf()`.
+        let lone_lead = Wtf8String::from_code_points([0x1b, 0x9b, 0x2028, 0xd800]).unwrap();
         let units = RuntimeError::new(Problem::ComparedUnitsDiffer {
             first: lone_lead,
             second: Wtf8String::from("s"),
         });
-        let rendered = units.message().unwrap();
-        assert!(rendered.has_surrogates());
-        assert!(rendered.code_points().any(|cp| cp == 0xd800));
+        assert_eq!(
+            units.message().as_ref().and_then(Wtf8String::as_str),
+            Some("Cannot compare quants of different units: `\\e\\u{9b,2028,d800}`, `s`.")
+        );
 
         let sym = RuntimeError::symbol_too_long();
         assert!(!sym.ends_run());

@@ -8,4 +8,4 @@ mod lexer;
 mod parser;
 
 pub use check::{BindingInfo, BindingKind, ScopeBindings, check_program};
-pub use parser::{ParseError, ParseMode, parse_program};
+pub use parser::{ParseError, ParseMode, parse_program, reference_text_of};

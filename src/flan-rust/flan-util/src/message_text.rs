@@ -1,0 +1,214 @@
+//! How error messages quote text, matching `docs/manual/flan/errors.md`
+//! ("Quoting in messages").
+//!
+//! Based on `src/flan-js/text-syntax/export/MessageText.js` and
+//! `IdentifierUtil.nameTextOf()` in
+//! `src/flan-js/text-syntax/export/IdentifierUtil.js`.
+
+use std::fmt::Write as _;
+
+use unicode_general_category::{GeneralCategory, get_general_category};
+
+use crate::identifier::is_identifier;
+use crate::wtf8::Wtf8String;
+
+/// Returns `true` if `cp` is not a graphic character for message quoting:
+/// Unicode general category `C` (`Cc`, `Cf`, `Cs`, `Co`, `Cn`), `Zl`, `Zp`,
+/// or `Zs` other than ASCII space (`U+0020`).
+pub fn is_non_graphic(cp: u32) -> bool {
+    let Some(ch) = char::from_u32(cp) else {
+        // Surrogates (`0xD800..=0xDFFF`) have general category `Cs`.
+        return true;
+    };
+    if ch == ' ' {
+        return false;
+    }
+    matches!(
+        get_general_category(ch),
+        GeneralCategory::Control
+            | GeneralCategory::Format
+            | GeneralCategory::Surrogate
+            | GeneralCategory::PrivateUse
+            | GeneralCategory::Unassigned
+            | GeneralCategory::LineSeparator
+            | GeneralCategory::ParagraphSeparator
+            | GeneralCategory::SpaceSeparator
+    )
+}
+
+/// Formats a UTF-8 string quoted as itself in an error message (a key,
+/// keyword, tag, class name, or standalone name): compact single-line string
+/// literal content without surrounding quotes (`\"`, `\\`, `\n`, `\r`, `\t`,
+/// `\e`), with runs of other non-graphic code points in `\u{...}`.
+pub fn content_of(text: &str) -> String {
+    format_code_points(text.chars().map(|ch| ch as u32), true)
+}
+
+/// Like [`content_of`], for a [`Wtf8String`] (including unpaired surrogates).
+pub fn content_of_wtf8(text: &Wtf8String) -> String {
+    format_code_points(text.code_points(), true)
+}
+
+/// Formats UTF-8 text already written in a syntax (a token, a character, a
+/// path, a reference, or a phrase): graphic characters stay as written, and
+/// runs of non-graphic code points are shown in `\u{...}`.
+pub fn visible_of(text: &str) -> String {
+    format_code_points(text.chars().map(|ch| ch as u32), false)
+}
+
+/// Like [`visible_of`], for a [`Wtf8String`] (including unpaired surrogates).
+pub fn visible_of_wtf8(text: &Wtf8String) -> String {
+    format_code_points(text.code_points(), false)
+}
+
+/// Formats a member name as Flan writes it after `.` in an error message: bare
+/// if it is an identifier, otherwise `"<content_of>"`.
+pub fn name_text_of(name: &str) -> String {
+    if is_identifier(name) {
+        name.to_owned()
+    } else {
+        format!("\"{}\"", content_of(name))
+    }
+}
+
+/// Like [`name_text_of`], for a [`Wtf8String`].
+pub fn name_text_of_wtf8(name: &Wtf8String) -> String {
+    if let Some(s) = name.as_str()
+        && is_identifier(s)
+    {
+        return s.to_owned();
+    }
+    format!("\"{}\"", content_of_wtf8(name))
+}
+
+fn named_escape(cp: u32) -> Option<&'static str> {
+    match cp {
+        0x22 => Some("\\\""),
+        0x5c => Some("\\\\"),
+        0x0a => Some("\\n"),
+        0x0d => Some("\\r"),
+        0x09 => Some("\\t"),
+        0x1b => Some("\\e"),
+        _ => None,
+    }
+}
+
+fn format_code_points(cps: impl Iterator<Item = u32>, content_mode: bool) -> String {
+    let mut out = String::new();
+    let mut in_u_run = false;
+
+    for cp in cps {
+        if content_mode && let Some(esc) = named_escape(cp) {
+            if in_u_run {
+                out.push('}');
+                in_u_run = false;
+            }
+            out.push_str(esc);
+            continue;
+        }
+        if is_non_graphic(cp) {
+            if in_u_run {
+                out.push(',');
+            } else {
+                out.push_str("\\u{");
+                in_u_run = true;
+            }
+            let _ = write!(out, "{cp:x}");
+        } else {
+            if in_u_run {
+                out.push('}');
+                in_u_run = false;
+            }
+            // Non-graphic check already caught surrogates and > 0x10FFFF.
+            if let Some(ch) = char::from_u32(cp) {
+                out.push(ch);
+            }
+        }
+    }
+    if in_u_run {
+        out.push('}');
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        content_of, content_of_wtf8, name_text_of, name_text_of_wtf8, visible_of, visible_of_wtf8,
+    };
+    use crate::wtf8::Wtf8Buf;
+
+    fn wtf8_from_cps(cps: &[u32]) -> crate::wtf8::Wtf8String {
+        let mut buf = Wtf8Buf::new();
+        for &cp in cps {
+            buf.push_code_point(cp).unwrap();
+        }
+        buf.into_string()
+    }
+
+    #[test]
+    fn content_of_matches_message_text_rules() {
+        let cases: &[(&str, &str)] = &[
+            ("", ""),
+            ("abc", "abc"),
+            ("a b", "a b"),
+            ("é😀", "é😀"),
+            ("a\"b\\c", "a\\\"b\\\\c"),
+            ("\n\r\t\x1b", "\\n\\r\\t\\e"),
+            ("\x00\x01\x7f", "\\u{0,1,7f}"),
+            ("\u{85}\u{9b}", "\\u{85,9b}"),
+            ("\u{a0}\u{ad}", "\\u{a0,ad}"),
+            ("\u{2028}\u{2029}", "\\u{2028,2029}"),
+            ("\u{feff}\u{e000}", "\\u{feff,e000}"),
+            ("\u{f0000}", "\\u{f0000}"),
+            ("\u{3000}", "\\u{3000}"),
+            ("\x00\t\x01", "\\u{0}\\t\\u{1}"),
+            ("\x1b\u{9b}31m", "\\e\\u{9b}31m"),
+        ];
+        for &(input, expected) in cases {
+            assert_eq!(content_of(input), expected, "input={input:?}");
+        }
+
+        // Unpaired surrogates via WTF-8.
+        let s1 = wtf8_from_cps(&[0xd800, b'x' as u32]);
+        assert_eq!(content_of_wtf8(&s1), "\\u{d800}x");
+        let s2 = wtf8_from_cps(&[b'x' as u32, 0xdc00]);
+        assert_eq!(content_of_wtf8(&s2), "x\\u{dc00}");
+        let s3 = wtf8_from_cps(&[b'a' as u32, 0xd800, 0x09, 0x2028, b'"' as u32]);
+        assert_eq!(content_of_wtf8(&s3), "a\\u{d800}\\t\\u{2028}\\\"");
+        let s4 = wtf8_from_cps(&[0x1b, 0x9b, 0x2028, 0xfeff, 0x09, 0xd800]);
+        assert_eq!(content_of_wtf8(&s4), "\\e\\u{9b,2028,feff}\\t\\u{d800}");
+    }
+
+    #[test]
+    fn visible_of_matches_message_text_rules() {
+        let cases: &[(&str, &str)] = &[
+            ("", ""),
+            ("\"a\\nb\"", "\"a\\nb\""),
+            ("é😀 x", "é😀 x"),
+            ("\t", "\\u{9}"),
+            ("\x1b", "\\u{1b}"),
+            ("\u{9b}", "\\u{9b}"),
+            ("\"a\u{2028}\u{2029}b\"", "\"a\\u{2028,2029}b\""),
+            ("\"\u{feff}\" \u{a0}", "\"\\u{feff}\" \\u{a0}"),
+            ("\u{e0001}", "\\u{e0001}"),
+        ];
+        for &(input, expected) in cases {
+            assert_eq!(visible_of(input), expected, "input={input:?}");
+        }
+
+        let s = wtf8_from_cps(&[0xd800]);
+        assert_eq!(visible_of_wtf8(&s), "\\u{d800}");
+    }
+
+    #[test]
+    fn name_text_of_formats_identifiers_bare_and_others_quoted() {
+        assert_eq!(name_text_of("map"), "map");
+        assert_eq!(name_text_of("op +"), "\"op +\"");
+        let weird = wtf8_from_cps(&[0x1b, 0x9b, 0x2028, 0xfeff, 0x09, 0xd800]);
+        assert_eq!(
+            name_text_of_wtf8(&weird),
+            "\"\\e\\u{9b,2028,feff}\\t\\u{d800}\""
+        );
+    }
+}

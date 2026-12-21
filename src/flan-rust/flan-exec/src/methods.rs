@@ -37,12 +37,19 @@ pub(crate) fn missing_method_error(target: &RuntimeValue, name: &Wtf8String) -> 
         });
     }
 
-    let (form, bare) = match name.as_str() {
-        Some(s) if let Some(g) = s.strip_prefix("get ") => ("getter", Some(Wtf8String::from(g))),
-        Some("op []") => ("bracket", None),
-        Some("op ()") => ("call", None),
-        Some("op [..]") | Some("op [..!]") => ("slice", Some(name.clone())),
-        _ => ("method", Some(name.clone())),
+    let (form, bare) = if name.as_bytes().starts_with(b"get ") {
+        let mut bare_buf = Wtf8Buf::new();
+        for cp in name.code_points().skip(4) {
+            let _ = bare_buf.push_code_point(cp);
+        }
+        ("getter", Some(bare_buf.into_string()))
+    } else {
+        match name.as_str() {
+            Some("op []") => ("bracket", None),
+            Some("op ()") => ("call", None),
+            Some("op [..]") | Some("op [..!]") => ("slice", Some(name.clone())),
+            _ => ("method", Some(name.clone())),
+        }
     };
 
     if target.is_object() {

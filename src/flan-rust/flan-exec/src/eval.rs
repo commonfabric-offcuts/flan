@@ -602,7 +602,7 @@ impl<'a> EvalCtx<'_> {
             return Ok(());
         }
         Err(RuntimeError::new(Problem::UnboundVariable {
-            reference: name.clone(),
+            reference: Wtf8String::from(flan_parse::reference_text_of(name)),
             span: Some(span.clone()),
         })
         .with_span(span.clone()))
@@ -665,7 +665,7 @@ impl<'a> EvalCtx<'_> {
                 Some(val) => Ok(EvalAction::Value(val)),
                 None => Err(EvalError::Runtime(
                     RuntimeError::new(Problem::UnboundVariable {
-                        reference: name.clone(),
+                        reference: Wtf8String::from(flan_parse::reference_text_of(name)),
                         span: Some(span.clone()),
                     })
                     .with_span(span.clone()),
@@ -895,7 +895,9 @@ impl<'a> EvalCtx<'_> {
                                     None => {
                                         return Err(EvalError::Runtime(
                                             RuntimeError::new(Problem::UnboundVariable {
-                                                reference: name.clone(),
+                                                reference: Wtf8String::from(
+                                                    flan_parse::reference_text_of(name),
+                                                ),
                                                 span: Some(name_span.clone()),
                                             })
                                             .with_span(name_span.clone()),
@@ -1951,6 +1953,19 @@ mod tests {
         assert_eq!(
             eval_err("{ 1; =>? intrinsics.iota().name } || true"),
             "e:1:1-33: Cannot use an expression which produces `void` as an if test."
+        );
+        // #194 quoting in runtime errors (method, getter, unbound variable).
+        assert_eq!(
+            eval_err("1.\"\\e\\u{9b,2028,feff}\\t\\u{d800}\"()"),
+            "e:1:1-34: Cannot call `.\"\\e\\u{9b,2028,feff}\\t\\u{d800}\"()` on a value of class `Int`."
+        );
+        assert_eq!(
+            eval_err("1.\"\\e\\u{9b,2028,feff}\\t\\u{d800}\""),
+            "e:1:1-32: Cannot get `.\"\\e\\u{9b,2028,feff}\\t\\u{d800}\"` of a value of class `Int`."
+        );
+        assert_eq!(
+            eval_err("#ident(\"\\e\\u{9b,2028,feff}\\t\\u{d800}\")"),
+            "e:1:1-38: Unbound variable: `#ident(\"\\e\\u{9b,2028,feff}\\t\\u{d800}\")`."
         );
     }
 }
