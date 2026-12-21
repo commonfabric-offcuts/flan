@@ -5844,13 +5844,17 @@ export class LanguageParser extends LanguageValueParser {
    * or `?` and one operand (see {@link #parseMarkedOperand}); or one of the
    * shorthands `:<name>` and `:?<name>`, for `<name>: <name>` and `<name>:
    * ?<name>`. The value is read up to the `,` or the closing delimiter which
-   * ends it, which is left unconsumed. If the token begins no keyword
-   * argument, nothing more is read.
+   * ends it, which is left unconsumed; a shorthand is the name alone, so
+   * that one of them must follow its name, as one follows the name in a
+   * record's shorthand entry. If the token begins no keyword argument,
+   * nothing more is read.
    *
    * @param {Token} token The argument's first token, just read.
    * @param {string} closer The closing delimiter of the argument list.
    * @returns {?KeywordItem} The keyword argument, or `null` if the token
    *   begins none.
+   * @throws {FlanSyntaxError} Thrown if anything but a `,` or the closing
+   *   delimiter follows a shorthand's name.
    */
   #keywordArgFrom(token, closer) {
     const keyStart = token.position;
@@ -5866,6 +5870,12 @@ export class LanguageParser extends LanguageValueParser {
       const value     = opt
         ? new OptItem(varRef, this.#spanOf(keyStart + 1))
         : varRef;
+      const next      = this._prot_peek();
+
+      if (!(next.isPunctuation(',') || next.isPunctuation(closer))) {
+        throw this._prot_mismatch(next,
+          LanguageParser.#expressionEnds(closer, true));
+      }
 
       return new KeywordItem(name, value,
         { keyStart, keyEnd, valueStart: keyStart, valueEnd: keyEnd });

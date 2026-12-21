@@ -759,15 +759,15 @@ Text read as [JSON or JSONC](../formats/json.md), or as
 errors, reported with the messages above: <code>Expected <i>what</i>.</code> and
 `` Unexpected token `<token>`; expected
 <what>. `` with JSON's tokens (`{`, `}`, `[`, `]`, `,`, `:`, strings, numbers,
-and the words `true`, `false`, and `null`), `` Unexpected word `<word>`. `` for
-any other word, `` Invalid number: `<token>`. `` for a number-like token outside
-JSON's number grammar, `` Invalid escape: `\<char>`. `` for an escape JSON does
-not have, `Unterminated string.`, `Expected a value; found none.` for a text
-with no value where one is required, and `` Unexpected character: `<char>`. ``.
-Whitespace between tokens is JSON's only (space, tab, newline, carriage return);
-in JSON and FVJ1 a `/` outside a string is an unexpected character, while in
-JSONC it begins a comment, and a block comment that never ends is `Unterminated
-block comment.`, located at its start.
+and the words `true`, `false`, and `null`), `` Unexpected word: `<word>`. ``
+for any other word, `` Invalid number: `<token>`. `` for a number-like token
+outside JSON's number grammar, `` Invalid escape: `\<char>`. `` for an escape
+JSON does not have, `Unterminated string.`, `Expected a value; found none.` for
+a text with no value where one is required, and
+`` Unexpected character: `<char>`. ``. Whitespace between tokens is JSON's only
+(space, tab, newline, carriage return); in JSON and FVJ1 a `/` outside a string
+is an unexpected character, while in JSONC it begins a comment, and a block
+comment that never ends is `Unterminated block comment.`, located at its start.
 
 The messages particular to JSON, each located at the start of the offending
 token (a key's location is that of the key):
