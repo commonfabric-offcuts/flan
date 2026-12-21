@@ -406,6 +406,16 @@ export class LanguageValueParser extends BaseValueParser {
   }
 
   /**
+   * Notes that an operand ended just now (see {@link #_prot_noteOperandEnd}),
+   * at a digits form's `]`, so that a sign after it is an operator.
+   *
+   * @override
+   */
+  _impl_noteDigitsFormEnd() {
+    this._prot_noteOperandEnd();
+  }
+
+  /**
    * Makes the tokenizer for ordinary syntax: a {@link StatementTokenizer},
    * which reads as the ordinary tokenizer does until its line mode is turned
    * on.
@@ -720,7 +730,8 @@ export class LanguageValueParser extends BaseValueParser {
   /**
    * Notes that an operand ended just now (see `StatementTokenizer`'s
    * `markOperandEnd()`): after a template, which is read past its opening
-   * token.
+   * token, and after a digits form, whose `]` the base's own tokenizer
+   * reads.
    */
   _prot_noteOperandEnd() {
     this.#statementTokenizer?.markOperandEnd();

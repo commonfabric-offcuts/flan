@@ -240,6 +240,17 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
+   * Notes that a digits form (`#0x[...]` or `#base64[...]`) has just been
+   * read, through its closing `]`, which the base's own tokenizer read
+   * rather than the ordinary one: for a grammar whose ordinary tokenizer
+   * reads a token by the one before it, as Flan's reads a sign after a value
+   * as an operator. This default does nothing.
+   */
+  _impl_noteDigitsFormEnd() {
+    // @emptyBlock
+  }
+
+  /**
    * Parses what the grammar admits, beyond FVAL1, at a value position of a
    * compound literal, beginning with the given token, which has just been
    * read there and begins no value of FVAL1: a word other than the reserved
@@ -1432,6 +1443,8 @@ export class BaseValueParser extends BaseParser {
     const bytes = isHex
       ? this.#parseHexDigits(first)
       : this.#parseBase64Digits(first);
+
+    this._impl_noteDigitsFormEnd();
 
     return (tag === null)
       ? bytes
