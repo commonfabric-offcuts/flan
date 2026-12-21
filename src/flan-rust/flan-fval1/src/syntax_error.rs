@@ -22,9 +22,15 @@ pub struct SyntaxLocation {
 
 impl SyntaxLocation {
     /// Computes the 1-based line and column of `byte_offset` in `src`.
+    /// Clamps out-of-bounds offsets to `src.len()` and aligns mid-character
+    /// offsets down to the containing UTF-8 character boundary.
     pub fn from_offset(src: &str, path: Option<&str>, byte_offset: usize) -> Self {
+        let mut end = byte_offset.min(src.len());
+        while end > 0 && !src.is_char_boundary(end) {
+            end -= 1;
+        }
         let mut tally = LineTally::new();
-        tally.add_str(&src[..byte_offset]);
+        tally.add_str(&src[..end]);
         let pos = tally.position();
         Self {
             path: path.map(str::to_string),
@@ -535,5 +541,25 @@ mod tests {
         );
         let e_path = crate::parse_value(")", Some("a\u{9b}b")).unwrap_err();
         assert_eq!(e_path.to_string(), "a\\u{9b}b:1:1: Unmatched `)`.");
+    }
+
+    #[test]
+    fn from_offset_handles_out_of_bounds_and_mid_char_offsets() {
+        assert_eq!(
+            SyntaxLocation::from_offset("ab", None, 5),
+            SyntaxLocation {
+                path: None,
+                line: Some(1),
+                column: Some(3),
+            }
+        );
+        assert_eq!(
+            SyntaxLocation::from_offset("€", None, 1),
+            SyntaxLocation {
+                path: None,
+                line: Some(1),
+                column: Some(1),
+            }
+        );
     }
 }
