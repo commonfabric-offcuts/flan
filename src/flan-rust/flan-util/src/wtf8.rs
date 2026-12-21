@@ -189,9 +189,7 @@ impl Wtf8String {
     /// Adjacent lead and trail surrogates merge into supplementary scalar
     /// values. Returns [`InvalidCodePoint`] if any item exceeds `0x10ffff`.
     pub fn from_code_points(iter: impl IntoIterator<Item = u32>) -> Result<Self, InvalidCodePoint> {
-        let iter = iter.into_iter();
-        let (lower, _) = iter.size_hint();
-        let mut buf = Wtf8Buf::with_capacity(lower);
+        let mut buf = Wtf8Buf::new();
         for cp in iter {
             buf.push_code_point(cp)?;
         }
@@ -237,7 +235,8 @@ impl Wtf8String {
 
     /// Returns the code point at the given 0-based code-point index, or `None`
     /// if `index` is out of bounds.
-    pub fn code_point_at(&self, index: usize) -> Option<u32> {
+    #[cfg(test)]
+    pub(crate) fn code_point_at(&self, index: usize) -> Option<u32> {
         self.code_points().nth(index)
     }
 
@@ -589,6 +588,13 @@ mod tests {
             Err(InvalidCodePoint(0x11_0000))
         );
         assert!(buf.push_code_point(MAX_CODE_POINT).is_ok());
+
+        // Infinite iterator (`size_hint().0 == usize::MAX`) must reject the
+        // first invalid item immediately without allocating based on the hint.
+        assert_eq!(
+            Wtf8String::from_code_points(std::iter::repeat(0x11_0000)),
+            Err(InvalidCodePoint(0x11_0000))
+        );
     }
 
     #[test]

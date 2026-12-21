@@ -64,7 +64,8 @@ pub fn visible_of_wtf8(text: &Wtf8String) -> String {
 
 /// Formats a member name as Flan writes it after `.` in an error message: bare
 /// if it is an identifier, otherwise `"<content_of>"`.
-pub fn name_text_of(name: &str) -> String {
+#[cfg(test)]
+pub(crate) fn name_text_of(name: &str) -> String {
     if is_identifier(name) {
         name.to_owned()
     } else {
@@ -72,7 +73,8 @@ pub fn name_text_of(name: &str) -> String {
     }
 }
 
-/// Like [`name_text_of`], for a [`Wtf8String`].
+/// Formats a member name as Flan writes it after `.` in an error message: bare
+/// if it is an identifier, otherwise `"<content_of_wtf8>"`.
 pub fn name_text_of_wtf8(name: &Wtf8String) -> String {
     if let Some(s) = name.as_str()
         && is_identifier(s)
