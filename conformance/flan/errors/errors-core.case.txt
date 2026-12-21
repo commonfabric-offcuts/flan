@@ -49,6 +49,21 @@ program:1:41-65: Argument 1 of `locationOf()` must be a span record: `start` mus
 --
 exit 1
 
+#
+# A span's counts go up to 2^53 - 1.
+#
+
+$ fvi --no-read 'import { locationOf } from core:errors; locationOf({ length: 9007199254740992 })'
+--
+stderr:
+program:1:41-80: Argument 1 of `locationOf()` must be a span record: `length` too large: more than 9007199254740991.
+--
+exit 1
+
+$ fvi --no-read 'import { locationOf } from core:errors; locationOf({ path: "p", start: 9007199254740991, length: 9007199254740991 })'
+"p@9007199254740991+9007199254740991"
+--
+
 $ fvi --no-read 'import { locationOf } from core:errors; locationOf({}, 1)'
 --
 stderr:

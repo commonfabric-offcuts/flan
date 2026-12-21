@@ -60,10 +60,12 @@ export class FabricErrors {
 
       if (value === null) {
         continue;
-      } else if (!(value instanceof FabricInt) || (value.value < 0n)
-          || (value.value > BigInt(Number.MAX_SAFE_INTEGER))) {
+      } else if (!(value instanceof FabricInt) || (value.value < 0n)) {
         throw FlanRuntimeError.methodArgProblem(name, 1, 'a span record',
           `\`${key}\` must be an \`int\`, not negative.`);
+      } else if (value.value > BigInt(Number.MAX_SAFE_INTEGER)) {
+        throw FlanRuntimeError.methodArgProblem(name, 1, 'a span record',
+          `\`${key}\` too large: more than ${Number.MAX_SAFE_INTEGER}.`);
       }
 
       theSpan[/** @type {'start'|'length'} */ (key)] = Number(value.value);

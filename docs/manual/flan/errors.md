@@ -60,8 +60,11 @@ The two forms:
     it is one, and otherwise as a string literal; and a variable's (an
     argument's, a class's member's, a namespace's, a named block's), as a
     reference to it is written (`` `#ident("a b")` ``), the name where it is an
-    identifier which is not a reserved word, and otherwise the `#ident(...)`
-    form. Such a string literal's content is as the next form shows a string.
+    identifier which is not a [reserved word](./grammar.md#reserved-words), or
+    is one of the reserved words which are references themselves (`this`,
+    `super`, and `class`), and otherwise the `#ident(...)` form (as
+    `` `#ident("import")` ``). Such a string literal's content is as the next
+    form shows a string.
   * A value whose class may vary, in its rendering in Flan's own syntax, so a
     string shows with its double quotes, as in `` `"x"` ``, and an `int` as
     `` `5` ``.
@@ -81,11 +84,15 @@ The two forms:
   twice.`` in a message of FVAL1 and in a program alike.
 
 What a message holds but does not quote follows the same rule: the path its
-location begins with, a phrase it reads as is (what an argument must be, say),
-and the compact `debug` form which is the message of a program's own problem
-(see [errors as values](#errors-as-values)) are as they are, but for the
-characters which are not graphic. A number which a message holds for a value,
-quoted or not, is written in the canonical output syntax of the value's type,
+location begins with, the name of a source which it begins with (as a line
+which [`fvi`](../fvi/README.md#errors-and-exit-status) writes for an error in
+reading or running against a source does: `stdin: ...`, <code>fvi:
+<i>path</i>: ...</code>), a phrase it reads as is (what an argument must be,
+say), and the compact `debug` form which is the message of a program's own
+problem (see [errors as values](#errors-as-values)) are as they are, but for
+the characters which are not graphic. A number which a message holds for a
+value, quoted or not, is written in the canonical output syntax of the value's
+type,
 [`int`](../../../src/flan-system/skeletons/core/base/Int.flan#canonical-output-syntax)
 or
 [`float`](../../../src/flan-system/skeletons/core/base/Float.flan#canonical-output-syntax):
@@ -688,6 +695,9 @@ keyword:
   leave out); a span record,
   a `string` for its `path`, and a non-negative `int` for its `start` and
   `length`.
+* `` `<field>` too large: more than 9007199254740991. `` -- a span's `start`
+  or `length` past 2^53 - 1 (see [spans](./ast/spans.md)), located at the
+  field.
 * ``Cannot declare `<name>` twice.`` -- two of a block's `imports`' names
   (a namespace import's name among them), `vars`, and `funcs` with one
   name, two of an `Import`'s `bindings` with one `name`, or two of a

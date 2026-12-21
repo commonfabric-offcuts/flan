@@ -1,15 +1,10 @@
 import { FabricPickle } from '@this/data-model';
 import { FlanArgError } from '@this/error';
-import { BaseValueParser } from '@this/fval-syntax';
 import { IdentifierUtil, MessageText } from '@this/text-syntax';
 
 import { AstPayload } from '#p/AstPayload';
 import { Block } from '#x/Block';
-import { Function } from '#x/Function';
-import { If } from '#x/If';
-import { Intrinsics } from '#x/Intrinsics';
-import { Loop } from '#x/Loop';
-import { VarDef } from '#x/VarDef';
+import { ReservedWords } from '#x/ReservedWords';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 
@@ -100,8 +95,9 @@ export class VarRef extends FabricPickle {
   /**
    * Gets the text of a reference to the variable of the given name, as a
    * program writes it: the name itself where that is a reference to it (an
-   * identifier which is not a reserved word); for the name a `block` binds
-   * its breaker under, `break <name>`, the form `breaker <name>`; and
+   * identifier which is not a reserved word, or is one of
+   * `ReservedWords.REFERENCE_WORDS`, such as `this`); for the name a `block`
+   * binds its breaker under, `break <name>`, the form `breaker <name>`; and
    * otherwise the `#ident("<name>")` form (as for the names loops and
    * functions bind theirs under, `break break` and the like), its string
    * literal's content as a message shows a string's
@@ -116,28 +112,20 @@ export class VarRef extends FabricPickle {
       throw FlanArgError.mustBe('name', 'string');
     }
 
-    const isBare = IdentifierUtil.isIdentifier(name)
-      && (name !== VarDef.KEYWORD) && (name !== VarDef.LET_KEYWORD)
-      && (name !== If.KEYWORD) && (name !== If.ELSE_KEYWORD)
-      && (name !== Block.BREAKER_KEYWORD) && (name !== Block.KEYWORD)
-      && (name !== Loop.WHILE_KEYWORD) && (name !== Loop.BREAK_KEYWORD)
-      && (name !== Loop.CONTINUE_KEYWORD) && (name !== Function.KEYWORD)
-      && (name !== Function.RETURN_KEYWORD)
-      && !Intrinsics.WORD_OPERATORS.includes(name)
-      && !BaseValueParser.RESERVED_WORDS.includes(name);
-
-    if (isBare) {
+    if (IdentifierUtil.isIdentifier(name) && (!ReservedWords.has(name)
+        || ReservedWords.REFERENCE_WORDS.includes(name))) {
       return name;
     }
 
     // The name a `block` binds its breaker under, `break <name>`, is
-    // referred to as `breaker <name>`.
+    // referred to as `breaker <name>`, where the block's name is one a
+    // program writes bare.
     const prefix = `${Block.BREAK_KEYWORD} `;
 
     if (name.startsWith(prefix)) {
       const rest = name.slice(prefix.length);
 
-      if (VarRef.referenceTextOf(rest) === rest) {
+      if (IdentifierUtil.isIdentifier(rest) && !ReservedWords.has(rest)) {
         return `${Block.BREAKER_KEYWORD} ${rest}`;
       }
     }

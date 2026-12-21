@@ -703,6 +703,25 @@ program:1:52: Cannot use `class.K` in the class's static code.
 --
 exit 1
 
+#
+# A getter call is shown as it is written, whether the getter is the class's
+# own or one every class has, and however the call is written.
+#
+
+$ flan --eval 'class A { static public "get y"() => 1; static public f() => class.y }'
+--
+stderr:
+program:1:62: Cannot use `class.y` in the class's static code.
+--
+exit 1
+
+$ flan --eval 'class A { static public f() => class."get name"() }'
+--
+stderr:
+program:1:32: Cannot use `class.name` in the class's static code.
+--
+exit 1
+
 $ flan --eval 'class A { unused static const K = 1; public f() => class.z }; => new A().f()'
 --
 stderr:
