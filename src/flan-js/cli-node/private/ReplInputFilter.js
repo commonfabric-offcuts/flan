@@ -1,5 +1,7 @@
 import { StringDecoder } from 'node:string_decoder';
 
+import { ColorMode, TerminalReply } from '@this/cli-common';
+
 /**
  * Filters raw terminal UTF-8 input before it reaches `node:repl`, recognizing:
  *
@@ -11,9 +13,22 @@ import { StringDecoder } from 'node:string_decoder';
  *   breaks (`\r\n`, `\r`, `\n`) inside a paste into `onAddLine` calls and
  *   tabs into two spaces so a multi-line paste lands as one editable entry
  *   without executing prematurely or triggering tab completion.
+ * * Outside a paste, the terminal's replies to the background query which
+ *   come after the query has stopped waiting for them (see `TerminalQuery`):
+ *   an OSC 11 reply (`\x1b]11;` through `\x07` or `\x1b\\`) and a DA1 reply
+ *   (`\x1b[?`, digits and `;`, then `c`), as `TerminalReply` and `ColorMode`
+ *   define them, each at most {@link ReplInputFilter.#REPLY_MAX_LENGTH}
+ *   characters long. Each is dropped whole, so that what was typed around it
+ *   reaches `node:repl` as typed. No key sends either.
  *
  * All other bytes (including arrow keys, Home/End, Ctrl/Meta editing keys,
  * and plain Enter) are forwarded unchanged via `onData`.
+ *
+ * A chunk which ends partway into one of the sequences above holds that
+ * part back until the next chunk, for at most
+ * {@link ReplInputFilter.#ESC_TIMEOUT_MS} milliseconds, after which it is
+ * forwarded as it is: so a lone Escape keypress still reaches `node:repl`,
+ * and so does a reply which comes in pieces further apart than that, as text.
  */
 export class ReplInputFilter {
   /** @type {(text: string) => void} Forwards normal bytes to `node:repl`. */
@@ -197,7 +212,15 @@ export class ReplInputFilter {
         continue;
       }
 
-      if (ReplInputFilter.#isWatchedPrefix(tail)) {
+      const reply = ReplInputFilter.#matchReply(tail);
+
+      if (reply !== 0) {
+        i += reply;
+        continue;
+      }
+
+      if (ReplInputFilter.#isWatchedPrefix(tail)
+          || ReplInputFilter.#isReplyPrefix(tail)) {
         this.#bufferTail(tail);
         return;
       }
@@ -280,6 +303,33 @@ export class ReplInputFilter {
   ]);
 
   /**
+   * @type {number} The longest terminal reply that is dropped, in
+   * characters. A terminal's replies are about 30 long, and the bound keeps
+   * a prefix held back small.
+   */
+  static #REPLY_MAX_LENGTH = 64;
+
+  /**
+   * @type {RegExp} Matches a terminal reply at the start of the text: the
+   * OSC 11 reply and the DA1 reply as the exchange itself recognizes them.
+   */
+  static #REPLY_REGEX = new RegExp(
+    `^(?:${ColorMode.REPLY_REGEX.source}`
+    + `|${TerminalReply.DA1_REPLY_REGEX.source})`);
+
+  /**
+   * @type {RegExp} Matches a proper prefix of a terminal reply, as the whole
+   * text: `\x1b`, `\x1b]` through `\x1b]11;` and what can follow it short of
+   * the terminator (the `\x1b` of `\x1b\\` included), and `\x1b[` through
+   * `\x1b[?` and its parameters.
+   */
+  static #REPLY_PREFIX_REGEX = new RegExp(
+    '^\x1b(?:'
+    + '\\](?:1(?:1(?:;[^\x07\x1b]*\x1b?)?)?)?'
+    + '|\\[(?:\\?[0-9;]*)?'
+    + ')?$');
+
+  /**
    * Indicates whether `tail` is a proper prefix of any watched escape
    * sequence.
    *
@@ -294,6 +344,32 @@ export class ReplInputFilter {
     }
 
     return false;
+  }
+
+  /**
+   * Indicates whether `tail` is a proper prefix of a terminal reply short
+   * enough that the whole reply can be dropped.
+   *
+   * @param {string} tail Candidate prefix beginning with `\x1b`.
+   * @returns {boolean} `true` if more characters could complete a reply.
+   */
+  static #isReplyPrefix(tail) {
+    return (tail.length < ReplInputFilter.#REPLY_MAX_LENGTH)
+      && ReplInputFilter.#REPLY_PREFIX_REGEX.test(tail);
+  }
+
+  /**
+   * Matches a terminal reply at the start of `tail`, returning its length or
+   * `0` if none matches.
+   *
+   * @param {string} tail Text beginning with `\x1b`.
+   * @returns {number} Matched reply length, or `0`.
+   */
+  static #matchReply(tail) {
+    const match = ReplInputFilter.#REPLY_REGEX.exec(
+      tail.slice(0, ReplInputFilter.#REPLY_MAX_LENGTH));
+
+    return (match === null) ? 0 : match[0].length;
   }
 
   /**

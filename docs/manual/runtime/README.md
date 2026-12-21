@@ -42,7 +42,7 @@ Contents:
   the `Guard` class.
 * [The implementation](./implementation.md): `core:implementation`, the
   build (its name and version) and the limits of the implementation running
-  a program.
+  a program; and the version of Unicode which the release provides.
 * [Command-line options](./options.md): `core:options`, which parses a
   command's arguments against a description of its options.
 * [The file system](./file-system.md): the object through which a program
@@ -64,9 +64,9 @@ Contents:
 
 A **vat** is where a program runs: one thread of control, and the
 [identity-bearing objects](#identity-bearing-objects) made in it. Evaluation
-in a vat is deterministic, and the same in every implementation: nothing in a
-vat varies but its input (see [determinism](#determinism)). So the order in
-which a program makes its objects is the same in every run and in every
+in a vat is deterministic, and the same in every implementation of a release:
+nothing in a vat varies but its input (see [determinism](#determinism)). So the
+order in which a program makes its objects is the same in every run and in every
 implementation, and so is the order of their
 [sequence numbers](./iota.md#sequence-numbers).
 
@@ -83,14 +83,26 @@ one durably, is the business of whatever runs them.
 ### Determinism
 
 The code running in a vat never observes a divergence from the behavior which
-this manual and the [reference](../../../src/flan-system/) specify. Given the
-same input, every implementation which complies behaves as they specify, and
-nothing which the code can see differs from one such implementation to another,
-or from one run to another. So two implementations can evaluate a vat in step,
-and a vat can be [replayed](../future-directions/replaying-a-vat.md) on any
-implementation which complies. This is about a single vat: what can happen in
-it, and what it can observe. It makes no claim that a network of vats is
-replayable together.
+this manual and the [reference](../../../src/flan-system/) specify. What they
+specify is the behavior of one **release** of the runtime, as code in the vat
+observes it: the release which [`core:implementation`](./implementation.md)
+names, as its `build`'s `version`. Given the same input, every implementation of
+a release which complies behaves as they specify, and nothing which the code can
+see differs from one such implementation to another, or from one run to
+another. So two implementations of a release can evaluate a vat in step, and a
+vat can be [replayed](../future-directions/replaying-a-vat.md) on any
+implementation which complies, of the release which the vat ran on. This is
+about a single vat: what can happen in it, and what it can observe. It makes no
+claim that a network of vats is replayable together.
+
+New releases come over time, and a release may change the behavior which is
+specified, as by providing a newer [version of
+Unicode](./implementation.md#the-unicode-version), so that one program, given
+the same input, can behave differently under two releases, as each specifies.
+So evaluation in step and replay both rest on giving what is in effect the same
+vat the same release: in parallel, every implementation which evaluates the vat
+in step is of the one release, and in series, a replay is of the release of the
+run which it replays.
 
 What comes into a vat from outside it is its **input**, which may differ from
 one run, and from one implementation, to another. That is no divergence, and a
@@ -151,17 +163,24 @@ These are gaps in the specification, which it has yet to close:
   specified, but code can observe them: by `.sequence`, in the [`debug`
   form](../formats/debug.md#identity-bearing-objects), and in a [`flan`
   hash](../data-model/hashing.md#the-flan-algorithm).
-* A string's [display
-  width](../../../src/flan-system/skeletons/core/base/String.flan#display-width),
-  and which characters a message [quotes as
-  escapes](../flan/errors.md#quoting-in-messages), depend on the
-  implementation's Unicode data.
 * After a read fails, how much of the input it took is not specified, and so
   neither is what a later read of the stream gives (see [mixing
   reads](./streams.md#mixing-reads)).
+* `flan` and `fvi` write the standard output in batches, and how large a batch
+  grows before it is written out is not specified, and so neither is which call
+  finds a failure in writing it, which code can catch (see [writes which
+  fail](./streams.md#writes-which-fail)).
 * Past one of an implementation's [FVJ1
   guarantees](../formats/fvj1.md#implementation-guarantees), nothing is
   promised of what becomes of a value.
+* Of a few kinds of value, it is not specified whether two are the [same
+  value](../limits.md#the-same-value): what one literal gives each time it is
+  evaluated, the keyword arguments of messages which have none, the records
+  which `intrinsics.record()` makes of no arguments, and a value which crosses
+  into another vat, and what it is there. A [comparison past the
+  limit](../limits.md#comparisons-past-the-limit) on depth of such values is
+  an error, which ends the run, or not, as they are the same value or not, and
+  so whether the code after it runs is not specified either.
 
 An interactive session departs from all of this on purpose: after a failure
 which ends the run, it goes on in the same vat, which may keep traces of the

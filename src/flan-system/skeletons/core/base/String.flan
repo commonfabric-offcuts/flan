@@ -446,9 +446,9 @@ first visible character, `U+0D4E`, since `U+0E33` is a letter (`Lo`) and not
 a spacing mark; and `"\u{d800, 93f}"` counts one, by its spacing mark, its
 only visible character.
 
-Each property is Unicode's, as the implementation's Unicode data has it, so a
-character which a recent version of Unicode added may count differently from
-one implementation or host to another.
+Each property is Unicode's, of the [version of
+Unicode](../../../../../docs/manual/runtime/implementation.md#the-unicode-version)
+which the release provides.
 
 ```console
 $ flan

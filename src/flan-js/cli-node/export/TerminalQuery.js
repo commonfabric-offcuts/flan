@@ -23,9 +23,35 @@ import { TerminalReply } from '@this/cli-common';
  *
  * We put the terminal in raw mode for the exchange (a reply has no newline,
  * so would never be delivered in line mode, and must not be echoed) and
- * restore it after, reply or no reply. Nothing here ever reports a problem: a
- * terminal that cannot be opened, does not answer in time, or answers
- * unintelligibly is simply no answer.
+ * restore it after, reply or no reply, to the settings it had: Node's
+ * `setRawMode(false)` puts back those which the stream found when it was
+ * first put in raw mode, so a terminal already in raw mode, as an
+ * interactive session's is when it asks, stays so. Once they are back, we
+ * read the terminal once more, without waiting. A terminal put back in line
+ * mode on macOS marks the input it holds as still to be processed as lines
+ * (the `PENDIN` flag), whether or not it holds any, until something reads
+ * it; that read does, so the settings are left exactly as they were found.
+ * What it reads, if anything, is the user's input, as below. Nothing here
+ * ever reports a problem: a terminal that cannot be opened, does not answer
+ * in time, or answers unintelligibly is simply no answer.
+ *
+ * Where nothing listens for `SIGINT`, `SIGTERM`, or `SIGHUP`, which is
+ * everywhere but in an interactive session past the point where it asks its
+ * own question (it listens for them from then on), one which arrives during
+ * the exchange ends the process before the exchange can restore the
+ * terminal. On `SIGINT` or `SIGTERM`, Node's own handler puts the terminal
+ * back in line mode but leaves `PENDIN` set, and the process dies by the
+ * signal (status 130 or 143); on `SIGHUP`, for which Node has no such
+ * handler, the terminal stays in raw mode (status 129). Nothing here can act
+ * on such a signal. The exchange is synchronous, since it is asked for in the
+ * middle of a run (as styles are resolved, or by a program), and Node runs a
+ * JavaScript listener for a signal only from its event loop, which turns
+ * only once the code which asked has returned to it; a worker thread sees no
+ * signals, and Node can neither block signals nor set a terminal's flags
+ * itself. Closing this for a session's own question would take asking it
+ * asynchronously, so that listeners could restore the terminal and raise the
+ * signal again; closing it everywhere would take doing the exchange in
+ * native code.
  *
  * ## The terminal's input during the exchange
  *
@@ -136,6 +162,7 @@ export class TerminalQuery {
       if (stream !== null) {
         try {
           stream.setRawMode(false);
+          bytes = TerminalQuery.#concat([bytes, TerminalQuery.#readNow(fd)]);
         } catch {
           // Nothing to be done about it.
         }
@@ -201,6 +228,25 @@ export class TerminalQuery {
           | nodeFs.constants.O_NOCTTY);
     } catch {
       return null;
+    }
+  }
+
+  /**
+   * Reads the terminal once, without waiting.
+   *
+   * @param {number} fd The terminal's descriptor, non-blocking.
+   * @returns {Uint8Array} The bytes read, possibly none.
+   */
+  static #readNow(fd) {
+    const buffer = new Uint8Array(256);
+
+    try {
+      const count = nodeFs.readSync(fd, buffer, 0, buffer.length, null);
+
+      return buffer.slice(0, count);
+    } catch {
+      // `EAGAIN`, when there is nothing to read, or a failure: nothing read.
+      return TerminalQuery.#EMPTY;
     }
   }
 
