@@ -265,13 +265,10 @@ mod unix_tests {
 
     #[test]
     fn broken_pipe_on_stdout_or_stderr_exits_141_and_preserves_healthy_stream() {
-        fn broken_pipe_write_fd() -> std::fs::File {
-            let mut fds = [0 as libc::c_int; 2];
-            assert_eq!(unsafe { libc::pipe(fds.as_mut_ptr()) }, 0);
-            unsafe {
-                libc::close(fds[0]);
-                std::fs::File::from_raw_fd(fds[1])
-            }
+        fn broken_pipe_write_fd() -> std::io::PipeWriter {
+            let (reader, writer) = std::io::pipe().expect("create cloexec pipe");
+            drop(reader);
+            writer
         }
 
         // 1. Held stdout hits EPIPE at end of run -> quiet exit 141.
