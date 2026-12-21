@@ -132,7 +132,9 @@ whose data decides:
   [layout](../formats/styled-output.md#layout) of styled output.
 
 Nothing else which this manual specifies depends on the version: the escapes of
-FVAL1 and JSON, for one, are of fixed sets of code points.
+FVAL1 and JSON, for one, are of fixed sets of code points, and a message
+[changes the case](../flan/errors.md#quoting-in-messages) of ASCII letters
+alone.
 
 This implementation takes its Unicode data from the JavaScript engine which
 runs it, but for East Asian widths, for which it has tables of its own, of

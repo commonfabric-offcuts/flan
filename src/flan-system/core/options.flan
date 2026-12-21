@@ -13,7 +13,7 @@ has `stops`.
 
 import { Class } from core:base
 import { exact, union } from core:guards
-import { raise } from sys:moduleErrors
+import { contentOf, raise } from sys:moduleErrors
 
 ---
 The facts naming `parse()` in the problem of an argument to it which is
@@ -45,13 +45,13 @@ option given none.
 const OptionValue = union(String, exact(true), name: @OptionValue)
 
 ---
-Text in backticks, as a message quotes a name.
+A string in backticks, as a message quotes a name.
 
 * args:
-  * text: The text.
-* returns: The text, in backticks.
+  * text: The string.
+* returns: The text: its content, as a message quotes it, in backticks.
 ---
-fn code(text :: String) :: String => `$`${text}$``
+fn code(text :: String) :: String => `$`${contentOf(text)}$``
 
 ---
 Throws the problem of a description which is not as it must be.

@@ -207,8 +207,14 @@ value](../manual/limits.md#the-same-value), and the JS makes each the same:
   arguments are all literals: the parser reads a literal with no expression in
   it into its value once, `MessageExec` makes such a message once, and each
   evaluation gives that value.
-* The keyword arguments of messages which have none: `FabricMessage` gives
-  each such message one empty record.
+* The keyword arguments of messages which have none, where a program writes
+  none or `intrinsics.message()` is given none: `FabricMessage` gives each such
+  message one empty record. The FVAL1 reader (`fval1`'s `parse`, `readToEnd`,
+  and reader, and `fvi`'s input) gives each message which it reads with none one
+  empty record of its own, `BaseValueParser`'s, so that the keyword arguments of
+  `intrinsics.message(@m, [])` and of `fval1.parse("#.m()")` are not the same
+  value; and the FVJ1 reader, and a message whose keyword arguments are only a
+  spread (`#.m(...: {})`), make a new empty record for each message.
 * The records which `intrinsics.record()` makes of no arguments:
   `FabricIntrinsics` gives one empty record each time.
 * A value which crosses into another vat, with no identity-bearing object in
@@ -269,7 +275,9 @@ but by starting a new session.
   host math.
 * **Time.** Nothing a program calls reads a clock. The one deadline is the
   terminal query's, whose answer, or none, is input.
-* **Case and locale.** The changes of case are of ASCII alone, and nothing
+* **Case and locale.** The changes of case are of ASCII letters alone, a
+  message's among them (see [quoting in
+  messages](../manual/flan/errors.md#quoting-in-messages)), and nothing
   compares or formats by locale.
 * **Order.** A record's keys are in code point order, `env`'s included, and no
   value is unordered.
