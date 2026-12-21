@@ -35,6 +35,8 @@ dependencies = [
  "flan-exec",
  "flan-fval1",
  "flan-parse",
+ "flan-text-width",
+ "flan-tty",
  "flan-util",
 ]
 
@@ -51,6 +53,7 @@ name = "flan-cmd"
 version = "0.0.1"
 dependencies = [
  "flan",
+ "libc",
 ]
 
 [[package]]
@@ -70,6 +73,7 @@ dependencies = [
  "flan-data-model",
  "flan-fval1",
  "flan-parse",
+ "flan-text-width",
  "flan-util",
  "num-bigint",
 ]
@@ -91,6 +95,25 @@ dependencies = [
  "flan-ast",
  "flan-data-model",
  "flan-fval1",
+ "flan-util",
+ "num-bigint",
+]
+
+[[package]]
+name = "flan-text-width"
+version = "0.0.1"
+dependencies = [
+ "flan-util",
+ "unicode-segmentation",
+]
+
+[[package]]
+name = "flan-tty"
+version = "0.0.1"
+dependencies = [
+ "flan-data-model",
+ "flan-fval1",
+ "flan-text-width",
  "flan-util",
  "num-bigint",
 ]
@@ -163,6 +186,12 @@ name = "leb128fmt"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "09edd9e8b54e49e587e4f6295a7d29c3ea94d469cb40ab8ca70b288248a81db2"
+
+[[package]]
+name = "libc"
+version = "0.2.192"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
 
 [[package]]
 name = "log"
@@ -319,6 +348,12 @@ name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
+
+[[package]]
+name = "unicode-segmentation"
+version = "1.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8d309bcbf7a8c8c9b320728bfe9b8c49c0f177e26fd5bff47528db4cb7df8ddc"
 
 [[package]]
 name = "wasm-encoder"

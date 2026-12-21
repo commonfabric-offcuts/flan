@@ -1,17 +1,21 @@
 Rust implementation of `flan` / `fvi`
 =====================================
 
-A Cargo workspace (`Cargo.toml` here) of ten crates:
+A Cargo workspace (`Cargo.toml` here) of twelve crates:
 
 * `flan-util/`: pure-Rust shared utilities with no OS I/O (WTF-8 strings,
   identifier and tag syntax predicates, source spans and line/column tracking,
   and strict hex and unpadded base64url codecs).
+* `flan-text-width/`: pure-Rust monospace display-width measurement for
+  extended grapheme clusters, WTF-8 strings, and ECMA-48 escape sequences.
 * `flan-data-model/`: all 14 interchange `FabricValue` types, iterative
   data-model equality, total order, and container drop, intra-type comparisons,
   structured catalog problems, and ECMA-262 `float` formatting.
 * `flan-fval1/`: FVAL1 reader (single-value and series, 512-level nesting
   limit), span-based output abstraction, iterative canonical FVAL1 writer, and
   `debug` writer for data values.
+* `flan-tty/`: pure-Rust terminal colors, light/dark palettes, ANSI SGR
+  wrapping renderer, OSC 11 / DA1 reply scanner, and `--tty` policy.
 * `flan-ast/`: typed AST definitions for Flan programs, statements, and
   expressions with code-point source spans and iterative drop.
 * `flan-parse/`: streaming Flan lexer, iterative parser, and iterative static
@@ -20,9 +24,10 @@ A Cargo workspace (`Cargo.toml` here) of ten crates:
   metaclasses, `intrinsics`, `stdout`/`stderr`), universal prelude, built-in
   operators and core methods, and iterative evaluator with persistent `Session`.
 * `flan/`: the umbrella library crate, which re-exports `flan-util`,
-  `flan-data-model`, `flan-fval1`, `flan-ast`, `flan-parse`, and `flan-exec`.
-* `flan-cmd/`: the native `flan` CLI binary (`--eval`, file/`-` execution, and
-  interactive REPL).
+  `flan-text-width`, `flan-data-model`, `flan-fval1`, `flan-tty`, `flan-ast`,
+  `flan-parse`, and `flan-exec`.
+* `flan-cmd/`: the native `flan` CLI binary (`--eval`, `--tty`, file/`-`
+  execution, platform terminal queries, and interactive REPL).
 * `fvi/`: a placeholder CLI binary, built both natively and for
   `wasm32-wasip2`. It is intended to run the system Flan program
   `src/flan-system/programs/fviMain.flan`.

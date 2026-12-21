@@ -1315,8 +1315,17 @@ enum WriteTask<'a> {
     Emit(SpanKind, Cow<'static, str>),
 }
 
+/// Iteratively writes `value` in `debug` format to `sink`.
+pub fn write_runtime_debug(
+    value: &RuntimeValue,
+    layout: Layout,
+    sink: &mut dyn OutputSink,
+) -> Result<(), RuntimeError> {
+    write_runtime_value(value, layout, FormatMode::Debug, sink)
+}
+
 /// Iteratively writes `value` to `sink` in FVAL1 or `debug` format, delegating
-/// pure data subtrees to [`flan_fval1::write_value_at_indent`].
+/// pure data subtrees to `flan_fval1`'s writer.
 pub(crate) fn write_runtime_value(
     value: &RuntimeValue,
     layout: Layout,
@@ -1452,10 +1461,7 @@ pub(crate) fn write_runtime_value(
 
                     stack.push(WriteTask::Emit(SpanKind::Delimiter, Cow::Borrowed("]")));
                     if indented {
-                        stack.push(WriteTask::Emit(
-                            SpanKind::Whitespace,
-                            Cow::Owned(close_indent),
-                        ));
+                        stack.push(WriteTask::Emit(SpanKind::Indent, Cow::Owned(close_indent)));
                         stack.push(WriteTask::Emit(SpanKind::Whitespace, Cow::Borrowed("\n")));
                     }
                     let total = pieces.len();
@@ -1474,7 +1480,7 @@ pub(crate) fn write_runtime_value(
                         }
                         if indented {
                             stack.push(WriteTask::Emit(
-                                SpanKind::Whitespace,
+                                SpanKind::Indent,
                                 Cow::Owned(child_indent.clone()),
                             ));
                         }
@@ -1508,10 +1514,7 @@ pub(crate) fn write_runtime_value(
 
                     stack.push(WriteTask::Emit(SpanKind::Delimiter, Cow::Borrowed("}")));
                     if indented {
-                        stack.push(WriteTask::Emit(
-                            SpanKind::Whitespace,
-                            Cow::Owned(close_indent),
-                        ));
+                        stack.push(WriteTask::Emit(SpanKind::Indent, Cow::Owned(close_indent)));
                     }
                     let total = map.len();
                     for (idx, (k, v)) in map.iter().enumerate().rev() {
@@ -1536,7 +1539,7 @@ pub(crate) fn write_runtime_value(
                         ));
                         if indented {
                             stack.push(WriteTask::Emit(
-                                SpanKind::Whitespace,
+                                SpanKind::Indent,
                                 Cow::Owned(child_indent.clone()),
                             ));
                         }
