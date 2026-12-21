@@ -255,3 +255,24 @@ stderr:
 program:1:36: Argument 2 of `.interpolate()` must be a `Record`; got a value of class `Int`.
 --
 exit 1
+
+$ fvi --no-read 'intrinsics.interpolate()'
+--
+stderr:
+program:1:1-24: Method `.interpolate()` takes at least 1 argument; got 0.
+--
+exit 1
+
+$ fvi --no-read '1 + intrinsics.interpolate(...[])'
+--
+stderr:
+program:1:5-33: Method `.interpolate()` takes at least 1 argument; got 0.
+--
+exit 1
+
+$ fvi --no-read 'intrinsics.interpolate(["a", "b"])'
+--
+stderr:
+program:1:24-33: Method `.interpolate()` needs one more piece than holes; got 2 and 0.
+--
+exit 1
