@@ -1,5 +1,6 @@
 export { Base64Url } from '#x/Base64Url';
 export { Base64UrlProblem } from '#x/Base64UrlProblem';
+export { FloatPow } from '#x/FloatPow';
 export { FormatLimits } from '#x/FormatLimits';
 export { Hex } from '#x/Hex';
 export { LineTally } from '#x/LineTally';
