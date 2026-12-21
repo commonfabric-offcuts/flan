@@ -200,3 +200,19 @@ stderr:
 stdin:1:13: Duplicate key: `a.b@1`.
 --
 exit 1
+
+#
+# A repeated key is shown as a string's content is written, without its
+# quotes: here an escape character, and then a control character and an
+# unpaired surrogate, a run which one escape writes.
+#
+reject-18.fval:
+{ "a\e\u{0}\u{d800}b": 1, "a\e\u{0, d800}b": 2 }
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-18.fval
+--
+stderr:
+stdin:1:27: Duplicate key: `a\e\u{0,d800}b`.
+--
+exit 1

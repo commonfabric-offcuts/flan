@@ -52,7 +52,33 @@ what it is:
 * **A value** whose class may vary appears in its rendering in Flan's own
   syntax, so a string shows with its double quotes, as in `` `"x"` ``, and an
   `int` as `` `5` ``.
-* **A name or a key** appears as it is.
+* **A name or a key**, which may come from a string literal, a JSON string, or
+  a value, and so be any string, appears in one of three ways:
+  * As a program writes it, where the message shows it in a form of Flan's
+    syntax: a method's or a getter's name after a `.` (`` `."get length"()`
+    ``), and a variable's reference (`` `#ident("a b")` ``), each as an
+    identifier where it is one, and otherwise as a string literal, in the
+    [canonical output
+    syntax](../../../src/flan-system/skeletons/core/base/String.flan#canonical-output-syntax)
+    of a single-line string in the compact form.
+  * As that syntax writes a string's content, without the quotes: the key in
+    ``Duplicate key: `<key>`.`` for a record of FVAL1 or of a literal in a
+    program, the keyword in ``Cannot give the keyword argument `<key>` twice.``
+    for a message of FVAL1, and the key in FVJ1's ``Reserved key `<key>` must
+    be a type tag.`` and ``Reserved key `<key>` must be the only key of its
+    object.`` So a key of an escape character and an `a` is ``Duplicate key:
+    `\ea`.``, and in one of `U+2028`, `U+FEFF`, or `😀`, the character is
+    itself.
+  * As it is, with nothing escaped, everywhere else. Among those: the key in
+    ``Duplicate key: `<key>`.`` for an object of JSON, JSONC, or FVJ1, and in
+    FVJ1's ``unexpected property `<key>`.``; the keyword in ``Cannot give the
+    keyword argument `<key>` twice.`` for a call or a message in a program and
+    for a `Message` of an AST, in ``Cannot declare the keyword argument `<key>`
+    twice.``, and the keyword a braced `throw` does not take; the name in
+    ``Cannot put the positional argument `<name>` after a keyword argument.``;
+    and every name or key a runtime error's message shows but a method's or a
+    getter's, such as the keyword in ``Method `.map()` takes no keyword
+    argument `<key>`.``, a pickle's tag, and a name to import.
 
 ## Syntax errors
 
@@ -447,7 +473,8 @@ Each of these is located at the start of the offending token.
   token) which is neither in the tag syntax nor a minimal whole number, such
   as `01`, `a.b` (a prefixed name with no version), or `a@0`.
 * `` Duplicate key: `<key>`. `` -- A record literal naming one key twice,
-  however it is written: `{ a: 1, "a": 2 }`. Located at the first key which
+  however it is written: `{ a: 1, "a": 2 }`. _key_ is shown as [quoting in
+  messages](#quoting-in-messages) states. Located at the first key which
   repeats an earlier one. The check is made when the record's closing `}` is
   read, so any syntax error before that point, a duplicate key in a nested
   record included, is the one reported. (A Flan record literal with an
@@ -697,8 +724,9 @@ token (a key's location is that of the key):
   followed by four hex digits. Located at the backslash.
 * `Control character in a string must be escaped.` -- A character below U+0020
   inside a string, unescaped. Located at the character.
-* `` Duplicate key: `<key>`. `` -- An object naming one key twice. Located at
-  the second occurrence. (A record literal in FVAL1 has the same message,
+* `` Duplicate key: `<key>`. `` -- An object naming one key twice, _key_ shown
+  as [quoting in messages](#quoting-in-messages) states. Located at the second
+  occurrence. (A record literal in FVAL1 has the same message,
   [above](#something-present-but-wrong).)
 
 ### FVJ1 syntax errors
