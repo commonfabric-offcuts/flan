@@ -1,6 +1,6 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import {
-  FabricArray, FabricInt, FabricRecord, FabricString
+  FabricArray, FabricInt, FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { ImportSources, StandardImports, Vat } from '@this/flan-exec';
@@ -116,6 +116,28 @@ describe('StandardImports.of()', () => {
     expect(env).toBeInstanceOf(FabricRecord);
     expect(env.equals(Fval1Parser.parseOne('{ A: "b" }'))).toBe(true);
     expect(fromObject.equals(env)).toBe(true);
+  });
+
+  test('leaves out a variable whose name is longer than a symbol may be', () => {
+    const longest = 'L'.repeat(FabricSymbol.MAX_LENGTH);
+    const pairs   = '\u{1F600}'.repeat(FabricSymbol.MAX_LENGTH);
+    const env     = capMember(StandardImports.of({
+      env: {
+        A:               'kept',
+        [longest]:       'kept',
+        [`${longest}L`]: 'left out',
+        [pairs]:         'kept',
+        [`${pairs}L`]:   'left out'
+      }
+    }), 'env');
+
+    // A pair of surrogates is one code point, and two code units.
+    expect([...env.entries()].map(([key, value]) => [key.length, value.value]))
+      .toStrictEqual([
+        [1, 'kept'],
+        [longest.length, 'kept'],
+        [pairs.length, 'kept']
+      ]);
   });
 
   test('takes the intrinsics', () => {
