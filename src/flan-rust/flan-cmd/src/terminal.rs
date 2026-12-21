@@ -383,14 +383,31 @@ mod unix {
             unsafe {
                 libc::sigprocmask(libc::SIG_BLOCK, &block_set, &mut old_mask);
             }
+            let mut trailing = Vec::new();
             if self.active && QUERY_TERMIOS_ACTIVE.swap(false, Ordering::AcqRel) {
                 QUERY_FD.store(-1, Ordering::Release);
-                // Always use `TCSADRAIN` (never `TCSAFLUSH`) so typed-ahead
-                // bytes arriving right as the query finishes are never
-                // discarded from the kernel input queue.
+                // Restore cooked mode with `TCSADRAIN` (never `TCSAFLUSH`) so
+                // typed-ahead bytes arriving right as the query finishes are
+                // not discarded, then perform a non-blocking read on `self.fd`
+                // to clear macOS's `PENDIN` flag while preserving any bytes
+                // that arrived into `PENDING_TERMINAL_INPUT`.
                 // SAFETY: `self.orig` was populated by `tcgetattr` on `self.fd`.
                 unsafe {
                     libc::tcsetattr(self.fd, libc::TCSADRAIN, &self.orig);
+                }
+                let mut buf = [0u8; 256];
+                loop {
+                    // SAFETY: `self.fd` is open with `O_NONBLOCK` and `buf` is valid.
+                    let n = unsafe { libc::read(self.fd, buf.as_mut_ptr().cast(), buf.len()) };
+                    if n > 0 {
+                        trailing.extend_from_slice(&buf[..n as usize]);
+                    } else if n < 0
+                        && std::io::Error::last_os_error().raw_os_error() == Some(libc::EINTR)
+                    {
+                        continue;
+                    } else {
+                        break;
+                    }
                 }
             }
             for &(sig, ref old_act) in &self.saved_actions {
@@ -404,6 +421,12 @@ mod unix {
             unsafe {
                 libc::close(self.fd);
                 libc::sigprocmask(libc::SIG_SETMASK, &old_mask, std::ptr::null_mut());
+            }
+            if !trailing.is_empty() {
+                match PENDING_TERMINAL_INPUT.lock() {
+                    Ok(mut pending) => pending.extend_from_slice(&trailing),
+                    Err(poisoned) => poisoned.into_inner().extend_from_slice(&trailing),
+                }
             }
         }
     }
