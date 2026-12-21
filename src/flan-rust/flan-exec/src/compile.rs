@@ -452,11 +452,13 @@ pub(crate) enum CompiledExpr {
         /// True when calling `.break(...)` on a `Var("break ...")` breaker
         /// reference, so `void` reports `"the value of a \`break\` or \`return\`"`.
         is_escape_call: bool,
+        args_span: Span,
         span: Span,
     },
     Call {
         target: ExprId,
         args: Vec<CompiledCallArg>,
+        args_span: Span,
         span: Span,
     },
     ApplyMessage {
@@ -490,6 +492,7 @@ pub(crate) enum CompiledExpr {
     MessageLiteral {
         name: CompiledMessageName,
         args: Vec<CompiledCallArg>,
+        args_span: Span,
         span: Span,
     },
     MakeFn(FuncCodeId),
@@ -1940,6 +1943,7 @@ impl<'a> Compiler<'a> {
                 target,
                 name,
                 args,
+                args_span,
                 span,
                 ..
             } => {
@@ -2025,6 +2029,7 @@ impl<'a> Compiler<'a> {
                     name: name.clone(),
                     args: compiled_args,
                     is_escape_call,
+                    args_span: args_span.clone(),
                     span: span.clone(),
                 };
                 stack.push(CompileWork::Expr {
@@ -2032,12 +2037,18 @@ impl<'a> Compiler<'a> {
                     target_id: tid,
                 });
             }
-            Expr::Call { target, args, span } => {
+            Expr::Call {
+                target,
+                args,
+                args_span,
+                span,
+            } => {
                 let tid = self.reserve_expr();
                 let compiled_args = self.compile_call_args(args, stack);
                 self.exprs[target_id.0 as usize] = CompiledExpr::Call {
                     target: tid,
                     args: compiled_args,
+                    args_span: args_span.clone(),
                     span: span.clone(),
                 };
                 stack.push(CompileWork::Expr {
@@ -2060,6 +2071,7 @@ impl<'a> Compiler<'a> {
                             name: method_name, ..
                         },
                     args,
+                    args_span,
                     ..
                 } = message.as_ref()
                 {
@@ -2070,6 +2082,7 @@ impl<'a> Compiler<'a> {
                         name: method_name.clone(),
                         args: compiled_args,
                         is_escape_call: false,
+                        args_span: args_span.clone(),
                         span: span.clone(),
                     };
                     stack.push(CompileWork::Expr {
@@ -2251,7 +2264,12 @@ impl<'a> Compiler<'a> {
                     });
                 }
             }
-            Expr::MessageLiteral { name, args, span } => {
+            Expr::MessageLiteral {
+                name,
+                args,
+                args_span,
+                span,
+            } => {
                 let compiled_args = self.compile_call_args(args, stack);
                 let compiled_name = match name {
                     MessageName::Static { name: n, .. } => CompiledMessageName::Static(n.clone()),
@@ -2270,6 +2288,7 @@ impl<'a> Compiler<'a> {
                 self.exprs[target_id.0 as usize] = CompiledExpr::MessageLiteral {
                     name: compiled_name,
                     args: compiled_args,
+                    args_span: args_span.clone(),
                     span: span.clone(),
                 };
             }
