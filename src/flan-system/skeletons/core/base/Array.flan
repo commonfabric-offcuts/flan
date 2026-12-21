@@ -450,10 +450,11 @@ export final class Array extends Value {
 
   * args:
     * target: The class to convert to.
-  * returns: Where `target` is `String`, the elements, joined. Where it is
-    `Blob`, the elements as bytes. Where it is `Record`, a record of the
-    properties which the elements describe. Otherwise `void`, which is no
-    answer.
+  * returns: Where `target` is `String`, the elements, joined, a lone lead
+    surrogate and a lone trail side by side making one code point (see [lone
+    surrogates](./String.flan#lone-surrogates)). Where it is `Blob`, the
+    elements as bytes. Where it is `Record`, a record of the properties which
+    the elements describe. Otherwise `void`, which is no answer.
   ---
   public "op as"(unused target :: Class) :: ?Converted {
     throw #core.DocSkeleton@1 {}
