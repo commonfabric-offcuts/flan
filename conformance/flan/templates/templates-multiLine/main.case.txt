@@ -23,6 +23,18 @@ no final newline|
 --
 
 #
+# Text outside ASCII is as written, in a multi-line template as in a
+# single-line one, and a hole's widths count its own text alone.
+#
+
+$ fvi --no-read --load-from=nonAscii.flan
+Café Zoë: €5 😀1😀 näive
+  é[ab  ]€[😀]ä
+ä and € |
+|
+--
+
+#
 # A template with no lines is empty, as is one whose one line is empty and
 # whose `-` takes its newline off.
 #
