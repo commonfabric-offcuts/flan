@@ -89,9 +89,12 @@ reading or running against a source does: `stdin: ...`, <code>fvi:
 <i>path</i>: ...</code>), a phrase it reads as is (what an argument must be,
 say), and the compact `debug` form which is the message of a program's own
 problem (see [errors as values](#errors-as-values)) are as they are, but for
-the characters which are not graphic. A number which a message holds for a
-value, quoted or not, is written in the canonical output syntax of the value's
-type,
+the characters which are not graphic. What such a phrase quotes is in one of the
+two forms, as what the message quotes is: a key in a problem's `why`, say, is as
+a string, so that a palette record with a key of `a`, a newline, and `b` is
+``Argument 1 of `resolvePalette()` must be a palette record: Unknown span kind:
+`a\nb`.`` A number which a message holds for a value, quoted or not, is written
+in the canonical output syntax of the value's type,
 [`int`](../../../src/flan-system/skeletons/core/base/Int.flan#canonical-output-syntax)
 or
 [`float`](../../../src/flan-system/skeletons/core/base/Float.flan#canonical-output-syntax):
