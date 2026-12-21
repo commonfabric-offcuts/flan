@@ -13,9 +13,9 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use flan_ast::{
-    ArrayItem, BinaryOp, CallArg, CompoundOp, Expr, FnDef, GuardRef, KeywordArgValue, MessageName,
-    ParamKind, PickleTag, Program, RecordEntry, RecordKey, RecordValue, ResultGuard, Statement,
-    UnaryOp,
+    ArrayIndexedValue, ArrayItem, BinaryOp, CallArg, CompoundOp, Expr, FnDef, GuardRef,
+    KeywordArgValue, MessageName, ParamKind, PickleTag, Program, RecordEntry, RecordKey,
+    RecordValue, ResultGuard, Statement, UnaryOp,
 };
 use flan_data_model::Value;
 use flan_parse::BindingKind;
@@ -225,6 +225,26 @@ pub(crate) enum CompiledArrayItem {
         count_span: Span,
         span: Span,
     },
+    Spread {
+        expr: ExprId,
+        expr_span: Span,
+        span: Span,
+    },
+    IndexedPair {
+        index: ExprId,
+        index_span: Span,
+        value: ExprId,
+        value_span: Span,
+    },
+    IndexedOpt {
+        index: ExprId,
+        index_span: Span,
+        value: ExprId,
+    },
+    IndexedHole {
+        index: ExprId,
+        index_span: Span,
+    },
 }
 
 /// Desugared array stretch step kind (preserving exact JS desugaring spans).
@@ -234,6 +254,9 @@ pub(crate) enum ArrayStepKind {
     Elements,
     InitialHoleRun { hole_span: Span },
     Concat,
+    Pairs,
+    Holes,
+    Opt,
 }
 
 /// One desugared step in a compiled array literal.
@@ -263,10 +286,17 @@ pub(crate) enum CompiledRecordValue {
 
 /// Compiled record entry.
 #[derive(Clone, Debug)]
-pub(crate) struct CompiledRecordEntry {
-    pub(crate) key: CompiledRecordKey,
-    pub(crate) value: CompiledRecordValue,
-    pub(crate) span: Span,
+pub(crate) enum CompiledRecordEntry {
+    Pair {
+        key: CompiledRecordKey,
+        value: CompiledRecordValue,
+        span: Span,
+    },
+    Spread {
+        expr: ExprId,
+        expr_span: Span,
+        span: Span,
+    },
 }
 
 /// Desugared record stretch step kind.
@@ -276,6 +306,18 @@ pub(crate) enum RecordStepKind {
     Pairs { method_name: &'static str },
     Removals,
     Opt,
+    Overlay,
+}
+
+/// Compiled template hole inside [`CompiledExpr::Template`].
+#[derive(Clone, Debug)]
+pub(crate) struct CompiledTemplateHole {
+    pub(crate) name: Option<Wtf8String>,
+    pub(crate) value: ExprId,
+    pub(crate) optional: bool,
+    pub(crate) value_span: Span,
+    pub(crate) keywords: Vec<CompiledCallArg>,
+    pub(crate) span: Span,
 }
 
 /// One desugared step in a compiled record literal.
@@ -507,6 +549,11 @@ pub(crate) enum CompiledExpr {
         expr: Option<ExprId>,
         optional: bool,
         expr_span: Option<Span>,
+    },
+    Template {
+        pieces: Vec<Wtf8String>,
+        holes: Vec<CompiledTemplateHole>,
+        span: Span,
     },
 }
 
@@ -2162,6 +2209,50 @@ impl<'a> Compiler<'a> {
                             });
                             child_exprs.push((ce, eid));
                         }
+                        ArrayItem::Spread {
+                            expr: se,
+                            span: ssp,
+                        } => {
+                            let eid = self.reserve_expr();
+                            compiled_items.push(CompiledArrayItem::Spread {
+                                expr: eid,
+                                expr_span: exec_span(se).clone(),
+                                span: ssp.clone(),
+                            });
+                            child_exprs.push((se, eid));
+                        }
+                        ArrayItem::Indexed(entry) => {
+                            let iid = self.reserve_expr();
+                            let index_span = exec_span(&entry.index).clone();
+                            child_exprs.push((&entry.index, iid));
+                            match &entry.value {
+                                ArrayIndexedValue::Expr(ve) => {
+                                    let vid = self.reserve_expr();
+                                    compiled_items.push(CompiledArrayItem::IndexedPair {
+                                        index: iid,
+                                        index_span,
+                                        value: vid,
+                                        value_span: exec_span(ve).clone(),
+                                    });
+                                    child_exprs.push((ve, vid));
+                                }
+                                ArrayIndexedValue::Optional { expr: ve, .. } => {
+                                    let vid = self.reserve_expr();
+                                    compiled_items.push(CompiledArrayItem::IndexedOpt {
+                                        index: iid,
+                                        index_span,
+                                        value: vid,
+                                    });
+                                    child_exprs.push((ve, vid));
+                                }
+                                ArrayIndexedValue::Hole(_) => {
+                                    compiled_items.push(CompiledArrayItem::IndexedHole {
+                                        index: iid,
+                                        index_span,
+                                    });
+                                }
+                            }
+                        }
                     }
                 }
                 self.exprs[target_id.0 as usize] = CompiledExpr::Array {
@@ -2181,49 +2272,93 @@ impl<'a> Compiler<'a> {
                 let mut compiled_entries = Vec::with_capacity(entries.len());
                 let mut child_exprs: Vec<(&'a Expr, ExprId)> = Vec::new();
                 for entry in entries {
-                    let key = match &entry.key {
-                        RecordKey::Static(k) => CompiledRecordKey::Static(k.clone()),
-                        RecordKey::Computed(ke) => {
-                            let kid = self.reserve_expr();
-                            child_exprs.push((ke, kid));
-                            CompiledRecordKey::Computed {
-                                expr: kid,
-                                span: exec_span(ke).clone(),
-                            }
-                        }
-                    };
-                    let value = match &entry.value {
-                        RecordValue::Expr(ve) => {
-                            if let (RecordKey::Static(_), Expr::Literal { value: lv, .. }) =
-                                (&entry.key, ve.as_ref())
-                            {
-                                CompiledRecordValue::Lit(RuntimeValue::Data(lv.clone()))
-                            } else {
-                                let vid = self.reserve_expr();
-                                child_exprs.push((ve, vid));
-                                CompiledRecordValue::Expr {
-                                    expr: vid,
-                                    span: exec_span(ve).clone(),
+                    match entry {
+                        RecordEntry::Pair(pair) => {
+                            let key = match &pair.key {
+                                RecordKey::Static(k) => CompiledRecordKey::Static(k.clone()),
+                                RecordKey::Computed(ke) => {
+                                    let kid = self.reserve_expr();
+                                    child_exprs.push((ke, kid));
+                                    CompiledRecordKey::Computed {
+                                        expr: kid,
+                                        span: exec_span(ke).clone(),
+                                    }
                                 }
-                            }
+                            };
+                            let value = match &pair.value {
+                                RecordValue::Expr(ve) => {
+                                    if let (RecordKey::Static(_), Expr::Literal { value: lv, .. }) =
+                                        (&pair.key, ve.as_ref())
+                                    {
+                                        CompiledRecordValue::Lit(RuntimeValue::Data(lv.clone()))
+                                    } else {
+                                        let vid = self.reserve_expr();
+                                        child_exprs.push((ve, vid));
+                                        CompiledRecordValue::Expr {
+                                            expr: vid,
+                                            span: exec_span(ve).clone(),
+                                        }
+                                    }
+                                }
+                                RecordValue::Optional(ve) => {
+                                    let vid = self.reserve_expr();
+                                    child_exprs.push((ve, vid));
+                                    CompiledRecordValue::Optional { expr: vid }
+                                }
+                                RecordValue::Delete(_) => CompiledRecordValue::Delete,
+                            };
+                            compiled_entries.push(CompiledRecordEntry::Pair {
+                                key,
+                                value,
+                                span: pair.span.clone(),
+                            });
                         }
-                        RecordValue::Optional(ve) => {
-                            let vid = self.reserve_expr();
-                            child_exprs.push((ve, vid));
-                            CompiledRecordValue::Optional { expr: vid }
+                        RecordEntry::Spread {
+                            expr: se,
+                            span: ssp,
+                        } => {
+                            let eid = self.reserve_expr();
+                            child_exprs.push((se, eid));
+                            compiled_entries.push(CompiledRecordEntry::Spread {
+                                expr: eid,
+                                expr_span: exec_span(se).clone(),
+                                span: ssp.clone(),
+                            });
                         }
-                        RecordValue::Delete(_) => CompiledRecordValue::Delete,
-                    };
-                    compiled_entries.push(CompiledRecordEntry {
-                        key,
-                        value,
-                        span: entry.span.clone(),
-                    });
+                    }
                 }
                 self.exprs[target_id.0 as usize] = CompiledExpr::Record {
                     entries: compiled_entries,
                     steps,
                     span: span.clone(),
+                };
+                for (ast, eid) in child_exprs.into_iter().rev() {
+                    stack.push(CompileWork::Expr {
+                        ast,
+                        target_id: eid,
+                    });
+                }
+            }
+            Expr::Template(tmpl) => {
+                let mut compiled_holes = Vec::with_capacity(tmpl.holes.len());
+                let mut child_exprs: Vec<(&'a Expr, ExprId)> = Vec::new();
+                for hole in &tmpl.holes {
+                    let vid = self.reserve_expr();
+                    child_exprs.push((&hole.value, vid));
+                    let keywords = self.compile_call_args(&hole.keywords, stack);
+                    compiled_holes.push(CompiledTemplateHole {
+                        name: hole.name.clone(),
+                        value: vid,
+                        optional: hole.optional,
+                        value_span: exec_span(&hole.value).clone(),
+                        keywords,
+                        span: hole.span.clone(),
+                    });
+                }
+                self.exprs[target_id.0 as usize] = CompiledExpr::Template {
+                    pieces: tmpl.pieces.clone(),
+                    holes: compiled_holes,
+                    span: tmpl.span.clone(),
                 };
                 for (ast, eid) in child_exprs.into_iter().rev() {
                     stack.push(CompileWork::Expr {
@@ -2313,6 +2448,10 @@ fn plan_array_steps(items: &[ArrayItem], literal_span: &Span) -> Vec<ArrayStep> 
         Elements,
         HoleRun,
         Optional,
+        Spread,
+        Pairs,
+        Holes,
+        Opt,
     }
     struct RawPiece {
         kind: PieceKind,
@@ -2331,10 +2470,18 @@ fn plan_array_steps(items: &[ArrayItem], literal_span: &Span) -> Vec<ArrayStep> 
             ArrayItem::Element(_) => PieceKind::Elements,
             ArrayItem::HoleRun { .. } => PieceKind::HoleRun,
             ArrayItem::OptionalElement { .. } => PieceKind::Optional,
+            ArrayItem::Spread { .. } => PieceKind::Spread,
+            ArrayItem::Indexed(entry) => match entry.value {
+                ArrayIndexedValue::Expr(_) => PieceKind::Pairs,
+                ArrayIndexedValue::Optional { .. } => PieceKind::Opt,
+                ArrayIndexedValue::Hole(_) => PieceKind::Holes,
+            },
         };
         let item_span = item.span();
-        if matches!(kind, PieceKind::Literal | PieceKind::Elements)
-            && let Some(last) = pieces.last_mut()
+        if matches!(
+            kind,
+            PieceKind::Literal | PieceKind::Elements | PieceKind::Pairs | PieceKind::Holes
+        ) && let Some(last) = pieces.last_mut()
             && last.kind == kind
         {
             last.end = idx + 1;
@@ -2360,7 +2507,10 @@ fn plan_array_steps(items: &[ArrayItem], literal_span: &Span) -> Vec<ArrayStep> 
             PieceKind::HoleRun => ArrayStepKind::InitialHoleRun {
                 hole_span: literal_span.clone(),
             },
-            PieceKind::Optional => ArrayStepKind::Concat,
+            PieceKind::Optional | PieceKind::Spread => ArrayStepKind::Concat,
+            PieceKind::Pairs => ArrayStepKind::Pairs,
+            PieceKind::Holes => ArrayStepKind::Holes,
+            PieceKind::Opt => ArrayStepKind::Opt,
         };
         return vec![ArrayStep {
             kind,
@@ -2407,11 +2557,19 @@ fn plan_array_steps(items: &[ArrayItem], literal_span: &Span) -> Vec<ArrayStep> 
             chain_start = Some(pieces[0].span.clone());
             at = 1;
         }
-        PieceKind::Optional => {}
+        PieceKind::Optional
+        | PieceKind::Spread
+        | PieceKind::Pairs
+        | PieceKind::Holes
+        | PieceKind::Opt => {}
     }
 
     while at < pieces.len() {
-        if pieces[at].kind == PieceKind::Elements {
+        let k = pieces[at].kind;
+        if matches!(
+            k,
+            PieceKind::Elements | PieceKind::Pairs | PieceKind::Holes | PieceKind::Opt
+        ) {
             let p = &pieces[at];
             let first = chain_start.get_or_insert_with(|| p.span.clone());
             let call_span = if at + 1 == pieces.len() {
@@ -2419,8 +2577,15 @@ fn plan_array_steps(items: &[ArrayItem], literal_span: &Span) -> Vec<ArrayStep> 
             } else {
                 span_over(first, &p.span)
             };
+            let kind = match k {
+                PieceKind::Elements => ArrayStepKind::Elements,
+                PieceKind::Pairs => ArrayStepKind::Pairs,
+                PieceKind::Holes => ArrayStepKind::Holes,
+                PieceKind::Opt => ArrayStepKind::Opt,
+                _ => unreachable!(),
+            };
             steps.push(ArrayStep {
-                kind: ArrayStepKind::Elements,
+                kind,
                 start: p.start,
                 end: p.end,
                 call_span,
@@ -2428,7 +2593,15 @@ fn plan_array_steps(items: &[ArrayItem], literal_span: &Span) -> Vec<ArrayStep> 
             at += 1;
         } else {
             let group_start = at;
-            while at < pieces.len() && pieces[at].kind != PieceKind::Elements {
+            while at < pieces.len()
+                && matches!(
+                    pieces[at].kind,
+                    PieceKind::Literal
+                        | PieceKind::HoleRun
+                        | PieceKind::Optional
+                        | PieceKind::Spread
+                )
+            {
                 at += 1;
             }
             let first = chain_start.get_or_insert_with(|| pieces[group_start].span.clone());
@@ -2456,6 +2629,7 @@ fn plan_record_steps(entries: &[RecordEntry], literal_span: &Span) -> Vec<Record
         Pairs,
         Removals,
         Opt,
+        Spread,
     }
     struct RawPiece {
         kind: PieceKind,
@@ -2466,55 +2640,122 @@ fn plan_record_steps(entries: &[RecordEntry], literal_span: &Span) -> Vec<Record
 
     let mut pieces: Vec<RawPiece> = Vec::new();
     for (idx, entry) in entries.iter().enumerate() {
-        let kind = match (&entry.key, &entry.value) {
-            (RecordKey::Static(_), RecordValue::Expr(ve))
-                if matches!(ve.as_ref(), Expr::Literal { .. }) =>
-            {
-                PieceKind::Literal
-            }
-            (_, RecordValue::Expr(_)) => PieceKind::Pairs,
-            (_, RecordValue::Delete(_)) => PieceKind::Removals,
-            (_, RecordValue::Optional(_)) => PieceKind::Opt,
+        let kind = match entry {
+            RecordEntry::Pair(pair) => match (&pair.key, &pair.value) {
+                (RecordKey::Static(_), RecordValue::Expr(ve))
+                    if matches!(ve.as_ref(), Expr::Literal { .. }) =>
+                {
+                    PieceKind::Literal
+                }
+                (_, RecordValue::Expr(_)) => PieceKind::Pairs,
+                (_, RecordValue::Delete(_)) => PieceKind::Removals,
+                (_, RecordValue::Optional(_)) => PieceKind::Opt,
+            },
+            RecordEntry::Spread { .. } => PieceKind::Spread,
         };
+        let entry_span = entry.span();
         if kind != PieceKind::Opt
             && let Some(last) = pieces.last_mut()
             && last.kind == kind
         {
             last.end = idx + 1;
-            last.span = span_over(&last.span, &entry.span);
+            last.span = span_over(&last.span, entry_span);
             continue;
         }
         pieces.push(RawPiece {
             kind,
             start: idx,
             end: idx + 1,
-            span: entry.span.clone(),
+            span: entry_span.clone(),
         });
     }
 
     let mut steps = Vec::with_capacity(pieces.len());
     let mut chain_start: Option<Span> = None;
-    for (p_idx, p) in pieces.iter().enumerate() {
-        let first = chain_start.get_or_insert_with(|| p.span.clone());
-        let call_span = if p_idx + 1 == pieces.len() {
-            literal_span.clone()
-        } else {
-            span_over(first, &p.span)
-        };
-        let kind = match p.kind {
-            PieceKind::Literal => RecordStepKind::Literal,
-            PieceKind::Pairs => RecordStepKind::Pairs {
-                method_name: if p_idx == 0 { "record" } else { "with" },
-            },
-            PieceKind::Removals => RecordStepKind::Removals,
-            PieceKind::Opt => RecordStepKind::Opt,
-        };
-        steps.push(RecordStep {
-            kind,
-            start: p.start,
-            end: p.end,
-            call_span,
-        });
+    let mut at = 0usize;
+    if let Some(first_piece) = pieces.first() {
+        match first_piece.kind {
+            PieceKind::Literal => {
+                steps.push(RecordStep {
+                    kind: RecordStepKind::Literal,
+                    start: first_piece.start,
+                    end: first_piece.end,
+                    call_span: if pieces.len() == 1 {
+                        literal_span.clone()
+                    } else {
+                        first_piece.span.clone()
+                    },
+                });
+                chain_start = Some(first_piece.span.clone());
+                at = 1;
+            }
+            PieceKind::Pairs => {
+                steps.push(RecordStep {
+                    kind: RecordStepKind::Pairs {
+                        method_name: "record",
+                    },
+                    start: first_piece.start,
+                    end: first_piece.end,
+                    call_span: if pieces.len() == 1 {
+                        literal_span.clone()
+                    } else {
+                        first_piece.span.clone()
+                    },
+                });
+                chain_start = Some(first_piece.span.clone());
+                at = 1;
+            }
+            PieceKind::Removals | PieceKind::Opt | PieceKind::Spread => {}
+        }
+    }
+
+    while at < pieces.len() {
+        let p = &pieces[at];
+        match p.kind {
+            PieceKind::Pairs | PieceKind::Removals | PieceKind::Opt => {
+                let first = chain_start.get_or_insert_with(|| p.span.clone());
+                let call_span = if at + 1 == pieces.len() {
+                    literal_span.clone()
+                } else {
+                    span_over(first, &p.span)
+                };
+                let kind = match p.kind {
+                    PieceKind::Pairs => RecordStepKind::Pairs {
+                        method_name: "with",
+                    },
+                    PieceKind::Removals => RecordStepKind::Removals,
+                    PieceKind::Opt => RecordStepKind::Opt,
+                    _ => unreachable!(),
+                };
+                steps.push(RecordStep {
+                    kind,
+                    start: p.start,
+                    end: p.end,
+                    call_span,
+                });
+                at += 1;
+            }
+            PieceKind::Literal | PieceKind::Spread => {
+                let group_start = at;
+                while at < pieces.len()
+                    && matches!(pieces[at].kind, PieceKind::Literal | PieceKind::Spread)
+                {
+                    at += 1;
+                }
+                let first = chain_start.get_or_insert_with(|| pieces[group_start].span.clone());
+                let call_span = if at == pieces.len() {
+                    literal_span.clone()
+                } else {
+                    span_over(first, &pieces[at - 1].span)
+                };
+                steps.push(RecordStep {
+                    kind: RecordStepKind::Overlay,
+                    start: pieces[group_start].start,
+                    end: pieces[at - 1].end,
+                    call_span,
+                });
+            }
+        }
     }
 
     steps

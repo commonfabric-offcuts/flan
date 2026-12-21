@@ -1040,6 +1040,30 @@ define_problems! {
         },
     },
 
+    /// A result of a callback function given to a built-in method or function
+    /// did not satisfy its expected contract (`GivenFunctionResult`).
+    GivenFunctionResult {
+        fields: {
+            /// `"method"` or `"function"`.
+            callee: Symbol = "callee",
+            /// Method or function name.
+            name: Symbol = "name",
+            /// Expected result description (with article).
+            expected: NonEmptyString = "expected",
+            /// Actual result description (e.g. ``"`void`"`` or class description).
+            actual: NonEmptyString = "actual",
+        },
+        render: |f, out| {
+            out.push_str("The result of the function given to ");
+            push_call(out, f.callee, f.name);
+            out.push_str(" must be ");
+            out.push_str(&visible_of_wtf8(f.expected));
+            out.push_str("; got ");
+            out.push_str(&visible_of_wtf8(f.actual));
+            out.push_char('.');
+        },
+    },
+
     /// Named import of a key absent from its source.
     ImportNoName {
         fields: {
@@ -1780,6 +1804,56 @@ define_problems! {
         },
     },
 
+    /// A slice start or end bound is not an `Int` (`SliceBoundNotInt`).
+    SliceBoundNotInt {
+        fields: {
+            /// `"start"` or `"end"`.
+            bound: Symbol = "bound",
+            /// Actual bound's class name.
+            class_name: Symbol = "className",
+        },
+        render: |f, out| {
+            if f.bound.is_empty() {
+                return false;
+            }
+            out.push_str("Slice ");
+            out.push_str(&content_of_wtf8(f.bound));
+            out.push_str(" must be an `Int`; got a value of class `");
+            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str("`.");
+        },
+    },
+
+    /// A slice end bound is less than its start (`SliceEndBeforeStart`).
+    SliceEndBeforeStart {
+        fields: {
+            /// The start bound.
+            start: Int = "start",
+            /// The end bound.
+            end: Int = "end",
+        },
+        render: |f, out| {
+            out.push_str("Slice end must not be less than its start (`");
+            out.push_str(&f.start.to_string());
+            out.push_str("`); got `");
+            out.push_str(&f.end.to_string());
+            out.push_str("`.");
+        },
+    },
+
+    /// A slice start bound is negative (`SliceStartNegative`).
+    SliceStartNegative {
+        fields: {
+            /// The negative start bound.
+            start: Int = "start",
+        },
+        render: |f, out| {
+            out.push_str("Slice start must not be negative; got `");
+            out.push_str(&f.start.to_string());
+            out.push_str("`.");
+        },
+    },
+
     /// Attempted I/O on a closed stream.
     StreamClosed {
         fields: {
@@ -1869,6 +1943,168 @@ define_problems! {
             out.push_str("` as ");
             push_format_name(out, f.format_name);
             out.push_str(".");
+        },
+    },
+
+    /// A template hole with `array` received an array containing a hole
+    /// (`TemplateArrayHasHole`).
+    TemplateArrayHasHole {
+        fields: {
+            /// Index of the first hole.
+            hole: Int = "hole",
+        },
+        render: |f, out| {
+            out.push_str("Template keyword `array` needs an `array` with no holes; index ");
+            out.push_str(&f.hole.to_string());
+            out.push_str(" is a hole.");
+        },
+    },
+
+    /// A template hole's `array.map` callback produced `void`
+    /// (`TemplateArrayMapVoid`).
+    TemplateArrayMapVoid {
+        fields: {
+            /// Element index for which `map` produced `void`.
+            index: Int = "index",
+        },
+        render: |f, out| {
+            out.push_str(
+                "Template keyword `array`'s `map` must give a value; got `void` for index ",
+            );
+            out.push_str(&f.index.to_string());
+            out.push_char('.');
+        },
+    },
+
+    /// A template hole with `array` received a non-`Array` value
+    /// (`TemplateArrayNotArray`).
+    TemplateArrayNotArray {
+        fields: {
+            /// Actual value's class name.
+            class_name: Symbol = "className",
+        },
+        render: |f, out| {
+            out.push_str("Template keyword `array` needs an `Array`; got a value of class `");
+            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str("`.");
+        },
+    },
+
+    /// A literal piece passed to `.interpolate()` had an invalid escape
+    /// (`TemplateEscapeNotWellFormed`).
+    TemplateEscapeNotWellFormed {
+        fields: {
+            /// Piece index (0-based).
+            piece: Int = "piece",
+            /// Description of the invalid escape.
+            why: NonEmptyString = "why",
+        },
+        render: |f, out| {
+            out.push_str("Template piece ");
+            out.push_str(&f.piece.to_string());
+            out.push_str(" has an invalid escape: ");
+            out.push_str(&visible_of_wtf8(f.why));
+        },
+    },
+
+    /// `.interpolate()` received a mismatched count of pieces and holes
+    /// (`TemplateHoleCount`).
+    TemplateHoleCount {
+        fields: {
+            /// Number of literal pieces.
+            pieces: Int = "pieces",
+            /// Number of hole arguments.
+            holes: Int = "holes",
+        },
+        render: |f, out| {
+            out.push_str("Method `.interpolate()` needs one more piece than holes; got ");
+            out.push_str(&f.pieces.to_string());
+            out.push_str(" and ");
+            out.push_str(&f.holes.to_string());
+            out.push_char('.');
+        },
+    },
+
+    /// A template hole received an unknown keyword argument
+    /// (`TemplateKeywordUnknown`).
+    TemplateKeywordUnknown {
+        fields: {
+            /// Directive name, or `None` for a hole without a directive.
+            directive: Opt(Symbol) = "directive",
+            /// Unknown keyword argument name.
+            key: Symbol = "key",
+        },
+        render: |f, out| {
+            match f.directive {
+                Some(d) => {
+                    out.push_str("Template directive `");
+                    out.push_str(&content_of_wtf8(d));
+                    out.push_char('`');
+                }
+                None => out.push_str("A template hole without a directive"),
+            }
+            out.push_str(" takes no keyword argument `");
+            out.push_str(&content_of_wtf8(f.key));
+            out.push_str("`.");
+        },
+    },
+
+    /// A template hole's `maxWidth` is less than its `minWidth`
+    /// (`TemplateMaxBelowMin`).
+    TemplateMaxBelowMin {
+        fields: {
+            /// The `minWidth` value.
+            min: Int = "min",
+            /// The `maxWidth` value.
+            max: Int = "max",
+        },
+        render: |f, out| {
+            out.push_str("Keyword argument `maxWidth` must not be less than `minWidth` (`");
+            out.push_str(&f.min.to_string());
+            out.push_str("`); got `");
+            out.push_str(&f.max.to_string());
+            out.push_str("`.");
+        },
+    },
+
+    /// A template hole with directive `quote` received a non-`String` value
+    /// (`TemplateQuoteNotString`).
+    TemplateQuoteNotString {
+        fields: {
+            /// Actual value's class name.
+            class_name: Symbol = "className",
+        },
+        render: |f, out| {
+            out.push_str("Template directive `quote` needs a `String`; got a value of class `");
+            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str("`.");
+        },
+    },
+
+    /// A template hole named an unknown directive (`TemplateUnknownDirective`).
+    TemplateUnknownDirective {
+        fields: {
+            /// Unknown directive name.
+            directive: Symbol = "directive",
+        },
+        render: |f, out| {
+            out.push_str("Unknown template directive: `");
+            out.push_str(&content_of_wtf8(f.directive));
+            out.push_str("`.");
+        },
+    },
+
+    /// Text exceeded the implementation's length limit (`TextTooLong`).
+    TextTooLong {
+        ends_run: true,
+        fields: {
+            /// Maximum length in UTF-16 code units.
+            max: Int = "max",
+        },
+        render: |f, out| {
+            out.push_str("Text too long: more than ");
+            out.push_str(&f.max.to_string());
+            out.push_str(" UTF-16 code units.");
         },
     },
 

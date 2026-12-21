@@ -380,6 +380,31 @@ impl BinaryOp {
     }
 }
 
+/// Value of an indexed entry in a computed array literal `[idx: val]`.
+pub enum ArrayIndexedValue {
+    /// Required value expression.
+    Expr(Box<Expr>),
+    /// Optional value `?operand` (omitted if `void`).
+    Optional {
+        /// Optional value expression.
+        expr: Box<Expr>,
+        /// Span from `?` through the end of the operand.
+        span: Span,
+    },
+    /// `hole` entry (clears index to a hole).
+    Hole(Span),
+}
+
+/// Payload of an indexed entry `<index>: <value>` in a computed array literal.
+pub struct ArrayIndexedEntry {
+    /// Index expression (non-negative `int` literal or parenthesized expression).
+    pub index: Box<Expr>,
+    /// Value (`expr`, `?operand`, or `hole`).
+    pub value: ArrayIndexedValue,
+    /// Span covering the entry from index start through value end.
+    pub span: Span,
+}
+
 /// One item in a computed array literal `[...]`.
 pub enum ArrayItem {
     /// Required element expression.
@@ -405,6 +430,15 @@ pub enum ArrayItem {
         /// Span from `hole` through the end of the count expression.
         span: Span,
     },
+    /// Spread element `...expr` (converted with `as Array` and concatenated).
+    Spread {
+        /// Spread operand expression.
+        expr: Box<Expr>,
+        /// Span from `...` through the end of the operand.
+        span: Span,
+    },
+    /// Indexed entry `<index>: <value>` (`with` or `without` at the index).
+    Indexed(Box<ArrayIndexedEntry>),
 }
 
 impl ArrayItem {
@@ -414,7 +448,9 @@ impl ArrayItem {
             Self::Element(e) => e.span(),
             Self::OptionalElement { span, .. }
             | Self::LitHoles { span, .. }
-            | Self::HoleRun { span, .. } => span,
+            | Self::HoleRun { span, .. }
+            | Self::Spread { span, .. } => span,
+            Self::Indexed(entry) => &entry.span,
         }
     }
 }
@@ -437,13 +473,64 @@ pub enum RecordValue {
     Delete(Span),
 }
 
-/// One entry in a computed record literal `{ ... }`.
-pub struct RecordEntry {
+/// A key-value (or `delete`) pair in a computed record literal `{ ... }`.
+pub struct RecordPair {
     /// Entry key.
     pub key: RecordKey,
     /// Entry value.
     pub value: RecordValue,
     /// Span covering the entry from key start through value end.
+    pub span: Span,
+}
+
+/// One entry in a computed record literal `{ ... }`.
+pub enum RecordEntry {
+    /// A key-value, optional, shorthand, or `delete` pair.
+    Pair(Box<RecordPair>),
+    /// A spread entry `...expr` (converted with `as Record` and overlaid).
+    Spread {
+        /// Spread operand expression.
+        expr: Box<Expr>,
+        /// Span from `...` through the end of the operand.
+        span: Span,
+    },
+}
+
+impl RecordEntry {
+    /// Returns the source span of this record entry.
+    pub fn span(&self) -> &Span {
+        match self {
+            Self::Pair(p) => &p.span,
+            Self::Spread { span, .. } => span,
+        }
+    }
+}
+
+/// One interpolation hole `${expr, ...}` or `$dir{expr, ...}` in a template.
+pub struct TemplateHole {
+    /// Optional directive name (`None` for `${...}`, `Some("quote")` for `$quote{...}`).
+    pub name: Option<Wtf8String>,
+    /// Value expression.
+    pub value: Box<Expr>,
+    /// Whether the value is optional (`${?operand, ...}`).
+    pub optional: bool,
+    /// Span of `?operand` when `optional` is `true`, otherwise the value's span.
+    pub value_span: Span,
+    /// Keyword arguments (`minWidth: 5`, `...: opts`, `:sep`, etc.).
+    pub keywords: Vec<CallArg>,
+    /// Span of the hole from its marker (`$`) through its `}`.
+    pub span: Span,
+}
+
+/// Payload of a template literal expression (`` `...` `` or `` ```...``` ``).
+pub struct TemplateExpr {
+    /// Raw literal pieces (`pieces.len() == holes.len() + 1`), with `$`-escapes
+    /// resolved and multi-line indentation / `-` applied, ready for backslash
+    /// escape cooking by `intrinsics.interpolate`.
+    pub pieces: Vec<Wtf8String>,
+    /// Parsed holes in source order.
+    pub holes: Vec<TemplateHole>,
+    /// Whole template span.
     pub span: Span,
 }
 
@@ -769,6 +856,8 @@ pub enum Expr {
     Throw(Box<ThrowExpr>),
     /// A function expression `fn [name](params...) ...`.
     Fn(Box<FnDef>),
+    /// A template literal (`` `...` `` or `` ```...``` ``).
+    Template(Box<TemplateExpr>),
 }
 
 impl Expr {
@@ -797,6 +886,7 @@ impl Expr {
             Self::Try(t) => &t.span,
             Self::Throw(t) => &t.span,
             Self::Fn(def) => &def.span,
+            Self::Template(t) => &t.span,
         }
     }
 
@@ -825,6 +915,7 @@ impl Expr {
             Self::Try(t) => t.span = new_span,
             Self::Throw(t) => t.span = new_span,
             Self::Fn(def) => def.span = new_span,
+            Self::Template(t) => t.span = new_span,
         }
     }
 }
@@ -882,22 +973,40 @@ fn take_expr_children(expr: &mut Expr, stack: &mut Vec<Expr>) {
         Expr::Array { items, .. } => {
             for item in mem::take(items) {
                 match item {
-                    ArrayItem::Element(e) | ArrayItem::OptionalElement { expr: e, .. } => {
-                        stack.push(*e)
-                    }
+                    ArrayItem::Element(e)
+                    | ArrayItem::OptionalElement { expr: e, .. }
+                    | ArrayItem::Spread { expr: e, .. } => stack.push(*e),
                     ArrayItem::HoleRun { count: e, .. } => stack.push(*e),
+                    ArrayItem::Indexed(mut entry) => {
+                        stack.push(mem::replace(entry.index.as_mut(), dummy_expr()));
+                        match mem::replace(
+                            &mut entry.value,
+                            ArrayIndexedValue::Hole(Span::default()),
+                        ) {
+                            ArrayIndexedValue::Expr(e)
+                            | ArrayIndexedValue::Optional { expr: e, .. } => stack.push(*e),
+                            ArrayIndexedValue::Hole(_) => {}
+                        }
+                    }
                     ArrayItem::LitHoles { .. } => {}
                 }
             }
         }
         Expr::Record { entries, .. } => {
             for entry in mem::take(entries) {
-                if let RecordKey::Computed(e) = entry.key {
-                    stack.push(*e);
-                }
-                match entry.value {
-                    RecordValue::Expr(e) | RecordValue::Optional(e) => stack.push(*e),
-                    RecordValue::Delete(_) => {}
+                match entry {
+                    RecordEntry::Pair(mut pair) => {
+                        if let RecordKey::Computed(e) =
+                            mem::replace(&mut pair.key, RecordKey::Static(Wtf8String::default()))
+                        {
+                            stack.push(*e);
+                        }
+                        match mem::replace(&mut pair.value, RecordValue::Delete(Span::default())) {
+                            RecordValue::Expr(e) | RecordValue::Optional(e) => stack.push(*e),
+                            RecordValue::Delete(_) => {}
+                        }
+                    }
+                    RecordEntry::Spread { expr, .. } => stack.push(*expr),
                 }
             }
         }
@@ -1001,6 +1110,74 @@ fn take_expr_children(expr: &mut Expr, stack: &mut Vec<Expr>) {
         }
         Expr::Fn(def) => {
             stack.push(mem::replace(def.body.as_mut(), dummy_expr()));
+        }
+        Expr::Template(tmpl) => {
+            for mut hole in mem::take(&mut tmpl.holes) {
+                stack.push(mem::replace(hole.value.as_mut(), dummy_expr()));
+                for arg in mem::take(&mut hole.keywords) {
+                    take_call_arg_children(arg, stack);
+                }
+            }
+        }
+    }
+}
+
+impl Drop for ArrayIndexedEntry {
+    fn drop(&mut self) {
+        let mut stack = vec![mem::replace(self.index.as_mut(), dummy_expr())];
+        match mem::replace(&mut self.value, ArrayIndexedValue::Hole(Span::default())) {
+            ArrayIndexedValue::Expr(e) | ArrayIndexedValue::Optional { expr: e, .. } => {
+                stack.push(*e);
+            }
+            ArrayIndexedValue::Hole(_) => {}
+        }
+        while let Some(mut child) = stack.pop() {
+            take_expr_children(&mut child, &mut stack);
+        }
+    }
+}
+
+impl Drop for RecordPair {
+    fn drop(&mut self) {
+        let mut stack = Vec::new();
+        if let RecordKey::Computed(e) =
+            mem::replace(&mut self.key, RecordKey::Static(Wtf8String::default()))
+        {
+            stack.push(*e);
+        }
+        match mem::replace(&mut self.value, RecordValue::Delete(Span::default())) {
+            RecordValue::Expr(e) | RecordValue::Optional(e) => stack.push(*e),
+            RecordValue::Delete(_) => {}
+        }
+        while let Some(mut child) = stack.pop() {
+            take_expr_children(&mut child, &mut stack);
+        }
+    }
+}
+
+impl Drop for TemplateHole {
+    fn drop(&mut self) {
+        let mut stack = vec![mem::replace(self.value.as_mut(), dummy_expr())];
+        for arg in mem::take(&mut self.keywords) {
+            take_call_arg_children(arg, &mut stack);
+        }
+        while let Some(mut child) = stack.pop() {
+            take_expr_children(&mut child, &mut stack);
+        }
+    }
+}
+
+impl Drop for TemplateExpr {
+    fn drop(&mut self) {
+        let mut stack = Vec::new();
+        for mut hole in mem::take(&mut self.holes) {
+            stack.push(mem::replace(hole.value.as_mut(), dummy_expr()));
+            for arg in mem::take(&mut hole.keywords) {
+                take_call_arg_children(arg, &mut stack);
+            }
+        }
+        while let Some(mut child) = stack.pop() {
+            take_expr_children(&mut child, &mut stack);
         }
     }
 }

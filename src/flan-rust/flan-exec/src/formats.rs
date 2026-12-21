@@ -506,7 +506,10 @@ fn parse_write_options<'a>(
     })
 }
 
-fn build_renderer(opts: &WriteOptions<'_>) -> Result<Option<AnsiRenderer>, EvalError> {
+fn build_renderer(
+    opts: &WriteOptions<'_>,
+    subject: &str,
+) -> Result<Option<AnsiRenderer>, EvalError> {
     let render_width = match &opts.width {
         None | Some(WidthSpec::Unlimited) => RenderWidth::Unlimited,
         Some(WidthSpec::Int(bi)) => {
@@ -517,7 +520,7 @@ fn build_renderer(opts: &WriteOptions<'_>) -> Result<Option<AnsiRenderer>, EvalE
                         "an integer from {MIN_WIDTH} through {MAX_WIDTH}, or `@none`"
                     )),
                     actual: Wtf8String::from(bi.to_string()),
-                    subject: Wtf8String::from("print"),
+                    subject: Wtf8String::from(subject),
                 })));
             }
             let cols = usize::try_from(bi).expect("MIN_WIDTH..=MAX_WIDTH fits usize");
@@ -535,7 +538,7 @@ fn build_renderer(opts: &WriteOptions<'_>) -> Result<Option<AnsiRenderer>, EvalE
                             key: Wtf8String::from("palette"),
                             expected: Wtf8String::from("a palette record"),
                             why: Wtf8String::from(why),
-                            subject: Wtf8String::from("print"),
+                            subject: Wtf8String::from(subject),
                         }))
                     })?;
                 Ok(Some(renderer))
@@ -549,7 +552,7 @@ fn build_renderer(opts: &WriteOptions<'_>) -> Result<Option<AnsiRenderer>, EvalE
                 key: Wtf8String::from("palette"),
                 expected: Wtf8String::from("a palette record"),
                 why: Wtf8String::from(why),
-                subject: Wtf8String::from("print"),
+                subject: Wtf8String::from(subject),
             }))
         })?,
         RuntimeValue::RuntimeRecord(_) => {
@@ -558,7 +561,7 @@ fn build_renderer(opts: &WriteOptions<'_>) -> Result<Option<AnsiRenderer>, EvalE
                     key: Wtf8String::from("palette"),
                     expected: Wtf8String::from("a palette record"),
                     why: Wtf8String::from("`style` must be a `Record` or a `Null`."),
-                    subject: Wtf8String::from("print"),
+                    subject: Wtf8String::from(subject),
                 },
             )));
         }
@@ -576,7 +579,7 @@ fn build_renderer(opts: &WriteOptions<'_>) -> Result<Option<AnsiRenderer>, EvalE
             key: Wtf8String::from("palette"),
             expected: Wtf8String::from("a palette record"),
             why: Wtf8String::from(why),
-            subject: Wtf8String::from("print"),
+            subject: Wtf8String::from(subject),
         }))
     })?;
     Ok(Some(renderer))
@@ -600,19 +603,41 @@ fn eval_write(
     };
 
     let opts = parse_write_options(df, keywords)?;
-    let renderer = build_renderer(&opts)?;
+    let renderer = build_renderer(&opts, "print")?;
     write_formatted_to_stream(df, stream, &args[1], &opts, renderer.as_ref())?;
     Ok(None)
 }
 
-fn write_formatted_to_stream(
+/// Renders `value` to text in `df` with template hole `options` (defaulting to
+/// `@compact` unless `layout` or `indent` is present or `df` is `Fvj1`),
+/// matching `TemplateRenderer.#print`.
+pub(crate) fn render_value_in_format(
     df: DataFormatKind,
-    stream: &OutputStreamHandle,
+    value: &RuntimeValue,
+    options: &BTreeMap<Wtf8String, RuntimeValue>,
+) -> Result<Wtf8String, EvalError> {
+    let mut all = options.clone();
+    let has_layout = all.contains_key(&Wtf8String::from("layout"));
+    let has_indent = all.contains_key(&Wtf8String::from("indent"));
+    if df != DataFormatKind::Fvj1 && !has_layout && !has_indent {
+        all.insert(
+            Wtf8String::from("layout"),
+            RuntimeValue::Data(Value::symbol(Wtf8String::from("compact"))?),
+        );
+    }
+    let opts = parse_write_options(df, &all)?;
+    let renderer = build_renderer(&opts, "keyword")?;
+    let text = render_formatted_string(df, value, &opts, renderer.as_ref())?;
+    Ok(Wtf8String::from(text))
+}
+
+fn render_formatted_string(
+    df: DataFormatKind,
     value: &RuntimeValue,
     opts: &WriteOptions<'_>,
     renderer: Option<&AnsiRenderer>,
-) -> Result<(), EvalError> {
-    let mut text = if let Some(r) = renderer {
+) -> Result<String, EvalError> {
+    if let Some(r) = renderer {
         let mut sink = SpanSink::new();
         emit_value_in_format(df, value, opts, &mut sink)?;
         let mut out = String::new();
@@ -625,12 +650,22 @@ fn write_formatted_to_stream(
             }
         }
         rendering.finish();
-        out
+        Ok(out)
     } else {
         let mut sink = TextSink::new();
         emit_value_in_format(df, value, opts, &mut sink)?;
-        sink.into_string()
-    };
+        Ok(sink.into_string())
+    }
+}
+
+fn write_formatted_to_stream(
+    df: DataFormatKind,
+    stream: &OutputStreamHandle,
+    value: &RuntimeValue,
+    opts: &WriteOptions<'_>,
+    renderer: Option<&AnsiRenderer>,
+) -> Result<(), EvalError> {
+    let mut text = render_formatted_string(df, value, opts, renderer)?;
     text.push('\n');
     stream.print_str(text.as_bytes())
 }

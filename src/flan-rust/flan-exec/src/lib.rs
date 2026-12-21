@@ -13,6 +13,7 @@ mod methods;
 mod runtime_value;
 mod session;
 mod source;
+mod templates;
 #[cfg(test)]
 mod tests;
 mod vm;

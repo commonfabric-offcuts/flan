@@ -87,58 +87,7 @@ fn unsupported_builtin_method(target: &RuntimeValue, name: &Wtf8String) -> Optio
         return Some(format!("Method `{s}` is not supported yet."));
     }
     let is_known = match target {
-        RuntimeValue::Data(Value::String(_)) => matches!(
-            s,
-            "forEach"
-                | "map"
-                | "endsWith"
-                | "endsWithSeq"
-                | "locate"
-                | "locateLast"
-                | "locateLastSeq"
-                | "locateSeq"
-                | "split"
-                | "startsWith"
-                | "startsWithSeq"
-                | "op [..]"
-                | "op [..!]"
-        ),
-        RuntimeValue::Data(Value::Blob(_)) => matches!(
-            s,
-            "forEach"
-                | "map"
-                | "endsWith"
-                | "endsWithSeq"
-                | "locate"
-                | "locateLast"
-                | "locateLastSeq"
-                | "locateSeq"
-                | "startsWith"
-                | "startsWithSeq"
-                | "op [..]"
-                | "op [..!]"
-        ),
-        RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_) => matches!(
-            s,
-            "filter"
-                | "forEach"
-                | "endsWith"
-                | "endsWithSeq"
-                | "locate"
-                | "locateLast"
-                | "locateLastSeq"
-                | "locateSeq"
-                | "map"
-                | "startsWith"
-                | "startsWithSeq"
-                | "op [..]"
-                | "op [..!]"
-        ),
-        RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_) => {
-            matches!(s, "filter" | "forEach" | "map")
-        }
         RuntimeValue::Class(_) => s == "op new",
-        RuntimeValue::Intrinsics { .. } => matches!(s, "interpolate" | "template"),
         RuntimeValue::OutputStream(_) => matches!(s, "print" | "printValue"),
         _ => false,
     };
@@ -1123,7 +1072,16 @@ pub(crate) fn eval_method_call(
     let at_arg = |err: RuntimeError, idx_1based: usize| -> EvalError {
         let is_arg_error = matches!(
             err.problem().tag().as_str(),
-            Some("core.problem.ArgWrongClass@1" | "core.problem.ArgNegative@1")
+            Some(
+                "core.problem.ArgWrongClass@1"
+                    | "core.problem.ArgNegative@1"
+                    | "core.problem.ArgOutOfRange@1"
+                    | "core.problem.ArgHasHole@1"
+                    | "core.problem.ArgWrongValue@1"
+                    | "core.problem.SliceBoundNotInt@1"
+                    | "core.problem.SliceStartNegative@1"
+                    | "core.problem.SliceEndBeforeStart@1"
+            )
         );
         if is_arg_error && let Some(sp) = resolve_arg_span(idx_1based) {
             EvalError::Runtime(err.with_span(sp))
@@ -1547,6 +1505,80 @@ pub(crate) fn eval_method_call(
                 FabricArray::from_values(keys)?,
             ))))
         }
+        (RuntimeValue::Data(Value::String(s)), Some("op [..]" | "op [..!]")) => {
+            check_arg_count(name, 1, Some(2), args.len())?;
+            let cp_len = s.code_point_len();
+            let (from, to) = compute_slice_range(name, &args[0], args.get(1), cp_len, &at_arg)?;
+            if from == 0 && to == cp_len {
+                return Ok(Some(target.clone()));
+            }
+            let sliced = s.slice_code_points(from, to);
+            Ok(Some(RuntimeValue::Data(Value::String(sliced))))
+        }
+        (RuntimeValue::Data(Value::String(s)), Some("startsWith")) => {
+            check_arg_count(name, 1, Some(1), args.len())?;
+            let item = expect_string_item_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
+            Ok(Some(RuntimeValue::Data(Value::Boolean(
+                s.as_bytes().starts_with(item.as_bytes()),
+            ))))
+        }
+        (RuntimeValue::Data(Value::String(s)), Some("endsWith")) => {
+            check_arg_count(name, 1, Some(1), args.len())?;
+            let item = expect_string_item_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
+            Ok(Some(RuntimeValue::Data(Value::Boolean(
+                s.as_bytes().ends_with(item.as_bytes()),
+            ))))
+        }
+        (RuntimeValue::Data(Value::String(s)), Some("startsWithSeq")) => {
+            check_arg_count(name, 1, Some(1), args.len())?;
+            let seq = expect_string_search_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
+            Ok(Some(RuntimeValue::Data(Value::Boolean(
+                s.as_bytes().starts_with(seq.as_bytes()),
+            ))))
+        }
+        (RuntimeValue::Data(Value::String(s)), Some("endsWithSeq")) => {
+            check_arg_count(name, 1, Some(1), args.len())?;
+            let seq = expect_string_search_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
+            Ok(Some(RuntimeValue::Data(Value::Boolean(
+                s.as_bytes().ends_with(seq.as_bytes()),
+            ))))
+        }
+        (RuntimeValue::Data(Value::String(s)), Some("locate")) => {
+            check_positional_count(name, 1, Some(1), args.len())?;
+            let item = expect_string_item_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
+            let cp_len = s.code_point_len();
+            let from = parse_search_from(name, keywords, cp_len, 0)?;
+            Ok(string_locate(s, item, from).map(|i| RuntimeValue::Data(Value::int(i))))
+        }
+        (RuntimeValue::Data(Value::String(s)), Some("locateLast")) => {
+            check_positional_count(name, 1, Some(1), args.len())?;
+            let item = expect_string_item_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
+            let cp_len = s.code_point_len();
+            let from = parse_search_from(name, keywords, cp_len, cp_len)?;
+            Ok(string_locate_last(s, item, from).map(|i| RuntimeValue::Data(Value::int(i))))
+        }
+        (RuntimeValue::Data(Value::String(s)), Some("locateSeq")) => {
+            check_positional_count(name, 1, Some(1), args.len())?;
+            let seq = expect_string_search_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
+            let cp_len = s.code_point_len();
+            let from = parse_search_from(name, keywords, cp_len, 0)?;
+            Ok(string_locate(s, seq, from).map(|i| RuntimeValue::Data(Value::int(i))))
+        }
+        (RuntimeValue::Data(Value::String(s)), Some("locateLastSeq")) => {
+            check_positional_count(name, 1, Some(1), args.len())?;
+            let seq = expect_string_search_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
+            let cp_len = s.code_point_len();
+            let from = parse_search_from(name, keywords, cp_len, cp_len)?;
+            Ok(string_locate_last(s, seq, from).map(|i| RuntimeValue::Data(Value::int(i))))
+        }
+        (RuntimeValue::Data(Value::String(s)), Some("split")) => {
+            check_arg_count(name, 1, Some(1), args.len())?;
+            let sep = expect_string_search_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
+            let parts = string_split(s, sep)?;
+            Ok(Some(RuntimeValue::Data(Value::Array(
+                FabricArray::from_values(parts)?,
+            ))))
+        }
 
         // Blob methods.
         (RuntimeValue::Data(Value::Blob(bytes)), Some("keys")) => {
@@ -1556,8 +1588,184 @@ pub(crate) fn eval_method_call(
                 FabricArray::from_values(keys)?,
             ))))
         }
+        (RuntimeValue::Data(Value::Blob(bytes)), Some("op [..]" | "op [..!]")) => {
+            check_arg_count(name, 1, Some(2), args.len())?;
+            let (from, to) =
+                compute_slice_range(name, &args[0], args.get(1), bytes.len(), &at_arg)?;
+            if from == 0 && to == bytes.len() {
+                return Ok(Some(target.clone()));
+            }
+            Ok(Some(RuntimeValue::Data(Value::blob(
+                bytes[from..to].to_vec(),
+            ))))
+        }
+        (RuntimeValue::Data(Value::Blob(bytes)), Some("startsWith")) => {
+            check_arg_count(name, 1, Some(1), args.len())?;
+            let b = expect_byte_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
+            Ok(Some(RuntimeValue::Data(Value::Boolean(
+                bytes.first() == Some(&b),
+            ))))
+        }
+        (RuntimeValue::Data(Value::Blob(bytes)), Some("endsWith")) => {
+            check_arg_count(name, 1, Some(1), args.len())?;
+            let b = expect_byte_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
+            Ok(Some(RuntimeValue::Data(Value::Boolean(
+                bytes.last() == Some(&b),
+            ))))
+        }
+        (RuntimeValue::Data(Value::Blob(bytes)), Some("startsWithSeq")) => {
+            check_arg_count(name, 1, Some(1), args.len())?;
+            let seq = expect_blob_search_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
+            Ok(Some(RuntimeValue::Data(Value::Boolean(
+                bytes.starts_with(seq),
+            ))))
+        }
+        (RuntimeValue::Data(Value::Blob(bytes)), Some("endsWithSeq")) => {
+            check_arg_count(name, 1, Some(1), args.len())?;
+            let seq = expect_blob_search_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
+            Ok(Some(RuntimeValue::Data(Value::Boolean(
+                bytes.ends_with(seq),
+            ))))
+        }
+        (RuntimeValue::Data(Value::Blob(bytes)), Some("locate")) => {
+            check_positional_count(name, 1, Some(1), args.len())?;
+            let b = expect_byte_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
+            let from = parse_search_from(name, keywords, bytes.len(), 0)?;
+            let found = bytes[from..].iter().position(|&x| x == b).map(|i| from + i);
+            Ok(found.map(|i| RuntimeValue::Data(Value::int(i))))
+        }
+        (RuntimeValue::Data(Value::Blob(bytes)), Some("locateLast")) => {
+            check_positional_count(name, 1, Some(1), args.len())?;
+            let b = expect_byte_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
+            let len = bytes.len();
+            let from = parse_search_from(name, keywords, len, len)?;
+            let found = if len == 0 {
+                None
+            } else {
+                let end = from.min(len - 1);
+                bytes[..=end].iter().rposition(|&x| x == b)
+            };
+            Ok(found.map(|i| RuntimeValue::Data(Value::int(i))))
+        }
+        (RuntimeValue::Data(Value::Blob(bytes)), Some("locateSeq")) => {
+            check_positional_count(name, 1, Some(1), args.len())?;
+            let seq = expect_blob_search_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
+            let from = parse_search_from(name, keywords, bytes.len(), 0)?;
+            let found = if seq.is_empty() {
+                Some(from)
+            } else {
+                find_bytes_from(bytes, seq, from)
+            };
+            Ok(found.map(|i| RuntimeValue::Data(Value::int(i))))
+        }
+        (RuntimeValue::Data(Value::Blob(bytes)), Some("locateLastSeq")) => {
+            check_positional_count(name, 1, Some(1), args.len())?;
+            let seq = expect_blob_search_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
+            let len = bytes.len();
+            let from = parse_search_from(name, keywords, len, len)?;
+            let found = if seq.is_empty() {
+                Some(from)
+            } else {
+                rfind_bytes_from(bytes, seq, from)
+            };
+            Ok(found.map(|i| RuntimeValue::Data(Value::int(i))))
+        }
 
         // Array methods.
+        (
+            RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_),
+            Some("op [..]" | "op [..!]"),
+        ) => {
+            check_arg_count(name, 1, Some(2), args.len())?;
+            let len = array_len(target);
+            let (from, to) = compute_slice_range(name, &args[0], args.get(1), len, &at_arg)?;
+            if from == 0 && to == len {
+                return Ok(Some(target.clone()));
+            }
+            Ok(Some(slice_array(target, from, to)?))
+        }
+        (
+            RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_),
+            Some("startsWith"),
+        ) => {
+            check_arg_count(name, 1, Some(1), args.len())?;
+            let ans = match array_get(target, 0) {
+                Some(first) => first.data_equals(&args[0])?,
+                None => false,
+            };
+            Ok(Some(RuntimeValue::Data(Value::Boolean(ans))))
+        }
+        (RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_), Some("endsWith")) => {
+            check_arg_count(name, 1, Some(1), args.len())?;
+            let len = array_len(target);
+            let ans = if len == 0 {
+                false
+            } else {
+                match array_get(target, len - 1) {
+                    Some(last) => last.data_equals(&args[0])?,
+                    None => false,
+                }
+            };
+            Ok(Some(RuntimeValue::Data(Value::Boolean(ans))))
+        }
+        (
+            RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_),
+            Some("startsWithSeq"),
+        ) => {
+            check_arg_count(name, 1, Some(1), args.len())?;
+            let seq = expect_dense_array_seq_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
+            let ans = seq.len() <= array_len(target) && array_matches_at(target, &seq, 0)?;
+            Ok(Some(RuntimeValue::Data(Value::Boolean(ans))))
+        }
+        (
+            RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_),
+            Some("endsWithSeq"),
+        ) => {
+            check_arg_count(name, 1, Some(1), args.len())?;
+            let seq = expect_dense_array_seq_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
+            let len = array_len(target);
+            let ans = seq.len() <= len && array_matches_at(target, &seq, len - seq.len())?;
+            Ok(Some(RuntimeValue::Data(Value::Boolean(ans))))
+        }
+        (RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_), Some("locate")) => {
+            check_positional_count(name, 1, Some(1), args.len())?;
+            let len = array_len(target);
+            let from = parse_search_from(name, keywords, len, 0)?;
+            let found = array_locate(target, &args[0], from)?;
+            Ok(found.map(|i| RuntimeValue::Data(Value::int(i))))
+        }
+        (
+            RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_),
+            Some("locateLast"),
+        ) => {
+            check_positional_count(name, 1, Some(1), args.len())?;
+            let len = array_len(target);
+            let from = parse_search_from(name, keywords, len, len)?;
+            let found = array_locate_last(target, &args[0], from)?;
+            Ok(found.map(|i| RuntimeValue::Data(Value::int(i))))
+        }
+        (
+            RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_),
+            Some("locateSeq"),
+        ) => {
+            check_positional_count(name, 1, Some(1), args.len())?;
+            let seq = expect_dense_array_seq_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
+            let len = array_len(target);
+            let from = parse_search_from(name, keywords, len, 0)?;
+            let found = array_locate_seq(target, &seq, from)?;
+            Ok(found.map(|i| RuntimeValue::Data(Value::int(i))))
+        }
+        (
+            RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_),
+            Some("locateLastSeq"),
+        ) => {
+            check_positional_count(name, 1, Some(1), args.len())?;
+            let seq = expect_dense_array_seq_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
+            let len = array_len(target);
+            let from = parse_search_from(name, keywords, len, len)?;
+            let found = array_locate_last_seq(target, &seq, from)?;
+            Ok(found.map(|i| RuntimeValue::Data(Value::int(i))))
+        }
         (RuntimeValue::Data(Value::Array(arr)), Some("keys")) => {
             check_arg_count(name, 0, Some(0), args.len())?;
             let mut keys = Vec::with_capacity(arr.size());
@@ -1947,6 +2155,637 @@ fn expect_key_arg(
     Ok(key)
 }
 
+fn compute_slice_range(
+    name: &Wtf8String,
+    start: &RuntimeValue,
+    end: Option<&RuntimeValue>,
+    length: usize,
+    at_arg: &dyn Fn(RuntimeError, usize) -> EvalError,
+) -> Result<(usize, usize), EvalError> {
+    let start_val = match start {
+        RuntimeValue::Data(Value::Int(n)) => n.as_bigint(),
+        other => {
+            return Err(at_arg(
+                problem_err(Problem::SliceBoundNotInt {
+                    bound: Wtf8String::from("start"),
+                    class_name: Wtf8String::from(other.class_name().as_ref()),
+                }),
+                1,
+            ));
+        }
+    };
+    if start_val.sign() == Sign::Minus {
+        return Err(at_arg(
+            problem_err(Problem::SliceStartNegative {
+                start: start_val.clone(),
+            }),
+            1,
+        ));
+    }
+    let big_len = BigInt::from(length);
+    let from = if start_val < &big_len {
+        usize::try_from(start_val).expect("0 <= start < length fits in usize")
+    } else {
+        length
+    };
+    let Some(end_arg) = end else {
+        return Ok((from, length));
+    };
+    let end_val = match end_arg {
+        RuntimeValue::Data(Value::Int(n)) => n.as_bigint(),
+        other => {
+            return Err(at_arg(
+                problem_err(Problem::SliceBoundNotInt {
+                    bound: Wtf8String::from("end"),
+                    class_name: Wtf8String::from(other.class_name().as_ref()),
+                }),
+                2,
+            ));
+        }
+    };
+    if end_val < start_val {
+        return Err(at_arg(
+            problem_err(Problem::SliceEndBeforeStart {
+                start: start_val.clone(),
+                end: end_val.clone(),
+            }),
+            2,
+        ));
+    }
+    let stop = if name.as_str() == Some("op [..]") {
+        end_val + BigInt::from(1)
+    } else {
+        end_val.clone()
+    };
+    let to = if stop < big_len {
+        usize::try_from(&stop).expect("0 <= stop < length fits in usize")
+    } else {
+        length
+    };
+    Ok((from, to))
+}
+
+fn parse_search_from(
+    method_name: &Wtf8String,
+    keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    length: usize,
+    absent: usize,
+) -> Result<usize, RuntimeError> {
+    let mut from_val: Option<&RuntimeValue> = None;
+    for (k, v) in keywords {
+        if k.as_str() == Some("from") {
+            from_val = Some(v);
+        } else {
+            return Err(problem_err(Problem::KeywordUnknown {
+                callee: Wtf8String::from("method"),
+                name: Some(method_name.clone()),
+                key: k.clone(),
+            }));
+        }
+    }
+    let Some(fv) = from_val else {
+        return Ok(absent);
+    };
+    let RuntimeValue::Data(Value::Int(n)) = fv else {
+        return Err(problem_err(Problem::OptionWrongClass {
+            key: Wtf8String::from("from"),
+            expected: vec![Wtf8String::from("Int")],
+            class_name: Wtf8String::from(fv.class_name().as_ref()),
+            subject: Wtf8String::from("keyword"),
+        }));
+    };
+    if n.sign() == Sign::Minus {
+        return Err(problem_err(Problem::OptionNegative {
+            key: Wtf8String::from("from"),
+            value: n.as_bigint().clone(),
+            subject: Wtf8String::from("keyword"),
+        }));
+    }
+    let big_len = BigInt::from(length);
+    if n.as_bigint() > &big_len {
+        Ok(length)
+    } else {
+        Ok(usize::try_from(n.as_bigint()).expect("0 <= from <= length fits in usize"))
+    }
+}
+
+fn expect_string_item_arg<'a>(
+    name: &Wtf8String,
+    arg: &'a RuntimeValue,
+) -> Result<&'a Wtf8String, RuntimeError> {
+    let RuntimeValue::Data(Value::String(s)) = arg else {
+        return Err(arg_wrong_class(
+            name,
+            1,
+            &["String"],
+            arg.class_name().as_ref(),
+        ));
+    };
+    let cp_len = s.code_point_len();
+    if cp_len != 1 {
+        return Err(problem_err(Problem::ArgWrongValue {
+            callee: Wtf8String::from("method"),
+            name: name.clone(),
+            index: BigInt::from(1),
+            expected: Wtf8String::from("a one-code-point `string`"),
+            actual: Wtf8String::from(format!("a `string` of {cp_len} code points")),
+        }));
+    }
+    Ok(s)
+}
+
+fn expect_string_search_arg<'a>(
+    name: &Wtf8String,
+    arg: &'a RuntimeValue,
+) -> Result<&'a Wtf8String, RuntimeError> {
+    let RuntimeValue::Data(Value::String(s)) = arg else {
+        return Err(arg_wrong_class(
+            name,
+            1,
+            &["String"],
+            arg.class_name().as_ref(),
+        ));
+    };
+    Ok(s)
+}
+
+fn expect_byte_arg(name: &Wtf8String, arg: &RuntimeValue) -> Result<u8, RuntimeError> {
+    let RuntimeValue::Data(Value::Int(n)) = arg else {
+        return Err(arg_wrong_class(
+            name,
+            1,
+            &["Int"],
+            arg.class_name().as_ref(),
+        ));
+    };
+    let v = n.as_bigint();
+    if v.sign() == Sign::Minus || v > &BigInt::from(255) {
+        return Err(problem_err(Problem::ArgOutOfRange {
+            callee: Wtf8String::from("method"),
+            name: name.clone(),
+            index: BigInt::from(1),
+            min: BigInt::from(0),
+            max: BigInt::from(255),
+            value: v.clone(),
+        }));
+    }
+    Ok(u8::try_from(v).expect("0..=255 fits in u8"))
+}
+
+fn expect_blob_search_arg<'a>(
+    name: &Wtf8String,
+    arg: &'a RuntimeValue,
+) -> Result<&'a [u8], RuntimeError> {
+    let RuntimeValue::Data(Value::Blob(b)) = arg else {
+        return Err(arg_wrong_class(
+            name,
+            1,
+            &["Blob"],
+            arg.class_name().as_ref(),
+        ));
+    };
+    Ok(b.as_ref())
+}
+
+fn expect_dense_array_seq_arg(
+    name: &Wtf8String,
+    arg: &RuntimeValue,
+) -> Result<Vec<RuntimeValue>, RuntimeError> {
+    match arg {
+        RuntimeValue::Data(Value::Array(arr)) => {
+            if arr.size() != arr.len() {
+                for item in arr.items() {
+                    if let ArrayItem::Holes { index, .. } = item {
+                        return Err(problem_err(Problem::ArgHasHole {
+                            callee: Wtf8String::from("method"),
+                            name: name.clone(),
+                            index: BigInt::from(1),
+                            hole: BigInt::from(index),
+                        }));
+                    }
+                }
+            }
+            let mut out = Vec::with_capacity(arr.len());
+            for item in arr.items() {
+                if let ArrayItem::Value { value, .. } = item {
+                    out.push(RuntimeValue::Data(value.clone()));
+                }
+            }
+            Ok(out)
+        }
+        RuntimeValue::RuntimeArray(arr) => {
+            if arr.size() != arr.len() {
+                let mut expected_idx = 0usize;
+                for (index, _) in arr.entries() {
+                    if *index != expected_idx {
+                        return Err(problem_err(Problem::ArgHasHole {
+                            callee: Wtf8String::from("method"),
+                            name: name.clone(),
+                            index: BigInt::from(1),
+                            hole: BigInt::from(expected_idx),
+                        }));
+                    }
+                    expected_idx += 1;
+                }
+                return Err(problem_err(Problem::ArgHasHole {
+                    callee: Wtf8String::from("method"),
+                    name: name.clone(),
+                    index: BigInt::from(1),
+                    hole: BigInt::from(expected_idx),
+                }));
+            }
+            Ok(arr.entries().iter().map(|(_, v)| v.clone()).collect())
+        }
+        other => Err(arg_wrong_class(
+            name,
+            1,
+            &["Array"],
+            other.class_name().as_ref(),
+        )),
+    }
+}
+
+fn find_bytes_from(haystack: &[u8], needle: &[u8], from: usize) -> Option<usize> {
+    if needle.is_empty() {
+        return Some(from.min(haystack.len()));
+    }
+    if needle.len() > haystack.len() || from > haystack.len() - needle.len() {
+        return None;
+    }
+    haystack[from..]
+        .windows(needle.len())
+        .position(|w| w == needle)
+        .map(|i| from + i)
+}
+
+fn rfind_bytes_from(haystack: &[u8], needle: &[u8], from: usize) -> Option<usize> {
+    if needle.is_empty() {
+        return Some(from.min(haystack.len()));
+    }
+    if needle.len() > haystack.len() {
+        return None;
+    }
+    let max_start = from.min(haystack.len() - needle.len());
+    (0..=max_start)
+        .rev()
+        .find(|&at| &haystack[at..at + needle.len()] == needle)
+}
+
+fn wtf8_cp_index_to_byte(s: &Wtf8String, cp_index: usize) -> usize {
+    let bytes = s.as_bytes();
+    let mut byte_idx = 0usize;
+    let mut cps = 0usize;
+    while cps < cp_index && byte_idx < bytes.len() {
+        byte_idx += wtf8_seq_len(bytes[byte_idx]);
+        cps += 1;
+    }
+    byte_idx
+}
+
+fn wtf8_byte_to_cp_index(s: &Wtf8String, target_byte: usize) -> usize {
+    let bytes = s.as_bytes();
+    let mut byte_idx = 0usize;
+    let mut cps = 0usize;
+    while byte_idx < target_byte && byte_idx < bytes.len() {
+        byte_idx += wtf8_seq_len(bytes[byte_idx]);
+        cps += 1;
+    }
+    cps
+}
+
+#[inline]
+fn wtf8_seq_len(b0: u8) -> usize {
+    if b0 < 0x80 {
+        1
+    } else if b0 < 0xe0 {
+        2
+    } else if b0 < 0xf0 {
+        3
+    } else {
+        4
+    }
+}
+
+fn string_locate(haystack: &Wtf8String, needle: &Wtf8String, from_cp: usize) -> Option<usize> {
+    if needle.is_empty() {
+        return Some(from_cp);
+    }
+    let start_byte = wtf8_cp_index_to_byte(haystack, from_cp);
+    let found_byte = find_bytes_from(haystack.as_bytes(), needle.as_bytes(), start_byte)?;
+    Some(wtf8_byte_to_cp_index(haystack, found_byte))
+}
+
+fn string_locate_last(haystack: &Wtf8String, needle: &Wtf8String, from_cp: usize) -> Option<usize> {
+    if needle.is_empty() {
+        return Some(from_cp);
+    }
+    let start_byte = wtf8_cp_index_to_byte(haystack, from_cp);
+    let found_byte = rfind_bytes_from(haystack.as_bytes(), needle.as_bytes(), start_byte)?;
+    Some(wtf8_byte_to_cp_index(haystack, found_byte))
+}
+
+fn string_split(s: &Wtf8String, sep: &Wtf8String) -> Result<Vec<Value>, RuntimeError> {
+    if sep.is_empty() {
+        let mut parts = Vec::with_capacity(s.code_point_len());
+        for cp in s.code_points() {
+            let mut buf = Wtf8Buf::new();
+            buf.push_code_point(cp).expect("valid code point");
+            parts.push(Value::String(buf.into_string()));
+        }
+        return Ok(parts);
+    }
+    let hay = s.as_bytes();
+    let ned = sep.as_bytes();
+    let mut parts = Vec::new();
+    let mut start = 0usize;
+    while let Some(at) = find_bytes_from(hay, ned, start) {
+        if parts.len() >= MAX_ARRAY_LENGTH {
+            return Err(RuntimeError::array_too_long());
+        }
+        parts.push(Value::String(wtf8_from_valid_bytes(&hay[start..at])));
+        start = at + ned.len();
+    }
+    if parts.len() >= MAX_ARRAY_LENGTH {
+        return Err(RuntimeError::array_too_long());
+    }
+    if start == 0 {
+        parts.push(Value::String(s.clone()));
+    } else {
+        parts.push(Value::String(wtf8_from_valid_bytes(&hay[start..])));
+    }
+    Ok(parts)
+}
+
+fn wtf8_from_valid_bytes(bytes: &[u8]) -> Wtf8String {
+    if let Ok(s) = std::str::from_utf8(bytes) {
+        return Wtf8String::from(s);
+    }
+    let mut buf = Wtf8Buf::with_capacity(bytes.len());
+    let mut i = 0usize;
+    while i < bytes.len() {
+        let b0 = bytes[i];
+        let (cp, len) = if b0 < 0x80 {
+            (b0 as u32, 1)
+        } else if b0 < 0xe0 {
+            (
+                (((b0 & 0x1f) as u32) << 6) | ((bytes[i + 1] & 0x3f) as u32),
+                2,
+            )
+        } else if b0 < 0xf0 {
+            (
+                (((b0 & 0x0f) as u32) << 12)
+                    | (((bytes[i + 1] & 0x3f) as u32) << 6)
+                    | ((bytes[i + 2] & 0x3f) as u32),
+                3,
+            )
+        } else {
+            (
+                (((b0 & 0x07) as u32) << 18)
+                    | (((bytes[i + 1] & 0x3f) as u32) << 12)
+                    | (((bytes[i + 2] & 0x3f) as u32) << 6)
+                    | ((bytes[i + 3] & 0x3f) as u32),
+                4,
+            )
+        };
+        buf.push_code_point(cp).expect("valid WTF-8 slice");
+        i += len;
+    }
+    buf.into_string()
+}
+
+fn slice_array(
+    target: &RuntimeValue,
+    from: usize,
+    to: usize,
+) -> Result<RuntimeValue, RuntimeError> {
+    let mut builder = RuntimeArrayBuilder::new();
+    let new_len = to - from;
+    if new_len == 0 {
+        return builder.finish();
+    }
+    match target {
+        RuntimeValue::Data(Value::Array(arr)) => {
+            let mut cursor = from;
+            for item in arr.items() {
+                match item {
+                    ArrayItem::Value { index, value } => {
+                        if index >= to {
+                            break;
+                        }
+                        if index >= from {
+                            if index > cursor {
+                                builder.push_holes(index - cursor)?;
+                            }
+                            builder.push(RuntimeValue::Data(value.clone()))?;
+                            cursor = index + 1;
+                        }
+                    }
+                    ArrayItem::Holes { index, .. } => {
+                        if index >= to {
+                            break;
+                        }
+                    }
+                }
+            }
+            if to > cursor {
+                builder.push_holes(to - cursor)?;
+            }
+        }
+        RuntimeValue::RuntimeArray(arr) => {
+            let mut cursor = from;
+            for (index, val) in arr.entries() {
+                if *index >= to {
+                    break;
+                }
+                if *index >= from {
+                    if *index > cursor {
+                        builder.push_holes(*index - cursor)?;
+                    }
+                    builder.push(val.clone())?;
+                    cursor = *index + 1;
+                }
+            }
+            if to > cursor {
+                builder.push_holes(to - cursor)?;
+            }
+        }
+        _ => unreachable!("slice_array expects Array"),
+    }
+    builder.finish()
+}
+
+fn array_matches_at(
+    target: &RuntimeValue,
+    seq: &[RuntimeValue],
+    at: usize,
+) -> Result<bool, RuntimeError> {
+    for (offset, expected) in seq.iter().enumerate() {
+        match array_get(target, at + offset) {
+            Some(ref actual) if actual.data_equals(expected)? => {}
+            _ => return Ok(false),
+        }
+    }
+    Ok(true)
+}
+
+fn array_locate(
+    target: &RuntimeValue,
+    item: &RuntimeValue,
+    from: usize,
+) -> Result<Option<usize>, RuntimeError> {
+    match target {
+        RuntimeValue::Data(Value::Array(arr)) => {
+            for entry in arr.items() {
+                if let ArrayItem::Value { index, value } = entry
+                    && index >= from
+                    && RuntimeValue::Data(value.clone()).data_equals(item)?
+                {
+                    return Ok(Some(index));
+                }
+            }
+            Ok(None)
+        }
+        RuntimeValue::RuntimeArray(arr) => {
+            for (index, val) in arr.entries() {
+                if *index >= from && val.data_equals(item)? {
+                    return Ok(Some(*index));
+                }
+            }
+            Ok(None)
+        }
+        _ => unreachable!(),
+    }
+}
+
+fn array_locate_last(
+    target: &RuntimeValue,
+    item: &RuntimeValue,
+    from: usize,
+) -> Result<Option<usize>, RuntimeError> {
+    let mut found = None;
+    match target {
+        RuntimeValue::Data(Value::Array(arr)) => {
+            for entry in arr.items() {
+                match entry {
+                    ArrayItem::Value { index, value } => {
+                        if index > from {
+                            break;
+                        }
+                        if RuntimeValue::Data(value.clone()).data_equals(item)? {
+                            found = Some(index);
+                        }
+                    }
+                    ArrayItem::Holes { index, .. } if index > from => break,
+                    ArrayItem::Holes { .. } => {}
+                }
+            }
+        }
+        RuntimeValue::RuntimeArray(arr) => {
+            for (index, val) in arr.entries() {
+                if *index > from {
+                    break;
+                }
+                if val.data_equals(item)? {
+                    found = Some(*index);
+                }
+            }
+        }
+        _ => unreachable!(),
+    }
+    Ok(found)
+}
+
+fn array_locate_seq(
+    target: &RuntimeValue,
+    seq: &[RuntimeValue],
+    from: usize,
+) -> Result<Option<usize>, RuntimeError> {
+    if seq.is_empty() {
+        return Ok(Some(from));
+    }
+    let len = array_len(target);
+    if seq.len() > len {
+        return Ok(None);
+    }
+    let last = len - seq.len();
+    match target {
+        RuntimeValue::Data(Value::Array(arr)) => {
+            for entry in arr.items() {
+                match entry {
+                    ArrayItem::Value { index, .. } => {
+                        if index > last {
+                            break;
+                        }
+                        if index >= from && array_matches_at(target, seq, index)? {
+                            return Ok(Some(index));
+                        }
+                    }
+                    ArrayItem::Holes { index, .. } if index > last => break,
+                    ArrayItem::Holes { .. } => {}
+                }
+            }
+        }
+        RuntimeValue::RuntimeArray(arr) => {
+            for (index, _) in arr.entries() {
+                if *index > last {
+                    break;
+                }
+                if *index >= from && array_matches_at(target, seq, *index)? {
+                    return Ok(Some(*index));
+                }
+            }
+        }
+        _ => unreachable!(),
+    }
+    Ok(None)
+}
+
+fn array_locate_last_seq(
+    target: &RuntimeValue,
+    seq: &[RuntimeValue],
+    from: usize,
+) -> Result<Option<usize>, RuntimeError> {
+    if seq.is_empty() {
+        return Ok(Some(from));
+    }
+    let len = array_len(target);
+    if seq.len() > len {
+        return Ok(None);
+    }
+    let last = from.min(len - seq.len());
+    let mut found = None;
+    match target {
+        RuntimeValue::Data(Value::Array(arr)) => {
+            for entry in arr.items() {
+                match entry {
+                    ArrayItem::Value { index, .. } => {
+                        if index > last {
+                            break;
+                        }
+                        if array_matches_at(target, seq, index)? {
+                            found = Some(index);
+                        }
+                    }
+                    ArrayItem::Holes { index, .. } if index > last => break,
+                    ArrayItem::Holes { .. } => {}
+                }
+            }
+        }
+        RuntimeValue::RuntimeArray(arr) => {
+            for (index, _) in arr.entries() {
+                if *index > last {
+                    break;
+                }
+                if array_matches_at(target, seq, *index)? {
+                    found = Some(*index);
+                }
+            }
+        }
+        _ => unreachable!(),
+    }
+    Ok(found)
+}
+
 /// Insertion-ordered map preserving first-seen key order while letting later
 /// assignments overwrite earlier values, matching JS `Map` and
 /// `FabricArray.#Changes`.
@@ -1989,7 +2828,7 @@ fn is_array(val: &RuntimeValue) -> bool {
     )
 }
 
-fn array_len(val: &RuntimeValue) -> usize {
+pub(crate) fn array_len(val: &RuntimeValue) -> usize {
     match val {
         RuntimeValue::Data(Value::Array(a)) => a.len(),
         RuntimeValue::RuntimeArray(a) => a.len(),
@@ -1997,7 +2836,7 @@ fn array_len(val: &RuntimeValue) -> usize {
     }
 }
 
-fn array_size(val: &RuntimeValue) -> usize {
+pub(crate) fn array_size(val: &RuntimeValue) -> usize {
     match val {
         RuntimeValue::Data(Value::Array(a)) => a.size(),
         RuntimeValue::RuntimeArray(a) => a.size(),

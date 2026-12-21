@@ -816,7 +816,48 @@ impl RuntimeArrayBuilder {
         builder.finish()
     }
 
-    pub(crate) fn finish(self) -> Result<RuntimeValue, RuntimeError> {
+    pub(crate) fn set_at(
+        &mut self,
+        index: usize,
+        value: Option<RuntimeValue>,
+    ) -> Result<(), RuntimeError> {
+        if index >= MAX_ARRAY_LENGTH {
+            return Err(RuntimeError::array_too_long());
+        }
+        if index + 1 > self.len {
+            self.len = index + 1;
+        }
+        match self.entries.binary_search_by_key(&index, |(i, _)| *i) {
+            Ok(pos) => match value {
+                Some(v) => {
+                    if !matches!(v, RuntimeValue::Data(_)) {
+                        self.all_data = false;
+                    }
+                    self.entries[pos].1 = v;
+                }
+                None => {
+                    self.entries.remove(pos);
+                }
+            },
+            Err(pos) => {
+                if let Some(v) = value {
+                    if !matches!(v, RuntimeValue::Data(_)) {
+                        self.all_data = false;
+                    }
+                    self.entries.insert(pos, (index, v));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn finish(mut self) -> Result<RuntimeValue, RuntimeError> {
+        if !self.all_data {
+            self.all_data = self
+                .entries
+                .iter()
+                .all(|(_, v)| matches!(v, RuntimeValue::Data(_)));
+        }
         if self.all_data {
             let mut builder = FabricArrayBuilder::new();
             let mut cursor = 0usize;

@@ -3,7 +3,10 @@
 
 use std::collections::BTreeMap;
 
-use flan_ast::{ArrayItem, Expr, MessageName, PickleTag, RecordEntry, RecordKey, RecordValue};
+use flan_ast::{
+    ArrayIndexedEntry, ArrayIndexedValue, ArrayItem, Expr, MessageName, PickleTag, RecordEntry,
+    RecordKey, RecordPair, RecordValue,
+};
 use flan_data_model::{
     FabricArrayBuilder, FabricRecord, MAX_ARRAY_LENGTH, MAX_SYMBOL_LENGTH, Value,
 };
@@ -247,11 +250,6 @@ impl<'a> Parser<'a> {
                         given: None,
                     }));
                 }
-                "..." if position == Some(ValuePosition::Element) => {
-                    return Err(ParseError::Unsupported(
-                        "Array spreads (`...`) are not supported yet.".into(),
-                    ));
-                }
                 _ => {
                     if let Some(pos) = position
                         && begins_expression_at(&token, pos)
@@ -384,43 +382,9 @@ impl<'a> Parser<'a> {
         item: ValueItem,
         start: usize,
         val_end: usize,
-        pos: ValuePosition,
         sep: &FlanToken,
         what: &str,
     ) -> Result<GivenPrimary, ParseError> {
-        if pos == ValuePosition::Element && sep.is_punct(":") {
-            match item {
-                ValueItem::Lit(Value::Int(ref n)) => {
-                    if n.sign() == Sign::Minus {
-                        return Err(self.syn_msg(
-                            start,
-                            format!(
-                                "An indexed entry's index must not be negative; got `{}`.",
-                                n.as_bigint()
-                            ),
-                        ));
-                    }
-                    return Err(ParseError::Unsupported(
-                        "Indexed array entries are not supported yet.".into(),
-                    ));
-                }
-                ValueItem::Expr {
-                    parenthesized: true,
-                    ..
-                } => {
-                    return Err(ParseError::Unsupported(
-                        "Indexed array entries are not supported yet.".into(),
-                    ));
-                }
-                _ => {
-                    return Err(self.syn_msg(
-                        start,
-                        "An indexed entry's index must be an `int` literal or in parentheses.",
-                    ));
-                }
-            }
-        }
-
         let (primary_expr, signed) = match item {
             ValueItem::Lit(v) => {
                 let sig = matches!(v, Value::Int(_) | Value::Float(_))
@@ -510,6 +474,56 @@ impl<'a> Parser<'a> {
                 let sep = self.lexer.next_token()?;
                 self.after_array_item(depth, open_pos, items, length, has_expr, sep, stack)
             }
+            ArrayState::Spread { spread_pos } => {
+                let Ret::Expr(expr_pe) = ret else {
+                    unreachable!();
+                };
+                has_expr = true;
+                items.push(ArrayEntry::Expr(ArrayItem::Spread {
+                    expr: Box::new(expr_pe.expr),
+                    span: self.span_from(spread_pos),
+                }));
+                let sep = self.lexer.next_token()?;
+                self.after_array_item(depth, open_pos, items, length, has_expr, sep, stack)
+            }
+            ArrayState::IndexedVal { index, entry_start } => {
+                let Ret::Expr(val_pe) = ret else {
+                    unreachable!();
+                };
+                has_expr = true;
+                items.push(ArrayEntry::Expr(ArrayItem::Indexed(Box::new(
+                    ArrayIndexedEntry {
+                        index,
+                        value: ArrayIndexedValue::Expr(Box::new(val_pe.expr)),
+                        span: self.span_from(entry_start),
+                    },
+                ))));
+                let sep = self.lexer.next_token()?;
+                self.after_array_item(depth, open_pos, items, length, has_expr, sep, stack)
+            }
+            ArrayState::IndexedOptVal {
+                index,
+                entry_start,
+                mark_pos,
+            } => {
+                let Ret::Expr(val_pe) = ret else {
+                    unreachable!();
+                };
+                has_expr = true;
+                let opt_span = self.span_from(mark_pos);
+                items.push(ArrayEntry::Expr(ArrayItem::Indexed(Box::new(
+                    ArrayIndexedEntry {
+                        index,
+                        value: ArrayIndexedValue::Optional {
+                            expr: Box::new(val_pe.expr),
+                            span: opt_span,
+                        },
+                        span: self.span_from(entry_start),
+                    },
+                ))));
+                let sep = self.lexer.next_token()?;
+                self.after_array_item(depth, open_pos, items, length, has_expr, sep, stack)
+            }
         }
     }
 
@@ -542,7 +556,7 @@ impl<'a> Parser<'a> {
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
         loop {
-            if length == MAX_ARRAY_LENGTH {
+            if !has_expr && length == MAX_ARRAY_LENGTH {
                 return Err(self.syn(SyntaxError::array_too_long(
                     MAX_ARRAY_LENGTH,
                     self.loc(token.pos),
@@ -550,6 +564,24 @@ impl<'a> Parser<'a> {
             }
 
             let entry_start = token.pos;
+            if token.is_punct("...") {
+                stack.push(ParseFrame::ValueArray {
+                    depth,
+                    open_pos,
+                    items,
+                    length,
+                    has_expr: true,
+                    state: ArrayState::Spread {
+                        spread_pos: entry_start,
+                    },
+                });
+                return Ok(Step::Call(Task::Expr {
+                    in_list: false,
+                    closer: Some("]"),
+                    comma_ends: true,
+                    given: None,
+                }));
+            }
             if token.is_word(self.src(), "hole") {
                 if self.consume_punct("*")?.is_none() {
                     length += 1;
@@ -654,7 +686,7 @@ impl<'a> Parser<'a> {
         &mut self,
         depth: usize,
         open_pos: usize,
-        items: Vec<ArrayEntry>,
+        mut items: Vec<ArrayEntry>,
         length: usize,
         has_expr: bool,
         val: ValueItem,
@@ -663,14 +695,108 @@ impl<'a> Parser<'a> {
         sep: &FlanToken,
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
-        let given = self.prepare_continue_value(
-            val,
-            start,
-            val_end,
-            ValuePosition::Element,
-            sep,
-            "`,` or `]`",
-        )?;
+        if sep.is_punct(":") {
+            let index_expr = match val {
+                ValueItem::Lit(Value::Int(n)) => {
+                    if n.sign() == Sign::Minus {
+                        return Err(self.syn_msg(
+                            start,
+                            format!(
+                                "An indexed entry's index must not be negative; got `{}`.",
+                                n.as_bigint()
+                            ),
+                        ));
+                    }
+                    Expr::Literal {
+                        value: Value::Int(n),
+                        span: self.span_of(start, val_end),
+                    }
+                }
+                ValueItem::Expr {
+                    expr,
+                    parenthesized: true,
+                } => expr,
+                _ => {
+                    return Err(self.syn_msg(
+                        start,
+                        "An indexed entry's index must be an `int` literal or in parentheses.",
+                    ));
+                }
+            };
+
+            // Indexed entry value: `?operand`, bare `hole`, or expression.
+            let peek = self.lexer.peek_token()?;
+            if peek.is_punct("?") {
+                let q = self.lexer.next_token()?;
+                self.lexer.skip_whitespace()?;
+                stack.push(ParseFrame::ValueArray {
+                    depth,
+                    open_pos,
+                    items,
+                    length,
+                    has_expr: true,
+                    state: ArrayState::IndexedOptVal {
+                        index: Box::new(index_expr),
+                        entry_start: start,
+                        mark_pos: q.pos,
+                    },
+                });
+                stack.push(ParseFrame::MarkedOperand {
+                    closer: "]",
+                    comma_ends: true,
+                });
+                return Ok(Step::Call(Task::Operand {
+                    in_list: false,
+                    closer: Some("]"),
+                    comma_ends: true,
+                    given: None,
+                }));
+            }
+
+            if peek.is_word(self.src(), "hole") {
+                let mark = self.lexer.mark();
+                let first = self.lexer.next_token()?;
+                let next = self.lexer.next_token()?;
+                let is_bare_hole = next.is_punct(",") || next.is_punct("]");
+                self.lexer.reset(mark);
+                if is_bare_hole {
+                    let hole_tok = self.lexer.next_token()?;
+                    let hole_span = self.span_of(hole_tok.pos, hole_tok.end);
+                    let entry_span = self.span_of(start, hole_tok.end);
+                    items.push(ArrayEntry::Expr(ArrayItem::Indexed(Box::new(
+                        ArrayIndexedEntry {
+                            index: Box::new(index_expr),
+                            value: ArrayIndexedValue::Hole(hole_span),
+                            span: entry_span,
+                        },
+                    ))));
+                    let next_sep = self.lexer.next_token()?;
+                    return self
+                        .after_array_item(depth, open_pos, items, length, true, next_sep, stack);
+                }
+                let _ = first;
+            }
+
+            stack.push(ParseFrame::ValueArray {
+                depth,
+                open_pos,
+                items,
+                length,
+                has_expr: true,
+                state: ArrayState::IndexedVal {
+                    index: Box::new(index_expr),
+                    entry_start: start,
+                },
+            });
+            return Ok(Step::Call(Task::Expr {
+                in_list: false,
+                closer: Some("]"),
+                comma_ends: true,
+                given: None,
+            }));
+        }
+
+        let given = self.prepare_continue_value(val, start, val_end, sep, "`,` or `]`")?;
         stack.push(ParseFrame::ValueArray {
             depth,
             open_pos,
@@ -770,20 +896,38 @@ impl<'a> Parser<'a> {
             Ok(ValueItem::Lit(Value::Array(builder.build())))
         } else {
             let mut ast_items = Vec::with_capacity(items.len());
+            let mut seen_indexed = false;
             for entry in items {
-                match entry {
+                let item = match entry {
                     ArrayEntry::LitValue(v, item_span) => {
-                        ast_items.push(ArrayItem::Element(Box::new(Expr::Literal {
+                        ArrayItem::Element(Box::new(Expr::Literal {
                             value: v,
                             span: item_span,
-                        })))
+                        }))
                     }
-                    ArrayEntry::LitHoles(n, item_span) => ast_items.push(ArrayItem::LitHoles {
+                    ArrayEntry::LitHoles(n, item_span) => ArrayItem::LitHoles {
                         count: n,
                         span: item_span,
-                    }),
-                    ArrayEntry::Expr(it) => ast_items.push(it),
+                    },
+                    ArrayEntry::Expr(it) => it,
+                };
+                if matches!(item, ArrayItem::Indexed(_)) {
+                    seen_indexed = true;
+                } else if seen_indexed {
+                    let what = match item {
+                        ArrayItem::Spread { .. } => "a spread",
+                        ArrayItem::LitHoles { .. } | ArrayItem::HoleRun { .. } => "a run of holes",
+                        _ => "an element",
+                    };
+                    let at = item.span().start.unwrap_or(open_pos);
+                    return Err(self.syn_msg(
+                        at,
+                        format!(
+                            "Cannot use {what} after an indexed entry; indexed entries come last in an array literal."
+                        ),
+                    ));
                 }
+                ast_items.push(item);
             }
             Ok(ValueItem::Expr {
                 expr: Expr::Array {
@@ -859,11 +1003,23 @@ impl<'a> Parser<'a> {
                 };
                 let entry_span = self.span_from(key_pos);
                 has_expr = true;
-                entries.push(RecEntry {
+                entries.push(RecEntry::Pair {
                     key,
                     key_pos,
                     val: RecEntryVal::Computed(RecordValue::Expr(Box::new(expr_pe.expr))),
                     span: entry_span,
+                });
+                let sep = self.lexer.next_token()?;
+                self.after_record_entry(depth, open_pos, entries, has_expr, sep, stack)
+            }
+            RecordState::Spread { spread_pos } => {
+                let Ret::Expr(expr_pe) = ret else {
+                    unreachable!();
+                };
+                has_expr = true;
+                entries.push(RecEntry::Spread {
+                    expr: expr_pe.expr,
+                    span: self.span_from(spread_pos),
                 });
                 let sep = self.lexer.next_token()?;
                 self.after_record_entry(depth, open_pos, entries, has_expr, sep, stack)
@@ -892,20 +1048,47 @@ impl<'a> Parser<'a> {
         &mut self,
         depth: usize,
         open_pos: usize,
-        entries: Vec<RecEntry>,
+        mut entries: Vec<RecEntry>,
         has_expr: bool,
         token: FlanToken,
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
         if token.is_punct("...") {
-            return Err(ParseError::Unsupported(
-                "Record spreads (`...`) are not supported yet.".into(),
-            ));
+            stack.push(ParseFrame::ValueRecord {
+                depth,
+                open_pos,
+                entries,
+                has_expr: true,
+                state: RecordState::Spread {
+                    spread_pos: token.pos,
+                },
+            });
+            return Ok(Step::Call(Task::Expr {
+                in_list: false,
+                closer: Some("}"),
+                comma_ends: true,
+                given: None,
+            }));
         }
         if token.is_punct(":") {
-            return Err(ParseError::Unsupported(
-                "Record shorthand (`:name`) is not supported yet.".into(),
-            ));
+            let opt = self.consume_punct("?")?.is_some();
+            let name_tok = self.lexer.next_token()?;
+            let name = self.name_from(&name_tok, false)?;
+            let var_ref = self.reference_of(name.clone(), name_tok.pos)?.expr;
+            let entry_span = self.span_from(token.pos);
+            let val = if opt {
+                RecordValue::Optional(Box::new(var_ref))
+            } else {
+                RecordValue::Expr(Box::new(var_ref))
+            };
+            entries.push(RecEntry::Pair {
+                key: RecordKey::Static(name),
+                key_pos: token.pos,
+                val: RecEntryVal::Computed(val),
+                span: entry_span,
+            });
+            let sep = self.lexer.next_token()?;
+            return self.after_record_entry(depth, open_pos, entries, true, sep, stack);
         }
 
         let key_pos = token.pos;
@@ -982,7 +1165,7 @@ impl<'a> Parser<'a> {
                 let entry_span = self.span_of(key_pos, val_tok.end);
                 let sep = self.lexer.next_token()?;
                 has_expr = true;
-                entries.push(RecEntry {
+                entries.push(RecEntry::Pair {
                     key,
                     key_pos,
                     val: RecEntryVal::Computed(RecordValue::Delete(del_span)),
@@ -1026,7 +1209,7 @@ impl<'a> Parser<'a> {
                         stack,
                     );
                 }
-                entries.push(RecEntry {
+                entries.push(RecEntry::Pair {
                     key,
                     key_pos,
                     val: RecEntryVal::Lit(leaf, self.span_of(val_pos, leaf_end)),
@@ -1083,14 +1266,7 @@ impl<'a> Parser<'a> {
         sep: &FlanToken,
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
-        let given = self.prepare_continue_value(
-            val,
-            start,
-            val_end,
-            ValuePosition::RecordValue,
-            sep,
-            "`,` or `}`",
-        )?;
+        let given = self.prepare_continue_value(val, start, val_end, sep, "`,` or `}`")?;
         stack.push(ParseFrame::ValueRecord {
             depth,
             open_pos,
@@ -1183,14 +1359,17 @@ impl<'a> Parser<'a> {
         if !has_expr {
             let mut map = BTreeMap::new();
             for entry in entries {
-                let RecordKey::Static(k) = entry.key else {
-                    unreachable!();
-                };
-                let RecEntryVal::Lit(v, _) = entry.val else {
+                let RecEntry::Pair {
+                    key: RecordKey::Static(k),
+                    key_pos,
+                    val: RecEntryVal::Lit(v, _),
+                    ..
+                } = entry
+                else {
                     unreachable!();
                 };
                 if map.contains_key(&k) {
-                    return Err(self.syn(SyntaxError::duplicate_key(&k, self.loc(entry.key_pos))));
+                    return Err(self.syn(SyntaxError::duplicate_key(&k, self.loc(key_pos))));
                 }
                 map.insert(k, v);
             }
@@ -1200,21 +1379,23 @@ impl<'a> Parser<'a> {
         } else {
             let ast_entries = entries
                 .into_iter()
-                .map(|e| {
-                    let value = match e.val {
-                        RecEntryVal::Lit(v, val_span) => {
-                            RecordValue::Expr(Box::new(Expr::Literal {
-                                value: v,
-                                span: val_span,
-                            }))
-                        }
-                        RecEntryVal::Computed(rv) => rv,
-                    };
-                    RecordEntry {
-                        key: e.key,
-                        value,
-                        span: e.span,
+                .map(|entry| match entry {
+                    RecEntry::Pair { key, val, span, .. } => {
+                        let value = match val {
+                            RecEntryVal::Lit(v, val_span) => {
+                                RecordValue::Expr(Box::new(Expr::Literal {
+                                    value: v,
+                                    span: val_span,
+                                }))
+                            }
+                            RecEntryVal::Computed(rv) => rv,
+                        };
+                        RecordEntry::Pair(Box::new(RecordPair { key, value, span }))
                     }
+                    RecEntry::Spread { expr, span } => RecordEntry::Spread {
+                        expr: Box::new(expr),
+                        span,
+                    },
                 })
                 .collect();
             Ok(ValueItem::Expr {
@@ -1439,7 +1620,7 @@ fn push_record_entry(
             RecEntryVal::Computed(RecordValue::Optional(Box::new(expr)))
         }
     };
-    entries.push(RecEntry {
+    entries.push(RecEntry::Pair {
         key,
         key_pos,
         val: rec_val,

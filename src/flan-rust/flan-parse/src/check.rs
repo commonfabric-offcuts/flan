@@ -5,8 +5,8 @@
 use std::collections::{HashMap, HashSet};
 
 use flan_ast::{
-    ArrayItem, CallArg, Expr, FnDef, GuardRef, KeywordArgValue, MessageName, PickleTag, Program,
-    RecordKey, RecordValue, ResultGuard, Statement,
+    ArrayIndexedValue, ArrayItem, CallArg, Expr, FnDef, GuardRef, KeywordArgValue, MessageName,
+    PickleTag, Program, RecordEntry, RecordKey, RecordValue, ResultGuard, Statement,
 };
 use flan_data_model::{Problem, RuntimeError};
 use flan_fval1::{SyntaxError, SyntaxLocation};
@@ -1540,22 +1540,37 @@ fn push_expr_children<'a, T>(expr: &'a Expr, stack: &mut Vec<T>, wrap: fn(&'a Ex
         Expr::Array { items, .. } => {
             for it in items.iter().rev() {
                 match it {
-                    ArrayItem::Element(e) | ArrayItem::OptionalElement { expr: e, .. } => {
+                    ArrayItem::Element(e)
+                    | ArrayItem::OptionalElement { expr: e, .. }
+                    | ArrayItem::Spread { expr: e, .. } => {
                         stack.push(wrap(e));
                     }
                     ArrayItem::HoleRun { count: c, .. } => stack.push(wrap(c)),
+                    ArrayItem::Indexed(entry) => {
+                        match &entry.value {
+                            ArrayIndexedValue::Expr(v)
+                            | ArrayIndexedValue::Optional { expr: v, .. } => stack.push(wrap(v)),
+                            ArrayIndexedValue::Hole(_) => {}
+                        }
+                        stack.push(wrap(&entry.index));
+                    }
                     ArrayItem::LitHoles { .. } => {}
                 }
             }
         }
         Expr::Record { entries, .. } => {
             for e in entries.iter().rev() {
-                match &e.value {
-                    RecordValue::Expr(v) | RecordValue::Optional(v) => stack.push(wrap(v)),
-                    RecordValue::Delete(_) => {}
-                }
-                if let RecordKey::Computed(k) = &e.key {
-                    stack.push(wrap(k));
+                match e {
+                    RecordEntry::Pair(pair) => {
+                        match &pair.value {
+                            RecordValue::Expr(v) | RecordValue::Optional(v) => stack.push(wrap(v)),
+                            RecordValue::Delete(_) => {}
+                        }
+                        if let RecordKey::Computed(k) = &pair.key {
+                            stack.push(wrap(k));
+                        }
+                    }
+                    RecordEntry::Spread { expr, .. } => stack.push(wrap(expr)),
                 }
             }
         }
@@ -1620,6 +1635,12 @@ fn push_expr_children<'a, T>(expr: &'a Expr, stack: &mut Vec<T>, wrap: fn(&'a Ex
                 }
             }
             stack.push(wrap(&t.problem));
+        }
+        Expr::Template(tmpl) => {
+            for hole in tmpl.holes.iter().rev() {
+                push_call_args_children(&hole.keywords, stack, wrap);
+                stack.push(wrap(&hole.value));
+            }
         }
     }
 }

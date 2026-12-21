@@ -9,8 +9,10 @@ for the Flan programming language, based on the JS reference's
 `OwnDeclarationUses`, and `UnusedBindings`.
 
 * `lexer`: wraps `flan_fval1::lexer::Lexer` with statement line mode, Flan's
-  multi-character punctuation set, operand-sensitive `+`/`-` signs, template
-  openers, and doc comments.
+  multi-character punctuation set, operand-sensitive `+`/`-` signs, single-line
+  and multi-line template tokenization (including declared `$$+` hole markers,
+  indentation stripping, `-` newline stripping, and parse-time backslash-escape
+  validation), and doc comments.
 * `parser` (split into `mod`, `stmt`, `expr`, `func`, `control`, and `literal`):
   parses programs in `ParseMode::Program`, `Eval`, and `Repl` modes into
   `flan_ast::Program` on an explicit heap frame stack (zero call-stack
@@ -21,7 +23,9 @@ for the Flan programming language, based on the JS reference's
   `continue`, `while`, `try` / `catch` / `finally`, `throw` (unbraced and
   braced), top-of-program named and namespace `import` declarations,
   `<namespace>.<key>` references, keyword/spread call arguments, message
-  literals, `target(*message)`, and `=>` placement rules.
+  literals, `target(*message)`, array/record spreads, indexed array entries,
+  record shorthand (`:name`, `:?name`), slice forms (`[a..b]`, `[a..!b]`, and
+  open ends), template literals, and `=>` placement rules.
 * `check`: validates loop/named-block breaks (`LoopBreaks`), ignored results,
   self-referencing initializers, unused bindings and imports, immutable guard
   names (`MutableGuard`), and unbound variables before evaluation.

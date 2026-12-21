@@ -46,31 +46,42 @@ desugared calls; reading or writing serialized ASTs is not yet supported.
   `flan-tty`), WTF-8 text/path preservation, and strict UTF-8 `Blob` decoding.
 * `methods`: arithmetic (including correctly rounded `flan_util::float_pow` and
   ECMA-262 `Math.round`), bitwise operators, `as` coercions, `instanceof`,
-  comparison, indexing, getters, `Class.accepts`/`assertAccepts`, and core
-  built-in methods (including identity-preserving changed copies on arrays and
-  records).
+  comparison, indexing, slices (`op [..]`, `op [..!]`), getters,
+  `Class.accepts`/`assertAccepts`, search and split methods (`startsWith`,
+  `endsWith`, `startsWithSeq`, `endsWithSeq`, `locate`, `locateLast`,
+  `locateSeq`, `locateLastSeq`, `split`), and identity-preserving changed copies
+  on arrays and records.
+* `templates`: `intrinsics.interpolate` and template literal rendering (piece
+  backslash-escape cooking, directives `quote`/`fval1`/`fvj1`/`json`/`jsonc`/
+  `debug`, `minWidth`/`maxWidth` with WTF-8 grapheme/control-string-safe
+  truncation, `array` formatting specs, and `TextTooLong` enforcement). Higher-
+  order collection methods (`forEach`, `map`, `filter` on arrays, records,
+  strings, and blobs) and template `array: { map }` callbacks run iteratively on
+  the VM continuation stack with zero native recursion.
 
 ## Supported subset
 
-This slice supports data and computed literals (arrays, records, pickles,
-message literals `#.name(...)`), arithmetic/bitwise/comparison/boolean/`??`/
-`?`/ternary/`as`/`instanceof` operators, `const`/`let`/assignments (including
-declaration guards `:: G` / `:: ?G`), lexical blocks (`=>` and `=> ?`),
-named blocks (`block <name>`, `breaker <name>`, `break`), `while` loops
-(`break` / `continue`), `try`/`catch`/`finally`, `throw` (unbraced and braced
-with `cause` and `stack`), `Error` and `Breaker` runtime values,
-`intrinsics.exit`, `if`/`else`, functions (`fn` expressions and mutually
-recursive `fn` statement runs, flat closures, optional/rest/keyword/
-keyword-rest/placeholder parameters, call spreads and keyword arguments,
-argument and result guards `:: G` / `:: ?G` / `:: void`, and `return`),
-`target(*message)`, getters, indexing, core built-in methods, named and
-namespace `import` declarations (`core:base`, `core:dataFormats`, `core:errors`,
+This slice supports data and computed literals (arrays with spreads and indexed
+entries, records with spreads and shorthand `:name`/`:?name`, pickles, message
+literals `#.name(...)`, and single-line/multi-line templates),
+arithmetic/bitwise/comparison/boolean/`??`/`?`/ternary/`as`/`instanceof`
+operators, `const`/`let`/assignments (including declaration guards `:: G` /
+`:: ?G`), lexical blocks (`=>` and `=> ?`), named blocks (`block <name>`,
+`breaker <name>`, `break`), `while` loops (`break` / `continue`),
+`try`/`catch`/`finally`, `throw` (unbraced and braced with `cause` and `stack`),
+`Error` and `Breaker` runtime values, `intrinsics.exit`, `intrinsics.interpolate`,
+`if`/`else`, functions (`fn` expressions and mutually recursive `fn` statement
+runs, flat closures, optional/rest/keyword/keyword-rest/placeholder parameters,
+call spreads and keyword arguments, argument and result guards `:: G` / `:: ?G`
+/ `:: void`, and `return`), `target(*message)`, getters, indexing, slices,
+collection search/split/higher-order methods, named and namespace `import`
+declarations (`core:base`, `core:dataFormats`, `core:errors`,
 `core:implementation`, `core:intrinsics`, `core:tty`, and naked `core:`),
 `DataFormat` parsing and writing, and `Program`, `Eval`, and persistent `Repl`
 modes (with `_`, implicit top-level `let`, persistent imports/namespaces,
 earlier-entry source lookup, and cell-identity checkpoint rollback on
-`ends_run` errors). `core:options`, templates, array/record spreads, classes,
-slices, and serialized AST input are outside this slice.
+`ends_run` errors). `core:options`, user classes, doc comments, and serialized
+AST input are outside this slice.
 
 ## References
 

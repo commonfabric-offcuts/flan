@@ -14,12 +14,14 @@
 //!   ECMA-262 special cases.
 //! * [`message_text`]: Error-message quoting rules for strings, syntax tokens,
 //!   and Flan member names.
+//! * [`string_escapes`]: Backslash-escape cooking for strings and templates.
 
 pub mod byte_codec;
 pub mod float_pow;
 pub mod identifier;
 pub mod location;
 pub mod message_text;
+pub mod string_escapes;
 pub mod wtf8;
 
 pub use byte_codec::{
@@ -36,4 +38,5 @@ pub use message_text::{
     content_of, content_of_wtf8, is_non_graphic, name_text_of, name_text_of_wtf8, visible_of,
     visible_of_wtf8,
 };
+pub use string_escapes::{EscapeError, EscapeErrorKind, cook_str_escapes, cook_string_escapes};
 pub use wtf8::{InvalidCodePoint, Wtf8Buf, Wtf8CodePoints, Wtf8String};
