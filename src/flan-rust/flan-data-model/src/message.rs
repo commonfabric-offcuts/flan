@@ -36,12 +36,7 @@ impl FabricMessage {
         if name.code_point_len() > MAX_SYMBOL_LENGTH {
             return Err(RuntimeError::symbol_too_long());
         }
-        if args.size() != args.len() {
-            let hole = args
-                .as_slots()
-                .iter()
-                .position(Option::is_none)
-                .expect("size < len guarantees a hole");
+        if let Some(hole) = args.first_hole() {
             return Err(RuntimeError::new(Problem::ArgsHaveHole {
                 index: BigInt::from(hole),
             }));

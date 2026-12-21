@@ -18,12 +18,6 @@ A Cargo workspace (`Cargo.toml` here) of five crates:
   with `wit-bindgen`). It only builds for `wasm32-wasip2`, so it is not a
   default workspace member: plain `cargo build` and `cargo test` skip it.
 
-Known difference from the JavaScript implementation: `FabricArray` stores a
-flat `Option<Value>` per slot (48 bytes per slot), so long runs of holes cost
-memory in proportion to their length, unlike the JavaScript implementation
-described in `docs/manual/limits.md`, where a run's cost does not grow with
-its length.
-
 The FVAL1 codec, Flan parser and evaluator, terminal display width and styling,
 and the `flan` binary are intended work, not yet implemented.
 

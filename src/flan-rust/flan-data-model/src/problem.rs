@@ -23,6 +23,12 @@ pub const MAX_SYMBOL_LENGTH: usize = 1024;
 /// Maximum nesting depth for value equality and ordering traversals.
 pub const MAX_COMPARE_DEPTH: usize = 512;
 
+/// Maximum length of an `array`, holes included (`2^32 - 1`).
+pub const MAX_ARRAY_LENGTH: usize = u32::MAX as usize;
+
+/// Maximum bit length of an `int`'s magnitude (`2^19` bits).
+pub const MAX_INT_BITS: u64 = 524_288;
+
 const PROBLEM_TAG_PREFIX: &str = "core.problem.";
 const PROBLEM_TAG_SUFFIX: &str = "@1";
 
@@ -201,6 +207,20 @@ define_problems! {
         },
     },
 
+    /// An `array` would exceed [`MAX_ARRAY_LENGTH`] elements.
+    ArrayTooLong {
+        ends_run: true,
+        fields: {
+            /// The maximum permitted array length.
+            max: Int = "max",
+        },
+        render: |f, out| {
+            out.push_str("Array too long: more than ");
+            out.push_str(&f.max.to_string());
+            out.push_str(" elements.");
+        },
+    },
+
     /// An intra-type comparison was given values of two different classes.
     ComparedClassesDiffer {
         fields: {
@@ -247,6 +267,20 @@ define_problems! {
             out.push_str("`, `");
             out.push_wtf8(f.second);
             out.push_str("`.");
+        },
+    },
+
+    /// An `int`'s magnitude exceeded [`MAX_INT_BITS`] bits.
+    IntTooLarge {
+        ends_run: true,
+        fields: {
+            /// The maximum permitted bit length.
+            max: Int = "max",
+        },
+        render: |f, out| {
+            out.push_str("`int` too large: more than ");
+            out.push_str(&f.max.to_string());
+            out.push_str(" bits.");
         },
     },
 
@@ -334,6 +368,20 @@ impl RuntimeError {
     pub fn symbol_too_long() -> Self {
         Self::new(Problem::SymbolTooLong {
             max: BigInt::from(MAX_SYMBOL_LENGTH),
+        })
+    }
+
+    /// Creates an `ArrayTooLong` error for [`MAX_ARRAY_LENGTH`].
+    pub fn array_too_long() -> Self {
+        Self::new(Problem::ArrayTooLong {
+            max: BigInt::from(MAX_ARRAY_LENGTH),
+        })
+    }
+
+    /// Creates an `IntTooLarge` error for [`MAX_INT_BITS`].
+    pub fn int_too_large() -> Self {
+        Self::new(Problem::IntTooLarge {
+            max: BigInt::from(MAX_INT_BITS),
         })
     }
 

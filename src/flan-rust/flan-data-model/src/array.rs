@@ -1,30 +1,62 @@
-//! Immutable Flan `array` values, supporting holes (`None`).
+//! Immutable Flan `array` values with compact storage for dense arrays and
+//! runs of holes.
+//!
+//! A dense array stores its elements contiguously as `Box<[Value]>`. An array
+//! containing any hole stores its total length and only its present
+//! `(index, Value)` pairs in sorted index order, so runs of holes up to
+//! [`MAX_ARRAY_LENGTH`] (`2^32 - 1`) take no memory in proportion to their
+//! length.
 
 use std::sync::Arc;
 
-use crate::value::{Value, drop_array_inner};
+use crate::problem::{MAX_ARRAY_LENGTH, RuntimeError};
+use crate::value::{Value, drop_array_storage};
 
+/// Internal storage of a [`FabricArray`].
 #[derive(Debug)]
-pub(crate) struct ArrayInner {
-    pub(crate) slots: Box<[Option<Value>]>,
-    pub(crate) size: usize,
+pub(crate) enum ArrayStorage {
+    /// Dense array with no holes: every index `0..values.len()` is present.
+    Dense(Box<[Value]>),
+    /// Sparse array with at least one hole: `entries` holds strictly
+    /// increasing `(index, Value)` pairs with every `index < len`.
+    Sparse {
+        len: usize,
+        entries: Box<[(usize, Value)]>,
+    },
 }
 
-/// An immutable Flan `array`: an ordered sequence of slots, each either a
-/// present [`Value`] or a hole (`None`).
+/// One step yielded by [`FabricArray::items`]: either a present element or a
+/// maximal run of consecutive holes.
+#[derive(Clone, Copy, Debug)]
+pub enum ArrayItem<'a> {
+    /// A present element at `index`.
+    Value {
+        /// Zero-based element index.
+        index: usize,
+        /// The element value.
+        value: &'a Value,
+    },
+    /// A maximal run of `count` (`>= 1`) consecutive holes starting at `index`.
+    Holes {
+        /// Zero-based starting index of the hole run.
+        index: usize,
+        /// Number of consecutive holes.
+        count: usize,
+    },
+}
+
+/// An immutable Flan `array`: an ordered sequence of up to
+/// [`MAX_ARRAY_LENGTH`] slots, each either a present [`Value`] or a hole.
 #[derive(Clone, Debug)]
 pub struct FabricArray {
-    inner: Option<Arc<ArrayInner>>,
+    storage: Option<Arc<ArrayStorage>>,
 }
 
 impl FabricArray {
     /// Creates an empty array.
     pub fn empty() -> Self {
         Self {
-            inner: Some(Arc::new(ArrayInner {
-                slots: Box::from([]),
-                size: 0,
-            })),
+            storage: Some(Arc::new(ArrayStorage::Dense(Box::from([])))),
         }
     }
 
@@ -33,11 +65,21 @@ impl FabricArray {
         if slots.is_empty() {
             return Self::empty();
         }
-        let size = slots.iter().filter(|slot| slot.is_some()).count();
+        let has_holes = slots.iter().any(Option::is_none);
+        if !has_holes {
+            let values: Vec<Value> = slots.into_iter().flatten().collect();
+            return Self::from_values(values);
+        }
+        let len = slots.len();
+        let entries: Vec<(usize, Value)> = slots
+            .into_iter()
+            .enumerate()
+            .filter_map(|(i, slot)| slot.map(|v| (i, v)))
+            .collect();
         Self {
-            inner: Some(Arc::new(ArrayInner {
-                slots: slots.into_boxed_slice(),
-                size,
+            storage: Some(Arc::new(ArrayStorage::Sparse {
+                len,
+                entries: entries.into_boxed_slice(),
             })),
         }
     }
@@ -47,59 +89,101 @@ impl FabricArray {
         if values.is_empty() {
             return Self::empty();
         }
-        let size = values.len();
-        let slots: Vec<Option<Value>> = values.into_iter().map(Some).collect();
         Self {
-            inner: Some(Arc::new(ArrayInner {
-                slots: slots.into_boxed_slice(),
-                size,
-            })),
+            storage: Some(Arc::new(ArrayStorage::Dense(values.into_boxed_slice()))),
         }
+    }
+
+    fn storage_ref(&self) -> Option<&ArrayStorage> {
+        self.storage.as_deref()
     }
 
     /// Returns the array's length, holes included.
     pub fn len(&self) -> usize {
-        self.as_slots().len()
+        match self.storage_ref() {
+            Some(ArrayStorage::Dense(values)) => values.len(),
+            Some(ArrayStorage::Sparse { len, .. }) => *len,
+            None => 0,
+        }
     }
 
     /// Returns the number of present elements (excluding holes).
     pub fn size(&self) -> usize {
-        self.inner.as_deref().map_or(0, |inner| inner.size)
+        match self.storage_ref() {
+            Some(ArrayStorage::Dense(values)) => values.len(),
+            Some(ArrayStorage::Sparse { entries, .. }) => entries.len(),
+            None => 0,
+        }
     }
 
     /// Returns `true` if the array has length 0.
     pub fn is_empty(&self) -> bool {
-        self.as_slots().is_empty()
+        self.len() == 0
     }
 
     /// Returns the element at `index`, or `None` if `index` is out of bounds
     /// or holds a hole.
     pub fn get(&self, index: usize) -> Option<&Value> {
-        self.as_slots().get(index).and_then(Option::as_ref)
+        match self.storage_ref()? {
+            ArrayStorage::Dense(values) => values.get(index),
+            ArrayStorage::Sparse { entries, .. } => entries
+                .binary_search_by_key(&index, |(i, _)| *i)
+                .ok()
+                .map(|pos| &entries[pos].1),
+        }
     }
 
-    /// Iterates over all slots (`Some(&Value)` or `None` for a hole).
-    pub fn iter(&self) -> impl Iterator<Item = Option<&Value>> {
-        self.as_slots().iter().map(Option::as_ref)
+    /// Returns the index of the first hole in the array, or `None` if the
+    /// array has no holes.
+    pub fn first_hole(&self) -> Option<usize> {
+        match self.storage_ref()? {
+            ArrayStorage::Dense(_) => None,
+            ArrayStorage::Sparse { len, entries } => {
+                for (expected, (actual, _)) in entries.iter().enumerate() {
+                    if *actual != expected {
+                        return Some(expected);
+                    }
+                }
+                if entries.len() < *len {
+                    Some(entries.len())
+                } else {
+                    None
+                }
+            }
+        }
     }
 
-    /// Returns the underlying slice of slots.
-    pub fn as_slots(&self) -> &[Option<Value>] {
-        self.inner.as_deref().map_or(&[], |inner| &inner.slots)
+    /// Iterates over the array's elements and maximal runs of holes in index
+    /// order, taking O(1) time per run of holes regardless of its length.
+    pub fn items(&self) -> impl Iterator<Item = ArrayItem<'_>> {
+        ArrayItems {
+            storage: self.storage_ref(),
+            entry_pos: 0,
+            cursor: 0,
+        }
+    }
+
+    /// Returns the `entry_pos`-th present `(index, &Value)` pair in index
+    /// order, or `None` if `entry_pos >= self.size()`.
+    pub(crate) fn present_at(&self, entry_pos: usize) -> Option<(usize, &Value)> {
+        match self.storage_ref()? {
+            ArrayStorage::Dense(values) => values.get(entry_pos).map(|v| (entry_pos, v)),
+            ArrayStorage::Sparse { entries, .. } => entries.get(entry_pos).map(|(i, v)| (*i, v)),
+        }
     }
 
     /// Returns `true` if `self` and `other` share the same underlying storage.
     pub(crate) fn ptr_eq(&self, other: &Self) -> bool {
-        match (&self.inner, &other.inner) {
+        match (&self.storage, &other.storage) {
             (Some(a), Some(b)) => Arc::ptr_eq(a, b),
             _ => false,
         }
     }
 
-    /// Moves out the owned inner struct if this is the sole handle, leaving
-    /// `self` empty so its `Drop` is a no-op.
-    pub(crate) fn into_unique_inner(mut self) -> Option<ArrayInner> {
-        let arc = self.inner.take()?;
+    /// Moves out the owned storage if this is the sole handle, leaving `self`
+    /// empty so its `Drop` is a no-op.
+    pub(crate) fn into_unique_inner(mut self) -> Option<ArrayStorage> {
+        let arc = self.storage.take()?;
         Arc::into_inner(arc)
     }
 }
@@ -112,10 +196,150 @@ impl Default for FabricArray {
 
 impl Drop for FabricArray {
     fn drop(&mut self) {
-        if let Some(arc) = self.inner.take()
-            && let Some(inner) = Arc::into_inner(arc)
+        if let Some(arc) = self.storage.take()
+            && let Some(storage) = Arc::into_inner(arc)
         {
-            drop_array_inner(inner);
+            drop_array_storage(storage);
+        }
+    }
+}
+
+struct ArrayItems<'a> {
+    storage: Option<&'a ArrayStorage>,
+    entry_pos: usize,
+    cursor: usize,
+}
+
+impl<'a> Iterator for ArrayItems<'a> {
+    type Item = ArrayItem<'a>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        match self.storage? {
+            ArrayStorage::Dense(values) => {
+                let value = values.get(self.entry_pos)?;
+                let index = self.entry_pos;
+                self.entry_pos += 1;
+                Some(ArrayItem::Value { index, value })
+            }
+            ArrayStorage::Sparse { len, entries } => {
+                if let Some((idx, value)) = entries.get(self.entry_pos) {
+                    if self.cursor < *idx {
+                        let start = self.cursor;
+                        let count = *idx - start;
+                        self.cursor = *idx;
+                        return Some(ArrayItem::Holes {
+                            index: start,
+                            count,
+                        });
+                    }
+                    self.entry_pos += 1;
+                    self.cursor = *idx + 1;
+                    Some(ArrayItem::Value { index: *idx, value })
+                } else if self.cursor < *len {
+                    let start = self.cursor;
+                    let count = *len - start;
+                    self.cursor = *len;
+                    Some(ArrayItem::Holes {
+                        index: start,
+                        count,
+                    })
+                } else {
+                    None
+                }
+            }
+        }
+    }
+}
+
+/// Builder for [`FabricArray`] that enforces [`MAX_ARRAY_LENGTH`] and appends
+/// runs of holes in O(1) time and space.
+#[derive(Debug, Default)]
+pub struct FabricArrayBuilder {
+    len: usize,
+    state: BuilderState,
+}
+
+#[derive(Debug)]
+enum BuilderState {
+    Dense(Vec<Value>),
+    Sparse(Vec<(usize, Value)>),
+}
+
+impl Default for BuilderState {
+    fn default() -> Self {
+        Self::Dense(Vec::new())
+    }
+}
+
+impl FabricArrayBuilder {
+    /// Creates an empty builder.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Returns the builder's current length, holes included.
+    pub fn len(&self) -> usize {
+        self.len
+    }
+
+    /// Returns `true` if no elements or holes have been added yet.
+    pub fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+
+    /// Appends a single element, returning `ArrayTooLong` if the array would
+    /// exceed [`MAX_ARRAY_LENGTH`].
+    pub fn push_value(&mut self, value: Value) -> Result<(), RuntimeError> {
+        let Some(new_len) = (self.len as u64).checked_add(1) else {
+            return Err(RuntimeError::array_too_long());
+        };
+        if new_len > MAX_ARRAY_LENGTH as u64 {
+            return Err(RuntimeError::array_too_long());
+        }
+        let idx = self.len;
+        self.len = new_len as usize;
+        match &mut self.state {
+            BuilderState::Dense(values) => values.push(value),
+            BuilderState::Sparse(entries) => entries.push((idx, value)),
+        }
+        Ok(())
+    }
+
+    /// Appends `count` consecutive holes in O(1) time and memory, returning
+    /// `ArrayTooLong` if the array would exceed [`MAX_ARRAY_LENGTH`].
+    pub fn push_holes(&mut self, count: u64) -> Result<(), RuntimeError> {
+        if count == 0 {
+            return Ok(());
+        }
+        let Some(new_len) = (self.len as u64).checked_add(count) else {
+            return Err(RuntimeError::array_too_long());
+        };
+        if new_len > MAX_ARRAY_LENGTH as u64 {
+            return Err(RuntimeError::array_too_long());
+        }
+        if let BuilderState::Dense(values) = &mut self.state {
+            let dense = std::mem::take(values);
+            let entries: Vec<(usize, Value)> = dense.into_iter().enumerate().collect();
+            self.state = BuilderState::Sparse(entries);
+        }
+        self.len = new_len as usize;
+        Ok(())
+    }
+
+    /// Finishes building and returns the immutable [`FabricArray`].
+    pub fn build(self) -> FabricArray {
+        if self.len == 0 {
+            return FabricArray::empty();
+        }
+        let storage = match self.state {
+            BuilderState::Dense(values) => ArrayStorage::Dense(values.into_boxed_slice()),
+            BuilderState::Sparse(entries) => ArrayStorage::Sparse {
+                len: self.len,
+                entries: entries.into_boxed_slice(),
+            },
+        };
+        FabricArray {
+            storage: Some(Arc::new(storage)),
         }
     }
 }
