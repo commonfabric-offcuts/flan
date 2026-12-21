@@ -2549,14 +2549,8 @@ mod tests {
         let eval_err = |src: &str| {
             let out = SharedBuf::default();
             let err = SharedBuf::default();
-            let mut session = Session::with_streams(
-                Box::new(out),
-                false,
-                None,
-                Box::new(err),
-                false,
-                None,
-            );
+            let mut session =
+                Session::with_streams(Box::new(out), false, None, Box::new(err), false, None);
             session
                 .eval(src, Some("e"), ParseMode::Eval)
                 .unwrap_err()
@@ -2566,14 +2560,8 @@ mod tests {
         // Item 2: multi-line string inside runtime container is indented 4 spaces.
         let out = SharedBuf::default();
         let err = SharedBuf::default();
-        let mut session = Session::with_streams(
-            Box::new(out),
-            false,
-            None,
-            Box::new(err),
-            false,
-            None,
-        );
+        let mut session =
+            Session::with_streams(Box::new(out), false, None, Box::new(err), false, None);
         let val = session
             .eval("[stdout, \"a\\nb\"]", Some("e"), ParseMode::Eval)
             .unwrap()
@@ -2593,22 +2581,18 @@ mod tests {
         );
 
         // Item 4: void-use messages derive form from method name.
-        assert!(
-            eval_err("(\"a\"[5]).\"op []\"(1)")
-                .ends_with("Cannot use an expression which produces `void` as the receiver of a bracket form.")
-        );
-        assert!(
-            eval_err("(\"a\"[5]).\"get length\"()")
-                .ends_with("Cannot use an expression which produces `void` as the receiver of a getter call.")
-        );
-        assert!(
-            eval_err("(\"a\"[5]).\"op [..]\"(0, 1)")
-                .ends_with("Cannot use an expression which produces `void` as the receiver of a slice form.")
-        );
-        assert!(
-            eval_err("(\"a\"[5]).\"op ()\"(1)")
-                .ends_with("Cannot use an expression which produces `void` as the receiver of a call.")
-        );
+        assert!(eval_err("(\"a\"[5]).\"op []\"(1)").ends_with(
+            "Cannot use an expression which produces `void` as the receiver of a bracket form."
+        ));
+        assert!(eval_err("(\"a\"[5]).\"get length\"()").ends_with(
+            "Cannot use an expression which produces `void` as the receiver of a getter call."
+        ));
+        assert!(eval_err("(\"a\"[5]).\"op [..]\"(0, 1)").ends_with(
+            "Cannot use an expression which produces `void` as the receiver of a slice form."
+        ));
+        assert!(eval_err("(\"a\"[5]).\"op ()\"(1)").ends_with(
+            "Cannot use an expression which produces `void` as the receiver of a call."
+        ));
         assert!(
             eval_err("\"abc\".\"op []\"(\"a\"[5])")
                 .ends_with("Cannot use an expression which produces `void` as a bracket key.")

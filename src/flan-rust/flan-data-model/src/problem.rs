@@ -1602,10 +1602,7 @@ mod tests {
 
         let mut obj_no_name = BTreeMap::new();
         obj_no_name.insert(Wtf8String::from("form"), Value::symbol("getter").unwrap());
-        obj_no_name.insert(
-            Wtf8String::from("objectName"),
-            Value::symbol("o").unwrap(),
-        );
+        obj_no_name.insert(Wtf8String::from("objectName"), Value::symbol("o").unwrap());
         let obj_no_name_pickle = FabricPickle::new(
             "core.problem.ObjectLacksMethod@1",
             Value::Record(FabricRecord::from_map(obj_no_name).unwrap()),
@@ -1621,10 +1618,7 @@ mod tests {
                 Value::symbol("Boolean").unwrap(),
             ])),
         );
-        empty_part.insert(
-            Wtf8String::from("className"),
-            Value::symbol("Int").unwrap(),
-        );
+        empty_part.insert(Wtf8String::from("className"), Value::symbol("Int").unwrap());
         let empty_part_pickle = FabricPickle::new(
             "core.problem.PartWrongClass@1",
             Value::Record(FabricRecord::from_map(empty_part).unwrap()),
@@ -1640,10 +1634,7 @@ mod tests {
             Wtf8String::from("expected"),
             Value::Array(crate::array::FabricArray::from_values(vec![])),
         );
-        empty_expected.insert(
-            Wtf8String::from("className"),
-            Value::symbol("Int").unwrap(),
-        );
+        empty_expected.insert(Wtf8String::from("className"), Value::symbol("Int").unwrap());
         let empty_expected_pickle = FabricPickle::new(
             "core.problem.ArgWrongClass@1",
             Value::Record(FabricRecord::from_map(empty_expected).unwrap()),
