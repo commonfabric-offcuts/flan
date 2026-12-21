@@ -19,12 +19,12 @@ import { ReplInputFilter } from '#p/ReplInputFilter';
 
 /**
  * Interactive Node terminal driver for `flan`: layers {@link ReplInputFilter}
- * (for Opt-Enter, Shift-Enter, and bracketed paste) in front of Node's
- * built-in `node:repl` (for intra-line editing, multi-line buffer editing,
- * Up/Down history, Ctrl-C, and Ctrl-D), switches stdin back to cooked mode
- * during evaluation so synchronous `stdin` reads and `SIGINT` interruption
- * (`node:vm` `breakOnSigint`) both work, and resolves to the process exit
- * status.
+ * (for Opt-Enter, Shift-Enter, bracketed paste, and the terminal's replies
+ * which come too late) in front of Node's built-in `node:repl` (for intra-line
+ * editing, multi-line buffer editing, Up/Down history, Ctrl-C, and Ctrl-D),
+ * switches stdin back to cooked mode during evaluation so synchronous `stdin`
+ * reads and `SIGINT` interruption (`node:vm` `breakOnSigint`) both work, and
+ * resolves to the process exit status.
  *
  * What the user typed ahead of a prompt reaches it, as in a shell, even where
  * a question to the terminal read it from the terminal in the meantime (the

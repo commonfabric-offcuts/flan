@@ -279,12 +279,26 @@ terminal is [asked](../runtime/terminal.md#asking-the-terminal) for its
 background color in the meantime, as the session asks as it starts and an entry
 may with `terminal.queryBackground()`. The input which the asking reads is kept
 for stdin, which the session reads at its prompt, so that what an entry does not
-read of it from `stdin` appears at the next prompt. A reply which the terminal
-sends after the asking has stopped waiting for it is left on the terminal's
-input (see [asking the terminal](../runtime/terminal.md#asking-the-terminal)),
-and the session reads it as it reads what is typed: it appears at the prompt as
-text in the entry being typed, which `Ctrl-C` clears, and an entry submitted
-with it is evaluated with that text in it.
+read of it from `stdin` appears at the next prompt.
+
+A reply which the terminal sends after the asking has stopped waiting for it is
+left on the terminal's input (see [asking the
+terminal](../runtime/terminal.md#asking-the-terminal)), and the session drops it
+at the prompt: what the prompt reads has each such reply taken out of it whole,
+wherever it falls, so that what is typed before and after it reaches the entry
+as it was typed. A reply is either of the two which the asking waits for,
+`ESC ] 11 ;` through the `BEL` or `ESC \` which ends it, or `ESC [ ?`, digits
+and `;`, and then `c`. These are not dropped, and are read as typed:
+
+* A reply inside a bracketed paste, which is pasted text.
+* A reply longer than 64 characters, or which comes in pieces more than 25
+  milliseconds apart.
+* The rest of a reply whose start came while the asking still waited (the
+  asking leaves that start out of what it keeps for stdin).
+
+A reply which comes while an entry runs, when the terminal is in line mode, is
+echoed by the terminal, and a read of `stdin` in the entry may read it; one
+which the entry does not read reaches the next prompt, which drops it.
 
 Syntax errors, unbound-variable errors, and ordinary runtime errors are written
 to `stderr` without ending the session. Entries are named `entry1`, `entry2`,
