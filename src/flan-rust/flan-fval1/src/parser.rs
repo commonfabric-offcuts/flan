@@ -277,7 +277,7 @@ impl<'b, 'a> Parser<'b, 'a> {
 
         // Format prefix: word immediately followed by `:` with no whitespace.
         if self.lexer.peek_byte() == Some(b':') && self.lexer.pos() == tok.end {
-            debug_assert!(self.lexer.try_advance(1));
+            assert!(self.lexer.try_advance(1), "expected `:` after format word");
             let word = tok.text(self.src());
             if word != "fval1" {
                 return Err(SyntaxError::unknown_format_prefix(
@@ -660,12 +660,12 @@ impl<'b, 'a> Parser<'b, 'a> {
         }
 
         if self.word_form_ahead("base64") {
-            debug_assert!(self.lexer.try_advance(6));
+            assert!(self.lexer.try_advance(6), "expected `base64` word");
             return self.parse_digits_form_rest(false).map(StepResult::Done);
         }
 
         if self.word_form_ahead("quant") {
-            debug_assert!(self.lexer.try_advance(5));
+            assert!(self.lexer.try_advance(5), "expected `quant` word");
             return self.parse_quant_rest().map(StepResult::Done);
         }
 
@@ -697,7 +697,7 @@ impl<'b, 'a> Parser<'b, 'a> {
             let run = self.lexer.scan_word_chars_slice();
             return Err(SyntaxError::invalid_tag(run, self.location_at(pos)));
         }
-        debug_assert!(self.lexer.try_advance(2));
+        assert!(self.lexer.try_advance(2), "expected `0x` prefix");
         self.parse_digits_form_rest_with(true, fallback)
     }
 
@@ -722,7 +722,7 @@ impl<'b, 'a> Parser<'b, 'a> {
             TokenKind::HexRun | TokenKind::Base64Run | TokenKind::TagRun => {
                 self.lexer.skip_whitespace()?;
                 if self.lexer.peek_byte() == Some(b':') {
-                    debug_assert!(self.lexer.try_advance(1));
+                    assert!(self.lexer.try_advance(1), "expected `:` after hash tag");
                     tag = Some(self.tag_from(&lead, TagKind::Hash)?);
                 }
             }
@@ -951,7 +951,7 @@ impl<'b, 'a> Parser<'b, 'a> {
         stack: &mut Vec<ValueFrame>,
     ) -> Result<StepResult, SyntaxError> {
         let depth = self.depth_of(hash.pos, stack)?;
-        debug_assert!(self.lexer.try_advance(1)); // `.`
+        assert!(self.lexer.try_advance(1), "expected `.` after `#`");
         self.expect_adjacent(hash.end + 1, "a message name")?;
         let name_tok = self.lexer.next_value_token()?;
         let name = self.message_name_from(&name_tok)?;
