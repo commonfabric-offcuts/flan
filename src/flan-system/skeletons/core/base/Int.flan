@@ -132,7 +132,7 @@ call. These rules are shared by several of them:
   one of another class is a runtime error (``Cannot multiply a value of class
   `Int` and one of class `Float`.``).
 * **Size.** A result too large for an `int` is a runtime error (see
-  [limits](../../../../../docs/manual/limits.md)).
+  [limits](../../../../../docs/manual/limits.md#arrays-and-integers)).
 * **Bits.** The bitwise methods read an `int` as an unbounded two's complement,
   as a JS `bigint` is: a non-negative value has infinitely many leading zero
   bits, and a negative one infinitely many leading one bits.

@@ -130,7 +130,7 @@ export final class Intrinsics extends Object {
 
   * args:
     * length: How many holes, from `0` through the [most elements which an array
-      may have](../../../../../docs/manual/limits.md#sizes).
+      may have](../../../../../docs/manual/limits.md#arrays-and-integers).
   * returns: The array.
   ---
   public emptyArray(unused length :: Int) :: Array {

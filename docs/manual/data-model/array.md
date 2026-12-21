@@ -248,7 +248,7 @@ have holes.
 
 A method which makes an array of this one keeps its holes as holes, but for
 `.filter()`, whose result has none. A result longer than an array may be (see
-[limits](../limits.md#sizes)) is an error.
+[limits](../limits.md#arrays-and-integers)) is an error.
 
 ## References
 

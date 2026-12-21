@@ -36,7 +36,7 @@ which they differ, where a hole is before any element, and an array which is the
 beginning of another is before it.
 
 A method whose result would be longer than an array may be (see
-[limits](../../../../../docs/manual/limits.md#sizes)) is an error.
+[limits](../../../../../docs/manual/limits.md#arrays-and-integers)) is an error.
 ---
 export final class Array extends Value {
   ---

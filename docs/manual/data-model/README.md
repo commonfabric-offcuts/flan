@@ -83,9 +83,9 @@ two of one type, the answer is that of the first one's own method
 given the second. So where two values have parts of different types at a
 position, those are not equal, and neither are the values that contain them.
 
-This implementation compares values nested up to 512 levels, each array,
-record, pickle, and message a level, and a message's arguments another. Past
-that, the comparison is a runtime error:
+A comparison goes through values nested up to 512 levels, each array, record,
+pickle, and message a level, and a message's arguments another. Past that, the
+comparison is a runtime error:
 `Cannot compare the values: nesting too deep: more than 512 levels.` See
 [limits](../limits.md#nesting-depth).
 

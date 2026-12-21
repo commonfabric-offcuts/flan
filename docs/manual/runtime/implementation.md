@@ -24,7 +24,7 @@ of itself, as values a program can read. Its bindings, as a record's shape:
   implementation) and its `version` (the version of the build's packages).
 * `limits`: the implementation's [limits](../limits.md):
   * `arrayLength`: the most elements an array holds, holes counted (see
-    [sizes](../limits.md#sizes)).
+    [arrays and integers](../limits.md#arrays-and-integers)).
   * `comparisonDepth`: the most levels of nesting a comparison goes through
     (see [nesting depth](../limits.md#nesting-depth)).
   * `fvj1`: the implementation's FVJ1 guarantees (see
@@ -40,7 +40,7 @@ of itself, as values a program can read. Its bindings, as a record's shape:
     * `symbolLength`: a symbol's length, in code points, which is also the
       format's limit.
   * `intBits`: the most bits an `int`'s magnitude has (see
-    [sizes](../limits.md#sizes)).
+    [arrays and integers](../limits.md#arrays-and-integers)).
   * `nestingDepth`: the most levels of nesting FVAL1, FVJ1, JSON, and JSONC
     text is read to, and a value is written to in them (see [nesting
     depth](../limits.md#nesting-depth)).
@@ -52,8 +52,8 @@ of itself, as values a program can read. Its bindings, as a record's shape:
   * `stringLength`: the most UTF-16 code units a string holds (see
     [sizes](../limits.md#sizes)).
   * `symbolLength`: the most code points a symbol's string has, a record
-    key's included: a rule of the data model, not of this implementation
-    alone (see [`symbol`](../data-model/symbol.md#overview-and-semantics)).
+    key's included: a rule of the data model (see
+    [`symbol`](../data-model/symbol.md#overview-and-semantics)).
 
 ```console
 $ flan
@@ -77,6 +77,11 @@ bound ends the run. The figures in `fvj1` are guarantees too: past one, the
 implementation may still handle a value, except for `fvj1[@nestingDepth]` and
 `fvj1[@symbolLength]`, which are the very limits that `nestingDepth` and
 `symbolLength` name.
+
+Of these figures, `stringLength` and the FVJ1 guarantees are this
+implementation's own, but for `fvj1[@nestingDepth]` and `fvj1[@symbolLength]`;
+the others are the same in every implementation, being the limits of the
+language and of the data model (see [limits](../limits.md)).
 
 ```console
 $ flan

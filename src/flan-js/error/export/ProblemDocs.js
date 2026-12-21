@@ -239,7 +239,7 @@ export class ProblemDocs {
 
       ['ArrayTooLong', {
         doc:
-          'An array past this implementation\'s [limit](../limits.md) on '
+          'An array past the [limit](../limits.md#arrays-and-integers) on '
           + 'array length. _max_ is the limit.'
       }],
 
@@ -383,7 +383,7 @@ export class ProblemDocs {
           + '`op ==`, or `op <=>`, on two values whose comparison goes more '
           + 'than 512 levels down, each array, record, pickle, and message a '
           + 'level (a message\'s arguments being an array and a record within '
-          + 'it): an implementation [limit](../limits.md#nesting-depth).'
+          + 'it): a [limit](../limits.md#nesting-depth) of the language.'
       }],
 
       ['ComparedClassesDiffer', {
@@ -613,9 +613,9 @@ export class ProblemDocs {
       ['IntTooLarge', {
         doc:
           'An arithmetic operator, or its method, whose result\'s magnitude '
-          + 'has more bits than an `int` can here (see '
-          + '[limits](../limits.md)), as a literal too large is a syntax error '
-          + 'with the same text.'
+          + 'has more bits than an `int` can (see '
+          + '[limits](../limits.md#arrays-and-integers)), as a literal too '
+          + 'large is a syntax error with the same text.'
       }],
 
       ['JsonFloatNotWritable', {
@@ -1341,9 +1341,8 @@ export class ProblemDocs {
 
       ['WrittenTooDeep', {
         doc:
-          'Writing a value whose nesting is deeper than this '
-          + 'implementation\'s [limit](../limits.md#nesting-depth). _max_ is '
-          + 'the limit.'
+          'Writing a value whose nesting is deeper than the '
+          + '[limit](../limits.md#nesting-depth). _max_ is the limit.'
       }],
 
       ['WrittenTooLong', {
