@@ -8,7 +8,8 @@
 # message carries no character which a terminal would act on, and can always
 # be printed. Each name or key here is an escape character, a C1 control
 # (`U+009B`, which a terminal reads as beginning a control sequence), a line
-# separator, a byte-order mark, a tab, and an unpaired surrogate.
+# separator, a byte-order mark, a tab, and an unpaired surrogate. And the
+# changes of case which a message makes, which are of ASCII letters alone.
 #
 
 #
@@ -128,3 +129,20 @@ stderr:
 program:1:1-56: #my.Oops@1{why:"\e\u{9b,2028,feff}\t\u{d800}"}
 --
 exit 1
+
+#
+# The changes of case in a message, which are of ASCII letters alone: a
+# message which begins with a part, its first character capitalized only if it
+# is a lowercase ASCII letter (so not `ß`, `U+10428`, or `é`), and a format's
+# name, its lowercase ASCII letters capitalized and every other character as
+# it is.
+#
+
+$ fvi --no-read --write-format=compact --load-from=case.flan
+"Alpha must be a `String`; got a value of class `Int`."
+"ß must be a `String`; got a value of class `Int`."
+"𐐨 must be a `String`; got a value of class `Int`."
+"éa must be a `String`; got a value of class `Int`."
+"Cannot write the quant unit `x` as ßFVAL1."
+"Cannot write a value of class `Iota` as éJSON."
+--

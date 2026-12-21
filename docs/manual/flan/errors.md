@@ -99,6 +99,16 @@ an `int` exactly, whatever its size, so that a `width` of `9007199254740993` is
 ``Print option `width` must be an integer from 50 through 10000, or `@none`;
 got 9007199254740993.``
 
+A message changes the case of ASCII letters alone, so that, unlike what it
+escapes, its text depends on no Unicode data. A format's name, which a message
+writes in capitals (`FVAL1` for `@fval1`), has each lowercase ASCII letter (`a`
+through `z`) capitalized, and every other character as it is; and where a
+message begins with what it holds, as one of
+[`PartWrongClass`](#partwrongclass) begins with its `part`, the first character
+is capitalized if it is a lowercase ASCII letter, and is otherwise as it is. So
+a `part` of `"ß"` begins its message as itself: ``ß must be a `String`; got a
+value of class `Int`.``
+
 ## Syntax errors
 
 A syntax error's message has the form

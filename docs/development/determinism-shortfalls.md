@@ -263,7 +263,9 @@ but by starting a new session.
   `int` power, only to bound it.
 * **Time.** Nothing a program calls reads a clock. The one deadline is the
   terminal query's, whose answer, or none, is input.
-* **Case and locale.** The changes of case are of ASCII alone, and nothing
+* **Case and locale.** The changes of case are of ASCII letters alone, a
+  message's among them (see [quoting in
+  messages](../manual/flan/errors.md#quoting-in-messages)), and nothing
   compares or formats by locale.
 * **Order.** A record's keys are in code point order, `env`'s included, and no
   value is unordered.
