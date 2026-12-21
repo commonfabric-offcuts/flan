@@ -94,6 +94,84 @@ program:1:16: Cannot declare `if`: it is a reserved word.
 exit 2
 
 #
+# Where a `name` refers to something rather than declaring it, a reserved
+# word is the error of a reference: as a variable, where the word is no form
+# of an expression of its own (`unused` and `export`, in each place an
+# operand is read), as the name of a shorthand entry or of a keyword
+# argument's shorthand, and after `breaker` and a named `break`.
+#
+
+$ fvi --no-read '[unused]'
+--
+stderr:
+program:1:2: Cannot use `unused` as a name: it is a reserved word.
+--
+exit 2
+
+$ fvi --no-read '(unused)'
+--
+stderr:
+program:1:2: Cannot use `unused` as a name: it is a reserved word.
+--
+exit 2
+
+$ fvi --no-read '1 + unused'
+--
+stderr:
+program:1:5: Cannot use `unused` as a name: it is a reserved word.
+--
+exit 2
+
+$ fvi --no-read '[export]'
+--
+stderr:
+program:1:2: Cannot use `export` as a name: it is a reserved word.
+--
+exit 2
+
+$ fvi --no-read '(export)'
+--
+stderr:
+program:1:2: Cannot use `export` as a name: it is a reserved word.
+--
+exit 2
+
+$ fvi --no-read '1 + export'
+--
+stderr:
+program:1:5: Cannot use `export` as a name: it is a reserved word.
+--
+exit 2
+
+$ fvi --no-read '{ :if }'
+--
+stderr:
+program:1:4: Cannot use `if` as a name: it is a reserved word.
+--
+exit 2
+
+$ fvi --no-read 'fn f(...: k) => k; f(:if)'
+--
+stderr:
+program:1:23: Cannot use `if` as a name: it is a reserved word.
+--
+exit 2
+
+$ fvi --no-read 'block #ident("if") { breaker if }'
+--
+stderr:
+program:1:30: Cannot use `if` as a name: it is a reserved word.
+--
+exit 2
+
+$ fvi --no-read 'block #ident("if") { break if }'
+--
+stderr:
+program:1:28: Cannot use `if` as a name: it is a reserved word.
+--
+exit 2
+
+#
 # `memberName`: a keyword (declared or passed) and a public
 # method's name, each an identifier, a reserved word included, or a string;
 # and an import's key.

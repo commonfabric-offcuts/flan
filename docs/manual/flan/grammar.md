@@ -42,9 +42,10 @@ and
 A reserved word names nothing a program names with an identifier: no
 variable, argument, function, class, block, or import's binding, each of
 which is a `name` (below). Written where a `name` is wanted, one is a
-syntax error (``Cannot declare `<word>`: it is a reserved word.``, and the
-like); a name of any text at all, a reserved word included, can still be
-written
+syntax error (``Cannot declare `<word>`: it is a reserved word.`` where the
+name would be declared, ``Cannot use `<word>` as a name: it is a reserved
+word.`` where it would refer to something, and the like); a name of any text
+at all, a reserved word included, can still be written
 [<code>#ident("<i>name</i>")</code>](./expressions.md#expressions). A
 `memberName`, which names a method or a keyword and not a variable, may be
 a reserved word (`x.class`, `public if()`, `f(if: 1)`). This table is the

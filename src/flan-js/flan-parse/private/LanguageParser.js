@@ -1082,7 +1082,7 @@ export class LanguageParser extends LanguageValueParser {
 
     const opt       = this._prot_consumePunctuation('?') !== null;
     const nameToken = this._prot_next();
-    const name      = this.#nameFrom(nameToken);
+    const name      = this.#nameFrom(nameToken, false);
     const varRef    = this.#referenceOf(name, nameToken.position, nameToken);
     const value     = opt
       ? new OptItem(varRef, this.#spanOf(token.position + 1))
@@ -2747,7 +2747,7 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {Call} The invocation.
    */
   #parseNamedBreakRest(keyword, inList, closer, commaEnds) {
-    const plainName  = this.#nameFrom(this._prot_next());
+    const plainName  = this.#nameFrom(this._prot_next(), false);
     const name       = Block.breakerNameOf(plainName);
     const targetSpan = this.#spanOf(keyword.position);
 
@@ -2905,7 +2905,8 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {VarRef} The reference.
    */
   #parseBreakerRest(keyword) {
-    const name = Block.breakerNameOf(this.#nameFrom(this._prot_next()));
+    const name =
+      Block.breakerNameOf(this.#nameFrom(this._prot_next(), false));
 
     return VarRef.of(name, this.#spanOf(keyword.position));
   }
@@ -4947,7 +4948,7 @@ export class LanguageParser extends LanguageValueParser {
         || (token.isPunctuation('#')
           && this._prot_wordFormAhead(VarRef.FORM_WORD))) {
       target = this.#referenceOf(
-        this.#nameFrom(token), token.position, token);
+        this.#nameFrom(token, false), token.position, token);
     } else if (token.isPunctuation('(')) {
       target = this._impl_parseExpression();
       this._prot_expectPunctuation(')');
@@ -5448,8 +5449,11 @@ export class LanguageParser extends LanguageValueParser {
           break;
         }
 
-        // Every reserved word is taken care of above.
-        return this.#referenceOf(this.#nameFrom(token), token.position, token);
+        // A variable. A reserved word which none of the above takes care of
+        // (`unused`, `export`) is the error of a reference to a name which is
+        // one.
+        return this.#referenceOf(
+          this.#nameFrom(token, false), token.position, token);
       }
 
       case 'punctuation': {
@@ -5461,7 +5465,7 @@ export class LanguageParser extends LanguageValueParser {
         } else if (token.isPunctuation('#')
             && this._prot_wordFormAhead(VarRef.FORM_WORD)) {
           return this.#referenceOf(
-            this.#nameFrom(token), token.position, token);
+            this.#nameFrom(token, false), token.position, token);
         } else if (token.isPunctuation('#')
             && LanguageValueParser.messageAhead(this._prot_stream)) {
           return this.#parseMessageRest(token);
@@ -5885,7 +5889,7 @@ export class LanguageParser extends LanguageValueParser {
       // A shorthand, `:<name>` or `:?<name>`.
       const opt       = this._prot_consumePunctuation('?') !== null;
       const nameToken = this._prot_next();
-      const name      = this.#nameFrom(nameToken);
+      const name      = this.#nameFrom(nameToken, false);
       const keyEnd    = this._prot_stream.position;
       const varRef    =
         this.#referenceOf(name, nameToken.position, nameToken);

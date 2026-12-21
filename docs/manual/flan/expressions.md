@@ -552,6 +552,18 @@ $ flan
 The syntax errors of expressions, each with where it is located. See [syntax
 errors](./errors.md#syntax-errors) for how syntax errors are reported.
 
+* ``Cannot use `<word>` as a name: it is a reserved word.`` -- A
+  [reserved word](./grammar.md#reserved-words) where a `name` refers to
+  something rather than declaring it: as a variable, where the word is no form
+  of an expression of its own (`[unused]`, `(unused)`, `1 + export`); as the
+  name of a [shorthand
+  entry](../../../src/flan-system/skeletons/core/base/Record.flan#flan-syntax)
+  or of a keyword argument's shorthand (`{ :if }`, `f(:if)`); after `breaker`
+  or a named `break` (`breaker if`); and as the name of an [argument
+  guard](./functions.md#argument-guards), a [result
+  guard](./functions.md#result-guards), or a [declaration
+  guard](./guards.md#where-a-guard-is-written) (`fn f(x :: this)`,
+  `fn f() :: this => 1`, `const x :: this = 1`). Located at the word.
 * ``Cannot apply a message in a method call: to apply one to the value of
   a getter, write `(<target>.<name>)(*<message>)`.`` -- A method call whose
   arguments begin with `*` (`it.m(*msg)`), where only a

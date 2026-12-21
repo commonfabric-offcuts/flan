@@ -2173,8 +2173,10 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * A reference position that requires a `name` (such as an argument guard)
-   * given a reserved word.
+   * A reserved word where a `name` refers to something rather than declaring
+   * it: a variable in an expression, the name of a shorthand entry or of a
+   * keyword argument's shorthand, the name after a named `break` or after
+   * `breaker`, `new`'s class, or a guard.
    *
    * @param {string} word The word.
    * @param {object} location Where it is.
