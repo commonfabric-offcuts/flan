@@ -74,6 +74,8 @@ describe('FabricFloat', () => {
     ${'op **'} | ${1}        | ${NaN}      | ${NaN}
     ${'op **'} | ${-1}       | ${Infinity} | ${NaN}
     ${'op **'} | ${-0}       | ${-1}       | ${-Infinity}
+    ${'op **'} | ${15}       | ${-0.5}     | ${0.25819888974716115}
+    ${'op **'} | ${9}        | ${17}       | ${16677181699666568}
     `('$a $method $b is $expected', ({ method, a, b, expected }) => {
       const result =
         new FabricFloat(a)[`_model_${method}`](new FabricFloat(b));
