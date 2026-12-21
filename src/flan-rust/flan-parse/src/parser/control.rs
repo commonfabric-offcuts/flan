@@ -207,11 +207,8 @@ impl<'a> Parser<'a> {
             {
                 return Ok(Some(self.parse_ident_form_rest()?));
             }
-            if let FlanTokenKind::Word { is_identifier: id } = tok.kind {
-                let text = tok.text(self.src());
-                if !super::is_reserved_word(text) && (id || flan_util::is_identifier(text)) {
-                    return Ok(Some(Wtf8String::from(text)));
-                }
+            if let FlanTokenKind::Word { .. } = tok.kind {
+                return Ok(Some(Wtf8String::from(tok.text(self.src()))));
             }
             Ok(None)
         })();
