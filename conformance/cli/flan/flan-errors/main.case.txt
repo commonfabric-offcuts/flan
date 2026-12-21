@@ -111,6 +111,35 @@ Try `flan --help`.
 --
 exit 2
 
+#
+# With no program, an option which needs one is named, as it is where stdin
+# is a terminal; with both, `--eval` is.
+#
+
+$ flan --debug-ast
+--
+stderr:
+flan: `--debug-ast` needs a program.
+Try `flan --help`.
+--
+exit 2
+
+$ flan --debug-ast=docs --
+--
+stderr:
+flan: `--debug-ast` needs a program.
+Try `flan --help`.
+--
+exit 2
+
+$ flan --debug-ast --eval
+--
+stderr:
+flan: `--eval` needs a program.
+Try `flan --help`.
+--
+exit 2
+
 $ flan --bogus prog.flan
 --
 stderr:

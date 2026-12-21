@@ -124,8 +124,6 @@ failed as it ran; 2 for a usage error.`;
 
     if (parsed.rest.length !== 0) {
       return { interactive: false, tty: null };
-    } else if (parsed.debugAst) {
-      FlanRunner.#TOOL.usageError(io, '`--debug-ast` needs a program.');
     }
 
     return { interactive: true, tty: parsed.tty };
@@ -250,8 +248,8 @@ failed as it ran; 2 for a usage error.`;
    * @param {Array<string>} args The arguments.
    * @param {object} io The I/O environment.
    * @param {boolean} [allowNoProgram] Whether omitting the program argument is
-   *   allowed when `--eval` is not set (for interactive mode on a terminal);
-   *   `false` by default.
+   *   allowed when neither `--eval` nor `--debug-ast` is given (for
+   *   interactive mode on a terminal); `false` by default.
    * @returns {{ debugAst: boolean, docs: boolean, evaluate: boolean,
    *   tty: TtyOptions, rest: Array<string> }} The options, and the arguments
    *   from the program on.
@@ -326,10 +324,18 @@ failed as it ran; 2 for a usage error.`;
       }
     }
 
-    if ((at === args.length) && (evaluate || !allowNoProgram)) {
-      tool.usageError(io, evaluate
-        ? '`--eval` needs a program.'
-        : 'Missing program path (use `flan -` to read a program from stdin).');
+    // With no program, an option which needs one is named, whether or not
+    // stdin is a terminal; with neither, the program is missing only where
+    // no interactive session can start.
+    if (at === args.length) {
+      if (evaluate) {
+        tool.usageError(io, '`--eval` needs a program.');
+      } else if (debugAst) {
+        tool.usageError(io, '`--debug-ast` needs a program.');
+      } else if (!allowNoProgram) {
+        tool.usageError(io,
+          'Missing program path (use `flan -` to read a program from stdin).');
+      }
     }
 
     return {

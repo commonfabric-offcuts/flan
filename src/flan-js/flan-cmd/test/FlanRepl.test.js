@@ -532,4 +532,22 @@ describe('FlanCmd.parseReplOptions()', () => {
     expect(check(['--eval']).result.exitStatus).toBe(2);
     expect(check(['--bogus']).result.exitStatus).toBe(2);
   });
+
+  test('names the option which needs a program, as `FlanCmd.run()` does', () => {
+    /** @type {Array<[Array<string>, string]>} */
+    const cases = [
+      [['--debug-ast'], '`--debug-ast` needs a program.'],
+      [['--debug-ast=docs', '--'], '`--debug-ast` needs a program.'],
+      [['--eval'], '`--eval` needs a program.'],
+      [['--debug-ast', '--eval'], '`--eval` needs a program.']
+    ];
+
+    for (const [args, message] of cases) {
+      expect(check(args)).toEqual({
+        result: { interactive: false, tty: null, exitStatus: 2 },
+        stdout: '',
+        stderr: `flan: ${message}\nTry \`flan --help\`.\n`
+      });
+    }
+  });
 });
