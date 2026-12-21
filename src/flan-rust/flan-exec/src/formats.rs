@@ -681,8 +681,8 @@ pub(crate) fn render_value_in_format(
         );
     }
     let opts = parse_write_options(df, &all)?;
-    let (explicit_palette, explicit_width) = parse_explicit_style(&opts, "keyword")?;
-    let renderer = build_standalone_renderer(explicit_palette, explicit_width, "keyword")?;
+    let (explicit_palette, explicit_width) = parse_explicit_style(&opts, "print")?;
+    let renderer = build_standalone_renderer(explicit_palette, explicit_width, "print")?;
     let text = render_formatted_string(df, value, &opts, renderer.as_ref())?;
     Ok(Wtf8String::from(text))
 }

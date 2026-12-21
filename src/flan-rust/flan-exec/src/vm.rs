@@ -198,7 +198,6 @@ enum ArrayCurKind {
     },
     Spread {
         expr_span: Span,
-        spread_span: Span,
     },
     IndexedPairIdx {
         index_span: Span,
@@ -250,8 +249,75 @@ enum RecordCurState {
     },
     Spread {
         expr_span: Span,
-        spread_span: Span,
     },
+}
+
+struct RuntimeRecordBuilder {
+    passthrough: Option<RuntimeValue>,
+    map: BTreeMap<Wtf8String, RuntimeValue>,
+}
+
+impl RuntimeRecordBuilder {
+    fn new() -> Self {
+        Self {
+            passthrough: None,
+            map: BTreeMap::new(),
+        }
+    }
+
+    fn values_iter(&self) -> impl Iterator<Item = &RuntimeValue> {
+        self.passthrough.iter().chain(self.map.values())
+    }
+
+    fn materialize_passthrough(&mut self) {
+        if let Some(rec) = self.passthrough.take() {
+            self.map = record_map(&rec);
+        }
+    }
+
+    fn insert(&mut self, key: Wtf8String, val: RuntimeValue) {
+        self.materialize_passthrough();
+        self.map.insert(key, val);
+    }
+
+    fn remove(&mut self, key: &Wtf8String) {
+        if let Some(ref rec) = self.passthrough {
+            let has_key = match rec {
+                RuntimeValue::Data(Value::Record(r)) => r.get(key).is_some(),
+                RuntimeValue::RuntimeRecord(r) => r.get(key).is_some(),
+                _ => false,
+            };
+            if !has_key {
+                return;
+            }
+            self.materialize_passthrough();
+        }
+        self.map.remove(key);
+    }
+
+    fn extend_from_record(&mut self, rec: &RuntimeValue) {
+        let add_len = match rec {
+            RuntimeValue::Data(Value::Record(r)) => r.len(),
+            RuntimeValue::RuntimeRecord(r) => r.len(),
+            _ => unreachable!("extend_from_record expects a Record"),
+        };
+        if add_len == 0 {
+            return;
+        }
+        if self.map.is_empty() && self.passthrough.is_none() {
+            self.passthrough = Some(rec.clone());
+            return;
+        }
+        self.materialize_passthrough();
+        self.map.extend(record_map(rec));
+    }
+
+    fn finish(mut self) -> Result<RuntimeValue, RuntimeError> {
+        if let Some(rec) = self.passthrough.take() {
+            return Ok(rec);
+        }
+        RuntimeValue::from_record_map(self.map)
+    }
 }
 
 enum PendingPickleTag {
@@ -442,7 +508,7 @@ enum Cont {
         state: RecordCurState,
         pending_pairs: Vec<(PendingRecordKey, RuntimeValue)>,
         pending_keys: Vec<PendingRecordKey>,
-        map: BTreeMap<Wtf8String, RuntimeValue>,
+        builder: RuntimeRecordBuilder,
         span: Span,
     },
     /// Evaluating computed tag of `Expr::Pickle`.
@@ -527,6 +593,7 @@ enum CollectionIterKind {
         cp_index: usize,
         cur_cp: u32,
         out: Wtf8Buf,
+        out_u16_len: usize,
         changed: bool,
     },
     BlobForEach {
@@ -574,7 +641,6 @@ enum TemplateEvalWait {
     },
     KeywordSpread {
         expr_span: Span,
-        spread_span: Span,
     },
 }
 
@@ -688,7 +754,7 @@ impl Cont {
                 state,
                 pending_pairs,
                 pending_keys,
-                map,
+                builder,
                 ..
             } => {
                 match state {
@@ -712,7 +778,7 @@ impl Cont {
                         marker.mark_value(val);
                     }
                 }
-                for v in map.values() {
+                for v in builder.values_iter() {
                     marker.mark_value(v);
                 }
             }
@@ -1477,7 +1543,7 @@ impl<'a> Vm<'a> {
                     0,
                     Vec::new(),
                     Vec::new(),
-                    BTreeMap::new(),
+                    RuntimeRecordBuilder::new(),
                     stamped,
                 )
             }
@@ -2756,14 +2822,11 @@ impl<'a> Vm<'a> {
                         };
                         pending.push(ArrayPendingPart::Holes(n));
                     }
-                    ArrayCurKind::Spread {
-                        expr_span,
-                        spread_span,
-                    } => {
-                        let v = require_val(val, "the left operand of `as`", &expr_span)?;
+                    ArrayCurKind::Spread { expr_span } => {
+                        let v = require_val(val, "a method argument", &expr_span)?;
                         let arr_cls = RuntimeValue::Class(ClassObject::Class(BuiltinClass::Array));
                         let arr = eval_as(&v, &arr_cls)
-                            .map_err(|e| EvalError::Runtime(e.with_span(spread_span)))?;
+                            .map_err(|e| EvalError::Runtime(e.with_span(expr_span)))?;
                         pending.push(ArrayPendingPart::Spread(arr));
                     }
                     ArrayCurKind::IndexedPairIdx {
@@ -2842,7 +2905,7 @@ impl<'a> Vm<'a> {
                 state,
                 mut pending_pairs,
                 mut pending_keys,
-                mut map,
+                mut builder,
                 span,
             } => match state {
                 RecordCurState::PairKey {
@@ -2861,7 +2924,7 @@ impl<'a> Vm<'a> {
                         },
                         pending_pairs,
                         pending_keys,
-                        map,
+                        builder,
                         span,
                     });
                     Ok(VmAction::Eval(val_expr))
@@ -2875,7 +2938,7 @@ impl<'a> Vm<'a> {
                         entry_idx,
                         pending_pairs,
                         pending_keys,
-                        map,
+                        builder,
                         span,
                     )
                 }
@@ -2888,7 +2951,7 @@ impl<'a> Vm<'a> {
                         entry_idx,
                         pending_pairs,
                         pending_keys,
-                        map,
+                        builder,
                         span,
                     )
                 }
@@ -2903,7 +2966,7 @@ impl<'a> Vm<'a> {
                         },
                         pending_pairs,
                         pending_keys,
-                        map,
+                        builder,
                         span,
                     });
                     Ok(VmAction::Eval(val_expr))
@@ -2937,7 +3000,7 @@ impl<'a> Vm<'a> {
                                 RuntimeError::symbol_too_long().with_span(call_span),
                             ));
                         }
-                        map.insert(k, v);
+                        builder.insert(k, v);
                     }
                     let next_step = step_idx + 1;
                     let next_entry = steps.get(next_step).map_or(entries.len(), |s| s.start);
@@ -2947,26 +3010,23 @@ impl<'a> Vm<'a> {
                         next_entry,
                         pending_pairs,
                         pending_keys,
-                        map,
+                        builder,
                         span,
                     )
                 }
-                RecordCurState::Spread {
-                    expr_span,
-                    spread_span,
-                } => {
-                    let v = require_val(val, "the left operand of `as`", &expr_span)?;
+                RecordCurState::Spread { expr_span } => {
+                    let v = require_val(val, "a method argument", &expr_span)?;
                     let rec_cls = RuntimeValue::Class(ClassObject::Class(BuiltinClass::Record));
                     let rec = eval_as(&v, &rec_cls)
-                        .map_err(|e| EvalError::Runtime(e.with_span(spread_span)))?;
-                    map.extend(record_map(&rec));
+                        .map_err(|e| EvalError::Runtime(e.with_span(expr_span)))?;
+                    builder.extend_from_record(&rec);
                     self.advance_record(
                         expr_id,
                         step_idx,
                         entry_idx,
                         pending_pairs,
                         pending_keys,
-                        map,
+                        builder,
                         span,
                     )
                 }
@@ -3520,6 +3580,7 @@ impl<'a> Vm<'a> {
                 cp_index: 0,
                 cur_cp: 0,
                 out: Wtf8Buf::with_capacity(s.as_bytes().len()),
+                out_u16_len: 0,
                 changed: false,
             },
             (RuntimeValue::Data(Value::Blob(b)), Some("forEach")) => {
@@ -3692,6 +3753,7 @@ impl<'a> Vm<'a> {
                 cur_cp,
                 out,
                 changed,
+                ..
             } => {
                 let bytes = source.as_bytes();
                 if *byte_pos < bytes.len() {
@@ -3862,10 +3924,12 @@ impl<'a> Vm<'a> {
             CollectionIterKind::StringMap {
                 cur_cp,
                 out,
+                out_u16_len,
                 changed,
                 ..
             } => {
                 let new_cp = expect_map_code_point(val, &call_span)?;
+                *out_u16_len = check_string_map_utf16_bound(*out_u16_len, new_cp, &call_span)?;
                 if new_cp != *cur_cp {
                     *changed = true;
                 }
@@ -3994,18 +4058,10 @@ impl<'a> Vm<'a> {
                     }
                 }
             }
-            CompiledCallArg::KeywordSpread {
-                expr,
-                expr_span,
-                span: spread_raw_span,
-            } => {
+            CompiledCallArg::KeywordSpread { expr, expr_span } => {
                 let esp = self.stamp(expr_span);
-                let ssp = self.stamp(spread_raw_span);
                 let eid = *expr;
-                state.wait = TemplateEvalWait::KeywordSpread {
-                    expr_span: esp,
-                    spread_span: ssp,
-                };
+                state.wait = TemplateEvalWait::KeywordSpread { expr_span: esp };
                 self.cont_stack.push(Cont::TemplateEval(state));
                 Ok(VmAction::Eval(eid))
             }
@@ -4077,14 +4133,11 @@ impl<'a> Vm<'a> {
                     state.cur_keywords.insert(k, v);
                 }
             }
-            TemplateEvalWait::KeywordSpread {
-                expr_span,
-                spread_span,
-            } => {
-                let v = require_val(val, "the left operand of `as`", &expr_span)?;
+            TemplateEvalWait::KeywordSpread { expr_span } => {
+                let v = require_val(val, "a method argument", &expr_span)?;
                 let rec_cls = RuntimeValue::Class(ClassObject::Class(BuiltinClass::Record));
                 let rec = eval_as(&v, &rec_cls)
-                    .map_err(|e| EvalError::Runtime(e.with_span(spread_span)))?;
+                    .map_err(|e| EvalError::Runtime(e.with_span(expr_span)))?;
                 state.cur_keywords.extend(record_map(&rec));
             }
         }
@@ -4625,18 +4678,13 @@ impl<'a> Vm<'a> {
                     CompiledArrayItem::Spread {
                         expr: eid,
                         expr_span,
-                        span: sspan,
                     } => {
                         let esp = self.stamp(expr_span);
-                        let ssp = self.stamp(sspan);
                         self.cont_stack.push(Cont::Array {
                             expr_id,
                             step_idx,
                             item_idx,
-                            cur_kind: ArrayCurKind::Spread {
-                                expr_span: esp,
-                                spread_span: ssp,
-                            },
+                            cur_kind: ArrayCurKind::Spread { expr_span: esp },
                             pending,
                             builder,
                             span,
@@ -4790,7 +4838,7 @@ impl<'a> Vm<'a> {
         mut entry_idx: usize,
         mut pending_pairs: Vec<(PendingRecordKey, RuntimeValue)>,
         mut pending_keys: Vec<PendingRecordKey>,
-        mut map: BTreeMap<Wtf8String, RuntimeValue>,
+        mut builder: RuntimeRecordBuilder,
         span: Span,
     ) -> Result<VmAction, EvalError> {
         let code = Rc::clone(&self.frame().code);
@@ -4811,7 +4859,7 @@ impl<'a> Vm<'a> {
                         else {
                             unreachable!("literal piece has static key and literal value");
                         };
-                        map.insert(k.clone(), v.clone());
+                        builder.insert(k.clone(), v.clone());
                     }
                 }
                 RecordStepKind::Pairs { method_name } => {
@@ -4842,7 +4890,7 @@ impl<'a> Vm<'a> {
                                     },
                                     pending_pairs,
                                     pending_keys,
-                                    map,
+                                    builder,
                                     span,
                                 });
                                 return Ok(VmAction::Eval(*ve));
@@ -4863,7 +4911,7 @@ impl<'a> Vm<'a> {
                                     },
                                     pending_pairs,
                                     pending_keys,
-                                    map,
+                                    builder,
                                     span,
                                 });
                                 return Ok(VmAction::Eval(*ke));
@@ -4884,7 +4932,7 @@ impl<'a> Vm<'a> {
                                 RuntimeError::symbol_too_long().with_span(call_span),
                             ));
                         }
-                        map.insert(k, val);
+                        builder.insert(k, val);
                     }
                 }
                 RecordStepKind::Removals => {
@@ -4910,7 +4958,7 @@ impl<'a> Vm<'a> {
                                     state: RecordCurState::RemovalKey { key_span: ksp },
                                     pending_pairs,
                                     pending_keys,
-                                    map,
+                                    builder,
                                     span,
                                 });
                                 return Ok(VmAction::Eval(*ke));
@@ -4925,7 +4973,7 @@ impl<'a> Vm<'a> {
                                 expect_record_key_val(&kv, "without", i + 1, &key_span)?
                             }
                         };
-                        map.remove(&k);
+                        builder.remove(&k);
                     }
                 }
                 RecordStepKind::Opt => {
@@ -4951,7 +4999,7 @@ impl<'a> Vm<'a> {
                                 },
                                 pending_pairs,
                                 pending_keys,
-                                map,
+                                builder,
                                 span,
                             });
                             return Ok(VmAction::Eval(ve));
@@ -4971,7 +5019,7 @@ impl<'a> Vm<'a> {
                                 },
                                 pending_pairs,
                                 pending_keys,
-                                map,
+                                builder,
                                 span,
                             });
                             return Ok(VmAction::Eval(*ke));
@@ -4988,26 +5036,21 @@ impl<'a> Vm<'a> {
                                 value: CompiledRecordValue::Lit(v),
                                 ..
                             } => {
-                                map.insert(k.clone(), v.clone());
+                                builder.insert(k.clone(), v.clone());
                             }
                             CompiledRecordEntry::Spread {
                                 expr: se,
                                 expr_span,
-                                span: sspan,
                             } => {
                                 let esp = self.stamp(expr_span);
-                                let ssp = self.stamp(sspan);
                                 self.cont_stack.push(Cont::Record {
                                     expr_id,
                                     step_idx,
                                     entry_idx,
-                                    state: RecordCurState::Spread {
-                                        expr_span: esp,
-                                        spread_span: ssp,
-                                    },
+                                    state: RecordCurState::Spread { expr_span: esp },
                                     pending_pairs,
                                     pending_keys,
-                                    map,
+                                    builder,
                                     span,
                                 });
                                 return Ok(VmAction::Eval(*se));
@@ -5026,10 +5069,29 @@ impl<'a> Vm<'a> {
             }
         }
 
-        let rec = RuntimeValue::from_record_map(map)
+        let rec = builder
+            .finish()
             .map_err(|e| EvalError::Runtime(e.with_span(span)))?;
         Ok(VmAction::Value(Some(rec)))
     }
+}
+
+pub(crate) fn check_string_map_utf16_bound(
+    cur_u16_len: usize,
+    cp: u32,
+    span: &Span,
+) -> Result<usize, EvalError> {
+    let add_u16 = if cp > 0xFFFF { 2 } else { 1 };
+    let next = cur_u16_len.saturating_add(add_u16);
+    if next > MAX_STRING_UTF16_LEN {
+        return Err(EvalError::Runtime(
+            problem_err(Problem::TextTooLong {
+                max: BigInt::from(MAX_STRING_UTF16_LEN),
+            })
+            .with_span(span.clone()),
+        ));
+    }
+    Ok(next)
 }
 
 fn call_args_of(code: &CodeUnit, expr_id: ExprId) -> &[CompiledCallArg] {

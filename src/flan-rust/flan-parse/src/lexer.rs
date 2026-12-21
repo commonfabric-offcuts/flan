@@ -764,10 +764,21 @@ impl<'a> StatementLexer<'a> {
         loop {
             let run_start = self.inner.pos();
             while let Some(b) = self.inner.peek_byte() {
-                if is_single_line_template_plain_byte(b) {
-                    assert!(self.inner.try_advance(1), "expected single-line plain byte");
+                if b < 0x80 {
+                    if is_single_line_template_plain_byte(b) {
+                        assert!(self.inner.try_advance(1), "expected single-line plain byte");
+                    } else {
+                        break;
+                    }
                 } else {
-                    break;
+                    let ch = self.src()[self.inner.pos()..]
+                        .chars()
+                        .next()
+                        .expect("valid UTF-8 char");
+                    assert!(
+                        self.inner.try_advance(ch.len_utf8()),
+                        "expected single-line UTF-8 char"
+                    );
                 }
             }
             text.push_str(&self.src()[run_start..self.inner.pos()]);
@@ -880,10 +891,21 @@ impl<'a> StatementLexer<'a> {
 
             let run_start = self.inner.pos();
             while let Some(b) = self.inner.peek_byte() {
-                if is_multi_line_template_plain_byte(b) {
-                    assert!(self.inner.try_advance(1), "expected multi-line plain byte");
+                if b < 0x80 {
+                    if is_multi_line_template_plain_byte(b) {
+                        assert!(self.inner.try_advance(1), "expected multi-line plain byte");
+                    } else {
+                        break;
+                    }
                 } else {
-                    break;
+                    let ch = self.src()[self.inner.pos()..]
+                        .chars()
+                        .next()
+                        .expect("valid UTF-8 char");
+                    assert!(
+                        self.inner.try_advance(ch.len_utf8()),
+                        "expected multi-line UTF-8 char"
+                    );
                 }
             }
             text.push_str(&self.src()[run_start..self.inner.pos()]);

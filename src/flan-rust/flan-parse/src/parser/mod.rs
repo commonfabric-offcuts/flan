@@ -2485,4 +2485,34 @@ mod tests {
             "got: {no_val}"
         );
     }
+
+    #[test]
+    fn parses_non_ascii_single_and_multiline_templates() {
+        assert!(parse_eval("`é`").is_ok());
+        assert!(parse_eval("`héllo 😀 日本語 ${x} ß`").is_ok());
+        assert!(parse_eval("```\n  é 日本語 😀\n  ${x} — café\n  -```").is_ok());
+    }
+
+    #[test]
+    fn reports_exact_columns_after_non_ascii_and_optional_as_spread() {
+        let idx_err = parse_eval("const a = \"😀\"; => [a, [1: 5, true]]")
+            .expect_err("element after indexed entry");
+        assert_eq!(
+            idx_err.to_string(),
+            "test:1:30: Cannot use an element after an indexed entry; indexed entries come last in an array literal."
+        );
+
+        let hole_spread_err = parse_eval("const a = \"😀\"; => `${...a}`")
+            .expect_err("spread as template hole value");
+        assert_eq!(
+            hole_spread_err.to_string(),
+            "test:1:22: Cannot use a spread as a template hole's value."
+        );
+
+        let opt_after_idx = parse_eval("[1: 5, ?x]").expect_err("optional after indexed entry");
+        assert_eq!(
+            opt_after_idx.to_string(),
+            "test:1:8: Cannot use a spread after an indexed entry; indexed entries come last in an array literal."
+        );
+    }
 }

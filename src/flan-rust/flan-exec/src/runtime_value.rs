@@ -753,6 +753,7 @@ impl SparseRuntimeArray {
 /// [`FabricArray`] whenever all present elements are [`RuntimeValue::Data`].
 #[derive(Default)]
 pub(crate) struct RuntimeArrayBuilder {
+    passthrough: Option<RuntimeValue>,
     len: usize,
     entries: Vec<(usize, RuntimeValue)>,
     all_data: bool,
@@ -761,6 +762,7 @@ pub(crate) struct RuntimeArrayBuilder {
 impl RuntimeArrayBuilder {
     pub(crate) fn new() -> Self {
         Self {
+            passthrough: None,
             len: 0,
             entries: Vec::new(),
             all_data: true,
@@ -768,10 +770,40 @@ impl RuntimeArrayBuilder {
     }
 
     pub(crate) fn values_iter(&self) -> impl Iterator<Item = &RuntimeValue> {
-        self.entries.iter().map(|(_, v)| v)
+        self.passthrough
+            .iter()
+            .chain(self.entries.iter().map(|(_, v)| v))
+    }
+
+    fn materialize_passthrough(&mut self) {
+        let Some(arr) = self.passthrough.take() else {
+            return;
+        };
+        match &arr {
+            RuntimeValue::Data(Value::Array(a)) => {
+                for item in a.items() {
+                    if let ArrayItem::Value { index, value } = item {
+                        self.entries
+                            .push((index, RuntimeValue::Data(value.clone())));
+                    }
+                }
+                self.len = a.len();
+            }
+            RuntimeValue::RuntimeArray(a) => {
+                for (index, val) in a.entries() {
+                    if !matches!(val, RuntimeValue::Data(_)) {
+                        self.all_data = false;
+                    }
+                    self.entries.push((*index, val.clone()));
+                }
+                self.len = a.len();
+            }
+            _ => unreachable!("passthrough holds an Array"),
+        }
     }
 
     pub(crate) fn push(&mut self, value: RuntimeValue) -> Result<(), RuntimeError> {
+        self.materialize_passthrough();
         if self.len >= MAX_ARRAY_LENGTH {
             return Err(RuntimeError::array_too_long());
         }
@@ -784,6 +816,10 @@ impl RuntimeArrayBuilder {
     }
 
     pub(crate) fn push_holes(&mut self, count: usize) -> Result<(), RuntimeError> {
+        if count == 0 {
+            return Ok(());
+        }
+        self.materialize_passthrough();
         let new_len = self
             .len
             .checked_add(count)
@@ -794,6 +830,19 @@ impl RuntimeArrayBuilder {
     }
 
     pub(crate) fn extend_from_runtime(&mut self, arr: &RuntimeValue) -> Result<(), RuntimeError> {
+        let add_len = match arr {
+            RuntimeValue::Data(Value::Array(a)) => a.len(),
+            RuntimeValue::RuntimeArray(a) => a.len(),
+            _ => unreachable!("extend_from_runtime expects an Array"),
+        };
+        if add_len == 0 {
+            return Ok(());
+        }
+        if self.len == 0 && self.passthrough.is_none() {
+            self.passthrough = Some(arr.clone());
+            return Ok(());
+        }
+        self.materialize_passthrough();
         match arr {
             RuntimeValue::Data(Value::Array(a)) => {
                 let new_len = self
@@ -841,6 +890,7 @@ impl RuntimeArrayBuilder {
         let all_data = map.values().all(|v| matches!(v, RuntimeValue::Data(_)));
         let entries: Vec<(usize, RuntimeValue)> = map.into_iter().collect();
         let builder = Self {
+            passthrough: None,
             len,
             entries,
             all_data,
@@ -853,6 +903,7 @@ impl RuntimeArrayBuilder {
         index: usize,
         value: Option<RuntimeValue>,
     ) -> Result<(), RuntimeError> {
+        self.materialize_passthrough();
         if index >= MAX_ARRAY_LENGTH {
             return Err(RuntimeError::array_too_long());
         }
@@ -884,6 +935,9 @@ impl RuntimeArrayBuilder {
     }
 
     pub(crate) fn finish(mut self) -> Result<RuntimeValue, RuntimeError> {
+        if let Some(arr) = self.passthrough.take() {
+            return Ok(arr);
+        }
         if !self.all_data {
             self.all_data = self
                 .entries

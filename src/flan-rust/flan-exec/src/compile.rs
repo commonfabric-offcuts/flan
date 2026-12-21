@@ -228,7 +228,6 @@ pub(crate) enum CompiledArrayItem {
     Spread {
         expr: ExprId,
         expr_span: Span,
-        span: Span,
     },
     IndexedPair {
         index: ExprId,
@@ -295,7 +294,6 @@ pub(crate) enum CompiledRecordEntry {
     Spread {
         expr: ExprId,
         expr_span: Span,
-        span: Span,
     },
 }
 
@@ -2205,15 +2203,11 @@ impl<'a> Compiler<'a> {
                             });
                             child_exprs.push((ce, eid));
                         }
-                        ArrayItem::Spread {
-                            expr: se,
-                            span: ssp,
-                        } => {
+                        ArrayItem::Spread { expr: se, .. } => {
                             let eid = self.reserve_expr();
                             compiled_items.push(CompiledArrayItem::Spread {
                                 expr: eid,
                                 expr_span: exec_span(se).clone(),
-                                span: ssp.clone(),
                             });
                             child_exprs.push((se, eid));
                         }
@@ -2309,16 +2303,12 @@ impl<'a> Compiler<'a> {
                                 span: pair.span.clone(),
                             });
                         }
-                        RecordEntry::Spread {
-                            expr: se,
-                            span: ssp,
-                        } => {
+                        RecordEntry::Spread { expr: se, .. } => {
                             let eid = self.reserve_expr();
                             child_exprs.push((se, eid));
                             compiled_entries.push(CompiledRecordEntry::Spread {
                                 expr: eid,
                                 expr_span: exec_span(se).clone(),
-                                span: ssp.clone(),
                             });
                         }
                     }

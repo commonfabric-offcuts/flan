@@ -1832,10 +1832,11 @@ impl<'a> Parser<'a> {
                 ));
             }
             Some(CallArg::Spread { span, .. }) => {
-                return Err(self.syn_msg(
-                    span.start.unwrap_or(current_hole.start),
-                    "Cannot use a spread as a template hole's value.",
-                ));
+                let msg = "Cannot use a spread as a template hole's value.";
+                return Err(match span.start {
+                    Some(cp) => self.syn_msg_cp(cp, msg),
+                    None => self.syn_msg(current_hole.start, msg),
+                });
             }
             Some(CallArg::Positional(e)) => {
                 let sp = e.span().clone();

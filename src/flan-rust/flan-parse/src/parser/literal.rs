@@ -915,17 +915,17 @@ impl<'a> Parser<'a> {
                     seen_indexed = true;
                 } else if seen_indexed {
                     let what = match item {
-                        ArrayItem::Spread { .. } => "a spread",
+                        ArrayItem::Spread { .. } | ArrayItem::OptionalElement { .. } => "a spread",
                         ArrayItem::LitHoles { .. } | ArrayItem::HoleRun { .. } => "a run of holes",
                         _ => "an element",
                     };
-                    let at = item.span().start.unwrap_or(open_pos);
-                    return Err(self.syn_msg(
-                        at,
-                        format!(
-                            "Cannot use {what} after an indexed entry; indexed entries come last in an array literal."
-                        ),
-                    ));
+                    let msg = format!(
+                        "Cannot use {what} after an indexed entry; indexed entries come last in an array literal."
+                    );
+                    return Err(match item.span().start {
+                        Some(cp) => self.syn_msg_cp(cp, msg),
+                        None => self.syn_msg(open_pos, msg),
+                    });
                 }
                 ast_items.push(item);
             }
