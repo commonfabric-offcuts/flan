@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use flan_data_model::{Problem, RuntimeError};
+use flan_data_model::{Problem, ProblemError, RuntimeError};
 use flan_util::{LineTally, Wtf8String, content_of_wtf8, visible_of};
 use num_bigint::BigInt;
 
@@ -85,16 +85,21 @@ impl SyntaxError {
     /// Converts this syntax error into a [`RuntimeError`] carrying
     /// `core.problem.NotWellFormed@1`, preserving `ends_run` for errors past
     /// implementation limits.
-    pub fn into_runtime_error(&self, format_name: Option<&'static str>) -> RuntimeError {
+    ///
+    /// Returns [`ProblemError::SymbolTooLong`] if `format_name` exceeds
+    /// [`MAX_SYMBOL_LENGTH`](flan_data_model::MAX_SYMBOL_LENGTH) code points.
+    pub fn into_runtime_error(
+        &self,
+        format_name: Option<&str>,
+    ) -> Result<RuntimeError, ProblemError> {
         let err = RuntimeError::try_new(Problem::NotWellFormed {
             format_name: format_name.map(Wtf8String::from),
             message: Wtf8String::from(self.message.as_str()),
             path: self.location.path.as_deref().map(Wtf8String::from),
             line: self.location.line.map(BigInt::from),
             column: self.location.column.map(BigInt::from),
-        })
-        .expect("syntax error fields fit within data-model limits");
-        if self.ends_run { err.ending_run() } else { err }
+        })?;
+        Ok(if self.ends_run { err.ending_run() } else { err })
     }
 
     // -----------------------------------------------------------------------
@@ -438,7 +443,7 @@ mod tests {
     fn converts_syntax_error_to_runtime_error_preserving_ends_run() {
         let loc = SyntaxLocation::from_offset("abc\ndef", Some("in.fval1"), 5);
         let normal = SyntaxError::expected("a value", loc.clone());
-        let rt = normal.into_runtime_error(Some("fval1"));
+        let rt = normal.into_runtime_error(Some("fval1")).unwrap();
         assert!(!rt.ends_run());
         assert!(rt.is_self_located());
         assert_eq!(
@@ -447,12 +452,25 @@ mod tests {
         );
 
         let limit = SyntaxError::nesting_too_deep(MAX_DEPTH, loc);
-        let rt_limit = limit.into_runtime_error(Some("fval1"));
+        let rt_limit = limit.into_runtime_error(Some("fval1")).unwrap();
         assert!(rt_limit.ends_run());
         assert!(rt_limit.is_self_located());
         assert_eq!(
             rt_limit.message().as_ref().and_then(Wtf8String::as_str),
             Some("in.fval1:2:2: Nesting too deep: more than 512 levels.")
+        );
+
+        // `format_name` boundary: 1,024 code points succeeds; 1,025 returns
+        // `ProblemError::SymbolTooLong` without panicking.
+        let empty_err = crate::parse_value("", None).unwrap_err();
+        let max_fmt = "a".repeat(flan_data_model::MAX_SYMBOL_LENGTH);
+        assert!(empty_err.into_runtime_error(Some(&max_fmt)).is_ok());
+        let too_long_fmt = "a".repeat(flan_data_model::MAX_SYMBOL_LENGTH + 1);
+        assert_eq!(
+            empty_err
+                .into_runtime_error(Some(&too_long_fmt))
+                .unwrap_err(),
+            flan_data_model::ProblemError::SymbolTooLong
         );
     }
 

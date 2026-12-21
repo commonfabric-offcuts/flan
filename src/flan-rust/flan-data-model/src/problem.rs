@@ -102,6 +102,13 @@ fn value_as_non_empty_string(v: &Value) -> Option<&Wtf8String> {
     }
 }
 
+fn value_as_non_empty_symbol(v: &Value) -> Option<&Wtf8String> {
+    match v {
+        Value::Symbol(s) if !s.as_wtf8().is_empty() => Some(s.as_wtf8()),
+        _ => None,
+    }
+}
+
 fn push_format_name(out: &mut Wtf8Buf, s: &Wtf8String) {
     let mut upper = Wtf8Buf::new();
     for cp in s.code_points() {
@@ -129,6 +136,9 @@ macro_rules! field_owned_type {
     (NonEmptyString) => {
         Wtf8String
     };
+    (NonEmptySymbol) => {
+        Wtf8String
+    };
     (Opt($inner:ident)) => {
         Option<field_owned_type!($inner)>
     };
@@ -145,6 +155,9 @@ macro_rules! field_borrowed_type {
         &$lt Wtf8String
     };
     (NonEmptyString, $lt:lifetime) => {
+        &$lt Wtf8String
+    };
+    (NonEmptySymbol, $lt:lifetime) => {
         &$lt Wtf8String
     };
     (Opt($inner:ident), $lt:lifetime) => {
@@ -167,6 +180,12 @@ macro_rules! field_to_value {
             return Err(ProblemError::EmptyField($key));
         }
         Value::String($val)
+    }};
+    (NonEmptySymbol, $key:expr, $val:expr) => {{
+        if $val.is_empty() {
+            return Err(ProblemError::EmptyField($key));
+        }
+        Value::Symbol(FabricSymbol::new($val).map_err(|_| ProblemError::SymbolTooLong)?)
     }};
 }
 
@@ -193,6 +212,9 @@ macro_rules! value_as {
     };
     (NonEmptyString, $v:expr) => {
         value_as_non_empty_string($v)
+    };
+    (NonEmptySymbol, $v:expr) => {
+        value_as_non_empty_symbol($v)
     };
 }
 
@@ -411,8 +433,8 @@ define_problems! {
         fields: {
             /// Optional format name (`"fval1"`, etc.).
             format_name: Opt(Symbol) = "formatName",
-            /// Syntax error message without location prefix.
-            message: String = "message",
+            /// Non-empty syntax error message without location prefix.
+            message: NonEmptyString = "message",
             /// Optional source path.
             path: Opt(String) = "path",
             /// Optional 1-based line number.
@@ -423,17 +445,16 @@ define_problems! {
         render: |f, out| {
             let _ = f.format_name;
             if let Some(line) = f.line {
+                let Some(column) = f.column else {
+                    return false;
+                };
                 if let Some(path) = f.path {
                     out.push_str(&visible_of_wtf8(path));
                     out.push_str(":");
                 }
                 out.push_str(&line.to_string());
                 out.push_str(":");
-                if let Some(column) = f.column {
-                    out.push_str(&column.to_string());
-                } else {
-                    out.push_str("null");
-                }
+                out.push_str(&column.to_string());
                 out.push_str(": ");
             }
             out.push_str(&visible_of_wtf8(f.message));
@@ -443,8 +464,8 @@ define_problems! {
     /// A quant unit cannot be written in `format_name`.
     QuantUnitNotWritable {
         fields: {
-            /// Format name (e.g., `"fval1"`).
-            format_name: Symbol = "formatName",
+            /// Non-empty format name (e.g., `"fval1"`).
+            format_name: NonEmptySymbol = "formatName",
             /// The offending quant unit.
             unit: Symbol = "unit",
         },
@@ -497,10 +518,10 @@ define_problems! {
     /// A pickle or hash tag cannot be written in `format_name`.
     TagNotWritable {
         fields: {
-            /// Format name (e.g., `"fval1"`).
-            format_name: Symbol = "formatName",
-            /// Tag kind (`"pickle"` or `"hash"`).
-            kind: Symbol = "kind",
+            /// Non-empty format name (e.g., `"fval1"`).
+            format_name: NonEmptySymbol = "formatName",
+            /// Non-empty tag kind (`"pickle"` or `"hash"`).
+            kind: NonEmptySymbol = "kind",
             /// The offending tag.
             tag: Symbol = "tag",
         },
@@ -849,6 +870,34 @@ mod tests {
             .unwrap_err(),
             ProblemError::EmptyField("why")
         );
+        assert_eq!(
+            RuntimeError::try_new(Problem::NotWellFormed {
+                format_name: None,
+                message: Wtf8String::empty(),
+                path: None,
+                line: None,
+                column: None,
+            })
+            .unwrap_err(),
+            ProblemError::EmptyField("message")
+        );
+        assert_eq!(
+            RuntimeError::try_new(Problem::QuantUnitNotWritable {
+                format_name: Wtf8String::empty(),
+                unit: Wtf8String::from("m"),
+            })
+            .unwrap_err(),
+            ProblemError::EmptyField("formatName")
+        );
+        assert_eq!(
+            RuntimeError::try_new(Problem::TagNotWritable {
+                format_name: Wtf8String::from("fval1"),
+                kind: Wtf8String::empty(),
+                tag: Wtf8String::from("BadTag"),
+            })
+            .unwrap_err(),
+            ProblemError::EmptyField("kind")
+        );
     }
 
     #[test]
@@ -881,6 +930,51 @@ mod tests {
         )
         .unwrap();
         assert_eq!(render_problem_message(&wrong_opt), None);
+
+        // `NotWellFormed` with `line` but no `column` falls back to compact debug.
+        let mut line_no_col = BTreeMap::new();
+        line_no_col.insert(Wtf8String::from("message"), Value::string("Oops."));
+        line_no_col.insert(Wtf8String::from("line"), Value::int(1));
+        let no_col_pickle = FabricPickle::new(
+            "core.problem.NotWellFormed@1",
+            Value::Record(FabricRecord::from_map(line_no_col).unwrap()),
+        )
+        .unwrap();
+        assert_eq!(render_problem_message(&no_col_pickle), None);
+
+        // Empty required non-empty strings/symbols fall back to None.
+        let mut empty_msg = BTreeMap::new();
+        empty_msg.insert(Wtf8String::from("message"), Value::string(""));
+        let empty_msg_pickle = FabricPickle::new(
+            "core.problem.NotWellFormed@1",
+            Value::Record(FabricRecord::from_map(empty_msg).unwrap()),
+        )
+        .unwrap();
+        assert_eq!(render_problem_message(&empty_msg_pickle), None);
+
+        let mut empty_fmt = BTreeMap::new();
+        empty_fmt.insert(Wtf8String::from("formatName"), Value::symbol("").unwrap());
+        empty_fmt.insert(Wtf8String::from("unit"), Value::symbol("m").unwrap());
+        let empty_fmt_pickle = FabricPickle::new(
+            "core.problem.QuantUnitNotWritable@1",
+            Value::Record(FabricRecord::from_map(empty_fmt).unwrap()),
+        )
+        .unwrap();
+        assert_eq!(render_problem_message(&empty_fmt_pickle), None);
+
+        let mut empty_kind = BTreeMap::new();
+        empty_kind.insert(
+            Wtf8String::from("formatName"),
+            Value::symbol("fval1").unwrap(),
+        );
+        empty_kind.insert(Wtf8String::from("kind"), Value::symbol("").unwrap());
+        empty_kind.insert(Wtf8String::from("tag"), Value::symbol("x").unwrap());
+        let empty_kind_pickle = FabricPickle::new(
+            "core.problem.TagNotWritable@1",
+            Value::Record(FabricRecord::from_map(empty_kind).unwrap()),
+        )
+        .unwrap();
+        assert_eq!(render_problem_message(&empty_kind_pickle), None);
 
         // Non-record payload -> None.
         let non_rec = FabricPickle::new("core.problem.SymbolTooLong@1", Value::int(1024)).unwrap();
