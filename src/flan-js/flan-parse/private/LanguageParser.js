@@ -5636,10 +5636,8 @@ export class LanguageParser extends LanguageValueParser {
       throw FlanSyntaxError.templateHoleNoValue(
         this._prot_stream.locationAt(hole.start));
     } else if (value instanceof SpreadItem) {
-      const spreadSpan = /** @type {TextSpan} */ (value.span);
-
       throw FlanSyntaxError.templateHoleSpread(
-        this._prot_stream.locationAt(spreadSpan.start));
+        this.locationOfSpan(/** @type {TextSpan} */ (value.span)));
     }
 
     const keywords = [];
@@ -6129,10 +6127,8 @@ export class LanguageParser extends LanguageValueParser {
         } else if (hadKeyword) {
           // The location is made only for the error: making one costs a scan
           // of the text before it.
-          const span = /** @type {TextSpan} */ (spans[spans.length - 1]);
-
-          throw FlanSyntaxError.positionalAfterKeyword(
-            this._prot_stream.locationAt(span.start));
+          throw FlanSyntaxError.positionalAfterKeyword(this.locationOfSpan(
+            /** @type {TextSpan} */ (spans[spans.length - 1])));
         }
 
         if (ended) {

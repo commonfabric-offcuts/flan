@@ -85,7 +85,8 @@ exit 1
 #
 # Syntax errors: an index that is a literal other than an `int`, a negative
 # `int` literal, or an expression without parentheses; and an element, a
-# spread, or a run of holes after an indexed entry.
+# spread, or a run of holes after an indexed entry, an optional element being
+# a spread.
 #
 
 $ fvi --no-read '[@a: 1]'
@@ -134,6 +135,27 @@ $ fvi --no-read '[0: 1, hole]'
 --
 stderr:
 program:1:8: Cannot use a run of holes after an indexed entry; indexed entries come last in an array literal.
+--
+exit 2
+
+$ fvi --no-read '[0: 1, ?2]'
+--
+stderr:
+program:1:8: Cannot use a spread after an indexed entry; indexed entries come last in an array literal.
+--
+exit 2
+
+$ fvi --no-read '[hole, 3: ?void, ?void, hole]'
+--
+stderr:
+program:1:18: Cannot use a spread after an indexed entry; indexed entries come last in an array literal.
+--
+exit 2
+
+$ fvi --no-read '"😀😀"; [0: 1, 2]'
+--
+stderr:
+program:1:14: Cannot use an element after an indexed entry; indexed entries come last in an array literal.
 --
 exit 2
 

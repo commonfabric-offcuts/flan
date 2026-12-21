@@ -98,6 +98,20 @@ program:1:26: Cannot put a positional argument after a keyword argument.
 --
 exit 2
 
+$ fvi --no-read 'fn f(k: x) => "😀"; f(k: 1, 2)'
+--
+stderr:
+program:1:28: Cannot put a positional argument after a keyword argument.
+--
+exit 2
+
+$ fvi --no-read 'const s = "😀😀"; s.f(k: 1, ...[2])'
+--
+stderr:
+program:1:27: Cannot put a positional argument after a keyword argument.
+--
+exit 2
+
 $ fvi --no-read 'fn f(k: x) => x; f(k: 1, k: 2)'
 --
 stderr:
