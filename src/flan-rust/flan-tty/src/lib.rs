@@ -259,4 +259,40 @@ mod tests {
         let out = renderer.render(&spans);
         assert!(out.contains("\x1b[1;31ma\x1b[0m"));
     }
+
+    #[test]
+    fn tty_options_quotes_non_graphic_errors() {
+        let rec = parse_value(
+            "{ paletteOverrides: { \"bad\\e\\u{9b}Key\": { color: \"red\" } } }",
+            None,
+        )
+        .unwrap();
+        let err = TtyOptions::from_value(&rec).unwrap_err();
+        assert_eq!(
+            err,
+            "The tty option `paletteOverrides` must be a palette record or a per-mode record: Unknown span kind: `bad\\u{1b,9b}Key`."
+        );
+
+        let rec = parse_value(
+            "{ paletteOverrides: { number: { color: \"\\e\\u{9b,d800}x\" } } }",
+            None,
+        )
+        .unwrap();
+        let err = TtyOptions::from_value(&rec).unwrap_err();
+        assert_eq!(
+            err,
+            "The tty option `paletteOverrides` must be a palette record or a per-mode record: Invalid color: `\"\\u{1b,9b,d800}x\"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits)."
+        );
+
+        let rec = parse_value(
+            "{ paletteOverrides: { light: {}, \"bad\\e\\u{9b}\": {} } }",
+            None,
+        )
+        .unwrap();
+        let err = TtyOptions::from_value(&rec).unwrap_err();
+        assert_eq!(
+            err,
+            "The tty option `paletteOverrides` must be a palette record or a per-mode record: A per-mode palette record may only have the keys `light` and `dark`; got `bad\\e\\u{9b}`."
+        );
+    }
 }
