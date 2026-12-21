@@ -28,6 +28,32 @@ an argument of the wrong host-language type, in whatever way is idiomatic for
 its host. Those reports are about the implementation, not the formats or
 Flan, and this page does not specify them.
 
+## Quoting in messages
+
+A message quotes what it is about between backticks, in one of these forms, by
+what it is:
+
+* **A token or a word of the text** appears as it is written: ``Unexpected
+  token `2` after the value.``, ``Invalid number: `1e_`.``.
+* **A character of the text, on its own**, in ``Unexpected character:
+  `<char>`.`` and ``Invalid escape: `\<char>`.``, is the whole character, one
+  outside the Basic Multilingual Plane included, and appears as itself if it is
+  graphic, and otherwise as its `\u{...}` escape, its code point in minimal
+  lower case hex. A character is not graphic if its Unicode general category
+  is one of the other characters (`C`: a control, format, surrogate,
+  private-use, or unassigned code point), a line separator or a paragraph
+  separator (`Zl`, `Zp`), or a space separator (`Zs`) other than the space
+  itself, `U+0020`. So a tab, `U+00A0`, `U+2028`, `U+E000`, and `U+FEFF` are
+  not graphic, and `é` and `😀` are. The categories are those of the
+  implementation's Unicode data, in this one the host engine's, as its regular
+  expressions have them: a code point which a newer version of Unicode assigns
+  may appear as itself in one implementation or host and as its escape in
+  another.
+* **A value** whose class may vary appears in its rendering in Flan's own
+  syntax, so a string shows with its double quotes, as in `` `"x"` ``, and an
+  `int` as `` `5` ``.
+* **A name or a key** appears as it is.
+
 ## Syntax errors
 
 A syntax error's message has the form
@@ -202,11 +228,9 @@ Each entry gives the message template, with `<...>` standing for a part filled
 in from the text, and states when it arises and where it is located. Backticks
 are part of the text. Every message ends with a period.
 
-A literal taken from the text or the value (a token, a word, a name, a key)
-appears in a message between backticks, as is. Where a message shows a value
-whose class may vary, the value's rendering in Flan's own syntax goes
-between the backticks instead, so a string shows with its double quotes, as in
-`` `"x"` ``, and an `int` as `` `5` ``.
+What a message quotes from the text or the value (a token, a word, a
+character, a name, a key, a value) appears between backticks, as [quoting in
+messages](#quoting-in-messages) states.
 
 #### Something missing or out of place
 
@@ -366,10 +390,9 @@ Each of these is located at the start of the offending token.
 * ``Unexpected character: `<char>`.`` -- A character which begins no token at
   all, such as `'`, `$`, `=`, or a `/` that does not begin a comment (`/x`,
   `/ x`). (A `]` or a `:` where a value is required is a token, and so an
-  `Unexpected token`.) A character that is
-  not graphic (a control,
-  format, or separator character, such as `U+FEFF`) is shown as its `\u{...}`
-  escape.
+  `Unexpected token`.) The character is shown as [quoting in
+  messages](#quoting-in-messages) states: one that is not graphic, such as
+  `U+FEFF`, as its `\u{...}` escape.
 * ``Control character `\u{<hex>}` in a string must be escaped.`` -- An ASCII
   control character (`U+0000` through `U+001F`, or `U+007F`) other than a tab or
   one of a line break, appearing raw inside a string literal. _hex_ is
@@ -500,9 +523,8 @@ Each of these is located at the start of the offending token.
   written, colon included. Located at the identifier.
 * ``Invalid escape: `\<char>`.`` -- A backslash followed by a character that is
   not one of the recognized escapes, such as `\q`. _char_ is the whole
-  character, one outside the Basic Multilingual Plane included (`\😀`), shown
-  as `Unexpected character` shows its character: one that is not graphic as
-  its `\u{...}` escape, so that a tab after the backslash is ``Invalid escape:
+  character (`\😀`), shown as [quoting in messages](#quoting-in-messages)
+  states, so that a tab after the backslash is ``Invalid escape:
   `\\u{9}`.``
 * ``Invalid `\u{...}` escape.`` -- A `\u{` not followed by one or more code
   points of hex digits, separated by commas with only spaces around them, and
