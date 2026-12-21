@@ -139,33 +139,83 @@ fn parse_cli(raw_args: &[String], stdin_is_tty: bool) -> CliAction {
     }
 }
 
-fn errno_code_of(err: &io::Error) -> &'static str {
+fn errno_code_of(err: &io::Error) -> String {
     #[cfg(unix)]
     if let Some(code) = err.raw_os_error() {
-        match code {
-            libc::ENOENT => return "ENOENT",
-            libc::EACCES => return "EACCES",
-            libc::EPERM => return "EPERM",
-            libc::EISDIR => return "EISDIR",
-            libc::ENOTDIR => return "ENOTDIR",
-            libc::EEXIST => return "EEXIST",
-            libc::EINVAL => return "EINVAL",
-            libc::ELOOP => return "ELOOP",
-            libc::ENAMETOOLONG => return "ENAMETOOLONG",
-            libc::EMFILE => return "EMFILE",
-            libc::ENFILE => return "ENFILE",
-            libc::EIO => return "EIO",
-            _ => {}
+        let name = match code {
+            libc::ENOENT => Some("ENOENT"),
+            libc::EACCES => Some("EACCES"),
+            libc::EPERM => Some("EPERM"),
+            libc::EBADF => Some("EBADF"),
+            libc::EISDIR => Some("EISDIR"),
+            libc::ENOTDIR => Some("ENOTDIR"),
+            libc::EEXIST => Some("EEXIST"),
+            libc::EINVAL => Some("EINVAL"),
+            libc::ELOOP => Some("ELOOP"),
+            libc::ENAMETOOLONG => Some("ENAMETOOLONG"),
+            libc::EMFILE => Some("EMFILE"),
+            libc::ENFILE => Some("ENFILE"),
+            libc::EIO => Some("EIO"),
+            libc::ENOSPC => Some("ENOSPC"),
+            libc::EROFS => Some("EROFS"),
+            libc::EPIPE => Some("EPIPE"),
+            libc::EAGAIN => Some("EAGAIN"),
+            libc::ENXIO => Some("ENXIO"),
+            libc::ESPIPE => Some("ESPIPE"),
+            libc::EFAULT => Some("EFAULT"),
+            libc::ENOMEM => Some("ENOMEM"),
+            libc::EFBIG => Some("EFBIG"),
+            libc::EDQUOT => Some("EDQUOT"),
+            _ => None,
+        };
+        if let Some(name) = name {
+            return name.to_string();
         }
+        return format!("ERRNO_{code}");
     }
     match err.kind() {
-        io::ErrorKind::NotFound => "ENOENT",
-        io::ErrorKind::PermissionDenied => "EACCES",
-        io::ErrorKind::IsADirectory => "EISDIR",
-        io::ErrorKind::NotADirectory => "ENOTDIR",
-        io::ErrorKind::AlreadyExists => "EEXIST",
-        io::ErrorKind::InvalidInput => "EINVAL",
-        _ => "EIO",
+        io::ErrorKind::NotFound => "ENOENT".to_string(),
+        io::ErrorKind::PermissionDenied => "EACCES".to_string(),
+        io::ErrorKind::IsADirectory => "EISDIR".to_string(),
+        io::ErrorKind::NotADirectory => "ENOTDIR".to_string(),
+        io::ErrorKind::AlreadyExists => "EEXIST".to_string(),
+        io::ErrorKind::InvalidInput => "EINVAL".to_string(),
+        _ => {
+            let msg = err.to_string();
+            if msg.is_empty() {
+                "read failed".to_string()
+            } else {
+                msg
+            }
+        }
+    }
+}
+
+/// Reads all bytes from standard input without swallowing OS errors such as
+/// `EBADF` (Rust's `std::io::stdin()` on Unix maps `EBADF` to EOF).
+fn read_all_stdin(out: &mut Vec<u8>) -> io::Result<()> {
+    #[cfg(unix)]
+    {
+        let mut buf = [0u8; 8192];
+        loop {
+            // SAFETY: `buf` is valid for `buf.len()` writable bytes.
+            let n = unsafe { libc::read(libc::STDIN_FILENO, buf.as_mut_ptr().cast(), buf.len()) };
+            if n == 0 {
+                return Ok(());
+            }
+            if n < 0 {
+                let err = io::Error::last_os_error();
+                if err.kind() == io::ErrorKind::Interrupted {
+                    continue;
+                }
+                return Err(err);
+            }
+            out.extend_from_slice(&buf[..n as usize]);
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        io::stdin().read_to_end(out).map(|_| ())
     }
 }
 
@@ -186,8 +236,7 @@ fn decode_source_utf8(bytes: Vec<u8>, path: &str) -> Result<String, String> {
 fn read_program_file(path: &str) -> Result<(String, String), String> {
     if path == "-" {
         let mut bytes = Vec::new();
-        io::stdin()
-            .read_to_end(&mut bytes)
+        read_all_stdin(&mut bytes)
             .map_err(|e| format!("stdin: Cannot read: {}.", errno_code_of(&e)))?;
         let text = decode_source_utf8(bytes, "stdin")?;
         Ok((text, "stdin".to_string()))
@@ -1092,5 +1141,22 @@ mod tests {
             out2_text.ends_with("> hi> "),
             "expected no extra newlines when stdout is not a tty, got: {out2_text:?}"
         );
+    }
+
+    #[test]
+    fn errno_code_of_reports_ebadf_and_never_fabricates_eio() {
+        #[cfg(unix)]
+        {
+            assert_eq!(
+                super::errno_code_of(&io::Error::from_raw_os_error(libc::EBADF)),
+                "EBADF"
+            );
+            let unknown = super::errno_code_of(&io::Error::from_raw_os_error(9999));
+            assert_eq!(unknown, "ERRNO_9999");
+            assert_ne!(unknown, "EIO");
+        }
+        let custom = super::errno_code_of(&io::Error::other("disk offline"));
+        assert_eq!(custom, "disk offline");
+        assert_ne!(custom, "EIO");
     }
 }

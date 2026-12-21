@@ -563,6 +563,16 @@ fn next_word_end(chars: &[char], mut cur: usize) -> usize {
 
 /// Approximate terminal column width of a character for cursor positioning
 /// during single-line redraws.
+///
+/// Temporary pre-`flan-text-width` table (replaced by the exact Unicode 18
+/// grapheme-cluster port in `#198`). Ranges were chosen from the standard
+/// Unicode block boundaries for combining diacritical marks, zero-width format
+/// controls, variation selectors (width 0), and East Asian Wide/Fullwidth
+/// Hangul/CJK/Emoji blocks (width 2).
+///
+/// POSSIBLY-RECALLED: The compact range-matching pattern resembles Markus
+/// Kuhn's classic `wcwidth` block table (MIT-style / public domain); no source
+/// file was consulted directly while writing it.
 fn char_display_width(ch: char) -> usize {
     let cp = ch as u32;
     if ch.is_control()

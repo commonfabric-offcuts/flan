@@ -136,16 +136,26 @@ export class ShellHarness {
    * @returns {?number} Milliseconds (`0` to disable), or `null` if invalid.
    */
   static parseTimeoutMs(raw) {
-    if ((typeof raw !== 'string') || (raw.trim() === '')) {
+    if (typeof raw !== 'string') {
       return null;
     }
 
-    const sec = Number(raw);
+    const trimmed = raw.trim();
+
+    if (trimmed === '') {
+      return null;
+    }
+
+    const sec = Number(trimmed);
 
     if (!Number.isFinite(sec) || (sec < 0)) {
       return null;
     } else if (sec === 0) {
-      return 0;
+      // Reject positive values that underflow to 0 (e.g. `1e-400`); only an
+      // explicit zero (no non-zero mantissa digit) disables the timeout.
+      const mantissa = trimmed.split(/[eE]/)[0];
+
+      return /[1-9]/.test(mantissa) ? null : 0;
     }
 
     const ms = Math.round(sec * 1000);
