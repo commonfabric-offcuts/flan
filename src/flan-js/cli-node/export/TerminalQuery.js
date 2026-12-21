@@ -35,6 +35,24 @@ import { TerminalReply } from '@this/cli-common';
  * ever reports a problem: a terminal that cannot be opened, does not answer
  * in time, or answers unintelligibly is simply no answer.
  *
+ * Where nothing listens for `SIGINT`, `SIGTERM`, or `SIGHUP`, which is
+ * everywhere but in an interactive session past the point where it asks its
+ * own question (it listens for them from then on), one which arrives during
+ * the exchange ends the process before the exchange can restore the
+ * terminal. On `SIGINT` or `SIGTERM`, Node's own handler puts the terminal
+ * back in line mode but leaves `PENDIN` set, and the process dies by the
+ * signal (status 130 or 143); on `SIGHUP`, for which Node has no such
+ * handler, the terminal stays in raw mode (status 129). Nothing here can act
+ * on such a signal. The exchange is synchronous, since it is asked for in the
+ * middle of a run (as styles are resolved, or by a program), and Node runs a
+ * JavaScript listener for a signal only from its event loop, which turns
+ * only once the code which asked has returned to it; a worker thread sees no
+ * signals, and Node can neither block signals nor set a terminal's flags
+ * itself. Closing this for a session's own question would take asking it
+ * asynchronously, so that listeners could restore the terminal and raise the
+ * signal again; closing it everywhere would take doing the exchange in
+ * native code.
+ *
  * ## The terminal's input during the exchange
  *
  * The replies arrive on the terminal's input queue, which also holds any

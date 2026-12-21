@@ -132,6 +132,16 @@ export class NodeRepl {
     /**
      * Synchronously disables terminal escape modes and raw mode if active.
      * Safe to call from signal handlers, `process.on('exit')`, or crash paths.
+     *
+     * On macOS, putting the terminal back in line mode marks the input it
+     * holds as still to be processed as lines (the `PENDIN` flag), whether or
+     * not it holds any, until something reads it, so the terminal a session
+     * leaves behind can have that flag set, depending on timing. We leave it
+     * set: the shell's next read of the terminal clears it, while a read
+     * here, such as `TerminalQuery` makes once it has restored the terminal,
+     * could take a line which the user typed ahead for the shell, and which
+     * could not be put back (Node offers no way to tell whether there is any
+     * input without reading it).
      */
     const restoreTerminal = () => {
       if (!isTTY || !inPromptMode) {
