@@ -244,6 +244,27 @@ describe('ValueTokenizer', () => {
     expect(tokenizer.next().text).toBe('(');
   });
 
+  test.each`
+    text                | skip
+    ${'# a.b'}          | ${0}
+    ${'#/* c */a.b'}    | ${0}
+    ${'#0x a.b'}        | ${2}
+    ${'#base64 a.b@1'}  | ${6}
+    ${'#quant a.b'}     | ${5}
+    ${'#.a.b'}          | ${1}
+  `('reads a word as an ordinary one when it does not begin right after `#`: $text', ({ text, skip }) => {
+    // `skip` is how much text the parser reads past the `#` itself (a base,
+    // the word `quant`, a message's `.`) before it reads the next token.
+    const stream    = new CharStream(text);
+    const tokenizer = new ValueTokenizer(stream);
+
+    expect(tokenizer.next().text).toBe('#');
+    stream.advance(skip);
+    expect(tokenizer.peek().text).toBe('a');
+    expect(tokenizer.next().text).toBe('a');
+    expect(tokenizer.next().text).toBe('.');
+  });
+
   test('reads a hierarchical tag as one word after `expectTag()`, for that token only', () => {
     const tokenizer = new ValueTokenizer(new CharStream('{ a.b@1: x.y, c.d@2: 1 }'));
     const texts     = [];

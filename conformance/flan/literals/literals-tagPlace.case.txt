@@ -1,0 +1,87 @@
+#
+# Which tokens are in a tag's place in a program, where a word takes in each
+# `.` that a word character follows, with the run after it: a pickle's tag, a
+# record's key, and a `quant`'s unit, each one token here, whose `.tag`,
+# `.unit`, or error shows the whole of `a.b`. The token after `#0x`,
+# `#base64`, `#quant`, or a message's `#.`, and the one after a pickle's tag,
+# where its payload begins, are in no tag's place, so that a word there ends
+# at its `.`, and each error quotes only `a`, or the `.` after it.
+#
+
+$ fvi --no-read '#a.b(1).tag'
+@a.b
+--
+
+$ fvi --no-read '{ a.b: 1 }'
+--
+stderr:
+program:1:3: Invalid record key: `a.b`.
+--
+exit 2
+
+$ fvi --no-read '{ a: 1, b.c: 2 }'
+--
+stderr:
+program:1:9: Invalid record key: `b.c`.
+--
+exit 2
+
+$ fvi --no-read '#quant[a.b: 1].unit'
+@a.b
+--
+
+$ fvi --no-read '#base64 a.b'
+--
+stderr:
+program:1:9: Unexpected token `a`; expected `[`.
+--
+exit 2
+
+$ fvi --no-read '#base64 a.b@1'
+--
+stderr:
+program:1:9: Unexpected token `a`; expected `[`.
+--
+exit 2
+
+$ fvi --no-read '#0x a.b'
+--
+stderr:
+program:1:5: Unexpected token `a`; expected `[`.
+--
+exit 2
+
+$ fvi --no-read '#0x Aa.b: ['
+--
+stderr:
+program:1:5: Unexpected token `Aa`; expected `[`.
+--
+exit 2
+
+$ fvi --no-read '#quant a.b'
+--
+stderr:
+program:1:8: Unexpected token `a`; expected `[`.
+--
+exit 2
+
+$ fvi --no-read '#T@1 a.b'
+--
+stderr:
+program:1:6: Unexpected token `a`; expected `(`, `[`, or `{`.
+--
+exit 2
+
+$ fvi --no-read '#T@1 a.b@1'
+--
+stderr:
+program:1:6: Unexpected token `a`; expected `(`, `[`, or `{`.
+--
+exit 2
+
+$ fvi --no-read '#.a.b()'
+--
+stderr:
+program:1:4: Unexpected token `.`; expected `(`.
+--
+exit 2

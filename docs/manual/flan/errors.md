@@ -183,6 +183,19 @@ ordinary syntax are:
   with the run after it, and then one `@` and more word characters
   (`@a.b.c@2` is one token). A `.` that ends the name or doubles another is
   not part of the symbol.
+* In a **tag's place**, a word takes the continuation a symbol's name has, so
+  that an unquoted tag, key, or unit is one token: `a.b.c@2` is one word there,
+  and the tokens `a`, `.`, `b`, `.`, and `c@2` anywhere else. A tag's place is
+  the token which begins right after a pickle's `#`, with nothing between them
+  (its tag); the first token of each entry of a record (its key); and the first
+  token inside a `quant`'s brackets (its unit). No other token is in one: not
+  the token after a pickle's tag, where its payload begins, nor the token after
+  `#0x`, `#base64`, `#quant`, or a message's `#.`. So `#base64 a.b` has the
+  token `a` where the `[` is required (``Unexpected token `a`; expected
+  `[`.``), as `#T@1 a.b` has it where the payload begins, and `#.a.b()` has
+  the name `a` and then a `.` where the `(` is required; while `{ a.b: 1 }`
+  has the one key `a.b`, which is not a valid one (``Invalid record key:
+  `a.b`.``).
 
 The base of a
 [`blob`](../../../src/flan-system/skeletons/core/base/Blob.flan#fval1-syntax) or
