@@ -19,9 +19,7 @@ use std::io::{self, IsTerminal, Read, Write};
 use std::process::ExitCode;
 
 use flan::exec::StreamWriteError;
-use flan::tty::{
-    AnsiRenderer, Palette, RenderWidth, Rgb, StreamFacts, StreamStyles, TTY_HELP_KEYS, TtyOptions,
-};
+use flan::tty::{AnsiRenderer, Palette, RenderWidth, Rgb, StreamFacts, StreamStyles, TtyOptions};
 use flan::{
     EvalError, HostGrants, Layout, ParseMode, RuntimeError, RuntimeValue, Session, SyntaxLocation,
     fval1, parse_value, stringify_runtime_debug, write_runtime_debug,
@@ -29,48 +27,7 @@ use flan::{
 
 use crate::editor::{LineEditor, PromptRead, read_cooked_prompt_line};
 use crate::streams::{PartialLineFlag, READER_GONE_STATUS, StandardStreams, WRITE_FAILED_STATUS};
-use crate::usage::{SESSION_HELP, SIGINT_HINT, VERSION};
-
-fn usage_text() -> String {
-    format!(
-        "\
-flan: Run a Flan program
-
-Usage: flan [<option> ...]
-       flan [<option> ...] [--] <program-path> [<arg> ...]
-       flan [<option> ...] --eval [--] <program> [<arg> ...]
-       flan --help
-       flan --version
-
-With no program at a terminal, starts an interactive session. Otherwise reads
-the Flan program at <program-path> (`-` for stdin), or with `--eval` takes
-<program> as the program's text, and runs it. A program which begins `fval1:`
-is the program's AST, as FVAL1 (not supported yet). The arguments after the
-program are `args` (granted), as strings. Options come before the program;
-everything after it is an argument.
-
-Options:
-  --eval                    Take the program's text in place of its path,
-                            and print its last statement's value, if any.
-  --debug-ast[=docs]        Write the program's AST, as FVAL1, instead of
-                            running it; with `=docs`, with the text of its
-                            doc comments. (not supported yet)
-  --tty=<record>            The tty options: a record in FVAL, `@<path>` to
-                            read the record from a file, or `none` to treat
-                            stdout and stderr as not terminals (no color and
-                            no layout). Keys, all optional:
-{TTY_HELP_KEYS}
-                            They apply to what the program prints to `stdout`
-                            and `stderr` without saying how, and to what
-                            `flan` writes itself: the value `--eval` prints,
-                            the values of an interactive session, and the AST
-                            `--debug-ast` writes.
-
-Exit status: 0 on success; 1 if the program could not be read or parsed, or
-failed as it ran; 2 for a usage error; 141 if the reader of stdout or stderr
-went away."
-    )
-}
+use crate::usage::{SESSION_HELP, SIGINT_HINT, VERSION, usage_text};
 
 enum CliAction {
     Help,
@@ -835,8 +792,14 @@ fn main() -> ExitCode {
                 stderr_facts,
                 terminal::query_background,
             );
-            let mut session =
-                stdio_session(stdout_facts, stderr_facts, &streams, args, raw_argv, env_map);
+            let mut session = stdio_session(
+                stdout_facts,
+                stderr_facts,
+                &streams,
+                args,
+                raw_argv,
+                env_map,
+            );
             run_batch(
                 &mut session,
                 &mut styles,

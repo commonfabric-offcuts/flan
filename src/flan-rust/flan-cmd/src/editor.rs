@@ -536,65 +536,24 @@ fn next_word_end(chars: &[char], mut cur: usize) -> usize {
     cur
 }
 
-/// Approximate terminal column width of a character for cursor positioning
-/// during single-line redraws.
-fn char_display_width(ch: char) -> usize {
-    let cp = ch as u32;
-    if ch.is_control()
-        || matches!(
-            cp,
-            0x0300..=0x036f
-                | 0x1ab0..=0x1aff
-                | 0x1dc0..=0x1dff
-                | 0x200b..=0x200f
-                | 0x202a..=0x202e
-                | 0x2060..=0x206f
-                | 0x20d0..=0x20ff
-                | 0xfe00..=0xfe0f
-                | 0xfe20..=0xfe2f
-                | 0xfeff
-                | 0xe0100..=0xe01ef
-        )
-    {
-        return 0;
-    }
-    if matches!(
-        cp,
-        0x1100..=0x115f
-            | 0x2329..=0x232a
-            | 0x2e80..=0x303e
-            | 0x3041..=0x33ff
-            | 0x3400..=0x4dbf
-            | 0x4e00..=0xa4cf
-            | 0xac00..=0xd7a3
-            | 0xf900..=0xfaff
-            | 0xfe10..=0xfe19
-            | 0xfe30..=0xfe6f
-            | 0xff01..=0xff60
-            | 0xffe0..=0xffe6
-            | 0x1f300..=0x1faff
-            | 0x20000..=0x3fffd
-    ) {
-        return 2;
-    }
-    1
-}
-
 /// Redraws the entire prompt and current line from column 0, clearing to the
 /// end of the line so backspace over wide glyphs or combining marks never
-/// leaves half-erased cells or blanks base characters.
+/// leaves half-erased cells or blanks base characters. Uses
+/// `flan::text_width::display_width` so cursor positioning matches Unicode
+/// grapheme-cluster widths (including ZWJ emoji sequences and combining marks).
 fn redraw_line(echo_out: &mut dyn Write, prompt: &str, chars: &[char], cursor: usize) {
     let mut out = String::with_capacity(prompt.len() + chars.len() * 2 + 16);
     out.push('\r');
     out.push_str(prompt);
-    for &ch in chars {
+    for &ch in &chars[..cursor] {
         out.push(ch);
     }
+    let suffix_start = out.len();
+    for &ch in &chars[cursor..] {
+        out.push(ch);
+    }
+    let suffix_width = flan::text_width::display_width(&out[suffix_start..]);
     out.push_str("\x1b[K");
-    let suffix_width: usize = chars[cursor..]
-        .iter()
-        .map(|&ch| char_display_width(ch))
-        .sum();
     if suffix_width > 0 {
         out.push_str(&format!("\x1b[{suffix_width}D"));
     }
@@ -675,6 +634,18 @@ mod tests {
         };
         assert_eq!(bytes, b"e");
         assert!(echo.contains("\r> e\x1b[K"));
+
+        // Moving to Home before a ZWJ emoji cluster ("\u{1f469}\u{200d}\u{1f680}")
+        // moves the cursor left by its 2-column grapheme display width (`\x1b[2D`).
+        let (res, echo) = read_str(&mut ed, "👩‍🚀\x01\r".as_bytes());
+        let PromptRead::Line(bytes) = res else {
+            panic!("expected Line");
+        };
+        assert_eq!(bytes, "👩‍🚀".as_bytes());
+        assert!(
+            echo.contains("\r> 👩‍🚀\x1b[K\x1b[2D"),
+            "expected 2-column cursor positioning for ZWJ emoji, got: {echo:?}"
+        );
     }
 
     #[test]

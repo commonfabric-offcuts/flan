@@ -29,6 +29,11 @@ Provides:
 
 ## References
 
+This crate was implemented directly from the Flan manual specifications and the
+JavaScript/Flan reference implementations below; the external standards and
+projects listed after them are the upstream specifications and prior art cited
+by those implementations.
+
 * `docs/manual/formats/styled-output.md`, `docs/manual/runtime/tty.md`, and
   `docs/manual/terminal-output.md`: styled output, palettes, layout, and `--tty`
   policy specifications.
@@ -47,8 +52,9 @@ Provides:
   section 5.2 (`#rgb` and `#rrggbb`).
 * substack's `node-x256` (James Halliday; the `x256` package on `npm`, MIT) and
   Martin Garcia's [`python-x256`](https://github.com/magarcia/python-x256)
-  (MIT): Euclidean RGB nearest-color search over the xterm table (with ties
-  broken to the lowest index per the manual).
+  (MIT): upstream prior art cited by `DepthColor.js` for Euclidean RGB
+  nearest-color search over the xterm table (with ties broken to the lowest
+  index per the manual).
 * [ITU-R BT.601](https://www.itu.int/rec/R-REC-BT.601) (BT.601-7, 03/2011):
   luma coefficients for light/dark classification.
 * [no-color.org](https://no-color.org/) (`NO_COLOR`) and
@@ -56,4 +62,5 @@ Provides:
   `COLORTERM`).
 * terminal-colorsaurus's
   [feature detection](https://github.com/tautropfli/terminal-colorsaurus/blob/main/doc/feature-detection.md)
-  (Apache-2.0 or MIT): OSC 11 followed by DA1 sentinel design.
+  (Apache-2.0 or MIT): upstream design reference cited by `TerminalReply.js` for
+  pairing OSC 11 with a DA1 sentinel.

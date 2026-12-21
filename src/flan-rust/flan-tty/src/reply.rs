@@ -8,6 +8,11 @@ use crate::color::Rgb;
 /// Combined query sent to `/dev/tty`: OSC 11 background-color query
 /// (`ESC ] 11 ; ? BEL`) followed immediately by the Primary Device Attributes
 /// (DA1) sentinel (`ESC [ c`).
+///
+/// Follows `TerminalReply.QUERY` in
+/// `src/flan-js/cli-common/export/TerminalReply.js`, whose OSC 11 + DA1
+/// sentinel design is inspired by `terminal-colorsaurus`'s
+/// `doc/feature-detection.md` (Apache-2.0 or MIT).
 pub const TERMINAL_QUERY: &[u8] = concat!("\x1b]11;?\x07", "\x1b[c").as_bytes();
 
 /// Result of scanning bytes read from the controlling terminal.

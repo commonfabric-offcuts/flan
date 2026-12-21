@@ -3,7 +3,7 @@
 use std::io;
 use std::mem::MaybeUninit;
 use std::os::fd::{FromRawFd, RawFd};
-use std::os::unix::process::CommandExt;
+use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
@@ -14,6 +14,7 @@ const DARK_INT_11: &str = "\x1b[38;5;104m11\x1b[0m";
 
 struct PtySession {
     master: RawFd,
+    orig_lflag: libc::tcflag_t,
     child: Child,
     buf: Vec<u8>,
 }
@@ -37,6 +38,13 @@ impl PtySession {
             )
         };
         assert_eq!(rc, 0, "openpty failed: {}", io::Error::last_os_error());
+
+        // Clear any initial `PENDIN` and record the baseline `c_lflag`.
+        let mut orig: libc::termios = unsafe { std::mem::zeroed() };
+        assert_eq!(unsafe { libc::tcgetattr(slave, &mut orig) }, 0);
+        orig.c_lflag &= !libc::PENDIN;
+        assert_eq!(unsafe { libc::tcsetattr(slave, libc::TCSAFLUSH, &orig) }, 0);
+        assert_eq!(unsafe { libc::tcgetattr(slave, &mut orig) }, 0);
 
         // Make master non-blocking for `select()`-driven reads.
         // SAFETY: `master` is a valid open descriptor.
@@ -81,9 +89,31 @@ impl PtySession {
         let child = cmd.spawn().expect("spawn flan in PTY");
         Self {
             master,
+            orig_lflag: orig.c_lflag,
             child,
             buf: Vec::new(),
         }
+    }
+
+    fn send_signal(&self, sig: libc::c_int) {
+        let pid = self.child.id() as libc::pid_t;
+        assert_eq!(
+            unsafe { libc::kill(pid, sig) },
+            0,
+            "kill({pid}, {sig}) failed: {}",
+            io::Error::last_os_error()
+        );
+    }
+
+    fn tty_lflag(&self) -> libc::tcflag_t {
+        let mut cur: libc::termios = unsafe { std::mem::zeroed() };
+        assert_eq!(
+            unsafe { libc::tcgetattr(self.master, &mut cur) },
+            0,
+            "tcgetattr(master) failed: {}",
+            io::Error::last_os_error()
+        );
+        cur.c_lflag
     }
 
     fn write_all(&self, mut data: &[u8]) {
@@ -178,7 +208,7 @@ impl PtySession {
         );
     }
 
-    fn wait_exit(mut self, timeout: Duration) -> (ExitStatus, String) {
+    fn wait_exit_keeping_pty(&mut self, timeout: Duration) -> (ExitStatus, String) {
         let deadline = Instant::now() + timeout;
         loop {
             if let Some(status) = self.child.try_wait().expect("try_wait") {
@@ -201,6 +231,10 @@ impl PtySession {
             }
             let _ = self.read_once(Duration::from_millis(20));
         }
+    }
+
+    fn wait_exit(mut self, timeout: Duration) -> (ExitStatus, String) {
+        self.wait_exit_keeping_pty(timeout)
     }
 }
 
@@ -330,5 +364,79 @@ fn interactive_session_preserves_three_pasted_lines_during_query() {
     assert!(
         out.contains("\x1b[38;5;104m3\x1b[0m"),
         "missing styled 3 in: {out:?}"
+    );
+}
+
+#[test]
+fn signals_during_color_query_restore_termios_in_batch_and_interactive_modes() {
+    let required = libc::ECHO | libc::ICANON | libc::ISIG;
+
+    // 1. Batch `--eval` killed by SIGTERM while waiting for OSC 11 / DA1 replies.
+    let mut batch_term = PtySession::spawn(&["--eval", "123"]);
+    batch_term.read_until(TERMINAL_QUERY, Duration::from_secs(5));
+    assert_eq!(
+        batch_term.tty_lflag() & required,
+        0,
+        "expected raw mode while waiting on color query"
+    );
+    batch_term.send_signal(libc::SIGTERM);
+    let (status, _) = batch_term.wait_exit_keeping_pty(Duration::from_secs(5));
+    assert_eq!(status.signal(), Some(libc::SIGTERM));
+    let after = batch_term.tty_lflag();
+    assert_eq!(
+        after & required,
+        required,
+        "batch SIGTERM left terminal raw: after={after:#x}"
+    );
+    assert_eq!(
+        after, batch_term.orig_lflag,
+        "batch SIGTERM changed c_lflag: before={:#x} after={after:#x}",
+        batch_term.orig_lflag
+    );
+
+    // 2. Batch `--eval` killed by SIGINT preserves interrupt exit and restores terminal.
+    let mut batch_int = PtySession::spawn(&["--eval", "123"]);
+    batch_int.read_until(TERMINAL_QUERY, Duration::from_secs(5));
+    assert_eq!(
+        batch_int.tty_lflag() & required,
+        0,
+        "expected raw mode while waiting on color query"
+    );
+    batch_int.send_signal(libc::SIGINT);
+    let (status, _) = batch_int.wait_exit_keeping_pty(Duration::from_secs(5));
+    assert_eq!(status.signal(), Some(libc::SIGINT));
+    let after = batch_int.tty_lflag();
+    assert_eq!(
+        after & required,
+        required,
+        "batch SIGINT left terminal raw: after={after:#x}"
+    );
+    assert_eq!(
+        after, batch_int.orig_lflag,
+        "batch SIGINT changed c_lflag: before={:#x} after={after:#x}",
+        batch_int.orig_lflag
+    );
+
+    // 3. Interactive session killed by SIGTERM during pre-banner `styles.warm()` query.
+    let mut repl_term = PtySession::spawn(&[]);
+    repl_term.read_until(TERMINAL_QUERY, Duration::from_secs(5));
+    assert_eq!(
+        repl_term.tty_lflag() & required,
+        0,
+        "expected raw mode while waiting on color query"
+    );
+    repl_term.send_signal(libc::SIGTERM);
+    let (status, _) = repl_term.wait_exit_keeping_pty(Duration::from_secs(5));
+    assert_eq!(status.signal(), Some(libc::SIGTERM));
+    let after = repl_term.tty_lflag();
+    assert_eq!(
+        after & required,
+        required,
+        "interactive SIGTERM left terminal raw: after={after:#x}"
+    );
+    assert_eq!(
+        after, repl_term.orig_lflag,
+        "interactive SIGTERM changed c_lflag: before={:#x} after={after:#x}",
+        repl_term.orig_lflag
     );
 }

@@ -293,4 +293,30 @@ mod tests {
             "The tty option `paletteOverrides` must be a palette record or a per-mode record: A per-mode palette record may only have the keys `light` and `dark`; got `bad\\e\\u{9b}`."
         );
     }
+
+    #[test]
+    fn tty_options_quotes_out_of_range_width_exactly() {
+        let huge_pos = format!("1{}", "0".repeat(400));
+        let huge_neg = format!("-{huge_pos}");
+        for raw in [
+            "-1",
+            "0",
+            "49",
+            "10001",
+            "9007199254740993",
+            "9223372036854775809",
+            "-9223372036854775809",
+            huge_pos.as_str(),
+            huge_neg.as_str(),
+        ] {
+            let rec = parse_value(&format!("{{ width: {raw} }}"), None).unwrap();
+            let err = TtyOptions::from_value(&rec).unwrap_err();
+            assert_eq!(
+                err,
+                format!(
+                    "The tty option `width` must be an integer from 50 through 10000, `@none`, or `@auto`; got {raw}."
+                )
+            );
+        }
+    }
 }

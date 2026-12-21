@@ -483,11 +483,8 @@ fn width_option(value: &Value) -> Result<TtyWidthOption, String> {
                 let cols: usize = bi.try_into().expect("within 50..=10000");
                 Ok(TtyWidthOption::Columns(cols))
             } else {
-                // Match JS PrintFormat.widthOption: clamp BigInt -> Number to
-                // +/- Number.MAX_VALUE before stringifying.
-                let actual = format_out_of_range_width(bi);
                 Err(format!(
-                    "The tty option `width` must be an integer from {MIN_WIDTH} through {MAX_WIDTH}, `@none`, or `@auto`; got {actual}."
+                    "The tty option `width` must be an integer from {MIN_WIDTH} through {MAX_WIDTH}, `@none`, or `@auto`; got {bi}."
                 ))
             }
         }
@@ -496,37 +493,4 @@ fn width_option(value: &Value) -> Result<TtyWidthOption, String> {
             value.value_type().class_name()
         )),
     }
-}
-
-fn format_out_of_range_width(bi: &BigInt) -> String {
-    if let Ok(v) = i64::try_from(bi) {
-        return v.to_string();
-    }
-    if let Some(f) = bigint_to_clamped_js_number(bi) {
-        // Use ryu-js-equivalent formatting for huge numbers (same as JS
-        // `String(Math.min(Math.max(Number(bi), -Number.MAX_VALUE), Number.MAX_VALUE))`).
-        return format_js_number(f);
-    }
-    bi.to_string()
-}
-
-fn bigint_to_clamped_js_number(bi: &BigInt) -> Option<f64> {
-    let s = bi.to_string();
-    let f = s.parse::<f64>().ok()?;
-    if f.is_infinite() {
-        Some(if f.is_sign_negative() {
-            -f64::MAX
-        } else {
-            f64::MAX
-        })
-    } else {
-        Some(f)
-    }
-}
-
-fn format_js_number(f: f64) -> String {
-    // `flan_data_model::format_float` appends `.0` for integer-valued floats
-    // below 1e21; strip that suffix for JS `String(number)`.
-    let s = flan_data_model::format_float(f);
-    s.strip_suffix(".0").unwrap_or(&s).to_string()
 }
