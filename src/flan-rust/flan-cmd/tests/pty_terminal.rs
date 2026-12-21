@@ -499,7 +499,100 @@ fn interactive_session_preserves_typeahead_when_reply_arrives_in_pieces() {
             status.success(),
             "iter {iter} failed: {status:?}, out={out:?}"
         );
+        let banner_pos = out
+            .find("flan ")
+            .unwrap_or_else(|| panic!("iter {iter}: missing banner in {out:?}"));
+        assert!(
+            !out[..banner_pos].contains("5 + 5"),
+            "iter {iter}: typed input was echoed before the banner: {out:?}"
+        );
     }
+}
+
+#[test]
+fn eval_does_not_echo_input_typed_as_reply_ends() {
+    let osc = b"\x1b]11;rgb:1010/1010/1010\x1b\\";
+    let da1 = b"\x1b[?62;c";
+
+    for iter in 0..6 {
+        let mut pty = PtySession::spawn(&["--eval", "123"]);
+        pty.read_until(TERMINAL_QUERY, Duration::from_secs(5));
+        for chunk in osc.chunks(4) {
+            pty.write_all(chunk);
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        if iter % 2 == 0 {
+            let mut tail = Vec::from(da1);
+            tail.extend_from_slice(b"5 + 5\r");
+            pty.write_all(&tail);
+        } else {
+            pty.write_all(da1);
+            pty.write_all(b"5 + 5\r");
+        }
+        let (status, out) = pty.wait_exit_keeping_pty(Duration::from_secs(5));
+        assert!(
+            status.success(),
+            "iter {iter} failed: {status:?}, out={out:?}"
+        );
+        assert!(
+            out.contains(DARK_INT_123),
+            "iter {iter}: missing styled 123 in {out:?}"
+        );
+        assert!(
+            !out.contains("5 + 5"),
+            "iter {iter}: input typed as reply ended was echoed in --eval: {out:?}"
+        );
+        let after = pty.tty_lflag();
+        assert_eq!(
+            after, pty.orig_lflag,
+            "iter {iter}: eval query left termios c_lflag changed: before={:#x} after={after:#x}",
+            pty.orig_lflag
+        );
+    }
+}
+
+#[test]
+fn program_writes_query_terminal_and_apply_stream_styles_in_batch_and_session() {
+    // Batch `--eval`: program's own `debug.write(stdout, ...)` triggers the
+    // OSC 11 query and styles its output with the detected dark palette.
+    let mut pty = PtySession::spawn(&[
+        "--eval",
+        "import { debug } from core:dataFormats; debug.write(stdout, [1, \"x\"], layout: @compact)",
+    ]);
+    pty.read_until(TERMINAL_QUERY, Duration::from_secs(5));
+    pty.write_all(b"\x1b]11;rgb:1010/1010/1010\x1b\\\x1b[?62;c");
+    let (status, out) = pty.wait_exit(Duration::from_secs(5));
+    assert!(
+        status.success(),
+        "batch program write failed: {status:?}, out={out:?}"
+    );
+    assert!(
+        out.contains("[\x1b[38;5;104m1\x1b[0m,\x1b[38;5;2m\"x\"\x1b[0m]"),
+        "expected styled program write output, got: {out:?}"
+    );
+
+    // Interactive session: `dataFormats.debug.write(stdout, ...)` reuses the
+    // warmed dark palette without re-querying.
+    let mut repl = PtySession::spawn(&[]);
+    repl.read_until(TERMINAL_QUERY, Duration::from_secs(5));
+    repl.write_all(b"\x1b]11;rgb:1010/1010/1010\x1b\\\x1b[?62;c");
+    repl.read_until(b"> ", Duration::from_secs(5));
+    repl.write_all(b"dataFormats.debug.write(stdout, [1, \"x\"], layout: @compact)\r");
+    repl.read_until(
+        b"[\x1b[38;5;104m1\x1b[0m,\x1b[38;5;2m\"x\"\x1b[0m]",
+        Duration::from_secs(5),
+    );
+    repl.write_all(b"/exit\r");
+    let (status, out) = repl.wait_exit(Duration::from_secs(5));
+    assert!(
+        status.success(),
+        "session program write failed: {status:?}, out={out:?}"
+    );
+    assert_eq!(
+        out.matches("\x1b]11;?").count(),
+        1,
+        "session should query terminal only once, got: {out:?}"
+    );
 }
 
 #[test]

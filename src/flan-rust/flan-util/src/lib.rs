@@ -39,4 +39,6 @@ pub use message_text::{
     visible_of_wtf8,
 };
 pub use string_escapes::{EscapeError, EscapeErrorKind, cook_str_escapes, cook_string_escapes};
-pub use wtf8::{InvalidCodePoint, Wtf8Buf, Wtf8CodePoints, Wtf8String};
+pub use wtf8::{
+    InvalidCodePoint, Wtf8Buf, Wtf8CodePoints, Wtf8String, exceeds_utf16_len, wtf8_utf16_len,
+};

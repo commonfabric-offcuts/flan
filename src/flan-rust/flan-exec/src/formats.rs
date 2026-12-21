@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, HashSet};
 
 use flan_data_model::{
     ArrayItem, FabricArray, FabricArrayBuilder, FabricMessage, FabricRecord, MAX_ARRAY_LENGTH,
-    MAX_INT_BITS, MAX_SYMBOL_LENGTH, Problem, QuantNumber, RuntimeError, Value,
+    MAX_INT_BITS, MAX_STRING_LENGTH, MAX_SYMBOL_LENGTH, Problem, QuantNumber, RuntimeError, Value,
 };
 use flan_fval1::{
     FormatMode, Layout, MAX_DEPTH, OutputSink, SpanKind, SpanSink, SyntaxError, SyntaxLocation,
@@ -18,8 +18,8 @@ use flan_fval1::{
 };
 use flan_tty::{AnsiRenderer, MAX_WIDTH, MIN_WIDTH, Palette, PaletteKey, RenderWidth};
 use flan_util::{
-    LineTally, Wtf8Buf, Wtf8String, content_of_wtf8, decode_base64url, encode_base64url, is_tag,
-    is_type_tag, visible_of,
+    LineTally, Wtf8Buf, Wtf8String, content_of_wtf8, decode_base64url, encode_base64url,
+    exceeds_utf16_len, is_tag, is_type_tag, visible_of,
 };
 use num_bigint::BigInt;
 
@@ -201,9 +201,9 @@ fn eval_reader_check(
     allow_split: bool,
     at_arg: &impl Fn(RuntimeError, usize) -> EvalError,
 ) -> Result<Option<RuntimeValue>, EvalError> {
+    check_method_arity(method_name, 1, args.len())?;
     let allowed: &[&str] = if allow_split { &["split"] } else { &[] };
     check_allowed_keywords(method_name, keywords, allowed)?;
-    check_method_arity(method_name, 1, args.len())?;
     Err(at_arg(
         method_arg_class(method_name, 1, &["RewindableInputStream"], &args[0]),
         1,
@@ -216,8 +216,8 @@ fn eval_read_to_end_check(
     keywords: &BTreeMap<Wtf8String, RuntimeValue>,
     at_arg: &impl Fn(RuntimeError, usize) -> EvalError,
 ) -> Result<Option<RuntimeValue>, EvalError> {
-    check_allowed_keywords(method_name, keywords, &[])?;
     check_method_arity(method_name, 1, args.len())?;
+    check_allowed_keywords(method_name, keywords, &[])?;
     Err(at_arg(
         method_arg_class(method_name, 1, &["InputStream"], &args[0]),
         1,
@@ -235,8 +235,8 @@ fn eval_parse(
     keywords: &BTreeMap<Wtf8String, RuntimeValue>,
     at_arg: &impl Fn(RuntimeError, usize) -> EvalError,
 ) -> Result<Option<RuntimeValue>, EvalError> {
-    check_allowed_keywords(method_name, keywords, &["path"])?;
     check_method_arity(method_name, 1, args.len())?;
+    check_allowed_keywords(method_name, keywords, &["path"])?;
 
     let raw_path: Wtf8String = match keywords.get(&Wtf8String::from("path")) {
         None => Wtf8String::from("text"),
@@ -264,6 +264,11 @@ fn eval_parse(
             ));
         }
     };
+    if exceeds_utf16_len(text.as_bytes(), MAX_STRING_LENGTH) {
+        return Err(EvalError::Runtime(problem_err(Problem::TextTooLong {
+            max: BigInt::from(MAX_STRING_LENGTH),
+        })));
+    }
 
     let format_name = df.name();
     let val = match df {
@@ -324,6 +329,7 @@ struct WriteOptions<'a> {
     layout: Layout,
     indent: usize,
     prefixed: bool,
+    incremental_writes: bool,
     palette: Option<&'a RuntimeValue>,
     width: Option<WidthSpec>,
 }
@@ -342,6 +348,7 @@ fn parse_write_options<'a>(
     let mut layout_sym: Option<Wtf8String> = None;
     let mut prefixed: Option<bool> = None;
     let mut indent: Option<usize> = None;
+    let mut incremental_writes = false;
     let mut palette: Option<&'a RuntimeValue> = None;
     let mut width: Option<WidthSpec> = None;
 
@@ -399,14 +406,15 @@ fn parse_write_options<'a>(
                 indent = Some(usize::try_from(bi).expect("1..=16 fits usize"));
             }
             Some("incrementalWrites") => {
-                if !matches!(value, RuntimeValue::Data(Value::Boolean(_))) {
+                let RuntimeValue::Data(Value::Boolean(b)) = value else {
                     return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
                         key: key.clone(),
                         expected: vec![Wtf8String::from("Boolean")],
                         class_name: Wtf8String::from(value.class_name().as_ref()),
                         subject,
                     })));
-                }
+                };
+                incremental_writes = *b;
             }
             Some("palette") => {
                 if !matches!(
@@ -501,17 +509,19 @@ fn parse_write_options<'a>(
         layout,
         indent: indent.unwrap_or(DEFAULT_INDENT),
         prefixed: prefixed.unwrap_or(false),
+        incremental_writes,
         palette,
         width,
     })
 }
 
-fn build_renderer(
+fn parse_explicit_style(
     opts: &WriteOptions<'_>,
     subject: &str,
-) -> Result<Option<AnsiRenderer>, EvalError> {
-    let render_width = match &opts.width {
-        None | Some(WidthSpec::Unlimited) => RenderWidth::Unlimited,
+) -> Result<(Option<Palette>, Option<RenderWidth>), EvalError> {
+    let explicit_width = match &opts.width {
+        None => None,
+        Some(WidthSpec::Unlimited) => Some(RenderWidth::Unlimited),
         Some(WidthSpec::Int(bi)) => {
             if bi < &BigInt::from(MIN_WIDTH) || bi > &BigInt::from(MAX_WIDTH) {
                 return Err(EvalError::Runtime(problem_err(Problem::OptionWrongValue {
@@ -524,38 +534,21 @@ fn build_renderer(
                 })));
             }
             let cols = usize::try_from(bi).expect("MIN_WIDTH..=MAX_WIDTH fits usize");
-            RenderWidth::Columns(cols)
+            Some(RenderWidth::Columns(cols))
         }
     };
 
-    let Some(pal_val) = opts.palette else {
-        return match render_width {
-            RenderWidth::Unlimited => Ok(None),
-            RenderWidth::Columns(_) => {
-                let renderer =
-                    AnsiRenderer::new(Palette::default(), render_width).map_err(|why| {
-                        EvalError::Runtime(problem_err(Problem::OptionNotWellFormed {
-                            key: Wtf8String::from("palette"),
-                            expected: Wtf8String::from("a palette record"),
-                            why: Wtf8String::from(why),
-                            subject: Wtf8String::from(subject),
-                        }))
-                    })?;
-                Ok(Some(renderer))
-            }
-        };
-    };
-
-    let palette = match pal_val {
-        RuntimeValue::Data(v) => Palette::from_value(v).map_err(|why| {
+    let explicit_palette = match opts.palette {
+        None => None,
+        Some(RuntimeValue::Data(v)) => Some(Palette::from_value(v).map_err(|why| {
             EvalError::Runtime(problem_err(Problem::OptionNotWellFormed {
                 key: Wtf8String::from("palette"),
                 expected: Wtf8String::from("a palette record"),
                 why: Wtf8String::from(why),
                 subject: Wtf8String::from(subject),
             }))
-        })?,
-        RuntimeValue::RuntimeRecord(_) => {
+        })?),
+        Some(RuntimeValue::RuntimeRecord(_)) => {
             return Err(EvalError::Runtime(problem_err(
                 Problem::OptionNotWellFormed {
                     key: Wtf8String::from("palette"),
@@ -565,16 +558,77 @@ fn build_renderer(
                 },
             )));
         }
-        _ => unreachable!("checked Record"),
+        Some(_) => unreachable!("checked Record"),
     };
 
-    if render_width == RenderWidth::Unlimited && palette.has(PaletteKey::Kind(SpanKind::Border)) {
+    if explicit_width == Some(RenderWidth::Unlimited)
+        && explicit_palette
+            .as_ref()
+            .is_some_and(|p| p.has(PaletteKey::Kind(SpanKind::Border)))
+    {
         return Err(EvalError::Runtime(problem_err(
             Problem::BorderWithoutWidth {},
         )));
     }
 
-    let renderer = AnsiRenderer::new(palette, render_width).map_err(|why| {
+    Ok((explicit_palette, explicit_width))
+}
+
+fn build_standalone_renderer(
+    explicit_palette: Option<Palette>,
+    explicit_width: Option<RenderWidth>,
+    subject: &str,
+) -> Result<Option<AnsiRenderer>, EvalError> {
+    let width = explicit_width.unwrap_or(RenderWidth::Unlimited);
+    if width == RenderWidth::Unlimited
+        && explicit_palette
+            .as_ref()
+            .is_some_and(|p| p.has(PaletteKey::Kind(SpanKind::Border)))
+    {
+        return Err(EvalError::Runtime(problem_err(
+            Problem::BorderWithoutWidth {},
+        )));
+    }
+    if explicit_palette.is_none() && width.is_unlimited() {
+        return Ok(None);
+    }
+    let renderer =
+        AnsiRenderer::new(explicit_palette.unwrap_or_default(), width).map_err(|why| {
+            EvalError::Runtime(problem_err(Problem::OptionNotWellFormed {
+                key: Wtf8String::from("palette"),
+                expected: Wtf8String::from("a palette record"),
+                why: Wtf8String::from(why),
+                subject: Wtf8String::from(subject),
+            }))
+        })?;
+    Ok(Some(renderer))
+}
+
+fn build_stream_renderer(
+    stream: &OutputStreamHandle,
+    explicit_palette: Option<Palette>,
+    explicit_width: Option<RenderWidth>,
+    subject: &str,
+) -> Result<Option<AnsiRenderer>, EvalError> {
+    let (default_palette, width) =
+        stream.resolve_default_style(explicit_palette.is_some(), explicit_width)?;
+    let palette = explicit_palette.or(default_palette);
+
+    if width == RenderWidth::Unlimited
+        && palette
+            .as_ref()
+            .is_some_and(|p| p.has(PaletteKey::Kind(SpanKind::Border)))
+    {
+        return Err(EvalError::Runtime(problem_err(
+            Problem::BorderWithoutWidth {},
+        )));
+    }
+
+    if palette.is_none() && width.is_unlimited() {
+        return Ok(None);
+    }
+
+    let renderer = AnsiRenderer::new(palette.unwrap_or_default(), width).map_err(|why| {
         EvalError::Runtime(problem_err(Problem::OptionNotWellFormed {
             key: Wtf8String::from("palette"),
             expected: Wtf8String::from("a palette record"),
@@ -592,8 +646,8 @@ fn eval_write(
     keywords: &BTreeMap<Wtf8String, RuntimeValue>,
     at_arg: &impl Fn(RuntimeError, usize) -> EvalError,
 ) -> Result<Option<RuntimeValue>, EvalError> {
-    check_allowed_keywords(method_name, keywords, WRITE_KEYWORDS)?;
     check_method_arity(method_name, 2, args.len())?;
+    check_allowed_keywords(method_name, keywords, WRITE_KEYWORDS)?;
 
     let RuntimeValue::OutputStream(stream) = &args[0] else {
         return Err(at_arg(
@@ -603,7 +657,8 @@ fn eval_write(
     };
 
     let opts = parse_write_options(df, keywords)?;
-    let renderer = build_renderer(&opts, "print")?;
+    let (explicit_palette, explicit_width) = parse_explicit_style(&opts, "print")?;
+    let renderer = build_stream_renderer(stream, explicit_palette, explicit_width, "print")?;
     write_formatted_to_stream(df, stream, &args[1], &opts, renderer.as_ref())?;
     Ok(None)
 }
@@ -626,7 +681,8 @@ pub(crate) fn render_value_in_format(
         );
     }
     let opts = parse_write_options(df, &all)?;
-    let renderer = build_renderer(&opts, "keyword")?;
+    let (explicit_palette, explicit_width) = parse_explicit_style(&opts, "keyword")?;
+    let renderer = build_standalone_renderer(explicit_palette, explicit_width, "keyword")?;
     let text = render_formatted_string(df, value, &opts, renderer.as_ref())?;
     Ok(Wtf8String::from(text))
 }
@@ -637,7 +693,7 @@ fn render_formatted_string(
     opts: &WriteOptions<'_>,
     renderer: Option<&AnsiRenderer>,
 ) -> Result<String, EvalError> {
-    if let Some(r) = renderer {
+    let text = if let Some(r) = renderer {
         let mut sink = SpanSink::new();
         emit_value_in_format(df, value, opts, &mut sink)?;
         let mut out = String::new();
@@ -650,11 +706,67 @@ fn render_formatted_string(
             }
         }
         rendering.finish();
-        Ok(out)
+        out
     } else {
         let mut sink = TextSink::new();
         emit_value_in_format(df, value, opts, &mut sink)?;
-        Ok(sink.into_string())
+        sink.into_string()
+    };
+    if exceeds_utf16_len(text.as_bytes(), MAX_STRING_LENGTH) {
+        return Err(EvalError::Runtime(problem_err(Problem::WrittenTooLong {
+            max: BigInt::from(MAX_STRING_LENGTH),
+        })));
+    }
+    Ok(text)
+}
+
+/// Batching threshold for incremental text writes (matching `TextPassSink`).
+const INCREMENTAL_BATCH_BYTES: usize = 8192;
+
+struct IncrementalTextSink<'a> {
+    stream: &'a OutputStreamHandle,
+    buf: String,
+    write_err: Option<EvalError>,
+}
+
+impl<'a> IncrementalTextSink<'a> {
+    fn new(stream: &'a OutputStreamHandle) -> Self {
+        Self {
+            stream,
+            buf: String::new(),
+            write_err: None,
+        }
+    }
+
+    fn push_str(&mut self, text: &str) {
+        if self.write_err.is_some() {
+            return;
+        }
+        self.buf.push_str(text);
+        if self.buf.len() >= INCREMENTAL_BATCH_BYTES {
+            self.flush();
+        }
+    }
+
+    fn flush(&mut self) {
+        if self.write_err.is_some() || self.buf.is_empty() {
+            return;
+        }
+        if let Err(e) = self.stream.print_str(self.buf.as_bytes()) {
+            self.write_err = Some(e);
+        }
+        self.buf.clear();
+    }
+}
+
+impl OutputSink for IncrementalTextSink<'_> {
+    fn emit(&mut self, _kind: SpanKind, text: &str) {
+        self.push_str(text);
+    }
+
+    fn newline(&mut self, indent: &str) {
+        self.push_str("\n");
+        self.push_str(indent);
     }
 }
 
@@ -665,6 +777,38 @@ fn write_formatted_to_stream(
     opts: &WriteOptions<'_>,
     renderer: Option<&AnsiRenderer>,
 ) -> Result<(), EvalError> {
+    if opts.incremental_writes {
+        if let Some(r) = renderer {
+            let mut batch = IncrementalTextSink::new(stream);
+            let res = {
+                let mut rendering = r.start_rendering(|chunk| batch.push_str(chunk));
+                let r = emit_value_in_format(df, value, opts, &mut rendering);
+                if r.is_ok() {
+                    rendering.finish();
+                }
+                r
+            };
+            if res.is_ok() {
+                batch.push_str("\n");
+            }
+            batch.flush();
+            if let Some(write_err) = batch.write_err {
+                return Err(write_err);
+            }
+            return res.map_err(EvalError::Runtime);
+        }
+        let mut sink = IncrementalTextSink::new(stream);
+        let res = emit_value_in_format(df, value, opts, &mut sink);
+        if res.is_ok() {
+            sink.push_str("\n");
+        }
+        sink.flush();
+        if let Some(write_err) = sink.write_err {
+            return Err(write_err);
+        }
+        return res.map_err(EvalError::Runtime);
+    }
+
     let mut text = render_formatted_string(df, value, opts, renderer)?;
     text.push('\n');
     stream.print_str(text.as_bytes())
@@ -1820,9 +1964,14 @@ impl JsonScanner {
     fn read_string(&mut self, start_loc: SyntaxLocation) -> Result<JsonTok, SyntaxError> {
         self.bump(); // opening `"`
         let mut buf = Wtf8Buf::new();
+        let mut raw_units = 1usize; // opening `"`
         while let Some(cp) = self.peek() {
             if cp == b'"' as u32 {
                 self.bump();
+                raw_units += 1;
+                if raw_units > MAX_STRING_LENGTH {
+                    return Err(SyntaxError::token_too_long(MAX_STRING_LENGTH, start_loc));
+                }
                 let s = buf.into_string();
                 let text = format!("\"{}\"", content_of_wtf8(&s));
                 return Ok(JsonTok {
@@ -1847,6 +1996,7 @@ impl JsonScanner {
                 let Some(esc) = self.bump() else {
                     return Err(SyntaxError::new("Unterminated string.", start_loc));
                 };
+                raw_units += 1 + if esc > 0xffff { 2 } else { 1 };
                 match esc {
                     0x22 => buf.push_char('"'),
                     0x5c => buf.push_char('\\'),
@@ -1858,6 +2008,7 @@ impl JsonScanner {
                     0x74 => buf.push_char('\t'),
                     0x75 => {
                         let unit = self.read_hex4(esc_loc.clone())?;
+                        raw_units += 4;
                         // Combine JSON UTF-16 surrogate pairs `\uD8xx\uDCxx` into one scalar,
                         // preserving lone surrogates in WTF-8!
                         if (0xd800..=0xdbff).contains(&unit)
@@ -1870,6 +2021,13 @@ impl JsonScanner {
                             if let Ok(low) = self.read_hex4(esc_loc.clone())
                                 && (0xdc00..=0xdfff).contains(&low)
                             {
+                                raw_units += 6;
+                                if raw_units > MAX_STRING_LENGTH {
+                                    return Err(SyntaxError::token_too_long(
+                                        MAX_STRING_LENGTH,
+                                        start_loc,
+                                    ));
+                                }
                                 let combined = 0x10000 + ((unit - 0xd800) << 10) + (low - 0xdc00);
                                 let _ = buf.push_code_point(combined);
                                 continue;
@@ -1891,8 +2049,15 @@ impl JsonScanner {
                         ));
                     }
                 }
+                if raw_units > MAX_STRING_LENGTH {
+                    return Err(SyntaxError::token_too_long(MAX_STRING_LENGTH, start_loc));
+                }
             } else {
                 self.bump();
+                raw_units += if cp > 0xffff { 2 } else { 1 };
+                if raw_units > MAX_STRING_LENGTH {
+                    return Err(SyntaxError::token_too_long(MAX_STRING_LENGTH, start_loc));
+                }
                 let _ = buf.push_code_point(cp);
             }
         }
@@ -2017,7 +2182,7 @@ impl JsonScanner {
             "null" => JsonTokKind::Null,
             _ => {
                 return Err(SyntaxError::new(
-                    format!("Unexpected token `{word}`."),
+                    format!("Unexpected word: `{word}`."),
                     start_loc,
                 ));
             }
@@ -2048,8 +2213,8 @@ enum JsonNode {
     Bool(bool),
     Number { value: f64, raw: String },
     String(Wtf8String),
-    Array(Vec<JsonNode>),
-    Object(Vec<(Wtf8String, SyntaxLocation, JsonNode)>),
+    Array(Vec<LocatedNode>),
+    Object(Vec<(Wtf8String, SyntaxLocation, LocatedNode)>),
 }
 
 impl Drop for JsonNode {
@@ -2066,12 +2231,12 @@ fn drain_json_node(node: &mut JsonNode, stack: &mut Vec<JsonNode>) {
     match node {
         JsonNode::Array(items) => {
             for item in std::mem::take(items) {
-                stack.push(item);
+                stack.push(item.node);
             }
         }
         JsonNode::Object(entries) => {
             for (_, _, v) in std::mem::take(entries) {
-                stack.push(v);
+                stack.push(v.node);
             }
         }
         _ => {}
@@ -2197,9 +2362,8 @@ fn read_json_node(scanner: &mut JsonScanner, max_depth: usize) -> Result<Located
                         let Some(ReadFrame::Array { loc, items }) = stack.pop() else {
                             unreachable!()
                         };
-                        let plain_items = items.into_iter().map(|n| n.node).collect();
                         finished = Some(LocatedNode {
-                            node: JsonNode::Array(plain_items),
+                            node: JsonNode::Array(items),
                             loc,
                         });
                     } else if sep.is_punct(',') {
@@ -2222,12 +2386,8 @@ fn read_json_node(scanner: &mut JsonScanner, max_depth: usize) -> Result<Located
                         let Some(ReadFrame::Object { loc, entries, .. }) = stack.pop() else {
                             unreachable!()
                         };
-                        let plain_entries = entries
-                            .into_iter()
-                            .map(|(k, kl, v)| (k, kl, v.node))
-                            .collect();
                         finished = Some(LocatedNode {
-                            node: JsonNode::Object(plain_entries),
+                            node: JsonNode::Object(entries),
                             loc,
                         });
                     } else if sep.is_punct(',') {
@@ -2274,11 +2434,11 @@ fn parse_json_value(text: &Wtf8String, allow_comments: bool) -> Result<Value, Sy
 
 enum PlainDecodeFrame {
     Array {
-        items: std::vec::IntoIter<JsonNode>,
+        items: std::vec::IntoIter<LocatedNode>,
         builder: FabricArrayBuilder,
     },
     Object {
-        entries: std::vec::IntoIter<(Wtf8String, SyntaxLocation, JsonNode)>,
+        entries: std::vec::IntoIter<(Wtf8String, SyntaxLocation, LocatedNode)>,
         map: BTreeMap<Wtf8String, Value>,
         pending_key: Option<Wtf8String>,
     },
@@ -2338,7 +2498,7 @@ fn decode_plain_json_node(root: JsonNode) -> Result<Value, SyntaxError> {
             match top {
                 PlainDecodeFrame::Array { items, .. } => {
                     if let Some(next_node) = items.next() {
-                        current = Some(next_node);
+                        current = Some(next_node.node);
                         break;
                     }
                     let Some(PlainDecodeFrame::Array { builder, .. }) = stack.pop() else {
@@ -2356,7 +2516,7 @@ fn decode_plain_json_node(root: JsonNode) -> Result<Value, SyntaxError> {
                             return Err(SyntaxError::symbol_too_long(MAX_SYMBOL_LENGTH, kloc));
                         }
                         *pending_key = Some(k);
-                        current = Some(next_node);
+                        current = Some(next_node.node);
                         break;
                     }
                     let Some(PlainDecodeFrame::Object { map, .. }) = stack.pop() else {
@@ -2378,7 +2538,10 @@ fn parse_fvj1_value(text: &Wtf8String) -> Result<Value, SyntaxError> {
         return Err(SyntaxError::no_value(scanner.loc()));
     }
     if !scanner.starts_with_ascii("fvj1:") {
-        return Err(SyntaxError::new("Expected `fvj1:` prefix.", scanner.loc()));
+        return Err(SyntaxError::new(
+            "Expected the `fvj1:` prefix.",
+            scanner.loc(),
+        ));
     }
     for _ in 0..5 {
         scanner.bump();
@@ -2397,12 +2560,12 @@ fn parse_fvj1_value(text: &Wtf8String) -> Result<Value, SyntaxError> {
 
 enum Fvj1DecodeFrame {
     Array {
-        items: std::vec::IntoIter<JsonNode>,
+        items: std::vec::IntoIter<LocatedNode>,
         builder: FabricArrayBuilder,
         literal: bool,
     },
     Record {
-        entries: std::vec::IntoIter<(Wtf8String, SyntaxLocation, JsonNode)>,
+        entries: std::vec::IntoIter<(Wtf8String, SyntaxLocation, LocatedNode)>,
         map: BTreeMap<Wtf8String, Value>,
         pending_key: Option<Wtf8String>,
         literal: bool,
@@ -2412,7 +2575,7 @@ enum Fvj1DecodeFrame {
     },
     MessageArgs {
         name: Wtf8String,
-        keywords_node: Option<JsonNode>,
+        keywords_node: Option<LocatedNode>,
     },
     MessageKeywords {
         name: Wtf8String,
@@ -2498,7 +2661,9 @@ fn decode_fvj1_node(root: JsonNode, root_loc: SyntaxLocation) -> Result<Value, S
                             kl.clone(),
                         ));
                     }
-                    let (key, kloc, mut val_node) = entries.pop().unwrap();
+                    let (key, kloc, mut val_located) = entries.pop().unwrap();
+                    let val_loc = val_located.loc;
+                    let val_node = &mut val_located.node;
                     match key.as_str() {
                         Some("/") => {
                             return Err(SyntaxError::new("Empty FVJ1 tag `/`.", kloc));
@@ -2510,7 +2675,7 @@ fn decode_fvj1_node(root: JsonNode, root_loc: SyntaxLocation) -> Result<Value, S
                             ));
                         }
                         Some("/object") => {
-                            let JsonNode::Object(ref mut inner) = val_node else {
+                            let JsonNode::Object(ref mut inner) = *val_node else {
                                 return Err(SyntaxError::new(
                                     "FVJ1 `/object` value must be an object.",
                                     loc,
@@ -2528,11 +2693,12 @@ fn decode_fvj1_node(root: JsonNode, root_loc: SyntaxLocation) -> Result<Value, S
                             None
                         }
                         Some("/quote") => {
-                            current = Some((val_node, true, loc));
+                            let inner = std::mem::replace(val_node, JsonNode::Null);
+                            current = Some((inner, true, val_loc));
                             continue;
                         }
                         Some("/Undefined@1") => {
-                            if !matches!(val_node, JsonNode::Null) {
+                            if !matches!(*val_node, JsonNode::Null) {
                                 return Err(SyntaxError::new(
                                     "FVJ1 `Undefined@1` state must be `null`.",
                                     loc,
@@ -2541,7 +2707,7 @@ fn decode_fvj1_node(root: JsonNode, root_loc: SyntaxLocation) -> Result<Value, S
                             Some(Value::Undefined)
                         }
                         Some("/Symbol@1") => {
-                            let JsonNode::String(ref mut s) = val_node else {
+                            let JsonNode::String(ref mut s) = *val_node else {
                                 return Err(SyntaxError::new(
                                     "FVJ1 `Symbol@1` state must be a string.",
                                     loc,
@@ -2554,7 +2720,7 @@ fn decode_fvj1_node(root: JsonNode, root_loc: SyntaxLocation) -> Result<Value, S
                             Some(Value::symbol(s).expect("checked length"))
                         }
                         Some("/SpecialNumber@1") => {
-                            let JsonNode::String(ref s) = val_node else {
+                            let JsonNode::String(ref s) = *val_node else {
                                 return Err(SyntaxError::new(
                                     "FVJ1 `SpecialNumber@1` state must be a string.",
                                     loc,
@@ -2574,9 +2740,9 @@ fn decode_fvj1_node(root: JsonNode, root_loc: SyntaxLocation) -> Result<Value, S
                             };
                             Some(Value::Float(f))
                         }
-                        Some("/BigInt@1") => Some(decode_fvj1_int(&mut val_node, loc)?),
+                        Some("/BigInt@1") => Some(decode_fvj1_int(val_node, loc)?),
                         Some("/Bytes@1") => {
-                            let JsonNode::String(ref s) = val_node else {
+                            let JsonNode::String(ref s) = *val_node else {
                                 return Err(SyntaxError::new(
                                     "FVJ1 `Bytes@1` state must be a string.",
                                     loc,
@@ -2586,7 +2752,7 @@ fn decode_fvj1_node(root: JsonNode, root_loc: SyntaxLocation) -> Result<Value, S
                             Some(Value::blob(bytes))
                         }
                         Some("/Hash@1") => {
-                            let JsonNode::Object(ref mut obj) = val_node else {
+                            let JsonNode::Object(ref mut obj) = *val_node else {
                                 return Err(SyntaxError::new(
                                     "FVJ1 `Hash@1` state must be an object.",
                                     loc,
@@ -2597,12 +2763,12 @@ fn decode_fvj1_node(root: JsonNode, root_loc: SyntaxLocation) -> Result<Value, S
                             for (k, _, mut v) in std::mem::take(obj) {
                                 match k.as_str() {
                                     Some("hash") => {
-                                        if let JsonNode::String(ref mut s) = v {
+                                        if let JsonNode::String(ref mut s) = v.node {
                                             hash_str = Some(std::mem::take(s));
                                         }
                                     }
                                     Some("tag") => {
-                                        if let JsonNode::String(ref mut s) = v {
+                                        if let JsonNode::String(ref mut s) = v.node {
                                             tag_str = Some(std::mem::take(s));
                                         }
                                     }
@@ -2630,7 +2796,7 @@ fn decode_fvj1_node(root: JsonNode, root_loc: SyntaxLocation) -> Result<Value, S
                             )
                         }
                         Some("/Message@1") => {
-                            let JsonNode::Object(ref mut obj) = val_node else {
+                            let JsonNode::Object(ref mut obj) = *val_node else {
                                 return Err(SyntaxError::new(
                                     "FVJ1 `Message@1` state must be an object.",
                                     loc,
@@ -2641,14 +2807,14 @@ fn decode_fvj1_node(root: JsonNode, root_loc: SyntaxLocation) -> Result<Value, S
                             let mut name_str = None;
                             for (k, _, mut v) in std::mem::take(obj) {
                                 match k.as_str() {
-                                    Some("args") if matches!(v, JsonNode::Array(_)) => {
+                                    Some("args") if matches!(v.node, JsonNode::Array(_)) => {
                                         args_node = Some(v);
                                     }
-                                    Some("keywords") if matches!(v, JsonNode::Object(_)) => {
+                                    Some("keywords") if matches!(v.node, JsonNode::Object(_)) => {
                                         kw_node = Some(v);
                                     }
                                     Some("name") => {
-                                        if let JsonNode::String(ref mut s) = v {
+                                        if let JsonNode::String(ref mut s) = v.node {
                                             name_str = Some(std::mem::take(s));
                                         }
                                     }
@@ -2678,7 +2844,7 @@ fn decode_fvj1_node(root: JsonNode, root_loc: SyntaxLocation) -> Result<Value, S
                                 name: msg_name,
                                 keywords_node: Some(kw),
                             });
-                            current = Some((args, false, loc));
+                            current = Some((args.node, false, args.loc));
                             continue;
                         }
                         Some(other) => {
@@ -2686,8 +2852,7 @@ fn decode_fvj1_node(root: JsonNode, root_loc: SyntaxLocation) -> Result<Value, S
                             if let Some(&(unit, _)) =
                                 STANDARD_QUANT_UNITS.iter().find(|&&(_, ft)| ft == tag)
                             {
-                                let Value::Int(n) = decode_fvj1_int(&mut val_node, loc.clone())?
-                                else {
+                                let Value::Int(n) = decode_fvj1_int(val_node, loc.clone())? else {
                                     unreachable!("decode_fvj1_int always returns Value::Int")
                                 };
                                 Some(
@@ -2707,7 +2872,8 @@ fn decode_fvj1_node(root: JsonNode, root_loc: SyntaxLocation) -> Result<Value, S
                                 stack.push(Fvj1DecodeFrame::Pickle {
                                     tag: Wtf8String::from(tag),
                                 });
-                                current = Some((val_node, false, loc));
+                                let inner = std::mem::replace(val_node, JsonNode::Null);
+                                current = Some((inner, false, val_loc));
                                 continue;
                             }
                         }
@@ -2779,7 +2945,7 @@ fn decode_fvj1_node(root: JsonNode, root_loc: SyntaxLocation) -> Result<Value, S
                         }
                         let kw_node = keywords_node.take().expect("keywords node");
                         stack.push(Fvj1DecodeFrame::MessageKeywords { name, args: arr });
-                        current = Some((kw_node, false, SyntaxLocation::default()));
+                        current = Some((kw_node.node, false, kw_node.loc));
                         break;
                     }
                     Fvj1DecodeFrame::MessageKeywords { .. } => {
@@ -2812,11 +2978,11 @@ fn decode_fvj1_node(root: JsonNode, root_loc: SyntaxLocation) -> Result<Value, S
                     let mut pushed_child = false;
                     for item in items.by_ref() {
                         if !*literal
-                            && let JsonNode::Object(ref ents) = item
+                            && let JsonNode::Object(ref ents) = item.node
                             && ents.len() == 1
                             && ents[0].0.as_str() == Some("/hole")
                         {
-                            let JsonNode::Number { ref raw, .. } = ents[0].2 else {
+                            let JsonNode::Number { ref raw, .. } = ents[0].2.node else {
                                 return Err(SyntaxError::new(
                                     "FVJ1 `/hole` count must be a positive integer.",
                                     ents[0].1.clone(),
@@ -2839,7 +3005,7 @@ fn decode_fvj1_node(root: JsonNode, root_loc: SyntaxLocation) -> Result<Value, S
                             })?;
                             continue;
                         }
-                        current = Some((item, *literal, SyntaxLocation::default()));
+                        current = Some((item.node, *literal, item.loc));
                         pushed_child = true;
                         break;
                     }
@@ -2862,7 +3028,7 @@ fn decode_fvj1_node(root: JsonNode, root_loc: SyntaxLocation) -> Result<Value, S
                             return Err(SyntaxError::symbol_too_long(MAX_SYMBOL_LENGTH, kloc));
                         }
                         *pending_key = Some(k);
-                        current = Some((next_node, *literal, SyntaxLocation::default()));
+                        current = Some((next_node.node, *literal, next_node.loc));
                         break;
                     }
                     let Some(Fvj1DecodeFrame::Record { map, .. }) = stack.pop() else {

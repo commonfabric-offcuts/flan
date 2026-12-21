@@ -1332,8 +1332,17 @@ impl<'a> Vm<'a> {
             CompiledExpr::Block {
                 breaker,
                 is_break_target,
+                result,
                 ..
             } => {
+                if let Some(res) = result
+                    && !res.optional
+                {
+                    self.cont_stack.push(Cont::BlockResult {
+                        optional: false,
+                        expr_span: self.stamp(&res.expr_span),
+                    });
+                }
                 let breaker_id = if let Some((slot, ref name)) = *breaker {
                     let iota_id = *self.next_iota_id;
                     *self.next_iota_id += 1;
@@ -1964,10 +1973,15 @@ impl<'a> Vm<'a> {
                 }
 
                 if let Some(res) = result {
-                    self.cont_stack.push(Cont::BlockResult {
-                        optional: res.optional,
-                        expr_span: self.stamp(&res.expr_span),
-                    });
+                    // For `CompiledExpr::Block`, any non-optional `Cont::BlockResult`
+                    // was already pushed outside `Cont::BlockExit` so breaking out
+                    // with `void` is checked with `"the result of this block"`.
+                    if stmts_expr.is_none() && !res.optional {
+                        self.cont_stack.push(Cont::BlockResult {
+                            optional: false,
+                            expr_span: self.stamp(&res.expr_span),
+                        });
+                    }
                     Ok(VmAction::Eval(res.expr))
                 } else {
                     Ok(VmAction::Value(None))

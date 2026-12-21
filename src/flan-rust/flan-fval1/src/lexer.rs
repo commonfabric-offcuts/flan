@@ -9,8 +9,8 @@
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use flan_data_model::{MAX_INT_BITS, MAX_SYMBOL_LENGTH};
-use flan_util::{MAX_IDENTIFIER_LENGTH, Wtf8Buf, Wtf8String, is_unquoted_tag};
+use flan_data_model::{MAX_INT_BITS, MAX_STRING_LENGTH, MAX_SYMBOL_LENGTH};
+use flan_util::{MAX_IDENTIFIER_LENGTH, Wtf8Buf, Wtf8String, exceeds_utf16_len, is_unquoted_tag};
 use num_bigint::{BigInt, Sign};
 
 use crate::syntax_error::{SyntaxError, SyntaxLocation};
@@ -889,10 +889,11 @@ impl<'a> Lexer<'a> {
 
     fn read_string(&mut self) -> Result<Wtf8String, SyntaxError> {
         debug_assert_eq!(self.peek_byte(), Some(b'"'));
+        let token_start = self.pos;
         self.pos += 1;
 
         if self.peek_byte() == Some(b'"') && self.peek_byte_at(1) == Some(b'"') {
-            return self.read_multiline_string();
+            return self.read_multiline_string(token_start);
         }
 
         let mut buf = Wtf8Buf::new();
@@ -901,6 +902,12 @@ impl<'a> Lexer<'a> {
             while self.pos < self.bytes.len() && is_single_line_string_byte(self.bytes[self.pos]) {
                 self.pos += 1;
             }
+            if exceeds_utf16_len(&self.bytes[token_start..self.pos], MAX_STRING_LENGTH) {
+                return Err(SyntaxError::token_too_long(
+                    MAX_STRING_LENGTH,
+                    self.location_at(token_start),
+                ));
+            }
             if self.pos > run_start {
                 buf.push_str(&self.src[run_start..self.pos]);
             }
@@ -908,10 +915,22 @@ impl<'a> Lexer<'a> {
             match self.peek_byte() {
                 Some(b'"') => {
                     self.pos += 1;
+                    if exceeds_utf16_len(&self.bytes[token_start..self.pos], MAX_STRING_LENGTH) {
+                        return Err(SyntaxError::token_too_long(
+                            MAX_STRING_LENGTH,
+                            self.location_at(token_start),
+                        ));
+                    }
                     return Ok(buf.into_string());
                 }
                 Some(b'\\') => {
                     self.scan_escape(&mut buf)?;
+                    if exceeds_utf16_len(&self.bytes[token_start..self.pos], MAX_STRING_LENGTH) {
+                        return Err(SyntaxError::token_too_long(
+                            MAX_STRING_LENGTH,
+                            self.location_at(token_start),
+                        ));
+                    }
                 }
                 None | Some(b'\n' | b'\r') => {
                     return Err(SyntaxError::unterminated_string(self.location_at(self.pos)));
@@ -926,7 +945,7 @@ impl<'a> Lexer<'a> {
         }
     }
 
-    fn read_multiline_string(&mut self) -> Result<Wtf8String, SyntaxError> {
+    fn read_multiline_string(&mut self, token_start: usize) -> Result<Wtf8String, SyntaxError> {
         let mut count = 1usize;
         while self.peek_byte() == Some(b'"') {
             self.pos += 1;
@@ -946,6 +965,12 @@ impl<'a> Lexer<'a> {
 
         let content_start = self.pos;
         let indentation = self.scan_to_closing_run(count);
+        if exceeds_utf16_len(&self.bytes[token_start..self.pos], MAX_STRING_LENGTH) {
+            return Err(SyntaxError::token_too_long(
+                MAX_STRING_LENGTH,
+                self.location_at(token_start),
+            ));
+        }
         self.pos = content_start;
 
         let mut buf = Wtf8Buf::new();

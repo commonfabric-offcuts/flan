@@ -17,6 +17,47 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use flan::exec::{StreamWriteError, StreamWriter, io_error_to_stream_error};
+use flan::tty::{Palette, RenderWidth, Rgb, StreamStyles};
+
+/// Shared per-stream default style provider backed by a [`StreamStyles`] mutex.
+pub trait StyleProvider: Send + Sync {
+    /// Resolves both stdout and stderr styles up front (before raw mode / banner).
+    fn warm(&self);
+
+    /// Returns resolved `(Option<Palette>, RenderWidth)` for `stdout`.
+    fn stdout_style(&self) -> (Option<Palette>, RenderWidth);
+
+    /// Resolves stream default `(Option<Palette>, RenderWidth)` for a program write.
+    fn defaults_for(
+        &self,
+        is_stdout: bool,
+        explicit_palette: bool,
+        explicit_width: Option<RenderWidth>,
+    ) -> (Option<Palette>, RenderWidth);
+}
+
+impl<Q: FnMut() -> Option<Rgb> + Send> StyleProvider for Mutex<StreamStyles<Q>> {
+    fn warm(&self) {
+        self.lock().expect("styles mutex not poisoned").warm();
+    }
+
+    fn stdout_style(&self) -> (Option<Palette>, RenderWidth) {
+        self.lock()
+            .expect("styles mutex not poisoned")
+            .stdout_style()
+    }
+
+    fn defaults_for(
+        &self,
+        is_stdout: bool,
+        explicit_palette: bool,
+        explicit_width: Option<RenderWidth>,
+    ) -> (Option<Palette>, RenderWidth) {
+        self.lock()
+            .expect("styles mutex not poisoned")
+            .defaults_for(is_stdout, explicit_palette, explicit_width)
+    }
+}
 
 #[cfg(not(unix))]
 use std::io::Write;
@@ -221,18 +262,42 @@ impl StandardStreams {
     }
 
     /// Returns a [`StreamWriter`] handle targeting `stdout` (`fd = 1`).
+    #[cfg(test)]
     pub fn stdout_grant(&self) -> Box<dyn StreamWriter> {
         Box::new(GrantStreamWriter {
             streams: self.clone(),
             fd: 1,
+            styles: None,
         })
     }
 
     /// Returns a [`StreamWriter`] handle targeting `stderr` (`fd = 2`).
+    #[cfg(test)]
     pub fn stderr_grant(&self) -> Box<dyn StreamWriter> {
         Box::new(GrantStreamWriter {
             streams: self.clone(),
             fd: 2,
+            styles: None,
+        })
+    }
+
+    /// Returns a [`StreamWriter`] handle targeting `stdout` (`fd = 1`) backed by
+    /// the run's shared [`StyleProvider`].
+    pub fn stdout_grant_styled(&self, styles: Arc<dyn StyleProvider>) -> Box<dyn StreamWriter> {
+        Box::new(GrantStreamWriter {
+            streams: self.clone(),
+            fd: 1,
+            styles: Some(styles),
+        })
+    }
+
+    /// Returns a [`StreamWriter`] handle targeting `stderr` (`fd = 2`) backed by
+    /// the run's shared [`StyleProvider`].
+    pub fn stderr_grant_styled(&self, styles: Arc<dyn StyleProvider>) -> Box<dyn StreamWriter> {
+        Box::new(GrantStreamWriter {
+            streams: self.clone(),
+            fd: 2,
+            styles: Some(styles),
         })
     }
 
@@ -316,6 +381,7 @@ impl StandardStreams {
 struct GrantStreamWriter {
     streams: StandardStreams,
     fd: i32,
+    styles: Option<Arc<dyn StyleProvider>>,
 }
 
 impl StreamWriter for GrantStreamWriter {
@@ -344,6 +410,18 @@ impl StreamWriter for GrantStreamWriter {
                 .flush()
         } else {
             Ok(())
+        }
+    }
+
+    fn default_print_style(
+        &mut self,
+        explicit_palette: bool,
+        explicit_width: Option<RenderWidth>,
+    ) -> (Option<Palette>, RenderWidth) {
+        if let Some(ref styles) = self.styles {
+            styles.defaults_for(self.fd == 1, explicit_palette, explicit_width)
+        } else {
+            (None, explicit_width.unwrap_or(RenderWidth::Unlimited))
         }
     }
 }

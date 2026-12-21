@@ -368,6 +368,12 @@ impl Session {
         path: Option<&str>,
         mode: ParseMode,
     ) -> Result<Option<RuntimeValue>, EvalError> {
+        if flan_util::exceeds_utf16_len(source.as_bytes(), flan_data_model::MAX_STRING_LENGTH) {
+            return Err(EvalError::Runtime(problem_err(Problem::TextTooLong {
+                max: num_bigint::BigInt::from(flan_data_model::MAX_STRING_LENGTH),
+            })));
+        }
+
         if matches!(mode, ParseMode::Program | ParseMode::Eval)
             && source.trim_start().starts_with("fval1:")
         {
@@ -419,56 +425,10 @@ impl Session {
             }
         };
 
-        for imp in &program.imports {
-            let imp_span = attach_path(&imp.span);
-            if imp.source.as_str() == Some("core:options") {
-                return Err(EvalError::Unsupported(
-                    "Import source `core:options` is not supported yet.".to_string(),
-                ));
-            }
-            let Some(record) = resolve_import_source(&imp.source) else {
-                return Err(EvalError::Runtime(
-                    problem_err(Problem::ImportNoSource {
-                        source: imp.source.clone(),
-                        span: Some(imp_span.clone()),
-                    })
-                    .with_span(imp_span),
-                ));
-            };
-            for b in &imp.bindings {
-                if imp.source.as_str() == Some("core:") && b.key.as_str() == Some("options") {
-                    return Err(EvalError::Unsupported(
-                        "Import source `core:options` is not supported yet.".to_string(),
-                    ));
-                }
-                let Some(val) = lookup_source_binding(&record, &b.key) else {
-                    if let Some(ref ns) = imp.namespace {
-                        let ref_span = attach_path(&b.span);
-                        let reference =
-                            format!("{}.{}", reference_text_of(ns), name_text_of_wtf8(&b.key));
-                        return Err(EvalError::Runtime(
-                            problem_err(Problem::ImportNoNamespaceName {
-                                reference: Wtf8String::from(reference),
-                                name: b.key.clone(),
-                                source: imp.source.clone(),
-                                span: Some(ref_span.clone()),
-                            })
-                            .with_span(ref_span),
-                        ));
-                    }
-                    return Err(EvalError::Runtime(
-                        problem_err(Problem::ImportNoName {
-                            name: b.key.clone(),
-                            source: imp.source.clone(),
-                            span: Some(imp_span.clone()),
-                        })
-                        .with_span(imp_span),
-                    ));
-                };
-                resolved_imports.insert(b.name.clone(), val);
-            }
-        }
-
+        // Resolve prelude and prior-REPL namespace references BEFORE the
+        // program's own `import` declarations, matching JS (`FlanRunner` /
+        // `FlanRepl` prepending `CommandLinePrelude.IMPORTS` ahead of the
+        // program's imports).
         for r in &program.namespace_refs {
             let src = if is_repl {
                 self.top_level_namespaces
@@ -485,6 +445,13 @@ impl Session {
             {
                 return Err(EvalError::Unsupported(
                     "Import source `core:options` is not supported yet.".to_string(),
+                ));
+            }
+            if src.as_str() == Some("core:guards")
+                || (src.as_str() == Some("core:") && r.key.as_str() == Some("guards"))
+            {
+                return Err(EvalError::Unsupported(
+                    "Import source `core:guards` is not supported yet.".to_string(),
                 ));
             }
             let Some(record) = resolve_import_source(&src) else {
@@ -513,6 +480,66 @@ impl Session {
                 ));
             };
             resolved_imports.insert(r.name.clone(), val);
+        }
+
+        for imp in &program.imports {
+            let imp_span = attach_path(&imp.span);
+            if imp.source.as_str() == Some("core:options") {
+                return Err(EvalError::Unsupported(
+                    "Import source `core:options` is not supported yet.".to_string(),
+                ));
+            }
+            if imp.source.as_str() == Some("core:guards") {
+                return Err(EvalError::Unsupported(
+                    "Import source `core:guards` is not supported yet.".to_string(),
+                ));
+            }
+            let Some(record) = resolve_import_source(&imp.source) else {
+                return Err(EvalError::Runtime(
+                    problem_err(Problem::ImportNoSource {
+                        source: imp.source.clone(),
+                        span: Some(imp_span.clone()),
+                    })
+                    .with_span(imp_span),
+                ));
+            };
+            for b in &imp.bindings {
+                if imp.source.as_str() == Some("core:") && b.key.as_str() == Some("options") {
+                    return Err(EvalError::Unsupported(
+                        "Import source `core:options` is not supported yet.".to_string(),
+                    ));
+                }
+                if imp.source.as_str() == Some("core:") && b.key.as_str() == Some("guards") {
+                    return Err(EvalError::Unsupported(
+                        "Import source `core:guards` is not supported yet.".to_string(),
+                    ));
+                }
+                let Some(val) = lookup_source_binding(&record, &b.key) else {
+                    if let Some(ref ns) = imp.namespace {
+                        let ref_span = attach_path(&b.span);
+                        let reference =
+                            format!("{}.{}", reference_text_of(ns), name_text_of_wtf8(&b.key));
+                        return Err(EvalError::Runtime(
+                            problem_err(Problem::ImportNoNamespaceName {
+                                reference: Wtf8String::from(reference),
+                                name: b.key.clone(),
+                                source: imp.source.clone(),
+                                span: Some(ref_span.clone()),
+                            })
+                            .with_span(ref_span),
+                        ));
+                    }
+                    return Err(EvalError::Runtime(
+                        problem_err(Problem::ImportNoName {
+                            name: b.key.clone(),
+                            source: imp.source.clone(),
+                            span: Some(imp_span.clone()),
+                        })
+                        .with_span(imp_span),
+                    ));
+                };
+                resolved_imports.insert(b.name.clone(), val);
+            }
         }
 
         let source_entry = self.sources.record(path, source, is_repl);

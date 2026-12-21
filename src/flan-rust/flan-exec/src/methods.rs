@@ -11,7 +11,7 @@ use std::hash::Hash;
 use flan_ast::{BinaryOp, UnaryOp};
 use flan_data_model::{
     ArrayItem, FabricArray, FabricArrayBuilder, IntraCompare, MAX_ARRAY_LENGTH, MAX_INT_BITS,
-    MAX_SYMBOL_LENGTH, Problem, QuantNumber, RuntimeError, Value,
+    MAX_STRING_LENGTH, MAX_SYMBOL_LENGTH, Problem, QuantNumber, RuntimeError, Value,
 };
 use flan_util::{Span, Wtf8Buf, Wtf8String};
 use num_bigint::{BigInt, Sign};
@@ -449,6 +449,7 @@ pub(crate) fn eval_op_as(
         ) => {
             let (len, map) = array_sparse_map(val);
             let mut buf = Wtf8Buf::new();
+            let mut utf16_len = 0usize;
             for i in 0..len {
                 let Some(elem) = map.get(&i) else {
                     return Err(array_as_err("String", format!("element {i} is a hole")));
@@ -465,6 +466,13 @@ pub(crate) fn eval_op_as(
                         format!("element {i} is not a one-code-point `string`"),
                     ));
                 }
+                let add = s.utf16_len();
+                if utf16_len + add > MAX_STRING_LENGTH {
+                    return Err(problem_err(Problem::TextTooLong {
+                        max: BigInt::from(MAX_STRING_LENGTH),
+                    }));
+                }
+                utf16_len += add;
                 buf.push_wtf8(s);
             }
             Ok(Some(RuntimeValue::Data(Value::String(buf.into_string()))))
@@ -1081,6 +1089,8 @@ pub(crate) fn eval_method_call(
                     | "core.problem.SliceBoundNotInt@1"
                     | "core.problem.SliceStartNegative@1"
                     | "core.problem.SliceEndBeforeStart@1"
+                    | "core.problem.NotAClass@1"
+                    | "core.problem.AsTargetNotClass@1"
             )
         );
         if is_arg_error && let Some(sp) = resolve_arg_span(idx_1based) {
@@ -1201,6 +1211,9 @@ pub(crate) fn eval_method_call(
                 crate::formats::eval_data_format_method(*df, name, args, keywords, at_arg)
             {
                 return res;
+            }
+            if let Some(msg) = unsupported_builtin_method(target, name) {
+                return Err(EvalError::Unsupported(msg));
             }
             Err(EvalError::Runtime(missing_method_error(target, name)))
         }
@@ -1329,7 +1342,7 @@ pub(crate) fn eval_method_call(
             };
             if let Some(op) = bin {
                 check_arg_count(name, 2, Some(2), args.len())?;
-                Ok(eval_binary(op, &args[0], &args[1])?)
+                eval_binary(op, &args[0], &args[1]).map_err(|e| at_arg(e, 2))
             } else if let Some(msg) = unsupported_builtin_method(target, name) {
                 Err(EvalError::Unsupported(msg))
             } else {
