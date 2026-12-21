@@ -350,6 +350,8 @@ again:
   of a property, a payload, a message's positional and keyword arguments), as
   the index operator or a getter gives it, which is the value that was put
   there.
+* An error's [`.stack`](../../src/flan-system/skeletons/core/base/Error.flan#stack),
+  each time it is read.
 * What a literal or a method puts into an array, a record, a pickle, or a
   message which it makes, which is held as it is: `[x]` holds `x` itself, and
   `a.append(x)` holds `a`'s elements and `x`.

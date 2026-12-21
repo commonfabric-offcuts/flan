@@ -5,8 +5,9 @@
 # 512 levels of arrays, the level past the limit, is `true` only where `v` and
 # `w` are the same value, and is otherwise an error. The same value is what a
 # variable holds, what a function or `??` passes on, a part as the index
-# operator or a getter gives it, and the result of each method which the
-# reference says is the value itself, or one of its arguments, where it is.
+# operator or a getter gives it, an error's stack each time it is read, and the
+# result of each method which the reference says is the value itself, or one of
+# its arguments, where it is.
 #
 # Style departure: lines of `same.flan` run past 80 columns: each is a row of a
 # table of cases, one row to a line of output. The changed copies are made with
@@ -15,16 +16,17 @@
 
 #
 # Each `true`: a variable, a function's result, `??`, the parts of an array, a
-# record, a pickle, and a message; `.append()` with no items, `.concat()` and
-# a spread where one array is not empty, `.overlay()` where one array has
-# elements or the result is equal to this one; `.with()` of an index alone or
-# of elements equal to those there, `.without()` of a hole, a whole slice, `as
-# Array`, `.map()` of the elements themselves, and `.filter()` which leaves
-# nothing out; and the same of records.
+# record, a pickle, and a message, and an error's `.stack` read twice;
+# `.append()` with no items, `.concat()` and a spread where one array is not
+# empty, `.overlay()` where one array has elements or the result is equal to
+# this one; `.with()` of an index alone or of elements equal to those there,
+# `.without()` of a hole, a whole slice, `as Array`, `.map()` of the elements
+# themselves, and `.filter()` which leaves nothing out; and the same of
+# records.
 #
 
 $ fvi --no-read --write-format=compact --load-from=same.flan
-[true,true,true,true,true,true,true,true]
+[true,true,true,true,true,true,true,true,true]
 [true,true,true,true,true,true,true]
 [true,true,true,true,true,true,true]
 [true,true,true,true,true,true,true,true]

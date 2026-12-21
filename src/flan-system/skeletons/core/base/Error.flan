@@ -100,8 +100,8 @@ export final class Error extends Object {
     symbol. It is absent at the top of the program, and for an anonymous
     function.
 
-  The array is empty if the error was made with `stack: []`. It is made the
-  first time it is asked for, and is the same value each time after.
+  The array is empty if the error was made with `stack: []`. Each read of it
+  gives the [same value](../../../../../docs/manual/limits.md#the-same-value).
 
   ```console
   $ flan
