@@ -1,5 +1,3 @@
 /out/
 /.worktrees
-# Where Cargo writes build output if invoked without `src/flan-rust/.cargo/config.toml`.
-/src/flan-rust/target/
 .DS_Store
