@@ -34,9 +34,11 @@ export class FlanRunner {
   /**
    * @type {RegExp} Text which is a program's AST rather than its source:
    * FVAL1 text beginning with the format prefix `fval1:`, which no Flan
-   * program can begin with, after any whitespace: FVAL1's, which is Flan's
-   * too (space, tab, newline, and carriage return), not the wider set of a
-   * regular expression's `\s`.
+   * program can begin with, after whitespace alone: FVAL1's whitespace
+   * characters, which are Flan's too (space, tab, newline, and carriage
+   * return), not the wider set of a regular expression's `\s`. A comment,
+   * which FVAL1 and Flan take as whitespace, does not count here: text with
+   * one before the prefix is read as Flan, which rejects the prefix.
    */
   static #AST_REGEX = /^[ \t\n\r]*fval1:/;
 

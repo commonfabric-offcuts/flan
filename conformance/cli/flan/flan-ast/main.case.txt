@@ -156,6 +156,26 @@ program:1:1: Unexpected character: `\u{a0}`.
 exit 1
 
 #
+# A comment before the prefix, of either kind, makes the text no AST too,
+# though FVAL1 and Flan take a comment as whitespace: it is read as Flan,
+# where the prefix is a syntax error.
+#
+
+$ flan lineComment.fval1
+--
+stderr:
+lineComment.fval1:2:1: Cannot use the format prefix `fval1:` in an expression.
+--
+exit 1
+
+$ flan --eval '/* c */ fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Literal@1 { value: 7 } }'
+--
+stderr:
+program:1:9: Cannot use the format prefix `fval1:` in an expression.
+--
+exit 1
+
+#
 # The AST's spans point into its source, which `flan` does not have: a
 # runtime error, and an unbound variable, is located by the span itself,
 # `<path>@<start>+<length>`.

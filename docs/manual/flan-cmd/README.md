@@ -53,11 +53,14 @@ given.
 
 A program may also be given as its AST (see [below](#running-an-ast)): text
 which begins with the [FVAL1](../formats/fval1/README.md) format prefix
-`fval1:`, after any
-[whitespace](../formats/fval1/README.md#tokens-whitespace-and-comments) (space,
-tab, newline, or carriage return, which is Flan's whitespace too), is read as
-one FVAL1 value, the program's AST, rather than parsed as Flan. No Flan program
-can begin with a format prefix, so the two never clash.
+`fval1:`, after nothing but space, tab, newline, or carriage return (FVAL1's
+[whitespace](../formats/fval1/README.md#tokens-whitespace-and-comments)
+characters, which are Flan's too), is read as one FVAL1 value, the program's
+AST, rather than parsed as Flan. No Flan program can begin with a format
+prefix, so the two never clash. A comment does not count as whitespace here,
+though FVAL1 and Flan take one as whitespace elsewhere: text with a comment
+before the prefix, `//` or `/* */`, is read as Flan, where the prefix is a
+syntax error (``Cannot use the format prefix `fval1:` in an expression.``).
 
 ## Running
 
@@ -514,8 +517,9 @@ stdin:2:3: Trailing comma not allowed.
 
 ## Running an AST
 
-A program given as its AST (text which begins `fval1:`, from a file, stdin,
-or `--eval`) is read as one FVAL1 value, which must be a
+A program given as its AST (text which begins `fval1:` after whitespace alone,
+no comment, as [above](#the-program), from a file, stdin, or `--eval`) is read
+as one FVAL1 value, which must be a
 [Flan AST](../flan/ast/from-data.md) whose root is a
 [`Program`](../flan/ast/ProgramAst.md), as a parse's is, and then runs as the
 program it was parsed from would,
