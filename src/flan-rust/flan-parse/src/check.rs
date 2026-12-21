@@ -1304,6 +1304,8 @@ fn check_unbound_variables(
         )
     };
 
+    let mut first_mutable_guard: Option<ParseError> = None;
+
     while let Some(item) = stack.pop() {
         match item {
             UnboundWork::PushScope => scopes.push(HashMap::new()),
@@ -1318,14 +1320,16 @@ fn check_unbound_variables(
             UnboundWork::GuardRef(g) => match lookup(&g.name, &scopes) {
                 None => return Err(unbound_err(&g.name, &g.span)),
                 Some(true) => {
-                    return Err(ParseError::Runtime(
-                        RuntimeError::try_new(Problem::MutableGuard {
-                            reference: Wtf8String::from(reference_text_of(&g.name)),
-                            span: Some(g.span.clone()),
-                        })
-                        .expect("mutable guard fields fit within data-model bounds")
-                        .with_span(g.span.clone()),
-                    ));
+                    if first_mutable_guard.is_none() {
+                        first_mutable_guard = Some(ParseError::Runtime(
+                            RuntimeError::try_new(Problem::MutableGuard {
+                                reference: Wtf8String::from(reference_text_of(&g.name)),
+                                span: Some(g.span.clone()),
+                            })
+                            .expect("mutable guard fields fit within data-model bounds")
+                            .with_span(g.span.clone()),
+                        ));
+                    }
                 }
                 Some(false) => {}
             },
@@ -1458,6 +1462,9 @@ fn check_unbound_variables(
                 other => push_expr_children(other, &mut stack, UnboundWork::Expr),
             },
         }
+    }
+    if let Some(err) = first_mutable_guard {
+        return Err(err);
     }
     Ok(())
 }
@@ -1933,5 +1940,46 @@ mod tests {
         // Unbound guard keeps `UnboundVariable`, not `MutableGuard`.
         let err = check_eval("fn f(x :: NoSuch) => x\n=> f").unwrap_err();
         assert!(err.to_string().contains("Unbound variable: `NoSuch`."));
+
+        // `UnboundVariable` takes precedence over `MutableGuard` in the same program.
+        let err = check_eval("let g = Int; const x :: g = u; => x").unwrap_err();
+        assert!(
+            err.to_string().contains("Unbound variable: `u`."),
+            "got {err}"
+        );
+        let err = check_eval("let g = Int; fn f(unused x :: g) => u; => f").unwrap_err();
+        assert!(
+            err.to_string().contains("Unbound variable: `u`."),
+            "got {err}"
+        );
+
+        // Syntax errors inside a `return` value in a `:: void` function are reported
+        // before the `Cannot return a value` error.
+        let prelude = std_prelude();
+        let empty = HashMap::new();
+        let err = parse_program(
+            "fn f() :: void { return 1 + }",
+            Some("t"),
+            ParseMode::Eval,
+            &prelude,
+            &empty,
+        )
+        .unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            "t:1:29: Unexpected token `}`; expected an expression."
+        );
+        let err = parse_program(
+            "fn f() :: void { return 1; 2 + }",
+            Some("t"),
+            ParseMode::Eval,
+            &prelude,
+            &empty,
+        )
+        .unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            "t:1:18: Cannot return a value from this function."
+        );
     }
 }

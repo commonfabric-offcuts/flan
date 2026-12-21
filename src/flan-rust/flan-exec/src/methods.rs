@@ -1356,7 +1356,14 @@ pub(crate) fn eval_method_call(
 
         // OutputStream methods (`stdout`, `stderr`).
         (RuntimeValue::OutputStream(stream), Some("printStr")) => {
-            check_arg_count(name, 1, Some(1), args.len())?;
+            check_positional_count(name, 1, Some(1), args.len())?;
+            if keywords.contains_key(&Wtf8String::from("style")) {
+                return Err(EvalError::Unsupported(
+                    "Keyword argument `style` on `OutputStream.printStr` is not supported yet."
+                        .to_string(),
+                ));
+            }
+            check_no_keywords(name, keywords)?;
             match &args[0] {
                 RuntimeValue::Data(Value::String(s)) => {
                     let Some(utf8) = s.as_str() else {

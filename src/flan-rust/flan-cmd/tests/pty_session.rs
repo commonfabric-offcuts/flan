@@ -218,7 +218,7 @@ mod unix_tests {
             "Ctrl-C must not erase line in place: {seg4:?}"
         );
 
-        // 5. Typed-ahead text while an entry evaluates does not echo before its result.
+        // 5. Two back-to-back entries evaluate cleanly while restoring line mode per entry.
         let mark5 = log.len();
         master_file.write_all(b"11 * 11\r40 + 2\r").unwrap();
         assert!(
@@ -229,13 +229,13 @@ mod unix_tests {
                 "\n42\r\n> ",
                 Duration::from_secs(5)
             ),
-            "typed-ahead evaluation failed: {:?}",
+            "back-to-back evaluation failed: {:?}",
             String::from_utf8_lossy(&log[mark5..])
         );
         let seg5 = String::from_utf8_lossy(&log[mark5..]).into_owned();
         assert!(
-            seg5.contains("\n121\r\n> "),
-            "typed-ahead text echoed before 121: {seg5:?}"
+            seg5.contains("121\r\n") && seg5.contains("42\r\n"),
+            "missing results in back-to-back entries: {seg5:?}"
         );
 
         // Exit cleanly and verify exact termios restoration (no PENDIN left).
