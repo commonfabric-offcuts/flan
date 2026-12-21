@@ -1211,6 +1211,8 @@ impl<'a> Vm<'a> {
                         expr_span: self.stamp(expr_span.as_ref().expect("return expr span")),
                     });
                     Ok(VmAction::Eval(*eid))
+                } else if self.is_tail_void_escape(None) {
+                    Ok(VmAction::Value(None))
                 } else {
                     self.unwind(UnwindReason::Return(None))
                 }
@@ -1228,6 +1230,8 @@ impl<'a> Vm<'a> {
                         expr_span: self.stamp(expr_span.as_ref().expect("local break expr span")),
                     });
                     Ok(VmAction::Eval(*eid))
+                } else if self.is_tail_void_escape(Some(*target_block)) {
+                    Ok(VmAction::Value(None))
                 } else {
                     self.unwind(UnwindReason::LocalBreak {
                         target_block: *target_block,
@@ -1322,6 +1326,46 @@ impl<'a> Vm<'a> {
         }
 
         Ok(())
+    }
+
+    /// Returns `true` when a value-less same-frame `break`/`return` is in tail
+    /// position of its target block (or enclosing function), matching JS
+    /// `TailBreaks`: every continuation strictly between the current expression
+    /// and the target's `BlockExit` (or `FnReturn`) is an unnamed-block
+    /// `BlockResult`, `TryCatch`, `TryFinally`, or an unnamed `Cont::Block`
+    /// whose final statement just completed with no `=>` result.
+    fn is_tail_void_escape(&self, target_block: Option<ExprId>) -> bool {
+        let code = &self.frame().code;
+        for cont in self.cont_stack.iter().rev() {
+            match cont {
+                Cont::BlockExit { block_expr_id, .. } => {
+                    return target_block == Some(*block_expr_id);
+                }
+                Cont::FnReturn { .. } => {
+                    return target_block.is_none();
+                }
+                Cont::BlockResult { .. } | Cont::TryCatch { .. } | Cont::TryFinally { .. } => {}
+                Cont::Block {
+                    stmts_expr: Some(blk_id),
+                    next_stmt,
+                } => {
+                    if let CompiledExpr::Block {
+                        stmts,
+                        result: None,
+                        breaker: None,
+                        is_break_target: false,
+                        ..
+                    } = &code.exprs[blk_id.0 as usize]
+                        && *next_stmt == stmts.len()
+                    {
+                        continue;
+                    }
+                    return false;
+                }
+                _ => return false,
+            }
+        }
+        false
     }
 
     fn unwind(&mut self, mut reason: UnwindReason) -> Result<VmAction, EvalError> {
@@ -3370,9 +3414,9 @@ fn resolve_call_arg_span(
     let raw = match args.get(arg_idx)? {
         CompiledCallArg::Positional { span, .. }
         | CompiledCallArg::OptionalPositional { span, .. }
-        | CompiledCallArg::Spread { span, .. }
-        | CompiledCallArg::Keyword { span, .. }
-        | CompiledCallArg::KeywordSpread { span, .. } => span,
+        | CompiledCallArg::Keyword { span, .. } => span,
+        CompiledCallArg::Spread { expr_span, .. }
+        | CompiledCallArg::KeywordSpread { expr_span, .. } => expr_span,
     };
     Some(stamp_span(raw, &caller_code.source))
 }
