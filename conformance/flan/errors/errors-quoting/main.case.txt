@@ -8,7 +8,8 @@
 # message carries no character which a terminal would act on, and can always
 # be printed. Each name or key here is an escape character, a C1 control
 # (`U+009B`, which a terminal reads as beginning a control sequence), a line
-# separator, a byte-order mark, a tab, and an unpaired surrogate.
+# separator, a byte-order mark, a tab, and an unpaired surrogate. And the
+# changes of case which a message makes, which are of ASCII letters alone.
 #
 
 #
@@ -112,6 +113,66 @@ Cannot write the pickle tag `\e\u{9b,2028,feff}\t\u{d800}` as FVAL1.
 exit 1
 
 #
+# What a problem's own text quotes, as the message quotes it: the key of a
+# hole's record which `interpolate` does not take; a palette record's span
+# kind, a style record's key, and a color record's depth, which `core:tty`
+# does not know, and a color which is no color, which it quotes as a string
+# literal, with a quote and a backslash besides; a key which an options
+# description of `core:options` does not take; and `fvi`'s `--tty` with a
+# palette record's span kind which it does not know.
+#
+
+$ fvi --no-read 'intrinsics.interpolate(["", ""], { "\e\u{9b,2028,feff}\t\u{d800}": 1 })'
+--
+stderr:
+program:1:34-70: Argument 2 of `.interpolate()` must be a record of a hole's `value`, `name`, and `keywords`; got a record with the key `\e\u{9b,2028,feff}\t\u{d800}`.
+--
+exit 1
+
+$ fvi --no-read 'import { resolvePalette } from core:tty; resolvePalette({ "\e\u{9b,2028,feff}\t\u{d800}": {} }, @rgb)'
+--
+stderr:
+program:1:42-101: Argument 1 of `resolvePalette()` must be a palette record: Unknown span kind: `\e\u{9b,2028,feff}\t\u{d800}`.
+--
+exit 1
+
+$ fvi --no-read 'import { resolvePalette } from core:tty; resolvePalette({ int: { "\e\u{9b,2028,feff}\t\u{d800}": 1 } }, @rgb)'
+--
+stderr:
+program:1:42-109: Argument 1 of `resolvePalette()` must be a palette record: `style` has unrecognized option `\e\u{9b,2028,feff}\t\u{d800}`.
+--
+exit 1
+
+$ fvi --no-read 'import { resolvePalette } from core:tty; resolvePalette({ int: { color: { "\e\u{9b,2028,feff}\t\u{d800}": "red" } } }, @rgb)'
+--
+stderr:
+program:1:42-124: Argument 1 of `resolvePalette()` must be a palette record: Invalid color: unknown depth `\e\u{9b,2028,feff}\t\u{d800}`.
+--
+exit 1
+
+$ fvi --no-read 'import { resolvePalette } from core:tty; resolvePalette({ int: { color: "\"\\\e\u{9b,2028,feff}\t\u{d800}" } }, @rgb)'
+--
+stderr:
+program:1:42-117: Argument 1 of `resolvePalette()` must be a palette record: Invalid color: `"\"\\\e\u{9b,2028,feff}\t\u{d800}"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
+--
+exit 1
+
+$ fvi --no-read 'import { parse } from core:options; parse({ "\e\u{9b,2028,feff}\t\u{d800}": 1, options: {} }, [])'
+--
+stderr:
+program:1:37-97: Argument 1 of `parse()` must be an options description: The description has an unknown key, `\e\u{9b,2028,feff}\t\u{d800}`.
+--
+exit 1
+
+$ fvi --no-read --tty='{ paletteOverrides: { "\e\u{9b,2028,feff}\t\u{d800}": {} } }' 1
+--
+stderr:
+fvi: --tty: The tty option `paletteOverrides` must be a palette record or a per-mode record: Unknown span kind: `\e\u{9b,2028,feff}\t\u{d800}`.
+Try `fvi --help`.
+--
+exit 2
+
+#
 # A system problem a program makes, whose message `messageOf()` renders as
 # the system's own is; and a problem of a program's own, whose message is its
 # compact `debug` form, but for the characters which are not graphic, there
@@ -128,3 +189,20 @@ stderr:
 program:1:1-56: #my.Oops@1{why:"\e\u{9b,2028,feff}\t\u{d800}"}
 --
 exit 1
+
+#
+# The changes of case in a message, which are of ASCII letters alone: a
+# message which begins with a part, its first character capitalized only if it
+# is a lowercase ASCII letter (so not `ß`, `U+10428`, or `é`), and a format's
+# name, its lowercase ASCII letters capitalized and every other character as
+# it is.
+#
+
+$ fvi --no-read --write-format=compact --load-from=case.flan
+"Alpha must be a `String`; got a value of class `Int`."
+"ß must be a `String`; got a value of class `Int`."
+"𐐨 must be a `String`; got a value of class `Int`."
+"éa must be a `String`; got a value of class `Int`."
+"Cannot write the quant unit `x` as ßFVAL1."
+"Cannot write a value of class `Iota` as éJSON."
+--

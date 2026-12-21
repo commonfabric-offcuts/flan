@@ -490,7 +490,8 @@ export class TemplateRenderer {
     for (const key of hole.keys()) {
       if (!TemplateRenderer.#HOLE_KEYS.has(key)) {
         throw FlanRuntimeError.methodArgValue(TemplateRenderer.#METHOD,
-          index, expected, `a record with the key \`${key}\``);
+          index, expected,
+          `a record with the key \`${MessageText.contentOf(key)}\``);
       }
     }
 

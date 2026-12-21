@@ -1,7 +1,40 @@
 ---
 Throwing an error located at the call into a module, as a built-in function's
-error is. The modules of the `core:` sources throw their problems this way.
+error is, and quoting a string in the problem's text as a message quotes one.
+The modules of the `core:` sources throw their problems this way.
 ---
+
+---
+The escapes of their own of the characters which have them, by the character.
+---
+const ESCAPES = {
+  "\t": "\\t",
+  "\n": "\\n",
+  "\r": "\\r",
+  "\e": "\\e",
+  "\"": "\\\"",
+  "\\": "\\\\"
+}
+
+---
+Gets a string's content as a problem's text quotes it, where the string stands
+for itself, as a key or a name does. That is the content as a string literal
+writes it, without the quotes, with `\"`, `\\`, `\n`, `\r`, `\t`, and `\e` for
+the characters which have those escapes. Each other character which is not
+graphic is left as it is, for the message which shows the problem's text (its
+`why`, say) to put in a `\u{...}` escape (see [quoting in
+messages](../../docs/manual/flan/errors.md#quoting-in-messages)), so that the
+string is in the message as a message quotes a string.
+
+* args:
+  * text: The string.
+* returns: The content.
+---
+export fn contentOf(text :: String) :: String {
+  const each = { map: fn (-, char) => ESCAPES[char] ?? char, sep: "" }
+
+  return `${text as Array, array: each}`
+}
 
 ---
 The path of a frame's span.
