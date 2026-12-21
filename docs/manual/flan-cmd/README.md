@@ -287,6 +287,28 @@ entry2:1:25-34: Cannot add a value of class `Int` and one of class `String`.
 12
 ```
 
+An entry may leave its output in the middle of a line, as
+`stdout.printStr("partial")` does. The session notes, for each entry, whether
+the last text the entry has written, to `stdout` or to `stderr` (the session's
+own output included), ends with something other than a newline (`U+000A`); a
+write of no text changes nothing. Where it does, the session writes a newline
+to `stderr` before what it writes there itself: an error's message, or a note
+such as `Interrupted.`, which so begins a line. And where it still does once the
+entry is done, the session writes a newline to `stdout` before the next prompt,
+if `stdout` is a terminal. An entry's value is printed where the entry's output
+left off, with no newline before it.
+
+```console
+$ flan
+> stdout.printStr("partial"); [1][@x]
+partial
+entry1:1:29-35: Index must be an `Int`; got a value of class `Symbol`.
+> stdout.printStr("partial")
+partial
+> stdout.printStr("partial "); 1
+partial 1
+```
+
 Before each entry runs, the session takes a checkpoint. If an error which [ends
 the run](../flan/errors.md#errors-which-end-the-run) or an engine failure (such
 as a stack overflow) stops the entry, or `Ctrl-C` interrupts its evaluation, the

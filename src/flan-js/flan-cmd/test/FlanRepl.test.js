@@ -275,6 +275,32 @@ describe('FlanRepl', () => {
     expect(events).toEqual(['open out.txt', 'close out.txt']);
   });
 
+  test('begins an error on a line of its own after an entry\'s output to either stream ends mid-line', () => {
+    const { repl, take } = makeRepl();
+    const error          = (n) =>
+      `entry${n}:1:24-30: Index must be an \`Int\`; got a value of class \`Symbol\`.\n`;
+
+    repl.evaluate('stdout.printStr("ab"); [1][@x]');
+    expect(take()).toEqual({ stdout: 'ab', stderr: `\n${error(1)}` });
+
+    repl.evaluate('stderr.printStr("ab"); [1][@x]');
+    expect(take()).toEqual({ stdout: '', stderr: `ab\n${error(2)}` });
+
+    repl.evaluate('stdout.printStr("\\n"); [1][@x]');
+    expect(take()).toEqual({ stdout: '\n', stderr: error(3) });
+
+    // A write of no text leaves the line as it was.
+    repl.evaluate('stdout.printStr("a"); stdout.printStr(""); [1][@x]');
+    expect(take().stderr).toMatch(/^\nentry4:/);
+
+    // A value is printed where the output left off.
+    const valued = repl.evaluate('stderr.printStr("ab"); 1');
+
+    expect(take()).toEqual({ stdout: '1\n', stderr: 'ab' });
+    expect(valued.wrotePartialLine).toBe(false);
+    repl.close();
+  });
+
   test('tracks partial output lines and handles `SIGINT` interruption', () => {
     const { repl, take } = makeRepl();
 
