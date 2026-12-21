@@ -8,19 +8,20 @@ import { FloatBits } from '#p/FloatBits';
  * each use of it here gives exactly what the operation gives.
  *
  * Within a range of magnitudes which covers almost all of what the power
- * function computes (see {@link #fma}), the product is split exactly into
- * two `number`s, by Dekker's algorithm with Veltkamp's splitting, as Jonathan
- * Richard Shewchuk's "Adaptive Precision Floating-Point Arithmetic and Fast
- * Robust Geometric Predicates" (Discrete & Computational Geometry 18, 1997)
- * states them as `Two-Product` and `Split` (Theorems 18 and 17); and the sum
- * is rounded once as by Sylvie Boldo and Guillaume Melquiond's emulation of
- * the fused multiply-add, Algorithm 1 of "Emulation of a FMA and
- * correctly-rounded sums: proved algorithms using rounding to odd" (IEEE
- * Transactions on Computers 57(4), 2008), whose Theorem 4 (proved in Coq)
- * gives the correctly rounded result wherever the error of the product is
- * representable, with its rounding to odd replaced by a test for the one
- * case in which it matters (see {@link #roundSum}). Outside that range, the
- * result is computed exactly with `bigint`s, and then rounded.
+ * function computes (see {@link #fma}), the product is split exactly into two
+ * `number`s by `Two-Product`, as Jonathan Richard Shewchuk's "Adaptive
+ * Precision Floating-Point Arithmetic and Fast Robust Geometric Predicates"
+ * (Discrete & Computational Geometry 18(3), 1997) states it in Theorem 18, a
+ * method which Dekker attributes to G. W. Veltkamp, with the `Split` of its
+ * Theorem 17, which Dekker first proved; and the sum is rounded once as by
+ * Sylvie Boldo and Guillaume Melquiond's emulation of the fused multiply-add,
+ * Algorithm 1 of "Emulation of a FMA and correctly-rounded sums: proved
+ * algorithms using rounding to odd" (IEEE Transactions on Computers 57(4),
+ * 2008), whose Theorem 4 (proved in Coq) gives the correctly rounded result
+ * wherever the error of the product is representable, with its rounding to odd
+ * replaced by a test for the one case in which it matters (see
+ * {@link #roundSum}). Outside that range, the result is computed exactly with
+ * `bigint`s, and then rounded.
  */
 export class FloatFma {
   //
@@ -55,8 +56,7 @@ export class FloatFma {
   static #SUM_MAX = FloatBits.pow2(1000);
 
   /**
-   * @type {number} The splitter of Veltkamp's splitting for 53 bits,
-   * `2 ** 27 + 1`.
+   * @type {number} The splitter of `Split` for 53 bits, `2 ** 27 + 1`.
    */
   static #SPLITTER = 134217729;
 

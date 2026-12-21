@@ -125,8 +125,9 @@ private `FloatFma`, which gives exactly what the operation gives; private
   `number`s, which `FloatPow` ports from CORE-MATH's `exact_pow()`.
 * Jonathan Richard Shewchuk, "Adaptive Precision Floating-Point Arithmetic and
   Fast Robust Geometric Predicates", Discrete & Computational Geometry 18(3),
-  1997, Theorems 17 and 18 (`Split` and `Two-Product`, Veltkamp's and
-  Dekker's): the exact product of two `number`s in `FloatFma`.
+  1997: Theorem 17, `Split`, which Shewchuk says Dekker first proved, and
+  Theorem 18, `Two-Product`, a method which Dekker attributes to G. W.
+  Veltkamp; the exact product of two `number`s in `FloatFma`.
 * Sylvie Boldo and Guillaume Melquiond, "Emulation of a FMA and
   correctly-rounded sums: proved algorithms using rounding to odd", IEEE
   Transactions on Computers 57(4), 2008
