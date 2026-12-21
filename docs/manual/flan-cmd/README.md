@@ -274,7 +274,12 @@ terminal is [asked](../runtime/terminal.md#asking-the-terminal) for its
 background color in the meantime, as the session asks as it starts and an entry
 may with `terminal.queryBackground()`. The input which the asking reads is kept
 for stdin, which the session reads at its prompt, so that what an entry does not
-read of it from `stdin` appears at the next prompt.
+read of it from `stdin` appears at the next prompt. A reply which the terminal
+sends after the asking has stopped waiting for it is left on the terminal's
+input (see [asking the terminal](../runtime/terminal.md#asking-the-terminal)),
+and the session reads it as it reads what is typed: it appears at the prompt as
+text in the entry being typed, which `Ctrl-C` clears, and an entry submitted
+with it is evaluated with that text in it.
 
 Syntax errors, unbound-variable errors, and ordinary runtime errors are written
 to `stderr` without ending the session. Entries are named `entry1`, `entry2`,
