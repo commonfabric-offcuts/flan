@@ -43,7 +43,7 @@ flan-exec = { path = "flan-exec" }
 flan-fval1 = { path = "flan-fval1" }
 flan-parse = { path = "flan-parse" }
 flan-util = { path = "flan-util" }
+icu_properties = "2"
 num-bigint = "0.4"
 ryu-js = "1"
-unicode-general-category = "1"
 wit-bindgen = "0.63"
