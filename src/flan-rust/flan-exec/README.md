@@ -6,7 +6,8 @@ lexical compiler, cycle-collecting session heap, and iterative continuation-stac
 VM. Its value classes, method dispatch, lexical addressing, and evaluation rules
 follow the JS reference's `BaseFabricValue`, `FabricClass`, `FabricObject`,
 `FabricIota`, `FabricFunction`, `FabricIntrinsics`, `FabricOutputStream`,
-`MethodCaller`, `LexicalScope`, `Translator`, `FuncsExec`, `ReplSession`, and
+`MethodCaller`, `Evaluation`, `FlanRuntime`, `LexicalScope`, `Translator`,
+the `*Exec` classes (`FuncsExec`, etc.), `ReplSession`, and
 `CommandLinePrelude`.
 
 `flan-ast` holds an internal syntax tree (keeping operators and container

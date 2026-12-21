@@ -14,6 +14,24 @@ mod unix_tests {
         env!("CARGO_BIN_EXE_flan")
     }
 
+    fn flan_cmd() -> Command {
+        let mut cmd = Command::new(flan_bin());
+        cmd.env_remove("COLORTERM")
+            .env_remove("NO_COLOR")
+            .env_remove("FLAN_TTY")
+            .env("TERM", "dumb");
+        cmd
+    }
+
+    struct ChildGuard(Child);
+
+    impl Drop for ChildGuard {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+
     fn open_pty() -> (libc::c_int, libc::c_int) {
         let mut master: libc::c_int = -1;
         let mut slave: libc::c_int = -1;
@@ -115,12 +133,14 @@ mod unix_tests {
         let slave_out = unsafe { std::fs::File::from_raw_fd(libc::dup(slave)) };
         let slave_err = unsafe { std::fs::File::from_raw_fd(libc::dup(slave)) };
 
-        let mut child = Command::new(flan_bin())
-            .stdin(Stdio::from(slave_in))
-            .stdout(Stdio::from(slave_out))
-            .stderr(Stdio::from(slave_err))
-            .spawn()
-            .expect("spawn flan in pty");
+        let mut child = ChildGuard(
+            flan_cmd()
+                .stdin(Stdio::from(slave_in))
+                .stdout(Stdio::from(slave_out))
+                .stderr(Stdio::from(slave_err))
+                .spawn()
+                .expect("spawn flan in pty"),
+        );
 
         let mut master_file = unsafe { std::fs::File::from_raw_fd(master) };
         let mut log = Vec::new();
@@ -198,9 +218,29 @@ mod unix_tests {
             "Ctrl-C must not erase line in place: {seg4:?}"
         );
 
+        // 5. Typed-ahead text while an entry evaluates does not echo before its result.
+        let mark5 = log.len();
+        master_file.write_all(b"11 * 11\r40 + 2\r").unwrap();
+        assert!(
+            read_until(
+                master,
+                &mut log,
+                mark5,
+                "\n42\r\n> ",
+                Duration::from_secs(5)
+            ),
+            "typed-ahead evaluation failed: {:?}",
+            String::from_utf8_lossy(&log[mark5..])
+        );
+        let seg5 = String::from_utf8_lossy(&log[mark5..]).into_owned();
+        assert!(
+            seg5.contains("\n121\r\n> "),
+            "typed-ahead text echoed before 121: {seg5:?}"
+        );
+
         // Exit cleanly and verify exact termios restoration (no PENDIN left).
         master_file.write_all(b"/exit\r").unwrap();
-        let status = wait_draining(&mut child, master, &mut log, Duration::from_secs(5))
+        let status = wait_draining(&mut child.0, master, &mut log, Duration::from_secs(5))
             .unwrap_or_else(|| {
                 panic!(
                     "flan did not exit after /exit; transcript={:?}",
@@ -314,24 +354,86 @@ mod unix_tests {
         );
 
         // 3. Stderr read-only after stdout print -> stdout stays written, exit 1.
-        let mut child = Command::new(flan_bin())
-            .args([
-                "--eval",
-                "stdout.printStr(\"x\\n\"); stderr.printStr(\"y\\n\")",
-            ])
-            .stdout(Stdio::piped())
-            .stderr(Stdio::from(ro_devnull()))
-            .spawn()
-            .unwrap();
+        let mut child = ChildGuard(
+            flan_cmd()
+                .args([
+                    "--eval",
+                    "stdout.printStr(\"x\\n\"); stderr.printStr(\"y\\n\")",
+                ])
+                .stdout(Stdio::piped())
+                .stderr(Stdio::from(ro_devnull()))
+                .spawn()
+                .unwrap(),
+        );
         let mut stdout_str = String::new();
         child
+            .0
             .stdout
             .take()
             .unwrap()
             .read_to_string(&mut stdout_str)
             .unwrap();
-        let status = child.wait().unwrap();
+        let status = child.0.wait().unwrap();
         assert_eq!(status.code(), Some(1));
         assert_eq!(stdout_str, "x\n");
+
+        // 4. Held stdout fails during stderr.printStr / stderr.writeBytes -> blames `stdout`.
+        let out4a = flan_cmd()
+            .args([
+                "--eval",
+                "stdout.printStr(\"x\\n\"); stderr.printStr(\"y\\n\")",
+            ])
+            .stdout(Stdio::from(ro_devnull()))
+            .stderr(Stdio::piped())
+            .output()
+            .unwrap();
+        assert_eq!(out4a.status.code(), Some(1));
+        assert_eq!(
+            String::from_utf8(out4a.stderr).unwrap(),
+            "program:1:25-46: Cannot write to `stdout`: EBADF.\n"
+        );
+
+        let out4b = flan_cmd()
+            .args([
+                "--eval",
+                "stdout.printStr(\"x\\n\"); stderr.writeBytes(#0x[79 0a])",
+            ])
+            .stdout(Stdio::from(ro_devnull()))
+            .stderr(Stdio::piped())
+            .output()
+            .unwrap();
+        assert_eq!(out4b.status.code(), Some(1));
+        assert_eq!(
+            String::from_utf8(out4b.stderr).unwrap(),
+            "program:1:25-53: Cannot write to `stdout`: EBADF.\n"
+        );
+
+        // 5. Program error after a failed held stdout write reports unlocated stdout EBADF, exit 1.
+        let out5 = flan_cmd()
+            .args(["--eval", "stdout.printStr(\"x\\n\"); [1][@x]"])
+            .stdout(Stdio::from(ro_devnull()))
+            .stderr(Stdio::piped())
+            .output()
+            .unwrap();
+        assert_eq!(out5.status.code(), Some(1));
+        assert_eq!(
+            String::from_utf8(out5.stderr).unwrap(),
+            "Cannot write to `stdout`: EBADF.\n"
+        );
+
+        // 6. Usage error whose message cannot be written exits 1 (matching JS).
+        let out6a = flan_cmd()
+            .arg("--bogus")
+            .stderr(Stdio::from(ro_devnull()))
+            .output()
+            .unwrap();
+        assert_eq!(out6a.status.code(), Some(1));
+
+        let out6b = flan_cmd()
+            .arg("--eval")
+            .stderr(Stdio::from(ro_devnull()))
+            .output()
+            .unwrap();
+        assert_eq!(out6b.status.code(), Some(1));
     }
 }

@@ -165,7 +165,10 @@ impl<'a> StatementLexer<'a> {
     /// (mirroring `CharStream.resetToken`).
     #[inline]
     pub fn set_pos(&mut self, pos: usize) {
-        debug_assert!(self.inner.try_set_pos(pos));
+        assert!(
+            self.inner.try_set_pos(pos),
+            "invalid statement lexer offset {pos}"
+        );
     }
 
     /// Returns the exclusive byte offset at the end of the last non-`End` token
@@ -191,11 +194,16 @@ impl<'a> StatementLexer<'a> {
         }
     }
 
-    /// Restores the cursor position and tag-place state from `mark`.
+    /// Restores the cursor position and tag-place state from `mark` if it
+    /// belongs to this lexer.
     #[inline]
-    pub fn reset(&mut self, mark: StatementMark) {
-        self.inner.reset(mark.inner);
-        self.last_token_end = mark.last_token_end;
+    pub fn reset(&mut self, mark: StatementMark) -> bool {
+        if self.inner.reset(mark.inner) {
+            self.last_token_end = mark.last_token_end;
+            true
+        } else {
+            false
+        }
     }
 
     /// Computes a [`SyntaxLocation`] for `byte_offset`.
@@ -373,7 +381,7 @@ impl<'a> StatementLexer<'a> {
             } else {
                 "-"
             };
-            debug_assert!(self.inner.try_advance(punct.len()));
+            assert!(self.inner.try_advance(punct.len()), "expected sign token");
             return Ok(FlanToken {
                 kind: FlanTokenKind::Punct(punct),
                 pos: start,
@@ -384,7 +392,10 @@ impl<'a> StatementLexer<'a> {
         // Check Flan's punctuation set (excluding `+` and `-`, which if they
         // reached here are signed number literals).
         if let Some(punct) = self.match_non_sign_punctuation(b) {
-            debug_assert!(self.inner.try_advance(punct.len()));
+            assert!(
+                self.inner.try_advance(punct.len()),
+                "expected punctuation token"
+            );
             if punct == "#" {
                 self.inner.mark_after_hash();
             }
@@ -429,10 +440,16 @@ impl<'a> StatementLexer<'a> {
         after_operand: bool,
     ) -> Result<Token, SyntaxError> {
         let mut tmp = StatementLexer::new(lexer.src(), lexer.path());
-        debug_assert!(tmp.inner.try_set_pos(start));
+        assert!(
+            tmp.inner.try_set_pos(start),
+            "invalid digit-fallback start {start}"
+        );
         tmp.last_ends_operand = after_operand;
         let tok = tmp.scan_next_inner()?;
-        debug_assert!(lexer.try_set_pos(tmp.inner.pos()));
+        assert!(
+            lexer.try_set_pos(tmp.inner.pos()),
+            "invalid digit-fallback end offset"
+        );
         let kind = match tok.kind {
             FlanTokenKind::End => TokenKind::End,
             FlanTokenKind::Punct(p) if p.len() == 1 => TokenKind::Punctuation(p.as_bytes()[0]),
@@ -456,7 +473,7 @@ impl<'a> StatementLexer<'a> {
     fn scan_template_opener(&mut self, start: usize) -> Result<FlanToken, SyntaxError> {
         let mut count = 0usize;
         while self.inner.peek_byte() == Some(b'`') {
-            debug_assert!(self.inner.try_advance(1));
+            assert!(self.inner.try_advance(1), "expected backtick");
             count += 1;
         }
         let ticks_end = start + count;
@@ -470,7 +487,7 @@ impl<'a> StatementLexer<'a> {
         let marker_at = self.inner.pos();
         let mut marker = 0usize;
         while self.inner.peek_byte() == Some(b'$') {
-            debug_assert!(self.inner.try_advance(1));
+            assert!(self.inner.try_advance(1), "expected `$`");
             marker += 1;
         }
         if marker == 1 {
@@ -503,7 +520,7 @@ impl<'a> StatementLexer<'a> {
     fn scan_doc_comment(&mut self, start: usize) -> Result<FlanToken, SyntaxError> {
         let mut count = 0usize;
         while self.inner.peek_byte() == Some(b'-') {
-            debug_assert!(self.inner.try_advance(1));
+            assert!(self.inner.try_advance(1), "expected `-`");
             count += 1;
         }
         if !self.consume_line_break() {
@@ -528,7 +545,7 @@ impl<'a> StatementLexer<'a> {
             let line_pos = self.inner.pos();
             let lead_start = self.inner.pos();
             while matches!(self.inner.peek_byte(), Some(b' ' | b'\t')) {
-                debug_assert!(self.inner.try_advance(1));
+                assert!(self.inner.try_advance(1), "expected doc-comment indent");
             }
             let leading = &self.src()[lead_start..self.inner.pos()];
             let lead_at = self.inner.pos();
@@ -537,7 +554,7 @@ impl<'a> StatementLexer<'a> {
             if self.inner.peek_byte() == Some(b'-') {
                 let mut dashes = 0usize;
                 while self.inner.peek_byte() == Some(b'-') {
-                    debug_assert!(self.inner.try_advance(1));
+                    assert!(self.inner.try_advance(1), "expected doc-comment dash");
                     dashes += 1;
                 }
                 if dashes == count {
@@ -580,7 +597,7 @@ impl<'a> StatementLexer<'a> {
                         ));
                     }
                     Some(b) if b == b'\t' || (0x20..=0x7e).contains(&b) => {
-                        debug_assert!(self.inner.try_advance(1));
+                        assert!(self.inner.try_advance(1), "expected ASCII doc-comment byte");
                     }
                     Some(b) if b >= 0x80 => {
                         let _ = self.inner.advance_char();
@@ -609,13 +626,13 @@ impl<'a> StatementLexer<'a> {
         loop {
             let indent_start = self.inner.pos();
             while matches!(self.inner.peek_byte(), Some(b' ' | b'\t')) {
-                debug_assert!(self.inner.try_advance(1));
+                assert!(self.inner.try_advance(1), "expected doc-comment indent");
             }
             let indent_end = self.inner.pos();
             if self.inner.peek_byte() == Some(b'-') {
                 let mut dashes = 0usize;
                 while self.inner.peek_byte() == Some(b'-') {
-                    debug_assert!(self.inner.try_advance(1));
+                    assert!(self.inner.try_advance(1), "expected doc-comment dash");
                     dashes += 1;
                 }
                 if dashes >= count {
@@ -635,7 +652,7 @@ impl<'a> StatementLexer<'a> {
     fn consume_line_break(&mut self) -> bool {
         match self.inner.peek_byte() {
             Some(b'\n') => {
-                debug_assert!(self.inner.try_advance(1));
+                assert!(self.inner.try_advance(1), "expected LF");
                 true
             }
             Some(b'\r') => {
@@ -644,7 +661,7 @@ impl<'a> StatementLexer<'a> {
                 } else {
                     1
                 };
-                debug_assert!(self.inner.try_advance(step));
+                assert!(self.inner.try_advance(step), "expected CR or CRLF");
                 true
             }
             _ => false,

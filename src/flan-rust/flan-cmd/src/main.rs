@@ -295,22 +295,20 @@ fn run_batch<Q: FnMut() -> Option<Rgb>>(
                     match streams.write_stdout_text(&line) {
                         Ok(()) => 0,
                         Err(StreamWriteError::ReaderGone) => READER_GONE_STATUS,
-                        Err(StreamWriteError::Failed(why)) => {
+                        Err(StreamWriteError::Failed { why, .. }) => {
                             let msg = format!("Cannot write to `stdout`: {why}.");
-                            if streams.write_stderr_line(&msg).is_err() {
-                                READER_GONE_STATUS
-                            } else {
-                                WRITE_FAILED_STATUS
+                            match streams.write_stderr_line(&msg) {
+                                Ok(()) => WRITE_FAILED_STATUS,
+                                Err(code) => code,
                             }
                         }
                     }
                 }
                 Err(e) => {
                     let msg = session.format_runtime_error(&e, Some(text), Some(source_path));
-                    if streams.write_stderr_line(&msg).is_err() {
-                        READER_GONE_STATUS
-                    } else {
-                        1
+                    match streams.write_stderr_line(&msg) {
+                        Ok(()) => 1,
+                        Err(code) => code,
                     }
                 }
             }
@@ -319,10 +317,9 @@ fn run_batch<Q: FnMut() -> Option<Rgb>>(
         Err(EvalError::ReaderGone) => READER_GONE_STATUS,
         Err(e) => {
             let msg = session.format_error(&e, Some(text), Some(source_path));
-            if streams.write_stderr_line(&msg).is_err() {
-                READER_GONE_STATUS
-            } else {
-                1
+            match streams.write_stderr_line(&msg) {
+                Ok(()) => 1,
+                Err(code) => code,
             }
         }
     };
@@ -382,7 +379,7 @@ impl Write for StdoutEcho<'_> {
             Err(StreamWriteError::ReaderGone) => {
                 Err(io::Error::new(io::ErrorKind::BrokenPipe, "EPIPE"))
             }
-            Err(StreamWriteError::Failed(why)) => Err(io::Error::other(why)),
+            Err(StreamWriteError::Failed { why, .. }) => Err(io::Error::other(why)),
         }
     }
 
@@ -398,9 +395,15 @@ fn write_session_error(
 ) -> Result<(), u8> {
     if partial.is_partial() {
         partial.reset();
-        streams.write_stderr_line("")?;
+        if streams.write_stderr_line("") == Err(READER_GONE_STATUS) {
+            return Err(READER_GONE_STATUS);
+        }
     }
-    streams.write_stderr_line(message)
+    if streams.write_stderr_line(message) == Err(READER_GONE_STATUS) {
+        Err(READER_GONE_STATUS)
+    } else {
+        Ok(())
+    }
 }
 
 /// Reader that delivers any pending bytes captured from `/dev/tty` during a
@@ -461,12 +464,19 @@ fn run_session<R: Read, Q: FnMut() -> Option<Rgb>, F: FnMut() -> bool, P: FnMut(
     take_pending: P,
 ) -> u8 {
     // Resolve terminal styles (including any OSC 11 background query) while
-    // stdin is still in cooked mode, before printing the banner.
+    // stdin is still in cooked mode and default SIGINT termination is still
+    // active, before printing the banner or installing interactive SIGINT
+    // handling.
     styles.warm();
+    if use_termios {
+        terminal::install_session_signal_handlers();
+    }
 
-    // Enter raw mode before printing the banner and first prompt so early
-    // typed-ahead bytes are never double-echoed by cooked mode.
-    let mut raw_guard = if use_termios && both_tty {
+    // Keep stdin in non-canonical no-echo mode for the lifetime of the
+    // interactive session so text typed ahead before the prompt or while an
+    // entry evaluates is never echoed by the kernel TTY driver in front of
+    // evaluation output.
+    let raw_guard = if use_termios && both_tty {
         Some(terminal::enter_raw_mode())
     } else {
         None
@@ -494,9 +504,6 @@ fn run_session<R: Read, Q: FnMut() -> Option<Rgb>, F: FnMut() -> bool, P: FnMut(
     let prompt = "> ";
 
     let exit_code = loop {
-        if use_termios && both_tty && raw_guard.is_none() {
-            raw_guard = Some(terminal::enter_raw_mode());
-        }
         if interactive_prompts
             && matches!(
                 streams.write_stdout_text(prompt.as_bytes()),
@@ -508,7 +515,12 @@ fn run_session<R: Read, Q: FnMut() -> Option<Rgb>, F: FnMut() -> bool, P: FnMut(
 
         let read_res = if raw_input {
             let mut echo = StdoutEcho(streams);
-            editor.read_raw_line(&mut pending_stdin, &mut echo, prompt)
+            let cols = if use_termios {
+                terminal::stdout_columns().unwrap_or(80)
+            } else {
+                80
+            };
+            editor.read_raw_line(&mut pending_stdin, &mut echo, prompt, cols)
         } else {
             read_cooked_prompt_line(&mut pending_stdin, &mut raw_buf, &mut check_sigint)
         };
@@ -556,16 +568,12 @@ fn run_session<R: Read, Q: FnMut() -> Option<Rgb>, F: FnMut() -> bool, P: FnMut(
                 continue;
             }
             PromptRead::IoError(e) => {
-                if streams.write_stderr_line(&format!("flan: {e}")).is_err() {
+                if streams.write_stderr_line(&format!("flan: {e}")) == Err(READER_GONE_STATUS) {
                     break READER_GONE_STATUS;
                 }
                 break 1;
             }
         };
-
-        // Restore cooked mode while evaluating the entry so child operations
-        // and terminal I/O see normal terminal settings.
-        raw_guard = None;
 
         let decoded = String::from_utf8_lossy(&bytes);
         let entry = decoded
@@ -649,7 +657,7 @@ fn eval_session_entry<Q: FnMut() -> Option<Rgb>>(
                     match streams.write_stdout_text(&line) {
                         Ok(()) => Ok(()),
                         Err(StreamWriteError::ReaderGone) => Err(READER_GONE_STATUS),
-                        Err(StreamWriteError::Failed(why)) => write_session_error(
+                        Err(StreamWriteError::Failed { why, .. }) => write_session_error(
                             streams,
                             partial,
                             &format!("Cannot write to `stdout`: {why}."),
@@ -742,14 +750,10 @@ fn main() -> ExitCode {
             let code = match streams.write_stdout_text(msg.as_bytes()) {
                 Ok(()) => 0,
                 Err(StreamWriteError::ReaderGone) => READER_GONE_STATUS,
-                Err(StreamWriteError::Failed(why)) => {
-                    if streams
-                        .write_stderr_line(&format!("Cannot write to `stdout`: {why}."))
-                        .is_err()
-                    {
-                        READER_GONE_STATUS
-                    } else {
-                        WRITE_FAILED_STATUS
+                Err(StreamWriteError::Failed { why, .. }) => {
+                    match streams.write_stderr_line(&format!("Cannot write to `stdout`: {why}.")) {
+                        Ok(()) => WRITE_FAILED_STATUS,
+                        Err(code) => code,
                     }
                 }
             };
@@ -761,14 +765,10 @@ fn main() -> ExitCode {
             let code = match streams.write_stdout_text(msg.as_bytes()) {
                 Ok(()) => 0,
                 Err(StreamWriteError::ReaderGone) => READER_GONE_STATUS,
-                Err(StreamWriteError::Failed(why)) => {
-                    if streams
-                        .write_stderr_line(&format!("Cannot write to `stdout`: {why}."))
-                        .is_err()
-                    {
-                        READER_GONE_STATUS
-                    } else {
-                        WRITE_FAILED_STATUS
+                Err(StreamWriteError::Failed { why, .. }) => {
+                    match streams.write_stderr_line(&format!("Cannot write to `stdout`: {why}.")) {
+                        Ok(()) => WRITE_FAILED_STATUS,
+                        Err(code) => code,
                     }
                 }
             };
@@ -777,10 +777,9 @@ fn main() -> ExitCode {
         CliAction::UsageError(msg) => {
             let streams = StandardStreams::process(false, None);
             let full = format!("flan: {msg}\nTry `flan --help`.");
-            if streams.write_stderr_line(&full).is_err() {
-                READER_GONE_STATUS
-            } else {
-                2
+            match streams.write_stderr_line(&full) {
+                Ok(()) => 2,
+                Err(code) => code,
             }
         }
         CliAction::Eval { program, args, tty } => {
@@ -839,17 +838,13 @@ fn main() -> ExitCode {
                         &streams,
                     )
                 }
-                Err(msg) => {
-                    if streams.write_stderr_line(&msg).is_err() {
-                        READER_GONE_STATUS
-                    } else {
-                        1
-                    }
-                }
+                Err(msg) => match streams.write_stderr_line(&msg) {
+                    Ok(()) => 1,
+                    Err(code) => code,
+                },
             }
         }
         CliAction::Interactive { tty } => {
-            terminal::install_session_signal_handlers();
             let both_tty = stdin_is_tty && stdout_is_tty;
             let mut styles = StreamStyles::new(
                 tty,
@@ -858,6 +853,10 @@ fn main() -> ExitCode {
                 stderr_facts,
                 terminal::query_background,
             );
+            if !both_tty {
+                styles.warm();
+                terminal::install_session_signal_handlers();
+            }
             let partial = PartialLineFlag::default();
             let streams = StandardStreams::process(false, Some(partial.clone()));
             let mut session = stdio_session(

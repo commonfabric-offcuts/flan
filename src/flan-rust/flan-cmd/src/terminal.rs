@@ -344,16 +344,12 @@ mod unix {
             }
             if self.active && QUERY_TERMIOS_ACTIVE.swap(false, Ordering::AcqRel) {
                 QUERY_FD.store(-1, Ordering::Release);
-                let mut avail: libc::c_int = 1;
-                let rc = unsafe { libc::ioctl(self.fd, libc::FIONREAD, &mut avail) };
-                let action = if rc == 0 && avail == 0 {
-                    libc::TCSAFLUSH
-                } else {
-                    libc::TCSADRAIN
-                };
+                // Always use `TCSADRAIN` (never `TCSAFLUSH`) so typed-ahead
+                // bytes arriving right as the query finishes are never
+                // discarded from the kernel input queue.
                 // SAFETY: `self.orig` was populated by `tcgetattr` on `self.fd`.
                 unsafe {
-                    libc::tcsetattr(self.fd, action, &self.orig);
+                    libc::tcsetattr(self.fd, libc::TCSADRAIN, &self.orig);
                 }
             }
             for &(sig, ref old_act) in &self.saved_actions {

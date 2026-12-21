@@ -68,6 +68,7 @@ impl PtySession {
             .env("TERM", "xterm-256color")
             .env_remove("COLORTERM")
             .env_remove("NO_COLOR")
+            .env_remove("FLAN_TTY")
             .stdin(unsafe { Stdio::from_raw_fd(slave_in) })
             .stdout(unsafe { Stdio::from_raw_fd(slave_out) })
             .stderr(unsafe { Stdio::from_raw_fd(slave_err) });
@@ -434,9 +435,65 @@ fn signals_during_color_query_restore_termios_in_batch_and_interactive_modes() {
         required,
         "interactive SIGTERM left terminal raw: after={after:#x}"
     );
+    // 4. Interactive session killed by SIGINT during pre-banner `styles.warm()`
+    //    query exits by SIGINT (status 130 in shell) and restores terminal.
+    let mut repl_int = PtySession::spawn(&[]);
+    repl_int.read_until(TERMINAL_QUERY, Duration::from_secs(5));
     assert_eq!(
-        after, repl_term.orig_lflag,
-        "interactive SIGTERM changed c_lflag: before={:#x} after={after:#x}",
-        repl_term.orig_lflag
+        repl_int.tty_lflag() & required,
+        0,
+        "expected raw mode while waiting on color query"
     );
+    repl_int.send_signal(libc::SIGINT);
+    let (status, _) = repl_int.wait_exit_keeping_pty(Duration::from_secs(5));
+    assert_eq!(status.signal(), Some(libc::SIGINT));
+    let after = repl_int.tty_lflag();
+    assert_eq!(
+        after & required,
+        required,
+        "interactive pre-banner SIGINT left terminal raw: after={after:#x}"
+    );
+    assert_eq!(
+        after, repl_int.orig_lflag,
+        "interactive pre-banner SIGINT changed c_lflag: before={:#x} after={after:#x}",
+        repl_int.orig_lflag
+    );
+}
+
+#[test]
+fn interactive_session_preserves_typeahead_when_reply_arrives_in_pieces() {
+    let dark_10 = "\x1b[38;5;104m10\x1b[0m";
+    let osc = b"\x1b]11;rgb:1010/1010/1010\x1b\\";
+    let da1 = b"\x1b[?62;c";
+
+    for iter in 0..8 {
+        let mut pty = PtySession::spawn(&[]);
+        pty.read_until(TERMINAL_QUERY, Duration::from_secs(5));
+        for chunk in osc.chunks(3) {
+            pty.write_all(chunk);
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        // Type `5 + 5\r` right after the first reply (before DA1 finishes) on
+        // even runs, and right after DA1 finishes on odd runs.
+        if iter % 2 == 0 {
+            pty.write_all(b"5 + 5\r");
+            for chunk in da1.chunks(3) {
+                pty.write_all(chunk);
+                std::thread::sleep(Duration::from_millis(2));
+            }
+        } else {
+            for chunk in da1.chunks(3) {
+                pty.write_all(chunk);
+                std::thread::sleep(Duration::from_millis(2));
+            }
+            pty.write_all(b"5 + 5\r");
+        }
+        pty.read_until(dark_10.as_bytes(), Duration::from_secs(5));
+        pty.write_all(b"/exit\r");
+        let (status, out) = pty.wait_exit(Duration::from_secs(5));
+        assert!(
+            status.success(),
+            "iter {iter} failed: {status:?}, out={out:?}"
+        );
+    }
 }
