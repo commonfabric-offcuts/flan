@@ -21,7 +21,7 @@ resolved, it may also be a record of the color per depth, with any of
 `rgb` (an RGB value).
 ---
 
-import { raise } from sys:moduleErrors
+import { contentOf, raise } from sys:moduleErrors
 
 ---
 The facts naming `resolvePalette()` in the problem of an argument to it
@@ -268,12 +268,14 @@ fn partsOf(value, fail :: Function) :: Record {
     const color = colorOf(value)
 
     if (color.size == 0) {
-      fail(`$`"${value}"$` is not ${NOT_A_COLOR}`)
+      fail(`$`"${contentOf(value)}"$` is not ${NOT_A_COLOR}`)
     }
 
     return color
   } else if (!(value instanceof Record)) {
-    fail(`a value of class $`${value.class.name.string}$` is not a color`)
+    const className = contentOf(value.class.name.string)
+
+    fail(`a value of class $`${className}$` is not a color`)
   }
 
   let parts = {}
@@ -300,7 +302,7 @@ fn partsOf(value, fail :: Function) :: Record {
 
       parts = { ...parts, rgb: color[@rgb] }
     } else {
-      fail(`unknown depth $`${key.string}$``)
+      fail(`unknown depth $`${contentOf(key.string)}$``)
     }
   })
 
@@ -518,14 +520,15 @@ fn checkPalette(facts :: Record, index :: Int, palette) :: void {
         }
       } else if (!COLOR_KEYS.locate(key)?) {
         badPalette(facts, index,
-          `$`style$` has unrecognized option $`${key.string}$`.`)
+          `$`style$` has unrecognized option $`${contentOf(key.string)}$`.`)
       }
     })
   })
 
   palette.keys().forEach(fn (-, kind) {
     if (!PALETTE_KEYS.locate(kind)?) {
-      badPalette(facts, index, `Unknown span kind: $`${kind.string}$`.`)
+      badPalette(facts, index,
+        `Unknown span kind: $`${contentOf(kind.string)}$`.`)
     }
   })
 }
