@@ -2,7 +2,32 @@
 # its reason. Any command listed here that begins passing is flagged as XPASS
 # (exit 1) so it is promoted into `src/flan-rust/conformance-cases.txt`.
 
-cli/flan/flan-ast/main.case.txt # needs --debug-ast; needs serialized fval1: AST input (+more)
+cli/flan/flan-ast/main.case.txt:16 # needs serialized fval1: AST input
+cli/flan/flan-ast/main.case.txt:28 # needs --debug-ast
+cli/flan/flan-ast/main.case.txt:72 # needs --debug-ast
+cli/flan/flan-ast/main.case.txt:121 # needs serialized fval1: AST input
+cli/flan/flan-ast/main.case.txt:125 # needs serialized fval1: AST input
+cli/flan/flan-ast/main.case.txt:129 # needs serialized fval1: AST input
+cli/flan/flan-ast/main.case.txt:143 # needs serialized fval1: AST input
+cli/flan/flan-ast/main.case.txt:147 # needs serialized fval1: AST input
+cli/flan/flan-ast/main.case.txt:184 # needs serialized fval1: AST input
+cli/flan/flan-ast/main.case.txt:191 # needs serialized fval1: AST input
+cli/flan/flan-ast/main.case.txt:204 # needs serialized fval1: AST input
+cli/flan/flan-ast/main.case.txt:211 # needs serialized fval1: AST input
+cli/flan/flan-ast/main.case.txt:218 # needs serialized fval1: AST input
+cli/flan/flan-ast/main.case.txt:225 # needs serialized fval1: AST input
+cli/flan/flan-ast/main.case.txt:232 # needs serialized fval1: AST input
+cli/flan/flan-ast/main.case.txt:239 # needs serialized fval1: AST input
+cli/flan/flan-ast/main.case.txt:246 # needs serialized fval1: AST input
+cli/flan/flan-ast/main.case.txt:253 # needs serialized fval1: AST input
+cli/flan/flan-ast/main.case.txt:260 # needs serialized fval1: AST input
+cli/flan/flan-ast/main.case.txt:267 # needs serialized fval1: AST input
+cli/flan/flan-ast/main.case.txt:274 # needs serialized fval1: AST input
+cli/flan/flan-ast/main.case.txt:281 # needs serialized fval1: AST input
+cli/flan/flan-ast/main.case.txt:292 # needs serialized fval1: AST input
+cli/flan/flan-ast/main.case.txt:299 # needs serialized fval1: AST input
+cli/flan/flan-ast/main.case.txt:306 # needs serialized fval1: AST input
+cli/flan/flan-ast/main.case.txt:316 # needs serialized fval1: AST input
 cli/flan/flan-debugAst/main.case.txt # needs --debug-ast
 cli/flan/flan-errors/main.case.txt:38 # needs import statements (PR C)
 cli/flan/flan-errors/main.case.txt:81 # needs unsupported feature (class/new)

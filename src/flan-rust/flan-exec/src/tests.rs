@@ -1429,3 +1429,35 @@ fn call_spread_arg_errors_locate_operand_span() {
         "program:1:34-39: Cannot use `instanceof` with a value of class `Int`: it is not a class."
     );
 }
+
+#[test]
+fn fval1_ast_prefix_accepts_only_fval1_whitespace() {
+    let (mut s, _) = new_session();
+
+    // Space, tab, newline, and carriage return before `fval1:` route to the
+    // serialized-AST path (currently unsupported).
+    let ws_src =
+        "\t\n\r fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Literal@1 { value: 4 } }";
+    let err = s
+        .eval(ws_src, Some("program"), ParseMode::Eval)
+        .unwrap_err();
+    assert!(
+        matches!(
+            err,
+            EvalError::Parse(flan_parse::ParseError::Unsupported(_))
+        ),
+        "expected Unsupported for FVAL1 whitespace before fval1:, got {err:?}"
+    );
+
+    // U+00A0 (no-break space) before `fval1:` is not FVAL1 whitespace, so it is
+    // parsed as Flan source and rejected as an unexpected character.
+    let nbsp_src =
+        "\u{a0}fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Literal@1 { value: 5 } }";
+    let err = s
+        .eval(nbsp_src, Some("program"), ParseMode::Eval)
+        .unwrap_err();
+    assert_eq!(
+        s.format_error(&err, Some(nbsp_src), Some("program")),
+        "program:1:1: Unexpected character: `\\u{a0}`."
+    );
+}

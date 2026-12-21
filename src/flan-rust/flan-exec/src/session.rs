@@ -323,8 +323,13 @@ impl Session {
         path: Option<&str>,
         mode: ParseMode,
     ) -> Result<Option<RuntimeValue>, EvalError> {
+        // `FlanRunner` recognizes serialized FVAL1 AST programs via
+        // `/^[ \t\n\r]*fval1:/` (FVAL1 whitespace only, not arbitrary Unicode
+        // whitespace such as U+00A0) in Program and Eval modes (not REPL).
         if matches!(mode, ParseMode::Program | ParseMode::Eval)
-            && source.trim_start().starts_with("fval1:")
+            && source
+                .trim_start_matches([' ', '\t', '\n', '\r'])
+                .starts_with("fval1:")
         {
             return Err(EvalError::Parse(ParseError::Unsupported(
                 "Serialized `fval1:` AST programs are not supported yet.".into(),
