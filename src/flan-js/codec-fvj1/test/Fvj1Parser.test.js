@@ -139,6 +139,15 @@ describe('Fvj1Parser.parseOne()', () => {
     ${'fvj1:{"/Bytes@1":"=="}'}                | ${'1:18: Bad state for `Bytes@1`: Invalid base64url padding.'}
     ${'fvj1:{"/Bytes@1":"AQ I"}'}              | ${'1:18: Bad state for `Bytes@1`: Invalid base64url character: ` `.'}
     ${'fvj1:{"/Bytes@1":"AR"}'}                | ${'1:18: Bad state for `Bytes@1`: Non-canonical base64url: leftover bits are not zero.'}
+    ${'fvj1:{"/Bytes@1":"A="}'}                | ${'1:18: Bad state for `Bytes@1`: Invalid base64url padding.'}
+    ${'fvj1:{"/Bytes@1":"A+AAA"}'}             | ${'1:18: Bad state for `Bytes@1`: Invalid base64url length.'}
+    ${'fvj1:{"/Bytes@1":"A+"}'}                | ${'1:18: Bad state for `Bytes@1`: Invalid base64url character: `+`.'}
+    ${'fvj1:{"/Bytes@1":"AAA\u{1f600}"}'}      | ${'1:18: Bad state for `Bytes@1`: Invalid base64url character: `\u{1f600}`.'}
+    ${'fvj1:{"/Bytes@1":"AAAA\u{1f600}"}'}     | ${'1:18: Bad state for `Bytes@1`: Invalid base64url length.'}
+    ${'fvj1:{"/Bytes@1":"A\u{1f600}="}'}       | ${'1:18: Bad state for `Bytes@1`: Invalid base64url padding.'}
+    ${'fvj1:{"/Bytes@1":"AA\u{1f600}="}'}      | ${'1:18: Bad state for `Bytes@1`: Invalid base64url character: `\u{1f600}`.'}
+    ${'fvj1:{"/Hash@1":{"hash":"AAA\u{1f600}","tag":"x"}}'} | ${'1:25: Bad state for `Hash@1`: Invalid base64url character: `\u{1f600}`.'}
+    ${'fvj1:{"/BigInt@1":"\u{1f600}"}'}        | ${'1:19: Bad state for `BigInt@1`: Invalid base64url length.'}
     ${'fvj1:[{"/hole":-1}]'}                   | ${'1:16: `/hole` must be a positive integer.'}
     ${'fvj1:{"/sys..Boop@1":1}'}               | ${'1:7: Reserved key `/sys..Boop@1` must be a type tag.'}
     ${'fvj1:{"/sys.Boop":1}'}                  | ${'1:7: Reserved key `/sys.Boop` must be a type tag.'}

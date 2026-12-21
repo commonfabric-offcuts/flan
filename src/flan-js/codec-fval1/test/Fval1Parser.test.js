@@ -334,6 +334,8 @@ describe('parseOne()', () => {
     ${'#base64 [x: AA+/]'}      | ${'1:13: Invalid base64 payload: `+` is a standard base64 character; base64url uses `-` and `_`.'}
     ${'#base64 [x: A/B=]'}      | ${'1:13: Invalid base64 payload: `/` is a standard base64 character; base64url uses `-` and `_`.'}
     ${'#base64 [x: AB]'}        | ${'1:13: Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.'}
+    ${'#base64 [AAAA\u{1f600}]'} | ${'1:14: Unexpected character: `\u{1f600}`.'}
+    ${'#base64 [x: AAA\u{1f600}]'} | ${'1:16: Unexpected character: `\u{1f600}`.'}
     ${'= 1'}                     | ${'1:1: Unexpected character: `=`.'}
     ${'#T@1 1'}                  | ${'1:6: Unexpected token `1`; expected `(`, `[`, or `{`.'}
     ${'#T@1((1))'}               | ${'1:6: Unexpected token `(`; expected a value.'}
