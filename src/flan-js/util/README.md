@@ -146,6 +146,20 @@ private `FloatFma`, which gives exactly what the operation gives; private
 * POSSIBLY-RECALLED: `FloatBits`' count of a 32-bit integer's trailing zero
   bits, `31 - Math.clz32(u & -u)`, which resembles a common idiom of
   isolating the lowest set bit; written without a source consulted.
+* POSSIBLY-RECALLED: `FloatBits.leadingZeros64()` and `trailingZeros64()`,
+  which count a 64-bit integer's zero bits from those of the one of its two
+  32-bit halves which is not zero, by `Math.clz32()`, and resemble a common
+  idiom for counting the bits of a 64-bit value in JavaScript; written
+  without a source consulted.
+* POSSIBLY-RECALLED: `FloatFma.#exactFma()` and `#roundToNumber()`, which
+  compute `a * b + c` exactly from the integer significands and exponents of
+  the three `number`s, as `bigint`s, and round the sum to the nearest
+  `number`, ties to even, by its bit length and the bits shifted out, with
+  overflow to an infinity and gradual underflow; they resemble the `bigint`
+  polyfills of a fused multiply-add (`Math.fma`), as do the references of the
+  tests, the `FloatFma` tests' `referenceFma()`, which computes the same way,
+  and the `FloatPow` tests' `nearest()`, which rounds a rational the same
+  way; written without a source consulted.
 * POSSIBLY-RECALLED: `PowFastPath`'s rounding to the nearest integer, ties to
   even, by `Math.round()` corrected at a tie which it rounds to an odd
   integer, which resembles common polyfills of `roundeven()`; written without
