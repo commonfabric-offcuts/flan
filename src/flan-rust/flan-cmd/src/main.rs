@@ -509,11 +509,10 @@ fn run_session<R: Read, Q: FnMut() -> Option<Rgb>, F: FnMut() -> bool, P: FnMut(
         terminal::install_session_signal_handlers();
     }
 
-    // Keep stdin in non-canonical no-echo mode for the lifetime of the
-    // interactive session so text typed ahead before the prompt or while an
-    // entry evaluates is never echoed by the kernel TTY driver in front of
-    // evaluation output.
-    let raw_guard = if use_termios && both_tty {
+    // Enter raw mode before printing the banner and first prompt so early
+    // typed-ahead bytes are never double-echoed by cooked mode, then restore
+    // line mode while each entry runs.
+    let mut raw_guard = if use_termios && both_tty {
         Some(terminal::enter_raw_mode())
     } else {
         None
@@ -541,6 +540,9 @@ fn run_session<R: Read, Q: FnMut() -> Option<Rgb>, F: FnMut() -> bool, P: FnMut(
     let prompt = "> ";
 
     let exit_code = loop {
+        if use_termios && both_tty && raw_guard.is_none() {
+            raw_guard = Some(terminal::enter_raw_mode());
+        }
         if interactive_prompts
             && matches!(
                 streams.write_stdout_text(prompt.as_bytes()),
@@ -611,6 +613,10 @@ fn run_session<R: Read, Q: FnMut() -> Option<Rgb>, F: FnMut() -> bool, P: FnMut(
                 break 1;
             }
         };
+
+        // Restore line mode while evaluating the entry so child operations,
+        // `stdin` reads, and `Ctrl-C` see normal terminal settings.
+        raw_guard = None;
 
         let decoded = String::from_utf8_lossy(&bytes);
         let entry = decoded

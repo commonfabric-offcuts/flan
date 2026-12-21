@@ -503,6 +503,21 @@ fn interactive_session_preserves_typeahead_when_reply_arrives_in_pieces() {
 }
 
 #[test]
+fn eval_query_restores_exact_termios_without_pendin() {
+    let mut pty = PtySession::spawn(&["--eval", "1"]);
+    pty.read_until(TERMINAL_QUERY, Duration::from_secs(5));
+    pty.write_all(b"\x1b]11;rgb:1010/1010/1010\x1b\\\x1b[?62;c");
+    let (status, out) = pty.wait_exit_keeping_pty(Duration::from_secs(5));
+    assert!(status.success(), "eval failed: {status:?}, out={out:?}");
+    let after = pty.tty_lflag();
+    assert_eq!(
+        after, pty.orig_lflag,
+        "eval OSC 11 query left termios c_lflag changed (e.g. PENDIN): before={:#x} after={after:#x}",
+        pty.orig_lflag
+    );
+}
+
+#[test]
 fn interactive_session_follows_late_terminal_reply_rule() {
     // 1. Text before and after a late reply survives (`10 * ` + reply + `1 + 1` -> `11`),
     //    and `/exit` after a late reply exits 0.
