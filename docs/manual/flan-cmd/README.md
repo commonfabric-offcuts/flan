@@ -53,9 +53,14 @@ given.
 
 A program may also be given as its AST (see [below](#running-an-ast)): text
 which begins with the [FVAL1](../formats/fval1/README.md) format prefix
-`fval1:`, after any whitespace, is read as one FVAL1 value, the program's
+`fval1:`, after nothing but space, tab, newline, or carriage return (FVAL1's
+[whitespace](../formats/fval1/README.md#tokens-whitespace-and-comments)
+characters, which are Flan's too), is read as one FVAL1 value, the program's
 AST, rather than parsed as Flan. No Flan program can begin with a format
-prefix, so the two never clash.
+prefix, so the two never clash. A comment does not count as whitespace here,
+though FVAL1 and Flan take one as whitespace elsewhere: text with a comment
+before the prefix, `//` or `/* */`, is read as Flan, where the prefix is a
+syntax error (``Cannot use the format prefix `fval1:` in an expression.``).
 
 ## Running
 
@@ -276,6 +281,25 @@ may with `terminal.queryBackground()`. The input which the asking reads is kept
 for stdin, which the session reads at its prompt, so that what an entry does not
 read of it from `stdin` appears at the next prompt.
 
+A reply which the terminal sends after the asking has stopped waiting for it is
+left on the terminal's input (see [asking the
+terminal](../runtime/terminal.md#asking-the-terminal)), and the session drops it
+at the prompt: what the prompt reads has each such reply taken out of it whole,
+wherever it falls, so that what is typed before and after it reaches the entry
+as it was typed. A reply is either of the two which the asking waits for,
+`ESC ] 11 ;` through the `BEL` or `ESC \` which ends it, or `ESC [ ?`, digits
+and `;`, and then `c`. These are not dropped, and are read as typed:
+
+* A reply inside a bracketed paste, which is pasted text.
+* A reply longer than 64 characters, or which comes in pieces more than 25
+  milliseconds apart.
+* The rest of a reply whose start came while the asking still waited (the
+  asking leaves that start out of what it keeps for stdin).
+
+A reply which comes while an entry runs, when the terminal is in line mode, is
+echoed by the terminal, and a read of `stdin` in the entry may read it; one
+which the entry does not read reaches the next prompt, which drops it.
+
 Syntax errors, unbound-variable errors, and ordinary runtime errors are written
 to `stderr` without ending the session. Entries are named `entry1`, `entry2`,
 and so on, and runtime errors inside functions defined by earlier entries
@@ -437,7 +461,8 @@ session ends normally); `1` when the program
 cannot be read or does not parse (or, given as an AST, is not one), uses a
 variable that is not bound, or fails
 as it runs, a write of its output which fails included; `2` for a usage error
-(an unknown or malformed option, or no program where one is required); `141`
+(an unknown or malformed option, or no program where one is required), or `1`
+if its message cannot be written, as for any write which fails; `141`
 when a write finds that the reader of stdout or stderr has gone away, which
 ends the run at once, whatever status it was to end with (see [writes which
 fail](../runtime/streams.md#writes-which-fail)); and whatever the program or
@@ -507,8 +532,9 @@ stdin:2:3: Trailing comma not allowed.
 
 ## Running an AST
 
-A program given as its AST (text which begins `fval1:`, from a file, stdin,
-or `--eval`) is read as one FVAL1 value, which must be a
+A program given as its AST (text which begins `fval1:` after whitespace alone,
+no comment, as [above](#the-program), from a file, stdin, or `--eval`) is read
+as one FVAL1 value, which must be a
 [Flan AST](../flan/ast/from-data.md) whose root is a
 [`Program`](../flan/ast/ProgramAst.md), as a parse's is, and then runs as the
 program it was parsed from would,

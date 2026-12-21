@@ -63,7 +63,9 @@ not answer, or whose answer is not understood, has given no color.
   means that the terminal has sent all of its replies, and the waiting stops. A
   terminal that answers both, as most do, takes one round trip. One that answers
   neither is waited for up to one second. A reply which arrives after the
-  waiting has stopped is left on the terminal's input.
+  waiting has stopped is left on the terminal's input, for whatever reads it
+  next to read as typed, but for an interactive `flan` session's prompt, which
+  [drops it](../flan-cmd/README.md#printing-errors-and-leaving).
 
 The replies come back mixed with whatever the user has typed at the terminal and
 no program has read yet, and reading them reads that too. Input that arrives

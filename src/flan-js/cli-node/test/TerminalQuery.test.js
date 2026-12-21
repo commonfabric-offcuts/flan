@@ -33,15 +33,24 @@ const TERMINAL_QUERY_MODULE = fileURLToPath(
 const ANSWER = '\x1b]11;rgb:1212/3434/5656\x07\x1b[?62;22c';
 
 /**
+ * @type {number} How long after a query a late answer comes, in seconds:
+ * well after the one second for which the query waits.
+ */
+const LATE = 2;
+
+/**
  * @type {string} Python program that runs a command (given, with the rest of
  * the spec, as JSON in `argv[1]`) with a new pseudo-terminal as its
  * controlling terminal, and each of its stdin, stdout, and stderr the
  * terminal, a pipe, or `/dev/null`. Before the command starts, it types
- * `typed` at the terminal. It answers each background query as `answer`
- * says, and types each of `steps` in turn, once what the step waits for has
- * happened since the step before: a query (`afterQuery`), the terminal in
- * canonical mode (`canonical`), and text written to the terminal (`until`).
- * A step which waits for ten seconds ends the run. It prints a JSON object
+ * `typed` at the terminal. It answers each background query with
+ * `answerParts`, each part `[delay, text]` written the given number of
+ * seconds after the query (by default, all of `answer` at once), and types
+ * each of `steps` in turn, once what the step waits for has happened since
+ * the step before: a query (`afterQuery`), the whole of every answer
+ * written (`afterAnswer`), the terminal in canonical mode (`canonical`), and
+ * text written to the terminal (`until`). A step which waits for ten seconds
+ * ends the run. It prints a JSON object
  * `{ status, queries, terminal, stdout }`: the exit status, how many queries
  * the command made, and what the command wrote to the terminal and to a
  * stdout pipe.
@@ -50,7 +59,9 @@ const PTY_DRIVER = [
   'import fcntl, json, os, pty, select, subprocess, sys, termios, time',
   'spec = json.loads(sys.argv[1])',
   'query = b"\\x1b]11;?\\x07\\x1b[c"',
-  'answer = spec["answer"].encode("utf-8")',
+  'parts = [(delay, text.encode("utf-8")) for delay, text in',
+  '  spec.get("answerParts", [[0, spec["answer"]]])]',
+  'scheduled = []',
   'steps = spec["steps"]',
   'master, slave = pty.openpty()',
   'env = {"PATH": os.environ.get("PATH", ""), "TERM": "xterm-256color"}',
@@ -87,7 +98,10 @@ const PTY_DRIVER = [
   '    return False',
   'while reading and (time.time() < deadline):',
   '  exited = proc.poll() is not None',
-  '  r, _, _ = select.select(reading, [], [], 0.2 if exited else 0.01)',
+  '  wait = 0.2 if exited else 0.01',
+  '  if scheduled:',
+  '    wait = max(0, min(wait, scheduled[0][0] - time.time()))',
+  '  r, _, _ = select.select(reading, [], [], wait)',
   '  if exited and not r:',
   '    break',
   '  for fd in r:',
@@ -104,11 +118,17 @@ const PTY_DRIVER = [
   '  while found != -1:',
   '    scanned = found + len(query)',
   '    queries += 1',
-  '    os.write(master, answer)',
+  '    asked = time.time()',
+  '    scheduled.extend((asked + delay, text) for delay, text in parts)',
+  '    scheduled.sort(key=lambda part: part[0])',
   '    found = written.find(query, scanned)',
+  '  while scheduled and (scheduled[0][0] <= time.time()):',
+  '    os.write(master, scheduled.pop(0)[1])',
   '  if step < len(steps):',
   '    s = steps[step]',
   '    ready = (not s.get("afterQuery")) or (queries > queries_at)',
+  '    if ready and s.get("afterAnswer"):',
+  '      ready = (queries > 0) and not scheduled',
   '    if ready and ("until" in s):',
   '      ready = s["until"].encode("utf-8") in written[mark:]',
   '    if ready and s.get("canonical"):',
@@ -156,9 +176,9 @@ function skipReason() {
 }
 
 /**
- * @typedef {{ send: string, afterQuery?: boolean, canonical?: boolean,
- *   until?: string }} Step What the driver types, and what it waits for
- *   before typing it.
+ * @typedef {{ send: string, afterQuery?: boolean, afterAnswer?: boolean,
+ *   canonical?: boolean, until?: string }} Step What the driver types, and
+ *   what it waits for before typing it.
  */
 
 /**
@@ -166,10 +186,12 @@ function skipReason() {
  *
  * @param {Array<string>} cmd The command and its arguments.
  * @param {{ stdin: string, stdout: string, stderr: string, typed: string,
- *   later?: string, steps?: Array<Step> }} spec What each of the standard
- *   streams is (`terminal`, `pipe`, or `null`), the line typed ahead, and
- *   either what is typed once the first exchange is over (`later`, if
- *   anything) or the steps.
+ *   answerParts?: Array<[number, string]>, later?: string,
+ *   steps?: Array<Step> }} spec What each of the standard streams is
+ *   (`terminal`, `pipe`, or `null`), the line typed ahead, how the terminal
+ *   answers each query (by default, with {@link ANSWER} at once), and either
+ *   what is typed once the first exchange is over (`later`, if anything) or
+ *   the steps.
  * @returns {{ status: number, queries: number, terminal: string,
  *   stdout: string }} What happened.
  */
@@ -297,6 +319,34 @@ describe('with a terminal which answers', () => {
     expect(readsTerminal('null')).toStrictEqual([false, true, false]);
   });
 
+  test('`flan` and `fvi` leave the terminal\'s settings as they found them, whether or not the terminal answers', () => {
+    // A shell, as the session's leader, runs the command and reports the
+    // terminal's settings before and after it: once the session's leader has
+    // ended, the terminal can no longer be asked, and its last close resets
+    // some of them.
+    const report = 'printf "settings:%s\\n" "$(stty -g)"';
+    const script = `${report}; "$@"; status=$?; ${report}; exit $status`;
+    /** @type {Array<Array<[number, string]>>} The answers: at once, none. */
+    const answers = [[[0, ANSWER]], []];
+
+    for (const cmd of [[FLAN, '--eval', '5'], [FVI, '--read-value=1', 'it']]) {
+      for (const answerParts of answers) {
+        const result = runOnTerminal(
+          ['/bin/sh', '-c', script, 'sh', process.execPath, ...cmd], {
+            stdin: 'terminal', stdout: 'terminal', stderr: 'terminal',
+            typed: '', answerParts
+          });
+        const settings = [...result.terminal.matchAll(/settings:([^\r\n]*)/g)]
+          .map((match) => match[1]);
+
+        expect(result.status).toBe(0);
+        expect(result.queries).toBe(1);
+        expect(settings).toHaveLength(2);
+        expect(settings[1]).toBe(settings[0]);
+      }
+    }
+  });
+
   test('`flan` gives a program\'s stdin what was typed ahead, when it asks for the program\'s stderr with stdout piped', () => {
     const result = runOnTerminal([process.execPath, FLAN, '--eval',
       'dataFormats.debug.write(stderr, 1); => stdin.readSome(100)'], {
@@ -354,6 +404,23 @@ describe('with a terminal which answers', () => {
     expect(shown).toMatch(/> 40 \+ 2\r+\n42\r+\n/);
   });
 
+  test('a `flan` session shows once, at its first prompt, what was typed after the terminal answered its question', () => {
+    const result = runOnTerminal([process.execPath, FLAN], {
+      stdin: 'terminal', stdout: 'terminal', stderr: 'terminal', typed: '',
+      steps: [
+        // Once the banner is written: after the answer, before the prompt.
+        { afterQuery: true, until: '(Opt-Enter', send: '40 + 2\r' },
+        { until: '42', send: '/exit\r' }
+      ]
+    });
+    const shown = withoutControls(result.terminal);
+
+    expect(result.status).toBe(0);
+    expect(result.queries).toBe(1);
+    expect(shown.split('40 + 2').length).toBe(2);
+    expect(shown).toMatch(/> 40 \+ 2\r+\n42\r+\n/);
+  });
+
   test('a `flan` session shows at the next prompt what was typed ahead of a question an entry asks', () => {
     const result = runOnTerminal([process.execPath, FLAN], {
       stdin: 'terminal', stdout: 'terminal', stderr: 'terminal', typed: '',
@@ -372,5 +439,72 @@ describe('with a terminal which answers', () => {
     expect(result.status).toBe(0);
     expect(result.queries).toBe(2);
     expect(shown).toMatch(/"asked"\r+\n> 40 \+ 2\r+\n42\r+\n/);
+  });
+});
+
+describe('with a terminal which answers late', () => {
+  const reason = skipReason();
+
+  if (reason !== null) {
+    test(`is skipped: ${reason}`, () => {
+      expect(reason).not.toBeNull();
+    });
+    return;
+  }
+
+  test('a `flan` session drops a late answer at its prompt, and keeps what was typed right before and after it', () => {
+    const result = runOnTerminal([process.execPath, FLAN], {
+      stdin: 'terminal', stdout: 'terminal', stderr: 'terminal', typed: '',
+      answerParts: [[LATE, `${ANSWER}1 + 1\r`]],
+      steps: [
+        // At the prompt, which comes once the query has stopped waiting.
+        { until: '> ', send: '10 * ' },
+        { afterAnswer: true, until: '11', send: '/exit\r' }
+      ]
+    });
+    const shown = withoutControls(result.terminal);
+
+    expect(result.status).toBe(0);
+    expect(result.queries).toBe(1);
+    expect(shown).toMatch(/> 10 \* 1 \+ 1\r+\n11\r+\n/);
+    expect(shown).not.toContain('rgb');
+  });
+
+  test('a `flan` session exits on `/exit` typed after a late answer, with lines typed during the query run before it', () => {
+    const result = runOnTerminal([process.execPath, FLAN], {
+      stdin: 'terminal', stdout: 'terminal', stderr: 'terminal', typed: '',
+      answerParts: [[LATE, ANSWER]],
+      steps: [
+        { afterQuery: true, send: '1\r2\r3\r' },
+        { afterAnswer: true, send: '/exit\r' }
+      ]
+    });
+    const shown = withoutControls(result.terminal);
+
+    expect(result.status).toBe(0);
+    expect(result.queries).toBe(1);
+    expect(shown).toMatch(/> 3\r+\n3\r+\n> \/exit/);
+    expect(shown).not.toContain('rgb');
+  });
+
+  test('a `flan` session drops a late answer which comes in pieces', () => {
+    const result = runOnTerminal([process.execPath, FLAN], {
+      stdin: 'terminal', stdout: 'terminal', stderr: 'terminal', typed: '',
+      answerParts: [
+        [LATE, ANSWER.slice(0, 10)],
+        [LATE + 0.002, ANSWER.slice(10, 20)],
+        [LATE + 0.004, ANSWER.slice(20)]
+      ],
+      steps: [
+        { afterAnswer: true, send: '40 + 2\r' },
+        { until: '42', send: '/exit\r' }
+      ]
+    });
+    const shown = withoutControls(result.terminal);
+
+    expect(result.status).toBe(0);
+    expect(result.queries).toBe(1);
+    expect(shown).toMatch(/> 40 \+ 2\r+\n42\r+\n/);
+    expect(shown).not.toContain('rgb');
   });
 });
