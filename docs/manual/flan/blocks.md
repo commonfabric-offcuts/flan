@@ -138,8 +138,9 @@ if (<i>test</i>) <i>block</i> else if (<i>test</i>) <i>block</i> ...
 
 It evaluates the test, an expression in parentheses, which must produce a
 `boolean`: if it produces `void`, or a value of another class, that is a
-runtime error, located at the test. If the test is `true`, the `if`
-evaluates the first block and produces what it produces; if `false`, the
+runtime error, located at the test, all of it, whatever it is (a block's
+whole text, not its `=>` statement's expression). If the test is `true`, the
+`if` evaluates the first block and produces what it produces; if `false`, the
 `else` block, and produces what that produces, or, with no `else`,
 `void`. Only the block the test chooses is evaluated. A block produces a
 value only through its `=>` statement (see [blocks](#blocks)), so an `if`

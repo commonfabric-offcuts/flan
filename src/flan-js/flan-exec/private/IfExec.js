@@ -1,8 +1,6 @@
 import { FabricBoolean } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 
-import { Evaluation } from '#p/Evaluation';
-
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
@@ -27,6 +25,9 @@ export class IfExec {
   /** @type {?FlanSpan} The span to report errors with. */
   #span;
 
+  /** @type {?FlanSpan} The test's span, for an error about its value. */
+  #testSpan;
+
   /**
    * Constructs an instance.
    *
@@ -37,12 +38,16 @@ export class IfExec {
    *   translated, or `null` for none.
    * @param {?FlanSpan} span The span to report errors with: the node's own,
    *   with any path it inherits filled in, or `null` if it has none.
+   * @param {?FlanSpan} testSpan The test node's span, likewise, at which an
+   *   error about the test's value is located: all of the test's text,
+   *   whatever the test is (a whole block, not its result).
    */
-  constructor(test, thenBranch, elseBranch, span) {
-    this.#test = test;
-    this.#then = thenBranch;
-    this.#else = elseBranch;
-    this.#span = span;
+  constructor(test, thenBranch, elseBranch, span, testSpan) {
+    this.#test     = test;
+    this.#then     = thenBranch;
+    this.#else     = elseBranch;
+    this.#span     = span;
+    this.#testSpan = testSpan;
     Object.freeze(this);
   }
 
@@ -62,7 +67,7 @@ export class IfExec {
    * Evaluates the test in the given frame, then the branch it chooses. An
    * error in the test or the branch is that expression's own; a test which
    * produces `void`, or a value other than a `boolean`, is an error located
-   * at the test.
+   * at the test, by the test node's span.
    *
    * @param {ExecFrame} frame The activation frame.
    * @returns {?BaseFabricValue} What the chosen branch produces, or `null`
@@ -73,14 +78,14 @@ export class IfExec {
    */
   evaluateElseNull(frame) {
     try {
-      const test  = this.#test;
-      const value = Evaluation.valueOf(test, frame, IfExec.#TEST_USE);
+      const value = this.#test.evaluateElseNull(frame);
 
       if (!(value instanceof FabricBoolean)) {
-        throw FlanRuntimeError.withSpan(
-          FlanRuntimeError.partWrongClass(
+        throw FlanRuntimeError.withSpan((value === null)
+          ? FlanRuntimeError.voidFor(IfExec.#TEST_USE)
+          : FlanRuntimeError.partWrongClass(
             IfExec.#TEST_PART, 'Boolean', value.className),
-          test.span);
+        this.#testSpan);
       }
 
       if (value.value) {

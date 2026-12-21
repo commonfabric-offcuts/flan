@@ -7,7 +7,8 @@ Runtime library: rendering errors
 * `messageOf(problem :: Pickle | Error) :: String`: a problem's message. For a
   system problem (tagged <code>core.problem.<i>Name</i>@1</code>, one the errors
   catalog has), the catalog's message, from its facts; for any other pickle, and
-  for a system problem whose payload lacks a fact, its compact `debug` form, but
+  for a system problem whose facts the catalog cannot make its message from
+  (see [a problem's facts](#a-problems-facts)), its compact `debug` form, but
   for the characters which are not graphic (see [quoting in
   messages](../flan/errors.md#quoting-in-messages)). Given an `Error`, its
   problem's message.
@@ -59,6 +60,43 @@ errors](../flan/errors.md#syntax-errors)); and the errors past the
 implementation's limits, which no `catch` catches, but whose problems
 `messageOf()` renders all the same (see [errors past the
 limits](../flan/errors.md#errors-which-end-the-run)).
+
+## A problem's facts
+
+`messageOf()` makes a system problem's message from its facts: the fields of its
+payload which the catalog's entry for the problem names, each of the type the
+entry gives it. It gives the problem's compact `debug` form instead when:
+
+* the payload is not a `record`, or lacks a field which the entry does not mark
+  as one which may be absent;
+* a field is not of its type;
+* a field is an `array` with nothing in it, which the message would join into a
+  phrase, or is an empty `string` or `symbol` which the message shows as it is,
+  outside backticks (a phrase, such as what an argument must be, or a word the
+  message reads as it is), so that the message would have a gap there; or
+* the payload lacks a field which may be absent but which the form of the
+  message that the other fields choose shows: a method's `name`, which only a
+  function may lack, and a syntax error's `column`, given its `line`.
+
+An empty `string` or `symbol` which the message quotes in backticks is shown as
+``` `` ```, as a message quotes the empty string. A field which the entry does
+not name is passed over. A span, the type of such a field as `UnboundVariable`'s
+`span`, is a `record` read as a [`Span`](../flan/ast/spans.md) is, field by
+field: a `path` which is not a `string`, and a `start` or a `length` which is
+not an `int` from 0 through 2^53 - 1, is left out, and the rest is kept.
+
+```console
+$ flan
+> import { messageOf } from core:errors
+> messageOf(#core.problem.HashAlgorithmUnknown@1 { algorithm: @"" })
+"Unknown hash algorithm: ``."
+> messageOf(#core.problem.ReadFailed@1 { why: "" })
+"#core.problem.ReadFailed@1{why:\"\"}"
+> messageOf(#core.problem.ArgCount@1 { callee: @method, min: 1, actual: 2 })
+"#core.problem.ArgCount@1{actual:2,callee:@method,min:1}"
+> messageOf(#core.problem.NotAccepted@1 { className: @A, span: { path: "p", start: -1 } })
+"The value must be accepted by the guard made at `p`; got a value of class `A`."
+```
 
 ## Errors
 

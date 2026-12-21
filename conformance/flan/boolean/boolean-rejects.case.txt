@@ -25,6 +25,25 @@ program:1:9-12: Cannot use an expression which produces `void` as an if test.
 --
 exit 1
 
+#
+# An operand is located as a whole, whatever it is: a block, all of it and
+# not its result.
+#
+
+$ fvi --no-read '{ 1; const v = @b; => v } || true'
+--
+stderr:
+program:1:1-25: If test must be a `Boolean`; got a value of class `Symbol`.
+--
+exit 1
+
+$ fvi --no-read 'true && { const v = @b; => v }'
+--
+stderr:
+program:1:9-30: If test must be a `Boolean`; got a value of class `Symbol`.
+--
+exit 1
+
 $ fvi --no-read 'true && ((1 / 0) == 1)'
 --
 stderr:
