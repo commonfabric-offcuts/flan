@@ -26,9 +26,14 @@ import { TerminalReply } from '@this/cli-common';
  * restore it after, reply or no reply, to the settings it had: Node's
  * `setRawMode(false)` puts back those which the stream found when it was
  * first put in raw mode, so a terminal already in raw mode, as an
- * interactive session's is when it asks, stays so. Nothing here ever reports
- * a problem: a terminal that cannot be opened, does not answer in time, or
- * answers unintelligibly is simply no answer.
+ * interactive session's is when it asks, stays so. Once they are back, we
+ * read the terminal once more, without waiting. A terminal put back in line
+ * mode on macOS marks the input it holds as still to be processed as lines
+ * (the `PENDIN` flag), whether or not it holds any, until something reads
+ * it; that read does, so the settings are left exactly as they were found.
+ * What it reads, if anything, is the user's input, as below. Nothing here
+ * ever reports a problem: a terminal that cannot be opened, does not answer
+ * in time, or answers unintelligibly is simply no answer.
  *
  * ## The terminal's input during the exchange
  *
@@ -139,6 +144,7 @@ export class TerminalQuery {
       if (stream !== null) {
         try {
           stream.setRawMode(false);
+          bytes = TerminalQuery.#concat([bytes, TerminalQuery.#readNow(fd)]);
         } catch {
           // Nothing to be done about it.
         }
@@ -204,6 +210,25 @@ export class TerminalQuery {
           | nodeFs.constants.O_NOCTTY);
     } catch {
       return null;
+    }
+  }
+
+  /**
+   * Reads the terminal once, without waiting.
+   *
+   * @param {number} fd The terminal's descriptor, non-blocking.
+   * @returns {Uint8Array} The bytes read, possibly none.
+   */
+  static #readNow(fd) {
+    const buffer = new Uint8Array(256);
+
+    try {
+      const count = nodeFs.readSync(fd, buffer, 0, buffer.length, null);
+
+      return buffer.slice(0, count);
+    } catch {
+      // `EAGAIN`, when there is nothing to read, or a failure: nothing read.
+      return TerminalQuery.#EMPTY;
     }
   }
 

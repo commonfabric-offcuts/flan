@@ -319,6 +319,34 @@ describe('with a terminal which answers', () => {
     expect(readsTerminal('null')).toStrictEqual([false, true, false]);
   });
 
+  test('`flan` and `fvi` leave the terminal\'s settings as they found them, whether or not the terminal answers', () => {
+    // A shell, as the session's leader, runs the command and reports the
+    // terminal's settings before and after it: once the session's leader has
+    // ended, the terminal can no longer be asked, and its last close resets
+    // some of them.
+    const report = 'printf "settings:%s\\n" "$(stty -g)"';
+    const script = `${report}; "$@"; status=$?; ${report}; exit $status`;
+    /** @type {Array<Array<[number, string]>>} The answers: at once, none. */
+    const answers = [[[0, ANSWER]], []];
+
+    for (const cmd of [[FLAN, '--eval', '5'], [FVI, '--read-value=1', 'it']]) {
+      for (const answerParts of answers) {
+        const result = runOnTerminal(
+          ['/bin/sh', '-c', script, 'sh', process.execPath, ...cmd], {
+            stdin: 'terminal', stdout: 'terminal', stderr: 'terminal',
+            typed: '', answerParts
+          });
+        const settings = [...result.terminal.matchAll(/settings:([^\r\n]*)/g)]
+          .map((match) => match[1]);
+
+        expect(result.status).toBe(0);
+        expect(result.queries).toBe(1);
+        expect(settings).toHaveLength(2);
+        expect(settings[1]).toBe(settings[0]);
+      }
+    }
+  });
+
   test('`flan` gives a program\'s stdin what was typed ahead, when it asks for the program\'s stderr with stdout piped', () => {
     const result = runOnTerminal([process.execPath, FLAN, '--eval',
       'dataFormats.debug.write(stderr, 1); => stdin.readSome(100)'], {
