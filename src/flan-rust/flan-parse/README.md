@@ -1,22 +1,23 @@
 flan-parse
 ==========
 
-Hand-written lexer, recursive-descent parser, and static lexical-scope checker
-for the Flan programming language, aligned with `StatementTokenizer.js`,
-`LanguageParser.js`, `FlanParser.js`, `OwnDeclarationUses.js`, and
-`UnusedBindings.js`.
+Streaming lexer, iterative parser, and iterative static lexical-scope checker
+for the Flan programming language, based on the JS reference's
+`StatementTokenizer`, `LineEndTokenizer`, `TemplateTokenizer`,
+`DocCommentTokenizer`, `BaseValueParser`, `LanguageValueParser`,
+`LanguageParser`, `FlanParser`, `ReservedWords`, `IgnoredResults`,
+`OwnDeclarationUses`, and `UnusedBindings`.
 
-* `lexer`: tokenizes Flan source with byte offsets (computing 1-based line and
-  column lazily on error), code-point `Span`s, newline-before flags for
-  statement termination, operand-sensitive `+`/`-` number signs, and an
-  `is_incomplete_input()` scanner for interactive continuation prompts.
+* `lexer`: wraps `flan_fval1::lexer::Lexer` with statement line mode, Flan's
+  multi-character punctuation set, operand-sensitive `+`/`-` signs, template
+  openers, and doc comments.
 * `parser`: parses programs in `ParseMode::Program`, `Eval`, and `Repl` modes
-  into `flan_ast::Program`, enforcing operator clusters, block-vs-record
-  disambiguation, one-line keyword forms, `unused` declarations, `=>` placement
-  rules, and an explicit nesting depth bound (`MAX_PARSE_DEPTH`).
-* `check`: validates lexical scoping, universal prelude redeclaration,
-  self-referencing initializers, assignment targets, unused bindings, and
-  unbound variables before evaluation.
+  into `flan_ast::Program` on an explicit heap frame stack (zero call-stack
+  recursion), enforcing `flan_fval1::MAX_DEPTH` (512) on compound value
+  literals, operator clusters, block-vs-record disambiguation, one-line keyword
+  forms, `unused` declarations, and `=>` placement rules.
+* `check`: validates ignored results, self-referencing initializers, unused
+  bindings, and unbound variables before evaluation.
 
 ## References
 

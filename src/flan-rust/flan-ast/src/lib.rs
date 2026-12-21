@@ -1,12 +1,17 @@
 //! Abstract syntax tree types for the Flan programming language.
 
+use std::mem;
+
 use flan_data_model::Value;
 use flan_util::{Span, Wtf8String};
 
 /// A parsed Flan program (a block without braces, or a single expression for
-/// `flan --eval`).
+/// `flan --eval` or single-expression REPL entries).
 #[derive(Clone, Debug)]
 pub struct Program {
+    /// Optional source path carried on the root only (inner spans leave `path`
+    /// unset and inherit it from here).
+    pub path: Option<String>,
     /// Whether this program's body is a single standalone expression
     /// (`flan --eval '<expr>'`) rather than a block.
     pub is_single_expr: bool,
@@ -209,8 +214,8 @@ pub enum ArrayItem {
 /// Key of an entry in a computed record literal `{ ... }`.
 #[derive(Clone, Debug)]
 pub enum RecordKey {
-    /// Static symbol key (`a:` or `"a":`).
-    Static(Wtf8String, Span),
+    /// Static symbol key (`a:` or `"a":`), already validated at parse time.
+    Static(Wtf8String),
     /// Computed parenthesized key `(expr):`.
     Computed(Expr),
 }
@@ -238,8 +243,8 @@ pub struct RecordEntry {
 /// Tag of a computed pickle literal `#tag(...)`.
 #[derive(Clone, Debug)]
 pub enum PickleTag {
-    /// Static tag symbol.
-    Static(Wtf8String, Span),
+    /// Static tag symbol, already validated at parse time.
+    Static(Wtf8String),
     /// Computed parenthesized tag `#(expr)(...)`.
     Computed(Box<Expr>),
 }
@@ -268,7 +273,8 @@ pub struct BlockResult {
 #[derive(Clone, Debug)]
 pub enum Expr {
     /// A pre-parsed data literal (`null`, `undefined`, `boolean`, `int`,
-    /// `float`, `string`, `symbol`, `blob`, `hash`, `quant`).
+    /// `float`, `string`, `symbol`, `blob`, `hash`, `quant`, or pure compound
+    /// literal).
     Literal {
         /// The literal value.
         value: Value,
@@ -413,5 +419,215 @@ impl Expr {
             | Self::Block { span, .. }
             | Self::If { span, .. } => span,
         }
+    }
+
+    /// Replaces the outer [`Span`] of this expression.
+    pub fn set_span(&mut self, new_span: Span) {
+        match self {
+            Self::Literal { span, .. }
+            | Self::Void { span }
+            | Self::Var { span, .. }
+            | Self::Array { span, .. }
+            | Self::Record { span, .. }
+            | Self::Pickle { span, .. }
+            | Self::Unary { span, .. }
+            | Self::Binary { span, .. }
+            | Self::Get { span, .. }
+            | Self::MethodCall { span, .. }
+            | Self::Index { span, .. }
+            | Self::Call { span, .. }
+            | Self::Block { span, .. }
+            | Self::If { span, .. } => *span = new_span,
+        }
+    }
+}
+
+fn dummy_expr() -> Expr {
+    Expr::Void {
+        span: Span::default(),
+    }
+}
+
+fn take_stmt_children(stmt: &mut Statement, stack: &mut Vec<Expr>) {
+    match stmt {
+        Statement::Const { value, .. } | Statement::Assign { value, .. } => {
+            stack.push(mem::replace(value, dummy_expr()));
+        }
+        Statement::Let { value, .. } => {
+            if let Some(expr) = value.take() {
+                stack.push(expr);
+            }
+        }
+        Statement::Expr(expr) => {
+            stack.push(mem::replace(expr, dummy_expr()));
+        }
+    }
+}
+
+fn take_expr_children(expr: &mut Expr, stack: &mut Vec<Expr>) {
+    match expr {
+        Expr::Literal { .. } | Expr::Void { .. } | Expr::Var { .. } => {}
+        Expr::Array { items, .. } => {
+            for item in mem::take(items) {
+                match item {
+                    ArrayItem::Element(e) | ArrayItem::OptionalElement(e) => stack.push(e),
+                    ArrayItem::Hole { count: Some(e), .. } => stack.push(e),
+                    ArrayItem::Hole { count: None, .. } => {}
+                }
+            }
+        }
+        Expr::Record { entries, .. } => {
+            for entry in mem::take(entries) {
+                if let RecordKey::Computed(e) = entry.key {
+                    stack.push(e);
+                }
+                match entry.value {
+                    RecordValue::Expr(e) | RecordValue::Optional(e) => stack.push(e),
+                    RecordValue::Delete(_) => {}
+                }
+            }
+        }
+        Expr::Pickle { tag, payload, .. } => {
+            if let PickleTag::Computed(e) =
+                mem::replace(tag, PickleTag::Static(Wtf8String::default()))
+            {
+                stack.push(*e);
+            }
+            stack.push(mem::replace(payload.as_mut(), dummy_expr()));
+        }
+        Expr::Unary { operand, .. } => {
+            stack.push(mem::replace(operand.as_mut(), dummy_expr()));
+        }
+        Expr::Binary { left, right, .. } => {
+            stack.push(mem::replace(left.as_mut(), dummy_expr()));
+            stack.push(mem::replace(right.as_mut(), dummy_expr()));
+        }
+        Expr::Get { target, .. } => {
+            stack.push(mem::replace(target.as_mut(), dummy_expr()));
+        }
+        Expr::MethodCall { target, args, .. } | Expr::Call { target, args, .. } => {
+            stack.push(mem::replace(target.as_mut(), dummy_expr()));
+            for arg in mem::take(args) {
+                match arg {
+                    CallArg::Positional(e) | CallArg::OptionalPositional(e) => stack.push(e),
+                }
+            }
+        }
+        Expr::Index { target, key, .. } => {
+            stack.push(mem::replace(target.as_mut(), dummy_expr()));
+            stack.push(mem::replace(key.as_mut(), dummy_expr()));
+        }
+        Expr::Block {
+            statements, result, ..
+        } => {
+            for mut stmt in mem::take(statements) {
+                take_stmt_children(&mut stmt, stack);
+            }
+            if let Some(res) = result.take() {
+                stack.push(*res.expr);
+            }
+        }
+        Expr::If {
+            test,
+            then_branch,
+            else_branch,
+            ..
+        } => {
+            stack.push(mem::replace(test.as_mut(), dummy_expr()));
+            stack.push(mem::replace(then_branch.as_mut(), dummy_expr()));
+            if let Some(eb) = else_branch.take() {
+                stack.push(*eb);
+            }
+        }
+    }
+}
+
+impl Drop for Expr {
+    fn drop(&mut self) {
+        let mut stack = Vec::new();
+        take_expr_children(self, &mut stack);
+        while let Some(mut child) = stack.pop() {
+            take_expr_children(&mut child, &mut stack);
+        }
+    }
+}
+
+impl Drop for Statement {
+    fn drop(&mut self) {
+        let mut stack = Vec::new();
+        take_stmt_children(self, &mut stack);
+        while let Some(mut child) = stack.pop() {
+            take_expr_children(&mut child, &mut stack);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{BinaryOp, BlockResult, Expr, Statement};
+    use flan_util::Span;
+
+    #[test]
+    fn drops_deep_ast_chains_iteratively_on_1mib_stack() {
+        let handle = std::thread::Builder::new()
+            .stack_size(1024 * 1024)
+            .spawn(|| {
+                // 1,000,000-deep binary chain.
+                let mut expr = Expr::Void {
+                    span: Span::default(),
+                };
+                for _ in 0..1_000_000 {
+                    expr = Expr::Binary {
+                        op: BinaryOp::Add,
+                        left: Box::new(expr),
+                        right: Box::new(Expr::Void {
+                            span: Span::default(),
+                        }),
+                        span: Span::default(),
+                    };
+                }
+                drop(expr);
+
+                // 1,000,000-deep `if / else if` chain.
+                let mut if_chain = Expr::Void {
+                    span: Span::default(),
+                };
+                for _ in 0..1_000_000 {
+                    if_chain = Expr::If {
+                        test: Box::new(Expr::Void {
+                            span: Span::default(),
+                        }),
+                        then_branch: Box::new(Expr::Void {
+                            span: Span::default(),
+                        }),
+                        else_branch: Some(Box::new(if_chain)),
+                        span: Span::default(),
+                    };
+                }
+                drop(if_chain);
+
+                // 200,000-deep nested blocks.
+                let mut blk = Expr::Void {
+                    span: Span::default(),
+                };
+                for _ in 0..200_000 {
+                    blk = Expr::Block {
+                        statements: vec![Statement::Expr(Expr::Void {
+                            span: Span::default(),
+                        })],
+                        result: Some(BlockResult {
+                            optional: false,
+                            expr: Box::new(blk),
+                            span: Span::default(),
+                        }),
+                        span: Span::default(),
+                    };
+                }
+                drop(blk);
+            })
+            .expect("spawn 1 MiB thread");
+        handle
+            .join()
+            .expect("1 MiB thread finished without stack overflow");
     }
 }

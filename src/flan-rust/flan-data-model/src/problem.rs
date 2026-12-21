@@ -85,6 +85,46 @@ fn value_as_symbols(v: &Value) -> Option<Vec<&Wtf8String>> {
     Some(out)
 }
 
+fn value_as_span(v: &Value) -> Option<Span> {
+    let Value::Record(rec) = v else {
+        return None;
+    };
+    let path = match rec.get(&Wtf8String::from("path")) {
+        None => None,
+        Some(Value::String(s)) => Some(s.to_string_lossy().into_owned()),
+        Some(_) => return None,
+    };
+    let start = match rec.get(&Wtf8String::from("start")) {
+        None => None,
+        Some(Value::Int(n)) => Some(usize::try_from(n.as_bigint()).ok()?),
+        Some(_) => return None,
+    };
+    let length = match rec.get(&Wtf8String::from("length")) {
+        None => None,
+        Some(Value::Int(n)) => Some(usize::try_from(n.as_bigint()).ok()?),
+        Some(_) => return None,
+    };
+    Some(Span {
+        path,
+        start,
+        length,
+    })
+}
+
+fn span_to_value(span: Span) -> Value {
+    let mut map = BTreeMap::new();
+    if let Some(p) = span.path {
+        map.insert(Wtf8String::from("path"), Value::string(p));
+    }
+    if let Some(s) = span.start {
+        map.insert(Wtf8String::from("start"), Value::int(s));
+    }
+    if let Some(l) = span.length {
+        map.insert(Wtf8String::from("length"), Value::int(l));
+    }
+    Value::Record(FabricRecord::from_map(map).expect("span keys are short ASCII identifiers"))
+}
+
 fn push_wtf8_upper(out: &mut Wtf8Buf, s: &Wtf8String) {
     for cp in s.code_points() {
         if let Some(ch) = char::from_u32(cp) {
@@ -204,6 +244,9 @@ macro_rules! field_owned_type {
     (Symbols) => {
         Vec<Wtf8String>
     };
+    (Span) => {
+        Span
+    };
     (Opt($inner:ident)) => {
         Option<field_owned_type!($inner)>
     };
@@ -224,6 +267,9 @@ macro_rules! field_borrowed_type {
     };
     (Symbols, $lt:lifetime) => {
         Vec<&$lt Wtf8String>
+    };
+    (Span, $lt:lifetime) => {
+        Span
     };
     (Opt($inner:ident), $lt:lifetime) => {
         Option<field_borrowed_type!($inner, $lt)>
@@ -257,6 +303,9 @@ macro_rules! field_to_value {
                 .collect(),
         ))
     };
+    (Span, $val:expr) => {
+        span_to_value($val)
+    };
 }
 
 macro_rules! field_insert {
@@ -285,6 +334,9 @@ macro_rules! value_as {
     };
     (Symbols, $v:expr) => {
         value_as_symbols($v)
+    };
+    (Span, $v:expr) => {
+        value_as_span($v)
     };
 }
 
@@ -740,6 +792,23 @@ define_problems! {
         },
     },
 
+    /// Target of `new` or `instanceof` is not a class.
+    NotAClass {
+        fields: {
+            /// Target's class name.
+            class_name: Symbol = "className",
+            /// Operator name (`new` or `instanceof`).
+            operator: Symbol = "operator",
+        },
+        render: |f, out| {
+            out.push_str("Cannot use `");
+            out.push_wtf8(f.operator);
+            out.push_str("` with a value of class `");
+            out.push_wtf8(f.class_name);
+            out.push_str("`: it is not a class.");
+        },
+    },
+
     /// Calling a value whose class is not callable.
     NotCallable {
         fields: {
@@ -761,6 +830,19 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot index a value of class `");
+            out.push_wtf8(f.class_name);
+            out.push_str("`.");
+        },
+    },
+
+    /// Slicing a value whose class lacks slice operators (`op [..]` / `op [..!]`).
+    NotSliceable {
+        fields: {
+            /// Receiver class name.
+            class_name: Symbol = "className",
+        },
+        render: |f, out| {
+            out.push_str("Cannot slice a value of class `");
             out.push_wtf8(f.class_name);
             out.push_str("`.");
         },
@@ -798,6 +880,77 @@ define_problems! {
                 out.push_str(": ");
             }
             out.push_wtf8(f.message);
+        },
+    },
+
+    /// Calling a method/getter/bracket/slice/call on an `object` that lacks it.
+    ObjectLacksMethod {
+        fields: {
+            /// Form (`"method"`, `"getter"`, `"bracket"`, `"call"`, `"slice"`).
+            form: Symbol = "form",
+            /// Optional object name (its `iota`'s name).
+            object_name: Opt(Symbol) = "objectName",
+            /// Optional method/getter name (`None` for `"bracket"` and `"call"`).
+            name: Opt(Symbol) = "name",
+        },
+        render: |f, out| {
+            let lacks = if f.object_name.is_some() {
+                ": it has"
+            } else {
+                " which has"
+            };
+            let push_obj = |out: &mut Wtf8Buf| match f.object_name {
+                Some(on) => {
+                    out.push_char('`');
+                    out.push_wtf8(on);
+                    out.push_char('`');
+                }
+                None => out.push_str("an object"),
+            };
+            match f.form.as_str() {
+                Some("getter") => {
+                    out.push_str("Cannot get `.");
+                    if let Some(n) = f.name {
+                        push_member_name(out, n);
+                    }
+                    out.push_str("` of ");
+                    push_obj(out);
+                    out.push_str(lacks);
+                    out.push_str(" no such getter.");
+                }
+                Some("bracket") => {
+                    out.push_str("Cannot index ");
+                    push_obj(out);
+                    out.push_str(lacks);
+                    out.push_str(" no method `op []`.");
+                }
+                Some("call") => {
+                    out.push_str("Cannot call ");
+                    push_obj(out);
+                    out.push_str(lacks);
+                    out.push_str(" no method `op ()`.");
+                }
+                Some("slice") => {
+                    out.push_str("Cannot slice ");
+                    push_obj(out);
+                    out.push_str(lacks);
+                    out.push_str(" no method `");
+                    if let Some(n) = f.name {
+                        out.push_wtf8(n);
+                    }
+                    out.push_str("`.");
+                }
+                _ => {
+                    out.push_str("Cannot call `.");
+                    if let Some(n) = f.name {
+                        push_member_name(out, n);
+                    }
+                    out.push_str("()` on ");
+                    push_obj(out);
+                    out.push_str(lacks);
+                    out.push_str(" no such method.");
+                }
+            }
         },
     },
 
@@ -954,8 +1107,11 @@ define_problems! {
         fields: {
             /// Variable reference text.
             reference: String = "reference",
+            /// Optional source span of the unbound reference.
+            span: Opt(Span) = "span",
         },
         render: |f, out| {
+            let _ = &f.span;
             out.push_str("Unbound variable: `");
             out.push_wtf8(f.reference);
             out.push_char('`');
@@ -1258,6 +1414,7 @@ mod tests {
 
         let unbound = RuntimeError::new(Problem::UnboundVariable {
             reference: Wtf8String::from("iota"),
+            span: None,
         });
         assert_eq!(
             unbound.message().as_ref().and_then(Wtf8String::as_str),

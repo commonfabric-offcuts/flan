@@ -128,6 +128,19 @@ pub fn write_value(
     mode: FormatMode,
     sink: &mut dyn OutputSink,
 ) -> Result<(), RuntimeError> {
+    write_value_at_indent(value, layout, mode, 0, sink)
+}
+
+/// Writes `value` into `sink` in the chosen `layout` and `mode`, starting at
+/// `indent_level` (for embedding pure data values inside runtime containers
+/// without losing indentation).
+pub fn write_value_at_indent(
+    value: &Value,
+    layout: Layout,
+    mode: FormatMode,
+    indent_level: usize,
+    sink: &mut dyn OutputSink,
+) -> Result<(), RuntimeError> {
     let indented = layout == Layout::Indented;
     if let FormatMode::Fval1 { prefixed: true } = mode {
         sink.emit(SpanKind::Prefix, "fval1:");
@@ -143,7 +156,7 @@ pub fn write_value(
 
     let mut stack = vec![WriteStep::Value {
         value,
-        indent_level: 0,
+        indent_level,
         depth: 0,
     }];
 
@@ -307,7 +320,8 @@ fn format_symbol(s: &Wtf8String, spaced: bool) -> String {
     format!("@{}", format_quoted_string(s, spaced))
 }
 
-fn format_key(k: &Wtf8String, spaced: bool) -> String {
+/// Formats a record key or object name (`Fval1Writer.#keyText`).
+pub fn format_key(k: &Wtf8String, spaced: bool) -> String {
     if let Some(utf8) = k.as_str()
         && is_unquoted_key(utf8)
     {
@@ -316,13 +330,29 @@ fn format_key(k: &Wtf8String, spaced: bool) -> String {
     format_quoted_string(k, spaced)
 }
 
-fn format_name(name: &Wtf8String, spaced: bool) -> String {
+/// Formats an identifier or quoted name (`Fval1Writer.#nameText`).
+pub fn format_name(name: &Wtf8String, spaced: bool) -> String {
     if let Some(utf8) = name.as_str()
         && is_identifier(utf8)
     {
         return utf8.to_string();
     }
     format_quoted_string(name, spaced)
+}
+
+/// Formats a pickle or hash/quant tag in `debug` form (`DebugStringifier.#tagText`).
+pub fn format_debug_tag(tag: &Wtf8String, is_pickle: bool, spaced: bool) -> String {
+    if let Some(utf8) = tag.as_str() {
+        let unquoted = if is_pickle {
+            is_unquoted_pickle_tag(utf8)
+        } else {
+            is_unquoted_tag(utf8)
+        };
+        if unquoted {
+            return utf8.to_string();
+        }
+    }
+    format_quoted_string(tag, spaced)
 }
 
 fn format_tag(

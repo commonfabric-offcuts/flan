@@ -1,9 +1,11 @@
-//! Hand-written lexer, parser, and static scope checker for the Flan language.
+//! Streaming lexer, parser, and iterative static scope checker for the Flan
+//! language, based on the JS reference (`StatementTokenizer`,
+//! `LanguageValueParser`, `LanguageParser`, `FlanParser`, `IgnoredResults`,
+//! `OwnDeclarationUses`, and `UnusedBindings`).
 
 mod check;
 mod lexer;
 mod parser;
 
 pub use check::{BindingInfo, BindingKind, ScopeBindings, check_program};
-pub use lexer::is_incomplete_input;
-pub use parser::{MAX_PARSE_DEPTH, ParseError, ParseMode, parse_program};
+pub use parser::{ParseError, ParseMode, parse_program};

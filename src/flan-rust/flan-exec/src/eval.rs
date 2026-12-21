@@ -1,11 +1,13 @@
-//! Tree-walking evaluator and persistent [`Session`] for Flan programs.
+//! Iterative evaluator and persistent [`Session`] for Flan programs, based on
+//! the JS reference's `ReplSession`, `CommandLinePrelude`, and `FlanRunner`.
 
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 use std::io::Write;
 
 use flan_ast::{
-    ArrayItem, BinaryOp, CallArg, Expr, PickleTag, Program, RecordKey, RecordValue, Statement,
+    ArrayItem, BinaryOp, BlockResult, CallArg, CompoundOp, Expr, PickleTag, Program, RecordEntry,
+    RecordKey, RecordValue, Statement, UnaryOp,
 };
 use flan_data_model::{FabricArray, FabricRecord, Problem, RuntimeError, Value};
 use flan_parse::{
@@ -14,11 +16,15 @@ use flan_parse::{
 use flan_util::{Span, Wtf8String};
 use num_bigint::{BigInt, Sign};
 
-use crate::methods::{eval_binary, eval_getter, eval_index, eval_method_call, eval_unary};
-use crate::runtime_value::{BuiltinClass, OutputStreamHandle, RuntimeArrayBuilder, RuntimeValue};
+use crate::methods::{
+    eval_binary, eval_getter, eval_index, eval_method_call, eval_unary, missing_method_error,
+};
+use crate::runtime_value::{
+    BuiltinClass, ClassObject, OutputStreamHandle, RuntimeArrayBuilder, RuntimeValue,
+};
 
-/// Explicit maximum evaluation nesting depth (raises `EngineFailure`).
-pub const MAX_EVAL_DEPTH: usize = 256;
+/// Command-line prelude namespace names (`CommandLinePrelude.NAMESPACES`).
+const CLI_PRELUDE_NAMESPACES: &[&str] = &["base", "dataFormats", "errors", "implementation", "tty"];
 
 /// Error returned while preparing or evaluating a Flan program.
 #[derive(Clone, Debug)]
@@ -27,6 +33,9 @@ pub enum EvalError {
     Parse(ParseError),
     /// Runtime error raised during evaluation.
     Runtime(RuntimeError),
+    /// A recognized built-in method or feature outside the currently
+    /// implemented subset.
+    Unsupported(String),
 }
 
 impl EvalError {
@@ -35,6 +44,7 @@ impl EvalError {
         match self {
             Self::Parse(e) => e.format_with_source(text, default_path),
             Self::Runtime(e) => flan_fval1::format_runtime_error(e, text, default_path),
+            Self::Unsupported(msg) => msg.clone(),
         }
     }
 
@@ -43,6 +53,7 @@ impl EvalError {
         match self {
             Self::Parse(e) => e.ends_run(),
             Self::Runtime(e) => e.ends_run(),
+            Self::Unsupported(_) => false,
         }
     }
 }
@@ -52,6 +63,7 @@ impl fmt::Display for EvalError {
         match self {
             Self::Parse(e) => fmt::Display::fmt(e, f),
             Self::Runtime(e) => f.write_str(&flan_fval1::format_runtime_error(e, None, None)),
+            Self::Unsupported(msg) => f.write_str(msg),
         }
     }
 }
@@ -70,6 +82,28 @@ impl From<RuntimeError> for EvalError {
     }
 }
 
+/// Host grants supplied to a [`Session`].
+pub struct HostGrants {
+    /// Writer backing the `stdout` grant.
+    pub stdout_writer: Box<dyn Write + Send>,
+    /// Whether `stdout` targets a terminal.
+    pub stdout_is_tty: bool,
+    /// Optional terminal column width for `stdout`.
+    pub stdout_cols: Option<usize>,
+    /// Writer backing the `stderr` grant.
+    pub stderr_writer: Box<dyn Write + Send>,
+    /// Whether `stderr` targets a terminal.
+    pub stderr_is_tty: bool,
+    /// Optional terminal column width for `stderr`.
+    pub stderr_cols: Option<usize>,
+    /// Program arguments (`args`).
+    pub args: Vec<String>,
+    /// Full process argv (`argv`).
+    pub argv: Vec<String>,
+    /// Environment variables (`env`).
+    pub env: BTreeMap<String, String>,
+}
+
 #[derive(Clone, Debug)]
 struct BindingSlot {
     kind: BindingKind,
@@ -78,39 +112,31 @@ struct BindingSlot {
 
 /// Persistent Flan evaluation session holding the universal prelude, host
 /// grants (`stdout`, `stderr`, `args`, `argv`, `env`), persistent REPL
-/// top-level `const`/`let` bindings, and the vat's `iota` counter.
+/// top-level `const`/`let` bindings, automatic REPL `_` value, and the vat's
+/// `iota` counter.
 pub struct Session {
     prelude: HashMap<Wtf8String, RuntimeValue>,
-    prelude_scope: ScopeBindings,
+    universal_prelude_scope: ScopeBindings,
+    cli_prelude_scope: ScopeBindings,
     grants: HashMap<Wtf8String, RuntimeValue>,
     grants_scope: ScopeBindings,
     top_level: HashMap<Wtf8String, BindingSlot>,
     top_level_scope: ScopeBindings,
-    next_iota_id: u64,
+    auto_last_value: bool,
+    last_value: Option<RuntimeValue>,
+    next_iota_id: i64,
 }
 
 impl Session {
-    /// Creates a new session with explicit streams and host grants (`args`,
-    /// `argv`, `env`).
-    #[allow(clippy::too_many_arguments)]
-    pub fn with_grants(
-        stdout_writer: Box<dyn Write + Send>,
-        stdout_is_tty: bool,
-        stdout_cols: Option<usize>,
-        stderr_writer: Box<dyn Write + Send>,
-        stderr_is_tty: bool,
-        stderr_cols: Option<usize>,
-        args: Vec<String>,
-        argv: Vec<String>,
-        env: BTreeMap<String, String>,
-    ) -> Self {
+    /// Creates a new session with explicit host grants.
+    pub fn with_grants(host: HostGrants) -> Self {
         let mut prelude = HashMap::new();
-        let mut prelude_scope = HashMap::new();
+        let mut universal_prelude_scope = HashMap::new();
 
         for &cls in BuiltinClass::PRELUDE {
             let name = Wtf8String::from(cls.name());
-            prelude.insert(name.clone(), RuntimeValue::Class(cls));
-            prelude_scope.insert(
+            prelude.insert(name.clone(), RuntimeValue::Class(ClassObject::Class(cls)));
+            universal_prelude_scope.insert(
                 name,
                 BindingInfo {
                     kind: BindingKind::Prelude,
@@ -118,43 +144,55 @@ impl Session {
             );
         }
 
-        // Built-in runtime objects get sequence numbers after the built-in classes.
-        let intrinsics_id = 100;
-        let stdout_id = 101;
-        let stderr_id = 102;
+        // Vat-scoped built-in objects get non-negative sequence numbers
+        // starting at 0 (`intrinsics`, `stdout`, `stderr`), matching JS
+        // `IotaFactory` + `Vat`.
+        let intrinsics_id = 0;
+        let stdout_id = 1;
+        let stderr_id = 2;
 
         let intr_key = Wtf8String::from("intrinsics");
         prelude.insert(intr_key.clone(), RuntimeValue::Intrinsics(intrinsics_id));
-        prelude_scope.insert(
+        universal_prelude_scope.insert(
             intr_key,
             BindingInfo {
                 kind: BindingKind::Prelude,
             },
         );
 
+        let mut cli_prelude_scope = universal_prelude_scope.clone();
+        for &ns in CLI_PRELUDE_NAMESPACES {
+            cli_prelude_scope.insert(
+                Wtf8String::from(ns),
+                BindingInfo {
+                    kind: BindingKind::Namespace,
+                },
+            );
+        }
+
         let stdout = OutputStreamHandle::new(
             stdout_id,
             "stdout",
-            stdout_writer,
-            stdout_is_tty,
-            stdout_cols,
+            host.stdout_writer,
+            host.stdout_is_tty,
+            host.stdout_cols,
         );
         let stderr = OutputStreamHandle::new(
             stderr_id,
             "stderr",
-            stderr_writer,
-            stderr_is_tty,
-            stderr_cols,
+            host.stderr_writer,
+            host.stderr_is_tty,
+            host.stderr_cols,
         );
 
         let args_val = Value::Array(FabricArray::from_values(
-            args.into_iter().map(Value::string).collect(),
+            host.args.into_iter().map(Value::string).collect(),
         ));
         let argv_val = Value::Array(FabricArray::from_values(
-            argv.into_iter().map(Value::string).collect(),
+            host.argv.into_iter().map(Value::string).collect(),
         ));
         let mut env_map = BTreeMap::new();
-        for (k, v) in env {
+        for (k, v) in host.env {
             let wk = Wtf8String::from(k.as_str());
             if wk.code_point_len() <= flan_data_model::MAX_SYMBOL_LENGTH {
                 env_map.insert(wk, Value::string(v));
@@ -185,12 +223,15 @@ impl Session {
 
         Self {
             prelude,
-            prelude_scope,
+            universal_prelude_scope,
+            cli_prelude_scope,
             grants,
             grants_scope,
             top_level: HashMap::new(),
             top_level_scope: HashMap::new(),
-            next_iota_id: 200,
+            auto_last_value: true,
+            last_value: None,
+            next_iota_id: 3,
         }
     }
 
@@ -204,148 +245,325 @@ impl Session {
         stderr_is_tty: bool,
         stderr_cols: Option<usize>,
     ) -> Self {
-        Self::with_grants(
+        Self::with_grants(HostGrants {
             stdout_writer,
             stdout_is_tty,
             stdout_cols,
             stderr_writer,
             stderr_is_tty,
             stderr_cols,
-            Vec::new(),
-            Vec::new(),
-            BTreeMap::new(),
-        )
-    }
-
-    /// Creates a new session wired to the process's real `stdout` and `stderr`.
-    pub fn stdio(
-        stdout_is_tty: bool,
-        stdout_cols: Option<usize>,
-        stderr_is_tty: bool,
-        stderr_cols: Option<usize>,
-        args: Vec<String>,
-        argv: Vec<String>,
-        env: BTreeMap<String, String>,
-    ) -> Self {
-        Self::with_grants(
-            Box::new(std::io::stdout()),
-            stdout_is_tty,
-            stdout_cols,
-            Box::new(std::io::stderr()),
-            stderr_is_tty,
-            stderr_cols,
-            args,
-            argv,
-            env,
-        )
+            args: Vec::new(),
+            argv: Vec::new(),
+            env: BTreeMap::new(),
+        })
     }
 
     /// Parses, statically checks, and evaluates `source` in `mode`, returning
     /// the program's result (`None` for `void` or a block without `=>`).
     ///
     /// In [`ParseMode::Repl`], top-level `const`/`let` declarations persist in
-    /// this [`Session`] across calls; in [`ParseMode::Program`] and
-    /// [`ParseMode::Eval`], the run executes in a fresh top-level scope.
+    /// this [`Session`] across calls (committed only when the entry completes
+    /// without error), and `_` tracks the last non-`void` result until the
+    /// user declares `_`. In [`ParseMode::Program`] and [`ParseMode::Eval`],
+    /// the run executes in a fresh top-level scope.
     pub fn eval(
         &mut self,
         source: &str,
         path: Option<&str>,
         mode: ParseMode,
     ) -> Result<Option<RuntimeValue>, EvalError> {
-        let program = parse_program(source, path, mode)?;
+        // `FlanRunner` detects serialized FVAL1 AST programs via `/^\s*fval1:/`
+        // in Program and Eval modes (not REPL).
+        if matches!(mode, ParseMode::Program | ParseMode::Eval)
+            && source.trim_start().starts_with("fval1:")
+        {
+            return Err(EvalError::Parse(ParseError::Unsupported(
+                "Serialized `fval1:` AST programs are not supported yet.".into(),
+            )));
+        }
+
+        let prelude_scope = match mode {
+            ParseMode::Program => &self.universal_prelude_scope,
+            ParseMode::Eval | ParseMode::Repl => &self.cli_prelude_scope,
+        };
         let empty = HashMap::new();
         let top_scope = if mode == ParseMode::Repl {
             &self.top_level_scope
         } else {
             &empty
         };
+
+        let program = parse_program(source, path, mode, prelude_scope, top_scope)?;
+
+        let mut grants_with_auto = self.grants_scope.clone();
+        if mode == ParseMode::Repl {
+            grants_with_auto.insert(
+                Wtf8String::from("_"),
+                BindingInfo {
+                    kind: BindingKind::Grant,
+                },
+            );
+        }
+
         check_program(
             &program,
             source,
             path,
             mode,
-            &self.prelude_scope,
-            &self.grants_scope,
+            prelude_scope,
+            &grants_with_auto,
             top_scope,
         )?;
+
         self.run_ast(&program, mode == ParseMode::Repl)
     }
 
     fn run_ast(
         &mut self,
         program: &Program,
-        persist_top_level: bool,
+        is_repl: bool,
     ) -> Result<Option<RuntimeValue>, EvalError> {
-        let mut ctx = EvalCtx {
-            session: self,
-            scopes: if persist_top_level {
-                Vec::new()
-            } else {
-                vec![HashMap::new()]
-            },
-            depth: 0,
+        // Stage new top-level bindings in scopes[0]; only commit them to
+        // `self.top_level` if the REPL entry succeeds (`ReplSession.js`).
+        let mut undo_log: Vec<(Wtf8String, Option<RuntimeValue>)> = Vec::new();
+        let mut undo_seen: std::collections::HashSet<Wtf8String> = std::collections::HashSet::new();
+        let mut entry_top_order: Vec<Wtf8String> = Vec::new();
+
+        let eval_res = {
+            let mut ctx = EvalCtx {
+                session: self,
+                is_repl,
+                scopes: vec![HashMap::new()],
+                entry_top_order: &mut entry_top_order,
+                undo_log: &mut undo_log,
+                undo_seen: &mut undo_seen,
+            };
+            let res = ctx.eval_program(program);
+            let staged_top = ctx.scopes.pop().expect("top scope present");
+            (res, staged_top)
         };
-        if program.is_single_expr {
-            if let Some(Statement::Expr(expr)) = program.statements.first() {
-                return Ok(ctx.eval_expr(expr)?);
+
+        match eval_res {
+            (Ok(val), staged_top) => {
+                if is_repl {
+                    let underscore = Wtf8String::from("_");
+                    for name in entry_top_order {
+                        if let Some(slot) = staged_top.get(&name) {
+                            if name == underscore {
+                                self.auto_last_value = false;
+                            }
+                            self.top_level_scope
+                                .insert(name.clone(), BindingInfo { kind: slot.kind });
+                            self.top_level.insert(name, slot.clone());
+                        }
+                    }
+                    if self.auto_last_value
+                        && let Some(ref v) = val
+                    {
+                        self.last_value = Some(v.clone());
+                    }
+                }
+                Ok(val)
             }
-            return Ok(None);
-        }
-        for stmt in &program.statements {
-            ctx.eval_statement(stmt)?;
-        }
-        if let Some(res) = &program.result {
-            let v = ctx.eval_expr(&res.expr)?;
-            if v.is_none() && !res.optional {
-                return Err(EvalError::Runtime(
-                    RuntimeError::new(Problem::VoidUsed {
-                        use_desc: Wtf8String::from("the result of this block"),
-                    })
-                    .with_span(res.expr.span().clone()),
-                ));
+            (Err(err), _staged_top) => {
+                if is_repl && err.ends_run() {
+                    // Roll back mutations to prior `let` cells on vat-ending errors.
+                    for (name, old_val) in undo_log.into_iter().rev() {
+                        if let Some(slot) = self.top_level.get_mut(&name) {
+                            slot.value = old_val;
+                        }
+                    }
+                }
+                Err(err)
             }
-            return Ok(v);
         }
-        Ok(None)
     }
 }
 
 struct EvalCtx<'a> {
     session: &'a mut Session,
+    is_repl: bool,
     scopes: Vec<HashMap<Wtf8String, BindingSlot>>,
-    depth: usize,
+    entry_top_order: &'a mut Vec<Wtf8String>,
+    undo_log: &'a mut Vec<(Wtf8String, Option<RuntimeValue>)>,
+    undo_seen: &'a mut std::collections::HashSet<Wtf8String>,
 }
 
-impl EvalCtx<'_> {
-    fn enter_depth(&mut self) -> Result<(), RuntimeError> {
-        self.depth += 1;
-        if self.depth > MAX_EVAL_DEPTH {
-            return Err(RuntimeError::new(Problem::EngineFailure {
-                kind: Wtf8String::from("stackOverflow"),
-                message: None,
-            })
-            .ending_run());
-        }
-        Ok(())
-    }
+// Explicit continuation frames for iterative evaluation (O(1) Rust call stack).
+enum Frame<'a> {
+    /// Evaluating statements of a block (or top-level program).
+    Block {
+        stmts: &'a [Statement],
+        next_stmt: usize,
+        result: Option<&'a BlockResult>,
+        push_scope: bool,
+    },
+    /// Finishing a block's `=>` result expression.
+    BlockResult {
+        optional: bool,
+        expr_span: &'a Span,
+        pop_scope: bool,
+    },
+    /// Finishing `const name = <expr>`.
+    Const {
+        name: &'a Wtf8String,
+        optional: bool,
+        value_span: &'a Span,
+    },
+    /// Finishing `let name = <expr>`.
+    Let {
+        name: &'a Wtf8String,
+        optional: bool,
+        value_span: &'a Span,
+    },
+    /// Finishing `name = <expr>` or `name op= <expr>`.
+    Assign {
+        name: &'a Wtf8String,
+        name_span: &'a Span,
+        optional: bool,
+        op: Option<CompoundOp>,
+        lhs_val: Option<RuntimeValue>,
+        value_span: &'a Span,
+        stmt_span: &'a Span,
+    },
+    /// Finishing unary prefix op.
+    Unary { op: UnaryOp, span: &'a Span },
+    /// Left operand of binary op evaluated; now evaluate right operand.
+    BinaryLeft {
+        op: BinaryOp,
+        left_span: &'a Span,
+        right: &'a Expr,
+        span: &'a Span,
+    },
+    /// Right operand of binary op evaluated; compute result.
+    BinaryRight {
+        op: BinaryOp,
+        left_val: RuntimeValue,
+        right_span: &'a Span,
+        span: &'a Span,
+    },
+    /// Left operand of `&&` or `||` evaluated.
+    LogicalLeft {
+        is_and: bool,
+        left_span: &'a Span,
+        right: &'a Expr,
+    },
+    /// Right operand of `&&` or `||` evaluated.
+    LogicalRight { right_span: &'a Span },
+    /// Condition of `if` evaluated.
+    IfTest {
+        test_span: &'a Span,
+        then_branch: &'a Expr,
+        else_branch: Option<&'a Expr>,
+    },
+    /// Receiver of `target.name` evaluated.
+    Get {
+        name: &'a Wtf8String,
+        span: &'a Span,
+    },
+    /// Receiver of `target.name(args...)` or `target(args...)` evaluated.
+    CallTarget {
+        method_name: Option<&'a Wtf8String>,
+        args: &'a [CallArg],
+        span: &'a Span,
+    },
+    /// Evaluating arguments of a method or direct call.
+    CallArgs {
+        receiver: RuntimeValue,
+        method_name: Option<&'a Wtf8String>,
+        args: &'a [CallArg],
+        next_arg: usize,
+        cur_optional: bool,
+        cur_span: &'a Span,
+        evaluated: Vec<RuntimeValue>,
+        arg_spans: Vec<Span>,
+        span: &'a Span,
+    },
+    /// Receiver of `target[key]` evaluated.
+    IndexTarget { key: &'a Expr, span: &'a Span },
+    /// Key of `target[key]` evaluated.
+    IndexKey {
+        receiver: RuntimeValue,
+        key_span: &'a Span,
+        span: &'a Span,
+    },
+    /// Evaluating items of an `Expr::Array`.
+    Array {
+        items: &'a [ArrayItem],
+        next_idx: usize,
+        cur_kind: ArrayCurKind<'a>,
+        builder: RuntimeArrayBuilder,
+        span: &'a Span,
+    },
+    /// Evaluating entries of an `Expr::Record`.
+    Record {
+        entries: &'a [RecordEntry],
+        next_idx: usize,
+        state: RecordCurState<'a>,
+        map: BTreeMap<Wtf8String, RuntimeValue>,
+    },
+    /// Evaluating computed tag of `Expr::Pickle`.
+    PickleTag {
+        tag_span: &'a Span,
+        payload: &'a Expr,
+        span: &'a Span,
+    },
+    /// Evaluating payload of `Expr::Pickle`.
+    PicklePayload {
+        tag: Wtf8String,
+        payload_span: &'a Span,
+        span: &'a Span,
+    },
+}
 
-    fn leave_depth(&mut self) {
-        self.depth = self.depth.saturating_sub(1);
-    }
+enum ArrayCurKind<'a> {
+    Element(&'a Span),
+    Optional,
+    HoleCount {
+        count_span: &'a Span,
+        hole_span: &'a Span,
+    },
+}
 
+enum RecordCurState<'a> {
+    Key {
+        key_span: &'a Span,
+        val: &'a RecordValue,
+    },
+    Val {
+        key: Wtf8String,
+        optional: bool,
+        val_span: &'a Span,
+    },
+}
+
+enum EvalAction<'a> {
+    Expr(&'a Expr),
+    Value(Option<RuntimeValue>),
+}
+
+impl<'a> EvalCtx<'_> {
     fn lookup(&self, name: &Wtf8String) -> Option<Option<RuntimeValue>> {
         for scope in self.scopes.iter().rev() {
             if let Some(slot) = scope.get(name) {
                 return Some(slot.value.clone());
             }
         }
-        if let Some(slot) = self.session.top_level.get(name) {
+        if self.is_repl
+            && let Some(slot) = self.session.top_level.get(name)
+        {
             return Some(slot.value.clone());
         }
         if let Some(val) = self.session.prelude.get(name) {
             return Some(Some(val.clone()));
         }
-        self.session.grants.get(name).cloned().map(Some)
+        if let Some(val) = self.session.grants.get(name) {
+            return Some(Some(val.clone()));
+        }
+        if self.is_repl && name.as_str() == Some("_") {
+            return Some(self.session.last_value.clone());
+        }
+        None
     }
 
     fn assign_var(
@@ -356,195 +574,92 @@ impl EvalCtx<'_> {
     ) -> Result<(), RuntimeError> {
         for scope in self.scopes.iter_mut().rev() {
             if let Some(slot) = scope.get_mut(name) {
-                if matches!(slot.kind, BindingKind::Let { .. }) {
-                    slot.value = value;
-                    return Ok(());
-                }
-                return Err(RuntimeError::new(Problem::NotAVariable {
-                    reference: name.clone(),
-                })
-                .with_span(span.clone()));
-            }
-        }
-        if let Some(slot) = self.session.top_level.get_mut(name) {
-            if matches!(slot.kind, BindingKind::Let { .. }) {
                 slot.value = value;
                 return Ok(());
             }
-            return Err(RuntimeError::new(Problem::NotAVariable {
-                reference: name.clone(),
-            })
-            .with_span(span.clone()));
+        }
+        if self.is_repl
+            && let Some(slot) = self.session.top_level.get_mut(name)
+        {
+            if self.undo_seen.insert(name.clone()) {
+                self.undo_log.push((name.clone(), slot.value.clone()));
+            }
+            slot.value = value;
+            return Ok(());
         }
         Err(RuntimeError::new(Problem::UnboundVariable {
             reference: name.clone(),
+            span: Some(span.clone()),
         })
         .with_span(span.clone()))
     }
 
     fn bind_in_current_scope(&mut self, name: Wtf8String, slot: BindingSlot) {
-        if let Some(scope) = self.scopes.last_mut() {
-            scope.insert(name, slot);
+        if self.scopes.len() == 1 {
+            self.entry_top_order.push(name.clone());
+        }
+        self.scopes
+            .last_mut()
+            .expect("at least one scope")
+            .insert(name, slot);
+    }
+
+    fn eval_program(&mut self, program: &'a Program) -> Result<Option<RuntimeValue>, EvalError> {
+        let mut frames: Vec<Frame<'a>> = Vec::new();
+        let mut action = if program.is_single_expr {
+            if let Some(Statement::Expr(expr)) = program.statements.first() {
+                EvalAction::Expr(expr)
+            } else {
+                return Ok(None);
+            }
         } else {
-            self.session
-                .top_level_scope
-                .insert(name.clone(), BindingInfo { kind: slot.kind });
-            self.session.top_level.insert(name, slot);
-        }
-    }
+            frames.push(Frame::Block {
+                stmts: &program.statements,
+                next_stmt: 0,
+                result: program.result.as_ref(),
+                push_scope: false,
+            });
+            EvalAction::Value(None)
+        };
 
-    fn eval_statement(&mut self, stmt: &Statement) -> Result<(), RuntimeError> {
-        match stmt {
-            Statement::Const {
-                name,
-                optional,
-                value,
-                ..
-            } => {
-                let val = self.eval_expr(value)?;
-                if val.is_none() && !optional {
-                    return Err(RuntimeError::new(Problem::VoidUsed {
-                        use_desc: Wtf8String::from("the value of a `const`"),
-                    })
-                    .with_span(value.span().clone()));
+        loop {
+            match action {
+                EvalAction::Expr(expr) => {
+                    action = self.step_expr(expr, &mut frames)?;
                 }
-                self.bind_in_current_scope(
-                    name.clone(),
-                    BindingSlot {
-                        kind: BindingKind::Const,
-                        value: val,
-                    },
-                );
-                Ok(())
-            }
-            Statement::Let {
-                name,
-                optional,
-                value,
-                ..
-            } => {
-                let val = match value {
-                    Some(expr) => {
-                        let v = self.eval_expr(expr)?;
-                        if v.is_none() && !optional {
-                            return Err(RuntimeError::new(Problem::VoidUsed {
-                                use_desc: Wtf8String::from("the value of a `let`"),
-                            })
-                            .with_span(expr.span().clone()));
-                        }
-                        v
-                    }
-                    None => None,
-                };
-                self.bind_in_current_scope(
-                    name.clone(),
-                    BindingSlot {
-                        kind: BindingKind::Let {
-                            optional: *optional,
-                        },
-                        value: val,
-                    },
-                );
-                Ok(())
-            }
-            Statement::Assign {
-                name,
-                name_span,
-                optional_span,
-                op,
-                value,
-                span,
-            } => {
-                if let Some(compound) = op {
-                    let cur = match self.lookup(name) {
-                        Some(Some(v)) => v,
-                        Some(None) => {
-                            return Err(RuntimeError::new(Problem::VoidUsed {
-                                use_desc: Wtf8String::from("a method argument"),
-                            })
-                            .with_span(name_span.clone()));
-                        }
-                        None => {
-                            return Err(RuntimeError::new(Problem::UnboundVariable {
-                                reference: name.clone(),
-                            })
-                            .with_span(name_span.clone()));
-                        }
+                EvalAction::Value(val) => {
+                    let Some(frame) = frames.pop() else {
+                        return Ok(val);
                     };
-                    let rhs = self.eval_required(value, "a method argument")?;
-                    let res = eval_binary(compound.to_binary_op(), &cur, &rhs)
-                        .map_err(|e| e.with_span(span.clone()))?;
-                    let new_val = res.ok_or_else(|| {
-                        RuntimeError::new(Problem::VoidUsed {
-                            use_desc: Wtf8String::from("the value of an assignment"),
-                        })
-                        .with_span(span.clone())
-                    })?;
-                    self.assign_var(name, Some(new_val), name_span)?;
-                } else {
-                    let v = self.eval_expr(value)?;
-                    if v.is_none() && optional_span.is_none() {
-                        return Err(RuntimeError::new(Problem::VoidUsed {
-                            use_desc: Wtf8String::from("the value of an assignment"),
-                        })
-                        .with_span(value.span().clone()));
-                    }
-                    self.assign_var(name, v, name_span)?;
+                    action = self.step_frame(frame, val, &mut frames)?;
                 }
-                Ok(())
-            }
-            Statement::Expr(expr) => {
-                let _ = self.eval_expr(expr)?;
-                Ok(())
             }
         }
     }
 
-    fn eval_required(&mut self, expr: &Expr, use_desc: &str) -> Result<RuntimeValue, RuntimeError> {
-        self.eval_required_at(expr, use_desc, expr.span())
-    }
-
-    fn eval_required_at(
+    fn step_expr(
         &mut self,
-        expr: &Expr,
-        use_desc: &str,
-        err_span: &Span,
-    ) -> Result<RuntimeValue, RuntimeError> {
-        match self.eval_expr(expr)? {
-            Some(v) => Ok(v),
-            None => Err(RuntimeError::new(Problem::VoidUsed {
-                use_desc: Wtf8String::from(use_desc),
-            })
-            .with_span(err_span.clone())),
-        }
-    }
-
-    fn eval_expr(&mut self, expr: &Expr) -> Result<Option<RuntimeValue>, RuntimeError> {
-        self.enter_depth()?;
-        let res = self.eval_expr_inner(expr);
-        self.leave_depth();
-        res
-    }
-
-    fn eval_expr_inner(&mut self, expr: &Expr) -> Result<Option<RuntimeValue>, RuntimeError> {
+        expr: &'a Expr,
+        frames: &mut Vec<Frame<'a>>,
+    ) -> Result<EvalAction<'a>, EvalError> {
         match expr {
-            Expr::Literal { value, .. } => Ok(Some(RuntimeValue::Data(value.clone()))),
-            Expr::Void { .. } => Ok(None),
+            Expr::Literal { value, .. } => {
+                Ok(EvalAction::Value(Some(RuntimeValue::Data(value.clone()))))
+            }
+            Expr::Void { .. } => Ok(EvalAction::Value(None)),
             Expr::Var { name, span } => match self.lookup(name) {
-                Some(val) => Ok(val),
-                None => Err(RuntimeError::new(Problem::UnboundVariable {
-                    reference: name.clone(),
-                })
-                .with_span(span.clone())),
+                Some(val) => Ok(EvalAction::Value(val)),
+                None => Err(EvalError::Runtime(
+                    RuntimeError::new(Problem::UnboundVariable {
+                        reference: name.clone(),
+                        span: Some(span.clone()),
+                    })
+                    .with_span(span.clone()),
+                )),
             },
-            Expr::Array { items, span } => self.eval_array(items, span),
-            Expr::Record { entries, .. } => self.eval_record(entries),
-            Expr::Pickle { tag, payload, span } => self.eval_pickle(tag, payload, span),
             Expr::Unary { op, operand, span } => {
-                let v = self.eval_required_at(operand, "the receiver of a method call", span)?;
-                eval_unary(*op, &v)
-                    .map(Some)
-                    .map_err(|e| e.with_span(span.clone()))
+                frames.push(Frame::Unary { op: *op, span });
+                Ok(EvalAction::Expr(operand))
             }
             Expr::Binary {
                 op: BinaryOp::And,
@@ -552,12 +667,12 @@ impl EvalCtx<'_> {
                 right,
                 ..
             } => {
-                let lv = self.eval_bool_part(left, "if test", "an if test")?;
-                if !lv {
-                    return Ok(Some(RuntimeValue::Data(Value::Boolean(false))));
-                }
-                let rv = self.eval_bool_part(right, "if test", "an if test")?;
-                Ok(Some(RuntimeValue::Data(Value::Boolean(rv))))
+                frames.push(Frame::LogicalLeft {
+                    is_and: true,
+                    left_span: exec_span(left),
+                    right,
+                });
+                Ok(EvalAction::Expr(left))
             }
             Expr::Binary {
                 op: BinaryOp::Or,
@@ -565,12 +680,12 @@ impl EvalCtx<'_> {
                 right,
                 ..
             } => {
-                let lv = self.eval_bool_part(left, "if test", "an if test")?;
-                if lv {
-                    return Ok(Some(RuntimeValue::Data(Value::Boolean(true))));
-                }
-                let rv = self.eval_bool_part(right, "if test", "an if test")?;
-                Ok(Some(RuntimeValue::Data(Value::Boolean(rv))))
+                frames.push(Frame::LogicalLeft {
+                    is_and: false,
+                    left_span: exec_span(left),
+                    right,
+                });
+                Ok(EvalAction::Expr(left))
             }
             Expr::Binary {
                 op,
@@ -578,15 +693,44 @@ impl EvalCtx<'_> {
                 right,
                 span,
             } => {
-                let lv = self.eval_required(left, "a method argument")?;
-                let rv = self.eval_required(right, "a method argument")?;
-                eval_binary(*op, &lv, &rv).map_err(|e| e.with_span(span.clone()))
+                frames.push(Frame::BinaryLeft {
+                    op: *op,
+                    left_span: exec_span(left),
+                    right,
+                    span,
+                });
+                Ok(EvalAction::Expr(left))
+            }
+            Expr::If {
+                test,
+                then_branch,
+                else_branch,
+                ..
+            } => {
+                frames.push(Frame::IfTest {
+                    test_span: exec_span(test),
+                    then_branch,
+                    else_branch: else_branch.as_deref(),
+                });
+                Ok(EvalAction::Expr(test))
+            }
+            Expr::Block {
+                statements, result, ..
+            } => {
+                self.scopes.push(HashMap::new());
+                frames.push(Frame::Block {
+                    stmts: statements,
+                    next_stmt: 0,
+                    result: result.as_ref(),
+                    push_scope: true,
+                });
+                Ok(EvalAction::Value(None))
             }
             Expr::Get {
                 target, name, span, ..
             } => {
-                let recv = self.eval_required_at(target, "the receiver of a getter call", span)?;
-                eval_getter(&recv, name).map_err(|e| e.with_span(span.clone()))
+                frames.push(Frame::Get { name, span });
+                Ok(EvalAction::Expr(target))
             }
             Expr::MethodCall {
                 target,
@@ -595,483 +739,1087 @@ impl EvalCtx<'_> {
                 span,
                 ..
             } => {
-                let recv = self.eval_required_at(target, "the receiver of a method call", span)?;
-                let evaluated_args = self.eval_args(args, "a method argument")?;
-                eval_method_call(&recv, name, &evaluated_args, &mut self.session.next_iota_id)
-                    .map_err(|e| e.with_span(span.clone()))
-            }
-            Expr::Index { target, key, span } => {
-                let recv = self.eval_required_at(target, "the receiver of a bracket form", span)?;
-                let kv = self.eval_required(key, "a bracket key")?;
-                eval_index(&recv, &kv).map_err(|e| e.with_span(span.clone()))
+                frames.push(Frame::CallTarget {
+                    method_name: Some(name),
+                    args,
+                    span,
+                });
+                Ok(EvalAction::Expr(target))
             }
             Expr::Call { target, args, span } => {
-                let callee = self.eval_required_at(target, "the receiver of a call", span)?;
-                let _evaluated_args = self.eval_args(args, "a call argument")?;
-                Err(RuntimeError::new(Problem::NotCallable {
-                    class_name: Wtf8String::from(callee.class_name()),
-                })
-                .with_span(span.clone()))
+                frames.push(Frame::CallTarget {
+                    method_name: None,
+                    args,
+                    span,
+                });
+                Ok(EvalAction::Expr(target))
             }
-            Expr::Block {
-                statements, result, ..
+            Expr::Index { target, key, span } => {
+                frames.push(Frame::IndexTarget { key, span });
+                Ok(EvalAction::Expr(target))
+            }
+            Expr::Array { items, span } => {
+                self.advance_array(items, 0, RuntimeArrayBuilder::new(), span, frames)
+            }
+            Expr::Record { entries, .. } => {
+                self.advance_record(entries, 0, BTreeMap::new(), frames)
+            }
+            Expr::Pickle { tag, payload, span } => match tag {
+                PickleTag::Static(t) => {
+                    frames.push(Frame::PicklePayload {
+                        tag: t.clone(),
+                        payload_span: exec_span(payload),
+                        span,
+                    });
+                    Ok(EvalAction::Expr(payload))
+                }
+                PickleTag::Computed(te) => {
+                    frames.push(Frame::PickleTag {
+                        tag_span: exec_span(te),
+                        payload,
+                        span,
+                    });
+                    Ok(EvalAction::Expr(te))
+                }
+            },
+        }
+    }
+
+    fn step_frame(
+        &mut self,
+        frame: Frame<'a>,
+        val: Option<RuntimeValue>,
+        frames: &mut Vec<Frame<'a>>,
+    ) -> Result<EvalAction<'a>, EvalError> {
+        match frame {
+            Frame::Block {
+                stmts,
+                mut next_stmt,
+                result,
+                push_scope,
             } => {
-                self.scopes.push(HashMap::new());
-                let out = (|| {
-                    for stmt in statements {
-                        self.eval_statement(stmt)?;
-                    }
-                    if let Some(res) = result {
-                        let v = self.eval_expr(&res.expr)?;
-                        if v.is_none() && !res.optional {
-                            return Err(RuntimeError::new(Problem::VoidUsed {
-                                use_desc: Wtf8String::from("the result of this block"),
-                            })
-                            .with_span(res.expr.span().clone()));
+                // Advance through statements, skipping `let ?x` (no initializer)
+                // directly without extra pushes.
+                while next_stmt < stmts.len() {
+                    let stmt = &stmts[next_stmt];
+                    next_stmt += 1;
+                    match stmt {
+                        Statement::Let {
+                            name,
+                            optional,
+                            value: None,
+                            ..
+                        } => {
+                            self.bind_in_current_scope(
+                                name.clone(),
+                                BindingSlot {
+                                    kind: BindingKind::Let {
+                                        optional: *optional,
+                                    },
+                                    value: None,
+                                },
+                            );
+                            continue;
                         }
-                        Ok(v)
-                    } else {
-                        Ok(None)
+                        Statement::Const {
+                            name,
+                            optional,
+                            value,
+                            ..
+                        } => {
+                            frames.push(Frame::Block {
+                                stmts,
+                                next_stmt,
+                                result,
+                                push_scope,
+                            });
+                            frames.push(Frame::Const {
+                                name,
+                                optional: *optional,
+                                value_span: exec_span(value),
+                            });
+                            return Ok(EvalAction::Expr(value));
+                        }
+                        Statement::Let {
+                            name,
+                            optional,
+                            value: Some(init),
+                            ..
+                        } => {
+                            frames.push(Frame::Block {
+                                stmts,
+                                next_stmt,
+                                result,
+                                push_scope,
+                            });
+                            frames.push(Frame::Let {
+                                name,
+                                optional: *optional,
+                                value_span: exec_span(init),
+                            });
+                            return Ok(EvalAction::Expr(init));
+                        }
+                        Statement::Assign {
+                            name,
+                            name_span,
+                            optional_span,
+                            op,
+                            value,
+                            span,
+                        } => {
+                            let lhs_val = if op.is_some() {
+                                match self.lookup(name) {
+                                    Some(Some(v)) => Some(v),
+                                    Some(None) => {
+                                        return Err(EvalError::Runtime(
+                                            RuntimeError::new(Problem::VoidUsed {
+                                                use_desc: Wtf8String::from("a method argument"),
+                                            })
+                                            .with_span(name_span.clone()),
+                                        ));
+                                    }
+                                    None => {
+                                        return Err(EvalError::Runtime(
+                                            RuntimeError::new(Problem::UnboundVariable {
+                                                reference: name.clone(),
+                                                span: Some(name_span.clone()),
+                                            })
+                                            .with_span(name_span.clone()),
+                                        ));
+                                    }
+                                }
+                            } else {
+                                None
+                            };
+                            frames.push(Frame::Block {
+                                stmts,
+                                next_stmt,
+                                result,
+                                push_scope,
+                            });
+                            frames.push(Frame::Assign {
+                                name,
+                                name_span,
+                                optional: optional_span.is_some(),
+                                op: *op,
+                                lhs_val,
+                                value_span: exec_span(value),
+                                stmt_span: span,
+                            });
+                            return Ok(EvalAction::Expr(value));
+                        }
+                        Statement::Expr(e) => {
+                            frames.push(Frame::Block {
+                                stmts,
+                                next_stmt,
+                                result,
+                                push_scope,
+                            });
+                            return Ok(EvalAction::Expr(e));
+                        }
                     }
-                })();
-                self.scopes.pop();
-                out
+                }
+
+                // All statements finished; evaluate optional result.
+                if let Some(res) = result {
+                    frames.push(Frame::BlockResult {
+                        optional: res.optional,
+                        expr_span: res.expr.span(),
+                        pop_scope: push_scope,
+                    });
+                    Ok(EvalAction::Expr(&res.expr))
+                } else {
+                    if push_scope {
+                        self.scopes.pop();
+                    }
+                    Ok(EvalAction::Value(None))
+                }
             }
-            Expr::If {
-                test,
+            Frame::BlockResult {
+                optional,
+                expr_span,
+                pop_scope,
+            } => {
+                if pop_scope {
+                    self.scopes.pop();
+                }
+                if val.is_none() && !optional {
+                    return Err(EvalError::Runtime(
+                        RuntimeError::new(Problem::VoidUsed {
+                            use_desc: Wtf8String::from("the result of this block"),
+                        })
+                        .with_span(expr_span.clone()),
+                    ));
+                }
+                Ok(EvalAction::Value(val))
+            }
+            Frame::Const {
+                name,
+                optional,
+                value_span,
+            } => {
+                if val.is_none() && !optional {
+                    return Err(EvalError::Runtime(
+                        RuntimeError::new(Problem::VoidUsed {
+                            use_desc: Wtf8String::from("the value of a `const`"),
+                        })
+                        .with_span(value_span.clone()),
+                    ));
+                }
+                self.bind_in_current_scope(
+                    name.clone(),
+                    BindingSlot {
+                        kind: BindingKind::Const,
+                        value: val,
+                    },
+                );
+                Ok(EvalAction::Value(None))
+            }
+            Frame::Let {
+                name,
+                optional,
+                value_span,
+            } => {
+                if val.is_none() && !optional {
+                    return Err(EvalError::Runtime(
+                        RuntimeError::new(Problem::VoidUsed {
+                            use_desc: Wtf8String::from("the value of a `let`"),
+                        })
+                        .with_span(value_span.clone()),
+                    ));
+                }
+                self.bind_in_current_scope(
+                    name.clone(),
+                    BindingSlot {
+                        kind: BindingKind::Let { optional },
+                        value: val,
+                    },
+                );
+                Ok(EvalAction::Value(None))
+            }
+            Frame::Assign {
+                name,
+                name_span,
+                optional,
+                op,
+                lhs_val,
+                value_span,
+                stmt_span,
+            } => {
+                if let Some(compound) = op {
+                    let rhs = require_val(val, "a method argument", value_span)?;
+                    let cur = lhs_val.expect("compound lhs saved");
+                    let res = eval_binary(compound.to_binary_op(), &cur, &rhs)
+                        .map_err(|e| EvalError::Runtime(e.with_span(stmt_span.clone())))?;
+                    let new_val = res.ok_or_else(|| {
+                        EvalError::Runtime(
+                            RuntimeError::new(Problem::VoidUsed {
+                                use_desc: Wtf8String::from("the value of an assignment"),
+                            })
+                            .with_span(stmt_span.clone()),
+                        )
+                    })?;
+                    self.assign_var(name, Some(new_val), name_span)?;
+                } else {
+                    if val.is_none() && !optional {
+                        return Err(EvalError::Runtime(
+                            RuntimeError::new(Problem::VoidUsed {
+                                use_desc: Wtf8String::from("the value of an assignment"),
+                            })
+                            .with_span(value_span.clone()),
+                        ));
+                    }
+                    self.assign_var(name, val, name_span)?;
+                }
+                Ok(EvalAction::Value(None))
+            }
+            Frame::Unary { op, span } => {
+                let v = require_val(val, "the receiver of a method call", span)?;
+                let out = eval_unary(op, &v)
+                    .map_err(|e| EvalError::Runtime(e.with_span(span.clone())))?;
+                Ok(EvalAction::Value(Some(out)))
+            }
+            Frame::BinaryLeft {
+                op,
+                left_span,
+                right,
+                span,
+            } => {
+                let lv = require_val(val, "a method argument", left_span)?;
+                frames.push(Frame::BinaryRight {
+                    op,
+                    left_val: lv,
+                    right_span: exec_span(right),
+                    span,
+                });
+                Ok(EvalAction::Expr(right))
+            }
+            Frame::BinaryRight {
+                op,
+                left_val,
+                right_span,
+                span,
+            } => {
+                let rv = require_val(val, "a method argument", right_span)?;
+                let out = eval_binary(op, &left_val, &rv)
+                    .map_err(|e| EvalError::Runtime(e.with_span(span.clone())))?;
+                Ok(EvalAction::Value(out))
+            }
+            Frame::LogicalLeft {
+                is_and,
+                left_span,
+                right,
+            } => {
+                let b = require_bool(val, "if test", "an if test", left_span)?;
+                if is_and && !b {
+                    return Ok(EvalAction::Value(Some(RuntimeValue::Data(Value::Boolean(
+                        false,
+                    )))));
+                }
+                if !is_and && b {
+                    return Ok(EvalAction::Value(Some(RuntimeValue::Data(Value::Boolean(
+                        true,
+                    )))));
+                }
+                frames.push(Frame::LogicalRight {
+                    right_span: exec_span(right),
+                });
+                Ok(EvalAction::Expr(right))
+            }
+            Frame::LogicalRight { right_span } => {
+                let b = require_bool(val, "if test", "an if test", right_span)?;
+                Ok(EvalAction::Value(Some(RuntimeValue::Data(Value::Boolean(
+                    b,
+                )))))
+            }
+            Frame::IfTest {
+                test_span,
                 then_branch,
                 else_branch,
-                ..
             } => {
-                let cond = self.eval_bool_part(test, "if test", "an if test")?;
+                let cond = require_bool(val, "if test", "an if test", test_span)?;
                 if cond {
-                    self.eval_expr(then_branch)
+                    Ok(EvalAction::Expr(then_branch))
                 } else if let Some(eb) = else_branch {
-                    self.eval_expr(eb)
+                    Ok(EvalAction::Expr(eb))
                 } else {
-                    Ok(None)
+                    Ok(EvalAction::Value(None))
                 }
             }
-        }
-    }
-
-    fn eval_bool_part(
-        &mut self,
-        expr: &Expr,
-        part: &'static str,
-        use_desc: &'static str,
-    ) -> Result<bool, RuntimeError> {
-        let v = self.eval_required(expr, use_desc)?;
-        match v {
-            RuntimeValue::Data(Value::Boolean(b)) => Ok(b),
-            other => Err(RuntimeError::new(Problem::PartWrongClass {
-                part: Wtf8String::from(part),
-                expected: vec![Wtf8String::from("Boolean")],
-                class_name: Wtf8String::from(other.class_name()),
-            })
-            .with_span(expr.span().clone())),
-        }
-    }
-
-    fn eval_args(
-        &mut self,
-        args: &[CallArg],
-        arg_use: &str,
-    ) -> Result<Vec<RuntimeValue>, RuntimeError> {
-        let mut out = Vec::with_capacity(args.len());
-        for arg in args {
-            match arg {
-                CallArg::Positional(e) => {
-                    out.push(self.eval_required(e, arg_use)?);
+            Frame::Get { name, span } => {
+                let recv = require_val(val, "the receiver of a getter call", span)?;
+                let out = eval_getter(&recv, name).map_err(|e| attach_span(e, span))?;
+                Ok(EvalAction::Value(out))
+            }
+            Frame::CallTarget {
+                method_name,
+                args,
+                span,
+            } => {
+                let use_desc = if method_name.is_some() {
+                    "the receiver of a method call"
+                } else {
+                    "the receiver of a call"
+                };
+                let recv = require_val(val, use_desc, span)?;
+                if args.is_empty() {
+                    return self.finish_call(recv, method_name, &[], &[], span);
                 }
-                CallArg::OptionalPositional(e) => {
-                    if let Some(v) = self.eval_expr(e)? {
-                        out.push(v);
+                let (first_expr, cur_optional) = match &args[0] {
+                    CallArg::Positional(e) => (e, false),
+                    CallArg::OptionalPositional(e) => (e, true),
+                };
+                frames.push(Frame::CallArgs {
+                    receiver: recv,
+                    method_name,
+                    args,
+                    next_arg: 1,
+                    cur_optional,
+                    cur_span: exec_span(first_expr),
+                    evaluated: Vec::with_capacity(args.len()),
+                    arg_spans: Vec::with_capacity(args.len()),
+                    span,
+                });
+                Ok(EvalAction::Expr(first_expr))
+            }
+            Frame::CallArgs {
+                receiver,
+                method_name,
+                args,
+                next_arg,
+                cur_optional,
+                cur_span,
+                mut evaluated,
+                mut arg_spans,
+                span,
+            } => {
+                if cur_optional {
+                    if let Some(v) = val {
+                        evaluated.push(v);
+                        arg_spans.push(cur_span.clone());
                     }
+                } else {
+                    let arg_use = if method_name.is_some() {
+                        "a method argument"
+                    } else {
+                        "a call argument"
+                    };
+                    let v = require_val(val, arg_use, cur_span)?;
+                    evaluated.push(v);
+                    arg_spans.push(cur_span.clone());
+                }
+
+                if next_arg < args.len() {
+                    let (next_expr, next_opt) = match &args[next_arg] {
+                        CallArg::Positional(e) => (e, false),
+                        CallArg::OptionalPositional(e) => (e, true),
+                    };
+                    frames.push(Frame::CallArgs {
+                        receiver,
+                        method_name,
+                        args,
+                        next_arg: next_arg + 1,
+                        cur_optional: next_opt,
+                        cur_span: exec_span(next_expr),
+                        evaluated,
+                        arg_spans,
+                        span,
+                    });
+                    Ok(EvalAction::Expr(next_expr))
+                } else {
+                    self.finish_call(receiver, method_name, &evaluated, &arg_spans, span)
                 }
             }
-        }
-        Ok(out)
-    }
-
-    #[inline(never)]
-    fn eval_array(
-        &mut self,
-        items: &[ArrayItem],
-        span: &Span,
-    ) -> Result<Option<RuntimeValue>, RuntimeError> {
-        let mut builder = RuntimeArrayBuilder::new();
-        for item in items {
-            match item {
-                ArrayItem::Element(e) => {
-                    let v = self.eval_required(e, "a method argument")?;
-                    builder.push(v).map_err(|err| err.with_span(span.clone()))?;
-                }
-                ArrayItem::OptionalElement(e) => {
-                    if let Some(v) = self.eval_expr(e)? {
-                        builder.push(v).map_err(|err| err.with_span(span.clone()))?;
+            Frame::IndexTarget { key, span } => {
+                let recv = require_val(val, "the receiver of a bracket form", span)?;
+                frames.push(Frame::IndexKey {
+                    receiver: recv,
+                    key_span: exec_span(key),
+                    span,
+                });
+                Ok(EvalAction::Expr(key))
+            }
+            Frame::IndexKey {
+                receiver,
+                key_span,
+                span,
+            } => {
+                let kv = require_val(val, "a bracket key", key_span)?;
+                let out = eval_index(&receiver, &kv)
+                    .map_err(|e| EvalError::Runtime(e.with_span(span.clone())))?;
+                Ok(EvalAction::Value(out))
+            }
+            Frame::Array {
+                items,
+                next_idx,
+                cur_kind,
+                mut builder,
+                span,
+            } => {
+                match cur_kind {
+                    ArrayCurKind::Element(e_span) => {
+                        let v = require_val(val, "a method argument", e_span)?;
+                        builder
+                            .push(v)
+                            .map_err(|e| EvalError::Runtime(e.with_span(span.clone())))?;
                     }
-                }
-                ArrayItem::Hole { count, span: hspan } => {
-                    let n = match count {
-                        None => 1usize,
-                        Some(ce) => {
-                            let cv = self.eval_required(ce, "a method argument")?;
-                            match cv {
-                                RuntimeValue::Data(Value::Int(k)) => {
-                                    if k.sign() == Sign::Minus {
-                                        return Err(RuntimeError::new(Problem::ArgNegative {
+                    ArrayCurKind::Optional => {
+                        if let Some(v) = val {
+                            builder
+                                .push(v)
+                                .map_err(|e| EvalError::Runtime(e.with_span(span.clone())))?;
+                        }
+                    }
+                    ArrayCurKind::HoleCount {
+                        count_span,
+                        hole_span,
+                    } => {
+                        let cv = require_val(val, "a method argument", count_span)?;
+                        let n = match cv {
+                            RuntimeValue::Data(Value::Int(ref k)) => {
+                                if k.sign() == Sign::Minus {
+                                    return Err(EvalError::Runtime(
+                                        RuntimeError::new(Problem::ArgNegative {
                                             callee: Wtf8String::from("method"),
                                             name: Wtf8String::from("emptyArray"),
                                             index: BigInt::from(1),
-                                            value: k.into_bigint(),
+                                            value: k.as_bigint().clone(),
                                         })
-                                        .with_span(ce.span().clone()));
-                                    }
-                                    usize::try_from(k.as_bigint()).map_err(|_| {
-                                        RuntimeError::array_too_long().with_span(hspan.clone())
-                                    })?
+                                        .with_span(count_span.clone()),
+                                    ));
                                 }
-                                other => {
-                                    return Err(RuntimeError::new(Problem::ArgWrongClass {
+                                usize::try_from(k.as_bigint()).map_err(|_| {
+                                    EvalError::Runtime(
+                                        RuntimeError::array_too_long().with_span(hole_span.clone()),
+                                    )
+                                })?
+                            }
+                            other => {
+                                return Err(EvalError::Runtime(
+                                    RuntimeError::new(Problem::ArgWrongClass {
                                         callee: Wtf8String::from("method"),
                                         name: Wtf8String::from("emptyArray"),
                                         index: BigInt::from(1),
                                         expected: vec![Wtf8String::from("Int")],
-                                        class_name: Wtf8String::from(other.class_name()),
+                                        class_name: Wtf8String::from(other.class_name().as_ref()),
                                     })
-                                    .with_span(ce.span().clone()));
-                                }
+                                    .with_span(count_span.clone()),
+                                ));
                             }
+                        };
+                        builder
+                            .push_holes(n)
+                            .map_err(|e| EvalError::Runtime(e.with_span(hole_span.clone())))?;
+                    }
+                }
+                self.advance_array(items, next_idx, builder, span, frames)
+            }
+            Frame::Record {
+                entries,
+                next_idx,
+                state,
+                mut map,
+            } => match state {
+                RecordCurState::Key {
+                    key_span,
+                    val: rec_val,
+                } => {
+                    let kv = require_val(val, "a method argument", key_span)?;
+                    let key = match kv {
+                        RuntimeValue::Data(Value::Symbol(ref s)) => s.as_wtf8().clone(),
+                        RuntimeValue::Data(Value::String(ref s)) => s.clone(),
+                        other => {
+                            let method_name = if matches!(rec_val, RecordValue::Delete(_)) {
+                                "without"
+                            } else if next_idx == 1 {
+                                "record"
+                            } else {
+                                "with"
+                            };
+                            return Err(EvalError::Runtime(
+                                RuntimeError::new(Problem::ArgWrongClass {
+                                    callee: Wtf8String::from("method"),
+                                    name: Wtf8String::from(method_name),
+                                    index: BigInt::from(1),
+                                    expected: vec![
+                                        Wtf8String::from("Symbol"),
+                                        Wtf8String::from("String"),
+                                    ],
+                                    class_name: Wtf8String::from(other.class_name().as_ref()),
+                                })
+                                .with_span(key_span.clone()),
+                            ));
                         }
                     };
-                    builder
-                        .push_holes(n)
-                        .map_err(|err| err.with_span(hspan.clone()))?;
-                }
-            }
-        }
-        Ok(Some(
-            builder.finish().map_err(|e| e.with_span(span.clone()))?,
-        ))
-    }
-
-    #[inline(never)]
-    fn eval_record(
-        &mut self,
-        entries: &[flan_ast::RecordEntry],
-    ) -> Result<Option<RuntimeValue>, RuntimeError> {
-        let mut map = BTreeMap::new();
-        for entry in entries {
-            let (key, key_span) = match &entry.key {
-                RecordKey::Static(k, sp) => (k.clone(), sp.clone()),
-                RecordKey::Computed(ke) => {
-                    let kv = self.eval_required(ke, "a method argument")?;
-                    match kv {
-                        RuntimeValue::Data(Value::Symbol(s)) => (s.into_wtf8(), ke.span().clone()),
-                        RuntimeValue::Data(Value::String(s)) => (s, ke.span().clone()),
-                        other => {
-                            return Err(RuntimeError::new(Problem::RecordKeyWrongClass {
-                                class_name: Wtf8String::from(other.class_name()),
-                            })
-                            .with_span(ke.span().clone()));
+                    if key.code_point_len() > flan_data_model::MAX_SYMBOL_LENGTH {
+                        return Err(EvalError::Runtime(
+                            RuntimeError::symbol_too_long().with_span(key_span.clone()),
+                        ));
+                    }
+                    match rec_val {
+                        RecordValue::Expr(ve) => {
+                            frames.push(Frame::Record {
+                                entries,
+                                next_idx,
+                                state: RecordCurState::Val {
+                                    key,
+                                    optional: false,
+                                    val_span: exec_span(ve),
+                                },
+                                map,
+                            });
+                            Ok(EvalAction::Expr(ve))
+                        }
+                        RecordValue::Optional(ve) => {
+                            frames.push(Frame::Record {
+                                entries,
+                                next_idx,
+                                state: RecordCurState::Val {
+                                    key,
+                                    optional: true,
+                                    val_span: exec_span(ve),
+                                },
+                                map,
+                            });
+                            Ok(EvalAction::Expr(ve))
+                        }
+                        RecordValue::Delete(_) => {
+                            map.remove(&key);
+                            self.advance_record(entries, next_idx, map, frames)
                         }
                     }
                 }
-            };
-            if key.code_point_len() > flan_data_model::MAX_SYMBOL_LENGTH {
-                return Err(RuntimeError::symbol_too_long().with_span(key_span));
-            }
-            match &entry.value {
-                RecordValue::Expr(ve) => {
-                    let v = self.eval_required(ve, "a method argument")?;
-                    map.insert(key, v);
-                }
-                RecordValue::Optional(ve) => {
-                    if let Some(v) = self.eval_expr(ve)? {
+                RecordCurState::Val {
+                    key,
+                    optional,
+                    val_span,
+                } => {
+                    if optional {
+                        if let Some(v) = val {
+                            map.insert(key, v);
+                        }
+                    } else {
+                        let v = require_val(val, "a method argument", val_span)?;
                         map.insert(key, v);
                     }
+                    self.advance_record(entries, next_idx, map, frames)
                 }
-                RecordValue::Delete(_) => {
-                    map.remove(&key);
+            },
+            Frame::PickleTag {
+                tag_span,
+                payload,
+                span,
+            } => {
+                let tv = require_val(val, "a method argument", tag_span)?;
+                let tag = match tv {
+                    RuntimeValue::Data(Value::Symbol(ref s)) => s.as_wtf8().clone(),
+                    other => {
+                        return Err(EvalError::Runtime(
+                            RuntimeError::new(Problem::PartWrongClass {
+                                part: Wtf8String::from("pickle tag"),
+                                expected: vec![Wtf8String::from("Symbol")],
+                                class_name: Wtf8String::from(other.class_name().as_ref()),
+                            })
+                            .with_span(span.clone()),
+                        ));
+                    }
+                };
+                frames.push(Frame::PicklePayload {
+                    tag,
+                    payload_span: exec_span(payload),
+                    span,
+                });
+                Ok(EvalAction::Expr(payload))
+            }
+            Frame::PicklePayload {
+                tag,
+                payload_span,
+                span,
+            } => {
+                let pv = require_val(val, "a method argument", payload_span)?;
+                let p = RuntimeValue::from_pickle(tag, pv)
+                    .map_err(|e| EvalError::Runtime(e.with_span(span.clone())))?;
+                Ok(EvalAction::Value(Some(p)))
+            }
+        }
+    }
+
+    fn finish_call(
+        &mut self,
+        recv: RuntimeValue,
+        method_name: Option<&Wtf8String>,
+        args: &[RuntimeValue],
+        arg_spans: &[Span],
+        span: &Span,
+    ) -> Result<EvalAction<'a>, EvalError> {
+        if let Some(name) = method_name {
+            let out =
+                eval_method_call(&recv, name, args, arg_spans, &mut self.session.next_iota_id)
+                    .map_err(|e| attach_span(e, span))?;
+            Ok(EvalAction::Value(out))
+        } else {
+            Err(EvalError::Runtime(
+                missing_method_error(&recv, &Wtf8String::from("op ()")).with_span(span.clone()),
+            ))
+        }
+    }
+
+    fn advance_array(
+        &mut self,
+        items: &'a [ArrayItem],
+        mut idx: usize,
+        mut builder: RuntimeArrayBuilder,
+        span: &'a Span,
+        frames: &mut Vec<Frame<'a>>,
+    ) -> Result<EvalAction<'a>, EvalError> {
+        while idx < items.len() {
+            let item = &items[idx];
+            idx += 1;
+            match item {
+                ArrayItem::Hole {
+                    count: None,
+                    span: hspan,
+                } => {
+                    builder
+                        .push_holes(1)
+                        .map_err(|e| EvalError::Runtime(e.with_span(hspan.clone())))?;
+                }
+                ArrayItem::Hole {
+                    count: Some(ce),
+                    span: hspan,
+                } => {
+                    frames.push(Frame::Array {
+                        items,
+                        next_idx: idx,
+                        cur_kind: ArrayCurKind::HoleCount {
+                            count_span: exec_span(ce),
+                            hole_span: hspan,
+                        },
+                        builder,
+                        span,
+                    });
+                    return Ok(EvalAction::Expr(ce));
+                }
+                ArrayItem::Element(e) => {
+                    frames.push(Frame::Array {
+                        items,
+                        next_idx: idx,
+                        cur_kind: ArrayCurKind::Element(exec_span(e)),
+                        builder,
+                        span,
+                    });
+                    return Ok(EvalAction::Expr(e));
+                }
+                ArrayItem::OptionalElement(e) => {
+                    frames.push(Frame::Array {
+                        items,
+                        next_idx: idx,
+                        cur_kind: ArrayCurKind::Optional,
+                        builder,
+                        span,
+                    });
+                    return Ok(EvalAction::Expr(e));
                 }
             }
         }
-        Ok(Some(RuntimeValue::from_record_map(map)?))
+        let arr = builder
+            .finish()
+            .map_err(|e| EvalError::Runtime(e.with_span(span.clone())))?;
+        Ok(EvalAction::Value(Some(arr)))
     }
 
-    #[inline(never)]
-    fn eval_pickle(
+    fn advance_record(
         &mut self,
-        tag: &PickleTag,
-        payload: &Expr,
-        span: &Span,
-    ) -> Result<Option<RuntimeValue>, RuntimeError> {
-        let tag_sym = match tag {
-            PickleTag::Static(t, _) => t.clone(),
-            PickleTag::Computed(te) => {
-                let tv = self.eval_required(te, "a method argument")?;
-                match tv {
-                    RuntimeValue::Data(Value::Symbol(s)) => s.into_wtf8(),
-                    RuntimeValue::Data(Value::String(s)) => s,
-                    other => {
-                        return Err(RuntimeError::new(Problem::ArgWrongClass {
-                            callee: Wtf8String::from("method"),
-                            name: Wtf8String::from("pickle"),
-                            index: BigInt::from(1),
-                            expected: vec![Wtf8String::from("Symbol"), Wtf8String::from("String")],
-                            class_name: Wtf8String::from(other.class_name()),
-                        })
-                        .with_span(te.span().clone()));
+        entries: &'a [RecordEntry],
+        mut idx: usize,
+        mut map: BTreeMap<Wtf8String, RuntimeValue>,
+        frames: &mut Vec<Frame<'a>>,
+    ) -> Result<EvalAction<'a>, EvalError> {
+        while idx < entries.len() {
+            let entry = &entries[idx];
+            idx += 1;
+            match &entry.key {
+                RecordKey::Static(k) => match &entry.value {
+                    RecordValue::Delete(_) => {
+                        map.remove(k);
                     }
+                    RecordValue::Expr(ve) => {
+                        frames.push(Frame::Record {
+                            entries,
+                            next_idx: idx,
+                            state: RecordCurState::Val {
+                                key: k.clone(),
+                                optional: false,
+                                val_span: exec_span(ve),
+                            },
+                            map,
+                        });
+                        return Ok(EvalAction::Expr(ve));
+                    }
+                    RecordValue::Optional(ve) => {
+                        frames.push(Frame::Record {
+                            entries,
+                            next_idx: idx,
+                            state: RecordCurState::Val {
+                                key: k.clone(),
+                                optional: true,
+                                val_span: exec_span(ve),
+                            },
+                            map,
+                        });
+                        return Ok(EvalAction::Expr(ve));
+                    }
+                },
+                RecordKey::Computed(ke) => {
+                    frames.push(Frame::Record {
+                        entries,
+                        next_idx: idx,
+                        state: RecordCurState::Key {
+                            key_span: exec_span(ke),
+                            val: &entry.value,
+                        },
+                        map,
+                    });
+                    return Ok(EvalAction::Expr(ke));
                 }
             }
-        };
-        let pv = self.eval_required(payload, "a method argument")?;
-        RuntimeValue::from_pickle(tag_sym, pv)
-            .map(Some)
-            .map_err(|e| e.with_span(span.clone()))
+        }
+        Ok(EvalAction::Value(Some(RuntimeValue::from_record_map(map)?)))
+    }
+}
+
+/// Effective span of an expression as evaluated (`BlockResultExec.span` is the
+/// result expression's span for non-optional `=> expr` blocks).
+fn exec_span(expr: &Expr) -> &Span {
+    match expr {
+        Expr::Block {
+            result: Some(res), ..
+        } if !res.optional => res.expr.span(),
+        _ => expr.span(),
+    }
+}
+
+fn attach_span(err: EvalError, fallback: &Span) -> EvalError {
+    match err {
+        EvalError::Runtime(e) if e.span().is_none() => {
+            EvalError::Runtime(e.with_span(fallback.clone()))
+        }
+        other => other,
+    }
+}
+
+fn require_val(
+    val: Option<RuntimeValue>,
+    use_desc: &str,
+    span: &Span,
+) -> Result<RuntimeValue, EvalError> {
+    val.ok_or_else(|| {
+        EvalError::Runtime(
+            RuntimeError::new(Problem::VoidUsed {
+                use_desc: Wtf8String::from(use_desc),
+            })
+            .with_span(span.clone()),
+        )
+    })
+}
+
+fn require_bool(
+    val: Option<RuntimeValue>,
+    part: &'static str,
+    use_desc: &'static str,
+    span: &Span,
+) -> Result<bool, EvalError> {
+    let v = require_val(val, use_desc, span)?;
+    match v {
+        RuntimeValue::Data(Value::Boolean(b)) => Ok(b),
+        other => Err(EvalError::Runtime(
+            RuntimeError::new(Problem::PartWrongClass {
+                part: Wtf8String::from(part),
+                expected: vec![Wtf8String::from("Boolean")],
+                class_name: Wtf8String::from(other.class_name().as_ref()),
+            })
+            .with_span(span.clone()),
+        )),
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use std::io::Write;
+    use std::io::{self, Write};
     use std::sync::{Arc, Mutex};
 
     use flan_fval1::Layout;
     use flan_parse::ParseMode;
 
     use super::Session;
-    use crate::runtime_value::{stringify_runtime_debug, stringify_runtime_fval1};
+    use crate::runtime_value::stringify_runtime_debug;
 
     #[derive(Clone, Default)]
     struct SharedBuf(Arc<Mutex<Vec<u8>>>);
 
+    impl SharedBuf {
+        fn take_string(&self) -> String {
+            String::from_utf8(self.0.lock().unwrap().clone()).unwrap()
+        }
+    }
+
     impl Write for SharedBuf {
-        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
             self.0.lock().unwrap().extend_from_slice(buf);
             Ok(buf.len())
         }
-        fn flush(&mut self) -> std::io::Result<()> {
+        fn flush(&mut self) -> io::Result<()> {
             Ok(())
         }
     }
 
-    fn make_session() -> (Session, SharedBuf, SharedBuf) {
+    fn eval_debug(src: &str, mode: ParseMode) -> (Option<String>, String) {
         let out = SharedBuf::default();
         let err = SharedBuf::default();
-        let sess = Session::with_streams(
+        let mut session = Session::with_streams(
             Box::new(out.clone()),
             false,
             None,
-            Box::new(err.clone()),
+            Box::new(err),
             false,
             None,
         );
-        (sess, out, err)
-    }
-
-    fn eval_compact(sess: &mut Session, src: &str) -> Option<String> {
-        sess.eval(src, Some("test"), ParseMode::Eval)
-            .unwrap()
-            .map(|v| stringify_runtime_fval1(&v, Layout::Compact, false).unwrap())
-    }
-
-    fn repl_compact(sess: &mut Session, src: &str) -> Option<String> {
-        sess.eval(src, Some("entry1"), ParseMode::Repl)
-            .unwrap()
-            .map(|v| stringify_runtime_fval1(&v, Layout::Compact, false).unwrap())
+        let res = session
+            .eval(src, Some("program"), mode)
+            .unwrap_or_else(|e| {
+                panic!(
+                    "eval failed on `{src}`: {}",
+                    e.format_with_source(Some(src), Some("program"))
+                )
+            });
+        let rendered = res.map(|v| stringify_runtime_debug(&v, Layout::Compact).unwrap());
+        (rendered, out.take_string())
     }
 
     #[test]
-    fn evaluates_arithmetic_comparisons_and_booleans() {
-        let (mut sess, _, _) = make_session();
-        assert_eq!(eval_compact(&mut sess, "1 + 2 * 3").as_deref(), Some("7"));
-        assert_eq!(eval_compact(&mut sess, "(1 + 2) * 3").as_deref(), Some("9"));
+    fn evaluates_metaclasses_object_ordering_and_floats() {
         assert_eq!(
-            eval_compact(&mut sess, "2 ** 3 ** 2").as_deref(),
-            Some("512")
+            eval_debug("Int.class", ParseMode::Eval).0.as_deref(),
+            Some("#Class(\"metaclass Int\")")
         );
         assert_eq!(
-            eval_compact(&mut sess, "[-7 / 2, -7 % 2]").as_deref(),
-            Some("[-3,-1]")
-        );
-        assert_eq!(eval_compact(&mut sess, "1.5 + 2.5").as_deref(), Some("4.0"));
-        assert_eq!(
-            eval_compact(
-                &mut sess,
-                "[1 :==: 1.0, 1.0 :<: 1, nan :==: nan, nan == nan]"
-            )
-            .as_deref(),
-            Some("[false,true,true,false]")
+            eval_debug("Int.class.class", ParseMode::Eval).0.as_deref(),
+            Some("#Class(Class)")
         );
         assert_eq!(
-            eval_compact(&mut sess, "[-0.0 :==: 0.0, -0.0 == 0.0]").as_deref(),
-            Some("[false,true]")
+            eval_debug("Any.class.superclass", ParseMode::Eval)
+                .0
+                .as_deref(),
+            Some("#Class(Class)")
         );
         assert_eq!(
-            eval_compact(
-                &mut sess,
-                "[false && ((1 / 0) == 1), true || ((1 / 0) == 1)]"
-            )
-            .as_deref(),
-            Some("[false,true]")
+            eval_debug("Int.class.superclass", ParseMode::Eval)
+                .0
+                .as_deref(),
+            Some("#Class(\"metaclass Value\")")
         );
-
-        let err = sess.eval("1 / 0", Some("p"), ParseMode::Eval).unwrap_err();
         assert_eq!(
-            err.format_with_source(Some("1 / 0"), Some("p")),
-            "p:1:1-5: Division by zero."
+            eval_debug("stdout < Int", ParseMode::Eval).0.as_deref(),
+            Some("true")
         );
-
-        let err = sess
-            .eval("1 == 1.0", Some("p"), ParseMode::Eval)
-            .unwrap_err();
         assert_eq!(
-            err.format_with_source(Some("1 == 1.0"), Some("p")),
-            "p:1:1-8: Cannot compare a value of class `Int` with one of class `Float`."
+            eval_debug("0.49999999999999994.round()", ParseMode::Eval)
+                .0
+                .as_deref(),
+            Some("0.0")
         );
-
-        let err = sess
-            .eval("2 ** 1000000000", Some("p"), ParseMode::Eval)
-            .unwrap_err();
-        assert!(err.ends_run());
-        assert!(err.to_string().contains("more than 524288 bits"));
-    }
-
-    #[test]
-    fn evaluates_declarations_blocks_if_and_persistent_repl_session() {
-        let (mut sess, _, _) = make_session();
-        // Persistent REPL entries.
-        assert_eq!(repl_compact(&mut sess, "const x = 10"), None);
         assert_eq!(
-            repl_compact(&mut sess, "let y = x + 5; y").as_deref(),
-            Some("15")
+            eval_debug("4503599627370497.0.round()", ParseMode::Eval)
+                .0
+                .as_deref(),
+            Some("4503599627370497.0")
         );
-        assert_eq!(repl_compact(&mut sess, "y *= 2; y").as_deref(), Some("30"));
         assert_eq!(
-            repl_compact(
-                &mut sess,
-                "const r = if (y > 20) { const z = y - 10; => z } else { => 0 }; r"
-            )
-            .as_deref(),
-            Some("20")
+            eval_debug("(-1.0) ** infinity", ParseMode::Eval)
+                .0
+                .as_deref(),
+            Some("nan")
         );
-
-        // Eval mode: single expression vs block with/without `=>`.
-        assert_eq!(eval_compact(&mut sess, "1; 2"), None);
-        assert_eq!(eval_compact(&mut sess, "1; => 2").as_deref(), Some("2"));
-        assert_eq!(eval_compact(&mut sess, "{ => ?([1][5]) }"), None);
-
-        // Non-optional block result rejects `void` with exact JS wording.
-        let err = sess
-            .eval("{ => [1][5] }", Some("p"), ParseMode::Eval)
-            .unwrap_err();
         assert_eq!(
-            err.format_with_source(Some("{ => [1][5] }"), Some("p")),
-            "p:1:6-11: Cannot use an expression which produces `void` as the result of this block."
+            eval_debug("nan ** 0.0", ParseMode::Eval).0.as_deref(),
+            Some("1.0")
+        );
+        assert_eq!(
+            eval_debug("1.7976931348623157e308 ** 0.5", ParseMode::Eval)
+                .0
+                .as_deref(),
+            Some("1.3407807929942596e+154")
         );
     }
 
     #[test]
-    fn evaluates_methods_indexing_sparse_arrays_prelude_and_stdout() {
-        let (mut sess, out, _) = make_session();
-        assert_eq!(
-            eval_compact(
-                &mut sess,
-                "const a = [10, hole, 30]; => [a.length, a.size, a[0], a[2], a.keys(), a.append(40), a.concat([50])]"
-            )
-            .as_deref(),
-            Some("[3,2,10,30,[0,2],[10,hole,30,40],[10,hole,30,50]]")
-        );
-        // Sparse large hole run in O(1) memory.
-        assert_eq!(
-            eval_compact(
-                &mut sess,
-                "const big = intrinsics.emptyArray(1_000_000_000); => [big.length, big.size]"
-            )
-            .as_deref(),
-            Some("[1000000000,0]")
-        );
-        assert_eq!(
-            eval_compact(
-                &mut sess,
-                "const rec = { b: 2, a: 1 }; => [rec.size, rec[@a], rec[\"b\"], rec.keys(), rec.with(@c, 3), rec.without(@a)]"
-            )
-            .as_deref(),
-            Some("[2,1,2,[@a,@b],{a:1,b:2,c:3},{b:2}]")
-        );
-        assert_eq!(
-            eval_compact(
-                &mut sess,
-                "[\"a😀b\".length, \"a😀b\".size, \"a😀b\"[1], \"ab\".keys()]"
-            )
-            .as_deref(),
-            Some("[3,3,\"😀\",[0,1]]")
-        );
-        assert_eq!(
-            eval_compact(&mut sess, "stdout.printStr(\"hello\\n\")"),
-            None
-        );
-        assert_eq!(
-            String::from_utf8(out.0.lock().unwrap().clone()).unwrap(),
-            "hello\n"
+    fn reports_exact_spans_for_block_results_non_ascii_and_not_a_class() {
+        let mut session = Session::with_streams(
+            Box::new(SharedBuf::default()),
+            false,
+            None,
+            Box::new(SharedBuf::default()),
+            false,
+            None,
         );
 
-        let v0 = sess
-            .eval("stdout", Some("p"), ParseMode::Eval)
+        // Non-optional block result span is the `=>` expression's span.
+        let src = "if ({ const x = Object; => x }) { => 1 }";
+        let err = session.eval(src, Some("p"), ParseMode::Eval).unwrap_err();
+        assert_eq!(
+            err.format_with_source(Some(src), Some("p")),
+            "p:1:28: If test must be a `Boolean`; got a value of class `metaclass Object`."
+        );
+
+        // Code-point spans on non-ASCII strings (emoji is 1 code point, 4 UTF-8 bytes).
+        let src2 = "\"a😀b\"[1.5]";
+        let err2 = session.eval(src2, Some("p"), ParseMode::Eval).unwrap_err();
+        assert_eq!(
+            err2.format_with_source(Some(src2), Some("p")),
+            "p:1:1-10: Index must be an `Int`; got a value of class `Float`."
+        );
+
+        // `NotAClass` on `op new` / `op instanceof from`.
+        let src3 = "1.\"op new\"()";
+        let err3 = session.eval(src3, Some("p"), ParseMode::Eval).unwrap_err();
+        assert_eq!(
+            err3.format_with_source(Some(src3), Some("p")),
+            "p:1:1-12: Cannot use `new` with a value of class `Int`: it is not a class."
+        );
+    }
+
+    #[test]
+    fn repl_tracks_underscore_implicit_let_and_rollback() {
+        let out = SharedBuf::default();
+        let err = SharedBuf::default();
+        let mut session =
+            Session::with_streams(Box::new(out), false, None, Box::new(err), false, None);
+        // Initial `_` is void.
+        assert!(
+            session
+                .eval("_", Some("repl"), ParseMode::Repl)
+                .unwrap()
+                .is_none()
+        );
+        // Non-void updates `_`.
+        let v = session
+            .eval("10 + 5", Some("repl"), ParseMode::Repl)
             .unwrap()
             .unwrap();
-        let v1 = sess
-            .eval("Int", Some("p"), ParseMode::Eval)
+        assert_eq!(stringify_runtime_debug(&v, Layout::Compact).unwrap(), "15");
+        let v = session
+            .eval("_ * 2", Some("repl"), ParseMode::Repl)
             .unwrap()
             .unwrap();
-        let v2 = sess
-            .eval("{ s: stdout }", Some("p"), ParseMode::Eval)
+        assert_eq!(stringify_runtime_debug(&v, Layout::Compact).unwrap(), "30");
+        // Implicit `let` at REPL top level, including hiding grants.
+        assert!(
+            session
+                .eval("x = 1", Some("repl"), ParseMode::Repl)
+                .unwrap()
+                .is_none()
+        );
+        // Ordinary error keeps `let` mutation, does not commit new decls.
+        assert!(
+            session
+                .eval("x = 2; const y = 9; 1 / 0", Some("repl"), ParseMode::Repl)
+                .is_err()
+        );
+        let v = session
+            .eval("x", Some("repl"), ParseMode::Repl)
             .unwrap()
             .unwrap();
-        assert_eq!(
-            stringify_runtime_debug(&v0, Layout::Indented).unwrap(),
-            "#OutputStream(stdout)"
+        assert_eq!(stringify_runtime_debug(&v, Layout::Compact).unwrap(), "2");
+        assert!(session.eval("y", Some("repl"), ParseMode::Repl).is_err());
+        // Limit (`ends_run`) error rolls back `let` mutations.
+        assert!(
+            session
+                .eval("x = 99; 2 ** 600000", Some("repl"), ParseMode::Repl)
+                .is_err()
         );
-        assert_eq!(
-            stringify_runtime_debug(&v1, Layout::Indented).unwrap(),
-            "#Class(Int)"
-        );
-        assert_eq!(
-            stringify_runtime_debug(&v2, Layout::Indented).unwrap(),
-            "{\n  s: #OutputStream(stdout)\n}"
-        );
-        assert_eq!(
-            eval_compact(&mut sess, "stdout.class.name").as_deref(),
-            Some("@OutputStream")
-        );
-        assert_eq!(
-            eval_compact(&mut sess, "Int.superclass.name").as_deref(),
-            Some("@Value")
-        );
-        assert_eq!(
-            eval_compact(&mut sess, "stdout.iota.name").as_deref(),
-            Some("\"stdout\"")
-        );
+        let v = session
+            .eval("x", Some("repl"), ParseMode::Repl)
+            .unwrap()
+            .unwrap();
+        assert_eq!(stringify_runtime_debug(&v, Layout::Compact).unwrap(), "2");
     }
 
     #[test]
-    fn enforces_explicit_eval_depth_and_not_supported_errors() {
-        let (mut sess, _, _) = make_session();
-        let nested_64 = format!("{}1{}", "{ => ".repeat(64), " }".repeat(64));
-        assert_eq!(eval_compact(&mut sess, &nested_64).as_deref(), Some("1"));
+    fn evaluates_deep_flat_chains_on_1mib_stack() {
+        let handle = std::thread::Builder::new()
+            .stack_size(1024 * 1024)
+            .spawn(|| {
+                let add_chain = vec!["1"; 50_000].join(" + ");
+                let (res, _) = eval_debug(&add_chain, ParseMode::Eval);
+                assert_eq!(res.as_deref(), Some("50000"));
 
-        let too_deep = format!("{}1{}", "{ => ".repeat(140), " }".repeat(140));
-        let err = sess
-            .eval(&too_deep, Some("p"), ParseMode::Eval)
-            .unwrap_err();
-        assert!(err.ends_run());
-
-        let err = sess
-            .eval("while (false) {}", Some("p"), ParseMode::Eval)
-            .unwrap_err();
-        assert!(err.to_string().contains("not supported yet"));
+                let pow_chain = vec!["1"; 50_000].join(" ** ");
+                let (res, _) = eval_debug(&pow_chain, ParseMode::Eval);
+                assert_eq!(res.as_deref(), Some("1"));
+            })
+            .expect("spawn 1 MiB thread");
+        handle
+            .join()
+            .expect("1 MiB thread evaluated 50k chains cleanly");
     }
 }

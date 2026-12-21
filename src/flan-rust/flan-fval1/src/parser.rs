@@ -13,7 +13,7 @@ use flan_data_model::{
 };
 use flan_util::{
     Base64UrlError, Wtf8String, decode_base64url, decode_hex, is_identifier, is_tag, is_type_tag,
-    is_unquoted_key,
+    is_unquoted_key, is_unquoted_pickle_tag,
 };
 use num_bigint::BigInt;
 
@@ -23,8 +23,8 @@ use crate::syntax_error::{MAX_DEPTH, SyntaxError, SyntaxLocation};
 
 /// Parses a single FVAL1 value from UTF-8 text.
 pub fn parse_value(text: &str, path: Option<&str>) -> Result<Value, SyntaxError> {
-    let mut parser = Parser::new(text, path);
-    parser.parse_exactly_one()
+    let mut lexer = Lexer::new(text, path);
+    Parser::new(&mut lexer, true).parse_exactly_one()
 }
 
 /// Parses a single FVAL1 value from raw UTF-8 bytes, reporting invalid UTF-8
@@ -36,14 +36,79 @@ pub fn parse_value_bytes(bytes: &[u8], path: Option<&str>) -> Result<Value, Synt
 
 /// Parses a series of zero or more FVAL1 values from UTF-8 text.
 pub fn parse_series(text: &str, path: Option<&str>) -> Result<Vec<Value>, SyntaxError> {
-    let mut parser = Parser::new(text, path);
-    parser.parse_all()
+    let mut lexer = Lexer::new(text, path);
+    Parser::new(&mut lexer, true).parse_all()
 }
 
 /// Parses a series of zero or more FVAL1 values from raw UTF-8 bytes.
 pub fn parse_series_bytes(bytes: &[u8], path: Option<&str>) -> Result<Vec<Value>, SyntaxError> {
     let text = decode_utf8(bytes, path)?;
     parse_series(text, path)
+}
+
+/// Parses `#0x[...]` (after `#`) using Flan's broad hash-tag rules.
+pub fn parse_hex_form_broad(lexer: &mut Lexer<'_>) -> Result<Value, SyntaxError> {
+    parse_hex_form_broad_with(lexer, &mut crate::lexer::default_digit_fallback)
+}
+
+/// Parses `#0x[...]` (after `#`) using Flan's broad hash-tag rules and a
+/// custom fallback tokenizer (such as Flan's `StatementLexer`) for reporting
+/// unexpected tokens.
+pub fn parse_hex_form_broad_with(
+    lexer: &mut Lexer<'_>,
+    fallback: &mut dyn FnMut(&mut Lexer<'_>, usize) -> Result<Token, SyntaxError>,
+) -> Result<Value, SyntaxError> {
+    Parser::new(lexer, false).parse_hex_form_rest_with(fallback)
+}
+
+/// Parses `#base64[...]` (after `#base64`) using Flan's broad hash-tag rules.
+pub fn parse_base64_form_broad(lexer: &mut Lexer<'_>) -> Result<Value, SyntaxError> {
+    parse_base64_form_broad_with(lexer, &mut crate::lexer::default_digit_fallback)
+}
+
+/// Parses `#base64[...]` (after `#base64`) using Flan's broad hash-tag rules
+/// and a custom fallback tokenizer for reporting unexpected tokens.
+pub fn parse_base64_form_broad_with(
+    lexer: &mut Lexer<'_>,
+    fallback: &mut dyn FnMut(&mut Lexer<'_>, usize) -> Result<Token, SyntaxError>,
+) -> Result<Value, SyntaxError> {
+    Parser::new(lexer, false).parse_digits_form_rest_with(false, fallback)
+}
+
+/// Parses `#quant[...]` (after `#quant`) using Flan's broad unit-tag rules.
+pub fn parse_quant_form_broad(lexer: &mut Lexer<'_>) -> Result<Value, SyntaxError> {
+    Parser::new(lexer, false).parse_quant_rest()
+}
+
+/// Parses a tag token under Flan's broad tag rules (`LanguageValueParser._impl_checkTag`).
+pub fn parse_broad_tag(
+    lexer: &mut Lexer<'_>,
+    token: &Token,
+    kind: TagKind,
+) -> Result<Wtf8String, SyntaxError> {
+    Parser::new(lexer, false).tag_from(token, kind)
+}
+
+/// Converts a scanned [`TokenKind::Number`] token to a `Value::Int` or
+/// `Value::Float`, enforcing `MAX_INT_BITS` and IEEE 754 range checks.
+pub fn value_from_number_token(lexer: &mut Lexer<'_>, token: &Token) -> Result<Value, SyntaxError> {
+    Parser::new(lexer, false).value_from_number(token)
+}
+
+/// Returns `true` if `lexer` is positioned directly at the `#<word>` form
+/// `word` (not followed by a word char, `@`, or `.` + word char).
+pub fn word_form_ahead(lexer: &Lexer<'_>, word: &str) -> bool {
+    if !lexer.starts_with(word) {
+        return false;
+    }
+    let after = lexer.peek_byte_at(word.len());
+    if after.is_some_and(is_word_byte) || after == Some(b'@') {
+        return false;
+    }
+    if after == Some(b'.') && lexer.peek_byte_at(word.len() + 1).is_some_and(is_word_byte) {
+        return false;
+    }
+    true
 }
 
 fn decode_utf8<'a>(bytes: &'a [u8], path: Option<&str>) -> Result<&'a str, SyntaxError> {
@@ -58,10 +123,14 @@ fn decode_utf8<'a>(bytes: &'a [u8], path: Option<&str>) -> Result<&'a str, Synta
     }
 }
 
-#[derive(Clone, Copy)]
-enum TagKind {
+/// Kind of tag being validated (`pickle`, `hash`, or `quant` unit).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TagKind {
+    /// Pickle tag (`#Tag@1`).
     Pickle,
+    /// Hash algorithm tag (`#0x[tag: ...]`, `#base64[tag: ...]`).
     Hash,
+    /// Quant unit (`#quant[unit: ...]`).
     QuantUnit,
 }
 
@@ -106,14 +175,16 @@ enum StepResult {
     ParseNext(Token),
 }
 
-struct Parser<'a> {
-    lexer: Lexer<'a>,
+struct Parser<'b, 'a> {
+    lexer: &'b mut Lexer<'a>,
+    strict_fval1: bool,
 }
 
-impl<'a> Parser<'a> {
-    fn new(src: &'a str, path: Option<&'a str>) -> Self {
+impl<'b, 'a> Parser<'b, 'a> {
+    fn new(lexer: &'b mut Lexer<'a>, strict_fval1: bool) -> Self {
         Self {
-            lexer: Lexer::new(src, path),
+            lexer,
+            strict_fval1,
         }
     }
 
@@ -609,22 +680,7 @@ impl<'a> Parser<'a> {
     }
 
     fn word_form_ahead(&self, word: &str) -> bool {
-        if !self.lexer.starts_with(word) {
-            return false;
-        }
-        let after = self.lexer.peek_byte_at(word.len());
-        if after.is_some_and(is_word_byte) || after == Some(b'@') {
-            return false;
-        }
-        if after == Some(b'.')
-            && self
-                .lexer
-                .peek_byte_at(word.len() + 1)
-                .is_some_and(is_word_byte)
-        {
-            return false;
-        }
-        true
+        word_form_ahead(self.lexer, word)
     }
 
     fn expect_adjacent(&mut self, expected_pos: usize, what: &str) -> Result<(), SyntaxError> {
@@ -636,21 +692,36 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_hex_form_rest(&mut self) -> Result<Value, SyntaxError> {
+        self.parse_hex_form_rest_with(&mut crate::lexer::default_digit_fallback)
+    }
+
+    fn parse_hex_form_rest_with(
+        &mut self,
+        fallback: &mut dyn FnMut(&mut Lexer<'_>, usize) -> Result<Token, SyntaxError>,
+    ) -> Result<Value, SyntaxError> {
         if !self.lexer.starts_with("0x") || self.lexer.peek_byte_at(2).is_some_and(is_word_byte) {
             let pos = self.lexer.pos();
             let run = self.lexer.scan_word_chars_slice();
             return Err(SyntaxError::invalid_tag(run, self.location_at(pos)));
         }
         self.lexer.advance(2);
-        self.parse_digits_form_rest(true)
+        self.parse_digits_form_rest_with(true, fallback)
     }
 
     fn parse_digits_form_rest(&mut self, is_hex: bool) -> Result<Value, SyntaxError> {
+        self.parse_digits_form_rest_with(is_hex, &mut crate::lexer::default_digit_fallback)
+    }
+
+    fn parse_digits_form_rest_with(
+        &mut self,
+        is_hex: bool,
+        fallback: &mut dyn FnMut(&mut Lexer<'_>, usize) -> Result<Token, SyntaxError>,
+    ) -> Result<Value, SyntaxError> {
         self.expect_punctuation(b'[', None)?;
         let lead = if is_hex {
-            self.lexer.next_hex_lead()?
+            self.lexer.next_hex_lead_with(fallback)?
         } else {
-            self.lexer.next_base64_lead()?
+            self.lexer.next_base64_lead_with(fallback)?
         };
 
         let mut tag: Option<Wtf8String> = None;
@@ -680,9 +751,9 @@ impl<'a> Parser<'a> {
 
         let first = if tag.is_none() { Some(lead) } else { None };
         let bytes = if is_hex {
-            self.parse_hex_digits(first)?
+            self.parse_hex_digits_with(first, fallback)?
         } else {
-            self.parse_base64_digits(first)?
+            self.parse_base64_digits_with(first, fallback)?
         };
 
         match tag {
@@ -691,14 +762,18 @@ impl<'a> Parser<'a> {
         }
     }
 
-    fn parse_hex_digits(&mut self, mut lead: Option<Token>) -> Result<Vec<u8>, SyntaxError> {
+    fn parse_hex_digits_with(
+        &mut self,
+        mut lead: Option<Token>,
+        fallback: &mut dyn FnMut(&mut Lexer<'_>, usize) -> Result<Token, SyntaxError>,
+    ) -> Result<Vec<u8>, SyntaxError> {
         let mut digits = String::new();
         let mut first_pos: Option<usize> = None;
 
         loop {
             let tok = match lead.take() {
                 Some(t) => t,
-                None => self.lexer.next_hex_token()?,
+                None => self.lexer.next_hex_token_with(fallback)?,
             };
             if tok.is_punctuation(b']') {
                 break;
@@ -729,7 +804,11 @@ impl<'a> Parser<'a> {
         Ok(decode_hex(&digits).expect("validated even hex digits"))
     }
 
-    fn parse_base64_digits(&mut self, mut lead: Option<Token>) -> Result<Vec<u8>, SyntaxError> {
+    fn parse_base64_digits_with(
+        &mut self,
+        mut lead: Option<Token>,
+        fallback: &mut dyn FnMut(&mut Lexer<'_>, usize) -> Result<Token, SyntaxError>,
+    ) -> Result<Vec<u8>, SyntaxError> {
         let mut digits = String::new();
         let mut first_pos: Option<usize> = None;
         let mut standard_char: Option<char> = None;
@@ -738,7 +817,7 @@ impl<'a> Parser<'a> {
         loop {
             let tok = match lead.take() {
                 Some(t) => t,
-                None => self.lexer.next_base64_token()?,
+                None => self.lexer.next_base64_token_with(fallback)?,
             };
             if tok.is_punctuation(b']') {
                 break;
@@ -1022,6 +1101,22 @@ impl<'a> Parser<'a> {
             }
             _ => return Err(self.mismatch(token, what)),
         };
+
+        if !self.strict_fval1 {
+            // Flan broad tag rule (`LanguageValueParser._impl_checkTag`):
+            // admit every string and every unquoted tag except a bare single
+            // identifier as a pickle tag (`#widget`).
+            if matches!(kind, TagKind::Pickle)
+                && !is_string
+                && !tag.as_str().is_some_and(is_unquoted_pickle_tag)
+            {
+                return Err(SyntaxError::identifier_pickle_tag(
+                    token.text(self.src()),
+                    self.location_at(token.pos),
+                ));
+            }
+            return Ok(tag);
+        }
 
         // FVAL1 tag rule (`Fval1Parser._impl_checkTag`).
         let fits = tag.as_str().is_some_and(|s| match kind {

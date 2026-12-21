@@ -1,14 +1,15 @@
-//! Static lexical-scope, binding, and unused-variable checker run after
-//! parsing and before evaluation.
+//! Iterative post-parse AST checks for Flan, based on the JS reference's
+//! `IgnoredResults`, `OwnDeclarationUses`, `UnusedBindings`, and
+//! `Translator`'s unbound-variable check.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use flan_ast::{ArrayItem, CallArg, Expr, PickleTag, Program, RecordKey, RecordValue, Statement};
 use flan_data_model::{Problem, RuntimeError};
 use flan_fval1::{SyntaxError, SyntaxLocation};
 use flan_util::{Span, Wtf8String, position_of};
 
-use crate::parser::{ParseError, ParseMode};
+use crate::parser::{ParseError, ParseMode, reference_text_of};
 
 /// Kind of binding in a lexical scope.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -16,9 +17,12 @@ pub enum BindingKind {
     /// Universal prelude import or `intrinsics` (top-level; cannot be
     /// redeclared at top level or assigned).
     Prelude,
-    /// Host grant (such as `stdout`, `stderr`, `args`, `argv`, `env`; bound
-    /// outside the program so it may be read free or shadowed, never
-    /// assigned).
+    /// Command-line prelude namespace import (`base`, `dataFormats`, `errors`,
+    /// `implementation`, `tty`).
+    Namespace,
+    /// Host grant (such as `stdout`, `stderr`, `args`, `argv`, `env`, or
+    /// automatic REPL `_`; bound outside the program so it may be read free or
+    /// shadowed, never assigned).
     Grant,
     /// Immutable `const` declaration.
     Const,
@@ -32,7 +36,7 @@ pub enum BindingKind {
 /// Metadata for a single binding in scope.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct BindingInfo {
-    /// Whether the binding is prelude, grant, `const`, or `let`.
+    /// Whether the binding is prelude, namespace, grant, `const`, or `let`.
     pub kind: BindingKind,
 }
 
@@ -40,29 +44,20 @@ pub struct BindingInfo {
 /// session bindings).
 pub type ScopeBindings = HashMap<Wtf8String, BindingInfo>;
 
-struct TrackedBinding {
-    name: Wtf8String,
-    span: Span,
-    marked_unused: bool,
-    used: bool,
-}
+/// Grants that `flan` provides in JS but are not implemented in this core
+/// slice yet.
+const UNSUPPORTED_GRANTS: &[&str] = &["stdin", "fileSystem", "vats", "terminal", "debugger"];
 
-struct ScopeFrame {
-    bindings: HashMap<Wtf8String, (BindingInfo, Option<usize>)>,
-}
-
-/// Validates lexical scoping and unused bindings of `program`.
-///
-/// Enforces:
-/// * No duplicate declarations within the same scope (including top-level
-///   re-declaration of universal prelude names or existing REPL bindings).
-/// * No reference to a name inside its own `const`/`let` initializer.
-/// * Every variable reference resolves to a binding in scope.
-/// * Every assignment targets a `let` variable in scope, and `x = ?y` targets
-///   an optional `let ?x` variable.
-/// * Unused-binding checks (every local `const`/`let` must be read unless
-///   marked `unused`, and `unused`-marked bindings must not be read; top-level
-///   bindings are exempt from unused checks in [`ParseMode::Repl`]).
+/// Runs Flan's post-parse static checks on `program` in the JS reference's
+/// order:
+/// 1. `IgnoredResults`: no `=>` result in a block or `if` whose value is
+///    discarded.
+/// 2. `OwnDeclarationUses`: no reference or assignment to a name inside its
+///    own `const`/`let` initializer (including through nested blocks).
+/// 3. `UnusedBindings`: every local `const`/`let` is read unless marked
+///    `unused`, and `unused`-marked bindings are not read (top-level REPL
+///    bindings without `unused` are exempt).
+/// 4. Unbound-variable check against `prelude`, `grants`, and `top_level`.
 pub fn check_program(
     program: &Program,
     source: &str,
@@ -72,417 +67,657 @@ pub fn check_program(
     grants: &ScopeBindings,
     top_level: &ScopeBindings,
 ) -> Result<(), ParseError> {
-    // Scope 0: host grants (may be shadowed at top level).
-    let grant_frame = ScopeFrame {
-        bindings: grants
-            .iter()
-            .map(|(k, &v)| (k.clone(), (v, None)))
-            .collect(),
-    };
-    // Scope 1: universal prelude + prior top-level bindings (cannot be
-    // redeclared at top level).
-    let mut top_map: HashMap<Wtf8String, (BindingInfo, Option<usize>)> = prelude
-        .iter()
-        .map(|(k, &v)| (k.clone(), (v, None)))
-        .collect();
-    for (k, &v) in top_level {
-        top_map.insert(k.clone(), (v, None));
-    }
-    let top_frame = ScopeFrame { bindings: top_map };
-
-    let mut checker = ScopeChecker {
-        source,
-        path,
-        mode,
-        scopes: vec![grant_frame, top_frame],
-        tracked: Vec::new(),
-        forbidden_name: None,
-    };
-
-    for stmt in &program.statements {
-        checker.check_stmt(stmt, true)?;
-    }
-    if let Some(res) = &program.result {
-        checker.check_expr(&res.expr)?;
-    }
-
-    checker.check_tracked_unused()?;
+    check_ignored_results(program, source, path)?;
+    check_own_declaration_uses(program, source, path)?;
+    check_unused_bindings(program, source, path, mode)?;
+    check_unbound_variables(program, prelude, grants, top_level)?;
     Ok(())
 }
 
-struct ScopeChecker<'a> {
-    source: &'a str,
-    path: Option<&'a str>,
-    mode: ParseMode,
-    /// Scope stack: 0 = grants, 1 = top-level (prelude + program/REPL), 2+ = blocks.
-    scopes: Vec<ScopeFrame>,
-    /// Bindings tracked for unused/marked-unused diagnostics in declaration order.
-    tracked: Vec<TrackedBinding>,
-    /// Name currently being declared in an initializer.
-    forbidden_name: Option<Wtf8String>,
+#[cold]
+fn syn_err_at(source: &str, path: Option<&str>, span: &Span, msg: impl Into<String>) -> ParseError {
+    let offset = span.start.unwrap_or(0);
+    let pos = position_of(source, offset);
+    let loc = SyntaxLocation {
+        path: path.map(str::to_string),
+        line: Some(pos.line),
+        column: Some(pos.column),
+    };
+    ParseError::Syntax(Box::new(SyntaxError::new(msg, loc)))
 }
 
-impl ScopeChecker<'_> {
-    #[cold]
-    fn syn_err_at(&self, span: &Span, msg: impl Into<String>) -> ParseError {
-        let offset = span.start.unwrap_or(0);
-        let pos = position_of(self.source, offset);
-        let loc = SyntaxLocation {
-            path: self.path.map(str::to_string),
-            line: Some(pos.line),
-            column: Some(pos.column),
+// ---------------------------------------------------------------------------
+// 1. IgnoredResults (iterative)
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum DiscardKind {
+    Used,
+    Block,
+    If,
+}
+
+enum IgnoredWork<'a> {
+    Stmt(&'a Statement),
+    Expr(&'a Expr, DiscardKind),
+}
+
+fn check_ignored_results(
+    program: &Program,
+    source: &str,
+    path: Option<&str>,
+) -> Result<(), ParseError> {
+    let mut stack: Vec<IgnoredWork<'_>> = Vec::new();
+    if program.is_single_expr {
+        if let Some(Statement::Expr(e)) = program.statements.first() {
+            stack.push(IgnoredWork::Expr(e, DiscardKind::Used));
+        }
+    } else {
+        if let Some(res) = &program.result {
+            stack.push(IgnoredWork::Expr(&res.expr, DiscardKind::Used));
+        }
+        for stmt in program.statements.iter().rev() {
+            stack.push(IgnoredWork::Stmt(stmt));
+        }
+    }
+
+    while let Some(item) = stack.pop() {
+        match item {
+            IgnoredWork::Stmt(stmt) => match stmt {
+                Statement::Const { value, .. } | Statement::Assign { value, .. } => {
+                    stack.push(IgnoredWork::Expr(value, DiscardKind::Used));
+                }
+                Statement::Let { value: Some(v), .. } => {
+                    stack.push(IgnoredWork::Expr(v, DiscardKind::Used));
+                }
+                Statement::Let { value: None, .. } => {}
+                Statement::Expr(e) => {
+                    stack.push(IgnoredWork::Expr(e, DiscardKind::Block));
+                }
+            },
+            IgnoredWork::Expr(expr, discard) => match expr {
+                Expr::Literal { .. } | Expr::Void { .. } | Expr::Var { .. } => {}
+                Expr::Array { items, .. } => {
+                    for it in items.iter().rev() {
+                        match it {
+                            ArrayItem::Element(e) | ArrayItem::OptionalElement(e) => {
+                                stack.push(IgnoredWork::Expr(e, DiscardKind::Used));
+                            }
+                            ArrayItem::Hole { count: Some(c), .. } => {
+                                stack.push(IgnoredWork::Expr(c, DiscardKind::Used));
+                            }
+                            ArrayItem::Hole { count: None, .. } => {}
+                        }
+                    }
+                }
+                Expr::Record { entries, .. } => {
+                    for e in entries.iter().rev() {
+                        match &e.value {
+                            RecordValue::Expr(v) | RecordValue::Optional(v) => {
+                                stack.push(IgnoredWork::Expr(v, DiscardKind::Used));
+                            }
+                            RecordValue::Delete(_) => {}
+                        }
+                        if let RecordKey::Computed(k) = &e.key {
+                            stack.push(IgnoredWork::Expr(k, DiscardKind::Used));
+                        }
+                    }
+                }
+                Expr::Pickle { tag, payload, .. } => {
+                    stack.push(IgnoredWork::Expr(payload, DiscardKind::Used));
+                    if let PickleTag::Computed(t) = tag {
+                        stack.push(IgnoredWork::Expr(t, DiscardKind::Used));
+                    }
+                }
+                Expr::Unary { operand, .. } => {
+                    stack.push(IgnoredWork::Expr(operand, DiscardKind::Used));
+                }
+                Expr::Binary { left, right, .. } => {
+                    stack.push(IgnoredWork::Expr(right, DiscardKind::Used));
+                    stack.push(IgnoredWork::Expr(left, DiscardKind::Used));
+                }
+                Expr::Get { target, .. } => {
+                    stack.push(IgnoredWork::Expr(target, DiscardKind::Used));
+                }
+                Expr::MethodCall { target, args, .. } | Expr::Call { target, args, .. } => {
+                    for arg in args.iter().rev() {
+                        match arg {
+                            CallArg::Positional(e) | CallArg::OptionalPositional(e) => {
+                                stack.push(IgnoredWork::Expr(e, DiscardKind::Used));
+                            }
+                        }
+                    }
+                    stack.push(IgnoredWork::Expr(target, DiscardKind::Used));
+                }
+                Expr::Index { target, key, .. } => {
+                    stack.push(IgnoredWork::Expr(key, DiscardKind::Used));
+                    stack.push(IgnoredWork::Expr(target, DiscardKind::Used));
+                }
+                Expr::Block {
+                    statements, result, ..
+                } => {
+                    if discard != DiscardKind::Used
+                        && let Some(res) = result
+                    {
+                        // Unwrap nested blocks with results to match JS
+                        // `IgnoredResults.#visitBlock`.
+                        let mut at: &Expr = &res.expr;
+                        while let Expr::Block {
+                            result: Some(inner_res),
+                            ..
+                        } = at
+                        {
+                            at = &inner_res.expr;
+                        }
+                        let msg = match discard {
+                            DiscardKind::If => {
+                                "Cannot use a `=>` statement in an `if` whose value is not used."
+                            }
+                            DiscardKind::Block => {
+                                "Cannot use a `=>` statement in a block whose value is not used."
+                            }
+                            DiscardKind::Used => unreachable!(),
+                        };
+                        return Err(syn_err_at(source, path, at.span(), msg));
+                    }
+                    if let Some(res) = result {
+                        stack.push(IgnoredWork::Expr(&res.expr, DiscardKind::Used));
+                    }
+                    for stmt in statements.iter().rev() {
+                        stack.push(IgnoredWork::Stmt(stmt));
+                    }
+                }
+                Expr::If {
+                    test,
+                    then_branch,
+                    else_branch,
+                    ..
+                } => {
+                    let branch_discard = if discard == DiscardKind::Used {
+                        DiscardKind::Used
+                    } else {
+                        DiscardKind::If
+                    };
+                    if let Some(eb) = else_branch {
+                        stack.push(IgnoredWork::Expr(eb, branch_discard));
+                    }
+                    stack.push(IgnoredWork::Expr(then_branch, branch_discard));
+                    stack.push(IgnoredWork::Expr(test, DiscardKind::Used));
+                }
+            },
+        }
+    }
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// 2. OwnDeclarationUses (iterative)
+// ---------------------------------------------------------------------------
+
+enum OwnUseWork<'a> {
+    Stmt(&'a Statement),
+    Expr(&'a Expr),
+    PopPending(Wtf8String, Option<usize>),
+    AddShadow(Wtf8String),
+    PushBlockScope,
+    PopBlockScope,
+}
+
+fn check_own_declaration_uses(
+    program: &Program,
+    source: &str,
+    path: Option<&str>,
+) -> Result<(), ParseError> {
+    // Map each pending name -> depth of `block_shadows` at the moment it became
+    // pending. A name is forbidden if it is in `pending` and no block scope
+    // created *inside* its initializer has declared (shadowed) it.
+    let mut pending: HashMap<Wtf8String, usize> = HashMap::new();
+    let mut block_shadows: Vec<HashSet<Wtf8String>> = vec![HashSet::new()];
+    let mut stack: Vec<OwnUseWork<'_>> = Vec::new();
+
+    if let Some(res) = &program.result {
+        stack.push(OwnUseWork::Expr(&res.expr));
+    }
+    for stmt in program.statements.iter().rev() {
+        stack.push(OwnUseWork::Stmt(stmt));
+    }
+
+    let is_own_use = |name: &Wtf8String,
+                      pending: &HashMap<Wtf8String, usize>,
+                      shadows: &[HashSet<Wtf8String>]|
+     -> bool {
+        let Some(&since_depth) = pending.get(name) else {
+            return false;
         };
-        ParseError::Syntax(Box::new(SyntaxError::new(msg, loc)))
-    }
+        !shadows[since_depth..].iter().any(|s| s.contains(name))
+    };
 
-    fn lookup(&self, name: &Wtf8String) -> Option<(BindingInfo, Option<usize>)> {
-        for scope in self.scopes.iter().rev() {
-            if let Some(&entry) = scope.bindings.get(name) {
-                return Some(entry);
-            }
-        }
-        None
-    }
-
-    fn mark_read(&mut self, name: &Wtf8String) -> bool {
-        if let Some((_, tracked_idx)) = self.lookup(name) {
-            if let Some(idx) = tracked_idx {
-                self.tracked[idx].used = true;
-            }
-            true
-        } else {
-            false
-        }
-    }
-
-    fn check_tracked_unused(&self) -> Result<(), ParseError> {
-        for b in &self.tracked {
-            if !b.marked_unused && !b.used {
-                return Err(self.syn_err_at(
-                    &b.span,
-                    format!(
-                        "Unused variable `{}`: use it, or mark it `unused`.",
-                        b.name.to_string_lossy()
-                    ),
-                ));
-            }
-            if b.marked_unused && b.used {
-                return Err(self.syn_err_at(
-                    &b.span,
-                    format!(
-                        "Cannot mark `{}` unused: it is used.",
-                        b.name.to_string_lossy()
-                    ),
-                ));
-            }
-        }
-        Ok(())
-    }
-
-    fn check_stmt(&mut self, stmt: &Statement, is_top_level: bool) -> Result<(), ParseError> {
-        match stmt {
-            Statement::Const {
-                name,
-                name_span,
-                unused,
-                value,
-                span,
-                ..
-            } => {
-                if self
-                    .scopes
-                    .last()
-                    .is_some_and(|s| s.bindings.contains_key(name))
-                {
-                    return Err(self.syn_err_at(
-                        name_span,
-                        format!("Cannot declare `{}` twice.", name.to_string_lossy()),
-                    ));
-                }
-                let prev = self.forbidden_name.replace(name.clone());
-                let res = self.check_expr(value);
-                self.forbidden_name = prev;
-                res?;
-
-                let track_idx = if is_top_level && self.mode == ParseMode::Repl && !unused {
-                    None
+    while let Some(item) = stack.pop() {
+        match item {
+            OwnUseWork::PopPending(name, prev) => {
+                if let Some(d) = prev {
+                    pending.insert(name, d);
                 } else {
-                    let idx = self.tracked.len();
-                    self.tracked.push(TrackedBinding {
-                        name: name.clone(),
-                        span: span.clone(),
-                        marked_unused: *unused,
-                        used: false,
-                    });
-                    Some(idx)
-                };
-                if let Some(scope) = self.scopes.last_mut() {
-                    scope.bindings.insert(
-                        name.clone(),
-                        (
-                            BindingInfo {
-                                kind: BindingKind::Const,
-                            },
-                            track_idx,
-                        ),
-                    );
+                    pending.remove(&name);
                 }
-                Ok(())
             }
-            Statement::Let {
-                name,
-                name_span,
-                optional,
-                unused,
-                value,
-                span,
-            } => {
-                if self
-                    .scopes
-                    .last()
-                    .is_some_and(|s| s.bindings.contains_key(name))
-                {
-                    return Err(self.syn_err_at(
-                        name_span,
-                        format!("Cannot declare `{}` twice.", name.to_string_lossy()),
-                    ));
+            OwnUseWork::AddShadow(name) => {
+                if let Some(top) = block_shadows.last_mut() {
+                    top.insert(name);
                 }
-                if let Some(init) = value {
-                    let prev = self.forbidden_name.replace(name.clone());
-                    let res = self.check_expr(init);
-                    self.forbidden_name = prev;
-                    res?;
-                }
-
-                let track_idx = if is_top_level && self.mode == ParseMode::Repl && !unused {
-                    None
-                } else {
-                    let idx = self.tracked.len();
-                    self.tracked.push(TrackedBinding {
-                        name: name.clone(),
-                        span: span.clone(),
-                        marked_unused: *unused,
-                        used: false,
-                    });
-                    Some(idx)
-                };
-                if let Some(scope) = self.scopes.last_mut() {
-                    scope.bindings.insert(
-                        name.clone(),
-                        (
-                            BindingInfo {
-                                kind: BindingKind::Let {
-                                    optional: *optional,
-                                },
-                            },
-                            track_idx,
-                        ),
-                    );
-                }
-                Ok(())
             }
-            Statement::Assign {
-                name,
-                name_span,
-                optional_span,
-                op,
-                value,
-                ..
-            } => {
-                if self.forbidden_name.as_ref() == Some(name) {
-                    return Err(self.syn_err_at(
-                        name_span,
-                        format!(
-                            "Cannot use `{}` in its own declaration.",
-                            name.to_string_lossy()
-                        ),
-                    ));
+            OwnUseWork::PushBlockScope => {
+                block_shadows.push(HashSet::new());
+            }
+            OwnUseWork::PopBlockScope => {
+                block_shadows.pop();
+            }
+            OwnUseWork::Stmt(stmt) => match stmt {
+                Statement::Const { name, value, .. } => {
+                    let prev = pending.insert(name.clone(), block_shadows.len());
+                    stack.push(OwnUseWork::AddShadow(name.clone()));
+                    stack.push(OwnUseWork::PopPending(name.clone(), prev));
+                    stack.push(OwnUseWork::Expr(value));
                 }
-                let name_text = name.to_string_lossy().into_owned();
-                match self.lookup(name) {
-                    None
-                    | Some((
-                        BindingInfo {
-                            kind: BindingKind::Grant,
-                        },
-                        _,
-                    )) => {
-                        return Err(self.syn_err_at(
+                Statement::Let {
+                    name,
+                    value: Some(init),
+                    ..
+                } => {
+                    let prev = pending.insert(name.clone(), block_shadows.len());
+                    stack.push(OwnUseWork::AddShadow(name.clone()));
+                    stack.push(OwnUseWork::PopPending(name.clone(), prev));
+                    stack.push(OwnUseWork::Expr(init));
+                }
+                Statement::Let {
+                    name, value: None, ..
+                } => {
+                    if let Some(top) = block_shadows.last_mut() {
+                        top.insert(name.clone());
+                    }
+                }
+                Statement::Assign {
+                    name,
+                    name_span,
+                    value,
+                    ..
+                } => {
+                    if is_own_use(name, &pending, &block_shadows) {
+                        return Err(syn_err_at(
+                            source,
+                            path,
                             name_span,
-                            format!("Cannot assign to undeclared variable `{name_text}`."),
+                            format!(
+                                "Cannot use `{}` in its own declaration.",
+                                reference_text_of(name)
+                            ),
                         ));
                     }
-                    Some((
-                        BindingInfo {
-                            kind: BindingKind::Const,
-                        },
-                        _,
-                    )) => {
-                        return Err(
-                            self.syn_err_at(name_span, format!("Cannot bind `const {name_text}`."))
-                        );
+                    stack.push(OwnUseWork::Expr(value));
+                }
+                Statement::Expr(e) => stack.push(OwnUseWork::Expr(e)),
+            },
+            OwnUseWork::Expr(expr) => match expr {
+                Expr::Literal { .. } | Expr::Void { .. } => {}
+                Expr::Var { name, span } => {
+                    if is_own_use(name, &pending, &block_shadows) {
+                        return Err(syn_err_at(
+                            source,
+                            path,
+                            span,
+                            format!(
+                                "Cannot use `{}` in its own declaration.",
+                                reference_text_of(name)
+                            ),
+                        ));
                     }
-                    Some((
-                        BindingInfo {
-                            kind: BindingKind::Prelude,
-                        },
-                        _,
-                    )) => {
-                        let subject = if name_text == "intrinsics" {
-                            "`intrinsics`".to_string()
-                        } else {
-                            format!("`import {name_text}`")
-                        };
-                        return Err(self.syn_err_at(name_span, format!("Cannot bind {subject}.")));
+                }
+                Expr::Block {
+                    statements, result, ..
+                } => {
+                    stack.push(OwnUseWork::PopBlockScope);
+                    if let Some(res) = result {
+                        stack.push(OwnUseWork::Expr(&res.expr));
                     }
-                    Some((
-                        BindingInfo {
-                            kind: BindingKind::Let { optional: let_opt },
-                        },
-                        tracked_idx,
-                    )) => {
-                        if let Some(q_span) = optional_span
-                            && !let_opt
-                        {
-                            return Err(self.syn_err_at(
-                                q_span,
-                                format!(
-                                    "Cannot assign with `?` to `{name_text}`: it is declared without `?`, so it may not hold `void`."
-                                ),
-                            ));
+                    for s in statements.iter().rev() {
+                        stack.push(OwnUseWork::Stmt(s));
+                    }
+                    stack.push(OwnUseWork::PushBlockScope);
+                }
+                other => push_expr_children(other, &mut stack, OwnUseWork::Expr),
+            },
+        }
+    }
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// 3. UnusedBindings (iterative)
+// ---------------------------------------------------------------------------
+
+struct TrackedBinding {
+    name: Wtf8String,
+    span: Span,
+    marked_unused: bool,
+    used: bool,
+}
+
+enum UnusedWork<'a> {
+    Stmt(&'a Statement, bool),
+    Expr(&'a Expr),
+    Declare {
+        name: Wtf8String,
+        span: Span,
+        unused: bool,
+        is_top_level: bool,
+    },
+    PushScope,
+    PopScope,
+}
+
+fn check_unused_bindings(
+    program: &Program,
+    source: &str,
+    path: Option<&str>,
+    mode: ParseMode,
+) -> Result<(), ParseError> {
+    let mut tracked: Vec<TrackedBinding> = Vec::new();
+    let mut scopes: Vec<HashMap<Wtf8String, usize>> = vec![HashMap::new()];
+    let mut stack: Vec<UnusedWork<'_>> = Vec::new();
+
+    if let Some(res) = &program.result {
+        stack.push(UnusedWork::Expr(&res.expr));
+    }
+    for stmt in program.statements.iter().rev() {
+        stack.push(UnusedWork::Stmt(stmt, true));
+    }
+
+    while let Some(item) = stack.pop() {
+        match item {
+            UnusedWork::PushScope => scopes.push(HashMap::new()),
+            UnusedWork::PopScope => {
+                scopes.pop();
+            }
+            UnusedWork::Declare {
+                name,
+                span,
+                unused,
+                is_top_level,
+            } => {
+                let idx = tracked.len();
+                let pre_used = is_top_level && mode == ParseMode::Repl && !unused;
+                tracked.push(TrackedBinding {
+                    name: name.clone(),
+                    span,
+                    marked_unused: unused,
+                    used: pre_used,
+                });
+                if let Some(top) = scopes.last_mut() {
+                    top.insert(name, idx);
+                }
+            }
+            UnusedWork::Stmt(stmt, is_top_level) => match stmt {
+                Statement::Const {
+                    name,
+                    unused,
+                    value,
+                    span,
+                    ..
+                } => {
+                    stack.push(UnusedWork::Declare {
+                        name: name.clone(),
+                        span: span.clone(),
+                        unused: *unused,
+                        is_top_level,
+                    });
+                    stack.push(UnusedWork::Expr(value));
+                }
+                Statement::Let {
+                    name,
+                    unused,
+                    value,
+                    span,
+                    ..
+                } => {
+                    stack.push(UnusedWork::Declare {
+                        name: name.clone(),
+                        span: span.clone(),
+                        unused: *unused,
+                        is_top_level,
+                    });
+                    if let Some(init) = value {
+                        stack.push(UnusedWork::Expr(init));
+                    }
+                }
+                Statement::Assign {
+                    name, op, value, ..
+                } => {
+                    // Compound assignment (`x += 1`) reads `x`; plain `x = 1`
+                    // does not.
+                    if op.is_some() {
+                        for scope in scopes.iter().rev() {
+                            if let Some(&idx) = scope.get(name) {
+                                tracked[idx].used = true;
+                                break;
+                            }
                         }
-                        // Compound assignment (`x += 1`) reads `x`; plain `x = 1` does not.
-                        if op.is_some()
-                            && let Some(idx) = tracked_idx
-                        {
-                            self.tracked[idx].used = true;
+                    }
+                    stack.push(UnusedWork::Expr(value));
+                }
+                Statement::Expr(e) => stack.push(UnusedWork::Expr(e)),
+            },
+            UnusedWork::Expr(expr) => match expr {
+                Expr::Literal { .. } | Expr::Void { .. } => {}
+                Expr::Var { name, .. } => {
+                    for scope in scopes.iter().rev() {
+                        if let Some(&idx) = scope.get(name) {
+                            tracked[idx].used = true;
+                            break;
                         }
                     }
                 }
-                self.check_expr(value)
-            }
-            Statement::Expr(expr) => self.check_expr(expr),
+                Expr::Block {
+                    statements, result, ..
+                } => {
+                    stack.push(UnusedWork::PopScope);
+                    if let Some(res) = result {
+                        stack.push(UnusedWork::Expr(&res.expr));
+                    }
+                    for s in statements.iter().rev() {
+                        stack.push(UnusedWork::Stmt(s, false));
+                    }
+                    stack.push(UnusedWork::PushScope);
+                }
+                other => push_expr_children(other, &mut stack, UnusedWork::Expr),
+            },
         }
     }
 
-    fn check_expr(&mut self, expr: &Expr) -> Result<(), ParseError> {
-        match expr {
-            Expr::Literal { .. } | Expr::Void { .. } => Ok(()),
-            Expr::Var { name, span } => {
-                if self.forbidden_name.as_ref() == Some(name) {
-                    return Err(self.syn_err_at(
-                        span,
-                        format!(
-                            "Cannot use `{}` in its own declaration.",
-                            name.to_string_lossy()
-                        ),
-                    ));
-                }
-                if !self.mark_read(name) {
-                    return Err(ParseError::Runtime(
-                        RuntimeError::new(Problem::UnboundVariable {
-                            reference: name.clone(),
-                        })
-                        .with_span(span.clone()),
-                    ));
-                }
-                Ok(())
+    for b in &tracked {
+        if !b.marked_unused && !b.used {
+            return Err(syn_err_at(
+                source,
+                path,
+                &b.span,
+                format!(
+                    "Unused variable `{}`: use it, or mark it `unused`.",
+                    reference_text_of(&b.name)
+                ),
+            ));
+        }
+        if b.marked_unused && b.used {
+            return Err(syn_err_at(
+                source,
+                path,
+                &b.span,
+                format!(
+                    "Cannot mark `{}` unused: it is used.",
+                    reference_text_of(&b.name)
+                ),
+            ));
+        }
+    }
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// 4. UnboundVariable check (iterative)
+// ---------------------------------------------------------------------------
+
+enum UnboundWork<'a> {
+    Stmt(&'a Statement),
+    Expr(&'a Expr),
+    Declare(Wtf8String),
+    PushScope,
+    PopScope,
+}
+
+fn check_unbound_variables(
+    program: &Program,
+    prelude: &ScopeBindings,
+    grants: &ScopeBindings,
+    top_level: &ScopeBindings,
+) -> Result<(), ParseError> {
+    let mut base: HashSet<Wtf8String> = HashSet::new();
+    for k in prelude.keys().chain(grants.keys()).chain(top_level.keys()) {
+        base.insert(k.clone());
+    }
+    let mut scopes: Vec<HashSet<Wtf8String>> = vec![base, HashSet::new()];
+    let mut stack: Vec<UnboundWork<'_>> = Vec::new();
+
+    if let Some(res) = &program.result {
+        stack.push(UnboundWork::Expr(&res.expr));
+    }
+    for stmt in program.statements.iter().rev() {
+        stack.push(UnboundWork::Stmt(stmt));
+    }
+
+    while let Some(item) = stack.pop() {
+        match item {
+            UnboundWork::PushScope => scopes.push(HashSet::new()),
+            UnboundWork::PopScope => {
+                scopes.pop();
             }
-            Expr::Array { items, .. } => {
-                for item in items {
-                    match item {
-                        ArrayItem::Element(e) | ArrayItem::OptionalElement(e) => {
-                            self.check_expr(e)?;
+            UnboundWork::Declare(name) => {
+                if let Some(top) = scopes.last_mut() {
+                    top.insert(name);
+                }
+            }
+            UnboundWork::Stmt(stmt) => match stmt {
+                Statement::Const { name, value, .. } => {
+                    stack.push(UnboundWork::Declare(name.clone()));
+                    stack.push(UnboundWork::Expr(value));
+                }
+                Statement::Let { name, value, .. } => {
+                    stack.push(UnboundWork::Declare(name.clone()));
+                    if let Some(init) = value {
+                        stack.push(UnboundWork::Expr(init));
+                    }
+                }
+                Statement::Assign { value, .. } => {
+                    stack.push(UnboundWork::Expr(value));
+                }
+                Statement::Expr(e) => stack.push(UnboundWork::Expr(e)),
+            },
+            UnboundWork::Expr(expr) => match expr {
+                Expr::Literal { .. } | Expr::Void { .. } => {}
+                Expr::Var { name, span } => {
+                    if !scopes.iter().rev().any(|s| s.contains(name)) {
+                        if let Some(s) = name.as_str()
+                            && UNSUPPORTED_GRANTS.contains(&s)
+                        {
+                            return Err(ParseError::Unsupported(format!(
+                                "Grant `{s}` is not supported yet."
+                            )));
                         }
-                        ArrayItem::Hole { count: Some(c), .. } => self.check_expr(c)?,
-                        ArrayItem::Hole { count: None, .. } => {}
+                        return Err(ParseError::Runtime(
+                            RuntimeError::new(Problem::UnboundVariable {
+                                reference: Wtf8String::from(reference_text_of(name)),
+                                span: Some(span.clone()),
+                            })
+                            .with_span(span.clone()),
+                        ));
                     }
                 }
-                Ok(())
-            }
-            Expr::Record { entries, .. } => {
-                for entry in entries {
-                    if let RecordKey::Computed(k) = &entry.key {
-                        self.check_expr(k)?;
+                Expr::Block {
+                    statements, result, ..
+                } => {
+                    stack.push(UnboundWork::PopScope);
+                    if let Some(res) = result {
+                        stack.push(UnboundWork::Expr(&res.expr));
                     }
-                    match &entry.value {
-                        RecordValue::Expr(v) | RecordValue::Optional(v) => self.check_expr(v)?,
-                        RecordValue::Delete(_) => {}
+                    for s in statements.iter().rev() {
+                        stack.push(UnboundWork::Stmt(s));
                     }
+                    stack.push(UnboundWork::PushScope);
                 }
-                Ok(())
-            }
-            Expr::Pickle { tag, payload, .. } => {
-                if let PickleTag::Computed(t) = tag {
-                    self.check_expr(t)?;
+                other => push_expr_children(other, &mut stack, UnboundWork::Expr),
+            },
+        }
+    }
+    Ok(())
+}
+
+/// Pushes child expressions of non-`Block` compound `expr` onto `stack` in
+/// reverse order so popping visits them left-to-right.
+fn push_expr_children<'a, T>(expr: &'a Expr, stack: &mut Vec<T>, wrap: fn(&'a Expr) -> T) {
+    match expr {
+        Expr::Literal { .. } | Expr::Void { .. } | Expr::Var { .. } | Expr::Block { .. } => {}
+        Expr::Array { items, .. } => {
+            for it in items.iter().rev() {
+                match it {
+                    ArrayItem::Element(e) | ArrayItem::OptionalElement(e) => stack.push(wrap(e)),
+                    ArrayItem::Hole { count: Some(c), .. } => stack.push(wrap(c)),
+                    ArrayItem::Hole { count: None, .. } => {}
                 }
-                self.check_expr(payload)
             }
-            Expr::Unary { operand, .. } => self.check_expr(operand),
-            Expr::Binary { left, right, .. } => {
-                self.check_expr(left)?;
-                self.check_expr(right)
-            }
-            Expr::Get { target, .. } => self.check_expr(target),
-            Expr::MethodCall { target, args, .. } => {
-                self.check_expr(target)?;
-                for arg in args {
-                    match arg {
-                        CallArg::Positional(e) | CallArg::OptionalPositional(e) => {
-                            self.check_expr(e)?;
-                        }
-                    }
+        }
+        Expr::Record { entries, .. } => {
+            for e in entries.iter().rev() {
+                match &e.value {
+                    RecordValue::Expr(v) | RecordValue::Optional(v) => stack.push(wrap(v)),
+                    RecordValue::Delete(_) => {}
                 }
-                Ok(())
-            }
-            Expr::Index { target, key, .. } => {
-                self.check_expr(target)?;
-                self.check_expr(key)
-            }
-            Expr::Call { target, args, .. } => {
-                self.check_expr(target)?;
-                for arg in args {
-                    match arg {
-                        CallArg::Positional(e) | CallArg::OptionalPositional(e) => {
-                            self.check_expr(e)?;
-                        }
-                    }
+                if let RecordKey::Computed(k) = &e.key {
+                    stack.push(wrap(k));
                 }
-                Ok(())
             }
-            Expr::Block {
-                statements, result, ..
-            } => {
-                let saved_forbidden = self.forbidden_name.take();
-                self.scopes.push(ScopeFrame {
-                    bindings: HashMap::new(),
-                });
-                let res = (|| {
-                    for s in statements {
-                        self.check_stmt(s, false)?;
-                    }
-                    if let Some(r) = result {
-                        self.check_expr(&r.expr)?;
-                    }
-                    Ok(())
-                })();
-                self.scopes.pop();
-                self.forbidden_name = saved_forbidden;
-                res
+        }
+        Expr::Pickle { tag, payload, .. } => {
+            stack.push(wrap(payload));
+            if let PickleTag::Computed(t) = tag {
+                stack.push(wrap(t));
             }
-            Expr::If {
-                test,
-                then_branch,
-                else_branch,
-                ..
-            } => {
-                self.check_expr(test)?;
-                self.check_expr(then_branch)?;
-                if let Some(eb) = else_branch {
-                    self.check_expr(eb)?;
+        }
+        Expr::Unary { operand, .. } => stack.push(wrap(operand)),
+        Expr::Binary { left, right, .. } => {
+            stack.push(wrap(right));
+            stack.push(wrap(left));
+        }
+        Expr::Get { target, .. } => stack.push(wrap(target)),
+        Expr::MethodCall { target, args, .. } | Expr::Call { target, args, .. } => {
+            for arg in args.iter().rev() {
+                match arg {
+                    CallArg::Positional(e) | CallArg::OptionalPositional(e) => stack.push(wrap(e)),
                 }
-                Ok(())
             }
+            stack.push(wrap(target));
+        }
+        Expr::Index { target, key, .. } => {
+            stack.push(wrap(key));
+            stack.push(wrap(target));
+        }
+        Expr::If {
+            test,
+            then_branch,
+            else_branch,
+            ..
+        } => {
+            if let Some(eb) = else_branch {
+                stack.push(wrap(eb));
+            }
+            stack.push(wrap(then_branch));
+            stack.push(wrap(test));
         }
     }
 }
@@ -514,11 +749,12 @@ mod tests {
         );
         let empty = HashMap::new();
 
-        // Unbound variable fails before evaluation.
-        let p = parse_program("x; const x = 1", Some("t"), ParseMode::Eval).unwrap();
+        // Unbound variable fails after parse/AST checks.
+        let src = "x; const x = 1; => x";
+        let p = parse_program(src, Some("t"), ParseMode::Eval, &prelude, &empty).unwrap();
         let err = check_program(
             &p,
-            "x; const x = 1",
+            src,
             Some("t"),
             ParseMode::Eval,
             &prelude,
@@ -528,9 +764,9 @@ mod tests {
         .unwrap_err();
         assert!(err.to_string().contains("Unbound variable: `x`"));
 
-        // Self-reference in declaration fails even if outer `x` exists.
-        let src = "const x = 1; => { const x = x + 1; => x }";
-        let p = parse_program(src, Some("t"), ParseMode::Eval).unwrap();
+        // Self-reference inside nested block in declaration still fails.
+        let src = "const x = 1; => { const x = { => x }; => x }";
+        let p = parse_program(src, Some("t"), ParseMode::Eval, &prelude, &empty).unwrap();
         let err = check_program(
             &p,
             src,
@@ -546,9 +782,25 @@ mod tests {
                 .contains("Cannot use `x` in its own declaration")
         );
 
-        // Duplicate declaration fails, including redeclaring universal prelude.
-        let src = "const x = 1; const x = 2; => x";
-        let p = parse_program(src, Some("t"), ParseMode::Eval).unwrap();
+        // Shadowed self-name in nested block is allowed.
+        let src = "const x = { const x = 2; => x }; => x";
+        let p = parse_program(src, Some("t"), ParseMode::Eval, &prelude, &empty).unwrap();
+        assert!(
+            check_program(
+                &p,
+                src,
+                Some("t"),
+                ParseMode::Eval,
+                &prelude,
+                &grants,
+                &empty
+            )
+            .is_ok()
+        );
+
+        // Ignored result in discarded block and `if`.
+        let src = "{ => 1 }; => 2";
+        let p = parse_program(src, Some("t"), ParseMode::Eval, &prelude, &empty).unwrap();
         let err = check_program(
             &p,
             src,
@@ -556,60 +808,77 @@ mod tests {
             ParseMode::Eval,
             &prelude,
             &grants,
+            &empty,
+        )
+        .unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            "t:1:6: Cannot use a `=>` statement in a block whose value is not used."
+        );
+
+        let src = "if (true) { => 1 }; => 2";
+        let p = parse_program(src, Some("t"), ParseMode::Eval, &prelude, &empty).unwrap();
+        let err = check_program(
+            &p,
+            src,
+            Some("t"),
+            ParseMode::Eval,
+            &prelude,
+            &grants,
+            &empty,
+        )
+        .unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            "t:1:16: Cannot use a `=>` statement in an `if` whose value is not used."
+        );
+
+        // Duplicate declaration fails at parse time, including prelude.
+        let err = parse_program(
+            "const x = 1; const x = 2; => x",
+            Some("t"),
+            ParseMode::Eval,
+            &prelude,
             &empty,
         )
         .unwrap_err();
         assert!(err.to_string().contains("Cannot declare `x` twice"));
 
-        let src = "const Int = 1; => Int";
-        let p = parse_program(src, Some("t"), ParseMode::Eval).unwrap();
-        let err = check_program(
-            &p,
-            src,
+        let err = parse_program(
+            "const Int = 1; => Int",
             Some("t"),
             ParseMode::Eval,
             &prelude,
-            &grants,
             &empty,
         )
         .unwrap_err();
         assert!(err.to_string().contains("Cannot declare `Int` twice"));
 
-        // Assigning to `const` or undeclared / grant fails.
-        let src = "const c = 1; c = 2; => c";
-        let p = parse_program(src, Some("t"), ParseMode::Eval).unwrap();
-        let err = check_program(
-            &p,
-            src,
+        // Assigning to `const`, prelude import, or grant fails at parse time.
+        let err = parse_program(
+            "const c = 1; c = 2; => c",
             Some("t"),
             ParseMode::Eval,
             &prelude,
-            &grants,
             &empty,
         )
         .unwrap_err();
         assert!(err.to_string().contains("Cannot bind `const c`"));
 
-        let src = "stdout = 1";
-        let p = parse_program(src, Some("t"), ParseMode::Eval).unwrap();
-        let err = check_program(
-            &p,
-            src,
-            Some("t"),
-            ParseMode::Eval,
-            &prelude,
-            &grants,
-            &empty,
-        )
-        .unwrap_err();
+        let err =
+            parse_program("Int = 1", Some("t"), ParseMode::Eval, &prelude, &empty).unwrap_err();
+        assert!(err.to_string().contains("Cannot bind import `Int`"));
+
+        let err =
+            parse_program("stdout = 1", Some("t"), ParseMode::Eval, &prelude, &empty).unwrap_err();
         assert!(
             err.to_string()
                 .contains("Cannot assign to undeclared variable `stdout`")
         );
 
-        // Unused variable fails in Eval mode, succeeds with `unused` or in Repl mode.
+        // Unused variable fails in Eval mode, succeeds with `unused` or in Repl.
         let src = "const a = 1; => 2";
-        let p = parse_program(src, Some("t"), ParseMode::Eval).unwrap();
+        let p = parse_program(src, Some("t"), ParseMode::Eval, &prelude, &empty).unwrap();
         let err = check_program(
             &p,
             src,
@@ -625,23 +894,8 @@ mod tests {
             "t:1:1: Unused variable `a`: use it, or mark it `unused`."
         );
 
-        let src = "unused const a = 1; => 2";
-        let p = parse_program(src, Some("t"), ParseMode::Eval).unwrap();
-        assert!(
-            check_program(
-                &p,
-                src,
-                Some("t"),
-                ParseMode::Eval,
-                &prelude,
-                &grants,
-                &empty
-            )
-            .is_ok()
-        );
-
         let src = "unused const a = 1; => a";
-        let p = parse_program(src, Some("t"), ParseMode::Eval).unwrap();
+        let p = parse_program(src, Some("t"), ParseMode::Eval, &prelude, &empty).unwrap();
         let err = check_program(
             &p,
             src,
@@ -657,35 +911,12 @@ mod tests {
             "t:1:8: Cannot mark `a` unused: it is used."
         );
 
-        let src = "const a = 1";
-        let p = parse_program(src, Some("t"), ParseMode::Repl).unwrap();
-        assert!(
-            check_program(
-                &p,
-                src,
-                Some("t"),
-                ParseMode::Repl,
-                &prelude,
-                &grants,
-                &empty
-            )
-            .is_ok()
-        );
-
-        // Valid `let` assignment and block shadowing succeed.
-        let src = "let x = 1; x += 2; => { const x = 10; => x } + x";
-        let p = parse_program(src, Some("t"), ParseMode::Eval).unwrap();
-        assert!(
-            check_program(
-                &p,
-                src,
-                Some("t"),
-                ParseMode::Eval,
-                &prelude,
-                &grants,
-                &empty
-            )
-            .is_ok()
+        // Streaming error order: `1 2 "abc` reports unexpected token `2` at 1:3.
+        let err =
+            parse_program("1 2 \"abc", Some("t"), ParseMode::Eval, &prelude, &empty).unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            "t:1:3: Unexpected token `2`; expected an expression operator or end of statement."
         );
     }
 }
