@@ -373,8 +373,25 @@ mod unix {
         saved_actions: Vec<(libc::c_int, libc::sigaction)>,
     }
 
-    impl Drop for RawTtyGuard {
-        fn drop(&mut self) {
+    impl RawTtyGuard {
+        fn drain_nonblocking(fd: libc::c_int, out: &mut Vec<u8>) {
+            let mut buf = [0u8; 256];
+            loop {
+                // SAFETY: `fd` is open with `O_NONBLOCK` and `buf` is valid.
+                let n = unsafe { libc::read(fd, buf.as_mut_ptr().cast(), buf.len()) };
+                if n > 0 {
+                    out.extend_from_slice(&buf[..n as usize]);
+                } else if n < 0
+                    && std::io::Error::last_os_error().raw_os_error() == Some(libc::EINTR)
+                {
+                    continue;
+                } else {
+                    break;
+                }
+            }
+        }
+
+        fn restore_and_drain(&mut self) -> Vec<u8> {
             let block_set = fatal_signal_set();
             let mut old_mask: libc::sigset_t = unsafe { std::mem::zeroed() };
             // SAFETY: Block terminating signals while atomically claiming
@@ -384,48 +401,64 @@ mod unix {
                 libc::sigprocmask(libc::SIG_BLOCK, &block_set, &mut old_mask);
             }
             let mut trailing = Vec::new();
-            if self.active && QUERY_TERMIOS_ACTIVE.swap(false, Ordering::AcqRel) {
-                QUERY_FD.store(-1, Ordering::Release);
-                // Restore cooked mode with `TCSADRAIN` (never `TCSAFLUSH`) so
-                // typed-ahead bytes arriving right as the query finishes are
-                // not discarded, then perform a non-blocking read on `self.fd`
-                // to clear macOS's `PENDIN` flag while preserving any bytes
-                // that arrived into `PENDING_TERMINAL_INPUT`.
-                // SAFETY: `self.orig` was populated by `tcgetattr` on `self.fd`.
-                unsafe {
-                    libc::tcsetattr(self.fd, libc::TCSADRAIN, &self.orig);
-                }
-                let mut buf = [0u8; 256];
-                loop {
-                    // SAFETY: `self.fd` is open with `O_NONBLOCK` and `buf` is valid.
-                    let n = unsafe { libc::read(self.fd, buf.as_mut_ptr().cast(), buf.len()) };
-                    if n > 0 {
-                        trailing.extend_from_slice(&buf[..n as usize]);
-                    } else if n < 0
-                        && std::io::Error::last_os_error().raw_os_error() == Some(libc::EINTR)
-                    {
-                        continue;
-                    } else {
-                        break;
+            if self.active {
+                self.active = false;
+                if QUERY_TERMIOS_ACTIVE.swap(false, Ordering::AcqRel) {
+                    QUERY_FD.store(-1, Ordering::Release);
+                    // 1. Drain any bytes that arrived right as the reply ended
+                    //    while `/dev/tty` is still in raw mode (`!ECHO`) so
+                    //    nothing is echoed.
+                    Self::drain_nonblocking(self.fd, &mut trailing);
+                    // 2. Restore canonical mode with `ECHO` still off, then do
+                    //    a non-blocking read to clear macOS's `PENDIN` flag
+                    //    without echoing any byte that arrived in the gap.
+                    let mut no_echo = self.orig;
+                    no_echo.c_lflag &= !libc::ECHO;
+                    // SAFETY: `no_echo` is derived from `self.orig` (`tcgetattr`).
+                    unsafe {
+                        libc::tcsetattr(self.fd, libc::TCSADRAIN, &no_echo);
+                    }
+                    Self::drain_nonblocking(self.fd, &mut trailing);
+                    // 3. Re-enable `ECHO` (if originally set) while `ICANON` is
+                    //    already set so macOS does not re-set `PENDIN`.
+                    // SAFETY: `self.orig` was populated by `tcgetattr` on `self.fd`.
+                    unsafe {
+                        libc::tcsetattr(self.fd, libc::TCSANOW, &self.orig);
                     }
                 }
-            }
-            for &(sig, ref old_act) in &self.saved_actions {
-                // SAFETY: `old_act` was returned by `sigaction` when installing
-                // the temporary batch query handler for `sig`.
+                for &(sig, ref old_act) in &self.saved_actions {
+                    // SAFETY: `old_act` was returned by `sigaction` when installing
+                    // the temporary batch query handler for `sig`.
+                    unsafe {
+                        libc::sigaction(sig, old_act, std::ptr::null_mut());
+                    }
+                }
+                // SAFETY: `self.fd` is an open descriptor owned exclusively by this guard.
                 unsafe {
-                    libc::sigaction(sig, old_act, std::ptr::null_mut());
+                    libc::close(self.fd);
                 }
             }
-            // SAFETY: `self.fd` is an open descriptor owned exclusively by this guard.
+            // SAFETY: Restore previous signal mask.
             unsafe {
-                libc::close(self.fd);
                 libc::sigprocmask(libc::SIG_SETMASK, &old_mask, std::ptr::null_mut());
             }
-            if !trailing.is_empty() {
-                match PENDING_TERMINAL_INPUT.lock() {
-                    Ok(mut pending) => pending.extend_from_slice(&trailing),
-                    Err(poisoned) => poisoned.into_inner().extend_from_slice(&trailing),
+            trailing
+        }
+
+        fn finish(mut self) -> Vec<u8> {
+            self.restore_and_drain()
+        }
+    }
+
+    impl Drop for RawTtyGuard {
+        fn drop(&mut self) {
+            if self.active {
+                let trailing = self.restore_and_drain();
+                if !trailing.is_empty() {
+                    match PENDING_TERMINAL_INPUT.lock() {
+                        Ok(mut pending) => pending.extend_from_slice(&trailing),
+                        Err(poisoned) => poisoned.into_inner().extend_from_slice(&trailing),
+                    }
                 }
             }
         }
@@ -541,8 +574,8 @@ mod unix {
             return None;
         }
 
-        let bytes = read_replies(fd);
-        drop(guard);
+        let mut bytes = read_replies(fd);
+        bytes.extend_from_slice(&guard.finish());
 
         let scan = scan_terminal_reply(&bytes);
         if !scan.input.is_empty() {
