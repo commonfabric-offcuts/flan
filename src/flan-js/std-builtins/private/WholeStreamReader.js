@@ -117,10 +117,8 @@ export class WholeStreamReader {
      * @yields {string} Non-empty decoded text chunks.
      */
     function* textChunks() {
-      const decoder = new Utf8Decoder(path);
+      const decoder = new Utf8Decoder();
       const tally   = LineTally.startingAt(origin);
-      let   pending = StreamProtocol.EMPTY_BYTES;
-      let   rawAt   = 0;
 
       for (;;) {
         let bytes;
@@ -133,40 +131,21 @@ export class WholeStreamReader {
           bytes = WholeStreamReader.#nextWholeBytes(stream, path);
         }
 
-        if (bytes === null) {
-          try {
-            decoder.finish();
-          } catch (e) {
-            if (e instanceof FlanSyntaxError) {
-              throw FlanSyntaxError.invalidUtf8(
-                origin.byte + decoder.byteOffset,
-                { path, line: tally.line, column: tally.column });
-            }
+        const text = (bytes === null)
+          ? decoder.finish()
+          : decoder.decode(bytes);
 
-            throw e;
-          }
-
-          return;
+        if (text !== '') {
+          tally.add(text);
+          yield text;
         }
 
-        const byteStart = decoder.byteOffset;
-
-        rawAt += bytes.length;
-
-        const decoded = StreamProtocol.decodeWithPending(
-          decoder, pending, bytes, byteStart, rawAt);
-
-        pending = decoded.pending;
-
-        if (decoded.text !== '') {
-          tally.add(decoded.text);
-          yield decoded.text;
-        }
-
-        if (decoded.problem !== null) {
+        if (decoder.problemOffset !== null) {
           throw FlanSyntaxError.invalidUtf8(
-            origin.byte + decoded.problem,
+            origin.byte + decoder.problemOffset,
             { path, line: tally.line, column: tally.column });
+        } else if (bytes === null) {
+          return;
         }
       }
     }

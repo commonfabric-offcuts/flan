@@ -116,6 +116,32 @@ text:1:2: Invalid UTF-8 byte sequence at byte 1.
 --
 exit 1
 
+#
+# Located after each kind of line break: `\r` alone, `\n` and then `\r` alone,
+# and `\r\n`, which is one.
+#
+
+$ flan --eval 'import { fval1 } from core:dataFormats; fval1.parse(#0x[310dff])'
+--
+stderr:
+text:2:1: Invalid UTF-8 byte sequence at byte 2.
+--
+exit 1
+
+$ flan --eval 'import { fval1 } from core:dataFormats; fval1.parse(#0x[310a0dff])'
+--
+stderr:
+text:3:1: Invalid UTF-8 byte sequence at byte 3.
+--
+exit 1
+
+$ flan --eval 'import { fval1 } from core:dataFormats; fval1.parse(#0x[310d0aff])'
+--
+stderr:
+text:2:1: Invalid UTF-8 byte sequence at byte 3.
+--
+exit 1
+
 $ flan --eval 'import { string } from core:dataFormats; string.parse(#0x[ff], path: "data")'
 --
 stderr:

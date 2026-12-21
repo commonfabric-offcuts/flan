@@ -102,8 +102,7 @@ export class CliTool {
     try {
       const text = (path === null)
         ? value
-        : TextInput.wholeTextOf(TextInput.readChunks(
-          this.openOptionFile(io, 'tty', path), path));
+        : TextInput.readText(this.openOptionFile(io, 'tty', path), path);
 
       // Parsed as `fvi`'s whole-text inputs and a program's
       // `core.dataFormats.fval1.parse()` are, by the `fval1` data format. A
