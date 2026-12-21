@@ -166,6 +166,34 @@ program:1:11: Unexpected token `-`; expected a number.
 exit 2
 
 #
+# Among the digits of a `blob` or `hash` value, a sign directly before a digit
+# begins a number token, as in FVAL1, since a run of digits is a token which
+# ends no operand; any other sign is an operator's token. The message quotes
+# the token.
+#
+
+$ fvi --no-read '#0x[01 -1]'
+--
+stderr:
+program:1:8: Unexpected token `-1`; expected hex digits or `]`.
+--
+exit 2
+
+$ fvi --no-read '#0x[+1]'
+--
+stderr:
+program:1:5: Unexpected token `+1`; expected hex digits, a tag, or `]`.
+--
+exit 2
+
+$ fvi --no-read '#0x[01 -x]'
+--
+stderr:
+program:1:8: Unexpected token `-`; expected hex digits or `]`.
+--
+exit 2
+
+#
 # In a list of statements, a line break ends an operator's operand as it ends
 # any expression which is not complete.
 #

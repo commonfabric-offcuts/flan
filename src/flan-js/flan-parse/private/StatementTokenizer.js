@@ -199,9 +199,12 @@ export class StatementTokenizer extends ValueTokenizer {
    * ends an operand (a number, a string, a symbol, a word, or a closing `)`,
    * `]`, or `}`), so that `x -1` and `1-1` are subtractions; and any other
    * token as the ordinary tokenizer does. A sign is directly before a number
-   * when a digit follows it, or a `.` and a digit, or the word `infinity` or
-   * `nan` (with no word character after it), and where no operand comes
-   * before it, it is then the start of the number's token, as in FVAL.
+   * when a digit follows it, or the word `infinity` or `nan` (with no word
+   * character after it), and where no operand comes before it, it is then the
+   * start of the number's token, as in FVAL. Only the tokens this tokenizer
+   * reads count: the runs of digits of a digits form, which a tokenizer of
+   * its own reads, end no operand, so that a sign among the digits begins a
+   * number as it does after the `[`.
    *
    * A sign's token skips the ordinary tokenizer's note of a tag's place,
    * as an `end` token does: in Flan, a sign in a tag's place (after `#`, or
