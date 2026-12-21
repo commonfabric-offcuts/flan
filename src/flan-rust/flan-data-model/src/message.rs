@@ -1,5 +1,6 @@
 //! Immutable Flan `message` values (`#.name(arg1, arg2, key: val)`).
 
+use std::fmt;
 use std::sync::{Arc, OnceLock};
 
 use flan_util::Wtf8String;
@@ -8,9 +9,8 @@ use num_bigint::BigInt;
 use crate::array::FabricArray;
 use crate::problem::{MAX_SYMBOL_LENGTH, Problem, RuntimeError};
 use crate::record::FabricRecord;
-use crate::value::drop_message_inner;
+use crate::value::{drop_message_inner, fmt_message_debug};
 
-#[derive(Debug)]
 pub(crate) struct MessageInner {
     pub(crate) name: Wtf8String,
     pub(crate) args: FabricArray,
@@ -20,9 +20,15 @@ pub(crate) struct MessageInner {
 /// An immutable Flan `message`: a method name (a symbol, up to
 /// [`MAX_SYMBOL_LENGTH`] code points), positional arguments (a hole-free
 /// [`FabricArray`]), and keyword arguments.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct FabricMessage {
     inner: Option<Arc<MessageInner>>,
+}
+
+impl fmt::Debug for FabricMessage {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt_message_debug(self, f)
+    }
 }
 
 fn shared_no_keywords() -> FabricRecord {
@@ -46,9 +52,10 @@ impl FabricMessage {
             return Err(RuntimeError::symbol_too_long());
         }
         if let Some(hole) = args.first_hole() {
-            return Err(RuntimeError::new(Problem::ArgsHaveHole {
+            return Err(RuntimeError::try_new(Problem::ArgsHaveHole {
                 index: BigInt::from(hole),
-            }));
+            })
+            .expect("array hole index fits within MAX_INT_BITS"));
         }
         let keywords = if keywords.is_empty() {
             shared_no_keywords()

@@ -476,6 +476,31 @@ describe('FlanRepl', () => {
     expect(repl.closed).toBe(true);
     expect(events).toEqual(['open bye.txt', 'close bye.txt']);
   });
+
+  test('trims an entry of ECMAScript\'s white space and line terminators, and of nothing else', () => {
+    const { repl, take } = makeRepl();
+    const trimmed        = '\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003'
+      + '\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f'
+      + '\u3000\ufeff';
+
+    // An entry of nothing else runs nothing, and uses up no entry number.
+    expect(repl.evaluate(trimmed)).toEqual({
+      exitStatus: null, wrotePartialLine: false
+    });
+    expect(take()).toEqual({ stdout: '', stderr: '' });
+
+    // A command is found in the trimmed text.
+    repl.evaluate(`${trimmed}/help${trimmed}`);
+    expect(take().stdout).toContain('/exit');
+
+    // Any other character stays, so the entry goes to Flan.
+    const kept = ['\u0085', '\u180e', '\u200b'];
+
+    for (let i = 0; i < kept.length; i++) {
+      expect(repl.evaluate(`${kept[i]}/exit`).exitStatus).toBeNull();
+      expect(take().stderr).toMatch(new RegExp(`^entry${i + 1}:`));
+    }
+  });
 });
 
 describe('FlanCmd.parseReplOptions()', () => {

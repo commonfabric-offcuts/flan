@@ -1,4 +1,5 @@
 import { FlanArgError, FlanRuntimeError } from '@this/error';
+import { StringUtil } from '@this/util';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricBoolean } from '#x/FabricBoolean';
@@ -907,9 +908,11 @@ export class FabricArray extends BaseFabricValue {
    *
    * @returns {BaseFabricValue} The `string`.
    * @throws {FlanRuntimeError} Thrown if an element is not a
-   *   one-code-point `string`.
+   *   one-code-point `string`, or if the string would be longer than a
+   *   string may be.
    */
   #asString() {
+    const max   = StringUtil.MAX_LENGTH;
     const items = this.items();
     let   text  = '';
 
@@ -921,6 +924,9 @@ export class FabricArray extends BaseFabricValue {
       if ((element.typeName !== 'string') || (string.length !== 1)) {
         throw FabricArray.#notConvertible('String',
           `element ${index} is not a one-code-point \`string\``);
+      } else if ((text.length + string.value.length) > max) {
+        // Past the bound on strings, which the engine would reach first.
+        throw FlanRuntimeError.textTooLong(max);
       }
 
       text += string.value;

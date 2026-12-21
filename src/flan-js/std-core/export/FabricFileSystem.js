@@ -173,20 +173,33 @@ export class FabricFileSystem extends FabricObject {
    * @returns {FabricOutputStream} The stream.
    * @throws {FlanRuntimeError} Thrown if the path is not a string, if
    *   `append` is not a `boolean`, or if the file cannot be opened
-   *   (``Cannot open file: <code>.``).
+   *   (``Cannot open file: <code>.``). A write to the stream which fails is
+   *   ``Cannot write to `<path>`: <code>.``.
    */
   _model_openWrite(path, keywords = null) {
     const name   = FabricFileSystem.#pathOf('openWrite', path);
     const append = FabricFileSystem.#appendOf(keywords);
     const output = FabricFileSystem.#opening(
       () => this.#opener.openOutput(name, append));
-    const text   = new TextPrintSink((t) => output.write(t));
+    const text   = new TextPrintSink((t) => {
+      try {
+        output.write(t);
+      } catch (e) {
+        throw FabricFileSystem.#writeFailureOf(name, e);
+      }
+    });
 
     const sink = Object.freeze({
       printStr:   text.printStr.bind(text),
       printValue: text.printValue.bind(text),
       writeBytes: (typeof output.writeBytes === 'function')
-        ? (/** @type {Uint8Array} */ bytes) => output.writeBytes?.(bytes)
+        ? (/** @type {Uint8Array} */ bytes) => {
+          try {
+            output.writeBytes?.(bytes);
+          } catch (e) {
+            throw FabricFileSystem.#writeFailureOf(name, e);
+          }
+        }
         : undefined,
       close:      () => output.close()
     });
@@ -279,6 +292,26 @@ export class FabricFileSystem extends FabricObject {
     }
 
     return path.value;
+  }
+
+  /**
+   * Gets the error a write to a file which failed is reported as, as a read
+   * which fails is reported: one the writer threw as a `FlanError`, as it
+   * is; and any other, as `` Cannot write to `<path>`: <why>. ``, with what
+   * the writer's error says (for a host's file, its error code alone). A
+   * failure of the engine is not one of the writing, and goes on as it is.
+   *
+   * @param {string} name The file's path, the stream's name.
+   * @param {*} error What the write threw.
+   * @returns {*} What to throw.
+   */
+  static #writeFailureOf(name, error) {
+    if ((error instanceof FlanError) || FlanRuntimeError.isEngineError(error)) {
+      return error;
+    }
+
+    return FlanRuntimeError.outputWriteFailed(
+      name, (error instanceof Error) ? error.message : String(error));
   }
 
   static {

@@ -4,7 +4,10 @@ wrong in a run.
 
 Several functions take `program`, a record of the user's program: `path`,
 the path its spans name (`program` for a program given on the command
-line, else the file it was loaded from), and `text`, its source text.
+line, else the file it was loaded from), and `text`, its source text. A line
+which names a source shows the name as it is but for the characters which are
+not graphic, as a location shows its path (see [quoting in
+messages](../../docs/manual/flan/errors.md#quoting-in-messages)).
 ---
 
 import { locationOf, messageOf } from core:errors
@@ -74,7 +77,7 @@ export fn runErrorLine(
   program :: Record,
   sourceName :: ?String
 ) :: String {
-  const head  = sourceName? ? `${sourceName}: ` : ""
+  const head  = sourceName? ? `${shownName(sourceName)}: ` : ""
   const stack = error.stack
   const where = (((error.problem.tag == NOT_WELL_FORMED)
       || (stack.length == 0) || !stack[0][@span]?)
@@ -83,6 +86,16 @@ export fn runErrorLine(
 
   return `${head}${where}${messageOf(error)}`
 }
+
+---
+A source's name as a line shows it: as `locationOf()` shows a span's path, as
+it is but for the characters which are not graphic.
+
+* args:
+  * name: The name (`stdin`, a file's path, or `--read-value #<n>`).
+* returns: The name as shown.
+---
+fn shownName(name :: String) :: String => locationOf({ path: name })
 
 ---
 The text a line gives before its message for where a span is in the
@@ -122,20 +135,21 @@ The line for an error in reading the input. What it has depends on the problem:
 * returns: The line, without its newline.
 ---
 export fn inputErrorLine(problem :: Pickle, sourceName :: String) :: String {
-  const tag = problem.tag
+  const tag  = problem.tag
+  const name = shownName(sourceName)
 
   if (tag == NOT_WELL_FORMED) {
     return messageOf(problem)
   } else if (tag == FILE_OPEN_FAILED) {
-    return `fvi: ${sourceName}: ${messageOf(problem)}`
+    return `fvi: ${name}: ${messageOf(problem)}`
   } else if (tag == STREAM_READ_FAILED) {
     const why     = problem.payload[@why]
     const message = messageOf(#core.problem.ReadFailed@1({ why: why }))
 
-    return `${sourceName}: ${message}`
+    return `${name}: ${message}`
   }
 
-  return `${sourceName}: ${messageOf(problem)}`
+  return `${name}: ${messageOf(problem)}`
 }
 
 ---

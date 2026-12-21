@@ -229,6 +229,21 @@ program:1:35-77: Keyword argument `span` must be a span record: `length` must be
 --
 exit 1
 
+#
+# A span's counts go up to 2^53 - 1.
+#
+
+$ fvi --no-read 'import { exact } from core:guards; exact(1, span: { start: 9007199254740992 })'
+--
+stderr:
+program:1:36-78: Keyword argument `span` must be a span record: `start` too large: more than 9007199254740991.
+--
+exit 1
+
+$ fvi --no-read 'import { exact } from core:guards; exact(1, span: { path: "p", start: 9007199254740991 }).name'
+@"p@9007199254740991"
+--
+
 $ fvi --no-read 'import { exact } from core:guards; exact(1, span: { line: 3 })'
 --
 stderr:

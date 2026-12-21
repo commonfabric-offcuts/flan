@@ -235,7 +235,7 @@ impl From<Ordering> for IntraCompare {
 }
 
 /// A value of the Flan interchange data model.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub enum Value {
     /// `null`
     Null,
@@ -421,10 +421,11 @@ impl Value {
                 },
             ) => {
                 if u1 != u2 {
-                    return Err(RuntimeError::new(Problem::ComparedUnitsDiffer {
+                    return Err(RuntimeError::try_new(Problem::ComparedUnitsDiffer {
                         first: u1.as_wtf8().clone(),
                         second: u2.as_wtf8().clone(),
-                    }));
+                    })
+                    .expect("validated quant units fit within MAX_SYMBOL_LENGTH"));
                 }
                 match (v1, v2) {
                     (QuantNumber::Int(a), QuantNumber::Int(b)) => Ok(a == b),
@@ -464,10 +465,11 @@ impl Value {
                 },
             ) => {
                 if u1 != u2 {
-                    return Err(RuntimeError::new(Problem::ComparedUnitsDiffer {
+                    return Err(RuntimeError::try_new(Problem::ComparedUnitsDiffer {
                         first: u1.as_wtf8().clone(),
                         second: u2.as_wtf8().clone(),
-                    }));
+                    })
+                    .expect("validated quant units fit within MAX_SYMBOL_LENGTH"));
                 }
                 match (v1, v2) {
                     (QuantNumber::Int(a), QuantNumber::Int(b)) => Ok(a.cmp(b).into()),
@@ -534,9 +536,10 @@ fn float_intra_compare(a: f64, b: f64) -> IntraCompare {
 
 fn check_compare_depth(depth: usize) -> Result<(), RuntimeError> {
     if depth > MAX_COMPARE_DEPTH {
-        return Err(RuntimeError::new(Problem::ComparedTooDeep {
+        return Err(RuntimeError::try_new(Problem::ComparedTooDeep {
             max: BigInt::from(MAX_COMPARE_DEPTH),
-        }));
+        })
+        .expect("MAX_COMPARE_DEPTH fits within MAX_INT_BITS"));
     }
     Ok(())
 }
@@ -545,10 +548,158 @@ fn cannot_compare_classes_error(
     first_class_name: &'static str,
     second_class_name: &'static str,
 ) -> RuntimeError {
-    RuntimeError::new(Problem::ComparedClassesDiffer {
+    RuntimeError::try_new(Problem::ComparedClassesDiffer {
         first_class_name: Wtf8String::from(first_class_name),
         second_class_name: Wtf8String::from(second_class_name),
     })
+    .expect("built-in class names fit within MAX_SYMBOL_LENGTH")
+}
+
+// ---------------------------------------------------------------------------
+// Iterative `Debug` formatting for values and containers
+// ---------------------------------------------------------------------------
+
+enum DebugTask<'a> {
+    Str(&'static str),
+    Value(&'a Value),
+    ArrayItems {
+        iter: crate::array::ArrayItems<'a>,
+        first: bool,
+    },
+    RecordEntries {
+        iter: btree_map::Iter<'a, Wtf8String, Value>,
+        first: bool,
+    },
+    Array(&'a FabricArray),
+    Record(&'a FabricRecord),
+    Pickle(&'a FabricPickle),
+    Message(&'a FabricMessage),
+}
+
+fn run_debug_tasks(mut stack: Vec<DebugTask<'_>>, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    while let Some(task) = stack.pop() {
+        match task {
+            DebugTask::Str(s) => f.write_str(s)?,
+            DebugTask::Value(v) => match v {
+                Value::Null => f.write_str("Null")?,
+                Value::Undefined => f.write_str("Undefined")?,
+                Value::Boolean(b) => write!(f, "Boolean({b:?})")?,
+                Value::Int(n) => write!(f, "Int({n:?})")?,
+                Value::Float(x) => write!(f, "Float({x:?})")?,
+                Value::String(s) => write!(f, "String({s:?})")?,
+                Value::Symbol(s) => write!(f, "Symbol({s:?})")?,
+                Value::Blob(b) => write!(f, "Blob({b:?})")?,
+                Value::Hash { tag, payload } => {
+                    write!(f, "Hash {{ tag: {tag:?}, payload: {payload:?} }}")?;
+                }
+                Value::Quant { unit, value } => {
+                    write!(f, "Quant {{ unit: {unit:?}, value: {value:?} }}")?;
+                }
+                Value::Array(a) => {
+                    f.write_str("Array(")?;
+                    stack.push(DebugTask::Str(")"));
+                    stack.push(DebugTask::Array(a));
+                }
+                Value::Record(r) => {
+                    f.write_str("Record(")?;
+                    stack.push(DebugTask::Str(")"));
+                    stack.push(DebugTask::Record(r));
+                }
+                Value::Pickle(p) => {
+                    f.write_str("Pickle(")?;
+                    stack.push(DebugTask::Str(")"));
+                    stack.push(DebugTask::Pickle(p));
+                }
+                Value::Message(m) => {
+                    f.write_str("Message(")?;
+                    stack.push(DebugTask::Str(")"));
+                    stack.push(DebugTask::Message(m));
+                }
+            },
+            DebugTask::Array(a) => {
+                f.write_str("FabricArray([")?;
+                stack.push(DebugTask::Str("])"));
+                stack.push(DebugTask::ArrayItems {
+                    iter: a.items(),
+                    first: true,
+                });
+            }
+            DebugTask::ArrayItems { mut iter, first } => {
+                if let Some(item) = iter.next() {
+                    if !first {
+                        f.write_str(", ")?;
+                    }
+                    match item {
+                        crate::array::ArrayItem::Value { value, .. } => {
+                            stack.push(DebugTask::ArrayItems { iter, first: false });
+                            stack.push(DebugTask::Value(value));
+                        }
+                        crate::array::ArrayItem::Holes { count, .. } => {
+                            if count == 1 {
+                                f.write_str("hole")?;
+                            } else {
+                                write!(f, "hole * {count}")?;
+                            }
+                            stack.push(DebugTask::ArrayItems { iter, first: false });
+                        }
+                    }
+                }
+            }
+            DebugTask::Record(r) => {
+                f.write_str("FabricRecord({")?;
+                stack.push(DebugTask::Str("})"));
+                stack.push(DebugTask::RecordEntries {
+                    iter: r.btree_iter(),
+                    first: true,
+                });
+            }
+            DebugTask::RecordEntries { mut iter, first } => {
+                if let Some((k, v)) = iter.next() {
+                    if !first {
+                        f.write_str(", ")?;
+                    }
+                    write!(f, "{k:?}: ")?;
+                    stack.push(DebugTask::RecordEntries { iter, first: false });
+                    stack.push(DebugTask::Value(v));
+                }
+            }
+            DebugTask::Pickle(p) => {
+                write!(f, "FabricPickle {{ tag: {:?}, payload: ", p.tag())?;
+                stack.push(DebugTask::Str(" }"));
+                stack.push(DebugTask::Value(p.payload()));
+            }
+            DebugTask::Message(m) => {
+                write!(f, "FabricMessage {{ name: {:?}, args: ", m.name())?;
+                stack.push(DebugTask::Str(" }"));
+                stack.push(DebugTask::Record(m.keywords()));
+                stack.push(DebugTask::Str(", keywords: "));
+                stack.push(DebugTask::Array(m.args()));
+            }
+        }
+    }
+    Ok(())
+}
+
+impl fmt::Debug for Value {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        run_debug_tasks(vec![DebugTask::Value(self)], f)
+    }
+}
+
+pub(crate) fn fmt_array_debug(a: &FabricArray, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    run_debug_tasks(vec![DebugTask::Array(a)], f)
+}
+
+pub(crate) fn fmt_record_debug(r: &FabricRecord, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    run_debug_tasks(vec![DebugTask::Record(r)], f)
+}
+
+pub(crate) fn fmt_pickle_debug(p: &FabricPickle, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    run_debug_tasks(vec![DebugTask::Pickle(p)], f)
+}
+
+pub(crate) fn fmt_message_debug(m: &FabricMessage, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    run_debug_tasks(vec![DebugTask::Message(m)], f)
 }
 
 // ---------------------------------------------------------------------------
@@ -1225,7 +1376,7 @@ mod tests {
     fn nested_arrays(depth: usize, leaf: Value) -> Value {
         let mut v = leaf;
         for _ in 0..depth {
-            v = Value::Array(FabricArray::from_values(vec![v]));
+            v = Value::Array(FabricArray::from_values(vec![v]).unwrap());
         }
         v
     }
@@ -1310,20 +1461,19 @@ mod tests {
         );
 
         // Inside containers, intra-type falls back to data-model semantics.
-        let arr_nan = Value::Array(FabricArray::from_values(vec![Value::Float(f64::NAN)]));
+        let arr_nan = Value::Array(FabricArray::from_values(vec![Value::Float(f64::NAN)]).unwrap());
         assert!(arr_nan.intra_equals(&arr_nan).unwrap());
-        let arr_nz = Value::Array(FabricArray::from_values(vec![Value::Float(-0.0)]));
-        let arr_pz = Value::Array(FabricArray::from_values(vec![Value::Float(0.0)]));
+        let arr_nz = Value::Array(FabricArray::from_values(vec![Value::Float(-0.0)]).unwrap());
+        let arr_pz = Value::Array(FabricArray::from_values(vec![Value::Float(0.0)]).unwrap());
         assert_eq!(arr_nz.intra_compare(&arr_pz).unwrap(), IntraCompare::Less);
     }
 
     #[test]
     fn array_holes_and_record_key_order() {
-        let hole_arr = Value::Array(FabricArray::from_slots(vec![None, Some(Value::int(1))]));
-        let undef_arr = Value::Array(FabricArray::from_values(vec![
-            Value::Undefined,
-            Value::int(1),
-        ]));
+        let hole_arr =
+            Value::Array(FabricArray::from_slots(vec![None, Some(Value::int(1))]).unwrap());
+        let undef_arr =
+            Value::Array(FabricArray::from_values(vec![Value::Undefined, Value::int(1)]).unwrap());
         assert!(!hole_arr.data_equals(&undef_arr).unwrap());
         assert_eq!(hole_arr.data_compare(&undef_arr).unwrap(), Ordering::Less);
 
@@ -1376,8 +1526,8 @@ mod tests {
         assert!(deep.intra_equals(&deep).unwrap());
         assert_eq!(deep.intra_compare(&deep).unwrap(), IntraCompare::Equal);
 
-        let wrapped_a = Value::Array(FabricArray::from_values(vec![deep.clone()]));
-        let wrapped_b = Value::Array(FabricArray::from_values(vec![deep.clone()]));
+        let wrapped_a = Value::Array(FabricArray::from_values(vec![deep.clone()]).unwrap());
+        let wrapped_b = Value::Array(FabricArray::from_values(vec![deep.clone()]).unwrap());
         assert!(wrapped_a.data_equals(&wrapped_b).unwrap());
         assert_eq!(wrapped_a.data_compare(&wrapped_b).unwrap(), Ordering::Equal);
 
@@ -1394,25 +1544,22 @@ mod tests {
         // Array `:==:` checks length and non-hole element count (`size`) first,
         // then walks left's present elements, skipping left's holes.
         // `[deep, hole] :==: [deep', 1]` has different sizes -> `false`, no error.
-        let arr_size_a = Value::Array(FabricArray::from_slots(vec![Some(deep.clone()), None]));
-        let arr_size_b = Value::Array(FabricArray::from_slots(vec![
-            Some(deep_other.clone()),
-            Some(Value::int(1)),
-        ]));
+        let arr_size_a =
+            Value::Array(FabricArray::from_slots(vec![Some(deep.clone()), None]).unwrap());
+        let arr_size_b = Value::Array(
+            FabricArray::from_slots(vec![Some(deep_other.clone()), Some(Value::int(1))]).unwrap(),
+        );
         assert!(!arr_size_a.data_equals(&arr_size_b).unwrap());
 
         // `[hole, deep, 1] :==: [1, deep', hole]` has matching len & size (3, 2);
         // index 0 is skipped (hole on left), so index 1 hits `ComparedTooDeep`.
-        let arr_hole_a = Value::Array(FabricArray::from_slots(vec![
-            None,
-            Some(deep.clone()),
-            Some(Value::int(1)),
-        ]));
-        let arr_hole_b = Value::Array(FabricArray::from_slots(vec![
-            Some(Value::int(1)),
-            Some(deep_other.clone()),
-            None,
-        ]));
+        let arr_hole_a = Value::Array(
+            FabricArray::from_slots(vec![None, Some(deep.clone()), Some(Value::int(1))]).unwrap(),
+        );
+        let arr_hole_b = Value::Array(
+            FabricArray::from_slots(vec![Some(Value::int(1)), Some(deep_other.clone()), None])
+                .unwrap(),
+        );
         assert!(arr_hole_a.data_equals(&arr_hole_b).is_err());
 
         // Records are compared in canonical key order: `{a: deep, b: 1}` vs
@@ -1454,7 +1601,7 @@ mod tests {
         // `FabricMessage::args` returns the stored `FabricArray` directly, so
         // `m.args :==: m.args` (and messages sharing the same `FabricArray`)
         // short-circuit past the nesting limit.
-        let shared_args = FabricArray::from_values(vec![deep.clone()]);
+        let shared_args = FabricArray::from_values(vec![deep.clone()]).unwrap();
         let m1 = FabricMessage::new(
             Wtf8String::from("m"),
             shared_args.clone(),
@@ -1471,7 +1618,7 @@ mod tests {
         // Messages with no keywords share a single empty `FabricRecord`, so
         // two `#.m(a)` messages sharing `a` inside 511 outer arrays short-
         // circuit both `args` and `keywords` past the nesting limit.
-        let shared_short_args = FabricArray::from_values(vec![Value::int(1)]);
+        let shared_short_args = FabricArray::from_values(vec![Value::int(1)]).unwrap();
         let shared_msg_a = Value::message(
             FabricMessage::new(
                 Wtf8String::from("m"),
@@ -1497,7 +1644,7 @@ mod tests {
         );
 
         // `FabricMessage::new` rejects argument arrays containing holes.
-        let with_hole = FabricArray::from_slots(vec![Some(Value::int(1)), None]);
+        let with_hole = FabricArray::from_slots(vec![Some(Value::int(1)), None]).unwrap();
         let hole_err = FabricMessage::new(Wtf8String::from("m"), with_hole, FabricRecord::empty())
             .unwrap_err();
         assert_eq!(
@@ -1530,13 +1677,32 @@ mod tests {
             deep_msg = Value::message(
                 FabricMessage::new(
                     Wtf8String::from("m"),
-                    FabricArray::from_values(vec![deep_msg]),
+                    FabricArray::from_values(vec![deep_msg]).unwrap(),
                     FabricRecord::empty(),
                 )
                 .unwrap(),
             );
         }
         drop(deep_msg);
+    }
+
+    #[test]
+    fn iterative_debug_handles_million_deep_values_on_1mib_stack() {
+        let handle = std::thread::Builder::new()
+            .stack_size(1024 * 1024)
+            .spawn(|| {
+                let mut v = Value::Null;
+                for _ in 0..1_000_000 {
+                    v = Value::Array(FabricArray::from_values(vec![v]).unwrap());
+                }
+                let formatted = format!("{v:?}");
+                assert!(formatted.starts_with("Array(FabricArray([Array("));
+                assert!(formatted.contains("Null]))"));
+                assert!(formatted.ends_with("]))]))"));
+                drop(v);
+            })
+            .unwrap();
+        handle.join().unwrap();
     }
 
     #[test]

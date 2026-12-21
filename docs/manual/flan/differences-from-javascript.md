@@ -106,9 +106,9 @@ place from one engine to another. Flan's `**` on `float`s gives the exact
 power rounded to the nearest `float`, as its other arithmetic operators
 round theirs, with JavaScript's special cases.
 
-Why: evaluation in a [vat](../runtime/README.md#vats) is deterministic, and
-the same in every implementation, which an operator whose results each
-implementation approximates in its own way could not be.
+Why: evaluation in a vat is the same in every implementation (see
+[determinism](../runtime/README.md#determinism)), which an operator whose
+results each implementation approximates in its own way could not be.
 
 Defined in: [Exact
 results](../../../src/flan-system/skeletons/core/base/Float.flan#exact-results).
@@ -875,8 +875,9 @@ Defined in: [Imports](./imports.md).
 JavaScript runs a program on an event loop, with promises and `async`
 functions. Flan runs a program in a
 [vat](../runtime/README.md#vats), after E's: one thread of control and the
-objects made in it, deterministic, so that nothing in it varies from one
-run to another but what comes in as explicit input. A program granted
+objects made in it, [deterministic](../runtime/README.md#determinism), so
+that nothing in it varies but its input, from one run or one implementation to
+another. A program granted
 [`vats`](../runtime/vats.md) runs another program in a vat of its own, with
 only what it is granted. A call into another vat runs to its end before it
 returns; there is no `async`, `await`, or promise yet.

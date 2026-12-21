@@ -1,0 +1,15 @@
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Call@1 {
+    target: #core.flan.ast.Literal@1 { value: [1] },
+    message: #core.flan.ast.Call@1 {
+      target: #core.flan.ast.Intrinsics@1(null),
+      message: #core.flan.ast.Message@1 {
+        name: @message,
+        args: [
+          #core.flan.ast.Literal@1 { value: @hash },
+          #core.flan.ast.Block@1 { statements: [] }
+        ]
+      }
+    }
+  }
+}

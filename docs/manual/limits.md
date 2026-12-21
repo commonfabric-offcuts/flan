@@ -152,8 +152,11 @@ Past a limit on depth or on size, the value or text is an error of its own, as
 each entry below states, and each such error ends the run: no `try` catches it
 (see [errors past the limits](./flan/errors.md#errors-which-end-the-run)). A
 guarantee is a floor, which an implementation need not check: what is deeper
-may work or may not, and how it fails is the implementation's own (for this
-implementation, see [depth on this engine](#depth-on-this-engine)).
+may work or may not. How it fails is the implementation's own (for this
+implementation, see [depth on this engine](#depth-on-this-engine)), but it
+fails as an engine failure does, which no code in the vat can catch, so that the
+vat cannot observe where an implementation's limits fall (see
+[determinism](./runtime/README.md#determinism)).
 
 ### Nesting depth
 
@@ -455,7 +458,9 @@ but how that error looks is specific to the implementation, and not part of
 what is promised.
 The exit status is that of any other error at the same point, or `134` when the
 heap is exhausted. Either way, output already written for earlier values stays
-written, as for any [error](./fvi/README.md#errors-and-exit-status).
+written, as for any [error](./fvi/README.md#errors-and-exit-status), and no code
+in the vat can catch the failure, which is what keeps the vat from observing
+where these bounds fall (see [determinism](./runtime/README.md#determinism)).
 
 ### Stated guarantees
 
@@ -649,10 +654,11 @@ carry its state from one time round to the next.
     `string:multi`, or a program with `--load-from`) is an error as soon as that
     much has been read: `Text too long: more than 536870888 UTF-16 code units.`
     (for input, a value error; for a program, a usage error).
-  * A [template](./flan/templates.md#templates) whose text would be longer,
-    or a hole whose `minWidth` would pad its text past the bound, is a
-    runtime error, reported before the string is made: `Text too long: more
-    than 536870888 UTF-16 code units.`
+  * A [template](./flan/templates.md#templates) whose text would be longer, a
+    hole whose `minWidth` would pad its text past the bound, or an array whose
+    elements, [`as String`](../../src/flan-system/skeletons/core/base/Array.flan#coercion-operator-x-as-c),
+    would join into a longer string, is a runtime error, reported before the
+    string is made: `Text too long: more than 536870888 UTF-16 code units.`
   * With `--incremental-writes=off` (the default when the output is not a
     terminal), a value whose written text would be longer is a runtime error,
     reported before any of it is written: `Cannot write the value: its text
@@ -698,6 +704,10 @@ carry its state from one time round to the next.
   about 1.1 seconds and 360 MiB (the engine stores an array with a run that long
   as a dictionary, which takes more time and memory per element); and each after
   a run of three holes, about 1.2 seconds and 335 MiB.
+* **Records.** A record holds at most 2^24 (16,777,216) properties, the most
+  the engine's `Map` holds. One with more, however it is made (read from text,
+  say, or by a program), is past that bound of the engine's: the run ends with
+  the problem [`EngineFailure`](./flan/errors.md#enginefailure).
 * **Integers.** A hex, binary, or decimal literal or an FVJ1 state too large
   for an `int` (see [arrays and integers](#arrays-and-integers)) is that error
   before it is converted where its count of digits or bytes shows it to be too

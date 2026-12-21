@@ -80,13 +80,14 @@ impl SyntaxError {
     /// `core.problem.NotWellFormed@1`, preserving `ends_run` for errors past
     /// implementation limits.
     pub fn into_runtime_error(&self, format_name: Option<&'static str>) -> RuntimeError {
-        let err = RuntimeError::new(Problem::NotWellFormed {
+        let err = RuntimeError::try_new(Problem::NotWellFormed {
             format_name: format_name.map(Wtf8String::from),
             message: Wtf8String::from(self.message.as_str()),
             path: self.location.path.as_deref().map(Wtf8String::from),
             line: self.location.line.map(BigInt::from),
             column: self.location.column.map(BigInt::from),
-        });
+        })
+        .expect("syntax error fields fit within data-model limits");
         if self.ends_run { err.ending_run() } else { err }
     }
 

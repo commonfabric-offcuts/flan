@@ -5,7 +5,8 @@
 //! parenthesized payloads, and messages) so inputs nested up to [`MAX_DEPTH`]
 //! (512) levels never overflow the thread stack.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
+use std::collections::btree_map::Entry;
 
 use flan_data_model::{
     FabricArray, FabricArrayBuilder, FabricMessage, FabricRecord, MAX_ARRAY_LENGTH,
@@ -34,12 +35,19 @@ pub fn parse_value_bytes(bytes: &[u8], path: Option<&str>) -> Result<Value, Synt
 }
 
 /// Parses a series of zero or more FVAL1 values from UTF-8 text.
+///
+/// Unlike the JavaScript reference's generator (`Fval1Parser.parseStream`),
+/// which yields earlier values before failing on a later syntax error, this
+/// function parses the entire input and returns either all values or the error.
 pub fn parse_series(text: &str, path: Option<&str>) -> Result<Vec<Value>, SyntaxError> {
     let mut lexer = Lexer::new(text, path);
     Parser::new(&mut lexer, true).parse_all()
 }
 
 /// Parses a series of zero or more FVAL1 values from raw UTF-8 bytes.
+///
+/// Returns either all parsed values or the first error encountered (see
+/// [`parse_series`]).
 pub fn parse_series_bytes(bytes: &[u8], path: Option<&str>) -> Result<Vec<Value>, SyntaxError> {
     let text = decode_utf8(bytes, path)?;
     parse_series(text, path)
@@ -125,7 +133,8 @@ enum ValueFrame {
     },
     Record {
         depth: usize,
-        entries: Vec<(Wtf8String, usize, Value)>,
+        entries: BTreeMap<Wtf8String, Value>,
+        first_duplicate: Option<(Wtf8String, usize)>,
         pending_key: Option<(Wtf8String, usize)>,
     },
     Pickle {
@@ -379,20 +388,23 @@ impl<'b, 'a> Parser<'b, 'a> {
             ValueFrame::Record {
                 depth,
                 mut entries,
+                mut first_duplicate,
                 pending_key,
             } => {
                 let (key, key_pos) = pending_key.expect("record frame waiting for value has key");
-                entries.push((key, key_pos, value));
+                insert_record_entry(&mut entries, &mut first_duplicate, key, key_pos, value);
                 let sep = self.lexer.next_value_token()?;
                 if sep.is_punctuation(b'}') {
-                    return self.finish_record(entries).map(StepResult::Done);
+                    return self
+                        .finish_record(entries, first_duplicate)
+                        .map(StepResult::Done);
                 }
                 if !sep.is_punctuation(b',') {
                     return Err(self.mismatch(&sep, "`,` or `}`"));
                 }
                 let next = self.lexer.next_in_tag_place()?;
                 let next = self.after_comma(&sep, next, b'}')?;
-                self.record_entry_at(depth, entries, next, stack)
+                self.record_entry_at(depth, entries, first_duplicate, next, stack)
             }
             ValueFrame::Pickle {
                 tag, close_paren, ..
@@ -544,13 +556,14 @@ impl<'b, 'a> Parser<'b, 'a> {
         if token.is_punctuation(b'}') {
             return Ok(StepResult::Done(Value::Record(FabricRecord::empty())));
         }
-        self.record_entry_at(depth, Vec::new(), token, stack)
+        self.record_entry_at(depth, BTreeMap::new(), None, token, stack)
     }
 
     fn record_entry_at(
         &mut self,
         depth: usize,
-        mut entries: Vec<(Wtf8String, usize, Value)>,
+        mut entries: BTreeMap<Wtf8String, Value>,
+        mut first_duplicate: Option<(Wtf8String, usize)>,
         mut token: Token,
         stack: &mut Vec<ValueFrame>,
     ) -> Result<StepResult, SyntaxError> {
@@ -561,11 +574,12 @@ impl<'b, 'a> Parser<'b, 'a> {
 
             let first = self.lexer.next_value_token()?;
             if let Some(leaf) = self.leaf_from(&first)? {
-                entries.push((key, key_pos, leaf));
+                insert_record_entry(&mut entries, &mut first_duplicate, key, key_pos, leaf);
             } else {
                 stack.push(ValueFrame::Record {
                     depth,
                     entries,
+                    first_duplicate,
                     pending_key: Some((key, key_pos)),
                 });
                 return Ok(StepResult::ParseNext(first));
@@ -573,7 +587,9 @@ impl<'b, 'a> Parser<'b, 'a> {
 
             let sep = self.lexer.next_value_token()?;
             if sep.is_punctuation(b'}') {
-                return self.finish_record(entries).map(StepResult::Done);
+                return self
+                    .finish_record(entries, first_duplicate)
+                    .map(StepResult::Done);
             }
             if !sep.is_punctuation(b',') {
                 return Err(self.mismatch(&sep, "`,` or `}`"));
@@ -585,16 +601,13 @@ impl<'b, 'a> Parser<'b, 'a> {
 
     fn finish_record(
         &self,
-        entries: Vec<(Wtf8String, usize, Value)>,
+        entries: BTreeMap<Wtf8String, Value>,
+        first_duplicate: Option<(Wtf8String, usize)>,
     ) -> Result<Value, SyntaxError> {
-        let mut map = BTreeMap::new();
-        for (key, key_pos, value) in entries {
-            if map.contains_key(&key) {
-                return Err(SyntaxError::duplicate_key(&key, self.location_at(key_pos)));
-            }
-            map.insert(key, value);
+        if let Some((key, key_pos)) = first_duplicate {
+            return Err(SyntaxError::duplicate_key(&key, self.location_at(key_pos)));
         }
-        let rec = FabricRecord::from_map(map).expect("record keys already validated");
+        let rec = FabricRecord::from_map(entries).expect("record keys already validated");
         Ok(Value::Record(rec))
     }
 
@@ -1036,18 +1049,24 @@ impl<'b, 'a> Parser<'b, 'a> {
         keywords: Vec<(Wtf8String, Value)>,
     ) -> Result<Value, SyntaxError> {
         let mut kw_map = BTreeMap::new();
-        let mut seen = HashSet::new();
         for (k, v) in keywords {
-            if !seen.insert(k.clone()) {
-                return Err(SyntaxError::keyword_arg_twice(
-                    &k,
-                    self.location_at(open_pos),
-                ));
+            match kw_map.entry(k) {
+                Entry::Occupied(occ) => {
+                    return Err(SyntaxError::keyword_arg_twice(
+                        occ.key(),
+                        self.location_at(open_pos),
+                    ));
+                }
+                Entry::Vacant(vac) => {
+                    vac.insert(v);
+                }
             }
-            kw_map.insert(k, v);
         }
         let rec = FabricRecord::from_map(kw_map).expect("keyword keys already validated");
-        let msg = FabricMessage::new(name, FabricArray::from_values(args), rec)
+        let arg_arr = FabricArray::from_values(args).map_err(|_| {
+            SyntaxError::array_too_long(MAX_ARRAY_LENGTH, self.location_at(open_pos))
+        })?;
+        let msg = FabricMessage::new(name, arg_arr, rec)
             .expect("message name and hole-free args already validated");
         Ok(Value::message(msg))
     }
@@ -1226,6 +1245,25 @@ fn is_float_out_of_range(x: f64, text: &str) -> bool {
     }
 }
 
+fn insert_record_entry(
+    entries: &mut BTreeMap<Wtf8String, Value>,
+    first_duplicate: &mut Option<(Wtf8String, usize)>,
+    key: Wtf8String,
+    key_pos: usize,
+    value: Value,
+) {
+    match entries.entry(key) {
+        Entry::Occupied(occ) => {
+            if first_duplicate.is_none() {
+                *first_duplicate = Some((occ.key().clone(), key_pos));
+            }
+        }
+        Entry::Vacant(vac) => {
+            vac.insert(value);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use flan_data_model::{FabricArray, MAX_ARRAY_LENGTH, Value};
@@ -1294,9 +1332,9 @@ mod tests {
         assert!(top.data_equals(&parsed_top).unwrap());
 
         // Inside a container, multi-line string lines are indented one level.
-        let nested = Value::Array(FabricArray::from_values(vec![Value::string(
-            "line 1\n\"\"\"quoted\"\"\"\n",
-        )]));
+        let nested = Value::Array(
+            FabricArray::from_values(vec![Value::string("line 1\n\"\"\"quoted\"\"\"\n")]).unwrap(),
+        );
         let written = stringify_fval1(&nested, Layout::Indented, false).unwrap();
         assert!(written.contains("\"\"\"\""));
         let parsed = parse_value(&written, None).unwrap();
@@ -1332,10 +1370,9 @@ mod tests {
         assert!(values[1].data_equals(&Value::int(2)).unwrap());
         assert!(
             values[2]
-                .data_equals(&Value::Array(FabricArray::from_values(vec![
-                    Value::int(3),
-                    Value::int(4)
-                ])))
+                .data_equals(&Value::Array(
+                    FabricArray::from_values(vec![Value::int(3), Value::int(4)]).unwrap()
+                ))
                 .unwrap()
         );
 
@@ -1429,7 +1466,7 @@ mod tests {
         assert_eq!(merr.location.column, Some(515));
 
         // Writer also rejects 513-level values in FVAL1, while `debug` allows them.
-        let deep_val = Value::Array(FabricArray::from_values(vec![val]));
+        let deep_val = Value::Array(FabricArray::from_values(vec![val]).unwrap());
         let werr = stringify_fval1(&deep_val, Layout::Compact, false).unwrap_err();
         assert!(werr.ends_run());
         assert!(stringify_debug(&deep_val, Layout::Compact).is_ok());
@@ -1546,15 +1583,48 @@ mod tests {
     }
 
     #[test]
-    fn digits_form_reads_dotted_run_before_clearing_tag_open() {
-        for (input, expected) in [
-            ("#base64 a.b", "Unexpected token `a.b`; expected `[`."),
-            ("#0x a.b", "Unexpected token `a.b`; expected `[`."),
-            ("#base64 a.b@1", "Unexpected token `a.b@1`; expected `[`."),
-            ("#0x Aa.b: [", "Unexpected token `Aa.b`; expected `[`."),
-        ] {
-            let err = parse_value(input, None).unwrap_err();
-            assert_eq!(err.message, expected, "input: {input}");
+    fn enforces_tag_place_rules_matching_syntax_tag_place_cases() {
+        let cases: &[(&str, usize, &str)] = &[
+            (
+                "#a.b(1)",
+                2,
+                "Cannot use the pickle tag `a.b` in FVAL1: it is not a valid type tag.",
+            ),
+            ("{ a.b: 1 }", 3, "Invalid record key: `a.b`."),
+            ("{ a: 1, b.c: 2 }", 9, "Invalid record key: `b.c`."),
+            (
+                "#quant[a.b: 1]",
+                8,
+                "Cannot use the quant unit `a.b` in FVAL1: it is not a valid tag.",
+            ),
+            ("#base64 a.b", 9, "Unexpected token `a`; expected `[`."),
+            ("#base64 a.b@1", 9, "Unexpected token `a`; expected `[`."),
+            ("#0x a.b", 5, "Unexpected token `a`; expected `[`."),
+            ("#0x Aa.b: [", 5, "Unexpected token `Aa`; expected `[`."),
+            ("#quant a.b", 8, "Unexpected token `a`; expected `[`."),
+            (
+                "#T@1 a.b",
+                6,
+                "Unexpected token `a`; expected `(`, `[`, or `{`.",
+            ),
+            (
+                "#T@1 a.b@1",
+                6,
+                "Unexpected token `a`; expected `(`, `[`, or `{`.",
+            ),
+            ("#.a.b()", 4, "Unexpected token `.`; expected `(`."),
+        ];
+        for &(src, col, expected_msg) in cases {
+            let err = parse_value(src, Some("stdin")).unwrap_err();
+            assert_eq!(err.location.column, Some(col), "wrong column for `{src}`");
+            assert_eq!(err.message, expected_msg, "wrong message for `{src}`");
         }
+
+        // Duplicate record key still yields to a later syntax error in the same record.
+        let dup_then_syn = parse_value("{ a: 1, a: 2, ] }", None).unwrap_err();
+        assert_ne!(dup_then_syn.message, "Duplicate key: `a`.");
+        let dup_only = parse_value("{ a: 1, a: 2 }", None).unwrap_err();
+        assert_eq!(dup_only.message, "Duplicate key: `a`.");
+        assert_eq!(dup_only.location.column, Some(9));
     }
 }

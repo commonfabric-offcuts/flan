@@ -120,7 +120,7 @@ pub fn unquoted_flaw(text: &str) -> Option<TagFlaw> {
 pub struct LexerMark {
     pos: usize,
     tag_position: Option<usize>,
-    after_tag_open: bool,
+    tag_expected: bool,
 }
 
 /// Streaming cursor and tokenizers over an FVAL1 source `&str`.
@@ -130,7 +130,7 @@ pub struct Lexer<'a> {
     path: Option<&'a str>,
     pos: usize,
     tag_position: Option<usize>,
-    after_tag_open: bool,
+    tag_expected: bool,
 }
 
 impl<'a> Lexer<'a> {
@@ -142,7 +142,7 @@ impl<'a> Lexer<'a> {
             path,
             pos: 0,
             tag_position: None,
-            after_tag_open: false,
+            tag_expected: false,
         }
     }
 
@@ -152,7 +152,7 @@ impl<'a> Lexer<'a> {
         LexerMark {
             pos: self.pos,
             tag_position: self.tag_position,
-            after_tag_open: self.after_tag_open,
+            tag_expected: self.tag_expected,
         }
     }
 
@@ -161,7 +161,7 @@ impl<'a> Lexer<'a> {
     pub fn reset(&mut self, mark: LexerMark) {
         self.pos = mark.pos;
         self.tag_position = mark.tag_position;
-        self.after_tag_open = mark.after_tag_open;
+        self.tag_expected = mark.tag_expected;
     }
 
     /// Rewinds the byte cursor to `pos` without clearing `tag_position`.
@@ -219,23 +219,25 @@ impl<'a> Lexer<'a> {
     }
 
     /// Marks the next token scanned as being in a tag's place (such as a
-    /// record key or quant unit).
+    /// record key or quant unit), after any whitespace or comments
+    /// (`ValueTokenizer.expectTag`).
     #[inline]
     pub fn expect_tag(&mut self) {
-        self.after_tag_open = true;
+        self.tag_expected = true;
     }
 
-    /// Sets whether the token just read opens a tag position (`#`).
+    /// Marks the current cursor position as the byte immediately after `#`.
     #[inline]
-    pub fn set_after_tag_open(&mut self, after: bool) {
-        self.after_tag_open = after;
+    pub fn mark_after_hash(&mut self) {
+        self.tag_position = Some(self.pos);
     }
 
     /// Updates and returns whether `start` is a tag position, matching
     /// `ValueTokenizer._impl_next`.
     #[inline]
     pub fn prepare_tag_position(&mut self, start: usize) -> bool {
-        if self.after_tag_open {
+        if self.tag_expected {
+            self.tag_expected = false;
             self.tag_position = Some(start);
         } else if self.tag_position != Some(start) {
             self.tag_position = None;
@@ -345,11 +347,15 @@ impl<'a> Lexer<'a> {
     }
 
     /// Reads the next ordinary value token (`ValueTokenizer._impl_next`).
+    ///
+    /// A tag's place is only the token starting immediately after `#` (with no
+    /// intervening whitespace, comments, or parser-consumed prefix such as
+    /// `0x`, `base64`, `quant`, or `.`) or the token after [`Self::expect_tag`].
     pub fn next_value_token(&mut self) -> Result<Token, SyntaxError> {
         self.skip_whitespace()?;
         let start = self.pos;
         if start >= self.bytes.len() {
-            self.after_tag_open = false;
+            self.tag_expected = false;
             return Ok(Token {
                 kind: TokenKind::End,
                 pos: start,
@@ -360,7 +366,9 @@ impl<'a> Lexer<'a> {
         let is_tag = self.prepare_tag_position(start);
 
         let token = self.scan_value_token(start, is_tag)?;
-        self.after_tag_open = token.is_punctuation(b'#');
+        if token.is_punctuation(b'#') {
+            self.tag_position = Some(self.pos);
+        }
         Ok(token)
     }
 
@@ -483,6 +491,8 @@ impl<'a> Lexer<'a> {
             return Ok(p);
         }
 
+        self.tag_expected = false;
+        self.tag_position = None;
         fallback(self, start, false)
     }
 
@@ -558,6 +568,8 @@ impl<'a> Lexer<'a> {
             return Ok(p);
         }
 
+        self.tag_expected = false;
+        self.tag_position = None;
         fallback(self, start, false)
     }
 

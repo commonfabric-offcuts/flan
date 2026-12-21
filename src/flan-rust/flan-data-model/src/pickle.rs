@@ -1,13 +1,13 @@
 //! Immutable Flan `pickle` values (`#Tag@1(payload)`).
 
+use std::fmt;
 use std::sync::Arc;
 
 use flan_util::Wtf8String;
 
 use crate::problem::{MAX_SYMBOL_LENGTH, RuntimeError};
-use crate::value::{Value, drop_pickle_inner};
+use crate::value::{Value, drop_pickle_inner, fmt_pickle_debug};
 
-#[derive(Debug)]
 pub(crate) struct PickleInner {
     pub(crate) tag: Wtf8String,
     pub(crate) payload: Value,
@@ -15,9 +15,15 @@ pub(crate) struct PickleInner {
 
 /// An immutable Flan `pickle`: a tag symbol (up to [`MAX_SYMBOL_LENGTH`] code
 /// points) paired with a payload [`Value`].
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct FabricPickle {
     inner: Option<Arc<PickleInner>>,
+}
+
+impl fmt::Debug for FabricPickle {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt_pickle_debug(self, f)
+    }
 }
 
 impl FabricPickle {

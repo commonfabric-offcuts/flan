@@ -23,6 +23,7 @@ import { Source } from '#p/Source';
  * The host side of a vat.
  */
 /** @typedef {import('#p/Options').Options} Options */
+/** @typedef {import('@this/cli-common').StandardStreams} StandardStreams */
 
 /**
  * One run of `fvi`, for `Fvi.run()`. An instance is the state of one run:
@@ -181,14 +182,17 @@ export class FviRunner {
    * program's vat with it.
    *
    * @param {Array<string>} args The arguments.
-   * @param {object} io The I/O environment (see `Fvi.run()`).
+   * @param {StandardStreams} streams The run's writes to stdout and stderr,
+   *   over the I/O environment (see `Fvi.run()`), which the run does its I/O
+   *   through as `streams.io`.
    * @param {number} outputBufferSize How much output text, in UTF-16 code
    *   units, to hold before writing it.
    * @returns {FviRunner} The run.
    * @throws {Exit} Thrown to end the run: with status 0 after `--help` or
    *   `--version`, and with status 2 for a usage error.
    */
-  static fromArgs(args, io, outputBufferSize) {
+  static fromArgs(args, streams, outputBufferSize) {
+    const io      = streams.io;
     const options = CommandLine.parse(args, io);
 
     // We make the arguments after the expression into values first; one
@@ -217,7 +221,8 @@ export class FviRunner {
         vats:       VatMaker.STANDARD
       });
 
-    resultFile = new ResultFileSink(io, options, outputBufferSize, stdin);
+    resultFile =
+      new ResultFileSink(streams, options, outputBufferSize, stdin);
 
     const runResultFile = resultFile;
     const vat           = new Vat(imports);

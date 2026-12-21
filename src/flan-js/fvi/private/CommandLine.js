@@ -101,7 +101,8 @@ Terminal output:
 ${TtyOptions.HELP_KEYS}
 
 Exit status: 0 on success; 1 if a value could not be read, parsed, or
-evaluated; 2 for a usage error.`;
+evaluated; 2 for a usage error; 141 if the reader of stdout or stderr went
+away.`;
 
   /**
    * Translates the arguments after the expression into the values of

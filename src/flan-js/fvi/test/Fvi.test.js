@@ -1,11 +1,13 @@
 /* global TextEncoder */
 
-import { PaletteOverride, TtyOptions, WriteFormat } from '@this/cli-common';
+import {
+  Exit, PaletteOverride, TtyOptions, WriteFormat
+} from '@this/cli-common';
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import { FabricBoolean } from '@this/data-model';
 import { Flan } from '@this/flan';
 import { Fvi } from '@this/fvi';
-import { StringUtil } from '@this/util';
+import { StringUtil, Utf8 } from '@this/util';
 
 import { IncrementalWrites } from '#p/IncrementalWrites';
 import { Options } from '#p/Options';
@@ -935,6 +937,7 @@ describe('the output width', () => {
     ${'0'}
     ${'-80'}
     ${'99999999999999999999'}
+    ${'9007199254740993'}
     ${'536870888'}
   `('is a usage error for `width: $value`', ({ value }) => {
     const result = run([...ARGS, bordered({ width: value }), '1']);
@@ -943,7 +946,7 @@ describe('the output width', () => {
     expect(result.stdout).toBe('');
     expect(result.stderr).toMatch(new RegExp(
       '^fvi: --tty: The tty option `width` must be an integer from 50 '
-      + 'through 10000, `@none`, or `@auto`; got [-0-9.e+]+\\.\\n'
+      + `through 10000, \`@none\`, or \`@auto\`; got ${value}\\.\\n`
       + 'Try `fvi --help`\\.\\n$'));
   });
 
@@ -2414,5 +2417,145 @@ describe('the command-line prelude', () => {
       '--load-from=prog.flan', 'x'], { 'prog.flan': 'args' });
 
     expect(result.stdout).toBe('["x"]\n');
+  });
+});
+
+describe('writes which fail', () => {
+  /**
+   * Runs, with each write to a stream given in `failing` failing with the
+   * error code given there, and each to the output file `out` as `outFails`
+   * says, logging each other write, each open of `out`, and the exit, if the
+   * run exits. A process's exit does not return, so the exit is the end of
+   * the log: it throws `Exit`, and nothing done after it is logged.
+   *
+   * @param {Array<string>} args The arguments.
+   * @param {object} [options] Options: `failing`, the error code each write
+   *   to a stream fails with, by the stream; `outFails`, the one each write
+   *   to `out` fails with, if any; and `exits`, whether the host has an
+   *   `exit()` (by default, it does).
+   * @returns {{ status: number, events: Array<string> }} The status, which
+   *   is the exit's if the run exited; and the log: `<fd>: <text>` for each
+   *   write to a stream, `open out` and `out: <text>` for the output file,
+   *   and `exit <status>` for the exit.
+   */
+  function runFailing(args, options = {}) {
+    const { failing = {}, outFails = null, exits = true } = options;
+    const events = [];
+    let   exited = null;
+
+    const logged = (/** @type {string} */ place, /** @type {*} */ data,
+        /** @type {?string} */ code) => {
+      if (exited !== null) {
+        return;
+      } else if (code !== null) {
+        throw new Error(code);
+      }
+
+      events.push(`${place}: ${(typeof data === 'string')
+        ? data
+        : Utf8.decode(data)}`);
+    };
+
+    const write = (/** @type {number} */ fd, /** @type {*} */ data) =>
+      logged(String(fd), data, failing[fd] ?? null);
+
+    const status = Fvi.run(args, {
+      version:         'test',
+      argv:            ['fvi', ...args],
+      isTTY:           false,
+      columns:         null,
+      env:             {},
+      queryBackground: () => null,
+      write,
+      writeBytes:      write,
+      ...(exits
+        ? {
+          exit: (/** @type {number} */ s) => {
+            events.push(`exit ${s}`);
+            exited = s;
+            throw new Exit(s);
+          }
+        }
+        : {}),
+      openSource: () => {
+        throw new Error('Cannot open file: ENOENT.');
+      },
+      openOutput: (path) => {
+        if (path !== 'out') {
+          throw new Error('Cannot open file: EACCES.');
+        }
+
+        events.push('open out');
+
+        return {
+          write: (/** @type {string} */ text) => logged('out', text, outFails),
+          close: () => null
+        };
+      }
+    });
+
+    return { status: exited ?? status, events };
+  }
+
+  test('end the run at once, quietly, with status 141, at a write which finds the reader of stdout gone', () => {
+    for (const args of [
+      ['--read-value=1', 'it'],
+      ['--no-read', 'stdout.printStr("x\\n"); exit.break(3)'],
+      ['--no-read', 'stdout.printStr("x\\n"); [1][@x]']
+    ]) {
+      expect(runFailing(args, { failing: { 1: 'EPIPE' } }).status).toBe(141);
+    }
+
+    expect(runFailing(['--read-value=1', 'it'], { failing: { 1: 'EPIPE' } }))
+      .toStrictEqual({ status: 141, events: ['exit 141'] });
+  });
+
+  test('still write what was written to stderr, whose writing out of the results found stdout\'s reader gone', () => {
+    expect(runFailing(['--no-read', ''
+      + 'stdout.printStr("x\\n"); stderr.printStr("after\\n"); '
+      + 'stderr.printStr("more\\n")'], { failing: { 1: 'EPIPE' } }))
+      .toStrictEqual({ status: 141, events: ['2: after\n', 'exit 141'] });
+  });
+
+  test('end the run at once, with status 141, at a write which finds the reader of stderr gone, the results written', () => {
+    expect(runFailing(['--no-such-option'], { failing: { 2: 'EPIPE' } }))
+      .toStrictEqual({ status: 141, events: ['exit 141'] });
+    expect(runFailing([
+      '--write-to=out', '--read-value=1', '--read-value=2',
+      'it == 2 ? stderr.printStr("e\\n") : it'
+    ], { failing: { 2: 'EPIPE' } }))
+      .toStrictEqual({
+        status: 141, events: ['open out', 'out: 1\n', 'exit 141']
+      });
+  });
+
+  test('report a write which fails otherwise as a runtime error, with status 1', () => {
+    expect(runFailing(['--read-value=1', 'it'], { failing: { 1: 'EBADF' } }))
+      .toStrictEqual({
+        status: 1, events: ['2: Cannot write to `stdout`: EBADF.\n']
+      });
+    expect(runFailing(['--no-read', 'stdout.writeBytes(#0x[41])'],
+      { failing: { 1: 'EBADF' } }))
+      .toStrictEqual({
+        status: 1,
+        events: ['2: program:1:1-26: Cannot write to `stdout`: EBADF.\n']
+      });
+  });
+
+  test('report a write to the output file which fails as a runtime error naming it, with status 1', () => {
+    expect(runFailing(['--write-to=out', '--read-value=1', 'it'],
+      { outFails: 'EPIPE' }))
+      .toStrictEqual({
+        status: 1,
+        events: ['open out', '2: Cannot write to `out`: EPIPE.\n']
+      });
+  });
+
+  test('report a reader gone as any other failure where the host cannot exit', () => {
+    expect(runFailing(['--read-value=1', 'it'],
+      { failing: { 1: 'EPIPE' }, exits: false }))
+      .toStrictEqual({
+        status: 1, events: ['2: Cannot write to `stdout`: EPIPE.\n']
+      });
   });
 });
