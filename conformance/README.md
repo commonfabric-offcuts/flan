@@ -475,8 +475,13 @@ implementations (see `docs/development/building.md`), through the runner
 above; <code>--only=<i>text</i></code> restricts it to the cases whose case
 file's path contains the text (so <code>/<i>area</i>-<i>what</i>.</code> selects
 one case which is a single file, and <code>/<i>area</i>-<i>what</i>/</code> one
-which is a directory), <code>--only-file=<i>path</i></code> selects the exact
-case file paths listed one per line in _path_, `--flan-only` runs only `flan`
+which is a directory), <code>--only-file=<i>path</i></code> selects the case
+files or single commands listed one per line in _path_ (an exact case file path
+or <code><i>path</i>:<i>line</i></code> for the command starting at that
+1-based `$` line, ignoring `#` comments and blank lines),
+<code>--xfail-file=<i>path</i></code> marks case files or
+<code><i>path</i>:<i>line</i></code> commands in _path_ as expected failures
+(reporting any that pass as unexpected passes), `--flan-only` runs only `flan`
 commands (by default against the JS and native Rust implementations, or the
 chosen `--js`, `--rust`, `--sea`, or `--flan` implementations), `--shell-only`
 restricts the run to the command lines that the in-process run skips, and

@@ -53,8 +53,8 @@ pub struct BreakerHandle {
     pub id: BreakerId,
     /// Unique monotonic `iota` sequence number.
     pub iota: i64,
-    /// Optional breaker name.
-    pub name: Option<Wtf8String>,
+    /// Optional `iota` name (`None` for block/loop/function breakers).
+    pub iota_name: Option<Wtf8String>,
 }
 
 /// One flat capture slot stored inside a [`FuncEntry`].
@@ -92,10 +92,8 @@ pub(crate) struct FuncEntry {
 }
 
 /// Heap-allocated breaker entry.
-#[allow(dead_code)]
 pub(crate) struct BreakerEntry {
-    pub(crate) iota_id: i64,
-    pub(crate) name: Option<Wtf8String>,
+    pub(crate) binding_name: Option<Wtf8String>,
     pub(crate) active: bool,
 }
 
@@ -285,15 +283,13 @@ impl SessionHeap {
     }
 
     /// Allocates a new breaker entry in the arena.
-    #[allow(dead_code)]
     pub(crate) fn alloc_breaker(
         &mut self,
         iota_id: i64,
-        name: Option<Wtf8String>,
+        binding_name: Option<Wtf8String>,
     ) -> BreakerHandle {
         let entry = BreakerEntry {
-            iota_id,
-            name: name.clone(),
+            binding_name,
             active: true,
         };
         self.live_breakers += 1;
@@ -311,7 +307,24 @@ impl SessionHeap {
         BreakerHandle {
             id,
             iota: iota_id,
-            name,
+            iota_name: None,
+        }
+    }
+
+    /// Reads a breaker entry immutably.
+    #[inline]
+    pub(crate) fn breaker(&self, id: BreakerId) -> &BreakerEntry {
+        self.breakers[id.0 as usize]
+            .as_ref()
+            .expect("live BreakerId points to occupied slot")
+    }
+
+    /// Marks a breaker as finished so subsequent `.break()` calls raise
+    /// `BreakerFinished`.
+    #[inline]
+    pub(crate) fn finish_breaker(&mut self, id: BreakerId) {
+        if let Some(Some(entry)) = self.breakers.get_mut(id.0 as usize) {
+            entry.active = false;
         }
     }
 
@@ -398,6 +411,7 @@ impl SessionHeap {
                     val,
                     mark_gen,
                     &mut self.func_marks,
+                    &mut self.breaker_marks,
                     &mut id_worklist,
                     &mut val_stack,
                 );
@@ -458,7 +472,6 @@ impl GcMarker<'_> {
         mark_func_id(id, self.mark_gen, self.func_marks, self.id_worklist);
     }
 
-    #[allow(dead_code)]
     pub(crate) fn mark_breaker(&mut self, id: BreakerId) {
         mark_breaker_id(id, self.mark_gen, self.breaker_marks);
     }
@@ -470,6 +483,7 @@ impl GcMarker<'_> {
                 v,
                 self.mark_gen,
                 self.func_marks,
+                self.breaker_marks,
                 self.id_worklist,
                 &mut stack,
             );
@@ -529,12 +543,16 @@ fn trace_runtime_value<'a>(
     val: &'a RuntimeValue,
     mark_gen: u32,
     func_marks: &mut [u32],
+    breaker_marks: &mut [u32],
     worklist: &mut Vec<GcId>,
     val_stack: &mut Vec<&'a RuntimeValue>,
 ) {
     match val {
         RuntimeValue::Function(fh) => {
             mark_func_id(fh.id, mark_gen, func_marks, worklist);
+        }
+        RuntimeValue::Breaker(bh) => {
+            mark_breaker_id(bh.id, mark_gen, breaker_marks);
         }
         RuntimeValue::RuntimeArray(arr) => {
             for (_, elem) in arr.entries() {

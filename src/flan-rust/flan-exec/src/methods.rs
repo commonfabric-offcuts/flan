@@ -968,6 +968,9 @@ pub(crate) fn eval_getter(
         (RuntimeValue::Intrinsics(_), Some("Any")) => Ok(Some(RuntimeValue::Class(
             ClassObject::Class(BuiltinClass::Any),
         ))),
+        (RuntimeValue::Intrinsics(_), Some("Breaker")) => Ok(Some(RuntimeValue::Class(
+            ClassObject::Class(BuiltinClass::Breaker),
+        ))),
         (RuntimeValue::Intrinsics(_), Some("Class")) => Ok(Some(RuntimeValue::Class(
             ClassObject::Class(BuiltinClass::Class),
         ))),
@@ -1347,7 +1350,14 @@ pub(crate) fn eval_method_call(
 
         // OutputStream methods (`stdout`, `stderr`).
         (RuntimeValue::OutputStream(stream), Some("printStr")) => {
-            check_arg_count(name, 1, Some(1), args.len())?;
+            check_positional_count(name, 1, Some(1), args.len())?;
+            if keywords.contains_key(&Wtf8String::from("style")) {
+                return Err(EvalError::Unsupported(
+                    "Keyword argument `style` on `OutputStream.printStr` is not supported yet."
+                        .to_string(),
+                ));
+            }
+            check_no_keywords(name, keywords)?;
             match &args[0] {
                 RuntimeValue::Data(Value::String(s)) => {
                     let Some(utf8) = s.as_str() else {
@@ -1813,7 +1823,7 @@ fn arg_wrong_class(
     })
 }
 
-fn check_positional_count(
+pub(crate) fn check_positional_count(
     name: &Wtf8String,
     min: usize,
     max: Option<usize>,
@@ -1831,7 +1841,7 @@ fn check_positional_count(
     Ok(())
 }
 
-fn check_no_keywords(
+pub(crate) fn check_no_keywords(
     name: &Wtf8String,
     keywords: &BTreeMap<Wtf8String, RuntimeValue>,
 ) -> Result<(), RuntimeError> {

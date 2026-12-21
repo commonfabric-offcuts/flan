@@ -785,9 +785,6 @@ impl<'a> Parser<'a> {
                 "Cannot use `return` without a value in this function.",
             ));
         }
-        if has_value && result_kind == Some(ResultGuardKind::Void) {
-            return Err(self.syn_msg(kw_pos, "Cannot return a value from this function."));
-        }
 
         let target_span = self.span_from(kw_pos);
         self.start_escape_value(
@@ -898,6 +895,11 @@ impl<'a> Parser<'a> {
             unreachable!();
         };
         self.nesting -= 1;
+        if kw_word == "return"
+            && self.return_uses.last().and_then(|c| c.result_kind) == Some(ResultGuardKind::Void)
+        {
+            return Err(self.syn_msg(kw_pos, "Cannot return a value from this function."));
+        }
         let arg = if is_opt {
             CallArg::OptionalPositional {
                 expr: Box::new(val_pe.expr),

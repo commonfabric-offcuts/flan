@@ -1801,6 +1801,33 @@ impl<'a> Compiler<'a> {
                 message,
                 span,
             } => {
+                // Match JS `LanguageParser.#unspanned`: `<target>(*#.<name>(...))`
+                // with a static message name is compiled identically to a direct
+                // method call `<target>.<name>(...)`, preserving receiver/arg
+                // error descriptions (e.g., `"the receiver of a getter call"`).
+                if let Expr::MessageLiteral {
+                    name:
+                        MessageName::Static {
+                            name: method_name, ..
+                        },
+                    args,
+                    ..
+                } = message.as_ref()
+                {
+                    let tid = self.reserve_expr();
+                    let compiled_args = self.compile_call_args(args, stack);
+                    self.exprs[target_id.0 as usize] = CompiledExpr::MethodCall {
+                        target: tid,
+                        name: method_name.clone(),
+                        args: compiled_args,
+                        span: span.clone(),
+                    };
+                    stack.push(CompileWork::Expr {
+                        ast: target,
+                        target_id: tid,
+                    });
+                    return;
+                }
                 let tid = self.reserve_expr();
                 let mid = self.reserve_expr();
                 self.exprs[target_id.0 as usize] = CompiledExpr::ApplyMessage {

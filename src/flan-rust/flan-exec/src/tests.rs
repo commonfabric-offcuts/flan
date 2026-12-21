@@ -861,7 +861,7 @@ fn functions_closures_params_return_and_mutual_recursion() {
 }
 
 #[test]
-fn guards_on_const_let_params_results_and_codex_item_5() {
+fn guards_on_const_let_params_results_and_evaluation_order() {
     // Codex item 5: dynamic guard naming sibling function in a FuncsRun!
     assert_eq!(
         eval_debug(
@@ -1056,7 +1056,7 @@ fn operators_as_instanceof_bitwise_wrangler_presence_and_messages() {
     );
     assert_eq!(
         eval_err_msg("fn f(...xs) => xs; => f(...[1, hole, 2])", ParseMode::Eval),
-        "e:1:25-39: Arguments must not have holes; index 1 is a hole."
+        "e:1:28-39: Arguments must not have holes; index 1 is a hole."
     );
 }
 
@@ -1240,5 +1240,173 @@ fn formats_errors_in_earlier_repl_entries_with_line_and_column() {
     assert_eq!(
         s.format_error(&err2, Some(e4), Some("entry4")),
         "entry3:1:14-16: The value must be accepted by `Int`; got a value of class `String`."
+    );
+}
+
+#[test]
+fn return_breaker_is_a_breaker_and_stack_overflow_is_unlocated() {
+    let (mut s, _) = new_session();
+
+    // Active `#ident("break return")` is a `Breaker` whose `.break(val)` returns
+    // from its enclosing function even through a nested closure.
+    let v = s
+        .eval(
+            "fn f() { const b = #ident(\"break return\"); const g = fn () { b.break(5) }; g(); return 1 }; => f()",
+            Some("program"),
+            ParseMode::Eval,
+        )
+        .unwrap()
+        .unwrap();
+    assert_eq!(stringify_runtime_debug(&v, Layout::Compact).unwrap(), "5");
+
+    // Its class is `Breaker`, and calling `.break()` after the call finishes fails
+    // with `BreakerFinished`.
+    let cls = s
+        .eval(
+            "fn f() { const b = #ident(\"break return\"); return b }; => f().class.name",
+            Some("program"),
+            ParseMode::Eval,
+        )
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        stringify_runtime_debug(&cls, Layout::Compact).unwrap(),
+        "@Breaker"
+    );
+
+    let late_src = "fn f() { if (false) { return }; => #ident(\"break return\") }; => f().break(1)";
+    let err = s
+        .eval(late_src, Some("program"), ParseMode::Eval)
+        .unwrap_err();
+    assert_eq!(
+        s.format_error(&err, Some(late_src), Some("program")),
+        "program:1:65-76: Cannot return: its function call has finished."
+    );
+
+    // Stack overflow carries no source location in eval or session mode.
+    let ovf_src = "(fn f(n) => f(n + 1))(0)";
+    let ovf_err = s
+        .eval(ovf_src, Some("program"), ParseMode::Eval)
+        .unwrap_err();
+    let ovf_msg = s.format_error(&ovf_err, Some(ovf_src), Some("program"));
+    assert!(
+        ovf_msg.starts_with("The engine failed"),
+        "expected unlocated stack overflow, got {ovf_msg:?}"
+    );
+    let repl_ovf = s
+        .eval(ovf_src, Some("entry1"), ParseMode::Repl)
+        .unwrap_err();
+    let repl_msg = s.format_error(&repl_ovf, Some(ovf_src), Some("entry1"));
+    assert!(
+        repl_msg.starts_with("The engine failed"),
+        "expected unlocated REPL stack overflow, got {repl_msg:?}"
+    );
+}
+
+#[test]
+fn reports_void_used_descriptions_error_extents_and_unsupported_print_str_style() {
+    let (mut s, _) = new_session();
+
+    for (src, expected) in [
+        (
+            "#.m(void)",
+            "program:1:5-8: Cannot use an expression which produces `void` as a message argument.",
+        ),
+        (
+            "#.m(k: void)",
+            "program:1:8-11: Cannot use an expression which produces `void` as a keyword argument.",
+        ),
+        (
+            "fn f(k: x) => x; const r = {}; => f(k: r[@a])",
+            "program:1:40-44: Cannot use an expression which produces `void` as a keyword argument.",
+        ),
+        (
+            "fn f(...xs) => xs; => f(1, void)",
+            "program:1:28-31: Cannot use an expression which produces `void` as a call argument.",
+        ),
+        (
+            "fn f(...xs) => xs; => f(1, ?void, void)",
+            "program:1:35-38: Cannot use an expression which produces `void` as a method argument.",
+        ),
+        (
+            "fn f(...xs) => xs; => f(?1, void)",
+            "program:1:29-32: Cannot use an expression which produces `void` as a method argument.",
+        ),
+        (
+            "fn f(...xs) => xs; => f(...[1], void)",
+            "program:1:33-36: Cannot use an expression which produces `void` as a method argument.",
+        ),
+        (
+            "fn f(...xs) => xs; => f(...void)",
+            "program:1:28-31: Cannot use an expression which produces `void` as a method argument.",
+        ),
+        (
+            "fn f(...: ks) => ks; => f(k: ?void, j: void)",
+            "program:1:40-43: Cannot use an expression which produces `void` as a method argument.",
+        ),
+        (
+            "fn f(...: ks) => ks; => f(...: {}, j: void)",
+            "program:1:39-42: Cannot use an expression which produces `void` as a method argument.",
+        ),
+        (
+            "#.m(?void, void)",
+            "program:1:12-15: Cannot use an expression which produces `void` as a method argument.",
+        ),
+        (
+            "const s = @m; => #.(s)(void)",
+            "program:1:24-27: Cannot use an expression which produces `void` as a method argument.",
+        ),
+        (
+            "[1].\"op []\"(void)",
+            "program:1:13-16: Cannot use an expression which produces `void` as a bracket key.",
+        ),
+        (
+            "[1].\"op []\"(?void, void)",
+            "program:1:20-23: Cannot use an expression which produces `void` as a method argument.",
+        ),
+        (
+            "fn v() {}; => v()(*#.\"get size\"())",
+            "program:1:15-34: Cannot use an expression which produces `void` as the receiver of a getter call.",
+        ),
+        (
+            "fn v() {}; const m = #.\"get size\"(); => v()(*m)",
+            "program:1:41-47: Cannot use an expression which produces `void` as the receiver of an applied message.",
+        ),
+        (
+            "fn v() {}; => [1](*v())",
+            "program:1:20-22: Cannot use an expression which produces `void` as a message to apply.",
+        ),
+        (
+            "5 as 7",
+            "program:1:6: The target of an `as` must be a class; got a value of class `Int`.",
+        ),
+        (
+            "\"a\" as Int",
+            "program:1:1-10: Cannot convert a value of class `String` to class `Int`.",
+        ),
+        (
+            "(fn f(...xs) => xs)(...[1, hole])",
+            "program:1:24-32: Arguments must not have holes; index 1 is a hole.",
+        ),
+    ] {
+        let err = s.eval(src, Some("program"), ParseMode::Eval).unwrap_err();
+        assert_eq!(
+            s.format_error(&err, Some(src), Some("program")),
+            expected,
+            "for source {src:?}"
+        );
+    }
+
+    // `printStr(..., style:)` reports unsupported rather than `KeywordUnknown`.
+    let err = s
+        .eval(
+            "stdout.printStr(\"hi\", style: {})",
+            Some("program"),
+            ParseMode::Eval,
+        )
+        .unwrap_err();
+    assert!(
+        matches!(err, EvalError::Unsupported(_)),
+        "expected Unsupported for printStr style:, got {err:?}"
     );
 }

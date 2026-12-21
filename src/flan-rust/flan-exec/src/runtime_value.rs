@@ -18,7 +18,7 @@ use flan_fval1::{FormatMode, Layout, OutputSink, SpanKind, TextSink};
 use flan_util::Wtf8String;
 use num_bigint::BigInt;
 
-use crate::heap::FuncHandle;
+use crate::heap::{BreakerHandle, FuncHandle};
 use crate::problem_err;
 use crate::session::EvalError;
 
@@ -78,6 +78,8 @@ pub enum BuiltinClass {
     Error,
     /// `Function`
     Function,
+    /// `Breaker`
+    Breaker,
     /// `OutputStream`
     OutputStream,
     /// `Intrinsics`
@@ -119,6 +121,7 @@ impl BuiltinClass {
             Self::Iota => "Iota",
             Self::Error => "Error",
             Self::Function => "Function",
+            Self::Breaker => "Breaker",
             Self::OutputStream => "OutputStream",
             Self::Intrinsics => "Intrinsics",
             Self::Array => "Array",
@@ -153,9 +156,12 @@ impl BuiltinClass {
         match self {
             Self::Any => None,
             Self::Value | Self::Object | Self::Iota => Some(Self::Any),
-            Self::Class | Self::Error | Self::Function | Self::OutputStream | Self::Intrinsics => {
-                Some(Self::Object)
-            }
+            Self::Class
+            | Self::Error
+            | Self::Function
+            | Self::Breaker
+            | Self::OutputStream
+            | Self::Intrinsics => Some(Self::Object),
             Self::Array
             | Self::Blob
             | Self::Boolean
@@ -757,6 +763,8 @@ pub enum RuntimeValue {
     OutputStream(OutputStreamHandle),
     /// A user-defined `Function` closure stored in the session heap.
     Function(FuncHandle),
+    /// A `Breaker` object stored in the session heap.
+    Breaker(BreakerHandle),
     /// An array containing at least one identity-bearing object.
     RuntimeArray(Arc<SparseRuntimeArray>),
     /// A record containing at least one identity-bearing object.
@@ -903,11 +911,12 @@ impl RuntimeValue {
     }
 
     /// Returns `true` if this value may transitively reference heap-allocated
-    /// handles (`Function` or runtime containers).
+    /// handles (`Function`, `Breaker`, or runtime containers).
     pub(crate) fn needs_gc_trace(&self) -> bool {
         matches!(
             self,
             Self::Function(_)
+                | Self::Breaker(_)
                 | Self::RuntimeArray(_)
                 | Self::RuntimeRecord(_)
                 | Self::RuntimePickle(_)
@@ -924,6 +933,7 @@ impl RuntimeValue {
             Self::Intrinsics(_) => ClassObject::Class(BuiltinClass::Intrinsics),
             Self::OutputStream(_) => ClassObject::Class(BuiltinClass::OutputStream),
             Self::Function(_) => ClassObject::Class(BuiltinClass::Function),
+            Self::Breaker(_) => ClassObject::Class(BuiltinClass::Breaker),
             Self::RuntimeArray(_) => ClassObject::Class(BuiltinClass::Array),
             Self::RuntimeRecord(_) => ClassObject::Class(BuiltinClass::Record),
             Self::RuntimePickle(_) => ClassObject::Class(BuiltinClass::Pickle),
@@ -944,9 +954,11 @@ impl RuntimeValue {
         match self {
             Self::Data(v) => BuiltinClass::from_value_type(v.value_type()).name(),
             Self::Iota(_) => "Iota",
-            Self::Class(_) | Self::Intrinsics(_) | Self::OutputStream(_) | Self::Function(_) => {
-                "Object"
-            }
+            Self::Class(_)
+            | Self::Intrinsics(_)
+            | Self::OutputStream(_)
+            | Self::Function(_)
+            | Self::Breaker(_) => "Object",
             Self::RuntimeArray(_) => "Array",
             Self::RuntimeRecord(_) => "Record",
             Self::RuntimePickle(_) => "Pickle",
@@ -959,7 +971,11 @@ impl RuntimeValue {
     pub const fn is_object(&self) -> bool {
         matches!(
             self,
-            Self::Class(_) | Self::Intrinsics(_) | Self::OutputStream(_) | Self::Function(_)
+            Self::Class(_)
+                | Self::Intrinsics(_)
+                | Self::OutputStream(_)
+                | Self::Function(_)
+                | Self::Breaker(_)
         )
     }
 
@@ -971,6 +987,7 @@ impl RuntimeValue {
             Self::Intrinsics(_) => Some(Wtf8String::from("intrinsics")),
             Self::OutputStream(s) => Some(s.name().clone()),
             Self::Function(f) => f.name.clone(),
+            Self::Breaker(b) => b.iota_name.clone(),
             _ => None,
         }
     }
@@ -990,6 +1007,10 @@ impl RuntimeValue {
             Self::Function(f) => Some(IotaObject {
                 id: f.iota,
                 name: f.name.clone(),
+            }),
+            Self::Breaker(b) => Some(IotaObject {
+                id: b.iota,
+                name: b.iota_name.clone(),
             }),
             _ => None,
         }
@@ -1015,6 +1036,9 @@ impl RuntimeValue {
                 BuiltinClass::Function.id(),
                 f.iota,
             )),
+            Self::Breaker(b) => {
+                Some((Cow::Borrowed("Breaker"), BuiltinClass::Breaker.id(), b.iota))
+            }
             _ => None,
         }
     }
@@ -1219,6 +1243,14 @@ fn data_equals_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<bool, Runt
             (
                 CmpVal::Runtime(RuntimeValue::Function(x)),
                 CmpVal::Runtime(RuntimeValue::Function(y)),
+            ) => {
+                if x.iota != y.iota {
+                    return Ok(false);
+                }
+            }
+            (
+                CmpVal::Runtime(RuntimeValue::Breaker(x)),
+                CmpVal::Runtime(RuntimeValue::Breaker(y)),
             ) => {
                 if x.iota != y.iota {
                     return Ok(false);
@@ -1998,6 +2030,16 @@ pub(crate) fn write_runtime_value(
                         "Function",
                         f.name.as_ref(),
                         f.iota,
+                        mode,
+                        indented,
+                        sink,
+                    )?;
+                }
+                RuntimeValue::Breaker(b) => {
+                    write_identity_object(
+                        "Breaker",
+                        b.iota_name.as_ref(),
+                        b.iota,
                         mode,
                         indented,
                         sink,
