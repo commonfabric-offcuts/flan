@@ -70,11 +70,19 @@ A float is a token: no whitespace is allowed inside it.
   digit before its exponent is zero whatever the exponent (`0.000e-400`).
 * Unnecessary leading zeros are a syntax error, as in `01.0` and `00.5`, while
   `0.5` and `0.0` are fine.
-* `_` is accepted in the middle of a number (for spacing), but not at the start
-  or the end, and not next to the dot. Otherwise it may appear between any two
-  characters of the number, not just between digits: `1_000.5`, `1.2_5`, and
-  `1_e5` are all accepted, while `1_.5` and `1._5` are not. This is looser
-  than Python, which only allows `_` between digits.
+* `_` may be written in a finite float for spacing, any number of them in a
+  row, between any two of its characters after its sign, except next to the
+  dot and directly before the exponent's sign. So it may stand between two
+  digits, on either side of the `e`, and after the exponent's sign:
+  `1_000.5`, `1.2_5`, `1__0.5`, `1_e5`, `1e_5`, and `1e-_5` are all accepted.
+  It may not begin or end the float (`-_1.5` and `1.5_` are syntax errors,
+  and `_1.5` begins with a word), nor stand next to the dot (`1_.5` is a
+  syntax error, and `1._5` is the number `1` and then a `.`, as above).
+  The exponent's sign is part of the float only directly after the `e`, so
+  `1e_-5` is not a float with a `_` before its sign: it is `1e_`, an invalid
+  number (``Invalid number: `1e_`.``), and then `-5`. The rules above apply to
+  the float with its `_`s taken out, so `0_1.5` has an unnecessary leading
+  zero. This is looser than Python, which only allows `_` between digits.
 
 Examples:
 
