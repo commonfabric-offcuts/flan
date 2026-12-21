@@ -12,7 +12,7 @@ mod renderer;
 mod reply;
 
 pub use color::{
-    Color, ColorDepth, ColorMode, DepthColor, Rgb, STANDARD_COLOR_NAMES, rgb_of_index,
+    Ansi16Index, Color, ColorDepth, ColorMode, DepthColor, Rgb, STANDARD_COLOR_NAMES, rgb_of_index,
 };
 pub use options::{StreamFacts, StreamStyles, TTY_HELP_KEYS, TtyOptions};
 pub use palette::{
@@ -32,15 +32,21 @@ mod tests {
     use flan_fval1::{Layout, OutputSpan, SpanKind, parse_value, spans_fval1};
 
     use super::{
-        AnsiRenderer, Color, ColorDepth, ColorMode, DepthColor, PaletteKey, PaletteOverride,
-        RenderWidth, Rgb, StreamFacts, StreamStyles, TtyOptions, default_palette_record,
-        resolve_palette, scan_terminal_reply,
+        Ansi16Index, AnsiRenderer, Color, ColorDepth, ColorMode, DepthColor, PaletteKey,
+        PaletteOverride, RenderWidth, Rgb, StreamFacts, StreamStyles, TtyOptions,
+        default_palette_record, resolve_palette, scan_terminal_reply,
     };
 
     #[test]
     fn color_parsing_sgr_and_depth_derivation() {
-        assert_eq!(Color::parse("red"), Some(Color::Ansi16(1)));
-        assert_eq!(Color::parse("brightWhite"), Some(Color::Ansi16(15)));
+        let idx = |n| Ansi16Index::new(n).unwrap();
+        assert_eq!(Ansi16Index::new(15).map(|i| i.name()), Some("brightWhite"));
+        assert_eq!(Color::Ansi16(idx(15)).to_text(), "brightWhite");
+        assert_eq!(Ansi16Index::new(16), None);
+        assert_eq!(Ansi16Index::new(255), None);
+
+        assert_eq!(Color::parse("red"), Some(Color::Ansi16(idx(1))));
+        assert_eq!(Color::parse("brightWhite"), Some(Color::Ansi16(idx(15))));
         assert_eq!(Color::parse("xterm0"), Some(Color::Xterm256(0)));
         assert_eq!(Color::parse("xterm255"), Some(Color::Xterm256(255)));
         assert_eq!(Color::parse("xterm01"), None);
@@ -55,15 +61,15 @@ mod tests {
         );
 
         let mut fg = Vec::new();
-        Color::Ansi16(9).push_sgr_params(true, &mut fg);
+        Color::Ansi16(idx(9)).push_sgr_params(true, &mut fg);
         assert_eq!(fg, vec![91]);
         let mut bg = Vec::new();
-        Color::Ansi16(9).push_sgr_params(false, &mut bg);
+        Color::Ansi16(idx(9)).push_sgr_params(false, &mut bg);
         assert_eq!(bg, vec![101]);
 
         // Name-only keeps its own index at xterm256; name+rgb derives xterm256 from rgb.
         let red_only = DepthColor::from_value(&parse_value("\"red\"", None).unwrap()).unwrap();
-        assert_eq!(red_only.at_depth(ColorDepth::Ansi16), Color::Ansi16(1));
+        assert_eq!(red_only.at_depth(ColorDepth::Ansi16), Color::Ansi16(idx(1)));
         assert_eq!(red_only.at_depth(ColorDepth::Xterm256), Color::Xterm256(1));
         assert_eq!(
             red_only.at_depth(ColorDepth::Rgb),
@@ -74,7 +80,7 @@ mod tests {
             &parse_value("{ ansi16: \"blue\", rgb: \"#5454b4\" }", None).unwrap(),
         )
         .unwrap();
-        assert_eq!(pair.at_depth(ColorDepth::Ansi16), Color::Ansi16(4));
+        assert_eq!(pair.at_depth(ColorDepth::Ansi16), Color::Ansi16(idx(4)));
         assert_eq!(pair.at_depth(ColorDepth::Xterm256), Color::Xterm256(61));
         assert_eq!(
             pair.at_depth(ColorDepth::Rgb),
@@ -268,7 +274,14 @@ mod tests {
         let err = TtyOptions::from_value(&rec).unwrap_err();
         assert_eq!(
             err,
-            "The tty option `paletteOverrides` must be a palette record or a per-mode record: Unknown span kind: `bad\\u{1b,9b}Key`."
+            "The tty option `paletteOverrides` must be a palette record or a per-mode record: Unknown span kind: `bad\\e\\u{9b}Key`."
+        );
+
+        let rec = parse_value("{ paletteOverrides: { \"a\\nb\": {} } }", None).unwrap();
+        let err = TtyOptions::from_value(&rec).unwrap_err();
+        assert_eq!(
+            err,
+            "The tty option `paletteOverrides` must be a palette record or a per-mode record: Unknown span kind: `a\\nb`."
         );
 
         let rec = parse_value(
@@ -279,7 +292,7 @@ mod tests {
         let err = TtyOptions::from_value(&rec).unwrap_err();
         assert_eq!(
             err,
-            "The tty option `paletteOverrides` must be a palette record or a per-mode record: Invalid color: `\"\\u{1b,9b,d800}x\"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits)."
+            "The tty option `paletteOverrides` must be a palette record or a per-mode record: Invalid color: `\"\\e\\u{9b,d800}x\"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits)."
         );
 
         let rec = parse_value(

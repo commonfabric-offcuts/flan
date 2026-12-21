@@ -1783,3 +1783,226 @@ fn fval1_ast_prefix_accepts_only_fval1_whitespace() {
         "program:1:1: Unexpected character: `\\u{a0}`."
     );
 }
+
+#[test]
+fn return_breaker_slot_is_not_reused_and_arrow_fn_does_not_hijack_outer_binding() {
+    // 1. Referring to `#ident("break return")` inside an inner block must not
+    //    let a subsequent sibling binding (`const x = 3`) reuse its slot.
+    let src1 = r#"
+fn f() {
+  if (false) { return #ident("break return") }
+  const x = 3
+  => [x, #ident("break return").class.name]
+}
+=> f()
+"#;
+    assert_eq!(
+        eval_debug(src1, ParseMode::Program).0.as_deref(),
+        Some("[3,@Breaker]")
+    );
+
+    // 2. An arrow-body function has no `break return` block, so calling
+    //    `.break(3)` on a captured `const #ident("break return") = 1` must
+    //    fail with a missing-method error instead of returning `3`.
+    let src2 = r#"
+const #ident("break return") = 1
+fn f() => #ident("break return").break(3)
+=> f()
+"#;
+    assert!(
+        eval_err_msg(src2, ParseMode::Program)
+            .ends_with("Cannot call `.break()` on a value of class `Int`."),
+        "got: {}",
+        eval_err_msg(src2, ParseMode::Program)
+    );
+}
+
+#[test]
+fn intrinsics_message_preserves_container_identity_and_validates_keywords_before_holes() {
+    let wrap = |inner: &str, depth: usize| -> String {
+        let mut s = String::with_capacity(inner.len() + depth * 2);
+        for _ in 0..depth {
+            s.push('[');
+        }
+        s.push_str(inner);
+        for _ in 0..depth {
+            s.push(']');
+        }
+        s
+    };
+
+    // Container identity at 512 wrappers (`:==:` succeeds only via Arc identity).
+    let deep_a = wrap("a", 512);
+    let deep_m_args = wrap("m.args", 512);
+    let deep_kw = wrap("kw", 512);
+    let deep_m_kw = wrap("m.keywords", 512);
+
+    for src in [
+        format!(
+            "const a = [1]; const m = intrinsics.message(@m, a); => {deep_a} :==: {deep_m_args}"
+        ),
+        format!(
+            "const kw = {{ k: 1 }}; const m = intrinsics.message(@m, [], kw); => {deep_kw} :==: {deep_m_kw}"
+        ),
+        format!(
+            "const a = [Int]; const m = intrinsics.message(@m, a); => {deep_a} :==: {deep_m_args}"
+        ),
+        format!(
+            "const kw = {{ k: Int }}; const m = intrinsics.message(@m, [], kw); => {deep_kw} :==: {deep_m_kw}"
+        ),
+        format!(
+            "const m = #.foo(Int, k: Int); => {deep_m_args} :==: {deep_m_args} && {deep_m_kw} :==: {deep_m_kw}"
+        ),
+    ] {
+        assert_eq!(
+            eval_debug(&src, ParseMode::Program).0.as_deref(),
+            Some("true"),
+            "failed container identity check: {src}"
+        );
+    }
+
+    // Keywords class check precedes hole scanning in `args`.
+    let err = eval_err_msg("intrinsics.message(@m, [hole], 1)", ParseMode::Eval);
+    assert!(
+        err.ends_with("Keyword arguments must be a `Record`; got a value of class `Int`."),
+        "expected keywords class error before hole error, got: {err}"
+    );
+}
+
+#[test]
+fn sparse_huge_arrays_reject_holes_without_dense_allocation() {
+    let err_blob = eval_err_msg("intrinsics.emptyArray(4294967295) as Blob", ParseMode::Eval);
+    assert!(
+        err_blob.contains("element 0 is a hole"),
+        "expected hole error for huge sparse array as Blob, got: {err_blob}"
+    );
+
+    let err_msg = eval_err_msg(
+        "intrinsics.message(@m, intrinsics.emptyArray(4294967295))",
+        ParseMode::Eval,
+    );
+    assert!(
+        err_msg.contains("hole") && err_msg.contains("0"),
+        "expected hole error for huge sparse array in intrinsics.message, got: {err_msg}"
+    );
+}
+
+#[test]
+fn gc_traces_shared_runtime_container_dag_once_per_collection() {
+    let (mut s, _) = new_session();
+    // Build a 25-level diamond DAG holding `Int` (2^25 = 33.5M paths, 26 unique
+    // `Arc<SparseRuntimeArray>` nodes), then allocate 1,050 short-lived
+    // functions to trigger GC.
+    let mut prog = String::from("let x = Int\n");
+    for _ in 0..25 {
+        prog.push_str("x = [x, x]\n");
+    }
+    prog.push_str("fn make() => fn() => 1\n");
+    for _ in 0..1050 {
+        prog.push_str("make()\n");
+    }
+    prog.push_str("=> x.length\n");
+
+    let res = s
+        .eval(&prog, Some("dag.flan"), ParseMode::Program)
+        .expect("DAG program should succeed quickly");
+    assert_eq!(
+        stringify_runtime_debug(&res.unwrap(), Layout::Compact).unwrap(),
+        "2"
+    );
+    let steps = s.last_gc_trace_steps();
+    assert!(
+        steps > 0 && steps < 5_000,
+        "expected O(V) GC trace steps for 25-deep diamond DAG, got {steps}"
+    );
+}
+
+#[test]
+fn repl_session_prunes_unused_entry_sources_while_keeping_live_function_sources() {
+    let (mut s, _) = new_session();
+
+    // 500 constant-only entries retain 0 sources.
+    for i in 1..=500 {
+        let path = format!("entry{i}");
+        let res = s
+            .eval("1 + 2", Some(&path), ParseMode::Repl)
+            .expect("constant entry succeeds");
+        assert!(res.is_some());
+    }
+    assert_eq!(
+        s.retained_source_count(),
+        0,
+        "constant-only entries must not retain source text"
+    );
+
+    // Live function retains its entry source so errors resolve line:column.
+    s.eval(
+        "let f = fn() { => 1 / 0 }",
+        Some("entry501"),
+        ParseMode::Repl,
+    )
+    .expect("fn entry succeeds");
+    assert_eq!(s.retained_source_count(), 1);
+    let err = s
+        .eval("f()", Some("entry502"), ParseMode::Repl)
+        .unwrap_err();
+    assert_eq!(
+        s.format_error(&err, Some("f()"), Some("entry502")),
+        "entry501:1:19-23: Division by zero."
+    );
+
+    // Overwriting `f` and triggering GC reclaims `entry501`'s source too.
+    s.eval("f = 0", Some("entry503"), ParseMode::Repl)
+        .expect("overwrite f");
+    for i in 504..=1600 {
+        let path = format!("entry{i}");
+        s.eval("fn() => 1", Some(&path), ParseMode::Repl)
+            .expect("short-lived fn");
+    }
+    // Clear `_` so the last short-lived fn is also collectable, then trigger GC.
+    s.eval("1", Some("entry1601"), ParseMode::Repl)
+        .expect("clear _");
+    for i in 1602..=2700 {
+        let path = format!("entry{i}");
+        s.eval("{ (fn() => 1)(); => 0 }", Some(&path), ParseMode::Repl)
+            .expect("trigger gc");
+    }
+    assert!(
+        s.retained_source_count() < 1024,
+        "retained sources must stay bounded by live heap, got {}",
+        s.retained_source_count()
+    );
+    assert!(
+        !s.has_retained_source("entry501"),
+        "collected function entry `entry501` must be pruned"
+    );
+}
+
+#[test]
+fn record_literal_stretches_match_with_and_without_semantics() {
+    let wrap = |inner: &str, depth: usize| -> String {
+        let mut s = String::with_capacity(inner.len() + depth * 2);
+        for _ in 0..depth {
+            s.push('[');
+        }
+        s.push_str(inner);
+        for _ in 0..depth {
+            s.push(']');
+        }
+        s
+    };
+    let deep_zero = wrap("0", 512);
+    for src in [
+        format!("const x = {deep_zero}; const y = {deep_zero}; => {{ a: [x], a: ?[y] }}.size"),
+        format!(
+            "const x = {deep_zero}; const y = {deep_zero}; => {{ a: [x], b: delete, a: [y] }}.size"
+        ),
+    ] {
+        assert!(
+            eval_err_msg(&src, ParseMode::Program)
+                .ends_with("Cannot compare the values: nesting too deep: more than 512 levels."),
+            "expected ComparedTooDeep on `{src}`, got: {}",
+            eval_err_msg(&src, ParseMode::Program)
+        );
+    }
+}

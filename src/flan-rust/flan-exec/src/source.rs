@@ -2,62 +2,105 @@
 //! entries (`entry1`, `entry2`, ...) and stamping source paths onto spans.
 
 use std::collections::HashMap;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 
 use flan_util::Span;
 
 /// Immutable source text and optional display path shared by every compiled
 /// `CodeUnit` produced from an entry or file.
 #[derive(Clone, Debug)]
-pub struct SourceEntry {
+pub(crate) struct SourceEntry {
     /// Display path of the source (e.g., `"entry1"`, `"program"`, or file path).
-    pub path: Option<String>,
+    pub(crate) path: Option<String>,
     /// Full UTF-8 source text used to convert byte/code-point offsets into
     /// line and column numbers.
-    pub text: String,
+    pub(crate) text: String,
 }
 
-impl SourceEntry {
-    /// Creates a new [`SourceEntry`].
-    pub fn new(path: Option<String>, text: String) -> Self {
-        Self { path, text }
-    }
-}
-
-/// Session-scoped registry mapping source path names (such as `"entry1"`,
-/// `"entry2"`, ...) to their immutable [`SourceEntry`] texts so runtime errors
-/// raised inside functions defined by earlier entries format as
-/// `entry5:1:13-17` rather than `entry5@12+5`.
+/// Session-scoped weak registry mapping source path names (such as `"entry1"`,
+/// `"entry2"`, ...) to their [`SourceEntry`] texts while any live [`CodeUnit`]
+/// or recent diagnostic still references them, so runtime errors raised inside
+/// functions defined by earlier entries format as `entry5:1:13-17` while
+/// constant-only or collected entries are reclaimed instead of retained
+/// indefinitely.
 #[derive(Clone, Debug, Default)]
-pub struct SourceStore {
-    entries: HashMap<String, Rc<SourceEntry>>,
+pub(crate) struct SourceStore {
+    entries: HashMap<String, Weak<SourceEntry>>,
+    /// Strong pins keeping sources needed to format the most recent `eval`
+    /// error alive until the next `eval` begins.
+    last_error_pins: Vec<Rc<SourceEntry>>,
 }
 
 impl SourceStore {
     /// Creates an empty [`SourceStore`].
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             entries: HashMap::new(),
+            last_error_pins: Vec::new(),
         }
     }
 
+    /// Releases strong pins from the previous `eval`'s error diagnostic.
+    pub(crate) fn clear_error_pins(&mut self) {
+        self.last_error_pins.clear();
+    }
+
     /// Creates a shared [`SourceEntry`] for `(path, text)` and, when `persist`
-    /// is `true` and `path` is `Some`, records it in this store for later error
-    /// formatting.
-    pub fn record(&mut self, path: Option<&str>, text: &str, persist: bool) -> Rc<SourceEntry> {
+    /// is `true` and `path` is `Some`, registers a weak reference in this store
+    /// so it stays resolvable only while referenced by live code or a pinned
+    /// diagnostic.
+    pub(crate) fn record(
+        &mut self,
+        path: Option<&str>,
+        text: &str,
+        persist: bool,
+    ) -> Rc<SourceEntry> {
         let entry = Rc::new(SourceEntry {
             path: path.map(str::to_string),
             text: text.to_string(),
         });
         if persist && let Some(p) = path {
-            self.entries.insert(p.to_string(), Rc::clone(&entry));
+            self.entries.insert(p.to_string(), Rc::downgrade(&entry));
         }
         entry
     }
 
-    /// Looks up a previously recorded source entry by path.
-    pub fn get(&self, path: &str) -> Option<&Rc<SourceEntry>> {
-        self.entries.get(path)
+    /// Looks up a previously recorded live source entry by path.
+    pub(crate) fn get(&self, path: &str) -> Option<Rc<SourceEntry>> {
+        self.entries.get(path).and_then(Weak::upgrade)
+    }
+
+    /// Pins the source entry for `path` (if still live) so the caller can
+    /// format a returned error even if its owning `CodeUnit` was just dropped.
+    pub(crate) fn pin_for_error(&mut self, path: &str) {
+        if let Some(rc) = self.get(path) {
+            self.last_error_pins.push(rc);
+        }
+    }
+
+    /// Drops a single entry key immediately if no strong reference remains.
+    pub(crate) fn prune_if_dead(&mut self, path: &str) {
+        if self
+            .entries
+            .get(path)
+            .is_some_and(|weak| weak.strong_count() == 0)
+        {
+            self.entries.remove(path);
+        }
+    }
+
+    /// Removes all dead weak entries from the registry.
+    pub(crate) fn prune(&mut self) {
+        self.entries.retain(|_, weak| weak.strong_count() > 0);
+    }
+
+    /// Returns the number of live source entries retained by this store.
+    #[cfg(test)]
+    pub(crate) fn retained_count(&self) -> usize {
+        self.entries
+            .values()
+            .filter(|w| w.strong_count() > 0)
+            .count()
     }
 }
 

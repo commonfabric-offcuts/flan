@@ -288,8 +288,28 @@ impl Session {
 
     /// Returns `(live_funcs, live_cells)` currently allocated in this session's
     /// arena heap (useful for bounded-memory / cycle-collection tests).
-    pub fn live_heap_counts(&self) -> (usize, usize) {
+    #[cfg(test)]
+    pub(crate) fn live_heap_counts(&self) -> (usize, usize) {
         self.heap.live_counts()
+    }
+
+    /// Returns the number of retained named session source entries.
+    #[cfg(test)]
+    pub(crate) fn retained_source_count(&self) -> usize {
+        self.sources.retained_count()
+    }
+
+    /// Returns `true` if a live source entry is still retained for `path`.
+    #[cfg(test)]
+    pub(crate) fn has_retained_source(&self, path: &str) -> bool {
+        self.sources.get(path).is_some()
+    }
+
+    /// Returns the number of `RuntimeValue` trace steps taken by the most
+    /// recent GC cycle.
+    #[cfg(test)]
+    pub(crate) fn last_gc_trace_steps(&self) -> usize {
+        self.heap.last_gc_trace_steps()
     }
 
     /// Formats a [`RuntimeError`] using recorded source text when its span
@@ -318,7 +338,7 @@ impl Session {
     }
 
     /// Formats an [`EvalError`], resolving runtime error spans inside functions
-    /// defined by earlier REPL entries against this session's [`SourceStore`].
+    /// defined by earlier REPL entries against this session's source store.
     pub fn format_error(
         &self,
         err: &EvalError,
@@ -351,7 +371,7 @@ impl Session {
     /// persist in this [`Session`] across calls (committed only when the entry
     /// completes without error), `_` tracks the last non-`void` result until
     /// the user declares `_`, and `ends_run` errors roll back all mutations to
-    /// pre-existing cells by [`CellId`](crate::CellId) identity.
+    /// pre-existing cells by cell identity.
     pub fn eval(
         &mut self,
         source: &str,
@@ -405,6 +425,7 @@ impl Session {
             top_scope,
         )?;
 
+        self.sources.clear_error_pins();
         let source_entry = self.sources.record(path, source, is_repl);
         let compile_env = CompileEnv {
             prelude: &self.prelude,
@@ -457,13 +478,22 @@ impl Session {
                         self.last_value = Some(v.clone());
                     }
                 }
+                drop(code);
                 drop(checkpoint);
                 if self.heap.should_gc() {
                     self.collect_session_roots(root_res.value.as_ref());
+                } else if let Some(p) = path {
+                    self.sources.prune_if_dead(p);
                 }
                 Ok(root_res.value)
             }
             Err(err) => {
+                if let EvalError::Runtime(ref re) = err
+                    && let Some(sp_path) = re.span().and_then(|s| s.path.as_deref())
+                {
+                    self.sources.pin_for_error(sp_path);
+                }
+                drop(code);
                 if is_repl && err.ends_run() {
                     if let Some(cp) = checkpoint.take() {
                         self.heap.rollback(cp);
@@ -473,6 +503,8 @@ impl Session {
                 }
                 if self.heap.should_gc() {
                     self.collect_session_roots(None);
+                } else if let Some(p) = path {
+                    self.sources.prune_if_dead(p);
                 }
                 Err(err)
             }
@@ -498,5 +530,6 @@ impl Session {
                 marker.mark_value(v);
             }
         });
+        self.sources.prune();
     }
 }

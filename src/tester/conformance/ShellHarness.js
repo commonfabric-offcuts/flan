@@ -50,8 +50,8 @@ export class ShellHarness {
    * @param {number} [timeoutMs] Milliseconds before the command's process group
    *   is killed with `SIGKILL` (default:
    *   {@link ShellHarness.DEFAULT_TIMEOUT_MS}; `0` disables the timeout).
-   * @returns {Promise<{ status: ?number, stdout: Buffer, stderr: Buffer,
-   *   timedOut: boolean }>} The outcome.
+   * @returns {Promise<{ status: ?number, signal: ?string, stdout: Buffer,
+   *   stderr: Buffer, timedOut: boolean }>} The outcome.
    */
   run(commandText, cwd, timeoutMs = ShellHarness.DEFAULT_TIMEOUT_MS) {
     return new Promise((resolvePromise, reject) => {
@@ -98,10 +98,11 @@ export class ShellHarness {
         clear();
         reject(e);
       });
-      child.on('close', (status) => {
+      child.on('close', (status, signal) => {
         clear();
         resolvePromise({
           status,
+          signal:   signal ?? null,
           stdout:   Buffer.concat(out),
           stderr:   Buffer.concat(err),
           timedOut
@@ -136,16 +137,26 @@ export class ShellHarness {
    * @returns {?number} Milliseconds (`0` to disable), or `null` if invalid.
    */
   static parseTimeoutMs(raw) {
-    if ((typeof raw !== 'string') || (raw.trim() === '')) {
+    if (typeof raw !== 'string') {
       return null;
     }
 
-    const sec = Number(raw);
+    const trimmed = raw.trim();
+
+    if (trimmed === '') {
+      return null;
+    }
+
+    const sec = Number(trimmed);
 
     if (!Number.isFinite(sec) || (sec < 0)) {
       return null;
     } else if (sec === 0) {
-      return 0;
+      // Reject positive values that underflow to 0 (e.g. `1e-400`); only an
+      // explicit zero (no non-zero mantissa digit) disables the timeout.
+      const mantissa = trimmed.split(/[eE]/)[0];
+
+      return /[1-9]/.test(mantissa) ? null : 0;
     }
 
     const ms = Math.round(sec * 1000);
@@ -155,6 +166,51 @@ export class ShellHarness {
     }
 
     return ms;
+  }
+
+  /**
+   * Detects abnormal process failures (timeouts, signals, crashes, panics, or
+   * shell/harness execution errors) that must never be absorbed as expected
+   * failures (`xfail`).
+   *
+   * @param {{ status: number, stderr: Buffer }} command The expected command
+   *   section.
+   * @param {{ status: ?number, signal?: ?string, stderr: Buffer,
+   *   timedOut?: boolean }} result The observed command outcome.
+   * @param {number} timeoutSeconds Timeout limit in seconds, for reporting.
+   * @returns {?string} Description of the non-xfailable failure, or `null` if
+   *   the process exited normally without crashing.
+   */
+  static unexpectedFailureOf(command, result, timeoutSeconds) {
+    if (result.timedOut) {
+      return `timed out after ${timeoutSeconds}s`;
+    }
+
+    if ((result.signal !== undefined) && (result.signal !== null)) {
+      return `terminated by signal ${result.signal}`;
+    }
+
+    if (result.status === null) {
+      return 'terminated abnormally (no exit status)';
+    }
+
+    if ((result.status >= 128) && (result.status !== command.status)) {
+      return `terminated by signal (exit status ${result.status})`;
+    }
+
+    if (((result.status === 126) || (result.status === 127))
+      && (result.status !== command.status)) {
+      return `harness command error (exit status ${result.status})`;
+    }
+
+    const stderrText = result.stderr.toString('utf8');
+
+    if (stderrText.includes('panicked at ')
+      || ((result.status === 101) && (command.status !== 101))) {
+      return `process panicked (exit status ${result.status})`;
+    }
+
+    return null;
   }
 
   /**

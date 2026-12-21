@@ -72,10 +72,11 @@ pub struct Token {
 }
 
 impl Token {
-    /// Returns the raw source slice of this token.
+    /// Returns the raw source slice of this token, or `None` if `self.pos..self.end`
+    /// is not a valid UTF-8 byte range in `src`.
     #[inline]
-    pub fn text<'a>(&self, src: &'a str) -> &'a str {
-        &src[self.pos..self.end]
+    pub fn text<'a>(&self, src: &'a str) -> Option<&'a str> {
+        src.get(self.pos..self.end)
     }
 
     /// Returns `true` if this token is single-byte punctuation `ch`.
@@ -247,7 +248,9 @@ impl<'a> Lexer<'a> {
     /// Returns the byte at `self.pos + offset`, if any.
     #[inline]
     pub fn peek_byte_at(&self, offset: usize) -> Option<u8> {
-        self.bytes.get(self.pos + offset).copied()
+        self.pos
+            .checked_add(offset)
+            .and_then(|idx| self.bytes.get(idx).copied())
     }
 
     /// Returns `true` if the remaining text starts with `s`.
@@ -409,7 +412,7 @@ impl<'a> Lexer<'a> {
 
         let is_tag = self.prepare_tag_position(start);
 
-        let token = self.scan_value_token(start, is_tag)?;
+        let token = self.scan_value_token(is_tag)?;
         if token.is_punctuation(b'#') {
             self.tag_position = Some(self.pos);
         }
@@ -432,11 +435,18 @@ impl<'a> Lexer<'a> {
         &self.src[start..self.pos]
     }
 
-    /// Scans one ordinary value token starting at `start` (without skipping
-    /// leading whitespace). Used by `StatementTokenizer` after checking
-    /// Flan-only tokens and multi-character punctuation.
-    pub fn scan_value_token(&mut self, start: usize, is_tag: bool) -> Result<Token, SyntaxError> {
-        let b = self.bytes[start];
+    /// Scans one ordinary value token at the current cursor position (without
+    /// skipping leading whitespace). Used by `StatementTokenizer` after
+    /// checking Flan-only tokens and multi-character punctuation.
+    pub fn scan_value_token(&mut self, is_tag: bool) -> Result<Token, SyntaxError> {
+        let start = self.pos;
+        let Some(&b) = self.bytes.get(start) else {
+            return Ok(Token {
+                kind: TokenKind::End,
+                pos: start,
+                end: start,
+            });
+        };
         match b {
             b'"' => {
                 let s = self.read_string()?;
@@ -1264,19 +1274,12 @@ impl<'a> Lexer<'a> {
 /// [`Lexer::next_base64_token_with`], matching `ValueTokenizer`.
 pub fn default_digit_fallback(
     lexer: &mut Lexer<'_>,
-    start: usize,
+    _start: usize,
     _after_operand: bool,
 ) -> Result<Token, SyntaxError> {
     lexer.tag_expected = false;
     lexer.tag_position = None;
-    if start >= lexer.bytes.len() {
-        return Ok(Token {
-            kind: TokenKind::End,
-            pos: start,
-            end: start,
-        });
-    }
-    lexer.scan_value_token(start, false)
+    lexer.scan_value_token(false)
 }
 
 /// Returns `true` if `b` is an ASCII word byte (`[0-9A-Za-z_]`).
@@ -1451,5 +1454,22 @@ mod tests {
         let oob_loc = crate::SyntaxLocation::from_offset("ab", None, 5);
         assert_eq!(oob_loc.line, Some(1));
         assert_eq!(oob_loc.column, Some(3));
+
+        // `scan_value_token` derives start from cursor, handles EOF, `peek_byte_at`
+        // uses checked addition, and `Token::text` checks bounds safely.
+        let mut lex2 = Lexer::new("é;", None);
+        assert!(lex2.scan_value_token(false).is_err());
+        assert_eq!(lex2.pos(), 0);
+        assert!(lex2.try_advance(2));
+        let semi = lex2.scan_value_token(false).unwrap();
+        assert_eq!(semi.text("é;"), Some(";"));
+        assert_eq!(semi.text("x"), None);
+        assert_eq!(lex2.pos(), 3);
+        let eof = lex2.scan_value_token(false).unwrap();
+        assert_eq!(eof.kind, crate::lexer::TokenKind::End);
+
+        let mut lex3 = Lexer::new("ab", None);
+        assert!(lex3.try_advance(1));
+        assert_eq!(lex3.peek_byte_at(usize::MAX), None);
     }
 }
