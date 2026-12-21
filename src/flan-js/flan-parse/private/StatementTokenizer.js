@@ -33,7 +33,8 @@ import { TemplateTokenizer } from '#p/TemplateTokenizer';
  * template: the token is a `templateOpen` of its opening delimiter (see
  * {@link TemplateTokenizer}), whose value is what the opener says; the
  * parser then reads the template's text and holes, and calls
- * {@link #markOperandEnd} after its close. A run of three or more `-`
+ * {@link #markOperandEnd} after its close, as it does after a digits form's
+ * `]`, which a tokenizer of its own reads. A run of three or more `-`
  * begins a doc comment, wherever it is: the token is a `docComment`, whose
  * value is the doc comment as read (see {@link DocCommentTokenizer}), so a
  * run of dashes is never a sign or a minus; the parser accepts the token
@@ -134,8 +135,9 @@ export class StatementTokenizer extends ValueTokenizer {
   /**
    * Notes that an operand ended just now, at the stream's position, as a
    * token which ends one would (see {@link #next}): for a template, which
-   * the parser reads past its `templateOpen` token, so that a sign after it
-   * is an operator.
+   * the parser reads past its `templateOpen` token, and for a digits form
+   * (`#0x[...]` or `#base64[...]`), whose closing `]` a tokenizer of its own
+   * reads, so that a sign after either is an operator.
    */
   markOperandEnd() {
     this.#lastEndsOperand = true;
@@ -197,9 +199,12 @@ export class StatementTokenizer extends ValueTokenizer {
    * ends an operand (a number, a string, a symbol, a word, or a closing `)`,
    * `]`, or `}`), so that `x -1` and `1-1` are subtractions; and any other
    * token as the ordinary tokenizer does. A sign is directly before a number
-   * when a digit follows it, or a `.` and a digit, or the word `infinity` or
-   * `nan` (with no word character after it), and where no operand comes
-   * before it, it is then the start of the number's token, as in FVAL.
+   * when a digit follows it, or the word `infinity` or `nan` (with no word
+   * character after it), and where no operand comes before it, it is then the
+   * start of the number's token, as in FVAL. Only the tokens this tokenizer
+   * reads count: the runs of digits of a digits form, which a tokenizer of
+   * its own reads, end no operand, so that a sign among the digits begins a
+   * number as it does after the `[`.
    *
    * A sign's token skips the ordinary tokenizer's note of a tag's place,
    * as an `end` token does: in Flan, a sign in a tag's place (after `#`, or

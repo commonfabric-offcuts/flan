@@ -1,0 +1,40 @@
+#
+# `messageOf()` of a system problem whose facts the catalog cannot make its
+# message from gives its compact `debug` form: for a payload which lacks a
+# field the message shows (a required one, or a method's `name`, or a syntax
+# error's `column` given its `line`); for a field of the wrong type; for an
+# empty list, or an empty text the message shows outside backticks. A field the
+# catalog does not name is passed over, and an empty name the message quotes
+# is shown as ``. A `span` field is read field by field, a field not of its
+# form left out.
+#
+
+$ fvi --no-read --write-format=compact --load-from=missing.flan
+"#core.problem.SliceEndBeforeStart@1{start:5}"
+"#core.problem.ArgCount@1{actual:2,callee:@method,min:1}"
+"Function takes at least 1 argument; got 2."
+"#core.problem.KeywordUnknown@1{callee:@method,key:@k}"
+"#core.problem.ObjectLacksMethod@1{form:@getter,objectName:@o}"
+"Cannot call `o`: it has no method `op ()`."
+"#core.problem.NotWellFormed@1{line:1,message:\"Oops.\"}"
+"1:2: Oops."
+--
+
+$ fvi --no-read --write-format=compact --load-from=kinds.flan
+"#core.problem.IndexNotInt@1{className:\"Symbol\"}"
+"Index must be an `Int`; got a value of class `Symbol`."
+"#core.problem.ReadFailed@1{why:\"\"}"
+"#core.problem.PartWrongClass@1{className:@Int,expected:[@Boolean],part:\"\"}"
+"#core.problem.ArgWrongClass@1{callee:@method,className:@Int,expected:[],index:1,name:@f}"
+"Unknown hash algorithm: ``."
+"Cannot write a `quant` with the unit `x` as FVJ1: FVJ1 has a form only for `a`."
+"Cannot write a `quant` with the unit `x` as FVJ1: FVJ1 has a form only for `a` and `b`."
+--
+
+$ fvi --no-read --write-format=compact --load-from=spans.flan
+"The value must be accepted by the guard made at `p@3`; got a value of class `Int`."
+"The value must be accepted by the guard made at `p`; got a value of class `Int`."
+"The value must be accepted by the guard made at `@3`; got a value of class `Int`."
+"The value must be accepted by the guard; got a value of class `Int`."
+"#core.problem.NotAccepted@1{className:@Int,span:1}"
+--

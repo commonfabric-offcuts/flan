@@ -14,13 +14,6 @@ abstraction for Flan's 14 interchange data types:
 * `writer`: `Layout`, `FormatMode`, `write_value`, `stringify_fval1`,
   `stringify_debug`, `spans_fval1`, `spans_debug`, and `message_of`.
 
-## Dependencies
-
-* `unicode-general-category` (`Apache-2.0`, Unicode 16.0.0 data): used by
-  `syntax_error` to classify non-graphic code points (`\p{C}`, `\p{Zl}`,
-  `\p{Zp}`, and `\p{Zs}` other than ASCII space) when formatting characters in
-  syntax error messages.
-
 ## References
 
 * `docs/manual/formats/fval1/` and `docs/manual/formats/debug.md`: FVAL1

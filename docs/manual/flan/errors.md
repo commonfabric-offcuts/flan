@@ -143,16 +143,28 @@ ordinary syntax are:
   one `...` token, tried ahead of a `.`, so `....x` is `...` and `.x`, and
   `....5` is `...`, `.`, and `5`. In FVAL1 text there is no `::` or `...`
   token: two colons are two `:` tokens, and three dots are three `.` tokens.
-* A number: a sign, if it begins with one, and the longest run of digits,
-  letters, `_`, and each `.` which a digit directly follows, starting with a
-  digit; plus, right after a decimal exponent's `e` or `E`, a sign and the run
-  after it. A `+` or `-` anywhere else ends the number, so `1+1` is the two
-  number tokens `1` and `+1`. It is classified afterward, so `1x`
-  and `1.0_` are number tokens which are not valid numbers. In a program, a
-  sign begins a number only directly before a digit or the word `infinity`
-  or `nan`; any other `+` or `-` there is a
-  [prefix operator](./operators.md#prefix-operators)'s token, so `-x` is two
-  tokens in a program and one invalid number in FVAL1 text.
+* A number: a digit, or a sign (`+` or `-`) where a sign begins a number (see
+  the next item), and then the longest run of digits, letters, `_`, and each
+  `.` which a digit directly follows; plus, right after a decimal exponent's
+  `e` or `E`, a sign and the run after it. A `+` or `-` anywhere else in it ends
+  the number, so `1+1` is the two number tokens `1` and `+1`. It is classified
+  afterward, so `1x` and `1.0_` are number tokens which are not valid numbers.
+* Where a sign begins a number differs between FVAL1 text and a program. In
+  FVAL1 text, every `+` or `-` begins one, whatever is before or after it, so
+  the run after the sign may be empty or begin with a letter: `-` and `-x` are
+  number tokens there, which are not valid numbers. In a program, a sign begins
+  a number only directly before a digit or the word `infinity` or `nan`, and
+  only where the token before it is not one which ends an operand: a number, a
+  string, a symbol, a word, a closing `)`, `]`, or `}`, or a template's closing
+  backticks. Any other `+` or `-` there is, or begins, an operator's token: a
+  [prefix operator](./operators.md#prefix-operators)'s, or after an operand a
+  binary operator's (`-`, or the `-=` of an assignment). So `-x` is two tokens
+  in a program and one invalid number in FVAL1 text, and `x -1` is three tokens
+  in a program. The runs of digits inside the brackets of a `blob` or `hash`
+  value (below) are tokens of their own, none of those kinds, and a hash's
+  quoted tag is a string: in a program, `#0x[01 -1]` has the token `-1` after
+  the digits, as in FVAL1, while `#0x["x" -1]` has the token `-` after the tag
+  (``Unexpected token `-`; expected `:`.``).
 * A string, in either
   [form](../../../src/flan-system/skeletons/core/base/String.flan#fval1-syntax):
   a single-line string, from `"` through the matching `"`, or a multi-line
@@ -182,9 +194,11 @@ together); for base64, runs of base64url characters, extended with `+`, `/`
 (where it begins no comment), and `=` so that digits written in standard base64
 or with padding are reported as such. The first run inside the brackets also
 takes in a `.` or `@` and what follows it, as a tag would, and is a hash's tag
-if a `:` follows it. Whitespace and comments between tokens are not tokens. A
-character which begins no token at all (such as `'`, `$`, or a lone `=`) is an
-error in itself.
+if a `:` follows it. Any other character there begins the token it would begin
+outside the brackets, so that a hash's quoted tag is a string, and a wrong
+token is quoted whole: in hex, the `-1` of `#0x[01 -1]` is a number. Whitespace
+and comments between tokens are not tokens. A character which begins no token
+at all (such as `'`, `$`, or a lone `=`) is an error in itself.
 
 ### Location
 
@@ -840,8 +854,9 @@ it, from its first operand, or for a
 any parentheses, or at the spread's operand among whose elements it
 is: so an array or record literal's computed key, spread, or hole count of
 the wrong class is located there, since the literal desugars to method
-calls; see [arrays](./ast/from-text.md#arrays) and [records](./ast/from-text.md#records)); a variable with no binding; or the expression of a `const` declaration
-which produces `void`. The parts of an
+calls; see [arrays](./ast/from-text.md#arrays) and [records](./ast/from-text.md#records)); an [`if`](./blocks.md#if)'s test which
+produces `void` or a value other than a `boolean`, all of it; a variable with no
+binding; or the expression of a `const` declaration which produces `void`. The parts of an
 [array literal](./ast/from-text.md#arrays) are arguments of the calls it desugars to,
 so an element, a spread's operand, or a hole count which an array rejects is
 located at itself. A part of a
@@ -1065,7 +1080,9 @@ An uncaught `Error` itself is reported as a runtime error is, at the span of
 its stack's first frame (with no location if its stack is empty), and with
 its problem's message: the catalog's for a system problem (an entry above
 which names its problem) and the compact `debug` form of any other pickle
-(`#my.Oops@1{x:1}`).
+(`#my.Oops@1{x:1}`), and of a system problem whose facts the catalog cannot
+make its message from (see [a problem's
+facts](../runtime/errors.md#a-problems-facts)).
 
 **What can be caught**: every `Error` a `throw` throws, and the
 system's errors converted to problems, which are the entries above that

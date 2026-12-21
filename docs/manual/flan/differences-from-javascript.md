@@ -98,6 +98,21 @@ Defined in: [`int`](../../../src/flan-system/skeletons/core/base/Int.flan),
 [`float`](../../../src/flan-system/skeletons/core/base/Float.flan), [Arithmetic
 operators](./operators.md#arithmetic-operators).
 
+### A power of `float`s is correctly rounded
+
+JavaScript's `**` on numbers fixes only its special cases, and gives any
+other power as the engine approximates it, which may differ in the last
+place from one engine to another. Flan's `**` on `float`s gives the exact
+power rounded to the nearest `float`, as its other arithmetic operators
+round theirs, with JavaScript's special cases.
+
+Why: evaluation in a [vat](../runtime/README.md#vats) is deterministic, and
+the same in every implementation, which an operator whose results each
+implementation approximates in its own way could not be.
+
+Defined in: [Exact
+results](../../../src/flan-system/skeletons/core/base/Float.flan#exact-results).
+
 ### Symbols are names, and have a literal
 
 JavaScript's `Symbol.for("name")` makes a registered symbol, which has no
