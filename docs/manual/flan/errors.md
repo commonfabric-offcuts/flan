@@ -81,11 +81,15 @@ The two forms:
   twice.`` in a message of FVAL1 and in a program alike.
 
 What a message holds but does not quote follows the same rule: the path its
-location begins with, a phrase it reads as is (what an argument must be, say),
-and the compact `debug` form which is the message of a program's own problem
-(see [errors as values](#errors-as-values)) are as they are, but for the
-characters which are not graphic. A number which a message holds for a value,
-quoted or not, is written in the canonical output syntax of the value's type,
+location begins with, the name of a source which it begins with (as a line
+which [`fvi`](../fvi/README.md#errors-and-exit-status) writes for an error in
+reading or running against a source does: `stdin: ...`, <code>fvi:
+<i>path</i>: ...</code>), a phrase it reads as is (what an argument must be,
+say), and the compact `debug` form which is the message of a program's own
+problem (see [errors as values](#errors-as-values)) are as they are, but for
+the characters which are not graphic. A number which a message holds for a
+value, quoted or not, is written in the canonical output syntax of the value's
+type,
 [`int`](../../../src/flan-system/skeletons/core/base/Int.flan#canonical-output-syntax)
 or
 [`float`](../../../src/flan-system/skeletons/core/base/Float.flan#canonical-output-syntax):
