@@ -128,13 +128,14 @@ run](../flan/errors.md#errors-which-end-the-run)). Without that rule, a
 program could catch the failure and go on, and its behavior could turn on
 where one implementation's limits fall.
 
-What a vat observes of another vat's failure is one of three things:
+A child which a vat makes may be run entirely inside its maker, or run by the
+system for it. What a vat observes of another vat's failure is one of three
+things:
 
-* A child run entirely inside its maker, as each vat which
-  [`vats`](./vats.md) makes is, fails because of how its maker runs it. With
-  the maker's engine working to the specification, the child's failure follows
-  from that deterministically, and the maker may observe it as it observes any
-  other result of code which it chooses to run.
+* A child run entirely inside its maker fails because of how its maker runs
+  it. With the maker's engine working to the specification, the child's
+  failure follows from that deterministically, and the maker may observe it as
+  it observes any other result of code which it chooses to run.
 * Where running such a child makes the maker itself fail, as by its own stack
   overflowing, the failure is the maker's, which it cannot catch, and the child
   goes with it.
@@ -146,10 +147,6 @@ What a vat observes of another vat's failure is one of three things:
 
 These are gaps in the specification, which it has yet to close:
 
-* A child which `vats` makes ends where the engine fails, as when its stack
-  runs out, and its maker sees that end (see [errors](./vats.md#errors)):
-  where that happens is not fixed by the specification, as the first case
-  above requires.
 * The exact [sequence numbers](./iota.md#sequence-numbers) of `iota`s are not
   specified, but code can observe them: by `.sequence`, in the [`debug`
   form](../formats/debug.md#identity-bearing-objects), and in a [`flan`

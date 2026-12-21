@@ -62,21 +62,18 @@ pin the numbers.
 
 ## A child's stack overflow
 
-Each vat which `vats.make()` makes is run entirely inside its maker: it runs in
-its maker's thread, a call into it runs to its end before it returns, and it
-ends when its maker does. So, by the first of the cases of [what a vat observes
-of another's failure](../manual/runtime/README.md#determinism), a child's
-failure must follow deterministically from its maker's running it to the
-specification. A child's stack overflow does not: the child's calls go on the
-one native stack which its maker's are on, so where the overflow comes is the
-engine's, not something which the specification fixes. Yet the JS reports it
-as the child's failure, ending the child alone, and the maker catches it: the
-call raises `VatEnded`, whose cause, like the vat's `.endReason`, is
+The JS's vats, which `vats.make()` makes, run in their maker's thread, on the
+one native stack which its calls are on: a call into a vat runs to its end
+before it returns, and a vat ends when its maker does. A child's stack
+overflow comes where that shared stack runs out, which is the engine's, not
+something which the specification fixes. Yet the JS reports it as the child's
+failure, ending the child alone, and the maker catches it: the call raises
+`VatEnded`, whose cause, like the vat's `.endReason`, is
 `EngineFailure { kind: @stackOverflow }`, and the maker goes on. The same goes
 for an error past one of the implementation's own limits in a child, such as
 `TextTooLong`, past its bound on strings. (An error past a limit of the
 language is fixed by the specification, and running out of memory ends the
-process, maker and child alike, as the second case has it.)
+process, maker and child alike.)
 
 How deep a child's recursion reaches before that depends on how deep its maker's
 calls are, and on the engine's state. Measured with `flan` on Node 26.15.0, a
@@ -85,10 +82,12 @@ which does not overflow, reaches 1,250 calls the first time from the maker's
 top level, about 2,000 from there once the engine has compiled the code, 1,693
 from 300 calls deep in the maker, and 1,393 from 600.
 
-Closing it takes one of two things: limits of a child which the specification
-fixes, such as a depth of calls which the implementation counts, so that the
-child fails at the same point in every implementation; or treating such an
-overflow as the maker's own engine failure, which the maker cannot catch.
+By the cases of [what a vat observes of another's
+failure](../manual/runtime/README.md#determinism), a child which the system ran
+for its maker would not have this shortfall: its failure would be input to the
+maker. A child run entirely inside its maker would have to fail where the
+specification fixes, as at a depth of calls which the implementation counts, or
+else make the maker itself fail, which the maker cannot catch.
 
 ## Unicode data
 
