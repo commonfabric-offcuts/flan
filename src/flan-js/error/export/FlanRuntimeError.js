@@ -739,7 +739,8 @@ export class FlanRuntimeError extends FlanError {
    * not take, such as a record key which is neither a symbol nor a string.
    *
    * @param {string} partName What the part is, in words, such as `record
-   *   key`; its first letter is capitalized in the message.
+   *   key`; its first character is capitalized in the message if it is a
+   *   lowercase ASCII letter.
    * @param {string|ReadonlyArray<string>} expectedClassNames The name of the
    *   class the part must be of, or the names of the classes it may be of,
    *   named in the message joined by `or`.
