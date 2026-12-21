@@ -6321,10 +6321,10 @@ impl<'a> Parser<'a> {
             }
             self.lexer.reset(mark);
         }
-        let mut last_ends_operand = false;
-        let mut fallback = |lexer: &mut flan_fval1::internal::Lexer<'_>, start: usize| {
-            StatementLexer::scan_digit_fallback(lexer, start, &mut last_ends_operand)
-        };
+        let mut fallback =
+            |lexer: &mut flan_fval1::internal::Lexer<'_>, start: usize, after_operand: bool| {
+                StatementLexer::scan_digit_fallback(lexer, start, after_operand)
+            };
         let val = parse_hex_form_broad_with(self.lexer.inner_mut(), &mut fallback)?;
         self.lexer.mark_operand_end();
         Ok(val)
@@ -6335,10 +6335,10 @@ impl<'a> Parser<'a> {
         if !peek.is_punct("[") {
             return Err(self.mismatch(&peek, "`[`"));
         }
-        let mut last_ends_operand = false;
-        let mut fallback = |lexer: &mut flan_fval1::internal::Lexer<'_>, start: usize| {
-            StatementLexer::scan_digit_fallback(lexer, start, &mut last_ends_operand)
-        };
+        let mut fallback =
+            |lexer: &mut flan_fval1::internal::Lexer<'_>, start: usize, after_operand: bool| {
+                StatementLexer::scan_digit_fallback(lexer, start, after_operand)
+            };
         let val = parse_base64_form_broad_with(self.lexer.inner_mut(), &mut fallback)?;
         self.lexer.mark_operand_end();
         Ok(val)
@@ -7826,11 +7826,27 @@ mod tests {
                 .contains("Cannot apply a message in a method call")
         );
 
-        // `#0x[...]` uses Flan fallback tokens (`<`, backtick) for unexpected-token errors.
+        // `#0x[...]` uses Flan fallback tokens (`<`, backtick) for unexpected-token errors,
+        // and signs after a quoted hash tag are operators whereas signs among digits begin numbers.
         let e = parse_eval("#0x[01<]").unwrap_err();
         assert_eq!(
             e.to_string(),
             "test:1:7: Unexpected token `<`; expected hex digits or `]`."
+        );
+        let e = parse_eval("#0x[\"x\" -1]").unwrap_err();
+        assert_eq!(
+            e.to_string(),
+            "test:1:9: Unexpected token `-`; expected `:`."
+        );
+        let e = parse_eval("#base64[\"x\" +1]").unwrap_err();
+        assert_eq!(
+            e.to_string(),
+            "test:1:13: Unexpected token `+`; expected `:`."
+        );
+        let e = parse_eval("#0x[\"x\": 01 -1]").unwrap_err();
+        assert_eq!(
+            e.to_string(),
+            "test:1:13: Unexpected token `-1`; expected hex digits or `]`."
         );
 
         // Keyword arg lookahead propagates lexer errors on the peeked token.

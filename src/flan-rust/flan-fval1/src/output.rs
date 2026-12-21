@@ -43,28 +43,6 @@ pub enum SpanKind {
 }
 
 impl SpanKind {
-    /// All 18 span kinds in definition order.
-    pub const ALL: &[Self] = &[
-        Self::Punctuation,
-        Self::Delimiter,
-        Self::Key,
-        Self::String,
-        Self::Int,
-        Self::Float,
-        Self::Boolean,
-        Self::Null,
-        Self::Type,
-        Self::Keyword,
-        Self::Blob,
-        Self::Symbol,
-        Self::Prefix,
-        Self::Indent,
-        Self::Whitespace,
-        Self::Continuation,
-        Self::RightMargin,
-        Self::Border,
-    ];
-
     /// Returns the camelCase span kind name used in palette records.
     pub const fn name(self) -> &'static str {
         match self {

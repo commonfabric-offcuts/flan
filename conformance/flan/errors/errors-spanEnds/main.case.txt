@@ -1,0 +1,79 @@
+#
+# A node's span ends at the end of its last token, so a runtime error located
+# at it ends there too: a comment after the token is not part of it, nor is
+# whitespace, whether a line break or an operator follows. A comment between
+# two of the node's tokens is part of it.
+#
+
+trailingWhitespace.flan:
+const x = 1 + @a   
+x
+--
+
+#
+# Before a line's end: a comment, a block comment, and whitespace.
+#
+
+$ fvi --no-read --load-from=lineComment.flan
+--
+stderr:
+lineComment.flan:1:11-16: Cannot add a value of class `Int` and one of class `Symbol`.
+--
+exit 1
+
+$ fvi --no-read --load-from=blockComment.flan
+--
+stderr:
+blockComment.flan:1:11-16: Cannot add a value of class `Int` and one of class `Symbol`.
+--
+exit 1
+
+$ fvi --no-read --load-from=trailingWhitespace.flan
+--
+stderr:
+trailingWhitespace.flan:1:11-16: Cannot add a value of class `Int` and one of class `Symbol`.
+--
+exit 1
+
+#
+# Before an operator: a comment, a block comment, and whitespace.
+#
+
+$ fvi --no-read --load-from=lineCommentOperator.flan
+--
+stderr:
+lineCommentOperator.flan:1:2-7: Cannot add a value of class `Int` and one of class `Symbol`.
+--
+exit 1
+
+$ fvi --no-read '(1 + @a /* A comment. */ + 2)'
+--
+stderr:
+program:1:2-7: Cannot add a value of class `Int` and one of class `Symbol`.
+--
+exit 1
+
+$ fvi --no-read '(1 + @a    + 2)'
+--
+stderr:
+program:1:2-7: Cannot add a value of class `Int` and one of class `Symbol`.
+--
+exit 1
+
+#
+# Between two of the node's tokens, on one line and across two.
+#
+
+$ fvi --no-read --load-from=inside.flan
+--
+stderr:
+inside.flan:1:1-23: Cannot add a value of class `Int` and one of class `Symbol`.
+--
+exit 1
+
+$ fvi --no-read --load-from=insideLines.flan
+--
+stderr:
+insideLines.flan:1:2-2:6: Cannot add a value of class `Int` and one of class `Symbol`.
+--
+exit 1

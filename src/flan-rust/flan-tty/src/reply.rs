@@ -5,14 +5,10 @@
 
 use crate::color::Rgb;
 
-/// OSC 11 background-color query (`ESC ] 11 ; ? BEL`).
-pub const OSC11_QUERY: &[u8] = b"\x1b]11;?\x07";
-
-/// Primary Device Attributes (DA1) sentinel query (`ESC [ c`).
-pub const DA1_QUERY: &[u8] = b"\x1b[c";
-
-/// Combined query sent to `/dev/tty`: OSC 11 followed immediately by DA1.
-pub const TERMINAL_QUERY: &[u8] = b"\x1b]11;?\x07\x1b[c";
+/// Combined query sent to `/dev/tty`: OSC 11 background-color query
+/// (`ESC ] 11 ; ? BEL`) followed immediately by the Primary Device Attributes
+/// (DA1) sentinel (`ESC [ c`).
+pub const TERMINAL_QUERY: &[u8] = concat!("\x1b]11;?\x07", "\x1b[c").as_bytes();
 
 /// Result of scanning bytes read from the controlling terminal.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -24,14 +20,6 @@ pub struct ScanResult {
     pub color: Option<Rgb>,
     /// Bytes outside the replies (typed-ahead user input, in order).
     pub input: Vec<u8>,
-}
-
-/// Parses an OSC 11 reply (`ESC ] 11 ; rgb:<R>/<G>/<B>` terminated by `BEL` or
-/// `ESC \`) from `bytes`, ignoring surrounding bytes.
-pub fn parse_osc_reply(bytes: &[u8]) -> Option<Rgb> {
-    let (start, end, color) = find_osc_reply(bytes)?;
-    let _ = (start, end);
-    color
 }
 
 /// Scans `bytes` read from `/dev/tty`, extracting any OSC 11 reply before the

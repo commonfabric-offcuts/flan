@@ -33,7 +33,7 @@ pub const TTY_HELP_KEYS: &str = concat!(
 
 /// The `color` key of `--tty`.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub enum TtyColorOption {
+pub(crate) enum TtyColorOption {
     /// Detect from terminal and environment (`@auto`).
     #[default]
     Auto,
@@ -45,7 +45,7 @@ pub enum TtyColorOption {
 
 /// The `colorMode` key of `--tty`.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub enum TtyColorModeOption {
+pub(crate) enum TtyColorModeOption {
     /// Detect via OSC 11 background query, defaulting to light (`@auto`).
     #[default]
     Auto,
@@ -57,7 +57,7 @@ pub enum TtyColorModeOption {
 
 /// The `width` key of `--tty`.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub enum TtyWidthOption {
+pub(crate) enum TtyWidthOption {
     /// Detect from terminal columns (`@auto`).
     #[default]
     Auto,
@@ -78,11 +78,9 @@ pub struct StreamFacts {
 
 /// Full environment and terminal facts used by `ttyPolicy` decisions.
 #[derive(Clone, Debug)]
-pub struct TtyFacts<'a> {
+pub(crate) struct TtyFacts<'a> {
     /// Whether the output is a terminal.
     pub is_terminal: bool,
-    /// Terminal column count, if reported.
-    pub columns: Option<usize>,
     /// Environment variables (`TERM`, `COLORTERM`, `NO_COLOR`).
     pub env: &'a BTreeMap<String, String>,
     /// Terminal background color, if already queried.
@@ -93,23 +91,18 @@ pub struct TtyFacts<'a> {
 #[derive(Clone, Debug, Default)]
 pub struct TtyOptions {
     /// Color option (`@auto`, `@none`, or a depth).
-    pub color: TtyColorOption,
+    pub(crate) color: TtyColorOption,
     /// Color mode option (`@auto`, `@light`, or `@dark`).
-    pub color_mode: TtyColorModeOption,
+    pub(crate) color_mode: TtyColorModeOption,
     /// Output width option (`@auto`, `@none`, or a column count).
-    pub width: TtyWidthOption,
+    pub(crate) width: TtyWidthOption,
     /// Optional palette overrides (flat or per-mode).
-    pub palette_overrides: Option<PaletteOverride>,
+    pub(crate) palette_overrides: Option<PaletteOverride>,
     /// Treat output as not a terminal regardless of OS facts (`--tty=none`).
-    pub not_terminal: bool,
+    pub(crate) not_terminal: bool,
 }
 
 impl TtyOptions {
-    /// Default options when `--tty` is omitted.
-    pub fn default_options() -> Self {
-        Self::default()
-    }
-
     /// Shorthand `--tty=none`: not a terminal, no color, unlimited width.
     pub fn none() -> Self {
         Self {
@@ -266,7 +259,7 @@ impl TtyOptions {
     }
 
     /// `ttyPolicy.colorModeOf`: resolved [`ColorMode`], or `None` if uncolored.
-    pub fn color_mode_for(&self, facts: &TtyFacts<'_>) -> Option<ColorMode> {
+    pub(crate) fn color_mode_for(&self, facts: &TtyFacts<'_>) -> Option<ColorMode> {
         self.depth_for(facts.is_terminal, facts.env)?;
         match self.color_mode {
             TtyColorModeOption::Light => Some(ColorMode::Light),
@@ -281,33 +274,6 @@ impl TtyOptions {
                 }
             }
         }
-    }
-
-    /// Checks whether these options can be drawn on a tool's own output
-    /// (without querying the terminal): rejects `border` when colored with
-    /// unlimited width.
-    pub fn check_styling(
-        &self,
-        is_tty: bool,
-        columns: Option<usize>,
-        env: &BTreeMap<String, String>,
-    ) -> Result<(), String> {
-        let Some(ref over) = self.palette_overrides else {
-            return Ok(());
-        };
-        if self.depth_for(is_tty, env).is_none() || !self.width_for(is_tty, columns).is_unlimited()
-        {
-            return Ok(());
-        }
-        let border = PaletteKey::Kind(SpanKind::Border);
-        if over.has_for_mode(ColorMode::Light, border) || over.has_for_mode(ColorMode::Dark, border)
-        {
-            return Err(
-                "Cannot use a `border` palette entry without a tty option `width` of a number of columns when the output is not a terminal."
-                    .to_string(),
-            );
-        }
-        Ok(())
     }
 
     /// Resolves the final [`Palette`] for an output, invoking `query_background`
@@ -329,7 +295,6 @@ impl TtyOptions {
         };
         let facts = TtyFacts {
             is_terminal: is_tty,
-            columns: None,
             env,
             background,
         };
@@ -402,6 +367,14 @@ impl<Q: FnMut() -> Option<Rgb>> StreamStyles<Q> {
         }
     }
 
+    /// Resolves both stdout and stderr styles up front so any OSC 11 terminal
+    /// background query runs before interactive raw mode and before the session
+    /// banner (matching `FlanRepl.warmStyles`).
+    pub fn warm(&mut self) {
+        let _ = self.stream_style(true);
+        let _ = self.stream_style(false);
+    }
+
     /// Returns the resolved `(Option<Palette>, RenderWidth)` for stdout,
     /// stripping `border` if width is unlimited (matching
     /// `StreamStyles.formatFor`).
@@ -411,7 +384,8 @@ impl<Q: FnMut() -> Option<Rgb>> StreamStyles<Q> {
 
     /// Returns the resolved `(Option<Palette>, RenderWidth)` for stderr,
     /// stripping `border` if width is unlimited.
-    pub fn stderr_style(&mut self) -> (Option<Palette>, RenderWidth) {
+    #[cfg(test)]
+    pub(crate) fn stderr_style(&mut self) -> (Option<Palette>, RenderWidth) {
         self.stream_style(false)
     }
 

@@ -431,7 +431,7 @@ impl<'a> Lexer<'a> {
     /// `fallback` if the next character is neither hex-run nor FVAL punctuation.
     pub fn next_hex_lead_with(
         &mut self,
-        fallback: &mut dyn FnMut(&mut Self, usize) -> Result<Token, SyntaxError>,
+        fallback: &mut dyn FnMut(&mut Self, usize, bool) -> Result<Token, SyntaxError>,
     ) -> Result<Token, SyntaxError> {
         let token = self.next_hex_token_with(fallback)?;
         if token.kind == TokenKind::HexRun && matches!(self.peek_byte(), Some(b'.' | b'@')) {
@@ -456,7 +456,7 @@ impl<'a> Lexer<'a> {
     /// calling `fallback` on characters outside hex-runs and FVAL punctuation.
     pub fn next_hex_token_with(
         &mut self,
-        fallback: &mut dyn FnMut(&mut Self, usize) -> Result<Token, SyntaxError>,
+        fallback: &mut dyn FnMut(&mut Self, usize, bool) -> Result<Token, SyntaxError>,
     ) -> Result<Token, SyntaxError> {
         self.skip_whitespace()?;
         let start = self.pos;
@@ -483,7 +483,7 @@ impl<'a> Lexer<'a> {
             return Ok(p);
         }
 
-        fallback(self, start)
+        fallback(self, start, false)
     }
 
     /// Reads the next token inside `#0x[...]` (`HexTokenizer._impl_next`).
@@ -496,7 +496,7 @@ impl<'a> Lexer<'a> {
     /// outside base64 runs and FVAL punctuation.
     pub fn next_base64_lead_with(
         &mut self,
-        fallback: &mut dyn FnMut(&mut Self, usize) -> Result<Token, SyntaxError>,
+        fallback: &mut dyn FnMut(&mut Self, usize, bool) -> Result<Token, SyntaxError>,
     ) -> Result<Token, SyntaxError> {
         let token = self.next_base64_token_with(fallback)?;
         if token.kind == TokenKind::Base64Run && matches!(self.peek_byte(), Some(b'.' | b'@')) {
@@ -522,7 +522,7 @@ impl<'a> Lexer<'a> {
     /// outside base64 runs and FVAL punctuation.
     pub fn next_base64_token_with(
         &mut self,
-        fallback: &mut dyn FnMut(&mut Self, usize) -> Result<Token, SyntaxError>,
+        fallback: &mut dyn FnMut(&mut Self, usize, bool) -> Result<Token, SyntaxError>,
     ) -> Result<Token, SyntaxError> {
         self.skip_whitespace()?;
         let start = self.pos;
@@ -558,7 +558,7 @@ impl<'a> Lexer<'a> {
             return Ok(p);
         }
 
-        fallback(self, start)
+        fallback(self, start, false)
     }
 
     /// Reads the next token inside `#base64[...]`
@@ -1227,7 +1227,11 @@ impl<'a> Lexer<'a> {
 
 /// Default fallback for [`Lexer::next_hex_token_with`] and
 /// [`Lexer::next_base64_token_with`], matching `ValueTokenizer`.
-pub fn default_digit_fallback(lexer: &mut Lexer<'_>, start: usize) -> Result<Token, SyntaxError> {
+pub fn default_digit_fallback(
+    lexer: &mut Lexer<'_>,
+    start: usize,
+    _after_operand: bool,
+) -> Result<Token, SyntaxError> {
     lexer.after_tag_open = false;
     lexer.tag_position = None;
     if start >= lexer.bytes.len() {

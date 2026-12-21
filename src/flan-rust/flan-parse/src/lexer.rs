@@ -633,13 +633,12 @@ impl<'a> StatementLexer<'a> {
     pub fn scan_digit_fallback(
         lexer: &mut Lexer<'_>,
         start: usize,
-        last_ends_operand: &mut bool,
+        after_operand: bool,
     ) -> Result<Token, SyntaxError> {
         let mut tmp = StatementLexer::new(lexer.src(), lexer.path());
         tmp.inner.set_pos(start);
-        tmp.last_ends_operand = *last_ends_operand;
+        tmp.last_ends_operand = after_operand;
         let tok = tmp.scan_next_inner()?;
-        *last_ends_operand = ends_operand(&tok);
         lexer.set_pos(tmp.inner.pos());
         let kind = match tok.kind {
             FlanTokenKind::End => TokenKind::End,

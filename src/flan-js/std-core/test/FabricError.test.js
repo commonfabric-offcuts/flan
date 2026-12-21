@@ -1,8 +1,8 @@
 import {
-  FabricArray, FabricFunction, FabricInt, FabricIota, FabricPickle,
-  FabricRecord, FabricString, FabricSymbol, IotaFactory
+  FabricArray, FabricBoolean, FabricFunction, FabricInt, FabricIota,
+  FabricPickle, FabricRecord, FabricString, FabricSymbol, IotaFactory
 } from '@this/data-model';
-import { FlanArgError, FlanRuntimeError } from '@this/error';
+import { FlanArgError, FlanRuntimeError, ProblemCatalog } from '@this/error';
 import { FabricError, FabricErrors } from '@this/std-core';
 
 /**
@@ -122,6 +122,219 @@ describe('FabricError', () => {
       expect(FabricError.messageOf(pickle('core.problem.SliceEndBeforeStart@1',
         [['start', new FabricInt(3n)]])))
         .toBe('#core.problem.SliceEndBeforeStart@1{start:3}');
+    });
+
+    test('renders in `debug` form a system problem whose message has nothing to show for a fact', () => {
+      expect(FabricError.messageOf(pickle('core.problem.ArgCount@1', [
+        ['actual', new FabricInt(2n)], ['callee', new FabricSymbol('method')],
+        ['min', new FabricInt(1n)]
+      ]))).toBe('#core.problem.ArgCount@1{actual:2,callee:@method,min:1}');
+      expect(FabricError.messageOf(pickle('core.problem.PartWrongClass@1', [
+        ['className', new FabricSymbol('Int')],
+        ['expected', new FabricArray([new FabricSymbol('Boolean')])],
+        ['part', FabricString.from('')]
+      ]))).toBe('#core.problem.PartWrongClass@1{className:@Int,'
+        + 'expected:[@Boolean],part:""}');
+    });
+
+    test('reads a `span` fact field by field, leaving out a field which is not of its form', () => {
+      const messageWith = (span) => FabricError.messageOf(
+        pickle('core.problem.NotAccepted@1', [
+          ['className', new FabricSymbol('Int')], ['span', new FabricRecord(span)]
+        ]));
+
+      expect(messageWith([['path', FabricString.from('p')],
+        ['start', new FabricInt(-1n)]]))
+        .toBe('The value must be accepted by the guard made at `p`; got a'
+          + ' value of class `Int`.');
+      expect(messageWith([['path', new FabricInt(1n)],
+        ['start', new FabricInt(3n)], ['length', FabricString.from('2')]]))
+        .toBe('The value must be accepted by the guard made at `@3`; got a'
+          + ' value of class `Int`.');
+      expect(messageWith([['start', new FabricInt(2n ** 53n)]]))
+        .toBe('The value must be accepted by the guard; got a value of class'
+          + ' `Int`.');
+    });
+  });
+
+  describe('messageOf() of every system problem, from any payload', () => {
+    /**
+     * @type {Array<string>} Words a symbol fact may be, among them each which
+     * chooses a form of a message.
+     */
+    const WORDS = [
+      'method', 'function', 'getter', 'bracket', 'call', 'slice', 'input',
+      'output', 'reader', 'stream', 'stackOverflow', 'other', 'print',
+      'keyword', 'start', 'end', 'break return', 'break break',
+      'break continue', 'exit', 'pickle', 'hash', 'quantUnit', 'fval1',
+      'get x', ''
+    ];
+
+    /**
+     * Makes a field's fact, of its kind: for a text, one which marks where
+     * the message shows it (`MnameM`); for a list, two such.
+     *
+     * @param {{ name: string, kind: string }} field The field.
+     * @returns {*} The value.
+     */
+    const factOf = ({ name, kind }) => {
+      const symbol = new FabricSymbol(`M${name}M`);
+      const string = FabricString.from(`M${name}M`);
+      const span   = new FabricRecord([['path', FabricString.from('p')],
+        ['start', new FabricInt(1n)]]);
+
+      switch (kind) {
+        case 'int':     return new FabricInt(2n);
+        case 'symbol':  return symbol;
+        case 'string':  return string;
+        case 'boolean': return FabricBoolean.TRUE;
+        case 'span':    return span;
+        case 'symbols': return new FabricArray([symbol, symbol]);
+        default:        return new FabricArray([string, string]);
+      }
+    };
+
+    /**
+     * Makes the empty fact of a field's kind, or `null` for a kind which has
+     * none.
+     *
+     * @param {string} kind The kind.
+     * @returns {*} The value, or `null`.
+     */
+    const emptyOf = (kind) => {
+      switch (kind) {
+        case 'symbol':  return new FabricSymbol('');
+        case 'string':  return FabricString.from('');
+        case 'symbols':
+        case 'strings': return new FabricArray([]);
+        default:        return null;
+      }
+    };
+
+    /**
+     * Tells whether a message has a gap where a fact should be, outside its
+     * backticks.
+     *
+     * @param {string} text The message.
+     * @returns {boolean} `true` iff so.
+     */
+    const hasGap = (text) => {
+      const bare = text.replace(/`[^`]*`/g, 'Q');
+
+      return (text === '')
+        || /\bnull\b|\bundefined\b|NaN|\[object|  |\s[.;:,]|\s$/.test(bare);
+    };
+
+    /**
+     * Gets the fields whose marks a message shows outside its backticks, in
+     * lower case, since a message may change a fact's case (a format's name
+     * is written in capitals).
+     *
+     * @param {string} text The message.
+     * @returns {Set<string>} The fields' names, in lower case.
+     */
+    const unquotedOf = (text) => {
+      const result = new Set();
+
+      text.split('`').forEach((part, i) => {
+        if ((i % 2) === 0) {
+          for (const [, name] of part.matchAll(/M([A-Za-z0-9]+)M/gi)) {
+            result.add(name.toLowerCase());
+          }
+        }
+      });
+
+      return result;
+    };
+
+    test.each(ProblemCatalog.names())('renders `%s` with no gap, or in `debug` form', (name) => {
+      const fields  = /** @type {ReadonlyArray<*>} */ (
+        ProblemCatalog.fieldsOf(name));
+      const base    = new Map(fields.map((f) => [f.name, factOf(f)]));
+      const render  = (entries) => FabricError.messageOf(pickle(
+        `core.problem.${name}@1`, [...entries.entries()]));
+      const isDebug = (text) => text.startsWith(`#core.problem.${name}@1`);
+      const changed = (field, value, from = base) => {
+        const result = new Map(from);
+
+        if (value === null) {
+          result.delete(field);
+        } else {
+          result.set(field, value);
+        }
+
+        return result;
+      };
+
+      // Each field the message shows as it is, outside backticks, is one
+      // which may not be empty, but for a syntax error's `path`, which the
+      // message gives as the syntax error's own message does, empty or not,
+      // before the line.
+      const baseText = render(base);
+      const unquoted = unquotedOf(baseText);
+
+      expect(isDebug(baseText)).toBe(false);
+      expect(hasGap(baseText)).toBe(false);
+      for (const f of fields) {
+        if (unquoted.has(f.name.toLowerCase()) && (emptyOf(f.kind) !== null)
+            && !((name === 'NotWellFormed') && (f.name === 'path'))) {
+          expect([name, f.name, f.filled]).toEqual([name, f.name, true]);
+        }
+      }
+
+      /** @type {Array<Map<string, *>>} */
+      const rendered = [changed('zzzExtra', new FabricInt(1n))];
+
+      for (const f of fields) {
+        const missing = changed(f.name, null);
+        const wrong   = changed(f.name, (f.kind === 'int')
+          ? FabricString.from('2')
+          : new FabricInt(2n));
+        const empty   = emptyOf(f.kind);
+
+        if (f.opt) {
+          rendered.push(missing);
+        } else {
+          expect(isDebug(render(missing))).toBe(true);
+        }
+
+        expect(isDebug(render(wrong))).toBe(true);
+
+        if (empty !== null) {
+          if (f.filled) {
+            expect(isDebug(render(changed(f.name, empty)))).toBe(true);
+          } else {
+            rendered.push(changed(f.name, empty));
+          }
+        }
+
+        if ((f.kind === 'symbols') || (f.kind === 'strings')) {
+          const list = /** @type {FabricArray} */ (factOf(f));
+          const one  = new FabricArray([list.getElseNull(0)]);
+
+          rendered.push(changed(f.name, one));
+        } else if (f.kind === 'symbol') {
+          for (const word of WORDS) {
+            const worded = changed(f.name, new FabricSymbol(word));
+
+            rendered.push(worded);
+            for (const g of fields) {
+              if (g.opt && (g.name !== f.name)) {
+                rendered.push(changed(g.name, null, worded));
+              }
+            }
+          }
+        }
+      }
+
+      for (const entries of rendered) {
+        const text = render(entries);
+
+        if (!isDebug(text) && hasGap(text)) {
+          // A failure shows the payload and its message.
+          expect([...entries.keys(), text]).toEqual([]);
+        }
+      }
     });
   });
 });

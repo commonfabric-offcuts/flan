@@ -720,22 +720,7 @@ fn slice_range(
 
 /// ECMA-262 `Number::exponentiate` (JS `**`), matching `FabricFloat`.
 fn js_pow(base: f64, exp: f64) -> f64 {
-    if exp.is_nan() {
-        return f64::NAN;
-    }
-    if exp == 0.0 {
-        return 1.0;
-    }
-    if base.is_nan() {
-        return f64::NAN;
-    }
-    if base.abs() == 1.0 && exp.is_infinite() {
-        return f64::NAN;
-    }
-    if exp == 0.5 && base > 0.0 && base.is_finite() {
-        return base.sqrt();
-    }
-    base.powf(exp)
+    flan_util::float_pow(base, exp)
 }
 
 /// Sterbenz-safe ECMA-262 `Math.round`, matching `FabricFloat._model_round`.

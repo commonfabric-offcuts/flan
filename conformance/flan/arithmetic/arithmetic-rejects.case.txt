@@ -92,6 +92,40 @@ program:1:1-8: Cannot call `."op -"()` on a value of class `Boolean`.
 --
 exit 1
 
+#
+# A sign right after a `blob` or `hash` literal follows its closing `]`, so
+# it is the binary operator, as after any other operand: each of these is a
+# call of a method its class does not have.
+#
+
+$ fvi --no-read '#0x[]-1'
+--
+stderr:
+program:1:1-7: Cannot call `."op -"()` on a value of class `Blob`.
+--
+exit 1
+
+$ fvi --no-read '#base64[AQ]+1'
+--
+stderr:
+program:1:1-13: Cannot call `."op +"()` on a value of class `Blob`.
+--
+exit 1
+
+$ fvi --no-read '[#0x[fid1:01]-1]'
+--
+stderr:
+program:1:2-15: Cannot call `."op -"()` on a value of class `Hash`.
+--
+exit 1
+
+$ fvi --no-read '{ a: #base64[fid1:AQ] -1 }'
+--
+stderr:
+program:1:6-24: Cannot call `."op -"()` on a value of class `Hash`.
+--
+exit 1
+
 $ fvi --no-read '1.5 * 2'
 --
 stderr:

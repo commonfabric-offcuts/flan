@@ -6,7 +6,9 @@
 
 use std::fmt::Write as _;
 
-use flan_fval1::{OutputSink, OutputSpan, SpanKind};
+#[cfg(test)]
+use flan_fval1::OutputSpan;
+use flan_fval1::{OutputSink, SpanKind};
 use flan_text_width::{Cells, TextCell, display_width, is_printable_ascii};
 
 use crate::palette::{Palette, PaletteKey, Style};
@@ -59,7 +61,7 @@ impl RenderWidth {
     }
 }
 
-/// Renderer of [`OutputSpan`] streams into ANSI-styled, wrapped text.
+/// Renderer of [`flan_fval1::OutputSpan`] streams into ANSI-styled, wrapped text.
 #[derive(Clone, Debug)]
 pub struct AnsiRenderer {
     palette: Palette,
@@ -83,16 +85,6 @@ impl AnsiRenderer {
             return Err("A palette with a `border` entry needs a limited width.".to_string());
         }
         Ok(Self { palette, width })
-    }
-
-    /// Returns this renderer's palette.
-    pub fn palette(&self) -> &Palette {
-        &self.palette
-    }
-
-    /// Returns this renderer's width.
-    pub const fn width(&self) -> RenderWidth {
-        self.width
     }
 
     /// Builds the opening SGR sequence for a non-empty [`Style`].
@@ -123,7 +115,8 @@ impl AnsiRenderer {
     }
 
     /// Renders a sequence of [`OutputSpan`]s into a [`String`].
-    pub fn render<'a>(&self, spans: impl IntoIterator<Item = &'a OutputSpan>) -> String {
+    #[cfg(test)]
+    pub(crate) fn render<'a>(&self, spans: impl IntoIterator<Item = &'a OutputSpan>) -> String {
         let mut out = String::new();
         {
             let mut rendering = AnsiRendering::new(self, |chunk| out.push_str(chunk));

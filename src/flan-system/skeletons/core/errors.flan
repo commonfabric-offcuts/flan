@@ -60,10 +60,11 @@ Gives the message of a problem, or of the problem an `Error` has.
   message which the [errors
   catalog](../../../../docs/manual/flan/errors.md#runtime-errors) has for it,
   made from the problem's facts.
-* For any other pickle, and for a system problem whose payload lacks a fact, it
-  is the pickle in the compact
-  [`debug`](../../../../docs/manual/formats/debug.md) form, but for the
-  characters which are not graphic (see [quoting in
+* For any other pickle, and for a system problem whose facts the catalog cannot
+  make its message from (see [a problem's
+  facts](../../../../docs/manual/runtime/errors.md#a-problems-facts)), it is the
+  pickle in the compact [`debug`](../../../../docs/manual/formats/debug.md)
+  form, but for the characters which are not graphic (see [quoting in
   messages](../../../../docs/manual/flan/errors.md#quoting-in-messages)).
 
 ```console

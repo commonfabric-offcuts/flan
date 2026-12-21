@@ -3,34 +3,25 @@
 //! Based on `src/flan-js/text-width/export/TextWidth.js`,
 //! `src/flan-js/text-width/export/TextCell.js`, and the normative rules in
 //! `src/flan-system/skeletons/core/base/String.flan` ("Display width" and
-//! "The width of a grapheme cluster").
+//! "The width of a grapheme cluster"). The per-cluster width rules follow the
+//! shape of Sindre Sorhus's `string-width` (MIT license; see `README.md`).
 //!
 //! Every stretch of text between standard terminal escape sequences is split
 //! into UAX #29 extended grapheme clusters, and each cluster is measured as
 //! `0`, `1`, or `2` monospace columns. Escape sequences are emitted as
 //! zero-width cells so a renderer can round-trip them intact.
 
-mod unicode_data;
-
 use flan_util::Wtf8String;
-use unicode_segmentation::UnicodeSegmentation;
-
-use crate::unicode_data::{
-    EXTENDED_PICTOGRAPHIC_RANGES, INVISIBLE_RANGES, RGI_EMOJI_FLAGS,
-    RGI_EMOJI_MODIFIER_BASE_RANGES, RGI_EMOJI_SINGLE_RANGES, RGI_EMOJI_VS16_RANGES,
-    SPACING_MARK_RANGES, WIDE_OR_FULLWIDTH_RANGES, in_ranges,
+use icu_properties::props::{
+    DefaultIgnorableCodePoint, EastAsianWidth, ExtendedPictographic, GeneralCategory,
+    HangulSyllableType,
 };
+use icu_properties::{CodePointMapData, CodePointSetData};
+use unicode_segmentation::UnicodeSegmentation;
 
 /// Maximum UTF-16 code-unit length for the non-RGI emoji fallback rule
 /// (unqualified keycap or ZWJ with 2+ `Extended_Pictographic` characters).
 const MAX_NON_RGI_EMOJI_UTF16_LEN: usize = 50;
-
-/// RGI emoji tag sequences (England, Scotland, Wales).
-const RGI_EMOJI_TAG_SEQUENCES: &[&str] = &[
-    "\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}",
-    "\u{1F3F4}\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F}",
-    "\u{1F3F4}\u{E0067}\u{E0062}\u{E0077}\u{E006C}\u{E0073}\u{E007F}",
-];
 
 /// One terminal cell: either a grapheme cluster or a zero-width escape
 /// sequence, paired with its display width (`0`, `1`, or `2`).
@@ -140,7 +131,7 @@ impl<'a> Iterator for Cells<'a> {
                 if let Some(cluster) = graphemes.next() {
                     return Some(TextCell {
                         text: cluster,
-                        width: cluster_width(cluster),
+                        width: cluster_width(cluster, None),
                     });
                 }
                 self.run_graphemes = None;
@@ -201,38 +192,61 @@ fn width_of_clusters(run: &str) -> usize {
     if is_printable_ascii(run) {
         return run.len();
     }
-    run.graphemes(true).map(cluster_width).sum()
+    run.graphemes(true).map(|c| cluster_width(c, None)).sum()
+}
+
+/// Returns `true` if `bytes[at..]` begins a 3-byte WTF-8 unpaired surrogate
+/// (`0xED 0xA0..=0xBF 0x80..=0xBF`).
+#[inline]
+fn is_wtf8_surrogate_at(bytes: &[u8], at: usize) -> bool {
+    bytes.get(at) == Some(&0xed)
+        && bytes.get(at + 1).is_some_and(|b| (0xa0..=0xbf).contains(b))
+        && bytes.get(at + 2).is_some()
 }
 
 /// Computes the display width of a WTF-8 run containing no recognized escape
-/// sequences by splitting on unpaired surrogates (each 3-byte `0xED 0xA0..=0xBF
-/// 0x80..=0xBF` sequence has general category `Cs`, width 0).
+/// sequences.
+///
+/// Mirrors `Intl.Segmenter`'s handling of lone surrogates: each 3-byte lone
+/// surrogate has grapheme break class `Other`, so replacing each lone
+/// surrogate with `U+FFFD` (also 3 bytes in UTF-8, break class `Other`) keeps
+/// identical byte offsets while allowing Prepend characters and combining
+/// marks to attach across the surrogate; each stand-in position is then
+/// treated as invisible (`Cs`) during cluster measurement while genuine
+/// `U+FFFD` characters keep width 1.
 fn width_of_wtf8_run(bytes: &[u8]) -> usize {
-    let mut total = 0usize;
-    let mut start = 0usize;
-    let mut i = 0usize;
+    if bytes.is_empty() {
+        return 0;
+    }
 
+    let mut sanitized = Vec::with_capacity(bytes.len());
+    let mut has_surrogate = false;
+    let mut i = 0usize;
     while i < bytes.len() {
-        if bytes[i] == 0xed && i + 2 < bytes.len() && (0xa0..=0xbf).contains(&bytes[i + 1]) {
-            if i > start
-                && let Ok(valid) = std::str::from_utf8(&bytes[start..i])
-            {
-                total += width_of_clusters(valid);
-            }
+        if is_wtf8_surrogate_at(bytes, i) {
+            // `U+FFFD` in UTF-8 is 3 bytes (`0xEF 0xBF 0xBD`), matching the
+            // 3-byte WTF-8 surrogate length so byte offsets stay aligned.
+            sanitized.extend_from_slice(&[0xef, 0xbf, 0xbd]);
+            has_surrogate = true;
             i += 3;
-            start = i;
         } else {
+            sanitized.push(bytes[i]);
             i += 1;
         }
     }
 
-    if start < bytes.len()
-        && let Ok(valid) = std::str::from_utf8(&bytes[start..])
-    {
-        total += width_of_clusters(valid);
+    let text = std::str::from_utf8(&sanitized).expect(
+        "well-formed WTF-8 with every 3-byte lone surrogate replaced by U+FFFD is valid UTF-8",
+    );
+    if !has_surrogate {
+        return width_of_clusters(text);
     }
 
-    total
+    text.grapheme_indices(true)
+        .map(|(offset, cluster)| {
+            cluster_width(cluster, Some(&bytes[offset..offset + cluster.len()]))
+        })
+        .sum()
 }
 
 /// Measures a standard terminal escape sequence starting at `ESC` (`0x1b`) at
@@ -363,17 +377,25 @@ fn decode_wtf8_code_point(bytes: &[u8], at: usize) -> (u32, usize) {
 }
 
 /// Computes the display width (`0`, `1`, or `2`) of a single UAX #29 extended
-/// grapheme cluster per `String.flan` ("The width of a grapheme cluster").
-pub fn cluster_width(cluster: &str) -> usize {
+/// grapheme cluster per `String.flan` ("The width of a grapheme cluster"),
+/// following the structure of Sindre Sorhus's `string-width` (MIT license).
+///
+/// When `raw_wtf8` is `Some`, its byte offsets align with `cluster` and any
+/// position holding a WTF-8 lone surrogate is treated as invisible (`Cs`).
+fn cluster_width(cluster: &str, raw_wtf8: Option<&[u8]>) -> usize {
     if cluster == "\x1a" {
         return 1;
     }
+
+    let is_char_invisible = |byte_idx: usize, ch: char| -> bool {
+        raw_wtf8.is_some_and(|raw| is_wtf8_surrogate_at(raw, byte_idx)) || is_invisible(ch)
+    };
 
     // Rule 1: Nothing visible -> 0 (except SUB above).
     let mut visible_start_byte = None;
     let mut first_visible = None;
     for (byte_idx, ch) in cluster.char_indices() {
-        if !is_invisible(ch) {
+        if !is_char_invisible(byte_idx, ch) {
             visible_start_byte = Some(byte_idx);
             first_visible = Some(ch);
             break;
@@ -385,17 +407,28 @@ pub fn cluster_width(cluster: &str) -> usize {
 
     // Rule 2: Emoji (RGI_Emoji, or <= 50 UTF-16 code units with unqualified
     // keycap or ZWJ + 2+ Extended_Pictographic).
-    if is_rgi_emoji(cluster) || is_non_rgi_double_width_emoji(cluster) {
+    // A cluster containing a lone surrogate stand-in can never be RGI emoji
+    // (and stand-ins are not Extended_Pictographic), so check RGI only when no
+    // stand-in surrogate is present in `raw_wtf8`.
+    let has_surrogate = raw_wtf8.is_some_and(|raw| {
+        cluster
+            .char_indices()
+            .any(|(idx, _)| is_wtf8_surrogate_at(raw, idx))
+    });
+    if (!has_surrogate && is_rgi_emoji(cluster)) || is_non_rgi_double_width_emoji(cluster) {
         return 2;
     }
 
-    let after_first_vis = &cluster[vis_byte + first_vis.len_utf8()..];
+    let after_offset = vis_byte + first_vis.len_utf8();
+    let after_first_vis = &cluster[after_offset..];
 
     // Rule 3: Hangul vowel or trailing jamo (`V` or `T`) as first visible
     // character: 1 if it is the only visible character, else 2.
-    let first_cp = u32::from(first_vis);
-    if is_hangul_v_or_t(first_cp) {
-        return if after_first_vis.chars().any(|c| !is_invisible(c)) {
+    if is_hangul_v_or_t(first_vis) {
+        return if after_first_vis
+            .char_indices()
+            .any(|(rel, c)| !is_char_invisible(after_offset + rel, c))
+        {
             2
         } else {
             1
@@ -405,12 +438,15 @@ pub fn cluster_width(cluster: &str) -> usize {
     // Rule 4: Wide or Fullwidth first visible character, or any character after
     // it that is a spacing mark (`Mc`) or in Halfwidth and Fullwidth Forms
     // (`U+FF00..=U+FFEF`), counts 2; otherwise 1.
-    if is_wide_or_fullwidth(first_cp) {
+    if is_wide_or_fullwidth(first_vis) {
         return 2;
     }
-    for ch in after_first_vis.chars() {
+    for (rel, ch) in after_first_vis.char_indices() {
+        if raw_wtf8.is_some_and(|raw| is_wtf8_surrogate_at(raw, after_offset + rel)) {
+            continue;
+        }
         let cp = u32::from(ch);
-        if (0xff00..=0xffef).contains(&cp) || is_spacing_mark(cp) {
+        if (0xff00..=0xffef).contains(&cp) || is_spacing_mark(ch) {
             return 2;
         }
     }
@@ -424,29 +460,42 @@ fn is_invisible(ch: char) -> bool {
     if (0x20..=0x7e).contains(&cp) {
         return false;
     }
-    in_ranges(cp, INVISIBLE_RANGES)
+    if CodePointSetData::new::<DefaultIgnorableCodePoint>().contains(ch) {
+        return true;
+    }
+    matches!(
+        CodePointMapData::<GeneralCategory>::new().get(ch),
+        GeneralCategory::Control
+            | GeneralCategory::Format
+            | GeneralCategory::NonspacingMark
+            | GeneralCategory::EnclosingMark
+    )
 }
 
 #[inline]
-fn is_spacing_mark(cp: u32) -> bool {
-    cp >= 0x0903 && in_ranges(cp, SPACING_MARK_RANGES)
+fn is_spacing_mark(ch: char) -> bool {
+    CodePointMapData::<GeneralCategory>::new().get(ch) == GeneralCategory::SpacingMark
 }
 
 #[inline]
-fn is_wide_or_fullwidth(cp: u32) -> bool {
-    cp >= 0x1100 && in_ranges(cp, WIDE_OR_FULLWIDTH_RANGES)
+fn is_wide_or_fullwidth(ch: char) -> bool {
+    matches!(
+        CodePointMapData::<EastAsianWidth>::new().get(ch),
+        EastAsianWidth::Wide | EastAsianWidth::Fullwidth
+    )
 }
 
 #[inline]
-fn is_extended_pictographic(cp: u32) -> bool {
-    cp >= 0x00a9 && in_ranges(cp, EXTENDED_PICTOGRAPHIC_RANGES)
+fn is_extended_pictographic(ch: char) -> bool {
+    CodePointSetData::new::<ExtendedPictographic>().contains(ch)
 }
 
 #[inline]
-fn is_hangul_v_or_t(cp: u32) -> bool {
-    (0x1160..=0x11ff).contains(&cp)
-        || (0xd7b0..=0xd7c6).contains(&cp)
-        || (0xd7cb..=0xd7fb).contains(&cp)
+fn is_hangul_v_or_t(ch: char) -> bool {
+    matches!(
+        CodePointMapData::<HangulSyllableType>::new().get(ch),
+        HangulSyllableType::VowelJamo | HangulSyllableType::TrailingJamo
+    )
 }
 
 #[inline]
@@ -454,51 +503,12 @@ fn is_keycap_base(ch: char) -> bool {
     matches!(ch, '0'..='9' | '#' | '*')
 }
 
-/// Matches Unicode `RGI_Emoji` (single emoji, emoji presentation sequences,
-/// keycaps, flags, modifier sequences, tag sequences, and ZWJ sequences).
+/// Matches Unicode `RGI_Emoji` (fully qualified single emoji, emoji
+/// presentation sequences, keycaps, flags, skin-tone modifier sequences, tag
+/// sequences, and ZWJ sequences) via the `emojis` crate.
+#[inline]
 fn is_rgi_emoji(cluster: &str) -> bool {
-    let mut chars = cluster.chars();
-    let Some(c0) = chars.next() else {
-        return false;
-    };
-    let Some(c1) = chars.next() else {
-        // 1 code point: Basic_Emoji singletons.
-        return in_ranges(u32::from(c0), RGI_EMOJI_SINGLE_RANGES);
-    };
-    let Some(c2) = chars.next() else {
-        // 2 code points:
-        // - Basic_Emoji presentation sequence (`cp + U+FE0F`)
-        // - RGI_Emoji_Modifier_Sequence (`base + U+1F3FB..=U+1F3FF`)
-        // - RGI_Emoji_Flag_Sequence (2 regional indicators in ISO-3166 set)
-        let cp0 = u32::from(c0);
-        let cp1 = u32::from(c1);
-        if c1 == '\u{fe0f}' {
-            return in_ranges(cp0, RGI_EMOJI_VS16_RANGES);
-        }
-        if (0x1f3fb..=0x1f3ff).contains(&cp1) {
-            return in_ranges(cp0, RGI_EMOJI_MODIFIER_BASE_RANGES);
-        }
-        if (0x1f1e6..=0x1f1ff).contains(&cp0) && (0x1f1e6..=0x1f1ff).contains(&cp1) {
-            let pair = [(cp0 - 0x1f1e6) as u8 + b'A', (cp1 - 0x1f1e6) as u8 + b'A'];
-            return RGI_EMOJI_FLAGS.binary_search(&pair).is_ok();
-        }
-        return false;
-    };
-
-    // 3 code points: RGI keycap (`[0-9#*] + U+FE0F + U+20E3`).
-    if chars.next().is_none() && is_keycap_base(c0) && c1 == '\u{fe0f}' && c2 == '\u{20e3}' {
-        return true;
-    }
-
-    // Tag sequences (England, Scotland, Wales).
-    if c0 == '\u{1f3f4}' && RGI_EMOJI_TAG_SEQUENCES.contains(&cluster) {
-        return true;
-    }
-
-    // All RGI_Emoji_ZWJ_Sequence entries are <= 50 UTF-16 code units, contain
-    // U+200D, and have >= 2 Extended_Pictographic code points, so they are
-    // covered by `is_non_rgi_double_width_emoji`.
-    false
+    emojis::get(cluster).is_some_and(|e| e.as_str() == cluster)
 }
 
 /// Non-RGI double-width emoji sequences (Rule 2 fallback) and RGI ZWJ
@@ -518,7 +528,7 @@ fn is_non_rgi_double_width_emoji(cluster: &str) -> bool {
         if ch == '\u{200d}' {
             has_zwj = true;
         }
-        if is_extended_pictographic(u32::from(ch)) {
+        if is_extended_pictographic(ch) {
             ep_count += 1;
         }
     }
@@ -636,13 +646,33 @@ mod tests {
     }
 
     #[test]
-    fn handles_wtf8_unpaired_surrogates() {
+    fn handles_wtf8_unpaired_surrogates_without_splitting_clusters() {
         let mut buf = Wtf8Buf::new();
         buf.push_str("a");
         buf.push_code_point(0xd800).unwrap();
         buf.push_str("字");
         let s = buf.into_string();
         assert_eq!(display_width_wtf8(&s), 3);
+
+        // Prepend (`U+0D4E`) + lone surrogate (`U+D800`) + Extend (`U+0E33`)
+        // forms one grapheme cluster of width 1 (not split into 2).
+        let mut prep = Wtf8Buf::new();
+        prep.push_char('\u{0d4e}');
+        prep.push_code_point(0xd800).unwrap();
+        prep.push_char('\u{0e33}');
+        assert_eq!(display_width_wtf8(&prep.into_string()), 1);
+
+        // Real U+FFFD keeps width 1 next to a lone surrogate of width 0.
+        let mut mixed = Wtf8Buf::new();
+        mixed.push_char('\u{fffd}');
+        mixed.push_code_point(0xd800).unwrap();
+        assert_eq!(display_width_wtf8(&mixed.into_string()), 1);
+
+        // Lone surrogate + combining mark is one zero-width cluster.
+        let mut comb = Wtf8Buf::new();
+        comb.push_code_point(0xd800).unwrap();
+        comb.push_char('\u{0301}');
+        assert_eq!(display_width_wtf8(&comb.into_string()), 0);
 
         // Unpaired surrogate inside an OSC control string is zero-width payload.
         let mut osc = Wtf8Buf::new();

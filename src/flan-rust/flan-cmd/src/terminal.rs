@@ -1,6 +1,6 @@
 //! Platform terminal helpers: column width (`TIOCGWINSZ`), OSC 11
-//! background-color query against `/dev/tty`, and `SIGINT` handling at the
-//! interactive session prompt.
+//! background-color query against `/dev/tty`, non-canonical raw mode for the
+//! interactive prompt, and signal-safe terminal restoration.
 //!
 //! Based on `src/flan-js/cli-node/export/TerminalQuery.js`, `NodeIo.js`, and
 //! `NodeRepl.js`.
@@ -12,6 +12,85 @@ use flan::tty::Rgb;
 
 #[cfg(unix)]
 static SIGINT_RECEIVED: AtomicBool = AtomicBool::new(false);
+
+#[cfg(unix)]
+static RAW_MODE_ACTIVE: AtomicBool = AtomicBool::new(false);
+
+#[cfg(unix)]
+static mut SAVED_TERMIOS: libc::termios = unsafe { std::mem::zeroed() };
+
+/// RAII guard that holds `stdin` in non-canonical raw mode while waiting at the
+/// interactive prompt and restores cooked mode on drop.
+pub struct RawModeGuard {
+    active: bool,
+}
+
+impl Drop for RawModeGuard {
+    fn drop(&mut self) {
+        if self.active {
+            restore_cooked_mode();
+        }
+    }
+}
+
+/// Switches `stdin` into non-canonical mode with `ECHO`, `ISIG`, `IEXTEN`,
+/// `ICRNL`, and `IXON` disabled (`VMIN = 1`, `VTIME = 0`), using `TCSANOW` so
+/// typed-ahead bytes in the kernel input queue are preserved.
+pub fn enter_raw_mode() -> RawModeGuard {
+    #[cfg(unix)]
+    {
+        let mut orig: libc::termios = unsafe { std::mem::zeroed() };
+        // SAFETY: `tcgetattr` writes the current terminal attributes into
+        // `orig` when `STDIN_FILENO` refers to a terminal.
+        if unsafe { libc::tcgetattr(libc::STDIN_FILENO, &mut orig) } != 0 {
+            return RawModeGuard { active: false };
+        }
+        // SAFETY: `SAVED_TERMIOS` is only read by `restore_cooked_mode` and
+        // fatal signal handlers after `RAW_MODE_ACTIVE` is published with
+        // `Ordering::Release`.
+        unsafe {
+            *std::ptr::addr_of_mut!(SAVED_TERMIOS) = orig;
+        }
+        let mut raw = orig;
+        raw.c_lflag &= !(libc::ICANON | libc::ECHO | libc::ISIG | libc::IEXTEN);
+        raw.c_iflag &= !(libc::ICRNL | libc::IXON);
+        raw.c_cc[libc::VMIN] = 1;
+        raw.c_cc[libc::VTIME] = 0;
+
+        RAW_MODE_ACTIVE.store(true, Ordering::Release);
+        // SAFETY: `tcsetattr(TCSANOW)` applies `raw` to `STDIN_FILENO` without
+        // discarding unread typed-ahead input.
+        if unsafe { libc::tcsetattr(libc::STDIN_FILENO, libc::TCSANOW, &raw) } != 0 {
+            RAW_MODE_ACTIVE.store(false, Ordering::Release);
+            return RawModeGuard { active: false };
+        }
+        RawModeGuard { active: true }
+    }
+    #[cfg(not(unix))]
+    {
+        RawModeGuard { active: false }
+    }
+}
+
+/// Restores `stdin` to the cooked terminal attributes saved by
+/// [`enter_raw_mode`], if raw mode is currently active. Safe to call on exit or
+/// `EPIPE`.
+pub fn restore_cooked_mode() {
+    #[cfg(unix)]
+    {
+        if RAW_MODE_ACTIVE.swap(false, Ordering::AcqRel) {
+            // SAFETY: `SAVED_TERMIOS` was initialized before `RAW_MODE_ACTIVE`
+            // became `true`, and `tcsetattr` is async-signal-safe.
+            unsafe {
+                libc::tcsetattr(
+                    libc::STDIN_FILENO,
+                    libc::TCSANOW,
+                    std::ptr::addr_of!(SAVED_TERMIOS),
+                );
+            }
+        }
+    }
+}
 
 /// Returns the column width of `stdout`, if attached to a terminal that
 /// reports a positive column count.
@@ -40,8 +119,9 @@ pub fn stderr_columns() -> Option<usize> {
 }
 
 /// Queries the controlling terminal (`/dev/tty`) for its background color
-/// using OSC 11 + DA1 sentinel with a 1-second deadline, restoring terminal
-/// settings before returning.
+/// using OSC 11 + DA1 sentinel via `select()` with a 1-second deadline,
+/// storing any interleaved user-typed bytes for [`take_terminal_input`] and
+/// restoring terminal settings before returning.
 pub fn query_background() -> Option<Rgb> {
     #[cfg(unix)]
     {
@@ -53,25 +133,68 @@ pub fn query_background() -> Option<Rgb> {
     }
 }
 
-/// Installs a non-restarting `SIGINT` handler so `Ctrl-C` interrupts a
-/// blocking read at the interactive session prompt with `EINTR` instead of
-/// terminating the process.
-pub fn install_sigint_handler() {
+/// Takes any user-typed bytes that were read from `/dev/tty` alongside an
+/// OSC 11 / DA1 reply and have not yet been delivered to an input reader.
+pub fn take_terminal_input() -> Vec<u8> {
+    #[cfg(unix)]
+    {
+        unix::take_terminal_input()
+    }
+    #[cfg(not(unix))]
+    {
+        Vec::new()
+    }
+}
+
+/// Installs interactive-session signal handlers:
+/// * `SIGINT`: non-restarting handler setting `SIGINT_RECEIVED` so `Ctrl-C`
+///   outside raw mode does not kill the session.
+/// * `SIGTERM` and `SIGHUP`: async-signal-safe restoration of cooked mode
+///   before re-raising the default signal action.
+pub fn install_session_signal_handlers() {
     #[cfg(unix)]
     {
         extern "C" fn handle_sigint(_sig: libc::c_int) {
             SIGINT_RECEIVED.store(true, Ordering::SeqCst);
         }
 
-        let mut sa: libc::sigaction = unsafe { std::mem::zeroed() };
-        sa.sa_sigaction = handle_sigint as *const () as usize;
-        // Leave `SA_RESTART` clear so `read()` on stdin returns `EINTR`.
-        sa.sa_flags = 0;
-        // SAFETY: `sigemptyset` initializes `sa_mask` and `sigaction` installs
-        // an async-signal-safe handler that only sets an `AtomicBool`.
+        extern "C" fn handle_fatal(sig: libc::c_int) {
+            if RAW_MODE_ACTIVE.swap(false, Ordering::AcqRel) {
+                // SAFETY: `tcsetattr` is POSIX async-signal-safe and
+                // `SAVED_TERMIOS` was initialized before `RAW_MODE_ACTIVE`.
+                unsafe {
+                    libc::tcsetattr(
+                        libc::STDIN_FILENO,
+                        libc::TCSANOW,
+                        std::ptr::addr_of!(SAVED_TERMIOS),
+                    );
+                }
+            }
+            // SAFETY: Restoring `SIG_DFL` and re-raising `sig` terminates with
+            // the original signal status.
+            unsafe {
+                libc::signal(sig, libc::SIG_DFL);
+                libc::raise(sig);
+            }
+        }
+
+        let mut sa_int: libc::sigaction = unsafe { std::mem::zeroed() };
+        sa_int.sa_sigaction = handle_sigint as *const () as usize;
+        sa_int.sa_flags = 0;
+
+        let mut sa_fatal: libc::sigaction = unsafe { std::mem::zeroed() };
+        sa_fatal.sa_sigaction = handle_fatal as *const () as usize;
+        sa_fatal.sa_flags = 0;
+
+        // SAFETY: `sigemptyset` initializes masks and `sigaction` installs
+        // async-signal-safe handlers.
         unsafe {
-            libc::sigemptyset(&mut sa.sa_mask);
-            libc::sigaction(libc::SIGINT, &sa, std::ptr::null_mut());
+            libc::sigemptyset(&mut sa_int.sa_mask);
+            libc::sigaction(libc::SIGINT, &sa_int, std::ptr::null_mut());
+
+            libc::sigemptyset(&mut sa_fatal.sa_mask);
+            libc::sigaction(libc::SIGTERM, &sa_fatal, std::ptr::null_mut());
+            libc::sigaction(libc::SIGHUP, &sa_fatal, std::ptr::null_mut());
         }
     }
 }
@@ -107,12 +230,15 @@ fn terminal_columns(fd: libc::c_int) -> Option<usize> {
 mod unix {
     use std::ffi::CStr;
     use std::mem::MaybeUninit;
+    use std::sync::Mutex;
     use std::time::{Duration, Instant};
 
     use flan::tty::{Rgb, TERMINAL_QUERY, scan_terminal_reply};
 
     const TIMEOUT: Duration = Duration::from_millis(1000);
     const DEV_TTY: &CStr = c"/dev/tty";
+
+    static PENDING_TERMINAL_INPUT: Mutex<Vec<u8>> = Mutex::new(Vec::new());
 
     struct RawTtyGuard {
         fd: libc::c_int,
@@ -131,6 +257,13 @@ mod unix {
             unsafe {
                 libc::close(self.fd);
             }
+        }
+    }
+
+    pub(super) fn take_terminal_input() -> Vec<u8> {
+        match PENDING_TERMINAL_INPUT.lock() {
+            Ok(mut pending) => std::mem::take(&mut *pending),
+            Err(poisoned) => std::mem::take(&mut *poisoned.into_inner()),
         }
     }
 
@@ -173,7 +306,69 @@ mod unix {
         let bytes = read_replies(fd);
         drop(guard);
 
-        scan_terminal_reply(&bytes).color
+        let scan = scan_terminal_reply(&bytes);
+        if !scan.input.is_empty() {
+            match PENDING_TERMINAL_INPUT.lock() {
+                Ok(mut pending) => pending.extend_from_slice(&scan.input),
+                Err(poisoned) => poisoned.into_inner().extend_from_slice(&scan.input),
+            }
+        }
+        scan.color
+    }
+
+    enum WaitResult {
+        Ready,
+        Timeout,
+        Interrupted,
+        Error,
+    }
+
+    /// Waits for `fd` to become readable (`for_write == false`) or writable
+    /// (`for_write == true`) using `select()`, which works on `/dev/tty` on
+    /// macOS where `poll()` returns `POLLNVAL`.
+    fn wait_fd(fd: libc::c_int, for_write: bool, rem: Duration) -> WaitResult {
+        if fd < 0 || (fd as usize) >= libc::FD_SETSIZE {
+            return WaitResult::Error;
+        }
+        let mut fds = MaybeUninit::<libc::fd_set>::zeroed();
+        // SAFETY: `fds` is a valid aligned `fd_set` buffer and `fd` is in
+        // `0..FD_SETSIZE`.
+        let fds = unsafe {
+            let ptr = fds.as_mut_ptr();
+            libc::FD_ZERO(ptr);
+            libc::FD_SET(fd, ptr);
+            fds.assume_init_mut()
+        };
+        let mut tv = libc::timeval {
+            tv_sec: rem.as_secs().min(libc::time_t::MAX as u64) as libc::time_t,
+            tv_usec: rem.subsec_micros() as libc::suseconds_t,
+        };
+        let (readfds, writefds) = if for_write {
+            (std::ptr::null_mut(), fds as *mut libc::fd_set)
+        } else {
+            (fds as *mut libc::fd_set, std::ptr::null_mut())
+        };
+        // SAFETY: `readfds`/`writefds` point to initialized `fd_set` or null,
+        // `fd + 1 <= FD_SETSIZE`, and `tv` is a valid `timeval`.
+        let rc = unsafe { libc::select(fd + 1, readfds, writefds, std::ptr::null_mut(), &mut tv) };
+        if rc < 0 {
+            if std::io::Error::last_os_error().raw_os_error() == Some(libc::EINTR) {
+                WaitResult::Interrupted
+            } else {
+                WaitResult::Error
+            }
+        } else if rc == 0 {
+            WaitResult::Timeout
+        } else {
+            // SAFETY: `fd` is in `0..FD_SETSIZE` and `fds` was populated by
+            // `select`.
+            let ready = unsafe { libc::FD_ISSET(fd, fds) };
+            if ready {
+                WaitResult::Ready
+            } else {
+                WaitResult::Timeout
+            }
+        }
     }
 
     fn write_all_nonblocking(fd: libc::c_int, mut buf: &[u8]) -> bool {
@@ -196,18 +391,10 @@ mod unix {
                     let Some(rem) = deadline.checked_duration_since(Instant::now()) else {
                         return false;
                     };
-                    let ms = rem.as_millis().min(i32::MAX as u128) as libc::c_int;
-                    let mut pfd = libc::pollfd {
-                        fd,
-                        events: libc::POLLOUT,
-                        revents: 0,
-                    };
-                    // SAFETY: single valid `pollfd`.
-                    let rc = unsafe { libc::poll(&mut pfd, 1, ms) };
-                    if rc <= 0 {
-                        return false;
+                    match wait_fd(fd, true, rem) {
+                        WaitResult::Ready | WaitResult::Interrupted => continue,
+                        WaitResult::Timeout | WaitResult::Error => return false,
                     }
-                    continue;
                 }
             }
             return false;
@@ -221,27 +408,10 @@ mod unix {
         let mut buf = [0u8; 256];
 
         while let Some(rem) = deadline.checked_duration_since(Instant::now()) {
-            let ms = rem.as_millis().min(i32::MAX as u128) as libc::c_int;
-            let mut pfd = libc::pollfd {
-                fd,
-                events: libc::POLLIN,
-                revents: 0,
-            };
-            // SAFETY: single valid `pollfd`.
-            let rc = unsafe { libc::poll(&mut pfd, 1, ms) };
-            if rc < 0 {
-                if std::io::Error::last_os_error().raw_os_error() == Some(libc::EINTR) {
-                    continue;
-                }
-                break;
-            }
-            if rc == 0 {
-                break;
-            }
-            if (pfd.revents & (libc::POLLERR | libc::POLLHUP | libc::POLLNVAL)) != 0
-                && (pfd.revents & libc::POLLIN) == 0
-            {
-                break;
+            match wait_fd(fd, false, rem) {
+                WaitResult::Interrupted => continue,
+                WaitResult::Timeout | WaitResult::Error => break,
+                WaitResult::Ready => {}
             }
 
             // SAFETY: `buf` is valid for `buf.len()` bytes.

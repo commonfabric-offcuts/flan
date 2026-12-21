@@ -7,6 +7,16 @@ too. The format of a case file and the harness
 that runs one are specified here, and nowhere else; every tool that reads or
 writes case files follows this document.
 
+Every case is for every implementation. Nothing marks a case or a command as one
+implementation's own, and a run skips a command only where the implementation
+has no `flan` to run (see [the harness](#the-harness)), or, in the [in-process
+run](#the-in-process-run), where the command is not of the shape that run reads.
+So a case pins only what the manual requires of every implementation. What the
+manual leaves to each, such as the figures of `core:implementation` which are an
+implementation's own (see the manual's
+[limits](../docs/manual/limits.md#limits-of-this-implementation)), a case pins
+by its kind at most, and an implementation's own tests pin the rest.
+
 ## Layout
 
 The top level groups the areas by what their cases are mostly about:
@@ -489,8 +499,8 @@ since a reference states intent; and one that cannot be written in this format
 kept and reported. So is the expectation of a command which timed out or did
 not exit normally. An update which keeps any expectation exits with status 1,
 as a run with a failing case does, so that an update which exits 0 and changes
-nothing is a run in which every case passed. A `| quote` command's expectation is
-written from the string the command printed: as a single-line string if the
+nothing is a run in which every case passed. A `| quote` command's expectation
+is written from the string the command printed: as a single-line string if the
 string has no newline and fits in 80 columns, and otherwise as a multi-line
 string with its closing run unindented, one line of the string per line,
 and a `-` before the closing run if the string does not end with a newline.

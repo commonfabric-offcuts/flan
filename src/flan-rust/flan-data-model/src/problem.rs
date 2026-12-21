@@ -85,6 +85,9 @@ fn value_as_symbols(v: &Value) -> Option<Vec<&Wtf8String>> {
             _ => return None,
         }
     }
+    if out.is_empty() {
+        return None;
+    }
     Some(out)
 }
 
@@ -188,7 +191,7 @@ fn push_call(out: &mut Wtf8Buf, callee: &Wtf8String, name: &Wtf8String) {
     }
 }
 
-fn push_subject(out: &mut Wtf8Buf, callee: &Wtf8String, name: Option<&Wtf8String>) {
+fn push_subject(out: &mut Wtf8Buf, callee: &Wtf8String, name: Option<&Wtf8String>) -> bool {
     if callee.as_str() == Some("function") {
         match name {
             Some(n) => {
@@ -198,12 +201,14 @@ fn push_subject(out: &mut Wtf8Buf, callee: &Wtf8String, name: Option<&Wtf8String
             }
             None => out.push_str("Function"),
         }
-    } else {
+        true
+    } else if let Some(n) = name {
         out.push_str("Method `.");
-        if let Some(n) = name {
-            push_member_name(out, n);
-        }
+        push_member_name(out, n);
         out.push_str("()`");
+        true
+    } else {
+        false
     }
 }
 
@@ -500,7 +505,9 @@ define_problems! {
         render: |f, out| {
             let one = BigInt::from(1);
             let noun = if *f.min == one { "argument" } else { "arguments" };
-            push_subject(out, f.callee, f.name);
+            if !push_subject(out, f.callee, f.name) {
+                return false;
+            }
             match f.max {
                 None => {
                     out.push_str(" takes at least ");
@@ -720,7 +727,9 @@ define_problems! {
             single: Boolean = "single",
         },
         render: |f, out| {
-            push_subject(out, f.callee, Some(f.name));
+            if !push_subject(out, f.callee, Some(f.name)) {
+                return false;
+            }
             if f.single {
                 out.push_str(" takes one argument or an even number of them; got ");
             } else {
@@ -857,6 +866,9 @@ define_problems! {
             class_name: Symbol = "className",
         },
         render: |f, out| {
+            if f.format_name.is_empty() {
+                return false;
+            }
             out.push_str("Cannot write a value of class `");
             out.push_str(&content_of_wtf8(f.class_name));
             out.push_str("` as ");
@@ -961,6 +973,9 @@ define_problems! {
             message: Opt(String) = "message",
         },
         render: |f, out| {
+            if f.message.is_some_and(Wtf8String::is_empty) {
+                return false;
+            }
             if f.kind.as_str() == Some("stackOverflow") {
                 out.push_str("The engine failed: the stack overflowed.");
             } else if let Some(msg) = f.message {
@@ -1339,18 +1354,20 @@ define_problems! {
         },
         render: |f, out| {
             let _ = f.format_name;
+            if f.message.is_empty() {
+                return false;
+            }
             if let Some(line) = f.line {
+                let Some(column) = f.column else {
+                    return false;
+                };
                 if let Some(path) = f.path {
                     out.push_str(&visible_of_wtf8(path));
                     out.push_str(":");
                 }
                 out.push_str(&line.to_string());
                 out.push_str(":");
-                if let Some(column) = f.column {
-                    out.push_str(&column.to_string());
-                } else {
-                    out.push_str("null");
-                }
+                out.push_str(&column.to_string());
                 out.push_str(": ");
             }
             out.push_str(&visible_of_wtf8(f.message));
@@ -1368,6 +1385,9 @@ define_problems! {
             name: Opt(Symbol) = "name",
         },
         render: |f, out| {
+            if f.name.is_none() && !matches!(f.form.as_str(), Some("bracket" | "call")) {
+                return false;
+            }
             let lacks = if f.object_name.is_some() {
                 ": it has"
             } else {
@@ -1439,6 +1459,9 @@ define_problems! {
             second_class_name: Symbol = "secondClassName",
         },
         render: |f, out| {
+            if f.verb.is_empty() {
+                return false;
+            }
             out.push_str("Cannot ");
             out.push_str(&visible_of_wtf8(f.verb));
             out.push_str(" a value of class `");
@@ -1610,6 +1633,9 @@ define_problems! {
             class_name: Symbol = "className",
         },
         render: |f, out| {
+            if f.part.is_empty() {
+                return false;
+            }
             let mut cap = Wtf8Buf::new();
             let mut cps = f.part.code_points();
             if let Some(first_cp) = cps.next() {
@@ -1668,6 +1694,9 @@ define_problems! {
             unit: Symbol = "unit",
         },
         render: |f, out| {
+            if f.format_name.is_empty() {
+                return false;
+            }
             out.push_str("Cannot write the quant unit `");
             out.push_str(&content_of_wtf8(f.unit));
             out.push_str("` as ");
@@ -1791,6 +1820,9 @@ define_problems! {
             tag: Symbol = "tag",
         },
         render: |f, out| {
+            if f.format_name.is_empty() || f.kind.is_empty() {
+                return false;
+            }
             out.push_str("Cannot write the ");
             out.push_str(&content_of_wtf8(f.kind));
             out.push_str(" tag `");
@@ -2070,6 +2102,9 @@ define_problems! {
             use_desc: String = "use",
         },
         render: |f, out| {
+            if f.use_desc.is_empty() {
+                return false;
+            }
             out.push_str("Cannot use an expression which produces `void` as ");
             out.push_str(&visible_of_wtf8(f.use_desc));
             out.push_char('.');
@@ -2478,5 +2513,69 @@ mod tests {
         )
         .unwrap();
         assert_eq!(render_problem_message(&non_rec_pickle), None);
+
+        // #199: missing conditional fields and empty filled strings/lists fall back.
+        let mut arg_no_name = BTreeMap::new();
+        arg_no_name.insert(Wtf8String::from("callee"), Value::symbol("method").unwrap());
+        arg_no_name.insert(Wtf8String::from("min"), Value::int(1));
+        arg_no_name.insert(Wtf8String::from("actual"), Value::int(2));
+        let arg_no_name_pickle = FabricPickle::new(
+            "core.problem.ArgCount@1",
+            Value::Record(FabricRecord::from_map(arg_no_name).unwrap()),
+        )
+        .unwrap();
+        assert_eq!(render_problem_message(&arg_no_name_pickle), None);
+
+        let mut wf_no_col = BTreeMap::new();
+        wf_no_col.insert(Wtf8String::from("line"), Value::int(1));
+        wf_no_col.insert(Wtf8String::from("message"), Value::string("Oops."));
+        let wf_no_col_pickle = FabricPickle::new(
+            "core.problem.NotWellFormed@1",
+            Value::Record(FabricRecord::from_map(wf_no_col).unwrap()),
+        )
+        .unwrap();
+        assert_eq!(render_problem_message(&wf_no_col_pickle), None);
+
+        let mut obj_no_name = BTreeMap::new();
+        obj_no_name.insert(Wtf8String::from("form"), Value::symbol("getter").unwrap());
+        obj_no_name.insert(Wtf8String::from("objectName"), Value::symbol("o").unwrap());
+        let obj_no_name_pickle = FabricPickle::new(
+            "core.problem.ObjectLacksMethod@1",
+            Value::Record(FabricRecord::from_map(obj_no_name).unwrap()),
+        )
+        .unwrap();
+        assert_eq!(render_problem_message(&obj_no_name_pickle), None);
+
+        let mut empty_part = BTreeMap::new();
+        empty_part.insert(Wtf8String::from("part"), Value::string(""));
+        empty_part.insert(
+            Wtf8String::from("expected"),
+            Value::Array(crate::array::FabricArray::from_values(vec![
+                Value::symbol("Boolean").unwrap(),
+            ])),
+        );
+        empty_part.insert(Wtf8String::from("className"), Value::symbol("Int").unwrap());
+        let empty_part_pickle = FabricPickle::new(
+            "core.problem.PartWrongClass@1",
+            Value::Record(FabricRecord::from_map(empty_part).unwrap()),
+        )
+        .unwrap();
+        assert_eq!(render_problem_message(&empty_part_pickle), None);
+
+        let mut empty_expected = BTreeMap::new();
+        empty_expected.insert(Wtf8String::from("callee"), Value::symbol("method").unwrap());
+        empty_expected.insert(Wtf8String::from("name"), Value::symbol("f").unwrap());
+        empty_expected.insert(Wtf8String::from("index"), Value::int(1));
+        empty_expected.insert(
+            Wtf8String::from("expected"),
+            Value::Array(crate::array::FabricArray::from_values(vec![])),
+        );
+        empty_expected.insert(Wtf8String::from("className"), Value::symbol("Int").unwrap());
+        let empty_expected_pickle = FabricPickle::new(
+            "core.problem.ArgWrongClass@1",
+            Value::Record(FabricRecord::from_map(empty_expected).unwrap()),
+        )
+        .unwrap();
+        assert_eq!(render_problem_message(&empty_expected_pickle), None);
     }
 }
