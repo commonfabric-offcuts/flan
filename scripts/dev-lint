@@ -310,7 +310,8 @@ if (( doRust )); then
     else
         cargo-in-workspace fmt --check || (( errors++ ))
     fi
-    cargo-in-workspace clippy --workspace --all-targets -- -D warnings \
+    cargo-in-workspace clippy --workspace --all-targets -- \
+        -D warnings -D clippy::debug_assert_with_mut_call \
     || (( errors++ ))
     check-todos -r --include='*.rs' --exclude-dir=target \
         "${srcDir}/flan-rust" \
