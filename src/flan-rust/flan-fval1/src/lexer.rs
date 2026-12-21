@@ -4,7 +4,8 @@
 //!
 //! Tokens record byte offsets into the source `&str` rather than tracking line
 //! and column numbers on every character; line/column locations are computed
-//! via [`flan_util::position_of`] only when constructing a [`SyntaxError`].
+//! via [`SyntaxLocation::from_offset`] with [`flan_util::LineTally`] only when
+//! constructing a [`SyntaxError`].
 
 use flan_data_model::{MAX_INT_BITS, MAX_SYMBOL_LENGTH};
 use flan_util::{MAX_IDENTIFIER_LENGTH, Wtf8Buf, Wtf8String, is_unquoted_tag};
@@ -14,7 +15,7 @@ use crate::syntax_error::{SyntaxError, SyntaxLocation};
 
 /// Kind of token produced by the FVAL1 tokenizers.
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) enum TokenKind {
+pub enum TokenKind {
     /// End of input.
     End,
     /// Single-character punctuation from FVAL's punctuation set.
@@ -22,7 +23,10 @@ pub(crate) enum TokenKind {
     /// A word (`[A-Za-z_][0-9A-Za-z_]*`, plus `.` parts in a tag's place and
     /// an optional `@` version part). `is_identifier` is true iff the scan
     /// showed a single run of at most 100 word characters.
-    Word { is_identifier: bool },
+    Word {
+        /// Whether the word is a single run of at most 100 word characters.
+        is_identifier: bool,
+    },
     /// A decoded single-line or multi-line string literal.
     String(Wtf8String),
     /// A decoded `@name` or `@"..."` symbol literal.
@@ -42,7 +46,7 @@ pub(crate) enum TokenKind {
 
 /// Decoded classification of a [`TokenKind::Number`] token.
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) enum NumberValue {
+pub enum NumberValue {
     /// Valid arbitrary-precision integer (within [`MAX_INT_BITS`]).
     Int(BigInt),
     /// Valid IEEE 754 binary64 float (range checked by the parser).
@@ -56,40 +60,47 @@ pub(crate) enum NumberValue {
 
 /// A scanned token with its byte range in the source text.
 #[derive(Clone, Debug)]
-pub(crate) struct Token {
-    pub(crate) kind: TokenKind,
-    pub(crate) pos: usize,
-    pub(crate) end: usize,
+pub struct Token {
+    /// Token kind.
+    pub kind: TokenKind,
+    /// Starting byte offset in the source text.
+    pub pos: usize,
+    /// Ending byte offset (exclusive) in the source text.
+    pub end: usize,
 }
 
 impl Token {
     /// Returns the raw source slice of this token.
     #[inline]
-    pub(crate) fn text<'a>(&self, src: &'a str) -> &'a str {
+    pub fn text<'a>(&self, src: &'a str) -> &'a str {
         &src[self.pos..self.end]
     }
 
+    /// Returns `true` if this token is single-byte punctuation `ch`.
     #[inline]
-    pub(crate) fn is_punctuation(&self, ch: u8) -> bool {
+    pub fn is_punctuation(&self, ch: u8) -> bool {
         matches!(self.kind, TokenKind::Punctuation(c) if c == ch)
     }
 
+    /// Returns `true` if this token is a closing delimiter (`]`, `}`, or `)`).
     #[inline]
-    pub(crate) fn is_closer(&self) -> bool {
+    pub fn is_closer(&self) -> bool {
         matches!(self.kind, TokenKind::Punctuation(b']' | b'}' | b')'))
     }
 }
 
 /// Reason a string fails the unquoted tag form (`TagSyntax.unquotedFlaw`).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum TagFlaw {
+pub enum TagFlaw {
+    /// The tag name portion is not a valid unquoted tag.
     Name,
+    /// The version suffix after `@` is not a valid version.
     Version,
 }
 
 /// Classifies why `text` is outside the unquoted tag form, or returns `None`
 /// if it is valid.
-pub(crate) fn unquoted_flaw(text: &str) -> Option<TagFlaw> {
+pub fn unquoted_flaw(text: &str) -> Option<TagFlaw> {
     if is_unquoted_tag(text) {
         return None;
     }
@@ -104,8 +115,16 @@ pub(crate) fn unquoted_flaw(text: &str) -> Option<TagFlaw> {
     }
 }
 
+/// Saved cursor and tag-place state for backtracking in [`Lexer`].
+#[derive(Clone, Copy, Debug)]
+pub struct LexerMark {
+    pos: usize,
+    tag_position: Option<usize>,
+    after_tag_open: bool,
+}
+
 /// Streaming cursor and tokenizers over an FVAL1 source `&str`.
-pub(crate) struct Lexer<'a> {
+pub struct Lexer<'a> {
     src: &'a str,
     bytes: &'a [u8],
     path: Option<&'a str>,
@@ -115,7 +134,8 @@ pub(crate) struct Lexer<'a> {
 }
 
 impl<'a> Lexer<'a> {
-    pub(crate) fn new(src: &'a str, path: Option<&'a str>) -> Self {
+    /// Creates a new lexer over `src` with optional `path`.
+    pub fn new(src: &'a str, path: Option<&'a str>) -> Self {
         Self {
             src,
             bytes: src.as_bytes(),
@@ -126,52 +146,153 @@ impl<'a> Lexer<'a> {
         }
     }
 
+    /// Saves the lexer's current position and tag-place state.
     #[inline]
-    pub(crate) fn src(&self) -> &'a str {
+    pub fn mark(&self) -> LexerMark {
+        LexerMark {
+            pos: self.pos,
+            tag_position: self.tag_position,
+            after_tag_open: self.after_tag_open,
+        }
+    }
+
+    /// Restores the lexer's position and tag-place state from `mark`.
+    #[inline]
+    pub fn reset(&mut self, mark: LexerMark) {
+        self.pos = mark.pos;
+        self.tag_position = mark.tag_position;
+        self.after_tag_open = mark.after_tag_open;
+    }
+
+    /// Rewinds the byte cursor to `pos` without clearing `tag_position`.
+    #[inline]
+    pub fn set_pos(&mut self, pos: usize) {
+        self.pos = pos;
+    }
+
+    /// Returns the full source text.
+    #[inline]
+    pub fn src(&self) -> &'a str {
         self.src
     }
 
+    /// Returns the optional source path.
     #[inline]
-    pub(crate) fn pos(&self) -> usize {
+    pub fn path(&self) -> Option<&'a str> {
+        self.path
+    }
+
+    /// Returns the current byte offset.
+    #[inline]
+    pub fn pos(&self) -> usize {
         self.pos
     }
 
+    /// Advances the byte offset by `n`.
     #[inline]
-    pub(crate) fn advance(&mut self, n: usize) {
+    pub fn advance(&mut self, n: usize) {
         self.pos += n;
     }
 
+    /// Returns the byte at the current offset, if any.
     #[inline]
-    pub(crate) fn peek_byte(&self) -> Option<u8> {
+    pub fn peek_byte(&self) -> Option<u8> {
         self.bytes.get(self.pos).copied()
     }
 
+    /// Returns the byte at `self.pos + offset`, if any.
     #[inline]
-    pub(crate) fn peek_byte_at(&self, offset: usize) -> Option<u8> {
+    pub fn peek_byte_at(&self, offset: usize) -> Option<u8> {
         self.bytes.get(self.pos + offset).copied()
     }
 
+    /// Returns `true` if the remaining text starts with `s`.
     #[inline]
-    pub(crate) fn starts_with(&self, s: &str) -> bool {
+    pub fn starts_with(&self, s: &str) -> bool {
         self.bytes[self.pos..].starts_with(s.as_bytes())
     }
 
     /// Computes a [`SyntaxLocation`] for `byte_offset` in the source text.
     #[cold]
-    pub(crate) fn location_at(&self, byte_offset: usize) -> SyntaxLocation {
+    pub fn location_at(&self, byte_offset: usize) -> SyntaxLocation {
         SyntaxLocation::from_offset(self.src, self.path, byte_offset)
     }
 
-    /// Marks the next token scanned by [`Self::next_value_token`] as being in a
-    /// tag's place (such as a record key or quant unit).
+    /// Marks the next token scanned as being in a tag's place (such as a
+    /// record key or quant unit).
     #[inline]
-    pub(crate) fn expect_tag(&mut self) {
+    pub fn expect_tag(&mut self) {
         self.after_tag_open = true;
+    }
+
+    /// Sets whether the token just read opens a tag position (`#`).
+    #[inline]
+    pub fn set_after_tag_open(&mut self, after: bool) {
+        self.after_tag_open = after;
+    }
+
+    /// Updates and returns whether `start` is a tag position, matching
+    /// `ValueTokenizer._impl_next`.
+    #[inline]
+    pub fn prepare_tag_position(&mut self, start: usize) -> bool {
+        if self.after_tag_open {
+            self.tag_position = Some(start);
+        } else if self.tag_position != Some(start) {
+            self.tag_position = None;
+        }
+        self.tag_position == Some(start)
+    }
+
+    /// Skips horizontal whitespace (` `, `\t`), `//...` comments (stopping at
+    /// the line break), and `/*...*/` comments (which may span lines). Returns
+    /// the byte stopped at (or `None` at EOF). Mirrors
+    /// `StatementTokenizer.#skipWithinLine`.
+    pub fn skip_within_line(&mut self) -> Result<Option<u8>, SyntaxError> {
+        while self.pos < self.bytes.len() {
+            match self.bytes[self.pos] {
+                b' ' | b'\t' => {
+                    self.pos += 1;
+                }
+                b'/' if self.peek_byte_at(1) == Some(b'/') => {
+                    self.pos += 2;
+                    while self.pos < self.bytes.len()
+                        && self.bytes[self.pos] != b'\n'
+                        && self.bytes[self.pos] != b'\r'
+                    {
+                        self.pos += 1;
+                    }
+                }
+                b'/' if self.peek_byte_at(1) == Some(b'*') => {
+                    let start = self.pos;
+                    self.pos += 2;
+                    loop {
+                        while self.pos < self.bytes.len() && self.bytes[self.pos] != b'*' {
+                            self.pos += 1;
+                        }
+                        if self.pos + 1 < self.bytes.len()
+                            && self.bytes[self.pos] == b'*'
+                            && self.bytes[self.pos + 1] == b'/'
+                        {
+                            self.pos += 2;
+                            break;
+                        }
+                        if self.pos >= self.bytes.len() {
+                            return Err(SyntaxError::unterminated_block_comment(
+                                self.location_at(start),
+                            ));
+                        }
+                        self.pos += 1;
+                    }
+                }
+                _ => break,
+            }
+        }
+        Ok(self.peek_byte())
     }
 
     /// Skips whitespace (` `, `\t`, `\n`, `\r`), line comments (`//...`), and
     /// block comments (`/*...*/`).
-    pub(crate) fn skip_whitespace(&mut self) -> Result<(), SyntaxError> {
+    pub fn skip_whitespace(&mut self) -> Result<(), SyntaxError> {
         while self.pos < self.bytes.len() {
             match self.bytes[self.pos] {
                 b' ' | b'\t' | b'\n' | b'\r' => {
@@ -216,19 +337,15 @@ impl<'a> Lexer<'a> {
 
     /// Peeks the next ordinary value token without advancing the cursor or
     /// consuming tag-place state.
-    pub(crate) fn peek_value_token(&mut self) -> Result<Token, SyntaxError> {
-        let saved_pos = self.pos;
-        let saved_tag_pos = self.tag_position;
-        let saved_after = self.after_tag_open;
+    pub fn peek_value_token(&mut self) -> Result<Token, SyntaxError> {
+        let saved = self.mark();
         let result = self.next_value_token();
-        self.pos = saved_pos;
-        self.tag_position = saved_tag_pos;
-        self.after_tag_open = saved_after;
+        self.reset(saved);
         result
     }
 
     /// Reads the next ordinary value token (`ValueTokenizer._impl_next`).
-    pub(crate) fn next_value_token(&mut self) -> Result<Token, SyntaxError> {
+    pub fn next_value_token(&mut self) -> Result<Token, SyntaxError> {
         self.skip_whitespace()?;
         let start = self.pos;
         if start >= self.bytes.len() {
@@ -240,12 +357,7 @@ impl<'a> Lexer<'a> {
             });
         }
 
-        if self.after_tag_open {
-            self.tag_position = Some(start);
-        } else if self.tag_position != Some(start) {
-            self.tag_position = None;
-        }
-        let is_tag = self.tag_position == Some(start);
+        let is_tag = self.prepare_tag_position(start);
 
         let token = self.scan_value_token(start, is_tag)?;
         self.after_tag_open = token.is_punctuation(b'#');
@@ -253,14 +365,14 @@ impl<'a> Lexer<'a> {
     }
 
     /// Reads the next token in a tag's place (`BaseParser._prot_nextInTagPlace`).
-    pub(crate) fn next_in_tag_place(&mut self) -> Result<Token, SyntaxError> {
+    pub fn next_in_tag_place(&mut self) -> Result<Token, SyntaxError> {
         self.expect_tag();
         self.next_value_token()
     }
 
     /// Consumes a run of word characters (`[0-9A-Za-z_]*`) at the current
     /// position and returns the slice (used for `#<digit>...` bad-base errors).
-    pub(crate) fn scan_word_chars_slice(&mut self) -> &'a str {
+    pub fn scan_word_chars_slice(&mut self) -> &'a str {
         let start = self.pos;
         while self.pos < self.bytes.len() && is_word_byte(self.bytes[self.pos]) {
             self.pos += 1;
@@ -268,7 +380,10 @@ impl<'a> Lexer<'a> {
         &self.src[start..self.pos]
     }
 
-    fn scan_value_token(&mut self, start: usize, is_tag: bool) -> Result<Token, SyntaxError> {
+    /// Scans one ordinary value token starting at `start` (without skipping
+    /// leading whitespace). Used by `StatementTokenizer` after checking
+    /// Flan-only tokens and multi-character punctuation.
+    pub fn scan_value_token(&mut self, start: usize, is_tag: bool) -> Result<Token, SyntaxError> {
         let b = self.bytes[start];
         match b {
             b'"' => {
@@ -312,9 +427,13 @@ impl<'a> Lexer<'a> {
     // HexTokenizer and Base64UrlTokenizer
     // -----------------------------------------------------------------------
 
-    /// Reads the leading token of `#0x[...]` (`HexTokenizer.nextLead`).
-    pub(crate) fn next_hex_lead(&mut self) -> Result<Token, SyntaxError> {
-        let token = self.next_hex_token()?;
+    /// Reads the leading token of `#0x[...]` (`HexTokenizer.nextLead`), calling
+    /// `fallback` if the next character is neither hex-run nor FVAL punctuation.
+    pub fn next_hex_lead_with(
+        &mut self,
+        fallback: &mut dyn FnMut(&mut Self, usize) -> Result<Token, SyntaxError>,
+    ) -> Result<Token, SyntaxError> {
+        let token = self.next_hex_token_with(fallback)?;
         if token.kind == TokenKind::HexRun && matches!(self.peek_byte(), Some(b'.' | b'@')) {
             while self.pos < self.bytes.len() && is_hex_tag_run_byte(self.bytes[self.pos]) {
                 self.pos += 1;
@@ -328,8 +447,17 @@ impl<'a> Lexer<'a> {
         Ok(token)
     }
 
-    /// Reads the next token inside `#0x[...]` (`HexTokenizer._impl_next`).
-    pub(crate) fn next_hex_token(&mut self) -> Result<Token, SyntaxError> {
+    /// Reads the leading token of `#0x[...]` (`HexTokenizer.nextLead`).
+    pub fn next_hex_lead(&mut self) -> Result<Token, SyntaxError> {
+        self.next_hex_lead_with(&mut default_digit_fallback)
+    }
+
+    /// Reads the next token inside `#0x[...]` (`HexTokenizer._impl_next`),
+    /// calling `fallback` on characters outside hex-runs and FVAL punctuation.
+    pub fn next_hex_token_with(
+        &mut self,
+        fallback: &mut dyn FnMut(&mut Self, usize) -> Result<Token, SyntaxError>,
+    ) -> Result<Token, SyntaxError> {
         self.skip_whitespace()?;
         let start = self.pos;
         if start >= self.bytes.len() {
@@ -355,15 +483,22 @@ impl<'a> Lexer<'a> {
             return Ok(p);
         }
 
-        // Fallback to ordinary value tokenizer so wrong tokens are named.
-        self.after_tag_open = false;
-        self.tag_position = None;
-        self.scan_value_token(start, false)
+        fallback(self, start)
     }
 
-    /// Reads the leading token of `#base64[...]` (`Base64UrlTokenizer.nextLead`).
-    pub(crate) fn next_base64_lead(&mut self) -> Result<Token, SyntaxError> {
-        let token = self.next_base64_token()?;
+    /// Reads the next token inside `#0x[...]` (`HexTokenizer._impl_next`).
+    pub fn next_hex_token(&mut self) -> Result<Token, SyntaxError> {
+        self.next_hex_token_with(&mut default_digit_fallback)
+    }
+
+    /// Reads the leading token of `#base64[...]`
+    /// (`Base64UrlTokenizer.nextLead`), calling `fallback` on characters
+    /// outside base64 runs and FVAL punctuation.
+    pub fn next_base64_lead_with(
+        &mut self,
+        fallback: &mut dyn FnMut(&mut Self, usize) -> Result<Token, SyntaxError>,
+    ) -> Result<Token, SyntaxError> {
+        let token = self.next_base64_token_with(fallback)?;
         if token.kind == TokenKind::Base64Run && matches!(self.peek_byte(), Some(b'.' | b'@')) {
             while self.pos < self.bytes.len() && is_base64_tag_run_byte(self.bytes[self.pos]) {
                 self.pos += 1;
@@ -377,9 +512,18 @@ impl<'a> Lexer<'a> {
         Ok(token)
     }
 
+    /// Reads the leading token of `#base64[...]` (`Base64UrlTokenizer.nextLead`).
+    pub fn next_base64_lead(&mut self) -> Result<Token, SyntaxError> {
+        self.next_base64_lead_with(&mut default_digit_fallback)
+    }
+
     /// Reads the next token inside `#base64[...]`
-    /// (`Base64UrlTokenizer._impl_next`).
-    pub(crate) fn next_base64_token(&mut self) -> Result<Token, SyntaxError> {
+    /// (`Base64UrlTokenizer._impl_next`), calling `fallback` on characters
+    /// outside base64 runs and FVAL punctuation.
+    pub fn next_base64_token_with(
+        &mut self,
+        fallback: &mut dyn FnMut(&mut Self, usize) -> Result<Token, SyntaxError>,
+    ) -> Result<Token, SyntaxError> {
         self.skip_whitespace()?;
         let start = self.pos;
         if start >= self.bytes.len() {
@@ -414,10 +558,13 @@ impl<'a> Lexer<'a> {
             return Ok(p);
         }
 
-        // Fallback to ordinary value tokenizer so wrong tokens are named.
-        self.after_tag_open = false;
-        self.tag_position = None;
-        self.scan_value_token(start, false)
+        fallback(self, start)
+    }
+
+    /// Reads the next token inside `#base64[...]`
+    /// (`Base64UrlTokenizer._impl_next`).
+    pub fn next_base64_token(&mut self) -> Result<Token, SyntaxError> {
+        self.next_base64_token_with(&mut default_digit_fallback)
     }
 
     fn scan_punctuation(&mut self, start: usize) -> Option<Token> {
@@ -568,11 +715,9 @@ impl<'a> Lexer<'a> {
 
     /// Classifies a scanned number token's text (`ValueTokenizer.#numberFromText`),
     /// enforcing [`MAX_INT_BITS`] for integers.
-    pub(crate) fn classify_number(
-        &self,
-        text: &str,
-        pos: usize,
-    ) -> Result<NumberValue, SyntaxError> {
+    /// Classifies a scanned number token slice into an `Int`, `Float`, or
+    /// `Invalid` value, enforcing [`MAX_INT_BITS`].
+    pub fn classify_number(&self, text: &str, pos: usize) -> Result<NumberValue, SyntaxError> {
         let (negative, unsigned) = match text.as_bytes().first() {
             Some(b'+') => (false, &text[1..]),
             Some(b'-') => (true, &text[1..]),
@@ -1080,8 +1225,17 @@ impl<'a> Lexer<'a> {
     }
 }
 
+/// Default fallback for [`Lexer::next_hex_token_with`] and
+/// [`Lexer::next_base64_token_with`], matching `ValueTokenizer`.
+pub fn default_digit_fallback(lexer: &mut Lexer<'_>, start: usize) -> Result<Token, SyntaxError> {
+    lexer.after_tag_open = false;
+    lexer.tag_position = None;
+    lexer.scan_value_token(start, false)
+}
+
+/// Returns `true` if `b` is an ASCII word byte (`[0-9A-Za-z_]`).
 #[inline]
-pub(crate) const fn is_word_byte(b: u8) -> bool {
+pub const fn is_word_byte(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_'
 }
 

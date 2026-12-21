@@ -5,6 +5,7 @@ use std::fmt;
 use flan_data_model::{Problem, RuntimeError};
 use flan_util::{LineTally, Wtf8String};
 use num_bigint::BigInt;
+use unicode_general_category::{GeneralCategory, get_general_category};
 
 /// Maximum nesting depth accepted by the FVAL1 reader and writer.
 pub const MAX_DEPTH: usize = 512;
@@ -101,7 +102,8 @@ impl SyntaxError {
         )
     }
 
-    pub(crate) fn expected(what: &str, location: SyntaxLocation) -> Self {
+    /// Expected `what` at `location`.
+    pub fn expected(what: &str, location: SyntaxLocation) -> Self {
         Self::new(format!("Expected {what}."), location)
     }
 
@@ -109,50 +111,50 @@ impl SyntaxError {
         Self::new("Expected a value; found none.", location)
     }
 
-    pub(crate) fn unexpected_token(token_text: &str, what: &str, location: SyntaxLocation) -> Self {
+    /// Unexpected token where `what` was expected.
+    pub fn unexpected_token(token_text: &str, what: &str, location: SyntaxLocation) -> Self {
         Self::new(
             format!("Unexpected token `{token_text}`; expected {what}."),
             location,
         )
     }
 
-    pub(crate) fn unexpected_token_after(
-        token_text: &str,
-        what: &str,
-        location: SyntaxLocation,
-    ) -> Self {
+    /// Unexpected token after `what`.
+    pub fn unexpected_token_after(token_text: &str, what: &str, location: SyntaxLocation) -> Self {
         Self::new(
             format!("Unexpected token `{token_text}` after {what}."),
             location,
         )
     }
 
-    pub(crate) fn unmatched_closer(closer: &str, location: SyntaxLocation) -> Self {
+    /// Unmatched closing delimiter.
+    pub fn unmatched_closer(closer: &str, location: SyntaxLocation) -> Self {
         Self::new(format!("Unmatched `{closer}`."), location)
     }
 
-    pub(crate) fn unexpected_word(word: &str, location: SyntaxLocation) -> Self {
+    /// Unexpected reserved word.
+    pub fn unexpected_word(word: &str, location: SyntaxLocation) -> Self {
         Self::new(format!("Unexpected word: `{word}`."), location)
     }
 
-    pub(crate) fn unexpected_character(ch: char, location: SyntaxLocation) -> Self {
-        let shown = if is_non_graphic(ch) {
-            format!("\\u{{{:x}}}", ch as u32)
-        } else {
-            ch.to_string()
-        };
+    /// Unexpected character.
+    pub fn unexpected_character(ch: char, location: SyntaxLocation) -> Self {
+        let shown = format_char_for_error(ch);
         Self::new(format!("Unexpected character: `{shown}`."), location)
     }
 
-    pub(crate) fn trailing_comma(location: SyntaxLocation) -> Self {
+    /// Trailing comma not allowed.
+    pub fn trailing_comma(location: SyntaxLocation) -> Self {
         Self::new("Trailing comma not allowed.", location)
     }
 
-    pub(crate) fn unterminated_block_comment(location: SyntaxLocation) -> Self {
+    /// Unterminated block comment.
+    pub fn unterminated_block_comment(location: SyntaxLocation) -> Self {
         Self::new("Unterminated block comment.", location)
     }
 
-    pub(crate) fn unterminated_string(location: SyntaxLocation) -> Self {
+    /// Unterminated string.
+    pub fn unterminated_string(location: SyntaxLocation) -> Self {
         Self::new("Unterminated string.", location)
     }
 
@@ -164,7 +166,8 @@ impl SyntaxError {
     }
 
     pub(crate) fn invalid_escape(ch: char, location: SyntaxLocation) -> Self {
-        Self::new(format!("Invalid escape: `\\{ch}`."), location)
+        let shown = format_char_for_error(ch);
+        Self::new(format!("Invalid escape: `\\{shown}`."), location)
     }
 
     pub(crate) fn invalid_unicode_escape(location: SyntaxLocation) -> Self {
@@ -234,20 +237,32 @@ impl SyntaxError {
         Self::new(format!("Invalid symbol version: `@{name}`."), location)
     }
 
-    pub(crate) fn invalid_record_key(word: &str, location: SyntaxLocation) -> Self {
+    /// Invalid record key.
+    pub fn invalid_record_key(word: &str, location: SyntaxLocation) -> Self {
         Self::new(format!("Invalid record key: `{word}`."), location)
     }
 
-    pub(crate) fn duplicate_key(key: &str, location: SyntaxLocation) -> Self {
+    /// Duplicate record key.
+    pub fn duplicate_key(key: &str, location: SyntaxLocation) -> Self {
         Self::new(format!("Duplicate key: `{key}`."), location)
     }
 
-    pub(crate) fn invalid_tag(word: &str, location: SyntaxLocation) -> Self {
+    /// Invalid tag.
+    pub fn invalid_tag(word: &str, location: SyntaxLocation) -> Self {
         Self::new(format!("Invalid tag: `{word}`."), location)
     }
 
-    pub(crate) fn invalid_tag_version(word: &str, location: SyntaxLocation) -> Self {
+    /// Invalid tag version.
+    pub fn invalid_tag_version(word: &str, location: SyntaxLocation) -> Self {
         Self::new(format!("Invalid tag version: `{word}`."), location)
+    }
+
+    /// Single-identifier unquoted pickle tag in Flan (`FlanSyntaxError.identifierPickleTag`).
+    pub fn identifier_pickle_tag(text: &str, location: SyntaxLocation) -> Self {
+        Self::new(
+            format!("The pickle tag `{text}` must be quoted: write `#\"{text}\"`."),
+            location,
+        )
     }
 
     pub(crate) fn fval1_pickle_tag_outside_syntax(text: &str, location: SyntaxLocation) -> Self {
@@ -271,25 +286,29 @@ impl SyntaxError {
         )
     }
 
-    pub(crate) fn not_identifier(word: &str, location: SyntaxLocation) -> Self {
+    /// Not an identifier.
+    pub fn not_identifier(word: &str, location: SyntaxLocation) -> Self {
         Self::new(format!("Not an identifier: `{word}`."), location)
     }
 
-    pub(crate) fn positional_after_keyword(location: SyntaxLocation) -> Self {
+    /// Positional argument after keyword argument.
+    pub fn positional_after_keyword(location: SyntaxLocation) -> Self {
         Self::new(
             "Cannot put a positional argument after a keyword argument.",
             location,
         )
     }
 
-    pub(crate) fn keyword_arg_twice(key: &str, location: SyntaxLocation) -> Self {
+    /// Duplicate keyword argument.
+    pub fn keyword_arg_twice(key: &str, location: SyntaxLocation) -> Self {
         Self::new(
             format!("Cannot give the keyword argument `{key}` twice."),
             location,
         )
     }
 
-    pub(crate) fn hole_count_not_positive(location: SyntaxLocation) -> Self {
+    /// Non-positive hole count.
+    pub fn hole_count_not_positive(location: SyntaxLocation) -> Self {
         Self::new("Hole count must be a positive integer.", location)
     }
 
@@ -332,25 +351,29 @@ impl SyntaxError {
         )
     }
 
-    pub(crate) fn symbol_too_long(max: usize, location: SyntaxLocation) -> Self {
+    /// Symbol too long.
+    pub fn symbol_too_long(max: usize, location: SyntaxLocation) -> Self {
         Self::new(
             format!("`symbol` too long: more than {max} code points."),
             location,
         )
     }
 
-    pub(crate) fn array_too_long(max: usize, location: SyntaxLocation) -> Self {
+    /// Array too long (past limit).
+    pub fn array_too_long(max: usize, location: SyntaxLocation) -> Self {
         Self::past_limit(
             format!("Array too long: more than {max} elements."),
             location,
         )
     }
 
-    pub(crate) fn int_too_large(max: u64, location: SyntaxLocation) -> Self {
+    /// Int too large (past limit).
+    pub fn int_too_large(max: u64, location: SyntaxLocation) -> Self {
         Self::past_limit(format!("`int` too large: more than {max} bits."), location)
     }
 
-    pub(crate) fn nesting_too_deep(max: usize, location: SyntaxLocation) -> Self {
+    /// Nesting too deep (past limit).
+    pub fn nesting_too_deep(max: usize, location: SyntaxLocation) -> Self {
         Self::past_limit(
             format!("Nesting too deep: more than {max} levels."),
             location,
@@ -358,46 +381,31 @@ impl SyntaxError {
     }
 }
 
-/// Returns `true` if `ch` is a non-graphic character (control `Cc`, format
-/// `Cf`, private use `Co`, noncharacter, line/paragraph separator `Zl`/`Zp`,
-/// or space separator `Zs` other than ASCII space), matching
+/// Returns `true` if `ch` is a non-graphic character (`\p{C}`, `\p{Zl}`,
+/// `\p{Zp}`, or `\p{Zs}` other than ASCII space), matching
 /// `FlanSyntaxError.#NON_GRAPHIC_REGEX`.
 fn is_non_graphic(ch: char) -> bool {
-    let cp = ch as u32;
-    if ch.is_control() {
-        return true;
+    match get_general_category(ch) {
+        GeneralCategory::Control
+        | GeneralCategory::Format
+        | GeneralCategory::Surrogate
+        | GeneralCategory::PrivateUse
+        | GeneralCategory::Unassigned
+        | GeneralCategory::LineSeparator
+        | GeneralCategory::ParagraphSeparator => true,
+        GeneralCategory::SpaceSeparator => ch != ' ',
+        _ => false,
     }
-    matches!(
-        cp,
-        0x00a0
-            | 0x00ad
-            | 0x0600..=0x0605
-            | 0x061c
-            | 0x06dd
-            | 0x070f
-            | 0x0890..=0x0891
-            | 0x08e2
-            | 0x1680
-            | 0x180e
-            | 0x2000..=0x200f
-            | 0x2028..=0x202f
-            | 0x205f..=0x2064
-            | 0x2066..=0x206f
-            | 0x3000
-            | 0xe000..=0xf8ff
-            | 0xfdd0..=0xfdef
-            | 0xfeff
-            | 0xfff9..=0xfffb
-            | 0x110bd
-            | 0x110cd
-            | 0x13430..=0x1343f
-            | 0x1bca0..=0x1bca3
-            | 0x1d173..=0x1d17a
-            | 0xe0001
-            | 0xe0020..=0xe007f
-            | 0xf0000..=0xffffd
-            | 0x10_0000..=0x10_fffd
-    ) || (cp & 0xffff) >= 0xfffe
+}
+
+/// Formats a character for syntax error messages, escaping non-graphic
+/// characters as `\u{...}` to match `FlanSyntaxError`.
+pub fn format_char_for_error(ch: char) -> String {
+    if is_non_graphic(ch) {
+        format!("\\u{{{:x}}}", ch as u32)
+    } else {
+        ch.to_string()
+    }
 }
 
 impl fmt::Display for SyntaxError {
@@ -438,6 +446,43 @@ mod tests {
         assert_eq!(
             rt_limit.message().as_ref().and_then(Wtf8String::as_str),
             Some("in.fval1:2:2: Nesting too deep: more than 512 levels.")
+        );
+    }
+
+    #[test]
+    fn formats_non_graphic_characters_in_unexpected_character_and_invalid_escape() {
+        let loc = SyntaxLocation::default();
+        // Unassigned code point U+0378 is non-graphic (`Cn`).
+        assert_eq!(
+            SyntaxError::unexpected_character('\u{0378}', loc.clone()).message,
+            "Unexpected character: `\\u{378}`."
+        );
+        // Control and unassigned characters after `\` use `\u{...}`.
+        assert_eq!(
+            SyntaxError::invalid_escape('\t', loc.clone()).message,
+            "Invalid escape: `\\\\u{9}`."
+        );
+        assert_eq!(
+            SyntaxError::invalid_escape('\u{0378}', loc.clone()).message,
+            "Invalid escape: `\\\\u{378}`."
+        );
+        // Graphic characters and ASCII space are shown literally.
+        assert_eq!(
+            SyntaxError::invalid_escape('q', loc.clone()).message,
+            "Invalid escape: `\\q`."
+        );
+        assert_eq!(
+            SyntaxError::invalid_escape(' ', loc.clone()).message,
+            "Invalid escape: `\\ `."
+        );
+        // NBSP (Zs != ' ') and Private Use (Co) are non-graphic.
+        assert_eq!(
+            SyntaxError::unexpected_character('\u{00a0}', loc.clone()).message,
+            "Unexpected character: `\\u{a0}`."
+        );
+        assert_eq!(
+            SyntaxError::unexpected_character('\u{e000}', loc).message,
+            "Unexpected character: `\\u{e000}`."
         );
     }
 }

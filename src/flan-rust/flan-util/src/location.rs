@@ -39,26 +39,6 @@ pub struct Span {
     pub length: Option<usize>,
 }
 
-impl Span {
-    /// Creates a span with no path and explicit `start` and `length`.
-    pub const fn new(start: usize, length: usize) -> Self {
-        Self {
-            path: None,
-            start: Some(start),
-            length: Some(length),
-        }
-    }
-
-    /// Creates a span with an explicit source path, `start`, and `length`.
-    pub fn with_path(path: impl Into<String>, start: usize, length: usize) -> Self {
-        Self {
-            path: Some(path.into()),
-            start: Some(start),
-            length: Some(length),
-        }
-    }
-}
-
 /// Incremental 1-based line and column counter across arbitrary text chunks.
 ///
 /// Treats `\n`, `\r`, and `\r\n` each as a single line break, including when a
@@ -80,16 +60,6 @@ impl LineTally {
         }
     }
 
-    /// Creates a tally continuing from an existing position and `after_cr`
-    /// state.
-    pub const fn starting_at(line: usize, column: usize, after_cr: bool) -> Self {
-        Self {
-            line,
-            column,
-            after_cr,
-        }
-    }
-
     /// Returns the current 1-based line number.
     pub const fn line(&self) -> usize {
         self.line
@@ -103,11 +73,6 @@ impl LineTally {
     /// Returns the current [`LineCol`].
     pub const fn position(&self) -> LineCol {
         LineCol::new(self.line, self.column)
-    }
-
-    /// Returns whether the last character seen was `\r`.
-    pub const fn after_cr(&self) -> bool {
-        self.after_cr
     }
 
     /// Advances the tally over a single character.
@@ -228,7 +193,7 @@ mod tests {
         let mut tally = LineTally::new();
         tally.add_str("ab\ncd\r\nef\rgh");
         assert_eq!(tally.position(), LineCol::new(4, 3));
-        assert!(!tally.after_cr());
+        assert!(!tally.after_cr);
     }
 
     #[test]
@@ -236,11 +201,11 @@ mod tests {
         let mut tally = LineTally::new();
         tally.add_str("abc\r");
         assert_eq!(tally.position(), LineCol::new(2, 1));
-        assert!(tally.after_cr());
+        assert!(tally.after_cr);
 
         tally.add_str("\ndef");
         assert_eq!(tally.position(), LineCol::new(2, 4));
-        assert!(!tally.after_cr());
+        assert!(!tally.after_cr);
     }
 
     #[test]
@@ -256,24 +221,27 @@ mod tests {
     #[test]
     fn formats_span_locations_with_and_without_source() {
         let text = "first\nsecond line";
+        let mk = |start, length| Span {
+            path: None,
+            start: Some(start),
+            length: Some(length),
+        };
         assert_eq!(
-            format_span_location(Some(text), Some("prog.flan"), &Span::new(0, 1)),
+            format_span_location(Some(text), Some("prog.flan"), &mk(0, 1)),
             Some("prog.flan:1:1".to_string())
         );
         assert_eq!(
-            format_span_location(Some(text), Some("prog.flan"), &Span::new(6, 6)),
+            format_span_location(Some(text), Some("prog.flan"), &mk(6, 6)),
             Some("prog.flan:2:1-6".to_string())
         );
         assert_eq!(
-            format_span_location(Some(text), Some("prog.flan"), &Span::new(2, 6)),
+            format_span_location(Some(text), Some("prog.flan"), &mk(2, 6)),
             Some("prog.flan:1:3-2:2".to_string())
         );
         assert_eq!(
-            format_span_location(None, Some("stdin"), &Span::new(3, 7)),
+            format_span_location(None, Some("stdin"), &mk(3, 7)),
             Some("stdin@3+7".to_string())
         );
-        // Optional length omitted preserves `{ start: 3 }` without inventing
-        // `length: 0`.
         let start_only = Span {
             path: None,
             start: Some(3),
@@ -287,9 +255,13 @@ mod tests {
             format_span_location(Some(text), Some("prog.flan"), &start_only),
             Some("prog.flan:1:4".to_string())
         );
-        // Span belonging to a different path returns None when text is given.
+        let other = Span {
+            path: Some("b.flan".to_string()),
+            start: Some(0),
+            length: Some(1),
+        };
         assert_eq!(
-            format_span_location(Some(text), Some("a.flan"), &Span::with_path("b.flan", 0, 1)),
+            format_span_location(Some(text), Some("a.flan"), &other),
             None
         );
     }

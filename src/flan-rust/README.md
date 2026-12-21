@@ -13,12 +13,12 @@ A Cargo workspace (`Cargo.toml` here) of ten crates:
   limit), span-based output abstraction, iterative canonical FVAL1 writer, and
   `debug` writer for data values.
 * `flan-ast/`: typed AST definitions for Flan programs, statements, and
-  expressions with code-point source spans.
-* `flan-parse/`: Flan lexer, parser, incomplete-input detector, and static
+  expressions with code-point source spans and iterative drop.
+* `flan-parse/`: streaming Flan lexer, iterative parser, and iterative static
   lexical-scope checker.
-* `flan-exec/`: runtime values (data values, `iota`, built-in classes,
-  `intrinsics`, `stdout`/`stderr`), universal prelude, built-in operators and
-  core methods, and tree-walking evaluator with persistent `Session`.
+* `flan-exec/`: runtime values (data values, `iota`, built-in classes and
+  metaclasses, `intrinsics`, `stdout`/`stderr`), universal prelude, built-in
+  operators and core methods, and iterative evaluator with persistent `Session`.
 * `flan/`: the umbrella library crate, which re-exports `flan-util`,
   `flan-data-model`, `flan-fval1`, `flan-ast`, `flan-parse`, and `flan-exec`.
 * `flan-cmd/`: the native `flan` CLI binary (`--eval`, file/`-` execution, and
@@ -29,9 +29,6 @@ A Cargo workspace (`Cargo.toml` here) of ten crates:
 * `flan-wasm/`: a placeholder WASM Component Model build (`wit/flan.wit` bound
   with `wit-bindgen`). It only builds for `wasm32-wasip2`, so it is not a
   default workspace member: plain `cargo build` and `cargo test` skip it.
-
-Terminal display width and styling, additional Flan language forms and built-in
-methods, and a raw-mode line editor are intended work, not yet implemented.
 
 ## Layout and build output
 

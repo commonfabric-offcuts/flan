@@ -1,25 +1,32 @@
 //! Runtime values combining pure data ([`Value`]) and identity-bearing objects
-//! (`Iota`, `Class`, `Intrinsics`, `OutputStream`).
+//! (`Iota`, `Class`/metaclass, `Intrinsics`, `OutputStream`), based on the JS
+//! reference's `FabricClass`, `FabricObject`, `FabricIota`, and `Fval1Writer`.
 
+use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
 use std::io::Write;
+use std::mem;
 use std::sync::{Arc, Mutex};
 
 use flan_data_model::{
     ArrayItem, FabricArray, FabricArrayBuilder, FabricRecord, IntraCompare, MAX_ARRAY_LENGTH,
     MAX_COMPARE_DEPTH, Problem, RuntimeError, Value,
 };
-use flan_fval1::{FormatMode, Layout, OutputSink, SpanKind, TextSink, write_value};
-use flan_util::{Wtf8String, is_identifier};
+use flan_fval1::{
+    FormatMode, Layout, OutputSink, SpanKind, TextSink, format_debug_tag, format_key, format_name,
+    write_value_at_indent,
+};
+use flan_util::Wtf8String;
 use num_bigint::BigInt;
 
 /// An identity-bearing `Iota` value with a unique sequence number and optional
 /// name.
 #[derive(Clone, Debug)]
 pub struct IotaObject {
-    /// Monotonic sequence number.
-    pub id: u64,
+    /// Monotonic sequence number (negative for shared built-ins, non-negative
+    /// for vat-allocated iotas).
+    pub id: i64,
     /// Optional human-readable name (e.g., `"stdout"`).
     pub name: Option<Wtf8String>,
 }
@@ -35,16 +42,6 @@ pub enum BuiltinClass {
     Object,
     /// `Class`
     Class,
-    /// `Iota`
-    Iota,
-    /// `Error`
-    Error,
-    /// `Function`
-    Function,
-    /// `OutputStream`
-    OutputStream,
-    /// `Intrinsics`
-    Intrinsics,
     /// `Array`
     Array,
     /// `Blob`
@@ -57,8 +54,6 @@ pub enum BuiltinClass {
     Hash,
     /// `Int`
     Int,
-    /// `Message`
-    Message,
     /// `Null`
     Null,
     /// `Pickle`
@@ -73,6 +68,18 @@ pub enum BuiltinClass {
     Symbol,
     /// `Undefined`
     Undefined,
+    /// `Message`
+    Message,
+    /// `Iota`
+    Iota,
+    /// `Error`
+    Error,
+    /// `Function`
+    Function,
+    /// `OutputStream`
+    OutputStream,
+    /// `Intrinsics`
+    Intrinsics,
 }
 
 impl BuiltinClass {
@@ -129,9 +136,14 @@ impl BuiltinClass {
         }
     }
 
-    /// Returns the built-in sequence number for this class object.
-    pub const fn id(self) -> u64 {
-        self as u64 + 1
+    /// Returns the shared negative sequence number for this built-in class.
+    pub const fn id(self) -> i64 {
+        -((self as i64) * 2 + 1)
+    }
+
+    /// Returns the shared negative sequence number for this class's metaclass.
+    pub const fn metaclass_id(self) -> i64 {
+        -((self as i64) * 2 + 2)
     }
 
     /// Returns this class's superclass, or `None` for `Any`.
@@ -180,6 +192,72 @@ impl BuiltinClass {
     }
 }
 
+/// A built-in class or its Smalltalk-style metaclass (`FabricClass`).
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+pub enum ClassObject {
+    /// A built-in class (`Any`, `Int`, `OutputStream`, `Class`, etc.).
+    Class(BuiltinClass),
+    /// The metaclass of a built-in class (`metaclass Int`, `metaclass Any`, ...).
+    Metaclass(BuiltinClass),
+}
+
+impl ClassObject {
+    /// Returns this class's own name (`"Int"` or `"metaclass Int"`).
+    pub fn name(self) -> Cow<'static, str> {
+        match self {
+            Self::Class(c) => Cow::Borrowed(c.name()),
+            Self::Metaclass(c) => Cow::Owned(format!("metaclass {}", c.name())),
+        }
+    }
+
+    /// Returns this class's class (`C.class` = `metaclass C`;
+    /// `(metaclass C).class` = `Class`).
+    pub const fn class_of(self) -> Self {
+        match self {
+            Self::Class(c) => Self::Metaclass(c),
+            Self::Metaclass(_) => Self::Class(BuiltinClass::Class),
+        }
+    }
+
+    /// Returns the name of this class's class (`"metaclass Int"` for `Int`;
+    /// `"Class"` for `metaclass Int`).
+    pub fn class_name(self) -> Cow<'static, str> {
+        self.class_of().name()
+    }
+
+    /// Returns this class's superclass (`None` only for `Any`;
+    /// `(metaclass Any).superclass` = `Class`).
+    pub const fn superclass(self) -> Option<Self> {
+        match self {
+            Self::Class(c) => match c.superclass() {
+                Some(sup) => Some(Self::Class(sup)),
+                None => None,
+            },
+            Self::Metaclass(BuiltinClass::Any) => Some(Self::Class(BuiltinClass::Class)),
+            Self::Metaclass(c) => match c.superclass() {
+                Some(sup) => Some(Self::Metaclass(sup)),
+                None => None,
+            },
+        }
+    }
+
+    /// Returns this class's shared sequence number.
+    pub const fn iota_id(self) -> i64 {
+        match self {
+            Self::Class(c) => c.id(),
+            Self::Metaclass(c) => c.metaclass_id(),
+        }
+    }
+
+    /// Returns this class's [`IotaObject`].
+    pub fn iota(self) -> IotaObject {
+        IotaObject {
+            id: self.iota_id(),
+            name: Some(Wtf8String::from(self.name().as_ref())),
+        }
+    }
+}
+
 struct OutputStreamState {
     closed: bool,
     is_terminal: bool,
@@ -191,7 +269,7 @@ struct OutputStreamState {
 /// for tests).
 #[derive(Clone)]
 pub struct OutputStreamHandle {
-    id: u64,
+    id: i64,
     name: Wtf8String,
     state: Arc<Mutex<OutputStreamState>>,
 }
@@ -208,7 +286,7 @@ impl std::fmt::Debug for OutputStreamHandle {
 impl OutputStreamHandle {
     /// Creates an output stream wrapping any `Write + Send` sink.
     pub fn new(
-        id: u64,
+        id: i64,
         name: impl Into<Wtf8String>,
         writer: Box<dyn Write + Send>,
         is_terminal: bool,
@@ -227,7 +305,7 @@ impl OutputStreamHandle {
     }
 
     /// Returns this stream's unique sequence number.
-    pub const fn id(&self) -> u64 {
+    pub const fn id(&self) -> i64 {
         self.id
     }
 
@@ -276,7 +354,7 @@ impl OutputStreamHandle {
 #[derive(Clone, Debug)]
 pub struct SparseRuntimeArray {
     len: usize,
-    entries: Box<[(usize, RuntimeValue)]>,
+    entries: Vec<(usize, RuntimeValue)>,
 }
 
 impl SparseRuntimeArray {
@@ -286,7 +364,7 @@ impl SparseRuntimeArray {
     }
 
     /// Number of present (non-hole) elements.
-    pub const fn size(&self) -> usize {
+    pub fn size(&self) -> usize {
         self.entries.len()
     }
 
@@ -383,6 +461,23 @@ impl RuntimeArrayBuilder {
         }
     }
 
+    pub(crate) fn from_sparse_map(
+        len: usize,
+        map: BTreeMap<usize, RuntimeValue>,
+    ) -> Result<RuntimeValue, RuntimeError> {
+        if len > MAX_ARRAY_LENGTH {
+            return Err(RuntimeError::array_too_long());
+        }
+        let all_data = map.values().all(|v| matches!(v, RuntimeValue::Data(_)));
+        let entries: Vec<(usize, RuntimeValue)> = map.into_iter().collect();
+        let builder = Self {
+            len,
+            entries,
+            all_data,
+        };
+        builder.finish()
+    }
+
     pub(crate) fn finish(self) -> Result<RuntimeValue, RuntimeError> {
         if self.all_data {
             let mut builder = FabricArrayBuilder::new();
@@ -391,10 +486,10 @@ impl RuntimeArrayBuilder {
                 if index > cursor {
                     builder.push_holes((index - cursor) as u64)?;
                 }
-                let RuntimeValue::Data(v) = val else {
+                let RuntimeValue::Data(ref v) = val else {
                     unreachable!()
                 };
-                builder.push_value(v)?;
+                builder.push_value(v.clone())?;
                 cursor = index + 1;
             }
             if self.len > cursor {
@@ -404,7 +499,7 @@ impl RuntimeArrayBuilder {
         } else {
             Ok(RuntimeValue::RuntimeArray(Arc::new(SparseRuntimeArray {
                 len: self.len,
-                entries: self.entries.into_boxed_slice(),
+                entries: self.entries,
             })))
         }
     }
@@ -422,10 +517,10 @@ pub enum RuntimeValue {
     Data(Value),
     /// An `Iota` value.
     Iota(IotaObject),
-    /// A built-in `Class` object.
-    Class(BuiltinClass),
+    /// A built-in `Class` or metaclass object.
+    Class(ClassObject),
     /// The `intrinsics` object.
-    Intrinsics(u64),
+    Intrinsics(i64),
     /// An `OutputStream` object (`stdout`, `stderr`).
     OutputStream(OutputStreamHandle),
     /// An array containing at least one identity-bearing object.
@@ -434,6 +529,41 @@ pub enum RuntimeValue {
     RuntimeRecord(Arc<BTreeMap<Wtf8String, RuntimeValue>>),
     /// A pickle whose payload contains at least one identity-bearing object.
     RuntimePickle(Arc<(Wtf8String, RuntimeValue)>),
+}
+
+impl Drop for RuntimeValue {
+    fn drop(&mut self) {
+        let mut stack: Vec<RuntimeValue> = Vec::new();
+        drain_runtime_children(self, &mut stack);
+        while let Some(mut child) = stack.pop() {
+            drain_runtime_children(&mut child, &mut stack);
+        }
+    }
+}
+
+fn drain_runtime_children(val: &mut RuntimeValue, stack: &mut Vec<RuntimeValue>) {
+    match val {
+        RuntimeValue::RuntimeArray(arc) => {
+            if let Some(arr) = Arc::get_mut(arc) {
+                for (_, elem) in mem::take(&mut arr.entries) {
+                    stack.push(elem);
+                }
+            }
+        }
+        RuntimeValue::RuntimeRecord(arc) => {
+            if let Some(map) = Arc::get_mut(arc) {
+                for (_, v) in mem::take(map) {
+                    stack.push(v);
+                }
+            }
+        }
+        RuntimeValue::RuntimePickle(arc) => {
+            if let Some((_, payload)) = Arc::get_mut(arc) {
+                stack.push(mem::replace(payload, RuntimeValue::Data(Value::Null)));
+            }
+        }
+        _ => {}
+    }
 }
 
 impl RuntimeValue {
@@ -450,7 +580,7 @@ impl RuntimeValue {
             let data_map: BTreeMap<Wtf8String, Value> = map
                 .into_iter()
                 .map(|(k, v)| match v {
-                    RuntimeValue::Data(dv) => (k, dv),
+                    RuntimeValue::Data(ref dv) => (k, dv.clone()),
                     _ => unreachable!(),
                 })
                 .collect();
@@ -467,28 +597,43 @@ impl RuntimeValue {
             return Err(RuntimeError::symbol_too_long());
         }
         match payload {
-            RuntimeValue::Data(v) => Ok(Self::Data(Value::pickle(tag, v)?)),
+            RuntimeValue::Data(ref v) => Ok(Self::Data(Value::pickle(tag, v.clone())?)),
             other => Ok(Self::RuntimePickle(Arc::new((tag, other)))),
         }
     }
 
-    /// Returns this value's [`BuiltinClass`].
-    pub const fn builtin_class(&self) -> BuiltinClass {
+    /// Returns this value's class object (`get class`).
+    pub const fn class_object(&self) -> ClassObject {
         match self {
-            Self::Data(v) => BuiltinClass::from_value_type(v.value_type()),
-            Self::Iota(_) => BuiltinClass::Iota,
-            Self::Class(_) => BuiltinClass::Class,
-            Self::Intrinsics(_) => BuiltinClass::Intrinsics,
-            Self::OutputStream(_) => BuiltinClass::OutputStream,
-            Self::RuntimeArray(_) => BuiltinClass::Array,
-            Self::RuntimeRecord(_) => BuiltinClass::Record,
-            Self::RuntimePickle(_) => BuiltinClass::Pickle,
+            Self::Data(v) => ClassObject::Class(BuiltinClass::from_value_type(v.value_type())),
+            Self::Iota(_) => ClassObject::Class(BuiltinClass::Iota),
+            Self::Class(cls) => cls.class_of(),
+            Self::Intrinsics(_) => ClassObject::Class(BuiltinClass::Intrinsics),
+            Self::OutputStream(_) => ClassObject::Class(BuiltinClass::OutputStream),
+            Self::RuntimeArray(_) => ClassObject::Class(BuiltinClass::Array),
+            Self::RuntimeRecord(_) => ClassObject::Class(BuiltinClass::Record),
+            Self::RuntimePickle(_) => ClassObject::Class(BuiltinClass::Pickle),
         }
     }
 
-    /// Returns this value's Flan class name.
-    pub const fn class_name(&self) -> &'static str {
-        self.builtin_class().name()
+    /// Returns this value's Flan class name (for `Class` objects, this is
+    /// `"metaclass <Name>"`; for metaclasses, `"Class"`).
+    pub fn class_name(&self) -> Cow<'static, str> {
+        self.class_object().name()
+    }
+
+    /// Returns the runtime type tag used by `BaseFabricValue.typeName`
+    /// (`"object"` for all `Object`s, `"iota"` for `Iota`, or the data type's
+    /// class name).
+    pub const fn type_key(&self) -> &'static str {
+        match self {
+            Self::Data(v) => BuiltinClass::from_value_type(v.value_type()).name(),
+            Self::Iota(_) => "Iota",
+            Self::Class(_) | Self::Intrinsics(_) | Self::OutputStream(_) => "Object",
+            Self::RuntimeArray(_) => "Array",
+            Self::RuntimeRecord(_) => "Record",
+            Self::RuntimePickle(_) => "Pickle",
+        }
     }
 
     /// Returns `true` if this value is an identity-bearing `Object` (not data
@@ -500,13 +645,21 @@ impl RuntimeValue {
         )
     }
 
+    /// Returns this object's human-readable name (for `ObjectLacksMethod`), or
+    /// `None` if not a named object.
+    pub fn object_name(&self) -> Option<Wtf8String> {
+        match self {
+            Self::Class(cls) => Some(Wtf8String::from(cls.name().as_ref())),
+            Self::Intrinsics(_) => Some(Wtf8String::from("intrinsics")),
+            Self::OutputStream(s) => Some(s.name().clone()),
+            _ => None,
+        }
+    }
+
     /// Returns this object's `Iota` if it is an `Object` (not data, not `Iota`).
     pub fn object_iota(&self) -> Option<IotaObject> {
         match self {
-            Self::Class(cls) => Some(IotaObject {
-                id: cls.id(),
-                name: Some(Wtf8String::from(cls.name())),
-            }),
+            Self::Class(cls) => Some(cls.iota()),
             Self::Intrinsics(id) => Some(IotaObject {
                 id: *id,
                 name: Some(Wtf8String::from("intrinsics")),
@@ -519,14 +672,21 @@ impl RuntimeValue {
         }
     }
 
-    /// Returns the object ordering key `(class_name, class_seq, obj_seq)`.
-    fn object_order_key(&self) -> Option<(&'static str, u64, u64)> {
+    /// Returns the object ordering key `(class_name, class_iota_id, self_iota_id)`
+    /// matching `FabricObject._impl_compare`.
+    fn object_order_key(&self) -> Option<(Cow<'static, str>, i64, i64)> {
         match self {
-            Self::Class(cls) => Some(("Class", BuiltinClass::Class.id(), cls.id())),
-            Self::Intrinsics(id) => Some(("Intrinsics", BuiltinClass::Intrinsics.id(), *id)),
-            Self::OutputStream(s) => {
-                Some(("OutputStream", BuiltinClass::OutputStream.id(), s.id()))
-            }
+            Self::Class(cls) => Some((cls.class_name(), cls.class_of().iota_id(), cls.iota_id())),
+            Self::Intrinsics(id) => Some((
+                Cow::Borrowed("Intrinsics"),
+                BuiltinClass::Intrinsics.id(),
+                *id,
+            )),
+            Self::OutputStream(s) => Some((
+                Cow::Borrowed("OutputStream"),
+                BuiltinClass::OutputStream.id(),
+                s.id(),
+            )),
             _ => None,
         }
     }
@@ -738,18 +898,15 @@ impl RuntimeValue {
         }
 
         // Different non-object types: alphabetical by class name.
-        Ok(self.class_name().cmp(other.class_name()))
+        Ok(self.class_name().as_ref().cmp(other.class_name().as_ref()))
     }
 
     /// Intra-type equality (`==`).
     pub fn intra_equals(&self, other: &Self) -> Result<bool, RuntimeError> {
-        if self.is_object() && other.is_object() {
-            return self.data_equals(other);
-        }
-        if self.builtin_class() != other.builtin_class() {
+        if self.type_key() != other.type_key() {
             return Err(RuntimeError::new(Problem::ComparedClassesDiffer {
-                first_class_name: Wtf8String::from(self.class_name()),
-                second_class_name: Wtf8String::from(other.class_name()),
+                first_class_name: Wtf8String::from(self.class_name().as_ref()),
+                second_class_name: Wtf8String::from(other.class_name().as_ref()),
             }));
         }
         match (self, other) {
@@ -760,13 +917,10 @@ impl RuntimeValue {
 
     /// Intra-type quaternary comparison (`<=>`).
     pub fn intra_compare(&self, other: &Self) -> Result<IntraCompare, RuntimeError> {
-        if self.is_object() && other.is_object() {
-            return Ok(self.data_compare(other)?.into());
-        }
-        if self.builtin_class() != other.builtin_class() {
+        if self.type_key() != other.type_key() {
             return Err(RuntimeError::new(Problem::ComparedClassesDiffer {
-                first_class_name: Wtf8String::from(self.class_name()),
-                second_class_name: Wtf8String::from(other.class_name()),
+                first_class_name: Wtf8String::from(self.class_name().as_ref()),
+                second_class_name: Wtf8String::from(other.class_name().as_ref()),
             }));
         }
         match (self, other) {
@@ -855,16 +1009,6 @@ fn check_depth(depth: usize) -> Result<(), RuntimeError> {
     Ok(())
 }
 
-/// Writes `value` to `sink` in FVAL1 or `debug` format.
-pub fn write_runtime_value(
-    value: &RuntimeValue,
-    layout: Layout,
-    mode: FormatMode,
-    sink: &mut dyn OutputSink,
-) -> Result<(), RuntimeError> {
-    write_runtime_inner(value, layout, mode, 0, 0, sink)
-}
-
 /// Renders `value` as canonical `debug` text.
 pub fn stringify_runtime_debug(
     value: &RuntimeValue,
@@ -886,195 +1030,272 @@ pub fn stringify_runtime_fval1(
     Ok(sink.into_string())
 }
 
-fn write_runtime_inner(
+enum WriteTask<'a> {
+    Value {
+        val: &'a RuntimeValue,
+        indent_level: usize,
+        depth: usize,
+    },
+    Emit(SpanKind, Cow<'static, str>),
+}
+
+/// Iteratively writes `value` to `sink` in FVAL1 or `debug` format, delegating
+/// pure data subtrees to [`flan_fval1::write_value_at_indent`].
+pub(crate) fn write_runtime_value(
     value: &RuntimeValue,
     layout: Layout,
     mode: FormatMode,
-    indent_level: usize,
-    depth: usize,
     sink: &mut dyn OutputSink,
 ) -> Result<(), RuntimeError> {
     let indented = layout == Layout::Indented;
-    match value {
-        RuntimeValue::Data(v) => write_value(v, layout, mode, sink),
-        RuntimeValue::Iota(iota) => {
-            write_identity_object("Iota", iota.name.as_ref(), iota.id, mode, sink)
+    let child_mode = match mode {
+        FormatMode::Fval1 { .. } => FormatMode::Fval1 { prefixed: false },
+        FormatMode::Debug => FormatMode::Debug,
+    };
+    let check_write_depth = matches!(mode, FormatMode::Fval1 { .. });
+    if let FormatMode::Fval1 { prefixed: true } = mode {
+        sink.emit(SpanKind::Prefix, "fval1:");
+        if indented {
+            sink.emit(SpanKind::Whitespace, " ");
         }
-        RuntimeValue::Class(cls) => {
-            let name = Wtf8String::from(cls.name());
-            write_identity_object("Class", Some(&name), cls.id(), mode, sink)
-        }
-        RuntimeValue::Intrinsics(id) => {
-            let name = Wtf8String::from("intrinsics");
-            write_identity_object("Intrinsics", Some(&name), *id, mode, sink)
-        }
-        RuntimeValue::OutputStream(s) => {
-            write_identity_object("OutputStream", Some(s.name()), s.id(), mode, sink)
-        }
-        RuntimeValue::RuntimeArray(arr) => {
-            if matches!(mode, FormatMode::Fval1 { .. }) {
-                for (_, elem) in arr.entries() {
-                    if !matches!(elem, RuntimeValue::Data(_)) {
-                        return Err(RuntimeError::new(Problem::ClassNotWritable {
-                            format_name: Wtf8String::from("fval1"),
-                            class_name: Wtf8String::from(elem.class_name()),
+    }
+    let mut stack: Vec<WriteTask<'_>> = vec![WriteTask::Value {
+        val: value,
+        indent_level: 0,
+        depth: 0,
+    }];
+
+    while let Some(task) = stack.pop() {
+        match task {
+            WriteTask::Emit(kind, text) => sink.emit(kind, &text),
+            WriteTask::Value {
+                val,
+                indent_level,
+                depth,
+            } => match val {
+                RuntimeValue::Data(v) => {
+                    write_value_at_indent(v, layout, child_mode, indent_level, sink)?;
+                }
+                RuntimeValue::Iota(iota) => {
+                    write_identity_object(
+                        "Iota",
+                        iota.name.as_ref(),
+                        iota.id,
+                        mode,
+                        indented,
+                        sink,
+                    )?;
+                }
+                RuntimeValue::Class(cls) => {
+                    let name = Wtf8String::from(cls.name().as_ref());
+                    write_identity_object(
+                        "Class",
+                        Some(&name),
+                        cls.iota_id(),
+                        mode,
+                        indented,
+                        sink,
+                    )?;
+                }
+                RuntimeValue::Intrinsics(id) => {
+                    let name = Wtf8String::from("intrinsics");
+                    write_identity_object("Intrinsics", Some(&name), *id, mode, indented, sink)?;
+                }
+                RuntimeValue::OutputStream(s) => {
+                    write_identity_object(
+                        "OutputStream",
+                        Some(s.name()),
+                        s.id(),
+                        mode,
+                        indented,
+                        sink,
+                    )?;
+                }
+                RuntimeValue::RuntimeArray(arr) => {
+                    let next_depth = depth + 1;
+                    if check_write_depth && next_depth > MAX_COMPARE_DEPTH {
+                        return Err(RuntimeError::new(Problem::WrittenTooDeep {
+                            max: BigInt::from(MAX_COMPARE_DEPTH),
                         }));
                     }
-                }
-            }
-            let next_depth = depth + 1;
-            if next_depth > MAX_COMPARE_DEPTH && matches!(mode, FormatMode::Fval1 { .. }) {
-                return Err(RuntimeError::new(Problem::WrittenTooDeep {
-                    max: BigInt::from(MAX_COMPARE_DEPTH),
-                }));
-            }
-            if arr.len() == 0 {
-                sink.emit(SpanKind::Delimiter, "[]");
-                return Ok(());
-            }
-            sink.emit(SpanKind::Delimiter, "[");
-            if indented {
-                sink.emit(SpanKind::Whitespace, "\n");
-            }
-            let child_indent = "  ".repeat(indent_level + 1);
-            let mut cursor = 0usize;
-            let mut first = true;
-            let emit_sep = |sink: &mut dyn OutputSink, first: &mut bool| {
-                if !*first {
-                    sink.emit(SpanKind::Punctuation, ",");
+                    if arr.len() == 0 {
+                        sink.emit(SpanKind::Delimiter, "[]");
+                        continue;
+                    }
+                    sink.emit(SpanKind::Delimiter, "[");
                     if indented {
                         sink.emit(SpanKind::Whitespace, "\n");
                     }
-                }
-                *first = false;
-                if indented {
-                    sink.emit(SpanKind::Whitespace, &child_indent);
-                }
-            };
-            let emit_holes = |sink: &mut dyn OutputSink, count: usize| {
-                sink.emit(SpanKind::Keyword, "hole");
-                if count > 1 {
-                    if indented {
-                        sink.emit(SpanKind::Whitespace, " ");
+                    let child_indent = "  ".repeat(indent_level + 1);
+                    let close_indent = "  ".repeat(indent_level);
+
+                    // Collect array pieces in order, then push onto stack in reverse.
+                    let mut pieces: Vec<Vec<WriteTask<'_>>> = Vec::new();
+                    let mut cursor = 0usize;
+                    let push_hole_piece = |pieces: &mut Vec<Vec<WriteTask<'_>>>, count: usize| {
+                        let mut p = Vec::new();
+                        p.push(WriteTask::Emit(SpanKind::Keyword, Cow::Borrowed("hole")));
+                        if count > 1 {
+                            if indented {
+                                p.push(WriteTask::Emit(SpanKind::Whitespace, Cow::Borrowed(" ")));
+                            }
+                            p.push(WriteTask::Emit(SpanKind::Punctuation, Cow::Borrowed("*")));
+                            if indented {
+                                p.push(WriteTask::Emit(SpanKind::Whitespace, Cow::Borrowed(" ")));
+                            }
+                            p.push(WriteTask::Emit(
+                                SpanKind::Int,
+                                Cow::Owned(count.to_string()),
+                            ));
+                        }
+                        pieces.push(p);
+                    };
+
+                    for (index, elem) in arr.entries() {
+                        if *index > cursor {
+                            push_hole_piece(&mut pieces, *index - cursor);
+                        }
+                        pieces.push(vec![WriteTask::Value {
+                            val: elem,
+                            indent_level: indent_level + 1,
+                            depth: next_depth,
+                        }]);
+                        cursor = *index + 1;
                     }
-                    sink.emit(SpanKind::Punctuation, "*");
-                    if indented {
-                        sink.emit(SpanKind::Whitespace, " ");
+                    if arr.len() > cursor {
+                        push_hole_piece(&mut pieces, arr.len() - cursor);
                     }
-                    sink.emit(SpanKind::Int, &count.to_string());
+
+                    stack.push(WriteTask::Emit(SpanKind::Delimiter, Cow::Borrowed("]")));
+                    if indented {
+                        stack.push(WriteTask::Emit(
+                            SpanKind::Whitespace,
+                            Cow::Owned(close_indent),
+                        ));
+                        stack.push(WriteTask::Emit(SpanKind::Whitespace, Cow::Borrowed("\n")));
+                    }
+                    let total = pieces.len();
+                    for (idx, piece) in pieces.into_iter().enumerate().rev() {
+                        if idx + 1 < total {
+                            if indented {
+                                stack.push(WriteTask::Emit(
+                                    SpanKind::Whitespace,
+                                    Cow::Borrowed("\n"),
+                                ));
+                            }
+                            stack.push(WriteTask::Emit(SpanKind::Punctuation, Cow::Borrowed(",")));
+                        }
+                        for step in piece.into_iter().rev() {
+                            stack.push(step);
+                        }
+                        if indented {
+                            stack.push(WriteTask::Emit(
+                                SpanKind::Whitespace,
+                                Cow::Owned(child_indent.clone()),
+                            ));
+                        }
+                    }
                 }
-            };
-            for (index, elem) in arr.entries() {
-                if *index > cursor {
-                    emit_sep(sink, &mut first);
-                    emit_holes(sink, *index - cursor);
-                }
-                emit_sep(sink, &mut first);
-                write_runtime_inner(elem, layout, mode, indent_level + 1, next_depth, sink)?;
-                cursor = *index + 1;
-            }
-            if arr.len() > cursor {
-                emit_sep(sink, &mut first);
-                emit_holes(sink, arr.len() - cursor);
-            }
-            if indented {
-                sink.emit(SpanKind::Whitespace, "\n");
-                sink.emit(SpanKind::Whitespace, &"  ".repeat(indent_level));
-            }
-            sink.emit(SpanKind::Delimiter, "]");
-            Ok(())
-        }
-        RuntimeValue::RuntimeRecord(map) => {
-            if matches!(mode, FormatMode::Fval1 { .. }) {
-                for v in map.values() {
-                    if !matches!(v, RuntimeValue::Data(_)) {
-                        return Err(RuntimeError::new(Problem::ClassNotWritable {
-                            format_name: Wtf8String::from("fval1"),
-                            class_name: Wtf8String::from(v.class_name()),
+                RuntimeValue::RuntimeRecord(map) => {
+                    let next_depth = depth + 1;
+                    if check_write_depth && next_depth > MAX_COMPARE_DEPTH {
+                        return Err(RuntimeError::new(Problem::WrittenTooDeep {
+                            max: BigInt::from(MAX_COMPARE_DEPTH),
                         }));
                     }
+                    if map.is_empty() {
+                        sink.emit(SpanKind::Delimiter, "{}");
+                        continue;
+                    }
+                    sink.emit(SpanKind::Delimiter, "{");
+                    if indented {
+                        sink.emit(SpanKind::Whitespace, "\n");
+                    }
+                    let child_indent = "  ".repeat(indent_level + 1);
+                    let close_indent = "  ".repeat(indent_level);
+
+                    stack.push(WriteTask::Emit(SpanKind::Delimiter, Cow::Borrowed("}")));
+                    if indented {
+                        stack.push(WriteTask::Emit(
+                            SpanKind::Whitespace,
+                            Cow::Owned(close_indent),
+                        ));
+                    }
+                    let total = map.len();
+                    for (idx, (k, v)) in map.iter().enumerate().rev() {
+                        if indented {
+                            stack.push(WriteTask::Emit(SpanKind::Whitespace, Cow::Borrowed("\n")));
+                        }
+                        if idx + 1 < total {
+                            stack.push(WriteTask::Emit(SpanKind::Punctuation, Cow::Borrowed(",")));
+                        }
+                        stack.push(WriteTask::Value {
+                            val: v,
+                            indent_level: indent_level + 1,
+                            depth: next_depth,
+                        });
+                        if indented {
+                            stack.push(WriteTask::Emit(SpanKind::Whitespace, Cow::Borrowed(" ")));
+                        }
+                        stack.push(WriteTask::Emit(SpanKind::Punctuation, Cow::Borrowed(":")));
+                        stack.push(WriteTask::Emit(
+                            SpanKind::Key,
+                            Cow::Owned(format_key(k, indented)),
+                        ));
+                        if indented {
+                            stack.push(WriteTask::Emit(
+                                SpanKind::Whitespace,
+                                Cow::Owned(child_indent.clone()),
+                            ));
+                        }
+                    }
                 }
-            }
-            let next_depth = depth + 1;
-            if next_depth > MAX_COMPARE_DEPTH && matches!(mode, FormatMode::Fval1 { .. }) {
-                return Err(RuntimeError::new(Problem::WrittenTooDeep {
-                    max: BigInt::from(MAX_COMPARE_DEPTH),
-                }));
-            }
-            if map.is_empty() {
-                sink.emit(SpanKind::Delimiter, "{}");
-                return Ok(());
-            }
-            sink.emit(SpanKind::Delimiter, "{");
-            if indented {
-                sink.emit(SpanKind::Whitespace, "\n");
-            }
-            let child_indent = "  ".repeat(indent_level + 1);
-            for (idx, (k, v)) in map.iter().enumerate() {
-                if indented {
-                    sink.emit(SpanKind::Whitespace, &child_indent);
+                RuntimeValue::RuntimePickle(inner) => {
+                    let next_depth = depth + 1;
+                    if check_write_depth && next_depth > MAX_COMPARE_DEPTH {
+                        return Err(RuntimeError::new(Problem::WrittenTooDeep {
+                            max: BigInt::from(MAX_COMPARE_DEPTH),
+                        }));
+                    }
+                    let (tag, payload) = inner.as_ref();
+                    let tag_text = format_debug_tag(tag, true, indented);
+                    sink.emit(SpanKind::Type, &format!("#{tag_text}"));
+                    if matches!(
+                        payload,
+                        RuntimeValue::RuntimeArray(_)
+                            | RuntimeValue::RuntimeRecord(_)
+                            | RuntimeValue::Data(Value::Array(_) | Value::Record(_))
+                    ) {
+                        if indented {
+                            sink.emit(SpanKind::Whitespace, " ");
+                        }
+                        stack.push(WriteTask::Value {
+                            val: payload,
+                            indent_level,
+                            depth: next_depth,
+                        });
+                    } else {
+                        sink.emit(SpanKind::Delimiter, "(");
+                        stack.push(WriteTask::Emit(SpanKind::Delimiter, Cow::Borrowed(")")));
+                        stack.push(WriteTask::Value {
+                            val: payload,
+                            indent_level,
+                            depth: next_depth,
+                        });
+                    }
                 }
-                let key_text = match k.as_str() {
-                    Some(s) if is_identifier(s) => s.to_string(),
-                    _ => format!("{:?}", k.to_string_lossy()),
-                };
-                sink.emit(SpanKind::Key, &key_text);
-                sink.emit(SpanKind::Punctuation, ":");
-                if indented {
-                    sink.emit(SpanKind::Whitespace, " ");
-                }
-                write_runtime_inner(v, layout, mode, indent_level + 1, next_depth, sink)?;
-                if idx + 1 < map.len() {
-                    sink.emit(SpanKind::Punctuation, ",");
-                }
-                if indented {
-                    sink.emit(SpanKind::Whitespace, "\n");
-                }
-            }
-            if indented {
-                sink.emit(SpanKind::Whitespace, &"  ".repeat(indent_level));
-            }
-            sink.emit(SpanKind::Delimiter, "}");
-            Ok(())
-        }
-        RuntimeValue::RuntimePickle(inner) => {
-            if matches!(mode, FormatMode::Fval1 { .. }) {
-                return Err(RuntimeError::new(Problem::ClassNotWritable {
-                    format_name: Wtf8String::from("fval1"),
-                    class_name: Wtf8String::from(inner.1.class_name()),
-                }));
-            }
-            let (tag, payload) = inner.as_ref();
-            let tag_text = match tag.as_str() {
-                Some(s) if flan_util::is_unquoted_pickle_tag(s) => s.to_string(),
-                _ => format!("{:?}", tag.to_string_lossy()),
-            };
-            sink.emit(SpanKind::Type, &format!("#{tag_text}"));
-            if matches!(
-                payload,
-                RuntimeValue::RuntimeArray(_)
-                    | RuntimeValue::RuntimeRecord(_)
-                    | RuntimeValue::Data(Value::Array(_) | Value::Record(_))
-            ) {
-                if indented {
-                    sink.emit(SpanKind::Whitespace, " ");
-                }
-                write_runtime_inner(payload, layout, mode, indent_level, depth + 1, sink)
-            } else {
-                sink.emit(SpanKind::Delimiter, "(");
-                write_runtime_inner(payload, layout, mode, indent_level, depth + 1, sink)?;
-                sink.emit(SpanKind::Delimiter, ")");
-                Ok(())
-            }
+            },
         }
     }
+    Ok(())
 }
 
 fn write_identity_object(
     class_name: &'static str,
     iota_name: Option<&Wtf8String>,
-    id: u64,
+    id: i64,
     mode: FormatMode,
+    indented: bool,
     sink: &mut dyn OutputSink,
 ) -> Result<(), RuntimeError> {
     if matches!(mode, FormatMode::Fval1 { .. }) {
@@ -1083,15 +1304,40 @@ fn write_identity_object(
             class_name: Wtf8String::from(class_name),
         }));
     }
-    sink.emit(SpanKind::Type, &format!("#{class_name}"));
+    let class_wtf8 = Wtf8String::from(class_name);
+    sink.emit(
+        SpanKind::Type,
+        &format!("#{}", format_name(&class_wtf8, indented)),
+    );
     sink.emit(SpanKind::Delimiter, "(");
     match iota_name {
-        Some(name) => match name.as_str() {
-            Some(s) if is_identifier(s) => sink.emit(SpanKind::Symbol, s),
-            _ => sink.emit(SpanKind::String, &format!("{:?}", name.to_string_lossy())),
-        },
+        Some(name) => sink.emit(SpanKind::Symbol, &format_key(name, indented)),
         None => sink.emit(SpanKind::Int, &id.to_string()),
     }
     sink.emit(SpanKind::Delimiter, ")");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{RuntimeArrayBuilder, RuntimeValue};
+
+    #[test]
+    fn drops_deep_runtime_containers_iteratively_on_1mib_stack() {
+        let handle = std::thread::Builder::new()
+            .stack_size(1024 * 1024)
+            .spawn(|| {
+                let mut val = RuntimeValue::Intrinsics(0);
+                for _ in 0..200_000 {
+                    let mut b = RuntimeArrayBuilder::new();
+                    b.push(val).unwrap();
+                    val = b.finish().unwrap();
+                }
+                drop(val);
+            })
+            .expect("spawn 1 MiB thread");
+        handle
+            .join()
+            .expect("1 MiB thread dropped deep RuntimeArray cleanly");
+    }
 }

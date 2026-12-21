@@ -5,8 +5,8 @@
 //! thread stack.
 
 use flan_data_model::{
-    ArrayItem, FabricArray, FabricMessage, FabricRecord, Problem, QuantNumber, RuntimeError, Value,
-    format_float,
+    ArrayItem, FabricArray, FabricMessage, FabricPickle, FabricRecord, Problem, QuantNumber,
+    RuntimeError, Value, format_float, render_problem_message,
 };
 use flan_util::{
     Wtf8String, encode_base64url, encode_hex, is_identifier, is_tag, is_type_tag, is_unquoted_key,
@@ -90,11 +90,55 @@ pub fn spans_debug(value: &Value, layout: Layout) -> Result<Vec<OutputSpan>, Run
     Ok(sink.into_spans())
 }
 
+/// Returns the human-readable message for a problem [`FabricPickle`], matching
+/// `core:errors`'s `messageOf()`.
+///
+/// Uses [`render_problem_message`] when `problem` is a well-formed catalog
+/// problem, and otherwise falls back to its compact `debug` representation.
+pub fn message_of(problem: &FabricPickle) -> Wtf8String {
+    if let Some(msg) = render_problem_message(problem) {
+        return msg;
+    }
+    let value = Value::Pickle(problem.clone());
+    let text =
+        stringify_debug(&value, Layout::Compact).expect("debug writer is infallible for any Value");
+    Wtf8String::from(text)
+}
+
+/// Formats a [`RuntimeError`] with its span resolved against `text` (or
+/// `<path>@<start>+<length>` when `text` is `None`), using [`message_of`] so
+/// arbitrary problem pickles render in compact `debug` form and leaving out
+/// the outer span for self-located problems.
+pub fn format_runtime_error(
+    err: &RuntimeError,
+    text: Option<&str>,
+    default_path: Option<&str>,
+) -> String {
+    let msg = message_of(err.problem()).to_string_lossy().into_owned();
+    match err.format_location(text, default_path) {
+        Some(loc) => format!("{loc}: {msg}"),
+        None => msg,
+    }
+}
+
 /// Writes `value` into `sink` in the chosen `layout` and `mode`.
 pub fn write_value(
     value: &Value,
     layout: Layout,
     mode: FormatMode,
+    sink: &mut dyn OutputSink,
+) -> Result<(), RuntimeError> {
+    write_value_at_indent(value, layout, mode, 0, sink)
+}
+
+/// Writes `value` into `sink` in the chosen `layout` and `mode`, starting at
+/// `indent_level` (for embedding pure data values inside runtime containers
+/// without losing indentation).
+pub fn write_value_at_indent(
+    value: &Value,
+    layout: Layout,
+    mode: FormatMode,
+    indent_level: usize,
     sink: &mut dyn OutputSink,
 ) -> Result<(), RuntimeError> {
     let indented = layout == Layout::Indented;
@@ -112,7 +156,7 @@ pub fn write_value(
 
     let mut stack = vec![WriteStep::Value {
         value,
-        indent_level: 0,
+        indent_level,
         depth: 0,
     }];
 
@@ -276,7 +320,8 @@ fn format_symbol(s: &Wtf8String, spaced: bool) -> String {
     format!("@{}", format_quoted_string(s, spaced))
 }
 
-fn format_key(k: &Wtf8String, spaced: bool) -> String {
+/// Formats a record key or object name (`Fval1Writer.#keyText`).
+pub fn format_key(k: &Wtf8String, spaced: bool) -> String {
     if let Some(utf8) = k.as_str()
         && is_unquoted_key(utf8)
     {
@@ -285,13 +330,29 @@ fn format_key(k: &Wtf8String, spaced: bool) -> String {
     format_quoted_string(k, spaced)
 }
 
-fn format_name(name: &Wtf8String, spaced: bool) -> String {
+/// Formats an identifier or quoted name (`Fval1Writer.#nameText`).
+pub fn format_name(name: &Wtf8String, spaced: bool) -> String {
     if let Some(utf8) = name.as_str()
         && is_identifier(utf8)
     {
         return utf8.to_string();
     }
     format_quoted_string(name, spaced)
+}
+
+/// Formats a pickle or hash/quant tag in `debug` form (`DebugStringifier.#tagText`).
+pub fn format_debug_tag(tag: &Wtf8String, is_pickle: bool, spaced: bool) -> String {
+    if let Some(utf8) = tag.as_str() {
+        let unquoted = if is_pickle {
+            is_unquoted_pickle_tag(utf8)
+        } else {
+            is_unquoted_tag(utf8)
+        };
+        if unquoted {
+            return utf8.to_string();
+        }
+    }
+    format_quoted_string(tag, spaced)
 }
 
 fn format_tag(
@@ -687,5 +748,69 @@ fn push_message<'a>(
         if idx != 0 {
             stack.push(WriteStep::Emit(SpanKind::Punctuation, ","));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use flan_data_model::{FabricPickle, FabricRecord, Problem, RuntimeError, Value};
+    use flan_util::Wtf8String;
+
+    use super::message_of;
+
+    #[test]
+    fn message_of_renders_catalog_and_falls_back_to_compact_debug() {
+        // Catalog problem renders its message.
+        let sym_err = RuntimeError::symbol_too_long();
+        assert_eq!(
+            message_of(sym_err.problem()).as_str(),
+            Some("`symbol` too long: more than 1024 code points.")
+        );
+
+        // Catalog problem preserves lone surrogates in WTF-8.
+        let lone_lead = Wtf8String::from_code_points([0xd800]).unwrap();
+        let unit_err = RuntimeError::new(Problem::ComparedUnitsDiffer {
+            first: lone_lead.clone(),
+            second: Wtf8String::from("s"),
+        });
+        let rendered = message_of(unit_err.problem());
+        assert!(rendered.has_surrogates());
+        assert!(rendered.code_points().any(|cp| cp == 0xd800));
+
+        // Unknown pickle falls back to compact `debug` form.
+        let mut oops = BTreeMap::new();
+        oops.insert(Wtf8String::from("x"), Value::int(1));
+        let user_pickle = FabricPickle::new(
+            "my.Oops@1",
+            Value::Record(FabricRecord::from_map(oops).unwrap()),
+        )
+        .unwrap();
+        assert_eq!(message_of(&user_pickle).as_str(), Some("#my.Oops@1{x:1}"));
+
+        // Unknown pickle with a lone surrogate escapes it without U+FFFD.
+        let mut surr = BTreeMap::new();
+        surr.insert(Wtf8String::from("s"), Value::String(lone_lead));
+        let surr_pickle = FabricPickle::new(
+            "my.Oops@1",
+            Value::Record(FabricRecord::from_map(surr).unwrap()),
+        )
+        .unwrap();
+        assert_eq!(
+            message_of(&surr_pickle).as_str(),
+            Some("#my.Oops@1{s:\"\\u{d800}\"}")
+        );
+
+        // Malformed catalog pickle falls back to compact `debug` form.
+        let malformed = FabricPickle::new(
+            "core.problem.SymbolTooLong@1",
+            Value::Record(FabricRecord::empty()),
+        )
+        .unwrap();
+        assert_eq!(
+            message_of(&malformed).as_str(),
+            Some("#core.problem.SymbolTooLong@1{}")
+        );
     }
 }

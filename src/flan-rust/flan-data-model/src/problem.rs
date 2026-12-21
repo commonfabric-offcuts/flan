@@ -9,7 +9,6 @@
 //! message and `core:errors`'s `messageOf()` cannot disagree.
 
 use std::collections::BTreeMap;
-use std::fmt;
 
 use flan_util::{Span, Wtf8Buf, Wtf8String, format_span_location, is_identifier};
 use num_bigint::BigInt;
@@ -17,7 +16,7 @@ use num_bigint::BigInt;
 use crate::array::{ArrayItem, FabricArray};
 use crate::pickle::FabricPickle;
 use crate::record::FabricRecord;
-use crate::value::Value;
+use crate::value::{FabricInt, FabricSymbol, Value};
 
 /// Maximum length of a `symbol` (or record key), in Unicode code points.
 pub const MAX_SYMBOL_LENGTH: usize = 1024;
@@ -43,14 +42,14 @@ struct CatalogEntry {
 
 fn value_as_int(v: &Value) -> Option<&BigInt> {
     match v {
-        Value::Int(n) => Some(n),
+        Value::Int(n) => Some(n.as_bigint()),
         _ => None,
     }
 }
 
 fn value_as_symbol(v: &Value) -> Option<&Wtf8String> {
     match v {
-        Value::Symbol(s) => Some(s),
+        Value::Symbol(s) => Some(s.as_wtf8()),
         _ => None,
     }
 }
@@ -79,11 +78,51 @@ fn value_as_symbols(v: &Value) -> Option<Vec<&Wtf8String>> {
             ArrayItem::Value {
                 value: Value::Symbol(s),
                 ..
-            } => out.push(s),
+            } => out.push(s.as_wtf8()),
             _ => return None,
         }
     }
     Some(out)
+}
+
+fn value_as_span(v: &Value) -> Option<Span> {
+    let Value::Record(rec) = v else {
+        return None;
+    };
+    let path = match rec.get(&Wtf8String::from("path")) {
+        None => None,
+        Some(Value::String(s)) => Some(s.to_string_lossy().into_owned()),
+        Some(_) => return None,
+    };
+    let start = match rec.get(&Wtf8String::from("start")) {
+        None => None,
+        Some(Value::Int(n)) => Some(usize::try_from(n.as_bigint()).ok()?),
+        Some(_) => return None,
+    };
+    let length = match rec.get(&Wtf8String::from("length")) {
+        None => None,
+        Some(Value::Int(n)) => Some(usize::try_from(n.as_bigint()).ok()?),
+        Some(_) => return None,
+    };
+    Some(Span {
+        path,
+        start,
+        length,
+    })
+}
+
+fn span_to_value(span: Span) -> Value {
+    let mut map = BTreeMap::new();
+    if let Some(p) = span.path {
+        map.insert(Wtf8String::from("path"), Value::string(p));
+    }
+    if let Some(s) = span.start {
+        map.insert(Wtf8String::from("start"), Value::int(s));
+    }
+    if let Some(l) = span.length {
+        map.insert(Wtf8String::from("length"), Value::int(l));
+    }
+    Value::Record(FabricRecord::from_map(map).expect("span keys are short ASCII identifiers"))
 }
 
 fn push_wtf8_upper(out: &mut Wtf8Buf, s: &Wtf8String) {
@@ -205,6 +244,9 @@ macro_rules! field_owned_type {
     (Symbols) => {
         Vec<Wtf8String>
     };
+    (Span) => {
+        Span
+    };
     (Opt($inner:ident)) => {
         Option<field_owned_type!($inner)>
     };
@@ -226,6 +268,9 @@ macro_rules! field_borrowed_type {
     (Symbols, $lt:lifetime) => {
         Vec<&$lt Wtf8String>
     };
+    (Span, $lt:lifetime) => {
+        Span
+    };
     (Opt($inner:ident), $lt:lifetime) => {
         Option<field_borrowed_type!($inner, $lt)>
     };
@@ -233,10 +278,12 @@ macro_rules! field_borrowed_type {
 
 macro_rules! field_to_value {
     (Int, $val:expr) => {
-        Value::Int($val)
+        Value::Int(FabricInt::new($val).expect("problem int field fits within MAX_INT_BITS"))
     };
     (Symbol, $val:expr) => {
-        Value::Symbol($val)
+        Value::Symbol(
+            FabricSymbol::new($val).expect("problem symbol field fits within MAX_SYMBOL_LENGTH"),
+        )
     };
     (String, $val:expr) => {
         Value::String($val)
@@ -246,8 +293,18 @@ macro_rules! field_to_value {
     };
     (Symbols, $val:expr) => {
         Value::Array(FabricArray::from_values(
-            $val.into_iter().map(Value::Symbol).collect(),
+            $val.into_iter()
+                .map(|s| {
+                    Value::Symbol(
+                        FabricSymbol::new(s)
+                            .expect("problem symbol field fits within MAX_SYMBOL_LENGTH"),
+                    )
+                })
+                .collect(),
         ))
+    };
+    (Span, $val:expr) => {
+        span_to_value($val)
     };
 }
 
@@ -277,6 +334,9 @@ macro_rules! value_as {
     };
     (Symbols, $v:expr) => {
         value_as_symbols($v)
+    };
+    (Span, $v:expr) => {
+        value_as_span($v)
     };
 }
 
@@ -732,6 +792,23 @@ define_problems! {
         },
     },
 
+    /// Target of `new` or `instanceof` is not a class.
+    NotAClass {
+        fields: {
+            /// Target's class name.
+            class_name: Symbol = "className",
+            /// Operator name (`new` or `instanceof`).
+            operator: Symbol = "operator",
+        },
+        render: |f, out| {
+            out.push_str("Cannot use `");
+            out.push_wtf8(f.operator);
+            out.push_str("` with a value of class `");
+            out.push_wtf8(f.class_name);
+            out.push_str("`: it is not a class.");
+        },
+    },
+
     /// Calling a value whose class is not callable.
     NotCallable {
         fields: {
@@ -753,6 +830,19 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot index a value of class `");
+            out.push_wtf8(f.class_name);
+            out.push_str("`.");
+        },
+    },
+
+    /// Slicing a value whose class lacks slice operators (`op [..]` / `op [..!]`).
+    NotSliceable {
+        fields: {
+            /// Receiver class name.
+            class_name: Symbol = "className",
+        },
+        render: |f, out| {
+            out.push_str("Cannot slice a value of class `");
             out.push_wtf8(f.class_name);
             out.push_str("`.");
         },
@@ -790,6 +880,77 @@ define_problems! {
                 out.push_str(": ");
             }
             out.push_wtf8(f.message);
+        },
+    },
+
+    /// Calling a method/getter/bracket/slice/call on an `object` that lacks it.
+    ObjectLacksMethod {
+        fields: {
+            /// Form (`"method"`, `"getter"`, `"bracket"`, `"call"`, `"slice"`).
+            form: Symbol = "form",
+            /// Optional object name (its `iota`'s name).
+            object_name: Opt(Symbol) = "objectName",
+            /// Optional method/getter name (`None` for `"bracket"` and `"call"`).
+            name: Opt(Symbol) = "name",
+        },
+        render: |f, out| {
+            let lacks = if f.object_name.is_some() {
+                ": it has"
+            } else {
+                " which has"
+            };
+            let push_obj = |out: &mut Wtf8Buf| match f.object_name {
+                Some(on) => {
+                    out.push_char('`');
+                    out.push_wtf8(on);
+                    out.push_char('`');
+                }
+                None => out.push_str("an object"),
+            };
+            match f.form.as_str() {
+                Some("getter") => {
+                    out.push_str("Cannot get `.");
+                    if let Some(n) = f.name {
+                        push_member_name(out, n);
+                    }
+                    out.push_str("` of ");
+                    push_obj(out);
+                    out.push_str(lacks);
+                    out.push_str(" no such getter.");
+                }
+                Some("bracket") => {
+                    out.push_str("Cannot index ");
+                    push_obj(out);
+                    out.push_str(lacks);
+                    out.push_str(" no method `op []`.");
+                }
+                Some("call") => {
+                    out.push_str("Cannot call ");
+                    push_obj(out);
+                    out.push_str(lacks);
+                    out.push_str(" no method `op ()`.");
+                }
+                Some("slice") => {
+                    out.push_str("Cannot slice ");
+                    push_obj(out);
+                    out.push_str(lacks);
+                    out.push_str(" no method `");
+                    if let Some(n) = f.name {
+                        out.push_wtf8(n);
+                    }
+                    out.push_str("`.");
+                }
+                _ => {
+                    out.push_str("Cannot call `.");
+                    if let Some(n) = f.name {
+                        push_member_name(out, n);
+                    }
+                    out.push_str("()` on ");
+                    push_obj(out);
+                    out.push_str(lacks);
+                    out.push_str(" no such method.");
+                }
+            }
         },
     },
 
@@ -946,8 +1107,11 @@ define_problems! {
         fields: {
             /// Variable reference text.
             reference: String = "reference",
+            /// Optional source span of the unbound reference.
+            span: Opt(Span) = "span",
         },
         render: |f, out| {
+            let _ = &f.span;
             out.push_str("Unbound variable: `");
             out.push_wtf8(f.reference);
             out.push_char('`');
@@ -1044,8 +1208,11 @@ impl RuntimeError {
         Self::from_pickle(problem.into_pickle())
     }
 
-    /// Creates a runtime error from any problem [`FabricPickle`], deriving
+    /// Creates a runtime error for a system-raised [`FabricPickle`], deriving
     /// `ends_run` from the catalog when the tag is a known system problem.
+    ///
+    /// User `throw` statements must use [`RuntimeError::thrown`] instead so
+    /// thrown pickles never end the run.
     pub fn from_pickle(problem: FabricPickle) -> Self {
         let ends_run = lookup_catalog(problem.tag()).is_some_and(|e| e.ends_run);
         Self {
@@ -1053,6 +1220,21 @@ impl RuntimeError {
                 problem,
                 span: None,
                 ends_run,
+            }),
+        }
+    }
+
+    /// Creates a runtime error for a user-thrown [`FabricPickle`].
+    ///
+    /// A thrown value never ends the run, even if its tag matches a system
+    /// catalog problem that ends the run when raised by the runtime. Whether
+    /// the error is self-located still follows the pickle's tag.
+    pub fn thrown(problem: FabricPickle) -> Self {
+        Self {
+            inner: Box::new(RuntimeErrorInner {
+                problem,
+                span: None,
+                ends_run: false,
             }),
         }
     }
@@ -1117,39 +1299,27 @@ impl RuntimeError {
 
     /// Renders this error's catalog message from its pickle payload in WTF-8,
     /// or `None` if the pickle is not a well-formed catalog problem (in which
-    /// case hosts fall back to its compact `debug` form).
+    /// case hosts format it via `flan_fval1::message_of` into its compact
+    /// `debug` form).
     pub fn message(&self) -> Option<Wtf8String> {
         render_problem_message(&self.inner.problem)
     }
 
-    /// Formats the error with its span resolved against `text` (or
-    /// `<path>@<start>+<length>` when `text` is `None`), leaving out the outer
-    /// span for self-located problems.
-    pub fn format_with_source(&self, text: Option<&str>, default_path: Option<&str>) -> String {
-        let msg = match self.message() {
-            Some(m) => m.to_string_lossy().into_owned(),
-            None => format!("#{}", self.inner.problem.tag().to_string_lossy()),
-        };
+    /// Formats the error's outer span location against `text` (or
+    /// `<path>@<start>+<length>` when `text` is `None`), returning `None` for
+    /// self-located problems or errors without a span.
+    pub fn format_location(
+        &self,
+        text: Option<&str>,
+        default_path: Option<&str>,
+    ) -> Option<String> {
         if self.is_self_located() {
-            return msg;
+            return None;
         }
-        match &self.inner.span {
-            Some(span) => match format_span_location(text, default_path, span) {
-                Some(loc) if !loc.is_empty() => format!("{loc}: {msg}"),
-                _ => msg,
-            },
-            None => msg,
-        }
+        let span = self.inner.span.as_ref()?;
+        format_span_location(text, default_path, span).filter(|loc| !loc.is_empty())
     }
 }
-
-impl fmt::Display for RuntimeError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.format_with_source(None, None))
-    }
-}
-
-impl std::error::Error for RuntimeError {}
 
 #[cfg(test)]
 mod tests {
@@ -1182,10 +1352,14 @@ mod tests {
             Some("Cannot compare a value of class `Point` with one of class `Int`.")
         );
 
-        let with_span = classes.with_span(Span::new(0, 6));
+        let with_span = classes.with_span(Span {
+            path: None,
+            start: Some(0),
+            length: Some(6),
+        });
         assert_eq!(
-            with_span.format_with_source(Some("1 == 1.0"), Some("program")),
-            "program:1:1-6: Cannot compare a value of class `Point` with one of class `Int`."
+            with_span.format_location(Some("1 == 1.0"), Some("program")),
+            Some("program:1:1-6".to_string())
         );
 
         // Unpaired surrogate in a fact is preserved in the rendered WTF-8 message.
@@ -1217,13 +1391,14 @@ mod tests {
             line: Some(BigInt::from(2)),
             column: Some(BigInt::from(5)),
         })
-        .with_span(Span::new(0, 1));
+        .with_span(Span {
+            path: None,
+            start: Some(0),
+            length: Some(1),
+        });
         assert!(not_wf.is_self_located());
         // Self-located problems do not get an outer span prefix.
-        assert_eq!(
-            not_wf.format_with_source(Some("x"), Some("program")),
-            "input.fval1:2:5: Expected a value."
-        );
+        assert_eq!(not_wf.format_location(Some("x"), Some("program")), None);
 
         let arg_err = RuntimeError::new(Problem::ArgWrongClass {
             callee: Wtf8String::from("method"),
@@ -1239,6 +1414,7 @@ mod tests {
 
         let unbound = RuntimeError::new(Problem::UnboundVariable {
             reference: Wtf8String::from("iota"),
+            span: None,
         });
         assert_eq!(
             unbound.message().as_ref().and_then(Wtf8String::as_str),
@@ -1274,5 +1450,24 @@ mod tests {
         let err = RuntimeError::from_pickle(user_pickle).ending_run();
         assert_eq!(err.message(), None);
         assert!(err.ends_run());
+
+        // A user-thrown pickle never ends the run, even when its tag matches a
+        // system problem that ends the run when raised by the runtime.
+        let mut limit_map = BTreeMap::new();
+        limit_map.insert(Wtf8String::from("max"), Value::int(1));
+        let limit_pickle = FabricPickle::new(
+            "core.problem.ArrayTooLong@1",
+            Value::Record(FabricRecord::from_map(limit_map).unwrap()),
+        )
+        .unwrap();
+        let raised = RuntimeError::from_pickle(limit_pickle.clone());
+        assert!(raised.ends_run());
+        let thrown = RuntimeError::thrown(limit_pickle);
+        assert!(!thrown.ends_run());
+        assert!(!thrown.is_self_located());
+        assert_eq!(
+            thrown.message().as_ref().and_then(Wtf8String::as_str),
+            Some("Array too long: more than 1 elements.")
+        );
     }
 }
