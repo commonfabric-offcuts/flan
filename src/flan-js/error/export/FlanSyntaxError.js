@@ -577,28 +577,23 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * A class's word (`class`, `final`, `public`, `static`, or `extends`)
-   * where it begins nothing: `class` and `final` begin a class (and `class`
-   * a class-side reference, `class.<name>`), `public` and `static` begin
-   * members of a class's body only, and `extends` follows `class` or a
-   * class's name. The parser reads `class` and `final` where an operand is
-   * wanted as a class expression; this is what an AST read as data with a
-   * bare reference to `class` gets.
+   * A class's word (`public`, `static`, or `extends`) where the parser wants
+   * an operand, where it begins nothing: `public` and `static` begin members
+   * of a class's body only, and `extends` follows `class` or a class's name.
+   * (There, `class` and `final` begin a class expression.)
    *
-   * @param {string} word The word.
+   * @param {string} word The word: `public`, `static`, or `extends`.
    * @param {object} location Where it is.
    * @returns {FlanSyntaxError} The error.
    */
   static classWordMisplaced(word, location) {
-    let where = 'except to begin a class';
+    let where;
 
-    if (word === 'class') {
-      where = 'except to begin a class or `class.<name>`';
-    } else if (word === 'public') {
+    if (word === 'public') {
       where = 'except to begin a method in a class\'s body';
     } else if (word === 'static') {
       where = 'except to begin a static member in a class\'s body';
-    } else if (word === 'extends') {
+    } else {
       where = 'except after `class` or a class\'s name';
     }
 

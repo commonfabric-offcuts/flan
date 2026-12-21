@@ -1,0 +1,7 @@
+const name = "Zoë"
+stdout.printStr(```
+  Café ${name}: €5 😀${1}😀 näive
+    é[${"ab", minWidth: 4}]€[${"😀😀", maxWidth: 2}]ä
+  ${"a"}̈ and ${"€", minWidth: 2}|
+  ```)
+stdout.printStr("|\n")

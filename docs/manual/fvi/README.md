@@ -1048,7 +1048,8 @@ it was:
 * `0`: Success: every value was read and every result written.
 * `1`: A value error: something about the input, or about evaluating the
   program against a value.
-* `2`: A usage error: something about the command line.
+* `2`: A usage error: something about the command line. One whose message
+  cannot be written is `1`, as for any write which fails.
 * `141`: A write found that the reader of stdout or stderr had gone away,
   which ends the run at once, quietly, whatever status it was to end with
   (see [writes which fail](../runtime/streams.md#writes-which-fail)).
