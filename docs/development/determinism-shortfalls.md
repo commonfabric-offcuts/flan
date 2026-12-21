@@ -155,6 +155,34 @@ read gives where the input has a syntax error and the stream's source then
 fails. Closing it takes the manual to state what a failed read takes, and
 which error comes first.
 
+## The same value
+
+The manual leaves it open whether some values are the [same
+value](../manual/limits.md#the-same-value), and the JS makes each the same:
+
+* What one literal gives each time it is evaluated, and one message whose
+  arguments are all literals: the parser reads a literal with no expression in
+  it into its value once, `MessageExec` makes such a message once, and each
+  evaluation gives that value.
+* The keyword arguments of messages which have none: `FabricMessage` gives
+  each such message one empty record.
+* The records which `intrinsics.record()` makes of no arguments:
+  `FabricIntrinsics` gives one empty record each time.
+* A value which crosses into another vat, with no identity-bearing object in
+  it: it crosses as itself.
+
+Code observes this by a [comparison past the
+limit](../manual/limits.md#comparisons-past-the-limit) on depth, which is
+equal for the same value without looking into it: with `f` a function which
+returns a literal of 512 levels, `[f()] :==: [f()]` is `true` in the JS,
+where an implementation which made the value again for each evaluation would
+end the run with `ComparedTooDeep`; and the same goes for
+`[nest(511, intrinsics.record())] :==: [nest(511, intrinsics.record())]`, with
+`nest(n, v)` putting `v` in `n` arrays, one inside another, and for
+`[x] :==: [echo(x)]`, with `x` 512 levels deep and `echo` a child vat's
+function which returns its argument. Closing it takes the manual to state, of
+each, whether the values are the same.
+
 ## Past the implementation's limits
 
 Past each of its own limits, the JS ends the run, or the vat, with no code in
