@@ -55,6 +55,17 @@ program:1:23-26: Cannot use an expression which produces `void` as the value of 
 exit 1
 
 #
+# So is a plain declaration's.
+#
+
+$ flan --eval 'unused let x = void'
+--
+stderr:
+program:1:16-19: Cannot use an expression which produces `void` as the value of a `let`.
+--
+exit 1
+
+#
 # A `let` without `?` must have a value, and only a variable declared with
 # `?` takes an assignment with `?`.
 #

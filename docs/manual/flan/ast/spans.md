@@ -16,6 +16,15 @@ type Span = { path :: ?String, start :: ?Int, length :: ?Int }
   the start of the source, starting at `0`.
 * `length`: the number of code points the node's text takes.
 
+`start` and `length` are each an `int` from 0 through 2^53 - 1
+(`9007199254740991`). Where a span is checked (an AST's, as it is
+[read](./from-data.md); the argument of
+[`locationOf()`](../../../../src/flan-system/skeletons/core/errors.flan#locationof);
+a guard's [`span:`](../../runtime/guards.md#naming)), a count past that is ``
+`<field>` too large: more than 9007199254740991. ``, after what the check puts
+before its problems (``At `span.start`: `` for an AST), and one which is
+negative or not an `int` is that check's error for a field not of its form.
+
 A span with `start` and `length` locates the node's text exactly; one with
 `start` alone, its first character; and one with `path` alone, just its
 source. A span with `length` but no `start` says nothing useful and is best not

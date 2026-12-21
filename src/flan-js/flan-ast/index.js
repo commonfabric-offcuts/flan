@@ -21,6 +21,7 @@ export { Message } from '#x/Message';
 export { OptionalGuard } from '#x/OptionalGuard';
 export { OwnDeclarationUses } from '#x/OwnDeclarationUses';
 export { Program } from '#x/Program';
+export { ReservedWords } from '#x/ReservedWords';
 export { StaticRef } from '#x/StaticRef';
 export { Super } from '#x/Super';
 export { SuperConstruct } from '#x/SuperConstruct';

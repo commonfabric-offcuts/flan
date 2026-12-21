@@ -83,7 +83,8 @@ An empty `string` or `symbol` which the message quotes in backticks is shown as
 not name is passed over. A span, the type of such a field as `UnboundVariable`'s
 `span`, is a `record` read as a [`Span`](../flan/ast/spans.md) is, field by
 field: a `path` which is not a `string`, and a `start` or a `length` which is
-not an `int` from 0 through 2^53 - 1, is left out, and the rest is kept.
+not an `int` in its range, is left out (where a check of a span gives an
+error), and the rest is kept.
 
 ```console
 $ flan
