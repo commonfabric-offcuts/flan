@@ -369,7 +369,7 @@ failed as it ran; 2 for a usage error.`;
     } catch (e) {
       const why = /** @type {Error} */ (e).message;
 
-      return FlanRunner.#fail(io, `flan: ${name}: ${why}`);
+      return FlanRunner.#fail(io, `flan: ${MessageText.visibleOf(name)}: ${why}`);
     }
 
     try {
@@ -382,7 +382,7 @@ failed as it ran; 2 for a usage error.`;
         // Located in the file already.
         return FlanRunner.#fail(io, e.message);
       } else if (e instanceof FlanError) {
-        return FlanRunner.#fail(io, `${name}: ${e.message}`);
+        return FlanRunner.#fail(io, `${MessageText.visibleOf(name)}: ${e.message}`);
       }
       throw e;
     }
@@ -458,7 +458,7 @@ failed as it ran; 2 for a usage error.`;
       }
     } catch (e) {
       return (e instanceof FlanAstError)
-        ? FlanRunner.#fail(io, `${name}: ${e.message}`)
+        ? FlanRunner.#fail(io, `${MessageText.visibleOf(name)}: ${e.message}`)
         : FlanRunner.#failWith(io, e, isAst ? null : text, name);
     }
 
