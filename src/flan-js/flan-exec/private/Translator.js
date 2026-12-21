@@ -510,7 +510,7 @@ export class Translator {
           (node.else === null)
             ? null
             : this.#translateExpression(node.else, inner, scope),
-          span);
+          span, Translator.#spanOf(node.test, inner));
       }
 
       case 'intrinsics': {
@@ -2172,7 +2172,7 @@ export class Translator {
           (node.else === null)
             ? null
             : this.#translateTail(node.else, inner, tail, scope),
-          span);
+          span, Translator.#spanOf(node.test, inner));
       }
 
       case 'try': {

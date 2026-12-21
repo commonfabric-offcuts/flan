@@ -840,8 +840,9 @@ it, from its first operand, or for a
 any parentheses, or at the spread's operand among whose elements it
 is: so an array or record literal's computed key, spread, or hole count of
 the wrong class is located there, since the literal desugars to method
-calls; see [arrays](./ast/from-text.md#arrays) and [records](./ast/from-text.md#records)); a variable with no binding; or the expression of a `const` declaration
-which produces `void`. The parts of an
+calls; see [arrays](./ast/from-text.md#arrays) and [records](./ast/from-text.md#records)); an [`if`](./blocks.md#if)'s test which
+produces `void` or a value other than a `boolean`, all of it; a variable with no
+binding; or the expression of a `const` declaration which produces `void`. The parts of an
 [array literal](./ast/from-text.md#arrays) are arguments of the calls it desugars to,
 so an element, a spread's operand, or a hole count which an array rejects is
 located at itself. A part of a
