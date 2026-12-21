@@ -5,7 +5,7 @@
 //! `ColorLuma.js`, and `src/flan-js/cli-common/export/ColorMode.js`.
 
 use flan_data_model::Value;
-use flan_util::{Wtf8String, content_of_wtf8, visible_of_wtf8};
+use flan_util::{Wtf8String, content_of_wtf8};
 
 /// The three color depths a terminal may support.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
@@ -346,27 +346,12 @@ impl DepthColor {
     /// Parses a depth-aware color from a [`Value`] (either a single color
     /// string or a record with keys among `ansi16`, `xterm256`, `rgb`).
     pub fn from_value(value: &Value) -> Result<Self, String> {
-        Self::from_value_with_escaper(value, content_of_wtf8)
-    }
-
-    /// Parses a depth-aware color from a [`Value`], escaping invalid color
-    /// strings and unknown depth keys with `visible_of_wtf8` (matching
-    /// `core:tty`'s `resolvePalette()` error text after `OptionNotWellFormed`
-    /// renders its `why` phrase through `visibleOf`).
-    pub(crate) fn from_value_for_palette_option(value: &Value) -> Result<Self, String> {
-        Self::from_value_with_escaper(value, visible_of_wtf8)
-    }
-
-    fn from_value_with_escaper(
-        value: &Value,
-        escape: fn(&Wtf8String) -> String,
-    ) -> Result<Self, String> {
         match value {
             Value::String(s) => {
                 let color = s.as_str().and_then(Color::parse).ok_or_else(|| {
                     format!(
                         "Invalid color: `\"{}\"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).",
-                        escape(s)
+                        content_of_wtf8(s)
                     )
                 })?;
                 Ok(Self::from_color(color))
@@ -410,7 +395,10 @@ impl DepthColor {
                             }
                         },
                         _ => {
-                            return Err(format!("Invalid color: unknown depth `{}`.", escape(key)));
+                            return Err(format!(
+                                "Invalid color: unknown depth `{}`.",
+                                content_of_wtf8(key)
+                            ));
                         }
                     }
                 }
