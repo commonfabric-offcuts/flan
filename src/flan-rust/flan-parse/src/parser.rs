@@ -343,10 +343,12 @@ impl ValuePosition {
     }
 }
 
+type KeywordParamDecl = (Wtf8String, Option<Wtf8String>, Option<FlanToken>, usize);
+
 enum ArrayEntry {
     LitValue(Value, Span),
     LitHoles(usize, Span),
-    Expr(ArrayItem),
+    Expr(Box<ArrayItem>),
 }
 
 enum RecEntryVal {
@@ -466,7 +468,7 @@ enum IfState {
         open_paren_pos: usize,
     },
     Then {
-        test: Expr,
+        test: Box<Expr>,
         open_brace_pos: usize,
         saved_line_mode: LineModeState,
     },
@@ -481,7 +483,7 @@ enum WhileState {
         open_paren_pos: usize,
     },
     Body {
-        cond: Expr,
+        cond: Box<Expr>,
         open_brace_pos: usize,
         saved_line_mode: LineModeState,
     },
@@ -493,15 +495,15 @@ enum TryState {
         saved_line_mode: LineModeState,
     },
     Catch {
-        body: Expr,
+        body: Box<Expr>,
         catch_binding: Option<CatchBinding>,
         open_brace_pos: usize,
         saved_line_mode: LineModeState,
     },
     Finally {
-        body: Expr,
+        body: Box<Expr>,
         catch_binding: Option<CatchBinding>,
-        handler: Option<Expr>,
+        handler: Option<Box<Expr>>,
         open_brace_pos: usize,
         saved_line_mode: LineModeState,
     },
@@ -525,7 +527,7 @@ enum CallKind {
 enum PostfixPending {
     Index,
     SliceEnd {
-        start_expr: Option<Expr>,
+        start_expr: Option<Box<Expr>>,
         exclusive: bool,
     },
     CallArgs {
@@ -563,21 +565,13 @@ enum ArgPending {
 }
 
 enum MessageLitState {
-    ComputedName {
-        open_paren_pos: usize,
-    },
-    Args {
-        name: MessageName,
-    },
+    ComputedName { open_paren_pos: usize },
+    Args { name: MessageName },
 }
 
 enum NewState {
-    ClassParen {
-        open_paren_pos: usize,
-    },
-    Args {
-        target: Expr,
-    },
+    ClassParen { open_paren_pos: usize },
+    Args { target: Box<Expr> },
 }
 
 enum ArrayState {
@@ -590,7 +584,7 @@ enum ArrayState {
     },
     IndexedValue {
         entry_start: usize,
-        index: Expr,
+        index: Box<Expr>,
         is_opt: bool,
         opt_pos: usize,
     },
@@ -729,8 +723,8 @@ enum ParseFrame {
     },
     ConditionalElse {
         test_start: usize,
-        test: Expr,
-        then_branch: Expr,
+        test: Box<Expr>,
+        then_branch: Box<Expr>,
     },
     ValueToPrimary {
         start: usize,
@@ -1434,17 +1428,10 @@ impl<'a> Parser<'a> {
                         );
                         let fn_name = def.name.as_ref().expect("checked Some");
                         if self.declared.contains_key(fn_name) {
-                            let err_pos = def
-                                .name_span
-                                .as_ref()
-                                .and_then(|s| s.start)
-                                .unwrap_or(0);
+                            let err_pos = def.name_span.as_ref().and_then(|s| s.start).unwrap_or(0);
                             return Err(self.syn_msg_cp(
                                 err_pos,
-                                format!(
-                                    "Cannot declare `{}` twice.",
-                                    reference_text_of(fn_name)
-                                ),
+                                format!("Cannot declare `{}` twice.", reference_text_of(fn_name)),
                             ));
                         }
                         self.declared.insert(fn_name.clone(), DeclKind::Function);
@@ -1535,7 +1522,7 @@ impl<'a> Parser<'a> {
                         in_list,
                         kw_pos,
                         state: WhileState::Body {
-                            cond: cond_pe.expr,
+                            cond: Box::new(cond_pe.expr),
                             open_brace_pos: open_brace.pos,
                             saved_line_mode,
                         },
@@ -1578,7 +1565,7 @@ impl<'a> Parser<'a> {
                         span: Span::default(),
                     };
                     let test_if = Expr::If {
-                        test: Box::new(cond),
+                        test: cond,
                         then_branch: Box::new(body_block),
                         else_branch: Some(Box::new(exit_esc)),
                         span: span.clone(),
@@ -1652,7 +1639,7 @@ impl<'a> Parser<'a> {
                     self.after_try_catch(
                         in_list,
                         kw_pos,
-                        body,
+                        *body,
                         catch_binding,
                         Some(handler_block),
                         stack,
@@ -1679,9 +1666,9 @@ impl<'a> Parser<'a> {
                     let span = self.span_from(kw_pos);
                     Ok(Step::Done(Ret::Primary(PrimaryResult {
                         expr: Expr::Try {
-                            body: Box::new(body),
+                            body,
                             catch_binding,
-                            handler: handler.map(Box::new),
+                            handler,
                             finally_block: Some(Box::new(fin_block)),
                             span,
                         },
@@ -1865,9 +1852,7 @@ impl<'a> Parser<'a> {
 
                 if let Some(open_pos) = open_brace_pos_opt
                     && matches!(result_guard, Some(ResultGuard::Guard(_)))
-                    && let Expr::Block {
-                        result: None, ..
-                    } = &body_expr
+                    && let Expr::Block { result: None, .. } = &body_expr
                     && !ret_ctx.used
                     && !always_exits(&body_expr)
                 {
@@ -1938,10 +1923,8 @@ impl<'a> Parser<'a> {
                     CallArg::OptionalPositional { expr, .. } => (expr, true),
                     CallArg::Spread { .. } => {
                         let s_pos = first_span.start.unwrap_or(0);
-                        return Err(self.syn_msg_cp(
-                            s_pos,
-                            "Cannot use a spread as a template hole's value.",
-                        ));
+                        return Err(self
+                            .syn_msg_cp(s_pos, "Cannot use a spread as a template hole's value."));
                     }
                     CallArg::Keyword { .. } | CallArg::KeywordSpread { .. } => {
                         return Err(
@@ -2018,7 +2001,7 @@ impl<'a> Parser<'a> {
                     let span = self.span_from(kw_pos);
                     Ok(Step::Done(Ret::Primary(PrimaryResult::plain(
                         Expr::MethodCall {
-                            target: Box::new(target),
+                            target,
                             name: Wtf8String::from("op new"),
                             name_span: Span::default(),
                             args,
@@ -2136,7 +2119,7 @@ impl<'a> Parser<'a> {
                             CallArg::Keyword {
                                 key,
                                 key_span,
-                                value,
+                                value: Box::new(value),
                                 span: arg_span.clone(),
                             },
                             arg_span,
@@ -2160,7 +2143,7 @@ impl<'a> Parser<'a> {
                                 args,
                                 seen_keys,
                                 had_keyword,
-                                RecordKey::Computed(inner_pe.expr),
+                                RecordKey::Computed(Box::new(inner_pe.expr)),
                                 key_span,
                                 arg_start,
                                 stack,
@@ -2249,7 +2232,7 @@ impl<'a> Parser<'a> {
                         kw_pos,
                         branches,
                         state: IfState::Then {
-                            test: test_pe.expr,
+                            test: Box::new(test_pe.expr),
                             open_brace_pos: open_brace.pos,
                             saved_line_mode,
                         },
@@ -2275,7 +2258,7 @@ impl<'a> Parser<'a> {
                         result: body.result,
                         span: self.span_from(open_brace_pos),
                     };
-                    branches.push((kw_pos, test, then_branch));
+                    branches.push((kw_pos, *test, then_branch));
 
                     if in_list {
                         self.lexer.end_at_line_breaks();
@@ -2369,8 +2352,8 @@ impl<'a> Parser<'a> {
                 self.skip_to_operand(in_list)?;
                 stack.push(ParseFrame::ConditionalElse {
                     test_start,
-                    test,
-                    then_branch: then_pe.expr,
+                    test: Box::new(test),
+                    then_branch: Box::new(then_pe.expr),
                 });
                 Ok(Step::Call(Task::Expr {
                     in_list,
@@ -2392,8 +2375,8 @@ impl<'a> Parser<'a> {
                 let span = self.span_from(test_start);
                 Ok(Step::Done(Ret::Expr(ParsedExpr {
                     expr: Expr::If {
-                        test: Box::new(test),
-                        then_branch: Box::new(then_branch),
+                        test,
+                        then_branch,
                         else_branch: Some(Box::new(else_pe.expr)),
                         span,
                     },
@@ -2490,7 +2473,7 @@ impl<'a> Parser<'a> {
                             signed,
                             node,
                             pending: PostfixPending::SliceEnd {
-                                start_expr: Some(key_pe.expr),
+                                start_expr: Some(Box::new(key_pe.expr)),
                                 exclusive,
                             },
                         });
@@ -2515,7 +2498,7 @@ impl<'a> Parser<'a> {
                     let span = self.span_from(start);
                     let new_node = Expr::Slice {
                         target: Box::new(node),
-                        start: start_expr.map(Box::new),
+                        start: start_expr,
                         end: Some(Box::new(end_pe.expr)),
                         exclusive,
                         span,
@@ -2793,7 +2776,7 @@ impl<'a> Parser<'a> {
                     };
                     length += 1;
                     has_expr = true;
-                    items.push(ArrayEntry::Expr(ArrayItem::Element(expr_pe.expr)));
+                    items.push(ArrayEntry::Expr(Box::new(ArrayItem::Element(expr_pe.expr))));
                     let sep = self.lexer.next_token()?;
                     self.after_array_item(depth, open_pos, items, length, has_expr, sep, stack)
                 }
@@ -2803,10 +2786,10 @@ impl<'a> Parser<'a> {
                     };
                     length += 1;
                     has_expr = true;
-                    items.push(ArrayEntry::Expr(ArrayItem::HoleRun {
+                    items.push(ArrayEntry::Expr(Box::new(ArrayItem::HoleRun {
                         count: count_pe.expr,
                         span: self.span_from(entry_start),
-                    }));
+                    })));
                     let sep = self.lexer.next_token()?;
                     self.after_array_item(depth, open_pos, items, length, has_expr, sep, stack)
                 }
@@ -2829,11 +2812,11 @@ impl<'a> Parser<'a> {
                     } else {
                         IndexedValue::Expr(val_pe.expr)
                     };
-                    items.push(ArrayEntry::Expr(ArrayItem::Indexed {
-                        index,
-                        value,
+                    items.push(ArrayEntry::Expr(Box::new(ArrayItem::Indexed {
+                        index: *index,
+                        value: Box::new(value),
                         span: self.span_from(entry_start),
-                    }));
+                    })));
                     let sep = self.lexer.next_token()?;
                     self.after_array_item(depth, open_pos, items, length, has_expr, sep, stack)
                 }
@@ -2856,7 +2839,7 @@ impl<'a> Parser<'a> {
                     self.expect_punct(")", None)?;
                     self.lexer.resume_at_line_breaks(open_paren_pos);
                     has_expr = true;
-                    let key = RecordKey::Computed(key_pe.expr);
+                    let key = RecordKey::Computed(Box::new(key_pe.expr));
                     self.record_after_key(
                         depth, open_pos, entries, has_expr, key, key_pos, None, stack,
                     )
@@ -3347,17 +3330,21 @@ impl<'a> Parser<'a> {
         }
 
         if !matches!(kind, Some(DeclKind::Let | DeclKind::LetOpt)) {
-            let shown = reference_text_of(&name);
-            let msg = match kind {
-                None => format!("Cannot assign to undeclared variable `{shown}`."),
-                Some(DeclKind::Const) => format!("Cannot bind `const {shown}`."),
-                Some(DeclKind::Function) => format!("Cannot bind function `{shown}`."),
-                Some(DeclKind::Argument) => format!("Cannot bind argument `{shown}`."),
-                Some(DeclKind::Catch) => format!("Cannot bind catch name `{shown}`."),
-                Some(DeclKind::Import | DeclKind::Namespace) => {
-                    format!("Cannot bind import `{shown}`.")
+            let msg = if let Some(ns_display) = self.namespace_binding_display(&name) {
+                format!("Cannot bind import `{ns_display}`.")
+            } else {
+                let shown = reference_text_of(&name);
+                match kind {
+                    None => format!("Cannot assign to undeclared variable `{shown}`."),
+                    Some(DeclKind::Const) => format!("Cannot bind `const {shown}`."),
+                    Some(DeclKind::Function) => format!("Cannot bind function `{shown}`."),
+                    Some(DeclKind::Argument) => format!("Cannot bind argument `{shown}`."),
+                    Some(DeclKind::Catch) => format!("Cannot bind catch name `{shown}`."),
+                    Some(DeclKind::Import | DeclKind::Namespace) => {
+                        format!("Cannot bind import `{shown}`.")
+                    }
+                    Some(DeclKind::Let | DeclKind::LetOpt) => unreachable!(),
                 }
-                Some(DeclKind::Let | DeclKind::LetOpt) => unreachable!(),
             };
             return Err(self.syn_msg(first_pos, msg));
         }
@@ -3927,7 +3914,7 @@ impl<'a> Parser<'a> {
                 CallArg::Keyword {
                     key: RecordKey::Static(name),
                     key_span,
-                    value,
+                    value: Box::new(value),
                     span: arg_span.clone(),
                 },
                 arg_span,
@@ -4664,7 +4651,9 @@ impl<'a> Parser<'a> {
                         self.reference_of(name, token.pos)?,
                     )));
                 }
-                "#" if self.lexer.inner().peek_byte() == Some(b'.') => {
+                "#" if self.lexer.inner().peek_byte() == Some(b'.')
+                    && self.lexer.inner().peek_byte_at(1) != Some(b'.') =>
+                {
                     return self.start_message_literal(token.pos, stack);
                 }
                 "!" | "~" | "+" | "-" => {
@@ -4924,23 +4913,16 @@ impl<'a> Parser<'a> {
     fn parse_guard_name(&mut self) -> Result<GuardRef, ParseError> {
         let tok = self.lexer.next_token()?;
         let name = self.name_from(&tok, false)?;
-        if self.declaration_of(&name) == Some(DeclKind::Namespace) {
-            if !self.lexer.peek_token()?.is_punct(".") {
-                let ns = reference_text_of(&name);
-                return Err(self.syn_msg(
-                    tok.pos,
-                    format!(
-                        "Cannot use namespace `{ns}` as a value; name one of its bindings, `{ns}.<name>`."
-                    ),
-                ));
-            }
-            self.lexer.next_token()?; // consume `.`
-            let (key, _) = self.parse_member_name()?;
-            let bound_name = self.record_namespace_ref(&name, &key, tok.pos);
-            return Ok(GuardRef {
-                name: bound_name,
-                span: self.span_from(tok.pos),
-            });
+        if self.declaration_of(&name) == Some(DeclKind::Namespace)
+            && !self.lexer.peek_token()?.is_punct(".")
+        {
+            let ns = reference_text_of(&name);
+            return Err(self.syn_msg(
+                tok.pos,
+                format!(
+                    "Cannot use namespace `{ns}` as a value; name one of its bindings, `{ns}.<name>`."
+                ),
+            ));
         }
         Ok(GuardRef {
             name,
@@ -5021,15 +5003,13 @@ impl<'a> Parser<'a> {
         let mark = self.lexer.mark();
         let res = (|| -> Result<Option<Wtf8String>, ParseError> {
             let tok = self.lexer.next_token()?;
-            if let FlanTokenKind::Word { is_identifier: id } = tok.kind {
-                let text = tok.text(self.src());
-                if (id || is_identifier(text)) && !is_reserved_word(text) {
-                    return Ok(Some(Wtf8String::from(text)));
-                }
-            } else if tok.is_punct("#") && word_form_ahead(self.lexer.inner(), "ident") {
-                if let Ok(name) = self.parse_ident_form_rest() {
-                    return Ok(Some(name));
-                }
+            if let FlanTokenKind::Word { .. } = tok.kind {
+                return Ok(Some(Wtf8String::from(tok.text(self.src()))));
+            } else if tok.is_punct("#")
+                && word_form_ahead(self.lexer.inner(), "ident")
+                && let Ok(name) = self.parse_ident_form_rest()
+            {
+                return Ok(Some(name));
             }
             Ok(None)
         })();
@@ -5253,7 +5233,7 @@ impl<'a> Parser<'a> {
                 in_list,
                 kw_pos,
                 state: TryState::Catch {
-                    body,
+                    body: Box::new(body),
                     catch_binding,
                     open_brace_pos: open_brace.pos,
                     saved_line_mode,
@@ -5287,9 +5267,9 @@ impl<'a> Parser<'a> {
                 in_list,
                 kw_pos,
                 state: TryState::Finally {
-                    body,
+                    body: Box::new(body),
                     catch_binding,
-                    handler,
+                    handler: handler.map(Box::new),
                     open_brace_pos: open_brace.pos,
                     saved_line_mode,
                 },
@@ -5412,7 +5392,9 @@ impl<'a> Parser<'a> {
         }
         stack.push(ParseFrame::NewExpr {
             kw_pos,
-            state: NewState::Args { target },
+            state: NewState::Args {
+                target: Box::new(target),
+            },
         });
         Ok(Step::Call(Task::ArgList { closer: ")" }))
     }
@@ -5445,7 +5427,10 @@ impl<'a> Parser<'a> {
         loop {
             let mut tok = self.lexer.next_token()?;
             if tok.kind == FlanTokenKind::DocComment {
-                return Err(self.syn_msg(tok.pos, "Cannot put a doc comment here."));
+                return Err(self.syn_msg(
+                    tok.pos,
+                    "Unexpected doc comment; a doc comment documents a file, a `const`, `let`, function, or class statement, or a class's member.",
+                ));
             }
             if tok.is_punct(")") {
                 break;
@@ -5492,9 +5477,7 @@ impl<'a> Parser<'a> {
             }
 
             // Keyword argument declaration: `:name`, `:?name`, `key: name`, `key: ?name`, `key: -`.
-            if let Some((key, binding, name_mark, name_pos)) =
-                self.try_keyword_param_decl(&tok)?
-            {
+            if let Some((key, binding, name_mark, name_pos)) = self.try_keyword_param_decl(&tok)? {
                 let (guard, opt) =
                     self.parse_binding_guard(name_mark.as_ref(), BinderKind::Argument)?;
                 let param_span = self.span_from(tok.pos);
@@ -5725,7 +5708,7 @@ impl<'a> Parser<'a> {
     fn try_keyword_param_decl(
         &mut self,
         tok: &FlanToken,
-    ) -> Result<Option<(Wtf8String, Option<Wtf8String>, Option<FlanToken>, usize)>, ParseError> {
+    ) -> Result<Option<KeywordParamDecl>, ParseError> {
         let key = if tok.is_punct(":") {
             None
         } else {
@@ -5893,8 +5876,23 @@ impl<'a> Parser<'a> {
                 }
                 Ok(s.clone())
             }
-            _ => Err(self.mismatch(token, "a member name")),
+            _ => Err(self.mismatch(token, "an identifier or a string")),
         }
+    }
+
+    fn namespace_binding_display(&self, bound: &Wtf8String) -> Option<String> {
+        for (ns, rec) in &self.namespaces {
+            for b in &rec.bindings {
+                if &b.name == bound {
+                    return Some(format!(
+                        "{}.{}",
+                        reference_text_of(ns),
+                        flan_util::name_text_of_wtf8(&b.key)
+                    ));
+                }
+            }
+        }
+        None
     }
 
     fn record_namespace_ref(
@@ -6022,7 +6020,7 @@ impl<'a> Parser<'a> {
     fn colon_after_parentheses(&mut self) -> Result<bool, SyntaxError> {
         let mut depth = 1usize;
         while depth > 0 {
-            let tok = self.lexer.next_token()?;
+            let tok = self.next_past_template()?;
             if tok.kind == FlanTokenKind::End {
                 return Ok(false);
             } else if tok.is_punct("(") {
@@ -6192,7 +6190,8 @@ impl<'a> Parser<'a> {
                     }
                     if let Some(pos) = position
                         && (word_form_ahead(self.lexer.inner(), "ident")
-                            || self.lexer.inner().peek_byte() == Some(b'.'))
+                            || (self.lexer.inner().peek_byte() == Some(b'.')
+                                && self.lexer.inner().peek_byte_at(1) != Some(b'.')))
                     {
                         return self.start_at_value_position(token, pos, stack);
                     }
@@ -6609,7 +6608,7 @@ impl<'a> Parser<'a> {
                     has_expr: true,
                     state: ArrayState::IndexedValue {
                         entry_start: start,
-                        index,
+                        index: Box::new(index),
                         is_opt: true,
                         opt_pos: q.pos,
                     },
@@ -6637,15 +6636,14 @@ impl<'a> Parser<'a> {
                     let hole_span = self.span_of(hole_tok.pos, hole_tok.end);
                     let entry_span = self.span_from(start);
                     let _ = first;
-                    items.push(ArrayEntry::Expr(ArrayItem::Indexed {
+                    items.push(ArrayEntry::Expr(Box::new(ArrayItem::Indexed {
                         index,
-                        value: IndexedValue::Hole(hole_span),
+                        value: Box::new(IndexedValue::Hole(hole_span)),
                         span: entry_span,
-                    }));
+                    })));
                     let next_sep = self.lexer.next_token()?;
-                    return self.after_array_item(
-                        depth, open_pos, items, length, true, next_sep, stack,
-                    );
+                    return self
+                        .after_array_item(depth, open_pos, items, length, true, next_sep, stack);
                 }
             }
 
@@ -6657,7 +6655,7 @@ impl<'a> Parser<'a> {
                 has_expr: true,
                 state: ArrayState::IndexedValue {
                     entry_start: start,
-                    index,
+                    index: Box::new(index),
                     is_opt: false,
                     opt_pos: 0,
                 },
@@ -6754,27 +6752,31 @@ impl<'a> Parser<'a> {
         let mut seen_indexed = false;
         for entry in &items {
             match entry {
-                ArrayEntry::Expr(ArrayItem::Indexed { .. }) => {
+                ArrayEntry::Expr(it) if matches!(it.as_ref(), ArrayItem::Indexed { .. }) => {
                     seen_indexed = true;
                 }
                 other if seen_indexed => {
                     let (what, pos) = match other {
-                        ArrayEntry::Expr(ArrayItem::Spread { span: s, .. }) => {
-                            ("a spread", s.start.unwrap_or(open_pos))
-                        }
-                        ArrayEntry::LitHoles(_, s)
-                        | ArrayEntry::Expr(
+                        ArrayEntry::Expr(it) => match it.as_ref() {
+                            ArrayItem::Spread { span: s, .. } => {
+                                ("a spread", s.start.unwrap_or(open_pos))
+                            }
                             ArrayItem::LitHoles { span: s, .. }
-                            | ArrayItem::HoleRun { span: s, .. },
-                        ) => ("a run of holes", s.start.unwrap_or(open_pos)),
+                            | ArrayItem::HoleRun { span: s, .. } => {
+                                ("a run of holes", s.start.unwrap_or(open_pos))
+                            }
+                            ArrayItem::Element(e) => {
+                                ("an element", e.span().start.unwrap_or(open_pos))
+                            }
+                            ArrayItem::OptionalElement { span: s, .. } => {
+                                ("an element", s.start.unwrap_or(open_pos))
+                            }
+                            ArrayItem::Indexed { .. } => unreachable!(),
+                        },
+                        ArrayEntry::LitHoles(_, s) => {
+                            ("a run of holes", s.start.unwrap_or(open_pos))
+                        }
                         ArrayEntry::LitValue(_, s) => ("an element", s.start.unwrap_or(open_pos)),
-                        ArrayEntry::Expr(ArrayItem::Element(e)) => {
-                            ("an element", e.span().start.unwrap_or(open_pos))
-                        }
-                        ArrayEntry::Expr(ArrayItem::OptionalElement { span: s, .. }) => {
-                            ("an element", s.start.unwrap_or(open_pos))
-                        }
-                        ArrayEntry::Expr(ArrayItem::Indexed { .. }) => unreachable!(),
                     };
                     return Err(self.syn_msg(
                         pos,
@@ -6818,7 +6820,7 @@ impl<'a> Parser<'a> {
                         count: n,
                         span: item_span,
                     }),
-                    ArrayEntry::Expr(it) => ast_items.push(it),
+                    ArrayEntry::Expr(it) => ast_items.push(*it),
                 }
             }
             Ok(ValueItem::Expr {
@@ -7202,17 +7204,17 @@ impl<'a> Parser<'a> {
                             }),
                             RecEntryVal::Computed(rv) => rv,
                         };
-                        RecordItem::Entry(RecordEntry {
+                        RecordItem::Entry(Box::new(RecordEntry {
                             key,
                             value,
                             span: entry_span,
-                        })
+                        }))
                     }
                     RecEntry::Spread {
                         expr,
                         span: spread_span,
                     } => RecordItem::Spread {
-                        expr,
+                        expr: Box::new(expr),
                         span: spread_span,
                     },
                 })
@@ -7413,22 +7415,25 @@ fn push_array_value(
         ValueItem::Expr { expr, .. } => {
             *length += 1;
             *has_expr = true;
-            items.push(ArrayEntry::Expr(ArrayItem::Element(expr)));
+            items.push(ArrayEntry::Expr(Box::new(ArrayItem::Element(expr))));
         }
         ValueItem::Optional(expr) => {
             *length += 1;
             *has_expr = true;
-            items.push(ArrayEntry::Expr(ArrayItem::OptionalElement { expr, span }));
+            items.push(ArrayEntry::Expr(Box::new(ArrayItem::OptionalElement {
+                expr,
+                span,
+            })));
         }
         ValueItem::Spread {
             expr,
             span: spread_span,
         } => {
             *has_expr = true;
-            items.push(ArrayEntry::Expr(ArrayItem::Spread {
+            items.push(ArrayEntry::Expr(Box::new(ArrayItem::Spread {
                 expr,
                 span: spread_span,
-            }));
+            })));
         }
     }
 }
@@ -7584,11 +7589,12 @@ pub(crate) fn breaker_name_of(name: &Wtf8String) -> Wtf8String {
     out.into_string()
 }
 
-fn ends_escape_form(token: &FlanToken, _src: &str) -> bool {
+fn ends_escape_form(token: &FlanToken, src: &str) -> bool {
     matches!(
         token.kind,
-        FlanTokenKind::End | FlanTokenKind::Punct(";" | "}" | ")" | "]" | "," | ":")
-    )
+        FlanTokenKind::End | FlanTokenKind::Punct(";" | "}" | ")" | "]" | "," | ":" | ".")
+    ) || (is_binary_operator(token, src)
+        && !matches!(token.kind, FlanTokenKind::Punct("!" | "~" | "+" | "-")))
 }
 
 fn always_exits(expr: &Expr) -> bool {

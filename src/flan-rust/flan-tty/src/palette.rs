@@ -259,6 +259,13 @@ pub struct Palette {
 }
 
 impl Palette {
+    /// Constructs a palette containing a single entry for `key`.
+    pub fn single(key: PaletteKey, style: Style) -> Self {
+        let mut styles = BTreeMap::new();
+        styles.insert(key, Some(style));
+        Self { styles }
+    }
+
     /// Returns `true` iff the palette has a non-removed entry for `key`.
     pub fn has(&self, key: PaletteKey) -> bool {
         matches!(self.styles.get(&key), Some(Some(_)))

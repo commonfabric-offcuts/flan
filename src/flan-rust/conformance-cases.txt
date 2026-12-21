@@ -11,10 +11,32 @@
 # Note: `flan/coreImplementation/coreImplementation-values` pins the JS build's
 # own `core:implementation` record (`build.name` `"flan-js"` and JS limits), so
 # non-JS implementations intentionally omit it.
+#
+# Note: `cli/flan/flan-running/main.case.txt` also passes all 29 cases when run
+# with a working `fvi` for `| quote`, but is omitted here until `out/flan-rust/fvi`
+# implements `fvi --read-format=string:whole-file`.
 
 flan/arithmetic/arithmetic-results.case.txt
+flan/blocks/blocks-unusedResults.case.txt
 flan/blocks/blocks-void.case.txt
+flan/coercion/coercion-spreadRejects.case.txt
+flan/computedValues/computedValues-evaluationErrors.case.txt
 flan/conditional/conditional-rejects/main.case.txt
+flan/conditional/conditional-results/main.case.txt
+flan/errors/errors-ignoredResults.case.txt
+flan/errors/errors-stack/main.case.txt
+flan/exit/exit-status.case.txt
+flan/functions/functions-return.case.txt
 flan/if/if-results/main.case.txt
+flan/isVoid/isVoid-rejects.case.txt
+flan/keywords/keywords-rest-rejects.case.txt
+flan/literals/literals-symbolLength/main.case.txt
+flan/producesVoid/producesVoid-escapes.case.txt
+flan/templates/templates-array.case.txt
+flan/variables/variables-compound.case.txt
+flan/variables/variables-let.case.txt
+flan/variables/variables-optional.case.txt
+flan/voidBracket/voidBracket-rejects.case.txt
 flan/voidBracket/voidBracket-results.case.txt
+flan/while/while-escapes.case.txt
 fval1/types/record/record-methods/main.case.txt

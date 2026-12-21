@@ -36,7 +36,8 @@ use crate::methods::{
 };
 use crate::runtime_value::{
     BreakerObject, BuiltinClass, ClassObject, ErrorObject, FunctionImpl, FunctionObject,
-    IotaObject, OutputStreamHandle, RuntimeArrayBuilder, RuntimeValue, VarCell, VarCellState,
+    IotaObject, OutputStreamHandle, RuntimeArrayBuilder, RuntimeValue, StreamStyleProvider,
+    VarCell, VarCellState,
 };
 
 /// Command-line prelude namespace names (`CommandLinePrelude.NAMESPACES`).
@@ -174,12 +175,10 @@ fn format_span_loc(span: &Span, text: Option<&str>, default_path: Option<&str>) 
 }
 
 fn cp_offset_to_byte(src: &str, cp: usize) -> usize {
-    let mut count = 0usize;
-    for (byte_idx, _) in src.char_indices() {
+    for (count, (byte_idx, _)) in src.char_indices().enumerate() {
         if count == cp {
             return byte_idx;
         }
-        count += 1;
     }
     src.len()
 }
@@ -221,12 +220,16 @@ pub struct HostGrants {
     pub stdout_is_tty: bool,
     /// Optional terminal column width for `stdout`.
     pub stdout_cols: Option<usize>,
+    /// Optional default `--tty` style provider for `stdout`.
+    pub stdout_style: Option<StreamStyleProvider>,
     /// Writer backing the `stderr` grant.
     pub stderr_writer: Box<dyn Write + Send>,
     /// Whether `stderr` targets a terminal.
     pub stderr_is_tty: bool,
     /// Optional terminal column width for `stderr`.
     pub stderr_cols: Option<usize>,
+    /// Optional default `--tty` style provider for `stderr`.
+    pub stderr_style: Option<StreamStyleProvider>,
     /// Program arguments (`args`).
     pub args: Vec<String>,
     /// Full process argv (`argv`).
@@ -315,19 +318,21 @@ impl Session {
             );
         }
 
-        let stdout = OutputStreamHandle::new(
+        let stdout = OutputStreamHandle::with_default_style(
             stdout_id,
             "stdout",
             host.stdout_writer,
             host.stdout_is_tty,
             host.stdout_cols,
+            host.stdout_style,
         );
-        let stderr = OutputStreamHandle::new(
+        let stderr = OutputStreamHandle::with_default_style(
             stderr_id,
             "stderr",
             host.stderr_writer,
             host.stderr_is_tty,
             host.stderr_cols,
+            host.stderr_style,
         );
 
         let args_val = Value::Array(FabricArray::from_values(
@@ -406,9 +411,11 @@ impl Session {
             stdout_writer,
             stdout_is_tty,
             stdout_cols,
+            stdout_style: None,
             stderr_writer,
             stderr_is_tty,
             stderr_cols,
+            stderr_style: None,
             args: Vec::new(),
             argv: Vec::new(),
             env: BTreeMap::new(),
@@ -678,10 +685,7 @@ fn check_mutable_guards(
     let mut root = HashMap::new();
     if let Some(prior) = prior_top {
         for (name, info) in prior {
-            root.insert(
-                name.clone(),
-                matches!(info.kind, BindingKind::Let { .. }),
-            );
+            root.insert(name.clone(), matches!(info.kind, BindingKind::Let { .. }));
         }
     }
     for decl in &program.imports {
@@ -765,13 +769,14 @@ fn check_mutable_guards(
                         work.push(WalkItem::Declare(pname.clone(), false));
                     }
                 }
-                if let Some(ref fname) = def.name {
-                    work.push(WalkItem::Declare(fname.clone(), false));
-                }
+                let own_name = def
+                    .name
+                    .clone()
+                    .unwrap_or_else(|| Wtf8String::from("(anonymous)"));
+                work.push(WalkItem::Declare(own_name, false));
                 work.push(WalkItem::EnterScope);
                 match &def.result_guard {
-                    Some(ResultGuard::Guard(guard))
-                    | Some(ResultGuard::Optional { guard, .. }) => {
+                    Some(ResultGuard::Guard(guard)) | Some(ResultGuard::Optional { guard, .. }) => {
                         work.push(WalkItem::Guard(guard));
                     }
                     _ => {}
@@ -903,7 +908,7 @@ fn check_mutable_guards(
                             | ArrayItem::Spread { expr: e, .. } => work.push(WalkItem::Expr(e)),
                             ArrayItem::LitHoles { .. } => {}
                             ArrayItem::Indexed { index, value, .. } => {
-                                match value {
+                                match value.as_ref() {
                                     IndexedValue::Expr(v)
                                     | IndexedValue::Optional { expr: v, .. } => {
                                         work.push(WalkItem::Expr(v));
@@ -958,7 +963,7 @@ fn check_mutable_guards(
             | CallArg::Spread { expr: e, .. }
             | CallArg::KeywordSpread { expr: e, .. } => work.push(WalkItem::Expr(e)),
             CallArg::Keyword { key, value, .. } => {
-                match value {
+                match value.as_ref() {
                     KeywordArgValue::Expr(v) | KeywordArgValue::Optional { expr: v, .. } => {
                         work.push(WalkItem::Expr(v));
                     }
@@ -1072,6 +1077,7 @@ enum CallArgStage<'a> {
     },
     Spread {
         spread_span: &'a Span,
+        expr_span: &'a Span,
     },
     KeywordKey {
         key_span: &'a Span,
@@ -1083,7 +1089,7 @@ enum CallArgStage<'a> {
         val_span: &'a Span,
     },
     KeywordSpread {
-        spread_span: &'a Span,
+        expr_span: &'a Span,
     },
 }
 
@@ -1268,6 +1274,7 @@ enum Frame<'a> {
     SliceEnd {
         receiver: RuntimeValue,
         start_val: Option<RuntimeValue>,
+        start_span: Option<&'a Span>,
         end_span: &'a Span,
         exclusive: bool,
         span: &'a Span,
@@ -1347,7 +1354,6 @@ enum ArrayPendingPart {
         index: RuntimeValue,
         index_span: Span,
         value: IndexedEvalVal,
-        entry_span: Span,
     },
 }
 
@@ -1370,14 +1376,12 @@ enum ArrayCurKind<'a> {
     IndexedIndex {
         index_span: &'a Span,
         value: &'a IndexedValue,
-        entry_span: &'a Span,
     },
     IndexedVal {
         index_val: RuntimeValue,
         index_span: &'a Span,
         optional: bool,
         val_span: &'a Span,
-        entry_span: &'a Span,
     },
 }
 
@@ -1545,9 +1549,7 @@ impl EvalCtx<'_> {
         span: Option<&Span>,
     ) -> Result<(), EvalFlow> {
         match guard {
-            RuntimeValue::Class(_) => {
-                check_class_guard(guard, val, span).map_err(EvalFlow::from)
-            }
+            RuntimeValue::Class(_) => check_class_guard(guard, val, span).map_err(EvalFlow::from),
             other => {
                 let err = missing_method_error(other, &Wtf8String::from("assertAccepts"));
                 let err = if let Some(sp) = span {
@@ -1738,7 +1740,9 @@ impl EvalCtx<'_> {
         let mut action = Some(action);
         loop {
             let step_res = match action.take().expect("action present") {
-                EvalAction::Expr(expr) => self.step_expr(expr, &mut frames).map(StepOutcome::Action),
+                EvalAction::Expr(expr) => {
+                    self.step_expr(expr, &mut frames).map(StepOutcome::Action)
+                }
                 EvalAction::Value(val) => {
                     if frames.is_empty() {
                         return Ok(val);
@@ -1749,18 +1753,18 @@ impl EvalCtx<'_> {
 
             let step_res = match step_res {
                 Ok(StepOutcome::Action(next)) => Ok(next),
-                Ok(StepOutcome::CallUser(pending)) => self
-                    .call_user_boxed(pending)
-                    .map(EvalAction::Value),
+                Ok(StepOutcome::CallUser(pending)) => {
+                    self.call_user_boxed(pending).map(EvalAction::Value)
+                }
                 Err(flow) => Err(flow),
             };
 
             match step_res {
                 Ok(next) => action = Some(next),
-                Err(flow) => match self.unwind_frames(&mut frames, flow) {
-                    Ok(next) => action = Some(next),
-                    Err(uncaught) => return Err(uncaught),
-                },
+                Err(flow) => {
+                    let next = self.unwind_frames(&mut frames, flow)?;
+                    action = Some(next);
+                }
             }
         }
     }
@@ -2185,9 +2189,16 @@ impl EvalCtx<'_> {
             }
             Expr::MessageLiteral { name, args, span } => match name {
                 MessageName::Static { name: s, .. } => {
-                    match self.start_call_args(CallKind::MessageLiteral { name: s.clone() }, args, span, frames)? {
+                    match self.start_call_args(
+                        CallKind::MessageLiteral { name: s.clone() },
+                        args,
+                        span,
+                        frames,
+                    )? {
                         StepOutcome::Action(a) => Ok(a),
-                        StepOutcome::CallUser(_) => unreachable!("message literal never calls user fn"),
+                        StepOutcome::CallUser(_) => {
+                            unreachable!("message literal never calls user fn")
+                        }
                     }
                 }
                 MessageName::Computed(ne) => {
@@ -2268,10 +2279,8 @@ impl EvalCtx<'_> {
                 holes,
                 span,
             } => {
-                let piece_vals: Vec<Value> = pieces
-                    .iter()
-                    .map(|p| Value::String(p.clone()))
-                    .collect();
+                let piece_vals: Vec<Value> =
+                    pieces.iter().map(|p| Value::String(p.clone())).collect();
                 let cooked = cook_template_pieces(&RuntimeValue::Data(Value::Array(
                     FabricArray::from_values(piece_vals),
                 )))
@@ -2279,7 +2288,9 @@ impl EvalCtx<'_> {
 
                 if holes.is_empty() {
                     let s = cooked.into_iter().next().unwrap_or_else(Wtf8String::empty);
-                    return Ok(EvalAction::Value(Some(RuntimeValue::Data(Value::String(s)))));
+                    return Ok(EvalAction::Value(Some(RuntimeValue::Data(Value::String(
+                        s,
+                    )))));
                 }
 
                 let first = &holes[0];
@@ -2364,13 +2375,14 @@ impl EvalCtx<'_> {
                 let mv = self.require_val(val, "a message to apply", msg_span)?;
                 let (mname, pos_args, kw_args) = match &mv {
                     RuntimeValue::Data(Value::Message(m)) => {
-                        let args_vec = extract_dense_array_args(&RuntimeValue::Data(
-                            Value::Array(m.args().clone()),
-                        ))
-                        .map_err(|e| EvalFlow::from_runtime(e.with_span(self.inherit_span(msg_span))))?;
-                        let kws = record_map(&RuntimeValue::Data(Value::Record(
-                            m.keywords().clone(),
-                        )));
+                        let args_vec = extract_dense_array_args(&RuntimeValue::Data(Value::Array(
+                            m.args().clone(),
+                        )))
+                        .map_err(|e| {
+                            EvalFlow::from_runtime(e.with_span(self.inherit_span(msg_span)))
+                        })?;
+                        let kws =
+                            record_map(&RuntimeValue::Data(Value::Record(m.keywords().clone())));
                         (m.name().clone(), args_vec, kws)
                     }
                     RuntimeValue::RuntimeMessage(m) => {
@@ -2423,15 +2435,21 @@ impl EvalCtx<'_> {
                     }
                     self.advance_call_args(kind, args, next_arg, acc, span, frames)
                 }
-                CallArgStage::Spread { spread_span } => {
-                    let sv = self.require_val(val, "a method argument", spread_span)?;
+                CallArgStage::Spread {
+                    spread_span,
+                    expr_span,
+                } => {
+                    let sv = self.require_val(val, "a method argument", expr_span)?;
                     let arr_val = eval_as(
                         &sv,
                         &RuntimeValue::Class(ClassObject::Class(BuiltinClass::Array)),
                     )
-                    .map_err(|e| EvalFlow::from_runtime(e.with_span(self.inherit_span(spread_span))))?;
-                    let elems = extract_dense_array_args(&arr_val)
-                        .map_err(|e| EvalFlow::from_runtime(e.with_span(self.inherit_span(span))))?;
+                    .map_err(|e| {
+                        EvalFlow::from_runtime(e.with_span(self.inherit_span(expr_span)))
+                    })?;
+                    let elems = extract_dense_array_args(&arr_val).map_err(|e| {
+                        EvalFlow::from_runtime(e.with_span(self.inherit_span(expr_span)))
+                    })?;
                     let inherited = self.inherit_span(spread_span);
                     for e in elems {
                         acc.positional.push(e);
@@ -2485,13 +2503,15 @@ impl EvalCtx<'_> {
                     }
                     self.advance_call_args(kind, args, next_arg, acc, span, frames)
                 }
-                CallArgStage::KeywordSpread { spread_span } => {
-                    let sv = self.require_val(val, "a method argument", spread_span)?;
+                CallArgStage::KeywordSpread { expr_span } => {
+                    let sv = self.require_val(val, "a method argument", expr_span)?;
                     let rec_val = eval_as(
                         &sv,
                         &RuntimeValue::Class(ClassObject::Class(BuiltinClass::Record)),
                     )
-                    .map_err(|e| EvalFlow::from_runtime(e.with_span(self.inherit_span(spread_span))))?;
+                    .map_err(|e| {
+                        EvalFlow::from_runtime(e.with_span(self.inherit_span(expr_span)))
+                    })?;
                     for (k, v) in record_map(&rec_val) {
                         acc.keywords.insert(k, v);
                     }
@@ -2531,11 +2551,13 @@ impl EvalCtx<'_> {
                             next_stmt += 1;
                         }
                         let run = &stmts[run_start..next_stmt];
-                        let mut run_cells: Vec<(Wtf8String, VarCell)> = Vec::with_capacity(run.len());
+                        let mut run_cells: Vec<(Wtf8String, VarCell)> =
+                            Vec::with_capacity(run.len());
                         for s in run {
                             if let Statement::Fn(def) = s {
                                 let fname = def.name.clone().expect("Statement::Fn has name");
-                                let cell = VarCell::new(BindingKind::Function, None, None, None, false);
+                                let cell =
+                                    VarCell::new(BindingKind::Function, None, None, None, false);
                                 self.session.fn_run_cells.push(Arc::downgrade(&cell.state));
                                 self.bind_in_current_scope(fname.clone(), cell.clone());
                                 run_cells.push((fname, cell));
@@ -2545,7 +2567,8 @@ impl EvalCtx<'_> {
                         let mut built = Vec::with_capacity(run.len());
                         for s in run {
                             if let Statement::Fn(def) = s {
-                                let fn_val = self.make_user_function(def, Some(captured.clone()))?;
+                                let fn_val =
+                                    self.make_user_function(def, Some(captured.clone()))?;
                                 built.push(fn_val);
                             }
                         }
@@ -2565,7 +2588,9 @@ impl EvalCtx<'_> {
                             ..
                         } => {
                             let guard_val = match guard {
-                                Some(g) => Some((self.eval_guard_ref(g)?, self.inherit_span(&g.span))),
+                                Some(g) => {
+                                    Some((self.eval_guard_ref(g)?, self.inherit_span(&g.span)))
+                                }
                                 None => None,
                             };
                             let (g_val, g_span) = match guard_val {
@@ -2595,7 +2620,9 @@ impl EvalCtx<'_> {
                             ..
                         } => {
                             let guard_val = match guard {
-                                Some(g) => Some((self.eval_guard_ref(g)?, self.inherit_span(&g.span))),
+                                Some(g) => {
+                                    Some((self.eval_guard_ref(g)?, self.inherit_span(&g.span)))
+                                }
                                 None => None,
                             };
                             frames.push(Frame::Block {
@@ -2624,7 +2651,9 @@ impl EvalCtx<'_> {
                             ..
                         } => {
                             let guard_val = match guard {
-                                Some(g) => Some((self.eval_guard_ref(g)?, self.inherit_span(&g.span))),
+                                Some(g) => {
+                                    Some((self.eval_guard_ref(g)?, self.inherit_span(&g.span)))
+                                }
                                 None => None,
                             };
                             frames.push(Frame::Block {
@@ -2666,7 +2695,9 @@ impl EvalCtx<'_> {
                                     None => {
                                         return Err(EvalFlow::from_runtime(
                                             RuntimeError::new(Problem::UnboundVariable {
-                                                reference: Wtf8String::from(reference_text_of(name)),
+                                                reference: Wtf8String::from(reference_text_of(
+                                                    name,
+                                                )),
                                                 span: Some(self.inherit_span(name_span)),
                                             })
                                             .with_span(self.inherit_span(name_span)),
@@ -2756,7 +2787,11 @@ impl EvalCtx<'_> {
                 frames.push(Frame::Loop { body });
                 Ok(EvalAction::Expr(body))
             }
-            Frame::TryBody { finally_block, span, .. } => {
+            Frame::TryBody {
+                finally_block,
+                span,
+                ..
+            } => {
                 if let Some(fin_expr) = finally_block {
                     frames.push(Frame::TryFinally {
                         pending: TryPending::Value(val),
@@ -2853,8 +2888,9 @@ impl EvalCtx<'_> {
                 if let Some(compound) = op {
                     let rhs = self.require_val(val, "a method argument", value_span)?;
                     let cur = lhs_val.expect("compound lhs saved");
-                    let res = eval_binary(compound.to_binary_op(), &cur, &rhs)
-                        .map_err(|e| EvalFlow::from_runtime(e.with_span(self.inherit_span(stmt_span))))?;
+                    let res = eval_binary(compound.to_binary_op(), &cur, &rhs).map_err(|e| {
+                        EvalFlow::from_runtime(e.with_span(self.inherit_span(stmt_span)))
+                    })?;
                     let new_val = res.ok_or_else(|| {
                         EvalFlow::from_runtime(
                             RuntimeError::new(Problem::VoidUsed {
@@ -2908,8 +2944,15 @@ impl EvalCtx<'_> {
                 span,
             } => {
                 let rv = self.require_val(val, "a method argument", right_span)?;
-                let out = eval_binary(op, &left_val, &rv)
-                    .map_err(|e| EvalFlow::from_runtime(e.with_span(self.inherit_span(span))))?;
+                let out = eval_binary(op, &left_val, &rv).map_err(|e| {
+                    let err_span =
+                        if e.problem().tag().as_str() == Some("core.problem.AsTargetNotClass@1") {
+                            right_span
+                        } else {
+                            span
+                        };
+                    EvalFlow::from_runtime(e.with_span(self.inherit_span(err_span)))
+                })?;
                 Ok(EvalAction::Value(out))
             }
             Frame::LogicalLeft {
@@ -2967,7 +3010,9 @@ impl EvalCtx<'_> {
             }
             Frame::Get { name, span } => {
                 let recv = self.require_val(val, "the receiver of a getter call", span)?;
-                if matches!(recv, RuntimeValue::Intrinsics(_)) && name.as_str() == Some("exit") {
+                if matches!(recv, RuntimeValue::Intrinsics(id) if id >= 0)
+                    && name.as_str() == Some("exit")
+                {
                     return Ok(EvalAction::Value(Some(RuntimeValue::Breaker(
                         self.session.exit_breaker.clone(),
                     ))));
@@ -2987,27 +3032,14 @@ impl EvalCtx<'_> {
                 let nv = self.require_val(val, "a method argument", name_span)?;
                 let mname = match &nv {
                     RuntimeValue::Data(Value::Symbol(s)) => s.as_wtf8().clone(),
-                    RuntimeValue::Data(Value::String(s)) => {
-                        if s.code_point_len() > MAX_SYMBOL_LENGTH {
-                            return Err(EvalFlow::from_runtime(
-                                RuntimeError::symbol_too_long().with_span(self.inherit_span(span)),
-                            ));
-                        }
-                        s.clone()
-                    }
                     other => {
                         return Err(EvalFlow::from_runtime(
-                            RuntimeError::new(Problem::ArgWrongClass {
-                                callee: Wtf8String::from("method"),
-                                name: Wtf8String::from("message"),
-                                index: BigInt::from(1),
-                                expected: vec![
-                                    Wtf8String::from("Symbol"),
-                                    Wtf8String::from("String"),
-                                ],
+                            RuntimeError::new(Problem::PartWrongClass {
+                                part: Wtf8String::from("message name"),
+                                expected: vec![Wtf8String::from("Symbol")],
                                 class_name: Wtf8String::from(other.class_name().as_ref()),
                             })
-                            .with_span(self.inherit_span(name_span)),
+                            .with_span(self.inherit_span(span)),
                         ));
                     }
                 };
@@ -3022,7 +3054,16 @@ impl EvalCtx<'_> {
                 }
             }
             Frame::ApplyMessageTarget { message, span } => {
-                let recv = self.require_val(val, "the receiver of an applied message", span)?;
+                let use_desc = match message {
+                    Expr::MessageLiteral {
+                        name: MessageName::Static { name, .. },
+                        ..
+                    } if name.as_str().is_some_and(|s| s.starts_with("get ")) => {
+                        "the receiver of a getter call"
+                    }
+                    _ => "the receiver of an applied message",
+                };
+                let recv = self.require_val(val, use_desc, span)?;
                 frames.push(Frame::ApplyMessageMsg {
                     receiver: recv,
                     msg_span: exec_span(message),
@@ -3069,6 +3110,7 @@ impl EvalCtx<'_> {
                     frames.push(Frame::SliceEnd {
                         receiver: recv,
                         start_val: None,
+                        start_span: None,
                         end_span: exec_span(e),
                         exclusive,
                         span,
@@ -3076,8 +3118,9 @@ impl EvalCtx<'_> {
                     Ok(EvalAction::Expr(e))
                 } else {
                     let zero = RuntimeValue::Data(Value::int(0));
-                    let out = eval_slice(&recv, &zero, None, exclusive)
-                        .map_err(|e| EvalFlow::from_runtime(e.with_span(self.inherit_span(span))))?;
+                    let out = eval_slice(&recv, &zero, None, exclusive).map_err(|e| {
+                        EvalFlow::from_runtime(e.with_span(self.inherit_span(span)))
+                    })?;
                     Ok(EvalAction::Value(Some(out)))
                 }
             }
@@ -3093,20 +3136,24 @@ impl EvalCtx<'_> {
                     frames.push(Frame::SliceEnd {
                         receiver,
                         start_val: Some(sv),
+                        start_span: Some(start_span),
                         end_span: exec_span(e),
                         exclusive,
                         span,
                     });
                     Ok(EvalAction::Expr(e))
                 } else {
-                    let out = eval_slice(&receiver, &sv, None, exclusive)
-                        .map_err(|e| EvalFlow::from_runtime(e.with_span(self.inherit_span(span))))?;
+                    let out = eval_slice(&receiver, &sv, None, exclusive).map_err(|e| {
+                        let err_span = slice_error_span(&e, Some(start_span), None, span);
+                        EvalFlow::from_runtime(e.with_span(self.inherit_span(err_span)))
+                    })?;
                     Ok(EvalAction::Value(Some(out)))
                 }
             }
             Frame::SliceEnd {
                 receiver,
                 start_val,
+                start_span,
                 end_span,
                 exclusive,
                 span,
@@ -3114,8 +3161,10 @@ impl EvalCtx<'_> {
                 let ev = self.require_val(val, "a slice bound", end_span)?;
                 let zero = RuntimeValue::Data(Value::int(0));
                 let sv = start_val.as_ref().unwrap_or(&zero);
-                let out = eval_slice(&receiver, sv, Some(&ev), exclusive)
-                    .map_err(|e| EvalFlow::from_runtime(e.with_span(self.inherit_span(span))))?;
+                let out = eval_slice(&receiver, sv, Some(&ev), exclusive).map_err(|e| {
+                    let err_span = slice_error_span(&e, start_span, Some(end_span), span);
+                    EvalFlow::from_runtime(e.with_span(self.inherit_span(err_span)))
+                })?;
                 Ok(EvalAction::Value(Some(out)))
             }
             Frame::ThrowProblem {
@@ -3274,11 +3323,7 @@ impl EvalCtx<'_> {
                         })?;
                         pending.push(ArrayPendingPart::Spread(arr_val));
                     }
-                    ArrayCurKind::IndexedIndex {
-                        index_span,
-                        value,
-                        entry_span,
-                    } => {
+                    ArrayCurKind::IndexedIndex { index_span, value } => {
                         let iv = self.require_val(val, "a method argument", index_span)?;
                         match value {
                             IndexedValue::Hole(_) => {
@@ -3286,7 +3331,6 @@ impl EvalCtx<'_> {
                                     index: iv,
                                     index_span: self.inherit_span(index_span),
                                     value: IndexedEvalVal::Hole,
-                                    entry_span: self.inherit_span(entry_span),
                                 });
                             }
                             IndexedValue::Expr(ve) => {
@@ -3300,7 +3344,6 @@ impl EvalCtx<'_> {
                                         index_span,
                                         optional: false,
                                         val_span: exec_span(ve),
-                                        entry_span,
                                     },
                                     pending,
                                     builder,
@@ -3319,7 +3362,6 @@ impl EvalCtx<'_> {
                                         index_span,
                                         optional: true,
                                         val_span: exec_span(ve),
-                                        entry_span,
                                     },
                                     pending,
                                     builder,
@@ -3334,7 +3376,6 @@ impl EvalCtx<'_> {
                         index_span,
                         optional,
                         val_span,
-                        entry_span,
                     } => {
                         let eval_v = if optional {
                             IndexedEvalVal::Optional(val)
@@ -3346,7 +3387,6 @@ impl EvalCtx<'_> {
                             index: index_val,
                             index_span: self.inherit_span(index_span),
                             value: eval_v,
-                            entry_span: self.inherit_span(entry_span),
                         });
                     }
                 }
@@ -3591,7 +3631,10 @@ impl EvalCtx<'_> {
                         kind,
                         args,
                         next_arg: next_arg + 1,
-                        stage: CallArgStage::Spread { spread_span: sp },
+                        stage: CallArgStage::Spread {
+                            spread_span: sp,
+                            expr_span: exec_span(expr),
+                        },
                         acc,
                         span,
                     });
@@ -3599,7 +3642,7 @@ impl EvalCtx<'_> {
                 }
                 CallArg::Keyword { key, value, .. } => match key {
                     RecordKey::Static(k) => {
-                        let (ve, opt) = match value {
+                        let (ve, opt) = match value.as_ref() {
                             KeywordArgValue::Expr(e) => (e, false),
                             KeywordArgValue::Optional { expr: e, .. } => (e, true),
                         };
@@ -3632,12 +3675,14 @@ impl EvalCtx<'_> {
                         return Ok(StepOutcome::Action(EvalAction::Expr(ke)));
                     }
                 },
-                CallArg::KeywordSpread { expr, span: sp } => {
+                CallArg::KeywordSpread { expr, .. } => {
                     frames.push(Frame::CallArgs {
                         kind,
                         args,
                         next_arg: next_arg + 1,
-                        stage: CallArgStage::KeywordSpread { spread_span: sp },
+                        stage: CallArgStage::KeywordSpread {
+                            expr_span: exec_span(expr),
+                        },
                         acc,
                         span,
                     });
@@ -3714,8 +3759,7 @@ impl EvalCtx<'_> {
                         Some("stack") => {
                             if !matches!(
                                 v,
-                                RuntimeValue::Data(Value::Array(_))
-                                    | RuntimeValue::RuntimeArray(_)
+                                RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_)
                             ) {
                                 return Err(EvalFlow::from_runtime(
                                     RuntimeError::new(Problem::ThrowStackNotArray {
@@ -3793,11 +3837,11 @@ impl EvalCtx<'_> {
         let val = if hole.optional {
             hole_value
         } else {
-            Some(self.require_val(hole_value, "a template hole value", hole_value_span)?)
+            Some(self.require_val(hole_value, "a method argument", hole_value_span)?)
         };
         let parsed = parse_template_hole(val, hole.directive.clone(), &keywords)
             .map_err(|e| self.attach_flow_span(EvalFlow::from(e), &hole.span))?;
-        let rendered = self.render_parsed_template_hole(parsed, &hole.span)?;
+        let rendered = self.render_parsed_template_hole(parsed, &hole.span, tpl_span)?;
         rendered_holes.push(rendered);
 
         let next_idx = hole_idx + 1;
@@ -3851,6 +3895,7 @@ impl EvalCtx<'_> {
         &mut self,
         parsed: ParsedTemplateHole,
         span: &Span,
+        call_span: &Span,
     ) -> Result<Wtf8String, EvalFlow> {
         let raw = if let Some(arr_spec) = parsed.array_spec {
             // `array:` option — value must be a dense array (or `void` -> empty).
@@ -3894,7 +3939,13 @@ impl EvalCtx<'_> {
                         out.push_wtf8(arr_spec.sep_before(idx, count));
                     }
                     let mapped_val = if let Some(ref map_fn) = arr_spec.map {
-                        let res = self.invoke_call(map_fn, &[item], &BTreeMap::new(), &[], span)?;
+                        let res = self.invoke_call(
+                            map_fn,
+                            &[RuntimeValue::Data(Value::int(idx)), item],
+                            &BTreeMap::new(),
+                            &[],
+                            call_span,
+                        )?;
                         match res {
                             Some(v) => v,
                             None => {
@@ -3954,9 +4005,7 @@ impl EvalCtx<'_> {
         arg_spans: &[Span],
         call_span: &Span,
     ) -> Result<Option<RuntimeValue>, EvalFlow> {
-        let prev_site = self
-            .current_call_site
-            .replace(self.inherit_span(call_span));
+        let prev_site = self.current_call_site.replace(self.inherit_span(call_span));
         let res = self.invoke_method_inner(receiver, name, args, keywords, arg_spans, call_span);
         self.current_call_site = prev_site;
         res
@@ -4116,8 +4165,7 @@ impl EvalCtx<'_> {
                         Some("stack") => {
                             if !matches!(
                                 v,
-                                RuntimeValue::Data(Value::Array(_))
-                                    | RuntimeValue::RuntimeArray(_)
+                                RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_)
                             ) {
                                 return Err(EvalFlow::from_runtime(
                                     RuntimeError::new(Problem::OptionWrongClass {
@@ -4168,7 +4216,7 @@ impl EvalCtx<'_> {
                 ))))
             }
             // `intrinsics."get exit"()`
-            (RuntimeValue::Intrinsics(_), Some("get exit")) => {
+            (RuntimeValue::Intrinsics(id), Some("get exit")) if *id >= 0 => {
                 if !args.is_empty() {
                     return Err(EvalFlow::from_runtime(
                         RuntimeError::new(Problem::ArgCount {
@@ -4269,7 +4317,7 @@ impl EvalCtx<'_> {
                     pieces: BigInt::from(cooked.len()),
                     holes: BigInt::from(hole_args.len()),
                 })
-                .with_span(self.inherit_span(call_span)),
+                .with_span(self.inherit_span(&pieces_span)),
             ));
         }
         let mut out = Wtf8Buf::new();
@@ -4292,7 +4340,7 @@ impl EvalCtx<'_> {
                     .unwrap_or_else(|| self.inherit_span(call_span));
                 let parsed = parse_template_hole_record(hole_arg, i + 2)
                     .map_err(|e| self.attach_flow_span(EvalFlow::from(e), &hspan))?;
-                let rendered = self.render_parsed_template_hole(parsed, &hspan)?;
+                let rendered = self.render_parsed_template_hole(parsed, &hspan, call_span)?;
                 total_u16 += utf16_code_unit_len(&rendered);
                 if total_u16 > MAX_TEXT_LENGTH {
                     return Err(EvalFlow::from_runtime(
@@ -4399,14 +4447,14 @@ impl EvalCtx<'_> {
                         call_span,
                     )?;
                     if expect_filter_bool(res, call_span)? {
-                        builder
-                            .push(elem)
-                            .map_err(|e| EvalFlow::from_runtime(e.with_span(self.inherit_span(call_span))))?;
+                        builder.push(elem).map_err(|e| {
+                            EvalFlow::from_runtime(e.with_span(self.inherit_span(call_span)))
+                        })?;
                     }
                 }
-                let out = builder
-                    .finish()
-                    .map_err(|e| EvalFlow::from_runtime(e.with_span(self.inherit_span(call_span))))?;
+                let out = builder.finish().map_err(|e| {
+                    EvalFlow::from_runtime(e.with_span(self.inherit_span(call_span)))
+                })?;
                 Ok(Some(out))
             }
             Some("map") => {
@@ -4414,9 +4462,9 @@ impl EvalCtx<'_> {
                 let mut cursor = 0usize;
                 for (idx, elem) in sparse {
                     if idx > cursor {
-                        builder
-                            .push_holes(idx - cursor)
-                            .map_err(|e| EvalFlow::from_runtime(e.with_span(self.inherit_span(call_span))))?;
+                        builder.push_holes(idx - cursor).map_err(|e| {
+                            EvalFlow::from_runtime(e.with_span(self.inherit_span(call_span)))
+                        })?;
                     }
                     let res = self.call_function(
                         &func,
@@ -4426,23 +4474,23 @@ impl EvalCtx<'_> {
                         call_span,
                     )?;
                     match res {
-                        Some(v) => builder
-                            .push(v)
-                            .map_err(|e| EvalFlow::from_runtime(e.with_span(self.inherit_span(call_span))))?,
-                        None => builder
-                            .push_holes(1)
-                            .map_err(|e| EvalFlow::from_runtime(e.with_span(self.inherit_span(call_span))))?,
+                        Some(v) => builder.push(v).map_err(|e| {
+                            EvalFlow::from_runtime(e.with_span(self.inherit_span(call_span)))
+                        })?,
+                        None => builder.push_holes(1).map_err(|e| {
+                            EvalFlow::from_runtime(e.with_span(self.inherit_span(call_span)))
+                        })?,
                     }
                     cursor = idx + 1;
                 }
                 if len > cursor {
-                    builder
-                        .push_holes(len - cursor)
-                        .map_err(|e| EvalFlow::from_runtime(e.with_span(self.inherit_span(call_span))))?;
+                    builder.push_holes(len - cursor).map_err(|e| {
+                        EvalFlow::from_runtime(e.with_span(self.inherit_span(call_span)))
+                    })?;
                 }
-                let out = builder
-                    .finish()
-                    .map_err(|e| EvalFlow::from_runtime(e.with_span(self.inherit_span(call_span))))?;
+                let out = builder.finish().map_err(|e| {
+                    EvalFlow::from_runtime(e.with_span(self.inherit_span(call_span)))
+                })?;
                 Ok(Some(out))
             }
             _ => unreachable!(),
@@ -4471,14 +4519,21 @@ impl EvalCtx<'_> {
             Some("forEach") => {
                 for (k, v) in entries {
                     let sym = Value::Symbol(FabricSymbol::new(k).expect("record key is symbol"));
-                    self.call_function(&func, &[RuntimeValue::Data(sym), v], &no_kw, &[], call_span)?;
+                    self.call_function(
+                        &func,
+                        &[RuntimeValue::Data(sym), v],
+                        &no_kw,
+                        &[],
+                        call_span,
+                    )?;
                 }
                 Ok(None)
             }
             Some("filter") => {
                 let mut kept = BTreeMap::new();
                 for (k, v) in entries {
-                    let sym = Value::Symbol(FabricSymbol::new(k.clone()).expect("record key is symbol"));
+                    let sym =
+                        Value::Symbol(FabricSymbol::new(k.clone()).expect("record key is symbol"));
                     let res = self.call_function(
                         &func,
                         &[RuntimeValue::Data(sym), v.clone()],
@@ -4490,14 +4545,16 @@ impl EvalCtx<'_> {
                         kept.insert(k, v);
                     }
                 }
-                let out = RuntimeValue::from_record_map(kept)
-                    .map_err(|e| EvalFlow::from_runtime(e.with_span(self.inherit_span(call_span))))?;
+                let out = RuntimeValue::from_record_map(kept).map_err(|e| {
+                    EvalFlow::from_runtime(e.with_span(self.inherit_span(call_span)))
+                })?;
                 Ok(Some(out))
             }
             Some("map") => {
                 let mut mapped = BTreeMap::new();
                 for (k, v) in entries {
-                    let sym = Value::Symbol(FabricSymbol::new(k.clone()).expect("record key is symbol"));
+                    let sym =
+                        Value::Symbol(FabricSymbol::new(k.clone()).expect("record key is symbol"));
                     let res = self.call_function(
                         &func,
                         &[RuntimeValue::Data(sym), v],
@@ -4509,8 +4566,9 @@ impl EvalCtx<'_> {
                         mapped.insert(k, new_v);
                     }
                 }
-                let out = RuntimeValue::from_record_map(mapped)
-                    .map_err(|e| EvalFlow::from_runtime(e.with_span(self.inherit_span(call_span))))?;
+                let out = RuntimeValue::from_record_map(mapped).map_err(|e| {
+                    EvalFlow::from_runtime(e.with_span(self.inherit_span(call_span)))
+                })?;
                 Ok(Some(out))
             }
             _ => unreachable!(),
@@ -4688,7 +4746,10 @@ impl EvalCtx<'_> {
                                             callee: Wtf8String::from("method"),
                                             name: Wtf8String::from("map"),
                                             expected: Wtf8String::from(expected),
-                                            actual: Wtf8String::from(format!("`{}`", k.as_bigint())),
+                                            actual: Wtf8String::from(format!(
+                                                "`{}`",
+                                                k.as_bigint()
+                                            )),
                                         })
                                         .with_span(self.inherit_span(call_span)),
                                     ));
@@ -4915,11 +4976,13 @@ impl EvalCtx<'_> {
         // 3. Bind parameters into local scope & check argument guards
         //    BEFORE pushing activation frame (errors locate at call site).
         let mut local_scope: HashMap<Wtf8String, VarCell> = HashMap::new();
-        if let Some(ref fname) = def.name
-            && !env.contains_key(fname)
-        {
+        let own_name = def
+            .name
+            .clone()
+            .unwrap_or_else(|| Wtf8String::from("(anonymous)"));
+        if def.name.is_none() || !env.contains_key(&own_name) {
             local_scope.insert(
-                fname.clone(),
+                own_name,
                 VarCell::new(
                     BindingKind::Function,
                     Some(RuntimeValue::Function(func.clone())),
@@ -4945,7 +5008,7 @@ impl EvalCtx<'_> {
                 }
                 ParamKind::Rest => {
                     let mut rb = RuntimeArrayBuilder::new();
-                    for rest_v in &args[pos_idx..] {
+                    for rest_v in args.get(pos_idx..).unwrap_or(&[]) {
                         rb.push(rest_v.clone()).map_err(|e| {
                             EvalFlow::from_runtime(e.with_span(self.inherit_span(call_span)))
                         })?;
@@ -5143,27 +5206,22 @@ impl EvalCtx<'_> {
                         });
                         return Ok(EvalAction::Expr(ce));
                     }
-                    ArrayItem::Spread {
-                        expr: se,
-                        span: sspan,
-                    } => {
+                    ArrayItem::Spread { expr: se, .. } => {
                         frames.push(Frame::Array {
                             items,
                             steps,
                             step_idx,
                             item_idx,
-                            cur_kind: ArrayCurKind::Spread { spread_span: sspan },
+                            cur_kind: ArrayCurKind::Spread {
+                                spread_span: exec_span(se),
+                            },
                             pending,
                             builder,
                             span,
                         });
                         return Ok(EvalAction::Expr(se));
                     }
-                    ArrayItem::Indexed {
-                        index,
-                        value,
-                        span: ispan,
-                    } => {
+                    ArrayItem::Indexed { index, value, .. } => {
                         frames.push(Frame::Array {
                             items,
                             steps,
@@ -5172,7 +5230,6 @@ impl EvalCtx<'_> {
                             cur_kind: ArrayCurKind::IndexedIndex {
                                 index_span: exec_span(index),
                                 value,
-                                entry_span: ispan,
                             },
                             pending,
                             builder,
@@ -5194,7 +5251,7 @@ impl EvalCtx<'_> {
                         index,
                         index_span,
                         value,
-                        entry_span,
+                        ..
                     } = part
                     else {
                         unreachable!("indexed step only has Indexed parts");
@@ -5219,7 +5276,7 @@ impl EvalCtx<'_> {
                             let max_idx = BigInt::from(MAX_ARRAY_LENGTH - 1);
                             if k.as_bigint() > &max_idx {
                                 return Err(EvalFlow::from_runtime(
-                                    RuntimeError::array_too_long().with_span(entry_span),
+                                    RuntimeError::array_too_long().with_span(call_span.clone()),
                                 ));
                             }
                             usize::try_from(k.as_bigint()).expect("fits")
@@ -5258,6 +5315,9 @@ impl EvalCtx<'_> {
                         }
                         IndexedEvalVal::Hole => {
                             map.remove(&idx_usize);
+                            if idx_usize + 1 > len {
+                                len = idx_usize + 1;
+                            }
                         }
                     }
                 }
@@ -5271,19 +5331,19 @@ impl EvalCtx<'_> {
                 for part in pending.drain(..) {
                     match part {
                         ArrayPendingPart::Elem(v) => {
-                            builder
-                                .push(v)
-                                .map_err(|e| EvalFlow::from_runtime(e.with_span(call_span.clone())))?;
+                            builder.push(v).map_err(|e| {
+                                EvalFlow::from_runtime(e.with_span(call_span.clone()))
+                            })?;
                         }
                         ArrayPendingPart::Holes(n) => {
-                            builder
-                                .push_holes(n)
-                                .map_err(|e| EvalFlow::from_runtime(e.with_span(call_span.clone())))?;
+                            builder.push_holes(n).map_err(|e| {
+                                EvalFlow::from_runtime(e.with_span(call_span.clone()))
+                            })?;
                         }
                         ArrayPendingPart::Spread(arr_val) => {
-                            builder
-                                .extend_from_runtime(&arr_val)
-                                .map_err(|e| EvalFlow::from_runtime(e.with_span(call_span.clone())))?;
+                            builder.extend_from_runtime(&arr_val).map_err(|e| {
+                                EvalFlow::from_runtime(e.with_span(call_span.clone()))
+                            })?;
                         }
                         ArrayPendingPart::Indexed { .. } => unreachable!(),
                     }
@@ -5492,7 +5552,7 @@ impl EvalCtx<'_> {
                 RecordStepKind::Spread => {
                     let step_start = step.start;
                     let step_end = step.end;
-                    let RecordItem::Spread { expr, span: sspan } = &items[step_start] else {
+                    let RecordItem::Spread { expr, .. } = &items[step_start] else {
                         unreachable!();
                     };
                     frames.push(Frame::Record {
@@ -5500,7 +5560,9 @@ impl EvalCtx<'_> {
                         steps,
                         step_idx,
                         item_idx: step_end,
-                        state: RecordCurState::Spread { spread_span: sspan },
+                        state: RecordCurState::Spread {
+                            spread_span: exec_span(expr),
+                        },
                         pending_pairs,
                         pending_keys,
                         map,
@@ -5909,6 +5971,33 @@ fn expect_record_key_val(
     }
 }
 
+/// Selects the precise span for a slice bound error (start or end bound when
+/// present, otherwise the whole slice span).
+fn slice_error_span<'a>(
+    err: &RuntimeError,
+    start_span: Option<&'a Span>,
+    end_span: Option<&'a Span>,
+    whole_span: &'a Span,
+) -> &'a Span {
+    match err.problem().tag().as_str() {
+        Some("core.problem.SliceStartNegative@1") => start_span.unwrap_or(whole_span),
+        Some("core.problem.SliceEndBeforeStart@1") => end_span.unwrap_or(whole_span),
+        Some("core.problem.SliceBoundNotInt@1") => {
+            if let Value::Record(rec) = err.problem().payload()
+                && let Some(Value::Symbol(bound)) = rec.get(&Wtf8String::from("bound"))
+            {
+                match bound.as_str() {
+                    Some("start") => return start_span.unwrap_or(whole_span),
+                    Some("end") => return end_span.unwrap_or(whole_span),
+                    _ => {}
+                }
+            }
+            whole_span
+        }
+        _ => whole_span,
+    }
+}
+
 /// Effective span of an expression as evaluated (`BlockResultExec.span` is the
 /// result expression's span for non-optional `=> expr` blocks).
 fn exec_span(expr: &Expr) -> &Span {
@@ -6231,7 +6320,7 @@ mod tests {
         // Templates, slices, spreads, messages, bitwise, as/instanceof, ??, x?.
         assert_eq!(
             eval_debug(
-                "const xs = [1, 2, 3]; => `${xs, array: { sep: \", \", map: fn (n) { => n * 2 } }}`",
+                "const xs = [1, 2, 3]; => `${xs, array: { sep: \", \", map: fn (-, n) { => n * 2 } }}`",
                 ParseMode::Eval,
             )
             .0
@@ -6239,12 +6328,9 @@ mod tests {
             Some("\"2, 4, 6\"")
         );
         assert_eq!(
-            eval_debug(
-                "const m = #.concat([3, 4]); => [1, 2](*m)",
-                ParseMode::Eval,
-            )
-            .0
-            .as_deref(),
+            eval_debug("const m = #.concat([3, 4]); => [1, 2](*m)", ParseMode::Eval,)
+                .0
+                .as_deref(),
             Some("[1,2,3,4]")
         );
         assert_eq!(
@@ -6377,5 +6463,113 @@ mod tests {
         // #201: correctly rounded Float ** Float (CORE-MATH cr_pow).
         let (pow_debug, _) = eval_debug("1988580363009869.0 ** 0.3125", ParseMode::Eval);
         assert_eq!(pow_debug.as_deref(), Some("60366.32440738044"));
+    }
+
+    #[test]
+    fn pr7_differential_regressions() {
+        let eval_err = |src: &str| {
+            let out = SharedBuf::default();
+            let err = SharedBuf::default();
+            let mut session =
+                Session::with_streams(Box::new(out), false, None, Box::new(err), false, None);
+            session
+                .eval(src, Some("e"), ParseMode::Eval)
+                .unwrap_err()
+                .format_with_source(Some(src), Some("e"))
+        };
+
+        // Template `array.map` passes `(index, element)`.
+        assert_eq!(
+            eval_debug(
+                "`${[10, 20], array: { map: fn (i, v) => `${i}=${v}`, sep: \";\" }}`",
+                ParseMode::Eval,
+            )
+            .0
+            .as_deref(),
+            Some("\"0=10;1=20\"")
+        );
+
+        // Template inside computed record key lookahead.
+        assert_eq!(
+            eval_debug("[{ (`k${1}`): 1 }, { (`(${2}`): 2 }]", ParseMode::Eval)
+                .0
+                .as_deref(),
+            Some("[{k1:1},{\"(\x32\":2}]")
+        );
+
+        // Indexed `hole` extends array length.
+        assert_eq!(
+            eval_debug("[[1, 3: hole], [0: hole]]", ParseMode::Eval)
+                .0
+                .as_deref(),
+            Some("[[1,hole*3],[hole]]")
+        );
+
+        // Method lookup wins over arg count, which wins over unknown keywords.
+        assert_eq!(
+            eval_err("(42).nope(a: 1)"),
+            "e:1:1-15: Cannot call `.nope()` on a value of class `Int`."
+        );
+        assert_eq!(
+            eval_err("\"hi\".locate(a: 1)"),
+            "e:1:1-17: Method `.locate()` takes 1 argument; got 0."
+        );
+        assert_eq!(
+            eval_err("\"hi\".locate(\"h\", a: 1)"),
+            "e:1:1-22: Method `.locate()` takes no keyword argument `a`."
+        );
+
+        // `OutputStream.printStr` supports `style:` and validates it.
+        let (_, styled) = eval_debug(
+            "stdout.printStr(\"hi\\nthere\", style: { bold: true, color: \"red\" })",
+            ParseMode::Eval,
+        );
+        assert_eq!(styled, "\x1b[1;31mhi\x1b[0m\n\x1b[1;31mthere\x1b[0m");
+        assert_eq!(
+            eval_err("stdout.printStr(\"x\", style: \"bold\")"),
+            "e:1:1-35: Keyword argument `style` must be a `Record`; got a value of class `String`."
+        );
+        assert_eq!(
+            eval_err("stdout.printStr(\"x\", style: { florp: 1 })"),
+            "e:1:1-41: Print option `style` must be a style record: `style` has unrecognized option `florp`."
+        );
+
+        // `debug.write` rejects `prefixed`, validates `incrementalWrites`, and uses `Print option`.
+        assert_eq!(
+            eval_err(
+                "import { debug } from core:dataFormats; debug.write(stdout, 1, prefixed: false)"
+            ),
+            "e:1:41-79: Cannot use the keyword argument `prefixed` with the format `debug`."
+        );
+        assert_eq!(
+            eval_err(
+                "import { debug } from core:dataFormats; debug.write(stdout, 1, incrementalWrites: 1)"
+            ),
+            "e:1:41-84: Keyword argument `incrementalWrites` must be a `Boolean`; got a value of class `Int`."
+        );
+        assert_eq!(
+            eval_err("import { debug } from core:dataFormats; debug.write(stdout, 1, width: 49)"),
+            "e:1:41-73: Print option `width` must be an integer from 50 through 10000, or `@none`; got 49."
+        );
+
+        // Array sequence searches reject holes in the search sequence at arg 1 span.
+        assert_eq!(
+            eval_err("[1, 2].locateSeq([1, hole])"),
+            "e:1:18-26: Argument 1 of `.locateSeq()` must not have holes; index 1 is a hole."
+        );
+
+        // Computed message name must be a Symbol; escape forms cannot be bare operands.
+        assert_eq!(
+            eval_err("#.(\"m\")()"),
+            "e:1:1-9: Message name must be a `Symbol`; got a value of class `String`."
+        );
+        assert_eq!(
+            eval_err("fn () { return.class.name }"),
+            "e:1:15: Cannot use a `return` as an operand without parentheses."
+        );
+        assert_eq!(
+            eval_err("block #ident(\"if\") { break if }"),
+            "e:1:28: Cannot use `if` as a name: it is a reserved word."
+        );
     }
 }

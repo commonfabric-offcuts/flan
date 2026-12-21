@@ -14,10 +14,13 @@ for the Flan programming language, based on the JS reference's
 * `parser`: parses programs in `ParseMode::Program`, `Eval`, and `Repl` modes
   into `flan_ast::Program` on an explicit heap frame stack (zero call-stack
   recursion), enforcing `flan_fval1::MAX_DEPTH` (512) on compound value
-  literals, operator clusters, block-vs-record disambiguation, one-line keyword
-  forms, `unused` declarations, and `=>` placement rules.
+  literals, operator clusters, block-vs-record disambiguation, functions
+  (positional/optional/rest/keyword arguments, guards, `=>` shorthand),
+  `block`/`while`/`break`/`continue`/`return`, `try`/`catch`/`finally`/`throw`,
+  templates, `import` statements, `unused` declarations, and `=>` placement
+  rules. User classes and doc comments remain deferred.
 * `check`: validates ignored results, self-referencing initializers, unused
-  bindings, and unbound variables before evaluation.
+  bindings and imports, and unbound variables before evaluation.
 
 ## References
 

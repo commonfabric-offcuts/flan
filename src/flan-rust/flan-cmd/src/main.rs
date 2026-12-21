@@ -13,8 +13,8 @@ use std::env;
 use std::fs::File;
 use std::io::{self, IsTerminal, Read, Write};
 use std::process::ExitCode;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 
 use flan::tty::{
     AnsiRenderer, Palette, RenderWidth, Rgb, StreamFacts, StreamStyles, TTY_HELP_KEYS, TtyOptions,
@@ -395,7 +395,7 @@ fn render_runtime_value(
 #[allow(clippy::too_many_arguments)]
 fn run_batch<Q: FnMut() -> Option<Rgb>>(
     session: &mut Session,
-    styles: &mut StreamStyles<Q>,
+    styles: &Mutex<StreamStyles<Q>>,
     text: &str,
     source_path: &str,
     mode: ParseMode,
@@ -405,7 +405,7 @@ fn run_batch<Q: FnMut() -> Option<Rgb>>(
 ) -> u8 {
     match session.eval(text, Some(source_path), mode) {
         Ok(Some(val)) if print_result => {
-            let (palette, width) = styles.stdout_style();
+            let (palette, width) = styles.lock().expect("styles lock").stdout_style();
             match render_runtime_value(&val, palette, width) {
                 Ok(rendered) => {
                     let _ = writeln!(result_out, "{rendered}");
@@ -660,7 +660,7 @@ fn run_session<R: Read, Q: FnMut() -> Option<Rgb>, F: FnMut() -> bool, P: FnMut(
     stdout: &mut dyn Write,
     stderr: &mut dyn Write,
     session: &mut Session,
-    styles: &mut StreamStyles<Q>,
+    styles: &Mutex<StreamStyles<Q>>,
     partial: &PartialLineFlag,
     interactive_prompts: bool,
     both_tty: bool,
@@ -671,7 +671,7 @@ fn run_session<R: Read, Q: FnMut() -> Option<Rgb>, F: FnMut() -> bool, P: FnMut(
 ) -> u8 {
     // Resolve terminal styles (including any OSC 11 background query) while
     // stdin is still in cooked mode, before printing the banner.
-    styles.warm();
+    styles.lock().expect("styles lock").warm();
 
     // Enter raw mode before printing the banner and first prompt so early
     // typed-ahead bytes are never double-echoed by cooked mode.
@@ -807,7 +807,7 @@ fn run_session<R: Read, Q: FnMut() -> Option<Rgb>, F: FnMut() -> bool, P: FnMut(
 
 fn eval_session_entry<Q: FnMut() -> Option<Rgb>>(
     session: &mut Session,
-    styles: &mut StreamStyles<Q>,
+    styles: &Mutex<StreamStyles<Q>>,
     text: &str,
     entry_num: usize,
     stdout: &mut dyn Write,
@@ -817,7 +817,7 @@ fn eval_session_entry<Q: FnMut() -> Option<Rgb>>(
     let path = format!("entry{entry_num}");
     match session.eval(text, Some(&path), ParseMode::Repl) {
         Ok(Some(val)) => {
-            let (palette, width) = styles.stdout_style();
+            let (palette, width) = styles.lock().expect("styles lock").stdout_style();
             match render_runtime_value(&val, palette, width) {
                 Ok(rendered) => {
                     partial.note_bytes(b"\n");
@@ -848,9 +848,11 @@ fn eval_session_entry<Q: FnMut() -> Option<Rgb>>(
     }
 }
 
-fn stdio_session(
+#[allow(clippy::too_many_arguments)]
+fn stdio_session<Q: FnMut() -> Option<Rgb> + Send + 'static>(
     stdout_facts: StreamFacts,
     stderr_facts: StreamFacts,
+    styles: &Arc<Mutex<StreamStyles<Q>>>,
     args: Vec<String>,
     argv: Vec<String>,
     env: BTreeMap<String, String>,
@@ -870,13 +872,21 @@ fn stdio_session(
             ),
             None => (Box::new(StdoutWriter), Box::new(io::stderr())),
         };
+    let styles_for_out = Arc::clone(styles);
+    let styles_for_err = Arc::clone(styles);
     Session::with_grants(HostGrants {
         stdout_writer,
         stdout_is_tty: stdout_facts.is_terminal,
         stdout_cols: stdout_facts.columns,
+        stdout_style: Some(Box::new(move || {
+            styles_for_out.lock().expect("styles lock").stdout_style()
+        })),
         stderr_writer,
         stderr_is_tty: stderr_facts.is_terminal,
         stderr_cols: stderr_facts.columns,
+        stderr_style: Some(Box::new(move || {
+            styles_for_err.lock().expect("styles lock").stderr_style()
+        })),
         args,
         argv,
         env,
@@ -937,20 +947,27 @@ fn main() -> ExitCode {
             2
         }
         CliAction::Eval { program, args, tty } => {
-            let mut styles = StreamStyles::new(
+            let styles = Arc::new(Mutex::new(StreamStyles::new(
                 tty,
                 env_map.clone(),
                 stdout_facts,
                 stderr_facts,
                 terminal::query_background,
+            )));
+            let mut session = stdio_session(
+                stdout_facts,
+                stderr_facts,
+                &styles,
+                args,
+                raw_argv,
+                env_map,
+                None,
             );
-            let mut session =
-                stdio_session(stdout_facts, stderr_facts, args, raw_argv, env_map, None);
             let mut out = StdoutWriter;
             let mut err = io::stderr();
             run_batch(
                 &mut session,
-                &mut styles,
+                &styles,
                 &program,
                 "program",
                 ParseMode::Eval,
@@ -961,20 +978,27 @@ fn main() -> ExitCode {
         }
         CliAction::File { path, args, tty } => match read_program_file(&path) {
             Ok((text, source_path)) => {
-                let mut styles = StreamStyles::new(
+                let styles = Arc::new(Mutex::new(StreamStyles::new(
                     tty,
                     env_map.clone(),
                     stdout_facts,
                     stderr_facts,
                     terminal::query_background,
+                )));
+                let mut session = stdio_session(
+                    stdout_facts,
+                    stderr_facts,
+                    &styles,
+                    args,
+                    raw_argv,
+                    env_map,
+                    None,
                 );
-                let mut session =
-                    stdio_session(stdout_facts, stderr_facts, args, raw_argv, env_map, None);
                 let mut out = StdoutWriter;
                 let mut err = io::stderr();
                 run_batch(
                     &mut session,
-                    &mut styles,
+                    &styles,
                     &text,
                     &source_path,
                     ParseMode::Program,
@@ -991,17 +1015,18 @@ fn main() -> ExitCode {
         CliAction::Interactive { tty } => {
             terminal::install_session_signal_handlers();
             let both_tty = stdin_is_tty && stdout_is_tty;
-            let mut styles = StreamStyles::new(
+            let styles = Arc::new(Mutex::new(StreamStyles::new(
                 tty,
                 env_map.clone(),
                 stdout_facts,
                 stderr_facts,
                 terminal::query_background,
-            );
+            )));
             let partial = PartialLineFlag::default();
             let mut session = stdio_session(
                 stdout_facts,
                 stderr_facts,
+                &styles,
                 Vec::new(),
                 raw_argv,
                 env_map,
@@ -1015,7 +1040,7 @@ fn main() -> ExitCode {
                 &mut out,
                 &mut err,
                 &mut session,
-                &mut styles,
+                &styles,
                 &partial,
                 true,
                 both_tty,
@@ -1062,14 +1087,14 @@ mod tests {
         args.iter().map(|x| (*x).to_string()).collect()
     }
 
-    fn plain_styles() -> StreamStyles<impl FnMut() -> Option<flan::tty::Rgb>> {
-        StreamStyles::new(
+    fn plain_styles() -> Mutex<StreamStyles<impl FnMut() -> Option<flan::tty::Rgb>>> {
+        Mutex::new(StreamStyles::new(
             TtyOptions::none(),
             BTreeMap::new(),
             StreamFacts::default(),
             StreamFacts::default(),
             || None,
-        )
+        ))
     }
 
     fn test_session(out: SharedBuf, err: SharedBuf, partial: Option<PartialLineFlag>) -> Session {
@@ -1091,9 +1116,11 @@ mod tests {
             stdout_writer,
             stdout_is_tty: false,
             stdout_cols: None,
+            stdout_style: None,
             stderr_writer,
             stderr_is_tty: false,
             stderr_cols: None,
+            stderr_style: None,
             args: Vec::new(),
             argv: s(&["flan"]),
             env: BTreeMap::new(),
@@ -1176,11 +1203,11 @@ mod tests {
         let err = SharedBuf::default();
         let mut res_out = Vec::new();
         let mut err_out = Vec::new();
-        let mut styles = plain_styles();
+        let styles = plain_styles();
         let mut session = test_session(out, err, None);
         let code = run_batch(
             &mut session,
-            &mut styles,
+            &styles,
             "const n = [1, 2, 3].length; => [n, n]",
             "program",
             ParseMode::Eval,
@@ -1213,19 +1240,19 @@ mod tests {
     #[test]
     fn renders_styled_eval_output_with_tty_option() {
         let tty = parse_tty_option("{ color: @ansi16, colorMode: @light, width: 50 }").unwrap();
-        let mut styles = StreamStyles::new(
+        let styles = Mutex::new(StreamStyles::new(
             tty,
             BTreeMap::new(),
             StreamFacts::default(),
             StreamFacts::default(),
             || None,
-        );
+        ));
         let mut session = test_session(SharedBuf::default(), SharedBuf::default(), None);
         let mut res_out = Vec::new();
         let mut err_out = Vec::new();
         let code = run_batch(
             &mut session,
-            &mut styles,
+            &styles,
             "{ a: 1, b: \"hi\" }",
             "program",
             ParseMode::Eval,
@@ -1252,7 +1279,7 @@ mod tests {
         let partial = PartialLineFlag::default();
         let combined_out = SharedBuf::default();
         let combined_err = SharedBuf::default();
-        let mut styles = plain_styles();
+        let styles = plain_styles();
         let mut session = test_session(
             combined_out.clone(),
             combined_err.clone(),
@@ -1281,7 +1308,7 @@ mod tests {
             &mut out_writer,
             &mut err_writer,
             &mut session,
-            &mut styles,
+            &styles,
             &partial,
             true,
             true,
@@ -1326,7 +1353,7 @@ mod tests {
         let partial = PartialLineFlag::default();
         let out = SharedBuf::default();
         let err = SharedBuf::default();
-        let mut styles = plain_styles();
+        let styles = plain_styles();
         let mut session = test_session(out.clone(), err.clone(), Some(partial.clone()));
         let mut reader = SigintReader { step: 0 };
         let mut out_w = out.clone();
@@ -1336,7 +1363,7 @@ mod tests {
             &mut out_w,
             &mut err_w,
             &mut session,
-            &mut styles,
+            &styles,
             &partial,
             true,
             true,
@@ -1388,7 +1415,7 @@ mod tests {
         let partial = PartialLineFlag::default();
         let out = SharedBuf::default();
         let err = SharedBuf::default();
-        let mut styles = plain_styles();
+        let styles = plain_styles();
         let mut session = test_session(out.clone(), err.clone(), Some(partial.clone()));
         let mut reader = Cursor::new(script);
         let mut out_w = out.clone();
@@ -1398,7 +1425,7 @@ mod tests {
             &mut out_w,
             &mut err_w,
             &mut session,
-            &mut styles,
+            &styles,
             &partial,
             true,
             true,
@@ -1428,7 +1455,7 @@ mod tests {
         let partial2 = PartialLineFlag::default();
         let out2 = SharedBuf::default();
         let err2 = SharedBuf::default();
-        let mut styles2 = plain_styles();
+        let styles2 = plain_styles();
         let mut session2 = test_session(out2.clone(), err2.clone(), Some(partial2.clone()));
         let mut reader2 = Cursor::new(b"stdout.printStr(\"hi\")\n".to_vec());
         let mut out2_w = out2.clone();
@@ -1438,7 +1465,7 @@ mod tests {
             &mut out2_w,
             &mut err2_w,
             &mut session2,
-            &mut styles2,
+            &styles2,
             &partial2,
             true,
             false,
@@ -1465,7 +1492,7 @@ mod tests {
         let out_for_query = out.clone();
         let mut env = BTreeMap::new();
         env.insert("TERM".to_string(), "xterm-256color".to_string());
-        let mut styles = StreamStyles::new(
+        let styles = Mutex::new(StreamStyles::new(
             TtyOptions::default(),
             env,
             StreamFacts {
@@ -1489,7 +1516,7 @@ mod tests {
                     .extend_from_slice(b"10 * ");
                 Some(flan::tty::Rgb::new(0x10, 0x10, 0x10))
             },
-        );
+        ));
         let mut session = test_session(out.clone(), err.clone(), Some(partial.clone()));
         let mut reader = Cursor::new(b"1 + 1\r/exit\r".to_vec());
         let mut out_w = out.clone();
@@ -1499,7 +1526,7 @@ mod tests {
             &mut out_w,
             &mut err_w,
             &mut session,
-            &mut styles,
+            &styles,
             &partial,
             true,
             true,

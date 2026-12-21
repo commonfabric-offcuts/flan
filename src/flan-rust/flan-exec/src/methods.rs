@@ -15,7 +15,7 @@ use flan_data_model::{
 use flan_util::{Span, Wtf8Buf, Wtf8String};
 use num_bigint::{BigInt, Sign};
 
-use crate::builtins::{eval_data_format_parse, eval_data_format_write};
+use crate::builtins::{eval_data_format_parse, eval_data_format_write, render_printed_string};
 use crate::eval::EvalError;
 use crate::runtime_value::{
     BuiltinClass, ClassObject, IotaObject, RuntimeArrayBuilder, RuntimeValue,
@@ -160,13 +160,19 @@ pub(crate) fn eval_binary(
         BinaryOp::Pow => {
             eval_arith(left, right, "op **", "exponentiate", int_pow, js_pow).map(Some)
         }
-        BinaryOp::BitAnd => eval_int_binary(left, right, "op &", "bitwise-and", int_bit_and).map(Some),
+        BinaryOp::BitAnd => {
+            eval_int_binary(left, right, "op &", "bitwise-and", int_bit_and).map(Some)
+        }
         BinaryOp::BitOr => eval_int_binary(left, right, "op |", "bitwise-or", int_bit_or).map(Some),
-        BinaryOp::BitXor => eval_int_binary(left, right, "op ^", "bitwise-xor", int_bit_xor).map(Some),
+        BinaryOp::BitXor => {
+            eval_int_binary(left, right, "op ^", "bitwise-xor", int_bit_xor).map(Some)
+        }
         BinaryOp::Shl => eval_int_binary(left, right, "op <<", "shift", int_shl).map(Some),
         BinaryOp::Shr => eval_int_binary(left, right, "op >>", "shift", int_shr).map(Some),
         BinaryOp::As => eval_as(left, right).map(Some),
-        BinaryOp::InstanceOf => eval_instanceof(left, right).map(|b| Some(RuntimeValue::Data(Value::Boolean(b)))),
+        BinaryOp::InstanceOf => {
+            eval_instanceof(left, right).map(|b| Some(RuntimeValue::Data(Value::Boolean(b))))
+        }
         BinaryOp::DataEq => Ok(Some(RuntimeValue::Data(Value::Boolean(
             left.data_equals(right)?,
         )))),
@@ -310,7 +316,9 @@ fn int_shift_left(a: &BigInt, amount: &BigInt) -> Result<BigInt, RuntimeError> {
     if *amount >= BigInt::from(MAX_INT_BITS) {
         return Err(RuntimeError::int_too_large());
     }
-    let s: usize = amount.try_into().map_err(|_| RuntimeError::int_too_large())?;
+    let s: usize = amount
+        .try_into()
+        .map_err(|_| RuntimeError::int_too_large())?;
     if bits.saturating_add(s as u64) > MAX_INT_BITS {
         return Err(RuntimeError::int_too_large());
     }
@@ -328,7 +336,10 @@ fn int_shr(a: &BigInt, b: &BigInt) -> Result<BigInt, RuntimeError> {
 }
 
 /// Evaluates `val instanceof cls` (`FabricIntrinsics."infix instanceof"`).
-pub(crate) fn eval_instanceof(val: &RuntimeValue, cls: &RuntimeValue) -> Result<bool, RuntimeError> {
+pub(crate) fn eval_instanceof(
+    val: &RuntimeValue,
+    cls: &RuntimeValue,
+) -> Result<bool, RuntimeError> {
     match cls {
         RuntimeValue::Class(c) => Ok(c.is_instance(val)),
         other => Err(RuntimeError::new(Problem::NotAClass {
@@ -339,7 +350,10 @@ pub(crate) fn eval_instanceof(val: &RuntimeValue, cls: &RuntimeValue) -> Result<
 }
 
 /// Evaluates `val as cls` (`Coercion.coerce`).
-pub(crate) fn eval_as(val: &RuntimeValue, cls: &RuntimeValue) -> Result<RuntimeValue, RuntimeError> {
+pub(crate) fn eval_as(
+    val: &RuntimeValue,
+    cls: &RuntimeValue,
+) -> Result<RuntimeValue, RuntimeError> {
     let RuntimeValue::Class(target) = cls else {
         return Err(RuntimeError::new(Problem::AsTargetNotClass {
             class_name: Wtf8String::from(cls.class_name().as_ref()),
@@ -421,9 +435,9 @@ pub(crate) fn eval_op_as(
                 let mut entry = BTreeMap::new();
                 entry.insert(Wtf8String::from("key"), Value::symbol(k.clone())?);
                 entry.insert(Wtf8String::from("value"), v.clone());
-                elems.push(Value::Record(
-                    flan_data_model::FabricRecord::from_map(entry)?,
-                ));
+                elems.push(Value::Record(flan_data_model::FabricRecord::from_map(
+                    entry,
+                )?));
             }
             Ok(Some(RuntimeValue::Data(Value::Array(
                 FabricArray::from_values(elems),
@@ -442,7 +456,10 @@ pub(crate) fn eval_op_as(
             }
             Ok(Some(builder.finish()?))
         }
-        (RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_), BuiltinClass::Blob) => {
+        (
+            RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_),
+            BuiltinClass::Blob,
+        ) => {
             let (len, map) = array_sparse_map(val);
             let mut bytes = Vec::with_capacity(len);
             for i in 0..len {
@@ -570,7 +587,11 @@ fn bigint_to_f64_exact(n: &BigInt) -> Result<f64, RuntimeError> {
     if n.sign() == Sign::NoSign {
         return Ok(0.0);
     }
-    let abs = if n.sign() == Sign::Minus { -n } else { n.clone() };
+    let abs = if n.sign() == Sign::Minus {
+        -n
+    } else {
+        n.clone()
+    };
     let bits = abs.bits();
     // An IEEE 754 binary64 has 53 bits of significand and max exponent 1023
     // (so largest finite integral float has bits <= 1024).
@@ -649,9 +670,9 @@ pub(crate) fn eval_slice(
         return Ok(target.clone());
     }
     match target {
-        RuntimeValue::Data(Value::String(s)) => {
-            Ok(RuntimeValue::Data(Value::String(s.slice_code_points(from, to))))
-        }
+        RuntimeValue::Data(Value::String(s)) => Ok(RuntimeValue::Data(Value::String(
+            s.slice_code_points(from, to),
+        ))),
         RuntimeValue::Data(Value::Blob(b)) => {
             Ok(RuntimeValue::Data(Value::Blob(b[from..to].to_vec().into())))
         }
@@ -961,10 +982,18 @@ pub(crate) fn eval_getter(
             ClassObject::Class(BuiltinClass::Terminal),
         ))),
         (RuntimeValue::Error(e), Some("problem")) => Ok(Some(e.problem.clone())),
-        (RuntimeValue::Error(e), Some("cause")) => {
-            Ok(e.cause.clone().map(RuntimeValue::Error))
-        }
+        (RuntimeValue::Error(e), Some("cause")) => Ok(e.cause.clone().map(RuntimeValue::Error)),
         (RuntimeValue::Error(e), Some("stack")) => Ok(Some(RuntimeValue::Data(e.stack.clone()))),
+        (RuntimeValue::Function(f), Some("name")) => {
+            let fname = f
+                .iota
+                .name
+                .clone()
+                .unwrap_or_else(|| Wtf8String::from("(anonymous)"));
+            Ok(Some(RuntimeValue::Data(
+                Value::symbol(fname).expect("function name fits"),
+            )))
+        }
         (RuntimeValue::DataFormat(df), Some("name")) => Ok(Some(RuntimeValue::Data(
             Value::symbol(df.name()).expect("format name fits"),
         ))),
@@ -1083,6 +1112,7 @@ pub(crate) fn eval_method_call(
                     | "core.problem.ArgOutOfRange@1"
                     | "core.problem.ArgWrongValue@1"
                     | "core.problem.ArgNotWellFormed@1"
+                    | "core.problem.ArgHasHole@1"
             )
         );
         if is_arg_error && let Some(sp) = arg_spans.get(idx_1based.saturating_sub(1)) {
@@ -1095,42 +1125,34 @@ pub(crate) fn eval_method_call(
     // DataFormat methods accept their own keyword arguments.
     if let RuntimeValue::DataFormat(df) = target {
         match name.as_str() {
-            Some("parse") => return eval_data_format_parse(*df, args, keywords).map(Some),
-            Some("write") => return eval_data_format_write(*df, args, keywords),
+            Some("parse") => {
+                return eval_data_format_parse(*df, args, keywords, arg_spans).map(Some);
+            }
+            Some("write") => return eval_data_format_write(*df, args, keywords, arg_spans),
             _ => {}
         }
     }
 
-    // Search methods accepting `from:` keyword argument.
-    let accepts_from_kw = matches!(
-        (target, name.as_str()),
+    // Keyword validation happens per-method after lookup + positional arity,
+    // matching `MethodCaller.js` (missing method wins over arg count, which
+    // wins over unknown keywords).
+    let allowed_kw: &[&str] = match (target, name.as_str()) {
         (
             RuntimeValue::Data(Value::String(_) | Value::Blob(_) | Value::Array(_))
-                | RuntimeValue::RuntimeArray(_),
-            Some("locate" | "locateLast" | "locateSeq" | "locateLastSeq")
-        )
-    );
-    if accepts_from_kw {
-        for k in keywords.keys() {
-            if k.as_str() != Some("from") {
-                return Err(EvalError::Runtime(RuntimeError::new(
-                    Problem::KeywordUnknown {
-                        callee: Wtf8String::from("method"),
-                        name: Some(name.clone()),
-                        key: k.clone(),
-                    },
-                )));
-            }
-        }
-    } else if let Some(first_key) = keywords.keys().next() {
-        return Err(EvalError::Runtime(RuntimeError::new(
-            Problem::KeywordUnknown {
-                callee: Wtf8String::from("method"),
-                name: Some(name.clone()),
-                key: first_key.clone(),
-            },
-        )));
-    }
+            | RuntimeValue::RuntimeArray(_),
+            Some("locate" | "locateLast" | "locateSeq" | "locateLastSeq"),
+        ) => &["from"],
+        (RuntimeValue::OutputStream(_), Some("printStr")) => &["style"],
+        _ => &[],
+    };
+    let check_arg_count = |mname: &Wtf8String,
+                           min: usize,
+                           max: Option<usize>,
+                           actual: usize|
+     -> Result<(), RuntimeError> {
+        check_positional_count(mname, min, max, actual)?;
+        check_allowed_keywords(mname, keywords, allowed_kw)
+    };
 
     // Handle `get <name>` invoked via method syntax `x."get length"()`.
     if let Some(s) = name.as_str()
@@ -1250,7 +1272,7 @@ pub(crate) fn eval_method_call(
             },
         ))),
         // Intrinsics methods.
-        (RuntimeValue::Intrinsics(_), Some("iota")) => {
+        (RuntimeValue::Intrinsics(id), Some("iota")) if *id >= 0 => {
             check_arg_count(name, 0, Some(0), args.len())?;
             let id = *next_iota_id;
             *next_iota_id += 1;
@@ -1267,6 +1289,7 @@ pub(crate) fn eval_method_call(
             Ok(Some(RuntimeValue::Data(Value::Array(builder.build()))))
         }
         (RuntimeValue::Intrinsics(_), Some("array")) => {
+            check_no_keywords(name, keywords)?;
             let mut builder = RuntimeArrayBuilder::new();
             for arg in args {
                 builder.push(arg.clone())?;
@@ -1274,6 +1297,7 @@ pub(crate) fn eval_method_call(
             Ok(Some(builder.finish()?))
         }
         (RuntimeValue::Intrinsics(_), Some("record")) => {
+            check_no_keywords(name, keywords)?;
             if !args.len().is_multiple_of(2) {
                 return Err(EvalError::Runtime(RuntimeError::new(
                     Problem::ArgsUnpaired {
@@ -1396,7 +1420,12 @@ pub(crate) fn eval_method_call(
                             1,
                         ));
                     };
-                    stream.write_bytes(utf8.as_bytes())?;
+                    if let Some(style_val) = keywords.get(&Wtf8String::from("style")) {
+                        let rendered = render_printed_string(utf8, style_val)?;
+                        stream.write_bytes(rendered.as_bytes())?;
+                    } else {
+                        stream.write_bytes(utf8.as_bytes())?;
+                    }
                     Ok(None)
                 }
                 other => Err(at_arg(
@@ -1731,6 +1760,7 @@ pub(crate) fn eval_method_call(
             ))))
         }
         (RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_), Some("append")) => {
+            check_no_keywords(name, keywords)?;
             let mut builder = RuntimeArrayBuilder::new();
             builder.extend_from_runtime(target)?;
             for arg in args {
@@ -1739,6 +1769,7 @@ pub(crate) fn eval_method_call(
             Ok(Some(builder.finish()?))
         }
         (RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_), Some("concat")) => {
+            check_no_keywords(name, keywords)?;
             let mut builder = RuntimeArrayBuilder::new();
             builder.extend_from_runtime(target)?;
             for (idx, arg) in args.iter().enumerate() {
@@ -1756,6 +1787,7 @@ pub(crate) fn eval_method_call(
             Ok(Some(builder.finish()?))
         }
         (RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_), Some("with")) => {
+            check_no_keywords(name, keywords)?;
             if args.len() == 1 {
                 let _ = expect_array_index_arg(name, 1, &args[0]).map_err(|e| at_arg(e, 1))?;
                 return Ok(Some(target.clone()));
@@ -1780,6 +1812,7 @@ pub(crate) fn eval_method_call(
             Ok(Some(RuntimeArrayBuilder::from_sparse_map(len, map)?))
         }
         (RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_), Some("without")) => {
+            check_no_keywords(name, keywords)?;
             let (mut len, mut map) = array_sparse_map(target);
             for (idx, arg) in args.iter().enumerate() {
                 let pos = idx + 1;
@@ -1789,7 +1822,10 @@ pub(crate) fn eval_method_call(
             }
             Ok(Some(RuntimeArrayBuilder::from_sparse_map(len, map)?))
         }
-        (RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_), Some("startsWith")) => {
+        (
+            RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_),
+            Some("startsWith"),
+        ) => {
             check_arg_count(name, 1, Some(1), args.len())?;
             let (len, map) = array_sparse_map(target);
             let res = if len == 0 {
@@ -1813,19 +1849,27 @@ pub(crate) fn eval_method_call(
             };
             Ok(Some(RuntimeValue::Data(Value::Boolean(res))))
         }
-        (RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_), Some("startsWithSeq")) => {
+        (
+            RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_),
+            Some("startsWithSeq"),
+        ) => {
             check_arg_count(name, 1, Some(1), args.len())?;
             let seq = expect_array_arg(name, 1, &args[0]).map_err(|e| at_arg(e, 1))?;
             let (len, map) = array_sparse_map(target);
             let (slen, smap) = array_sparse_map(seq);
+            check_dense_array_arg(name, 1, slen, &smap).map_err(|e| at_arg(e, 1))?;
             let res = array_matches_at(&map, len, &smap, slen, 0)?;
             Ok(Some(RuntimeValue::Data(Value::Boolean(res))))
         }
-        (RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_), Some("endsWithSeq")) => {
+        (
+            RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_),
+            Some("endsWithSeq"),
+        ) => {
             check_arg_count(name, 1, Some(1), args.len())?;
             let seq = expect_array_arg(name, 1, &args[0]).map_err(|e| at_arg(e, 1))?;
             let (len, map) = array_sparse_map(target);
             let (slen, smap) = array_sparse_map(seq);
+            check_dense_array_arg(name, 1, slen, &smap).map_err(|e| at_arg(e, 1))?;
             let res = if slen > len {
                 false
             } else {
@@ -1844,7 +1888,10 @@ pub(crate) fn eval_method_call(
             }
             Ok(None)
         }
-        (RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_), Some("locateLast")) => {
+        (
+            RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_),
+            Some("locateLast"),
+        ) => {
             check_arg_count(name, 1, Some(1), args.len())?;
             let (len, map) = array_sparse_map(target);
             let from = parse_search_from(keywords, len, len)?;
@@ -1855,11 +1902,15 @@ pub(crate) fn eval_method_call(
             }
             Ok(None)
         }
-        (RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_), Some("locateSeq")) => {
+        (
+            RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_),
+            Some("locateSeq"),
+        ) => {
             check_arg_count(name, 1, Some(1), args.len())?;
             let seq = expect_array_arg(name, 1, &args[0]).map_err(|e| at_arg(e, 1))?;
             let (len, map) = array_sparse_map(target);
             let (slen, smap) = array_sparse_map(seq);
+            check_dense_array_arg(name, 1, slen, &smap).map_err(|e| at_arg(e, 1))?;
             let from = parse_search_from(keywords, len, 0)?;
             if slen == 0 {
                 return Ok(Some(RuntimeValue::Data(Value::int(from))));
@@ -1873,11 +1924,15 @@ pub(crate) fn eval_method_call(
             }
             Ok(None)
         }
-        (RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_), Some("locateLastSeq")) => {
+        (
+            RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_),
+            Some("locateLastSeq"),
+        ) => {
             check_arg_count(name, 1, Some(1), args.len())?;
             let seq = expect_array_arg(name, 1, &args[0]).map_err(|e| at_arg(e, 1))?;
             let (len, map) = array_sparse_map(target);
             let (slen, smap) = array_sparse_map(seq);
+            check_dense_array_arg(name, 1, slen, &smap).map_err(|e| at_arg(e, 1))?;
             let from = parse_search_from(keywords, len, len)?;
             if slen == 0 {
                 return Ok(Some(RuntimeValue::Data(Value::int(from))));
@@ -1893,6 +1948,7 @@ pub(crate) fn eval_method_call(
             Ok(None)
         }
         (RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_), Some("overlay")) => {
+            check_no_keywords(name, keywords)?;
             let (mut len, mut map) = array_sparse_map(target);
             for (idx, arg) in args.iter().enumerate() {
                 match arg {
@@ -1934,6 +1990,7 @@ pub(crate) fn eval_method_call(
             ))))
         }
         (RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_), Some("with")) => {
+            check_no_keywords(name, keywords)?;
             if args.len() == 1 {
                 let _ = expect_key_arg(name, 1, &args[0]).map_err(|e| at_arg(e, 1))?;
                 return Ok(Some(target.clone()));
@@ -1960,6 +2017,7 @@ pub(crate) fn eval_method_call(
             RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_),
             Some("without"),
         ) => {
+            check_no_keywords(name, keywords)?;
             let mut map = record_map(target);
             for (idx, arg) in args.iter().enumerate() {
                 let pos = idx + 1;
@@ -1972,6 +2030,7 @@ pub(crate) fn eval_method_call(
             RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_),
             Some("overlay"),
         ) => {
+            check_no_keywords(name, keywords)?;
             let mut map = record_map(target);
             for (idx, arg) in args.iter().enumerate() {
                 if !matches!(
@@ -2012,7 +2071,7 @@ fn arg_wrong_class(
     })
 }
 
-fn check_arg_count(
+fn check_positional_count(
     name: &Wtf8String,
     min: usize,
     max: Option<usize>,
@@ -2026,6 +2085,51 @@ fn check_arg_count(
             max: max.map(BigInt::from),
             actual: BigInt::from(actual),
         }));
+    }
+    Ok(())
+}
+
+fn check_allowed_keywords(
+    name: &Wtf8String,
+    keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    allowed: &[&str],
+) -> Result<(), RuntimeError> {
+    for k in keywords.keys() {
+        if !k.as_str().is_some_and(|s| allowed.contains(&s)) {
+            return Err(RuntimeError::new(Problem::KeywordUnknown {
+                callee: Wtf8String::from("method"),
+                name: Some(name.clone()),
+                key: k.clone(),
+            }));
+        }
+    }
+    Ok(())
+}
+
+fn check_no_keywords(
+    name: &Wtf8String,
+    keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+) -> Result<(), RuntimeError> {
+    check_allowed_keywords(name, keywords, &[])
+}
+
+fn check_dense_array_arg(
+    name: &Wtf8String,
+    index: usize,
+    len: usize,
+    map: &BTreeMap<usize, RuntimeValue>,
+) -> Result<(), RuntimeError> {
+    if map.len() < len {
+        for i in 0..len {
+            if !map.contains_key(&i) {
+                return Err(RuntimeError::new(Problem::ArgHasHole {
+                    callee: Wtf8String::from("method"),
+                    name: name.clone(),
+                    index: BigInt::from(index),
+                    hole: BigInt::from(i),
+                }));
+            }
+        }
     }
     Ok(())
 }
@@ -2121,7 +2225,9 @@ pub(crate) fn record_map(val: &RuntimeValue) -> BTreeMap<Wtf8String, RuntimeValu
     }
 }
 
-pub(crate) fn extract_dense_array_args(val: &RuntimeValue) -> Result<Vec<RuntimeValue>, RuntimeError> {
+pub(crate) fn extract_dense_array_args(
+    val: &RuntimeValue,
+) -> Result<Vec<RuntimeValue>, RuntimeError> {
     match val {
         RuntimeValue::Data(Value::Array(arr)) => {
             let mut out = Vec::with_capacity(arr.len());
@@ -2195,7 +2301,7 @@ fn expect_single_code_point_arg(
             name: name.clone(),
             index: BigInt::from(index),
             expected: Wtf8String::from("a one-code-point `string`"),
-            actual: Wtf8String::from(format!("a `string` of length {}", s.code_point_len())),
+            actual: Wtf8String::from(format!("a `string` of {} code points", s.code_point_len())),
         }))
     }
 }
@@ -2216,7 +2322,11 @@ fn expect_blob_arg<'a>(
     }
 }
 
-fn expect_byte_arg(name: &Wtf8String, index: usize, arg: &RuntimeValue) -> Result<u8, RuntimeError> {
+fn expect_byte_arg(
+    name: &Wtf8String,
+    index: usize,
+    arg: &RuntimeValue,
+) -> Result<u8, RuntimeError> {
     match arg {
         RuntimeValue::Data(Value::Int(n)) => u8::try_from(n.as_bigint()).map_err(|_| {
             RuntimeError::new(Problem::ArgOutOfRange {

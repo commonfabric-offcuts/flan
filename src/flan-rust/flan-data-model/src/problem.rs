@@ -1765,6 +1765,43 @@ define_problems! {
         },
     },
 
+    /// Opening a file failed.
+    FileOpenFailed {
+        fields: {
+            /// Optional OS error code or detail (`ENOENT`, `EACCES`, ...).
+            why: Opt(String) = "why",
+        },
+        render: |f, out| {
+            match f.why {
+                Some(why) => {
+                    if why.is_empty() {
+                        return false;
+                    }
+                    out.push_str("Cannot open file: ");
+                    out.push_str(&visible_of_wtf8(why));
+                    out.push_char('.');
+                }
+                None => out.push_str("Cannot open file."),
+            }
+        },
+    },
+
+    /// Reading from a file or input failed.
+    ReadFailed {
+        fields: {
+            /// OS error code or detail (`EIO`, `EISDIR`, ...).
+            why: String = "why",
+        },
+        render: |f, out| {
+            if f.why.is_empty() {
+                return false;
+            }
+            out.push_str("Cannot read: ");
+            out.push_str(&visible_of_wtf8(f.why));
+            out.push_char('.');
+        },
+    },
+
     /// Attempted I/O on a closed stream.
     StreamClosed {
         fields: {

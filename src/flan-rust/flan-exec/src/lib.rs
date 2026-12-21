@@ -9,6 +9,7 @@ mod runtime_value;
 pub use eval::{EvalError, HostGrants, Session};
 pub use runtime_value::{
     BreakerObject, BuiltinClass, BuiltinFn, ClassObject, DataFormatKind, ErrorObject, FunctionImpl,
-    FunctionObject, IotaObject, OutputStreamHandle, RuntimeMessageObject, RuntimeValue, VarCell,
-    stringify_runtime_debug, stringify_runtime_fval1, write_runtime_debug,
+    FunctionObject, IotaObject, OutputStreamHandle, RuntimeMessageObject, RuntimeValue,
+    StreamStyleProvider, VarCell, stringify_runtime_debug, stringify_runtime_fval1,
+    write_runtime_debug,
 };

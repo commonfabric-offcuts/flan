@@ -167,7 +167,11 @@ enum LoopBreakWork<'a> {
     },
 }
 
-fn check_loop_breaks(program: &Program, source: &str, path: Option<&str>) -> Result<(), ParseError> {
+fn check_loop_breaks(
+    program: &Program,
+    source: &str,
+    path: Option<&str>,
+) -> Result<(), ParseError> {
     let mut scopes: Vec<HashSet<Wtf8String>> = vec![HashSet::new()];
     let mut loop_outside = false;
     let mut stack: Vec<LoopBreakWork<'_>> = Vec::new();
@@ -212,9 +216,7 @@ fn check_loop_breaks(program: &Program, source: &str, path: Option<&str>) -> Res
             && is_identifier(s)
             && is_in_scope(&breaker_name_of(val_name), scopes)
         {
-            format!(
-                "; to break the block `{s}`, write `break {s} <value>` or `break {s}`"
-            )
+            format!("; to break the block `{s}`, write `break {s} <value>` or `break {s}`")
         } else {
             String::new()
         };
@@ -311,14 +313,17 @@ fn check_loop_breaks(program: &Program, source: &str, path: Option<&str>) -> Res
             LoopBreakWork::Expr(expr) => match expr {
                 Expr::Var { name, span } => {
                     if is_loop_breaker(name) && !is_in_scope(name, &scopes) {
-                        return Err(format_loop_break_err(name, span, &[], &scopes, loop_outside));
+                        return Err(format_loop_break_err(
+                            name,
+                            span,
+                            &[],
+                            &scopes,
+                            loop_outside,
+                        ));
                     }
                 }
                 Expr::MethodCall {
-                    target,
-                    name,
-                    args,
-                    ..
+                    target, name, args, ..
                 } => {
                     if name.as_str() == Some("break")
                         && let Expr::Var {
@@ -595,8 +600,7 @@ fn check_ignored_results(
                     } else {
                         None
                     };
-                    let pass_fn_body =
-                        last_in_fn && matches!(e, Expr::Block { breaker: None, .. });
+                    let pass_fn_body = last_in_fn && matches!(e, Expr::Block { breaker: None, .. });
                     stack.push(IgnoredWork::Expr(
                         e,
                         Some(Discard {
@@ -1047,7 +1051,7 @@ fn check_unused_bindings(
                 tracked.push(TrackedBinding {
                     name: b.name.clone(),
                     what: "import",
-                    span: b.span.clone(),
+                    span: imp.span.clone(),
                     marked_unused: false,
                     used: allow_unused_imports,
                 });
@@ -1121,7 +1125,8 @@ fn check_unused_bindings(
                         && let Some(ref name) = f.name
                     {
                         let is_main = is_top_level && name.as_str() == Some("main");
-                        let pre_used = is_main || (is_top_level && mode == ParseMode::Repl && !f.unused);
+                        let pre_used =
+                            is_main || (is_top_level && mode == ParseMode::Repl && !f.unused);
                         let idx = tracked.len();
                         tracked.push(TrackedBinding {
                             name: name.clone(),
@@ -1374,26 +1379,28 @@ fn check_unbound_variables(
         UnboundWork::FnRun,
     );
 
-    let check_name =
-        |name: &Wtf8String, span: &Span, scopes: &[HashSet<Wtf8String>]| -> Result<(), ParseError> {
-            if !scopes.iter().rev().any(|s| s.contains(name)) {
-                if let Some(s) = name.as_str()
-                    && UNSUPPORTED_GRANTS.contains(&s)
-                {
-                    return Err(ParseError::Unsupported(format!(
-                        "Grant `{s}` is not supported yet."
-                    )));
-                }
-                return Err(ParseError::Runtime(
-                    RuntimeError::new(Problem::UnboundVariable {
-                        reference: Wtf8String::from(reference_text_of(name)),
-                        span: Some(span.clone()),
-                    })
-                    .with_span(span.clone()),
-                ));
+    let check_name = |name: &Wtf8String,
+                      span: &Span,
+                      scopes: &[HashSet<Wtf8String>]|
+     -> Result<(), ParseError> {
+        if !scopes.iter().rev().any(|s| s.contains(name)) {
+            if let Some(s) = name.as_str()
+                && UNSUPPORTED_GRANTS.contains(&s)
+            {
+                return Err(ParseError::Unsupported(format!(
+                    "Grant `{s}` is not supported yet."
+                )));
             }
-            Ok(())
-        };
+            return Err(ParseError::Runtime(
+                RuntimeError::new(Problem::UnboundVariable {
+                    reference: Wtf8String::from(reference_text_of(name)),
+                    span: Some(span.clone()),
+                })
+                .with_span(span.clone()),
+            ));
+        }
+        Ok(())
+    };
 
     while let Some(item) = stack.pop() {
         match item {
@@ -1532,7 +1539,11 @@ fn check_unbound_variables(
     Ok(())
 }
 
-fn push_call_args_children<'a, T>(args: &'a [CallArg], stack: &mut Vec<T>, wrap: fn(&'a Expr) -> T) {
+fn push_call_args_children<'a, T>(
+    args: &'a [CallArg],
+    stack: &mut Vec<T>,
+    wrap: fn(&'a Expr) -> T,
+) {
     for arg in args.iter().rev() {
         match arg {
             CallArg::Positional(e)
@@ -1540,7 +1551,7 @@ fn push_call_args_children<'a, T>(args: &'a [CallArg], stack: &mut Vec<T>, wrap:
             | CallArg::Spread { expr: e, .. }
             | CallArg::KeywordSpread { expr: e, .. } => stack.push(wrap(e)),
             CallArg::Keyword { key, value, .. } => {
-                match value {
+                match value.as_ref() {
                     KeywordArgValue::Expr(e) | KeywordArgValue::Optional { expr: e, .. } => {
                         stack.push(wrap(e));
                     }
@@ -1571,7 +1582,7 @@ fn push_expr_children<'a, T>(expr: &'a Expr, stack: &mut Vec<T>, wrap: fn(&'a Ex
                     | ArrayItem::Spread { expr: e, .. } => stack.push(wrap(e)),
                     ArrayItem::HoleRun { count: c, .. } => stack.push(wrap(c)),
                     ArrayItem::Indexed { index, value, .. } => {
-                        match value {
+                        match value.as_ref() {
                             IndexedValue::Expr(v) | IndexedValue::Optional { expr: v, .. } => {
                                 stack.push(wrap(v));
                             }

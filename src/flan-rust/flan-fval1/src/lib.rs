@@ -27,5 +27,7 @@ pub mod internal {
         TagKind, parse_base64_form_broad_with, parse_broad_tag, parse_hex_form_broad_with,
         value_from_number_token, word_form_ahead,
     };
-    pub use crate::writer::{format_debug_tag, format_key, format_name, write_value_at_indent};
+    pub use crate::writer::{
+        format_debug_tag, format_key, format_name, write_value_at_indent, write_value_with_indent,
+    };
 }

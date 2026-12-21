@@ -21,8 +21,10 @@ A Cargo workspace (`Cargo.toml` here) of twelve crates:
 * `flan-parse/`: streaming Flan lexer, iterative parser, and iterative static
   lexical-scope checker.
 * `flan-exec/`: runtime values (data values, `iota`, built-in classes and
-  metaclasses, `intrinsics`, `stdout`/`stderr`), universal prelude, built-in
-  operators and core methods, and iterative evaluator with persistent `Session`.
+  metaclasses, functions, breakers, `Error`, `DataFormat`, `intrinsics`,
+  `stdout`/`stderr`), universal prelude, built-in `core:*` modules, built-in
+  operators and methods, template interpolation, and iterative evaluator with
+  persistent `Session`.
 * `flan/`: the umbrella library crate, which re-exports `flan-util`,
   `flan-text-width`, `flan-data-model`, `flan-fval1`, `flan-tty`, `flan-ast`,
   `flan-parse`, and `flan-exec`.

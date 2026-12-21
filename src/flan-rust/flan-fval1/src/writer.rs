@@ -142,6 +142,19 @@ pub fn write_value_at_indent(
     indent_level: usize,
     sink: &mut dyn OutputSink,
 ) -> Result<(), RuntimeError> {
+    write_value_with_indent(value, layout, mode, indent_level, INDENT_STEP, sink)
+}
+
+/// Like [`write_value_at_indent`], using `indent_step` spaces per indentation
+/// level.
+pub fn write_value_with_indent(
+    value: &Value,
+    layout: Layout,
+    mode: FormatMode,
+    indent_level: usize,
+    indent_step: usize,
+    sink: &mut dyn OutputSink,
+) -> Result<(), RuntimeError> {
     let indented = layout == Layout::Indented;
     if let FormatMode::Fval1 { prefixed: true } = mode {
         sink.emit(SpanKind::Prefix, "fval1:");
@@ -166,7 +179,7 @@ pub fn write_value_at_indent(
             WriteStep::Emit(kind, text) => sink.emit(kind, text),
             WriteStep::EmitOwned(kind, text) => sink.emit(kind, &text),
             WriteStep::Newline(level) => {
-                let spaces = indent_str(level);
+                let spaces = indent_str(level, indent_step);
                 sink.newline(&spaces);
             }
             WriteStep::Holes(count) => write_holes(count, indented, sink),
@@ -178,6 +191,7 @@ pub fn write_value_at_indent(
                 write_one(
                     value,
                     indent_level,
+                    indent_step,
                     depth,
                     indented,
                     mode,
@@ -215,6 +229,7 @@ enum TagKind {
 fn write_one<'a>(
     value: &'a Value,
     indent_level: usize,
+    indent_step: usize,
     depth: usize,
     indented: bool,
     mode: FormatMode,
@@ -239,7 +254,7 @@ fn write_one<'a>(
                 } else {
                     indent_level + 1
                 };
-                write_multiline_string(s, content_indent, sink);
+                write_multiline_string(s, content_indent, indent_step, sink);
             } else {
                 sink.emit(SpanKind::String, &format_quoted_string(s, indented));
             }
@@ -247,10 +262,17 @@ fn write_one<'a>(
         Value::Symbol(s) => {
             sink.emit(SpanKind::Symbol, &format_symbol(s, indented));
         }
-        Value::Blob(bytes) => write_blob(bytes, indent_level, indented, sink),
+        Value::Blob(bytes) => write_blob(bytes, indent_level, indent_step, indented, sink),
         Value::Hash { tag, payload } => {
             let tag_text = format_tag(tag, TagKind::Hash, indented, mode)?;
-            write_hash(&tag_text, payload, indent_level, indented, sink);
+            write_hash(
+                &tag_text,
+                payload,
+                indent_level,
+                indent_step,
+                indented,
+                sink,
+            );
         }
         Value::Quant { unit, value: qval } => {
             let unit_text = format_tag(unit, TagKind::QuantUnit, indented, mode)?;
@@ -314,8 +336,8 @@ fn check_write_depth(depth: usize, max_depth: Option<usize>) -> Result<(), Runti
     Ok(())
 }
 
-fn indent_str(level: usize) -> String {
-    " ".repeat(level * INDENT_STEP)
+fn indent_str(level: usize, step: usize) -> String {
+    " ".repeat(level * step)
 }
 
 fn format_symbol(s: &Wtf8String, spaced: bool) -> String {
@@ -425,7 +447,13 @@ fn write_holes(count: usize, indented: bool, sink: &mut dyn OutputSink) {
     }
 }
 
-fn write_blob(bytes: &[u8], indent_level: usize, indented: bool, sink: &mut dyn OutputSink) {
+fn write_blob(
+    bytes: &[u8],
+    indent_level: usize,
+    indent_step: usize,
+    indented: bool,
+    sink: &mut dyn OutputSink,
+) {
     sink.emit(SpanKind::Keyword, "#0x");
     sink.emit(SpanKind::Delimiter, "[");
     if bytes.is_empty() {
@@ -454,7 +482,7 @@ fn write_blob(bytes: &[u8], indent_level: usize, indented: bool, sink: &mut dyn 
         return;
     }
 
-    let inner = indent_str(indent_level + 1);
+    let inner = indent_str(indent_level + 1, indent_step);
     for line_bytes in bytes.chunks(BLOB_BYTES_PER_LINE) {
         sink.newline(&inner);
         let hex = encode_hex(line_bytes);
@@ -468,7 +496,7 @@ fn write_blob(bytes: &[u8], indent_level: usize, indented: bool, sink: &mut dyn 
             i = end;
         }
     }
-    sink.newline(&indent_str(indent_level));
+    sink.newline(&indent_str(indent_level, indent_step));
     sink.emit(SpanKind::Delimiter, "]");
 }
 
@@ -476,6 +504,7 @@ fn write_hash(
     tag_text: &str,
     payload: &[u8],
     indent_level: usize,
+    indent_step: usize,
     indented: bool,
     sink: &mut dyn OutputSink,
 ) {
@@ -490,7 +519,7 @@ fn write_hash(
             sink.emit(SpanKind::Blob, &encoded);
         }
     } else if encoded.len() > HASH_CHARS_PER_LINE {
-        let inner = indent_str(indent_level + 1);
+        let inner = indent_str(indent_level + 1, indent_step);
         let mut i = 0;
         while i < encoded.len() {
             sink.newline(&inner);
@@ -498,7 +527,7 @@ fn write_hash(
             sink.emit(SpanKind::Blob, &encoded[i..end]);
             i = end;
         }
-        sink.newline(&indent_str(indent_level));
+        sink.newline(&indent_str(indent_level, indent_step));
     } else if !encoded.is_empty() {
         sink.emit(SpanKind::Whitespace, " ");
         sink.emit(SpanKind::Blob, &encoded);
@@ -522,10 +551,15 @@ fn write_quant(unit_text: &str, qval: &QuantNumber, indented: bool, sink: &mut d
     sink.emit(SpanKind::Delimiter, "]");
 }
 
-fn write_multiline_string(s: &Wtf8String, content_indent_level: usize, sink: &mut dyn OutputSink) {
+fn write_multiline_string(
+    s: &Wtf8String,
+    content_indent_level: usize,
+    indent_step: usize,
+    sink: &mut dyn OutputSink,
+) {
     let quote_count = multiline_quote_count(s);
     let quotes = "\"".repeat(quote_count);
-    let indentation = indent_str(content_indent_level);
+    let indentation = indent_str(content_indent_level, indent_step);
 
     sink.emit(SpanKind::String, &quotes);
 

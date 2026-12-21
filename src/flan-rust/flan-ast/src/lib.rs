@@ -417,7 +417,7 @@ pub enum ArrayItem {
         /// Index expression.
         index: Expr,
         /// Entry value (`expr`, `?expr`, or `hole`).
-        value: IndexedValue,
+        value: Box<IndexedValue>,
         /// Whole indexed entry span.
         span: Span,
     },
@@ -443,7 +443,7 @@ pub enum RecordKey {
     /// Static symbol key (`a:` or `"a":`), already validated at parse time.
     Static(Wtf8String),
     /// Computed parenthesized key `(expr):`.
-    Computed(Expr),
+    Computed(Box<Expr>),
 }
 
 /// Value of an entry in a computed record literal `{ ... }`.
@@ -472,11 +472,11 @@ pub struct RecordEntry {
 #[derive(Clone, Debug)]
 pub enum RecordItem {
     /// Key-value or `delete` entry.
-    Entry(RecordEntry),
+    Entry(Box<RecordEntry>),
     /// Record spread `...expr` (coerced `as Record` and overlaid).
     Spread {
         /// Spread operand expression.
-        expr: Expr,
+        expr: Box<Expr>,
         /// Span from `...` through the end of the operand.
         span: Span,
     },
@@ -555,7 +555,7 @@ pub enum CallArg {
         /// Span of the keyword key.
         key_span: Span,
         /// Keyword value (required or optional).
-        value: KeywordArgValue,
+        value: Box<KeywordArgValue>,
         /// Whole keyword argument span.
         span: Span,
     },
@@ -891,9 +891,9 @@ fn take_call_args_children(args: &mut Vec<CallArg>, stack: &mut Vec<Expr>) {
             | CallArg::KeywordSpread { expr: e, .. } => stack.push(e),
             CallArg::Keyword { key, value, .. } => {
                 if let RecordKey::Computed(k) = key {
-                    stack.push(k);
+                    stack.push(*k);
                 }
-                match value {
+                match *value {
                     KeywordArgValue::Expr(e) | KeywordArgValue::Optional { expr: e, .. } => {
                         stack.push(e);
                     }
@@ -935,7 +935,7 @@ fn take_expr_children(expr: &mut Expr, stack: &mut Vec<Expr>) {
                     ArrayItem::LitHoles { .. } => {}
                     ArrayItem::Indexed { index, value, .. } => {
                         stack.push(index);
-                        match value {
+                        match *value {
                             IndexedValue::Expr(e) | IndexedValue::Optional { expr: e, .. } => {
                                 stack.push(e);
                             }
@@ -950,14 +950,14 @@ fn take_expr_children(expr: &mut Expr, stack: &mut Vec<Expr>) {
                 match item {
                     RecordItem::Entry(entry) => {
                         if let RecordKey::Computed(e) = entry.key {
-                            stack.push(e);
+                            stack.push(*e);
                         }
                         match entry.value {
                             RecordValue::Expr(e) | RecordValue::Optional(e) => stack.push(e),
                             RecordValue::Delete(_) => {}
                         }
                     }
-                    RecordItem::Spread { expr, .. } => stack.push(expr),
+                    RecordItem::Spread { expr, .. } => stack.push(*expr),
                 }
             }
         }

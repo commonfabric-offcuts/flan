@@ -15,9 +15,10 @@ use flan_data_model::{
     ArrayItem, FabricArray, FabricArrayBuilder, FabricMessage, FabricPickle, FabricRecord,
     IntraCompare, MAX_ARRAY_LENGTH, MAX_COMPARE_DEPTH, Problem, RuntimeError, Value,
 };
-use flan_fval1::internal::{format_debug_tag, format_key, format_name, write_value_at_indent};
+use flan_fval1::internal::{format_debug_tag, format_key, format_name, write_value_with_indent};
 use flan_fval1::{FormatMode, Layout, OutputSink, SpanKind, TextSink};
 use flan_parse::BindingKind;
+use flan_tty::{Palette, RenderWidth};
 use flan_util::{Span, Wtf8String};
 use num_bigint::BigInt;
 
@@ -396,11 +397,20 @@ impl ClassObject {
     }
 }
 
+/// Shared negative sequence number for `core:intrinsics`'s pure `intrinsics`
+/// object (distinct from the vat's universal `intrinsics` with `id >= 0`).
+pub(crate) const PURE_INTRINSICS_ID: i64 = -1000;
+
+/// Callback supplying a stream's default `(Option<Palette>, RenderWidth)` from
+/// the host's `--tty` settings when a write omits `palette:` or `width:`.
+pub type StreamStyleProvider = Box<dyn FnMut() -> (Option<Palette>, RenderWidth) + Send>;
+
 struct OutputStreamState {
     closed: bool,
     is_terminal: bool,
     columns: Option<usize>,
     writer: Box<dyn Write + Send>,
+    default_style: Option<StreamStyleProvider>,
 }
 
 /// Handle to a Flan `OutputStream` (`stdout`, `stderr`, or an in-memory buffer
@@ -430,6 +440,19 @@ impl OutputStreamHandle {
         is_terminal: bool,
         columns: Option<usize>,
     ) -> Self {
+        Self::with_default_style(id, name, writer, is_terminal, columns, None)
+    }
+
+    /// Creates an output stream with an optional default `--tty` style
+    /// provider.
+    pub fn with_default_style(
+        id: i64,
+        name: impl Into<Wtf8String>,
+        writer: Box<dyn Write + Send>,
+        is_terminal: bool,
+        columns: Option<usize>,
+        default_style: Option<StreamStyleProvider>,
+    ) -> Self {
         Self {
             id,
             name: name.into(),
@@ -438,8 +461,16 @@ impl OutputStreamHandle {
                 is_terminal,
                 columns,
                 writer,
+                default_style,
             })),
         }
+    }
+
+    /// Resolves this stream's default `(Option<Palette>, RenderWidth)`, if the
+    /// host configured one.
+    pub(crate) fn default_style(&self) -> Option<(Option<Palette>, RenderWidth)> {
+        let mut guard = self.state.lock().expect("stream mutex not poisoned");
+        guard.default_style.as_mut().map(|f| f())
     }
 
     /// Returns this stream's unique sequence number.
@@ -1045,7 +1076,9 @@ impl RuntimeValue {
             }
         }
         let all_data = args.iter().all(|v| matches!(v, RuntimeValue::Data(_)))
-            && keywords.values().all(|v| matches!(v, RuntimeValue::Data(_)));
+            && keywords
+                .values()
+                .all(|v| matches!(v, RuntimeValue::Data(_)));
         if all_data {
             let data_args: Vec<Value> = args
                 .into_iter()
@@ -1197,16 +1230,10 @@ impl RuntimeValue {
                 BuiltinClass::Breaker.id(),
                 b.iota.id,
             )),
-            Self::Error(e) => Some((
-                Cow::Borrowed("Error"),
-                BuiltinClass::Error.id(),
-                e.iota.id,
-            )),
-            Self::DataFormat(df) => Some((
-                Cow::Borrowed(df.class().name()),
-                df.class().id(),
-                df.id(),
-            )),
+            Self::Error(e) => Some((Cow::Borrowed("Error"), BuiltinClass::Error.id(), e.iota.id)),
+            Self::DataFormat(df) => {
+                Some((Cow::Borrowed(df.class().name()), df.class().id(), df.id()))
+            }
             _ => None,
         }
     }
@@ -1401,10 +1428,7 @@ fn data_equals_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<bool, Runt
                     return Ok(false);
                 }
             }
-            (
-                CmpVal::Runtime(RuntimeValue::Error(x)),
-                CmpVal::Runtime(RuntimeValue::Error(y)),
-            ) => {
+            (CmpVal::Runtime(RuntimeValue::Error(x)), CmpVal::Runtime(RuntimeValue::Error(y))) => {
                 if x.iota.id != y.iota.id {
                     return Ok(false);
                 }
@@ -1444,10 +1468,7 @@ fn data_equals_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<bool, Runt
                     }
                 }
             }
-            (
-                CmpVal::Data(Value::Message(x)),
-                CmpVal::Runtime(RuntimeValue::RuntimeMessage(y)),
-            ) => {
+            (CmpVal::Data(Value::Message(x)), CmpVal::Runtime(RuntimeValue::RuntimeMessage(y))) => {
                 let next = depth + 1;
                 check_depth(next)?;
                 if x.name() != &y.name
@@ -1472,10 +1493,7 @@ fn data_equals_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<bool, Runt
                     });
                 }
             }
-            (
-                CmpVal::Runtime(RuntimeValue::RuntimeMessage(x)),
-                CmpVal::Data(Value::Message(y)),
-            ) => {
+            (CmpVal::Runtime(RuntimeValue::RuntimeMessage(x)), CmpVal::Data(Value::Message(y))) => {
                 let next = depth + 1;
                 check_depth(next)?;
                 if &x.name != y.name()
@@ -1629,7 +1647,11 @@ fn data_equals_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<bool, Runt
         let mut next_pair = None;
         while let Some(frame) = frames.last_mut() {
             match frame {
-                RtEqFrame::Pair { a: pa, b: pb, depth: d } => {
+                RtEqFrame::Pair {
+                    a: pa,
+                    b: pb,
+                    depth: d,
+                } => {
                     let out = (*pa, *pb, *d);
                     frames.pop();
                     next_pair = Some(out);
@@ -1883,7 +1905,8 @@ fn data_compare_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<Ordering,
                         if x.args.len() != y.args.len() {
                             frames.push(RtCmpFrame::LenOrder(x.args.len().cmp(&y.args.len())));
                         }
-                        for (ax, ay) in x.args[..min_len].iter().zip(y.args[..min_len].iter()).rev() {
+                        for (ax, ay) in x.args[..min_len].iter().zip(y.args[..min_len].iter()).rev()
+                        {
                             frames.push(RtCmpFrame::Pair {
                                 a: CmpVal::Runtime(ax),
                                 b: CmpVal::Runtime(ay),
@@ -1958,7 +1981,11 @@ fn data_compare_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<Ordering,
         let mut next_pair = None;
         while let Some(frame) = frames.last_mut() {
             match frame {
-                RtCmpFrame::Pair { a: pa, b: pb, depth: d } => {
+                RtCmpFrame::Pair {
+                    a: pa,
+                    b: pb,
+                    depth: d,
+                } => {
                     let out = (*pa, *pb, *d);
                     frames.pop();
                     next_pair = Some(out);
@@ -2085,11 +2112,23 @@ pub fn write_runtime_debug(
 }
 
 /// Iteratively writes `value` to `sink` in FVAL1 or `debug` format, delegating
-/// pure data subtrees to `flan_fval1`'s writer.
+/// pure data subtrees to `flan_fval1`'s writer (2 spaces per level).
 pub(crate) fn write_runtime_value(
     value: &RuntimeValue,
     layout: Layout,
     mode: FormatMode,
+    sink: &mut dyn OutputSink,
+) -> Result<(), RuntimeError> {
+    write_runtime_value_with_indent(value, layout, mode, 2, sink)
+}
+
+/// Like [`write_runtime_value`], using `indent_step` spaces per indentation
+/// level.
+pub(crate) fn write_runtime_value_with_indent(
+    value: &RuntimeValue,
+    layout: Layout,
+    mode: FormatMode,
+    indent_step: usize,
     sink: &mut dyn OutputSink,
 ) -> Result<(), RuntimeError> {
     let indented = layout == Layout::Indented;
@@ -2119,7 +2158,14 @@ pub(crate) fn write_runtime_value(
                 depth,
             } => match val {
                 RuntimeValue::Data(v) => {
-                    write_value_at_indent(v, layout, child_mode, indent_level, sink)?;
+                    write_value_with_indent(
+                        v,
+                        layout,
+                        child_mode,
+                        indent_level,
+                        indent_step,
+                        sink,
+                    )?;
                 }
                 RuntimeValue::Iota(iota) => {
                     write_identity_object(
@@ -2217,12 +2263,12 @@ pub(crate) fn write_runtime_value(
                         continue;
                     }
                     let child_indent = if indented {
-                        "  ".repeat(indent_level + 1)
+                        " ".repeat((indent_level + 1) * indent_step)
                     } else {
                         String::new()
                     };
                     let close_indent = if indented {
-                        "  ".repeat(indent_level)
+                        " ".repeat(indent_level * indent_step)
                     } else {
                         String::new()
                     };
@@ -2293,12 +2339,12 @@ pub(crate) fn write_runtime_value(
                         sink.emit(SpanKind::Whitespace, "\n");
                     }
                     let child_indent = if indented {
-                        "  ".repeat(indent_level + 1)
+                        " ".repeat((indent_level + 1) * indent_step)
                     } else {
                         String::new()
                     };
                     let close_indent = if indented {
-                        "  ".repeat(indent_level)
+                        " ".repeat(indent_level * indent_step)
                     } else {
                         String::new()
                     };
@@ -2383,12 +2429,12 @@ pub(crate) fn write_runtime_value(
                         sink.emit(SpanKind::Whitespace, "\n");
                     }
                     let child_indent = if indented {
-                        "  ".repeat(indent_level + 1)
+                        " ".repeat((indent_level + 1) * indent_step)
                     } else {
                         String::new()
                     };
                     let close_indent = if indented {
-                        "  ".repeat(indent_level)
+                        " ".repeat(indent_level * indent_step)
                     } else {
                         String::new()
                     };

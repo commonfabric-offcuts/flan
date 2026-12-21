@@ -384,8 +384,7 @@ impl<Q: FnMut() -> Option<Rgb>> StreamStyles<Q> {
 
     /// Returns the resolved `(Option<Palette>, RenderWidth)` for stderr,
     /// stripping `border` if width is unlimited.
-    #[cfg(test)]
-    pub(crate) fn stderr_style(&mut self) -> (Option<Palette>, RenderWidth) {
+    pub fn stderr_style(&mut self) -> (Option<Palette>, RenderWidth) {
         self.stream_style(false)
     }
 

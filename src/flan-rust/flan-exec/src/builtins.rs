@@ -7,14 +7,14 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use flan_data_model::{
-    ArrayItem, FabricRecord, MAX_ARRAY_LENGTH, MAX_COMPARE_DEPTH, MAX_INT_BITS,
-    MAX_SYMBOL_LENGTH, Problem, RuntimeError, Value, render_problem_message,
+    ArrayItem, FabricRecord, MAX_ARRAY_LENGTH, MAX_COMPARE_DEPTH, MAX_INT_BITS, MAX_SYMBOL_LENGTH,
+    Problem, RuntimeError, Value, render_problem_message,
 };
-use flan_fval1::{FormatMode, Layout, parse_value};
+use flan_fval1::{FormatMode, Layout, OutputSink, SpanKind, SyntaxLocation, TextSink, parse_value};
 use flan_parse::{CookEscapeError, cook_string_escapes};
 use flan_tty::{
-    AnsiRenderer, ColorDepth, ColorMode, DepthColor, Palette, RenderWidth, check_palette_record,
-    default_palette_record, resolve_palette_record,
+    AnsiRenderer, Color, ColorDepth, ColorMode, DepthColor, Palette, PaletteKey, RenderWidth,
+    Style, check_palette_record, default_palette_record, resolve_palette_record,
 };
 use flan_util::{
     Span, Wtf8Buf, Wtf8String, content_of_wtf8, format_span_location, visible_of, visible_of_wtf8,
@@ -24,8 +24,8 @@ use num_bigint::{BigInt, Sign};
 use crate::eval::EvalError;
 use crate::runtime_value::{
     BuiltinClass, BuiltinFn, ClassObject, DataFormatKind, ErrorObject, FunctionImpl,
-    FunctionObject, RuntimeValue, stringify_runtime_debug, stringify_runtime_fval1,
-    write_runtime_value,
+    FunctionObject, PURE_INTRINSICS_ID, RuntimeValue, stringify_runtime_debug,
+    stringify_runtime_fval1, write_runtime_value_with_indent,
 };
 
 /// Maximum UTF-16 code units allowed in a Flan string (`StringUtil.MAX_LENGTH`).
@@ -35,7 +35,8 @@ const MAX_SAFE_INT: u64 = (1u64 << 53) - 1;
 
 /// Resolves a `core:<path>` import source to its namespace record, or `None` if
 /// unknown.
-pub(crate) fn resolve_core_source(path: &str, intrinsics: &RuntimeValue) -> Option<RuntimeValue> {
+pub(crate) fn resolve_core_source(path: &str, _intrinsics: &RuntimeValue) -> Option<RuntimeValue> {
+    let pure_intrinsics = RuntimeValue::Intrinsics(PURE_INTRINSICS_ID);
     match path {
         "base" => Some(core_base_record()),
         "dataFormats" => Some(core_data_formats_record()),
@@ -44,7 +45,7 @@ pub(crate) fn resolve_core_source(path: &str, intrinsics: &RuntimeValue) -> Opti
         "tty" => Some(core_tty_record()),
         "intrinsics" => {
             let mut map = BTreeMap::new();
-            map.insert(Wtf8String::from("intrinsics"), intrinsics.clone());
+            map.insert(Wtf8String::from("intrinsics"), pure_intrinsics);
             Some(RuntimeValue::from_record_map(map).expect("intrinsics key fits"))
         }
         "" => {
@@ -57,7 +58,7 @@ pub(crate) fn resolve_core_source(path: &str, intrinsics: &RuntimeValue) -> Opti
                 core_implementation_record(),
             );
             let mut intr_rec = BTreeMap::new();
-            intr_rec.insert(Wtf8String::from("intrinsics"), intrinsics.clone());
+            intr_rec.insert(Wtf8String::from("intrinsics"), pure_intrinsics);
             map.insert(
                 Wtf8String::from("intrinsics"),
                 RuntimeValue::from_record_map(intr_rec).expect("intrinsics key fits"),
@@ -345,26 +346,38 @@ pub(crate) fn call_builtin_fn(
             let val = match &args[0] {
                 RuntimeValue::Data(v @ (Value::String(_) | Value::Record(_))) => v,
                 RuntimeValue::RuntimeRecord(map) => {
-                    // Check keys for exact error message when a record holds objects.
+                    // Validate entries in key order so a valid depth before an
+                    // object-valued depth reports the offending key's error.
                     for (k, v) in map.iter() {
+                        let parsed = match v {
+                            RuntimeValue::Data(Value::String(s)) => {
+                                s.as_str().and_then(Color::parse)
+                            }
+                            _ => None,
+                        };
                         match k.as_str() {
                             Some("ansi16") => {
-                                return Err(tty_mode_of_problem(
-                                    "Invalid color: `ansi16` must be a standard color name.",
-                                ));
+                                if !matches!(parsed, Some(Color::Ansi16(_))) {
+                                    return Err(tty_mode_of_problem(
+                                        "Invalid color: `ansi16` must be a standard color name.",
+                                    ));
+                                }
                             }
                             Some("xterm256") => {
-                                return Err(tty_mode_of_problem(
-                                    "Invalid color: `xterm256` must be an `xterm<N>` index, `xterm0` through `xterm255`.",
-                                ));
+                                if !matches!(parsed, Some(Color::Xterm256(_))) {
+                                    return Err(tty_mode_of_problem(
+                                        "Invalid color: `xterm256` must be an `xterm<N>` index, `xterm0` through `xterm255`.",
+                                    ));
+                                }
                             }
                             Some("rgb") => {
-                                return Err(tty_mode_of_problem(
-                                    "Invalid color: `rgb` must be an RGB value (`#` and three or six hex digits).",
-                                ));
+                                if !matches!(parsed, Some(Color::Rgb(_))) {
+                                    return Err(tty_mode_of_problem(
+                                        "Invalid color: `rgb` must be an RGB value (`#` and three or six hex digits).",
+                                    ));
+                                }
                             }
                             _ => {
-                                let _ = v;
                                 return Err(tty_mode_of_problem(&format!(
                                     "Invalid color: unknown depth `{}`.",
                                     content_of_wtf8(k)
@@ -860,6 +873,7 @@ pub(crate) fn eval_data_format_parse(
     df: DataFormatKind,
     args: &[RuntimeValue],
     keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    arg_spans: &[Span],
 ) -> Result<RuntimeValue, EvalError> {
     if !matches!(
         df,
@@ -884,6 +898,15 @@ pub(crate) fn eval_data_format_parse(
             df.name()
         )));
     }
+    if args.len() != 1 {
+        return Err(EvalError::Runtime(RuntimeError::new(Problem::ArgCount {
+            callee: Wtf8String::from("method"),
+            name: Some(Wtf8String::from("parse")),
+            min: BigInt::from(1),
+            max: Some(BigInt::from(1)),
+            actual: BigInt::from(args.len()),
+        })));
+    }
     for k in keywords.keys() {
         if k.as_str() != Some("path") {
             return Err(EvalError::Runtime(RuntimeError::new(
@@ -894,15 +917,6 @@ pub(crate) fn eval_data_format_parse(
                 },
             )));
         }
-    }
-    if args.len() != 1 {
-        return Err(EvalError::Runtime(RuntimeError::new(Problem::ArgCount {
-            callee: Wtf8String::from("method"),
-            name: Some(Wtf8String::from("parse")),
-            min: BigInt::from(1),
-            max: Some(BigInt::from(1)),
-            actual: BigInt::from(args.len()),
-        })));
     }
     let path_str = match keywords.get(&Wtf8String::from("path")) {
         None => "text".to_string(),
@@ -938,28 +952,35 @@ pub(crate) fn eval_data_format_parse(
         },
         RuntimeValue::Data(Value::Blob(b)) => match std::str::from_utf8(b) {
             Ok(u) => u.to_string(),
-            Err(_) => {
+            Err(e) => {
+                let valid_up_to = e.valid_up_to();
+                let valid_prefix = std::str::from_utf8(&b[..valid_up_to]).unwrap_or("");
+                let loc = SyntaxLocation::from_offset(valid_prefix, Some(&path_str), valid_up_to);
                 return Err(EvalError::Runtime(RuntimeError::new(
                     Problem::NotWellFormed {
                         format_name: Some(Wtf8String::from("fval1")),
-                        message: Wtf8String::from("Invalid UTF-8."),
+                        message: Wtf8String::from(format!(
+                            "Invalid UTF-8 byte sequence at byte {valid_up_to}."
+                        )),
                         path: Some(Wtf8String::from(path_str)),
-                        line: None,
-                        column: None,
+                        line: loc.line.map(BigInt::from),
+                        column: loc.column.map(BigInt::from),
                     },
                 )));
             }
         },
         other => {
-            return Err(EvalError::Runtime(RuntimeError::new(
-                Problem::ArgWrongClass {
-                    callee: Wtf8String::from("method"),
-                    name: Wtf8String::from("parse"),
-                    index: BigInt::from(1),
-                    expected: vec![Wtf8String::from("String"), Wtf8String::from("Blob")],
-                    class_name: Wtf8String::from(other.class_name().as_ref()),
-                },
-            )));
+            let mut err = RuntimeError::new(Problem::ArgWrongClass {
+                callee: Wtf8String::from("method"),
+                name: Wtf8String::from("parse"),
+                index: BigInt::from(1),
+                expected: vec![Wtf8String::from("String"), Wtf8String::from("Blob")],
+                class_name: Wtf8String::from(other.class_name().as_ref()),
+            });
+            if let Some(sp) = arg_spans.first() {
+                err = err.with_span(sp.clone());
+            }
+            return Err(EvalError::Runtime(err));
         }
     };
     match parse_value(&text, Some(&path_str)) {
@@ -968,17 +989,38 @@ pub(crate) fn eval_data_format_parse(
     }
 }
 
+/// Parsed write/template formatting options.
+pub(crate) struct PrintOptions {
+    pub(crate) layout: Layout,
+    pub(crate) indent: usize,
+    pub(crate) prefixed: bool,
+    pub(crate) palette: Option<Palette>,
+    pub(crate) width: RenderWidth,
+    pub(crate) has_palette: bool,
+    pub(crate) has_width: bool,
+}
+
 /// Evaluates `format.write(stream, value, ...)` for `fval1` and `debug`.
 pub(crate) fn eval_data_format_write(
     df: DataFormatKind,
     args: &[RuntimeValue],
     keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    arg_spans: &[Span],
 ) -> Result<Option<RuntimeValue>, EvalError> {
     if !matches!(df, DataFormatKind::Fval1 | DataFormatKind::Debug) {
         return Err(EvalError::Unsupported(format!(
             "Data format `{}` `.write()` is not supported yet.",
             df.name()
         )));
+    }
+    if args.len() != 2 {
+        return Err(EvalError::Runtime(RuntimeError::new(Problem::ArgCount {
+            callee: Wtf8String::from("method"),
+            name: Some(Wtf8String::from("write")),
+            min: BigInt::from(2),
+            max: Some(BigInt::from(2)),
+            actual: BigInt::from(args.len()),
+        })));
     }
     let allowed = [
         "layout",
@@ -999,30 +1041,39 @@ pub(crate) fn eval_data_format_write(
             )));
         }
     }
-    if args.len() != 2 {
-        return Err(EvalError::Runtime(RuntimeError::new(Problem::ArgCount {
-            callee: Wtf8String::from("method"),
-            name: Some(Wtf8String::from("write")),
-            min: BigInt::from(2),
-            max: Some(BigInt::from(2)),
-            actual: BigInt::from(args.len()),
-        })));
-    }
     let RuntimeValue::OutputStream(ref stream) = args[0] else {
-        return Err(EvalError::Runtime(RuntimeError::new(
-            Problem::ArgWrongClass {
-                callee: Wtf8String::from("method"),
-                name: Wtf8String::from("write"),
-                index: BigInt::from(1),
-                expected: vec![Wtf8String::from("OutputStream")],
-                class_name: Wtf8String::from(args[0].class_name().as_ref()),
-            },
-        )));
+        let mut err = RuntimeError::new(Problem::ArgWrongClass {
+            callee: Wtf8String::from("method"),
+            name: Wtf8String::from("write"),
+            index: BigInt::from(1),
+            expected: vec![Wtf8String::from("OutputStream")],
+            class_name: Wtf8String::from(args[0].class_name().as_ref()),
+        });
+        if let Some(sp) = arg_spans.first() {
+            err = err.with_span(sp.clone());
+        }
+        return Err(EvalError::Runtime(err));
     };
 
-    let (layout, prefixed, palette, width) =
-        parse_print_options(df.name(), keywords, Layout::Indented, false)?;
-    let rendered = render_formatted_value(df.name(), &args[1], layout, prefixed, palette, width)?;
+    let mut opts = parse_print_options(df.name(), keywords, Layout::Indented, false)?;
+    if (!opts.has_palette || !opts.has_width)
+        && let Some((def_pal, def_width)) = stream.default_style()
+    {
+        if !opts.has_palette {
+            opts.palette = def_pal;
+        }
+        if !opts.has_width {
+            opts.width = def_width;
+        }
+    }
+    if !opts.has_palette
+        && opts.width.is_unlimited()
+        && let Some(ref p) = opts.palette
+        && p.has(PaletteKey::Kind(SpanKind::Border))
+    {
+        opts.palette = Some(p.without(PaletteKey::Kind(SpanKind::Border)));
+    }
+    let rendered = render_formatted_value(df.name(), &args[1], &opts)?;
     let mut bytes = rendered.into_bytes();
     bytes.push(b'\n');
     stream.write_bytes(&bytes)?;
@@ -1033,13 +1084,16 @@ pub(crate) fn parse_print_options(
     format_name: &str,
     keywords: &BTreeMap<Wtf8String, RuntimeValue>,
     default_layout: Layout,
-    is_template: bool,
-) -> Result<(Layout, bool, Option<Palette>, RenderWidth), EvalError> {
+    _is_template: bool,
+) -> Result<PrintOptions, EvalError> {
     let mut layout = default_layout;
     let mut explicit_layout = false;
+    let mut indent = 2usize;
     let mut prefixed = false;
     let mut palette: Option<Palette> = None;
     let mut width = RenderWidth::Unlimited;
+    let mut has_palette = false;
+    let mut has_width = false;
 
     if let Some(lv) = keywords.get(&Wtf8String::from("layout")) {
         let RuntimeValue::Data(Value::Symbol(s)) = lv else {
@@ -1077,16 +1131,19 @@ pub(crate) fn parse_print_options(
                 },
             )));
         };
-        if n.sign() != Sign::Plus {
+        let valid_indent = usize::try_from(n.as_bigint())
+            .ok()
+            .filter(|&v| (1..=16).contains(&v));
+        let Some(step) = valid_indent else {
             return Err(EvalError::Runtime(RuntimeError::new(
                 Problem::OptionWrongValue {
                     subject: Wtf8String::from("keyword"),
                     key: Wtf8String::from("indent"),
-                    expected: Wtf8String::from("a positive `int`"),
-                    actual: Wtf8String::from(format!("`{}`", n.as_bigint())),
+                    expected: Wtf8String::from("an integer from 1 through 16"),
+                    actual: Wtf8String::from(n.as_bigint().to_string()),
                 },
             )));
-        }
+        };
         if explicit_layout && layout == Layout::Compact {
             return Err(EvalError::Runtime(RuntimeError::new(
                 Problem::OptionExcluded {
@@ -1099,10 +1156,7 @@ pub(crate) fn parse_print_options(
         if !explicit_layout {
             layout = Layout::Indented;
         }
-        if n.as_bigint() != &BigInt::from(2) && is_template {
-            // Custom indent sizes beyond 2 spaces are handled via post-scaling or default.
-            // Note: flan-fval1 currently indents by 2 spaces.
-        }
+        indent = step;
     }
 
     if let Some(pv) = keywords.get(&Wtf8String::from("prefixed")) {
@@ -1116,7 +1170,7 @@ pub(crate) fn parse_print_options(
                 },
             )));
         };
-        if format_name == "debug" && *b {
+        if format_name == "debug" {
             return Err(EvalError::Runtime(RuntimeError::new(
                 Problem::OptionNotForFormat {
                     subject: Wtf8String::from("keyword"),
@@ -1128,9 +1182,23 @@ pub(crate) fn parse_print_options(
         prefixed = *b;
     }
 
+    if let Some(iw) = keywords.get(&Wtf8String::from("incrementalWrites"))
+        && !matches!(iw, RuntimeValue::Data(Value::Boolean(_)))
+    {
+        return Err(EvalError::Runtime(RuntimeError::new(
+            Problem::OptionWrongClass {
+                subject: Wtf8String::from("keyword"),
+                key: Wtf8String::from("incrementalWrites"),
+                expected: vec![Wtf8String::from("Boolean")],
+                class_name: Wtf8String::from(iw.class_name().as_ref()),
+            },
+        )));
+    }
+
     if let Some(wv) = keywords.get(&Wtf8String::from("width")) {
+        has_width = true;
         match wv {
-            RuntimeValue::Data(Value::Symbol(s)) if s.as_str() == Some("unlimited") => {
+            RuntimeValue::Data(Value::Symbol(s)) if s.as_str() == Some("none") => {
                 width = RenderWidth::Unlimited;
             }
             RuntimeValue::Data(Value::Symbol(s)) => {
@@ -1142,26 +1210,23 @@ pub(crate) fn parse_print_options(
                 )));
             }
             RuntimeValue::Data(Value::Int(n)) => {
-                let Ok(cols) = usize::try_from(n.as_bigint()) else {
+                let valid_cols = usize::try_from(n.as_bigint())
+                    .ok()
+                    .filter(|c| (flan_tty::MIN_WIDTH..=flan_tty::MAX_WIDTH).contains(c));
+                let Some(cols) = valid_cols else {
                     return Err(EvalError::Runtime(RuntimeError::new(
                         Problem::OptionWrongValue {
-                            subject: Wtf8String::from("keyword"),
+                            subject: Wtf8String::from("print"),
                             key: Wtf8String::from("width"),
-                            expected: Wtf8String::from("an `int` from 10 through 1000"),
-                            actual: Wtf8String::from(format!("`{}`", n.as_bigint())),
+                            expected: Wtf8String::from(format!(
+                                "an integer from {} through {}, or `@none`",
+                                flan_tty::MIN_WIDTH,
+                                flan_tty::MAX_WIDTH
+                            )),
+                            actual: Wtf8String::from(n.as_bigint().to_string()),
                         },
                     )));
                 };
-                if !(flan_tty::MIN_WIDTH..=flan_tty::MAX_WIDTH).contains(&cols) {
-                    return Err(EvalError::Runtime(RuntimeError::new(
-                        Problem::OptionWrongValue {
-                            subject: Wtf8String::from("keyword"),
-                            key: Wtf8String::from("width"),
-                            expected: Wtf8String::from("an `int` from 10 through 1000"),
-                            actual: Wtf8String::from(format!("`{}`", n.as_bigint())),
-                        },
-                    )));
-                }
                 width = RenderWidth::Columns(cols);
             }
             other => {
@@ -1178,6 +1243,7 @@ pub(crate) fn parse_print_options(
     }
 
     if let Some(palv) = keywords.get(&Wtf8String::from("palette")) {
+        has_palette = true;
         let RuntimeValue::Data(v @ Value::Record(_)) = palv else {
             return Err(EvalError::Runtime(RuntimeError::new(
                 Problem::OptionWrongClass {
@@ -1190,28 +1256,35 @@ pub(crate) fn parse_print_options(
         };
         let pal = Palette::from_value(v).map_err(|why| {
             EvalError::Runtime(RuntimeError::new(Problem::OptionNotWellFormed {
-                subject: Wtf8String::from("keyword"),
+                subject: Wtf8String::from("print"),
                 key: Wtf8String::from("palette"),
-                expected: Wtf8String::from("a resolved palette record"),
+                expected: Wtf8String::from("a palette record"),
                 why: Wtf8String::from(why),
             }))
         })?;
         palette = Some(pal);
     }
 
-    Ok((layout, prefixed, palette, width))
+    Ok(PrintOptions {
+        layout,
+        indent,
+        prefixed,
+        palette,
+        width,
+        has_palette,
+        has_width,
+    })
 }
 
 pub(crate) fn render_formatted_value(
     format_name: &str,
     val: &RuntimeValue,
-    layout: Layout,
-    prefixed: bool,
-    palette: Option<Palette>,
-    width: RenderWidth,
+    opts: &PrintOptions,
 ) -> Result<String, EvalError> {
     let mode = match format_name {
-        "fval1" => FormatMode::Fval1 { prefixed },
+        "fval1" => FormatMode::Fval1 {
+            prefixed: opts.prefixed,
+        },
         "debug" => FormatMode::Debug,
         other => {
             return Err(EvalError::Unsupported(format!(
@@ -1219,19 +1292,63 @@ pub(crate) fn render_formatted_value(
             )));
         }
     };
-    if palette.is_none() && width == RenderWidth::Unlimited {
-        return match mode {
-            FormatMode::Fval1 { prefixed } => Ok(stringify_runtime_fval1(val, layout, prefixed)?),
-            FormatMode::Debug => Ok(stringify_runtime_debug(val, layout)?),
-        };
+    if opts.palette.is_none() && opts.width == RenderWidth::Unlimited {
+        let mut sink = TextSink::new();
+        write_runtime_value_with_indent(val, opts.layout, mode, opts.indent, &mut sink)?;
+        return Ok(sink.into_string());
     }
-    let pal = palette.unwrap_or_default();
-    let renderer = AnsiRenderer::new(pal, width)
+    let pal = opts.palette.clone().unwrap_or_default();
+    let renderer = AnsiRenderer::new(pal, opts.width)
         .map_err(|_| EvalError::Runtime(RuntimeError::new(Problem::BorderWithoutWidth {})))?;
     let mut rendered = String::new();
     {
         let mut rendering = renderer.start_rendering(|chunk| rendered.push_str(chunk));
-        write_runtime_value(val, layout, mode, &mut rendering)?;
+        write_runtime_value_with_indent(val, opts.layout, mode, opts.indent, &mut rendering)?;
+        rendering.finish();
+    }
+    Ok(rendered)
+}
+
+/// Renders text for `OutputStream.printStr(..., style: ...)` (`ValueFormatter.printedStringOf`).
+pub(crate) fn render_printed_string(
+    text: &str,
+    style_val: &RuntimeValue,
+) -> Result<String, EvalError> {
+    let RuntimeValue::Data(v @ Value::Record(_)) = style_val else {
+        return Err(EvalError::Runtime(RuntimeError::new(
+            Problem::OptionWrongClass {
+                subject: Wtf8String::from("keyword"),
+                key: Wtf8String::from("style"),
+                expected: vec![Wtf8String::from("Record")],
+                class_name: Wtf8String::from(style_val.class_name().as_ref()),
+            },
+        )));
+    };
+    let span_style = Style::from_value(v).map_err(|why| {
+        EvalError::Runtime(RuntimeError::new(Problem::OptionNotWellFormed {
+            subject: Wtf8String::from("print"),
+            key: Wtf8String::from("style"),
+            expected: Wtf8String::from("a style record"),
+            why: Wtf8String::from(why),
+        }))
+    })?;
+    if span_style.is_empty() || text.is_empty() {
+        return Ok(text.to_string());
+    }
+    let pal = Palette::single(PaletteKey::Kind(SpanKind::String), span_style);
+    let renderer = AnsiRenderer::new(pal, RenderWidth::Unlimited)
+        .expect("unlimited width without border cannot fail");
+    let mut rendered = String::new();
+    {
+        let mut rendering = renderer.start_rendering(|chunk| rendered.push_str(chunk));
+        for (idx, line) in text.split('\n').enumerate() {
+            if idx != 0 {
+                rendering.emit(SpanKind::Whitespace, "\n");
+            }
+            if !line.is_empty() {
+                rendering.emit(SpanKind::String, line);
+            }
+        }
         rendering.finish();
     }
     Ok(rendered)
@@ -1243,7 +1360,9 @@ pub(crate) fn render_formatted_value(
 
 /// Cooks raw template pieces from an `Array` of `String`s, matching
 /// `TemplateRenderer.#piecesOf`.
-pub(crate) fn cook_template_pieces(pieces_val: &RuntimeValue) -> Result<Vec<Wtf8String>, EvalError> {
+pub(crate) fn cook_template_pieces(
+    pieces_val: &RuntimeValue,
+) -> Result<Vec<Wtf8String>, EvalError> {
     let RuntimeValue::Data(Value::Array(arr)) = pieces_val else {
         if let RuntimeValue::RuntimeArray(arr) = pieces_val {
             // Find first non-string or hole.
@@ -1449,14 +1568,8 @@ pub(crate) fn parse_template_hole(
 
     check_template_directive(directive.as_ref())?;
 
-    let min_u = match min_width {
-        None => None,
-        Some(n) => Some(usize::try_from(&n).unwrap_or(usize::MAX)),
-    };
-    let max_u = match max_width {
-        None => None,
-        Some(n) => Some(usize::try_from(&n).unwrap_or(usize::MAX)),
-    };
+    let min_u = min_width.map(|n| usize::try_from(&n).unwrap_or(usize::MAX));
+    let max_u = max_width.map(|n| usize::try_from(&n).unwrap_or(usize::MAX));
 
     Ok(ParsedTemplateHole {
         value,
@@ -1518,10 +1631,7 @@ pub(crate) fn parse_template_hole_record(
                     name: Wtf8String::from("interpolate"),
                     index: BigInt::from(arg_index),
                     expected: Wtf8String::from(expected),
-                    actual: Wtf8String::from(format!(
-                        "a `name` of class `{}`",
-                        other.class_name()
-                    )),
+                    actual: Wtf8String::from(format!("a `name` of class `{}`", other.class_name())),
                 },
             )));
         }
@@ -1666,9 +1776,7 @@ fn parse_template_array_spec(val: &RuntimeValue) -> Result<TemplateArraySpec, Ev
     let pair_sep = texts.remove("pairSep").unwrap_or_else(|| last_sep.clone());
     let open = texts.remove("open").unwrap_or_else(Wtf8String::empty);
     let close = texts.remove("close").unwrap_or_else(Wtf8String::empty);
-    let empty = texts
-        .remove("empty")
-        .unwrap_or_else(|| open.concat(&close));
+    let empty = texts.remove("empty").unwrap_or_else(|| open.concat(&close));
 
     Ok(TemplateArraySpec {
         sep,
@@ -1716,9 +1824,8 @@ pub(crate) fn render_template_item(
             )?))
         }
         Some(fmt) => {
-            let (layout, prefixed, palette, width) =
-                parse_print_options(fmt, format_options, Layout::Compact, true)?;
-            let rendered = render_formatted_value(fmt, val, layout, prefixed, palette, width)?;
+            let opts = parse_print_options(fmt, format_options, Layout::Compact, true)?;
+            let rendered = render_formatted_value(fmt, val, &opts)?;
             Ok(Wtf8String::from(rendered))
         }
     }
@@ -1817,10 +1924,8 @@ pub(crate) fn check_class_guard(
             Ok(())
         }
         other => {
-            let mut err = crate::methods::missing_method_error(
-                other,
-                &Wtf8String::from("assertAccepts"),
-            );
+            let mut err =
+                crate::methods::missing_method_error(other, &Wtf8String::from("assertAccepts"));
             if let Some(sp) = span {
                 err = err.with_span(sp.clone());
             }

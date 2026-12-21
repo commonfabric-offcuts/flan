@@ -207,9 +207,9 @@ pub fn cook_string_escapes(text: &Wtf8String) -> Result<Wtf8String, CookEscapeEr
             other => {
                 let mut s = Wtf8Buf::new();
                 let _ = s.push_code_point(other);
-                return Err(CookEscapeError::InvalidEscape(
-                    flan_util::visible_of_wtf8(&s.into_string()),
-                ));
+                return Err(CookEscapeError::InvalidEscape(flan_util::visible_of_wtf8(
+                    &s.into_string(),
+                )));
             }
         }
     }
@@ -783,7 +783,10 @@ impl<'a> StatementLexer<'a> {
                 }
                 Some(b) => {
                     return Err(SyntaxError::new(
-                        format!("Control character `\\u{{{:x}}}` cannot appear in a template.", b),
+                        format!(
+                            "Control character `\\u{{{:x}}}` cannot appear in a template.",
+                            b
+                        ),
                         self.location_at(self.inner.pos()),
                     ));
                 }
@@ -893,7 +896,10 @@ impl<'a> StatementLexer<'a> {
                 }
                 Some(b) => {
                     return Err(SyntaxError::new(
-                        format!("Control character `\\u{{{:x}}}` cannot appear in a template.", b),
+                        format!(
+                            "Control character `\\u{{{:x}}}` cannot appear in a template.",
+                            b
+                        ),
                         self.location_at(self.inner.pos()),
                     ));
                 }
@@ -1015,7 +1021,10 @@ impl<'a> StatementLexer<'a> {
         }
 
         if let Err(err) = cook_string_escapes(&Wtf8String::from(text.as_str())) {
-            return Err(SyntaxError::new(err.syntax_message(), self.location_at(pos)));
+            return Err(SyntaxError::new(
+                err.syntax_message(),
+                self.location_at(pos),
+            ));
         }
 
         Ok(text)
@@ -1073,11 +1082,7 @@ impl<'a> StatementLexer<'a> {
             if let Some(last) = pieces.last_mut() {
                 // Check trailing `\+\n$` (even number of chars means odd number of backslashes).
                 if let Some(without_nl) = last.strip_suffix('\n') {
-                    let bs_count = without_nl
-                        .bytes()
-                        .rev()
-                        .take_while(|&b| b == b'\\')
-                        .count();
+                    let bs_count = without_nl.bytes().rev().take_while(|&b| b == b'\\').count();
                     if bs_count > 0 && bs_count % 2 == 1 {
                         return Err(SyntaxError::new(
                             "Cannot use `-` to end a multi-line template whose last line ends with `\\`.",
