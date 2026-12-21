@@ -89,15 +89,28 @@ reading or running against a source does: `stdin: ...`, <code>fvi:
 <i>path</i>: ...</code>), a phrase it reads as is (what an argument must be,
 say), and the compact `debug` form which is the message of a program's own
 problem (see [errors as values](#errors-as-values)) are as they are, but for
-the characters which are not graphic. A number which a message holds for a
-value, quoted or not, is written in the canonical output syntax of the value's
-type,
+the characters which are not graphic. What such a phrase quotes is in one of the
+two forms, as what the message quotes is: a key in a problem's `why`, say, is as
+a string, so that a palette record with a key of `a`, a newline, and `b` is
+``Argument 1 of `resolvePalette()` must be a palette record: Unknown span kind:
+`a\nb`.`` A number which a message holds for a value, quoted or not, is written
+in the canonical output syntax of the value's type,
 [`int`](../../../src/flan-system/skeletons/core/base/Int.flan#canonical-output-syntax)
 or
 [`float`](../../../src/flan-system/skeletons/core/base/Float.flan#canonical-output-syntax):
 an `int` exactly, whatever its size, so that a `width` of `9007199254740993` is
 ``Print option `width` must be an integer from 50 through 10000, or `@none`;
 got 9007199254740993.``
+
+A message changes the case of ASCII letters alone, so that, unlike what it
+escapes, its text depends on no Unicode data. A format's name, which a message
+writes in capitals (`FVAL1` for `@fval1`), has each lowercase ASCII letter (`a`
+through `z`) capitalized, and every other character as it is; and where a
+message begins with what it holds, as one of
+[`PartWrongClass`](#partwrongclass) begins with its `part`, the first character
+is capitalized if it is a lowercase ASCII letter, and is otherwise as it is. So
+a `part` of `"ß"` begins its message as itself: ``ß must be a `String`; got a
+value of class `Int`.``
 
 ## Syntax errors
 
