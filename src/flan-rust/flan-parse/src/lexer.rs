@@ -238,6 +238,25 @@ impl<'a> StatementLexer<'a> {
         self.resume_at_line_breaks(opener_pos);
     }
 
+    /// Saves and turns off line mode (`LanguageValueParser._prot_suspendLineMode`).
+    #[allow(dead_code)]
+    #[inline]
+    pub fn suspend_line_mode(&mut self) -> LineModeState {
+        let state = self.save_line_mode();
+        self.line_mode = false;
+        self.line_mode_opener = None;
+        state
+    }
+
+    /// Restores line-mode state saved by [`Self::save_line_mode`] or
+    /// [`Self::suspend_line_mode`] without checking an opener position
+    /// (`LanguageValueParser._prot_unsuspendLineMode`).
+    #[inline]
+    pub fn unsuspend_line_mode(&mut self, state: LineModeState) {
+        self.line_mode = state.line_mode;
+        self.line_mode_opener = state.opener;
+    }
+
     /// Notes that an operand ended at the current cursor position (for forms
     /// delegated to `flan_fval1::parser` such as `#0x[...]`, `#base64[...]`,
     /// and `#quant[...]`), matching `StatementTokenizer.markOperandEnd`.
@@ -803,4 +822,26 @@ fn ends_operand(token: &FlanToken) -> bool {
             | FlanTokenKind::Word { .. }
             | FlanTokenKind::Punct(")" | "]" | "}")
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{FlanTokenKind, StatementLexer};
+
+    #[test]
+    fn suspend_and_unsuspend_line_mode_preserves_state() {
+        let mut lex = StatementLexer::new("a\nb\nc", None);
+        lex.end_at_line_breaks();
+        assert!(lex.next_token().unwrap().is_word(lex.src(), "a"));
+        // Line mode is on: newline produces End.
+        assert_eq!(lex.peek_token().unwrap().kind, FlanTokenKind::End);
+
+        // Suspend line mode: newline is skipped and `b` is scanned.
+        let saved = lex.suspend_line_mode();
+        assert!(lex.next_token().unwrap().is_word(lex.src(), "b"));
+
+        // Unsuspend line mode: newline before `c` produces End again.
+        lex.unsuspend_line_mode(saved);
+        assert_eq!(lex.peek_token().unwrap().kind, FlanTokenKind::End);
+    }
 }

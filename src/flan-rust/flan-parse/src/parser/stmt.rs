@@ -1,0 +1,934 @@
+//! Statement, block-body, declaration, assignment, guard-name, and `return`
+//! parsing for [`Parser`].
+
+use flan_ast::{
+    AssignStmt, BlockResult, CallArg, CompoundOp, ConstDecl, Expr, GuardRef, LetDecl, Statement,
+};
+use flan_util::{Span, Wtf8String};
+
+use crate::lexer::{FlanToken, FlanTokenKind};
+
+use super::expr::{is_assignment_operator, is_binary_operator, is_signed_start};
+use super::{
+    BinderKind, BlockPending, DeclKind, ParseError, ParseFrame, ParseMode, ParsedBody, Parser,
+    PrimaryResult, ResultGuardKind, Ret, Step, Task, reference_text_of,
+};
+
+impl<'a> Parser<'a> {
+    pub(super) fn finish_block_scope(
+        &mut self,
+        statements: Vec<Statement>,
+        result: Option<BlockResult>,
+        separated: bool,
+    ) -> ParsedBody {
+        self.nesting -= 1;
+        self.declared = self.outer_scopes.pop().expect("balanced scope stack");
+        ParsedBody {
+            statements,
+            result,
+            separated,
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn resume_block_body(
+        &mut self,
+        closer: Option<&'static str>,
+        no_result: bool,
+        at_top: bool,
+        mut statements: Vec<Statement>,
+        mut separated: bool,
+        pending: BlockPending,
+        ret: Ret,
+        stack: &mut Vec<ParseFrame>,
+    ) -> Result<Step, ParseError> {
+        match pending {
+            BlockPending::Result { arrow_pos, opt } => {
+                let Ret::Expr(res_pe) = ret else {
+                    unreachable!();
+                };
+                let res_span = self.span_from(arrow_pos);
+                let result = Some(BlockResult {
+                    optional: opt,
+                    expr: Box::new(res_pe.expr),
+                    span: res_span,
+                });
+
+                if self.consume_punct(";")?.is_some() {
+                    separated = true;
+                }
+                self.lexer.skip_whitespace()?;
+                let after = self.lexer.next_token()?;
+                let ended = match closer {
+                    None => after.kind == FlanTokenKind::End,
+                    Some(c) => after.is_punct(c),
+                };
+                if ended {
+                    return Ok(Step::Done(Ret::Body(
+                        self.finish_block_scope(statements, result, separated),
+                    )));
+                }
+                if after.kind == FlanTokenKind::End {
+                    let c = closer.expect("non-None closer when End did not end block");
+                    return Err(self.mismatch(&after, &format!("`{c}`")));
+                }
+                Err(self.syn_msg(
+                    after.pos,
+                    "Cannot use a `=>` statement except as the last of a block.",
+                ))
+            }
+            BlockPending::Decl {
+                is_let,
+                optional,
+                guard,
+                name,
+                name_span,
+                keyword_pos,
+                marked_unused,
+            } => {
+                let Ret::Expr(init_pe) = ret else {
+                    unreachable!();
+                };
+                let span = self.span_from(keyword_pos);
+                let decl_kind = if is_let {
+                    if optional {
+                        DeclKind::LetOpt
+                    } else {
+                        DeclKind::Let
+                    }
+                } else {
+                    DeclKind::Const
+                };
+                self.declared.insert(name.clone(), decl_kind);
+                let unused = marked_unused.is_some();
+                let stmt = if is_let {
+                    Statement::Let(Box::new(LetDecl {
+                        name,
+                        name_span,
+                        optional,
+                        guard,
+                        unused,
+                        value: Some(init_pe.expr),
+                        span,
+                    }))
+                } else {
+                    Statement::Const(Box::new(ConstDecl {
+                        name,
+                        name_span,
+                        optional,
+                        guard,
+                        unused,
+                        value: init_pe.expr,
+                        span,
+                    }))
+                };
+                statements.push(stmt);
+                if self.consume_punct(";")?.is_some() {
+                    separated = true;
+                }
+                self.advance_block_body(closer, no_result, at_top, statements, separated, stack)
+            }
+            BlockPending::ReplImplicitLet {
+                name,
+                name_span,
+                first_pos,
+                marked_unused,
+            } => {
+                let Ret::Expr(init_pe) = ret else {
+                    unreachable!();
+                };
+                let span = self.span_from(first_pos);
+                self.declared.insert(name.clone(), DeclKind::Let);
+                statements.push(Statement::Let(Box::new(LetDecl {
+                    name,
+                    name_span,
+                    optional: false,
+                    guard: None,
+                    unused: marked_unused.is_some(),
+                    value: Some(init_pe.expr),
+                    span,
+                })));
+                if self.consume_punct(";")?.is_some() {
+                    separated = true;
+                }
+                self.advance_block_body(closer, no_result, at_top, statements, separated, stack)
+            }
+            BlockPending::Assign {
+                name,
+                name_span,
+                first_pos,
+                op,
+                optional_span,
+                marked_unused,
+            } => {
+                let Ret::Expr(rhs_pe) = ret else {
+                    unreachable!();
+                };
+                if let Some(mark_pos) = marked_unused {
+                    return Err(self.unused_not_definition(mark_pos));
+                }
+                let span = self.span_from(first_pos);
+                statements.push(Statement::Assign(Box::new(AssignStmt {
+                    name,
+                    name_span,
+                    optional_span,
+                    op,
+                    value: rhs_pe.expr,
+                    span,
+                })));
+                if self.consume_punct(";")?.is_some() {
+                    separated = true;
+                }
+                self.advance_block_body(closer, no_result, at_top, statements, separated, stack)
+            }
+            BlockPending::ExprStmtPrimary {
+                first_pos,
+                first_was_paren,
+                signed,
+                marked_unused,
+            } => {
+                let Ret::Primary(primary) = ret else {
+                    unreachable!();
+                };
+                if let Expr::Var {
+                    ref name,
+                    span: ref name_span,
+                } = primary.expr
+                    && !first_was_paren
+                    && is_assignment_operator(&self.lexer.peek_token()?)
+                {
+                    return self.start_assignment(
+                        name.clone(),
+                        name_span.clone(),
+                        first_pos,
+                        marked_unused,
+                        closer,
+                        no_result,
+                        at_top,
+                        statements,
+                        separated,
+                        stack,
+                    );
+                }
+
+                let outer_stmt_nesting = self.statement_nesting;
+                self.statement_nesting = Some(self.nesting);
+                stack.push(ParseFrame::BlockBody {
+                    closer,
+                    no_result,
+                    at_top,
+                    statements,
+                    separated,
+                    pending: BlockPending::ExprStmtDone {
+                        outer_stmt_nesting,
+                        marked_unused,
+                    },
+                });
+                let given = super::GivenPrimary {
+                    expr: primary.expr,
+                    start: first_pos,
+                    prefix_op: primary.prefix_op,
+                    bare_form: primary.bare_form,
+                    signed,
+                };
+                Ok(Step::Call(Task::Expr {
+                    in_list: true,
+                    closer,
+                    comma_ends: false,
+                    given: Some(given),
+                }))
+            }
+            BlockPending::ExprStmtDone {
+                outer_stmt_nesting,
+                marked_unused,
+            } => {
+                let Ret::Expr(mut pe) = ret else {
+                    unreachable!();
+                };
+                self.statement_nesting = outer_stmt_nesting;
+                // A bare named `fn` statement defines its name in this block;
+                // adjacent function statements form a mutually-recursive run.
+                if pe.bare_form.is_some()
+                    && let Expr::Fn(ref mut def_slot) = pe.expr
+                    && def_slot.name.is_some()
+                {
+                    let mut def = std::mem::replace(
+                        def_slot,
+                        Box::new(flan_ast::FnDef {
+                            name: None,
+                            name_span: None,
+                            params: Vec::new(),
+                            result_guard: None,
+                            result_opt: false,
+                            unused: false,
+                            body: Box::new(Expr::Void {
+                                span: Span::default(),
+                            }),
+                            span: Span::default(),
+                        }),
+                    );
+                    let fn_name = def.name.as_ref().expect("checked Some");
+                    if self.declared.contains_key(fn_name) {
+                        let err_pos = def.name_span.as_ref().and_then(|s| s.start).unwrap_or(0);
+                        return Err(self.syn_msg_cp(
+                            err_pos,
+                            format!("Cannot declare `{}` twice.", reference_text_of(fn_name)),
+                        ));
+                    }
+                    self.declared.insert(fn_name.clone(), DeclKind::Function);
+                    def.unused = marked_unused.is_some();
+                    statements.push(Statement::Fn(def));
+                } else {
+                    if let Some(mark_pos) = marked_unused {
+                        return Err(self.unused_not_definition(mark_pos));
+                    }
+                    statements.push(Statement::Expr(Box::new(pe.expr)));
+                }
+                if self.consume_punct(";")?.is_some() {
+                    separated = true;
+                }
+                self.advance_block_body(closer, no_result, at_top, statements, separated, stack)
+            }
+        }
+    }
+
+    pub(super) fn advance_block_body(
+        &mut self,
+        closer: Option<&'static str>,
+        no_result: bool,
+        at_top: bool,
+        mut statements: Vec<Statement>,
+        mut separated: bool,
+        stack: &mut Vec<ParseFrame>,
+    ) -> Result<Step, ParseError> {
+        loop {
+            self.lexer.skip_whitespace()?;
+            let next = self.lexer.peek_token()?;
+            if let Some(c) = closer
+                && next.is_punct(c)
+            {
+                self.lexer.next_token()?;
+                return Ok(Step::Done(Ret::Body(
+                    self.finish_block_scope(statements, None, separated),
+                )));
+            }
+            if next.kind == FlanTokenKind::End {
+                if let Some(c) = closer {
+                    return Err(self.mismatch(&next, &format!("`{c}`")));
+                }
+                return Ok(Step::Done(Ret::Body(
+                    self.finish_block_scope(statements, None, separated),
+                )));
+            }
+
+            self.lexer.end_at_line_breaks();
+            let mut first = self.lexer.next_token()?;
+
+            if first.kind == FlanTokenKind::DocComment {
+                return Err(ParseError::Unsupported(
+                    "Doc comments (`---`) are not supported yet.".into(),
+                ));
+            }
+
+            if first.is_word(self.src(), "import") {
+                if at_top && self.imports_open {
+                    return Err(ParseError::Unsupported(
+                        "`import` statements are not supported yet.".into(),
+                    ));
+                }
+                return Err(self.syn_msg(
+                    first.pos,
+                    "Cannot use `import` except at the top of a program, before its other statements.",
+                ));
+            } else if at_top {
+                self.imports_open = false;
+            }
+
+            if first.is_word(self.src(), "export") {
+                return Err(self.syn_msg(
+                    first.pos,
+                    "Cannot use `export` except at the top level of a module.",
+                ));
+            }
+
+            let marked_unused = if first.is_word(self.src(), "unused") {
+                let mark_pos = first.pos;
+                first = self.lexer.next_token()?;
+                Some(mark_pos)
+            } else {
+                None
+            };
+
+            if first.is_punct("=>") {
+                if let Some(mark_pos) = marked_unused {
+                    return Err(self.unused_not_definition(mark_pos));
+                }
+                if no_result {
+                    return Err(self.syn_msg(first.pos, "Cannot give a result in this function."));
+                }
+                self.lexer.end_at_line_breaks();
+                self.lexer.skip_to_token()?;
+                let opt = self.consume_punct("?")?.is_some();
+                stack.push(ParseFrame::BlockBody {
+                    closer,
+                    no_result,
+                    at_top,
+                    statements,
+                    separated,
+                    pending: BlockPending::Result {
+                        arrow_pos: first.pos,
+                        opt,
+                    },
+                });
+                if opt {
+                    self.skip_to_operand(true)?;
+                    stack.push(ParseFrame::MarkedResult { in_list: true });
+                    return Ok(Step::Call(Task::Operand {
+                        in_list: true,
+                        closer,
+                        comma_ends: false,
+                        given: None,
+                    }));
+                }
+                return Ok(Step::Call(Task::Expr {
+                    in_list: true,
+                    closer,
+                    comma_ends: false,
+                    given: None,
+                }));
+            }
+
+            if first.is_word(self.src(), "const") || first.is_word(self.src(), "let") {
+                let is_let = first.text(self.src()) == "let";
+                self.lexer.end_at_line_breaks();
+
+                let name_mark = self.consume_punct("?")?;
+                let name_tok = self.lexer.next_token()?;
+                let name = self.name_from(&name_tok, true)?;
+                let name_span = self.span_of(name_tok.pos, name_tok.end);
+
+                if self.declared.contains_key(&name) {
+                    return Err(self.syn_msg(
+                        name_tok.pos,
+                        format!("Cannot declare `{}` twice.", reference_text_of(&name)),
+                    ));
+                }
+
+                self.lexer.end_at_line_breaks();
+                let (guard, optional) =
+                    self.parse_binding_guard(name_mark.as_ref(), BinderKind::Declaration)?;
+                self.lexer.end_at_line_breaks();
+
+                if is_let && !self.lexer.peek_token()?.is_punct("=") {
+                    if !optional {
+                        let shown = reference_text_of(&name);
+                        let opt_form = match &guard {
+                            None => format!("let ?{shown}"),
+                            Some(g) => {
+                                format!("let {shown} :: ?{}", reference_text_of(&g.name))
+                            }
+                        };
+                        return Err(self.syn_msg(
+                            name_tok.pos,
+                            format!(
+                                "Cannot declare `{shown}` without a value: only `{opt_form}` may omit it."
+                            ),
+                        ));
+                    }
+                    let span = self.span_from(first.pos);
+                    self.declared.insert(name.clone(), DeclKind::LetOpt);
+                    statements.push(Statement::Let(Box::new(LetDecl {
+                        name,
+                        name_span,
+                        optional: true,
+                        guard,
+                        unused: marked_unused.is_some(),
+                        value: None,
+                        span,
+                    })));
+                    if self.consume_punct(";")?.is_some() {
+                        separated = true;
+                    }
+                    continue;
+                }
+
+                self.expect_punct("=", None)?;
+                self.lexer.end_at_line_breaks();
+                self.lexer.skip_to_token()?;
+
+                stack.push(ParseFrame::BlockBody {
+                    closer,
+                    no_result,
+                    at_top,
+                    statements,
+                    separated,
+                    pending: BlockPending::Decl {
+                        is_let,
+                        optional,
+                        guard,
+                        name,
+                        name_span,
+                        keyword_pos: first.pos,
+                        marked_unused,
+                    },
+                });
+                return Ok(Step::Call(Task::Expr {
+                    in_list: true,
+                    closer,
+                    comma_ends: false,
+                    given: None,
+                }));
+            }
+
+            // Expression statement (or assignment / function statement).
+            let signed = is_signed_start(&first, self.src());
+            let first_pos = first.pos;
+            let first_was_paren = first.is_punct("(");
+            stack.push(ParseFrame::BlockBody {
+                closer,
+                no_result,
+                at_top,
+                statements,
+                separated,
+                pending: BlockPending::ExprStmtPrimary {
+                    first_pos,
+                    first_was_paren,
+                    signed,
+                    marked_unused,
+                },
+            });
+            return Ok(Step::Call(Task::Primary {
+                token: first,
+                closer,
+                in_list: true,
+                comma_ends: false,
+            }));
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn start_assignment(
+        &mut self,
+        name: Wtf8String,
+        name_span: Span,
+        first_pos: usize,
+        marked_unused: Option<usize>,
+        closer: Option<&'static str>,
+        no_result: bool,
+        at_top: bool,
+        statements: Vec<Statement>,
+        separated: bool,
+        stack: &mut Vec<ParseFrame>,
+    ) -> Result<Step, ParseError> {
+        let kind = self.declaration_of(&name);
+        let peek = self.lexer.peek_token()?;
+
+        // At a REPL entry's top level, plain `x = expr` on an undeclared name
+        // declares `x` as a `let`.
+        if self.mode == ParseMode::Repl
+            && self.outer_scopes.len() == 1
+            && kind.is_none()
+            && peek.is_punct("=")
+        {
+            self.lexer.next_token()?; // consume `=`
+            self.lexer.end_at_line_breaks();
+            self.lexer.skip_to_token()?;
+            stack.push(ParseFrame::BlockBody {
+                closer,
+                no_result,
+                at_top,
+                statements,
+                separated,
+                pending: BlockPending::ReplImplicitLet {
+                    name,
+                    name_span,
+                    first_pos,
+                    marked_unused,
+                },
+            });
+            return Ok(Step::Call(Task::Expr {
+                in_list: true,
+                closer,
+                comma_ends: false,
+                given: None,
+            }));
+        }
+
+        if !matches!(kind, Some(DeclKind::Let | DeclKind::LetOpt)) {
+            let shown = reference_text_of(&name);
+            let msg = match kind {
+                None => format!("Cannot assign to undeclared variable `{shown}`."),
+                Some(DeclKind::Const) => format!("Cannot bind `const {shown}`."),
+                Some(DeclKind::Function) => format!("Cannot bind function `{shown}`."),
+                Some(DeclKind::Argument) => format!("Cannot bind argument `{shown}`."),
+                Some(DeclKind::Import | DeclKind::Namespace) => {
+                    format!("Cannot bind import `{shown}`.")
+                }
+                Some(DeclKind::Let | DeclKind::LetOpt) => unreachable!(),
+            };
+            return Err(self.syn_msg(first_pos, msg));
+        }
+
+        let op_tok = self.lexer.next_token()?;
+        let op_str = match op_tok.kind {
+            FlanTokenKind::Punct(s) => s,
+            _ => unreachable!(),
+        };
+
+        self.lexer.end_at_line_breaks();
+        self.lexer.skip_to_token()?;
+
+        if op_str != "=" {
+            let compound = match op_str {
+                "+=" => CompoundOp::Add,
+                "-=" => CompoundOp::Sub,
+                "*=" => CompoundOp::Mul,
+                "/=" => CompoundOp::Div,
+                "%=" => CompoundOp::Rem,
+                "**=" => CompoundOp::Pow,
+                "&=" => CompoundOp::BitAnd,
+                "|=" => CompoundOp::BitOr,
+                "^=" => CompoundOp::BitXor,
+                "<<=" => CompoundOp::Shl,
+                ">>=" => CompoundOp::Shr,
+                _ => unreachable!(),
+            };
+            stack.push(ParseFrame::BlockBody {
+                closer,
+                no_result,
+                at_top,
+                statements,
+                separated,
+                pending: BlockPending::Assign {
+                    name,
+                    name_span,
+                    first_pos,
+                    op: Some(compound),
+                    optional_span: None,
+                    marked_unused,
+                },
+            });
+            return Ok(Step::Call(Task::Expr {
+                in_list: true,
+                closer,
+                comma_ends: false,
+                given: None,
+            }));
+        }
+
+        let mark = self.consume_punct("?")?;
+        if let Some(q_tok) = mark {
+            if kind != Some(DeclKind::LetOpt) {
+                let shown = reference_text_of(&name);
+                return Err(self.syn_msg(
+                    q_tok.pos,
+                    format!(
+                        "Cannot assign with `?` to `{shown}`: it is declared without `?`, so it may not hold `void`."
+                    ),
+                ));
+            }
+            let q_span = self.span_of(q_tok.pos, q_tok.end);
+            stack.push(ParseFrame::BlockBody {
+                closer,
+                no_result,
+                at_top,
+                statements,
+                separated,
+                pending: BlockPending::Assign {
+                    name,
+                    name_span,
+                    first_pos,
+                    op: None,
+                    optional_span: Some(q_span),
+                    marked_unused,
+                },
+            });
+            self.skip_to_operand(true)?;
+            stack.push(ParseFrame::MarkedResult { in_list: true });
+            return Ok(Step::Call(Task::Operand {
+                in_list: true,
+                closer,
+                comma_ends: false,
+                given: None,
+            }));
+        }
+
+        stack.push(ParseFrame::BlockBody {
+            closer,
+            no_result,
+            at_top,
+            statements,
+            separated,
+            pending: BlockPending::Assign {
+                name,
+                name_span,
+                first_pos,
+                op: None,
+                optional_span: None,
+                marked_unused,
+            },
+        });
+        Ok(Step::Call(Task::Expr {
+            in_list: true,
+            closer,
+            comma_ends: false,
+            given: None,
+        }))
+    }
+
+    pub(super) fn parse_binding_guard(
+        &mut self,
+        name_mark: Option<&FlanToken>,
+        binder: BinderKind,
+    ) -> Result<(Option<GuardRef>, bool), ParseError> {
+        if self.consume_punct("::")?.is_none() {
+            return Ok((None, name_mark.is_some()));
+        }
+        let is_decl = binder == BinderKind::Declaration;
+        if is_decl {
+            self.lexer.end_at_line_breaks();
+        }
+        let mark = self.consume_punct("?")?;
+        if mark.is_some() && is_decl {
+            self.lexer.end_at_line_breaks();
+        }
+        let next = self.lexer.peek_token()?;
+        if let Some(m) = &mark
+            && binder == BinderKind::RestArgument
+        {
+            return Err(self.syn_msg(
+                m.pos,
+                "Cannot use `?` in the guard of a rest argument, which is never `void`.",
+            ));
+        }
+        if next.is_word(self.src(), "void") {
+            let msg = match (is_decl, mark.is_some()) {
+                (true, true) => {
+                    "Cannot use `void` after `?` in a declaration guard: write `?` before the declared name, and no guard, for one which may be any value or `void`."
+                }
+                (true, false) => "Cannot use `void` as a declaration guard.",
+                (false, true) => {
+                    "Cannot use `void` after `?` in an argument guard: write `?` before the argument's name, and no guard, for an optional argument of any value."
+                }
+                (false, false) => {
+                    "Cannot use `void` as an argument guard: write `?` for an optional argument."
+                }
+            };
+            return Err(self.syn_msg(next.pos, msg));
+        }
+        if let Some(nm) = name_mark {
+            let msg = if is_decl {
+                "Cannot use `?` before the name in a declaration which has a guard: write it before the guard, right after the `::`."
+            } else {
+                "Cannot use `?` before the name of an argument which has a guard: write it before the guard, right after the `::`."
+            };
+            return Err(self.syn_msg(nm.pos, msg));
+        }
+        let guard = self.parse_guard_name()?;
+        Ok((Some(guard), mark.is_some()))
+    }
+
+    pub(super) fn parse_guard_name(&mut self) -> Result<GuardRef, ParseError> {
+        let tok = self.lexer.next_token()?;
+        let name = self.name_from(&tok, false)?;
+        if self.declaration_of(&name) == Some(DeclKind::Namespace) {
+            if !self.lexer.peek_token()?.is_punct(".") {
+                let ns = reference_text_of(&name);
+                return Err(self.syn_msg(
+                    tok.pos,
+                    format!(
+                        "Cannot use namespace `{ns}` as a value; name one of its bindings, `{ns}.<name>`."
+                    ),
+                ));
+            }
+            return Err(ParseError::Unsupported(format!(
+                "Command-line prelude namespace `{}` is not supported yet.",
+                name.to_string_lossy()
+            )));
+        }
+        Ok(GuardRef {
+            name,
+            span: self.span_from(tok.pos),
+        })
+    }
+
+    pub(super) fn start_return(
+        &mut self,
+        kw_pos: usize,
+        in_list: bool,
+        closer: Option<&'static str>,
+        comma_ends: bool,
+        stack: &mut Vec<ParseFrame>,
+    ) -> Result<Step, ParseError> {
+        let Some(ctx) = self.return_uses.last_mut() else {
+            return Err(self.syn_msg(kw_pos, "Cannot use `return` outside a function."));
+        };
+        ctx.used = true;
+        let result_kind = ctx.result_kind;
+
+        if in_list {
+            self.lexer.end_at_line_breaks();
+        }
+        let next = self.lexer.peek_token()?;
+        let marked = next.is_punct("?");
+        let has_value = marked || !ends_escape_form(&next, self.src());
+
+        if next.is_punct("=>") {
+            return Err(self.syn_msg(
+                next.pos,
+                "Cannot use a `=>` after `return`: write `return <value>`.",
+            ));
+        }
+        if !has_value && result_kind == Some(ResultGuardKind::Guard) {
+            return Err(self.syn_msg(
+                kw_pos,
+                "Cannot use `return` without a value in this function.",
+            ));
+        }
+        if has_value && result_kind == Some(ResultGuardKind::Void) {
+            return Err(self.syn_msg(kw_pos, "Cannot return a value from this function."));
+        }
+
+        let target_span = self.span_from(kw_pos);
+        self.start_escape_value(
+            kw_pos,
+            "return",
+            Wtf8String::from("break return"),
+            target_span,
+            "return",
+            in_list,
+            closer,
+            comma_ends,
+            stack,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn start_escape_value(
+        &mut self,
+        kw_pos: usize,
+        kw_word: &'static str,
+        target_name: Wtf8String,
+        target_span: Span,
+        form_text: &str,
+        in_list: bool,
+        closer: Option<&'static str>,
+        comma_ends: bool,
+        stack: &mut Vec<ParseFrame>,
+    ) -> Result<Step, ParseError> {
+        if in_list {
+            self.lexer.end_at_line_breaks();
+        }
+        let next = self.lexer.peek_token()?;
+        if next.is_punct("=>") {
+            return Err(self.syn_msg(
+                next.pos,
+                format!("Cannot use a `=>` after `{form_text}`: write `{form_text} <value>`."),
+            ));
+        }
+        let marked = next.is_punct("?");
+        if !marked && ends_escape_form(&next, self.src()) {
+            let span = self.span_from(kw_pos);
+            let call = Expr::MethodCall {
+                target: Box::new(Expr::Var {
+                    name: target_name,
+                    span: target_span,
+                }),
+                name: Wtf8String::from("break"),
+                name_span: Span::default(),
+                args: Vec::new(),
+                span,
+            };
+            return Ok(Step::Done(Ret::Primary(PrimaryResult {
+                expr: call,
+                prefix_op: None,
+                bare_form: Some((kw_word, kw_pos)),
+            })));
+        }
+
+        self.nesting += 1;
+        if marked {
+            let q = self.lexer.next_token()?;
+            stack.push(ParseFrame::EscapeValue {
+                kw_pos,
+                kw_word,
+                target_name,
+                target_span,
+                is_opt: true,
+                opt_pos: q.pos,
+            });
+            self.skip_to_operand(in_list)?;
+            stack.push(ParseFrame::MarkedResult { in_list });
+            return Ok(Step::Call(Task::Operand {
+                in_list,
+                closer,
+                comma_ends,
+                given: None,
+            }));
+        }
+
+        stack.push(ParseFrame::EscapeValue {
+            kw_pos,
+            kw_word,
+            target_name,
+            target_span,
+            is_opt: false,
+            opt_pos: 0,
+        });
+        Ok(Step::Call(Task::Expr {
+            in_list,
+            closer,
+            comma_ends,
+            given: None,
+        }))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn resume_escape_value(
+        &mut self,
+        kw_pos: usize,
+        kw_word: &'static str,
+        target_name: Wtf8String,
+        target_span: Span,
+        is_opt: bool,
+        opt_pos: usize,
+        ret: Ret,
+    ) -> Result<Step, ParseError> {
+        let Ret::Expr(val_pe) = ret else {
+            unreachable!();
+        };
+        self.nesting -= 1;
+        let arg = if is_opt {
+            CallArg::OptionalPositional {
+                expr: Box::new(val_pe.expr),
+                span: self.span_from(opt_pos),
+            }
+        } else {
+            CallArg::Positional(Box::new(val_pe.expr))
+        };
+        let span = self.span_from(kw_pos);
+        let call = Expr::MethodCall {
+            target: Box::new(Expr::Var {
+                name: target_name,
+                span: target_span,
+            }),
+            name: Wtf8String::from("break"),
+            name_span: Span::default(),
+            args: vec![arg],
+            span,
+        };
+        Ok(Step::Done(Ret::Primary(PrimaryResult {
+            expr: call,
+            prefix_op: None,
+            bare_form: Some((kw_word, kw_pos)),
+        })))
+    }
+}
+
+fn ends_escape_form(token: &FlanToken, src: &str) -> bool {
+    matches!(
+        token.kind,
+        FlanTokenKind::End | FlanTokenKind::Punct(";" | "}" | ")" | "]" | "," | ":" | ".")
+    ) || (is_binary_operator(token, src)
+        && !matches!(token.kind, FlanTokenKind::Punct("!" | "~" | "+" | "-")))
+}

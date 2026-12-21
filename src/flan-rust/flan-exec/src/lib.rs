@@ -1,19 +1,29 @@
-//! Core Flan runtime values, universal prelude, built-in methods, and
-//! iterative evaluator.
+//! Core Flan runtime values, universal prelude, built-in methods, single-pass
+//! lexical slot & flat-capture compiler, arena heap with cycle-collecting GC,
+//! and unified continuation-stack VM.
 
 use flan_data_model::{Problem, ProblemError, RuntimeError};
 use flan_util::Wtf8String;
 
-mod eval;
+mod compile;
+mod heap;
 mod methods;
 mod runtime_value;
+mod session;
+mod source;
+#[cfg(test)]
+mod tests;
+mod vm;
 
-pub use eval::{EvalError, HostGrants, Session};
+pub use heap::{BreakerHandle, BreakerId, CellId, FuncHandle, FuncId};
 pub use runtime_value::{
-    BuiltinClass, ClassObject, IoStreamWriter, IotaObject, OutputStreamHandle, RuntimeValue,
-    StreamWriteError, StreamWriter, io_error_to_stream_error, stringify_runtime_debug,
-    stringify_runtime_fval1, write_runtime_debug,
+    BuiltinClass, ClassObject, IoStreamWriter, IotaObject, OutputStreamHandle,
+    RuntimeMessageObject, RuntimeValue, SparseRuntimeArray, StreamWriteError, StreamWriter,
+    io_error_to_stream_error, stringify_runtime_debug, stringify_runtime_fval1,
+    write_runtime_debug,
 };
+pub use session::{EvalError, HostGrants, Session};
+pub use source::{SourceEntry, SourceStore};
 
 /// Constructs a [`RuntimeError`] from a catalog [`Problem`] without panicking.
 pub(crate) fn problem_err(problem: Problem) -> RuntimeError {

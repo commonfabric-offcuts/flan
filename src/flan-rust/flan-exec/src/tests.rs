@@ -1,0 +1,1244 @@
+//! Comprehensive unit tests for `flan-exec`: core language semantics, PR A
+//! functions/closures/guards/operators, checkpoint undo by cell identity,
+//! iterative cycle-collecting GC, 1 MiB stack safety, and earlier-entry source
+//! lookup.
+
+use std::io::{self, Write};
+use std::sync::{Arc, Mutex};
+
+use flan_fval1::Layout;
+use flan_parse::ParseMode;
+
+use crate::runtime_value::stringify_runtime_debug;
+use crate::{EvalError, Session};
+
+#[derive(Clone, Default)]
+struct SharedBuf(Arc<Mutex<Vec<u8>>>);
+
+impl SharedBuf {
+    fn take_string(&self) -> String {
+        String::from_utf8(self.0.lock().unwrap().clone()).unwrap()
+    }
+}
+
+impl Write for SharedBuf {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(buf);
+        Ok(buf.len())
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+fn new_session() -> (Session, SharedBuf) {
+    let out = SharedBuf::default();
+    let err = SharedBuf::default();
+    let session = Session::with_streams(
+        Box::new(out.clone()),
+        false,
+        None,
+        Box::new(err),
+        false,
+        None,
+    );
+    (session, out)
+}
+
+fn eval_debug(src: &str, mode: ParseMode) -> (Option<String>, String) {
+    let (mut session, out) = new_session();
+    let res = session
+        .eval(src, Some("program"), mode)
+        .unwrap_or_else(|e| {
+            panic!(
+                "eval failed on `{src}`: {}",
+                session.format_error(&e, Some(src), Some("program"))
+            )
+        });
+    let rendered = res.map(|v| stringify_runtime_debug(&v, Layout::Compact).unwrap());
+    (rendered, out.take_string())
+}
+
+fn eval_err_msg(src: &str, mode: ParseMode) -> String {
+    let (mut session, _) = new_session();
+    let err = session
+        .eval(src, Some("e"), mode)
+        .expect_err("expected error");
+    session.format_error(&err, Some(src), Some("e"))
+}
+
+// ---------------------------------------------------------------------------
+// Preserved baseline tests (PR #191 / #195 / #198)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn evaluates_metaclasses_object_ordering_and_floats() {
+    assert_eq!(
+        eval_debug("Int.class", ParseMode::Eval).0.as_deref(),
+        Some("#Class(\"metaclass Int\")")
+    );
+    assert_eq!(
+        eval_debug("Int.class.class", ParseMode::Eval).0.as_deref(),
+        Some("#Class(Class)")
+    );
+    assert_eq!(
+        eval_debug("Any.class.superclass", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("#Class(Class)")
+    );
+    assert_eq!(
+        eval_debug("Int.class.superclass", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("#Class(\"metaclass Value\")")
+    );
+    assert_eq!(
+        eval_debug("stdout < Int", ParseMode::Eval).0.as_deref(),
+        Some("true")
+    );
+    assert_eq!(
+        eval_debug("0.49999999999999994.round()", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("0.0")
+    );
+    assert_eq!(
+        eval_debug("4503599627370497.0.round()", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("4503599627370497.0")
+    );
+    assert_eq!(
+        eval_debug("(-1.0) ** infinity", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("nan")
+    );
+    assert_eq!(
+        eval_debug("nan ** 0.0", ParseMode::Eval).0.as_deref(),
+        Some("1.0")
+    );
+    assert_eq!(
+        eval_debug("1.7976931348623157e308 ** 0.5", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("1.3407807929942596e+154")
+    );
+}
+
+#[test]
+fn reports_exact_spans_for_block_results_non_ascii_and_not_a_class() {
+    let (mut session, _) = new_session();
+
+    let src = "if ({ const x = Object; => x }) { => 1 }";
+    let err = session.eval(src, Some("p"), ParseMode::Eval).unwrap_err();
+    assert_eq!(
+        session.format_error(&err, Some(src), Some("p")),
+        "p:1:5-30: If test must be a `Boolean`; got a value of class `metaclass Object`."
+    );
+
+    let src2 = "\"a😀b\"[1.5]";
+    let err2 = session.eval(src2, Some("p"), ParseMode::Eval).unwrap_err();
+    assert_eq!(
+        session.format_error(&err2, Some(src2), Some("p")),
+        "p:1:1-10: Index must be an `Int`; got a value of class `Float`."
+    );
+
+    let src3 = "1.\"op new\"()";
+    let err3 = session.eval(src3, Some("p"), ParseMode::Eval).unwrap_err();
+    assert_eq!(
+        session.format_error(&err3, Some(src3), Some("p")),
+        "p:1:1-12: Cannot use `new` with a value of class `Int`: it is not a class."
+    );
+
+    let src4 = "7.0 % 2 % 2";
+    let err4 = session.eval(src4, Some("p"), ParseMode::Eval).unwrap_err();
+    assert_eq!(
+        session.format_error(&err4, Some(src4), Some("p")),
+        "p:1:1-7: Cannot take the remainder of a value of class `Float` and one of class `Int`."
+    );
+    let src5 = "[1 && 1]";
+    let err5 = session.eval(src5, Some("p"), ParseMode::Eval).unwrap_err();
+    assert_eq!(
+        session.format_error(&err5, Some(src5), Some("p")),
+        "p:1:2: If test must be a `Boolean`; got a value of class `Int`."
+    );
+    let src6 = "1 + @a ";
+    let err6 = session.eval(src6, Some("p"), ParseMode::Eval).unwrap_err();
+    assert_eq!(
+        session.format_error(&err6, Some(src6), Some("p")),
+        "p:1:1-6: Cannot add a value of class `Int` and one of class `Symbol`."
+    );
+    let src7 = "const x = 1 + @a // c\nx";
+    let err7 = session.eval(src7, Some("p"), ParseMode::Eval).unwrap_err();
+    assert_eq!(
+        session.format_error(&err7, Some(src7), Some("p")),
+        "p:1:11-16: Cannot add a value of class `Int` and one of class `Symbol`."
+    );
+}
+
+#[test]
+fn evaluates_computed_pickle_payload_before_tag_check_and_locates_long_record_key() {
+    let (mut session, out) = new_session();
+
+    let src1 = "#({ stdout.printStr(\"t\"); => \"x\" })({ stdout.printStr(\"p\"); => 1 })";
+    let e1 = session.eval(src1, Some("p"), ParseMode::Eval).unwrap_err();
+    assert_eq!(out.take_string(), "tp");
+    assert!(
+        session
+            .format_error(&e1, Some(src1), Some("p"))
+            .contains("Pickle tag must be a `Symbol`; got a value of class `String`.")
+    );
+
+    let src2 = "#(\"x\")(1 + @a)";
+    let e2 = session.eval(src2, Some("p"), ParseMode::Eval).unwrap_err();
+    assert_eq!(
+        session.format_error(&e2, Some(src2), Some("p")),
+        "p:1:8-13: Cannot add a value of class `Int` and one of class `Symbol`."
+    );
+
+    let long_key = "x".repeat(1025);
+    let src3 = format!("{{ (\"{long_key}\"): 1 }}");
+    let e3 = session.eval(&src3, Some("p"), ParseMode::Eval).unwrap_err();
+    assert_eq!(
+        session.format_error(&e3, Some(&src3), Some("p")),
+        "p:1:1-1036: `symbol` too long: more than 1024 code points."
+    );
+}
+
+#[test]
+fn repl_tracks_underscore_implicit_let_and_rollback() {
+    let (mut session, _) = new_session();
+    assert!(
+        session
+            .eval("_", Some("repl"), ParseMode::Repl)
+            .unwrap()
+            .is_none()
+    );
+    let v = session
+        .eval("10 + 5", Some("repl"), ParseMode::Repl)
+        .unwrap()
+        .unwrap();
+    assert_eq!(stringify_runtime_debug(&v, Layout::Compact).unwrap(), "15");
+    let v = session
+        .eval("_ * 2", Some("repl"), ParseMode::Repl)
+        .unwrap()
+        .unwrap();
+    assert_eq!(stringify_runtime_debug(&v, Layout::Compact).unwrap(), "30");
+    assert!(
+        session
+            .eval("x = 1", Some("repl"), ParseMode::Repl)
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        session
+            .eval("x = 2; const y = 9; 1 / 0", Some("repl"), ParseMode::Repl)
+            .is_err()
+    );
+    let v = session
+        .eval("x", Some("repl"), ParseMode::Repl)
+        .unwrap()
+        .unwrap();
+    assert_eq!(stringify_runtime_debug(&v, Layout::Compact).unwrap(), "2");
+    assert!(session.eval("y", Some("repl"), ParseMode::Repl).is_err());
+    assert!(
+        session
+            .eval("x = 99; 2 ** 600000", Some("repl"), ParseMode::Repl)
+            .is_err()
+    );
+    let v = session
+        .eval("x", Some("repl"), ParseMode::Repl)
+        .unwrap()
+        .unwrap();
+    assert_eq!(stringify_runtime_debug(&v, Layout::Compact).unwrap(), "2");
+}
+
+#[test]
+fn evaluates_deep_flat_chains_on_1mib_stack() {
+    let handle = std::thread::Builder::new()
+        .stack_size(1024 * 1024)
+        .spawn(|| {
+            let add_chain = vec!["1"; 50_000].join(" + ");
+            let (res, _) = eval_debug(&add_chain, ParseMode::Eval);
+            assert_eq!(res.as_deref(), Some("50000"));
+
+            let pow_chain = vec!["1"; 50_000].join(" ** ");
+            let (res, _) = eval_debug(&pow_chain, ParseMode::Eval);
+            assert_eq!(res.as_deref(), Some("1"));
+        })
+        .expect("spawn 1 MiB thread");
+    handle
+        .join()
+        .expect("1 MiB thread evaluated 50k chains cleanly");
+}
+
+#[test]
+fn if_and_boolean_test_errors_locate_whole_operand() {
+    assert_eq!(
+        eval_err_msg("{ 1; const v = @b; => v } || true", ParseMode::Eval),
+        "e:1:1-25: If test must be a `Boolean`; got a value of class `Symbol`."
+    );
+    assert_eq!(
+        eval_err_msg("true && { 1; const v = @b; => v }", ParseMode::Eval),
+        "e:1:9-33: If test must be a `Boolean`; got a value of class `Symbol`."
+    );
+    assert_eq!(
+        eval_err_msg("if ({ 1; const v = @b; => v }) { => 1 }", ParseMode::Eval),
+        "e:1:5-29: If test must be a `Boolean`; got a value of class `Symbol`."
+    );
+    assert_eq!(
+        eval_err_msg("{ 1; =>? intrinsics.iota().name } || true", ParseMode::Eval),
+        "e:1:1-33: Cannot use an expression which produces `void` as an if test."
+    );
+    assert_eq!(
+        eval_err_msg("1.\"\\e\\u{9b,2028,feff}\\t\\u{d800}\"()", ParseMode::Eval),
+        "e:1:1-34: Cannot call `.\"\\e\\u{9b,2028,feff}\\t\\u{d800}\"()` on a value of class `Int`."
+    );
+    assert_eq!(
+        eval_err_msg("1.\"\\e\\u{9b,2028,feff}\\t\\u{d800}\"", ParseMode::Eval),
+        "e:1:1-32: Cannot get `.\"\\e\\u{9b,2028,feff}\\t\\u{d800}\"` of a value of class `Int`."
+    );
+    assert_eq!(
+        eval_err_msg(
+            "#ident(\"\\e\\u{9b,2028,feff}\\t\\u{d800}\")",
+            ParseMode::Eval
+        ),
+        "e:1:1-38: Unbound variable: `#ident(\"\\e\\u{9b,2028,feff}\\t\\u{d800}\")`."
+    );
+    assert_eq!(
+        eval_err_msg("!{ 1; const v = @b; => v }", ParseMode::Eval),
+        "e:1:1-26: Cannot call `.\"op !\"()` on a value of class `Symbol`."
+    );
+}
+
+#[test]
+fn runtime_array_equality_record_stretches_and_hole_run_spans() {
+    let eval_with_out = |src: &str| {
+        let (mut session, out) = new_session();
+        let res = session
+            .eval(src, Some("e"), ParseMode::Eval)
+            .map_err(|e| session.format_error(&e, Some(src), Some("e")));
+        (res, out.take_string())
+    };
+
+    let deep = format!("{}1{}", "[".repeat(512), "]".repeat(512));
+    let eq_src = format!(
+        "const x = {deep}; const y = {deep}; [stdout, hole, x, 1] :==: [stdout, 1, y, hole]"
+    );
+    let (res, _) = eval_with_out(&eq_src);
+    assert!(
+        res.unwrap_err()
+            .contains("Cannot compare the values: nesting too deep: more than 512 levels."),
+        "expected nesting error when comparing index 2 before noticing hole at index 3"
+    );
+
+    let long_key = "a".repeat(1025);
+    let rec_side_effect =
+        format!("{{ (\"{long_key}\"): 1, b: {{ stdout.printStr(\"b\"); => 1 }} }}");
+    let (res, printed) = eval_with_out(&rec_side_effect);
+    assert_eq!(printed, "b");
+    assert_eq!(
+        res.unwrap_err(),
+        "e:1:1-1071: `symbol` too long: more than 1024 code points."
+    );
+
+    let rec_stretch = format!("{{ (\"{long_key}\"): 1, b: 2 }}");
+    let (res, _) = eval_with_out(&rec_stretch);
+    assert_eq!(
+        res.unwrap_err(),
+        "e:1:3-1034: `symbol` too long: more than 1024 code points."
+    );
+
+    let (res, _) = eval_with_out("const n = 4294967295; [(1), hole * n]");
+    assert_eq!(
+        res.unwrap_err(),
+        "e:1:23-37: Array too long: more than 4294967295 elements."
+    );
+    let (res, _) = eval_with_out("const n = 4294967295; [hole * n, hole * 1]");
+    assert_eq!(
+        res.unwrap_err(),
+        "e:1:23-42: Array too long: more than 4294967295 elements."
+    );
+    let (res, printed) = eval_with_out(
+        "const n = 4294967295; [hole * n, hole * 1, { stdout.printStr(\"x\"); => 1 }]",
+    );
+    assert_eq!(printed, "");
+    assert_eq!(
+        res.unwrap_err(),
+        "e:1:24-41: Array too long: more than 4294967295 elements."
+    );
+    let (res, _) = eval_with_out("const n = 4294967296; [1, hole * n]");
+    assert_eq!(
+        res.unwrap_err(),
+        "e:1:27-34: Array too long: more than 4294967295 elements."
+    );
+}
+
+#[test]
+fn evaluates_string_display_width() {
+    assert_eq!(
+        eval_debug("\"\".displayWidth", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("0")
+    );
+    assert_eq!(
+        eval_debug("\"hello\".displayWidth", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("5")
+    );
+    assert_eq!(
+        eval_debug("\"世界\".displayWidth", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("4")
+    );
+    assert_eq!(
+        eval_debug("\"e\\u{0301}\".displayWidth", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("1")
+    );
+    assert_eq!(
+        eval_debug(
+            "\"\\u{1f600}\\u{1f1fa}\\u{1f1f8}\".displayWidth",
+            ParseMode::Eval
+        )
+        .0
+        .as_deref(),
+        Some("4")
+    );
+    assert_eq!(
+        eval_debug("\"\\u{d800}\".displayWidth", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("0")
+    );
+    assert_eq!(
+        eval_debug("\"\\u{1b}[31mhi\\u{1b}[0m\".displayWidth", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("2")
+    );
+}
+
+#[test]
+fn void_form_names_multiline_debug_and_float_pow() {
+    let (mut session, _) = new_session();
+    let val = session
+        .eval("[stdout, \"a\\nb\"]", Some("e"), ParseMode::Eval)
+        .unwrap()
+        .unwrap();
+    let stdout_compact = stringify_runtime_debug(
+        &session
+            .eval("stdout", Some("e"), ParseMode::Eval)
+            .unwrap()
+            .unwrap(),
+        Layout::Compact,
+    )
+    .unwrap();
+    let debug = stringify_runtime_debug(&val, Layout::Indented).unwrap();
+    assert_eq!(
+        debug,
+        format!("[\n  {stdout_compact},\n  \"\"\"\n    a\n    b\n    -\"\"\"\n]")
+    );
+
+    assert!(
+        eval_err_msg("(\"a\"[5]).\"op []\"(1)", ParseMode::Eval).ends_with(
+            "Cannot use an expression which produces `void` as the receiver of a bracket form."
+        )
+    );
+    assert!(
+        eval_err_msg("(\"a\"[5]).\"get length\"()", ParseMode::Eval).ends_with(
+            "Cannot use an expression which produces `void` as the receiver of a getter call."
+        )
+    );
+    assert!(
+        eval_err_msg("(\"a\"[5]).\"op [..]\"(0, 1)", ParseMode::Eval).ends_with(
+            "Cannot use an expression which produces `void` as the receiver of a slice form."
+        )
+    );
+    assert!(
+        eval_err_msg("(\"a\"[5]).\"op ()\"(1)", ParseMode::Eval)
+            .ends_with("Cannot use an expression which produces `void` as the receiver of a call.")
+    );
+    assert!(
+        eval_err_msg("\"abc\".\"op []\"(\"a\"[5])", ParseMode::Eval)
+            .ends_with("Cannot use an expression which produces `void` as a bracket key.")
+    );
+    assert!(
+        eval_err_msg("\"abc\".\"op [..]\"(\"a\"[5], 1)", ParseMode::Eval)
+            .ends_with("Cannot use an expression which produces `void` as a slice bound.")
+    );
+
+    let (pow_debug, _) = eval_debug("1988580363009869.0 ** 0.3125", ParseMode::Eval);
+    assert_eq!(pow_debug.as_deref(), Some("60366.32440738044"));
+}
+
+#[test]
+fn changed_copies_preserve_same_value_and_compare_replacements_past_limit() {
+    let wrap = |inner: &str, depth: usize| -> String {
+        let mut s = String::with_capacity(inner.len() + depth * 2);
+        for _ in 0..depth {
+            s.push('[');
+        }
+        s.push_str(inner);
+        for _ in 0..depth {
+            s.push(']');
+        }
+        s
+    };
+
+    let deep_a = wrap("a", 512);
+    let deep_b = wrap("b", 512);
+    for (setup, expr) in [
+        ("const a = [1];", "const b = a.append();"),
+        ("const a = [1];", "const b = a.concat([]);"),
+        ("const a = [1];", "const b = [].concat(a);"),
+        ("const a = [1];", "const b = a.with(0, 1);"),
+        ("const a = [1, hole];", "const b = a.without(1);"),
+        ("const a = [1];", "const b = a.without();"),
+        ("const a = [1];", "const b = a.overlay([hole]);"),
+        ("const a = [1];", "const b = [hole].overlay(a);"),
+        ("const a = [1];", "const b = a.overlay([1]);"),
+        ("const a = { k: 1 };", "const b = a.with(@k, 1);"),
+        ("const a = { k: 1 };", "const b = a.without(@missing);"),
+        ("const a = { k: 1 };", "const b = a.overlay({});"),
+        ("const a = { k: 1 };", "const b = {}.overlay(a);"),
+        ("const a = [stdout];", "const b = a.append();"),
+        ("const a = [stdout];", "const b = a.with(0, stdout);"),
+        ("const a = [stdout];", "const b = a.overlay([stdout]);"),
+        ("const a = { s: stdout };", "const b = a.with(@s, stdout);"),
+        ("const a = { s: stdout };", "const b = a.without(@other);"),
+        ("const a = { s: stdout };", "const b = {}.overlay(a);"),
+    ] {
+        let src = format!("{setup} {expr} => {deep_a} :==: {deep_b}");
+        let (res, _) = eval_debug(&src, ParseMode::Program);
+        assert_eq!(res.as_deref(), Some("true"), "failed on `{src}`");
+    }
+
+    let deep_zero = wrap("0", 512);
+    for src in [
+        format!("const x = {deep_zero}; const y = {deep_zero}; => [[x]].with(0, [y]).size"),
+        format!("const x = {deep_zero}; const y = {deep_zero}; => [[x]].overlay([[y]]).size"),
+        format!("const x = {deep_zero}; const y = {deep_zero}; => {{ a: [x] }}.with(@a, [y]).size"),
+        format!("const x = {deep_zero}; const y = {deep_zero}; => [[x], stdout].with(0, [y]).size"),
+    ] {
+        assert!(
+            eval_err_msg(&src, ParseMode::Program)
+                .ends_with("Cannot compare the values: nesting too deep: more than 512 levels.")
+        );
+    }
+
+    let src_len_change =
+        format!("const x = {deep_zero}; const y = {deep_zero}; => [[x]].with(0, [y], 1, 2).length");
+    assert_eq!(
+        eval_debug(&src_len_change, ParseMode::Program).0.as_deref(),
+        Some("2")
+    );
+    let src_first_differs = format!(
+        "const x = {deep_zero}; const y = {deep_zero}; => {{ a: 1, b: [x] }}.with(@a, 2, @b, [y]).size"
+    );
+    assert_eq!(
+        eval_debug(&src_first_differs, ParseMode::Program)
+            .0
+            .as_deref(),
+        Some("2")
+    );
+    let src_reordered = format!(
+        "const x = {deep_zero}; const y = {deep_zero}; => {{ a: 1, b: [x] }}.with(@a, 1, @b, [y], @a, 2).size"
+    );
+    assert_eq!(
+        eval_debug(&src_reordered, ParseMode::Program).0.as_deref(),
+        Some("2")
+    );
+}
+
+#[test]
+fn output_stream_surfaces_write_flush_and_broken_pipe_errors() {
+    struct FailOnWrite;
+    impl Write for FailOnWrite {
+        fn write(&mut self, _buf: &[u8]) -> io::Result<usize> {
+            Err(io::Error::from_raw_os_error(9)) // EBADF
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    struct FailOnlyOnFlush;
+    impl Write for FailOnlyOnFlush {
+        fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Err(io::Error::other("ENOSPC"))
+        }
+    }
+
+    struct BrokenPipeWriter;
+    impl Write for BrokenPipeWriter {
+        fn write(&mut self, _buf: &[u8]) -> io::Result<usize> {
+            Err(io::Error::new(io::ErrorKind::BrokenPipe, "EPIPE"))
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    let mut s1 = Session::with_streams(
+        Box::new(FailOnWrite),
+        false,
+        None,
+        Box::new(SharedBuf::default()),
+        false,
+        None,
+    );
+    let err1 = s1
+        .eval(
+            "stdout.writeBytes(#0x[41])",
+            Some("program"),
+            ParseMode::Eval,
+        )
+        .unwrap_err();
+    assert!(!err1.ends_run());
+    assert_eq!(
+        s1.format_error(&err1, Some("stdout.writeBytes(#0x[41])"), Some("program")),
+        "program:1:1-26: Cannot write to `stdout`: EBADF."
+    );
+
+    let mut s2 = Session::with_streams(
+        Box::new(FailOnlyOnFlush),
+        false,
+        None,
+        Box::new(SharedBuf::default()),
+        false,
+        None,
+    );
+    let err2 = s2
+        .eval("stdout.printStr(\"hi\")", Some("program"), ParseMode::Eval)
+        .unwrap_err();
+    assert!(!err2.ends_run());
+    assert_eq!(
+        s2.format_error(&err2, Some("stdout.printStr(\"hi\")"), Some("program")),
+        "program:1:1-21: Cannot write to `stdout`: ENOSPC."
+    );
+
+    let mut s3 = Session::with_streams(
+        Box::new(BrokenPipeWriter),
+        false,
+        None,
+        Box::new(SharedBuf::default()),
+        false,
+        None,
+    );
+    let err3 = s3
+        .eval("stdout.printStr(\"hi\")", Some("program"), ParseMode::Eval)
+        .unwrap_err();
+    assert!(matches!(err3, EvalError::ReaderGone));
+    assert!(err3.ends_run());
+}
+
+#[test]
+fn enforces_tag_place_and_reserved_reference_words() {
+    assert_eq!(
+        eval_debug("#a.b(1).tag", ParseMode::Eval).0.as_deref(),
+        Some("@a.b")
+    );
+    assert_eq!(
+        eval_debug("#quant[a.b: 1].unit", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("@a.b")
+    );
+    for (src, expected) in [
+        ("{ a.b: 1 }", "e:1:3: Invalid record key: `a.b`."),
+        ("{ a: 1, b.c: 2 }", "e:1:9: Invalid record key: `b.c`."),
+        ("#base64 a.b", "e:1:9: Unexpected token `a`; expected `[`."),
+        (
+            "#base64 a.b@1",
+            "e:1:9: Unexpected token `a`; expected `[`.",
+        ),
+        ("#0x a.b", "e:1:5: Unexpected token `a`; expected `[`."),
+        ("#0x Aa.b: [", "e:1:5: Unexpected token `Aa`; expected `[`."),
+        ("#quant a.b", "e:1:8: Unexpected token `a`; expected `[`."),
+        (
+            "#T@1 a.b",
+            "e:1:6: Unexpected token `a`; expected `(`, `[`, or `{`.",
+        ),
+        (
+            "#T@1 a.b@1",
+            "e:1:6: Unexpected token `a`; expected `(`, `[`, or `{`.",
+        ),
+    ] {
+        assert_eq!(
+            eval_err_msg(src, ParseMode::Eval),
+            expected,
+            "wrong error for `{src}`"
+        );
+    }
+
+    assert_eq!(flan_parse::reference_text_of(&"this".into()), "this");
+    assert_eq!(flan_parse::reference_text_of(&"super".into()), "super");
+    assert_eq!(flan_parse::reference_text_of(&"class".into()), "class");
+    assert_eq!(
+        flan_parse::reference_text_of(&"import".into()),
+        "#ident(\"import\")"
+    );
+    assert_eq!(
+        flan_parse::reference_text_of(&"break this".into()),
+        "#ident(\"break this\")"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// PR A: Functions, captures, guards, operators, messages, GC, rollback, spans
+// ---------------------------------------------------------------------------
+
+#[test]
+fn functions_closures_params_return_and_mutual_recursion() {
+    // Basic arrow & block functions, `.name`, `.iota.name`, debug formatting.
+    assert_eq!(
+        eval_debug(
+            "fn add(a, b) => a + b; => [add(2, 3), add.name, add.iota.name, add.class.name]",
+            ParseMode::Eval
+        )
+        .0
+        .as_deref(),
+        Some("[5,@add,\"add\",@Function]")
+    );
+    assert_eq!(
+        eval_debug(
+            "const f = fn (x) => x; => [f(7), f.name, f.iota.name?]",
+            ParseMode::Eval
+        )
+        .0
+        .as_deref(),
+        Some("[7,@\"(anonymous)\",false]")
+    );
+    assert_eq!(
+        eval_debug("fn named() => 1; => named", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("#Function(named)")
+    );
+    assert_eq!(
+        eval_debug("fn (x) => x", ParseMode::Eval).0.as_deref(),
+        Some("#Function(3)")
+    );
+
+    // Optional, rest, keyword, optional keyword, keyword rest, placeholders, spreads, computed keywords.
+    assert_eq!(
+        eval_debug(
+            "fn f(a, ?b, ...rest, k: kv, :?opt, ...: more) => [a, b ?? 0, rest, kv, opt ?? @none, more]\n\
+             const key = @dyn\n\
+             => f(...[1, 2, 3, 4], k: 10, (key): 99, ...: { extra: @ok, k: 20 })",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("[1,2,[3,4],20,@none,{dyn:99,extra:@ok}]")
+    );
+    assert_eq!(
+        eval_debug(
+            "fn p(-, ?-, ...-, req: -, opt: ?-, ...: -) => @ok\n\
+             => p(1, 2, 3, req: 4, extra: 5)",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("@ok")
+    );
+
+    // `return`, `return expr`, `return ?expr`.
+    assert_eq!(
+        eval_debug(
+            "fn sign(n) {\n\
+               if (n < 0) { return @neg }\n\
+               if (n == 0) { return @zero }\n\
+               return @pos\n\
+             }\n\
+             => [sign(-3), sign(0), sign(9)]",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("[@neg,@zero,@pos]")
+    );
+    assert_eq!(
+        eval_debug(
+            "fn maybe(flag) {\n\
+               if (flag) { return }\n\
+               return ?void\n\
+             }\n\
+             => [maybe(true)?, maybe(false)?]",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("[false,false]")
+    );
+
+    // Standalone named & anonymous self-recursion + closures over mutable `let` (promoted to Cell).
+    assert_eq!(
+        eval_debug(
+            "const fact = fn f(n) => (n <= 1) ? 1 : n * f(n - 1)\n\
+             const anonFact = fn (n) => (n <= 1) ? 1 : n * #ident(\"(anonymous)\")(n - 1)\n\
+             => [fact(6), anonFact(6)]",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("[720,720]")
+    );
+    assert_eq!(
+        eval_debug(
+            "fn makeCounter(start) {\n\
+               let n = start\n\
+               => fn (step) { n += step; => n }\n\
+             }\n\
+             const c = makeCounter(10)\n\
+             => [c(1), c(5), c(2)]",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("[11,16,18]")
+    );
+
+    // Mutual recursion (`FuncsRun`).
+    assert_eq!(
+        eval_debug(
+            "fn isEven(n :: Int) :: Boolean => (n == 0) ? true : isOdd(n - 1)\n\
+             fn isOdd(n :: Int) :: Boolean => (n == 0) ? false : isEven(n - 1)\n\
+             => [isEven(10), isOdd(10), isEven(7), isOdd(7)]",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("[true,false,false,true]")
+    );
+
+    // `op ()` method call and `ApplyMessage`.
+    assert_eq!(
+        eval_debug(
+            "fn mul(a, b) => a * b\n\
+             const m = #.\"op ()\"(6, 7)\n\
+             => [mul.\"op ()\"(3, 4), mul(*m)]",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("[12,42]")
+    );
+
+    // Function arity / keyword errors.
+    assert_eq!(
+        eval_err_msg("fn add(a, b) => a + b; => add(1)", ParseMode::Eval),
+        "e:1:27-32: Function `add` takes 2 arguments; got 1."
+    );
+    assert_eq!(
+        eval_err_msg("fn kw(a: x) => x; => kw()", ParseMode::Eval),
+        "e:1:22-25: Function `kw` requires the keyword argument `a`."
+    );
+    assert_eq!(
+        eval_err_msg("fn kw(a: x) => x; => kw(a: 1, b: 2)", ParseMode::Eval),
+        "e:1:22-35: Function `kw` takes no keyword argument `b`."
+    );
+
+    // Stack overflow limit (`MAX_CALL_DEPTH = 512`, `ends_run: true`).
+    let (mut s, _) = new_session();
+    let src = "fn inf(n) => inf(n + 1); => inf(0)";
+    let err = s.eval(src, Some("e"), ParseMode::Eval).unwrap_err();
+    assert!(err.ends_run());
+    assert!(
+        s.format_error(&err, Some(src), Some("e"))
+            .contains("The engine failed: the stack overflowed.")
+    );
+}
+
+#[test]
+fn guards_on_const_let_params_results_and_codex_item_5() {
+    // Codex item 5: dynamic guard naming sibling function in a FuncsRun!
+    assert_eq!(
+        eval_debug(
+            "fn f(a :: g) { => a }; fn g(x) { => x }; => f == f",
+            ParseMode::Eval
+        )
+        .0
+        .as_deref(),
+        Some("true")
+    );
+
+    // `const` & `let` guards (initial + subsequent assignment + compound assignment).
+    assert_eq!(
+        eval_debug(
+            "const a :: Int = 1\n\
+             let b :: Int = 2\n\
+             b += 3\n\
+             let c :: ?String\n\
+             const c0 = c?\n\
+             c = \"hi\"\n\
+             => [a, b, c0, c]",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("[1,5,false,\"hi\"]")
+    );
+    assert_eq!(
+        eval_err_msg("const a :: Int = \"no\"; => a", ParseMode::Eval),
+        "e:1:12-14: The value must be accepted by `Int`; got a value of class `String`."
+    );
+    assert_eq!(
+        eval_err_msg("let b :: Int = 1; b = \"no\"; => b", ParseMode::Eval),
+        "e:1:19-26: The value must be accepted by `Int`; got a value of class `String`."
+    );
+
+    // Guarded `let` rejects bad assignment without mutating cell (REPL check).
+    let (mut s, _) = new_session();
+    s.eval("let n :: Int = 42", Some("entry1"), ParseMode::Repl)
+        .unwrap();
+    let err = s
+        .eval("n = \"bad\"", Some("entry2"), ParseMode::Repl)
+        .unwrap_err();
+    assert!(!err.ends_run());
+    assert_eq!(
+        s.format_error(&err, Some("n = \"bad\""), Some("entry2")),
+        "entry2:1:1-9: The value must be accepted by `Int`; got a value of class `String`."
+    );
+    let v = s
+        .eval("n", Some("entry3"), ParseMode::Repl)
+        .unwrap()
+        .unwrap();
+    assert_eq!(stringify_runtime_debug(&v, Layout::Compact).unwrap(), "42");
+
+    // Parameter guards (including placeholder and `unused`, skipping omitted optional).
+    assert_eq!(
+        eval_debug(
+            "fn f(x :: Int, - :: Boolean, unused z :: Symbol, y :: ?String) :: Int => (y? ? x + 1 : x)\n\
+             => [f(10, true, @a), f(10, false, @b, \"hi\")]",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("[10,11]")
+    );
+    assert_eq!(
+        eval_err_msg("fn f(- :: Int) => 1; => f(\"x\")", ParseMode::Eval),
+        "e:1:25-30: The value must be accepted by `Int`; got a value of class `String`."
+    );
+
+    // Result guards (`:: G`, `:: ?G`, `:: void`, `VoidResult` located at result guard).
+    assert_eq!(
+        eval_err_msg("fn bad(x) :: Int => x; => bad(\"oops\")", ParseMode::Eval),
+        "e:1:14-16: The value must be accepted by `Int`; got a value of class `String`."
+    );
+    assert_eq!(
+        eval_err_msg(
+            "fn maybe(flag) :: Int { if (flag) { return 7 } }; => maybe(false)",
+            ParseMode::Eval,
+        ),
+        "e:1:19-21: Cannot return `void` from this function."
+    );
+    assert_eq!(
+        eval_debug(
+            "fn opt(flag) :: ?Int { if (flag) { return 7 } }; => [opt(true), opt(false)?]",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("[7,false]")
+    );
+    assert_eq!(
+        eval_debug(
+            "let total = 0\n\
+             fn add(n :: Int) :: void { if (n <= 0) { return }; total += n }\n\
+             add(3); add(-1); add(4)\n\
+             => total",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("7")
+    );
+}
+
+#[test]
+fn operators_as_instanceof_bitwise_wrangler_presence_and_messages() {
+    // Bitwise operators and compound bitwise assignments.
+    assert_eq!(
+        eval_debug(
+            "let x = 0b1100\n\
+             x &= 0b1010\n\
+             x |= 0b0011\n\
+             x ^= 0b0101\n\
+             x <<= 2\n\
+             x >>= 1\n\
+             => [x, ~5, ~-6, -5 >> 1, 1 << -1]",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("[28,-6,5,-3,0]")
+    );
+
+    // `as` coercions and `instanceof` + `Class.accepts`/`assertAccepts`.
+    assert_eq!(
+        eval_debug(
+            "[\n\
+               5 as Float,\n\
+               4.0 as Int,\n\
+               (-0.0) as Int,\n\
+               \"a😀b\" as Array,\n\
+               [\"a\", \"😀\", \"b\"] as String,\n\
+               #0x[01ff] as Array,\n\
+               [1, 255] as Blob,\n\
+               { b: 2, a: 1 } as Array,\n\
+               [{ key: @x, value: 1 }] as Record,\n\
+               1 instanceof Int,\n\
+               1 instanceof Value,\n\
+               1 instanceof Object,\n\
+               Int.accepts(1),\n\
+               Int.accepts(1.0)\n\
+             ]",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some(
+            "[5.0,4,0,[\"a\",\"😀\",\"b\"],\"a😀b\",[1,255],#0x[01ff],[{key:@a,value:1},{key:@b,value:2}],{x:1},true,true,false,true,false]"
+        )
+    );
+    assert_eq!(
+        eval_err_msg("9007199254740993 as Float", ParseMode::Eval),
+        "e:1:1-25: Cannot convert a value of class `Int` to class `Float`: it is too large to be exact."
+    );
+    assert_eq!(
+        eval_err_msg("2.7 as Int", ParseMode::Eval),
+        "e:1:1-10: Cannot convert a value of class `Float` to class `Int`: it is not integral."
+    );
+    assert_eq!(
+        eval_err_msg("1 instanceof 5", ParseMode::Eval),
+        "e:1:14: Cannot use `instanceof` with a value of class `Int`: it is not a class."
+    );
+    assert_eq!(
+        eval_err_msg("Int.assertAccepts(\"a\")", ParseMode::Eval),
+        "e:1:1-22: The value must be accepted by `Int`; got a value of class `String`."
+    );
+
+    // `??`, `expr?`, ternary.
+    assert_eq!(
+        eval_debug(
+            "[void ?? void ?? 42, (void)?, (0)?, true ? 1 : 2, false ? 1 : 2]",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("[42,false,true,1,2]")
+    );
+
+    // `MessageLiteral`, `intrinsics.message`, `ApplyMessage`, runtime messages with objects.
+    assert_eq!(
+        eval_debug(
+            "const name = @with\n\
+             const msg = #.(name)(@b, 2)\n\
+             const rmsg = #.hold(stdout, k: Int)\n\
+             => [{ a: 1 }(*msg), msg.name, msg.args, rmsg.args.length, rmsg.keywords[@k] == Int, intrinsics.message(@m, [1], { a: 2 }) == #.m(1, a: 2)]",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("[{a:1,b:2},@with,[@b,2],1,true,true]")
+    );
+    assert_eq!(
+        eval_err_msg("fn f(...xs) => xs; => f(...[1, hole, 2])", ParseMode::Eval),
+        "e:1:25-39: Arguments must not have holes; index 1 is a hole."
+    );
+}
+
+#[test]
+fn checkpoint_rollback_by_cell_identity_covers_captured_private_aliased_and_shadowed_lets() {
+    let (mut s, _) = new_session();
+
+    // 1. Top-level `let` mutated through a closure.
+    s.eval("let x = 0", Some("entry1"), ParseMode::Repl)
+        .unwrap();
+    s.eval("fn setX() { x = 9 }", Some("entry2"), ParseMode::Repl)
+        .unwrap();
+    let err = s
+        .eval("setX(); 2 ** 524288", Some("entry3"), ParseMode::Repl)
+        .unwrap_err();
+    assert!(err.ends_run());
+    let v = s
+        .eval("x", Some("entry4"), ParseMode::Repl)
+        .unwrap()
+        .unwrap();
+    assert_eq!(stringify_runtime_debug(&v, Layout::Compact).unwrap(), "0");
+
+    // 2. Private local captured `let` (not in top-level map at all!).
+    s.eval(
+        "const pair = { let n = 10; => [fn (v) { n = v }, fn () => n] }",
+        Some("entry5"),
+        ParseMode::Repl,
+    )
+    .unwrap();
+    // Mutate twice (aliased writes) then trigger `ends_run` -> must restore first pre-entry value `10`!
+    let err = s
+        .eval(
+            "pair[0](20); pair[0](30); 2 ** 524288",
+            Some("entry6"),
+            ParseMode::Repl,
+        )
+        .unwrap_err();
+    assert!(err.ends_run());
+    let v = s
+        .eval("pair[1]()", Some("entry7"), ParseMode::Repl)
+        .unwrap()
+        .unwrap();
+    assert_eq!(stringify_runtime_debug(&v, Layout::Compact).unwrap(), "10");
+
+    // 3. Shadowed `let` name: outer captured cell still rolled back!
+    let err = s
+        .eval(
+            "{ let x = 50; setX(); x = 60; x; 2 ** 524288 }",
+            Some("entry8"),
+            ParseMode::Repl,
+        )
+        .unwrap_err();
+    assert!(err.ends_run());
+    let v = s
+        .eval("x", Some("entry9"), ParseMode::Repl)
+        .unwrap()
+        .unwrap();
+    assert_eq!(stringify_runtime_debug(&v, Layout::Compact).unwrap(), "0");
+
+    // 4. Catchable error (`1 / 0`) preserves mutations while discarding new decls.
+    let err = s
+        .eval(
+            "setX(); pair[0](77); const uncommitted = 1; 1 / 0",
+            Some("entry10"),
+            ParseMode::Repl,
+        )
+        .unwrap_err();
+    assert!(!err.ends_run());
+    let v = s
+        .eval("[x, pair[1]()]", Some("entry11"), ParseMode::Repl)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        stringify_runtime_debug(&v, Layout::Compact).unwrap(),
+        "[9,77]"
+    );
+    assert!(
+        s.eval("uncommitted", Some("entry12"), ParseMode::Repl)
+            .is_err()
+    );
+}
+
+#[test]
+fn cycle_collecting_gc_bounds_heap_while_keeping_escaped_mutual_closures_live() {
+    let (mut s, _) = new_session();
+
+    // Escape a mutually recursive pair into top-level REPL bindings.
+    s.eval(
+        "fn isEven(n) => (n == 0) ? true : isOdd(n - 1)\n\
+         fn isOdd(n) => (n == 0) ? false : isEven(n - 1)",
+        Some("entry1"),
+        ParseMode::Repl,
+    )
+    .unwrap();
+
+    // Run 10,000 iterations creating local self-recursive functions AND mutable
+    // closure-cell cycles in one program!
+    let mut body = String::with_capacity(10_000 * 64);
+    for _ in 0..10_000 {
+        body.push_str("{ fn step() { => 1 }; step(); let ?c; fn cyc() => c; c = cyc; cyc() };\n");
+    }
+    body.push_str("=> 1");
+    let res = s
+        .eval(&body, Some("entry2"), ParseMode::Repl)
+        .unwrap()
+        .unwrap();
+    assert_eq!(stringify_runtime_debug(&res, Layout::Compact).unwrap(), "1");
+
+    // Heap live counts must stay strictly bounded O(1) (well below 10,000!).
+    let (live_funcs, live_cells) = s.live_heap_counts();
+    assert!(
+        live_funcs < 2048,
+        "expected bounded live_funcs after GC, got {live_funcs}"
+    );
+    assert!(
+        live_cells < 2048,
+        "expected bounded live_cells after GC, got {live_cells}"
+    );
+
+    // Escaped mutually recursive functions remain intact and callable.
+    let v = s
+        .eval(
+            "[isEven(12), isOdd(12), isEven(9)]",
+            Some("entry3"),
+            ParseMode::Repl,
+        )
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        stringify_runtime_debug(&v, Layout::Compact).unwrap(),
+        "[true,false,false]"
+    );
+}
+
+#[test]
+fn runs_10k_statement_function_and_deep_guarded_calls_on_1mib_stack() {
+    let handle = std::thread::Builder::new()
+        .stack_size(1024 * 1024)
+        .spawn(|| {
+            // 10,000-statement flat function body.
+            let mut src = String::from("fn big() :: Int {\n  let n = 0\n");
+            for _ in 0..10_000 {
+                src.push_str("  n += 1\n");
+            }
+            src.push_str("  => n\n}\n=> big()");
+            let (res, _) = eval_debug(&src, ParseMode::Eval);
+            assert_eq!(res.as_deref(), Some("10000"));
+
+            // Deep guarded calls (300 levels deep, well under MAX_CALL_DEPTH=512).
+            let deep_guarded =
+                "fn down(n :: Int) :: Int => (n == 0) ? 0 : down(n - 1) + 1\n=> down(300)";
+            let (res, _) = eval_debug(deep_guarded, ParseMode::Eval);
+            assert_eq!(res.as_deref(), Some("300"));
+        })
+        .expect("spawn 1 MiB thread");
+    handle
+        .join()
+        .expect("1 MiB thread ran 10k statements and 300-deep guarded calls cleanly");
+}
+
+#[test]
+fn formats_errors_in_earlier_repl_entries_with_line_and_column() {
+    let (mut s, _) = new_session();
+
+    let e1 = "fn g() { => 1 / 0 }";
+    s.eval(e1, Some("entry1"), ParseMode::Repl).unwrap();
+
+    let e2 = "g()";
+    let err = s.eval(e2, Some("entry2"), ParseMode::Repl).unwrap_err();
+    assert_eq!(
+        s.format_error(&err, Some(e2), Some("entry2")),
+        "entry1:1:13-17: Division by zero."
+    );
+
+    // Result guard failure inside an earlier-entry function also locates back to its defining entry.
+    let e3 = "fn bad(x) :: Int => x";
+    s.eval(e3, Some("entry3"), ParseMode::Repl).unwrap();
+
+    let e4 = "bad(\"oops\")";
+    let err2 = s.eval(e4, Some("entry4"), ParseMode::Repl).unwrap_err();
+    assert_eq!(
+        s.format_error(&err2, Some(e4), Some("entry4")),
+        "entry3:1:14-16: The value must be accepted by `Int`; got a value of class `String`."
+    );
+}

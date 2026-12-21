@@ -1,42 +1,69 @@
 flan-exec
 =========
 
-Core Flan runtime values, universal prelude, host grants, built-in methods, and
-iterative evaluator. Its value classes, method dispatch, and evaluation rules
+Core Flan runtime values, universal prelude, host grants, built-in methods,
+lexical compiler, cycle-collecting session heap, and iterative continuation-stack
+VM. Its value classes, method dispatch, lexical addressing, and evaluation rules
 follow the JS reference's `BaseFabricValue`, `FabricClass`, `FabricObject`,
-`FabricIota`, `FabricIntrinsics`, `FabricOutputStream`, `MethodCaller`,
-`Evaluator`, `ReplSession`, and `CommandLinePrelude`.
+`FabricIota`, `FabricFunction`, `FabricIntrinsics`, `FabricOutputStream`,
+`MethodCaller`, `LexicalScope`, `Translator`, `FuncsExec`, `ReplSession`, and
+`CommandLinePrelude`.
 
 `flan-ast` holds an internal syntax tree (keeping operators and container
 literals as variants) rather than the manual's interoperable pickle AST of
 desugared calls; reading or writing serialized ASTs is not yet supported.
 
+* `source`: `SourceEntry` and `SourceStore`, retaining REPL entry sources so
+  errors raised inside functions defined in earlier entries format with exact
+  `line:column` locations.
+* `heap`: flat-arena `SessionHeap` (`cells`, `funcs`, `breakers` with free lists
+  and zero recursive `Drop`), `Copy` handles (`CellId`, `FuncHandle`,
+  `BreakerHandle`), iterative mark-and-sweep cycle collection, and cell-identity
+  `CheckpointLog` undo on `ends_run` errors.
+* `compile`: single-pass iterative compiler from `flan_ast::Program` into a
+  shared immutable `Rc<CodeUnit>` with indexed arenas, flat closure captures,
+  sibling-block slot reuse, in-place `let` cell promotion, 3-pass `FuncsRun`
+  grouping, and enclosing-scope guard resolution.
+* `vm`: unified iterative continuation-stack VM (`Vec<Cont>` + `Vec<CallFrame>`,
+  `MAX_CALL_DEPTH = 512`), safe-point GC, and lazy argument-span resolution.
+* `session`: `Session`, `HostGrants`, `EvalError`, and REPL checkpoint commit
+  and rollback.
 * `runtime_value`: `RuntimeValue` combining all 14 `flan-data-model` types with
   identity-bearing runtime objects (`Iota`, built-in `Class` and metaclass
-  objects, `Intrinsics`, `OutputStream`), sparse runtime arrays, `StreamWriter`
-  error propagation (`ReaderGone` / `StreamWriteFailed`), iterative drop and
-  `debug`/FVAL1 rendering, and comparison semantics.
+  objects, `Function`, `Intrinsics`, `OutputStream`), sparse runtime arrays,
+  runtime messages, `StreamWriter` error propagation (`ReaderGone` /
+  `StreamWriteFailed`), iterative drop and `debug`/FVAL1 rendering, and
+  comparison semantics.
 * `methods`: arithmetic (including correctly rounded `flan_util::float_pow` and
-  ECMA-262 `Math.round`), comparison, indexing, getters, and core built-in
-  methods (including identity-preserving changed copies on arrays and records).
-* `eval`: `Session`, `HostGrants`, and iterative explicit-frame evaluator.
+  ECMA-262 `Math.round`), bitwise operators, `as` coercions, `instanceof`,
+  comparison, indexing, getters, `Class.accepts`/`assertAccepts`, and core
+  built-in methods (including identity-preserving changed copies on arrays and
+  records).
 
 ## Supported subset
 
-This core slice supports data and computed literals (arrays, records, pickles),
-operators, `const`/`let`/assignments, lexical blocks (`=>` and `=> ?`),
-`if`/`else`, getters, indexing, core built-in methods on data values and
-`intrinsics`/`stdout`/`stderr`, and `Program`, `Eval`, and persistent `Repl`
-modes (with `_`, implicit top-level `let`, staged declaration commits, and
-undo-log rollback on `ends_run` errors). Functions, loops, `try`/`catch`,
-classes, imports, templates, message literals, and serialized AST input are
-outside this slice.
+This slice supports data and computed literals (arrays, records, pickles,
+message literals `#.name(...)`), arithmetic/bitwise/comparison/boolean/`??`/
+`?`/ternary/`as`/`instanceof` operators, `const`/`let`/assignments (including
+declaration guards `:: G` / `:: ?G`), lexical blocks (`=>` and `=> ?`),
+`if`/`else`, functions (`fn` expressions and mutually recursive `fn` statement
+runs, flat closures, optional/rest/keyword/keyword-rest/placeholder parameters,
+call spreads and keyword arguments, argument and result guards `:: G` / `:: ?G`
+/ `:: void`, and `return`), `target(*message)`, getters, indexing, core built-in
+methods, and `Program`, `Eval`, and persistent `Repl` modes (with `_`, implicit
+top-level `let`, earlier-entry source lookup, and cell-identity checkpoint
+rollback on `ends_run` errors). Loops (`while`), named `block`/`break`/
+`continue`, `try`/`catch`/`finally`, `throw`, `import`, templates, array/record
+spreads, classes, slices, and serialized AST input are outside this slice.
 
 ## References
 
-* `docs/manual/flan/evaluation.md`: evaluation and `void` rules.
-* `docs/manual/limits.md`: comparison depth and same-value rules.
-* `docs/manual/runtime/`: built-in classes, comparisons, `iota`, `intrinsics`,
-  and streams.
+* `docs/manual/flan/evaluation.md`, `functions.md`, `guards.md`, and
+  `operators.md`: evaluation, functions, guards, operators, and `void` rules.
+* `docs/development/implementation-notes.md`: lexical addressing, flat closures,
+  `FuncsExec` runs, and guard evaluation order.
+* `docs/manual/limits.md`: comparison depth, call depth, and same-value rules.
+* `docs/manual/runtime/`: built-in classes, functions, comparisons, `iota`,
+  `intrinsics`, and streams.
 * `docs/manual/formats/debug.md`: `debug` formatting of identity-bearing
   objects.

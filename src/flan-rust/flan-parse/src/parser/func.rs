@@ -1,0 +1,524 @@
+//! Function expressions, parameter lists, placeholders, argument/result guards,
+//! and body validation for [`Parser`].
+
+use std::collections::HashSet;
+
+use flan_ast::{BlockResult, Expr, FnDef, ParamDecl, ParamKind, ResultGuard};
+use flan_fval1::internal::word_form_ahead;
+use flan_util::{Span, Wtf8String, content_of_wtf8};
+
+use crate::lexer::{FlanToken, FlanTokenKind};
+
+use super::{
+    BinderKind, DeclKind, FnBodyState, KeywordParamDecl, ParseError, ParseFrame, Parser,
+    PrimaryResult, ResultGuardKind, Ret, ReturnContext, Step, Task, reference_text_of,
+};
+
+impl<'a> Parser<'a> {
+    pub(super) fn start_fn(
+        &mut self,
+        kw_pos: usize,
+        in_list: bool,
+        closer: Option<&'static str>,
+        comma_ends: bool,
+        stack: &mut Vec<ParseFrame>,
+    ) -> Result<Step, ParseError> {
+        let (name, name_span) = if self.name_ahead_else_none()?.is_some() {
+            let tok = self.lexer.next_token()?;
+            let n = self.name_from(&tok, true)?;
+            (Some(n), Some(self.span_of(tok.pos, tok.end)))
+        } else {
+            (None, None)
+        };
+
+        self.expect_punct("(", None)?;
+
+        let mut params: Vec<ParamDecl> = Vec::new();
+        let mut names: HashSet<Wtf8String> = HashSet::new();
+        let mut keys: HashSet<Wtf8String> = HashSet::new();
+        let mut had_opt = false;
+        let mut had_rest = false;
+        let mut had_kw_rest = false;
+
+        loop {
+            let mut tok = self.lexer.next_token()?;
+            if tok.kind == FlanTokenKind::DocComment {
+                return Err(self.syn_msg(
+                    tok.pos,
+                    "Unexpected doc comment; a doc comment documents a file, a `const`, `let`, function, or class statement, or a class's member.",
+                ));
+            }
+            if tok.is_punct(")") {
+                break;
+            }
+            if had_kw_rest {
+                return Err(self.mismatch(&tok, "`)`"));
+            }
+
+            let unused_mark = if tok.is_word(self.src(), "unused") {
+                let m = tok;
+                tok = self.lexer.next_token()?;
+                Some(m)
+            } else {
+                None
+            };
+
+            // Keyword rest `...: <name>` or `...: -`.
+            if tok.is_punct("...") && self.lexer.peek_token()?.is_punct(":") {
+                self.lexer.next_token()?; // consume `:`
+                let name_tok = self.lexer.next_token()?;
+                let rest_name = self.arg_name_of(&name_tok, unused_mark.as_ref())?;
+                let (guard, _) = self.parse_binding_guard(None, BinderKind::RestArgument)?;
+                let param_span = self.span_from(tok.pos);
+                if let Some(ref rn) = rest_name
+                    && !names.insert(rn.clone())
+                {
+                    return Err(self.syn_msg(
+                        name_tok.pos,
+                        format!("Cannot declare `{}` twice.", reference_text_of(rn)),
+                    ));
+                }
+                params.push(ParamDecl {
+                    name: rest_name,
+                    kind: ParamKind::KeywordRest,
+                    guard,
+                    unused: unused_mark.is_some(),
+                    span: param_span,
+                });
+                had_kw_rest = true;
+                if self.param_list_ended()? {
+                    break;
+                }
+                continue;
+            }
+
+            // Keyword argument declaration: `:name`, `:?name`, `key: name`,
+            // `key: ?name`, `key: -`, `key: ?-`.
+            if let Some((key, binding, name_mark, name_pos)) = self.try_keyword_param_decl(&tok)? {
+                let (guard, opt) =
+                    self.parse_binding_guard(name_mark.as_ref(), BinderKind::Argument)?;
+                let param_span = self.span_from(tok.pos);
+                if binding.is_none()
+                    && let Some(ref m) = unused_mark
+                {
+                    return Err(self.syn_msg(
+                        m.pos,
+                        "Cannot mark the placeholder argument `-` `unused`: it binds nothing.",
+                    ));
+                }
+                if !keys.insert(key.clone()) {
+                    return Err(self.syn_msg(
+                        tok.pos,
+                        format!(
+                            "Cannot declare the keyword argument `{}` twice.",
+                            content_of_wtf8(&key)
+                        ),
+                    ));
+                }
+                if let Some(ref b) = binding
+                    && !names.insert(b.clone())
+                {
+                    return Err(self.syn_msg(
+                        name_pos,
+                        format!("Cannot declare `{}` twice.", reference_text_of(b)),
+                    ));
+                }
+                let kind = if opt {
+                    ParamKind::OptionalKeyword { key }
+                } else {
+                    ParamKind::Keyword { key }
+                };
+                params.push(ParamDecl {
+                    name: binding,
+                    kind,
+                    guard,
+                    unused: unused_mark.is_some(),
+                    span: param_span,
+                });
+                if self.param_list_ended()? {
+                    break;
+                }
+                continue;
+            }
+
+            if had_rest {
+                return Err(self.mismatch(&tok, "a keyword argument or `)`"));
+            }
+
+            let is_rest = tok.is_punct("...");
+            let arg_start = tok.pos;
+            let name_mark = if !is_rest && tok.is_punct("?") {
+                let m = tok;
+                tok = self.lexer.next_token()?;
+                Some(m)
+            } else {
+                if is_rest {
+                    tok = self.lexer.next_token()?;
+                }
+                None
+            };
+
+            let arg_name = self.arg_name_of(&tok, unused_mark.as_ref())?;
+            let binder = if is_rest {
+                BinderKind::RestArgument
+            } else {
+                BinderKind::Argument
+            };
+            let (guard, opt) = self.parse_binding_guard(name_mark.as_ref(), binder)?;
+            let param_span = self.span_from(arg_start);
+
+            let arg_shown = match &arg_name {
+                Some(n) => reference_text_of(n),
+                None => "-".to_string(),
+            };
+            if !keys.is_empty() {
+                return Err(self.syn_msg(
+                    tok.pos,
+                    format!(
+                        "Cannot put the positional argument `{arg_shown}` after a keyword argument."
+                    ),
+                ));
+            }
+            if let Some(ref n) = arg_name
+                && !names.insert(n.clone())
+            {
+                return Err(self.syn_msg(
+                    tok.pos,
+                    format!("Cannot declare `{}` twice.", reference_text_of(n)),
+                ));
+            }
+
+            let kind = if is_rest {
+                had_rest = true;
+                ParamKind::Rest
+            } else if opt {
+                had_opt = true;
+                ParamKind::Optional
+            } else {
+                if had_opt {
+                    return Err(self.syn_msg(
+                        tok.pos,
+                        format!(
+                            "Cannot put the required argument `{arg_shown}` after an optional one."
+                        ),
+                    ));
+                }
+                ParamKind::Required
+            };
+
+            params.push(ParamDecl {
+                name: arg_name,
+                kind,
+                guard,
+                unused: unused_mark.is_some(),
+                span: param_span,
+            });
+            if self.param_list_ended()? {
+                break;
+            }
+        }
+
+        if in_list {
+            self.lexer.end_at_line_breaks();
+        }
+        let result_guard = if self.consume_punct("::")?.is_some() {
+            let rg = self.parse_result_guard(in_list)?;
+            if in_list {
+                self.lexer.end_at_line_breaks();
+            }
+            Some(rg)
+        } else {
+            None
+        };
+
+        let result_kind = result_guard.as_ref().map(|rg| match rg {
+            ResultGuard::Guard(_) => ResultGuardKind::Guard,
+            ResultGuard::Optional { .. } => ResultGuardKind::Optional,
+            ResultGuard::Void(_) => ResultGuardKind::Void,
+        });
+        let is_void_result = result_kind == Some(ResultGuardKind::Void);
+
+        let body_tok = self.lexer.next_token()?;
+
+        // Push function scope (arguments + own name) and ReturnContext.
+        self.return_uses.push(ReturnContext {
+            used: false,
+            result_kind,
+        });
+        let prev_declared = std::mem::take(&mut self.declared);
+        self.outer_scopes.push(prev_declared);
+        for p in &params {
+            if let Some(ref n) = p.name {
+                self.declared.insert(n.clone(), DeclKind::Argument);
+            }
+        }
+        let own_name = name
+            .clone()
+            .unwrap_or_else(|| Wtf8String::from("(anonymous)"));
+        self.declared.entry(own_name).or_insert(DeclKind::Function);
+        self.nesting += 1;
+
+        if body_tok.is_punct("{") {
+            let saved_line_mode = self.lexer.save_line_mode();
+            stack.push(ParseFrame::FnBody {
+                in_list,
+                kw_pos,
+                name,
+                name_span,
+                params,
+                result_guard,
+                state: FnBodyState::Block {
+                    open_brace_pos: body_tok.pos,
+                    saved_line_mode,
+                },
+            });
+            Ok(Step::Call(Task::BlockBody {
+                closer: Some("}"),
+                no_result: is_void_result,
+            }))
+        } else if body_tok.is_punct("=>") {
+            if is_void_result {
+                self.nesting -= 1;
+                self.return_uses.pop();
+                self.declared = self.outer_scopes.pop().expect("balanced fn scope");
+                return Err(self.syn_msg(body_tok.pos, "Cannot give a result in this function."));
+            }
+            if in_list {
+                self.lexer.end_at_line_breaks();
+            }
+            let result_opt = self.consume_punct("?")?.is_some();
+            stack.push(ParseFrame::FnBody {
+                in_list,
+                kw_pos,
+                name,
+                name_span,
+                params,
+                result_guard,
+                state: FnBodyState::Arrow { result_opt },
+            });
+            if result_opt {
+                self.skip_to_operand(in_list)?;
+                stack.push(ParseFrame::MarkedResult { in_list });
+                Ok(Step::Call(Task::Operand {
+                    in_list,
+                    closer,
+                    comma_ends,
+                    given: None,
+                }))
+            } else {
+                Ok(Step::Call(Task::Expr {
+                    in_list,
+                    closer,
+                    comma_ends,
+                    given: None,
+                }))
+            }
+        } else {
+            self.nesting -= 1;
+            self.return_uses.pop();
+            self.declared = self.outer_scopes.pop().expect("balanced fn scope");
+            Err(self.mismatch(&body_tok, "`{` or `=>`"))
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn resume_fn_body(
+        &mut self,
+        in_list: bool,
+        kw_pos: usize,
+        name: Option<Wtf8String>,
+        name_span: Option<Span>,
+        params: Vec<ParamDecl>,
+        result_guard: Option<ResultGuard>,
+        state: FnBodyState,
+        ret: Ret,
+    ) -> Result<Step, ParseError> {
+        let (mut body_expr, result_opt, open_brace_pos_opt) = match state {
+            FnBodyState::Block {
+                open_brace_pos,
+                saved_line_mode,
+            } => {
+                let Ret::Body(body) = ret else {
+                    unreachable!();
+                };
+                self.lexer
+                    .restore_line_mode(saved_line_mode, open_brace_pos);
+                let blk = Expr::Block {
+                    breaker: None,
+                    statements: body.statements,
+                    result: body.result,
+                    span: self.span_from(open_brace_pos),
+                };
+                (blk, true, Some(open_brace_pos))
+            }
+            FnBodyState::Arrow { result_opt } => {
+                let Ret::Expr(expr_pe) = ret else {
+                    unreachable!();
+                };
+                (expr_pe.expr, result_opt, None)
+            }
+        };
+        self.nesting -= 1;
+        let ret_ctx = self.return_uses.pop().expect("balanced return_uses");
+        self.declared = self.outer_scopes.pop().expect("balanced fn scope");
+
+        if let Some(open_pos) = open_brace_pos_opt
+            && matches!(result_guard, Some(ResultGuard::Guard(_)))
+            && let Expr::Block { result: None, .. } = &body_expr
+            && !ret_ctx.used
+        {
+            return Err(self.syn_msg(
+                open_pos,
+                "Cannot give a result guard to a function whose body has no result.",
+            ));
+        }
+
+        if ret_ctx.used {
+            let bspan = body_expr.span().clone();
+            body_expr = Expr::Block {
+                breaker: Some(Wtf8String::from("break return")),
+                statements: Vec::new(),
+                result: Some(BlockResult {
+                    optional: true,
+                    expr: Box::new(body_expr),
+                    span: bspan.clone(),
+                }),
+                span: bspan,
+            };
+        }
+
+        if in_list {
+            self.lexer.end_at_line_breaks();
+        }
+
+        let span = self.span_from(kw_pos);
+        let def = FnDef {
+            name,
+            name_span,
+            params,
+            result_guard,
+            result_opt,
+            unused: false,
+            body: Box::new(body_expr),
+            span,
+        };
+        Ok(Step::Done(Ret::Primary(PrimaryResult {
+            expr: Expr::Fn(Box::new(def)),
+            prefix_op: None,
+            bare_form: Some(("fn", kw_pos)),
+        })))
+    }
+
+    fn parse_result_guard(&mut self, in_list: bool) -> Result<ResultGuard, ParseError> {
+        if in_list {
+            self.lexer.end_at_line_breaks();
+        }
+        let mark = self.consume_punct("?")?;
+        if mark.is_some() && in_list {
+            self.lexer.end_at_line_breaks();
+        }
+        let next = self.lexer.peek_token()?;
+        if next.is_word(self.src(), "void") {
+            if mark.is_some() {
+                return Err(self.syn_msg(
+                    next.pos,
+                    "Cannot use `void` after `?` in a result guard: write `:: void` for a function which has no result.",
+                ));
+            }
+            let v = self.lexer.next_token()?;
+            return Ok(ResultGuard::Void(self.span_of(v.pos, v.end)));
+        }
+        let guard = self.parse_guard_name()?;
+        Ok(match mark {
+            None => ResultGuard::Guard(guard),
+            Some(m) => ResultGuard::Optional {
+                guard,
+                span: self.span_from(m.pos),
+            },
+        })
+    }
+
+    fn arg_name_of(
+        &mut self,
+        token: &FlanToken,
+        unused_mark: Option<&FlanToken>,
+    ) -> Result<Option<Wtf8String>, ParseError> {
+        if token.is_punct("-") {
+            if let Some(m) = unused_mark {
+                return Err(self.syn_msg(
+                    m.pos,
+                    "Cannot mark the placeholder argument `-` `unused`: it binds nothing.",
+                ));
+            }
+            return Ok(None);
+        }
+        Ok(Some(self.name_from(token, true)?))
+    }
+
+    fn name_ahead_else_none(&mut self) -> Result<Option<Wtf8String>, ParseError> {
+        let mark = self.lexer.mark();
+        let res = (|| -> Result<Option<Wtf8String>, ParseError> {
+            let tok = self.lexer.next_token()?;
+            if let FlanTokenKind::Word { .. } = tok.kind {
+                return Ok(Some(Wtf8String::from(tok.text(self.src()))));
+            } else if tok.is_punct("#")
+                && word_form_ahead(self.lexer.inner(), "ident")
+                && let Ok(name) = self.parse_ident_form_rest()
+            {
+                return Ok(Some(name));
+            }
+            Ok(None)
+        })();
+        self.lexer.reset(mark);
+        res
+    }
+
+    fn try_keyword_param_decl(
+        &mut self,
+        tok: &FlanToken,
+    ) -> Result<Option<KeywordParamDecl>, ParseError> {
+        let key = if tok.is_punct(":") {
+            None
+        } else {
+            let is_kw = match &tok.kind {
+                FlanTokenKind::String(_) => self.consume_punct(":")?.is_some(),
+                FlanTokenKind::Word { .. } => {
+                    if self.consume_format_prefix(tok)?.is_some() {
+                        true
+                    } else {
+                        self.consume_punct(":")?.is_some()
+                    }
+                }
+                _ => false,
+            };
+            if !is_kw {
+                return Ok(None);
+            }
+            Some(self.member_name_from_token(tok)?)
+        };
+
+        let name_mark = self.consume_punct("?")?;
+        let name_tok = self.lexer.next_token()?;
+        let binding = if key.is_none() {
+            Some(self.name_from(&name_tok, true)?)
+        } else {
+            self.arg_name_of(&name_tok, None)?
+        };
+        let key = key.unwrap_or_else(|| binding.clone().expect("shorthand has binding name"));
+        Ok(Some((key, binding, name_mark, name_tok.pos)))
+    }
+
+    fn param_list_ended(&mut self) -> Result<bool, ParseError> {
+        let after = self.lexer.next_token()?;
+        if after.is_punct(")") {
+            return Ok(true);
+        }
+        if !after.is_punct(",") {
+            return Err(self.mismatch(&after, "`,` or `)`"));
+        }
+        self.lexer.skip_whitespace()?;
+        let peek = self.lexer.peek_token()?;
+        let _ = self.after_comma(&after, peek, ")")?;
+        Ok(false)
+    }
+}

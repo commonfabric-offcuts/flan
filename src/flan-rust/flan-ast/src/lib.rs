@@ -1,6 +1,7 @@
 //! Abstract syntax tree types for the Flan programming language.
 
-use std::fmt;
+mod debug;
+
 use std::mem;
 
 use flan_data_model::Value;
@@ -22,58 +23,158 @@ pub struct Program {
     pub result: Option<BlockResult>,
 }
 
-/// A statement in a top-level program or a `{ ... }` block.
-pub enum Statement {
-    /// `const name = expr`, `const ?name = expr`, or `unused const ...`.
-    Const {
-        /// Bound name.
-        name: Wtf8String,
-        /// Span of the bound name.
-        name_span: Span,
-        /// Whether `?` allows `void`.
-        optional: bool,
-        /// Whether marked `unused`.
-        unused: bool,
-        /// Initializer expression.
-        value: Expr,
-        /// Whole statement span.
-        span: Span,
-    },
-    /// `let name = expr`, `let ?name = expr`, `let ?name`, or `unused let ...`.
-    Let {
-        /// Bound name.
-        name: Wtf8String,
-        /// Span of the bound name.
-        name_span: Span,
-        /// Whether `?` allows `void`.
-        optional: bool,
-        /// Whether marked `unused`.
-        unused: bool,
-        /// Initializer expression (`None` for `let ?name`).
-        value: Option<Expr>,
-        /// Whole statement span.
-        span: Span,
-    },
-    /// `name = expr`, `name = ?operand`, or `name op= expr`.
-    Assign {
-        /// Variable name.
-        name: Wtf8String,
-        /// Span of the variable name.
-        name_span: Span,
-        /// Span of `?` if `= ?operand` allows `void`.
-        optional_span: Option<Span>,
-        /// Compound arithmetic operator, if any.
-        op: Option<CompoundOp>,
-        /// Right-hand expression.
-        value: Expr,
-        /// Whole statement span.
-        span: Span,
-    },
-    /// Expression statement.
-    Expr(Expr),
+/// Reference to a type/value guard name after `::`.
+#[derive(Clone, Debug)]
+pub struct GuardRef {
+    /// Guard binding name.
+    pub name: Wtf8String,
+    /// Span of the guard name.
+    pub span: Span,
 }
 
-/// Compound assignment operator (`+=`, `-=`, `*=`, `/=`, `%=`, `**=`).
+/// Function result guard after `::`.
+#[derive(Clone, Debug)]
+pub enum ResultGuard {
+    /// Required non-void value matching guard (`:: Name`).
+    Guard(GuardRef),
+    /// Optional value or `void` (`:: ?Name`).
+    Optional {
+        /// Guard reference.
+        guard: GuardRef,
+        /// Span from `?` through the guard name.
+        span: Span,
+    },
+    /// Void-only result (`:: void`).
+    Void(Span),
+}
+
+/// Kind of declared parameter in a `fn` argument list.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ParamKind {
+    /// Required positional parameter (`x`).
+    Required,
+    /// Optional positional parameter (`?x` or `x :: ?Guard`).
+    Optional,
+    /// Positional rest parameter (`...xs`).
+    Rest,
+    /// Required keyword parameter (`k: x` or `:x`).
+    Keyword {
+        /// External keyword name.
+        key: Wtf8String,
+    },
+    /// Optional keyword parameter (`k: ?x`, `:?x`, or `k: x :: ?Guard`).
+    OptionalKeyword {
+        /// External keyword name.
+        key: Wtf8String,
+    },
+    /// Keyword rest parameter (`...: kw`).
+    KeywordRest,
+}
+
+/// One parameter declaration in a `fn` argument list.
+#[derive(Clone, Debug)]
+pub struct ParamDecl {
+    /// Local binding name, or `None` for the `-` placeholder.
+    pub name: Option<Wtf8String>,
+    /// Parameter kind.
+    pub kind: ParamKind,
+    /// Optional type guard (`:: Guard`).
+    pub guard: Option<GuardRef>,
+    /// Whether marked `unused`.
+    pub unused: bool,
+    /// Parameter declaration span.
+    pub span: Span,
+}
+
+/// A function definition (`fn [name](params...) [:: guard] { ... } | => expr`).
+pub struct FnDef {
+    /// Optional function name.
+    pub name: Option<Wtf8String>,
+    /// Span of the function name, if present.
+    pub name_span: Option<Span>,
+    /// Declared parameters in source order.
+    pub params: Vec<ParamDecl>,
+    /// Optional result guard (`:: Guard`, `:: ?Guard`, `:: void`).
+    pub result_guard: Option<ResultGuard>,
+    /// Whether the body may produce `void` (`true` for block bodies and
+    /// `=> ?expr`, `false` for `=> expr`).
+    pub result_opt: bool,
+    /// Whether marked `unused` (valid only on function statements).
+    pub unused: bool,
+    /// Body expression (a block, or an expression for `=>`).
+    pub body: Box<Expr>,
+    /// Whole function span.
+    pub span: Span,
+}
+
+/// Payload of a `const` declaration statement.
+pub struct ConstDecl {
+    /// Bound name.
+    pub name: Wtf8String,
+    /// Span of the bound name.
+    pub name_span: Span,
+    /// Whether `?` allows `void`.
+    pub optional: bool,
+    /// Optional type guard (`:: Guard`).
+    pub guard: Option<GuardRef>,
+    /// Whether marked `unused`.
+    pub unused: bool,
+    /// Initializer expression.
+    pub value: Expr,
+    /// Whole statement span.
+    pub span: Span,
+}
+
+/// Payload of a `let` declaration statement.
+pub struct LetDecl {
+    /// Bound name.
+    pub name: Wtf8String,
+    /// Span of the bound name.
+    pub name_span: Span,
+    /// Whether `?` allows `void`.
+    pub optional: bool,
+    /// Optional type guard (`:: Guard`).
+    pub guard: Option<GuardRef>,
+    /// Whether marked `unused`.
+    pub unused: bool,
+    /// Initializer expression (`None` for `let ?name` or `let name :: ?G`).
+    pub value: Option<Expr>,
+    /// Whole statement span.
+    pub span: Span,
+}
+
+/// Payload of an assignment statement (`name = expr`, `name = ?expr`, or `name op= expr`).
+pub struct AssignStmt {
+    /// Variable name.
+    pub name: Wtf8String,
+    /// Span of the variable name.
+    pub name_span: Span,
+    /// Span of `?` if `= ?operand` allows `void`.
+    pub optional_span: Option<Span>,
+    /// Compound arithmetic or bitwise operator, if any.
+    pub op: Option<CompoundOp>,
+    /// Right-hand expression.
+    pub value: Expr,
+    /// Whole statement span.
+    pub span: Span,
+}
+
+/// A statement in a top-level program or a `{ ... }` block.
+pub enum Statement {
+    /// `const name [:: Guard] = expr`, `const ?name = expr`, or `unused const ...`.
+    Const(Box<ConstDecl>),
+    /// `let name [:: Guard] = expr`, `let ?name [= expr]`, or `unused let ...`.
+    Let(Box<LetDecl>),
+    /// `name = expr`, `name = ?operand`, or `name op= expr`.
+    Assign(Box<AssignStmt>),
+    /// Function statement (`[unused] fn name(...) ...`), defining `name` in the
+    /// enclosing block's mutually-recursive function group.
+    Fn(Box<FnDef>),
+    /// Expression statement.
+    Expr(Box<Expr>),
+}
+
+/// Compound assignment operator (`+=`, `-=`, `*=`, `/=`, `%=`, `**=`, `&=`, `|=`, `^=`, `<<=`, `>>=`).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CompoundOp {
     /// `+=`
@@ -88,10 +189,20 @@ pub enum CompoundOp {
     Rem,
     /// `**=`
     Pow,
+    /// `&=`
+    BitAnd,
+    /// `|=`
+    BitOr,
+    /// `^=`
+    BitXor,
+    /// `<<=`
+    Shl,
+    /// `>>=`
+    Shr,
 }
 
 impl CompoundOp {
-    /// Returns the corresponding binary arithmetic operator.
+    /// Returns the corresponding binary operator.
     pub const fn to_binary_op(self) -> BinaryOp {
         match self {
             Self::Add => BinaryOp::Add,
@@ -100,6 +211,11 @@ impl CompoundOp {
             Self::Div => BinaryOp::Div,
             Self::Rem => BinaryOp::Rem,
             Self::Pow => BinaryOp::Pow,
+            Self::BitAnd => BinaryOp::BitAnd,
+            Self::BitOr => BinaryOp::BitOr,
+            Self::BitXor => BinaryOp::BitXor,
+            Self::Shl => BinaryOp::Shl,
+            Self::Shr => BinaryOp::Shr,
         }
     }
 }
@@ -109,6 +225,8 @@ impl CompoundOp {
 pub enum UnaryOp {
     /// Logical negation (`!`).
     Not,
+    /// Bitwise negation (`~`).
+    BitNot,
     /// Arithmetic negation (`-`).
     Neg,
     /// Arithmetic unary plus (`+`).
@@ -130,6 +248,20 @@ pub enum BinaryOp {
     Rem,
     /// `**`
     Pow,
+    /// `&`
+    BitAnd,
+    /// `|`
+    BitOr,
+    /// `^`
+    BitXor,
+    /// `<<`
+    Shl,
+    /// `>>`
+    Shr,
+    /// `as`
+    As,
+    /// `instanceof`
+    InstanceOf,
     /// `==`
     Eq,
     /// `!=`
@@ -174,6 +306,13 @@ impl BinaryOp {
             Self::Div => "/",
             Self::Rem => "%",
             Self::Pow => "**",
+            Self::BitAnd => "&",
+            Self::BitOr => "|",
+            Self::BitXor => "^",
+            Self::Shl => "<<",
+            Self::Shr => ">>",
+            Self::As => "as",
+            Self::InstanceOf => "instanceof",
             Self::Eq => "==",
             Self::Ne => "!=",
             Self::Lt => "<",
@@ -197,11 +336,11 @@ impl BinaryOp {
 /// One item in a computed array literal `[...]`.
 pub enum ArrayItem {
     /// Required element expression.
-    Element(Expr),
+    Element(Box<Expr>),
     /// Optional element `?operand` (omitted if `void`).
     OptionalElement {
         /// Optional element expression.
-        expr: Expr,
+        expr: Box<Expr>,
         /// Span from `?` through the end of the operand.
         span: Span,
     },
@@ -215,7 +354,7 @@ pub enum ArrayItem {
     /// Computed hole run `hole * <expr>` (`intrinsics.emptyArray(expr)`).
     HoleRun {
         /// Count expression.
-        count: Expr,
+        count: Box<Expr>,
         /// Span from `hole` through the end of the count expression.
         span: Span,
     },
@@ -233,20 +372,20 @@ impl ArrayItem {
     }
 }
 
-/// Key of an entry in a computed record literal `{ ... }`.
+/// Key of an entry in a computed record literal `{ ... }` or keyword argument.
 pub enum RecordKey {
     /// Static symbol key (`a:` or `"a":`), already validated at parse time.
     Static(Wtf8String),
     /// Computed parenthesized key `(expr):`.
-    Computed(Expr),
+    Computed(Box<Expr>),
 }
 
 /// Value of an entry in a computed record literal `{ ... }`.
 pub enum RecordValue {
     /// Required value expression.
-    Expr(Expr),
+    Expr(Box<Expr>),
     /// Optional value `?operand` (omitted if `void`).
-    Optional(Expr),
+    Optional(Box<Expr>),
     /// `delete` entry (removes key if present).
     Delete(Span),
 }
@@ -269,19 +408,82 @@ pub enum PickleTag {
     Computed(Box<Expr>),
 }
 
-/// One argument in a method or function call.
+/// Name of a message literal `#.name(...)` or `#.(expr)(...)`.
+pub enum MessageName {
+    /// Static member name (`#.foo(...)` or `#."foo"(...)`).
+    Static {
+        /// Message name.
+        name: Wtf8String,
+        /// Span of the name token.
+        span: Span,
+    },
+    /// Computed parenthesized name `#.(expr)(...)`.
+    Computed(Box<Expr>),
+}
+
+/// Value of a keyword argument (`k: v` or `k: ?v`).
+pub enum KeywordArgValue {
+    /// Required value expression.
+    Expr(Box<Expr>),
+    /// Optional value `?operand` (omitted if `void`).
+    Optional {
+        /// Optional operand expression.
+        expr: Box<Expr>,
+        /// Span from `?` through the end of the operand.
+        span: Span,
+    },
+}
+
+/// Payload of a keyword call argument (`k: v`, `:k`, `:?k`, or `(expr): v`).
+pub struct KeywordArg {
+    /// Keyword key (static or computed).
+    pub key: RecordKey,
+    /// Span of the keyword key.
+    pub key_span: Span,
+    /// Keyword value (required or optional).
+    pub value: KeywordArgValue,
+    /// Whole keyword argument span.
+    pub span: Span,
+}
+
+/// One argument in a method call, function call, or message literal.
 pub enum CallArg {
     /// Positional required argument.
-    Positional(Expr),
+    Positional(Box<Expr>),
     /// Optional positional argument `?operand`.
-    OptionalPositional(Expr),
+    OptionalPositional {
+        /// Optional operand expression.
+        expr: Box<Expr>,
+        /// Span from `?` through the end of the operand.
+        span: Span,
+    },
+    /// Positional spread argument `...expr`.
+    Spread {
+        /// Spread operand expression.
+        expr: Box<Expr>,
+        /// Span from `...` through the end of the operand.
+        span: Span,
+    },
+    /// Keyword argument `k: v`, `:k`, `:?k`, or `(expr): v`.
+    Keyword(Box<KeywordArg>),
+    /// Keyword spread argument `...: expr`.
+    KeywordSpread {
+        /// Spread operand expression.
+        expr: Box<Expr>,
+        /// Span from `...:` through the end of the operand.
+        span: Span,
+    },
 }
 
 impl CallArg {
-    /// Returns the underlying argument expression.
-    pub const fn expr(&self) -> &Expr {
+    /// Returns the source span of this call argument.
+    pub fn span(&self) -> &Span {
         match self {
-            Self::Positional(e) | Self::OptionalPositional(e) => e,
+            Self::Positional(e) => e.span(),
+            Self::OptionalPositional { span, .. }
+            | Self::Spread { span, .. }
+            | Self::KeywordSpread { span, .. } => span,
+            Self::Keyword(kw) => &kw.span,
         }
     }
 }
@@ -312,7 +514,7 @@ pub enum Expr {
         /// Span in source.
         span: Span,
     },
-    /// A variable reference (`x` or `#ident("x")`).
+    /// A variable reference (`x`, `#ident("x")`, or internal breaker name).
     Var {
         /// Variable name.
         name: Wtf8String,
@@ -342,7 +544,16 @@ pub enum Expr {
         /// Span in source.
         span: Span,
     },
-    /// A prefix unary operation (`!x`, `-x`, `+x`).
+    /// A message literal `#.name(args...)` or `#.(expr)(args...)`.
+    MessageLiteral {
+        /// Message name (static or computed).
+        name: MessageName,
+        /// Positional and keyword arguments.
+        args: Vec<CallArg>,
+        /// Whole message literal span.
+        span: Span,
+    },
+    /// A prefix unary operation (`!x`, `~x`, `-x`, `+x`).
     Unary {
         /// Operator.
         op: UnaryOp,
@@ -360,6 +571,21 @@ pub enum Expr {
         /// Right operand.
         right: Box<Expr>,
         /// Span in source.
+        span: Span,
+    },
+    /// A `void` wrangler chain `a ?? b ?? ...`.
+    VoidWrangler {
+        /// Two or more operands evaluated left to right.
+        operands: Vec<Expr>,
+        /// Whole chain span.
+        span: Span,
+    },
+    /// A presence test `expr?` (produces `true` if `expr` gives a value,
+    /// `false` if `void`).
+    IsPresent {
+        /// Tested expression.
+        expr: Box<Expr>,
+        /// Whole presence-test span.
         span: Span,
     },
     /// A getter call `target.name`.
@@ -404,8 +630,20 @@ pub enum Expr {
         /// Whole expression span.
         span: Span,
     },
-    /// A `{ ... }` block expression.
+    /// Message application `target(*message)`.
+    ApplyMessage {
+        /// Receiver expression.
+        target: Box<Expr>,
+        /// Message expression.
+        message: Box<Expr>,
+        /// Whole expression span.
+        span: Span,
+    },
+    /// A `{ ... }` block expression (optionally carrying a breaker name such as
+    /// `"break return"`).
     Block {
+        /// Optional breaker binding name (e.g. `"break return"`).
+        breaker: Option<Wtf8String>,
         /// Statements before the optional `=>` result.
         statements: Vec<Statement>,
         /// Optional `=>` result statement.
@@ -413,17 +651,19 @@ pub enum Expr {
         /// Whole block span.
         span: Span,
     },
-    /// An `if (test) { ... } else { ... }` expression.
+    /// An `if (test) { ... } else { ... }` or `test ? then : else` expression.
     If {
         /// Condition expression.
         test: Box<Expr>,
-        /// Then-branch block.
+        /// Then-branch expression.
         then_branch: Box<Expr>,
-        /// Optional else-branch (block or chained `if`).
+        /// Optional else-branch expression.
         else_branch: Option<Box<Expr>>,
-        /// Whole `if` span.
+        /// Whole `if` / ternary span.
         span: Span,
     },
+    /// A function expression `fn [name](params...) ...`.
+    Fn(Box<FnDef>),
 }
 
 impl Expr {
@@ -436,14 +676,19 @@ impl Expr {
             | Self::Array { span, .. }
             | Self::Record { span, .. }
             | Self::Pickle { span, .. }
+            | Self::MessageLiteral { span, .. }
             | Self::Unary { span, .. }
             | Self::Binary { span, .. }
+            | Self::VoidWrangler { span, .. }
+            | Self::IsPresent { span, .. }
             | Self::Get { span, .. }
             | Self::MethodCall { span, .. }
             | Self::Index { span, .. }
             | Self::Call { span, .. }
+            | Self::ApplyMessage { span, .. }
             | Self::Block { span, .. }
             | Self::If { span, .. } => span,
+            Self::Fn(def) => &def.span,
         }
     }
 
@@ -456,14 +701,19 @@ impl Expr {
             | Self::Array { span, .. }
             | Self::Record { span, .. }
             | Self::Pickle { span, .. }
+            | Self::MessageLiteral { span, .. }
             | Self::Unary { span, .. }
             | Self::Binary { span, .. }
+            | Self::VoidWrangler { span, .. }
+            | Self::IsPresent { span, .. }
             | Self::Get { span, .. }
             | Self::MethodCall { span, .. }
             | Self::Index { span, .. }
             | Self::Call { span, .. }
+            | Self::ApplyMessage { span, .. }
             | Self::Block { span, .. }
             | Self::If { span, .. } => *span = new_span,
+            Self::Fn(def) => def.span = new_span,
         }
     }
 }
@@ -474,18 +724,43 @@ fn dummy_expr() -> Expr {
     }
 }
 
+fn take_call_arg_children(arg: CallArg, stack: &mut Vec<Expr>) {
+    match arg {
+        CallArg::Positional(e)
+        | CallArg::OptionalPositional { expr: e, .. }
+        | CallArg::Spread { expr: e, .. }
+        | CallArg::KeywordSpread { expr: e, .. } => stack.push(*e),
+        CallArg::Keyword(kw) => {
+            if let RecordKey::Computed(e) = kw.key {
+                stack.push(*e);
+            }
+            match kw.value {
+                KeywordArgValue::Expr(e) | KeywordArgValue::Optional { expr: e, .. } => {
+                    stack.push(*e);
+                }
+            }
+        }
+    }
+}
+
 fn take_stmt_children(stmt: &mut Statement, stack: &mut Vec<Expr>) {
     match stmt {
-        Statement::Const { value, .. } | Statement::Assign { value, .. } => {
-            stack.push(mem::replace(value, dummy_expr()));
+        Statement::Const(c) => {
+            stack.push(mem::replace(&mut c.value, dummy_expr()));
         }
-        Statement::Let { value, .. } => {
-            if let Some(expr) = value.take() {
+        Statement::Let(l) => {
+            if let Some(expr) = l.value.take() {
                 stack.push(expr);
             }
         }
+        Statement::Assign(a) => {
+            stack.push(mem::replace(&mut a.value, dummy_expr()));
+        }
+        Statement::Fn(def) => {
+            stack.push(mem::replace(def.body.as_mut(), dummy_expr()));
+        }
         Statement::Expr(expr) => {
-            stack.push(mem::replace(expr, dummy_expr()));
+            stack.push(mem::replace(expr.as_mut(), dummy_expr()));
         }
     }
 }
@@ -497,9 +772,9 @@ fn take_expr_children(expr: &mut Expr, stack: &mut Vec<Expr>) {
             for item in mem::take(items) {
                 match item {
                     ArrayItem::Element(e) | ArrayItem::OptionalElement { expr: e, .. } => {
-                        stack.push(e)
+                        stack.push(*e)
                     }
-                    ArrayItem::HoleRun { count: e, .. } => stack.push(e),
+                    ArrayItem::HoleRun { count: e, .. } => stack.push(*e),
                     ArrayItem::LitHoles { .. } => {}
                 }
             }
@@ -507,10 +782,10 @@ fn take_expr_children(expr: &mut Expr, stack: &mut Vec<Expr>) {
         Expr::Record { entries, .. } => {
             for entry in mem::take(entries) {
                 if let RecordKey::Computed(e) = entry.key {
-                    stack.push(e);
+                    stack.push(*e);
                 }
                 match entry.value {
-                    RecordValue::Expr(e) | RecordValue::Optional(e) => stack.push(e),
+                    RecordValue::Expr(e) | RecordValue::Optional(e) => stack.push(*e),
                     RecordValue::Delete(_) => {}
                 }
             }
@@ -523,6 +798,20 @@ fn take_expr_children(expr: &mut Expr, stack: &mut Vec<Expr>) {
             }
             stack.push(mem::replace(payload.as_mut(), dummy_expr()));
         }
+        Expr::MessageLiteral { name, args, .. } => {
+            if let MessageName::Computed(e) = mem::replace(
+                name,
+                MessageName::Static {
+                    name: Wtf8String::default(),
+                    span: Span::default(),
+                },
+            ) {
+                stack.push(*e);
+            }
+            for arg in mem::take(args) {
+                take_call_arg_children(arg, stack);
+            }
+        }
         Expr::Unary { operand, .. } => {
             stack.push(mem::replace(operand.as_mut(), dummy_expr()));
         }
@@ -530,20 +819,32 @@ fn take_expr_children(expr: &mut Expr, stack: &mut Vec<Expr>) {
             stack.push(mem::replace(left.as_mut(), dummy_expr()));
             stack.push(mem::replace(right.as_mut(), dummy_expr()));
         }
+        Expr::VoidWrangler { operands, .. } => {
+            for op in mem::take(operands) {
+                stack.push(op);
+            }
+        }
+        Expr::IsPresent { expr: inner, .. } => {
+            stack.push(mem::replace(inner.as_mut(), dummy_expr()));
+        }
         Expr::Get { target, .. } => {
             stack.push(mem::replace(target.as_mut(), dummy_expr()));
         }
         Expr::MethodCall { target, args, .. } | Expr::Call { target, args, .. } => {
             stack.push(mem::replace(target.as_mut(), dummy_expr()));
             for arg in mem::take(args) {
-                match arg {
-                    CallArg::Positional(e) | CallArg::OptionalPositional(e) => stack.push(e),
-                }
+                take_call_arg_children(arg, stack);
             }
         }
         Expr::Index { target, key, .. } => {
             stack.push(mem::replace(target.as_mut(), dummy_expr()));
             stack.push(mem::replace(key.as_mut(), dummy_expr()));
+        }
+        Expr::ApplyMessage {
+            target, message, ..
+        } => {
+            stack.push(mem::replace(target.as_mut(), dummy_expr()));
+            stack.push(mem::replace(message.as_mut(), dummy_expr()));
         }
         Expr::Block {
             statements, result, ..
@@ -566,6 +867,9 @@ fn take_expr_children(expr: &mut Expr, stack: &mut Vec<Expr>) {
             if let Some(eb) = else_branch.take() {
                 stack.push(*eb);
             }
+        }
+        Expr::Fn(def) => {
+            stack.push(mem::replace(def.body.as_mut(), dummy_expr()));
         }
     }
 }
@@ -590,508 +894,41 @@ impl Drop for Statement {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Iterative `Debug` formatting for recursive AST types
-// ---------------------------------------------------------------------------
-
-enum AstDebugTask<'a> {
-    Str(&'static str),
-    Program(&'a Program),
-    Stmt(&'a Statement),
-    StmtSlice(std::slice::Iter<'a, Statement>, bool),
-    Expr(&'a Expr),
-    ArrayItem(&'a ArrayItem),
-    ArrayItemSlice(std::slice::Iter<'a, ArrayItem>, bool),
-    RecordKey(&'a RecordKey),
-    RecordValue(&'a RecordValue),
-    RecordEntry(&'a RecordEntry),
-    RecordEntrySlice(std::slice::Iter<'a, RecordEntry>, bool),
-    PickleTag(&'a PickleTag),
-    CallArg(&'a CallArg),
-    CallArgSlice(std::slice::Iter<'a, CallArg>, bool),
-    BlockResult(&'a BlockResult),
-    OptBlockResult(Option<&'a BlockResult>),
-    OptExpr(Option<&'a Expr>),
-    OptString(Option<&'a String>),
-    OptSpan(Option<&'a Span>),
-    OptCompoundOp(Option<CompoundOp>),
-    Wtf8(&'a Wtf8String),
-    Span(&'a Span),
-    Value(&'a Value),
-    Bool(bool),
-    Usize(usize),
-    UnaryOp(UnaryOp),
-    BinaryOp(BinaryOp),
-}
-
-fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::Result {
-    let mut stack = vec![initial];
-    while let Some(task) = stack.pop() {
-        match task {
-            AstDebugTask::Str(s) => f.write_str(s)?,
-            AstDebugTask::OptString(s) => fmt::Debug::fmt(&s, f)?,
-            AstDebugTask::OptSpan(s) => fmt::Debug::fmt(&s, f)?,
-            AstDebugTask::OptCompoundOp(op) => fmt::Debug::fmt(&op, f)?,
-            AstDebugTask::Wtf8(s) => fmt::Debug::fmt(s, f)?,
-            AstDebugTask::Span(s) => fmt::Debug::fmt(s, f)?,
-            AstDebugTask::Value(v) => fmt::Debug::fmt(v, f)?,
-            AstDebugTask::Bool(b) => fmt::Debug::fmt(&b, f)?,
-            AstDebugTask::Usize(n) => fmt::Debug::fmt(&n, f)?,
-            AstDebugTask::UnaryOp(op) => fmt::Debug::fmt(&op, f)?,
-            AstDebugTask::BinaryOp(op) => fmt::Debug::fmt(&op, f)?,
-            AstDebugTask::OptBlockResult(None) | AstDebugTask::OptExpr(None) => {
-                f.write_str("None")?;
-            }
-            AstDebugTask::OptBlockResult(Some(res)) => {
-                f.write_str("Some(")?;
-                stack.push(AstDebugTask::Str(")"));
-                stack.push(AstDebugTask::BlockResult(res));
-            }
-            AstDebugTask::OptExpr(Some(expr)) => {
-                f.write_str("Some(")?;
-                stack.push(AstDebugTask::Str(")"));
-                stack.push(AstDebugTask::Expr(expr));
-            }
-            AstDebugTask::Program(p) => {
-                f.write_str("Program { path: ")?;
-                stack.push(AstDebugTask::Str(" }"));
-                stack.push(AstDebugTask::OptBlockResult(p.result.as_ref()));
-                stack.push(AstDebugTask::Str(", result: "));
-                stack.push(AstDebugTask::Str("]"));
-                stack.push(AstDebugTask::StmtSlice(p.statements.iter(), true));
-                stack.push(AstDebugTask::Str(", statements: ["));
-                stack.push(AstDebugTask::Bool(p.is_single_expr));
-                stack.push(AstDebugTask::Str(", is_single_expr: "));
-                stack.push(AstDebugTask::OptString(p.path.as_ref()));
-            }
-            AstDebugTask::StmtSlice(mut it, first) => {
-                if let Some(stmt) = it.next() {
-                    if !first {
-                        f.write_str(", ")?;
-                    }
-                    stack.push(AstDebugTask::StmtSlice(it, false));
-                    stack.push(AstDebugTask::Stmt(stmt));
-                }
-            }
-            AstDebugTask::Stmt(stmt) => match stmt {
-                Statement::Const {
-                    name,
-                    name_span,
-                    optional,
-                    unused,
-                    value,
-                    span,
-                } => {
-                    f.write_str("Const { name: ")?;
-                    stack.push(AstDebugTask::Str(" }"));
-                    stack.push(AstDebugTask::Span(span));
-                    stack.push(AstDebugTask::Str(", span: "));
-                    stack.push(AstDebugTask::Expr(value));
-                    stack.push(AstDebugTask::Str(", value: "));
-                    stack.push(AstDebugTask::Bool(*unused));
-                    stack.push(AstDebugTask::Str(", unused: "));
-                    stack.push(AstDebugTask::Bool(*optional));
-                    stack.push(AstDebugTask::Str(", optional: "));
-                    stack.push(AstDebugTask::Span(name_span));
-                    stack.push(AstDebugTask::Str(", name_span: "));
-                    stack.push(AstDebugTask::Wtf8(name));
-                }
-                Statement::Let {
-                    name,
-                    name_span,
-                    optional,
-                    unused,
-                    value,
-                    span,
-                } => {
-                    f.write_str("Let { name: ")?;
-                    stack.push(AstDebugTask::Str(" }"));
-                    stack.push(AstDebugTask::Span(span));
-                    stack.push(AstDebugTask::Str(", span: "));
-                    stack.push(AstDebugTask::OptExpr(value.as_ref()));
-                    stack.push(AstDebugTask::Str(", value: "));
-                    stack.push(AstDebugTask::Bool(*unused));
-                    stack.push(AstDebugTask::Str(", unused: "));
-                    stack.push(AstDebugTask::Bool(*optional));
-                    stack.push(AstDebugTask::Str(", optional: "));
-                    stack.push(AstDebugTask::Span(name_span));
-                    stack.push(AstDebugTask::Str(", name_span: "));
-                    stack.push(AstDebugTask::Wtf8(name));
-                }
-                Statement::Assign {
-                    name,
-                    name_span,
-                    optional_span,
-                    op,
-                    value,
-                    span,
-                } => {
-                    f.write_str("Assign { name: ")?;
-                    stack.push(AstDebugTask::Str(" }"));
-                    stack.push(AstDebugTask::Span(span));
-                    stack.push(AstDebugTask::Str(", span: "));
-                    stack.push(AstDebugTask::Expr(value));
-                    stack.push(AstDebugTask::Str(", value: "));
-                    stack.push(AstDebugTask::OptCompoundOp(*op));
-                    stack.push(AstDebugTask::Str(", op: "));
-                    stack.push(AstDebugTask::OptSpan(optional_span.as_ref()));
-                    stack.push(AstDebugTask::Str(", optional_span: "));
-                    stack.push(AstDebugTask::Span(name_span));
-                    stack.push(AstDebugTask::Str(", name_span: "));
-                    stack.push(AstDebugTask::Wtf8(name));
-                }
-                Statement::Expr(expr) => {
-                    f.write_str("Expr(")?;
-                    stack.push(AstDebugTask::Str(")"));
-                    stack.push(AstDebugTask::Expr(expr));
-                }
-            },
-            AstDebugTask::ArrayItemSlice(mut it, first) => {
-                if let Some(item) = it.next() {
-                    if !first {
-                        f.write_str(", ")?;
-                    }
-                    stack.push(AstDebugTask::ArrayItemSlice(it, false));
-                    stack.push(AstDebugTask::ArrayItem(item));
-                }
-            }
-            AstDebugTask::ArrayItem(item) => match item {
-                ArrayItem::Element(e) => {
-                    f.write_str("Element(")?;
-                    stack.push(AstDebugTask::Str(")"));
-                    stack.push(AstDebugTask::Expr(e));
-                }
-                ArrayItem::OptionalElement { expr, span } => {
-                    f.write_str("OptionalElement { expr: ")?;
-                    stack.push(AstDebugTask::Str(" }"));
-                    stack.push(AstDebugTask::Span(span));
-                    stack.push(AstDebugTask::Str(", span: "));
-                    stack.push(AstDebugTask::Expr(expr));
-                }
-                ArrayItem::LitHoles { count, span } => {
-                    f.write_str("LitHoles { count: ")?;
-                    stack.push(AstDebugTask::Str(" }"));
-                    stack.push(AstDebugTask::Span(span));
-                    stack.push(AstDebugTask::Str(", span: "));
-                    stack.push(AstDebugTask::Usize(*count));
-                }
-                ArrayItem::HoleRun { count, span } => {
-                    f.write_str("HoleRun { count: ")?;
-                    stack.push(AstDebugTask::Str(" }"));
-                    stack.push(AstDebugTask::Span(span));
-                    stack.push(AstDebugTask::Str(", span: "));
-                    stack.push(AstDebugTask::Expr(count));
-                }
-            },
-            AstDebugTask::RecordKey(k) => match k {
-                RecordKey::Static(s) => {
-                    f.write_str("Static(")?;
-                    stack.push(AstDebugTask::Str(")"));
-                    stack.push(AstDebugTask::Wtf8(s));
-                }
-                RecordKey::Computed(e) => {
-                    f.write_str("Computed(")?;
-                    stack.push(AstDebugTask::Str(")"));
-                    stack.push(AstDebugTask::Expr(e));
-                }
-            },
-            AstDebugTask::RecordValue(v) => match v {
-                RecordValue::Expr(e) => {
-                    f.write_str("Expr(")?;
-                    stack.push(AstDebugTask::Str(")"));
-                    stack.push(AstDebugTask::Expr(e));
-                }
-                RecordValue::Optional(e) => {
-                    f.write_str("Optional(")?;
-                    stack.push(AstDebugTask::Str(")"));
-                    stack.push(AstDebugTask::Expr(e));
-                }
-                RecordValue::Delete(s) => {
-                    f.write_str("Delete(")?;
-                    stack.push(AstDebugTask::Str(")"));
-                    stack.push(AstDebugTask::Span(s));
-                }
-            },
-            AstDebugTask::RecordEntrySlice(mut it, first) => {
-                if let Some(entry) = it.next() {
-                    if !first {
-                        f.write_str(", ")?;
-                    }
-                    stack.push(AstDebugTask::RecordEntrySlice(it, false));
-                    stack.push(AstDebugTask::RecordEntry(entry));
-                }
-            }
-            AstDebugTask::RecordEntry(entry) => {
-                f.write_str("RecordEntry { key: ")?;
-                stack.push(AstDebugTask::Str(" }"));
-                stack.push(AstDebugTask::Span(&entry.span));
-                stack.push(AstDebugTask::Str(", span: "));
-                stack.push(AstDebugTask::RecordValue(&entry.value));
-                stack.push(AstDebugTask::Str(", value: "));
-                stack.push(AstDebugTask::RecordKey(&entry.key));
-            }
-            AstDebugTask::PickleTag(tag) => match tag {
-                PickleTag::Static(s) => {
-                    f.write_str("Static(")?;
-                    stack.push(AstDebugTask::Str(")"));
-                    stack.push(AstDebugTask::Wtf8(s));
-                }
-                PickleTag::Computed(e) => {
-                    f.write_str("Computed(")?;
-                    stack.push(AstDebugTask::Str(")"));
-                    stack.push(AstDebugTask::Expr(e));
-                }
-            },
-            AstDebugTask::CallArgSlice(mut it, first) => {
-                if let Some(arg) = it.next() {
-                    if !first {
-                        f.write_str(", ")?;
-                    }
-                    stack.push(AstDebugTask::CallArgSlice(it, false));
-                    stack.push(AstDebugTask::CallArg(arg));
-                }
-            }
-            AstDebugTask::CallArg(arg) => match arg {
-                CallArg::Positional(e) => {
-                    f.write_str("Positional(")?;
-                    stack.push(AstDebugTask::Str(")"));
-                    stack.push(AstDebugTask::Expr(e));
-                }
-                CallArg::OptionalPositional(e) => {
-                    f.write_str("OptionalPositional(")?;
-                    stack.push(AstDebugTask::Str(")"));
-                    stack.push(AstDebugTask::Expr(e));
-                }
-            },
-            AstDebugTask::BlockResult(res) => {
-                f.write_str("BlockResult { optional: ")?;
-                stack.push(AstDebugTask::Str(" }"));
-                stack.push(AstDebugTask::Span(&res.span));
-                stack.push(AstDebugTask::Str(", span: "));
-                stack.push(AstDebugTask::Expr(&res.expr));
-                stack.push(AstDebugTask::Str(", expr: "));
-                stack.push(AstDebugTask::Bool(res.optional));
-            }
-            AstDebugTask::Expr(expr) => match expr {
-                Expr::Literal { value, span } => {
-                    f.write_str("Literal { value: ")?;
-                    stack.push(AstDebugTask::Str(" }"));
-                    stack.push(AstDebugTask::Span(span));
-                    stack.push(AstDebugTask::Str(", span: "));
-                    stack.push(AstDebugTask::Value(value));
-                }
-                Expr::Void { span } => {
-                    f.write_str("Void { span: ")?;
-                    stack.push(AstDebugTask::Str(" }"));
-                    stack.push(AstDebugTask::Span(span));
-                }
-                Expr::Var { name, span } => {
-                    f.write_str("Var { name: ")?;
-                    stack.push(AstDebugTask::Str(" }"));
-                    stack.push(AstDebugTask::Span(span));
-                    stack.push(AstDebugTask::Str(", span: "));
-                    stack.push(AstDebugTask::Wtf8(name));
-                }
-                Expr::Array { items, span } => {
-                    f.write_str("Array { items: [")?;
-                    stack.push(AstDebugTask::Str(" }"));
-                    stack.push(AstDebugTask::Span(span));
-                    stack.push(AstDebugTask::Str("], span: "));
-                    stack.push(AstDebugTask::ArrayItemSlice(items.iter(), true));
-                }
-                Expr::Record { entries, span } => {
-                    f.write_str("Record { entries: [")?;
-                    stack.push(AstDebugTask::Str(" }"));
-                    stack.push(AstDebugTask::Span(span));
-                    stack.push(AstDebugTask::Str("], span: "));
-                    stack.push(AstDebugTask::RecordEntrySlice(entries.iter(), true));
-                }
-                Expr::Pickle { tag, payload, span } => {
-                    f.write_str("Pickle { tag: ")?;
-                    stack.push(AstDebugTask::Str(" }"));
-                    stack.push(AstDebugTask::Span(span));
-                    stack.push(AstDebugTask::Str(", span: "));
-                    stack.push(AstDebugTask::Expr(payload));
-                    stack.push(AstDebugTask::Str(", payload: "));
-                    stack.push(AstDebugTask::PickleTag(tag));
-                }
-                Expr::Unary { op, operand, span } => {
-                    f.write_str("Unary { op: ")?;
-                    stack.push(AstDebugTask::Str(" }"));
-                    stack.push(AstDebugTask::Span(span));
-                    stack.push(AstDebugTask::Str(", span: "));
-                    stack.push(AstDebugTask::Expr(operand));
-                    stack.push(AstDebugTask::Str(", operand: "));
-                    stack.push(AstDebugTask::UnaryOp(*op));
-                }
-                Expr::Binary {
-                    op,
-                    left,
-                    right,
-                    span,
-                } => {
-                    f.write_str("Binary { op: ")?;
-                    stack.push(AstDebugTask::Str(" }"));
-                    stack.push(AstDebugTask::Span(span));
-                    stack.push(AstDebugTask::Str(", span: "));
-                    stack.push(AstDebugTask::Expr(right));
-                    stack.push(AstDebugTask::Str(", right: "));
-                    stack.push(AstDebugTask::Expr(left));
-                    stack.push(AstDebugTask::Str(", left: "));
-                    stack.push(AstDebugTask::BinaryOp(*op));
-                }
-                Expr::Get {
-                    target,
-                    name,
-                    name_span,
-                    span,
-                } => {
-                    f.write_str("Get { target: ")?;
-                    stack.push(AstDebugTask::Str(" }"));
-                    stack.push(AstDebugTask::Span(span));
-                    stack.push(AstDebugTask::Str(", span: "));
-                    stack.push(AstDebugTask::Span(name_span));
-                    stack.push(AstDebugTask::Str(", name_span: "));
-                    stack.push(AstDebugTask::Wtf8(name));
-                    stack.push(AstDebugTask::Str(", name: "));
-                    stack.push(AstDebugTask::Expr(target));
-                }
-                Expr::MethodCall {
-                    target,
-                    name,
-                    name_span,
-                    args,
-                    span,
-                } => {
-                    f.write_str("MethodCall { target: ")?;
-                    stack.push(AstDebugTask::Str(" }"));
-                    stack.push(AstDebugTask::Span(span));
-                    stack.push(AstDebugTask::Str("], span: "));
-                    stack.push(AstDebugTask::CallArgSlice(args.iter(), true));
-                    stack.push(AstDebugTask::Str(", args: ["));
-                    stack.push(AstDebugTask::Span(name_span));
-                    stack.push(AstDebugTask::Str(", name_span: "));
-                    stack.push(AstDebugTask::Wtf8(name));
-                    stack.push(AstDebugTask::Str(", name: "));
-                    stack.push(AstDebugTask::Expr(target));
-                }
-                Expr::Index { target, key, span } => {
-                    f.write_str("Index { target: ")?;
-                    stack.push(AstDebugTask::Str(" }"));
-                    stack.push(AstDebugTask::Span(span));
-                    stack.push(AstDebugTask::Str(", span: "));
-                    stack.push(AstDebugTask::Expr(key));
-                    stack.push(AstDebugTask::Str(", key: "));
-                    stack.push(AstDebugTask::Expr(target));
-                }
-                Expr::Call { target, args, span } => {
-                    f.write_str("Call { target: ")?;
-                    stack.push(AstDebugTask::Str(" }"));
-                    stack.push(AstDebugTask::Span(span));
-                    stack.push(AstDebugTask::Str("], span: "));
-                    stack.push(AstDebugTask::CallArgSlice(args.iter(), true));
-                    stack.push(AstDebugTask::Str(", args: ["));
-                    stack.push(AstDebugTask::Expr(target));
-                }
-                Expr::Block {
-                    statements,
-                    result,
-                    span,
-                } => {
-                    f.write_str("Block { statements: [")?;
-                    stack.push(AstDebugTask::Str(" }"));
-                    stack.push(AstDebugTask::Span(span));
-                    stack.push(AstDebugTask::Str(", span: "));
-                    stack.push(AstDebugTask::OptBlockResult(result.as_ref()));
-                    stack.push(AstDebugTask::Str("], result: "));
-                    stack.push(AstDebugTask::StmtSlice(statements.iter(), true));
-                }
-                Expr::If {
-                    test,
-                    then_branch,
-                    else_branch,
-                    span,
-                } => {
-                    f.write_str("If { test: ")?;
-                    stack.push(AstDebugTask::Str(" }"));
-                    stack.push(AstDebugTask::Span(span));
-                    stack.push(AstDebugTask::Str(", span: "));
-                    stack.push(AstDebugTask::OptExpr(else_branch.as_deref()));
-                    stack.push(AstDebugTask::Str(", else_branch: "));
-                    stack.push(AstDebugTask::Expr(then_branch));
-                    stack.push(AstDebugTask::Str(", then_branch: "));
-                    stack.push(AstDebugTask::Expr(test));
-                }
-            },
+impl Drop for FnDef {
+    fn drop(&mut self) {
+        let mut stack = vec![mem::replace(self.body.as_mut(), dummy_expr())];
+        while let Some(mut child) = stack.pop() {
+            take_expr_children(&mut child, &mut stack);
         }
-    }
-    Ok(())
-}
-
-impl fmt::Debug for Program {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        run_ast_debug(f, AstDebugTask::Program(self))
-    }
-}
-
-impl fmt::Debug for Statement {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        run_ast_debug(f, AstDebugTask::Stmt(self))
-    }
-}
-
-impl fmt::Debug for ArrayItem {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        run_ast_debug(f, AstDebugTask::ArrayItem(self))
-    }
-}
-
-impl fmt::Debug for RecordKey {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        run_ast_debug(f, AstDebugTask::RecordKey(self))
-    }
-}
-
-impl fmt::Debug for RecordValue {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        run_ast_debug(f, AstDebugTask::RecordValue(self))
-    }
-}
-
-impl fmt::Debug for RecordEntry {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        run_ast_debug(f, AstDebugTask::RecordEntry(self))
-    }
-}
-
-impl fmt::Debug for PickleTag {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        run_ast_debug(f, AstDebugTask::PickleTag(self))
-    }
-}
-
-impl fmt::Debug for CallArg {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        run_ast_debug(f, AstDebugTask::CallArg(self))
-    }
-}
-
-impl fmt::Debug for BlockResult {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        run_ast_debug(f, AstDebugTask::BlockResult(self))
-    }
-}
-
-impl fmt::Debug for Expr {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        run_ast_debug(f, AstDebugTask::Expr(self))
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{BinaryOp, BlockResult, Expr, Statement};
+    use std::mem::size_of;
+
     use flan_util::Span;
+
+    use super::{BinaryOp, BlockResult, CallArg, Expr, FnDef, RecordKey, Statement};
+
+    #[test]
+    fn ast_enums_stay_compact() {
+        assert!(
+            size_of::<Statement>() <= 24,
+            "Statement too big: {}",
+            size_of::<Statement>()
+        );
+        assert!(
+            size_of::<CallArg>() <= 80,
+            "CallArg too big: {}",
+            size_of::<CallArg>()
+        );
+        assert!(
+            size_of::<RecordKey>() <= 40,
+            "RecordKey too big: {}",
+            size_of::<RecordKey>()
+        );
+    }
 
     #[test]
     fn drops_deep_ast_chains_iteratively_on_1mib_stack() {
@@ -1114,42 +951,34 @@ mod tests {
                 }
                 drop(expr);
 
-                // 1,000,000-deep `if / else if` chain.
-                let mut if_chain = Expr::Void {
-                    span: Span::default(),
-                };
-                for _ in 0..1_000_000 {
-                    if_chain = Expr::If {
-                        test: Box::new(Expr::Void {
-                            span: Span::default(),
-                        }),
-                        then_branch: Box::new(Expr::Void {
-                            span: Span::default(),
-                        }),
-                        else_branch: Some(Box::new(if_chain)),
-                        span: Span::default(),
-                    };
-                }
-                drop(if_chain);
-
-                // 200,000-deep nested blocks.
-                let mut blk = Expr::Void {
+                // 200,000-deep nested functions and blocks.
+                let mut nested = Expr::Void {
                     span: Span::default(),
                 };
                 for _ in 0..200_000 {
-                    blk = Expr::Block {
-                        statements: vec![Statement::Expr(Expr::Void {
-                            span: Span::default(),
-                        })],
-                        result: Some(BlockResult {
-                            optional: false,
-                            expr: Box::new(blk),
+                    nested = Expr::Fn(Box::new(FnDef {
+                        name: None,
+                        name_span: None,
+                        params: Vec::new(),
+                        result_guard: None,
+                        result_opt: true,
+                        unused: false,
+                        body: Box::new(Expr::Block {
+                            breaker: None,
+                            statements: vec![Statement::Expr(Box::new(Expr::Void {
+                                span: Span::default(),
+                            }))],
+                            result: Some(BlockResult {
+                                optional: false,
+                                expr: Box::new(nested),
+                                span: Span::default(),
+                            }),
                             span: Span::default(),
                         }),
                         span: Span::default(),
-                    };
+                    }));
                 }
-                drop(blk);
+                drop(nested);
             })
             .expect("spawn 1 MiB thread");
         handle

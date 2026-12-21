@@ -11,17 +11,22 @@ for the Flan programming language, based on the JS reference's
 * `lexer`: wraps `flan_fval1::lexer::Lexer` with statement line mode, Flan's
   multi-character punctuation set, operand-sensitive `+`/`-` signs, template
   openers, and doc comments.
-* `parser`: parses programs in `ParseMode::Program`, `Eval`, and `Repl` modes
-  into `flan_ast::Program` on an explicit heap frame stack (zero call-stack
+* `parser` (split into `mod`, `stmt`, `expr`, `func`, and `literal`): parses
+  programs in `ParseMode::Program`, `Eval`, and `Repl` modes into
+  `flan_ast::Program` on an explicit heap frame stack (zero call-stack
   recursion), enforcing `flan_fval1::MAX_DEPTH` (512) on compound value
   literals, operator clusters, block-vs-record disambiguation, one-line keyword
-  forms, `unused` declarations, and `=>` placement rules.
+  forms, `unused` declarations, functions, parameter lists, guards (`:: G`,
+  `:: ?G`, `:: void`), `return`, keyword/spread call arguments, message
+  literals, `target(*message)`, and `=>` placement rules.
 * `check`: validates ignored results, self-referencing initializers, unused
-  bindings, and unbound variables before evaluation.
+  bindings, immutable guard names (`MutableGuard`), and unbound variables before
+  evaluation.
 
 ## References
 
 * `docs/manual/flan/grammar.md`: Flan grammar and reserved words.
 * `docs/manual/flan/operators.md`: operator clusters and precedence.
-* `docs/manual/flan/declarations.md` and `docs/manual/flan/blocks.md`: scoping,
-  declarations, assignments, and blocks.
+* `docs/manual/flan/declarations.md`, `blocks.md`, `functions.md`, and
+  `guards.md`: scoping, declarations, assignments, blocks, functions, and
+  guards.

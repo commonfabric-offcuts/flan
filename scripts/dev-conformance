@@ -4,9 +4,9 @@
 # implementations. See `docs/development/building.md`.
 #
 #     scripts/dev-conformance [--build] [--js] [--rust] [--wasm] [--sea] \
-#         [--only=<text>] [--only-file=<path>] [--flan-only] [--shell-only] \
-#         [--jobs=<n>] [--timeout=<seconds>] [--fvi=<path>] [--flan=<path>] \
-#         [--update]
+#         [--only=<text>] [--only-file=<path>] [--xfail-file=<path>] \
+#         [--flan-only] [--shell-only] [--jobs=<n>] [--timeout=<seconds>] \
+#         [--fvi=<path>] [--flan=<path>] [--update]
 #
 # With none of `--js`, `--rust`, `--wasm`, `--sea`, or `--fvi`, runs against
 # the three implementations a default build makes: the JS CLI
@@ -76,7 +76,7 @@ for arg in "$@"; do
             doUpdate=1
             runnerArgs+=("${arg}")
             ;;
-        --only=*|--only-file=*|--shell-only|--jobs=*|--timeout=*)
+        --only=*|--only-file=*|--xfail-file=*|--shell-only|--jobs=*|--timeout=*)
             runnerArgs+=("${arg}")
             ;;
         --help|-h)
