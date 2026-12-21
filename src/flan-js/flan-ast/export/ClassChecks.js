@@ -1861,13 +1861,23 @@ export class ClassChecks {
    * @returns {string} The text.
    */
   static #refTextOf(node, ref) {
-    const name = (ref.kind === 'method') ? node.name : ref.member;
-
     const target = VarRef.referenceTextOf(node.target.name);
 
-    return (name === null)
-      ? `${target}(*...)`
-      : `${target}.${IdentifierUtil.nameTextOf(name)}`;
+    if (ref.kind !== 'method') {
+      const member = /** @type {string} */ (ref.member);
+
+      return `${target}.${IdentifierUtil.nameTextOf(member)}`;
+    } else if (node.name === null) {
+      return `${target}(*...)`;
+    }
+
+    // A getter's method, shown as its getter call is written.
+    const prefix = ClassChecks.#GETTER_PREFIX;
+    const name   = node.name.startsWith(prefix)
+      ? node.name.slice(prefix.length)
+      : node.name;
+
+    return `${target}.${IdentifierUtil.nameTextOf(name)}`;
   }
 
   /**
