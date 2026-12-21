@@ -33,10 +33,12 @@ import { SpanText } from '#x/SpanText';
  *   a text quoted as itself (a source, a command-line option), which it
  *   shows as a symbol's.
  * * `symbols`: an `array` of `symbol`s; as a fact, an array of their texts.
- *   A list of names (the types an argument may have, say).
+ *   A list of names (the types an argument may have, say), which a template
+ *   joins into a phrase, and so which is never empty.
  * * `strings`: an `array` of `string`s; as a fact, an array of their texts.
  *   A list of words as given (the values a command-line option takes,
- *   say).
+ *   say), which a template joins into a phrase, and so which is never
+ *   empty.
  * * `boolean`: a `boolean`; as a fact, a `boolean`.
  * * `span`: a record of the shape of an AST node's span, `{ path?, start?,
  *   length? }`, as a stack frame's `span` is; as a fact, an object of those
@@ -46,19 +48,26 @@ import { SpanText } from '#x/SpanText';
  */
 
 /**
- * @typedef {{ name: string, kind: FactKind, opt: boolean }} FieldSpec
- * One field of a problem's payload: its name, its kind, and whether it may
- * be absent.
+ * @typedef {{ name: string, kind: FactKind, opt: boolean, filled: boolean }}
+ *   FieldSpec
+ * One field of a problem's payload: its name, its kind, whether it may be
+ * absent, and whether it must not be empty: a list, or a text which its
+ * message shows as it is, outside backticks (a phrase, or a word the message
+ * reads as is), where an empty one would leave a gap. (A name or a key which
+ * a message quotes in backticks may be empty: `` `` `` is how a message
+ * quotes the empty string.)
  */
 
 /**
  * @typedef {{
  *   fields: ReadonlyArray<FieldSpec>,
- *   render: (facts: Readonly<Record<string, *>>) => string
+ *   render: (facts: Readonly<Record<string, *>>) => ?string
  * }} Template
  * A problem's entry in the catalog: its payload's fields, in order, and the
  * function which renders its message from its facts (normalized, see
- * {@link ProblemCatalog.messageOf}).
+ * {@link ProblemCatalog.messageOf}), or gives `null` if the form of the
+ * message which the facts choose shows one which is absent (a method's
+ * `name`, which may be absent only for a function).
  */
 
 /**
@@ -140,7 +149,7 @@ export class ProblemCatalog {
    * @param {string} name The problem's name.
    * @param {Readonly<Record<string, *>>} facts The facts.
    * @returns {?string} The text, or `null` if the catalog has no problem of
-   *   the name.
+   *   the name, or the facts lack one which the message shows.
    */
   static templateTextOf(name, facts) {
     return ProblemCatalog.#TEMPLATES.get(name)?.render(facts) ?? null;
@@ -189,9 +198,11 @@ export class ProblemCatalog {
    *
    * @param {string} name The problem's name.
    * @param {Readonly<Record<string, *>>} facts The facts, which must have
-   *   every field the problem's payload requires.
+   *   every field the problem's payload requires, each of its kind, and none
+   *   empty which must not be (see {@link FieldSpec}).
    * @returns {?string} The message, or `null` if the catalog has no problem
-   *   of the name.
+   *   of the name, or the facts lack an optional one which the form of the
+   *   message they choose shows.
    */
   static messageOf(name, facts) {
     const template = ProblemCatalog.#TEMPLATES.get(name);
@@ -298,16 +309,19 @@ export class ProblemCatalog {
    * Makes a field's spec.
    *
    * @param {string} spec The field, as `<name>:<kind>`, with a `?` after the
-   *   name if the field may be absent (`name?:symbol`).
+   *   name if the field may be absent (`name?:symbol`), and a `+` after the
+   *   kind if its fact must not be empty (`why:string+`).
    * @returns {FieldSpec} The spec.
    */
   static #fieldOf(spec) {
-    const [rawName, kind] = spec.split(':');
-    const opt             = rawName.endsWith('?');
-    const name            = opt ? rawName.slice(0, -1) : rawName;
+    const [rawName, rawKind] = spec.split(':');
+    const opt                = rawName.endsWith('?');
+    const filled             = rawKind.endsWith('+');
+    const name               = opt ? rawName.slice(0, -1) : rawName;
+    const kind               = filled ? rawKind.slice(0, -1) : rawKind;
 
     return Object.freeze({
-      name, kind: /** @type {FactKind} */ (kind), opt
+      name, kind: /** @type {FactKind} */ (kind), opt, filled
     });
   }
 
@@ -360,11 +374,13 @@ export class ProblemCatalog {
     // of its arguments the problem is about.
     const argFields = 'callee:symbol name:symbol index:int';
 
-    /** @type {Array<[string, string, (f: *) => string]>} */
+    /** @type {Array<[string, string, (f: *) => ?string]>} */
     const entries = [
       ['ArgCount', 'callee:symbol name?:symbol min:int max?:int actual:int',
         (f) => {
-          if (f.max === null) {
+          if (subject(f) === null) {
+            return null;
+          } else if (f.max === null) {
             return `${subject(f)} takes at least ${f.min} ${noun(f.min)};`
               + ` got ${f.actual}.`;
           } else if (f.max === f.min) {
@@ -387,7 +403,7 @@ export class ProblemCatalog {
         (f) => `Argument ${f.index} of ${call(f)} must not be negative; got`
           + ` \`${f.value}\`.`],
 
-      ['ArgNotWellFormed', `${argFields} expected:string why:string`,
+      ['ArgNotWellFormed', `${argFields} expected:string+ why:string+`,
         (f) => `Argument ${f.index} of ${call(f)} must be ${shown(f.expected)}:`
           + ` ${shown(f.why)}`],
 
@@ -395,11 +411,11 @@ export class ProblemCatalog {
         (f) => `Argument ${f.index} of ${call(f)} must be from ${f.min} to`
           + ` ${f.max}; got \`${f.value}\`.`],
 
-      ['ArgWrongClass', `${argFields} expected:symbols className:symbol`,
+      ['ArgWrongClass', `${argFields} expected:symbols+ className:symbol`,
         (f) => `Argument ${f.index} of ${call(f)} must be`
           + ` ${classes(f.expected)}; got ${value(f)}.`],
 
-      ['ArgWrongValue', `${argFields} expected:string actual:string`,
+      ['ArgWrongValue', `${argFields} expected:string+ actual:string+`,
         (f) => `Argument ${f.index} of ${call(f)} must be ${shown(f.expected)};`
           + ` got ${shown(f.actual)}.`],
 
@@ -468,23 +484,23 @@ export class ProblemCatalog {
       ['ClassLacksMethod', 'name:symbol className:symbol',
         (f) => `Cannot call \`.${method(f.name)}()\` on ${value(f)}.`],
 
-      ['ClassNotWritable', 'formatName:symbol className:symbol',
+      ['ClassNotWritable', 'formatName:symbol+ className:symbol',
         (f) => `Cannot write ${value(f)} as ${fmt(f)}.`],
 
-      ['ColorUnknown', 'subject:symbol name:symbol',
+      ['ColorUnknown', 'subject:symbol+ name:symbol',
         (f) => `Unknown ${optWord(f)}color: \`${text(f.name)}\`.`],
 
-      ['CommandOptionNeedsValue', 'option:string needs:string',
+      ['CommandOptionNeedsValue', 'option:string needs:string+',
         (f) => `\`${text(f.option)}\` needs ${shown(f.needs)}.`],
 
       ['CommandOptionNotAChoice',
-        'option:string value:string choices:strings',
+        'option:string value:string choices:strings+',
         (f) => `\`${text(f.option)}\` takes ${wordList(f.choices, 'or')}.`],
 
       ['CommandOptionRepeated', 'option:string',
         (f) => `Cannot repeat \`${text(f.option)}\`.`],
 
-      ['CommandOptionTakesNoValue', 'option:string choices?:strings',
+      ['CommandOptionTakesNoValue', 'option:string choices?:strings+',
         (f) => {
           if (f.choices === null) {
             return `\`${text(f.option)}\` takes no value.`;
@@ -499,7 +515,7 @@ export class ProblemCatalog {
             + ` ${quoted.at(-1)}.`;
         }],
 
-      ['CommandOptionUnknown', 'arg:string',
+      ['CommandOptionUnknown', 'arg:string+',
         (f) => `Unknown option: ${text(f.arg)}`],
 
       ['CommandOptionsConflict', 'option1:string option2:string',
@@ -536,7 +552,7 @@ export class ProblemCatalog {
       // arose in, as seen by the vat that called it.
       // `kind` is `stackOverflow`, which says no more, or `other`, with the
       // engine's own `message`.
-      ['EngineFailure', 'kind:symbol message?:string',
+      ['EngineFailure', 'kind:symbol message?:string+',
         (f) => {
           if (f.kind === 'stackOverflow') {
             return 'The engine failed: the stack overflowed.';
@@ -552,24 +568,18 @@ export class ProblemCatalog {
       ['Exited', 'status:int',
         (f) => `The vat's program called \`exit\` with status ${f.status}.`],
 
-      ['FileOpenFailed', 'why?:string',
+      ['FileOpenFailed', 'why?:string+',
         (f) => (f.why === null)
           ? 'Cannot open file.'
           : `Cannot open file: ${shown(f.why)}.`],
 
-      ['Fvj1PayloadInvalid', 'tag:symbol detail:string',
+      ['Fvj1PayloadInvalid', 'tag:symbol detail:string+',
         (f) => `Cannot write a pickle tagged \`${text(f.tag)}\` as FVJ1:`
           + ` ${shown(f.detail)}`],
 
-      ['Fvj1QuantUnitUnsupported', 'unit:symbol units:symbols',
-        (f) => {
-          const quoted = f.units.map((u) => `\`${text(u)}\``);
-          const list   = `${quoted.slice(0, -1).join(', ')}, and`
-            + ` ${quoted.at(-1)}`;
-
-          return `Cannot write a \`quant\` with the unit \`${text(f.unit)}\``
-            + ` as FVJ1: FVJ1 has a form only for ${list}.`;
-        }],
+      ['Fvj1QuantUnitUnsupported', 'unit:symbol units:symbols+',
+        (f) => `Cannot write a \`quant\` with the unit \`${text(f.unit)}\``
+          + ` as FVJ1: FVJ1 has a form only for ${wordList(f.units, 'and')}.`],
 
       ['Fvj1QuantValueNotInt', 'unit:symbol className:symbol',
         (f) => `Cannot write a \`quant\` with the unit \`${text(f.unit)}\` as`
@@ -585,7 +595,7 @@ export class ProblemCatalog {
           + ' tag conflicts with an FVJ1 standard type.'],
 
       ['GivenFunctionResult',
-        'callee:symbol name:symbol expected:string actual:string',
+        'callee:symbol name:symbol expected:string+ actual:string+',
         (f) => `The result of the function given to ${call(f)} must be`
           + ` ${shown(f.expected)}; got ${shown(f.actual)}.`],
 
@@ -631,11 +641,15 @@ export class ProblemCatalog {
         () => 'Cannot write an array with holes as JSON.'],
 
       ['KeywordMissing', 'callee:symbol name?:symbol key:symbol',
-        (f) => `${subject(f)} requires the keyword argument`
-          + ` \`${text(f.key)}\`.`],
+        (f) => (subject(f) === null)
+          ? null
+          : `${subject(f)} requires the keyword argument`
+            + ` \`${text(f.key)}\`.`],
 
       ['KeywordUnknown', 'callee:symbol name?:symbol key:symbol',
-        (f) => `${subject(f)} takes no keyword argument \`${text(f.key)}\`.`],
+        (f) => (subject(f) === null)
+          ? null
+          : `${subject(f)} takes no keyword argument \`${text(f.key)}\`.`],
 
       ['MarkLimitExceeded', 'limit:int',
         (f) => `Cannot read past a mark's limit of ${f.limit} `
@@ -688,7 +702,7 @@ export class ProblemCatalog {
           + ` \`${text(f.toClassName)}\`.`],
 
       ['NotConvertibleExactly',
-        'className:symbol toClassName:symbol why:string',
+        'className:symbol toClassName:symbol why:string+',
         (f) => `Cannot convert ${value(f)} to class`
           + ` \`${text(f.toClassName)}\`: ${shown(f.why)}.`],
 
@@ -698,7 +712,7 @@ export class ProblemCatalog {
           + `method \`${method(f.name)}\` of class`
           + ` \`${text(f.superclassName)}\` in class \`${text(f.className)}\`.`],
 
-      ['MethodResult', 'methodName:symbol expected:string actual:string',
+      ['MethodResult', 'methodName:symbol expected:string+ actual:string+',
         (f) => `The result of \`.${method(f.methodName)}()\` must be`
           + ` ${shown(f.expected)}; got ${shown(f.actual)}.`],
 
@@ -723,11 +737,17 @@ export class ProblemCatalog {
       // location in the text (see `FlanSyntaxError`), so the message is
       // the one the syntax error has.
       ['NotWellFormed',
-        'formatName?:symbol message:string path?:string line?:int column?:int',
-        (f) => (f.line === null)
-          ? shown(f.message)
-          : `${(f.path === null) ? '' : `${shown(f.path)}:`}${f.line}:`
-            + `${f.column}: ${shown(f.message)}`],
+        'formatName?:symbol message:string+ path?:string line?:int column?:int',
+        (f) => {
+          if (f.line === null) {
+            return shown(f.message);
+          } else if (f.column === null) {
+            return null;
+          }
+
+          return `${(f.path === null) ? '' : `${shown(f.path)}:`}${f.line}:`
+            + `${f.column}: ${shown(f.message)}`;
+        }],
 
       ['ObjectLacksMethod', 'form:symbol objectName?:symbol name?:symbol',
         (f) => {
@@ -736,6 +756,12 @@ export class ProblemCatalog {
           const [object, lacks] = (f.objectName === null)
             ? ['an object', ' which has']
             : [`\`${text(f.objectName)}\``, ': it has'];
+
+          // Every form but those of `op []` and `op ()` names the method.
+          if ((f.name === null) && (f.form !== 'bracket')
+              && (f.form !== 'call')) {
+            return null;
+          }
 
           switch (f.form) {
             case 'getter': {
@@ -764,42 +790,42 @@ export class ProblemCatalog {
         }],
 
       ['OperandClassesDiffer',
-        'verb:string firstClassName:symbol secondClassName:symbol',
+        'verb:string+ firstClassName:symbol secondClassName:symbol',
         (f) => `Cannot ${shown(f.verb)} a value of class`
           + ` \`${text(f.firstClassName)}\` and one of class`
           + ` \`${text(f.secondClassName)}\`.`],
 
-      ['OptionExcluded', 'subject:symbol key:symbol other:string',
+      ['OptionExcluded', 'subject:symbol+ key:symbol other:string',
         (f) => `Cannot use the ${optNoun(f)} \`${text(f.key)}\` with`
           + ` \`${shown(f.other)}\`.`],
 
-      ['OptionNegative', 'subject:symbol key:symbol value:int',
+      ['OptionNegative', 'subject:symbol+ key:symbol value:int',
         (f) => `${optStart(f)} \`${text(f.key)}\` must not be negative; got`
           + ` \`${f.value}\`.`],
 
-      ['OptionNotForFormat', 'subject:symbol key:symbol formatName:symbol',
+      ['OptionNotForFormat', 'subject:symbol+ key:symbol formatName:symbol',
         (f) => `Cannot use the ${optNoun(f)} \`${text(f.key)}\` with the`
           + ` format \`${text(f.formatName)}\`.`],
 
       ['OptionNotWellFormed',
-        'subject:symbol key:symbol expected:string why:string',
+        'subject:symbol+ key:symbol expected:string+ why:string+',
         (f) => `${optStart(f)} \`${text(f.key)}\` must be`
           + ` ${shown(f.expected)}: ${shown(f.why)}`],
 
-      ['OptionUnknown', 'subject:symbol key:symbol',
+      ['OptionUnknown', 'subject:symbol+ key:symbol',
         (f) => `Unknown ${optNoun(f)}: \`${text(f.key)}\`.`],
 
       ['OptionWrongClass',
-        'subject:symbol key:symbol expected:symbols className:symbol',
+        'subject:symbol+ key:symbol expected:symbols+ className:symbol',
         (f) => `${optStart(f)} \`${text(f.key)}\` must be`
           + ` ${classes(f.expected)}; got ${value(f)}.`],
 
       ['OptionWrongValue',
-        'subject:symbol key:symbol expected:string actual:string',
+        'subject:symbol+ key:symbol expected:string+ actual:string+',
         (f) => `${optStart(f)} \`${text(f.key)}\` must be`
           + ` ${shown(f.expected)}; got ${shown(f.actual)}.`],
 
-      ['PartWrongClass', 'part:string expected:symbols className:symbol',
+      ['PartWrongClass', 'part:string+ expected:symbols+ className:symbol',
         (f) => {
           const part = shown(f.part[0].toUpperCase() + f.part.slice(1));
 
@@ -812,11 +838,11 @@ export class ProblemCatalog {
       ['PrintLayoutUnknown', 'name:symbol',
         (f) => `Unknown print layout: \`${text(f.name)}\`.`],
 
-      ['QuantUnitNotWritable', 'formatName:symbol unit:symbol',
+      ['QuantUnitNotWritable', 'formatName:symbol+ unit:symbol',
         (f) => `Cannot write the quant unit \`${text(f.unit)}\` as`
           + ` ${fmt(f)}.`],
 
-      ['ReadFailed', 'why:string',
+      ['ReadFailed', 'why:string+',
         (f) => `Cannot read: ${shown(f.why)}.`],
 
       ['ReadSplitUnknown', 'name:symbol',
@@ -826,7 +852,7 @@ export class ProblemCatalog {
         (f) => 'Record key must be a `Symbol` or a `String`; got'
           + ` ${value(f)}.`],
 
-      ['SliceBoundNotInt', 'bound:symbol className:symbol',
+      ['SliceBoundNotInt', 'bound:symbol+ className:symbol',
         (f) => `Slice ${text(f.bound)} must be an \`Int\`; got ${value(f)}.`],
 
       ['SliceEndBeforeStart', 'start:int end:int',
@@ -853,7 +879,7 @@ export class ProblemCatalog {
           + 'stream with `new RewindableInputStream(stream)`, or use '
           + '`.readToEnd()`.'],
 
-      ['StreamReadFailed', 'objectName?:symbol why:string',
+      ['StreamReadFailed', 'objectName?:symbol why:string+',
         (f) => {
           const stream = (f.objectName === null)
             ? 'an input stream'
@@ -889,7 +915,7 @@ export class ProblemCatalog {
       ['SymbolTooLong', 'max:int',
         (f) => `\`symbol\` too long: more than ${f.max} code points.`],
 
-      ['TagNotWritable', 'formatName:symbol kind:symbol tag:symbol',
+      ['TagNotWritable', 'formatName:symbol+ kind:symbol+ tag:symbol',
         (f) => `Cannot write the ${text(f.kind)} tag \`${text(f.tag)}\` as`
           + ` ${fmt(f)}.`],
 
@@ -909,7 +935,7 @@ export class ProblemCatalog {
         (f) => 'Template keyword `array` needs an `Array`; got'
           + ` ${value(f)}.`],
 
-      ['TemplateEscapeNotWellFormed', 'piece:int why:string',
+      ['TemplateEscapeNotWellFormed', 'piece:int why:string+',
         (f) => `Template piece ${f.piece} has an invalid escape:`
           + ` ${shown(f.why)}`],
 
@@ -948,7 +974,7 @@ export class ProblemCatalog {
         (f) => `The \`stack\` of a \`throw\` must be an \`Array\`; got`
           + ` ${value(f)}.`],
 
-      ['ThrowStackNotWellFormed', 'why:string',
+      ['ThrowStackNotWellFormed', 'why:string+',
         (f) => 'The `stack` of a `throw` must be an `array` of stack frames:'
           + ` ${shown(f.why)}`],
 
@@ -965,7 +991,7 @@ export class ProblemCatalog {
       ['UnpairedSurrogateNotPrintable', '',
         () => 'Cannot print a string with an unpaired surrogate.'],
 
-      ['VatEnded', 'reason:string',
+      ['VatEnded', 'reason:string+',
         (f) => `The vat has ended: ${shown(f.reason)}`],
 
       ['VatAlreadyInitialized', '',
@@ -981,11 +1007,11 @@ export class ProblemCatalog {
       ['VoidResult', '',
         () => 'Cannot return `void` from this function.'],
 
-      ['VoidUsed', 'use:string',
+      ['VoidUsed', 'use:string+',
         (f) => `Cannot use an expression which produces \`void\` as`
           + ` ${shown(f.use)}.`],
 
-      ['WidthUnknown', 'subject:symbol name:symbol',
+      ['WidthUnknown', 'subject:symbol+ name:symbol',
         (f) => `Unknown ${optWord(f)}width: \`${text(f.name)}\`.`],
 
       ['WrittenTooDeep', 'max:int',
@@ -1068,7 +1094,8 @@ export class ProblemCatalog {
    *
    * @param {Readonly<Record<string, *>>} facts The facts, with `callee` and
    *   `name`.
-   * @returns {string} The words.
+   * @returns {?string} The words, or `null` for a method with no `name`,
+   *   which a method always has.
    */
   static #subjectOf(facts) {
     if (facts.callee === 'function') {
@@ -1077,7 +1104,9 @@ export class ProblemCatalog {
         : `Function \`${MessageText.contentOf(facts.name)}\``;
     }
 
-    return `Method \`.${IdentifierUtil.nameTextOf(facts.name)}()\``;
+    return (facts.name === null)
+      ? null
+      : `Method \`.${IdentifierUtil.nameTextOf(facts.name)}()\``;
   }
 
   static {

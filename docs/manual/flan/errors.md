@@ -1066,7 +1066,9 @@ An uncaught `Error` itself is reported as a runtime error is, at the span of
 its stack's first frame (with no location if its stack is empty), and with
 its problem's message: the catalog's for a system problem (an entry above
 which names its problem) and the compact `debug` form of any other pickle
-(`#my.Oops@1{x:1}`).
+(`#my.Oops@1{x:1}`), and of a system problem whose facts the catalog cannot
+make its message from (see [a problem's
+facts](../runtime/errors.md#a-problems-facts)).
 
 **What can be caught**: every `Error` a `throw` throws, and the
 system's errors converted to problems, which are the entries above that
