@@ -5,7 +5,7 @@
 //! `ColorLuma.js`, and `src/flan-js/cli-common/export/ColorMode.js`.
 
 use flan_data_model::Value;
-use flan_util::Wtf8String;
+use flan_util::{Wtf8String, content_of_wtf8};
 
 /// The three color depths a terminal may support.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
@@ -211,12 +211,13 @@ impl Color {
         let Some(text) = s.as_str() else {
             return Err(format!(
                 "Invalid color: `\"{}\"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).",
-                s.to_string_lossy()
+                content_of_wtf8(s)
             ));
         };
         Self::parse(text).ok_or_else(|| {
             format!(
-                "Invalid color: `\"{text}\"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits)."
+                "Invalid color: `\"{}\"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).",
+                content_of_wtf8(s)
             )
         })
     }
@@ -373,7 +374,7 @@ impl DepthColor {
                         _ => {
                             return Err(format!(
                                 "Invalid color: unknown depth `{}`.",
-                                key.to_string_lossy()
+                                content_of_wtf8(key)
                             ));
                         }
                     }

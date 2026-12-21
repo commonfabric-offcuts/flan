@@ -92,11 +92,17 @@ fn parse_tty_option(value: &str) -> Result<TtyOptions, String> {
         if path == "-" {
             return Err("Cannot read `--tty` from stdin.".to_string());
         }
-        let bytes = fs::read(path)
-            .map_err(|e| format!("--tty: {path}: Cannot open file: {}.", errno_code_of(&e)))?;
+        let bytes = fs::read(path).map_err(|e| {
+            format!(
+                "--tty: {}: Cannot open file: {}.",
+                flan::util::visible_of(path),
+                errno_code_of(&e)
+            )
+        })?;
         let text = decode_source_utf8(bytes, path).map_err(|e| format!("--tty: {e}"))?;
         let parsed = parse_value(&text, Some(path)).map_err(|e| format!("--tty: {e}"))?;
-        return TtyOptions::from_value(&parsed).map_err(|why| format!("--tty: {path}: {why}"));
+        return TtyOptions::from_value(&parsed)
+            .map_err(|why| format!("--tty: {}: {why}", flan::util::visible_of(path)));
     }
 
     let parsed = parse_value(value, None).map_err(|e| format!("--tty: {e}"))?;

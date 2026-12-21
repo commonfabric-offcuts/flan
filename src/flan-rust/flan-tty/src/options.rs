@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 
 use flan_data_model::Value;
 use flan_fval1::SpanKind;
+use flan_util::{Wtf8String, content_of_wtf8};
 use num_bigint::BigInt;
 
 use crate::color::{ColorDepth, ColorMode, Rgb};
@@ -135,23 +136,36 @@ impl TtyOptions {
         for (key, member) in rec.iter() {
             match key.as_str() {
                 Some("color") => {
-                    let name = symbol_option("color", member)?;
-                    opts.color = match name.as_str() {
-                        "auto" => TtyColorOption::Auto,
-                        "none" => TtyColorOption::None,
-                        other => match ColorDepth::from_name(other) {
+                    let sym = symbol_option("color", member)?;
+                    opts.color = match sym.as_str() {
+                        Some("auto") => TtyColorOption::Auto,
+                        Some("none") => TtyColorOption::None,
+                        Some(other) => match ColorDepth::from_name(other) {
                             Some(d) => TtyColorOption::Depth(d),
-                            None => return Err(format!("Unknown tty color: `{other}`.")),
+                            None => {
+                                return Err(format!(
+                                    "Unknown tty color: `{}`.",
+                                    content_of_wtf8(sym)
+                                ));
+                            }
                         },
+                        None => {
+                            return Err(format!("Unknown tty color: `{}`.", content_of_wtf8(sym)));
+                        }
                     };
                 }
                 Some("colorMode") => {
-                    let name = symbol_option("colorMode", member)?;
-                    opts.color_mode = match name.as_str() {
-                        "auto" => TtyColorModeOption::Auto,
-                        "light" => TtyColorModeOption::Light,
-                        "dark" => TtyColorModeOption::Dark,
-                        other => return Err(format!("Unknown tty color mode: `{other}`.")),
+                    let sym = symbol_option("colorMode", member)?;
+                    opts.color_mode = match sym.as_str() {
+                        Some("auto") => TtyColorModeOption::Auto,
+                        Some("light") => TtyColorModeOption::Light,
+                        Some("dark") => TtyColorModeOption::Dark,
+                        _ => {
+                            return Err(format!(
+                                "Unknown tty color mode: `{}`.",
+                                content_of_wtf8(sym)
+                            ));
+                        }
                     };
                 }
                 Some("width") => {
@@ -172,7 +186,7 @@ impl TtyOptions {
                     opts.palette_overrides = Some(over);
                 }
                 _ => {
-                    return Err(format!("Unknown tty option: `{}`.", key.to_string_lossy()));
+                    return Err(format!("Unknown tty option: `{}`.", content_of_wtf8(key)));
                 }
             }
         }
@@ -467,9 +481,9 @@ impl<Q: FnMut() -> Option<Rgb>> StreamStyles<Q> {
     }
 }
 
-fn symbol_option(key: &str, value: &Value) -> Result<String, String> {
+fn symbol_option<'a>(key: &str, value: &'a Value) -> Result<&'a Wtf8String, String> {
     match value {
-        Value::Symbol(sym) => Ok(sym.as_wtf8().to_string_lossy().into_owned()),
+        Value::Symbol(sym) => Ok(sym.as_wtf8()),
         _ => Err(format!(
             "The tty option `{key}` must be a `Symbol`; got a value of class `{}`.",
             value.value_type().class_name()
@@ -484,7 +498,7 @@ fn width_option(value: &Value) -> Result<TtyWidthOption, String> {
             Some("none") => Ok(TtyWidthOption::None),
             _ => Err(format!(
                 "Unknown tty width: `{}`.",
-                sym.as_wtf8().to_string_lossy()
+                content_of_wtf8(sym.as_wtf8())
             )),
         },
         Value::Int(n) => {

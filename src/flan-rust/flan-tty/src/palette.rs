@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 
 use flan_data_model::{FabricRecord, Value};
 use flan_fval1::{SpanKind, parse_value};
-use flan_util::Wtf8String;
+use flan_util::{Wtf8String, content_of_wtf8};
 
 use crate::color::{Color, ColorDepth, ColorMode, DepthColor};
 
@@ -256,7 +256,7 @@ impl Style {
                 _ => {
                     return Err(format!(
                         "`style` has unrecognized option `{}`.",
-                        key.to_string_lossy()
+                        content_of_wtf8(key)
                     ));
                 }
             }
@@ -439,7 +439,7 @@ pub fn check_palette_record(value: &Value) -> Result<(), String> {
                         _ => {
                             return Err(format!(
                                 "`style` has unrecognized option `{}`.",
-                                k.to_string_lossy()
+                                content_of_wtf8(k)
                             ));
                         }
                     }
@@ -454,7 +454,7 @@ pub fn check_palette_record(value: &Value) -> Result<(), String> {
     // Pass 3: check palette keys.
     for (k, _) in rec.iter() {
         if k.as_str().and_then(PaletteKey::from_name).is_none() {
-            return Err(format!("Unknown span kind: `{}`.", k.to_string_lossy()));
+            return Err(format!("Unknown span kind: `{}`.", content_of_wtf8(k)));
         }
     }
 
@@ -582,7 +582,7 @@ impl PaletteOverride {
             if !matches!(k.as_str(), Some("light" | "dark")) {
                 return Err(format!(
                     "A per-mode palette record may only have the keys `light` and `dark`; got `{}`.",
-                    k.to_string_lossy()
+                    content_of_wtf8(k)
                 ));
             }
         }
