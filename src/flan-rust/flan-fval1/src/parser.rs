@@ -46,11 +46,6 @@ pub fn parse_series_bytes(bytes: &[u8], path: Option<&str>) -> Result<Vec<Value>
     parse_series(text, path)
 }
 
-/// Parses `#0x[...]` (after `#`) using Flan's broad hash-tag rules.
-pub fn parse_hex_form_broad(lexer: &mut Lexer<'_>) -> Result<Value, SyntaxError> {
-    parse_hex_form_broad_with(lexer, &mut crate::lexer::default_digit_fallback)
-}
-
 /// Parses `#0x[...]` (after `#`) using Flan's broad hash-tag rules and a
 /// custom fallback tokenizer (such as Flan's `StatementLexer`) for reporting
 /// unexpected tokens.
@@ -61,11 +56,6 @@ pub fn parse_hex_form_broad_with(
     Parser::new(lexer, false).parse_hex_form_rest_with(fallback)
 }
 
-/// Parses `#base64[...]` (after `#base64`) using Flan's broad hash-tag rules.
-pub fn parse_base64_form_broad(lexer: &mut Lexer<'_>) -> Result<Value, SyntaxError> {
-    parse_base64_form_broad_with(lexer, &mut crate::lexer::default_digit_fallback)
-}
-
 /// Parses `#base64[...]` (after `#base64`) using Flan's broad hash-tag rules
 /// and a custom fallback tokenizer for reporting unexpected tokens.
 pub fn parse_base64_form_broad_with(
@@ -73,11 +63,6 @@ pub fn parse_base64_form_broad_with(
     fallback: &mut dyn FnMut(&mut Lexer<'_>, usize) -> Result<Token, SyntaxError>,
 ) -> Result<Value, SyntaxError> {
     Parser::new(lexer, false).parse_digits_form_rest_with(false, fallback)
-}
-
-/// Parses `#quant[...]` (after `#quant`) using Flan's broad unit-tag rules.
-pub fn parse_quant_form_broad(lexer: &mut Lexer<'_>) -> Result<Value, SyntaxError> {
-    Parser::new(lexer, false).parse_quant_rest()
 }
 
 /// Parses a tag token under Flan's broad tag rules (`LanguageValueParser._impl_checkTag`).
@@ -717,7 +702,8 @@ impl<'b, 'a> Parser<'b, 'a> {
         is_hex: bool,
         fallback: &mut dyn FnMut(&mut Lexer<'_>, usize) -> Result<Token, SyntaxError>,
     ) -> Result<Value, SyntaxError> {
-        self.expect_punctuation(b'[', None)?;
+        self.lexer.set_after_tag_open(false);
+        self.expect_punctuation_with(b'[', fallback)?;
         let lead = if is_hex {
             self.lexer.next_hex_lead_with(fallback)?
         } else {
@@ -735,7 +721,7 @@ impl<'b, 'a> Parser<'b, 'a> {
             }
             TokenKind::String(_) => {
                 tag = Some(self.tag_from(&lead, TagKind::Hash)?);
-                self.expect_punctuation(b':', None)?;
+                self.expect_punctuation_with(b':', fallback)?;
             }
             _ => {
                 if !lead.is_punctuation(b']') {
@@ -759,6 +745,22 @@ impl<'b, 'a> Parser<'b, 'a> {
         match tag {
             None => Ok(Value::blob(bytes)),
             Some(t) => Ok(Value::hash(t, bytes).expect("hash tag already validated")),
+        }
+    }
+
+    fn expect_punctuation_with(
+        &mut self,
+        ch: u8,
+        fallback: &mut dyn FnMut(&mut Lexer<'_>, usize) -> Result<Token, SyntaxError>,
+    ) -> Result<Token, SyntaxError> {
+        self.lexer.skip_whitespace()?;
+        let start = self.lexer.pos();
+        let tok = fallback(self.lexer, start)?;
+        if tok.is_punctuation(ch) {
+            Ok(tok)
+        } else {
+            let expected = format!("`{}`", ch as char);
+            Err(self.mismatch(&tok, &expected))
         }
     }
 

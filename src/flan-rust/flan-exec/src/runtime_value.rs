@@ -13,10 +13,8 @@ use flan_data_model::{
     ArrayItem, FabricArray, FabricArrayBuilder, FabricRecord, IntraCompare, MAX_ARRAY_LENGTH,
     MAX_COMPARE_DEPTH, Problem, RuntimeError, Value,
 };
-use flan_fval1::{
-    FormatMode, Layout, OutputSink, SpanKind, TextSink, format_debug_tag, format_key, format_name,
-    write_value_at_indent,
-};
+use flan_fval1::internal::{format_debug_tag, format_key, format_name, write_value_at_indent};
+use flan_fval1::{FormatMode, Layout, OutputSink, SpanKind, TextSink};
 use flan_util::Wtf8String;
 use num_bigint::BigInt;
 
@@ -693,212 +691,12 @@ impl RuntimeValue {
 
     /// Inter-type equality (`:==:`).
     pub fn data_equals(&self, other: &Self) -> Result<bool, RuntimeError> {
-        self.data_equals_depth(other, 0)
-    }
-
-    fn data_equals_depth(&self, other: &Self, depth: usize) -> Result<bool, RuntimeError> {
-        if std::ptr::eq(self, other) {
-            return Ok(true);
-        }
-        match (self, other) {
-            (Self::Data(a), Self::Data(b)) => a.data_equals(b),
-            (Self::Iota(a), Self::Iota(b)) => Ok(a.id == b.id),
-            (Self::Class(a), Self::Class(b)) => Ok(a == b),
-            (Self::Intrinsics(a), Self::Intrinsics(b)) => Ok(a == b),
-            (Self::OutputStream(a), Self::OutputStream(b)) => Ok(a.id() == b.id()),
-            (Self::RuntimeArray(a), Self::RuntimeArray(b)) => {
-                if Arc::ptr_eq(a, b) {
-                    return Ok(true);
-                }
-                let next = depth + 1;
-                check_depth(next)?;
-                if a.len() != b.len() || a.size() != b.size() {
-                    return Ok(false);
-                }
-                for ((ia, va), (ib, vb)) in a.entries().iter().zip(b.entries().iter()) {
-                    if ia != ib || !va.data_equals_depth(vb, next)? {
-                        return Ok(false);
-                    }
-                }
-                Ok(true)
-            }
-            (Self::RuntimeRecord(a), Self::RuntimeRecord(b)) => {
-                if Arc::ptr_eq(a, b) {
-                    return Ok(true);
-                }
-                let next = depth + 1;
-                check_depth(next)?;
-                if a.len() != b.len() {
-                    return Ok(false);
-                }
-                for ((ka, va), (kb, vb)) in a.iter().zip(b.iter()) {
-                    if ka != kb || !va.data_equals_depth(vb, next)? {
-                        return Ok(false);
-                    }
-                }
-                Ok(true)
-            }
-            (Self::RuntimePickle(a), Self::RuntimePickle(b)) => {
-                if Arc::ptr_eq(a, b) {
-                    return Ok(true);
-                }
-                let next = depth + 1;
-                check_depth(next)?;
-                if a.0 != b.0 {
-                    return Ok(false);
-                }
-                a.1.data_equals_depth(&b.1, next)
-            }
-            (Self::Data(Value::Array(a)), Self::RuntimeArray(b)) => {
-                let next = depth + 1;
-                check_depth(next)?;
-                if a.len() != b.len() || a.size() != b.size() {
-                    return Ok(false);
-                }
-                for (ib, vb) in b.entries() {
-                    let Some(va) = a.get(*ib) else {
-                        return Ok(false);
-                    };
-                    if !Self::Data(va.clone()).data_equals_depth(vb, next)? {
-                        return Ok(false);
-                    }
-                }
-                Ok(true)
-            }
-            (Self::RuntimeArray(_), Self::Data(Value::Array(_))) => {
-                other.data_equals_depth(self, depth)
-            }
-            (Self::Data(Value::Record(a)), Self::RuntimeRecord(b)) => {
-                let next = depth + 1;
-                check_depth(next)?;
-                if a.len() != b.len() {
-                    return Ok(false);
-                }
-                for ((ka, va), (kb, vb)) in a.iter().zip(b.iter()) {
-                    if ka != kb || !Self::Data(va.clone()).data_equals_depth(vb, next)? {
-                        return Ok(false);
-                    }
-                }
-                Ok(true)
-            }
-            (Self::RuntimeRecord(_), Self::Data(Value::Record(_))) => {
-                other.data_equals_depth(self, depth)
-            }
-            (Self::Data(Value::Pickle(a)), Self::RuntimePickle(b)) => {
-                let next = depth + 1;
-                check_depth(next)?;
-                if a.tag() != &b.0 {
-                    return Ok(false);
-                }
-                Self::Data(a.payload().clone()).data_equals_depth(&b.1, next)
-            }
-            (Self::RuntimePickle(_), Self::Data(Value::Pickle(_))) => {
-                other.data_equals_depth(self, depth)
-            }
-            _ => Ok(false),
-        }
+        data_equals_iter(CmpVal::Runtime(self), CmpVal::Runtime(other))
     }
 
     /// Inter-type total order (`:<=>:`).
     pub fn data_compare(&self, other: &Self) -> Result<Ordering, RuntimeError> {
-        self.data_compare_depth(other, 0)
-    }
-
-    fn data_compare_depth(&self, other: &Self, depth: usize) -> Result<Ordering, RuntimeError> {
-        if std::ptr::eq(self, other) {
-            return Ok(Ordering::Equal);
-        }
-        match (self.object_order_key(), other.object_order_key()) {
-            (Some(k1), Some(k2)) => return Ok(k1.cmp(&k2)),
-            (Some(_), None) => return Ok(Ordering::Greater),
-            (None, Some(_)) => return Ok(Ordering::Less),
-            (None, None) => {}
-        }
-
-        match (self, other) {
-            (Self::Data(a), Self::Data(b)) => return a.data_compare(b),
-            (Self::Iota(a), Self::Iota(b)) => return Ok(a.id.cmp(&b.id)),
-            (Self::RuntimeArray(a), Self::RuntimeArray(b)) => {
-                if Arc::ptr_eq(a, b) {
-                    return Ok(Ordering::Equal);
-                }
-                let next = depth + 1;
-                check_depth(next)?;
-                return compare_sparse_runtime_arrays(a, b, next);
-            }
-            (Self::RuntimeRecord(a), Self::RuntimeRecord(b)) => {
-                if Arc::ptr_eq(a, b) {
-                    return Ok(Ordering::Equal);
-                }
-                let next = depth + 1;
-                check_depth(next)?;
-                for ((ka, va), (kb, vb)) in a.iter().zip(b.iter()) {
-                    let kord = ka.cmp(kb);
-                    if kord != Ordering::Equal {
-                        return Ok(kord);
-                    }
-                    let vord = va.data_compare_depth(vb, next)?;
-                    if vord != Ordering::Equal {
-                        return Ok(vord);
-                    }
-                }
-                return Ok(a.len().cmp(&b.len()));
-            }
-            (Self::RuntimePickle(a), Self::RuntimePickle(b)) => {
-                if Arc::ptr_eq(a, b) {
-                    return Ok(Ordering::Equal);
-                }
-                let next = depth + 1;
-                check_depth(next)?;
-                let tord = a.0.cmp(&b.0);
-                if tord != Ordering::Equal {
-                    return Ok(tord);
-                }
-                return a.1.data_compare_depth(&b.1, next);
-            }
-            (Self::Data(Value::Array(a)), Self::RuntimeArray(b)) => {
-                let next = depth + 1;
-                check_depth(next)?;
-                return compare_data_and_runtime_array(a, b, next);
-            }
-            (Self::RuntimeArray(_), Self::Data(Value::Array(_))) => {
-                return Ok(other.data_compare_depth(self, depth)?.reverse());
-            }
-            (Self::Data(Value::Record(a)), Self::RuntimeRecord(b)) => {
-                let next = depth + 1;
-                check_depth(next)?;
-                for ((ka, va), (kb, vb)) in a.iter().zip(b.iter()) {
-                    let kord = ka.cmp(kb);
-                    if kord != Ordering::Equal {
-                        return Ok(kord);
-                    }
-                    let vord = Self::Data(va.clone()).data_compare_depth(vb, next)?;
-                    if vord != Ordering::Equal {
-                        return Ok(vord);
-                    }
-                }
-                return Ok(a.len().cmp(&b.len()));
-            }
-            (Self::RuntimeRecord(_), Self::Data(Value::Record(_))) => {
-                return Ok(other.data_compare_depth(self, depth)?.reverse());
-            }
-            (Self::Data(Value::Pickle(a)), Self::RuntimePickle(b)) => {
-                let next = depth + 1;
-                check_depth(next)?;
-                let tord = a.tag().cmp(&b.0);
-                if tord != Ordering::Equal {
-                    return Ok(tord);
-                }
-                return Self::Data(a.payload().clone()).data_compare_depth(&b.1, next);
-            }
-            (Self::RuntimePickle(_), Self::Data(Value::Pickle(_))) => {
-                return Ok(other.data_compare_depth(self, depth)?.reverse());
-            }
-            _ => {}
-        }
-
-        // Different non-object types: alphabetical by class name.
-        Ok(self.class_name().as_ref().cmp(other.class_name().as_ref()))
+        data_compare_iter(CmpVal::Runtime(self), CmpVal::Runtime(other))
     }
 
     /// Intra-type equality (`==`).
@@ -930,72 +728,550 @@ impl RuntimeValue {
     }
 }
 
-fn compare_sparse_runtime_arrays(
-    a: &SparseRuntimeArray,
-    b: &SparseRuntimeArray,
-    depth: usize,
-) -> Result<Ordering, RuntimeError> {
-    let min_len = a.len().min(b.len());
-    let mut ai = 0usize;
-    let mut bi = 0usize;
-    let ae = a.entries();
-    let be = b.entries();
+#[derive(Clone, Copy)]
+enum CmpVal<'a> {
+    Runtime(&'a RuntimeValue),
+    Data(&'a Value),
+}
 
-    loop {
-        let next_a = ae.get(ai).filter(|(idx, _)| *idx < min_len);
-        let next_b = be.get(bi).filter(|(idx, _)| *idx < min_len);
-        match (next_a, next_b) {
-            (None, None) => return Ok(a.len().cmp(&b.len())),
-            (Some(_), None) => return Ok(Ordering::Greater),
-            (None, Some(_)) => return Ok(Ordering::Less),
-            (Some((ia, va)), Some((ib, vb))) => match ia.cmp(ib) {
-                Ordering::Less => return Ok(Ordering::Greater),
-                Ordering::Greater => return Ok(Ordering::Less),
-                Ordering::Equal => {
-                    let ord = va.data_compare_depth(vb, depth)?;
-                    if ord != Ordering::Equal {
-                        return Ok(ord);
-                    }
-                    ai += 1;
-                    bi += 1;
-                }
-            },
+impl<'a> CmpVal<'a> {
+    #[inline]
+    fn normalize(self) -> Self {
+        match self {
+            Self::Runtime(RuntimeValue::Data(v)) => Self::Data(v),
+            other => other,
+        }
+    }
+
+    fn class_name(self) -> Cow<'static, str> {
+        match self {
+            Self::Data(v) => Cow::Borrowed(v.class_name()),
+            Self::Runtime(r) => r.class_name(),
+        }
+    }
+
+    fn object_order_key(self) -> Option<(Cow<'static, str>, i64, i64)> {
+        match self {
+            Self::Data(_) => None,
+            Self::Runtime(r) => r.object_order_key(),
         }
     }
 }
 
-fn compare_data_and_runtime_array(
-    a: &FabricArray,
-    b: &SparseRuntimeArray,
-    depth: usize,
-) -> Result<Ordering, RuntimeError> {
-    let min_len = a.len().min(b.len());
-    let mut a_iter = a.items().filter_map(|item| match item {
-        ArrayItem::Value { index, value } if index < min_len => Some((index, value)),
-        _ => None,
-    });
-    let mut bi = 0usize;
-    let be = b.entries();
-    let mut next_a = a_iter.next();
+#[derive(Clone, Copy)]
+enum ArrayView<'a> {
+    Data(&'a FabricArray),
+    Runtime(&'a SparseRuntimeArray),
+}
+
+impl<'a> ArrayView<'a> {
+    fn len(self) -> usize {
+        match self {
+            Self::Data(a) => a.len(),
+            Self::Runtime(a) => a.len(),
+        }
+    }
+
+    fn present_at(self, pos: usize) -> Option<(usize, CmpVal<'a>)> {
+        match self {
+            Self::Data(a) => a.present_at(pos).map(|(i, v)| (i, CmpVal::Data(v))),
+            Self::Runtime(a) => a.entries().get(pos).map(|(i, v)| (*i, CmpVal::Runtime(v))),
+        }
+    }
+}
+
+enum RecordIter<'a> {
+    Data(std::collections::btree_map::Iter<'a, Wtf8String, Value>),
+    Runtime(std::collections::btree_map::Iter<'a, Wtf8String, RuntimeValue>),
+}
+
+impl<'a> RecordIter<'a> {
+    fn next_entry(&mut self) -> Option<(&'a Wtf8String, CmpVal<'a>)> {
+        match self {
+            Self::Data(it) => it.next().map(|(k, v)| (k, CmpVal::Data(v))),
+            Self::Runtime(it) => it.next().map(|(k, v)| (k, CmpVal::Runtime(v))),
+        }
+    }
+}
+
+enum RtEqFrame<'a> {
+    Array {
+        a: ArrayView<'a>,
+        b: ArrayView<'a>,
+        pos: usize,
+        depth: usize,
+    },
+    Record {
+        a: RecordIter<'a>,
+        b: RecordIter<'a>,
+        depth: usize,
+    },
+}
+
+fn data_equals_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<bool, RuntimeError> {
+    let mut frames: Vec<RtEqFrame<'_>> = Vec::new();
+    let mut a = root_a;
+    let mut b = root_b;
+    let mut depth = 0usize;
 
     loop {
-        let next_b = be.get(bi).filter(|(idx, _)| *idx < min_len);
-        match (next_a, next_b) {
-            (None, None) => return Ok(a.len().cmp(&b.len())),
+        let na = a.normalize();
+        let nb = b.normalize();
+
+        match (na, nb) {
+            (CmpVal::Data(x), CmpVal::Data(y)) => {
+                if !x.data_equals_from_depth(y, depth)? {
+                    return Ok(false);
+                }
+            }
+            (CmpVal::Runtime(x), CmpVal::Runtime(y)) if std::ptr::eq(x, y) => {}
+            (CmpVal::Runtime(RuntimeValue::Iota(x)), CmpVal::Runtime(RuntimeValue::Iota(y))) => {
+                if x.id != y.id {
+                    return Ok(false);
+                }
+            }
+            (CmpVal::Runtime(RuntimeValue::Class(x)), CmpVal::Runtime(RuntimeValue::Class(y))) => {
+                if x != y {
+                    return Ok(false);
+                }
+            }
+            (
+                CmpVal::Runtime(RuntimeValue::Intrinsics(x)),
+                CmpVal::Runtime(RuntimeValue::Intrinsics(y)),
+            ) => {
+                if x != y {
+                    return Ok(false);
+                }
+            }
+            (
+                CmpVal::Runtime(RuntimeValue::OutputStream(x)),
+                CmpVal::Runtime(RuntimeValue::OutputStream(y)),
+            ) => {
+                if x.id() != y.id() {
+                    return Ok(false);
+                }
+            }
+            (
+                CmpVal::Runtime(RuntimeValue::RuntimeArray(x)),
+                CmpVal::Runtime(RuntimeValue::RuntimeArray(y)),
+            ) => {
+                if !Arc::ptr_eq(x, y) {
+                    let next = depth + 1;
+                    check_depth(next)?;
+                    if x.len() != y.len() || x.size() != y.size() {
+                        return Ok(false);
+                    }
+                    frames.push(RtEqFrame::Array {
+                        a: ArrayView::Runtime(x),
+                        b: ArrayView::Runtime(y),
+                        pos: 0,
+                        depth: next,
+                    });
+                }
+            }
+            (CmpVal::Data(Value::Array(x)), CmpVal::Runtime(RuntimeValue::RuntimeArray(y))) => {
+                let next = depth + 1;
+                check_depth(next)?;
+                if x.len() != y.len() || x.size() != y.size() {
+                    return Ok(false);
+                }
+                frames.push(RtEqFrame::Array {
+                    a: ArrayView::Data(x),
+                    b: ArrayView::Runtime(y),
+                    pos: 0,
+                    depth: next,
+                });
+            }
+            (CmpVal::Runtime(RuntimeValue::RuntimeArray(x)), CmpVal::Data(Value::Array(y))) => {
+                let next = depth + 1;
+                check_depth(next)?;
+                if x.len() != y.len() || x.size() != y.size() {
+                    return Ok(false);
+                }
+                frames.push(RtEqFrame::Array {
+                    a: ArrayView::Runtime(x),
+                    b: ArrayView::Data(y),
+                    pos: 0,
+                    depth: next,
+                });
+            }
+            (
+                CmpVal::Runtime(RuntimeValue::RuntimeRecord(x)),
+                CmpVal::Runtime(RuntimeValue::RuntimeRecord(y)),
+            ) => {
+                if !Arc::ptr_eq(x, y) {
+                    let next = depth + 1;
+                    check_depth(next)?;
+                    if x.len() != y.len() {
+                        return Ok(false);
+                    }
+                    frames.push(RtEqFrame::Record {
+                        a: RecordIter::Runtime(x.iter()),
+                        b: RecordIter::Runtime(y.iter()),
+                        depth: next,
+                    });
+                }
+            }
+            (CmpVal::Data(Value::Record(x)), CmpVal::Runtime(RuntimeValue::RuntimeRecord(y))) => {
+                let next = depth + 1;
+                check_depth(next)?;
+                if x.len() != y.len() {
+                    return Ok(false);
+                }
+                frames.push(RtEqFrame::Record {
+                    a: RecordIter::Data(x.iter()),
+                    b: RecordIter::Runtime(y.iter()),
+                    depth: next,
+                });
+            }
+            (CmpVal::Runtime(RuntimeValue::RuntimeRecord(x)), CmpVal::Data(Value::Record(y))) => {
+                let next = depth + 1;
+                check_depth(next)?;
+                if x.len() != y.len() {
+                    return Ok(false);
+                }
+                frames.push(RtEqFrame::Record {
+                    a: RecordIter::Runtime(x.iter()),
+                    b: RecordIter::Data(y.iter()),
+                    depth: next,
+                });
+            }
+            (
+                CmpVal::Runtime(RuntimeValue::RuntimePickle(x)),
+                CmpVal::Runtime(RuntimeValue::RuntimePickle(y)),
+            ) => {
+                if !Arc::ptr_eq(x, y) {
+                    let next = depth + 1;
+                    check_depth(next)?;
+                    if x.0 != y.0 {
+                        return Ok(false);
+                    }
+                    a = CmpVal::Runtime(&x.1);
+                    b = CmpVal::Runtime(&y.1);
+                    depth = next;
+                    continue;
+                }
+            }
+            (CmpVal::Data(Value::Pickle(x)), CmpVal::Runtime(RuntimeValue::RuntimePickle(y))) => {
+                let next = depth + 1;
+                check_depth(next)?;
+                if x.tag() != &y.0 {
+                    return Ok(false);
+                }
+                a = CmpVal::Data(x.payload());
+                b = CmpVal::Runtime(&y.1);
+                depth = next;
+                continue;
+            }
+            (CmpVal::Runtime(RuntimeValue::RuntimePickle(x)), CmpVal::Data(Value::Pickle(y))) => {
+                let next = depth + 1;
+                check_depth(next)?;
+                if &x.0 != y.tag() {
+                    return Ok(false);
+                }
+                a = CmpVal::Runtime(&x.1);
+                b = CmpVal::Data(y.payload());
+                depth = next;
+                continue;
+            }
+            _ => return Ok(false),
+        }
+
+        let mut next_pair = None;
+        while let Some(frame) = frames.last_mut() {
+            match frame {
+                RtEqFrame::Array {
+                    a: av,
+                    b: bv,
+                    pos,
+                    depth: d,
+                } => {
+                    let p = *pos;
+                    if let (Some((ia, va)), Some((ib, vb))) = (av.present_at(p), bv.present_at(p)) {
+                        if ia != ib {
+                            return Ok(false);
+                        }
+                        *pos = p + 1;
+                        next_pair = Some((va, vb, *d));
+                        break;
+                    }
+                    frames.pop();
+                }
+                RtEqFrame::Record {
+                    a: ai,
+                    b: bi,
+                    depth: d,
+                } => {
+                    if let (Some((ka, va)), Some((kb, vb))) = (ai.next_entry(), bi.next_entry()) {
+                        if ka != kb {
+                            return Ok(false);
+                        }
+                        next_pair = Some((va, vb, *d));
+                        break;
+                    }
+                    frames.pop();
+                }
+            }
+        }
+
+        match next_pair {
+            Some((next_a, next_b, next_d)) => {
+                a = next_a;
+                b = next_b;
+                depth = next_d;
+            }
+            None => return Ok(true),
+        }
+    }
+}
+
+enum RtCmpFrame<'a> {
+    Array {
+        a: ArrayView<'a>,
+        b: ArrayView<'a>,
+        pos_a: usize,
+        pos_b: usize,
+        depth: usize,
+    },
+    Record {
+        a: RecordIter<'a>,
+        b: RecordIter<'a>,
+        depth: usize,
+    },
+}
+
+fn data_compare_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<Ordering, RuntimeError> {
+    let mut frames: Vec<RtCmpFrame<'_>> = Vec::new();
+    let mut a = root_a;
+    let mut b = root_b;
+    let mut depth = 0usize;
+
+    loop {
+        let na = a.normalize();
+        let nb = b.normalize();
+
+        match (na.object_order_key(), nb.object_order_key()) {
+            (Some(k1), Some(k2)) => {
+                let ord = k1.cmp(&k2);
+                if ord != Ordering::Equal {
+                    return Ok(ord);
+                }
+            }
             (Some(_), None) => return Ok(Ordering::Greater),
             (None, Some(_)) => return Ok(Ordering::Less),
-            (Some((ia, va)), Some((ib, vb))) => match ia.cmp(ib) {
-                Ordering::Less => return Ok(Ordering::Greater),
-                Ordering::Greater => return Ok(Ordering::Less),
-                Ordering::Equal => {
-                    let ord = RuntimeValue::Data(va.clone()).data_compare_depth(vb, depth)?;
+            (None, None) => match (na, nb) {
+                (CmpVal::Data(x), CmpVal::Data(y)) => {
+                    let ord = x.data_compare_from_depth(y, depth)?;
                     if ord != Ordering::Equal {
                         return Ok(ord);
                     }
-                    next_a = a_iter.next();
-                    bi += 1;
+                }
+                (CmpVal::Runtime(x), CmpVal::Runtime(y)) if std::ptr::eq(x, y) => {}
+                (
+                    CmpVal::Runtime(RuntimeValue::Iota(x)),
+                    CmpVal::Runtime(RuntimeValue::Iota(y)),
+                ) => {
+                    let ord = x.id.cmp(&y.id);
+                    if ord != Ordering::Equal {
+                        return Ok(ord);
+                    }
+                }
+                (
+                    CmpVal::Runtime(RuntimeValue::RuntimeArray(x)),
+                    CmpVal::Runtime(RuntimeValue::RuntimeArray(y)),
+                ) => {
+                    if !Arc::ptr_eq(x, y) {
+                        let next = depth + 1;
+                        check_depth(next)?;
+                        frames.push(RtCmpFrame::Array {
+                            a: ArrayView::Runtime(x),
+                            b: ArrayView::Runtime(y),
+                            pos_a: 0,
+                            pos_b: 0,
+                            depth: next,
+                        });
+                    }
+                }
+                (CmpVal::Data(Value::Array(x)), CmpVal::Runtime(RuntimeValue::RuntimeArray(y))) => {
+                    let next = depth + 1;
+                    check_depth(next)?;
+                    frames.push(RtCmpFrame::Array {
+                        a: ArrayView::Data(x),
+                        b: ArrayView::Runtime(y),
+                        pos_a: 0,
+                        pos_b: 0,
+                        depth: next,
+                    });
+                }
+                (CmpVal::Runtime(RuntimeValue::RuntimeArray(x)), CmpVal::Data(Value::Array(y))) => {
+                    let next = depth + 1;
+                    check_depth(next)?;
+                    frames.push(RtCmpFrame::Array {
+                        a: ArrayView::Runtime(x),
+                        b: ArrayView::Data(y),
+                        pos_a: 0,
+                        pos_b: 0,
+                        depth: next,
+                    });
+                }
+                (
+                    CmpVal::Runtime(RuntimeValue::RuntimeRecord(x)),
+                    CmpVal::Runtime(RuntimeValue::RuntimeRecord(y)),
+                ) => {
+                    if !Arc::ptr_eq(x, y) {
+                        let next = depth + 1;
+                        check_depth(next)?;
+                        frames.push(RtCmpFrame::Record {
+                            a: RecordIter::Runtime(x.iter()),
+                            b: RecordIter::Runtime(y.iter()),
+                            depth: next,
+                        });
+                    }
+                }
+                (
+                    CmpVal::Data(Value::Record(x)),
+                    CmpVal::Runtime(RuntimeValue::RuntimeRecord(y)),
+                ) => {
+                    let next = depth + 1;
+                    check_depth(next)?;
+                    frames.push(RtCmpFrame::Record {
+                        a: RecordIter::Data(x.iter()),
+                        b: RecordIter::Runtime(y.iter()),
+                        depth: next,
+                    });
+                }
+                (
+                    CmpVal::Runtime(RuntimeValue::RuntimeRecord(x)),
+                    CmpVal::Data(Value::Record(y)),
+                ) => {
+                    let next = depth + 1;
+                    check_depth(next)?;
+                    frames.push(RtCmpFrame::Record {
+                        a: RecordIter::Runtime(x.iter()),
+                        b: RecordIter::Data(y.iter()),
+                        depth: next,
+                    });
+                }
+                (
+                    CmpVal::Runtime(RuntimeValue::RuntimePickle(x)),
+                    CmpVal::Runtime(RuntimeValue::RuntimePickle(y)),
+                ) => {
+                    if !Arc::ptr_eq(x, y) {
+                        let next = depth + 1;
+                        check_depth(next)?;
+                        let tord = x.0.cmp(&y.0);
+                        if tord != Ordering::Equal {
+                            return Ok(tord);
+                        }
+                        a = CmpVal::Runtime(&x.1);
+                        b = CmpVal::Runtime(&y.1);
+                        depth = next;
+                        continue;
+                    }
+                }
+                (
+                    CmpVal::Data(Value::Pickle(x)),
+                    CmpVal::Runtime(RuntimeValue::RuntimePickle(y)),
+                ) => {
+                    let next = depth + 1;
+                    check_depth(next)?;
+                    let tord = x.tag().cmp(&y.0);
+                    if tord != Ordering::Equal {
+                        return Ok(tord);
+                    }
+                    a = CmpVal::Data(x.payload());
+                    b = CmpVal::Runtime(&y.1);
+                    depth = next;
+                    continue;
+                }
+                (
+                    CmpVal::Runtime(RuntimeValue::RuntimePickle(x)),
+                    CmpVal::Data(Value::Pickle(y)),
+                ) => {
+                    let next = depth + 1;
+                    check_depth(next)?;
+                    let tord = x.0.cmp(y.tag());
+                    if tord != Ordering::Equal {
+                        return Ok(tord);
+                    }
+                    a = CmpVal::Runtime(&x.1);
+                    b = CmpVal::Data(y.payload());
+                    depth = next;
+                    continue;
+                }
+                _ => {
+                    let ord = na.class_name().as_ref().cmp(nb.class_name().as_ref());
+                    if ord != Ordering::Equal {
+                        return Ok(ord);
+                    }
                 }
             },
+        }
+
+        let mut next_pair = None;
+        while let Some(frame) = frames.last_mut() {
+            match frame {
+                RtCmpFrame::Array {
+                    a: av,
+                    b: bv,
+                    pos_a,
+                    pos_b,
+                    depth: d,
+                } => {
+                    let min_len = av.len().min(bv.len());
+                    let next_a = av.present_at(*pos_a).filter(|(idx, _)| *idx < min_len);
+                    let next_b = bv.present_at(*pos_b).filter(|(idx, _)| *idx < min_len);
+                    match (next_a, next_b) {
+                        (None, None) => {
+                            let ord = av.len().cmp(&bv.len());
+                            if ord != Ordering::Equal {
+                                return Ok(ord);
+                            }
+                            frames.pop();
+                        }
+                        (Some(_), None) => return Ok(Ordering::Greater),
+                        (None, Some(_)) => return Ok(Ordering::Less),
+                        (Some((ia, va)), Some((ib, vb))) => match ia.cmp(&ib) {
+                            Ordering::Less => return Ok(Ordering::Greater),
+                            Ordering::Greater => return Ok(Ordering::Less),
+                            Ordering::Equal => {
+                                *pos_a += 1;
+                                *pos_b += 1;
+                                next_pair = Some((va, vb, *d));
+                                break;
+                            }
+                        },
+                    }
+                }
+                RtCmpFrame::Record {
+                    a: ai,
+                    b: bi,
+                    depth: d,
+                } => match (ai.next_entry(), bi.next_entry()) {
+                    (None, None) => {
+                        frames.pop();
+                    }
+                    (Some(_), None) => return Ok(Ordering::Greater),
+                    (None, Some(_)) => return Ok(Ordering::Less),
+                    (Some((ka, va)), Some((kb, vb))) => {
+                        let kord = ka.cmp(kb);
+                        if kord != Ordering::Equal {
+                            return Ok(kord);
+                        }
+                        next_pair = Some((va, vb, *d));
+                        break;
+                    }
+                },
+            }
+        }
+
+        match next_pair {
+            Some((next_a, next_b, next_d)) => {
+                a = next_a;
+                b = next_b;
+                depth = next_d;
+            }
+            None => return Ok(Ordering::Equal),
         }
     }
 }
@@ -1126,8 +1402,16 @@ pub(crate) fn write_runtime_value(
                     if indented {
                         sink.emit(SpanKind::Whitespace, "\n");
                     }
-                    let child_indent = "  ".repeat(indent_level + 1);
-                    let close_indent = "  ".repeat(indent_level);
+                    let child_indent = if indented {
+                        "  ".repeat(indent_level + 1)
+                    } else {
+                        String::new()
+                    };
+                    let close_indent = if indented {
+                        "  ".repeat(indent_level)
+                    } else {
+                        String::new()
+                    };
 
                     // Collect array pieces in order, then push onto stack in reverse.
                     let mut pieces: Vec<Vec<WriteTask<'_>>> = Vec::new();
@@ -1211,8 +1495,16 @@ pub(crate) fn write_runtime_value(
                     if indented {
                         sink.emit(SpanKind::Whitespace, "\n");
                     }
-                    let child_indent = "  ".repeat(indent_level + 1);
-                    let close_indent = "  ".repeat(indent_level);
+                    let child_indent = if indented {
+                        "  ".repeat(indent_level + 1)
+                    } else {
+                        String::new()
+                    };
+                    let close_indent = if indented {
+                        "  ".repeat(indent_level)
+                    } else {
+                        String::new()
+                    };
 
                     stack.push(WriteTask::Emit(SpanKind::Delimiter, Cow::Borrowed("}")));
                     if indented {
@@ -1320,7 +1612,14 @@ fn write_identity_object(
 
 #[cfg(test)]
 mod tests {
-    use super::{RuntimeArrayBuilder, RuntimeValue};
+    use std::cmp::Ordering;
+
+    use flan_data_model::{FabricArrayBuilder, IntraCompare, Value};
+    use flan_fval1::Layout;
+
+    use super::{
+        BuiltinClass, ClassObject, RuntimeArrayBuilder, RuntimeValue, stringify_runtime_debug,
+    };
 
     #[test]
     fn drops_deep_runtime_containers_iteratively_on_1mib_stack() {
@@ -1339,5 +1638,87 @@ mod tests {
         handle
             .join()
             .expect("1 MiB thread dropped deep RuntimeArray cleanly");
+    }
+
+    #[test]
+    fn compares_deep_mixed_containers_iteratively_with_single_depth_limit() {
+        let handle = std::thread::Builder::new()
+            .stack_size(1024 * 1024)
+            .spawn(|| {
+                // Two separate 400-deep pure data arrays wrapped in 200 runtime array
+                // levels exceed the 512-level comparison limit (combined depth 600).
+                let make_data_chain = |n: usize| {
+                    let mut v = Value::int(1);
+                    for _ in 0..n {
+                        let mut b = FabricArrayBuilder::new();
+                        b.push_value(v).unwrap();
+                        v = Value::Array(b.build());
+                    }
+                    RuntimeValue::Data(v)
+                };
+                let mut a = make_data_chain(400);
+                let mut b = make_data_chain(400);
+                for _ in 0..200 {
+                    let mut ba = RuntimeArrayBuilder::new();
+                    ba.push(a).unwrap();
+                    ba.push(RuntimeValue::Intrinsics(0)).unwrap();
+                    a = ba.finish().unwrap();
+
+                    let mut bb = RuntimeArrayBuilder::new();
+                    bb.push(b).unwrap();
+                    bb.push(RuntimeValue::Intrinsics(0)).unwrap();
+                    b = bb.finish().unwrap();
+                }
+                let err_eq = a.data_equals(&b).unwrap_err();
+                assert!(
+                    err_eq
+                        .message()
+                        .unwrap()
+                        .as_str()
+                        .unwrap()
+                        .contains("more than 512 levels")
+                );
+                let err_cmp = a.data_compare(&b).unwrap_err();
+                assert!(
+                    err_cmp
+                        .message()
+                        .unwrap()
+                        .as_str()
+                        .unwrap()
+                        .contains("more than 512 levels")
+                );
+                assert!(a.intra_equals(&b).is_err());
+                assert!(a.intra_compare(&b).is_err());
+
+                // 300-deep mixed `[...1...]` vs `[...Int...]` succeeds on 1 MiB stack.
+                let mut left = RuntimeValue::Data(Value::int(1));
+                let mut right = RuntimeValue::Class(ClassObject::Class(BuiltinClass::Int));
+                for _ in 0..300 {
+                    let mut bl = RuntimeArrayBuilder::new();
+                    bl.push(left).unwrap();
+                    left = bl.finish().unwrap();
+                    let mut br = RuntimeArrayBuilder::new();
+                    br.push(right).unwrap();
+                    right = br.finish().unwrap();
+                }
+                assert_eq!(left.data_compare(&right).unwrap(), Ordering::Less);
+                assert_eq!(left.intra_compare(&right).unwrap(), IntraCompare::Less);
+            })
+            .expect("spawn 1 MiB thread");
+        handle
+            .join()
+            .expect("1 MiB thread compared deep runtime containers cleanly");
+    }
+
+    #[test]
+    fn compact_printing_deep_runtime_container_is_linear() {
+        let mut val = RuntimeValue::Intrinsics(0);
+        for _ in 0..20_000 {
+            let mut b = RuntimeArrayBuilder::new();
+            b.push(val).unwrap();
+            val = b.finish().unwrap();
+        }
+        let s = stringify_runtime_debug(&val, Layout::Compact).unwrap();
+        assert_eq!(s.len(), 20_000 * 2 + "#Intrinsics(intrinsics)".len());
     }
 }

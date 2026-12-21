@@ -85,26 +85,40 @@ fn value_as_symbols(v: &Value) -> Option<Vec<&Wtf8String>> {
     Some(out)
 }
 
-fn value_as_span(v: &Value) -> Option<Span> {
+/// Maximum integer accepted in span `start` and `length` fields (`2^53 - 1`),
+/// matching JS `FabricError.spanOfValue`.
+const MAX_SAFE_SPAN_INT: u64 = (1u64 << 53) - 1;
+
+/// Borrowed span extracted from a problem payload record without losing
+/// unpaired surrogates in `path`.
+#[allow(dead_code)]
+struct ExtractedSpan<'a> {
+    path: Option<&'a Wtf8String>,
+    start: Option<u64>,
+    length: Option<u64>,
+}
+
+fn value_as_span(v: &Value) -> Option<ExtractedSpan<'_>> {
     let Value::Record(rec) = v else {
         return None;
     };
     let path = match rec.get(&Wtf8String::from("path")) {
-        None => None,
-        Some(Value::String(s)) => Some(s.to_string_lossy().into_owned()),
-        Some(_) => return None,
+        Some(Value::String(s)) => Some(s),
+        _ => None,
     };
     let start = match rec.get(&Wtf8String::from("start")) {
-        None => None,
-        Some(Value::Int(n)) => Some(usize::try_from(n.as_bigint()).ok()?),
-        Some(_) => return None,
+        Some(Value::Int(n)) => u64::try_from(n.as_bigint())
+            .ok()
+            .filter(|&x| x <= MAX_SAFE_SPAN_INT),
+        _ => None,
     };
     let length = match rec.get(&Wtf8String::from("length")) {
-        None => None,
-        Some(Value::Int(n)) => Some(usize::try_from(n.as_bigint()).ok()?),
-        Some(_) => return None,
+        Some(Value::Int(n)) => u64::try_from(n.as_bigint())
+            .ok()
+            .filter(|&x| x <= MAX_SAFE_SPAN_INT),
+        _ => None,
     };
-    Some(Span {
+    Some(ExtractedSpan {
         path,
         start,
         length,
@@ -269,7 +283,7 @@ macro_rules! field_borrowed_type {
         Vec<&$lt Wtf8String>
     };
     (Span, $lt:lifetime) => {
-        Span
+        ExtractedSpan<$lt>
     };
     (Opt($inner:ident), $lt:lifetime) => {
         Option<field_borrowed_type!($inner, $lt)>
@@ -1469,5 +1483,46 @@ mod tests {
             thrown.message().as_ref().and_then(Wtf8String::as_str),
             Some("Array too long: more than 1 elements.")
         );
+
+        // A span record with invalid fields drops those fields instead of
+        // rejecting the whole problem, and preserves unpaired surrogates in path.
+        let mut bad_span = BTreeMap::new();
+        bad_span.insert(Wtf8String::from("start"), Value::int(-1));
+        bad_span.insert(Wtf8String::from("length"), Value::string("bad"));
+        let mut bad_path = flan_util::Wtf8Buf::new();
+        bad_path.push_str("a");
+        bad_path.push_code_point(0xd800).unwrap();
+        bad_span.insert(
+            Wtf8String::from("path"),
+            Value::String(bad_path.into_string()),
+        );
+        let mut unbound_facts = BTreeMap::new();
+        unbound_facts.insert(Wtf8String::from("reference"), Value::string("a"));
+        unbound_facts.insert(
+            Wtf8String::from("span"),
+            Value::Record(FabricRecord::from_map(bad_span).unwrap()),
+        );
+        let unbound_pickle = FabricPickle::new(
+            "core.problem.UnboundVariable@1",
+            Value::Record(FabricRecord::from_map(unbound_facts).unwrap()),
+        )
+        .unwrap();
+        assert_eq!(
+            render_problem_message(&unbound_pickle)
+                .as_ref()
+                .and_then(Wtf8String::as_str),
+            Some("Unbound variable: `a`.")
+        );
+
+        // Non-record `span` still falls back.
+        let mut non_rec_span = BTreeMap::new();
+        non_rec_span.insert(Wtf8String::from("reference"), Value::string("a"));
+        non_rec_span.insert(Wtf8String::from("span"), Value::int(1));
+        let non_rec_pickle = FabricPickle::new(
+            "core.problem.UnboundVariable@1",
+            Value::Record(FabricRecord::from_map(non_rec_span).unwrap()),
+        )
+        .unwrap();
+        assert_eq!(render_problem_message(&non_rec_pickle), None);
     }
 }

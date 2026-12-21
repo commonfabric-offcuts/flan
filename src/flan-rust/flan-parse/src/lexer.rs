@@ -6,7 +6,7 @@ use std::collections::HashSet;
 
 use flan_fval1::SyntaxError;
 use flan_fval1::SyntaxLocation;
-use flan_fval1::lexer::{Lexer, LexerMark, NumberValue, Token, TokenKind, is_word_byte};
+use flan_fval1::internal::{Lexer, LexerMark, NumberValue, Token, TokenKind, is_word_byte};
 use flan_util::Wtf8String;
 
 /// Kind of token produced by [`StatementLexer`].
@@ -103,9 +103,10 @@ pub struct LineModeState {
 #[derive(Clone, Copy, Debug)]
 pub struct StatementMark {
     inner: LexerMark,
+    last_token_end: usize,
 }
 
-/// Streaming Flan statement tokenizer, wrapping [`flan_fval1::lexer::Lexer`]
+/// Streaming Flan statement tokenizer, wrapping `flan_fval1`'s `Lexer`
 /// with statement line mode, Flan's multi-character punctuation set, and
 /// context-sensitive `+`/`-` sign handling.
 pub struct StatementLexer<'a> {
@@ -114,6 +115,7 @@ pub struct StatementLexer<'a> {
     line_mode_opener: Option<usize>,
     last_ends_operand: bool,
     last_end: Option<usize>,
+    last_token_end: usize,
     last_sign_at: Option<usize>,
     last_sign_is_operator: bool,
     operator_signs: HashSet<usize>,
@@ -128,6 +130,7 @@ impl<'a> StatementLexer<'a> {
             line_mode_opener: None,
             last_ends_operand: false,
             last_end: None,
+            last_token_end: 0,
             last_sign_at: None,
             last_sign_is_operator: false,
             operator_signs: HashSet::new(),
@@ -164,11 +167,26 @@ impl<'a> StatementLexer<'a> {
         self.inner.set_pos(pos);
     }
 
+    /// Returns the exclusive byte offset at the end of the last non-`End` token
+    /// consumed (or delegated operand end).
+    #[inline]
+    pub fn last_token_end(&self) -> usize {
+        self.last_token_end
+    }
+
+    /// Sets the recorded end of the last consumed non-`End` token (used when
+    /// rewinding a consumed lookahead token).
+    #[inline]
+    pub fn set_last_token_end(&mut self, end: usize) {
+        self.last_token_end = end;
+    }
+
     /// Saves the cursor position and tag-place state for lookahead.
     #[inline]
     pub fn mark(&self) -> StatementMark {
         StatementMark {
             inner: self.inner.mark(),
+            last_token_end: self.last_token_end,
         }
     }
 
@@ -176,6 +194,7 @@ impl<'a> StatementLexer<'a> {
     #[inline]
     pub fn reset(&mut self, mark: StatementMark) {
         self.inner.reset(mark.inner);
+        self.last_token_end = mark.last_token_end;
     }
 
     /// Computes a [`SyntaxLocation`] for `byte_offset`.
@@ -225,6 +244,7 @@ impl<'a> StatementLexer<'a> {
     pub fn mark_operand_end(&mut self) {
         self.last_ends_operand = true;
         self.last_end = Some(self.inner.pos());
+        self.last_token_end = self.inner.pos();
     }
 
     /// Skips all whitespace and comments, including line breaks.
@@ -257,8 +277,14 @@ impl<'a> StatementLexer<'a> {
     /// Peeks the next token without consuming it (`BaseTokenizer.peek()`).
     pub fn peek_token(&mut self) -> Result<FlanToken, SyntaxError> {
         let saved_pos = self.inner.pos();
+        let saved_last_token_end = self.last_token_end;
+        let saved_last_ends_operand = self.last_ends_operand;
+        let saved_last_end = self.last_end;
         let tok = self.next_token()?;
         self.inner.set_pos(saved_pos);
+        self.last_token_end = saved_last_token_end;
+        self.last_ends_operand = saved_last_ends_operand;
+        self.last_end = saved_last_end;
         Ok(tok)
     }
 
@@ -267,6 +293,9 @@ impl<'a> StatementLexer<'a> {
         let token = self.scan_next_inner()?;
         self.last_ends_operand = ends_operand(&token);
         self.last_end = Some(self.inner.pos());
+        if token.kind != FlanTokenKind::End {
+            self.last_token_end = token.end;
+        }
         Ok(token)
     }
 
@@ -299,18 +328,21 @@ impl<'a> StatementLexer<'a> {
 
         // Template opener (backtick): `TemplateTokenizer.readOpener`.
         if b == b'`' {
+            self.inner.set_after_tag_open(false);
             return self.scan_template_opener(start);
         }
 
         // Doc comment (`---`): `DocCommentTokenizer.readDocComment`.
         if b == b'-' && self.inner.starts_with("---") {
+            self.inner.set_after_tag_open(false);
             return self.scan_doc_comment(start);
         }
 
         // Bare sign or operator sign (`+`, `+=`, `-`, `-=`): bypasses FVAL1
-        // number scanning and skips updating tag-place state, matching
-        // `StatementTokenizer._impl_next`.
+        // number scanning and clears tag-place state, matching
+        // `ValueTokenizer.next` / `StatementTokenizer._impl_next`.
         if self.is_bare_sign() || self.is_operator_sign(start) {
+            self.inner.set_after_tag_open(false);
             let punct = if b == b'+' {
                 if self.inner.peek_byte_at(1) == Some(b'=') {
                     "+="
@@ -346,7 +378,9 @@ impl<'a> StatementLexer<'a> {
         }
 
         // Delegate strings, symbols, words, numbers, and unexpected-character
-        // errors to `flan_fval1::lexer::Lexer`.
+        // errors to `flan_fval1`'s `Lexer`, clearing `after_tag_open` so tag
+        // place does not leak to the following token.
+        self.inner.set_after_tag_open(false);
         let fval_tok = self.inner.scan_value_token(start, in_tag)?;
         let kind = match fval_tok.kind {
             TokenKind::End => FlanTokenKind::End,
@@ -367,54 +401,32 @@ impl<'a> StatementLexer<'a> {
     }
 
     /// Scans a fallback token from `lexer` at `start` (used by `#0x[...]` and
-    /// `#base64[...]` digit forms when encountering non-digit, non-FVAL1
-    /// punctuation characters such as `` ` `` or `<`).
+    /// `#base64[...]` digit forms for any non-digit token, matching JS
+    /// `BaseValueParser` passing `StatementTokenizer` as the digit tokenizer's
+    /// fallback and punctuation tokenizer).
     pub fn scan_digit_fallback(lexer: &mut Lexer<'_>, start: usize) -> Result<Token, SyntaxError> {
-        let Some(b) = lexer.peek_byte() else {
-            return Ok(Token {
-                kind: TokenKind::End,
-                pos: start,
-                end: start,
-            });
+        let mut tmp = StatementLexer::new(lexer.src(), lexer.path());
+        tmp.inner.set_pos(start);
+        let tok = tmp.scan_next_inner()?;
+        lexer.set_pos(tmp.inner.pos());
+        let kind = match tok.kind {
+            FlanTokenKind::End => TokenKind::End,
+            FlanTokenKind::Punct(p) if p.len() == 1 => TokenKind::Punctuation(p.as_bytes()[0]),
+            FlanTokenKind::Punct(_) | FlanTokenKind::TemplateOpen | FlanTokenKind::DocComment => {
+                TokenKind::Word {
+                    is_identifier: false,
+                }
+            }
+            FlanTokenKind::Word { is_identifier } => TokenKind::Word { is_identifier },
+            FlanTokenKind::String(s) => TokenKind::String(s),
+            FlanTokenKind::Symbol(s) => TokenKind::Symbol(s),
+            FlanTokenKind::Number(n) => TokenKind::Number(n),
         };
-        if b == b'`' {
-            let mut tmp = StatementLexer::new(lexer.src(), lexer.path());
-            tmp.inner.set_pos(start);
-            let tok = tmp.scan_template_opener(start)?;
-            lexer.set_pos(tmp.inner.pos());
-            return Ok(Token {
-                kind: TokenKind::Word {
-                    is_identifier: false,
-                },
-                pos: tok.pos,
-                end: tok.end,
-            });
-        }
-        if b == b'-' && lexer.starts_with("---") {
-            let mut tmp = StatementLexer::new(lexer.src(), lexer.path());
-            tmp.inner.set_pos(start);
-            let tok = tmp.scan_doc_comment(start)?;
-            lexer.set_pos(tmp.inner.pos());
-            return Ok(Token {
-                kind: TokenKind::Word {
-                    is_identifier: false,
-                },
-                pos: tok.pos,
-                end: tok.end,
-            });
-        }
-        let rest = &lexer.src().as_bytes()[start..];
-        if let Some(punct) = match_non_sign_punctuation_bytes(rest, b) {
-            lexer.advance(punct.len());
-            return Ok(Token {
-                kind: TokenKind::Word {
-                    is_identifier: false,
-                },
-                pos: start,
-                end: start + punct.len(),
-            });
-        }
-        flan_fval1::lexer::default_digit_fallback(lexer, start)
+        Ok(Token {
+            kind,
+            pos: tok.pos,
+            end: tok.end,
+        })
     }
 
     fn scan_template_opener(&mut self, start: usize) -> Result<FlanToken, SyntaxError> {

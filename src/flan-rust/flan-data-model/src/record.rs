@@ -59,7 +59,7 @@ impl FabricRecord {
     }
 
     /// Iterates over `(key, value)` pairs in canonical code-point key order.
-    pub fn iter(&self) -> impl Iterator<Item = (&Wtf8String, &Value)> {
+    pub fn iter(&self) -> btree_map::Iter<'_, Wtf8String, Value> {
         self.btree_iter()
     }
 
