@@ -389,7 +389,7 @@ impl<'a> StatementLexer<'a> {
 
         // Delegate strings, symbols, words, numbers, and unexpected-character
         // errors to `flan_fval1`'s `Lexer`.
-        let fval_tok = self.inner.scan_value_token(start, in_tag)?;
+        let fval_tok = self.inner.scan_value_token(in_tag)?;
         let kind = match fval_tok.kind {
             TokenKind::End => FlanTokenKind::End,
             TokenKind::Punctuation(_) => unreachable!("punctuation matched above"),

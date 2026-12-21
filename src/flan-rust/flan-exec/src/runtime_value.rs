@@ -5,6 +5,7 @@
 use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
+use std::fmt;
 use std::io::{self, Write};
 use std::mem;
 use std::sync::{Arc, Mutex};
@@ -483,6 +484,18 @@ impl OutputStreamHandle {
         self.state.lock().expect("stream mutex not poisoned").closed = true;
     }
 
+    /// Fails with [`Problem::StreamClosed`] if this stream has been closed.
+    pub fn check_open(&self) -> Result<(), EvalError> {
+        let guard = self.state.lock().expect("stream mutex not poisoned");
+        if guard.closed {
+            return Err(EvalError::Runtime(problem_err(Problem::StreamClosed {
+                object_name: Some(self.name.clone()),
+                kind: Wtf8String::from("output"),
+            })));
+        }
+        Ok(())
+    }
+
     fn map_write_error(&self, err: StreamWriteError) -> EvalError {
         match err {
             StreamWriteError::ReaderGone => EvalError::ReaderGone,
@@ -543,7 +556,7 @@ impl OutputStreamHandle {
 }
 
 /// Sparse runtime array holding at least one non-data [`RuntimeValue`].
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct SparseRuntimeArray {
     len: usize,
     entries: Vec<(usize, RuntimeValue)>,
@@ -703,7 +716,7 @@ impl RuntimeArrayBuilder {
 /// containers that hold at least one identity-bearing object use the runtime
 /// container variants so `stdout`, `Int`, `intrinsics.iota()`, etc. can live
 /// inside arrays, records, and pickles.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub enum RuntimeValue {
     /// Any pure interchange data value.
     Data(Value),
@@ -721,6 +734,115 @@ pub enum RuntimeValue {
     RuntimeRecord(Arc<BTreeMap<Wtf8String, RuntimeValue>>),
     /// A pickle whose payload contains at least one identity-bearing object.
     RuntimePickle(Arc<(Wtf8String, RuntimeValue)>),
+}
+
+impl fmt::Debug for SparseRuntimeArray {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt_runtime_array_debug(self, f)
+    }
+}
+
+impl fmt::Debug for RuntimeValue {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt_runtime_value_debug(self, f)
+    }
+}
+
+fn fmt_runtime_array_debug(arr: &SparseRuntimeArray, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    let mut stack = vec![
+        RuntimeDebugStep::Str("] }"),
+        RuntimeDebugStep::ArrayEntries {
+            entries: &arr.entries,
+            pos: 0,
+        },
+        RuntimeDebugStep::Str(", entries: ["),
+    ];
+    write!(f, "SparseRuntimeArray {{ len: {}", arr.len)?;
+    drive_runtime_debug_stack(&mut stack, f)
+}
+
+fn fmt_runtime_value_debug(root: &RuntimeValue, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    let mut stack: Vec<RuntimeDebugStep<'_>> = vec![RuntimeDebugStep::Val(root)];
+    drive_runtime_debug_stack(&mut stack, f)
+}
+
+enum RuntimeDebugStep<'a> {
+    Val(&'a RuntimeValue),
+    Str(&'static str),
+    ArrayEntries {
+        entries: &'a [(usize, RuntimeValue)],
+        pos: usize,
+    },
+    RecordEntries {
+        iter: std::collections::btree_map::Iter<'a, Wtf8String, RuntimeValue>,
+        first: bool,
+    },
+}
+
+fn drive_runtime_debug_stack(
+    stack: &mut Vec<RuntimeDebugStep<'_>>,
+    f: &mut fmt::Formatter<'_>,
+) -> fmt::Result {
+    while let Some(step) = stack.pop() {
+        match step {
+            RuntimeDebugStep::Str(s) => f.write_str(s)?,
+            RuntimeDebugStep::Val(val) => match val {
+                RuntimeValue::Data(v) => write!(f, "Data({v:?})")?,
+                RuntimeValue::Iota(i) => write!(f, "Iota({i:?})")?,
+                RuntimeValue::Class(c) => write!(f, "Class({c:?})")?,
+                RuntimeValue::Intrinsics(id) => write!(f, "Intrinsics({id:?})")?,
+                RuntimeValue::OutputStream(s) => write!(f, "OutputStream({s:?})")?,
+                RuntimeValue::RuntimeArray(arr) => {
+                    write!(f, "RuntimeArray(SparseRuntimeArray {{ len: {}", arr.len)?;
+                    stack.push(RuntimeDebugStep::Str("] })"));
+                    stack.push(RuntimeDebugStep::ArrayEntries {
+                        entries: &arr.entries,
+                        pos: 0,
+                    });
+                    stack.push(RuntimeDebugStep::Str(", entries: ["));
+                }
+                RuntimeValue::RuntimeRecord(map) => {
+                    f.write_str("RuntimeRecord({")?;
+                    stack.push(RuntimeDebugStep::Str("})"));
+                    stack.push(RuntimeDebugStep::RecordEntries {
+                        iter: map.iter(),
+                        first: true,
+                    });
+                }
+                RuntimeValue::RuntimePickle(inner) => {
+                    write!(f, "RuntimePickle(({:?}, ", inner.0)?;
+                    stack.push(RuntimeDebugStep::Str("))"));
+                    stack.push(RuntimeDebugStep::Val(&inner.1));
+                }
+            },
+            RuntimeDebugStep::ArrayEntries { entries, pos } => {
+                if pos < entries.len() {
+                    if pos > 0 {
+                        f.write_str(", ")?;
+                    }
+                    let (idx, ref elem) = entries[pos];
+                    write!(f, "({idx}, ")?;
+                    stack.push(RuntimeDebugStep::ArrayEntries {
+                        entries,
+                        pos: pos + 1,
+                    });
+                    stack.push(RuntimeDebugStep::Str(")"));
+                    stack.push(RuntimeDebugStep::Val(elem));
+                }
+            }
+            RuntimeDebugStep::RecordEntries { mut iter, first } => {
+                if let Some((k, v)) = iter.next() {
+                    if !first {
+                        f.write_str(", ")?;
+                    }
+                    write!(f, "{k:?}: ")?;
+                    stack.push(RuntimeDebugStep::RecordEntries { iter, first: false });
+                    stack.push(RuntimeDebugStep::Val(v));
+                }
+            }
+        }
+    }
+    Ok(())
 }
 
 impl Drop for RuntimeValue {
