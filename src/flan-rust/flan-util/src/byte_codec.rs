@@ -14,6 +14,12 @@ const BASE64URL_ALPHABET: &[u8; 64] =
 const INVALID: u8 = 0xff;
 
 /// Reverse lookup table for ASCII hex digits (either case).
+///
+/// The group-OR invalid-digit check in [`decode_hex`] and [`decode_base64url`]
+/// is based on Nick Galbreath's `modp_b16` and `modp_b64` decoders in
+/// `stringencoders` (<https://github.com/client9/stringencoders>, MIT license):
+/// look up a whole group of digits, combine the table values with bitwise OR,
+/// and test bit 7 once per group.
 const HEX_DECODE: [u8; 256] = {
     let mut table = [INVALID; 256];
     let mut i = 0u8;
@@ -164,11 +170,11 @@ pub fn encode_base64url(bytes: &[u8]) -> String {
 /// Decodes canonical unpadded base64url text (RFC 4648 section 5) in a single
 /// pass over the input bytes.
 ///
-/// On error, reports the first character outside `[A-Za-z0-9_-]` as
-/// [`Base64UrlError::BadCharacter`]; if all characters are in the alphabet,
-/// reports [`Base64UrlError::BadLength`] when `len % 4 == 1`, or
-/// [`Base64UrlError::NonCanonical`] when the final partial group carries
-/// non-zero leftover bits.
+/// On error, checks length in Unicode code points first
+/// ([`Base64UrlError::BadLength`] when `code_points % 4 == 1`), then the first
+/// character outside `[A-Za-z0-9_-]` ([`Base64UrlError::BadCharacter`]), then
+/// non-zero leftover bits in the final partial group
+/// ([`Base64UrlError::NonCanonical`]), matching `Base64Url.problemOf()`.
 ///
 /// A caller implementing the FVAL1 reader checks for `+`, `/`, and `=` before
 /// length so that inputs like `AAAA=` report padding or standard-base64 errors
@@ -230,13 +236,16 @@ pub fn decode_base64url(text: &str) -> Result<Vec<u8>, Base64UrlError> {
 
 #[cold]
 fn diagnose_base64url_error(text: &str) -> Base64UrlError {
+    if text.chars().count() % 4 == 1 {
+        return Base64UrlError::BadLength;
+    }
     for ch in text.chars() {
         let code = ch as u32;
         if code >= 128 || BASE64URL_DECODE[code as usize] == INVALID {
             return Base64UrlError::BadCharacter(ch);
         }
     }
-    Base64UrlError::BadLength
+    Base64UrlError::NonCanonical
 }
 
 #[cfg(test)]
@@ -279,12 +288,10 @@ mod tests {
     fn base64url_rejects_bad_length_chars_and_non_canonical() {
         assert_eq!(decode_base64url("A"), Err(Base64UrlError::BadLength));
         assert_eq!(decode_base64url("AAAAA"), Err(Base64UrlError::BadLength));
-        // Standard base64 characters, padding, and non-ASCII characters report
-        // `BadCharacter` even when the byte length is 1 mod 4.
-        assert_eq!(
-            decode_base64url("AAAA="),
-            Err(Base64UrlError::BadCharacter('='))
-        );
+        // Length (in code points) is checked before bad characters, matching
+        // `Base64Url.problemOf()`.
+        assert_eq!(decode_base64url("+AAAA"), Err(Base64UrlError::BadLength));
+        assert_eq!(decode_base64url("AAAA="), Err(Base64UrlError::BadLength));
         assert_eq!(
             decode_base64url("Zg=="),
             Err(Base64UrlError::BadCharacter('='))
@@ -297,6 +304,7 @@ mod tests {
             decode_base64url("ab/c"),
             Err(Base64UrlError::BadCharacter('/'))
         );
+        // 4 code points (even though 7 UTF-8 bytes), so not bad length.
         assert_eq!(
             decode_base64url("AAA😀"),
             Err(Base64UrlError::BadCharacter('😀'))
