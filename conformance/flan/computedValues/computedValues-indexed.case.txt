@@ -137,6 +137,13 @@ program:1:8: Cannot use a run of holes after an indexed entry; indexed entries c
 --
 exit 2
 
+$ fvi --no-read '"😀😀"; [0: 1, 2]'
+--
+stderr:
+program:1:14: Cannot use an element after an indexed entry; indexed entries come last in an array literal.
+--
+exit 2
+
 #
 # Not an indexed entry: a conditional's `:` inside an element, and a
 # bracket form, which holds one expression.

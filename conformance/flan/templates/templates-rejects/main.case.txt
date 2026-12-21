@@ -55,6 +55,13 @@ program:1:4: Cannot use a spread as a template hole's value.
 --
 exit 2
 
+$ fvi --no-read '"😀😀"; `${...[1]}`'
+--
+stderr:
+program:1:10: Cannot use a spread as a template hole's value.
+--
+exit 2
+
 $ fvi --no-read '`${1`'
 --
 stderr:
