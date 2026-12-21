@@ -110,6 +110,22 @@ export class ValueTokenizer extends BaseTokenizer {
   //
 
   /**
+   * Puts no token in a tag's place, whether {@link #expectTag} or a pickle
+   * opener put one there: for a parser which has read ahead from a tag's
+   * place and rewound, to read the same text as something other than a tag.
+   * A place is kept by its token's position, so that a peek and then a read
+   * scan the token alike; and not every token read after it ends the place
+   * (the end of the text does not, nor does a token a subclass scans
+   * itself), while a pickle opener read after it makes another, for the
+   * next token scanned. So after such a rewind, the token would otherwise be
+   * scanned as a tag again.
+   */
+  dropTagPlace() {
+    this.#afterTagOpen = false;
+    this.#tagPosition  = null;
+  }
+
+  /**
    * Puts the next token scanned in a tag's place, so that a word there may
    * be hierarchical (see the class header), as after a pickle opener.
    * The parser calls this right before reading a record key, whose unquoted

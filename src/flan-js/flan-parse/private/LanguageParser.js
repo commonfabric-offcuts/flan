@@ -948,7 +948,11 @@ export class LanguageParser extends LanguageValueParser {
    * shorthand entry), a key and a `:`, a
    * parenthesized expression and a `:`, or an identifier and a `,` or a `}`;
    * a block otherwise. The key is read as a record's is, in a tag's place.
-   * Consumes nothing: the tokens are read past a mark, which is then reset.
+   * Consumes nothing: the tokens are read past a mark, which is then reset,
+   * and the tag's place is dropped (see `ValueTokenizer`'s
+   * `dropTagPlace()`), so that a block's first token is read as an ordinary
+   * one, whatever followed it (`{ x.y + 1 }` begins with `x`, `.`, and
+   * `y`), and a record's key is read in a tag's place again.
    *
    * @override
    * @returns {boolean} `true` iff a block follows.
@@ -994,6 +998,7 @@ export class LanguageParser extends LanguageValueParser {
       throw e;
     } finally {
       mark.reset();
+      this._prot_tokenizer.dropTagPlace();
     }
   }
 
