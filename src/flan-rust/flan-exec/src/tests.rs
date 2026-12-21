@@ -862,7 +862,7 @@ fn functions_closures_params_return_and_mutual_recursion() {
 
 #[test]
 fn guards_on_const_let_params_results_and_evaluation_order() {
-    // Codex item 5: dynamic guard naming sibling function in a FuncsRun!
+    // Dynamic guard naming a sibling function in a `FuncsRun`.
     assert_eq!(
         eval_debug(
             "fn f(a :: g) { => a }; fn g(x) { => x }; => f == f",
@@ -1589,6 +1589,14 @@ fn reports_void_used_descriptions_error_extents_and_unsupported_print_str_style(
             "program:1:6: The target of an `as` must be a class; got a value of class `Int`.",
         ),
         (
+            "=> intrinsics.\"infix instanceof\"(1, 2)",
+            "program:1:37: Cannot use `instanceof` with a value of class `Int`: it is not a class.",
+        ),
+        (
+            "=> intrinsics.\"infix as\"(1, 2)",
+            "program:1:29: The target of an `as` must be a class; got a value of class `Int`.",
+        ),
+        (
             "\"a\" as Int",
             "program:1:1-10: Cannot convert a value of class `String` to class `Int`.",
         ),
@@ -1596,11 +1604,65 @@ fn reports_void_used_descriptions_error_extents_and_unsupported_print_str_style(
             "(fn f(...xs) => xs)(...[1, hole])",
             "program:1:24-32: Arguments must not have holes; index 1 is a hole.",
         ),
+        (
+            "=> block k { => (break k) }",
+            "program:1:18-24: Cannot use an expression which produces `void` as the result of this block.",
+        ),
+        (
+            "const x = block k { => (break k) }; => x",
+            "program:1:25-31: Cannot use an expression which produces `void` as the result of this block.",
+        ),
+        (
+            "(fn f(a) => a)(block k { => (break k) })",
+            "program:1:30-36: Cannot use an expression which produces `void` as the result of this block.",
+        ),
+        (
+            "block #ident(\"if\") { break if }",
+            "program:1:28: Cannot use `if` as a name: it is a reserved word.",
+        ),
+        (
+            "fn f() :: Int { if (true) { throw #a@1 {} } }",
+            "program:1:15: Cannot give a result guard to a function whose body has no result.",
+        ),
+        (
+            "fn f() :: Int { block b { throw #a@1 {} } }",
+            "program:1:15: Cannot give a result guard to a function whose body has no result.",
+        ),
+        (
+            "fn f() :: Int { try { throw #a@1 {} } catch { unused const x = 1 } }",
+            "program:1:15: Cannot give a result guard to a function whose body has no result.",
+        ),
     ] {
         let err = s.eval(src, Some("program"), ParseMode::Eval).unwrap_err();
         assert_eq!(
             s.format_error(&err, Some(src), Some("program")),
             expected,
+            "for source {src:?}"
+        );
+    }
+
+    // Plainly-throwing function bodies are allowed with named result guards.
+    for (src, expected) in [
+        (
+            "fn stub() :: Int { throw #a@1 {} }; => try { => stub() } catch (e) { => e.problem }",
+            "#a@1{}",
+        ),
+        (
+            "fn stub(c) :: Int { if (c) { throw #a@1 {} } else { throw #b@1 {} } }; => try { => stub(false) } catch (e) { => e.problem }",
+            "#b@1{}",
+        ),
+        (
+            "fn stub() :: Int { try { throw #a@1 {} } finally { unused const x = 1 } }; => try { => stub() } catch (e) { => e.problem }",
+            "#a@1{}",
+        ),
+        (
+            "fn stub() :: Int { try { unused const x = 1 } finally { throw #c@1 {} } }; => try { => stub() } catch (e) { => e.problem }",
+            "#c@1{}",
+        ),
+    ] {
+        assert_eq!(
+            eval_debug(src, ParseMode::Eval).0.as_deref(),
+            Some(expected),
             "for source {src:?}"
         );
     }

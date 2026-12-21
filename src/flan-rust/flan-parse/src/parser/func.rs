@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 
-use flan_ast::{BlockResult, Expr, FnDef, ParamDecl, ParamKind, ResultGuard};
+use flan_ast::{BlockResult, Expr, FnDef, ParamDecl, ParamKind, ResultGuard, Statement};
 use flan_fval1::internal::word_form_ahead;
 use flan_util::{Span, Wtf8String, content_of_wtf8};
 
@@ -370,6 +370,7 @@ impl<'a> Parser<'a> {
             && matches!(result_guard, Some(ResultGuard::Guard(_)))
             && let Expr::Block { result: None, .. } = &body_expr
             && !ret_ctx.used
+            && !always_exits(&body_expr)
         {
             return Err(self.syn_msg(
                 open_pos,
@@ -524,5 +525,118 @@ impl<'a> Parser<'a> {
         let peek = self.lexer.peek_token()?;
         let _ = self.after_comma(&after, peek, ")")?;
         Ok(false)
+    }
+}
+
+/// Returns whether `root` plainly throws without completing normally, matching
+/// the JS reference's `LanguageParser.#alwaysExits` (iterative, zero recursion).
+fn always_exits(root: &Expr) -> bool {
+    enum Frame<'a> {
+        /// Remaining children (in reverse order) for an unnamed block; short-circuits on `true`.
+        Any(Vec<&'a Expr>),
+        /// Second operand of a conjunction; evaluated only if the first returned `true`.
+        And(&'a Expr),
+        /// After evaluating `try`'s `finally`: if `true`, whole `try` exits; else check `body` (& `handler`).
+        TryAfterFinally {
+            body: &'a Expr,
+            handler: Option<&'a Expr>,
+        },
+    }
+
+    let mut frames: Vec<Frame<'_>> = Vec::new();
+    let mut cur: Option<&Expr> = Some(root);
+    let mut val = false;
+
+    loop {
+        if let Some(expr) = cur.take() {
+            match expr {
+                Expr::Throw(_) => val = true,
+                Expr::Block {
+                    breaker: None,
+                    statements,
+                    result,
+                    ..
+                } => {
+                    let mut children: Vec<&Expr> = Vec::new();
+                    for stmt in statements {
+                        match stmt {
+                            Statement::Const(c) => children.push(&c.value),
+                            Statement::Let(l) => {
+                                if let Some(ref v) = l.value {
+                                    children.push(v);
+                                }
+                            }
+                            Statement::Assign(a) if a.op.is_none() => children.push(&a.value),
+                            Statement::Expr(e) => children.push(e),
+                            Statement::Fn(_) | Statement::Assign(_) => {}
+                        }
+                    }
+                    if let Some(r) = result {
+                        children.push(&r.expr);
+                    }
+                    if children.is_empty() {
+                        val = false;
+                    } else {
+                        children.reverse();
+                        let first = children.pop().expect("non-empty");
+                        if !children.is_empty() {
+                            frames.push(Frame::Any(children));
+                        }
+                        cur = Some(first);
+                        continue;
+                    }
+                }
+                Expr::If {
+                    then_branch,
+                    else_branch: Some(else_branch),
+                    ..
+                } => {
+                    frames.push(Frame::And(else_branch));
+                    cur = Some(then_branch);
+                    continue;
+                }
+                Expr::Try(t) => {
+                    if let Some(ref fin) = t.finally_block {
+                        frames.push(Frame::TryAfterFinally {
+                            body: &t.body,
+                            handler: t.handler.as_ref(),
+                        });
+                        cur = Some(fin);
+                        continue;
+                    }
+                    if let Some(ref handler) = t.handler {
+                        frames.push(Frame::And(handler));
+                    }
+                    cur = Some(&t.body);
+                    continue;
+                }
+                _ => val = false,
+            }
+        }
+
+        match frames.pop() {
+            None => return val,
+            Some(Frame::Any(mut rest)) => {
+                if !val && let Some(next) = rest.pop() {
+                    if !rest.is_empty() {
+                        frames.push(Frame::Any(rest));
+                    }
+                    cur = Some(next);
+                }
+            }
+            Some(Frame::And(rhs)) => {
+                if val {
+                    cur = Some(rhs);
+                }
+            }
+            Some(Frame::TryAfterFinally { body, handler }) => {
+                if !val {
+                    if let Some(h) = handler {
+                        frames.push(Frame::And(h));
+                    }
+                    cur = Some(body);
+                }
+            }
+        }
     }
 }
