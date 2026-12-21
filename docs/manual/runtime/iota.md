@@ -76,7 +76,9 @@ smaller sequence numbers than any the program makes.
 Exact sequence numbers, and the order among built-in or system-made objects,
 are not specified: what the runtime makes in a vat, and in what order, is the
 implementation's, so a program's own `iota`s need not start at any fixed
-number, or follow one another without a gap.
+number, or follow one another without a gap. Code can observe the numbers all
+the same, so this is one of the gaps which
+[determinism](./README.md#determinism) lists.
 
 ```console
 $ flan
