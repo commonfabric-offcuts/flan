@@ -418,7 +418,10 @@ export class PowFastPath {
    * `r[i]`, a 9-bit approximation of `1 / x` for
    * `i * 2 ** -8 <= x < (i + 1) * 2 ** -8`, such that `r[i] * x - 1` is
    * representable exactly in 53 bits for every such `x`, and
-   * `|r[i] * x - 1| < 0.0040283203125` (`_INVERSE`).
+   * `|r[i] * x - 1| <= 0.0040283203125`, which is `33 * 2 ** -13`, the bound
+   * {@link #p1} requires of its argument (`_INVERSE`). The bound is reached, at
+   * `i = 199`, by `r[i] = 1.28125` (`0x1.48p+0`) and `x = 0.77734375`
+   * (`0x1.8ep-1`), where `r[i] * x - 1` is `-33 / 8192`.
    */
   static #INVERSE = FloatBits.fromHexTable([
     '0x1.69p+0', '0x1.67p+0', '0x1.65p+0', '0x1.63p+0', '0x1.61p+0',
