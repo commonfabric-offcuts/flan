@@ -372,9 +372,9 @@ syntax error (see [limits](../limits.md)). On `float`s, the operators follow
 IEEE 754, as JS's do, so nothing is an error: dividing by zero gives an infinity
 or `nan` (and a remainder by zero, `nan`), a result too large gives an infinity,
 `-0.0` is kept, and `**` takes any exponent (`2.0 ** -1.0` is `0.5`). Each
-result is exact but for most powers, which may differ in the last place from
-one implementation to another (see [exact and approximate
-results](../../../src/flan-system/skeletons/core/base/Float.flan#exact-and-approximate-results)).
+result is exact, the one `float` its rule defines, a power's included (see
+[exact
+results](../../../src/flan-system/skeletons/core/base/Float.flan#exact-results)).
 
 * `**` binds tightest, then `*`, `/`, and `%`, then `+` and `-`. Operators
   of one level join from the left, but `**` joins from the right:

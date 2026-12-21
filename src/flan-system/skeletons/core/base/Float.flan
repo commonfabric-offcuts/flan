@@ -75,11 +75,11 @@ A float is a token: no whitespace is allowed inside it.
 * The special non-finite values are `infinity`, `+infinity`, `-infinity`, and
   `nan`. (There is no signed `nan`.)
 * Negative zero (e.g. `-0.0`) is considered distinct from regular zero.
-* A finite float stands for the double nearest its value (see [exact and
-  approximate results](#exact-and-approximate-results)), and must be in a
-  double's range: a literal whose value would round to an infinity (`1e400`,
-  `-1e309`, `1.7976931348623159e308`), or a nonzero one whose value would
-  round to zero (`1e-400`), is a syntax error,
+* A finite float stands for the double nearest its value (see [exact
+  results](#exact-results)), and must be in a double's range: a literal whose
+  value would round to an infinity (`1e400`, `-1e309`,
+  `1.7976931348623159e308`), or a nonzero one whose value would round to zero
+  (`1e-400`), is a syntax error,
   [`Number out of range`](../../../../../docs/manual/flan/errors.md#json-syntax-errors).
   Subnormal values are in range (`5e-324`, `1e-320`), and a literal with no
   nonzero digit before its exponent is zero whatever the exponent
@@ -184,15 +184,24 @@ $ flan
 @Float
 ```
 
-## Exact and approximate results
+## Exact results
 
 A `float`'s arithmetic and rounding, and the reading of a number's digits, give
 exact results: each is the one `float` its rule defines, the same in every
-implementation. The exception is most of what `**` gives.
+implementation.
 
 * `+`, `-`, `*`, and `/` give IEEE 754's result: the exact sum, difference,
   product, or quotient, rounded to the nearest `float`, one halfway between two
   going to the one whose last bit is even (IEEE 754's roundTiesToEven).
+* `**` gives the exact power, rounded in the same way, so that it is the same
+  in every implementation, whatever a host's own power function gives:
+  `1.7976931348623157e308 ** 0.5` is `1.3407807929942596e+154`, and
+  `9.0 ** 17.0`, exactly halfway between two `float`s, is
+  `16677181699666568.0`. A power too large is an infinity, and one too small a
+  subnormal `float` or a zero, by that rounding. This is IEEE 754's
+  recommended `pow`, but for the special cases, which are those of ECMA-262's
+  [`Number::exponentiate`](https://tc39.es/ecma262/#sec-numeric-types-number-exponentiate),
+  below.
 * `%` gives the remainder of the division truncated toward zero, which a
   `float` always holds exactly, as ECMA-262's
   [`Number::remainder`](https://tc39.es/ecma262/#sec-numeric-types-number-remainder)
@@ -204,13 +213,6 @@ implementation. The exception is most of what `**` gives.
   last bit is even, however many digits there are. (ECMA-262 lets a conversion
   of more than 20 significant digits round otherwise; here it is exact, so that
   all implementations agree.)
-* `**` is exact in its special cases, which are those of ECMA-262's
-  [`Number::exponentiate`](https://tc39.es/ecma262/#sec-numeric-types-number-exponentiate),
-  below. Any other power is the host's approximation of the exact one, as
-  ECMA-262 leaves it (in this implementation, the JavaScript engine's `**`),
-  so it may differ in the last place from one implementation to another:
-  `1.7976931348623157e308 ** 0.5` is `1.3407807929942596e+154` in this one, and
-  the C library's `pow()` of macOS gives `1.3407807929942597e+154`.
 
 The special cases of `x ** y` are these, of which the first that applies gives
 the result:
@@ -238,6 +240,10 @@ Three of them differ from IEEE 754's `pow`, and from C's: `1.0 ** nan`, and
 
 ```console
 $ flan
+> 1.7976931348623157e308 ** 0.5
+1.3407807929942596e+154
+> 9.0 ** 17.0
+16677181699666568.0
 > 1.0 ** nan
 nan
 > (-0.0) ** -3.0
@@ -267,8 +273,8 @@ call, and four which round. These rules are shared by several of them:
 * **Arithmetic.** It is IEEE 754's, as JS's is: nothing is an error, so dividing
   by zero gives an infinity or `nan` (`1.0 / 0.0` is `infinity`, `0.0 / 0.0` is
   `nan`), a result too large gives an infinity, and `-0.0` is kept (`-0.0 * 1.0`
-  is `-0.0`). Each result is exact but for most powers (see [exact and
-  approximate results](#exact-and-approximate-results)).
+  is `-0.0`). Each result is exact, a power's included (see [exact
+  results](#exact-results)).
 * **Rounding.** `.ceil()`, `.floor()`, `.round()`, and `.trunc()` each give a
   whole number, which is still a `float`. `nan` and the infinities are
   themselves, and a zero result keeps the value's sign, so `(-0.4).round()` is
@@ -298,7 +304,8 @@ nan
   to `0.0`.
 * [IEEE 754-2019](https://standards.ieee.org/ieee/754/6210/) binary64: the
   values, their comparison (that of the intra-type comparisons), and
-  negation.
+  negation; and its recommended `pow`, correctly rounded, which `**` is but
+  for its special cases.
 * Java's `Double.compareTo()`
   ([documentation](https://docs.oracle.com/en/java/javase/27/docs/api/java.base/java/lang/Double.html#compareTo(java.lang.Double)),
   Java SE 27): the order of `float`s, with `-0.0` before `0.0` and `nan` after
@@ -312,7 +319,7 @@ nan
   `Number::remainder`: the remainder.
 * [ECMA-262](https://tc39.es/ecma262/#sec-numeric-types-number-exponentiate)
   `Number::exponentiate`: the special cases of a power, which this page
-  lists, and the approximation of any other.
+  lists.
 ---
 export final class Float extends Value {
   ---
@@ -374,10 +381,10 @@ export final class Float extends Value {
 
   * args:
     * other: The divisor.
-  * returns: The remainder, exactly, with the value's sign (see [exact and
-    approximate results](#exact-and-approximate-results)). It is `nan` where
-    the divisor is zero or the value is infinite, and equal to the value where
-    just the divisor is infinite.
+  * returns: The remainder, exactly, with the value's sign (see [exact
+    results](#exact-results)). It is `nan` where the divisor is zero or the
+    value is infinite, and equal to the value where just the divisor is
+    infinite.
   ---
   public "op %"(unused other :: Float) :: Float {
     throw #core.DocSkeleton@1 {}
@@ -405,7 +412,7 @@ export final class Float extends Value {
   }
 
   ---
-  Raises the value to a power, as JavaScript's `**` does. The [arithmetic
+  Raises the value to a power. The [arithmetic
   operator](../../../../../docs/manual/flan/operators.md#arithmetic-operators)
   `**` calls this, as `x ** y`.
 
@@ -413,20 +420,21 @@ export final class Float extends Value {
   $ flan
   > 2.0 ** -1.0
   0.5
+  > 15.0 ** -0.5
+  0.25819888974716115
   > 1.0 ** nan
   nan
   ```
 
   * args:
     * other: The exponent, which may be any `float`.
-  * returns: The power. Its special cases (`nan`, a zero, or an infinity as
-    either operand, and a negative value to a power which is not a whole
-    number) are exactly ECMA-262's, as [exact and approximate
-    results](#exact-and-approximate-results) lists them, three of them
-    differing from IEEE 754's `pow`: `1.0 ** nan`, and `1.0` or `-1.0` to an
-    infinite power, are each `nan`. Any other power is the host's
-    approximation, which may differ in the last place from one implementation
-    to another.
+  * returns: The power: the exact one, rounded to the nearest `float` (see
+    [exact results](#exact-results)). Its special cases (`nan`, a zero, or an
+    infinity as either operand, and a negative value to a power which is not
+    a whole number) are exactly ECMA-262's, as [exact
+    results](#exact-results) lists them, three of them differing from IEEE
+    754's `pow`: `1.0 ** nan`, and `1.0` or `-1.0` to an infinite power, are
+    each `nan`.
   ---
   public "op **"(unused other :: Float) :: Float {
     throw #core.DocSkeleton@1 {}

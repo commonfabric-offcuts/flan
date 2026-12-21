@@ -211,26 +211,92 @@ $ fvi --no-read --write-format=compact \
 --
 
 #
-# Any other power is the host's approximation of the exact one, which may
-# differ in the last place from one implementation to another, so these check
-# only that each is near the exact power, rounding it to the whole number that
-# one is (with `**` joining from the right), and that one far too large is an
-# infinity.
+# Any other power is the exact one rounded to the nearest float, as `+`, `-`,
+# `*`, and `/` round theirs, so that it too is the same in every
+# implementation. A power which is a float is that float exactly (with `**`
+# joining from the right).
 #
 
 $ fvi --no-read --write-format=compact \
-  '[(4.0 ** 0.5).round(), (2.0 ** 3.0 ** 2.0).round(), (2.0 ** 10.0).round()]'
-[2.0,512.0,1024.0]
+  '[2.0 ** -1.0, 4.0 ** 0.5, 2.0 ** 3.0 ** 2.0, 2.0 ** 10.0, 0.25 ** 1.5]'
+[0.5,2.0,512.0,1024.0,0.125]
 --
 
 $ fvi --no-read --write-format=compact \
-  '[(10.0 * 2.0 ** -1.0).round(), ((2.0)."op **"(10.0)).round()]'
-[5.0,1024.0]
+  '[10.0 * 2.0 ** -1.0, (2.0)."op **"(10.0), 8.0 ** (1.0 / 3.0)]'
+[5.0,1024.0,2.0]
+--
+
+#
+# Powers which round, among them some for which a host's own power function
+# may give the float next to the nearest one.
+#
+
+$ fvi --no-read --write-format=compact \
+  '[1.7976931348623157e308 ** 0.5, 15.0 ** -0.5, 98.5 ** 1.1, 4.5 ** 17.0]'
+[1.3407807929942596e+154,0.25819888974716115,155.87621567318706,127236798856.0987]
 --
 
 $ fvi --no-read --write-format=compact \
-  '[10.0 ** 400.0, (-10.0) ** 401.0]'
-[infinity,-infinity]
+  '[10.0 ** 0.5, 3.0 ** (1.0 / 3.0), 7.0 ** -2.5, 0.1 ** 3.0]'
+[3.1622776601683795,1.4422495703074083,0.007713560673657699,0.0010000000000000002]
+--
+
+#
+# A power exactly halfway between two floats goes to the one whose last bit is
+# even: `9 ** 17` is 16677181699666569, and `43291044225 ** 1.5` is
+# 9007351116674625, each between two floats 2 apart.
+#
+
+$ fvi --no-read --write-format=compact \
+  '[9.0 ** 17.0, (-9.0) ** 17.0, 43291044225.0 ** 1.5]'
+[16677181699666568.0,-16677181699666568.0,9007351116674624.0]
+--
+
+#
+# A power too large is an infinity, and one too small a subnormal float or a
+# zero, by the same rounding: `2 ** -1075` is halfway between `0.0` and the
+# least float, and goes to `0.0`.
+#
+
+$ fvi --no-read --write-format=compact \
+  '[10.0 ** 400.0, (-10.0) ** 401.0, 10.0 ** -400.0, (-10.0) ** -401.0]'
+[infinity,-infinity,0.0,-0.0]
+--
+
+$ fvi --no-read --write-format=compact \
+  '[2.0 ** 1024.0, 2.0 ** 1023.9999999999999, 2.0 ** -1023.5]'
+[infinity,1.7976931348621742e+308,7.866824069956793e-309]
+--
+
+$ fvi --no-read --write-format=compact \
+  '[2.0 ** -1074.0, 2.0 ** -1075.0, (-2.0) ** -1075.0]'
+[5e-324,0.0,-0.0]
+--
+
+#
+# Near `1.0` to a great power.
+#
+
+$ fvi --no-read --write-format=compact \
+  '[1.0000000000000002 ** 4503599627370496.0, 0.9999999999999999 ** -9007199254740992.0]'
+[2.718281828459045,2.7182818284590455]
+--
+
+#
+# Powers hard to round, very near a point halfway between two floats, from
+# CORE-MATH's worst cases for `pow` (`src/binary64/pow/pow.wc` in
+# <https://gitlab.inria.fr/core-math/core-math>).
+#
+
+$ fvi --no-read --write-format=compact \
+  '[1.9441891799601 ** 886.0, 1.2731236610317105 ** 51.0]'
+[6.642481072103366e+255,223048.89138861696]
+--
+
+$ fvi --no-read --write-format=compact \
+  '[3.34836298044038 ** 0.3125, 1988580363009869.0 ** 0.3125]'
+[1.4588484092575893,60366.32440738044]
 --
 
 #
