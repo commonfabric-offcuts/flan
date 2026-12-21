@@ -62,6 +62,18 @@ describe('CharStream', () => {
     expect(stream.peek()).toBe('');
   });
 
+  test('`peekChar()` peeks at a surrogate pair whole, and at anything else alone', () => {
+    const stream = new CharStream('a\u{1f600}\ud800b\udc00');
+
+    expect(stream.peekChar()).toBe('a');
+    expect(stream.peekChar(1)).toBe('\u{1f600}');
+    expect(stream.peekChar(2)).toBe('\ude00');
+    expect(stream.peekChar(3)).toBe('\ud800');
+    expect(stream.peekChar(5)).toBe('\udc00');
+    expect(stream.peekChar(6)).toBe('');
+    expect(stream.position).toBe(0);
+  });
+
   test('counts a column per code point in a long line, a pair split between chunks once, and lone halves each once', () => {
     const ascii  = 'a'.repeat(1000);
     const chunks = [

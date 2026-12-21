@@ -760,10 +760,11 @@ class has), or otherwise the static helper function `m`, or else is the call as
 written, likewise. A call of an operator's method, written with its name
 (`class."op ()"(x)`), is that call, whatever the class defines.
 <code>class(&#42;<i>message</i>)</code>
-[applies a message](../data-model/message.md#applying-a-message) to the
-class, as <code>this(&#42;<i>message</i>)</code> does to an object: a message
-written out is the call it writes, so `class(*#.m(1))` is `class.m(1)`, and
-one made as the program runs calls the class object's method it names.
+[applies a
+message](../../../src/flan-system/skeletons/core/base/Message.flan#applying-a-message)
+to the class, as <code>this(&#42;<i>message</i>)</code> does to an object: a
+message written out is the call it writes, so `class(*#.m(1))` is `class.m(1)`,
+and one made as the program runs calls the class object's method it names.
 
 Inside the class's body, the class's own name works the same way,
 wherever it refers to the class (where nothing between the class
@@ -870,9 +871,10 @@ as any expression is, in the scope around the class statement. The function
 and class statements of a run are evaluated in order, so a superclass from
 the same run comes before the subclass in the text: a name of the run whose
 statement is not yet evaluated, the class's own included, is an error to
-use, ``Cannot use `<name>` before its definition is evaluated.``, whose
-problem is `core.problem.DefinitionNotEvaluated@1 { name }`. The value is
-`Object` or a class of a class statement which is not `final`: a value which
+use, ``Cannot use `<reference>` before its definition is evaluated.``, whose
+problem is `core.problem.DefinitionNotEvaluated@1 { reference }`, _reference_
+being the name as a reference to it is written. The value is `Object` or a
+class of a class statement which is not `final`: a value which
 is not a class is ``Cannot use `extends` with <value>: it is not a
 class.`` (`core.problem.NotAClass@1`), and a `final` class is ``Cannot extend
 class `<class>`: it is final.`` (`core.problem.NotExtendable@1 {
@@ -1388,8 +1390,9 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   `super` other than as the target of a call. Located at the word.
 * ``Cannot apply a message to `super`: name its method, as
   `super.<name>(...)`.`` -- `super(*<message>)`, the
-  [application of a message](../data-model/message.md#applying-a-message) to
-  `super`. Located at the word.
+  [application of a
+  message](../../../src/flan-system/skeletons/core/base/Message.flan#applying-a-message)
+  to `super`. Located at the word.
 * ``Cannot call `super(...)` outside the constructor.`` -- `super(...)` in a
   method, a helper function, or static code. Located at the call.
 * ``Cannot call `super(...)` here: a constructor calls it only in a

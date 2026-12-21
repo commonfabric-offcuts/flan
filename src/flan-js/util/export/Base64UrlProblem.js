@@ -82,10 +82,11 @@ export class Base64UrlProblem {
   //
 
   /**
-   * @type {ReadonlyArray<string>} The kinds: `badLength` (the length is 1
-   * more than a multiple of 4), `badCharacter` (a character outside the
-   * alphabet), `nonCanonical` (the final character carries non-zero leftover
-   * bits), and `badPadding` (padding which standard base64 would not write).
+   * @type {ReadonlyArray<string>} The kinds: `badLength` (the length, in
+   * code points, is 1 more than a multiple of 4), `badCharacter` (a character
+   * outside the alphabet), `nonCanonical` (the final character carries
+   * non-zero leftover bits), and `badPadding` (padding which standard base64
+   * would not write).
    */
   static KINDS = Object.freeze(
     ['badLength', 'badCharacter', 'nonCanonical', 'badPadding']);

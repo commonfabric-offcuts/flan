@@ -275,7 +275,11 @@ describe('StringTokenizer', () => {
       ['"\\u{110000,zz}"', '1:2: Invalid `\\u{...}` escape.'],
       ['"abc',             '1:5: Unterminated string.'],
       ['"abc\\',           '1:5: Unterminated string.'],
-      ['"a\u{1f600}\\q"',  '1:4: Invalid escape: `\\q`.']
+      ['"a\u{1f600}\\q"',  '1:4: Invalid escape: `\\q`.'],
+      ['"\\\u{1f600}"',     '1:2: Invalid escape: `\\\u{1f600}`.'],
+      ['"\\\t"',            '1:2: Invalid escape: `\\\\u{9}`.'],
+      ['"\\\u{200b}"',      '1:2: Invalid escape: `\\\\u{200b}`.'],
+      ['"\\\ud800x"',       '1:2: Invalid escape: `\\\\u{d800}`.']
     ];
 
     for (const [literal, message] of cases) {

@@ -41,14 +41,14 @@ it may declare a name only once itself.
 
 **Block or record.** A block and a record literal both begin with `{`. What
 follows the `{` decides: it is a record if it is a `}` (the empty record), a
-`...`, a `:` (a [shorthand entry](../data-model/record.md#flan-syntax)), a
-record key and a `:`, a parenthesized expression and a `:`, or an identifier
-and a `,` or a `}`; it is a block otherwise, whether or not what follows is a
-valid block. So `{ a: 1 }` and `{ :a }` are records, `{ a }` and `{ a, b }`
-are records (not valid ones: a name alone is a reserved form, a syntax
-error), and `{ a; }` and `{ a.b() }` are blocks.
-A reserved word is not an identifier, so `{ void }` and `{ true }` are
-blocks.
+`...`, a `:` (a [shorthand
+entry](../../../src/flan-system/skeletons/core/base/Record.flan#flan-syntax)), a
+record key and a `:`, a parenthesized expression and a `:`, or an identifier and
+a `,` or a `}`; it is a block otherwise, whether or not what follows is a valid
+block. So `{ a: 1 }` and `{ :a }` are records, `{ a }` and `{ a, b }` are
+records (not valid ones: a name alone is a reserved form, a syntax error), and
+`{ a; }` and `{ a.b() }` are blocks. A reserved word is not an identifier, so
+`{ void }` and `{ true }` are blocks.
 
 ```console
 $ flan

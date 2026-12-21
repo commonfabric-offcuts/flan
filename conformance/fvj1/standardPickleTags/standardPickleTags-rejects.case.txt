@@ -214,3 +214,19 @@ stderr:
 stdin:1:27: Bad state for `Unavailable@1`: Unavailable reason `pending` does not take a message.
 --
 exit 1
+
+#
+# A reason which is not one is shown as a message shows a string, with every
+# character which is not graphic in a `\u{...}` escape.
+#
+
+reject-20.fvj1:
+fvj1:{"/Unavailable@1":{"reason":"a\u001b\u009b\u2028\ufeff\t\ud800"}}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-20.fvj1
+--
+stderr:
+stdin:1:24: Bad state for `Unavailable@1`: Unknown unavailable reason: `a\e\u{9b,2028,feff}\t\u{d800}`.
+--
+exit 1

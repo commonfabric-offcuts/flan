@@ -15,7 +15,7 @@ const StringOrBlob        = union(String, Blob)
 
 ---
 The class of the data format [`string`](../dataFormats.flan#string), which reads
-text as [strings](../../../../../docs/manual/data-model/string.md). The manual's
+text as [strings](./String.flan). The manual's
 page on [data formats](../../../../../docs/manual/runtime/data-formats.md)
 specifies it.
 

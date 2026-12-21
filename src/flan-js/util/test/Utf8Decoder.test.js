@@ -1,57 +1,68 @@
 /* global TextEncoder */
 
-import { FlanArgError, FlanSyntaxError } from '@this/error';
-import { Utf8, Utf8Decoder } from '@this/util';
+import { FlanArgError } from '@this/error';
+import { LineTally, Utf8, Utf8Decoder } from '@this/util';
 
 const bytes  = (...values) => new Uint8Array(values);
 const encode = (text) => new TextEncoder().encode(text);
 
 /**
  * Decodes bytes with the chunk boundaries at the given offsets, through a
- * fresh decoder, and returns the concatenated text.
+ * fresh decoder, as far as the decoding goes.
  *
  * @param {Uint8Array} input The bytes.
  * @param {Array<number>} splits Offsets at which to start a new chunk.
- * @param {?string} [path] The path, for errors.
- * @returns {string} The text.
+ * @returns {{ text: string, problemOffset: ?number }} The concatenated text,
+ *   and where the decoding stopped, if it did.
  */
-function decodeSplit(input, splits, path = null) {
-  const decoder = new Utf8Decoder(path);
+function decodeSplit(input, splits) {
+  const decoder = new Utf8Decoder();
   const edges   = [0, ...splits, input.length];
   let   text    = '';
 
   for (let i = 1; i < edges.length; i++) {
     text += decoder.decode(input.subarray(edges[i - 1], edges[i]));
+
+    if (decoder.problemOffset !== null) {
+      return { text, problemOffset: decoder.problemOffset };
+    }
   }
 
-  return text + decoder.finish();
+  text += decoder.finish();
+
+  return { text, problemOffset: decoder.problemOffset };
 }
 
 /**
- * Catches what decoding throws, in one piece or split.
+ * Gets the message of the error for an invalid sequence, as `Utf8.decode()`
+ * gives it for the bytes whole, or, with splits, as a caller of the decoder
+ * would make it from the text the decoder yields before the sequence.
  *
  * @param {Uint8Array} input The bytes.
- * @param {?Array<number>} splits The split offsets, or `null` for one piece.
- * @returns {*} The error.
+ * @param {?Array<number>} splits The split offsets, or `null` for whole.
+ * @returns {string} The message.
  */
-function errorOf(input, splits) {
-  let caught = null;
-
-  try {
-    if (splits === null) {
+function messageOf(input, splits) {
+  if (splits === null) {
+    try {
       Utf8.decode(input, 'in.txt');
-    } else {
-      decodeSplit(input, splits, 'in.txt');
+    } catch (e) {
+      return /** @type {Error} */ (e).message;
     }
-  } catch (e) {
-    caught = e;
-  }
 
-  if (caught === null) {
     throw new Error('Expected a throw.');
   }
 
-  return caught;
+  const { text, problemOffset } = decodeSplit(input, splits);
+  const tally                   = new LineTally();
+
+  if (problemOffset === null) {
+    throw new Error('Expected a problem.');
+  }
+
+  tally.add(text);
+
+  return `in.txt:${tally.line}:${tally.column}: Invalid UTF-8 byte sequence at byte ${problemOffset}.`;
 }
 
 // ASCII, a two-, a three-, and a four-byte sequence, and both kinds of line
@@ -63,14 +74,24 @@ const SAMPLE_BYTES = encode(SAMPLE_TEXT);
 describe('Utf8Decoder', () => {
   test('decodes the sample split at every offset, like the whole', () => {
     for (let split = 0; split <= SAMPLE_BYTES.length; split++) {
-      expect(decodeSplit(SAMPLE_BYTES, [split])).toBe(SAMPLE_TEXT);
+      expect(decodeSplit(SAMPLE_BYTES, [split]))
+        .toStrictEqual({ text: SAMPLE_TEXT, problemOffset: null });
     }
   });
 
   test('decodes the sample one byte per chunk', () => {
     const splits = [...SAMPLE_BYTES.keys()].slice(1);
 
-    expect(decodeSplit(SAMPLE_BYTES, splits)).toBe(SAMPLE_TEXT);
+    expect(decodeSplit(SAMPLE_BYTES, splits))
+      .toStrictEqual({ text: SAMPLE_TEXT, problemOffset: null });
+  });
+
+  test('decodes bytes given whole to `finish()` in one call', () => {
+    const decoder = new Utf8Decoder();
+
+    expect(decoder.finish(SAMPLE_BYTES)).toBe(SAMPLE_TEXT);
+    expect(decoder.byteOffset).toBe(SAMPLE_BYTES.length);
+    expect(decoder.problemOffset).toBeNull();
   });
 
   test('yields only completed sequences from each chunk', () => {
@@ -84,54 +105,82 @@ describe('Utf8Decoder', () => {
     expect(decoder.decode(bytes(0x89, 0x0a))).toBe('\u{1f389}\n');
     expect(decoder.byteOffset).toBe(8);
     expect(decoder.finish()).toBe('');
+    expect(decoder.problemOffset).toBeNull();
   });
 
-  test('tracks the location across chunks', () => {
-    const decoder = new Utf8Decoder('f');
+  test('stops at an invalid sequence, after the text before it, and takes no more', () => {
+    const decoder = new Utf8Decoder();
 
-    decoder.decode(encode('a\nb'));
-    decoder.decode(encode('c\u{1f389}'));
+    expect(decoder.decode(encode('a\nb'))).toBe('a\nb');
+    expect(decoder.decode(bytes(0x63, 0xff, 0x64))).toBe('c');
+    expect(decoder.problemOffset).toBe(4);
+    expect(decoder.byteOffset).toBe(4);
+    expect(() => decoder.decode(bytes(0x61))).toThrow(FlanArgError);
+    expect(() => decoder.finish()).toThrow(FlanArgError);
+  });
 
-    expect(decoder.location).toStrictEqual({ path: 'f', line: 2, column: 4 });
+  test('stops at the very first byte', () => {
+    for (const splits of [[], [1]]) {
+      expect(decodeSplit(bytes(0x80, 0x61), splits))
+        .toStrictEqual({ text: '', problemOffset: 0 });
+    }
+  });
+
+  test('`finish()` stops at a dangling partial sequence', () => {
+    const decoder = new Utf8Decoder();
+
+    expect(decoder.decode(bytes(0x61, 0xc3))).toBe('a');
+    expect(decoder.problemOffset).toBeNull();
+    expect(decoder.finish()).toBe('');
+    expect(decoder.problemOffset).toBe(1);
+  });
+
+  test('locates an invalid sequence after `\\r` or `\\r\\n` as the whole does', () => {
+    for (const [prefix, line, column] of [
+      ['1\r', 2, 1], ['1\n\r', 3, 1], ['1\r\n', 2, 1], ['1\r\nb', 2, 2],
+      ['1\r\r', 3, 1]
+    ]) {
+      const head    = encode(prefix);
+      const input   = new Uint8Array([...head, 0xff]);
+      const message = `in.txt:${line}:${column}: Invalid UTF-8 byte sequence at byte ${head.length}.`;
+
+      expect(messageOf(input, null)).toBe(message);
+
+      for (let split = 0; split <= input.length; split++) {
+        expect(messageOf(input, [split])).toBe(message);
+      }
+    }
   });
 
   test('locates an invalid sequence straddling a split as the whole does', () => {
     // `a`, newline, `b`, then a three-byte lead with a bad third byte.
     const input = bytes(0x61, 0x0a, 0x62, 0xe2, 0x82, 0x41, 0x63);
-    const whole = errorOf(input, null);
+    const whole = messageOf(input, null);
 
-    expect(whole).toBeInstanceOf(FlanSyntaxError);
-    expect(whole.message)
-      .toBe('in.txt:2:2: Invalid UTF-8 byte sequence at byte 3.');
+    expect(whole).toBe('in.txt:2:2: Invalid UTF-8 byte sequence at byte 3.');
 
     for (const split of [3, 4, 5, 6]) {
-      expect(errorOf(input, [split]).message).toBe(whole.message);
+      expect(messageOf(input, [split])).toBe(whole);
     }
   });
 
   test('locates a truncated final sequence straddling a split as the whole does', () => {
     const input = bytes(0x61, 0x0a, 0x62, 0xf0, 0x9f, 0x8e);
-    const whole = errorOf(input, null);
+    const whole = messageOf(input, null);
 
-    expect(whole.message)
-      .toBe('in.txt:2:2: Invalid UTF-8 byte sequence at byte 3.');
+    expect(whole).toBe('in.txt:2:2: Invalid UTF-8 byte sequence at byte 3.');
 
     for (const split of [3, 4, 5]) {
-      expect(errorOf(input, [split]).message).toBe(whole.message);
+      expect(messageOf(input, [split])).toBe(whole);
     }
-  });
-
-  test('`finish()` throws a syntax error for a dangling partial sequence', () => {
-    const decoder = new Utf8Decoder();
-
-    expect(decoder.decode(bytes(0xc3))).toBe('');
-    expect(() => decoder.finish())
-      .toThrow('1:1: Invalid UTF-8 byte sequence at byte 0.');
   });
 
   test('throws an argument error for a non-array chunk', () => {
     // @ts-expect-error: a string for bytes, on purpose
     expect(() => new Utf8Decoder().decode('abc'))
+      .toThrow(FlanArgError);
+    // @ts-expect-error: a string for bytes, on purpose
+    expect(() => new Utf8Decoder().finish('abc'))
       .toThrow(FlanArgError);
   });
 
@@ -143,17 +192,12 @@ describe('Utf8Decoder', () => {
     expect(() => decoder.decode(bytes(0x61))).toThrow(FlanArgError);
     expect(() => decoder.finish()).toThrow(FlanArgError);
   });
-
-  test('throws an argument error for a non-string path', () => {
-    // @ts-expect-error: a number for a string, on purpose
-    expect(() => new Utf8Decoder(5)).toThrow(FlanArgError);
-  });
 });
 
 describe('Utf8Decoder with and without the host decoder', () => {
   /**
-   * Decodes bytes chunk by chunk, recording what each step yields (text, or
-   * the error message) and the decoder's offset and location after it.
+   * Decodes bytes chunk by chunk, recording what each step yields and the
+   * decoder's offsets after it, as far as the decoding goes.
    *
    * @param {Uint8Array} input The bytes.
    * @param {Array<number>} splits Offsets at which to start a new chunk.
@@ -161,7 +205,7 @@ describe('Utf8Decoder with and without the host decoder', () => {
    * @returns {Array<*>} The record.
    */
   const stepsOf = (input, splits, host) => {
-    const decoder = new Utf8Decoder('f');
+    const decoder = new Utf8Decoder();
     const edges   = [0, ...splits, input.length];
     const steps   = [];
 
@@ -169,26 +213,27 @@ describe('Utf8Decoder with and without the host decoder', () => {
       decoder._testing_withoutHostDecoder();
     }
 
-    try {
-      for (let i = 1; i < edges.length; i++) {
-        steps.push(decoder.decode(input.subarray(edges[i - 1], edges[i])),
-          decoder.byteOffset, decoder.location);
+    for (let i = 1; i < edges.length; i++) {
+      steps.push(decoder.decode(input.subarray(edges[i - 1], edges[i])),
+        decoder.byteOffset, decoder.problemOffset);
+
+      if (decoder.problemOffset !== null) {
+        return steps;
       }
-      steps.push(decoder.finish());
-    } catch (e) {
-      steps.push(/** @type {Error} */ (e).message);
     }
+
+    steps.push(decoder.finish(), decoder.byteOffset, decoder.problemOffset);
 
     return steps;
   };
 
   // Every byte of the sample replaced, in turn, by bytes that make or break
   // sequences: continuation bytes, leads of each length (with the
-  // restricted second-byte ranges), bytes that are never valid, and a
-  // newline.
+  // restricted second-byte ranges), bytes that are never valid, and each
+  // character of a line break.
   const REPLACEMENTS = [
-    0x0a, 0x41, 0x80, 0x9f, 0xa0, 0xbf, 0xc0, 0xc2, 0xdf, 0xe0, 0xed, 0xef,
-    0xf0, 0xf4, 0xf5, 0xff
+    0x0a, 0x0d, 0x41, 0x80, 0x9f, 0xa0, 0xbf, 0xc0, 0xc2, 0xdf, 0xe0, 0xed,
+    0xef, 0xf0, 0xf4, 0xf5, 0xff
   ];
 
   const inputs = [SAMPLE_BYTES];

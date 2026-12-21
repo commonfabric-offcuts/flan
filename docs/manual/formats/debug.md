@@ -5,8 +5,8 @@ The `debug` form is a way to write any value at all, for a person to read: a
 write-only stringification, in which no value is an error to write. `fvi` writes
 it with `--write-format=debug` (see [`fvi`](../fvi/README.md#debug)), and the
 library with `DebugStringifier`. The one thing that stops it is a value nested
-too deep for the engine's call stack, which ends the run (see [nesting
-depth](../limits.md#nesting-depth)).
+too deep for the engine's call stack, which ends the run (see [depth on this
+engine](../limits.md#depth-on-this-engine)).
 
 It is FVAL1 wherever FVAL1 suffices: every value that FVAL1 can write is
 written exactly as FVAL1 writes it, in the same two layouts, indented
@@ -22,8 +22,8 @@ same layout:
   its place (a `.`-joined sequence of identifiers with an optional version of
   at least 1, such as `com.example.Draft` or `a.b`, and for a hash or a unit
   also a single identifier such as `fid1`), and quoted as a
-  [string](../data-model/string.md) otherwise (`"Odd Tag"`, `"x-y"`, and as
-  a pickle tag, `"widget"`).
+  [string](../../../src/flan-system/skeletons/core/base/String.flan) otherwise
+  (`"Odd Tag"`, `"x-y"`, and as a pickle tag, `"widget"`).
 * An [identity-bearing object](#identity-bearing-objects) is written in a
   form of its own.
 
@@ -103,11 +103,12 @@ $ flan
 
 Flan does not read the form of one whose class's name is an identifier: an
 unquoted pickle tag which is a single identifier with no version is a
-[syntax error](../data-model/pickle.md#flan-syntax), and the form writes a
-pickle with such a tag quoted (`#"Iota"(0)`), so the two cannot be
-confused. A class's name which is not an identifier is quoted as such a
-tag is, so `#"(anonymous)"(7)` is also how a pickle tagged `(anonymous)`
-with the payload `7` is written.
+[syntax
+error](../../../src/flan-system/skeletons/core/base/Pickle.flan#flan-syntax),
+and the form writes a pickle with such a tag quoted (`#"Iota"(0)`), so the two
+cannot be confused. A class's name which is not an identifier is quoted as such
+a tag is, so `#"(anonymous)"(7)` is also how a pickle tagged `(anonymous)` with
+the payload `7` is written.
 
 ## Stability
 

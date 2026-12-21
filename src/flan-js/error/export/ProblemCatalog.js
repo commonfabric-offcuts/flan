@@ -1,4 +1,4 @@
-import { IdentifierUtil } from '@this/text-syntax';
+import { IdentifierUtil, MessageText } from '@this/text-syntax';
 
 import { SpanText } from '#x/SpanText';
 
@@ -22,12 +22,16 @@ import { SpanText } from '#x/SpanText';
  * * `symbol`: a `symbol`; as a fact, its text. A name: of a type, a class,
  *   a method, a function, a key, an object, or a breaker; or a word from a
  *   small fixed set (`callee`'s `method` or `function`, say). A name is the
- *   bare name: a template which writes a method's or a getter's name after
- *   a `.` writes it as Flan does (`IdentifierUtil.nameTextOf()`), quoted if
- *   it is not an identifier (`."get length"`).
+ *   bare name: a template which writes a method's or a getter's name writes
+ *   it as Flan does (`IdentifierUtil.nameTextOf()`), quoted if it is not an
+ *   identifier (`."get length"`), and any other name or word as a message
+ *   shows a string (`MessageText.contentOf()`).
  * * `string`: a `string`; as a fact, its text. Words, a phrase which a
  *   message reads as is (what an argument must be, say), or a reference as
- *   a program writes it.
+ *   a program writes it, each of which a template shows as it is but for
+ *   the characters which are not graphic (`MessageText.visibleOf()`); or
+ *   a text quoted as itself (a source, a command-line option), which it
+ *   shows as a symbol's.
  * * `symbols`: an `array` of `symbol`s; as a fact, an array of their texts.
  *   A list of names (the types an argument may have, say).
  * * `strings`: an `array` of `string`s; as a fact, an array of their texts.
@@ -286,7 +290,7 @@ export class ProblemCatalog {
    */
   static #callOf(facts) {
     return (facts.callee === 'function')
-      ? `\`${facts.name}()\``
+      ? `\`${MessageText.contentOf(facts.name)}()\``
       : `\`.${IdentifierUtil.nameTextOf(facts.name)}()\``;
   }
 
@@ -316,12 +320,18 @@ export class ProblemCatalog {
     const call    = (f) => ProblemCatalog.#callOf(f);
     const method  = (n) => IdentifierUtil.nameTextOf(n);
 
+    // A name, a key, or a word, shown as a message shows a string (`text`);
+    // and a phrase, or a reference as a program writes it, shown as it is
+    // but for the characters which are not graphic (`shown`).
+    const text    = (s) => MessageText.contentOf(s);
+    const shown   = (s) => MessageText.visibleOf(s);
+
     // A value a message names but does not show, by its class.
-    const value  = (f) => `a value of class \`${f.className}\``;
+    const value  = (f) => `a value of class \`${text(f.className)}\``;
 
     // A class named with its article, as a message names a value of it
     // (`an \`Int\``); and a list of them joined by `or`.
-    const aClass  = (c) => `${/^[AEIOU]/.test(c) ? 'an' : 'a'} \`${c}\``;
+    const aClass  = (c) => `${/^[AEIOU]/.test(c) ? 'an' : 'a'} \`${text(c)}\``;
     const classes = (names) => names.map((c) => aClass(c)).join(' or ');
     const subject = (f) => ProblemCatalog.#subjectOf(f);
     const noun    = (n) => (n === 1n) ? 'argument' : 'arguments';
@@ -329,7 +339,7 @@ export class ProblemCatalog {
     // A list of words in backticks, joined as a sentence lists them, with
     // the given word before the last (`a`, `b`, or `c`).
     const wordList = (words, last) => {
-      const quoted = words.map((w) => `\`${w}\``);
+      const quoted = words.map((w) => `\`${text(w)}\``);
 
       return (quoted.length <= 2)
         ? quoted.join(` ${last} `)
@@ -344,7 +354,7 @@ export class ProblemCatalog {
     const optWord  = (f) => ProblemCatalog.#subjectWord(f.subject);
 
     // A data format's name as a message writes it (`FVAL1`, `JSON`).
-    const fmt = (f) => f.formatName.toUpperCase();
+    const fmt = (f) => text(f.formatName.toUpperCase());
 
     // Every argument problem's fields begin with these: the call, and which
     // of its arguments the problem is about.
@@ -378,8 +388,8 @@ export class ProblemCatalog {
           + ` \`${f.value}\`.`],
 
       ['ArgNotWellFormed', `${argFields} expected:string why:string`,
-        (f) => `Argument ${f.index} of ${call(f)} must be ${f.expected}:`
-          + ` ${f.why}`],
+        (f) => `Argument ${f.index} of ${call(f)} must be ${shown(f.expected)}:`
+          + ` ${shown(f.why)}`],
 
       ['ArgOutOfRange', `${argFields} min:int max:int value:int`,
         (f) => `Argument ${f.index} of ${call(f)} must be from ${f.min} to`
@@ -390,8 +400,8 @@ export class ProblemCatalog {
           + ` ${classes(f.expected)}; got ${value(f)}.`],
 
       ['ArgWrongValue', `${argFields} expected:string actual:string`,
-        (f) => `Argument ${f.index} of ${call(f)} must be ${f.expected}; got`
-          + ` ${f.actual}.`],
+        (f) => `Argument ${f.index} of ${call(f)} must be ${shown(f.expected)};`
+          + ` got ${shown(f.actual)}.`],
 
       ['ArgsHaveHole', 'index:int',
         (f) => `Arguments must not have holes; index ${f.index} is a hole.`],
@@ -414,7 +424,7 @@ export class ProblemCatalog {
       ['AsWrongResult',
         'methodName:symbol toClassName:symbol className:symbol',
         (f) => `The method \`${method(f.methodName)}\` converting to class`
-          + ` \`${f.toClassName}\` produced ${value(f)}.`],
+          + ` \`${text(f.toClassName)}\` produced ${value(f)}.`],
 
       ['BorderWithoutWidth', '',
         () => 'Cannot use a `border` palette entry without a print option'
@@ -447,10 +457,10 @@ export class ProblemCatalog {
 
       ['ObjectNotReady', 'className:symbol static?:boolean',
         (f) => (f.static === true)
-          ? `Cannot use class \`${f.className}\` before its initialization is`
-            + ' complete.'
-          : `Cannot use an object of class \`${f.className}\` before its`
-            + ' construction is complete.'],
+          ? `Cannot use class \`${text(f.className)}\` before its`
+            + ' initialization is complete.'
+          : `Cannot use an object of class \`${text(f.className)}\` before`
+            + ' its construction is complete.'],
 
       ['ClassLacksGetter', 'name:symbol className:symbol',
         (f) => `Cannot get \`.${method(f.name)}\` of ${value(f)}.`],
@@ -462,44 +472,45 @@ export class ProblemCatalog {
         (f) => `Cannot write ${value(f)} as ${fmt(f)}.`],
 
       ['ColorUnknown', 'subject:symbol name:symbol',
-        (f) => `Unknown ${optWord(f)}color: \`${f.name}\`.`],
+        (f) => `Unknown ${optWord(f)}color: \`${text(f.name)}\`.`],
 
       ['CommandOptionNeedsValue', 'option:string needs:string',
-        (f) => `\`${f.option}\` needs ${f.needs}.`],
+        (f) => `\`${text(f.option)}\` needs ${shown(f.needs)}.`],
 
       ['CommandOptionNotAChoice',
         'option:string value:string choices:strings',
-        (f) => `\`${f.option}\` takes ${wordList(f.choices, 'or')}.`],
+        (f) => `\`${text(f.option)}\` takes ${wordList(f.choices, 'or')}.`],
 
       ['CommandOptionRepeated', 'option:string',
-        (f) => `Cannot repeat \`${f.option}\`.`],
+        (f) => `Cannot repeat \`${text(f.option)}\`.`],
 
       ['CommandOptionTakesNoValue', 'option:string choices?:strings',
         (f) => {
           if (f.choices === null) {
-            return `\`${f.option}\` takes no value.`;
+            return `\`${text(f.option)}\` takes no value.`;
           }
 
           // "No value" is listed first, then the choices: `, or `a`` for
           // one choice, `, `a`, or `b`` for two.
-          const quoted = f.choices.map((c) => `\`${c}\``);
+          const quoted = f.choices.map((c) => `\`${text(c)}\``);
           const before = quoted.slice(0, -1).map((q) => ` ${q},`).join('');
 
-          return `\`${f.option}\` takes no value,${before} or`
+          return `\`${text(f.option)}\` takes no value,${before} or`
             + ` ${quoted.at(-1)}.`;
         }],
 
       ['CommandOptionUnknown', 'arg:string',
-        (f) => `Unknown option: ${f.arg}`],
+        (f) => `Unknown option: ${text(f.arg)}`],
 
       ['CommandOptionsConflict', 'option1:string option2:string',
-        (f) => `Cannot combine \`${f.option1}\` with \`${f.option2}\`.`],
+        (f) => `Cannot combine \`${text(f.option1)}\` with`
+          + ` \`${text(f.option2)}\`.`],
 
       ['ComparedClassesDiffer',
         'firstClassName:symbol secondClassName:symbol',
         (f) => 'Cannot compare a value of class'
-          + ` \`${f.firstClassName}\` with one of class`
-          + ` \`${f.secondClassName}\`.`],
+          + ` \`${text(f.firstClassName)}\` with one of class`
+          + ` \`${text(f.secondClassName)}\`.`],
 
       ['ComparedTooDeep', 'max:int',
         (f) => 'Cannot compare the values: nesting too deep: more than'
@@ -507,10 +518,10 @@ export class ProblemCatalog {
 
       ['ComparedUnitsDiffer', 'first:symbol second:symbol',
         (f) => 'Cannot compare quants of different units:'
-          + ` \`${f.first}\`, \`${f.second}\`.`],
+          + ` \`${text(f.first)}\`, \`${text(f.second)}\`.`],
 
-      ['DefinitionNotEvaluated', 'name:symbol',
-        (f) => `Cannot use \`${method(f.name)}\` before its definition is`
+      ['DefinitionNotEvaluated', 'reference:string',
+        (f) => `Cannot use \`${shown(f.reference)}\` before its definition is`
           + ' evaluated.'],
 
       ['DivisionByZero', '',
@@ -533,7 +544,7 @@ export class ProblemCatalog {
 
           return (f.message === null)
             ? 'The engine failed.'
-            : `The engine failed: ${f.message}.`;
+            : `The engine failed: ${shown(f.message)}.`;
         }],
 
       // A vat's program calling `exit`: what ends that vat, as seen by the
@@ -544,68 +555,68 @@ export class ProblemCatalog {
       ['FileOpenFailed', 'why?:string',
         (f) => (f.why === null)
           ? 'Cannot open file.'
-          : `Cannot open file: ${f.why}.`],
+          : `Cannot open file: ${shown(f.why)}.`],
 
       ['Fvj1PayloadInvalid', 'tag:symbol detail:string',
-        (f) => `Cannot write a pickle tagged \`${f.tag}\` as FVJ1:`
-          + ` ${f.detail}`],
+        (f) => `Cannot write a pickle tagged \`${text(f.tag)}\` as FVJ1:`
+          + ` ${shown(f.detail)}`],
 
       ['Fvj1QuantUnitUnsupported', 'unit:symbol units:symbols',
         (f) => {
-          const quoted = f.units.map((u) => `\`${u}\``);
+          const quoted = f.units.map((u) => `\`${text(u)}\``);
           const list   = `${quoted.slice(0, -1).join(', ')}, and`
             + ` ${quoted.at(-1)}`;
 
-          return `Cannot write a \`quant\` with the unit \`${f.unit}\` as`
-            + ` FVJ1: FVJ1 has a form only for ${list}.`;
+          return `Cannot write a \`quant\` with the unit \`${text(f.unit)}\``
+            + ` as FVJ1: FVJ1 has a form only for ${list}.`;
         }],
 
       ['Fvj1QuantValueNotInt', 'unit:symbol className:symbol',
-        (f) => `Cannot write a \`quant\` with the unit \`${f.unit}\` as FVJ1:`
-          + ` expected an \`Int\`; got ${value(f)}.`],
+        (f) => `Cannot write a \`quant\` with the unit \`${text(f.unit)}\` as`
+          + ` FVJ1: expected an \`Int\`; got ${value(f)}.`],
 
       ['Fvj1TagIsQuantForm', 'tag:symbol unit:symbol',
-        (f) => `Cannot write a pickle tagged \`${f.tag}\` as FVJ1: the tag is`
-          + ` FVJ1's form of a \`quant\`, written \`#quant[${f.unit}:`
-          + ' <int>]`.'],
+        (f) => `Cannot write a pickle tagged \`${text(f.tag)}\` as FVJ1: the`
+          + ` tag is FVJ1's form of a \`quant\`, written`
+          + ` \`#quant[${text(f.unit)}: <int>]\`.`],
 
       ['Fvj1TagIsStandardType', 'tag:symbol',
-        (f) => `Cannot write a pickle tagged \`${f.tag}\` as FVJ1: the tag`
-          + ' conflicts with an FVJ1 standard type.'],
+        (f) => `Cannot write a pickle tagged \`${text(f.tag)}\` as FVJ1: the`
+          + ' tag conflicts with an FVJ1 standard type.'],
 
       ['GivenFunctionResult',
         'callee:symbol name:symbol expected:string actual:string',
         (f) => `The result of the function given to ${call(f)} must be`
-          + ` ${f.expected}; got ${f.actual}.`],
+          + ` ${shown(f.expected)}; got ${shown(f.actual)}.`],
 
       // A vat's grant which does not give its program a name the program
       // takes from it: for want of an entry, or since a top-level program's
       // vat takes that entry itself.
       ['GrantNameMissing', 'name:symbol',
-        (f) => `The vat's grant must have an entry named \`${f.name}\`.`],
+        (f) => `The vat's grant must have an entry named \`${text(f.name)}\`.`],
 
       ['GrantNameTaken', 'name:symbol',
-        (f) => `Cannot give a top-level program \`${f.name}\` from the vat's`
-          + ' grant: that entry is for writing its results.'],
+        (f) => `Cannot give a top-level program \`${text(f.name)}\` from the`
+          + ' vat\'s grant: that entry is for writing its results.'],
 
       ['HashAlgorithmUnknown', 'algorithm:symbol',
-        (f) => `Unknown hash algorithm: \`${f.algorithm}\`.`],
+        (f) => `Unknown hash algorithm: \`${text(f.algorithm)}\`.`],
 
       // The imports of what is not there, found when a program is prepared.
       // `span` is the import's (or the reference's) span, where the program
       // which has it is not the one the error is reported in: that of a vat
       // being made.
       ['ImportNoName', 'name:symbol source:string span?:span',
-        (f) => `Cannot import \`${f.name}\` from \`${f.source}\`: it has no`
-          + ` \`${f.name}\`.`],
+        (f) => `Cannot import \`${method(f.name)}\` from \`${text(f.source)}\`:`
+          + ` it has no \`${method(f.name)}\`.`],
 
       ['ImportNoNamespaceName',
-        'namespace:symbol name:symbol source:string span?:span',
-        (f) => `Cannot import \`${f.namespace}.${f.name}\`: \`${f.source}\``
-          + ` has no \`${f.name}\`.`],
+        'reference:string name:symbol source:string span?:span',
+        (f) => `Cannot import \`${shown(f.reference)}\`:`
+          + ` \`${text(f.source)}\` has no \`${method(f.name)}\`.`],
 
       ['ImportNoSource', 'source:string span?:span',
-        (f) => `Cannot import from \`${f.source}\`: no such source.`],
+        (f) => `Cannot import from \`${text(f.source)}\`: no such source.`],
 
       ['IntTooLarge', 'max:int',
         (f) => `\`int\` too large: more than ${f.max} bits.`],
@@ -614,16 +625,17 @@ export class ProblemCatalog {
         (f) => `Index must be an \`Int\`; got ${value(f)}.`],
 
       ['JsonFloatNotWritable', 'text:string',
-        (f) => `Cannot write the float \`${f.text}\` as JSON.`],
+        (f) => `Cannot write the float \`${shown(f.text)}\` as JSON.`],
 
       ['JsonHolesNotWritable', '',
         () => 'Cannot write an array with holes as JSON.'],
 
       ['KeywordMissing', 'callee:symbol name?:symbol key:symbol',
-        (f) => `${subject(f)} requires the keyword argument \`${f.key}\`.`],
+        (f) => `${subject(f)} requires the keyword argument`
+          + ` \`${text(f.key)}\`.`],
 
       ['KeywordUnknown', 'callee:symbol name?:symbol key:symbol',
-        (f) => `${subject(f)} takes no keyword argument \`${f.key}\`.`],
+        (f) => `${subject(f)} takes no keyword argument \`${text(f.key)}\`.`],
 
       ['MarkLimitExceeded', 'limit:int',
         (f) => `Cannot read past a mark's limit of ${f.limit} `
@@ -633,25 +645,25 @@ export class ProblemCatalog {
         () => 'Cannot rewind to a released mark.'],
 
       ['MutableGuard', 'reference:string span?:span',
-        (f) => `Cannot use \`${f.reference}\` as a guard: it is a \`let\` `
-          + 'variable.'],
+        (f) => `Cannot use \`${shown(f.reference)}\` as a guard: it is a`
+          + ' `let` variable.'],
 
       ['NegativeExponent', 'exponent:int',
         (f) => `Exponent must not be negative; got \`${f.exponent}\`.`],
 
       ['NotAVariable', 'reference:string',
-        (f) => `Cannot bind \`${f.reference}\`: it is not a \`let\``
+        (f) => `Cannot bind \`${shown(f.reference)}\`: it is not a \`let\``
           + ' variable.'],
 
       ['NotAClass', 'className:symbol operator:symbol',
-        (f) => `Cannot use \`${f.operator}\` with ${value(f)}: it is not a`
-          + ' class.'],
+        (f) => `Cannot use \`${text(f.operator)}\` with ${value(f)}: it is`
+          + ' not a class.'],
 
       ['NotAccepted', 'guardName?:symbol className:symbol span?:span',
         (f) => {
           if (f.guardName !== null) {
-            return `The value must be accepted by \`${f.guardName}\`; got`
-              + ` ${value(f)}.`;
+            return `The value must be accepted by \`${text(f.guardName)}\`;`
+              + ` got ${value(f)}.`;
           }
 
           const where = (f.span === null)
@@ -668,37 +680,38 @@ export class ProblemCatalog {
         (f) => `Cannot call ${value(f)}.`],
 
       ['NotConstructable', 'className:symbol',
-        (f) => `Cannot make an instance of class \`${f.className}\` with`
-          + ' `new`.'],
+        (f) => `Cannot make an instance of class \`${text(f.className)}\``
+          + ' with `new`.'],
 
       ['NotConvertible', 'className:symbol toClassName:symbol',
-        (f) => `Cannot convert ${value(f)} to class \`${f.toClassName}\`.`],
+        (f) => `Cannot convert ${value(f)} to class`
+          + ` \`${text(f.toClassName)}\`.`],
 
       ['NotConvertibleExactly',
         'className:symbol toClassName:symbol why:string',
-        (f) => `Cannot convert ${value(f)} to class \`${f.toClassName}\`:`
-          + ` ${f.why}.`],
+        (f) => `Cannot convert ${value(f)} to class`
+          + ` \`${text(f.toClassName)}\`: ${shown(f.why)}.`],
 
       ['MethodNotOverridable',
         'className:symbol name:symbol superclassName:symbol static?:boolean',
         (f) => `Cannot override final ${(f.static === true) ? 'static ' : ''}`
-          + `method \`${method(f.name)}\` of class \`${f.superclassName}\` in `
-          + `class \`${f.className}\`.`],
+          + `method \`${method(f.name)}\` of class`
+          + ` \`${text(f.superclassName)}\` in class \`${text(f.className)}\`.`],
 
       ['MethodResult', 'methodName:symbol expected:string actual:string',
         (f) => `The result of \`.${method(f.methodName)}()\` must be`
-          + ` ${f.expected}; got ${f.actual}.`],
+          + ` ${shown(f.expected)}; got ${shown(f.actual)}.`],
 
       ['NotAChildVat', '',
         () => 'Cannot reap a vat which is not one of this vat\'s children.'],
 
       ['NotExtendable', 'className:symbol sealed?:boolean',
-        (f) => `Cannot extend class \`${f.className}\`: it is `
+        (f) => `Cannot extend class \`${text(f.className)}\`: it is `
           + `${(f.sealed === true) ? 'sealed' : 'final'}.`],
 
       ['NotHashable', 'className:symbol algorithm:symbol',
         (f) => `Cannot hash ${value(f)} with`
-          + ` \`${f.algorithm}\`.`],
+          + ` \`${text(f.algorithm)}\`.`],
 
       ['NotIndexable', 'className:symbol',
         (f) => `Cannot index ${value(f)}.`],
@@ -712,9 +725,9 @@ export class ProblemCatalog {
       ['NotWellFormed',
         'formatName?:symbol message:string path?:string line?:int column?:int',
         (f) => (f.line === null)
-          ? f.message
-          : `${(f.path === null) ? '' : `${f.path}:`}${f.line}:${f.column}:`
-            + ` ${f.message}`],
+          ? shown(f.message)
+          : `${(f.path === null) ? '' : `${shown(f.path)}:`}${f.line}:`
+            + `${f.column}: ${shown(f.message)}`],
 
       ['ObjectLacksMethod', 'form:symbol objectName?:symbol name?:symbol',
         (f) => {
@@ -722,7 +735,7 @@ export class ProblemCatalog {
           // object which" lacks it.
           const [object, lacks] = (f.objectName === null)
             ? ['an object', ' which has']
-            : [`\`${f.objectName}\``, ': it has'];
+            : [`\`${text(f.objectName)}\``, ': it has'];
 
           switch (f.form) {
             case 'getter': {
@@ -740,7 +753,7 @@ export class ProblemCatalog {
 
             case 'slice': {
               return `Cannot slice ${object}${lacks} no method`
-                + ` \`${f.name}\`.`;
+                + ` \`${text(f.name)}\`.`;
             }
 
             default: {
@@ -752,66 +765,69 @@ export class ProblemCatalog {
 
       ['OperandClassesDiffer',
         'verb:string firstClassName:symbol secondClassName:symbol',
-        (f) => `Cannot ${f.verb} a value of class \`${f.firstClassName}\` and`
-          + ` one of class \`${f.secondClassName}\`.`],
+        (f) => `Cannot ${shown(f.verb)} a value of class`
+          + ` \`${text(f.firstClassName)}\` and one of class`
+          + ` \`${text(f.secondClassName)}\`.`],
 
       ['OptionExcluded', 'subject:symbol key:symbol other:string',
-        (f) => `Cannot use the ${optNoun(f)} \`${f.key}\` with`
-          + ` \`${f.other}\`.`],
+        (f) => `Cannot use the ${optNoun(f)} \`${text(f.key)}\` with`
+          + ` \`${shown(f.other)}\`.`],
 
       ['OptionNegative', 'subject:symbol key:symbol value:int',
-        (f) => `${optStart(f)} \`${f.key}\` must not be negative; got`
+        (f) => `${optStart(f)} \`${text(f.key)}\` must not be negative; got`
           + ` \`${f.value}\`.`],
 
       ['OptionNotForFormat', 'subject:symbol key:symbol formatName:symbol',
-        (f) => `Cannot use the ${optNoun(f)} \`${f.key}\` with the format`
-          + ` \`${f.formatName}\`.`],
+        (f) => `Cannot use the ${optNoun(f)} \`${text(f.key)}\` with the`
+          + ` format \`${text(f.formatName)}\`.`],
 
       ['OptionNotWellFormed',
         'subject:symbol key:symbol expected:string why:string',
-        (f) => `${optStart(f)} \`${f.key}\` must be ${f.expected}: ${f.why}`],
+        (f) => `${optStart(f)} \`${text(f.key)}\` must be`
+          + ` ${shown(f.expected)}: ${shown(f.why)}`],
 
       ['OptionUnknown', 'subject:symbol key:symbol',
-        (f) => `Unknown ${optNoun(f)}: \`${f.key}\`.`],
+        (f) => `Unknown ${optNoun(f)}: \`${text(f.key)}\`.`],
 
       ['OptionWrongClass',
         'subject:symbol key:symbol expected:symbols className:symbol',
-        (f) => `${optStart(f)} \`${f.key}\` must be ${classes(f.expected)};`
-          + ` got ${value(f)}.`],
+        (f) => `${optStart(f)} \`${text(f.key)}\` must be`
+          + ` ${classes(f.expected)}; got ${value(f)}.`],
 
       ['OptionWrongValue',
         'subject:symbol key:symbol expected:string actual:string',
-        (f) => `${optStart(f)} \`${f.key}\` must be ${f.expected}; got`
-          + ` ${f.actual}.`],
+        (f) => `${optStart(f)} \`${text(f.key)}\` must be`
+          + ` ${shown(f.expected)}; got ${shown(f.actual)}.`],
 
       ['PartWrongClass', 'part:string expected:symbols className:symbol',
         (f) => {
-          const part = f.part[0].toUpperCase() + f.part.slice(1);
+          const part = shown(f.part[0].toUpperCase() + f.part.slice(1));
 
           return `${part} must be ${classes(f.expected)}; got ${value(f)}.`;
         }],
 
       ['PrintFormatUnknown', 'name:symbol',
-        (f) => `Unknown print format: \`${f.name}\`.`],
+        (f) => `Unknown print format: \`${text(f.name)}\`.`],
 
       ['PrintLayoutUnknown', 'name:symbol',
-        (f) => `Unknown print layout: \`${f.name}\`.`],
+        (f) => `Unknown print layout: \`${text(f.name)}\`.`],
 
       ['QuantUnitNotWritable', 'formatName:symbol unit:symbol',
-        (f) => `Cannot write the quant unit \`${f.unit}\` as ${fmt(f)}.`],
+        (f) => `Cannot write the quant unit \`${text(f.unit)}\` as`
+          + ` ${fmt(f)}.`],
 
       ['ReadFailed', 'why:string',
-        (f) => `Cannot read: ${f.why}.`],
+        (f) => `Cannot read: ${shown(f.why)}.`],
 
       ['ReadSplitUnknown', 'name:symbol',
-        (f) => `Unknown read split: \`${f.name}\`.`],
+        (f) => `Unknown read split: \`${text(f.name)}\`.`],
 
       ['RecordKeyWrongClass', 'className:symbol',
         (f) => 'Record key must be a `Symbol` or a `String`; got'
           + ` ${value(f)}.`],
 
       ['SliceBoundNotInt', 'bound:symbol className:symbol',
-        (f) => `Slice ${f.bound} must be an \`Int\`; got ${value(f)}.`],
+        (f) => `Slice ${text(f.bound)} must be an \`Int\`; got ${value(f)}.`],
 
       ['SliceEndBeforeStart', 'start:int end:int',
         (f) => `Slice end must not be less than its start (\`${f.start}\`);`
@@ -824,7 +840,9 @@ export class ProblemCatalog {
         (f) => {
           const input  = (f.kind === 'input');
           const kind   = input ? 'an input stream' : 'an output stream';
-          const stream = (f.objectName === null) ? kind : `\`${f.objectName}\``;
+          const stream = (f.objectName === null)
+            ? kind
+            : `\`${text(f.objectName)}\``;
 
           return `Cannot ${input ? 'read from' : 'write to'} ${stream}: it is`
             + ' closed.';
@@ -839,9 +857,9 @@ export class ProblemCatalog {
         (f) => {
           const stream = (f.objectName === null)
             ? 'an input stream'
-            : `\`${f.objectName}\``;
+            : `\`${text(f.objectName)}\``;
 
-          return `Cannot read from ${stream}: ${f.why}.`;
+          return `Cannot read from ${stream}: ${shown(f.why)}.`;
         }],
 
       ['StreamReadStopped', 'objectName?:symbol kind:symbol',
@@ -851,7 +869,7 @@ export class ProblemCatalog {
             : 'this rewindable stream';
           const target = (f.objectName === null)
             ? what
-            : `${what} of \`${f.objectName}\``;
+            : `${what} of \`${text(f.objectName)}\``;
 
           return `Cannot read from ${target}: a read of it was stopped.`
             + ' Make a new one.';
@@ -860,19 +878,20 @@ export class ProblemCatalog {
       ['SuperLacksMethod', 'className:symbol name:symbol',
         (f) => {
           // As a getter call or a method call writes the name.
-          const shown = f.name.startsWith('get ')
+          const called = f.name.startsWith('get ')
             ? method(f.name.slice(4))
             : `${method(f.name)}()`;
 
-          return `Cannot call \`super.${shown}\`: class \`${f.className}\` has`
-            + ' no such method.';
+          return `Cannot call \`super.${called}\`: class`
+            + ` \`${text(f.className)}\` has no such method.`;
         }],
 
       ['SymbolTooLong', 'max:int',
         (f) => `\`symbol\` too long: more than ${f.max} code points.`],
 
       ['TagNotWritable', 'formatName:symbol kind:symbol tag:symbol',
-        (f) => `Cannot write the ${f.kind} tag \`${f.tag}\` as ${fmt(f)}.`],
+        (f) => `Cannot write the ${text(f.kind)} tag \`${text(f.tag)}\` as`
+          + ` ${fmt(f)}.`],
 
       ['TemplateHoleCount', 'pieces:int holes:int',
         (f) => 'Method `.interpolate()` needs one more piece than holes; got'
@@ -891,15 +910,16 @@ export class ProblemCatalog {
           + ` ${value(f)}.`],
 
       ['TemplateEscapeNotWellFormed', 'piece:int why:string',
-        (f) => `Template piece ${f.piece} has an invalid escape: ${f.why}`],
+        (f) => `Template piece ${f.piece} has an invalid escape:`
+          + ` ${shown(f.why)}`],
 
       ['TemplateKeywordUnknown', 'directive?:symbol key:symbol',
         (f) => {
           const what = (f.directive === null)
             ? 'A template hole without a directive'
-            : `Template directive \`${f.directive}\``;
+            : `Template directive \`${text(f.directive)}\``;
 
-          return `${what} takes no keyword argument \`${f.key}\`.`;
+          return `${what} takes no keyword argument \`${text(f.key)}\`.`;
         }],
 
       ['TemplateMaxBelowMin', 'min:int max:int',
@@ -911,7 +931,7 @@ export class ProblemCatalog {
           + ` ${value(f)}.`],
 
       ['TemplateUnknownDirective', 'directive:symbol',
-        (f) => `Unknown template directive: \`${f.directive}\`.`],
+        (f) => `Unknown template directive: \`${text(f.directive)}\`.`],
 
       ['TextTooLong', 'max:int',
         (f) => `Text too long: more than ${f.max} UTF-16 code units.`],
@@ -921,8 +941,8 @@ export class ProblemCatalog {
           + ` ${value(f)}.`],
 
       ['ThrowKeywordUnknown', 'key:symbol',
-        (f) => `Cannot use keyword \`${f.key}\` in a \`throw\`: it takes`
-          + ' only `cause` and `stack`.'],
+        (f) => `Cannot use keyword \`${text(f.key)}\` in a \`throw\`: it`
+          + ' takes only `cause` and `stack`.'],
 
       ['ThrowStackNotArray', 'className:symbol',
         (f) => `The \`stack\` of a \`throw\` must be an \`Array\`; got`
@@ -930,7 +950,7 @@ export class ProblemCatalog {
 
       ['ThrowStackNotWellFormed', 'why:string',
         (f) => 'The `stack` of a `throw` must be an `array` of stack frames:'
-          + ` ${f.why}`],
+          + ` ${shown(f.why)}`],
 
       ['ThrowWrongValue', 'className:symbol braced:boolean',
         (f) => `Cannot throw ${value(f)}: ` + (f.braced
@@ -939,14 +959,14 @@ export class ProblemCatalog {
 
       // `span` is as for the imports' problems.
       ['UnboundVariable', 'reference:string span?:span',
-        (f) => `Unbound variable: \`${f.reference}\``
+        (f) => `Unbound variable: \`${shown(f.reference)}\``
           + `${ProblemCatalog.unboundHintOf(f.reference)}.`],
 
       ['UnpairedSurrogateNotPrintable', '',
         () => 'Cannot print a string with an unpaired surrogate.'],
 
       ['VatEnded', 'reason:string',
-        (f) => `The vat has ended: ${f.reason}`],
+        (f) => `The vat has ended: ${shown(f.reason)}`],
 
       ['VatAlreadyInitialized', '',
         () => 'Cannot initialize a vat twice.'],
@@ -963,10 +983,10 @@ export class ProblemCatalog {
 
       ['VoidUsed', 'use:string',
         (f) => `Cannot use an expression which produces \`void\` as`
-          + ` ${f.use}.`],
+          + ` ${shown(f.use)}.`],
 
       ['WidthUnknown', 'subject:symbol name:symbol',
-        (f) => `Unknown ${optWord(f)}width: \`${f.name}\`.`],
+        (f) => `Unknown ${optWord(f)}width: \`${text(f.name)}\`.`],
 
       ['WrittenTooDeep', 'max:int',
         (f) => 'Cannot write the value: nesting too deep: more than'
@@ -1008,7 +1028,7 @@ export class ProblemCatalog {
       }
 
       default: {
-        return `The ${subject} option`;
+        return `The ${MessageText.contentOf(subject)} option`;
       }
     }
   }
@@ -1022,7 +1042,9 @@ export class ProblemCatalog {
    * @returns {string} The noun phrase.
    */
   static #optionNoun(subject) {
-    return (subject === 'keyword') ? 'keyword argument' : `${subject} option`;
+    return (subject === 'keyword')
+      ? 'keyword argument'
+      : `${MessageText.contentOf(subject)} option`;
   }
 
   /**
@@ -1034,7 +1056,9 @@ export class ProblemCatalog {
    * @returns {string} The word and a space, or the empty string.
    */
   static #subjectWord(subject) {
-    return (subject === 'keyword') ? '' : `${subject} `;
+    return (subject === 'keyword')
+      ? ''
+      : `${MessageText.contentOf(subject)} `;
   }
 
   /**
@@ -1048,7 +1072,9 @@ export class ProblemCatalog {
    */
   static #subjectOf(facts) {
     if (facts.callee === 'function') {
-      return (facts.name === null) ? 'Function' : `Function \`${facts.name}\``;
+      return (facts.name === null)
+        ? 'Function'
+        : `Function \`${MessageText.contentOf(facts.name)}\``;
     }
 
     return `Method \`.${IdentifierUtil.nameTextOf(facts.name)}()\``;

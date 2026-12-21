@@ -13,9 +13,11 @@ The guiding rule is the [project motto](../README.md), **"Death before
 confusion!"**: a value is read or written as exactly what it is, or not at all.
 JSON has no form for most `FabricValue` types, and none is invented for them. In
 particular JSON has one kind of number, and it is the
-[`float`](../data-model/float.md): every JSON number reads as a float, and
-an [`int`](../data-model/int.md) cannot be written as JSON at all,
-because `1` on the way out would come back as `1.0`, a different value.
+[`float`](../../../src/flan-system/skeletons/core/base/Float.flan): every JSON
+number reads as a float, and an
+[`int`](../../../src/flan-system/skeletons/core/base/Int.flan) cannot be written
+as JSON at all, because `1` on the way out would come back as `1.0`, a different
+value.
 
 ## The grammars
 
@@ -53,13 +55,15 @@ A JSON value becomes a `FabricValue` by this mapping, and there is no other:
   to zero as a double does.
 * A string: `string`. A `\uXXXX` escape is one UTF-16 code unit, so a surrogate
   pair written as two escapes is one character, and a lone surrogate is the
-  [unpaired surrogate](../data-model/string.md) that FVAL writes as `\u{...}`.
+  [unpaired surrogate](../../../src/flan-system/skeletons/core/base/String.flan)
+  that FVAL writes as `\u{...}`.
 * An array: `array`, with no holes (JSON has none).
 * An object: `record`, with the keys as written. An object naming one key twice
   is a syntax error. A record's keys are symbols, at most 1024 code points
-  each (see [`symbol`](../data-model/symbol.md#overview-and-semantics)), so a
-  longer key is a syntax error too, though JSON itself sets no such limit and
-  other implementations accept such text.
+  each (see
+  [`symbol`](../../../src/flan-system/skeletons/core/base/Symbol.flan#overview-and-semantics)),
+  so a longer key is a syntax error too, though JSON itself sets no such limit
+  and other implementations accept such text.
 
 Nothing is read as an `int`, `undefined`, `symbol`, `blob`, `hash`, `quant`,
 `pickle`, `message`, or a hole, since JSON has no form for any of them. (The
@@ -93,8 +97,9 @@ a [runtime error](../flan/errors.md#json-encoding-errors), never converted:
 * `null`: `null`.
 * `boolean`: `true`, `false`.
 * `float`, finite: a JSON number, in the same shortest round-trip digits as
-  [FVAL](../data-model/float.md) writes, without that syntax's trailing dot:
-  `42`, `0.1`, `1e+21`, `5e-324`; negative zero as `-0`.
+  [FVAL](../../../src/flan-system/skeletons/core/base/Float.flan) writes,
+  without that syntax's trailing dot: `42`, `0.1`, `1e+21`, `5e-324`; negative
+  zero as `-0`.
 * `float`, NaN or an infinity: a runtime error; JSON has no number for them.
 * `string`: a JSON string; see below for the escaping.
 * `array`, with no holes: a JSON array.

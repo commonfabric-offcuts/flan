@@ -7,9 +7,8 @@
  * through `U+001F`, and `U+007F`) and every unpaired surrogate is written in
  * a `\u{...}` escape, with minimal lower case hex, one escape for each run of
  * them, its code points separated by `,` (compact) or `, ` (spaced);
- * everything else is literal. Here, below the error classes, so that the
- * errors catalog can write a name as Flan does (see `IdentifierUtil`'s
- * `nameTextOf()`).
+ * everything else is literal. Here, below the error classes, so that their
+ * messages can show a string as Flan writes it (see `MessageText`).
  */
 export class StringEscapes {
   //
@@ -167,6 +166,17 @@ export class StringEscapes {
     }
 
     return (unit === 0x7f) || ((unit >= 0xd800) && (unit <= 0xdfff));
+  }
+
+  /**
+   * Gets the escape of its own which a character has in a single-line
+   * string's content, if it has one: `\"`, `\\`, `\n`, `\r`, `\t`, or `\e`.
+   *
+   * @param {string} char The character.
+   * @returns {?string} The escape, or `null` if it has none.
+   */
+  static namedEscapeOf(char) {
+    return StringEscapes.#ESCAPES.get(char) ?? null;
   }
 
   /**

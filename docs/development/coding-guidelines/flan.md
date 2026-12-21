@@ -46,8 +46,10 @@ docs](../../manual/flan/style.md#guards-and-their-docs), has it.
     file leads, on the page, to that module's page, where each export's entry is
     an anchor (`./core/options.flan#parse`), and a link which is just an anchor
     (`#widthof`) is to the module's own page. The docs lint checks each.
-  * There are no headings, since a page's headings are its entries. There is no
-    code block made by indentation, since a fence does that.
+  * There are no headings, since a page's headings are its entries, but in the
+    doc comment of a value class, which has the sections of its type's page (see
+    [skeletons of classes](#skeletons-of-classes)). There is no code block made
+    by indentation, since a fence does that.
 * **Generated cases** (the areas under `conformance/labs/`) are as their
   generators make them.
 
@@ -147,6 +149,16 @@ the manual.
   value of the class is, how a program gets one, and what applies to several of
   its methods, and links to the manual's page. It has an example only of the
   class as a whole, which is rare.
+* The doc comment of a value class, the class of one of the [data
+  model](../../manual/data-model/README.md)'s types, is instead the type's page
+  (see [what goes where](../documentation-guidelines.md#what-goes-where)). After
+  its introduction, a first sentence and how a program gets a value, it has the
+  sections of a type's page, each headed `##`, and `###` within one: "Overview
+  and semantics", the syntaxes, a topic of the type's own, "What the methods
+  share", and "References", which the class's page has at its end. The page puts
+  the others before the summary of the methods, and lists all of its sections
+  after the introduction. A heading's anchor may not be one which the page has
+  already, that of an entry included: the docs lint reports one which is.
 * Each method, and the constructor, has an example, which ends the description
   in its doc comment. The docs lint reports one with none.
   * It is one to three entries of a session, mostly, with no more set up than

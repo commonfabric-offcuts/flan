@@ -15,18 +15,20 @@ library provides its own.
 ## The values
 
 * `args :: [...Any]` -- The arguments handed to the evaluation, as an
-  [`array`](../data-model/array.md) of values. Which arguments
-  those are, and how each raw argument became a value, is the host's business:
-  in `fvi`, they are the command-line arguments after the expression, each
-  translated per [`--arg-format`](../fvi/README.md#arguments); in `flan`, the
-  arguments after the program, each a `string`.
+  [`array`](../../../src/flan-system/skeletons/core/base/Array.flan) of values.
+  Which arguments those are, and how each raw argument became a value, is the
+  host's business: in `fvi`, they are the command-line arguments after the
+  expression, each translated per [`--arg-format`](../fvi/README.md#arguments);
+  in `flan`, the arguments after the program, each a `string`.
 * `argv :: [...String]` -- The raw arguments of the invocation, as an array of
-  [`string`](../data-model/string.md)s: the program as the host
-  names it, then every argument exactly as given, options and all, in order.
+  [`string`](../../../src/flan-system/skeletons/core/base/String.flan)s: the
+  program as the host names it, then every argument exactly as given, options
+  and all, in order.
 * `env :: Record` -- The environment variables, as a
-  [`record`](../data-model/record.md) whose keys are the variables'
-  names and whose values are their values, all strings. As with any record,
-  the keys are in code point order, whatever order the host keeps them in.
+  [`record`](../../../src/flan-system/skeletons/core/base/Record.flan) whose
+  keys are the variables' names and whose values are their values, all strings.
+  As with any record, the keys are in code point order, whatever order the host
+  keeps them in.
 
 Each is data, written and hashed as any value of its type is.
 

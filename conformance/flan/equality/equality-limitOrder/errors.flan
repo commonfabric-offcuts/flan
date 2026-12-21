@@ -1,0 +1,24 @@
+fn nest(n) {
+  let value = 1
+  let i = 0
+  while (i < n) {
+    value = [value]
+    i += 1
+  }
+  => value
+}
+
+const x = nest(512)
+const y = nest(512)
+const xx = [x]
+const yy = [y]
+const comparisons = {
+  arrays: fn () => [hole, x, 1] :==: [1, y, hole],
+  intraType: fn () => [hole, x, 1] == [1, y, hole],
+  locateLast: fn () => [xx, yy].locateLast(yy),
+  locateSeq: fn () => [1, xx, yy].locateSeq([yy]),
+  messages: fn () => #.m(x, k: 1) :==: #.m(y, k: 2),
+  records: fn () => ({ a: x, b: 1 } :==: { a: y, b: 2 }),
+  with: fn () => [1, xx].with(1, yy, 0, 2)
+}
+comparisons[args[0]]()

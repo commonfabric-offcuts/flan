@@ -1,0 +1,9 @@
+# Cargo's output goes under the project's `out/`, never into a `target/` in
+# the source tree; see `docs/development/building.md`. Cargo looks for this
+# file in the directory it is run from and in each directory above that (not
+# beside the manifest that `--manifest-path` names), so it is at the top of
+# the project, where a run from any directory of the project finds it. The
+# path is relative to the directory containing this `.cargo/`.
+
+[build]
+target-dir = "out/rust-target"

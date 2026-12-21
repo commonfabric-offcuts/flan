@@ -1082,7 +1082,7 @@ export class LanguageParser extends LanguageValueParser {
 
     const opt       = this._prot_consumePunctuation('?') !== null;
     const nameToken = this._prot_next();
-    const name      = this.#nameFrom(nameToken);
+    const name      = this.#nameFrom(nameToken, false);
     const varRef    = this.#referenceOf(name, nameToken.position, nameToken);
     const value     = opt
       ? new OptItem(varRef, this.#spanOf(token.position + 1))
@@ -1496,7 +1496,8 @@ export class LanguageParser extends LanguageValueParser {
           !== LanguageParser.#NAMESPACE_DECLARATION)) {
       return VarRef.of(name, this.#spanOf(position));
     } else if (!this._prot_peek().isPunctuation('.')) {
-      throw FlanSyntaxError.namespaceAsValue(name, token.location);
+      throw FlanSyntaxError.namespaceAsValue(
+        VarRef.referenceTextOf(name), token.location);
     }
 
     this._prot_next();
@@ -2747,7 +2748,7 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {Call} The invocation.
    */
   #parseNamedBreakRest(keyword, inList, closer, commaEnds) {
-    const plainName  = this.#nameFrom(this._prot_next());
+    const plainName  = this.#nameFrom(this._prot_next(), false);
     const name       = Block.breakerNameOf(plainName);
     const targetSpan = this.#spanOf(keyword.position);
 
@@ -2905,7 +2906,8 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {VarRef} The reference.
    */
   #parseBreakerRest(keyword) {
-    const name = Block.breakerNameOf(this.#nameFrom(this._prot_next()));
+    const name =
+      Block.breakerNameOf(this.#nameFrom(this._prot_next(), false));
 
     return VarRef.of(name, this.#spanOf(keyword.position));
   }
@@ -3096,13 +3098,10 @@ export class LanguageParser extends LanguageValueParser {
       const argName        = this.#argNameOf(token, mark);
       const { guard, opt } = this.#parseArgGuard(nameMark, isRest);
       const argSpan        = this.#spanOf(argStart);
-      const shownName      = (argName === null)
-        ? Arg.PLACEHOLDER
-        : argName;
 
       if (keys.size !== 0) {
         throw FlanSyntaxError.positionalArgAfterKeyword(
-          shownName, token.location);
+          LanguageParser.#argTextOf(argName), token.location);
       } else if ((argName !== null) && names.has(argName)) {
         throw FlanSyntaxError.redeclaration(
           VarRef.referenceTextOf(argName), token.location);
@@ -3124,7 +3123,7 @@ export class LanguageParser extends LanguageValueParser {
         hadOpt = true;
       } else if (hadOpt) {
         throw FlanSyntaxError.requiredAfterOpt(
-          shownName, token.location);
+          LanguageParser.#argTextOf(argName), token.location);
       }
 
       argDecls.push(Arg.of(argName, kind,
@@ -3783,12 +3782,13 @@ export class LanguageParser extends LanguageValueParser {
 
       if (opt && !v.opt) {
         const kw      = v.mutable ? VarDef.LET_KEYWORD : VarDef.KEYWORD;
+        const shown   = VarRef.referenceTextOf(a.name);
         const optForm = (v.guard === undefined)
-          ? `?${a.name}`
-          : `${a.name} :: ?${VarRef.referenceTextOf(v.guard.name)}`;
+          ? `?${shown}`
+          : `${shown} :: ?${VarRef.referenceTextOf(v.guard.name)}`;
 
         throw FlanSyntaxError.classRule(`Cannot bind instance variable `
-          + `\`${a.name}\` to an optional argument: declare it `
+          + `\`${shown}\` to an optional argument: declare it `
           + `\`${kw} ${optForm}\`.`, location(a));
       } else if (a.unused) {
         // The assignment of the variable reads the argument.
@@ -3800,7 +3800,7 @@ export class LanguageParser extends LanguageValueParser {
         const init = /** @type {VarSet} */ (initByName.get(a.name));
 
         throw FlanSyntaxError.classRule(
-          `Cannot assign instance variable \`${a.name}\` twice.`,
+          `Cannot assign instance variable \`${VarRef.referenceTextOf(a.name)}\` twice.`,
           this.locationOfSpan(/** @type {*} */ (init.span ?? construct.span)));
       }
 
@@ -4044,13 +4044,14 @@ export class LanguageParser extends LanguageValueParser {
 
     for (const v of vars) {
       if ((v.guard !== undefined) && argDecls.has(v.guard.name)) {
-        const name = v.guard.name;
+        const name  = v.guard.name;
+        const shown = VarRef.referenceTextOf(name);
 
         throw FlanSyntaxError.classRule(
           ivarNames.has(name)
-            ? `Cannot use instance variable \`${name}\` in a guard: `
+            ? `Cannot use instance variable \`${shown}\` in a guard: `
               + 'only the constructor assigns it.'
-            : `Cannot use \`${name}\` in a guard: the constructor `
+            : `Cannot use \`${shown}\` in a guard: the constructor `
               + 'declares an argument of that name.',
           this.locationOfSpan(/** @type {*} */ (v.guard.span ?? v.span)));
       }
@@ -4071,13 +4072,13 @@ export class LanguageParser extends LanguageValueParser {
         if (!argDecls.has(name)) {
           continue;
         } else if (!ivarNames.has(name)) {
-          fail(ref, `Cannot use \`${name}\` in `
+          fail(ref, `Cannot use \`${VarRef.referenceTextOf(name)}\` in `
             + (isMember
-              ? `member class \`${init.name}\``
+              ? `member class \`${VarRef.referenceTextOf(init.name)}\``
               : 'an instance variable\'s initializer')
             + ': the constructor declares an argument of that name.');
         } else if (!isMember) {
-          fail(ref, `Cannot use instance variable \`${name}\` in an `
+          fail(ref, `Cannot use instance variable \`${VarRef.referenceTextOf(name)}\` in an `
             + 'initializer: only the constructor assigns it.');
         }
       }
@@ -4100,8 +4101,8 @@ export class LanguageParser extends LanguageValueParser {
           ...expr.instanceMethods, ...expr.instanceFuncs])) {
           if (argDecls.has(ref.name) && ivarNames.has(ref.name)
               && (ref.name !== expr.ownName)) {
-            fail(ref, `Cannot use instance variable \`${ref.name}\` as `
-              + `member class \`${init.name}\` is made: only the `
+            fail(ref, `Cannot use instance variable \`${VarRef.referenceTextOf(ref.name)}\` as `
+              + `member class \`${VarRef.referenceTextOf(init.name)}\` is made: only the `
               + 'constructor assigns it.');
           }
         }
@@ -4117,8 +4118,8 @@ export class LanguageParser extends LanguageValueParser {
           for (const ref of FreeVariables.occurrencesOf(part)) {
             if (argDecls.has(ref.name) && ivarNames.has(ref.name)
                 && !own.has(ref.name) && (ref.name !== expr.ownName)) {
-              fail(ref, `Cannot use instance variable \`${ref.name}\` as `
-                + `member class \`${init.name}\` is made: only the `
+              fail(ref, `Cannot use instance variable \`${VarRef.referenceTextOf(ref.name)}\``
+                + ` as member class \`${VarRef.referenceTextOf(init.name)}\` is made: only the `
                 + 'constructor assigns it.');
             }
           }
@@ -4683,7 +4684,8 @@ export class LanguageParser extends LanguageValueParser {
         && (this.#declarationOf(name)
           === LanguageParser.#NAMESPACE_DECLARATION)
         && !this._prot_peek().isPunctuation('.')) {
-      throw FlanSyntaxError.namespaceAsValue(name, token.location);
+      throw FlanSyntaxError.namespaceAsValue(
+        VarRef.referenceTextOf(name), token.location);
     }
 
     return VarRef.of(name, this.#spanOf(token.position));
@@ -4947,7 +4949,7 @@ export class LanguageParser extends LanguageValueParser {
         || (token.isPunctuation('#')
           && this._prot_wordFormAhead(VarRef.FORM_WORD))) {
       target = this.#referenceOf(
-        this.#nameFrom(token), token.position, token);
+        this.#nameFrom(token, false), token.position, token);
     } else if (token.isPunctuation('(')) {
       target = this._impl_parseExpression();
       this._prot_expectPunctuation(')');
@@ -5448,8 +5450,11 @@ export class LanguageParser extends LanguageValueParser {
           break;
         }
 
-        // Every reserved word is taken care of above.
-        return this.#referenceOf(this.#nameFrom(token), token.position, token);
+        // A variable. A reserved word which none of the above takes care of
+        // (`unused`, `export`) is the error of a reference to a name which is
+        // one.
+        return this.#referenceOf(
+          this.#nameFrom(token, false), token.position, token);
       }
 
       case 'punctuation': {
@@ -5461,7 +5466,7 @@ export class LanguageParser extends LanguageValueParser {
         } else if (token.isPunctuation('#')
             && this._prot_wordFormAhead(VarRef.FORM_WORD)) {
           return this.#referenceOf(
-            this.#nameFrom(token), token.position, token);
+            this.#nameFrom(token, false), token.position, token);
         } else if (token.isPunctuation('#')
             && LanguageValueParser.messageAhead(this._prot_stream)) {
           return this.#parseMessageRest(token);
@@ -5885,7 +5890,7 @@ export class LanguageParser extends LanguageValueParser {
       // A shorthand, `:<name>` or `:?<name>`.
       const opt       = this._prot_consumePunctuation('?') !== null;
       const nameToken = this._prot_next();
-      const name      = this.#nameFrom(nameToken);
+      const name      = this.#nameFrom(nameToken, false);
       const keyEnd    = this._prot_stream.position;
       const varRef    =
         this.#referenceOf(name, nameToken.position, nameToken);
@@ -7011,6 +7016,18 @@ export class LanguageParser extends LanguageValueParser {
     return commaEnds ? `\`,\` or \`${closer}\`` : `\`${closer}\``;
   }
 
+
+  /**
+   * Gets a declared argument as its errors write it: a reference to the name
+   * it binds, as it is written, or `-` for a placeholder. Called only when
+   * such an error is being made.
+   *
+   * @param {?string} name The name, or `null` for a placeholder.
+   * @returns {string} The text.
+   */
+  static #argTextOf(name) {
+    return (name === null) ? Arg.PLACEHOLDER : VarRef.referenceTextOf(name);
+  }
 
   /**
    * Gets an assignment's target as its errors write it: a namespace

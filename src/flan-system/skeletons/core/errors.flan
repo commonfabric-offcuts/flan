@@ -28,8 +28,10 @@ Gives the location of a span, as an error report writes it.
 * Without the text, it is by code points,
   <code><i>path</i>@<i>start</i>+<i>length</i></code>.
 
-The path is left out where the span has none. Where the span has no `start`, the
-location is the path alone.
+The path is left out where the span has none, and is as it is but for the
+characters which are not graphic (see [quoting in
+messages](../../../../docs/manual/flan/errors.md#quoting-in-messages)). Where
+the span has no `start`, the location is the path alone.
 
 ```console
 $ flan
@@ -60,7 +62,9 @@ Gives the message of a problem, or of the problem an `Error` has.
   made from the problem's facts.
 * For any other pickle, and for a system problem whose payload lacks a fact, it
   is the pickle in the compact
-  [`debug`](../../../../docs/manual/formats/debug.md) form.
+  [`debug`](../../../../docs/manual/formats/debug.md) form, but for the
+  characters which are not graphic (see [quoting in
+  messages](../../../../docs/manual/flan/errors.md#quoting-in-messages)).
 
 ```console
 $ flan

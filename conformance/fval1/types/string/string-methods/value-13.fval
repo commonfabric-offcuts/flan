@@ -1,0 +1,13 @@
+"a"              // A letter: one.
+"\u{4e00}"       // A wide ideograph: two.
+"\u{ff21}"       // A fullwidth letter: two.
+"\u{3b1}"        // An alpha, East Asian ambiguous: one.
+"\u{ff76}"       // A halfwidth katakana: one.
+"\u{ff76, ff9e}" // It with a halfwidth voiced sound mark: two.
+"x\u{ff9e}"      // A letter with that mark: two.
+"e\u{301}"       // A letter with a nonspacing mark: one.
+"\u{9be}"        // A spacing mark alone: one.
+"\u{995, 9be}"   // A consonant with that spacing mark: two.
+"\u{915, 93f}"   // Another consonant with a spacing mark: two.
+"\u{e01, e33}"   // A consonant with a vowel which is a letter, not a mark: one.
+"\u{600}1"       // An Arabic number sign before a digit, one cluster: one.
