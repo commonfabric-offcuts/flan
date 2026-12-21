@@ -1,5 +1,6 @@
-import { FlanArgError, FlanSyntaxError } from '@this/error';
+import { FlanArgError } from '@this/error';
 
+import { LineTally } from '#x/LineTally';
 import { Utf8Problem } from '#x/Utf8Problem';
 
 /**
@@ -10,28 +11,33 @@ import { Utf8Problem } from '#x/Utf8Problem';
  * Unicode Standard (no overlong forms, no surrogate code points, nothing past
  * `U+10FFFF`, no truncated sequences, no stray continuation bytes), the
  * byte-level rule of the FVAL1 manual chapter's "Text encoding" section, and an
- * invalid sequence is an error, never a replacement character. The error
- * locates the sequence by byte offset, line, and column, counted across
- * chunks exactly as a decode of the whole would count them.
+ * invalid sequence is where the decoding stops, never a replacement character:
+ * the decoder yields the text before it, and gives its byte offset as
+ * {@link #problemOffset}.
  *
  * {@link Utf8Decoder#decode} takes each chunk, and {@link Utf8Decoder#finish}
  * ends the input, which is when a sequence still waiting for its remaining
- * bytes becomes an error.
+ * bytes is where the decoding stops.
+ *
+ * **Locating a problem.** The error for an invalid sequence is located by
+ * line and column too, which takes a count of all the text before it. The
+ * decoder keeps no such count, since only an error needs one: the code that
+ * reports the error counts that text then, from what it has at hand.
+ * `Utf8.decode()` and {@link Utf8Decoder.problemOf} have the bytes whole; a
+ * tool reading a file gathers its text anyway; and a stream reader counts
+ * what it decodes as it goes, from the stream's location.
  *
  * **Speed.** The rule is implemented here, by {@link #sequenceLength}, and this
- * class's own scan is what finds and locates a problem. Where the host has the
- * Encoding Standard's `TextDecoder` (every browser, Node, and Deno), we first
- * decode a chunk with it, in its `fatal` mode, which applies the same rule (the
- * WHATWG UTF-8 decoder, on which {@link #sequenceLength} is based) many times
- * faster; only if it throws for the bytes do we run the scan, to report the
+ * class's own scan is what finds a problem. Where the host has the Encoding
+ * Standard's `TextDecoder` (every browser, Node, and Deno), we first decode a
+ * chunk with it, in its `fatal` mode, which applies the same rule (the WHATWG
+ * UTF-8 decoder, on which {@link #sequenceLength} is based) many times
+ * faster; only if it throws for the bytes do we run the scan, to find the
  * problem exactly as it would have anyway. So `TextDecoder` is an optional,
  * detected acceleration (as the coding guidelines' "Runtime neutrality"
  * allows): without it, the scan decodes everything.
  */
 export class Utf8Decoder {
-  /** @type {?string} The path (or other designation) of the source, if any. */
-  #path;
-
   /**
    * @type {Uint8Array} The bytes of a sequence that the last chunk ended in
    * the middle of, awaiting the rest; empty when the last chunk ended on a
@@ -42,13 +48,16 @@ export class Utf8Decoder {
   /** @type {number} The byte offset of the first pending byte. */
   #offset = 0;
 
-  /** @type {number} The 1-based line at the first pending byte. */
-  #line = 1;
+  /**
+   * @type {?number} The byte offset of the invalid sequence at which the
+   * decoding stopped, or `null` if it has not stopped at one.
+   */
+  #problemOffset = null;
 
-  /** @type {number} The 1-based column at the first pending byte. */
-  #column = 1;
-
-  /** @type {boolean} Whether {@link #finish} has been called. */
+  /**
+   * @type {boolean} Whether the decoder takes no more input: {@link #finish}
+   * has been called, or the decoding has stopped at an invalid sequence.
+   */
   #finished = false;
 
   /**
@@ -57,19 +66,7 @@ export class Utf8Decoder {
    */
   #useHost = true;
 
-  /**
-   * Constructs an instance.
-   *
-   * @param {?string} [path] The file path or other designation of the
-   *   source, for the error's location; `null` if it has none.
-   */
-  constructor(path = null) {
-    if ((path !== null) && (typeof path !== 'string')) {
-      throw FlanArgError.mustBeOneOf('path', ['string', 'null']);
-    }
-
-    this.#path = path;
-  }
+  // @defaultConstructor
 
   //
   // Instance members
@@ -78,29 +75,29 @@ export class Utf8Decoder {
   /**
    * @returns {number} How many bytes have been decoded into text so far: the
    * offset of the first byte, if any, still awaiting the rest of its
-   * sequence.
+   * sequence, or of the invalid sequence at which the decoding stopped.
    */
   get byteOffset() {
     return this.#offset;
   }
 
   /**
-   * @returns {{ path: ?string, line: number, column: number }} The location
-   * just past the text decoded so far, per the manual's errors page: lines
-   * are separated by `\n` alone, and a column counts code points.
+   * @returns {?number} The byte offset of the invalid sequence at which the
+   * decoding stopped, or `null` if it has not stopped at one. Once it has,
+   * the decoder is finished, and the text that {@link #decode} and
+   * {@link #finish} have returned is all the text before that sequence.
    */
-  get location() {
-    return { path: this.#path, line: this.#line, column: this.#column };
+  get problemOffset() {
+    return this.#problemOffset;
   }
 
   /**
-   * Decodes the next chunk of bytes.
+   * Decodes the next chunk of bytes, up to the first invalid sequence, if
+   * there is one, at which the decoding stops ({@link #problemOffset}).
    *
    * @param {Uint8Array} chunk The bytes.
-   * @returns {string} The text of every sequence completed by this chunk,
-   *   possibly empty.
-   * @throws {FlanSyntaxError} Thrown if the bytes so far hold a
-   *   sequence that is not well-formed UTF-8.
+   * @returns {string} The text of every sequence completed by this chunk
+   *   before any invalid one, possibly empty.
    * @throws {FlanArgError} Thrown if `chunk` is not a `Uint8Array`,
    *   or the decoder is finished.
    */
@@ -111,28 +108,31 @@ export class Utf8Decoder {
       throw FlanArgError.decoderFinished();
     }
 
-    return this.#decodeElseThrow(chunk, false);
+    return this.#decode(chunk, false);
   }
 
   /**
-   * Ends the input. A sequence still awaiting bytes is an error.
+   * Ends the input, after decoding a last chunk of it, if one is given (so
+   * that bytes taken whole decode in one call). A sequence still awaiting
+   * bytes is then where the decoding stops ({@link #problemOffset}).
    *
-   * @returns {string} The remaining text, which is always empty; the return
-   *   is for symmetry with {@link #decode}, so that a caller can concatenate
-   *   the results of every call.
-   * @throws {FlanSyntaxError} Thrown if the input ended in the middle of
-   *   a sequence.
-   * @throws {FlanArgError} Thrown if the decoder is already
-   *   finished.
+   * @param {Uint8Array} [chunk] The last bytes, if any.
+   * @returns {string} The text of every sequence completed by those bytes
+   *   before any invalid one, possibly empty, and always empty with none
+   *   given; a caller can concatenate the results of every call.
+   * @throws {FlanArgError} Thrown if `chunk` is not a `Uint8Array`, or the
+   *   decoder is already finished.
    */
-  finish() {
-    if (this.#finished) {
+  finish(chunk = Utf8Decoder.#NO_BYTES) {
+    if (!(chunk instanceof Uint8Array)) {
+      throw FlanArgError.mustBe('chunk', 'Uint8Array');
+    } else if (this.#finished) {
       throw FlanArgError.decoderFinished();
     }
 
     this.#finished = true;
 
-    return this.#decodeElseThrow(Utf8Decoder.#NO_BYTES, true);
+    return this.#decode(chunk, true);
   }
 
   /**
@@ -147,38 +147,21 @@ export class Utf8Decoder {
   }
 
   /**
-   * Decodes a chunk, throwing the syntax error for a problem.
+   * Decodes a chunk, by the host's decoder if it can, or else by the scan.
    *
    * @param {Uint8Array} chunk The bytes.
    * @param {boolean} final Whether this is the end of the input.
    * @returns {string} The decoded text.
    */
-  #decodeElseThrow(chunk, final) {
-    const fast = this.#decodeFast(chunk, final);
-
-    if (fast !== null) {
-      return fast;
-    }
-
-    const result = this.#scan(chunk, final, true);
-
-    if (result instanceof Utf8Problem) {
-      throw FlanSyntaxError.invalidUtf8(result.offset, {
-        path:   this.#path,
-        line:   result.line,
-        column: result.column
-      });
-    }
-
-    return result;
+  #decode(chunk, final) {
+    return this.#decodeFast(chunk, final) ?? this.#scan(chunk, final);
   }
 
   /**
    * Decodes the pending bytes plus a chunk with the host's `TextDecoder`, if
    * there is one and the bytes are well-formed, holding back a sequence that
    * the chunk ends in the middle of (unless this is the end of the input),
-   * exactly as {@link #scan} would. We then count the line and column from
-   * the decoded text.
+   * exactly as {@link #scan} would.
    *
    * @param {Uint8Array} chunk The bytes.
    * @param {boolean} final Whether this is the end of the input.
@@ -211,63 +194,29 @@ export class Utf8Decoder {
       ? Utf8Decoder.#NO_BYTES
       : bytes.slice(end);
     this.#offset += end;
-    this.#countThrough(text);
 
     return text;
   }
 
   /**
-   * Advances the line and column over decoded text, as {@link #scan} counts
-   * them: a newline starts a line, and every other code point is a column.
-   *
-   * @param {string} text The text, which is well-formed (every surrogate is
-   *   half of a pair).
-   */
-  #countThrough(text) {
-    let newlines    = 0;
-    let lastNewline = -1;
-
-    for (let at = text.indexOf('\n'); at >= 0; at = text.indexOf('\n', at + 1)) {
-      newlines++;
-      lastNewline = at;
-    }
-
-    // The code points after the last newline: the code units, less one for
-    // each pair, found by its high half.
-    const highs     = Utf8Decoder.#HIGH_SURROGATE_REGEX;
-    const lineStart = lastNewline + 1;
-    let   columns   = text.length - lineStart;
-
-    for (highs.lastIndex = lineStart; highs.test(text); columns--) {
-      // The test is the work.
-    }
-
-    this.#line  += newlines;
-    this.#column = ((newlines === 0) ? this.#column : 1) + columns;
-  }
-
-  /**
-   * Scans the pending bytes plus a chunk, decoding as it goes if asked,
-   * stopping at the first invalid sequence, or at the start of a sequence
-   * which the chunk ends in the middle of (which then becomes the pending
-   * bytes, unless this is the end of the input, in which case it is a
-   * problem).
+   * Scans the pending bytes plus a chunk, decoding as it goes, stopping at
+   * the first invalid sequence (at which the decoding then stops for good),
+   * or at the start of a sequence which the chunk ends in the middle of
+   * (which then becomes the pending bytes, unless this is the end of the
+   * input, in which case the decoding stops there).
    *
    * @param {Uint8Array} chunk The bytes.
    * @param {boolean} final Whether this is the end of the input.
-   * @param {boolean} wantText Whether to produce the decoded text.
-   * @returns {string|Utf8Problem} The text (`''` when not wanted), or the
-   *   problem.
+   * @returns {string} The text before where the scan stopped.
    */
-  #scan(chunk, final, wantText) {
+  #scan(chunk, final) {
     const bytes = (this.#pending.length === 0)
       ? chunk
       : Utf8Decoder.#concat(this.#pending, chunk);
     const parts = [];
     let   codePoints = [];
-    let   line       = this.#line;
-    let   column     = this.#column;
     let   at         = 0;
+    let   invalid    = false;
 
     const flush = () => {
       if (codePoints.length !== 0) {
@@ -279,31 +228,16 @@ export class Utf8Decoder {
     while (at < bytes.length) {
       const length = Utf8Decoder.#sequenceLength(bytes, at);
 
-      if (length < 0) {
-        // Well-formed so far but incomplete: wait for more, unless there is
-        // no more.
-        if (!final) {
-          break;
-        }
-        return new Utf8Problem(this.#offset + at, line, column);
-      } else if (length === 0) {
-        return new Utf8Problem(this.#offset + at, line, column);
+      if (length <= 0) {
+        // Either not well-formed (`0`), or well-formed so far but incomplete,
+        // in which case we wait for more, unless there is no more.
+        invalid = (length === 0) || final;
+        break;
       }
 
-      const codePoint = Utf8Decoder.#codePointAt(bytes, at, length);
-
-      if (wantText) {
-        codePoints.push(codePoint);
-        if (codePoints.length >= Utf8Decoder.#CODE_POINTS_PER_PART) {
-          flush();
-        }
-      }
-
-      if (codePoint === 0x0a) {
-        line++;
-        column = 1;
-      } else {
-        column++;
+      codePoints.push(Utf8Decoder.#codePointAt(bytes, at, length));
+      if (codePoints.length >= Utf8Decoder.#CODE_POINTS_PER_PART) {
+        flush();
       }
 
       at += length;
@@ -311,25 +245,26 @@ export class Utf8Decoder {
 
     flush();
 
-    // The chunk is the caller's buffer, which it may reuse, so we keep a
-    // copy.
-    this.#pending = (at === bytes.length)
-      ? Utf8Decoder.#NO_BYTES
-      : bytes.slice(at);
+    if (invalid) {
+      this.#problemOffset = this.#offset + at;
+      this.#finished      = true;
+      this.#pending       = Utf8Decoder.#NO_BYTES;
+    } else {
+      // The chunk is the caller's buffer, which it may reuse, so we keep a
+      // copy.
+      this.#pending = (at === bytes.length)
+        ? Utf8Decoder.#NO_BYTES
+        : bytes.slice(at);
+    }
+
     this.#offset += at;
-    this.#line    = line;
-    this.#column  = column;
 
     return parts.join('');
   }
 
-
   //
   // Static members
   //
-
-  /** @type {RegExp} Global matcher for a high surrogate. */
-  static #HIGH_SURROGATE_REGEX = /[\ud800-\udbff]/g;
 
   /** @type {Uint8Array} The empty byte array. */
   static #NO_BYTES = new Uint8Array(0);
@@ -352,7 +287,9 @@ export class Utf8Decoder {
 
   /**
    * Finds the first invalid UTF-8 sequence in bytes taken as a whole input,
-   * if any.
+   * if any, and where it is: its byte offset, and the line and column at
+   * which it begins, which we count over the text before it only once there
+   * is one.
    *
    * @param {Uint8Array} bytes The bytes.
    * @returns {?Utf8Problem} The problem, or `null` if the bytes are
@@ -363,9 +300,19 @@ export class Utf8Decoder {
       throw FlanArgError.mustBe('bytes', 'Uint8Array');
     }
 
-    const result = new Utf8Decoder().#scan(bytes, true, false);
+    const decoder = new Utf8Decoder();
+    const text    = decoder.finish(bytes);
+    const offset  = decoder.#problemOffset;
 
-    return (result instanceof Utf8Problem) ? result : null;
+    if (offset === null) {
+      return null;
+    }
+
+    const tally = new LineTally();
+
+    tally.add(text);
+
+    return new Utf8Problem(offset, tally.line, tally.column);
   }
 
   /**

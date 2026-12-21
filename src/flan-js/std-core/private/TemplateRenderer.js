@@ -4,7 +4,7 @@ import {
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 import { PrintFormat, ValuePrinter } from '@this/std-print';
-import { StringEscapes } from '@this/text-syntax';
+import { MessageText, StringEscapes } from '@this/text-syntax';
 import { TextWidth } from '@this/text-width';
 import { StringUtil } from '@this/util';
 
@@ -153,7 +153,7 @@ export class TemplateRenderer {
           'an array of `string`s',
           (piece === null)
             ? `a hole at index ${i}`
-            : `a value of class \`${piece.className}\` at index ${i}`);
+            : `a value of class \`${MessageText.contentOf(piece.className)}\` at index ${i}`);
       }
 
       const cooked = StringEscapes.cook(piece.value);
@@ -303,7 +303,7 @@ export class TemplateRenderer {
         if (!(v instanceof FabricString)) {
           throw bad(
             `Its \`${k}\` must be a \`String\`; got a value of class`
-            + ` \`${v.className}\`.`);
+            + ` \`${MessageText.contentOf(v.className)}\`.`);
         }
 
         texts.set(k, v.value);
@@ -313,10 +313,10 @@ export class TemplateRenderer {
 
         if (map === null) {
           throw bad('Its `map` must be callable; got a value of class'
-            + ` \`${v.className}\`.`);
+            + ` \`${MessageText.contentOf(v.className)}\`.`);
         }
       } else {
-        throw bad(`It has an unknown key, \`${k}\`.`);
+        throw bad(`It has an unknown key, \`${MessageText.contentOf(k)}\`.`);
       }
     }
 
@@ -499,12 +499,13 @@ export class TemplateRenderer {
 
     if ((nameValue !== null) && !(nameValue instanceof FabricSymbol)) {
       throw FlanRuntimeError.methodArgValue(TemplateRenderer.#METHOD,
-        index, expected, `a \`name\` of class \`${nameValue.className}\``);
+        index, expected,
+        `a \`name\` of class \`${MessageText.contentOf(nameValue.className)}\``);
     } else if ((keywordsValue !== null)
         && !(keywordsValue instanceof FabricRecord)) {
       throw FlanRuntimeError.methodArgValue(TemplateRenderer.#METHOD,
         index, expected,
-        `\`keywords\` of class \`${keywordsValue.className}\``);
+        `\`keywords\` of class \`${MessageText.contentOf(keywordsValue.className)}\``);
     }
 
     return {

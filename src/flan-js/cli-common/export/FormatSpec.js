@@ -1,4 +1,5 @@
 import { FlanArgError } from '@this/error';
+import { MessageText } from '@this/text-syntax';
 
 /**
  * The shared grammar of the `--read-format` and `--write-format` option
@@ -117,7 +118,8 @@ export class FormatSpec {
     }
 
     const problem = (message) => FlanArgError.badFormatOption(message);
-    const unknownFormat = (name) => problem(`Unknown ${kind} format: \`${name}\`.`);
+    const unknownFormat = (name) =>
+      problem(`Unknown ${kind} format: \`${MessageText.contentOf(name)}\`.`);
     const colonAt = text.indexOf(':');
     let   format;
     let   variantText;
@@ -132,7 +134,7 @@ export class FormatSpec {
         // and its variants, which take a colon between them.
         const fixed = `${text.slice(0, commaAt)}:${text.slice(commaAt + 1)}`;
         throw problem(
-          `\`${option}\` takes a colon between a format and its variants: write \`${fixed}\`.`);
+          `\`${option}\` takes a colon between a format and its variants: write \`${MessageText.contentOf(fixed)}\`.`);
       } else if (formats.includes(text)) {
         format      = text;
         variantText = null;
@@ -141,7 +143,7 @@ export class FormatSpec {
         variantText = text;
       } else if (variants.includes(text)
           || valued.includes(FormatSpec.#nameOf(text))) {
-        throw problem(`\`${text}\` is a variant, not a format: write \`${formats[0]}:${text}\`.`);
+        throw problem(`\`${MessageText.contentOf(text)}\` is a variant, not a format: write \`${formats[0]}:${MessageText.contentOf(text)}\`.`);
       } else {
         throw unknownFormat(text);
       }
@@ -163,10 +165,10 @@ export class FormatSpec {
         const hasValue = (name !== variant);
 
         if (variant === '') {
-          throw problem(`\`${option}\` has an empty variant: \`${text}\`.`);
+          throw problem(`\`${option}\` has an empty variant: \`${MessageText.contentOf(text)}\`.`);
         } else if (variants.includes(name)) {
           if (hasValue) {
-            throw problem(`\`${option}\` variant \`${name}\` takes no value: \`${variant}\`.`);
+            throw problem(`\`${option}\` variant \`${name}\` takes no value: \`${MessageText.contentOf(variant)}\`.`);
           }
         } else if (valued.includes(name)) {
           if (!hasValue) {
@@ -175,7 +177,7 @@ export class FormatSpec {
         } else {
           throw (colonAt === -1)
             ? unknownFormat(variant)
-            : problem(`Unknown ${kind}-format variant: \`${name}\`.`);
+            : problem(`Unknown ${kind}-format variant: \`${MessageText.contentOf(name)}\`.`);
         }
 
         if (seen.includes(name)) {

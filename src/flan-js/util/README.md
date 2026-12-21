@@ -9,7 +9,7 @@ escapes, a slice at a time), code point string comparison, strict UTF-8
 text (`LineTally`), and the limits this
 implementation sets on the formats it reads (`FormatLimits`). Where the host
 has `TextDecoder`, `Utf8Decoder` decodes with it, in its `fatal` mode, and
-runs its own scan only to locate a problem; without it, the scan does
+runs its own scan only to find where a problem is; without it, the scan does
 everything. `Utf8.encode()` encodes text as UTF-8 generalized to WTF-8: where
 the host has `TextEncoder`, it encodes text with no unpaired surrogate through
 it (private `HostUtf8Encoder`, which checks with

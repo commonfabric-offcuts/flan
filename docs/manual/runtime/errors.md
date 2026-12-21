@@ -7,8 +7,10 @@ Runtime library: rendering errors
 * `messageOf(problem :: Pickle | Error) :: String`: a problem's message. For a
   system problem (tagged <code>core.problem.<i>Name</i>@1</code>, one the errors
   catalog has), the catalog's message, from its facts; for any other pickle, and
-  for a system problem whose payload lacks a fact, its compact `debug` form.
-  Given an `Error`, its problem's message.
+  for a system problem whose payload lacks a fact, its compact `debug` form, but
+  for the characters which are not graphic (see [quoting in
+  messages](../flan/errors.md#quoting-in-messages)). Given an `Error`, its
+  problem's message.
 * `locationOf(span :: Span, text :: ?String) :: ?String`: where a
   span is. With the source text, by lines and columns,
   <code><i>path</i>:<i>line</i>:<i>column</i></code>, then
@@ -16,8 +18,9 @@ Runtime library: rendering errors
   the span's last character if it is longer than one; without it, by code
   points, <code><i>path</i>@<i>start</i>+<i>length</i></code>. The span is a
   [`Span`](../flan/ast/spans.md); the path is left out where there is none,
-  and with no `start`, the location is the path alone, or `void` if there is
-  none either.
+  and is as it is but for the characters which are not graphic (see [quoting in
+  messages](../flan/errors.md#quoting-in-messages)); and with no `start`, the
+  location is the path alone, or `void` if there is none either.
 
 ```console
 $ flan
@@ -39,9 +42,10 @@ page](../../../src/flan-system/skeletons/core/errors.flan).
 
 ## The value
 
-`core:errors` is a [`record`](../data-model/record.md), the same in every
-vat, whose values are [functions](./function.md), built-in objects shared by
-every vat: `messageOf` and `locationOf`.
+`core:errors` is a
+[`record`](../../../src/flan-system/skeletons/core/base/Record.flan), the same
+in every vat, whose values are [functions](./function.md), built-in objects
+shared by every vat: `messageOf` and `locationOf`.
 
 The errors catalog, the one place each system problem's message is worded,
 is the [errors page](../flan/errors.md#runtime-errors): each converted

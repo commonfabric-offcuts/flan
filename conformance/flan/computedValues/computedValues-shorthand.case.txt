@@ -65,7 +65,7 @@ exit 2
 $ fvi --no-read '{ :true }'
 --
 stderr:
-program:1:4: Cannot declare `true`: it is a reserved word.
+program:1:4: Cannot use `true` as a name: it is a reserved word.
 --
 exit 2
 

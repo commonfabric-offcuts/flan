@@ -12,8 +12,9 @@ everything it touches afterward.
 
 Contents:
 
-* [Data model](./data-model/README.md): the types of `FabricValue`s, each
-  with its FVAL1 syntax, canonical output, Flan syntax, and methods.
+* [Data model](./data-model/README.md): the types of `FabricValue`s and what
+  they share, with a link to each type's page, which has its FVAL1 syntax,
+  canonical output, Flan syntax, and methods.
   * [Hashing](./data-model/hashing.md): `.hash()` and the hash
     algorithms.
 * Formats, the syntaxes in which values are read and written:
@@ -46,8 +47,8 @@ Contents:
 * [Terminal output](./terminal-output.md): how `fvi` and `flan` color and lay
   out what they write to a terminal, and their `--tty` option.
 * [`flan` library](./library.md)
-* [Limits](./limits.md): the limits of the data model and formats, and
-  those of this implementation, collected in one place.
+* [Limits](./limits.md): the limits of the data model and formats, of the
+  language, and of this implementation, collected in one place.
 * [Future directions](./future-directions/README.md): directions under
   consideration, not commitments.
 

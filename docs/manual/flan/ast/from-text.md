@@ -267,18 +267,20 @@ shape is known as written has it, and a call written
   is a compound literal. A pickle literal with any of them is a `Call` of the
   intrinsics object's method `pickle`, as in [`Call`](./CallAst.md); and an array or record
   literal with any of them is the calls it desugars to, as [below](#arrays).
-* A [message](../../data-model/message.md#flan-syntax) is never a `Literal`.
-  One whose name is a `memberName` and whose arguments are plain is a
-  [`Message`](./MessageAst.md), with the message's span, from its `#` through
-  its `)`: `#.m(1, k: x)` is `Message { name: @m, args: [Literal 1],
-  keywords: [@k, VarRef x] }`. Any other is a `Call` of the intrinsics
-  object's method `message`, with the message's span: its `args` are its
-  name (a `Literal` of the `symbol`, or the expression in parentheses), then
-  the node of its positional arguments, and then, if it has keyword
-  arguments, the node of those, each made from the arguments as a call's
-  message made as it runs has them (see [calls whose message is made as they run](./CallAst.md#calls-whose-message-is-made-as-they-run)), with the
-  argument list's span. So `#.m(...xs)` is `intrinsics.message(@m,
-  intrinsics."infix as"(xs, intrinsics.Array))`.
+* A
+  [message](../../../../src/flan-system/skeletons/core/base/Message.flan#flan-syntax)
+  is never a `Literal`. One whose name is a `memberName` and whose arguments are
+  plain is a [`Message`](./MessageAst.md), with the message's span, from its `#`
+  through its `)`: `#.m(1, k: x)` is `Message { name: @m, args: [Literal 1],
+  keywords: [@k, VarRef x] }`. Any other is a `Call` of the intrinsics object's
+  method `message`, with the message's span: its `args` are its name (a
+  `Literal` of the `symbol`, or the expression in parentheses), then the node of
+  its positional arguments, and then, if it has keyword arguments, the node of
+  those, each made from the arguments as a call's message made as it runs has
+  them (see [calls whose message is made as they
+  run](./CallAst.md#calls-whose-message-is-made-as-they-run)), with the argument
+  list's span. So `#.m(...xs)` is `intrinsics.message(@m, intrinsics."infix
+  as"(xs, intrinsics.Array))`.
 * <code><i>target</i>(&#42;<i>message</i>)</code> is a `Call` whose
   `target` is _target_ and whose `message` is _message_'s node, spanning
   from the target through the `)`; a `Message` there has no span of its

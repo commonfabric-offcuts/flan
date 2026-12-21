@@ -1,0 +1,5 @@
+unused class C {
+  const #ident("\e\u{9b,2028,feff}\t\u{d800}") = 1
+
+  static public m() => #ident("\e\u{9b,2028,feff}\t\u{d800}")
+}

@@ -29,10 +29,10 @@ a name alone there is the short form, `import { json } from
 core:dataFormats`, and `{ :json }` is a syntax error. Elsewhere, where a
 variable is passed or bound under a key of its own name, the short form is
 `:json` instead: a [record's shorthand
-entry](../data-model/record.md#flan-syntax) (`{ :json }`), and a [keyword
-argument](./functions.md#keyword-arguments), passed (`f(:json)`) or declared
-(`fn f(:json)`). And a name alone in a record, `{ json }`, is a
-syntax error.
+entry](../../../src/flan-system/skeletons/core/base/Record.flan#flan-syntax)
+(`{ :json }`), and a [keyword argument](./functions.md#keyword-arguments),
+passed (`f(:json)`) or declared (`fn f(:json)`). And a name alone in a record,
+`{ json }`, is a syntax error.
 
 A **namespace import** declares its _namespace_, a `name`, as an import
 declares a name, and from then on

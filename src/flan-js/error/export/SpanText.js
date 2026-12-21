@@ -1,3 +1,5 @@
+import { MessageText } from '@this/text-syntax';
+
 /** @typedef {import('#x/FlanRuntimeError').ErrorSpan} ErrorSpan */
 
 /**
@@ -5,8 +7,10 @@
  * errors page): with the program's source text, by lines and columns,
  * `<path>:<line>:<column>`, then `-<column>` (or `-<line>:<column>`) for the
  * span's last character if it is longer than one; and without the text, by
- * code points, `<path>@<start>+<length>`. It is shared by the hosts, which
- * report errors this way, and by `core:errors`' `locationOf()`.
+ * code points, `<path>@<start>+<length>`, the path as it is but for the
+ * characters which are not graphic (see `MessageText.visibleOf()`). It is
+ * shared by the hosts, which report errors this way, and by `core:errors`'
+ * `locationOf()`.
  */
 export class SpanText {
   // @defaultConstructor
@@ -30,7 +34,8 @@ export class SpanText {
   static locationOf(text, path, span) {
     const startIndex = span.start ?? null;
     const length     = span.length ?? 0;
-    const where      = span.path ?? path;
+    const given      = span.path ?? path;
+    const where      = (given === null) ? null : MessageText.visibleOf(given);
     const prefix     = (where === null) ? '' : where;
 
     if (text === null) {

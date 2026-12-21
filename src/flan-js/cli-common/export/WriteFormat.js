@@ -1,4 +1,5 @@
 import { FlanArgError } from '@this/error';
+import { MessageText } from '@this/text-syntax';
 
 import { FormatSpec } from '#x/FormatSpec';
 
@@ -244,7 +245,7 @@ export class WriteFormat {
     if (!((number >= WriteFormat.MIN_INDENT)
         && (number <= WriteFormat.MAX_INDENT))) {
       throw FlanArgError.badFormatOption(
-        `\`--write-format\` variant \`indent\` must be an integer from ${WriteFormat.MIN_INDENT} through ${WriteFormat.MAX_INDENT}; got \`${text}\`.`);
+        `\`--write-format\` variant \`indent\` must be an integer from ${WriteFormat.MIN_INDENT} through ${WriteFormat.MAX_INDENT}; got \`${MessageText.contentOf(text)}\`.`);
     }
 
     return number;

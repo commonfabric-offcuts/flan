@@ -1,4 +1,7 @@
 import { FlanAstError } from '@this/error';
+import { MessageText } from '@this/text-syntax';
+
+import { VarRef } from '#x/VarRef';
 
 /**
  * The factories of `FlanAstError`, one per situation, as the manual's
@@ -6,7 +9,11 @@ import { FlanAstError } from '@this/error';
  * path of the problem in the tree, as {@link FlanAstErrors.pathText} makes
  * it, and composes a message beginning ``At `<path>`: `` (or
  * `At the root: `). They live here, beside the code which finds the problems,
- * rather than on the error class.
+ * rather than on the error class. Each shows what its message quotes as the
+ * manual's errors page states ("Quoting in messages"): a variable's name as a
+ * reference to it is written (`VarRef.referenceTextOf()`), and a key, a
+ * keyword, a tag, or a class's name as a message shows a string
+ * (`MessageText.contentOf()`).
  */
 export class FlanAstErrors {
   // @defaultConstructor
@@ -24,7 +31,8 @@ export class FlanAstErrors {
    * @returns {FlanAstError} The error.
    */
   static declaredTwice(path, name) {
-    return FlanAstErrors.#error(path, `Cannot declare \`${name}\` twice.`);
+    return FlanAstErrors.#error(path,
+      `Cannot declare \`${VarRef.referenceTextOf(name)}\` twice.`);
   }
 
   /**
@@ -39,7 +47,7 @@ export class FlanAstErrors {
    */
   static exportNotDefined(path, name, problem) {
     return FlanAstErrors.#error(path,
-      `Cannot export \`${name}\`: it ${problem}.`);
+      `Cannot export \`${VarRef.referenceTextOf(name)}\`: it ${problem}.`);
   }
 
   /**
@@ -152,9 +160,11 @@ export class FlanAstErrors {
    * @returns {FlanAstError} The error.
    */
   static namespaceAsValue(path, name) {
+    const shown = VarRef.referenceTextOf(name);
+
     return FlanAstErrors.#error(path,
-      `Cannot use namespace \`${name}\` as a value; name one of its `
-        + `bindings, \`${name}.<name>\`.`);
+      `Cannot use namespace \`${shown}\` as a value; name one of its `
+        + `bindings, \`${shown}.<name>\`.`);
   }
 
   /**
@@ -202,7 +212,7 @@ export class FlanAstErrors {
    */
   static keywordTwice(path, key) {
     return FlanAstErrors.#error(path,
-      `Cannot give the keyword argument \`${key}\` twice.`);
+      `Cannot give the keyword argument \`${MessageText.contentOf(key)}\` twice.`);
   }
 
   /**
@@ -228,7 +238,7 @@ export class FlanAstErrors {
    */
   static literalHolds(path, className) {
     return FlanAstErrors.#error(path,
-      `A \`Literal\` cannot hold a value of class \`${className}\`.`);
+      `A \`Literal\` cannot hold a value of class \`${MessageText.contentOf(className)}\`.`);
   }
 
   /**
@@ -280,7 +290,7 @@ export class FlanAstErrors {
    */
   static argKeyTwice(path, key) {
     return FlanAstErrors.#error(path,
-      `Cannot declare the keyword argument \`${key}\` twice.`);
+      `Cannot declare the keyword argument \`${MessageText.contentOf(key)}\` twice.`);
   }
 
   /**
@@ -323,7 +333,7 @@ export class FlanAstErrors {
     const where = (type === 'span') ? 'a span' : FlanAstErrors.#aType(type);
 
     return FlanAstErrors.#error(path,
-      `Unexpected field \`${field}\` in ${where}.`);
+      `Unexpected field \`${MessageText.contentOf(field)}\` in ${where}.`);
   }
 
   /**
@@ -335,7 +345,8 @@ export class FlanAstErrors {
    * @returns {FlanAstError} The error.
    */
   static unknownType(path, tag) {
-    return FlanAstErrors.#error(path, `Unknown Flan AST type \`${tag}\`.`);
+    return FlanAstErrors.#error(path,
+      `Unknown Flan AST type \`${MessageText.contentOf(tag)}\`.`);
   }
 
   /**
@@ -383,7 +394,7 @@ export class FlanAstErrors {
    * @returns {string} The description.
    */
   static describe(value) {
-    return `a value of class \`${value.className}\``;
+    return `a value of class \`${MessageText.contentOf(value.className)}\``;
   }
 
   /**

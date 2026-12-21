@@ -538,3 +538,30 @@ stderr:
 stdin:1:2: Invalid `\u{...}` escape.
 --
 exit 1
+
+#
+# An invalid escape's message shows the whole character after the backslash,
+# one outside the Basic Multilingual Plane included, and shows one that is not
+# graphic, such as a tab, as its `\u{...}` escape.
+#
+reject-43.fval:
+"\😀"
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-43.fval
+--
+stderr:
+stdin:1:2: Invalid escape: `\😀`.
+--
+exit 1
+
+reject-44.fval:
+"\	"
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-44.fval
+--
+stderr:
+stdin:1:2: Invalid escape: `\\u{9}`.
+--
+exit 1

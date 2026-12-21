@@ -220,10 +220,8 @@ export class BaseTokenizer {
       return this.#fallback.next();
     }
 
-    const c    = stream.peek();
-    const char = ((c >= '\ud800') && (c <= '\udbff')) ? c + stream.peek(1) : c;
-
-    throw FlanSyntaxError.unexpectedCharacter(char, stream.location);
+    throw FlanSyntaxError.unexpectedCharacter(
+      stream.peekChar(), stream.location);
   }
 
   //

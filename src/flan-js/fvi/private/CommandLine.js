@@ -6,6 +6,7 @@ import {
   FlanArgError, FlanError, FlanRuntimeError, FlanSyntaxError, ProblemCatalog
 } from '@this/error';
 import { SystemFlan } from '@this/flan-system';
+import { MessageText } from '@this/text-syntax';
 
 import { ArgFormat } from '#p/ArgFormat';
 import { IncrementalWrites } from '#p/IncrementalWrites';
@@ -285,10 +286,11 @@ evaluated; 2 for a usage error.`;
     const input = CommandLine.TOOL.openOptionFile(io, 'load-from', path);
 
     try {
-      return TextInput.wholeTextOf(TextInput.readChunks(input, path));
+      return TextInput.readText(input, path);
     } catch (e) {
       if (e instanceof FlanRuntimeError) {
-        return CommandLine.TOOL.usageError(io, `--load-from: ${path}: ${e.message}`);
+        return CommandLine.TOOL.usageError(io,
+          `--load-from: ${MessageText.visibleOf(path)}: ${e.message}`);
       } else if (e instanceof FlanError) {
         return CommandLine.TOOL.usageError(io, e.message);
       }

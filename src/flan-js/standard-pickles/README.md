@@ -13,10 +13,10 @@ of their own, each described in one place:
   (`StandardPickleTag.forFvj1()`).
 * `StandardQuantUnit`: each of the four standard quant units, `epochNsec`,
   `epochDay`, `durationNsec`, and `durationDay`, the units of the `labs`
-  temporal values, which are `quant`s here, as the manual's
-  `data-model/quant.md` specifies. A description states the unit, its FVJ1
-  tag (`EpochNsec@1` and so on), and the tag byte of its hash stream, and
-  is found by either (`StandardQuantUnit.forUnit()`,
+  temporal values, which are `quant`s here, as the reference's page of `Quant`
+  specifies (`src/flan-system/skeletons/core/base/Quant.flan`). A description
+  states the unit, its FVJ1 tag (`EpochNsec@1` and so on), and the tag byte of
+  its hash stream, and is found by either (`StandardQuantUnit.forUnit()`,
   `StandardQuantUnit.forFvj1Tag()`).
 
 The FVJ1 codec (`@this/codec-fvj1`) and the `fid1` hasher (`@this/hash-fid1`)

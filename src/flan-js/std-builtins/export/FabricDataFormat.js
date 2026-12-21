@@ -8,7 +8,7 @@ import {
   FabricRewindableInputStream
 } from '@this/std-core';
 import { PrintFormat } from '@this/std-print';
-import { Utf8Decoder } from '@this/util';
+import { Utf8 } from '@this/util';
 
 /** @typedef {import('@this/data-model').FabricIota} FabricIota */
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
@@ -262,9 +262,7 @@ export class FabricDataFormat extends FabricObject {
     if (text instanceof FabricString) {
       return { text: text.value, path };
     } else if (text instanceof FabricBlob) {
-      const decoder = new Utf8Decoder(path);
-
-      return { text: decoder.decode(text.value) + decoder.finish(), path };
+      return { text: Utf8.decode(text.value, path), path };
     }
 
     throw FlanRuntimeError.methodArgClass(

@@ -177,3 +177,35 @@ stderr:
 stdin:1:7: Unexpected token `)`; expected a value.
 --
 exit 1
+
+#
+# A repeated keyword is shown as a message shows a string, its content as a
+# string literal writes it, without the quotes: here with an escape
+# character.
+#
+reject-17.fval:
+#.m("a\eb": 1, "a\eb": 2)
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-17.fval
+--
+stderr:
+stdin:1:1: Cannot give the keyword argument `a\eb` twice.
+--
+exit 1
+
+#
+# And with every character which is not graphic in a `\u{...}` escape: a C1
+# control, a line separator, a byte-order mark, and an unpaired surrogate,
+# beside an escape character and a tab, which have escapes of their own.
+#
+reject-18.fval:
+#.m("k\e\u{9b, 2028, feff}\t\u{d800}": 1, "k\e\u{9b, 2028, feff}\t\u{d800}": 2)
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-18.fval
+--
+stderr:
+stdin:1:1: Cannot give the keyword argument `k\e\u{9b,2028,feff}\t\u{d800}` twice.
+--
+exit 1
