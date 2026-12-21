@@ -2020,6 +2020,17 @@ fn runtime_pickle_catalog_rendering_wtf8_stack_paths_cached_stack_and_initial_io
         "expected catalog rendering for runtime pickle, got: {msg}"
     );
 
+    // 1b. Self-located `NotWellFormed@1` falling back to its compact debug form
+    //     must NOT prepend a `program:...:` throw-site prefix.
+    let nwf_msg = eval_err_msg(
+        r#"throw #core.problem.NotWellFormed@1 { message: "Oops.", line: 1, extra: Int }"#,
+        ParseMode::Eval,
+    );
+    assert_eq!(
+        nwf_msg,
+        r#"#core.problem.NotWellFormed@1{extra:#Class(Int),line:1,message:"Oops."}"#
+    );
+
     // 2. Stack frame path containing an unpaired surrogate preserves `\u{d800}`
     //    both when thrown directly and when caught and rethrown.
     let direct_src = r#"throw { #a@1(1), stack: [{ span: { path: "\u{d800}", start: 0 } }] }"#;

@@ -1061,6 +1061,13 @@ impl ErrorObject {
     /// falling back to the compact `debug` form wrapped in `visible_of`,
     /// prefixed with the first stack frame's location (preserving WTF-8 paths).
     pub fn format_uncaught(&self, text: Option<&str>, default_path: Option<&str>) -> String {
+        let is_self_located = match &self.problem {
+            RuntimeValue::Data(Value::Pickle(p)) => {
+                p.tag().as_str() == Some("core.problem.NotWellFormed@1")
+            }
+            RuntimeValue::RuntimePickle(p) => p.0.as_str() == Some("core.problem.NotWellFormed@1"),
+            _ => false,
+        };
         if let Some(projected) = project_problem_pickle(&self.problem) {
             let err = RuntimeError::thrown(projected);
             if let Some(catalog_msg) = err.message() {
@@ -1082,7 +1089,8 @@ impl ErrorObject {
         let compact =
             stringify_runtime_debug(&self.problem, flan_fval1::Layout::Compact).unwrap_or_default();
         let msg = flan_util::visible_of(&compact);
-        if let Some(frame_span) = self.first_frame_span()
+        if !is_self_located
+            && let Some(frame_span) = self.first_frame_span()
             && let Some(loc) = frame_span.format_location(text, default_path)
         {
             return format!("{loc}: {msg}");
