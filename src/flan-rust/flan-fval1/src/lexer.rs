@@ -4,7 +4,8 @@
 //!
 //! Tokens record byte offsets into the source `&str` rather than tracking line
 //! and column numbers on every character; line/column locations are computed
-//! via [`flan_util::position_of`] only when constructing a [`SyntaxError`].
+//! via [`SyntaxLocation::from_offset`] with [`flan_util::LineTally`] only when
+//! constructing a [`SyntaxError`].
 
 use flan_data_model::{MAX_INT_BITS, MAX_SYMBOL_LENGTH};
 use flan_util::{MAX_IDENTIFIER_LENGTH, Wtf8Buf, Wtf8String, is_unquoted_tag};

@@ -1404,6 +1404,12 @@ mod tests {
         assert!(parse_series("1true", None).is_err());
         assert!(parse_series("1fval1:2", None).is_err());
         assert_eq!(parse_series("@a@1@b", None).unwrap().len(), 2);
+
+        // Non-graphic characters in unexpected-character and invalid-escape errors.
+        let unassigned = parse_value("\u{0378}", None).unwrap_err();
+        assert_eq!(unassigned.message, "Unexpected character: `\\u{378}`.");
+        let tab_esc = parse_value("\"\\\t\"", None).unwrap_err();
+        assert_eq!(tab_esc.message, "Invalid escape: `\\\\u{9}`.");
     }
 
     #[test]

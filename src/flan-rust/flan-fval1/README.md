@@ -12,7 +12,14 @@ abstraction for Flan's 14 interchange data types:
   enforcing array-length and `int`-bit limits, and computing line/column
   locations only on error.
 * `writer`: `Layout`, `FormatMode`, `write_value`, `stringify_fval1`,
-  `stringify_debug`, `spans_fval1`, and `spans_debug`.
+  `stringify_debug`, `spans_fval1`, `spans_debug`, and `message_of`.
+
+## Dependencies
+
+* `unicode-general-category` (`Apache-2.0`, Unicode 16.0.0 data): used by
+  `syntax_error` to classify non-graphic code points (`\p{C}`, `\p{Zl}`,
+  `\p{Zp}`, and `\p{Zs}` other than ASCII space) when formatting characters in
+  syntax error messages.
 
 ## References
 

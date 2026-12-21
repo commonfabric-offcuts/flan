@@ -5,6 +5,7 @@ use std::fmt;
 use flan_data_model::{Problem, RuntimeError};
 use flan_util::{LineTally, Wtf8String};
 use num_bigint::BigInt;
+use unicode_general_category::{GeneralCategory, get_general_category};
 
 /// Maximum nesting depth accepted by the FVAL1 reader and writer.
 pub const MAX_DEPTH: usize = 512;
@@ -136,11 +137,7 @@ impl SyntaxError {
     }
 
     pub(crate) fn unexpected_character(ch: char, location: SyntaxLocation) -> Self {
-        let shown = if is_non_graphic(ch) {
-            format!("\\u{{{:x}}}", ch as u32)
-        } else {
-            ch.to_string()
-        };
+        let shown = format_char_for_error(ch);
         Self::new(format!("Unexpected character: `{shown}`."), location)
     }
 
@@ -164,7 +161,8 @@ impl SyntaxError {
     }
 
     pub(crate) fn invalid_escape(ch: char, location: SyntaxLocation) -> Self {
-        Self::new(format!("Invalid escape: `\\{ch}`."), location)
+        let shown = format_char_for_error(ch);
+        Self::new(format!("Invalid escape: `\\{shown}`."), location)
     }
 
     pub(crate) fn invalid_unicode_escape(location: SyntaxLocation) -> Self {
@@ -358,46 +356,29 @@ impl SyntaxError {
     }
 }
 
-/// Returns `true` if `ch` is a non-graphic character (control `Cc`, format
-/// `Cf`, private use `Co`, noncharacter, line/paragraph separator `Zl`/`Zp`,
-/// or space separator `Zs` other than ASCII space), matching
+/// Returns `true` if `ch` is a non-graphic character (`\p{C}`, `\p{Zl}`,
+/// `\p{Zp}`, or `\p{Zs}` other than ASCII space), matching
 /// `FlanSyntaxError.#NON_GRAPHIC_REGEX`.
 fn is_non_graphic(ch: char) -> bool {
-    let cp = ch as u32;
-    if ch.is_control() {
-        return true;
+    match get_general_category(ch) {
+        GeneralCategory::Control
+        | GeneralCategory::Format
+        | GeneralCategory::Surrogate
+        | GeneralCategory::PrivateUse
+        | GeneralCategory::Unassigned
+        | GeneralCategory::LineSeparator
+        | GeneralCategory::ParagraphSeparator => true,
+        GeneralCategory::SpaceSeparator => ch != ' ',
+        _ => false,
     }
-    matches!(
-        cp,
-        0x00a0
-            | 0x00ad
-            | 0x0600..=0x0605
-            | 0x061c
-            | 0x06dd
-            | 0x070f
-            | 0x0890..=0x0891
-            | 0x08e2
-            | 0x1680
-            | 0x180e
-            | 0x2000..=0x200f
-            | 0x2028..=0x202f
-            | 0x205f..=0x2064
-            | 0x2066..=0x206f
-            | 0x3000
-            | 0xe000..=0xf8ff
-            | 0xfdd0..=0xfdef
-            | 0xfeff
-            | 0xfff9..=0xfffb
-            | 0x110bd
-            | 0x110cd
-            | 0x13430..=0x1343f
-            | 0x1bca0..=0x1bca3
-            | 0x1d173..=0x1d17a
-            | 0xe0001
-            | 0xe0020..=0xe007f
-            | 0xf0000..=0xffffd
-            | 0x10_0000..=0x10_fffd
-    ) || (cp & 0xffff) >= 0xfffe
+}
+
+fn format_char_for_error(ch: char) -> String {
+    if is_non_graphic(ch) {
+        format!("\\u{{{:x}}}", ch as u32)
+    } else {
+        ch.to_string()
+    }
 }
 
 impl fmt::Display for SyntaxError {
@@ -438,6 +419,43 @@ mod tests {
         assert_eq!(
             rt_limit.message().as_ref().and_then(Wtf8String::as_str),
             Some("in.fval1:2:2: Nesting too deep: more than 512 levels.")
+        );
+    }
+
+    #[test]
+    fn formats_non_graphic_characters_in_unexpected_character_and_invalid_escape() {
+        let loc = SyntaxLocation::default();
+        // Unassigned code point U+0378 is non-graphic (`Cn`).
+        assert_eq!(
+            SyntaxError::unexpected_character('\u{0378}', loc.clone()).message,
+            "Unexpected character: `\\u{378}`."
+        );
+        // Control and unassigned characters after `\` use `\u{...}`.
+        assert_eq!(
+            SyntaxError::invalid_escape('\t', loc.clone()).message,
+            "Invalid escape: `\\\\u{9}`."
+        );
+        assert_eq!(
+            SyntaxError::invalid_escape('\u{0378}', loc.clone()).message,
+            "Invalid escape: `\\\\u{378}`."
+        );
+        // Graphic characters and ASCII space are shown literally.
+        assert_eq!(
+            SyntaxError::invalid_escape('q', loc.clone()).message,
+            "Invalid escape: `\\q`."
+        );
+        assert_eq!(
+            SyntaxError::invalid_escape(' ', loc.clone()).message,
+            "Invalid escape: `\\ `."
+        );
+        // NBSP (Zs != ' ') and Private Use (Co) are non-graphic.
+        assert_eq!(
+            SyntaxError::unexpected_character('\u{00a0}', loc.clone()).message,
+            "Unexpected character: `\\u{a0}`."
+        );
+        assert_eq!(
+            SyntaxError::unexpected_character('\u{e000}', loc).message,
+            "Unexpected character: `\\u{e000}`."
         );
     }
 }

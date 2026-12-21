@@ -5,8 +5,8 @@
 //! thread stack.
 
 use flan_data_model::{
-    ArrayItem, FabricArray, FabricMessage, FabricRecord, Problem, QuantNumber, RuntimeError, Value,
-    format_float,
+    ArrayItem, FabricArray, FabricMessage, FabricPickle, FabricRecord, Problem, QuantNumber,
+    RuntimeError, Value, format_float, render_problem_message,
 };
 use flan_util::{
     Wtf8String, encode_base64url, encode_hex, is_identifier, is_tag, is_type_tag, is_unquoted_key,
@@ -88,6 +88,21 @@ pub fn spans_debug(value: &Value, layout: Layout) -> Result<Vec<OutputSpan>, Run
     let mut sink = SpanSink::new();
     write_value(value, layout, FormatMode::Debug, &mut sink)?;
     Ok(sink.into_spans())
+}
+
+/// Returns the human-readable message for a problem [`FabricPickle`], matching
+/// `core:errors`'s `messageOf()`.
+///
+/// Uses [`render_problem_message`] when `problem` is a well-formed catalog
+/// problem, and otherwise falls back to its compact `debug` representation.
+pub fn message_of(problem: &FabricPickle) -> Wtf8String {
+    if let Some(msg) = render_problem_message(problem) {
+        return msg;
+    }
+    let value = Value::Pickle(problem.clone());
+    let text =
+        stringify_debug(&value, Layout::Compact).expect("debug writer is infallible for any Value");
+    Wtf8String::from(text)
 }
 
 /// Writes `value` into `sink` in the chosen `layout` and `mode`.
@@ -687,5 +702,69 @@ fn push_message<'a>(
         if idx != 0 {
             stack.push(WriteStep::Emit(SpanKind::Punctuation, ","));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use flan_data_model::{FabricPickle, FabricRecord, Problem, RuntimeError, Value};
+    use flan_util::Wtf8String;
+
+    use super::message_of;
+
+    #[test]
+    fn message_of_renders_catalog_and_falls_back_to_compact_debug() {
+        // Catalog problem renders its message.
+        let sym_err = RuntimeError::symbol_too_long();
+        assert_eq!(
+            message_of(sym_err.problem()).as_str(),
+            Some("`symbol` too long: more than 1024 code points.")
+        );
+
+        // Catalog problem preserves lone surrogates in WTF-8.
+        let lone_lead = Wtf8String::from_code_points([0xd800]).unwrap();
+        let unit_err = RuntimeError::new(Problem::ComparedUnitsDiffer {
+            first: lone_lead.clone(),
+            second: Wtf8String::from("s"),
+        });
+        let rendered = message_of(unit_err.problem());
+        assert!(rendered.has_surrogates());
+        assert!(rendered.code_points().any(|cp| cp == 0xd800));
+
+        // Unknown pickle falls back to compact `debug` form.
+        let mut oops = BTreeMap::new();
+        oops.insert(Wtf8String::from("x"), Value::int(1));
+        let user_pickle = FabricPickle::new(
+            "my.Oops@1",
+            Value::Record(FabricRecord::from_map(oops).unwrap()),
+        )
+        .unwrap();
+        assert_eq!(message_of(&user_pickle).as_str(), Some("#my.Oops@1{x:1}"));
+
+        // Unknown pickle with a lone surrogate escapes it without U+FFFD.
+        let mut surr = BTreeMap::new();
+        surr.insert(Wtf8String::from("s"), Value::String(lone_lead));
+        let surr_pickle = FabricPickle::new(
+            "my.Oops@1",
+            Value::Record(FabricRecord::from_map(surr).unwrap()),
+        )
+        .unwrap();
+        assert_eq!(
+            message_of(&surr_pickle).as_str(),
+            Some("#my.Oops@1{s:\"\\u{d800}\"}")
+        );
+
+        // Malformed catalog pickle falls back to compact `debug` form.
+        let malformed = FabricPickle::new(
+            "core.problem.SymbolTooLong@1",
+            Value::Record(FabricRecord::empty()),
+        )
+        .unwrap();
+        assert_eq!(
+            message_of(&malformed).as_str(),
+            Some("#core.problem.SymbolTooLong@1{}")
+        );
     }
 }
