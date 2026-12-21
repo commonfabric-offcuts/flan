@@ -1,0 +1,139 @@
+#
+# Which form the error for a `void` where a value is required names: the one
+# whose method the call calls, by the method's name, however the call is
+# written. A method call of `op []` is the bracket form it is the same call
+# as, of `op [..]` or `op [..!]` a slice form, of `op ()` a call, and of a
+# getter's method a getter call; a call of any other method, `op new` and an
+# operator's included, is a method call.
+#
+
+#
+# The receiver.
+#
+
+$ fvi --no-read '("a"[5])."op []"(1)'
+--
+stderr:
+program:1:1-19: Cannot use an expression which produces `void` as the receiver of a bracket form.
+--
+exit 1
+
+$ fvi --no-read '("a"[5])."get length"()'
+--
+stderr:
+program:1:1-23: Cannot use an expression which produces `void` as the receiver of a getter call.
+--
+exit 1
+
+$ fvi --no-read '("a"[5])."op [..]"(0, 1)'
+--
+stderr:
+program:1:1-24: Cannot use an expression which produces `void` as the receiver of a slice form.
+--
+exit 1
+
+$ fvi --no-read '("a"[5])."op [..!]"(0, 1)'
+--
+stderr:
+program:1:1-25: Cannot use an expression which produces `void` as the receiver of a slice form.
+--
+exit 1
+
+$ fvi --no-read '("a"[5])."op ()"(1)'
+--
+stderr:
+program:1:1-19: Cannot use an expression which produces `void` as the receiver of a call.
+--
+exit 1
+
+$ fvi --no-read '("a"[5])."op new"()'
+--
+stderr:
+program:1:1-19: Cannot use an expression which produces `void` as the receiver of a method call.
+--
+exit 1
+
+$ fvi --no-read '("a"[5])."op !"()'
+--
+stderr:
+program:1:1-17: Cannot use an expression which produces `void` as the receiver of a method call.
+--
+exit 1
+
+#
+# The same, written as the forms.
+#
+
+$ fvi --no-read '("a"[5])[1]'
+--
+stderr:
+program:1:1-11: Cannot use an expression which produces `void` as the receiver of a bracket form.
+--
+exit 1
+
+$ fvi --no-read '("a"[5]).length'
+--
+stderr:
+program:1:1-15: Cannot use an expression which produces `void` as the receiver of a getter call.
+--
+exit 1
+
+$ fvi --no-read '("a"[5])[0..1]'
+--
+stderr:
+program:1:1-14: Cannot use an expression which produces `void` as the receiver of a slice form.
+--
+exit 1
+
+$ fvi --no-read '("a"[5])(1)'
+--
+stderr:
+program:1:1-11: Cannot use an expression which produces `void` as the receiver of a call.
+--
+exit 1
+
+#
+# An argument.
+#
+
+$ fvi --no-read '"abc"."op []"("a"[5])'
+--
+stderr:
+program:1:15-20: Cannot use an expression which produces `void` as a bracket key.
+--
+exit 1
+
+$ fvi --no-read '"abc"."op [..]"("a"[5], 1)'
+--
+stderr:
+program:1:17-22: Cannot use an expression which produces `void` as a slice bound.
+--
+exit 1
+
+$ fvi --no-read '"abc"."op [..!]"(0, "a"[5])'
+--
+stderr:
+program:1:21-26: Cannot use an expression which produces `void` as a slice bound.
+--
+exit 1
+
+$ fvi --no-read '"abc"."op ()"("a"[5])'
+--
+stderr:
+program:1:15-20: Cannot use an expression which produces `void` as a call argument.
+--
+exit 1
+
+$ fvi --no-read '"abc"."get length"("a"[5])'
+--
+stderr:
+program:1:20-25: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1
+
+$ fvi --no-read '"abc"[0.."a"[5]]'
+--
+stderr:
+program:1:10-15: Cannot use an expression which produces `void` as a slice bound.
+--
+exit 1
