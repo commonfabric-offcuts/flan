@@ -54,6 +54,11 @@ variables of the process, which are bytes:
   may be (1,024 code points, the limit of a
   [`symbol`](../../../src/flan-system/skeletons/core/base/Symbol.flan#overview-and-semantics)),
   is left out of `env`, as if it were not there. Nothing is reported.
+* On macOS, the process's environment has the variable
+  `__CF_USER_TEXT_ENCODING` in it even where `fvi` or `flan` is started with
+  none (as by `env -i`), and so `env` has it too: the system's CoreFoundation
+  library, with which Node, this implementation's engine, is linked, adds it to
+  the environment as the process starts.
 
 ```console
 $ fvi --no-read --write-format=compact 'args' $'\xff' $'a\xe2\x82b' $'\xed\xa0\x80'

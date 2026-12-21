@@ -113,13 +113,14 @@ failure is the runtime error
 _code_ is the host's error code alone, such as `ENOSPC` or `EBADF`, located at
 the call which found it. `flan` and `fvi` write the standard output in batches,
 writing out what they hold back of it before each read and before anything else
-is written (see [`flan`](../flan-cmd/README.md#running) and
+is written to either standard stream, and otherwise once it reaches a size which
+is not specified (see [`flan`](../flan-cmd/README.md#running) and
 [`fvi`](../fvi/README.md#reading-a-series-of-values-the-default)), so a failure
-of `stdout` can come to light at a later call: a print to `stderr`, or a read of
-`stdin` or of a file. What they still hold back when the program ends is written
-out then, and a failure in writing it, which no call of the program's found, has
-no location: the tool reports it as its message alone, and exits with status
-`1`.
+of `stdout` can come to light at a later call: a later print to `stdout`, a
+print to `stderr`, or a read of `stdin` or of a file. What they still hold back
+when the program ends is written out then, and a failure in writing it, which no
+call of the program's found, has no location: the tool reports it as its message
+alone, and exits with status `1`.
 
 ```console
 $ flan --eval 'stdout.printStr("x\n")' 1< /dev/null

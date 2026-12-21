@@ -41,10 +41,9 @@ escape character, `U+009B` (a C1 control), `U+00A0`, `U+2028`, `U+E000`,
 `U+FEFF`, and an unpaired surrogate are not graphic, and `é` and `😀` are. The
 escape has the code point in minimal lower case hex, one escape holding each run
 of such characters, their code points separated by `,` (`\u{9b,2028}`), as a
-string literal may write it. The categories are those of the implementation's
-Unicode data, in this one the host engine's, as its regular expressions have
-them: a code point which a newer version of Unicode assigns may appear as
-itself in one implementation or host and as its escape in another.
+string literal may write it. The categories are those of the [version of
+Unicode](../runtime/implementation.md#the-unicode-version) which the release
+provides.
 
 The two forms:
 
@@ -580,8 +579,11 @@ Each of these is located at the start of the offending token.
 * <code>Cannot use <i>what</i> after an indexed entry; indexed entries come last
   in an array literal.</code> -- An element, a spread, or a run of holes after
   an [indexed entry](./expressions.md#expressions) in an array literal, as in
-  `[0: 1, 2]`. _what_ is `an element`, `a spread`, or `a run of holes`.
-  Located at its start.
+  `[0: 1, 2]`. _what_ is `an element`, `a spread`, or `a run of holes`. An
+  optional element is a spread of an array of its operand's value or of none
+  (see [forms of `void`](./desugaring.md#forms-of-void)), so `[0: 1, ?x]` is
+  about `a spread`, where `[0: 1, x]` is about `an element`. Located at its
+  start.
 * ``An indexed entry's index must be an `int` literal or in parentheses.``
   -- An [indexed entry](./expressions.md#expressions) whose index is anything
   else: another literal (`[@a: 1]`, `[1.5: 1]`), or an expression written
@@ -760,15 +762,15 @@ Text read as [JSON or JSONC](../formats/json.md), or as
 errors, reported with the messages above: <code>Expected <i>what</i>.</code> and
 `` Unexpected token `<token>`; expected
 <what>. `` with JSON's tokens (`{`, `}`, `[`, `]`, `,`, `:`, strings, numbers,
-and the words `true`, `false`, and `null`), `` Unexpected word `<word>`. `` for
-any other word, `` Invalid number: `<token>`. `` for a number-like token outside
-JSON's number grammar, `` Invalid escape: `\<char>`. `` for an escape JSON does
-not have, `Unterminated string.`, `Expected a value; found none.` for a text
-with no value where one is required, and `` Unexpected character: `<char>`. ``.
-Whitespace between tokens is JSON's only (space, tab, newline, carriage return);
-in JSON and FVJ1 a `/` outside a string is an unexpected character, while in
-JSONC it begins a comment, and a block comment that never ends is `Unterminated
-block comment.`, located at its start.
+and the words `true`, `false`, and `null`), `` Unexpected word: `<word>`. ``
+for any other word, `` Invalid number: `<token>`. `` for a number-like token
+outside JSON's number grammar, `` Invalid escape: `\<char>`. `` for an escape
+JSON does not have, `Unterminated string.`, `Expected a value; found none.` for
+a text with no value where one is required, and
+`` Unexpected character: `<char>`. ``. Whitespace between tokens is JSON's only
+(space, tab, newline, carriage return); in JSON and FVJ1 a `/` outside a string
+is an unexpected character, while in JSONC it begins a comment, and a block
+comment that never ends is `Unterminated block comment.`, located at its start.
 
 The messages particular to JSON, each located at the start of the offending
 token (a key's location is that of the key):

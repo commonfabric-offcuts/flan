@@ -655,10 +655,13 @@ carry its state from one time round to the next.
     much has been read: `Text too long: more than 536870888 UTF-16 code units.`
     (for input, a value error; for a program, a usage error).
   * A [template](./flan/templates.md#templates) whose text would be longer, a
-    hole whose `minWidth` would pad its text past the bound, or an array whose
+    hole whose `minWidth` would pad its text past the bound, an array whose
     elements, [`as String`](../../src/flan-system/skeletons/core/base/Array.flan#coercion-operator-x-as-c),
-    would join into a longer string, is a runtime error, reported before the
-    string is made: `Text too long: more than 536870888 UTF-16 code units.`
+    would join into a longer string, or a string whose
+    [`.map()`](../../src/flan-system/skeletons/core/base/String.flan#map)
+    results would, is a runtime error, reported before the string is made
+    (for `.map()`, as soon as the results so far would make one longer):
+    `Text too long: more than 536870888 UTF-16 code units.`
   * With `--incremental-writes=off` (the default when the output is not a
     terminal), a value whose written text would be longer is a runtime error,
     reported before any of it is written: `Cannot write the value: its text
