@@ -1,15 +1,19 @@
 //! System problems and runtime errors raised by data-model operations.
 //!
-//! Each error carries a structured [`Problem`] whose tag is
-//! `core.problem.<Name>@1`, from which its rendered message, pickle payload,
-//! and whether it ends the run are derived (matching `core:errors`'s
-//! `messageOf()` and `docs/manual/flan/errors.md`).
+//! Each catalog problem is declared once in [`define_problems!`] with its name
+//! (`core.problem.<Name>@1`), whether it ends the run, whether its message
+//! carries its own location, its payload fields, and its WTF-8 message
+//! template. Message rendering always reads from the problem's
+//! [`FabricPickle`] payload via [`render_problem_message`], so a raised error's
+//! message and `core:errors`'s `messageOf()` cannot disagree.
 
 use std::collections::BTreeMap;
 use std::fmt;
 
-use flan_util::{Span, Wtf8String, format_span_location};
+use flan_util::{Wtf8Buf, Wtf8String};
+use num_bigint::BigInt;
 
+use crate::pickle::FabricPickle;
 use crate::record::FabricRecord;
 use crate::value::Value;
 
@@ -19,194 +23,350 @@ pub const MAX_SYMBOL_LENGTH: usize = 1024;
 /// Maximum nesting depth for value equality and ordering traversals.
 pub const MAX_COMPARE_DEPTH: usize = 512;
 
-/// A structured system problem (`core.problem.<Name>@1`) raised by the data
-/// model.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub enum Problem {
-    /// A `symbol` or record key exceeded [`MAX_SYMBOL_LENGTH`] code points.
-    SymbolTooLong {
-        /// The maximum permitted code-point length.
-        max: usize,
+const PROBLEM_TAG_PREFIX: &str = "core.problem.";
+const PROBLEM_TAG_SUFFIX: &str = "@1";
+
+struct CatalogEntry {
+    name: &'static str,
+    ends_run: bool,
+    self_located: bool,
+    render: fn(&FabricRecord, &mut Wtf8Buf) -> bool,
+}
+
+fn extract_int<'a>(rec: &'a FabricRecord, key: &str) -> Option<&'a BigInt> {
+    match rec.get(&Wtf8String::from(key))? {
+        Value::Int(n) => Some(n),
+        _ => None,
+    }
+}
+
+fn extract_symbol<'a>(rec: &'a FabricRecord, key: &str) -> Option<&'a Wtf8String> {
+    match rec.get(&Wtf8String::from(key))? {
+        Value::Symbol(s) => Some(s),
+        _ => None,
+    }
+}
+
+macro_rules! field_owned_type {
+    (Int) => {
+        BigInt
+    };
+    (Symbol) => {
+        Wtf8String
+    };
+}
+
+macro_rules! field_borrowed_type {
+    (Int, $lt:lifetime) => {
+        &$lt BigInt
+    };
+    (Symbol, $lt:lifetime) => {
+        &$lt Wtf8String
+    };
+}
+
+macro_rules! field_to_value {
+    (Int, $val:expr) => {
+        Value::Int($val)
+    };
+    (Symbol, $val:expr) => {
+        Value::Symbol($val)
+    };
+}
+
+macro_rules! field_extract {
+    (Int, $rec:expr, $key:expr) => {
+        extract_int($rec, $key)
+    };
+    (Symbol, $rec:expr, $key:expr) => {
+        extract_symbol($rec, $key)
+    };
+}
+
+macro_rules! opt_flag {
+    () => {
+        false
+    };
+    ($val:expr) => {
+        $val
+    };
+}
+
+/// Declares the system problem catalog in one place, generating [`Problem`],
+/// its pickle conversion, and the payload-driven [`CATALOG`] table.
+macro_rules! define_problems {
+    (
+        $(
+            $(#[$doc:meta])*
+            $name:ident {
+                $(ends_run: $ends_run:expr,)?
+                $(self_located: $self_located:expr,)?
+                fields: {
+                    $(
+                        $(#[$fdoc:meta])*
+                        $field:ident : $kind:ident = $key:literal
+                    ),* $(,)?
+                },
+                render: |$facts:ident, $out:ident| $body:block $(,)?
+            }
+        ),* $(,)?
+    ) => {
+        /// Typed builder for system problems (`core.problem.<Name>@1`) raised
+        /// by the data model.
+        #[derive(Clone, Debug, Eq, PartialEq)]
+        pub enum Problem {
+            $(
+                $(#[$doc])*
+                $name {
+                    $(
+                        $(#[$fdoc])*
+                        $field: field_owned_type!($kind),
+                    )*
+                },
+            )*
+        }
+
+        impl Problem {
+            /// Converts this problem into its canonical
+            /// `#core.problem.<Name>@1 { ... }` [`FabricPickle`].
+            fn into_pickle(self) -> FabricPickle {
+                match self {
+                    $(
+                        Self::$name { $($field),* } => {
+                            #[allow(unused_mut)]
+                            let mut fields = BTreeMap::new();
+                            $(
+                                fields.insert(
+                                    Wtf8String::from($key),
+                                    field_to_value!($kind, $field),
+                                );
+                            )*
+                            let payload = FabricRecord::from_map(fields)
+                                .expect("problem payload keys are short ASCII identifiers");
+                            FabricPickle::new(
+                                concat!("core.problem.", stringify!($name), "@1"),
+                                Value::Record(payload),
+                            )
+                            .expect("problem type tag is a short ASCII type tag")
+                        }
+                    )*
+                }
+            }
+        }
+
+        const CATALOG: &[CatalogEntry] = &[
+            $(
+                CatalogEntry {
+                    name: stringify!($name),
+                    ends_run: opt_flag!($($ends_run)?),
+                    self_located: opt_flag!($($self_located)?),
+                    render: |rec: &FabricRecord, $out: &mut Wtf8Buf| -> bool {
+                        struct Facts<'a> {
+                            $(
+                                $field: field_borrowed_type!($kind, 'a),
+                            )*
+                            _marker: std::marker::PhantomData<&'a ()>,
+                        }
+                        $(
+                            let Some($field) = field_extract!($kind, rec, $key) else {
+                                return false;
+                            };
+                        )*
+                        let _ = rec;
+                        let $facts = Facts {
+                            $($field,)*
+                            _marker: std::marker::PhantomData,
+                        };
+                        let _ = &$facts;
+                        $body
+                        true
+                    },
+                },
+            )*
+        ];
+    };
+}
+
+define_problems! {
+    /// A `message` was constructed with an argument array containing a hole.
+    ArgsHaveHole {
+        fields: {
+            /// Zero-based index of the first hole.
+            index: Int = "index",
+        },
+        render: |f, out| {
+            out.push_str("Arguments must not have holes; index ");
+            out.push_str(&f.index.to_string());
+            out.push_str(" is a hole.");
+        },
     },
+
     /// An intra-type comparison was given values of two different classes.
     ComparedClassesDiffer {
-        /// The left value's class name.
-        first_class_name: &'static str,
-        /// The right value's class name.
-        second_class_name: &'static str,
+        fields: {
+            /// The left value's class name.
+            first_class_name: Symbol = "firstClassName",
+            /// The right value's class name.
+            second_class_name: Symbol = "secondClassName",
+        },
+        render: |f, out| {
+            out.push_str("Cannot compare a value of class `");
+            out.push_wtf8(f.first_class_name);
+            out.push_str("` with one of class `");
+            out.push_wtf8(f.second_class_name);
+            out.push_str("`.");
+        },
     },
+
+    /// Comparing two values exceeded [`MAX_COMPARE_DEPTH`] levels of nesting.
+    ComparedTooDeep {
+        ends_run: true,
+        fields: {
+            /// The maximum permitted nesting depth.
+            max: Int = "max",
+        },
+        render: |f, out| {
+            out.push_str("Cannot compare the values: nesting too deep: more than ");
+            out.push_str(&f.max.to_string());
+            out.push_str(" levels.");
+        },
+    },
+
     /// An intra-type comparison was given two `quant` values of different
     /// units.
     ComparedUnitsDiffer {
-        /// The left quant's unit.
-        first: Wtf8String,
-        /// The right quant's unit.
-        second: Wtf8String,
+        fields: {
+            /// The left quant's unit.
+            first: Symbol = "first",
+            /// The right quant's unit.
+            second: Symbol = "second",
+        },
+        render: |f, out| {
+            out.push_str("Cannot compare quants of different units: `");
+            out.push_wtf8(f.first);
+            out.push_str("`, `");
+            out.push_wtf8(f.second);
+            out.push_str("`.");
+        },
     },
-    /// Comparing two values exceeded [`MAX_COMPARE_DEPTH`] levels of nesting.
-    ComparedTooDeep {
-        /// The maximum permitted nesting depth.
-        max: usize,
+
+    /// A `symbol` or record key exceeded [`MAX_SYMBOL_LENGTH`] code points.
+    SymbolTooLong {
+        fields: {
+            /// The maximum permitted code-point length.
+            max: Int = "max",
+        },
+        render: |f, out| {
+            out.push_str("`symbol` too long: more than ");
+            out.push_str(&f.max.to_string());
+            out.push_str(" code points.");
+        },
     },
 }
 
-impl Problem {
-    /// Returns the problem's catalog name (the `<Name>` in
-    /// `core.problem.<Name>@1`).
-    pub const fn name(&self) -> &'static str {
-        match self {
-            Self::SymbolTooLong { .. } => "SymbolTooLong",
-            Self::ComparedClassesDiffer { .. } => "ComparedClassesDiffer",
-            Self::ComparedUnitsDiffer { .. } => "ComparedUnitsDiffer",
-            Self::ComparedTooDeep { .. } => "ComparedTooDeep",
-        }
-    }
-
-    /// Returns the problem's full pickle type tag (`core.problem.<Name>@1`).
-    pub fn tag(&self) -> String {
-        format!("core.problem.{}@1", self.name())
-    }
-
-    /// Returns whether this problem ends the run (cannot be caught by `try`).
-    pub const fn ends_run(&self) -> bool {
-        matches!(self, Self::ComparedTooDeep { .. })
-    }
-
-    /// Renders the problem's catalog message from its facts.
-    pub fn message(&self) -> String {
-        match self {
-            Self::SymbolTooLong { max } => {
-                format!("`symbol` too long: more than {max} code points.")
-            }
-            Self::ComparedClassesDiffer {
-                first_class_name,
-                second_class_name,
-            } => format!(
-                "Cannot compare a value of class `{first_class_name}` with one of class `{second_class_name}`."
-            ),
-            Self::ComparedUnitsDiffer { first, second } => format!(
-                "Cannot compare quants of different units: `{}`, `{}`.",
-                first.to_string_lossy(),
-                second.to_string_lossy()
-            ),
-            Self::ComparedTooDeep { max } => {
-                format!("Cannot compare the values: nesting too deep: more than {max} levels.")
-            }
-        }
-    }
-
-    /// Converts this problem into its canonical `#core.problem.<Name>@1 { ... }`
-    /// [`Value::Pickle`].
-    pub fn to_pickle(&self) -> Value {
-        let mut fields = BTreeMap::new();
-        match self {
-            Self::SymbolTooLong { max } | Self::ComparedTooDeep { max } => {
-                fields.insert(Wtf8String::from("max"), Value::int(*max));
-            }
-            Self::ComparedClassesDiffer {
-                first_class_name,
-                second_class_name,
-            } => {
-                fields.insert(
-                    Wtf8String::from("firstClassName"),
-                    Value::Symbol(Wtf8String::from(*first_class_name)),
-                );
-                fields.insert(
-                    Wtf8String::from("secondClassName"),
-                    Value::Symbol(Wtf8String::from(*second_class_name)),
-                );
-            }
-            Self::ComparedUnitsDiffer { first, second } => {
-                fields.insert(Wtf8String::from("first"), Value::Symbol(first.clone()));
-                fields.insert(Wtf8String::from("second"), Value::Symbol(second.clone()));
-            }
-        }
-        let payload = FabricRecord::from_map(fields)
-            .expect("problem payload keys are short ASCII identifiers");
-        Value::pickle(self.tag(), Value::Record(payload))
-            .expect("problem type tag is a short ASCII type tag")
-    }
+fn lookup_catalog(tag: &Wtf8String) -> Option<&'static CatalogEntry> {
+    let tag_str = tag.as_str()?;
+    let name = tag_str
+        .strip_prefix(PROBLEM_TAG_PREFIX)?
+        .strip_suffix(PROBLEM_TAG_SUFFIX)?;
+    CATALOG.iter().find(|entry| entry.name == name)
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
-struct RuntimeErrorInner {
-    problem: Problem,
-    span: Option<Span>,
-}
-
-/// A runtime error carrying a structured [`Problem`] and an optional source
-/// [`Span`].
+/// Renders a problem pickle's catalog message from its payload facts, in WTF-8
+/// (preserving unpaired surrogates).
 ///
-/// The payload is boxed so `Result<T, RuntimeError>` stays pointer-sized on
-/// the stack.
-#[derive(Clone, Debug, Eq, PartialEq)]
+/// Returns `None` if `problem` is not a known `core.problem.<Name>@1` problem,
+/// its payload is not a `record`, or any required or present field is missing
+/// or of the wrong kind. Callers implementing `core:errors`'s `messageOf()`
+/// fall back to the pickle's compact `debug` form on `None`.
+pub fn render_problem_message(problem: &FabricPickle) -> Option<Wtf8String> {
+    let entry = lookup_catalog(problem.tag())?;
+    let Value::Record(record) = problem.payload() else {
+        return None;
+    };
+    let mut out = Wtf8Buf::new();
+    if (entry.render)(record, &mut out) {
+        Some(out.into_string())
+    } else {
+        None
+    }
+}
+
+#[derive(Clone, Debug)]
+struct RuntimeErrorInner {
+    problem: FabricPickle,
+    ends_run: bool,
+}
+
+/// A runtime error carrying a problem [`FabricPickle`] (either a catalog
+/// `core.problem.<Name>@1` problem or an arbitrary thrown pickle).
+///
+/// The payload is boxed so `Result<T, RuntimeError>` stays small on the stack
+/// (16 bytes for `Result<bool, RuntimeError>`).
+#[derive(Clone, Debug)]
 pub struct RuntimeError {
     inner: Box<RuntimeErrorInner>,
 }
 
 impl RuntimeError {
-    /// Creates a runtime error from `problem` with no span.
+    /// Creates a runtime error from a typed catalog [`Problem`].
     pub fn new(problem: Problem) -> Self {
+        Self::from_pickle(problem.into_pickle())
+    }
+
+    /// Creates a runtime error from any problem [`FabricPickle`], deriving
+    /// `ends_run` from the catalog when the tag is a known system problem.
+    pub fn from_pickle(problem: FabricPickle) -> Self {
+        let ends_run = lookup_catalog(problem.tag()).is_some_and(|e| e.ends_run);
         Self {
-            inner: Box::new(RuntimeErrorInner {
-                problem,
-                span: None,
-            }),
+            inner: Box::new(RuntimeErrorInner { problem, ends_run }),
         }
+    }
+
+    /// Marks this error as ending the run even when its catalog problem does
+    /// not (for example, a syntax error raised past an implementation limit).
+    pub fn ending_run(mut self) -> Self {
+        self.inner.ends_run = true;
+        self
     }
 
     /// Creates a `SymbolTooLong` error for [`MAX_SYMBOL_LENGTH`].
     pub fn symbol_too_long() -> Self {
         Self::new(Problem::SymbolTooLong {
-            max: MAX_SYMBOL_LENGTH,
+            max: BigInt::from(MAX_SYMBOL_LENGTH),
         })
     }
 
-    /// Attaches `span` if this error does not already carry one.
-    pub fn with_span(mut self, span: Span) -> Self {
-        if self.inner.span.is_none() {
-            self.inner.span = Some(span);
-        }
-        self
-    }
-
-    /// Returns the underlying [`Problem`].
-    pub fn problem(&self) -> &Problem {
+    /// Returns the underlying problem [`FabricPickle`].
+    pub fn problem(&self) -> &FabricPickle {
         &self.inner.problem
     }
 
-    /// Returns the optional source [`Span`].
-    pub fn span(&self) -> Option<&Span> {
-        self.inner.span.as_ref()
-    }
-
-    /// Returns whether this error ends the run.
+    /// Returns whether this error ends the run (cannot be caught by `try`).
     pub fn ends_run(&self) -> bool {
-        self.inner.problem.ends_run()
+        self.inner.ends_run
     }
 
-    /// Returns the error's message without any location prefix.
-    pub fn message(&self) -> String {
-        self.inner.problem.message()
+    /// Returns whether this error's catalog problem carries its own location,
+    /// so no outer span should be prefixed when reporting it.
+    pub fn is_self_located(&self) -> bool {
+        lookup_catalog(self.inner.problem.tag()).is_some_and(|e| e.self_located)
     }
 
-    /// Formats the error with its span resolved against `text` (or
-    /// `<path>@<start>+<length>` when `text` is `None`).
-    pub fn format_with_source(&self, text: Option<&str>, default_path: Option<&str>) -> String {
-        let msg = self.inner.problem.message();
-        match &self.inner.span {
-            Some(span) => match format_span_location(text, default_path, span) {
-                Some(loc) if !loc.is_empty() => format!("{loc}: {msg}"),
-                _ => msg,
-            },
-            None => msg,
-        }
+    /// Renders this error's catalog message from its pickle payload in WTF-8,
+    /// or `None` if the pickle is not a well-formed catalog problem (in which
+    /// case hosts fall back to its compact `debug` form).
+    pub fn message(&self) -> Option<Wtf8String> {
+        render_problem_message(&self.inner.problem)
     }
 }
 
 impl fmt::Display for RuntimeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.format_with_source(None, None))
+        match self.message() {
+            Some(msg) => f.write_str(&msg.to_string_lossy()),
+            None => write!(f, "#{}", self.inner.problem.tag().to_string_lossy()),
+        }
     }
 }
 
@@ -214,56 +374,131 @@ impl std::error::Error for RuntimeError {}
 
 #[cfg(test)]
 mod tests {
-    use flan_util::{Span, Wtf8String};
+    use std::collections::BTreeMap;
 
-    use super::{MAX_COMPARE_DEPTH, MAX_SYMBOL_LENGTH, Problem, RuntimeError};
+    use flan_util::Wtf8String;
+    use num_bigint::BigInt;
+
+    use super::{
+        MAX_COMPARE_DEPTH, MAX_SYMBOL_LENGTH, Problem, RuntimeError, render_problem_message,
+    };
+    use crate::pickle::FabricPickle;
+    use crate::record::FabricRecord;
     use crate::value::Value;
 
     #[test]
-    fn renders_problem_messages_and_pickles() {
-        let classes = Problem::ComparedClassesDiffer {
-            first_class_name: "Int",
-            second_class_name: "Float",
-        };
-        assert_eq!(classes.tag(), "core.problem.ComparedClassesDiffer@1");
+    fn renders_catalog_problems_from_payload_and_preserves_wtf8() {
+        let classes = RuntimeError::new(Problem::ComparedClassesDiffer {
+            first_class_name: Wtf8String::from("Point"),
+            second_class_name: Wtf8String::from("Int"),
+        });
+        assert_eq!(
+            classes.problem().tag().as_str(),
+            Some("core.problem.ComparedClassesDiffer@1")
+        );
         assert!(!classes.ends_run());
+        assert!(!classes.is_self_located());
         assert_eq!(
-            classes.message(),
-            "Cannot compare a value of class `Int` with one of class `Float`."
+            classes.message().as_ref().and_then(Wtf8String::as_str),
+            Some("Cannot compare a value of class `Point` with one of class `Int`.")
         );
-        assert!(matches!(classes.to_pickle(), Value::Pickle(_)));
 
-        let units = Problem::ComparedUnitsDiffer {
-            first: Wtf8String::from("m"),
+        // Unpaired surrogate in a fact is preserved in the rendered WTF-8 message.
+        let lone_lead = Wtf8String::from_code_points([0xd800]).unwrap();
+        let units = RuntimeError::new(Problem::ComparedUnitsDiffer {
+            first: lone_lead,
             second: Wtf8String::from("s"),
-        };
+        });
+        let rendered = units.message().unwrap();
+        assert!(rendered.has_surrogates());
+        assert!(rendered.code_points().any(|cp| cp == 0xd800));
+
+        // Int facts accept negative values and arbitrary bignums from payloads.
+        let huge: BigInt = "1000000000000000000000000000000".parse().unwrap();
+        let mut neg_map = BTreeMap::new();
+        neg_map.insert(Wtf8String::from("max"), Value::int(-1));
+        let neg_pickle = FabricPickle::new(
+            "core.problem.SymbolTooLong@1",
+            Value::Record(FabricRecord::from_map(neg_map).unwrap()),
+        )
+        .unwrap();
         assert_eq!(
-            units.message(),
-            "Cannot compare quants of different units: `m`, `s`."
+            render_problem_message(&neg_pickle)
+                .as_ref()
+                .and_then(Wtf8String::as_str),
+            Some("`symbol` too long: more than -1 code points.")
         );
 
-        let sym = Problem::SymbolTooLong {
-            max: MAX_SYMBOL_LENGTH,
-        };
+        let huge_err = RuntimeError::new(Problem::SymbolTooLong { max: huge });
+        assert_eq!(
+            huge_err.message().as_ref().and_then(Wtf8String::as_str),
+            Some("`symbol` too long: more than 1000000000000000000000000000000 code points.")
+        );
+
+        let sym = RuntimeError::symbol_too_long();
         assert!(!sym.ends_run());
         assert_eq!(
-            sym.message(),
-            "`symbol` too long: more than 1024 code points."
+            sym.message().as_ref().and_then(Wtf8String::as_str),
+            Some(format!("`symbol` too long: more than {MAX_SYMBOL_LENGTH} code points.").as_str())
         );
 
-        let deep = Problem::ComparedTooDeep {
-            max: MAX_COMPARE_DEPTH,
-        };
+        let deep = RuntimeError::new(Problem::ComparedTooDeep {
+            max: BigInt::from(MAX_COMPARE_DEPTH),
+        });
         assert!(deep.ends_run());
         assert_eq!(
-            deep.message(),
-            "Cannot compare the values: nesting too deep: more than 512 levels."
+            deep.message().as_ref().and_then(Wtf8String::as_str),
+            Some("Cannot compare the values: nesting too deep: more than 512 levels.")
         );
 
-        let err = RuntimeError::new(classes).with_span(Span::new(0, 6));
+        let hole = RuntimeError::new(Problem::ArgsHaveHole {
+            index: BigInt::from(2),
+        });
         assert_eq!(
-            err.format_with_source(Some("1 == 1.0"), Some("program")),
-            "program:1:1-6: Cannot compare a value of class `Int` with one of class `Float`."
+            hole.message().as_ref().and_then(Wtf8String::as_str),
+            Some("Arguments must not have holes; index 2 is a hole.")
         );
+    }
+
+    #[test]
+    fn falls_back_on_unknown_pickles_and_malformed_facts_and_supports_ends_run_override() {
+        // Missing required field -> None.
+        let missing = FabricPickle::new(
+            "core.problem.SymbolTooLong@1",
+            Value::Record(FabricRecord::empty()),
+        )
+        .unwrap();
+        assert_eq!(render_problem_message(&missing), None);
+
+        // Wrong field kind -> None.
+        let mut bad_kind = BTreeMap::new();
+        bad_kind.insert(Wtf8String::from("max"), Value::string("1024"));
+        let wrong_kind = FabricPickle::new(
+            "core.problem.SymbolTooLong@1",
+            Value::Record(FabricRecord::from_map(bad_kind).unwrap()),
+        )
+        .unwrap();
+        assert_eq!(render_problem_message(&wrong_kind), None);
+
+        // Non-record payload -> None.
+        let non_rec = FabricPickle::new("core.problem.SymbolTooLong@1", Value::int(1024)).unwrap();
+        assert_eq!(render_problem_message(&non_rec), None);
+
+        // Arbitrary user-thrown pickle.
+        let mut oops = BTreeMap::new();
+        oops.insert(Wtf8String::from("x"), Value::int(1));
+        let user_pickle = FabricPickle::new(
+            "my.Oops@1",
+            Value::Record(FabricRecord::from_map(oops).unwrap()),
+        )
+        .unwrap();
+        let err = RuntimeError::from_pickle(user_pickle);
+        assert_eq!(err.message(), None);
+        assert!(!err.ends_run());
+        assert!(!err.is_self_located());
+
+        // `ending_run` overrides `ends_run` for non-ending problems (e.g. limit syntax errors).
+        let err = err.ending_run();
+        assert!(err.ends_run());
     }
 }

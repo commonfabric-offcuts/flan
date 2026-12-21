@@ -24,8 +24,11 @@ Unit tests live beside the code they test, in a `#[cfg(test)] mod tests` at the
 bottom of the module. Integration tests, when there are any, go in a crate's
 `tests/` directory. `scripts/dev-test --rust` runs them all.
 
-## Placeholder
+## Current scope
 
-The Rust library, the `fvi` CLI, and the WASM component are placeholders,
-yet to be built out: none of them reads, writes, or evaluates anything yet.
-More to come as the implementation settles its shape.
+The workspace currently provides `flan-util` (WTF-8 strings, identifier and
+tag syntax predicates, source spans, and byte codecs) and `flan-data-model`
+(the 14 interchange data model types, comparisons, catalog problems, and
+ECMA-262 float formatting), re-exported through `flan`. The `fvi` CLI and
+`flan-wasm` component remain placeholders. More guidelines will follow as the
+implementation grows.

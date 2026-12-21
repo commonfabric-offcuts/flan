@@ -14,8 +14,8 @@ pub use array::FabricArray;
 pub use float_fmt::format_float;
 pub use message::FabricMessage;
 pub use pickle::FabricPickle;
-pub use problem::{MAX_COMPARE_DEPTH, MAX_SYMBOL_LENGTH, Problem, RuntimeError};
-pub use record::FabricRecord;
-pub use value::{
-    IntraCompare, QuantNumber, Value, ValueType, float_data_compare, float_data_equals,
+pub use problem::{
+    MAX_COMPARE_DEPTH, MAX_SYMBOL_LENGTH, Problem, RuntimeError, render_problem_message,
 };
+pub use record::FabricRecord;
+pub use value::{IntraCompare, QuantNumber, Value, ValueType};

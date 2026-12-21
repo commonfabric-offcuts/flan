@@ -2,20 +2,29 @@
 
 use std::sync::Arc;
 
-use crate::value::{Value, drop_array_slice};
+use crate::value::{Value, drop_array_inner};
+
+#[derive(Debug)]
+pub(crate) struct ArrayInner {
+    pub(crate) slots: Box<[Option<Value>]>,
+    pub(crate) size: usize,
+}
 
 /// An immutable Flan `array`: an ordered sequence of slots, each either a
 /// present [`Value`] or a hole (`None`).
 #[derive(Clone, Debug)]
 pub struct FabricArray {
-    elements: Option<Arc<Box<[Option<Value>]>>>,
+    inner: Option<Arc<ArrayInner>>,
 }
 
 impl FabricArray {
     /// Creates an empty array.
     pub fn empty() -> Self {
         Self {
-            elements: Some(Arc::new(Box::from([]))),
+            inner: Some(Arc::new(ArrayInner {
+                slots: Box::from([]),
+                size: 0,
+            })),
         }
     }
 
@@ -24,8 +33,12 @@ impl FabricArray {
         if slots.is_empty() {
             return Self::empty();
         }
+        let size = slots.iter().filter(|slot| slot.is_some()).count();
         Self {
-            elements: Some(Arc::new(slots.into_boxed_slice())),
+            inner: Some(Arc::new(ArrayInner {
+                slots: slots.into_boxed_slice(),
+                size,
+            })),
         }
     }
 
@@ -34,15 +47,24 @@ impl FabricArray {
         if values.is_empty() {
             return Self::empty();
         }
+        let size = values.len();
         let slots: Vec<Option<Value>> = values.into_iter().map(Some).collect();
         Self {
-            elements: Some(Arc::new(slots.into_boxed_slice())),
+            inner: Some(Arc::new(ArrayInner {
+                slots: slots.into_boxed_slice(),
+                size,
+            })),
         }
     }
 
     /// Returns the array's length, holes included.
     pub fn len(&self) -> usize {
         self.as_slots().len()
+    }
+
+    /// Returns the number of present elements (excluding holes).
+    pub fn size(&self) -> usize {
+        self.inner.as_deref().map_or(0, |inner| inner.size)
     }
 
     /// Returns `true` if the array has length 0.
@@ -63,28 +85,21 @@ impl FabricArray {
 
     /// Returns the underlying slice of slots.
     pub fn as_slots(&self) -> &[Option<Value>] {
-        self.elements.as_deref().map_or(&[], |boxed| boxed)
+        self.inner.as_deref().map_or(&[], |inner| &inner.slots)
     }
 
     /// Returns `true` if `self` and `other` share the same underlying storage.
     pub(crate) fn ptr_eq(&self, other: &Self) -> bool {
-        match (&self.elements, &other.elements) {
+        match (&self.inner, &other.inner) {
             (Some(a), Some(b)) => Arc::ptr_eq(a, b),
             _ => false,
         }
     }
 
-    /// Returns `true` if this handle is the sole owner of its backing storage.
-    pub(crate) fn is_unique(&self) -> bool {
-        self.elements
-            .as_ref()
-            .is_some_and(|arc| Arc::strong_count(arc) == 1 && Arc::weak_count(arc) == 0)
-    }
-
-    /// Moves out the owned slice if this is the sole handle, leaving `self`
-    /// empty so its `Drop` is a no-op.
-    pub(crate) fn into_unique_inner(mut self) -> Option<Box<[Option<Value>]>> {
-        let arc = self.elements.take()?;
+    /// Moves out the owned inner struct if this is the sole handle, leaving
+    /// `self` empty so its `Drop` is a no-op.
+    pub(crate) fn into_unique_inner(mut self) -> Option<ArrayInner> {
+        let arc = self.inner.take()?;
         Arc::into_inner(arc)
     }
 }
@@ -97,10 +112,10 @@ impl Default for FabricArray {
 
 impl Drop for FabricArray {
     fn drop(&mut self) {
-        if let Some(arc) = self.elements.take()
-            && let Some(boxed) = Arc::into_inner(arc)
+        if let Some(arc) = self.inner.take()
+            && let Some(inner) = Arc::into_inner(arc)
         {
-            drop_array_slice(boxed);
+            drop_array_inner(inner);
         }
     }
 }
