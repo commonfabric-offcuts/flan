@@ -18,7 +18,8 @@ use flan_util::{Span, Wtf8String};
 use num_bigint::{BigInt, Sign};
 
 use crate::methods::{
-    eval_binary, eval_getter, eval_index, eval_method_call, eval_unary, missing_method_error,
+    OrderedChanges, eval_binary, eval_getter, eval_index, eval_method_call, eval_unary,
+    missing_method_error, record_with_pairs, record_without_keys,
 };
 use crate::problem_err;
 #[cfg(test)]
@@ -285,10 +286,13 @@ impl Session {
         path: Option<&str>,
         mode: ParseMode,
     ) -> Result<Option<RuntimeValue>, EvalError> {
-        // `FlanRunner` detects serialized FVAL1 AST programs via `/^\s*fval1:/`
-        // in Program and Eval modes (not REPL).
+        // `FlanRunner` recognizes serialized FVAL1 AST programs via
+        // `/^[ \t\n\r]*fval1:/` (FVAL1 whitespace only, not arbitrary Unicode
+        // whitespace such as U+00A0 or U+000B) in Program and Eval modes.
         if matches!(mode, ParseMode::Program | ParseMode::Eval)
-            && source.trim_start().starts_with("fval1:")
+            && source
+                .trim_start_matches([' ', '\t', '\n', '\r'])
+                .starts_with("fval1:")
         {
             return Err(EvalError::Parse(ParseError::Unsupported(
                 "Serialized `fval1:` AST programs are not supported yet.".into(),
@@ -489,7 +493,7 @@ enum Frame<'a> {
         cur_optional: bool,
         cur_span: &'a Span,
         evaluated: Vec<RuntimeValue>,
-        omitted_args: Vec<usize>,
+        arg_spans: Vec<&'a Span>,
         span: &'a Span,
     },
     /// Receiver of `target[key]` evaluated.
@@ -520,7 +524,7 @@ enum Frame<'a> {
         state: RecordCurState<'a>,
         pending_pairs: Vec<(RecordEntryKey<'a>, RuntimeValue)>,
         pending_keys: Vec<RecordEntryKey<'a>>,
-        map: BTreeMap<Wtf8String, RuntimeValue>,
+        record: RuntimeValue,
         span: &'a Span,
     },
     /// Evaluating computed tag of `Expr::Pickle`.
@@ -860,7 +864,7 @@ impl<'a> EvalCtx<'_> {
                     0,
                     Vec::new(),
                     Vec::new(),
-                    BTreeMap::new(),
+                    RuntimeValue::Data(Value::Record(FabricRecord::empty())),
                     span,
                     frames,
                 )
@@ -1222,7 +1226,7 @@ impl<'a> EvalCtx<'_> {
                 let use_desc = receiver_use_desc(method_name);
                 let recv = require_val(val, use_desc, span)?;
                 if args.is_empty() {
-                    return self.finish_call(recv, method_name, &[], &[], &[], span);
+                    return self.finish_call(recv, method_name, &[], &[], span);
                 }
                 let (first_expr, cur_optional) = match &args[0] {
                     CallArg::Positional(e) => (e, false),
@@ -1236,7 +1240,7 @@ impl<'a> EvalCtx<'_> {
                     cur_optional,
                     cur_span: exec_span(first_expr),
                     evaluated: Vec::with_capacity(args.len()),
-                    omitted_args: Vec::new(),
+                    arg_spans: Vec::with_capacity(args.len()),
                     span,
                 });
                 Ok(EvalAction::Expr(first_expr))
@@ -1249,19 +1253,19 @@ impl<'a> EvalCtx<'_> {
                 cur_optional,
                 cur_span,
                 mut evaluated,
-                mut omitted_args,
+                mut arg_spans,
                 span,
             } => {
                 if cur_optional {
                     if let Some(v) = val {
                         evaluated.push(v);
-                    } else {
-                        omitted_args.push(next_arg - 1);
+                        arg_spans.push(cur_span);
                     }
                 } else {
                     let arg_use = arg_use_desc(method_name);
                     let v = require_val(val, arg_use, cur_span)?;
                     evaluated.push(v);
+                    arg_spans.push(cur_span);
                 }
 
                 if next_arg < args.len() {
@@ -1277,12 +1281,12 @@ impl<'a> EvalCtx<'_> {
                         cur_optional: next_opt,
                         cur_span: exec_span(next_expr),
                         evaluated,
-                        omitted_args,
+                        arg_spans,
                         span,
                     });
                     Ok(EvalAction::Expr(next_expr))
                 } else {
-                    self.finish_call(receiver, method_name, &evaluated, args, &omitted_args, span)
+                    self.finish_call(receiver, method_name, &evaluated, &arg_spans, span)
                 }
             }
             Frame::IndexTarget { key, span } => {
@@ -1378,7 +1382,7 @@ impl<'a> EvalCtx<'_> {
                 state,
                 mut pending_pairs,
                 mut pending_keys,
-                mut map,
+                mut record,
                 span,
             } => match state {
                 RecordCurState::PairKey { key_span, val_expr } => {
@@ -1394,7 +1398,7 @@ impl<'a> EvalCtx<'_> {
                         },
                         pending_pairs,
                         pending_keys,
-                        map,
+                        record,
                         span,
                     });
                     Ok(EvalAction::Expr(val_expr))
@@ -1409,7 +1413,7 @@ impl<'a> EvalCtx<'_> {
                         entry_idx,
                         pending_pairs,
                         pending_keys,
-                        map,
+                        record,
                         span,
                         frames,
                     )
@@ -1424,7 +1428,7 @@ impl<'a> EvalCtx<'_> {
                         entry_idx,
                         pending_pairs,
                         pending_keys,
-                        map,
+                        record,
                         span,
                         frames,
                     )
@@ -1441,7 +1445,7 @@ impl<'a> EvalCtx<'_> {
                         },
                         pending_pairs,
                         pending_keys,
-                        map,
+                        record,
                         span,
                     });
                     Ok(EvalAction::Expr(val_expr))
@@ -1456,12 +1460,10 @@ impl<'a> EvalCtx<'_> {
                         }
                     };
                     if let Some(v) = val {
-                        if k.code_point_len() > flan_data_model::MAX_SYMBOL_LENGTH {
-                            return Err(EvalError::Runtime(
-                                RuntimeError::symbol_too_long().with_span(step.call_span.clone()),
-                            ));
-                        }
-                        map.insert(k, v);
+                        let mut pairs = OrderedChanges::new();
+                        pairs.set(k, v);
+                        record = record_with_pairs(&record, pairs)
+                            .map_err(|e| attach_span(e, &step.call_span))?;
                     }
                     let next_step = step_idx + 1;
                     let next_entry = steps.get(next_step).map_or(entries.len(), |s| s.start);
@@ -1472,7 +1474,7 @@ impl<'a> EvalCtx<'_> {
                         next_entry,
                         pending_pairs,
                         pending_keys,
-                        map,
+                        record,
                         span,
                         frames,
                     )
@@ -1525,20 +1527,13 @@ impl<'a> EvalCtx<'_> {
         recv: RuntimeValue,
         method_name: Option<&Wtf8String>,
         args: &[RuntimeValue],
-        call_args: &[CallArg],
-        omitted_args: &[usize],
+        arg_spans: &[&Span],
         span: &Span,
     ) -> Result<EvalAction<'a>, EvalError> {
         if let Some(name) = method_name {
-            let out = eval_method_call(
-                &recv,
-                name,
-                args,
-                call_args,
-                omitted_args,
-                &mut self.session.next_iota_id,
-            )
-            .map_err(|e| attach_span(e, span))?;
+            let out =
+                eval_method_call(&recv, name, args, arg_spans, &mut self.session.next_iota_id)
+                    .map_err(|e| attach_span(e, span))?;
             Ok(EvalAction::Value(out))
         } else {
             Err(EvalError::Runtime(
@@ -1661,7 +1656,7 @@ impl<'a> EvalCtx<'_> {
         mut entry_idx: usize,
         mut pending_pairs: Vec<(RecordEntryKey<'a>, RuntimeValue)>,
         mut pending_keys: Vec<RecordEntryKey<'a>>,
-        mut map: BTreeMap<Wtf8String, RuntimeValue>,
+        mut record: RuntimeValue,
         span: &'a Span,
         frames: &mut Vec<Frame<'a>>,
     ) -> Result<EvalAction<'a>, EvalError> {
@@ -1669,6 +1664,7 @@ impl<'a> EvalCtx<'_> {
             let step = &steps[step_idx];
             match step.kind {
                 RecordStepKind::Literal => {
+                    let mut map = BTreeMap::new();
                     for entry in &entries[step.start..step.end] {
                         let RecordKey::Static(ref k) = entry.key else {
                             unreachable!("literal piece has static key");
@@ -1677,6 +1673,25 @@ impl<'a> EvalCtx<'_> {
                             unreachable!("literal piece has literal value");
                         };
                         map.insert(k.clone(), RuntimeValue::Data(value.clone()));
+                    }
+                    if step_idx == 0 {
+                        record = RuntimeValue::from_record_map(map)
+                            .map_err(|e| EvalError::Runtime(e.with_span(step.call_span.clone())))?;
+                    } else if !map.is_empty() {
+                        // A literal stretch after step 0 desugars to `.overlay({ ... })`
+                        // in JS (`LanguageValueParser.#recordNodeOf`), which overlays keys
+                        // directly without comparing replaced values.
+                        let mut merged = match &record {
+                            RuntimeValue::Data(Value::Record(r)) => r
+                                .iter()
+                                .map(|(k, v)| (k.clone(), RuntimeValue::Data(v.clone())))
+                                .collect::<BTreeMap<_, _>>(),
+                            RuntimeValue::RuntimeRecord(r) => (**r).clone(),
+                            _ => unreachable!("record accumulator is always a Record"),
+                        };
+                        merged.extend(map);
+                        record = RuntimeValue::from_record_map(merged)
+                            .map_err(|e| EvalError::Runtime(e.with_span(step.call_span.clone())))?;
                     }
                 }
                 RecordStepKind::Pairs { method_name } => {
@@ -1699,7 +1714,7 @@ impl<'a> EvalCtx<'_> {
                                     },
                                     pending_pairs,
                                     pending_keys,
-                                    map,
+                                    record,
                                     span,
                                 });
                                 return Ok(EvalAction::Expr(ve));
@@ -1716,7 +1731,7 @@ impl<'a> EvalCtx<'_> {
                                     },
                                     pending_pairs,
                                     pending_keys,
-                                    map,
+                                    record,
                                     span,
                                 });
                                 return Ok(EvalAction::Expr(ke));
@@ -1725,19 +1740,32 @@ impl<'a> EvalCtx<'_> {
                     }
 
                     // All entries in this stretch are evaluated; now execute `record` / `with`.
-                    for (i, (key, val)) in pending_pairs.drain(..).enumerate() {
-                        let k = match key {
-                            RecordEntryKey::Static(s) => s,
-                            RecordEntryKey::Computed { val: kv, key_span } => {
-                                expect_record_key_val(&kv, method_name, 2 * i + 1, key_span)?
-                            }
-                        };
-                        if k.code_point_len() > flan_data_model::MAX_SYMBOL_LENGTH {
-                            return Err(EvalError::Runtime(
-                                RuntimeError::symbol_too_long().with_span(step.call_span.clone()),
-                            ));
+                    if method_name == "record" {
+                        let mut map = BTreeMap::new();
+                        for (i, (key, val)) in pending_pairs.drain(..).enumerate() {
+                            let k = match key {
+                                RecordEntryKey::Static(s) => s,
+                                RecordEntryKey::Computed { val: kv, key_span } => {
+                                    expect_record_key_val(&kv, method_name, 2 * i + 1, key_span)?
+                                }
+                            };
+                            map.insert(k, val);
                         }
-                        map.insert(k, val);
+                        record = RuntimeValue::from_record_map(map)
+                            .map_err(|e| EvalError::Runtime(e.with_span(step.call_span.clone())))?;
+                    } else {
+                        let mut pairs = OrderedChanges::new();
+                        for (i, (key, val)) in pending_pairs.drain(..).enumerate() {
+                            let k = match key {
+                                RecordEntryKey::Static(s) => s,
+                                RecordEntryKey::Computed { val: kv, key_span } => {
+                                    expect_record_key_val(&kv, method_name, 2 * i + 1, key_span)?
+                                }
+                            };
+                            pairs.set(k, val);
+                        }
+                        record = record_with_pairs(&record, pairs)
+                            .map_err(|e| attach_span(e, &step.call_span))?;
                     }
                 }
                 RecordStepKind::Removals => {
@@ -1759,7 +1787,7 @@ impl<'a> EvalCtx<'_> {
                                     },
                                     pending_pairs,
                                     pending_keys,
-                                    map,
+                                    record,
                                     span,
                                 });
                                 return Ok(EvalAction::Expr(ke));
@@ -1768,6 +1796,7 @@ impl<'a> EvalCtx<'_> {
                     }
 
                     // All keys in this delete stretch are evaluated; now execute `without`.
+                    let mut keys = Vec::with_capacity(pending_keys.len());
                     for (i, key) in pending_keys.drain(..).enumerate() {
                         let k = match key {
                             RecordEntryKey::Static(s) => s,
@@ -1775,8 +1804,10 @@ impl<'a> EvalCtx<'_> {
                                 expect_record_key_val(&kv, "without", i + 1, key_span)?
                             }
                         };
-                        map.remove(&k);
+                        keys.push(k);
                     }
+                    record = record_without_keys(&record, keys)
+                        .map_err(|e| attach_span(e, &step.call_span))?;
                 }
                 RecordStepKind::Opt => {
                     let step_start = step.start;
@@ -1797,7 +1828,7 @@ impl<'a> EvalCtx<'_> {
                                 },
                                 pending_pairs,
                                 pending_keys,
-                                map,
+                                record,
                                 span,
                             });
                             return Ok(EvalAction::Expr(ve));
@@ -1814,7 +1845,7 @@ impl<'a> EvalCtx<'_> {
                                 },
                                 pending_pairs,
                                 pending_keys,
-                                map,
+                                record,
                                 span,
                             });
                             return Ok(EvalAction::Expr(ke));
@@ -1829,9 +1860,7 @@ impl<'a> EvalCtx<'_> {
             }
         }
 
-        let rec = RuntimeValue::from_record_map(map)
-            .map_err(|e| EvalError::Runtime(e.with_span(span.clone())))?;
-        Ok(EvalAction::Value(Some(rec)))
+        Ok(EvalAction::Value(Some(record)))
     }
 }
 
@@ -2956,5 +2985,134 @@ mod tests {
             flan_parse::reference_text_of(&"break this".into()),
             "#ident(\"break this\")"
         );
+    }
+
+    #[test]
+    fn record_with_stretches_key_order_closed_printstr_iterative_debug_and_fval1_ws() {
+        let make_session = || {
+            Session::with_streams(
+                Box::new(SharedBuf::default()),
+                false,
+                None,
+                Box::new(SharedBuf::default()),
+                false,
+                None,
+            )
+        };
+        let eval_err = |src: &str| -> String {
+            let mut s = make_session();
+            let err = s.eval(src, Some("program"), ParseMode::Eval).unwrap_err();
+            err.format_with_source(Some(src), Some("program"))
+        };
+
+        // Item 1: record literal stretches route through `with` comparison/reuse.
+        let deep_open = "[".repeat(512);
+        let deep_close = "]".repeat(512);
+        let deep_prefix =
+            format!("const x = {deep_open}0{deep_close}; const y = {deep_open}0{deep_close}; ");
+        for expr in [
+            "{a: [x], a: ?[y]}.size",
+            "{a: [y], a: ?[x]}.size",
+            "{a: [x], b: delete, a: [y]}.size",
+            "{a: [y], b: delete, a: [x]}.size",
+            "{a: [x], b: delete, a: [y], c: 1 + 1}.size",
+        ] {
+            let src = format!("{deep_prefix}{expr}");
+            assert!(
+                eval_err(&src).contains("nesting too deep: more than 512 levels."),
+                "expected ComparedTooDeep for `{expr}`, got: {}",
+                eval_err(&src)
+            );
+        }
+        // A change earlier in the same `with` stretch short-circuits before the deep pair.
+        let changed_first =
+            format!("{deep_prefix}=> {{c: 1, a: [x], b: delete, c: 1 + 1, a: [y]}}.size");
+        assert_eq!(
+            eval_debug(&changed_first, ParseMode::Eval).0.as_deref(),
+            Some("2")
+        );
+
+        // Item 2: check key classes before symbol length; validate length only on store.
+        let long_k = "x".repeat(1025);
+        assert_eq!(
+            eval_debug(&format!("{{a: 1}}.without(\"{long_k}\")"), ParseMode::Eval)
+                .0
+                .as_deref(),
+            Some("{a:1}")
+        );
+        assert_eq!(
+            eval_debug(&format!("{{a: 1}}.with(\"{long_k}\")"), ParseMode::Eval)
+                .0
+                .as_deref(),
+            Some("{a:1}")
+        );
+        assert_eq!(
+            eval_err(&format!("{{a: 1}}.with(\"{long_k}\", 1, 42, 2)")),
+            format!(
+                "program:1:{}-{}: Argument 3 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.",
+                long_k.len() + 20,
+                long_k.len() + 21
+            )
+        );
+        assert!(
+            eval_err(&format!("{{a: 1}}.with(\"{long_k}\", 1)"))
+                .contains("`symbol` too long: more than 1024 code points.")
+        );
+
+        // Item 3: `printStr` checks closed before type/surrogate; `writeBytes` checks type first.
+        assert_eq!(
+            eval_err("stdout.close(); stdout.printStr(42)"),
+            "program:1:17-35: Cannot write to `stdout`: it is closed."
+        );
+        assert_eq!(
+            eval_err("stdout.close(); stdout.printStr(\"\\u{d800}\")"),
+            "program:1:17-43: Cannot write to `stdout`: it is closed."
+        );
+        assert_eq!(
+            eval_err("stdout.close(); stdout.writeBytes(1)"),
+            "program:1:35: Argument 1 of `.writeBytes()` must be a `Blob`; got a value of class `Int`."
+        );
+
+        // Item 5: `Debug` on deep `RuntimeValue` chains is iterative (1 MiB stack).
+        let handle = std::thread::Builder::new()
+            .stack_size(1024 * 1024)
+            .spawn(|| {
+                let mut cur = crate::RuntimeValue::Iota(crate::runtime_value::IotaObject {
+                    id: 1,
+                    name: None,
+                });
+                let tag = flan_util::Wtf8String::from("a.B@1");
+                for _ in 0..50_000 {
+                    cur = crate::RuntimeValue::from_pickle(tag.clone(), cur).unwrap();
+                }
+                let formatted = format!("{cur:?}");
+                assert!(formatted.starts_with("RuntimePickle("));
+            })
+            .unwrap();
+        handle.join().unwrap();
+
+        // Item 6: optional arguments omitted before a bad argument still locate its exact span.
+        assert_eq!(
+            eval_err("{a: 1}.with(?void, 42, 2)"),
+            "program:1:20-21: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+        );
+
+        // Item 7: FVAL1 prefix accepts only space, tab, LF, CR.
+        assert_eq!(
+            eval_err("\u{a0}fval1: 1"),
+            "program:1:1: Unexpected character: `\\u{a0}`."
+        );
+        assert_eq!(
+            eval_err("\u{0b}fval1: 1"),
+            "program:1:1: Unexpected character: `\\u{b}`."
+        );
+        let mut s = make_session();
+        let ws_err = s
+            .eval("\t\n\r fval1: 1", Some("program"), ParseMode::Eval)
+            .unwrap_err();
+        assert!(matches!(
+            ws_err,
+            crate::EvalError::Parse(flan_parse::ParseError::Unsupported(_))
+        ));
     }
 }
