@@ -16,7 +16,6 @@
     "@this/data-model": "*",
     "@this/error": "*",
     "@this/fval-syntax": "*",
-    "@this/text-syntax": "*",
-    "@this/util": "*"
+    "@this/text-syntax": "*"
   }
 }

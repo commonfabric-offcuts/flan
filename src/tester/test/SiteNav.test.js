@@ -71,6 +71,34 @@ describe('roots', () => {
   });
 });
 
+describe('a page elsewhere which an `index.html` lists', () => {
+  const docs = [
+    docOf('m/index.html', ['m/b.html', 'r/c.html', 'm/a.html', 'r/c.html']),
+    docOf('m/a.html'),
+    docOf('m/b.html'),
+    docOf('r/index.html', ['r/c.html']),
+    docOf('r/c.html', [], ['one'])
+  ];
+  const nav  = new SiteNav(docs, ['m', 'r']);
+  const html = (page) => nav.htmlFor(
+    /** @type {SiteDoc} */ (docs.find((doc) => doc.page === page)),
+    (to) => to);
+
+  test('is a place there, in its order, labeled with the link\'s text', () => {
+    expect(nav.roots[0].children.map((node) => [node.doc?.page, node.label]))
+      .toStrictEqual([['m/b.html', 'b.html'], ['r/c.html', 'x'], ['m/a.html', 'a.html']]);
+  });
+
+  test('is the page there, but its own place is where it is', () => {
+    expect(nav.trailTo('r/c.html').map((node) => node.doc?.page))
+      .toStrictEqual(['r/index.html', 'r/c.html']);
+    expect([...html('r/c.html').matchAll(/href="([^"]*)"( aria-current)?/g)]
+      .map(([, href, current]) => `${href}${current ? '*' : ''}`))
+      .toStrictEqual(['m/index.html', 'm/b.html', 'r/c.html', 'm/a.html',
+        'r/index.html', 'r/c.html*', '#one']);
+  });
+});
+
 describe('htmlFor()', () => {
   test('has the places under the top, and those on the way to the page', () => {
     expect(linksFor('m/sub/x.html')).toStrictEqual([

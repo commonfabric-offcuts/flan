@@ -1,0 +1,32 @@
+"\u{1f600}"            // An emoji: two.
+"\u{a9}"               // The copyright sign, East Asian ambiguous: one.
+"\u{a9, fe0f}"         // It with emoji presentation, an RGI emoji: two.
+"\u{231a, fe0e}"       // A watch with text presentation, wide: two.
+"\u{263a}"             // A smiling face, neutral: one.
+"\u{263a, fe0f}"       // It with emoji presentation: two.
+"1\u{fe0f, 20e3}"      // A keycap: two.
+"1\u{20e3}"            // A keycap without its variation selector: two.
+"0\u{fe0f}"            // A digit with emoji presentation, no RGI emoji: one.
+"\u{1f1fa, 1f1f8}"     // A flag: two.
+"\u{1f1fa, 1f1fa}"     // A pair of regional indicators which is no flag: one.
+"\u{1f1fa}"            // A regional indicator alone: one.
+"\u{1f44d, 1f3fd}"     // An emoji with a skin tone modifier: two.
+"a\u{1f3fb}"           // A skin tone modifier after a letter: one.
+"\u{263a, 200d, 263a}" // A ZWJ sequence, no RGI emoji: two.
+
+// A ZWJ sequence of 17 thermometers, 50 UTF-16 code units: two.
+"""
+\u{1f321, 200d, 1f321, 200d, 1f321, 200d, 1f321, 200d, 1f321, 200d}\
+\u{1f321, 200d, 1f321, 200d, 1f321, 200d, 1f321, 200d, 1f321, 200d}\
+\u{1f321, 200d, 1f321, 200d, 1f321, 200d, 1f321, 200d, 1f321, 200d}\
+\u{1f321, 200d, 1f321}
+-"""
+
+// One of 18, 53 code units, past the bound: one, the first thermometer's
+// width.
+"""
+\u{1f321, 200d, 1f321, 200d, 1f321, 200d, 1f321, 200d, 1f321, 200d}\
+\u{1f321, 200d, 1f321, 200d, 1f321, 200d, 1f321, 200d, 1f321, 200d}\
+\u{1f321, 200d, 1f321, 200d, 1f321, 200d, 1f321, 200d, 1f321, 200d}\
+\u{1f321, 200d, 1f321, 200d, 1f321}
+-"""

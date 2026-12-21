@@ -1,4 +1,5 @@
 import { FlanArgError, FlanRuntimeError } from '@this/error';
+import { MessageText } from '@this/text-syntax';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 
@@ -106,7 +107,7 @@ export class FabricBoolean extends BaseFabricValue {
 
     const got = (result === null)
       ? '`void`'
-      : `a value of class \`${result.className}\``;
+      : `a value of class \`${MessageText.contentOf(result.className)}\``;
 
     throw FlanRuntimeError.methodFunctionResult(name, 'a `Boolean`', got);
   }

@@ -8,7 +8,7 @@ import {
   StandardPickleTag, StandardQuantUnit
 } from '@this/standard-pickles';
 import {
-  Base64Url, FormatLimits, StringUtil, TagSyntax, TwosComplement
+  Base64Url, FormatLimits, TagSyntax, TwosComplement
 } from '@this/util';
 
 import { Fvj1DecodeFrame } from '#p/Fvj1DecodeFrame';
@@ -139,7 +139,7 @@ export class Fvj1Decoder {
       return this.#beginRecord(node, node.entries, false);
     } else if (node.entries.length !== 1) {
       throw FlanSyntaxError.fvj1ReservedKeyAmongOthers(
-        Fvj1Decoder.#displayKey(reserved.key), reserved.keyLocation);
+        reserved.key, reserved.keyLocation);
     }
 
     const { key, value } = reserved;
@@ -178,8 +178,7 @@ export class Fvj1Decoder {
     if (standard !== null) {
       return standard;
     } else if (!TagSyntax.isTypeTag(tag)) {
-      throw FlanSyntaxError.fvj1NotATypeTag(
-        Fvj1Decoder.#displayKey(key), reserved.keyLocation);
+      throw FlanSyntaxError.fvj1NotATypeTag(key, reserved.keyLocation);
     }
 
     const frame = this.#open('pickle', node, false);
@@ -681,18 +680,6 @@ export class Fvj1Decoder {
     }
 
     throw FlanSyntaxError.fvj1StateProblem(problem, entry.value.location);
-  }
-
-  /**
-   * Renders a key for an error message: its content as Flan's string
-   * syntax writes it (so a control character or unpaired surrogate appears as
-   * a `\u{...}` escape and the message stays on one line), without quotes.
-   *
-   * @param {string} key The key.
-   * @returns {string} The rendering.
-   */
-  static #displayKey(key) {
-    return StringUtil.escapeContent(key);
   }
 
   /**

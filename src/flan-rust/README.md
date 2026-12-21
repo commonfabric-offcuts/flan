@@ -19,10 +19,12 @@ the `flan` binary are intended work, not yet implemented.
 
 ## Layout and build output
 
-Cargo's output goes to `out/rust-target` (see `.cargo/config.toml`), and
-`scripts/dev-build --rust` collects the deliverables into `out/flan-rust/`:
-`fvi`, `fvi.wasm`, `flan.wasm`, and the extracted `flan.wit`. The one file a
-build may write here is `Cargo.lock`, which is checked in.
+Cargo's output goes to `out/rust-target`, from wherever in the project Cargo
+is run (as the project's [`.cargo/config.toml`](../../.cargo/config.toml)
+sets), and `scripts/dev-build` collects the deliverables into
+`out/flan-rust/`: `fvi`, `fvi.wasm`, `flan.wasm`, and the extracted
+`flan.wit`. The one file a build may write here is `Cargo.lock`, which is
+checked in.
 
 Unit tests live beside the code in `#[cfg(test)]` modules. See
 `docs/development/building.md` for the build, lint, and test commands.

@@ -27,6 +27,7 @@
     "@this/flan-exec": "*",
     "@this/flan-parse": "*",
     "@this/std-core": "*",
-    "@this/std-print": "*"
+    "@this/std-print": "*",
+    "@this/text-syntax": "*"
   }
 }

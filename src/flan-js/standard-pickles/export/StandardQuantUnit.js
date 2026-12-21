@@ -1,16 +1,16 @@
 /**
- * The description of one of the standard quant units, per the manual's
- * `data-model/quant.md`: the four units (`epochNsec`, `epochDay`,
- * `durationNsec`, `durationDay`) of the temporal values of the `labs` data
- * model, which this implementation holds as `quant`s. A `quant` under one of
- * them with an `int` value is FVJ1's tagged form of its unit (`EpochNsec@1`
- * and so on), whose state is the `int`'s, and is fed to the `fid1` stream as
- * the hash byte format's form of the value, the unit's tag byte and the
- * `int`. This class is the one place that maps a unit to its FVJ1 tag and its
- * tag byte, for the FVJ1 codec and the `fid1` hasher alike; to the data model
- * these units are units like any other. The descriptions are fixed, and
- * {@link StandardQuantUnit.forUnit} and {@link StandardQuantUnit.forFvj1Tag}
- * find one. Instances are frozen.
+ * The description of one of the standard quant units, per the reference's page
+ * of `Quant` (`src/flan-system/skeletons/core/base/Quant.flan`): the four units
+ * (`epochNsec`, `epochDay`, `durationNsec`, `durationDay`) of the temporal
+ * values of the `labs` data model, which this implementation holds as `quant`s.
+ * A `quant` under one of them with an `int` value is FVJ1's tagged form of its
+ * unit (`EpochNsec@1` and so on), whose state is the `int`'s, and is fed to the
+ * `fid1` stream as the hash byte format's form of the value, the unit's tag
+ * byte and the `int`. This class is the one place that maps a unit to its FVJ1
+ * tag and its tag byte, for the FVJ1 codec and the `fid1` hasher alike; to the
+ * data model these units are units like any other. The descriptions are fixed,
+ * and {@link StandardQuantUnit.forUnit} and
+ * {@link StandardQuantUnit.forFvj1Tag} find one. Instances are frozen.
  */
 export class StandardQuantUnit {
   /** @type {string} The unit. */

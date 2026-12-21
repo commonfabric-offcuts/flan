@@ -46,11 +46,13 @@ chapter specifies them. The additions:
   [tag syntax](../data-model/README.md#tags), unquoted or quoted
   (`#com.example.Draft {}`, `#"widget"(1)`, `#"Odd Tag"(1)`,
   `#quant["a b": 1]`),
-  as the [`pickle`](../data-model/pickle.md#flan-syntax),
-  [`hash`](../data-model/hash.md#flan-syntax), and
-  [`quant`](../data-model/quant.md#flan-syntax) pages describe. Such a value is
-  a value like any other, but FVAL1 cannot write it; the
-  [`debug` form](../formats/debug.md) can.
+  as the
+  [`pickle`](../../../src/flan-system/skeletons/core/base/Pickle.flan#flan-syntax),
+  [`hash`](../../../src/flan-system/skeletons/core/base/Hash.flan#flan-syntax),
+  and
+  [`quant`](../../../src/flan-system/skeletons/core/base/Quant.flan#flan-syntax)
+  pages describe. Such a value is a value like any other, but FVAL1 cannot write
+  it; the [`debug` form](../formats/debug.md) can.
 * **Computed values.** Inside a compound literal, an array element, a record
   value, and the count of a hole run each hold an expression, written as it
   stands: `[it, 1]`, `{ n: it.length }`, `[hole * n]`. A record key and
@@ -64,24 +66,26 @@ chapter specifies them. The additions:
   there but a `,` or the closing bracket, a `(` in any of these places is a
   syntax error, and a
   payload's parentheses hold only a value. Each type's page states what each
-  of its positions takes. A [message](../data-model/message.md#flan-syntax)'s
+  of its positions takes. A
+  [message](../../../src/flan-system/skeletons/core/base/Message.flan#flan-syntax)'s
   arguments are written as a call's, and hold expressions, so a message is
   always made as it is evaluated (`#.m(it)`, `#.(name)(...args, (k): 1)`).
 * **`delete` entries.** In a record literal, the reserved word `delete` may
   stand in place of a property's value, `{ a: 1, a: delete }`, meaning that
   the record has no property with that key, as the
-  [`record`](../data-model/record.md#flan-syntax) page describes. A record
-  literal with one is a computed value too. In FVAL1, `delete` there is a
-  syntax error.
+  [`record`](../../../src/flan-system/skeletons/core/base/Record.flan#flan-syntax)
+  page describes. A record literal with one is a computed value too. In FVAL1,
+  `delete` there is a syntax error.
 * **Spread entries.** In an array or record literal, `...` and an expression
   may stand among the elements or the entries: `[...it, 1]`,
   `{ ...it, a: 1 }`. A spread entry places the elements of an array, or
   the properties of a record, where it stands, as the
-  [`array`](../data-model/array.md#flan-syntax) and
-  [`record`](../data-model/record.md#flan-syntax) pages describe, and a
-  literal with one is a computed value too. Among a method call's or a call's
-  arguments, the elements of an array may be spread the same way:
-  `it.f(...args)`. A spread of a value of another class converts it first,
+  [`array`](../../../src/flan-system/skeletons/core/base/Array.flan#flan-syntax)
+  and
+  [`record`](../../../src/flan-system/skeletons/core/base/Record.flan#flan-syntax)
+  pages describe, and a literal with one is a computed value too. Among a method
+  call's or a call's arguments, the elements of an array may be spread the same
+  way: `it.f(...args)`. A spread of a value of another class converts it first,
   by [`as`](./operators.md#spreads-and-as). In FVAL1, `...` is a syntax error.
 * **The `void` wrangler.** `a ?? b` is what `a` produces, or what `b`
   produces if `a` [produces `void`](./evaluation.md#producing-void):

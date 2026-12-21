@@ -70,7 +70,7 @@ class has a page in the reference. Each statement is in one of them:
 * **A topic too long for an entry** is a section of the manual, outside
   "Methods", named for the topic. The entry has the gist, and links to it, as
   that of `.displayWidth` does to [display
-  width](../manual/data-model/string.md#display-width).
+  width](../../src/flan-system/skeletons/core/base/String.flan#display-width).
 * **The reference's description of the class** is a summary for a reader who
   has only that page, with a link to the manual's page, which specifies what it
   summarizes. Nothing is stated there alone.
@@ -80,6 +80,17 @@ class has a page in the reference. Each statement is in one of them:
   classes](./coding-guidelines/flan.md#skeletons-of-classes)).
 * **A link** about a method is to its entry in the reference. One about the
   type, or a rule, is to the manual.
+
+The value types, those of the [data model](../manual/data-model/README.md), have
+no page in the manual: the doc comments of their classes' skeletons are the one
+source of what is true of each, and each class's page in the reference is the
+type's page (see [skeletons of
+classes](./coding-guidelines/flan.md#skeletons-of-classes)). The doc comment
+begins with the summary which a class's description is, and then has the
+sections of a type's page, from "Overview and semantics" to "References", the
+manual's "Methods" being "What the methods share". What the rules above give the
+manual's page is on the class's, but for a rule which several types share, which
+the data model's chapter has.
 
 A link to the reference, in any of the docs, is to the `.flan` file which the
 page is made from, the module or the skeleton, with the entry's anchor:
@@ -382,7 +393,10 @@ of its own.
     alphabetical order of the words), and its "Methods" (the rest, getters among
     them, in alphabetical order). A method's entry has the shape of a
     function's, and a getter's that of a constant's, since its description is of
-    its value. Each has an example.
+    its value. Each has an example. A class whose description has the sections
+    of its type's page has them after its introduction, which a list of the
+    page's sections follows, and before the summary; but its "References" end
+    the page.
 * The Flan in an example follows the manual's
   [style guide](../manual/flan/style.md). An example which departs from it
   on purpose says why, in the prose around it or in a Flan comment (see the

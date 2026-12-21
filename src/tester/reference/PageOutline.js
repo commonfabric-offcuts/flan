@@ -1,4 +1,5 @@
 import { HeadingAnchors } from '../lint/HeadingAnchors.js';
+import { MarkdownDoc } from '../lint/MarkdownDoc.js';
 import { MethodName } from './MethodName.js';
 import { NameOrder } from './NameOrder.js';
 import { ReferenceFunction } from './ReferenceFunction.js';
@@ -13,6 +14,11 @@ import { ReferenceFunction } from './ReferenceFunction.js';
  * @typedef {{ item: ReferenceConst|ReferenceFunction,
  *   part: ReferenceClass|ReferenceNamespace, anchor: string }} TypeOutlineEntry
  *   An entry: what it documents, what that is declared in, and its anchor.
+ */
+/**
+ * @typedef {{ level: number, text: string, anchor: string }} TypeDocHeading
+ *   A heading of a section of a doc: its level, its text as the doc writes it,
+ *   and its anchor.
  */
 /**
  * @typedef {{ anchor: string, entries: ReadonlyArray<TypeOutlineEntry> }}
@@ -35,6 +41,18 @@ export class PageOutline {
   #sourcePaths;
 
   /**
+   * @type {ReadonlyArray<TypeDocHeading>} The headings of the sections which
+   * the doc has, in order.
+   */
+  #docHeadings;
+
+  /**
+   * @type {ReadonlyArray<string>} The problems with the doc's headings: each
+   * whose anchor is another's.
+   */
+  #problems;
+
+  /**
    * Constructs an instance.
    *
    * @param {string} title The text of the title.
@@ -44,8 +62,11 @@ export class PageOutline {
    *   which it has, in order: the name, which is the heading; and the entries
    *   (by default none), each with the text of its heading.
    * @param {Array<string>} sourcePaths The paths of the files it is made from.
+   * @param {Array<TypeDocHeading>} [docHeadings] The headings of the sections
+   *   which the doc has, as its own Markdown makes their anchors; by default,
+   *   none. None of their anchors may be one of the page's own.
    */
-  constructor(title, sections, sourcePaths) {
+  constructor(title, sections, sourcePaths, docHeadings = []) {
     // An anchor depends on the headings before it, so they are added in order.
     const anchors = new HeadingAnchors();
 
@@ -59,6 +80,22 @@ export class PageOutline {
       }
     ]));
     this.#sourcePaths = Object.freeze([...sourcePaths]);
+    this.#docHeadings = Object.freeze([...docHeadings]);
+
+    // A heading of the doc is not given another anchor to make it unique, as
+    // a page's own heading would be: an anchor which is not unique is a
+    // mistake, so that a link to a section of the doc, or to an entry, never
+    // changes with what else is on the page.
+    const own = new Set([
+      this.#title,
+      ...[...this.#sections.values()].flatMap(({ anchor, entries: list }) =>
+        [anchor, ...list.map((entry) => entry.anchor)])
+    ]);
+
+    this.#problems = Object.freeze(docHeadings
+      .filter(({ anchor }) => own.has(anchor))
+      .map(({ text, anchor }) => `The heading \`${text}\` of the doc comment `
+        + `has the anchor \`#${anchor}\`, which another heading of the page has`));
     Object.freeze(this);
   }
 
@@ -69,6 +106,22 @@ export class PageOutline {
   /** @returns {Array<TypeOutlineEntry>} All of the entries, in order. */
   get entries() {
     return [...this.#sections.values()].flatMap(({ entries }) => entries);
+  }
+
+  /**
+   * @returns {ReadonlyArray<TypeDocHeading>} The headings of the sections
+   * which the doc has, in order.
+   */
+  get docHeadings() {
+    return this.#docHeadings;
+  }
+
+  /**
+   * @returns {ReadonlyArray<string>} The problems with the doc's headings:
+   * each whose anchor is another heading's on the page.
+   */
+  get problems() {
+    return this.#problems;
   }
 
   /** @returns {ReadonlyArray<string>} The paths of its files. */
@@ -91,6 +144,7 @@ export class PageOutline {
   anchorsOf(sourcePath) {
     return new Set([
       this.#title,
+      ...this.#docHeadings.map(({ anchor }) => anchor),
       ...[...this.#sections.values()].map(({ anchor }) => anchor),
       ...this.entries
         .filter(({ part }) => part.sourcePath === sourcePath)
@@ -130,7 +184,8 @@ export class PageOutline {
    * Makes the outline of a class's page: the constructor, if there is one; the
    * methods which operators call, in the order of the operators' names in
    * words; and the other methods, the getters among them, in the order of their
-   * names.
+   * names. The class's doc comment may have sections of its own, whose headings
+   * are the doc's (see `ReferenceClassPage` for where they go).
    *
    * @param {ReferenceClass} cls The class.
    * @returns {PageOutline} The outline.
@@ -156,7 +211,8 @@ export class PageOutline {
       ...((cls.construct === null) ? [] : [{ name: 'Constructor' }]),
       ...sectionOf('Operators', true),
       ...sectionOf('Methods', false)
-    ], [cls.sourcePath]);
+    ], [cls.sourcePath], new MarkdownDoc(cls.sourcePath, cls.doc ?? '').headings
+      .map(({ level, text, anchor }) => ({ level, text, anchor })));
   }
 
   /**

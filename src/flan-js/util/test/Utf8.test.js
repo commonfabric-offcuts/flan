@@ -39,6 +39,11 @@ describe('Utf8.decode()', () => {
     // @ts-expect-error: an array of numbers for a `Uint8Array`, on purpose
     expect(() => Utf8.problemOf([0x61])).toThrow(FlanArgError);
   });
+
+  test('throws an argument error for a non-string path', () => {
+    // @ts-expect-error: a number for a string, on purpose
+    expect(() => Utf8.decode(bytes(0x61), 5)).toThrow(FlanArgError);
+  });
 });
 
 describe('invalid UTF-8', () => {
@@ -56,6 +61,10 @@ describe('invalid UTF-8', () => {
     ${'truncated four-byte'}        | ${bytes(0xf0, 0x9f, 0x8e)}              | ${0}   | ${1} | ${1}
     ${'bad continuation'}           | ${bytes(0xe2, 0x82, 0x41)}              | ${0}   | ${1} | ${1}
     ${'after a newline'}            | ${bytes(0x61, 0x0a, 0x62, 0x63, 0xff)}  | ${4}   | ${2} | ${3}
+    ${'after a carriage return'}    | ${bytes(0x31, 0x0d, 0xff)}              | ${2}   | ${2} | ${1}
+    ${'after a newline and a CR'}   | ${bytes(0x31, 0x0a, 0x0d, 0xff)}        | ${3}   | ${3} | ${1}
+    ${'after two CRs'}              | ${bytes(0x31, 0x0d, 0x0d, 0x62, 0xff)}  | ${4}   | ${3} | ${2}
+    ${'after a CR LF, one break'}   | ${bytes(0x31, 0x0d, 0x0a, 0x62, 0xff)}  | ${4}   | ${2} | ${2}
     ${'after an astral character'}  | ${bytes(0xf0, 0x9f, 0x8e, 0x89, 0x80)}  | ${4}   | ${1} | ${2}
     ${'after a two-byte character'} | ${bytes(0xc3, 0xa9, 0x0a, 0xc3)}        | ${3}   | ${2} | ${1}
   `('$label: byte $offset at $line:$column', ({ input, offset, line, column }) => {
@@ -72,6 +81,25 @@ describe('invalid UTF-8', () => {
       `${line}:${column}: Invalid UTF-8 byte sequence at byte ${offset}.`);
     expect(() => Utf8.decode(input, 'in.txt')).toThrow(
       `in.txt:${line}:${column}: Invalid UTF-8 byte sequence at byte ${offset}.`);
+  });
+
+  test('locates an invalid sequence deep in a long text of every kind of line break', () => {
+    // 30,000 lines of `abé`, ending in `\n`, `\r\n`, and `\r` in turn, then
+    // `xy` and the invalid byte, at line 30,001, column 3.
+    const breaks = ['\n', '\r\n', '\r'];
+    const lines  = [];
+
+    for (let i = 0; i < 30_000; i++) {
+      lines.push(`ab\u00e9${breaks[i % 3]}`);
+    }
+
+    const head  = new TextEncoder().encode(`${lines.join('')}xy`);
+    const input = new Uint8Array([...head, 0xff]);
+
+    expect(() => Utf8.decode(input, 'f')).toThrow(
+      `f:30001:3: Invalid UTF-8 byte sequence at byte ${head.length}.`);
+    expect(Utf8.problemOf(input)?.line).toBe(30_001);
+    expect(Utf8.problemOf(input)?.column).toBe(3);
   });
 
   test('the error carries its location as data', () => {
