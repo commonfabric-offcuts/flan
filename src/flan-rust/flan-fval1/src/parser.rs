@@ -17,7 +17,6 @@ use flan_util::{
 };
 use num_bigint::BigInt;
 
-use crate::escape::escape_string_content;
 use crate::lexer::{Lexer, NumberValue, TagFlaw, Token, TokenKind, is_word_byte, unquoted_flaw};
 use crate::syntax_error::{MAX_DEPTH, SyntaxError, SyntaxLocation};
 
@@ -535,11 +534,7 @@ impl<'a> Parser<'a> {
         let mut map = BTreeMap::new();
         for (key, key_pos, value) in entries {
             if map.contains_key(&key) {
-                let escaped = escape_string_content(&key, false);
-                return Err(SyntaxError::duplicate_key(
-                    &escaped,
-                    self.location_at(key_pos),
-                ));
+                return Err(SyntaxError::duplicate_key(&key, self.location_at(key_pos)));
             }
             map.insert(key, value);
         }
@@ -963,9 +958,8 @@ impl<'a> Parser<'a> {
         let mut seen = HashSet::new();
         for (k, v) in keywords {
             if !seen.insert(k.clone()) {
-                let escaped = escape_string_content(&k, false);
                 return Err(SyntaxError::keyword_arg_twice(
-                    &escaped,
+                    &k,
                     self.location_at(open_pos),
                 ));
             }

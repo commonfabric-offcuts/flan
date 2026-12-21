@@ -10,7 +10,7 @@
 
 use std::collections::BTreeMap;
 
-use flan_util::{Wtf8Buf, Wtf8String, content_of_wtf8};
+use flan_util::{Wtf8Buf, Wtf8String, content_of_wtf8, visible_of_wtf8};
 use num_bigint::BigInt;
 
 use crate::pickle::FabricPickle;
@@ -60,16 +60,18 @@ fn value_as_string(v: &Value) -> Option<&Wtf8String> {
     }
 }
 
-fn push_wtf8_upper(out: &mut Wtf8Buf, s: &Wtf8String) {
+fn push_format_name(out: &mut Wtf8Buf, s: &Wtf8String) {
+    let mut upper = Wtf8Buf::new();
     for cp in s.code_points() {
         if let Some(ch) = char::from_u32(cp) {
-            for upper in ch.to_uppercase() {
-                out.push_char(upper);
+            for u in ch.to_uppercase() {
+                upper.push_char(u);
             }
         } else {
-            let _ = out.push_code_point(cp);
+            let _ = upper.push_code_point(cp);
         }
     }
+    out.push_str(&content_of_wtf8(&upper.into_string()));
 }
 
 macro_rules! field_owned_type {
@@ -363,7 +365,7 @@ define_problems! {
             let _ = f.format_name;
             if let Some(line) = f.line {
                 if let Some(path) = f.path {
-                    out.push_wtf8(path);
+                    out.push_str(&visible_of_wtf8(path));
                     out.push_str(":");
                 }
                 out.push_str(&line.to_string());
@@ -375,7 +377,7 @@ define_problems! {
                 }
                 out.push_str(": ");
             }
-            out.push_wtf8(f.message);
+            out.push_str(&visible_of_wtf8(f.message));
         },
     },
 
@@ -389,9 +391,9 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot write the quant unit `");
-            out.push_wtf8(f.unit);
+            out.push_str(&content_of_wtf8(f.unit));
             out.push_str("` as ");
-            push_wtf8_upper(out, f.format_name);
+            push_format_name(out, f.format_name);
             out.push_str(".");
         },
     },
@@ -421,11 +423,11 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot write the ");
-            out.push_wtf8(f.kind);
+            out.push_str(&content_of_wtf8(f.kind));
             out.push_str(" tag `");
-            out.push_wtf8(f.tag);
+            out.push_str(&content_of_wtf8(f.tag));
             out.push_str("` as ");
-            push_wtf8_upper(out, f.format_name);
+            push_format_name(out, f.format_name);
             out.push_str(".");
         },
     },

@@ -10,7 +10,7 @@ use flan_data_model::{
 };
 use flan_util::{
     Wtf8String, encode_base64url, encode_hex, is_identifier, is_tag, is_type_tag, is_unquoted_key,
-    is_unquoted_pickle_tag, is_unquoted_tag,
+    is_unquoted_pickle_tag, is_unquoted_tag, visible_of,
 };
 use num_bigint::BigInt;
 
@@ -94,7 +94,8 @@ pub fn spans_debug(value: &Value, layout: Layout) -> Result<Vec<OutputSpan>, Run
 /// `core:errors`'s `messageOf()`.
 ///
 /// Uses [`render_problem_message`] when `problem` is a well-formed catalog
-/// problem, and otherwise falls back to its compact `debug` representation.
+/// problem, and otherwise falls back to its compact `debug` representation
+/// with non-graphic characters escaped via [`flan_util::visible_of`].
 pub fn message_of(problem: &FabricPickle) -> Wtf8String {
     if let Some(msg) = render_problem_message(problem) {
         return msg;
@@ -102,7 +103,7 @@ pub fn message_of(problem: &FabricPickle) -> Wtf8String {
     let value = Value::Pickle(problem.clone());
     let text =
         stringify_debug(&value, Layout::Compact).expect("debug writer is infallible for any Value");
-    Wtf8String::from(text)
+    Wtf8String::from(visible_of(&text))
 }
 
 /// Writes `value` into `sink` in the chosen `layout` and `mode`.
@@ -729,19 +730,26 @@ mod tests {
             first: lone_lead.clone(),
             second: Wtf8String::from("s"),
         });
-        let rendered = message_of(unit_err.problem());
-        assert!(rendered.has_surrogates());
-        assert!(rendered.code_points().any(|cp| cp == 0xd800));
+        assert_eq!(
+            message_of(unit_err.problem()).as_str(),
+            Some("Cannot compare quants of different units: `\\u{d800}`, `s`.")
+        );
 
-        // Unknown pickle falls back to compact `debug` form.
+        // Unknown pickle falls back to compact `debug` form with non-graphic
+        // characters escaped via `visible_of`.
         let mut oops = BTreeMap::new();
-        oops.insert(Wtf8String::from("x"), Value::int(1));
+        let weird =
+            Wtf8String::from_code_points([0x1b, 0x9b, 0x2028, 0xfeff, 0x09, 0xd800]).unwrap();
+        oops.insert(Wtf8String::from("why"), Value::String(weird));
         let user_pickle = FabricPickle::new(
             "my.Oops@1",
             Value::Record(FabricRecord::from_map(oops).unwrap()),
         )
         .unwrap();
-        assert_eq!(message_of(&user_pickle).as_str(), Some("#my.Oops@1{x:1}"));
+        assert_eq!(
+            message_of(&user_pickle).as_str(),
+            Some("#my.Oops@1{why:\"\\e\\u{9b,2028,feff}\\t\\u{d800}\"}")
+        );
 
         // Unknown pickle with a lone surrogate escapes it without U+FFFD.
         let mut surr = BTreeMap::new();

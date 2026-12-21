@@ -9,4 +9,3 @@ publish.workspace = true
 flan-data-model.workspace = true
 flan-util.workspace = true
 num-bigint.workspace = true
-unicode-general-category.workspace = true
