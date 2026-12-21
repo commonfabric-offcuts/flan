@@ -30,8 +30,7 @@ impl Dint {
     pub(super) const M_ONE: Self = Self::new(0x8000_0000_0000_0000, 0, 0, 1);
 
     /// Nearest 128-bit approximation of `log(2)` (`LOG2`).
-    pub(super) const LOG2: Self =
-        Self::new(0xb172_17f7_d1cf_79ab, 0xc9e3_b398_03f2_f6af, -1, 0);
+    pub(super) const LOG2: Self = Self::new(0xb172_17f7_d1cf_79ab, 0xc9e3_b398_03f2_f6af, -1, 0);
 
     /// Approximation of `2^12 / log(2)` (`LOG2_INV`).
     pub(super) const LOG2_INV: Self = Self::new(0xb8aa_3b29_5c17_f0bc, 0, 12, 0);
@@ -88,9 +87,7 @@ impl Dint {
 
     /// Compares magnitudes by exponent and high 64 bits (`cmp_dint_11()`).
     fn compare_abs_11(self, other: Self) -> Ordering {
-        self.ex
-            .cmp(&other.ex)
-            .then_with(|| self.hi.cmp(&other.hi))
+        self.ex.cmp(&other.ex).then_with(|| self.hi.cmp(&other.hi))
     }
 
     /// 128-bit sum (`add_dint()`).
