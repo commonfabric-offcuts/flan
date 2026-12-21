@@ -1129,8 +1129,13 @@ package's, `src/flan-js/flan/package.json`) into the built
 `build` record holds.
 
 Rust: builds the workspace in `src/flan-rust` natively and for
-`wasm32-wasip2`. Cargo's own output goes to `out/rust-target` (as the
-workspace's `.cargo/config.toml` sets), and the build collects the
+`wasm32-wasip2`. Cargo's own output goes to `out/rust-target`, as the
+project's `.cargo/config.toml` sets. That file is at the top of the project,
+not in the workspace, because Cargo looks for its configuration in the
+directory it is run from and in each directory above it, not beside the
+manifest it is given: so `cargo` run by hand from anywhere in the project
+(from the top with `--manifest-path`, in the workspace, or in a crate) writes
+there too, and makes no `target/` in the source tree. The build collects the
 deliverables in `out/flan-rust/`: `fvi` (native CLI), `fvi.wasm` (the CLI
 for `wasmtime`), and `flan.wasm` with its extracted `flan.wit`. Debug
 builds for now.
