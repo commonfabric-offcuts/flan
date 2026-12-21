@@ -48,6 +48,9 @@ describe('nameTextOf()', () => {
     ${'a"b'}      | ${'"a\\"b"'}
     ${'a\tb'}     | ${'"a\\tb"'}
     ${'\x01\x02'} | ${'"\\u{1,2}"'}
+    ${'a\x9bb'}   | ${'"a\\u{9b}b"'}
+    ${'\u2028\ufeff'} | ${'"\\u{2028,feff}"'}
+    ${'\ud800'}   | ${'"\\u{d800}"'}
   `('$name', ({ name, expected }) => {
     expect(IdentifierUtil.nameTextOf(name)).toBe(expected);
   });

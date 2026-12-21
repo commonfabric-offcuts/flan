@@ -373,6 +373,7 @@ describe('ValueTokenizer', () => {
     expect(() => tokensOf("'x'")).toThrow("1:1: Unexpected character: `'`.");
     expect(() => tokensOf('~')).toThrow('1:1: Unexpected character: `~`.');
     expect(() => tokensOf('\u{1f600}')).toThrow('1:1: Unexpected character: `\u{1f600}`.');
+    expect(() => tokensOf('\ud800x')).toThrow('1:1: Unexpected character: `\\u{d800}`.');
   });
 
   test('parentheses are tokens', () => {

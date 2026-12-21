@@ -28,6 +28,64 @@ an argument of the wrong host-language type, in whatever way is idiomatic for
 its host. Those reports are about the implementation, not the formats or
 Flan, and this page does not specify them.
 
+## Quoting in messages
+
+A message quotes what it is about between backticks, in one of two forms, by
+what it is. In either, every character which is not graphic is in a `\u{...}`
+escape, so that no message holds such a character as itself, and every message
+can be printed. A character is not graphic if its Unicode general category is
+one of the other characters (`C`: a control, format, surrogate, private-use, or
+unassigned code point), a line separator or a paragraph separator (`Zl`, `Zp`),
+or a space separator (`Zs`) other than the space itself, `U+0020`. So a tab, an
+escape character, `U+009B` (a C1 control), `U+00A0`, `U+2028`, `U+E000`,
+`U+FEFF`, and an unpaired surrogate are not graphic, and `é` and `😀` are. The
+escape has the code point in minimal lower case hex, one escape holding each run
+of such characters, their code points separated by `,` (`\u{9b,2028}`), as a
+string literal may write it. The categories are those of the implementation's
+Unicode data, in this one the host engine's, as its regular expressions have
+them: a code point which a newer version of Unicode assigns may appear as
+itself in one implementation or host and as its escape in another.
+
+The two forms:
+
+* **As written**, for what the message quotes as text written in a syntax:
+  * A token or a word of the text: ``Unexpected token `2` after the value.``,
+    ``Invalid number: `1e_`.``; and a character of the text, on its own, whole,
+    one outside the Basic Multilingual Plane included, in ``Unexpected
+    character: `<char>`.`` and ``Invalid escape: `\<char>`.``. So a string
+    after the value, with a tab in it, is ``Unexpected token `"a\u{9}b"` after
+    the value.``
+  * A name which the message shows as Flan source, as a program writes it: a
+    method's or a getter's name (`` `."get length"()` ``) as an identifier where
+    it is one, and otherwise as a string literal; and a variable's (an
+    argument's, a class's member's, a namespace's, a named block's), as a
+    reference to it is written (`` `#ident("a b")` ``), the name where it is an
+    identifier which is not a reserved word, and otherwise the `#ident(...)`
+    form. Such a string literal's content is as the next form shows a string.
+  * A value whose class may vary, in its rendering in Flan's own syntax, so a
+    string shows with its double quotes, as in `` `"x"` ``, and an `int` as
+    `` `5` ``.
+* **As a string**, for anything else the message quotes from a value or from
+  the text read, which may be any string: a key, a keyword, a tag or a unit, a
+  class's or a function's name, a source, a command-line option or argument,
+  and any other name or word which stands for itself. It is the string's
+  content as a single-line string literal writes it in the compact form of the
+  [canonical output
+  syntax](../../../src/flan-system/skeletons/core/base/String.flan#canonical-output-syntax),
+  without the quotes, but with every character which is not graphic in a
+  `\u{...}` escape: `\"`, `\\`, `\n`, `\r`, `\t`, and `\e` for the characters
+  with escapes of their own, and a `\u{...}` escape for every other one, a C1
+  control, `U+2028`, and `U+FEFF` among them. So a key of an escape character, a
+  C1 control, and an `a` is ``Duplicate key: `\e\u{9b}a`.``, in every format,
+  and a keyword given twice is ``Cannot give the keyword argument `\e\u{9b}a`
+  twice.`` in a message of FVAL1 and in a program alike.
+
+What a message holds but does not quote follows the same rule: the path its
+location begins with, a phrase it reads as is (what an argument must be, say),
+and the compact `debug` form which is the message of a program's own problem
+(see [errors as values](#errors-as-values)) are as they are, but for the
+characters which are not graphic.
+
 ## Syntax errors
 
 A syntax error's message has the form
@@ -202,11 +260,9 @@ Each entry gives the message template, with `<...>` standing for a part filled
 in from the text, and states when it arises and where it is located. Backticks
 are part of the text. Every message ends with a period.
 
-A literal taken from the text or the value (a token, a word, a name, a key)
-appears in a message between backticks, as is. Where a message shows a value
-whose class may vary, the value's rendering in Flan's own syntax goes
-between the backticks instead, so a string shows with its double quotes, as in
-`` `"x"` ``, and an `int` as `` `5` ``.
+What a message quotes from the text or the value (a token, a word, a
+character, a name, a key, a value) appears between backticks, as [quoting in
+messages](#quoting-in-messages) states.
 
 #### Something missing or out of place
 
@@ -366,10 +422,9 @@ Each of these is located at the start of the offending token.
 * ``Unexpected character: `<char>`.`` -- A character which begins no token at
   all, such as `'`, `$`, `=`, or a `/` that does not begin a comment (`/x`,
   `/ x`). (A `]` or a `:` where a value is required is a token, and so an
-  `Unexpected token`.) A character that is
-  not graphic (a control,
-  format, or separator character, such as `U+FEFF`) is shown as its `\u{...}`
-  escape.
+  `Unexpected token`.) The character is shown as [quoting in
+  messages](#quoting-in-messages) states: one that is not graphic, such as
+  `U+FEFF`, as its `\u{...}` escape.
 * ``Control character `\u{<hex>}` in a string must be escaped.`` -- An ASCII
   control character (`U+0000` through `U+001F`, or `U+007F`) other than a tab or
   one of a line break, appearing raw inside a string literal. _hex_ is
@@ -388,10 +443,10 @@ Each of these is located at the start of the offending token.
   -- The closing run of a multi-line string has a `-` before it, and the
   last content line ends with a `\`, which has suppressed its newline
   already. Located at the `-`.
-* `Cannot begin a line of a multi-line string without the indentation of its
-  closing quotes.` -- A line of a multi-line string which holds more than
-  spaces and tabs does not begin with the indentation of the closing run.
-  Located at the start of the line.
+* `A line of a multi-line string must match the indentation of its closing
+  quotes.` -- A line of a multi-line string which holds more than spaces and
+  tabs does not begin with the indentation of the closing run. Located at the
+  start of the line.
 * ``Unexpected word: `<word>`.`` -- A word which is not one of `true`, `false`,
   `null`, `undefined`, `infinity`, or `nan`, where a value was expected: in
   FVAL1 text, and in a program for `void` (`it.f(void)`), which is a
@@ -424,7 +479,8 @@ Each of these is located at the start of the offending token.
   token) which is neither in the tag syntax nor a minimal whole number, such
   as `01`, `a.b` (a prefixed name with no version), or `a@0`.
 * `` Duplicate key: `<key>`. `` -- A record literal naming one key twice,
-  however it is written: `{ a: 1, "a": 2 }`. Located at the first key which
+  however it is written: `{ a: 1, "a": 2 }`. _key_ is shown as [quoting in
+  messages](#quoting-in-messages) states. Located at the first key which
   repeats an earlier one. The check is made when the record's closing `}` is
   read, so any syntax error before that point, a duplicate key in a nested
   record included, is the one reported. (A Flan record literal with an
@@ -499,7 +555,10 @@ Each of these is located at the start of the offending token.
   a literal takes no format prefix (recognized or not). _prefix_ is as
   written, colon included. Located at the identifier.
 * ``Invalid escape: `\<char>`.`` -- A backslash followed by a character that is
-  not one of the recognized escapes, such as `\q`.
+  not one of the recognized escapes, such as `\q`. _char_ is the whole
+  character (`\😀`), shown as [quoting in messages](#quoting-in-messages)
+  states, so that a tab after the backslash is ``Invalid escape:
+  `\\u{9}`.``
 * ``Invalid `\u{...}` escape.`` -- A `\u{` not followed by one or more code
   points of hex digits, separated by commas with only spaces around them, and
   then a `}`: for example `\u{}`, `\u{ 1b}`, `\u{1b,}`, `\u{1b,,5b}`, or a
@@ -678,8 +737,9 @@ token (a key's location is that of the key):
   followed by four hex digits. Located at the backslash.
 * `Control character in a string must be escaped.` -- A character below U+0020
   inside a string, unescaped. Located at the character.
-* `` Duplicate key: `<key>`. `` -- An object naming one key twice. Located at
-  the second occurrence. (A record literal in FVAL1 has the same message,
+* `` Duplicate key: `<key>`. `` -- An object naming one key twice, _key_ shown
+  as [quoting in messages](#quoting-in-messages) states. Located at the second
+  occurrence. (A record literal in FVAL1 has the same message,
   [above](#something-present-but-wrong).)
 
 ### FVJ1 syntax errors
@@ -733,11 +793,6 @@ The messages particular to FVJ1, on top of JSON's:
     `` Unavailable reason `error` requires an error kind. ``,
     `` Unavailable reason `<reason>` does not take an error kind. ``, and
     `` Unavailable reason `<reason>` does not take a message. ``.
-
-In a message, a key is written as Flan's own string syntax writes
-its content in the compact form (without the quotes), so a control character
-or unpaired surrogate in it appears in a `\u{...}` escape and the message
-stays on one line.
 
 ## Runtime errors
 
@@ -842,9 +897,11 @@ before reading any input:
 * ``Cannot import `<name>` from `<source>`: it has no `<name>`.`` -- An
   import of a name its source does not bind. _name_ is the source's
   binding's name, as the import writes it before any renaming.
-* ``Cannot import `<namespace>.<name>`: `<source>` has no `<name>`.`` -- A
+* ``Cannot import `<reference>`: `<source>` has no `<name>`.`` -- A
   reference to a namespace import's binding of a name its source does not
-  bind. Located at the first such reference.
+  bind, _reference_ as a program writes it,
+  <code><i>namespace</i>.<i>name</i></code>. Located at the first such
+  reference.
 * ``Cannot use `<reference>` as a guard: it is a `let` variable.`` -- A
   [guard](./guards.md#names-in-a-guard) whose name refers to a mutable
   [`let`](./declarations.md#let-declarations-and-assignments) variable (in a

@@ -3,6 +3,7 @@ import {
   BreakPaths, Call, Class, ClassRefs, FreeVariables, Function as FunctionNode,
   TailBreaks, UniversalPrelude, VarRef
 } from '@this/flan-ast';
+import { IdentifierUtil } from '@this/text-syntax';
 
 import { ApplyExec } from '#p/ApplyExec';
 import { ArgListExec } from '#p/ArgListExec';
@@ -399,8 +400,10 @@ export class Translator {
             ? FlanRuntimeError.withSpan(
               FlanRuntimeError.importNoName(key, source), span)
             : FlanRuntimeError.withSpan(
-              FlanRuntimeError.importNoNamespaceName(node.namespace, key,
-                source),
+              FlanRuntimeError.importNoNamespaceName(
+                `${VarRef.referenceTextOf(node.namespace)}.`
+                  + IdentifierUtil.nameTextOf(key),
+                key, source),
               Translator.#useSpanOf(program, name, path) ?? span);
         }
 

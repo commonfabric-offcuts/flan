@@ -1,4 +1,5 @@
 import { FlanRuntimeError } from '@this/error';
+import { VarRef } from '@this/flan-ast';
 
 import { Cell } from '#p/Cell';
 
@@ -69,7 +70,7 @@ export class PendingCells {
 
     return (name === undefined)
       ? null
-      : FlanRuntimeError.definitionNotEvaluated(name);
+      : FlanRuntimeError.definitionNotEvaluated(VarRef.referenceTextOf(name));
   }
 
   /**

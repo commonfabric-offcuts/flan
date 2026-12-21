@@ -4,6 +4,7 @@ import {
   FabricObject, FabricPickle, FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError, ProblemCatalog } from '@this/error';
+import { MessageText } from '@this/text-syntax';
 
 /** @typedef {import('@this/data-model').FabricIota} FabricIota */
 /** @typedef {import('@this/error').FlanRuntimeError} RuntimeError */
@@ -279,7 +280,8 @@ export class FabricError extends FabricObject {
   /**
    * Renders a problem's message: the catalog's message for a system
    * problem (see `ProblemCatalog`), and for any other pickle, its `debug`
-   * form, compact.
+   * form, compact, as it is but for the characters which are not graphic
+   * (see `MessageText.visibleOf()`).
    *
    * @param {FabricPickle} problem The problem.
    * @returns {string} The message.
@@ -299,7 +301,8 @@ export class FabricError extends FabricObject {
       }
     }
 
-    return DebugStringifier.stringify(problem, DebugStringifier.COMPACT);
+    return MessageText.visibleOf(
+      DebugStringifier.stringify(problem, DebugStringifier.COMPACT));
   }
 
   /**
@@ -424,7 +427,7 @@ export class FabricError extends FabricObject {
 
     if (!(frame instanceof FabricRecord)) {
       return `${Where} must be a \`Record\`; got a value of class`
-        + ` \`${frame.className}\`.`;
+        + ` \`${MessageText.contentOf(frame.className)}\`.`;
     }
 
     let hasSpan = false;
@@ -433,12 +436,12 @@ export class FabricError extends FabricObject {
       if (key === 'name') {
         if (!(value instanceof FabricSymbol)) {
           return `The \`name\` of ${where} must be a \`Symbol\`; got a`
-            + ` value of class \`${value.className}\`.`;
+            + ` value of class \`${MessageText.contentOf(value.className)}\`.`;
         }
       } else if (key === 'span') {
         if (!(value instanceof FabricRecord)) {
           return `The \`span\` of ${where} must be a \`Record\`; got a`
-            + ` value of class \`${value.className}\`.`;
+            + ` value of class \`${MessageText.contentOf(value.className)}\`.`;
         }
 
         for (const [field, fieldValue] of value.entries()) {
@@ -446,19 +449,19 @@ export class FabricError extends FabricObject {
 
           if (cls === undefined) {
             return `The \`span\` of ${where} has an unknown key,`
-              + ` \`${field}\`.`;
+              + ` \`${MessageText.contentOf(field)}\`.`;
           } else if (fieldValue.className !== cls) {
             const article = (cls === 'Int') ? 'an' : 'a';
 
             return `The \`${field}\` of the \`span\` of ${where} must be`
               + ` ${article} \`${cls}\`; got a value of class`
-              + ` \`${fieldValue.className}\`.`;
+              + ` \`${MessageText.contentOf(fieldValue.className)}\`.`;
           }
         }
 
         hasSpan = true;
       } else {
-        return `${Where} has an unknown key, \`${key}\`.`;
+        return `${Where} has an unknown key, \`${MessageText.contentOf(key)}\`.`;
       }
     }
 

@@ -422,7 +422,8 @@ export class StringTokenizer extends BaseTokenizer {
       }
 
       default: {
-        throw FlanSyntaxError.invalidEscape(c, stream.locationAt(position));
+        throw FlanSyntaxError.invalidEscape(
+          stream.peekChar(1), stream.locationAt(position));
       }
     }
   }

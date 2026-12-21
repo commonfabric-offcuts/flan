@@ -2,16 +2,25 @@ Limits
 ======
 
 This page collects in one place the limits that apply to values and to the
-texts they are written in. It defines none of them: each entry states a limit
-and points to where it is defined or where it comes from.
+texts they are written in. Each entry states a limit and points to where it is
+defined or where it comes from, but for the limits on nesting and recursion,
+which this page defines.
 
-* [Limits of the data model and formats](#limits-of-the-data-model-and-formats)
-  are rules. Every implementation enforces them, and a text or value past one is
-  an error, or is written only in a form that can carry it.
-* [Limits of this implementation](#limits-of-this-implementation) are the
-  bounds of `flan` and `fvi` as built here: what the host engine and the
-  implementation's structure impose, the ranges of `fvi`'s options, and what
-  happens when an input is too large.
+The limits are of two kinds:
+
+* The [limits of the data model and
+  formats](#limits-of-the-data-model-and-formats) and the [limits of the
+  language](#limits-of-the-language) are rules, which every implementation
+  keeps exactly as they are stated: the conformance suite pins them, by the
+  figures their errors name and by the guarantees it tests, so that an
+  implementation which sets one otherwise fails it. A text or value past one is
+  an error, or is written only in a form that can carry it, and what one
+  guarantees is handled.
+* The [limits of this implementation](#limits-of-this-implementation) are the
+  JavaScript implementation's own: the bounds of `flan` and `fvi` as built
+  here where the conformance suite pins none, which the host engine and the
+  implementation's structure impose, and what happens when an input is too
+  large. Another implementation sets its own there.
 
 ## Limits of the data model and formats
 
@@ -46,7 +55,9 @@ within a symbol's limit of 1024 code points (below).
 
 ### Numbers
 
-* An `int` has arbitrary precision: no fixed width and no overflow. Defined in:
+* An `int` has no fixed width and no overflow: its magnitude may have any
+  number of bits up to the [limit on integers](#arrays-and-integers). Defined
+  in:
   [`int`](../../src/flan-system/skeletons/core/base/Int.flan#overview-and-semantics).
 * A `float` is an IEEE 754 binary64 value: finite magnitudes from `5e-324` to
   `1.7976931348623157e+308`, plus `-0.0`, the infinities, and `nan`. Defined in:
@@ -55,7 +66,8 @@ within a symbol's limit of 1024 code points (below).
   would round to zero, is a syntax error. Defined in:
   [`float`](../../src/flan-system/skeletons/core/base/Float.flan#fval1-syntax).
 * A hole run <code>hole &#42; <i>N</i></code> has _N_ of at least 1, with no
-  maximum. Defined in:
+  maximum of its own: the array it is in is held to the [limit on
+  arrays](#arrays-and-integers). Defined in:
   [`array`](../../src/flan-system/skeletons/core/base/Array.flan#fval1-syntax).
 * A JSON number too large in magnitude for a double is a syntax error, and one
   too small rounds to zero. Defined in: [JSON
@@ -127,61 +139,21 @@ within a symbol's limit of 1024 code points (below).
   record: each is the format's limit, not only its floor. Defined in:
   [Implementation guarantees](./formats/fvj1.md#implementation-guarantees).
 
-## Limits of this implementation
+## Limits of the language
 
-These are the bounds of the JavaScript implementation, `src/flan-js`,
-which the standalone `fvi` binary packages. The figures were measured with
-that binary, on Node 26 (26.13.1, the version the standalone build holds)
-on a 16 GiB macOS host, where Node's default heap limit is about 4 GiB. Node
-sizes that limit from the host's memory, and the stack figures depend on the
-code, so the figures are approximate and hold only for such a host.
+These are the limits on depth and on the sizes of values which Flan, its
+formats, and `fvi` hold every implementation to, beyond the rules above. A
+program can read them as values: `core:implementation`'s
+[`limits`](./runtime/implementation.md) holds each limit an implementation
+checks (the very figure it checks against), and the guarantees for source
+nesting and recursion.
 
-The limits on values are chosen to be portable: the bounds on strings and
-integers sit within those of each of the major JavaScript engines (V8, of
-Node and Chromium; SpiderMonkey, of Firefox; and JavaScriptCore, of Safari;
-see the [references](#references)), so a value within them can be held in
-any of the three. The measured figures (time, memory, and stack depth) are
-V8's, as above.
-
-A program can read these figures as values: `core:implementation`'s
-[`limits`](./runtime/implementation.md) holds each limit below which the
-implementation checks (the very figure it checks against), the guarantees for
-source nesting and recursion, and, as `fvj1`, the FVJ1 guarantees.
-
-What is guaranteed is that input and output within these bounds are handled.
-Past a bound, where the size is known before the work is done, the value or text
-is an error of its own, as each entry below states; so are text nested past the
-limit on nesting, a value nested too deep to write, and values nested too deep
-to compare. Each such error ends the run: no `try` catches it (see [errors past
-the limits](./flan/errors.md#errors-which-end-the-run)). Otherwise, past the
-other bounds on nesting depth, or where the engine reaches a bound of its own
-first (as the entries below say), the failure is the engine's: it is reported as
-an error, but how that error looks is specific to the implementation, and not
-part of what is promised.
-The exit status is that of any other error at the same point, or `134` when the
-heap is exhausted. Either way, output already written for earlier values stays
-written, as for any [error](./fvi/README.md#errors-and-exit-status).
-
-### Stated guarantees
-
-This implementation states exactly the FVJ1 floors as its guarantees: see
-[implementation guarantees](./formats/fvj1.md#implementation-guarantees). A
-program can read them as `core:implementation`'s
-[`limits[@fvj1]`](./runtime/implementation.md).
-On the host above, each is met with room to spare: a string of 2^24 code
-points outside the Basic Multilingual Plane reads from FVJ1 and writes back
-as FVJ1 in under a second and about 340 MiB; a byte sequence of 2^24 bytes,
-in under a second and about 180 MiB; an array of 2^24 holes, in a fraction of a
-second and no more memory than `fvi` starts with (about 65 MiB); an
-integer of 2^19 bits reads from an FVAL1 hex literal, writes as FVJ1, and
-reads back from FVJ1, each in a fraction of a second; and a value nested 512 levels
-deep, the guarantee for depth, reads and writes in FVAL1, FVJ1, and JSON
-alike (see [nesting depth](#nesting-depth)). For Flan programs it states
-source nesting to 64 levels, through every form that nests (see the same
-section), which the conformance suite tests and which each form measured
-reaches about twice over or more; and recursion to 256 calls deep (see
-[recursion depth](#recursion-depth)), which the shapes tested reach from about
-360 to about 1,140 calls deep, by the shape of the function's body.
+Past a limit on depth or on size, the value or text is an error of its own, as
+each entry below states, and each such error ends the run: no `try` catches it
+(see [errors past the limits](./flan/errors.md#errors-which-end-the-run)). A
+guarantee is a floor, which an implementation need not check: what is deeper
+may work or may not, and how it fails is the implementation's own (for this
+implementation, see [depth on this engine](#depth-on-this-engine)).
 
 ### Nesting depth
 
@@ -199,10 +171,7 @@ reaches about twice over or more; and recursion to 256 calls deep (see
   starts):
   `Nesting too deep: more than 512 levels.` FVJ1 text whose JSON nests deeper
   than any value of 512 levels needs (1,026 levels) is the same syntax error,
-  reported as the JSON is read and located where it passes that. The readers
-  keep the containers they have open in memory, not on the engine's call stack,
-  so they take the same small part of the stack however deep the text; and since
-  they stop at the limit, text nested far deeper fails as quickly. The limit is
+  reported as the JSON is read and located where it passes that. The limit is
   on text, not on values: a value nested deeper can be built, as by a Flan
   computed value.
 * **Writing text.** FVAL1, FVJ1, and JSON (and so JSONC) are written to the same
@@ -214,23 +183,41 @@ reaches about twice over or more; and recursion to 256 calls deep (see
   of the value's text is written; with `on`, after the text of the levels
   within the limit (see
   [incremental writing](./fvi/README.md#incremental-writing)). The `debug` form,
-  which is never read back, has no limit. The writers are recursive: writing a
-  value at the limit takes up to about a third of the engine's default call
-  stack (FVJ1, for records it escapes with `/object`; FVAL1 and JSON, about a
-  tenth), so the limit holds when the writer is called with at least that much
-  of the stack free, as from a program's top level.
-* **Flan programs.** A literal's arrays and records are read as FVAL1 text
-  is, so a literal whose arrays and records nest past 512 levels within it is
-  the same syntax error. Nesting through what the expression grammar reads,
-  inside a literal or outside one (parentheses, an expression that begins with
-  a variable, a pickle literal's parenthesized payload, a spread's operand,
-  a method call's or a call's arguments, a bracket form's key, a template's
-  hole, a function, a class, a block, an `if`, a `while`, a `try`, an
-  operator's operands), is not counted that way: it recurses, and is
-  guaranteed to **64 levels**, the limit on Flan source nesting. Deeper may
-  work or may not; past what the engine's call stack holds, the run ends as
-  "Everything else", below, states. So a value nested deeper than 64 levels
-  through pickles is read from input or built, not written as one literal.
+  which is never read back, has no limit.
+* **Flan programs.** A program's literals are read to the same 512 levels, and
+  their levels are counted as FVAL1's are: each array, record, and pickle is a
+  level, so a pickle whose payload is in `[...]` or `{...}` is two. A literal
+  is a level deeper than the literal it is written in where it is an element
+  of that one or a record's value, or where it begins one (the `[0]` of
+  `[[0].length]`), and where it is a pickle's payload in `[...]` or `{...}`.
+  Any other element or value is an expression, which is no level and does not
+  end the count around it: `[x, [x, …]]` has a level for each of its arrays,
+  as `[0, [0, …]]` does. A literal anywhere inside such an expression
+  (`[([…])]`, `[[0] + […]]`, `[x.f([…])]`), or in a pickle's parenthesized
+  payload (`#T@1([…])`), is counted from its own first level, as one outside
+  every literal is. A message, which in FVAL1 text is a level and its
+  arguments another, is an expression in a program, and so no level. A
+  literal of more than 512 levels is the same syntax error, `Nesting too deep:
+  more than 512 levels.`, located at the token where the level past the limit
+  begins.
+
+  Nesting through what the expression grammar reads, inside a literal or
+  outside one (parentheses, an element or a value which is an expression, a
+  pickle literal's parenthesized payload, a message's arguments, a spread's
+  operand, a method call's or a call's arguments, a bracket form's key, a
+  template's hole, a function, a class, a block, an `if`, a `while`, a `try`,
+  an operator's operands), is not counted: it is guaranteed to **64 levels**,
+  the limit on Flan source nesting, which the conformance suite tests through
+  every form that nests. The two are guaranteed each with the other kind of
+  nesting shallow: a literal of 512 levels at a program's top level, whose
+  elements and values (such as the `x`s of `[x, [x, …]]`) nest a level or two
+  themselves, and 64 levels of the expression grammar's forms, with literals of
+  a level or two among them (as in `[([…])]`). A program which nests deeply in
+  both ways at once, as one with a literal of 512 levels inside 64 levels of
+  functions, or inside an expression in another literal of hundreds of levels,
+  is past what is guaranteed. So a value nested deeper than 64 levels through
+  pickles' parenthesized payloads is read from input or built, not written as
+  one literal.
 * **Comparing values.** Equality (the comparisons `:==:` and `:!=:`, the
   method `op :==:`, the library's `equals()`, and the methods which compare
   values by equality, such as `.locate()` and `.with()`, which are one
@@ -244,55 +231,10 @@ reaches about twice over or more; and recursion to 256 calls deep (see
   after the results before it). A comparison that is settled above that level
   is not an error, however deep the values: one that finds a difference
   first, or that compares a value with the same value, as [comparisons past
-  the limit](#comparisons-past-the-limit) states. The comparison is recursive,
-  since a value's parts are compared by their own methods: a comparison at the
-  limit takes up to about a third of the engine's default call stack (records;
-  arrays, about a fifth; pickles, about a sixth), so the limit holds when
-  the comparison is called with at least that much of the stack free, as from
-  a program's top level. Without the limit, such a call would reach the end of
-  the stack at about 1,650 levels of records, 2,500 of arrays, or 2,850 of
-  pickles. The intra-type comparisons (`==`, `!=`, `<`, `<=`, `>`, `>=`,
-  and `<=>`, and the methods `op ==` and `op <=>`) have the same limit, in
-  the same count, and are recursive in the same way: a comparison settled
-  above the limit is not an error, by the same rules.
-* **Hashing values.** Hashing (`.hash()`) handles values of any depth,
-  bounded only by memory: it keeps what it has still to visit in memory, not
-  on the engine's call stack.
-* **Crossing between vats.** A value
-  [crosses](./runtime/vats.md#what-crosses) into another vat whatever its
-  depth, bounded only by memory, in the same way.
-* **Everything else.** Parsing Flan, evaluation, and writing the `debug` form
-  are recursive, so the depth they handle is bounded by the engine's call stack
-  (for calls of Flan functions, see [recursion depth](#recursion-depth));
-  so is a writer called with less of the stack free than it needs. Past the
-  bound, the run ends with an error, the problem
-  [`EngineFailure`](./flan/errors.md#enginefailure): in parsing the program, or
-  an argument or input of `fvi` which is Flan (`flan-code`); in evaluating the
-  program; or in writing its value (a result of `fvi`, or what `flan --eval`
-  prints) or its AST (`flan --debug-ast`). With `--incremental-writes=on`, a
-  value whose writing ends that way has had its text before that point written,
-  and a newline after it.
-
-| Nesting | Deepest that works |
-|---------|--------------------|
-| A value of nested arrays, written in the `debug` form | about 3,600 levels |
-| A Flan program: nested parentheses | about 1,010 levels |
-| A Flan program: nested computed values, as in `[([(...)])]` | about 470 levels |
-| A Flan program: nested pickle payloads, as in `#T@1(#T@1(...))` | about 500 levels |
-| A Flan program: nested method calls, as in `[0]."op []"([0]."op []"(...))` | about 730 levels |
-| A Flan program: nested bracket keys, as in `[0][[0][...]]` | about 740 levels |
-| A Flan program: nested blocks, as in `{ => { => ... } }` | about 660 levels |
-| A Flan program: nested operators, as in `(1 + (1 + ...))` | about 630 levels |
-| A Flan program: nested `if`s, as in `if (true) { => if (true) { => ... } }` | about 510 levels |
-| A Flan program: nested `while`s, as in `while (false) { while (false) { ... } }` | about 190 levels |
-| A Flan program: nested `while`s which give values, as in `while (true) { break while (true) { break ... } }` | about 150 levels |
-| A Flan program: nested calls of functions which `return`, as in `(fn() { return (fn() { return ... })() })()` | about 190 levels |
-| A Flan program: nested optional keyword arguments, as in `(fn(a: ?x) => x)(a: ?(fn(a: ?x) => x)(a: ?...))` | about 140 levels |
-| A Flan program: nested record spreads of optional values, as in `{...{a: ?{...{a: ?...}}}}` | about 130 levels |
-
-Text is read only to 512 levels, so the figure for the `debug` form is for a
-value built through the library, on the same engine as the binary. The Flan
-figures are for the binary; only the 64 levels above are promised.
+  the limit](#comparisons-past-the-limit) states. The intra-type comparisons
+  (`==`, `!=`, `<`, `<=`, `>`, `>=`, and `<=>`, and the methods `op ==` and
+  `op <=>`) have the same limit, in the same count: a comparison settled above
+  the limit is not an error, by the same rules.
 
 ### Comparisons past the limit
 
@@ -432,25 +374,18 @@ methods](./data-model/README.md#the-visiting-methods)).
 
 ### Recursion depth
 
-A call of a Flan [function](./flan/functions.md#functions) evaluates the
-function's body on the engine's call stack, as evaluation does everything,
-so how deeply calls can nest (a function calling itself, or functions
-calling each other) is bounded by that stack. What each call takes depends
-on how deeply the call it makes is nested in its body, since each form
-around the call (a block, an `if`, a `while`, an operator, a `return`) takes
-some of the stack too.
-
-Recursion is guaranteed to **256 calls** deep, from a program's top level,
-for each of the shapes in the table below, which the conformance suite tests.
-How far a function reaches past that depends on how deeply its call is
-nested in its body, as the table shows. The shapes are written as they are
+Recursion, in calls of Flan [functions](./flan/functions.md#functions) (a
+function calling itself, or functions calling each other), is guaranteed to
+**256 calls** deep, from a program's top level, for each of the shapes in the
+table below, which the conformance suite tests. How far a function reaches past
+that is an implementation's own, and depends on how deeply its call is nested
+in its body: the table gives how far this one reaches (see [recursion on this
+engine](#recursion-on-this-engine)). The shapes are written as they are
 measured, `=>` results included, though the [style guide](./flan/style.md)
-would write some of them otherwise. Past what the stack holds, the run ends
-with the problem [`EngineFailure`](./flan/errors.md#enginefailure), and status
-`1`.
+would write some of them otherwise.
 
-| Recursion | Deepest that works |
-|-----------|--------------------|
+| Recursion | Deepest that works here |
+|-----------|-------------------------|
 | `fn f(n) => (n == 0) ? 0 : f(n - 1)` | about 1,140 calls |
 | Two functions calling each other, as above | about 1,140 calls |
 | `fn f(n) { => (n == 0) ? 0 : f(n - 1) }` | about 920 calls |
@@ -460,8 +395,171 @@ with the problem [`EngineFailure`](./flan/errors.md#enginefailure), and status
 | `fn f(n) { if (n != 0) { const m = n - 1; return f(m) }; return 0 }` | about 570 calls |
 | `fn f(n) { while (true) { if (n == 0) { return 0 }; return f(n - 1) } }` | about 360 calls |
 
-The figures are for the binary, called from the program's top level; only
-the 256 calls above are promised.
+### Arrays and integers
+
+* **Arrays.** An array holds at most 2^32 - 1 (4,294,967,295) elements, holes
+  included, the most a JavaScript array holds. A longer array is a syntax error,
+  located at the hole count or element that would make it, or (for an array
+  literal with an expression in it, the intrinsics object's `emptyArray()`, or
+  an array's `.append()` or `.concat()`) a runtime error: `Array too long: more
+  than 4294967295 elements.`
+* **Integers.** Every integer's magnitude is held to at most 2^19 bits
+  (524,288), about 157,826 decimal digits: half the least of the major
+  JavaScript engines' bounds on a `bigint` (2^20 bits in SpiderMonkey and in
+  JavaScriptCore; about 2^30 in V8), so that the limit stays within each
+  engine's as they change. A larger integer is a syntax error, located at its
+  literal or FVJ1 state: `` `int` too large: more than 524288 bits. ``, and a
+  larger result of an [arithmetic](./flan/operators.md#arithmetic-operators)
+  or [bitwise](./flan/operators.md#bitwise-operators) operator is the runtime
+  error of the same text, a product, a power, or a left shift which is
+  certain to be too large before it is computed (so `2 ** 1000000000` and
+  `1 << 1000000000` are that error at once).
+
+### Terminal output
+
+* **The output width.** 50 through 10000 columns, or unlimited: see [the
+  output width](./terminal-output.md#the-output-width).
+* **Colors.** A palette's <code>xterm<i>N</i></code> index is `0` through `255`,
+  and an RGB color has exactly three or six hex digits: see
+  [colors](./formats/styled-output.md#colors).
+
+## Limits of this implementation
+
+These are the bounds of the JavaScript implementation, `src/flan-js`,
+which the standalone `fvi` binary packages, where the conformance suite pins
+none, and the figures of what it does within the limits of the language. The
+figures were measured with that binary, on Node 26 (26.13.1, the version the
+standalone build holds) on a 16 GiB macOS host, where Node's default heap limit
+is about 4 GiB. Node sizes that limit from the host's memory, and the stack
+figures depend on the code, so the figures are approximate and hold only for
+such a host.
+
+The bound on strings is chosen to be portable, as the language's limit on
+integers is: it sits within the bounds of each of the major JavaScript engines
+(V8, of Node and Chromium; SpiderMonkey, of Firefox; and JavaScriptCore, of
+Safari; see the [references](#references)), so a value within it can be held in
+any of the three. The measured figures (time, memory, and stack depth) are
+V8's, as above.
+
+`core:implementation`'s [`limits`](./runtime/implementation.md) holds this
+implementation's figures too: its bound on strings, which it checks, and as
+`fvj1`, its FVJ1 guarantees.
+
+What is guaranteed is that input and output within these bounds are handled.
+Past the bound on strings, where the size is known before the work is done, the
+value or text is an error of its own, as the entry below states, which ends the
+run as an error past a limit of the language does. Otherwise, past a guarantee
+on nesting depth, or where the engine reaches a bound of its own first (as the
+entries below say), the failure is the engine's: it is reported as an error,
+but how that error looks is specific to the implementation, and not part of
+what is promised.
+The exit status is that of any other error at the same point, or `134` when the
+heap is exhausted. Either way, output already written for earlier values stays
+written, as for any [error](./fvi/README.md#errors-and-exit-status).
+
+### Stated guarantees
+
+This implementation states exactly the FVJ1 floors as its guarantees: see
+[implementation guarantees](./formats/fvj1.md#implementation-guarantees). A
+program can read them as `core:implementation`'s
+[`limits[@fvj1]`](./runtime/implementation.md).
+On the host above, each is met with room to spare: a string of 2^24 code
+points outside the Basic Multilingual Plane reads from FVJ1 and writes back
+as FVJ1 in under a second and about 340 MiB; a byte sequence of 2^24 bytes,
+in under a second and about 180 MiB; an array of 2^24 holes, in a fraction of a
+second and no more memory than `fvi` starts with (about 65 MiB); an
+integer of 2^19 bits reads from an FVAL1 hex literal, writes as FVJ1, and
+reads back from FVJ1, each in a fraction of a second; and a value nested 512 levels
+deep, the guarantee for depth, reads and writes in FVAL1, FVJ1, and JSON
+alike (see [nesting depth](#nesting-depth)). Of the language's guarantees for
+Flan programs, each form measured reaches source nesting of 64 levels about
+twice over or more, a literal of 512 levels with expressions in it is
+evaluated with about three tenths of the stack to spare (see [depth on this
+engine](#depth-on-this-engine)), and the shapes tested reach recursion of 256
+calls from about 360 to about 1,140 calls deep, by the shape of the function's
+body (see [recursion depth](#recursion-depth)).
+
+### Depth on this engine
+
+* **Reading text.** The readers keep the containers they have open in memory,
+  not on the engine's call stack, so they take the same small part of the stack
+  however deep the text; and since they stop at the limit, text nested far
+  deeper fails as quickly.
+* **Writing text.** The writers are recursive: writing a value at the limit
+  takes up to about a third of the engine's default call stack (FVJ1, for
+  records it escapes with `/object`; FVAL1 and JSON, about a tenth), so the
+  limit holds when the writer is called with at least that much of the stack
+  free, as from a program's top level.
+* **Flan programs.** A program's literals are read as text is, so reading one
+  takes the same small part of the stack however deep it is, and one with no
+  expression in it is then a value. Nesting through what the expression
+  grammar reads recurses, and so does evaluating a literal with an expression
+  anywhere in it, level by level: one of 512 levels takes about seven tenths of
+  the engine's default call stack (arrays, records, and pickles alike), so it
+  is evaluated at a program's top level, but not inside much other nesting
+  (64 levels of functions, say). Deeper than the 64 levels guaranteed may work
+  or may not; past what the engine's call stack holds, the run ends as
+  "Everything else", below, states.
+* **Comparing values.** The comparison is recursive, since a value's parts are
+  compared by their own methods: a comparison at the limit takes up to about a
+  third of the engine's default call stack (records; arrays, about a fifth;
+  pickles, about a sixth), so the limit holds when the comparison is called
+  with at least that much of the stack free, as from a program's top level.
+  Without the limit, such a call would reach the end of the stack at about
+  1,650 levels of records, 2,500 of arrays, or 2,850 of pickles. The
+  intra-type comparisons are recursive in the same way.
+* **Hashing values.** Hashing (`.hash()`) handles values of any depth,
+  bounded only by memory: it keeps what it has still to visit in memory, not
+  on the engine's call stack.
+* **Crossing between vats.** A value
+  [crosses](./runtime/vats.md#what-crosses) into another vat whatever its
+  depth, bounded only by memory, in the same way.
+* **Everything else.** Parsing Flan, evaluation, and writing the `debug` form
+  are recursive, so the depth they handle is bounded by the engine's call stack
+  (for calls of Flan functions, see [recursion on this
+  engine](#recursion-on-this-engine)); so is a writer called with less of the
+  stack free than it needs. Past the bound, the run ends with an error, the
+  problem [`EngineFailure`](./flan/errors.md#enginefailure): in parsing the
+  program, or an argument or input of `fvi` which is Flan (`flan-code`); in
+  evaluating the program; or in writing its value (a result of `fvi`, or what
+  `flan --eval` prints) or its AST (`flan --debug-ast`). With
+  `--incremental-writes=on`, a value whose writing ends that way has had its
+  text before that point written, and a newline after it.
+
+| Nesting | Deepest that works |
+|---------|--------------------|
+| A value of nested arrays, written in the `debug` form | about 3,600 levels |
+| A Flan program: nested parentheses | about 1,010 levels |
+| A Flan program: nested computed values, as in `[([(...)])]` | about 470 levels |
+| A Flan program: nested pickle payloads, as in `#T@1(#T@1(...))` | about 500 levels |
+| A Flan program: nested method calls, as in `[0]."op []"([0]."op []"(...))` | about 730 levels |
+| A Flan program: nested bracket keys, as in `[0][[0][...]]` | about 740 levels |
+| A Flan program: nested blocks, as in `{ => { => ... } }` | about 660 levels |
+| A Flan program: nested operators, as in `(1 + (1 + ...))` | about 630 levels |
+| A Flan program: nested `if`s, as in `if (true) { => if (true) { => ... } }` | about 510 levels |
+| A Flan program: nested `while`s, as in `while (false) { while (false) { ... } }` | about 190 levels |
+| A Flan program: nested `while`s which give values, as in `while (true) { break while (true) { break ... } }` | about 150 levels |
+| A Flan program: nested calls of functions which `return`, as in `(fn() { return (fn() { return ... })() })()` | about 190 levels |
+| A Flan program: nested optional keyword arguments, as in `(fn(a: ?x) => x)(a: ?(fn(a: ?x) => x)(a: ?...))` | about 140 levels |
+| A Flan program: nested record spreads of optional values, as in `{...{a: ?{...{a: ?...}}}}` | about 130 levels |
+
+Text is read only to 512 levels, so the figure for the `debug` form is for a
+value built through the library, on the same engine as the binary. The Flan
+figures are for the binary; only the 64 levels the language guarantees are
+promised.
+
+### Recursion on this engine
+
+A call of a Flan function evaluates the function's body on the engine's call
+stack, as evaluation does everything, so how deeply calls can nest is bounded
+by that stack. What each call takes depends on how deeply the call it makes is
+nested in its body, since each form around the call (a block, an `if`, a
+`while`, an operator, a `return`) takes some of the stack too, and so the
+shapes in the table under [recursion depth](#recursion-depth) reach different
+depths. Those figures are for the binary, called from the program's top level;
+only the 256 calls there are promised. Past what the stack holds, the run ends
+with the problem
+[`EngineFailure`](./flan/errors.md#enginefailure), and status `1`.
 
 A [`while`](./flan/blocks.md#while) takes no stack for its time rounds, so
 a computation over more items than recursion reaches is written as a loop,
@@ -531,7 +629,8 @@ carry its state from one time round to the next.
   to 6 otherwise (for a string dense with escapes, or for an FVJ1 `BigInt@1`
   state, which is converted through hex digits). A 64 MB token of any of these
   kinds reads in at most a few seconds and under 1 GiB. Every token is bounded
-  by the engine's strings, and an `int` literal also by its `bigint`s (below).
+  by the engine's strings, and an `int` literal also by the [limit on
+  integers](#arrays-and-integers).
   An unterminated multi-line string that runs on through a large input is
   reported as `Unterminated string.` at the end of the input if the input
   ends before the literal passes the bound on strings, and otherwise is a
@@ -589,37 +688,23 @@ carry its state from one time round to the next.
   about 0.7 GiB, and one of 2^27 code points outside the Basic Multilingual
   Plane, in about 3 seconds and 0.7 GiB; a longer one is a syntax error after about 700
   MiB.
-* **Arrays.** An array holds at most 2^32 - 1 (4,294,967,295) elements, holes
-  included, the most a JavaScript array holds. A longer array is a syntax error,
-  located at the hole count or element that would make it, or (for an array
-  literal with an expression in it, the intrinsics object's `emptyArray()`, or
-  an array's `.append()` or `.concat()`) a runtime error: `Array too long: more
-  than 4294967295 elements.` A run of holes does not cost in proportion to its
-  length, so an array of 2^32 - 1 holes reads, writes, and hashes in a fraction
-  of a second; what an array costs is in proportion to its elements and its runs
+* **Arrays.** A run of holes does not cost in proportion to its length, so an
+  array of 2^32 - 1 holes, the most an array holds (see [arrays and
+  integers](#arrays-and-integers)), reads, writes, and hashes in a fraction of
+  a second; what an array costs is in proportion to its elements and its runs
   of holes, though how long a run is still matters, as the figures that follow
   show. A million integers (`0` through `999999`), read and written compact,
   take about half a second and 245 MiB; the same after one run of 2^30 holes,
   about 1.1 seconds and 360 MiB (the engine stores an array with a run that long
   as a dictionary, which takes more time and memory per element); and each after
   a run of three holes, about 1.2 seconds and 335 MiB.
-* **Integers.** Every integer's magnitude here is held to at most 2^19 bits
-  (524,288), about 157,826 decimal digits: half the least of the major
-  engines' bounds on a `bigint` (2^20 bits in SpiderMonkey and in
-  JavaScriptCore; about 2^30 in V8), so that the limit stays within each
-  engine's as they change. A larger integer is a syntax error, located at its
-  literal or FVJ1 state: `` `int` too large: more than 524288 bits. ``, and a
-  larger result of an [arithmetic](./flan/operators.md#arithmetic-operators)
-  or [bitwise](./flan/operators.md#bitwise-operators) operator is the runtime
-  error of the same text, a product, a power, or a left shift which is
-  certain to be too large before it is computed (so `2 ** 1000000000` and
-  `1 << 1000000000` are that error at once). A hex, binary, or decimal literal
-  or an FVJ1 state is that error before it is converted where its count of
-  digits or bytes shows it to be too large, as a hex literal of more than
-  2^17 significant digits does, or a decimal literal of more than about
-  157,826 digits. An integer at the limit reads, writes, and reads back in a
-  fraction of a second, in hex or decimal, and in no more memory than `fvi`
-  starts with.
+* **Integers.** A hex, binary, or decimal literal or an FVJ1 state too large
+  for an `int` (see [arrays and integers](#arrays-and-integers)) is that error
+  before it is converted where its count of digits or bytes shows it to be too
+  large, as a hex literal of more than 2^17 significant digits does, or a
+  decimal literal of more than about 157,826 digits. An integer at the limit
+  reads, writes, and reads back in a fraction of a second, in hex or decimal,
+  and in no more memory than `fvi` starts with.
 * **Hashing.** `.hash(@fid1)` and `.hash(@flan)` each feed a value's byte
   stream to SHA-256 as they walk the value, and take the same time: for a
   value that is data, the two streams differ only by `flan`'s five-byte
@@ -649,17 +734,11 @@ carry its state from one time round to the next.
   token within a few dozen code units of the bound on strings, and ends with
   `RangeError: Invalid string length`.
 
-### Terminal output
+### The terminal query
 
-* **The output width.** 50 through 10000 columns, or unlimited: see [the
-  output width](./terminal-output.md#the-output-width).
-* **Colors.** A palette's <code>xterm<i>N</i></code> index is `0` through `255`,
-  and an RGB color has exactly three or six hex digits: see
-  [colors](./formats/styled-output.md#colors).
-* **The terminal query.** A terminal that answers neither query is waited for up
-  to one second, by `queryBackground()`, and by `fvi` and `flan` where the color
-  mode is detected: see [asking the
-  terminal](./runtime/terminal.md#asking-the-terminal).
+* A terminal that answers neither query is waited for up to one second, by
+  `queryBackground()`, and by `fvi` and `flan` where the color mode is
+  detected: see [asking the terminal](./runtime/terminal.md#asking-the-terminal).
 
 ## References
 

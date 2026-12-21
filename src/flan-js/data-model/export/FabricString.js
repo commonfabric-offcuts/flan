@@ -1,4 +1,5 @@
 import { FlanArgError, FlanRuntimeError } from '@this/error';
+import { MessageText } from '@this/text-syntax';
 import { TextWidth } from '@this/text-width';
 import { StringUtil } from '@this/util';
 
@@ -695,7 +696,8 @@ export class FabricString extends BaseFabricValue {
         'map', expected, '`void`');
     } else if (!(result instanceof FabricString)) {
       throw FlanRuntimeError.methodFunctionResult(
-        'map', expected, `a value of class \`${result.className}\``);
+        'map', expected,
+        `a value of class \`${MessageText.contentOf(result.className)}\``);
     }
 
     const text = result.#value;

@@ -15,6 +15,22 @@ describe('content escapers', () => {
   });
 });
 
+describe('namedEscapeOf()', () => {
+  test.each`
+    char        | expected
+    ${'"'}      | ${'\\"'}
+    ${'\\'}     | ${'\\\\'}
+    ${'\n'}     | ${'\\n'}
+    ${'\r'}     | ${'\\r'}
+    ${'\t'}     | ${'\\t'}
+    ${'\x1b'}   | ${'\\e'}
+    ${'\x00'}   | ${null}
+    ${'a'}      | ${null}
+  `('gives $expected for $char', ({ char, expected }) => {
+    expect(StringEscapes.namedEscapeOf(char)).toBe(expected);
+  });
+});
+
 describe('cook()', () => {
   test.each`
     text                     | cooked

@@ -45,6 +45,28 @@
 # `TODO(<person>)`: ESLint in the JavaScript, and a search in the Rust and, on
 # the JavaScript side, in the shell scripts under `scripts/`.
 #
+# Build output, whichever sides are linted: that no tracked file is build
+# output, which belongs under `out/` and in no commit (see "Philosophy" in
+# `docs/development/building.md`). Lists the tracked files once, with
+# `git ls-files`. Build output is a file in one of these places, relative to
+# the top of the project:
+#
+# * `out/`: the project's build directory.
+# * A `node_modules/`, anywhere: `npm`'s install beside a `package.json`. The
+#   project's own are under `out/`.
+# * A `target/` beside a `Cargo.toml`: Cargo's output, where Cargo runs without
+#   the project's `.cargo/config.toml`, which sends it to `out/rust-target`.
+# * In a Tree-sitter grammar's directory (one with a `tree-sitter.json`): what
+#   `tree-sitter generate` writes there (`src/parser.c`, `src/grammar.json`,
+#   `src/node-types.json`, and `src/tree_sitter/`), and the library
+#   `tree-sitter build` writes there (`*.dylib`, `*.so`, `*.dll`, or
+#   `*.wasm`). The grammar's own scripts write them under `out/`.
+# * `src/editors/zed/grammars/`: Zed's compiled grammars, if that directory
+#   is installed as a dev extension. The extension is staged under `out/`.
+#
+# Names each such place that holds a tracked file (a directory once, with how
+# many), and says what to do; `--fix` changes nothing here.
+#
 # `--js`, `--rust`, or `--docs` lints just that side; <path>s imply `--js`.
 #
 # Reaches no network. Checks first that what the requested sides need is in
@@ -147,6 +169,139 @@ function check-todos {
         return 1
     fi
 }
+
+# Whether the first argument is one of the others.
+function is-one-of {
+    local item="$1"
+    local one
+
+    for one in "${@:2}"; do
+        if [[ ${one} == "${item}" ]]; then
+            return 0
+        fi
+    done
+
+    return 1
+}
+
+# Sets `parentDir` to the directory that holds the first directory of the
+# given name (which may have more than one component, such as
+# `src/tree_sitter`) on the given path: ending in `/`, or empty for the top of
+# the project. Call only for a path which has such a directory.
+function parent-of-first {
+    parentDir="/$1"
+    parentDir="${parentDir%%/"$2"/*}"
+    parentDir="${parentDir#/}"
+    parentDir="${parentDir:+${parentDir}/}"
+}
+
+# Reports each tracked file which is build output (see "Build output" at the
+# top), and says what to do. Returns nonzero if there is one. A directory of
+# build output is reported once, with the number of tracked files in it.
+# Lists the tracked files once. Outside a git checkout, nothing is tracked,
+# and it says so.
+function check-build-output {
+    local cargoDirs=()
+    local grammarDirs=()
+    local paths=()
+    local places=()
+    local path place count i files
+
+    if ! git -C "${projectDir}" rev-parse --is-inside-work-tree \
+        > /dev/null 2>&1; then
+        echo 'Not a git checkout, so no file is tracked.'
+        return 0
+    fi
+
+    while IFS= read -r -d '' path; do
+        paths+=("${path}")
+        case "/${path}" in
+            */Cargo.toml)
+                cargoDirs+=("${path%Cargo.toml}")
+                ;;
+            */tree-sitter.json)
+                grammarDirs+=("${path%tree-sitter.json}")
+                ;;
+        esac
+    done < <(git -C "${projectDir}" ls-files -z)
+
+    for path in "${paths[@]}"; do
+        place=''
+        case "/${path}" in
+            /out/*)
+                place='out/'
+                ;;
+            */node_modules/*)
+                parent-of-first "${path}" node_modules
+                place="${parentDir}node_modules/"
+                ;;
+            /src/editors/zed/grammars/*)
+                place='src/editors/zed/grammars/'
+                ;;
+            */target/*)
+                parent-of-first "${path}" target
+                if is-one-of "${parentDir}" "${cargoDirs[@]}"; then
+                    place="${parentDir}target/"
+                fi
+                ;;
+            */src/tree_sitter/*)
+                parent-of-first "${path}" src/tree_sitter
+                if is-one-of "${parentDir}" "${grammarDirs[@]}"; then
+                    place="${parentDir}src/tree_sitter/"
+                fi
+                ;;
+            */src/parser.c|*/src/grammar.json|*/src/node-types.json)
+                if is-one-of "${path%src/*}" "${grammarDirs[@]}"; then
+                    place="${path}"
+                fi
+                ;;
+            *.dylib|*.so|*.dll|*.wasm)
+                if is-one-of "${path%"${path##*/}"}" "${grammarDirs[@]}"
+                then
+                    place="${path}"
+                fi
+                ;;
+        esac
+        if [[ ${place} != '' ]]; then
+            places+=("${place}")
+        fi
+    done
+
+    if (( ${#places[@]} == 0 )); then
+        echo "No build output among the ${#paths[@]} tracked files."
+        return 0
+    fi
+
+    # The paths are in order, so the files of one place are together.
+    echo 'Build output is tracked:'
+    count=0
+    for (( i = 0; i < ${#places[@]}; i++ )); do
+        (( count++ ))
+        if [[ ${places[i]} != "${places[i + 1]}" ]]; then
+            if [[ ${places[i]} == */ ]]; then
+                files='files'
+                if (( count == 1 )); then
+                    files='file'
+                fi
+                echo "  ${places[i]} (${count} tracked ${files})"
+            else
+                echo "  ${places[i]}"
+            fi
+            count=0
+        fi
+    done
+
+    echo 'Untrack each one (`git rm -r --cached <path>`). Then, unless it is' \
+        'under' 1>&2
+    echo '`out/`, delete it, and have whatever wrote it write under `out/`' \
+        'instead; an' 1>&2
+    echo 'entry in `.gitignore` is not the fix (see "Philosophy" in' 1>&2
+    echo '`docs/development/building.md`).' 1>&2
+    return 1
+}
+
+echo '=== Build output'
+check-build-output || (( errors++ ))
 
 if (( doRust )); then
     echo '=== Rust'

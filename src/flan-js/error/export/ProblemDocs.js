@@ -239,7 +239,7 @@ export class ProblemDocs {
 
       ['ArrayTooLong', {
         doc:
-          'An array past this implementation\'s [limit](../limits.md) on '
+          'An array past the [limit](../limits.md#arrays-and-integers) on '
           + 'array length. _max_ is the limit.'
       }],
 
@@ -292,8 +292,9 @@ export class ProblemDocs {
           + '`int` are the same error. The same method call written '
           + '<code>."get <i>name</i>"()</code> reports '
           + '[`ClassLacksMethod`](#classlacksmethod) instead.) In this and the '
-          + 'method entries, _name_ is written as an identifier when it is one '
-          + 'and as a string literal otherwise: `."op []"`.'
+          + 'method entries, _name_ is shown as [quoting in '
+          + 'messages](#quoting-in-messages) states: as an identifier when it '
+          + 'is one, and as a string literal otherwise, `."op []"`.'
       }],
 
       ['ClassLacksMethod', {
@@ -384,9 +385,9 @@ export class ProblemDocs {
           + 'equality, such as `.locate()` or `.with()`, on two values whose '
           + 'comparison goes more than 512 levels down, each array, record, '
           + 'pickle, and message a level (a message\'s arguments being an '
-          + 'array and a record within it): an implementation '
-          + '[limit](../limits.md#nesting-depth). [Comparisons past the '
-          + 'limit](../limits.md#comparisons-past-the-limit) has which '
+          + 'array and a record within it): a '
+          + '[limit](../limits.md#nesting-depth) of the language. [Comparisons '
+          + 'past the limit](../limits.md#comparisons-past-the-limit) has which '
           + 'comparisons of deeper values go that far down.'
       }],
 
@@ -428,7 +429,8 @@ export class ProblemDocs {
           'A class statement\'s `extends` which uses the name of a function '
           + 'or class statement of its run which comes at or after it: a '
           + 'run\'s definitions are evaluated in order (see '
-          + '[subclasses](./classes.md#subclasses)).'
+          + '[subclasses](./classes.md#subclasses)). _reference_ is the name '
+          + 'as a reference to it is written.'
       }],
 
       ['DivisionByZero', {
@@ -596,7 +598,10 @@ export class ProblemDocs {
         doc:
           'A reference to a namespace [import](./imports.md#imports)\'s '
           + 'binding of a name its source does not bind, found when the '
-          + 'program is prepared, before any of it is evaluated. Located at '
+          + 'program is prepared, before any of it is evaluated. _reference_ '
+          + 'is the reference as a program writes it, '
+          + '<code><i>namespace</i>.<i>name</i></code>, and _name_ the '
+          + 'source\'s binding\'s name, as the reference writes it. Located at '
           + 'the first such reference. _span_, present where '
           + '[`vats.make()`](../../../src/flan-system/skeletons/core/base/Vats.flan#make) '
           + 'raises it, is that reference\'s span in the program the vat is '
@@ -618,9 +623,9 @@ export class ProblemDocs {
       ['IntTooLarge', {
         doc:
           'An arithmetic operator, or its method, whose result\'s magnitude '
-          + 'has more bits than an `int` can here (see '
-          + '[limits](../limits.md)), as a literal too large is a syntax error '
-          + 'with the same text.'
+          + 'has more bits than an `int` can (see '
+          + '[limits](../limits.md#arrays-and-integers)), as a literal too '
+          + 'large is a syntax error with the same text.'
       }],
 
       ['JsonFloatNotWritable', {
@@ -1346,9 +1351,8 @@ export class ProblemDocs {
 
       ['WrittenTooDeep', {
         doc:
-          'Writing a value whose nesting is deeper than this '
-          + 'implementation\'s [limit](../limits.md#nesting-depth). _max_ is '
-          + 'the limit.'
+          'Writing a value whose nesting is deeper than the '
+          + '[limit](../limits.md#nesting-depth). _max_ is the limit.'
       }],
 
       ['WrittenTooLong', {

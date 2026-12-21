@@ -1502,7 +1502,7 @@ describe('shorthand entries of a record literal', () => {
     text                 | message
     ${'{ a }'}           | ${'1:3: A record entry needs a `:`; write `:a` for `a: a`.'}
     ${'{ x: 1, a, y: 2 }'} | ${'1:9: A record entry needs a `:`; write `:a` for `a: a`.'}
-    ${'{ :true }'}       | ${'1:4: Cannot declare `true`: it is a reserved word.'}
+    ${'{ :true }'}       | ${'1:4: Cannot use `true` as a name: it is a reserved word.'}
     ${'{ :a.b }'}        | ${'1:5: Unexpected token `.`; expected `,` or `}`.'}
     ${'{ :1 }'}          | ${'1:4: Unexpected token `1`; expected an identifier.'}
   `('reports $message for $text', ({ text, message }) => {

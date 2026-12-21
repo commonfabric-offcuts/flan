@@ -1161,7 +1161,7 @@ export class BaseValueParser extends BaseParser {
       at++;
     }
 
-    const key  = StringUtil.escapeContent(entries[at][0]);
+    const key  = entries[at][0];
     const text = stream.retainedTextFrom(start);
 
     if (text === null) {
@@ -1711,8 +1711,7 @@ export class BaseValueParser extends BaseParser {
         at++;
       }
 
-      throw FlanSyntaxError.keywordArgTwice(
-        StringUtil.escapeContent(entries[at][0]),
+      throw FlanSyntaxError.keywordArgTwice(entries[at][0],
         /** @type {Token} */ (frame.open).location);
     }
 

@@ -686,11 +686,6 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
 * ``Cannot return a value from this function.`` -- A `return` with an
   expression (including `return ?x`, `return void`, and `return ?void`) inside
   a `:: void` function. Located at `return`.
-* ``Cannot use `<word>` as a name: it is a reserved word.`` -- An
-  [argument guard](#argument-guards), [result guard](#result-guards), or
-  [declaration guard](./guards.md#where-a-guard-is-written) whose name is a
-  [reserved word](./grammar.md#reserved-words) (`fn f(x :: this)`,
-  `fn f() :: this => 1`, `const x :: this = 1`). Located at the word.
 * ``Cannot use `return` outside a function.`` -- A `return` with no
   [function](#functions) around it, in its body. Located at the
   word.
