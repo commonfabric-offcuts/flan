@@ -1,5 +1,6 @@
 //! Abstract syntax tree types for the Flan programming language.
 
+use std::fmt;
 use std::mem;
 
 use flan_data_model::Value;
@@ -7,7 +8,6 @@ use flan_util::{Span, Wtf8String};
 
 /// A parsed Flan program (a block without braces, or a single expression for
 /// `flan --eval` or single-expression REPL entries).
-#[derive(Clone, Debug)]
 pub struct Program {
     /// Optional source path carried on the root only (inner spans leave `path`
     /// unset and inherit it from here).
@@ -23,7 +23,6 @@ pub struct Program {
 }
 
 /// A statement in a top-level program or a `{ ... }` block.
-#[derive(Clone, Debug)]
 pub enum Statement {
     /// `const name = expr`, `const ?name = expr`, or `unused const ...`.
     Const {
@@ -196,7 +195,6 @@ impl BinaryOp {
 }
 
 /// One item in a computed array literal `[...]`.
-#[derive(Clone, Debug)]
 pub enum ArrayItem {
     /// Required element expression.
     Element(Expr),
@@ -236,7 +234,6 @@ impl ArrayItem {
 }
 
 /// Key of an entry in a computed record literal `{ ... }`.
-#[derive(Clone, Debug)]
 pub enum RecordKey {
     /// Static symbol key (`a:` or `"a":`), already validated at parse time.
     Static(Wtf8String),
@@ -245,7 +242,6 @@ pub enum RecordKey {
 }
 
 /// Value of an entry in a computed record literal `{ ... }`.
-#[derive(Clone, Debug)]
 pub enum RecordValue {
     /// Required value expression.
     Expr(Expr),
@@ -256,7 +252,6 @@ pub enum RecordValue {
 }
 
 /// One entry in a computed record literal `{ ... }`.
-#[derive(Clone, Debug)]
 pub struct RecordEntry {
     /// Entry key.
     pub key: RecordKey,
@@ -267,7 +262,6 @@ pub struct RecordEntry {
 }
 
 /// Tag of a computed pickle literal `#tag(...)`.
-#[derive(Clone, Debug)]
 pub enum PickleTag {
     /// Static tag symbol, already validated at parse time.
     Static(Wtf8String),
@@ -276,7 +270,6 @@ pub enum PickleTag {
 }
 
 /// One argument in a method or function call.
-#[derive(Clone, Debug)]
 pub enum CallArg {
     /// Positional required argument.
     Positional(Expr),
@@ -284,8 +277,16 @@ pub enum CallArg {
     OptionalPositional(Expr),
 }
 
+impl CallArg {
+    /// Returns the underlying argument expression.
+    pub const fn expr(&self) -> &Expr {
+        match self {
+            Self::Positional(e) | Self::OptionalPositional(e) => e,
+        }
+    }
+}
+
 /// The `=>` result statement at the end of a block.
-#[derive(Clone, Debug)]
 pub struct BlockResult {
     /// Whether `=> ?operand` allows `void`.
     pub optional: bool,
@@ -296,7 +297,6 @@ pub struct BlockResult {
 }
 
 /// A Flan expression.
-#[derive(Clone, Debug)]
 pub enum Expr {
     /// A pre-parsed data literal (`null`, `undefined`, `boolean`, `int`,
     /// `float`, `string`, `symbol`, `blob`, `hash`, `quant`, or pure compound
@@ -590,6 +590,504 @@ impl Drop for Statement {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Iterative `Debug` formatting for recursive AST types
+// ---------------------------------------------------------------------------
+
+enum AstDebugTask<'a> {
+    Str(&'static str),
+    Program(&'a Program),
+    Stmt(&'a Statement),
+    StmtSlice(std::slice::Iter<'a, Statement>, bool),
+    Expr(&'a Expr),
+    ArrayItem(&'a ArrayItem),
+    ArrayItemSlice(std::slice::Iter<'a, ArrayItem>, bool),
+    RecordKey(&'a RecordKey),
+    RecordValue(&'a RecordValue),
+    RecordEntry(&'a RecordEntry),
+    RecordEntrySlice(std::slice::Iter<'a, RecordEntry>, bool),
+    PickleTag(&'a PickleTag),
+    CallArg(&'a CallArg),
+    CallArgSlice(std::slice::Iter<'a, CallArg>, bool),
+    BlockResult(&'a BlockResult),
+    OptBlockResult(Option<&'a BlockResult>),
+    OptExpr(Option<&'a Expr>),
+    OptString(Option<&'a String>),
+    OptSpan(Option<&'a Span>),
+    OptCompoundOp(Option<CompoundOp>),
+    Wtf8(&'a Wtf8String),
+    Span(&'a Span),
+    Value(&'a Value),
+    Bool(bool),
+    Usize(usize),
+    UnaryOp(UnaryOp),
+    BinaryOp(BinaryOp),
+}
+
+fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::Result {
+    let mut stack = vec![initial];
+    while let Some(task) = stack.pop() {
+        match task {
+            AstDebugTask::Str(s) => f.write_str(s)?,
+            AstDebugTask::OptString(s) => fmt::Debug::fmt(&s, f)?,
+            AstDebugTask::OptSpan(s) => fmt::Debug::fmt(&s, f)?,
+            AstDebugTask::OptCompoundOp(op) => fmt::Debug::fmt(&op, f)?,
+            AstDebugTask::Wtf8(s) => fmt::Debug::fmt(s, f)?,
+            AstDebugTask::Span(s) => fmt::Debug::fmt(s, f)?,
+            AstDebugTask::Value(v) => fmt::Debug::fmt(v, f)?,
+            AstDebugTask::Bool(b) => fmt::Debug::fmt(&b, f)?,
+            AstDebugTask::Usize(n) => fmt::Debug::fmt(&n, f)?,
+            AstDebugTask::UnaryOp(op) => fmt::Debug::fmt(&op, f)?,
+            AstDebugTask::BinaryOp(op) => fmt::Debug::fmt(&op, f)?,
+            AstDebugTask::OptBlockResult(None) | AstDebugTask::OptExpr(None) => {
+                f.write_str("None")?;
+            }
+            AstDebugTask::OptBlockResult(Some(res)) => {
+                f.write_str("Some(")?;
+                stack.push(AstDebugTask::Str(")"));
+                stack.push(AstDebugTask::BlockResult(res));
+            }
+            AstDebugTask::OptExpr(Some(expr)) => {
+                f.write_str("Some(")?;
+                stack.push(AstDebugTask::Str(")"));
+                stack.push(AstDebugTask::Expr(expr));
+            }
+            AstDebugTask::Program(p) => {
+                f.write_str("Program { path: ")?;
+                stack.push(AstDebugTask::Str(" }"));
+                stack.push(AstDebugTask::OptBlockResult(p.result.as_ref()));
+                stack.push(AstDebugTask::Str(", result: "));
+                stack.push(AstDebugTask::Str("]"));
+                stack.push(AstDebugTask::StmtSlice(p.statements.iter(), true));
+                stack.push(AstDebugTask::Str(", statements: ["));
+                stack.push(AstDebugTask::Bool(p.is_single_expr));
+                stack.push(AstDebugTask::Str(", is_single_expr: "));
+                stack.push(AstDebugTask::OptString(p.path.as_ref()));
+            }
+            AstDebugTask::StmtSlice(mut it, first) => {
+                if let Some(stmt) = it.next() {
+                    if !first {
+                        f.write_str(", ")?;
+                    }
+                    stack.push(AstDebugTask::StmtSlice(it, false));
+                    stack.push(AstDebugTask::Stmt(stmt));
+                }
+            }
+            AstDebugTask::Stmt(stmt) => match stmt {
+                Statement::Const {
+                    name,
+                    name_span,
+                    optional,
+                    unused,
+                    value,
+                    span,
+                } => {
+                    f.write_str("Const { name: ")?;
+                    stack.push(AstDebugTask::Str(" }"));
+                    stack.push(AstDebugTask::Span(span));
+                    stack.push(AstDebugTask::Str(", span: "));
+                    stack.push(AstDebugTask::Expr(value));
+                    stack.push(AstDebugTask::Str(", value: "));
+                    stack.push(AstDebugTask::Bool(*unused));
+                    stack.push(AstDebugTask::Str(", unused: "));
+                    stack.push(AstDebugTask::Bool(*optional));
+                    stack.push(AstDebugTask::Str(", optional: "));
+                    stack.push(AstDebugTask::Span(name_span));
+                    stack.push(AstDebugTask::Str(", name_span: "));
+                    stack.push(AstDebugTask::Wtf8(name));
+                }
+                Statement::Let {
+                    name,
+                    name_span,
+                    optional,
+                    unused,
+                    value,
+                    span,
+                } => {
+                    f.write_str("Let { name: ")?;
+                    stack.push(AstDebugTask::Str(" }"));
+                    stack.push(AstDebugTask::Span(span));
+                    stack.push(AstDebugTask::Str(", span: "));
+                    stack.push(AstDebugTask::OptExpr(value.as_ref()));
+                    stack.push(AstDebugTask::Str(", value: "));
+                    stack.push(AstDebugTask::Bool(*unused));
+                    stack.push(AstDebugTask::Str(", unused: "));
+                    stack.push(AstDebugTask::Bool(*optional));
+                    stack.push(AstDebugTask::Str(", optional: "));
+                    stack.push(AstDebugTask::Span(name_span));
+                    stack.push(AstDebugTask::Str(", name_span: "));
+                    stack.push(AstDebugTask::Wtf8(name));
+                }
+                Statement::Assign {
+                    name,
+                    name_span,
+                    optional_span,
+                    op,
+                    value,
+                    span,
+                } => {
+                    f.write_str("Assign { name: ")?;
+                    stack.push(AstDebugTask::Str(" }"));
+                    stack.push(AstDebugTask::Span(span));
+                    stack.push(AstDebugTask::Str(", span: "));
+                    stack.push(AstDebugTask::Expr(value));
+                    stack.push(AstDebugTask::Str(", value: "));
+                    stack.push(AstDebugTask::OptCompoundOp(*op));
+                    stack.push(AstDebugTask::Str(", op: "));
+                    stack.push(AstDebugTask::OptSpan(optional_span.as_ref()));
+                    stack.push(AstDebugTask::Str(", optional_span: "));
+                    stack.push(AstDebugTask::Span(name_span));
+                    stack.push(AstDebugTask::Str(", name_span: "));
+                    stack.push(AstDebugTask::Wtf8(name));
+                }
+                Statement::Expr(expr) => {
+                    f.write_str("Expr(")?;
+                    stack.push(AstDebugTask::Str(")"));
+                    stack.push(AstDebugTask::Expr(expr));
+                }
+            },
+            AstDebugTask::ArrayItemSlice(mut it, first) => {
+                if let Some(item) = it.next() {
+                    if !first {
+                        f.write_str(", ")?;
+                    }
+                    stack.push(AstDebugTask::ArrayItemSlice(it, false));
+                    stack.push(AstDebugTask::ArrayItem(item));
+                }
+            }
+            AstDebugTask::ArrayItem(item) => match item {
+                ArrayItem::Element(e) => {
+                    f.write_str("Element(")?;
+                    stack.push(AstDebugTask::Str(")"));
+                    stack.push(AstDebugTask::Expr(e));
+                }
+                ArrayItem::OptionalElement { expr, span } => {
+                    f.write_str("OptionalElement { expr: ")?;
+                    stack.push(AstDebugTask::Str(" }"));
+                    stack.push(AstDebugTask::Span(span));
+                    stack.push(AstDebugTask::Str(", span: "));
+                    stack.push(AstDebugTask::Expr(expr));
+                }
+                ArrayItem::LitHoles { count, span } => {
+                    f.write_str("LitHoles { count: ")?;
+                    stack.push(AstDebugTask::Str(" }"));
+                    stack.push(AstDebugTask::Span(span));
+                    stack.push(AstDebugTask::Str(", span: "));
+                    stack.push(AstDebugTask::Usize(*count));
+                }
+                ArrayItem::HoleRun { count, span } => {
+                    f.write_str("HoleRun { count: ")?;
+                    stack.push(AstDebugTask::Str(" }"));
+                    stack.push(AstDebugTask::Span(span));
+                    stack.push(AstDebugTask::Str(", span: "));
+                    stack.push(AstDebugTask::Expr(count));
+                }
+            },
+            AstDebugTask::RecordKey(k) => match k {
+                RecordKey::Static(s) => {
+                    f.write_str("Static(")?;
+                    stack.push(AstDebugTask::Str(")"));
+                    stack.push(AstDebugTask::Wtf8(s));
+                }
+                RecordKey::Computed(e) => {
+                    f.write_str("Computed(")?;
+                    stack.push(AstDebugTask::Str(")"));
+                    stack.push(AstDebugTask::Expr(e));
+                }
+            },
+            AstDebugTask::RecordValue(v) => match v {
+                RecordValue::Expr(e) => {
+                    f.write_str("Expr(")?;
+                    stack.push(AstDebugTask::Str(")"));
+                    stack.push(AstDebugTask::Expr(e));
+                }
+                RecordValue::Optional(e) => {
+                    f.write_str("Optional(")?;
+                    stack.push(AstDebugTask::Str(")"));
+                    stack.push(AstDebugTask::Expr(e));
+                }
+                RecordValue::Delete(s) => {
+                    f.write_str("Delete(")?;
+                    stack.push(AstDebugTask::Str(")"));
+                    stack.push(AstDebugTask::Span(s));
+                }
+            },
+            AstDebugTask::RecordEntrySlice(mut it, first) => {
+                if let Some(entry) = it.next() {
+                    if !first {
+                        f.write_str(", ")?;
+                    }
+                    stack.push(AstDebugTask::RecordEntrySlice(it, false));
+                    stack.push(AstDebugTask::RecordEntry(entry));
+                }
+            }
+            AstDebugTask::RecordEntry(entry) => {
+                f.write_str("RecordEntry { key: ")?;
+                stack.push(AstDebugTask::Str(" }"));
+                stack.push(AstDebugTask::Span(&entry.span));
+                stack.push(AstDebugTask::Str(", span: "));
+                stack.push(AstDebugTask::RecordValue(&entry.value));
+                stack.push(AstDebugTask::Str(", value: "));
+                stack.push(AstDebugTask::RecordKey(&entry.key));
+            }
+            AstDebugTask::PickleTag(tag) => match tag {
+                PickleTag::Static(s) => {
+                    f.write_str("Static(")?;
+                    stack.push(AstDebugTask::Str(")"));
+                    stack.push(AstDebugTask::Wtf8(s));
+                }
+                PickleTag::Computed(e) => {
+                    f.write_str("Computed(")?;
+                    stack.push(AstDebugTask::Str(")"));
+                    stack.push(AstDebugTask::Expr(e));
+                }
+            },
+            AstDebugTask::CallArgSlice(mut it, first) => {
+                if let Some(arg) = it.next() {
+                    if !first {
+                        f.write_str(", ")?;
+                    }
+                    stack.push(AstDebugTask::CallArgSlice(it, false));
+                    stack.push(AstDebugTask::CallArg(arg));
+                }
+            }
+            AstDebugTask::CallArg(arg) => match arg {
+                CallArg::Positional(e) => {
+                    f.write_str("Positional(")?;
+                    stack.push(AstDebugTask::Str(")"));
+                    stack.push(AstDebugTask::Expr(e));
+                }
+                CallArg::OptionalPositional(e) => {
+                    f.write_str("OptionalPositional(")?;
+                    stack.push(AstDebugTask::Str(")"));
+                    stack.push(AstDebugTask::Expr(e));
+                }
+            },
+            AstDebugTask::BlockResult(res) => {
+                f.write_str("BlockResult { optional: ")?;
+                stack.push(AstDebugTask::Str(" }"));
+                stack.push(AstDebugTask::Span(&res.span));
+                stack.push(AstDebugTask::Str(", span: "));
+                stack.push(AstDebugTask::Expr(&res.expr));
+                stack.push(AstDebugTask::Str(", expr: "));
+                stack.push(AstDebugTask::Bool(res.optional));
+            }
+            AstDebugTask::Expr(expr) => match expr {
+                Expr::Literal { value, span } => {
+                    f.write_str("Literal { value: ")?;
+                    stack.push(AstDebugTask::Str(" }"));
+                    stack.push(AstDebugTask::Span(span));
+                    stack.push(AstDebugTask::Str(", span: "));
+                    stack.push(AstDebugTask::Value(value));
+                }
+                Expr::Void { span } => {
+                    f.write_str("Void { span: ")?;
+                    stack.push(AstDebugTask::Str(" }"));
+                    stack.push(AstDebugTask::Span(span));
+                }
+                Expr::Var { name, span } => {
+                    f.write_str("Var { name: ")?;
+                    stack.push(AstDebugTask::Str(" }"));
+                    stack.push(AstDebugTask::Span(span));
+                    stack.push(AstDebugTask::Str(", span: "));
+                    stack.push(AstDebugTask::Wtf8(name));
+                }
+                Expr::Array { items, span } => {
+                    f.write_str("Array { items: [")?;
+                    stack.push(AstDebugTask::Str(" }"));
+                    stack.push(AstDebugTask::Span(span));
+                    stack.push(AstDebugTask::Str("], span: "));
+                    stack.push(AstDebugTask::ArrayItemSlice(items.iter(), true));
+                }
+                Expr::Record { entries, span } => {
+                    f.write_str("Record { entries: [")?;
+                    stack.push(AstDebugTask::Str(" }"));
+                    stack.push(AstDebugTask::Span(span));
+                    stack.push(AstDebugTask::Str("], span: "));
+                    stack.push(AstDebugTask::RecordEntrySlice(entries.iter(), true));
+                }
+                Expr::Pickle { tag, payload, span } => {
+                    f.write_str("Pickle { tag: ")?;
+                    stack.push(AstDebugTask::Str(" }"));
+                    stack.push(AstDebugTask::Span(span));
+                    stack.push(AstDebugTask::Str(", span: "));
+                    stack.push(AstDebugTask::Expr(payload));
+                    stack.push(AstDebugTask::Str(", payload: "));
+                    stack.push(AstDebugTask::PickleTag(tag));
+                }
+                Expr::Unary { op, operand, span } => {
+                    f.write_str("Unary { op: ")?;
+                    stack.push(AstDebugTask::Str(" }"));
+                    stack.push(AstDebugTask::Span(span));
+                    stack.push(AstDebugTask::Str(", span: "));
+                    stack.push(AstDebugTask::Expr(operand));
+                    stack.push(AstDebugTask::Str(", operand: "));
+                    stack.push(AstDebugTask::UnaryOp(*op));
+                }
+                Expr::Binary {
+                    op,
+                    left,
+                    right,
+                    span,
+                } => {
+                    f.write_str("Binary { op: ")?;
+                    stack.push(AstDebugTask::Str(" }"));
+                    stack.push(AstDebugTask::Span(span));
+                    stack.push(AstDebugTask::Str(", span: "));
+                    stack.push(AstDebugTask::Expr(right));
+                    stack.push(AstDebugTask::Str(", right: "));
+                    stack.push(AstDebugTask::Expr(left));
+                    stack.push(AstDebugTask::Str(", left: "));
+                    stack.push(AstDebugTask::BinaryOp(*op));
+                }
+                Expr::Get {
+                    target,
+                    name,
+                    name_span,
+                    span,
+                } => {
+                    f.write_str("Get { target: ")?;
+                    stack.push(AstDebugTask::Str(" }"));
+                    stack.push(AstDebugTask::Span(span));
+                    stack.push(AstDebugTask::Str(", span: "));
+                    stack.push(AstDebugTask::Span(name_span));
+                    stack.push(AstDebugTask::Str(", name_span: "));
+                    stack.push(AstDebugTask::Wtf8(name));
+                    stack.push(AstDebugTask::Str(", name: "));
+                    stack.push(AstDebugTask::Expr(target));
+                }
+                Expr::MethodCall {
+                    target,
+                    name,
+                    name_span,
+                    args,
+                    span,
+                } => {
+                    f.write_str("MethodCall { target: ")?;
+                    stack.push(AstDebugTask::Str(" }"));
+                    stack.push(AstDebugTask::Span(span));
+                    stack.push(AstDebugTask::Str("], span: "));
+                    stack.push(AstDebugTask::CallArgSlice(args.iter(), true));
+                    stack.push(AstDebugTask::Str(", args: ["));
+                    stack.push(AstDebugTask::Span(name_span));
+                    stack.push(AstDebugTask::Str(", name_span: "));
+                    stack.push(AstDebugTask::Wtf8(name));
+                    stack.push(AstDebugTask::Str(", name: "));
+                    stack.push(AstDebugTask::Expr(target));
+                }
+                Expr::Index { target, key, span } => {
+                    f.write_str("Index { target: ")?;
+                    stack.push(AstDebugTask::Str(" }"));
+                    stack.push(AstDebugTask::Span(span));
+                    stack.push(AstDebugTask::Str(", span: "));
+                    stack.push(AstDebugTask::Expr(key));
+                    stack.push(AstDebugTask::Str(", key: "));
+                    stack.push(AstDebugTask::Expr(target));
+                }
+                Expr::Call { target, args, span } => {
+                    f.write_str("Call { target: ")?;
+                    stack.push(AstDebugTask::Str(" }"));
+                    stack.push(AstDebugTask::Span(span));
+                    stack.push(AstDebugTask::Str("], span: "));
+                    stack.push(AstDebugTask::CallArgSlice(args.iter(), true));
+                    stack.push(AstDebugTask::Str(", args: ["));
+                    stack.push(AstDebugTask::Expr(target));
+                }
+                Expr::Block {
+                    statements,
+                    result,
+                    span,
+                } => {
+                    f.write_str("Block { statements: [")?;
+                    stack.push(AstDebugTask::Str(" }"));
+                    stack.push(AstDebugTask::Span(span));
+                    stack.push(AstDebugTask::Str(", span: "));
+                    stack.push(AstDebugTask::OptBlockResult(result.as_ref()));
+                    stack.push(AstDebugTask::Str("], result: "));
+                    stack.push(AstDebugTask::StmtSlice(statements.iter(), true));
+                }
+                Expr::If {
+                    test,
+                    then_branch,
+                    else_branch,
+                    span,
+                } => {
+                    f.write_str("If { test: ")?;
+                    stack.push(AstDebugTask::Str(" }"));
+                    stack.push(AstDebugTask::Span(span));
+                    stack.push(AstDebugTask::Str(", span: "));
+                    stack.push(AstDebugTask::OptExpr(else_branch.as_deref()));
+                    stack.push(AstDebugTask::Str(", else_branch: "));
+                    stack.push(AstDebugTask::Expr(then_branch));
+                    stack.push(AstDebugTask::Str(", then_branch: "));
+                    stack.push(AstDebugTask::Expr(test));
+                }
+            },
+        }
+    }
+    Ok(())
+}
+
+impl fmt::Debug for Program {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        run_ast_debug(f, AstDebugTask::Program(self))
+    }
+}
+
+impl fmt::Debug for Statement {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        run_ast_debug(f, AstDebugTask::Stmt(self))
+    }
+}
+
+impl fmt::Debug for ArrayItem {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        run_ast_debug(f, AstDebugTask::ArrayItem(self))
+    }
+}
+
+impl fmt::Debug for RecordKey {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        run_ast_debug(f, AstDebugTask::RecordKey(self))
+    }
+}
+
+impl fmt::Debug for RecordValue {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        run_ast_debug(f, AstDebugTask::RecordValue(self))
+    }
+}
+
+impl fmt::Debug for RecordEntry {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        run_ast_debug(f, AstDebugTask::RecordEntry(self))
+    }
+}
+
+impl fmt::Debug for PickleTag {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        run_ast_debug(f, AstDebugTask::PickleTag(self))
+    }
+}
+
+impl fmt::Debug for CallArg {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        run_ast_debug(f, AstDebugTask::CallArg(self))
+    }
+}
+
+impl fmt::Debug for BlockResult {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        run_ast_debug(f, AstDebugTask::BlockResult(self))
+    }
+}
+
+impl fmt::Debug for Expr {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        run_ast_debug(f, AstDebugTask::Expr(self))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{BinaryOp, BlockResult, Expr, Statement};
@@ -657,5 +1155,34 @@ mod tests {
         handle
             .join()
             .expect("1 MiB thread finished without stack overflow");
+    }
+
+    #[test]
+    fn formats_deep_ast_chains_iteratively_on_1mib_stack() {
+        let handle = std::thread::Builder::new()
+            .stack_size(1024 * 1024)
+            .spawn(|| {
+                let mut expr = Expr::Void {
+                    span: Span::default(),
+                };
+                for _ in 0..100_000 {
+                    expr = Expr::Binary {
+                        op: BinaryOp::Add,
+                        left: Box::new(expr),
+                        right: Box::new(Expr::Void {
+                            span: Span::default(),
+                        }),
+                        span: Span::default(),
+                    };
+                }
+                let formatted = format!("{expr:?}");
+                assert!(formatted.starts_with("Binary { op: Add"));
+                assert!(formatted.contains("Void { span:"));
+                drop(expr);
+            })
+            .expect("spawn 1 MiB thread");
+        handle
+            .join()
+            .expect("1 MiB thread finished formatting without stack overflow");
     }
 }

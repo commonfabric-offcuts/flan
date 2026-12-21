@@ -20,9 +20,11 @@ import { TerminalQuery } from '#x/TerminalQuery';
 /**
  * @typedef {object} OpenOutput A file a tool writes, as its `openOutput`
  *   gives one.
- * @property {(text: string) => void} write Writes text.
+ * @property {(text: string) => void} write Writes text. A write which fails
+ *   throws an `Error` whose message is the host's error code (such as
+ *   `ENOSPC`), as a failed read does.
  * @property {(bytes: Uint8Array) => void} writeBytes Writes bytes as they
- *   are.
+ *   are, failing as `write` does.
  * @property {() => void} close Closes the file.
  * @property {boolean} isTTY Whether the file is a terminal.
  * @property {?number} columns The terminal's width, or `null`.
@@ -38,8 +40,10 @@ import { TerminalQuery } from '#x/TerminalQuery';
  * one, which is how they run anywhere, including in a browser's tests.
  *
  * Output goes out synchronously and whole, pausing while a non-blocking pipe
- * is full; a reader that has gone away (`EPIPE`) ends the process quietly.
- * Input is read the same way. The user's typing which the terminal
+ * is full, and input is read the same way. A read or a write which fails
+ * throws an `Error` whose message is the host's error code, such as `EIO`, or
+ * `EPIPE` for a write to a pipe whose reader has gone away: what a failure
+ * means is the tool's to say. The user's typing which the terminal
  * background query reads is for whatever reads the controlling terminal
  * next: an input which reads that terminal (`TerminalQuery.readsTerminal()`)
  * delivers it first.
@@ -160,7 +164,7 @@ export class NodeIo {
             ? this.#readTerminal(fd, buffer)
             : this.#readSome(fd, buffer);
         } catch (e) {
-          throw NodeIo.#readFailureOf(e);
+          throw NodeIo.#failureOf(e);
         }
       },
       close: () => {
@@ -257,11 +261,13 @@ export class NodeIo {
   }
 
   /**
-   * Writes text to a descriptor, synchronously and all of it. If the reader
-   * has gone away (`EPIPE`), exits quietly.
+   * Writes text to a descriptor, synchronously and all of it.
    *
    * @param {number} fd The descriptor.
    * @param {string} text The text.
+   * @throws {Error} Thrown if the write fails, with the host's error code as
+   *   its message (see {@link #failureOf}): `EPIPE` if the reader has gone
+   *   away.
    */
   write(fd, text) {
     const writeOnce = (bytes, offset, length) =>
@@ -280,19 +286,17 @@ export class NodeIo {
         rest = rest.slice(read);
       }
     } catch (e) {
-      if (/** @type {*} */ (e).code === 'EPIPE') {
-        process.exit(0);
-      }
-      throw e;
+      throw NodeIo.#failureOf(e);
     }
   }
 
   /**
    * Writes bytes to a descriptor, as they are, synchronously and all of
-   * them. If the reader has gone away (`EPIPE`), exits quietly.
+   * them.
    *
    * @param {number} fd The descriptor.
    * @param {Uint8Array} bytes The bytes.
+   * @throws {Error} Thrown if the write fails, as for {@link #write}.
    */
   writeBytes(fd, bytes) {
     const writeOnce = (b, offset, length) =>
@@ -302,10 +306,7 @@ export class NodeIo {
     try {
       SyncIoUtil.writeAll(bytes, writeOnce, pause);
     } catch (e) {
-      if (/** @type {*} */ (e).code === 'EPIPE') {
-        process.exit(0);
-      }
-      throw e;
+      throw NodeIo.#failureOf(e);
     }
   }
 
@@ -359,16 +360,16 @@ export class NodeIo {
   //
 
   /**
-   * Gets the error a failed read is reported as: for a host error with a
-   * code (Node's system errors have one, a POSIX name such as `EIO`, or
-   * `UNKNOWN`), an `Error` whose message is that code alone, rather than
-   * Node's wording; anything else, which is not a failure of the input
-   * itself, as it is.
+   * Gets the error a failed read or write is reported as: for a host error
+   * with a code (Node's system errors have one, a POSIX name such as `EIO`,
+   * or `UNKNOWN`), an `Error` whose message is that code alone, rather than
+   * Node's wording; anything else, which is not a failure of the input or
+   * the output itself, as it is.
    *
-   * @param {*} error What the read threw.
+   * @param {*} error What the read or write threw.
    * @returns {*} What to throw instead.
    */
-  static #readFailureOf(error) {
+  static #failureOf(error) {
     const code = error?.code;
 
     return (typeof code === 'string') ? new Error(code) : error;

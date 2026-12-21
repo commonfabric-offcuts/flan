@@ -60,8 +60,11 @@ The two forms:
     it is one, and otherwise as a string literal; and a variable's (an
     argument's, a class's member's, a namespace's, a named block's), as a
     reference to it is written (`` `#ident("a b")` ``), the name where it is an
-    identifier which is not a reserved word, and otherwise the `#ident(...)`
-    form. Such a string literal's content is as the next form shows a string.
+    identifier which is not a [reserved word](./grammar.md#reserved-words), or
+    is one of the reserved words which are references themselves (`this`,
+    `super`, and `class`), and otherwise the `#ident(...)` form (as
+    `` `#ident("import")` ``). Such a string literal's content is as the next
+    form shows a string.
   * A value whose class may vary, in its rendering in Flan's own syntax, so a
     string shows with its double quotes, as in `` `"x"` ``, and an `int` as
     `` `5` ``.
@@ -81,10 +84,21 @@ The two forms:
   twice.`` in a message of FVAL1 and in a program alike.
 
 What a message holds but does not quote follows the same rule: the path its
-location begins with, a phrase it reads as is (what an argument must be, say),
-and the compact `debug` form which is the message of a program's own problem
-(see [errors as values](#errors-as-values)) are as they are, but for the
-characters which are not graphic.
+location begins with, the name of a source which it begins with (as a line
+which [`fvi`](../fvi/README.md#errors-and-exit-status) writes for an error in
+reading or running against a source does: `stdin: ...`, <code>fvi:
+<i>path</i>: ...</code>), a phrase it reads as is (what an argument must be,
+say), and the compact `debug` form which is the message of a program's own
+problem (see [errors as values](#errors-as-values)) are as they are, but for
+the characters which are not graphic. A number which a message holds for a
+value, quoted or not, is written in the canonical output syntax of the value's
+type,
+[`int`](../../../src/flan-system/skeletons/core/base/Int.flan#canonical-output-syntax)
+or
+[`float`](../../../src/flan-system/skeletons/core/base/Float.flan#canonical-output-syntax):
+an `int` exactly, whatever its size, so that a `width` of `9007199254740993` is
+``Print option `width` must be an integer from 50 through 10000, or `@none`;
+got 9007199254740993.``
 
 ## Syntax errors
 
@@ -183,6 +197,19 @@ ordinary syntax are:
   with the run after it, and then one `@` and more word characters
   (`@a.b.c@2` is one token). A `.` that ends the name or doubles another is
   not part of the symbol.
+* In a **tag's place**, a word takes the continuation a symbol's name has, so
+  that an unquoted tag, key, or unit is one token: `a.b.c@2` is one word there,
+  and the tokens `a`, `.`, `b`, `.`, and `c@2` anywhere else. A tag's place is
+  the token which begins right after a pickle's `#`, with nothing between them
+  (its tag); the first token of each entry of a record (its key); and the first
+  token inside a `quant`'s brackets (its unit). No other token is in one: not
+  the token after a pickle's tag, where its payload begins, nor the token after
+  `#0x`, `#base64`, `#quant`, or a message's `#.`. So `#base64 a.b` has the
+  token `a` where the `[` is required (``Unexpected token `a`; expected
+  `[`.``), as `#T@1 a.b` has it where the payload begins, and `#.a.b()` has
+  the name `a` and then a `.` where the `(` is required; while `{ a.b: 1 }`
+  has the one key `a.b`, which is not a valid one (``Invalid record key:
+  `a.b`.``).
 
 The base of a
 [`blob`](../../../src/flan-system/skeletons/core/base/Blob.flan#fval1-syntax) or
@@ -668,6 +695,9 @@ keyword:
   leave out); a span record,
   a `string` for its `path`, and a non-negative `int` for its `start` and
   `length`.
+* `` `<field>` too large: more than 9007199254740991. `` -- a span's `start`
+  or `length` past 2^53 - 1 (see [spans](./ast/spans.md)), located at the
+  field.
 * ``Cannot declare `<name>` twice.`` -- two of a block's `imports`' names
   (a namespace import's name among them), `vars`, and `funcs` with one
   name, two of an `Import`'s `bindings` with one `name`, or two of a
@@ -963,6 +993,11 @@ Some objects' methods raise several of these, as follows:
 * The messages of a [stream](../runtime/streams.md)'s methods and a
   [data format](../runtime/data-formats.md)'s `write`:
   `Cannot print a string with an unpaired surrogate.` (`printStr`);
+  for a print or write which fails where the output goes,
+  `` Cannot write to `<stream>`: <problem>. `` (or <code>Cannot write to an
+  output stream: <i>problem</i>.</code> for a stream with no name), where
+  _problem_ is the host's error code alone, such as `ENOSPC` (see [writes which
+  fail](../runtime/streams.md#writes-which-fail));
   for their [keyword arguments](./functions.md#keyword-arguments), besides
   the runtime's `` Method `.write()` takes no keyword argument `<key>`. ``
   for one they do not take (`format` included, since the format is the one
@@ -1159,9 +1194,13 @@ such an error ends the vat, and the controller which made it can catch
 that, as a [`VatEnded`](../runtime/vats.md#errors) error whose cause is an
 `Error` of the problem.
 
-What is past a stated limit is outside what is promised, and a program which
-could catch such an error could make its behavior turn on where one
-implementation's limits fall: all bets are off. The runtime errors past the
+What is past a stated limit is outside what is promised, and so is a failure
+of the engine (below). A program which could catch either could make its
+behavior turn on where one implementation's limits fall, and so observe a
+divergence from the specified behavior. That no code in a vat can catch one is
+the rule which keeps the vat in which one happens from observing that
+divergence (see [determinism](../runtime/README.md#determinism)). The runtime
+errors past the
 limits are those of the problems [`IntTooLarge`](#inttoolarge),
 [`TextTooLong`](#texttoolong), [`ArrayTooLong`](#arraytoolong),
 [`ComparedTooDeep`](#comparedtoodeep), [`WrittenTooDeep`](#writtentoodeep),
@@ -1214,7 +1253,8 @@ Those problems are [`OptionWrongClass`](#optionwrongclass),
 [`ReadSplitUnknown`](#readsplitunknown),
 [`BorderWithoutWidth`](#borderwithoutwidth),
 [`UnpairedSurrogateNotPrintable`](#unpairedsurrogatenotprintable),
-[`StreamReadFailed`](#streamreadfailed), [`FileOpenFailed`](#fileopenfailed),
+[`StreamReadFailed`](#streamreadfailed),
+[`StreamWriteFailed`](#streamwritefailed), [`FileOpenFailed`](#fileopenfailed),
 and [`ReadFailed`](#readfailed).
 
 ### FVAL1 encoding errors

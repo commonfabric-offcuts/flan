@@ -18,9 +18,6 @@ use std::sync::Arc;
 /// First surrogate code point (`U+D800`).
 const SURROGATE_START: u32 = 0xd800;
 
-/// Last lead (high) surrogate code point (`U+DBFF`).
-const LEAD_SURROGATE_END: u32 = 0xdbff;
-
 /// First trail (low) surrogate code point (`U+DC00`).
 const TRAIL_SURROGATE_START: u32 = 0xdc00;
 
@@ -223,11 +220,6 @@ impl Wtf8String {
         std::str::from_utf8(&self.bytes).ok()
     }
 
-    /// Returns `true` if the string contains at least one unpaired surrogate.
-    pub fn has_surrogates(&self) -> bool {
-        self.as_str().is_none()
-    }
-
     /// Returns an iterator over the string's Unicode code points (`u32`).
     pub fn code_points(&self) -> Wtf8CodePoints<'_> {
         Wtf8CodePoints {
@@ -388,15 +380,9 @@ impl Iterator for Wtf8CodePoints<'_> {
     }
 }
 
-/// Returns `true` if `cp` is a lead (high) surrogate (`0xd800..=0xdbff`).
-#[inline]
-pub const fn is_lead_surrogate(cp: u32) -> bool {
-    cp >= SURROGATE_START && cp <= LEAD_SURROGATE_END
-}
-
 /// Returns `true` if `cp` is a trail (low) surrogate (`0xdc00..=0xdfff`).
 #[inline]
-pub const fn is_trail_surrogate(cp: u32) -> bool {
+const fn is_trail_surrogate(cp: u32) -> bool {
     cp >= TRAIL_SURROGATE_START && cp <= SURROGATE_END
 }
 
@@ -545,7 +531,6 @@ mod tests {
         assert!(empty.is_empty());
         assert_eq!(empty.code_point_len(), 0);
         assert_eq!(empty.as_str(), Some(""));
-        assert!(!empty.has_surrogates());
 
         let text = Wtf8String::from("héllo 😀");
         assert_eq!(text.as_str(), Some("héllo 😀"));
@@ -558,7 +543,6 @@ mod tests {
     #[test]
     fn unpaired_surrogates_round_trip() {
         let s = Wtf8String::from_code_points([0x61, 0xd800, 0x62, 0xdfff, 0x63]).unwrap();
-        assert!(s.has_surrogates());
         assert_eq!(s.as_str(), None);
         assert_eq!(s.code_point_len(), 5);
         assert_eq!(

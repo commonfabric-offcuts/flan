@@ -298,6 +298,23 @@ describe('NodeRepl (in-process)', () => {
     expect(taken).toEqual([]);
   });
 
+  test('ends the session at Ctrl-D only on an empty entry, and otherwise deletes the character after the cursor', async () => {
+    const result = await driveRepl([
+      // At the end of an entry, and on an empty last line of one: nothing.
+      '1 + 2\x04\r',
+      '[1,\x1b\r\x04 2]\r',
+      '   \x04\r',
+      // At the start of one (`Ctrl-A`), deleting the `1`.
+      '12 + 3\x01\x04\r',
+      // On an empty entry: the end of the session, with the input still
+      // open.
+      '\x04'
+    ], { keepInputOpen: true });
+
+    expect(result.status).toBe(0);
+    expect(result.entries).toEqual(['1 + 2', '[1,\n 2]', '   ', '2 + 3']);
+  });
+
   test('propagates `exitStatus` from `session.evaluate()`', async () => {
     const result = await driveRepl(['exit\r'], {
       onEval: () => ({ exitStatus: 42, wrotePartialLine: false })

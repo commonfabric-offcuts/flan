@@ -962,7 +962,7 @@ made from, each a script in `src/tester/lint/`:
   default palettes in `src/flan-js/std-tty/export/DefaultPalette.js` are the
   source, and the fenced records in `docs/manual/runtime/tty.md` must match them
   byte for byte; and the reserved words of
-  `src/flan-js/flan-parse/export/ReservedWords.js` must be those of the table in
+  `src/flan-js/flan-ast/export/ReservedWords.js` must be those of the table in
   `docs/manual/flan/grammar.md`, in the same order.
 * `check-changelog.js`: every section of `CHANGELOG.md` is a release's,
   <code>## <i>version</i> (<i>date</i>)</code>: it has no section for
@@ -1208,7 +1208,9 @@ host platform and architecture. So the binary is the same whatever Node the
 dev scripts run on; one build of Node both prepares the application (with its
 code cache) and holds it, as Node requires; and it is a build compiled with
 SEA support, which the Homebrew build of Node is not. The running Node only
-bundles the CLI and starts that `node`.
+bundles the CLI and starts that `node`. The binary's Unicode data is that
+`node`'s, then, which can differ from the running Node's (see [determinism
+shortfalls](./determinism-shortfalls.md#unicode-data)).
 
 `src/tester/build/SeaNodeRelease.js` names the version and holds the SHA-256
 of its archive for each platform the standalone build supports: macOS and

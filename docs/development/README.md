@@ -10,6 +10,8 @@ Various development documentation.
   [Rust](./coding-guidelines/rust.md), and
   [Flan](./coding-guidelines/flan.md), and the
   [agent guidance](./coding-guidelines/agent-guidance.md) for AI coding agents.
+* [Determinism shortfalls](./determinism-shortfalls.md): what the
+  implementations do which falls short of the manual's determinism.
 * [Documentation guidelines](./documentation-guidelines.md).
 * [Implementation notes](./implementation-notes.md).
 * [Package dependencies](./packages.md): a diagram of how the JavaScript

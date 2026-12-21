@@ -6,9 +6,9 @@ import { FlanSyntaxError } from '@this/error';
 import {
   Arg, Block, Call, Class, ClassChecks, ClassRefs, ClassVar, FlanAst,
   FreeVariables, Function as FunctionNode, If, Import, Intrinsics, IsVoid,
-  Literal, Loop, Message, OptionalGuard, Program, StaticRef, Super,
-  SuperConstruct, Throw, Try, UniversalPrelude, UnusedBindings, VarDef, VarRef,
-  VarSet, VoidGuard, VoidWrangler
+  Literal, Loop, Message, OptionalGuard, Program, ReservedWords, StaticRef,
+  Super, SuperConstruct, Throw, Try, UniversalPrelude, UnusedBindings, VarDef,
+  VarRef, VarSet, VoidGuard, VoidWrangler
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/text-syntax';
 
@@ -19,7 +19,6 @@ import { NodeBox } from '#p/NodeBox';
 import { OptItem } from '#p/OptItem';
 import { SpreadItem } from '#p/SpreadItem';
 import { TemplateTokenizer } from '#p/TemplateTokenizer';
-import { ReservedWords } from '#x/ReservedWords';
 
 /** @typedef {import('@this/lexer').Token} Token */
 /** @typedef {import('#p/SourceText').TextSpan} TextSpan */

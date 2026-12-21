@@ -7,19 +7,26 @@
 
 use std::collections::BTreeMap;
 use std::collections::btree_map;
+use std::fmt;
 use std::sync::Arc;
 
 use flan_util::Wtf8String;
 
 use crate::problem::{MAX_SYMBOL_LENGTH, RuntimeError};
-use crate::value::{Value, drop_record_map};
+use crate::value::{Value, drop_record_map, fmt_record_debug};
 
 /// An immutable Flan `record`: a map from symbol keys (stored as
 /// [`Wtf8String`], at most [`MAX_SYMBOL_LENGTH`] code points each) to
 /// [`Value`]s, ordered by key code points.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct FabricRecord {
     entries: Option<Arc<BTreeMap<Wtf8String, Value>>>,
+}
+
+impl fmt::Debug for FabricRecord {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt_record_debug(self, f)
+    }
 }
 
 impl FabricRecord {

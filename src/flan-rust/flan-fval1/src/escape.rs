@@ -1,4 +1,6 @@
-//! FVAL1 string escaping for single-line and multi-line strings.
+//! FVAL1 string escaping for single-line and multi-line strings, ported from
+//! the JavaScript reference's `StringEscapes`
+//! (`src/flan-js/text-syntax/export/StringEscapes.js`).
 //!
 //! Matches the manual's rules: `\"` (single-line only), `\\`, `\n`, `\r`,
 //! `\t`, and `\e` use their short escapes; runs of other ASCII control

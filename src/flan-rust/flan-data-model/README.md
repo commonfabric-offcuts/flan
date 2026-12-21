@@ -8,13 +8,15 @@ and canonical ECMA-262 `float` formatting.
 * `Value`: enum covering `null`, `undefined`, `boolean`, `int`, `float`,
   `string`, `symbol`, `blob`, `hash`, `quant`, `array`, `record`, `pickle`, and
   `message`.
-* `FabricArray`: immutable array holding elements and holes (`Option<Value>`).
+* `FabricArray`: immutable array using dense (`Box<[Value]>`) or sparse (`len`
+  plus sorted `(index, Value)` pairs) storage.
 * `FabricRecord`: `BTreeMap<Wtf8String, Value>` keeping keys in canonical
   code-point order.
 * `FabricPickle`: pickle tag and payload value.
 * `FabricMessage`: message name, positional arguments, and keyword arguments.
 * `Problem` / `RuntimeError`: structured catalog problems
-  (`#core.problem.<Name>@1`) and located runtime errors.
+  (`#core.problem.<Name>@1`) and runtime errors holding a problem
+  `FabricPickle` and an `ends_run` flag.
 * `float_fmt`: canonical ECMA-262 `Number::toString` output via `ryu-js`, plus
   `.0` when required to distinguish a `float` from an `int`.
 
@@ -22,6 +24,9 @@ and canonical ECMA-262 `float` formatting.
 
 * `docs/manual/data-model/`: the authoritative specification of the 14 types,
   equality, order, and intra-type comparisons.
+* `src/flan-js/error/export/ProblemCatalog.js` and `ProblemDocs.js`: the
+  JavaScript reference's problem names, payload schemas, message templates, and
+  `ends_run` / `self_located` flags.
 * The Common Fabric [`labs`](https://github.com/commonfabric/labs) project's
   [`1-fabric-values.md`](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md).
 * [ECMA-262 `Number::toString`](https://tc39.es/ecma262/#sec-numeric-types-number-tostring):

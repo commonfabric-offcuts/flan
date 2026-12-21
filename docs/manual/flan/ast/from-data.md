@@ -48,7 +48,7 @@ other means. Before it is evaluated, the value is checked against the
   since those have identity and are never data written as itself. A literal's
   value is otherwise not looked into: an AST held in one is data.
 * A span, where there is one, is a [`Span`](./spans.md), with nothing else
-  in it, and with a non-negative `start` and `length`.
+  in it, and with its `start` and `length` in their range.
 * Every reference to a loop's breaker (`break break` or `break continue`,
   which a `while` binds) is to one which a `Block` around it binds within
   its own `Function`, as an unnamed `break` or `continue` in text must be

@@ -170,7 +170,8 @@ order, each depending only on those before it:
   `IgnoredResults`, `LoopBreaks`, `OwnDeclarationUses`, `UnusedBindings`, and
   the like) and its analyses (`BreakPaths`, `TailBreaks`, `ClassRefs`,
   `TopLevelBlocks`); `UniversalPrelude`, the names every program has without
-  writing them;
+  writing them; `ReservedWords`, the one list of Flan's reserved words, which
+  the parser checks names against and by which `VarRef` writes a reference;
   `FreeVariables.of()` lists the names a program or expression refers to (and
   `occurrencesOf()` where each first appears), and
   `FlanAst.withoutSpans()` takes the spans out of a tree.
@@ -181,7 +182,6 @@ order, each depending only on those before it:
   of into its init function. An expression's literals are read by the private
   `LanguageValueParser`, Flan's value grammar: FVAL1's, plus the broad tag forms
   (any quoted tag, and an unquoted tag with a prefix and no version).
-  `ReservedWords` is the one list of Flan's reserved words.
 * `std-builtins/` (`@this/std-builtins`): what a vat is made with, above the
   codecs and `@this/flan-parse`: `BuiltIns`, the table of the built-in
   objects, which makes those a host makes and those a vat makes;

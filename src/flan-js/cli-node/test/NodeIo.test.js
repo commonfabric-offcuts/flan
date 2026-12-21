@@ -1,5 +1,6 @@
 /* global TextDecoder */
 
+import * as fs from 'node:fs';
 import { URL, fileURLToPath } from 'node:url';
 
 import { NodeIo } from '@this/cli-node';
@@ -75,5 +76,22 @@ describe('openOutput()', () => {
     const { path, error } = overflowingPath();
 
     expect(() => new NodeIo(16).openOutput(path, false)).toThrow(error);
+  });
+});
+
+describe('write() and writeBytes()', () => {
+  test('report a failed write by the host error code alone', () => {
+    // A file opened only to read fails each write (`EBADF`): a real host
+    // write error, as a standard stream opened only to read gives.
+    const fd = fs.openSync(fileURLToPath(import.meta.url), 'r');
+    const io = new NodeIo(16);
+
+    try {
+      expect(() => io.write(fd, 'x')).toThrow(/^EBADF$/);
+      expect(() => io.writeBytes(fd, new Uint8Array([0x78])))
+        .toThrow(/^EBADF$/);
+    } finally {
+      fs.closeSync(fd);
+    }
   });
 });

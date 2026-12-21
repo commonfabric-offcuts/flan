@@ -564,6 +564,23 @@ program:1:41-87: Print option `width` must be an integer from 50 through 10000, 
 --
 exit 1
 
+#
+# A width out of range is quoted exactly, whatever its size.
+#
+$ fvi --no-read 'import { debug } from core:dataFormats; debug.write(stdout, 1, width: 9007199254740993)'
+--
+stderr:
+program:1:41-87: Print option `width` must be an integer from 50 through 10000, or `@none`; got 9007199254740993.
+--
+exit 1
+
+$ fvi --no-read 'import { debug } from core:dataFormats; debug.write(stdout, 1, palette: {}, width: -99999999999999999999999)'
+--
+stderr:
+program:1:41-108: Print option `width` must be an integer from 50 through 10000, or `@none`; got -99999999999999999999999.
+--
+exit 1
+
 $ fvi 'import { debug } from core:dataFormats; debug.write(stdout, 1, palette: it)' < palette-border.fval
 --
 stderr:
