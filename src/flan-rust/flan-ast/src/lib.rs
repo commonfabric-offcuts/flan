@@ -644,6 +644,8 @@ pub enum Expr {
         name: MessageName,
         /// Positional and keyword arguments.
         args: Vec<CallArg>,
+        /// Span of the argument list from `(` through `)`.
+        args_span: Span,
         /// Whole message literal span.
         span: Span,
     },
@@ -703,6 +705,8 @@ pub enum Expr {
         name_span: Span,
         /// Call arguments.
         args: Vec<CallArg>,
+        /// Span of the argument list from `(` through `)`.
+        args_span: Span,
         /// Whole expression span.
         span: Span,
     },
@@ -721,6 +725,8 @@ pub enum Expr {
         target: Box<Expr>,
         /// Call arguments.
         args: Vec<CallArg>,
+        /// Span of the argument list from `(` through `)`.
+        args_span: Span,
         /// Whole expression span.
         span: Span,
     },

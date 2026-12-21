@@ -783,6 +783,10 @@ impl RuntimeArrayBuilder {
         }
     }
 
+    pub(crate) fn len(&self) -> usize {
+        self.len
+    }
+
     pub(crate) fn values_iter(&self) -> impl Iterator<Item = &RuntimeValue> {
         self.entries.iter().map(|(_, v)| v)
     }
@@ -1203,6 +1207,13 @@ impl ErrorObject {
     /// falling back to the compact `debug` form wrapped in `visible_of`,
     /// prefixed with the first stack frame's location (preserving WTF-8 paths).
     pub fn format_uncaught(&self, text: Option<&str>, default_path: Option<&str>) -> String {
+        let is_self_located = match &self.problem {
+            RuntimeValue::Data(Value::Pickle(p)) => {
+                p.tag().as_str() == Some("core.problem.NotWellFormed@1")
+            }
+            RuntimeValue::RuntimePickle(p) => p.0.as_str() == Some("core.problem.NotWellFormed@1"),
+            _ => false,
+        };
         if let Some(projected) = project_problem_pickle(&self.problem) {
             let err = RuntimeError::thrown(projected);
             if let Some(catalog_msg) = err.message() {
@@ -1224,7 +1235,8 @@ impl ErrorObject {
         let compact =
             stringify_runtime_debug(&self.problem, flan_fval1::Layout::Compact).unwrap_or_default();
         let msg = flan_util::visible_of(&compact);
-        if let Some(frame_span) = self.first_frame_span()
+        if !is_self_located
+            && let Some(frame_span) = self.first_frame_span()
             && let Some(loc) = frame_span.format_location(text, default_path)
         {
             return format!("{loc}: {msg}");
@@ -1836,21 +1848,31 @@ impl RuntimeValue {
         if name.code_point_len() > MAX_SYMBOL_LENGTH {
             return Err(RuntimeError::symbol_too_long());
         }
-        let keywords =
-            keywords.unwrap_or_else(|| RuntimeValue::Data(Value::Record(FabricRecord::empty())));
         match (&args, &keywords) {
-            (RuntimeValue::Data(Value::Array(a)), RuntimeValue::Data(Value::Record(r))) => {
-                let msg = FabricMessage::new(name, a.clone(), r.clone())?;
+            (RuntimeValue::Data(Value::Array(a)), None) => {
+                let msg = FabricMessage::new_preserving_keywords(name, a.clone(), None)?;
                 Ok(Self::Data(Value::Message(msg)))
             }
-            (
-                RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_),
-                RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_),
-            ) => Ok(Self::RuntimeMessage(Arc::new(RuntimeMessageObject {
-                name,
-                args,
-                keywords,
-            }))),
+            (RuntimeValue::Data(Value::Array(a)), Some(RuntimeValue::Data(Value::Record(r)))) => {
+                let msg = FabricMessage::new_preserving_keywords(name, a.clone(), Some(r.clone()))?;
+                Ok(Self::Data(Value::Message(msg)))
+            }
+            (RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_), kw_opt) => {
+                let kw = match kw_opt {
+                    None => RuntimeValue::Data(Value::Record(FabricMessage::shared_no_keywords())),
+                    Some(
+                        r @ (RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_)),
+                    ) => r.clone(),
+                    _ => {
+                        unreachable!("from_message_containers requires validated Array and Record")
+                    }
+                };
+                Ok(Self::RuntimeMessage(Arc::new(RuntimeMessageObject {
+                    name,
+                    args,
+                    keywords: kw,
+                })))
+            }
             _ => unreachable!("from_message_containers requires validated Array and Record"),
         }
     }

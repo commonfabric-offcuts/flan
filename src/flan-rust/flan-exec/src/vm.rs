@@ -25,9 +25,9 @@ use crate::heap::{
     BreakerId, CaptureSlot, CellId, CheckpointLog, FuncEntry, FuncId, GcMarker, SessionHeap,
 };
 use crate::methods::{
-    OrderedChanges, check_no_keywords, check_positional_count, eval_as, eval_binary, eval_getter,
-    eval_index, eval_method_call, eval_unary, extract_dense_array_args, missing_method_error,
-    record_map, record_overlay, record_with_pairs, record_without_keys,
+    OrderedChanges, check_dense_array_args, check_no_keywords, check_positional_count, eval_as,
+    eval_binary, eval_getter, eval_index, eval_method_call, eval_unary, extract_dense_array_args,
+    missing_method_error, record_map, record_overlay, record_with_pairs, record_without_keys,
 };
 use crate::problem_err;
 use crate::runtime_value::{
@@ -159,6 +159,78 @@ enum CallArgWait {
     KeywordSpread {
         expr_span: Span,
     },
+}
+
+struct CallArgsAcc {
+    /// True when the AST has exactly one positional item and it is a `Spread`
+    /// (e.g. `f(...a)`, `#.m(...a)`, `#.m(...a, k: 1)`).
+    single_pos_spread: bool,
+    /// Single spread's `(Array, expr_span)` when `single_pos_spread` is true.
+    pos_spread: Option<(RuntimeValue, Span)>,
+    /// Positional argument builder for general argument lists (sparse-safe).
+    pos_builder: RuntimeArrayBuilder,
+    /// Lazily allocated mapping from evaluated positional arg index -> AST arg
+    /// index for error span lookup on method calls.
+    pos_origins: Option<Vec<u32>>,
+    /// True when the AST has any keyword arguments at all.
+    has_keywords: bool,
+    /// True when the AST has exactly one keyword item and it is a
+    /// `KeywordSpread` (`#.m(...: k)`), preserving `k` itself.
+    single_kw_spread: bool,
+    /// Evaluated keyword record when `has_keywords` is true.
+    kw_record: Option<RuntimeValue>,
+}
+
+impl CallArgsAcc {
+    fn for_args(args: &[CompiledCallArg]) -> Self {
+        let mut pos_items = 0usize;
+        let mut pos_spreads = 0usize;
+        let mut kw_items = 0usize;
+        let mut kw_spreads = 0usize;
+        for arg in args {
+            match arg {
+                CompiledCallArg::Positional { .. } | CompiledCallArg::OptionalPositional { .. } => {
+                    pos_items += 1;
+                }
+                CompiledCallArg::Spread { .. } => {
+                    pos_items += 1;
+                    pos_spreads += 1;
+                }
+                CompiledCallArg::Keyword { .. } => {
+                    kw_items += 1;
+                }
+                CompiledCallArg::KeywordSpread { .. } => {
+                    kw_items += 1;
+                    kw_spreads += 1;
+                }
+            }
+        }
+        let has_keywords = kw_items > 0;
+        let single_kw_spread = kw_items == 1 && kw_spreads == 1;
+        Self {
+            single_pos_spread: pos_items == 1 && pos_spreads == 1,
+            pos_spread: None,
+            pos_builder: RuntimeArrayBuilder::new(),
+            pos_origins: None,
+            has_keywords,
+            single_kw_spread,
+            kw_record: if has_keywords && !single_kw_spread {
+                Some(RuntimeValue::Data(Value::Record(FabricRecord::empty())))
+            } else {
+                None
+            },
+        }
+    }
+
+    fn trace_gc(&self, marker: &mut GcMarker<'_>) {
+        if let Some((ref arr, _)) = self.pos_spread {
+            marker.mark_value(arr);
+        }
+        for v in self.pos_builder.values_iter() {
+            marker.mark_value(v);
+        }
+        marker.mark_opt_value(&self.kw_record);
+    }
 }
 
 enum ArrayPendingPart {
@@ -337,12 +409,7 @@ enum Cont {
         kind: CallKind,
         next_arg: usize,
         wait: CallArgWait,
-        pos_args: Vec<RuntimeValue>,
-        /// Lazily allocated only when an optional positional arg is omitted or
-        /// a spread is encountered, mapping evaluated pos arg index -> call arg
-        /// index for error span lookup.
-        pos_origins: Option<Vec<u32>>,
-        keywords: BTreeMap<Wtf8String, RuntimeValue>,
+        acc: Box<CallArgsAcc>,
         span: Span,
     },
     /// Receiver of `target(*msg)` evaluated.
@@ -427,8 +494,7 @@ impl Cont {
                 receiver,
                 kind,
                 wait,
-                pos_args,
-                keywords,
+                acc,
                 ..
             } => {
                 marker.mark_opt_value(receiver);
@@ -442,12 +508,7 @@ impl Cont {
                 {
                     marker.mark_value(val);
                 }
-                for v in pos_args {
-                    marker.mark_value(v);
-                }
-                for v in keywords.values() {
-                    marker.mark_value(v);
-                }
+                acc.trace_gc(marker);
             }
             Self::ApplyMessageMsg { receiver, .. } | Self::IndexKey { receiver, .. } => {
                 marker.mark_value(receiver);
@@ -2114,13 +2175,13 @@ impl<'a> Vm<'a> {
                 kind,
                 next_arg,
                 wait,
-                mut pos_args,
-                mut pos_origins,
-                mut keywords,
+                mut acc,
                 span,
             } => {
+                let code = Rc::clone(&self.frame().code);
+                let args_span = self.stamp(call_args_span_of(&code, expr_id));
                 let is_dynamic = matches!(kind, CallKind::MessageLiteralComputed { .. })
-                    || call_args_are_dynamic(&self.frame().code, expr_id);
+                    || call_args_are_dynamic(&code, expr_id);
                 let arg_use = if is_dynamic {
                     "a method argument"
                 } else {
@@ -2146,19 +2207,23 @@ impl<'a> Vm<'a> {
                 match wait {
                     CallArgWait::Positional(arg_span) => {
                         let v = require_val(val, arg_use, &arg_span)?;
-                        if let Some(ref mut origins) = pos_origins {
+                        if let Some(ref mut origins) = acc.pos_origins {
                             origins.push((next_arg - 1) as u32);
                         }
-                        pos_args.push(v);
+                        acc.pos_builder
+                            .push(v)
+                            .map_err(|e| EvalError::Runtime(e.with_span(args_span)))?;
                     }
                     CallArgWait::OptionalPositional => {
                         if let Some(v) = val {
-                            if let Some(ref mut origins) = pos_origins {
+                            if let Some(ref mut origins) = acc.pos_origins {
                                 origins.push((next_arg - 1) as u32);
                             }
-                            pos_args.push(v);
-                        } else if pos_origins.is_none() {
-                            pos_origins = Some((0..pos_args.len() as u32).collect());
+                            acc.pos_builder
+                                .push(v)
+                                .map_err(|e| EvalError::Runtime(e.with_span(args_span)))?;
+                        } else if acc.pos_origins.is_none() {
+                            acc.pos_origins = Some((0..acc.pos_builder.len() as u32).collect());
                         }
                     }
                     CallArgWait::Spread { expr_span } => {
@@ -2166,14 +2231,25 @@ impl<'a> Vm<'a> {
                         let arr_cls = RuntimeValue::Class(ClassObject::Class(BuiltinClass::Array));
                         let arr = eval_as(&v, &arr_cls)
                             .map_err(|e| EvalError::Runtime(e.with_span(expr_span.clone())))?;
-                        let elems = extract_dense_array_args(&arr)
-                            .map_err(|e| EvalError::Runtime(e.with_span(expr_span)))?;
-                        let origins =
-                            pos_origins.get_or_insert_with(|| (0..pos_args.len() as u32).collect());
-                        for _ in 0..elems.len() {
-                            origins.push((next_arg - 1) as u32);
+                        if acc.single_pos_spread {
+                            acc.pos_spread = Some((arr, expr_span));
+                        } else {
+                            let (arr_len, arr_size) = match &arr {
+                                RuntimeValue::Data(Value::Array(a)) => (a.len(), a.size()),
+                                RuntimeValue::RuntimeArray(a) => (a.len(), a.size()),
+                                _ => unreachable!("eval_as Array produces Array"),
+                            };
+                            if arr_len == arr_size {
+                                let cur_len = acc.pos_builder.len();
+                                let origins = acc
+                                    .pos_origins
+                                    .get_or_insert_with(|| (0..cur_len as u32).collect());
+                                origins.extend(std::iter::repeat_n((next_arg - 1) as u32, arr_len));
+                            }
+                            acc.pos_builder
+                                .extend_from_runtime(&arr)
+                                .map_err(|e| EvalError::Runtime(e.with_span(args_span)))?;
                         }
-                        pos_args.extend(elems);
                     }
                     CallArgWait::KeywordComputedKey {
                         key_span,
@@ -2194,9 +2270,7 @@ impl<'a> Vm<'a> {
                                 optional,
                                 kw_span,
                             },
-                            pos_args,
-                            pos_origins,
-                            keywords,
+                            acc,
                             span,
                         });
                         return Ok(VmAction::Eval(val_expr));
@@ -2219,13 +2293,21 @@ impl<'a> Vm<'a> {
                                 k
                             }
                         };
-                        if optional {
-                            if let Some(v) = val {
-                                keywords.insert(k, v);
-                            }
+                        let maybe_v = if optional {
+                            val
                         } else {
-                            let v = require_val(val, kw_use, &val_span)?;
-                            keywords.insert(k, v);
+                            Some(require_val(val, kw_use, &val_span)?)
+                        };
+                        if let Some(v) = maybe_v {
+                            let cur = acc.kw_record.take().unwrap_or_else(|| {
+                                RuntimeValue::Data(Value::Record(FabricRecord::empty()))
+                            });
+                            let mut changes = OrderedChanges::new();
+                            changes.set(k, v);
+                            acc.kw_record = Some(
+                                record_with_pairs(&cur, changes)
+                                    .map_err(|e| attach_span_stamped(e, &args_span))?,
+                            );
                         }
                     }
                     CallArgWait::KeywordSpread { expr_span } => {
@@ -2233,19 +2315,20 @@ impl<'a> Vm<'a> {
                         let rec_cls = RuntimeValue::Class(ClassObject::Class(BuiltinClass::Record));
                         let rec = eval_as(&v, &rec_cls)
                             .map_err(|e| EvalError::Runtime(e.with_span(expr_span)))?;
-                        keywords.extend(record_map(&rec));
+                        if acc.single_kw_spread {
+                            acc.kw_record = Some(rec);
+                        } else {
+                            let cur = acc.kw_record.take().unwrap_or_else(|| {
+                                RuntimeValue::Data(Value::Record(FabricRecord::empty()))
+                            });
+                            acc.kw_record = Some(
+                                record_overlay(&cur, std::slice::from_ref(&rec))
+                                    .map_err(|e| EvalError::Runtime(e.with_span(args_span)))?,
+                            );
+                        }
                     }
                 }
-                self.advance_call_args(
-                    expr_id,
-                    receiver,
-                    kind,
-                    next_arg,
-                    pos_args,
-                    pos_origins,
-                    keywords,
-                    span,
-                )
+                self.advance_call_args(expr_id, receiver, kind, next_arg, acc, span)
             }
             Cont::ApplyMessageTarget {
                 message,
@@ -2586,28 +2669,20 @@ impl<'a> Vm<'a> {
         kind: CallKind,
         span: Span,
     ) -> Result<VmAction, EvalError> {
-        self.advance_call_args(
-            expr_id,
-            receiver,
-            kind,
-            0,
-            Vec::new(),
-            None,
-            BTreeMap::new(),
-            span,
-        )
+        let acc = {
+            let code = &self.frame().code;
+            Box::new(CallArgsAcc::for_args(call_args_of(code, expr_id)))
+        };
+        self.advance_call_args(expr_id, receiver, kind, 0, acc, span)
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn advance_call_args(
         &mut self,
         expr_id: ExprId,
         receiver: Option<RuntimeValue>,
         kind: CallKind,
         next_arg: usize,
-        pos_args: Vec<RuntimeValue>,
-        pos_origins: Option<Vec<u32>>,
-        keywords: BTreeMap<Wtf8String, RuntimeValue>,
+        acc: Box<CallArgsAcc>,
         span: Span,
     ) -> Result<VmAction, EvalError> {
         let code = Rc::clone(&self.frame().code);
@@ -2627,9 +2702,7 @@ impl<'a> Vm<'a> {
                         kind,
                         next_arg: next_idx,
                         wait: CallArgWait::Positional(sp),
-                        pos_args,
-                        pos_origins,
-                        keywords,
+                        acc,
                         span,
                     });
                     return Ok(VmAction::Eval(*expr));
@@ -2641,9 +2714,7 @@ impl<'a> Vm<'a> {
                         kind,
                         next_arg: next_idx,
                         wait: CallArgWait::OptionalPositional,
-                        pos_args,
-                        pos_origins,
-                        keywords,
+                        acc,
                         span,
                     });
                     return Ok(VmAction::Eval(*expr));
@@ -2658,9 +2729,7 @@ impl<'a> Vm<'a> {
                         kind,
                         next_arg: next_idx,
                         wait: CallArgWait::Spread { expr_span: esp },
-                        pos_args,
-                        pos_origins,
-                        keywords,
+                        acc,
                         span,
                     });
                     return Ok(VmAction::Eval(*expr));
@@ -2687,9 +2756,7 @@ impl<'a> Vm<'a> {
                                     optional: *optional,
                                     kw_span: kwsp,
                                 },
-                                pos_args,
-                                pos_origins,
-                                keywords,
+                                acc,
                                 span,
                             });
                             return Ok(VmAction::Eval(*value_expr));
@@ -2711,9 +2778,7 @@ impl<'a> Vm<'a> {
                                     optional: *optional,
                                     kw_span: kwsp,
                                 },
-                                pos_args,
-                                pos_origins,
-                                keywords,
+                                acc,
                                 span,
                             });
                             return Ok(VmAction::Eval(*ke));
@@ -2730,9 +2795,7 @@ impl<'a> Vm<'a> {
                         kind,
                         next_arg: next_idx,
                         wait: CallArgWait::KeywordSpread { expr_span: esp },
-                        pos_args,
-                        pos_origins,
-                        keywords,
+                        acc,
                         span,
                     });
                     return Ok(VmAction::Eval(*expr));
@@ -2740,29 +2803,33 @@ impl<'a> Vm<'a> {
             }
         }
 
+        let args_span = self.stamp(call_args_span_of(&code, expr_id));
+        let CallArgsAcc {
+            single_pos_spread,
+            pos_spread,
+            pos_builder,
+            mut pos_origins,
+            has_keywords,
+            kw_record,
+            ..
+        } = *acc;
+
+        // Resolve computed message name before validating argument holes,
+        // matching `intrinsics.message(name, args, keywords)` argument order.
         match kind {
-            CallKind::Direct => self.dispatch_call(
-                receiver.expect("direct call receiver"),
-                None,
-                pos_args,
-                keywords,
-                Some(expr_id),
-                pos_origins.as_deref(),
-                span,
-            ),
-            CallKind::Method {
-                name: method_name, ..
-            } => self.dispatch_call(
-                receiver.expect("method call receiver"),
-                Some(method_name),
-                pos_args,
-                keywords,
-                Some(expr_id),
-                pos_origins.as_deref(),
-                span,
-            ),
             CallKind::MessageLiteral { msg_name } => {
-                let msg = RuntimeValue::from_message(msg_name, pos_args, keywords)
+                let (args_val, hole_span) = if single_pos_spread {
+                    pos_spread.expect("single positional spread evaluated")
+                } else {
+                    let arr = pos_builder
+                        .finish()
+                        .map_err(|e| EvalError::Runtime(e.with_span(args_span.clone())))?;
+                    (arr, args_span)
+                };
+                check_dense_array_args(&args_val)
+                    .map_err(|e| EvalError::Runtime(e.with_span(hole_span)))?;
+                let kw_opt = if has_keywords { kw_record } else { None };
+                let msg = RuntimeValue::from_message_containers(msg_name, args_val, kw_opt)
                     .map_err(|e| EvalError::Runtime(e.with_span(span)))?;
                 Ok(VmAction::Value(Some(msg)))
             }
@@ -2777,9 +2844,55 @@ impl<'a> Vm<'a> {
                         .with_span(span),
                     ));
                 };
-                let msg = RuntimeValue::from_message(sym.as_wtf8().clone(), pos_args, keywords)
-                    .map_err(|e| EvalError::Runtime(e.with_span(span)))?;
+                let (args_val, hole_span) = if single_pos_spread {
+                    pos_spread.expect("single positional spread evaluated")
+                } else {
+                    let arr = pos_builder
+                        .finish()
+                        .map_err(|e| EvalError::Runtime(e.with_span(args_span.clone())))?;
+                    (arr, args_span)
+                };
+                check_dense_array_args(&args_val)
+                    .map_err(|e| EvalError::Runtime(e.with_span(hole_span)))?;
+                let kw_opt = if has_keywords { kw_record } else { None };
+                let msg =
+                    RuntimeValue::from_message_containers(sym.as_wtf8().clone(), args_val, kw_opt)
+                        .map_err(|e| EvalError::Runtime(e.with_span(span)))?;
                 Ok(VmAction::Value(Some(msg)))
+            }
+            CallKind::Direct | CallKind::Method { .. } => {
+                let pos_args = if single_pos_spread {
+                    let (arr, expr_span) = pos_spread.expect("single positional spread evaluated");
+                    let elems = extract_dense_array_args(&arr)
+                        .map_err(|e| EvalError::Runtime(e.with_span(expr_span)))?;
+                    let spread_arg_idx =
+                        args.iter()
+                            .position(|a| matches!(a, CompiledCallArg::Spread { .. }))
+                            .expect("single spread exists") as u32;
+                    pos_origins = Some(vec![spread_arg_idx; elems.len()]);
+                    elems
+                } else {
+                    let arr = pos_builder
+                        .finish()
+                        .map_err(|e| EvalError::Runtime(e.with_span(args_span.clone())))?;
+                    extract_dense_array_args(&arr)
+                        .map_err(|e| EvalError::Runtime(e.with_span(args_span)))?
+                };
+                let keywords = kw_record.as_ref().map(record_map).unwrap_or_default();
+                let method_name = match kind {
+                    CallKind::Direct => None,
+                    CallKind::Method { name, .. } => Some(name),
+                    _ => unreachable!(),
+                };
+                self.dispatch_call(
+                    receiver.expect("call receiver"),
+                    method_name,
+                    pos_args,
+                    keywords,
+                    Some(expr_id),
+                    pos_origins.as_deref(),
+                    span,
+                )
             }
         }
     }
@@ -3405,6 +3518,15 @@ fn call_args_of(code: &CodeUnit, expr_id: ExprId) -> &[CompiledCallArg] {
         CompiledExpr::Call { args, .. }
         | CompiledExpr::MethodCall { args, .. }
         | CompiledExpr::MessageLiteral { args, .. } => args,
+        _ => unreachable!("expected call/message expr"),
+    }
+}
+
+fn call_args_span_of(code: &CodeUnit, expr_id: ExprId) -> &Span {
+    match &code.exprs[expr_id.0 as usize] {
+        CompiledExpr::Call { args_span, .. }
+        | CompiledExpr::MethodCall { args_span, .. }
+        | CompiledExpr::MessageLiteral { args_span, .. } => args_span,
         _ => unreachable!("expected call/message expr"),
     }
 }

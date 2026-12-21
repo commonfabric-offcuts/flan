@@ -504,7 +504,9 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
                     stack.push(AstDebugTask::Str(", payload: "));
                     stack.push(AstDebugTask::PickleTag(tag));
                 }
-                Expr::MessageLiteral { name, args, span } => {
+                Expr::MessageLiteral {
+                    name, args, span, ..
+                } => {
                     f.write_str("MessageLiteral { name: ")?;
                     stack.push(AstDebugTask::Str(" }"));
                     stack.push(AstDebugTask::Span(span));
@@ -574,6 +576,7 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
                     name_span,
                     args,
                     span,
+                    ..
                 } => {
                     f.write_str("MethodCall { target: ")?;
                     stack.push(AstDebugTask::Str(" }"));
@@ -596,7 +599,9 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
                     stack.push(AstDebugTask::Str(", key: "));
                     stack.push(AstDebugTask::Expr(target));
                 }
-                Expr::Call { target, args, span } => {
+                Expr::Call {
+                    target, args, span, ..
+                } => {
                     f.write_str("Call { target: ")?;
                     stack.push(AstDebugTask::Str(" }"));
                     stack.push(AstDebugTask::Span(span));

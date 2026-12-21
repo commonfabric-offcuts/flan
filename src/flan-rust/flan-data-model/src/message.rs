@@ -71,6 +71,39 @@ impl FabricMessage {
         })
     }
 
+    /// Creates a new [`FabricMessage`], preserving an explicitly supplied
+    /// `keywords` record (even when empty) and sharing the canonical empty
+    /// record only when `keywords` is `None`.
+    pub fn new_preserving_keywords(
+        name: Wtf8String,
+        args: FabricArray,
+        keywords: Option<FabricRecord>,
+    ) -> Result<Self, RuntimeError> {
+        if name.code_point_len() > MAX_SYMBOL_LENGTH {
+            return Err(RuntimeError::symbol_too_long());
+        }
+        if let Some(hole) = args.first_hole() {
+            return Err(RuntimeError::try_new(Problem::ArgsHaveHole {
+                index: BigInt::from(hole),
+            })
+            .expect("array hole index fits within MAX_INT_BITS"));
+        }
+        let keywords = keywords.unwrap_or_else(shared_no_keywords);
+        Ok(Self {
+            inner: Some(Arc::new(MessageInner {
+                name,
+                args,
+                keywords,
+            })),
+        })
+    }
+
+    /// Returns the shared empty keywords [`FabricRecord`] used when a message
+    /// has no keyword arguments.
+    pub fn shared_no_keywords() -> FabricRecord {
+        shared_no_keywords()
+    }
+
     fn inner_ref(&self) -> &MessageInner {
         self.inner
             .as_deref()

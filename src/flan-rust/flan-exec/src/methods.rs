@@ -711,6 +711,51 @@ fn check_dense_array_no_holes(val: &RuntimeValue) -> Result<(), RuntimeError> {
 /// Extracts all elements from a dense `Array` (`Value::Array` or
 /// `RuntimeArray`), rejecting holes with [`Problem::ArgsHaveHole`] and
 /// non-arrays with [`Problem::PartWrongClass`].
+/// Validates that `val` is an `Array` with no holes without cloning elements
+/// (preserving original array identity for `#.m(...a)` and `intrinsics.message`).
+pub(crate) fn check_dense_array_args(val: &RuntimeValue) -> Result<(), RuntimeError> {
+    match val {
+        RuntimeValue::Data(Value::Array(arr)) => {
+            if arr.size() == arr.len() {
+                return Ok(());
+            }
+            for item in arr.items() {
+                if let ArrayItem::Holes { index, .. } = item {
+                    return Err(problem_err(Problem::ArgsHaveHole {
+                        index: BigInt::from(index),
+                    }));
+                }
+            }
+            Ok(())
+        }
+        RuntimeValue::RuntimeArray(arr) => {
+            if arr.size() == arr.len() {
+                return Ok(());
+            }
+            let mut cursor = 0usize;
+            for (idx, _) in arr.entries() {
+                if *idx > cursor {
+                    return Err(problem_err(Problem::ArgsHaveHole {
+                        index: BigInt::from(cursor),
+                    }));
+                }
+                cursor = *idx + 1;
+            }
+            if arr.len() > cursor {
+                return Err(problem_err(Problem::ArgsHaveHole {
+                    index: BigInt::from(cursor),
+                }));
+            }
+            Ok(())
+        }
+        other => Err(problem_err(Problem::PartWrongClass {
+            part: Wtf8String::from("arguments"),
+            expected: vec![Wtf8String::from("Array")],
+            class_name: Wtf8String::from(other.class_name().as_ref()),
+        })),
+    }
+}
+
 pub(crate) fn extract_dense_array_args(
     val: &RuntimeValue,
 ) -> Result<Vec<RuntimeValue>, RuntimeError> {

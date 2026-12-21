@@ -2403,6 +2403,17 @@ fn runtime_pickle_catalog_rendering_wtf8_stack_paths_cached_stack_and_initial_io
         "expected catalog rendering for runtime pickle, got: {msg}"
     );
 
+    // 1b. Self-located `NotWellFormed@1` falling back to its compact debug form
+    //     must NOT prepend a `program:...:` throw-site prefix.
+    let nwf_msg = eval_err_msg(
+        r#"throw #core.problem.NotWellFormed@1 { message: "Oops.", line: 1, extra: Int }"#,
+        ParseMode::Eval,
+    );
+    assert_eq!(
+        nwf_msg,
+        r#"#core.problem.NotWellFormed@1{extra:#Class(Int),line:1,message:"Oops."}"#
+    );
+
     // 2. Stack frame path containing an unpaired surrogate preserves `\u{d800}`
     //    both when thrown directly and when caught and rethrown.
     let direct_src = r#"throw { #a@1(1), stack: [{ span: { path: "\u{d800}", start: 0 } }] }"#;
@@ -2674,4 +2685,81 @@ fn fval1_wtf8_token_order_mixed_depth_json_diagnostics_version_tty_and_catalog()
         ParseMode::Eval,
     );
     assert_eq!(msg_read.as_deref(), Some("\"Cannot read: EIO.\""));
+}
+
+#[test]
+fn review_verify_10_pr208_spread_holes_message_identity_and_source_pruning() {
+    // Item 1: hole in a spread after other positional arguments reports whole-
+    // list index and argument-list span (`(` through `)`), while a single
+    // spread locates at the spread operand.
+    assert_eq!(
+        eval_err_msg("{a:1}.with(@b, ...[hole])", ParseMode::Eval),
+        "e:1:11-25: Arguments must not have holes; index 1 is a hole."
+    );
+    assert_eq!(
+        eval_err_msg("fn f(a, -) => a; => f(1, ...[hole])", ParseMode::Eval),
+        "e:1:22-35: Arguments must not have holes; index 1 is a hole."
+    );
+    assert_eq!(
+        eval_err_msg("#.m(1, ...[hole])", ParseMode::Eval),
+        "e:1:4-17: Arguments must not have holes; index 1 is a hole."
+    );
+    assert_eq!(
+        eval_err_msg("#.m(1, 2, ...[3, hole])", ParseMode::Eval),
+        "e:1:4-23: Arguments must not have holes; index 3 is a hole."
+    );
+    assert_eq!(
+        eval_err_msg("#.m(...[hole])", ParseMode::Eval),
+        "e:1:8-13: Arguments must not have holes; index 0 is a hole."
+    );
+    assert_eq!(
+        eval_err_msg(
+            "fn f(a, -) => a; => f(1, ...intrinsics.emptyArray(4294967294))",
+            ParseMode::Eval,
+        ),
+        "e:1:22-62: Arguments must not have holes; index 1 is a hole."
+    );
+
+    // Item 2: `#.m(...a).args` and `#.m(...: k).keywords` preserve `a` and `k`
+    // themselves (same value past depth 512).
+    let wrap_512 = "fn N(v, n) => (n == 0) ? v : N([v], n - 1); fn W(v) => N(N(v, 256), 256)";
+    for expr in [
+        "const a = [[1]]; => W(a) :==: W(#.m(...a).args)",
+        "const a = [[1]]; => W(a) :==: W(#.m(...a, x: 1).args)",
+        "const k = { x: [1] }; => W(k) :==: W(#.m(...: k).keywords)",
+        "const k = { x: 1 }.without(@x); => W(k) :==: W(#.m(...: k).keywords)",
+        "const a = [[1]]; const k = { x: [1] }; const m = #.m(...a, ...: k); => [W(a) :==: W(m.args), W(k) :==: W(m.keywords)]",
+    ] {
+        let src = format!("{wrap_512}; {expr}");
+        let (got, _) = eval_debug(&src, ParseMode::Eval);
+        let expected = if expr.ends_with(']') {
+            "[true,true]"
+        } else {
+            "true"
+        };
+        assert_eq!(got.as_deref(), Some(expected), "failed for: {expr}");
+    }
+
+    // Item 6: `SourceStore.entries` drops dead `Weak` keys when error pins are
+    // cleared so repeated erroring REPL entries do not accumulate dead entries.
+    let (mut s, _) = new_session();
+    for i in 1..=500 {
+        let entry = format!("entry{i}");
+        let err = s.eval("1 / 0", Some(&entry), ParseMode::Repl).unwrap_err();
+        assert!(
+            s.format_error(&err, Some("1 / 0"), Some(&entry))
+                .contains("Division by zero.")
+        );
+    }
+    assert!(
+        s.source_map_len() <= 1,
+        "expected at most the latest pinned error in source map, got {}",
+        s.source_map_len()
+    );
+    s.eval("1 + 1", Some("entry501"), ParseMode::Repl).unwrap();
+    assert_eq!(
+        s.source_map_len(),
+        0,
+        "source map must drop dead weak entries once error pin is cleared"
+    );
 }
