@@ -464,8 +464,13 @@ fn run_session<R: Read, Q: FnMut() -> Option<Rgb>, F: FnMut() -> bool, P: FnMut(
     take_pending: P,
 ) -> u8 {
     // Resolve terminal styles (including any OSC 11 background query) while
-    // stdin is still in cooked mode, before printing the banner.
+    // stdin is still in cooked mode and default SIGINT termination is still
+    // active, before printing the banner or installing interactive SIGINT
+    // handling.
     styles.warm();
+    if use_termios {
+        terminal::install_session_signal_handlers();
+    }
 
     // Keep stdin in non-canonical no-echo mode for the lifetime of the
     // interactive session so text typed ahead before the prompt or while an
@@ -840,7 +845,6 @@ fn main() -> ExitCode {
             }
         }
         CliAction::Interactive { tty } => {
-            terminal::install_session_signal_handlers();
             let both_tty = stdin_is_tty && stdout_is_tty;
             let mut styles = StreamStyles::new(
                 tty,
@@ -849,6 +853,10 @@ fn main() -> ExitCode {
                 stderr_facts,
                 terminal::query_background,
             );
+            if !both_tty {
+                styles.warm();
+                terminal::install_session_signal_handlers();
+            }
             let partial = PartialLineFlag::default();
             let streams = StandardStreams::process(false, Some(partial.clone()));
             let mut session = stdio_session(

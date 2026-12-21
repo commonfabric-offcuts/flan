@@ -809,15 +809,27 @@ mod tests {
         assert!(echo.contains("\r> e\x1b[K"));
 
         // Moving to Home before a ZWJ emoji cluster ("\u{1f469}\u{200d}\u{1f680}")
-        // moves the cursor left by its 2-column grapheme display width (`\x1b[2D`).
+        // positions the cursor right after `"> "` (column 2), and moving 1 Left
+        // before `x` after the cluster positions at column 4 (2 for `"> "` + 2
+        // for the ZWJ cluster, not 4).
         let (res, echo) = read_str(&mut ed, "👩‍🚀\x01\r".as_bytes());
         let PromptRead::Line(bytes) = res else {
             panic!("expected Line");
         };
         assert_eq!(bytes, "👩‍🚀".as_bytes());
         assert!(
-            echo.contains("\r> 👩‍🚀\x1b[K\x1b[2D"),
-            "expected 2-column cursor positioning for ZWJ emoji, got: {echo:?}"
+            echo.contains("\r> 👩‍🚀\x1b[K\r\x1b[2C"),
+            "expected column-2 Home positioning for ZWJ emoji, got: {echo:?}"
+        );
+
+        let (res, echo) = read_str(&mut ed, "👩‍🚀x\x1b[D\r".as_bytes());
+        let PromptRead::Line(bytes) = res else {
+            panic!("expected Line");
+        };
+        assert_eq!(bytes, "👩‍🚀x".as_bytes());
+        assert!(
+            echo.contains("\r> 👩‍🚀x\x1b[K\r\x1b[4C"),
+            "expected column-4 positioning after 2-cell ZWJ emoji, got: {echo:?}"
         );
     }
 
