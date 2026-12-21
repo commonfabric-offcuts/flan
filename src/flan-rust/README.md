@@ -1,7 +1,7 @@
 Rust implementation of `flan` / `fvi`
 =====================================
 
-A Cargo workspace (`Cargo.toml` here) of nine crates:
+A Cargo workspace (`Cargo.toml` here) of ten crates:
 
 * `flan-util/`: pure-Rust shared utilities with no OS I/O (WTF-8 strings,
   identifier and tag syntax predicates, source spans and line/column tracking,
@@ -21,6 +21,8 @@ A Cargo workspace (`Cargo.toml` here) of nine crates:
   core methods, and tree-walking evaluator with persistent `Session`.
 * `flan/`: the umbrella library crate, which re-exports `flan-util`,
   `flan-data-model`, `flan-fval1`, `flan-ast`, `flan-parse`, and `flan-exec`.
+* `flan-cmd/`: the native `flan` CLI binary (`--eval`, file/`-` execution, and
+  interactive REPL).
 * `fvi/`: a placeholder CLI binary, built both natively and for
   `wasm32-wasip2`. It is intended to run the system Flan program
   `src/flan-system/programs/fviMain.flan`.
@@ -28,15 +30,19 @@ A Cargo workspace (`Cargo.toml` here) of nine crates:
   with `wit-bindgen`). It only builds for `wasm32-wasip2`, so it is not a
   default workspace member: plain `cargo build` and `cargo test` skip it.
 
-Terminal display width and styling, the `flan` binary, and additional Flan
-language features are intended work, not yet implemented.
+Terminal display width and styling, additional Flan language forms and built-in
+methods, and a raw-mode line editor are intended work, not yet implemented.
 
 ## Layout and build output
 
 Cargo's output goes to `out/rust-target` (see `.cargo/config.toml`), and
 `scripts/dev-build --rust` collects the deliverables into `out/flan-rust/`:
-`fvi`, `fvi.wasm`, `flan.wasm`, and the extracted `flan.wit`. The one file a
-build may write here is `Cargo.lock`, which is checked in.
+`flan`, `fvi`, `fvi.wasm`, `flan.wasm`, and the extracted `flan.wit`. The one
+file a build may write here is `Cargo.lock`, which is checked in.
+
+The passing conformance case list for `out/flan-rust/flan` is tracked in
+`conformance-cases.txt` and run with `scripts/dev-conformance --flan-only
+--only-file=src/flan-rust/conformance-cases.txt --flan=out/flan-rust/flan`.
 
 Unit tests live beside the code in `#[cfg(test)]` modules. See
 `docs/development/building.md` for the build, lint, and test commands.

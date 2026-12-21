@@ -20,8 +20,9 @@
 #
 # Rust: builds the workspace in `src/flan-rust` (Cargo's own output goes to
 # `out/rust-target`), natively and for `wasm32-wasip2`, and collects the
-# results in `out/flan-rust`: `fvi` (native CLI), `fvi.wasm` (CLI for
-# `wasmtime`), and `flan.wasm` with its extracted `flan.wit`.
+# results in `out/flan-rust`: `flan` (native CLI), `fvi` (native CLI),
+# `fvi.wasm` (CLI for `wasmtime`), and `flan.wasm` with its extracted
+# `flan.wit`.
 #
 # Standalone binaries (`--sea`, which implies `--js`): bundles each CLI with
 # esbuild and builds a Node single-executable application from each,
@@ -181,6 +182,7 @@ if (( doRust )); then
     rustOut="${outDir}/flan-rust"
     wasmBuilt="${rustTargetDir}/wasm32-wasip2/debug"
     mkdir -p "${rustOut}" \
+    && cp "${rustTargetDir}/debug/flan" "${rustOut}/flan" \
     && cp "${rustTargetDir}/debug/fvi" "${rustOut}/fvi" \
     && cp "${wasmBuilt}/fvi.wasm" "${rustOut}/fvi.wasm" \
     && cp "${wasmBuilt}/flan_wasm.wasm" "${rustOut}/flan.wasm" \

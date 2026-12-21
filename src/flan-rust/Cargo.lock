@@ -47,6 +47,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "flan-cmd"
+version = "0.0.1"
+dependencies = [
+ "flan",
+]
+
+[[package]]
 name = "flan-data-model"
 version = "0.0.1"
 dependencies = [

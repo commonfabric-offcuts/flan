@@ -12,6 +12,7 @@ members = [
     "flan-parse",
     "flan-exec",
     "flan",
+    "flan-cmd",
     "fvi",
     "flan-wasm",
 ]
@@ -27,6 +28,7 @@ default-members = [
     "flan-parse",
     "flan-exec",
     "flan",
+    "flan-cmd",
     "fvi",
 ]
 
