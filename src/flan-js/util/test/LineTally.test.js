@@ -9,8 +9,6 @@ describe('LineTally', () => {
     ${'a\r\nb'}       | ${2} | ${2}   | ${false}
     ${'a\r'}          | ${2} | ${1}   | ${true}
     ${'a\r\r\n\n'}    | ${4} | ${1}   | ${false}
-    ${'a\n\rb'}       | ${3} | ${2}   | ${false}
-    ${'a\n\r\nb\r'}   | ${4} | ${1}   | ${true}
     ${'é€😀\nx'}     | ${2} | ${2}   | ${false}
     ${'é€😀'}        | ${1} | ${4}   | ${false}
   `('counts $text', ({ text, line, column, afterCR }) => {

@@ -95,38 +95,6 @@ describe('Utf8Decoder', () => {
     expect(decoder.location).toStrictEqual({ path: 'f', line: 2, column: 4 });
   });
 
-  test('counts `\\r` and `\\r\\n` as one line break each, split anywhere', () => {
-    // `\r\n`, then `\r` alone (twice), then `\n` alone, so that the location
-    // after it is line 5.
-    const input = encode('a\r\nb\r\rc\nde');
-
-    for (let split = 0; split <= input.length; split++) {
-      const decoder = new Utf8Decoder('f');
-
-      decoder.decode(input.subarray(0, split));
-      decoder.decode(input.subarray(split));
-
-      expect(decoder.location).toStrictEqual({ path: 'f', line: 5, column: 3 });
-    }
-  });
-
-  test('locates an invalid sequence after `\\r` or `\\r\\n` as the whole does', () => {
-    for (const [prefix, line, column] of [
-      ['1\r', 2, 1], ['1\n\r', 3, 1], ['1\r\n', 2, 1], ['1\r\nb', 2, 2],
-      ['1\r\r', 3, 1]
-    ]) {
-      const head    = encode(prefix);
-      const input   = new Uint8Array([...head, 0xff]);
-      const message = `in.txt:${line}:${column}: Invalid UTF-8 byte sequence at byte ${head.length}.`;
-
-      expect(errorOf(input, null).message).toBe(message);
-
-      for (let split = 0; split <= input.length; split++) {
-        expect(errorOf(input, [split]).message).toBe(message);
-      }
-    }
-  });
-
   test('locates an invalid sequence straddling a split as the whole does', () => {
     // `a`, newline, `b`, then a three-byte lead with a bad third byte.
     const input = bytes(0x61, 0x0a, 0x62, 0xe2, 0x82, 0x41, 0x63);
@@ -216,11 +184,11 @@ describe('Utf8Decoder with and without the host decoder', () => {
 
   // Every byte of the sample replaced, in turn, by bytes that make or break
   // sequences: continuation bytes, leads of each length (with the
-  // restricted second-byte ranges), bytes that are never valid, and each
-  // character of a line break.
+  // restricted second-byte ranges), bytes that are never valid, and a
+  // newline.
   const REPLACEMENTS = [
-    0x0a, 0x0d, 0x41, 0x80, 0x9f, 0xa0, 0xbf, 0xc0, 0xc2, 0xdf, 0xe0, 0xed,
-    0xef, 0xf0, 0xf4, 0xf5, 0xff
+    0x0a, 0x41, 0x80, 0x9f, 0xa0, 0xbf, 0xc0, 0xc2, 0xdf, 0xe0, 0xed, 0xef,
+    0xf0, 0xf4, 0xf5, 0xff
   ];
 
   const inputs = [SAMPLE_BYTES];

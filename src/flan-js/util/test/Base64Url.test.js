@@ -170,7 +170,11 @@ describe('Base64Url', () => {
     ${'AA=='}     | ${'badCharacter'} | ${'='}
     ${'A A'}      | ${'badCharacter'} | ${' '}
     ${'A\u{1f600}A'} | ${'badCharacter'} | ${'\u{1f600}'}
+    ${'AAA\u{1f600}'} | ${'badCharacter'} | ${'\u{1f600}'}
+    ${'AAAA\u{1f600}'} | ${'badLength'} | ${null}
+    ${'\u{1f600}'} | ${'badLength'}    | ${null}
     ${'A\ud800A'} | ${'badCharacter'} | ${'\ud800'}
+    ${'AAA\ud800'} | ${'badCharacter'} | ${'\ud800'}
     ${'AB'}       | ${'nonCanonical'} | ${null}
     ${'AAB'}      | ${'nonCanonical'} | ${null}
   `('reports `$text` as $kind', ({ text, kind, char }) => {
@@ -188,6 +192,28 @@ describe('Base64Url', () => {
     expect(Base64Url.problemOf('+AAAA')?.kind).toBe('badLength');
     expect(Base64Url.problemOf('+B')?.kind).toBe('badCharacter');
     expect(Base64Url.problemOf('AB/B')?.char).toBe('/');
+  });
+
+  test('counts the length in code points, so that a character outside the BMP is one', () => {
+    expect(Base64Url.problemOf('\u{1f600}AAA')?.char).toBe('\u{1f600}');
+    expect(Base64Url.problemOf('\u{1f600}AAAA')?.kind).toBe('badLength');
+  });
+
+  describe('.lengthOf()', () => {
+    test.each`
+      text                        | length
+      ${''}                       | ${0}
+      ${'AQID'}                   | ${4}
+      ${'A\u{1f600}'}             | ${2}
+      ${'\u{1f600}\u{10ffff}'}    | ${2}
+      ${'\ud800'}                 | ${1}
+      ${'\ud800A'}                | ${2}
+      ${'A\udc00'}                | ${2}
+      ${'\udc00\ud800'}           | ${2}
+      ${'\ud800\ud800\udc00'}     | ${2}
+    `('counts `$text` as $length', ({ text, length }) => {
+      expect(Base64Url.lengthOf(text)).toBe(length);
+    });
   });
 
   describe.each(IMPLEMENTATIONS)('the $name implementation', ({ codec }) => {

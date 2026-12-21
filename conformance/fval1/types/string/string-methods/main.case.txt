@@ -206,6 +206,99 @@ $ fvi --write-format=compact 'it[6].displayWidth' < value-9.fval
 --
 
 #
+# The width of a grapheme cluster, by each of its rules in turn, with a width
+# per string of the series (whose comments say what each string is). A cluster
+# with no visible character counts none: a control character, an unpaired
+# surrogate, a mark with no base, a format character, and a default-ignorable
+# character.
+#
+
+$ fvi --write-format=compact 'it.displayWidth' < value-10.fval
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+--
+
+#
+# An emoji counts two: an RGI emoji, a keycap without its variation selector,
+# and a ZWJ sequence with two or more pictographs, but for one longer than 50
+# UTF-16 code units. A character which is wide counts two whatever its
+# presentation, and an emoji presentation sequence which is no RGI emoji, an
+# invalid flag, and a misplaced skin tone modifier count as their first
+# character.
+#
+
+$ fvi --write-format=compact 'it.displayWidth' < value-11.fval
+2
+1
+2
+2
+1
+2
+2
+2
+1
+2
+1
+1
+2
+1
+2
+2
+1
+--
+
+#
+# A cluster which begins with a Hangul vowel or trailing jamo counts one if
+# that is all it shows, and otherwise two; one which begins with a leading jamo
+# is wide.
+#
+
+$ fvi --write-format=compact 'it.displayWidth' < value-12.fval
+2
+2
+2
+1
+1
+1
+2
+1
+2
+--
+
+#
+# Any other cluster counts two if its first visible character is wide or
+# fullwidth, or if a spacing mark or a character of the Halfwidth and Fullwidth
+# Forms block comes after it, and otherwise one.
+#
+
+$ fvi --write-format=compact 'it.displayWidth' < value-13.fval
+1
+2
+2
+1
+1
+2
+2
+1
+1
+2
+2
+1
+1
+--
+
+#
 # The search methods: `locate`, `locateLast`, `locateSeq`, `locateLastSeq`,
 # and `startsWith`, `endsWith`, `startsWithSeq`, `endsWithSeq` (see also
 # `flan/iteration/iteration-search.txt`). Indexes count code points, a

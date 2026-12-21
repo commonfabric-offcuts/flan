@@ -59,11 +59,13 @@ const greeting = ```
   every form a call's take (see [keyword
   arguments](./functions.md#keyword-arguments)):
   `k: v`, `:name`, `k: ?v`, and `...: record`. Every hole takes `minWidth`
-  and `maxWidth`, each a non-negative `int`, which count display columns
-  (a wide character is two, a combining mark none) and apply after the
-  value is rendered: `maxWidth` cuts the text to that width at a boundary
-  of its grapheme clusters, leaving out a wide character which would go
-  past it, and then `minWidth` pads it with spaces on the right. A
+  and `maxWidth`, each a non-negative `int`, which count columns of
+  [display
+  width](../../../src/flan-system/skeletons/core/base/String.flan#display-width)
+  and apply after the value is rendered: `maxWidth` cuts the text to that
+  width at a boundary of its grapheme clusters, leaving out a cluster of two
+  columns which would go past it, and then `minWidth` pads it with spaces on
+  the right. A
   `maxWidth` less than the `minWidth` is an error, and so is a keyword the
   hole does not take. Every hole takes `array` too, which renders an
   array's elements one by one (see [rendering an
@@ -115,9 +117,11 @@ const greeting = ```
   ``{ (`k${n}`): 1 }``.
 
 A template's text is its literal pieces, with each hole's rendering between the
-pieces on either side of it; an error about a hole is located at it. The call a
-template is, with each hole's value among its arguments, is on
-[desugaring](./desugaring.md#templates).
+pieces on either side of it, a lone lead surrogate and a lone trail side by side
+making one code point (see [lone
+surrogates](../../../src/flan-system/skeletons/core/base/String.flan#lone-surrogates));
+an error about a hole is located at it. The call a template is, with each hole's
+value among its arguments, is on [desugaring](./desugaring.md#templates).
 
 ```console
 $ flan

@@ -495,3 +495,20 @@ stderr:
 stdin:1:2: Expected a tag.
 --
 exit 1
+
+#
+# A character outside the Basic Multilingual Plane among base64 digits is an
+# unexpected character, found as the digits are read, before they are counted:
+# never one digit, nor two.
+#
+
+reject-43.fval:
+#base64[AAAA😀]
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-43.fval
+--
+stderr:
+stdin:1:13: Unexpected character: `😀`.
+--
+exit 1
