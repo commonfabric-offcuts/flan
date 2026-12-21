@@ -81,16 +81,16 @@ class has a page in the reference. Each statement is in one of them:
 * **A link** about a method is to its entry in the reference. One about the
   type, or a rule, is to the manual.
 
-The value types [`int`](../../src/flan-system/skeletons/core/base/Int.flan) and
-[`string`](../../src/flan-system/skeletons/core/base/String.flan) have no page
-in the manual: the doc comments of their classes' skeletons are the one source
-of what is true of them, and each class's page in the reference is the type's
-page (see [skeletons of
+The value types, those of the [data model](../manual/data-model/README.md), have
+no page in the manual: the doc comments of their classes' skeletons are the one
+source of what is true of each, and each class's page in the reference is the
+type's page (see [skeletons of
 classes](./coding-guidelines/flan.md#skeletons-of-classes)). The doc comment
 begins with the summary which a class's description is, and then has the
 sections of a type's page, from "Overview and semantics" to "References", the
 manual's "Methods" being "What the methods share". What the rules above give the
-manual's page is on the class's. The other value types are still to move.
+manual's page is on the class's, but for a rule which several types share, which
+the data model's chapter has.
 
 A link to the reference, in any of the docs, is to the `.flan` file which the
 page is made from, the module or the skeleton, with the entry's anchor:

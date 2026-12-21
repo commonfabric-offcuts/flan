@@ -5,12 +5,12 @@ Parsing a Flan program or expression produces an **abstract syntax tree**
 (AST): a tree of nodes, each of which says what one piece of the text is, and
 holds the nodes of the pieces inside it. Every node is a value of the
 [data model](../../data-model/README.md): a
-[`pickle`](../../data-model/pickle.md) whose tag names the node's type and
-whose payload is a `record` of the node's fields, each field's name a key (a
-`symbol`, as every record key is). A node does nothing; it is
-data, and it is the same data whichever implementation parsed the text. Each
-implementation evaluates a program by turning its AST into whatever form of
-its own suits evaluation.
+[`pickle`](../../../../src/flan-system/skeletons/core/base/Pickle.flan) whose
+tag names the node's type and whose payload is a `record` of the node's fields,
+each field's name a key (a `symbol`, as every record key is). A node does
+nothing; it is data, and it is the same data whichever implementation parsed the
+text. Each implementation evaluates a program by turning its AST into whatever
+form of its own suits evaluation.
 
 An AST is the program's **desugared** form: a minimal set of node types which
 says what the program means, not how it was written. Every form which applies
@@ -31,12 +31,14 @@ program gets the AST of Flan text as a value by reading the text with the
 ## Tags
 
 The tag of each type is <code>core.flan.ast.<i>name</i>@1</code>, in the
-[`core.` namespace](../../data-model/pickle.md#the-core-namespace), which is
-the system's. The `@1` is the version of the type's definition on this page.
-These are type tags like any other, so [FVAL1](../../formats/fval1/README.md) and
-[FVJ1](../../formats/fvj1.md) carry them; nothing reads a node specially because
-of its tag, apart from the evaluation of a parsed program, and the reading of
-a value as a program's AST ([ASTs from data](./from-data.md)).
+[`core.`
+namespace](../../../../src/flan-system/skeletons/core/base/Pickle.flan#the-core-namespace),
+which is the system's. The `@1` is the version of the type's definition on this
+page. These are type tags like any other, so
+[FVAL1](../../formats/fval1/README.md) and [FVJ1](../../formats/fvj1.md) carry
+them; nothing reads a node specially because of its tag, apart from the
+evaluation of a parsed program, and the reading of a value as a program's AST
+([ASTs from data](./from-data.md)).
 
 ## Spans
 

@@ -56,9 +56,9 @@ capitalized:
 * `Array`, `Blob`, `Boolean`, `Float`, `Hash`, `Int`, `Message`, `Null`,
   `Pickle`, `Quant`, `Record`, `String`, `Symbol`, `Undefined` -- The
   classes of the values of [those types](../data-model/README.md). Every
-  [pickle](../data-model/pickle.md) is of the class `Pickle`, whatever its
-  tag. These classes are closed: what their values do is fixed by the data
-  model, so no class is under them, and none can be.
+  [pickle](../../../src/flan-system/skeletons/core/base/Pickle.flan) is of the
+  class `Pickle`, whatever its tag. These classes are closed: what their values
+  do is fixed by the data model, so no class is under them, and none can be.
 
 The classes under `Object`:
 

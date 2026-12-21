@@ -114,18 +114,19 @@ ordinary syntax are:
   (`@a.b.c@2` is one token). A `.` that ends the name or doubles another is
   not part of the symbol.
 
-The base of a [`blob`](../data-model/blob.md#fval1-syntax) or
-[`hash`](../data-model/hash.md#fval1-syntax) value comes right after the
-`#`: `0x` is read from the text itself, and `base64` is a word. Inside the
-brackets, the tokens are runs of digits and punctuation: for hex, runs of word
-characters (validated as hex digits, the runs taken together); for base64,
-runs of base64url characters, extended with `+`, `/` (where it begins no
-comment), and `=` so that digits written in standard base64 or with padding
-are reported as such.
-The first run inside the brackets also takes in a `.` or `@` and what follows
-it, as a tag would, and is a hash's tag if a `:` follows it. Whitespace and
-comments between tokens are not tokens. A character which begins no token at
-all (such as `'`, `$`, or a lone `=`) is an error in itself.
+The base of a
+[`blob`](../../../src/flan-system/skeletons/core/base/Blob.flan#fval1-syntax) or
+[`hash`](../../../src/flan-system/skeletons/core/base/Hash.flan#fval1-syntax)
+value comes right after the `#`: `0x` is read from the text itself, and `base64`
+is a word. Inside the brackets, the tokens are runs of digits and punctuation:
+for hex, runs of word characters (validated as hex digits, the runs taken
+together); for base64, runs of base64url characters, extended with `+`, `/`
+(where it begins no comment), and `=` so that digits written in standard base64
+or with padding are reported as such. The first run inside the brackets also
+takes in a `.` or `@` and what follows it, as a tag would, and is a hash's tag
+if a `:` follows it. Whitespace and comments between tokens are not tokens. A
+character which begins no token at all (such as `'`, `$`, or a lone `=`) is an
+error in itself.
 
 ### Location
 
@@ -257,8 +258,8 @@ _what_ is one of the following, each used in the situation it describes:
   * `an identifier or a string` -- where a
     [`memberName`](./grammar.md#productions) is required: after `.` in an
     expression, after `public` in a [class](./classes.md)'s body, and in a
-    [message](../data-model/message.md#fval1-syntax), FVAL1's included, its
-    name and each keyword.
+    [message](../../../src/flan-system/skeletons/core/base/Message.flan#fval1-syntax),
+    FVAL1's included, its name and each keyword.
   * `a message name` -- after a message's `#.` (in FVAL1 and in a program)
     whenever whitespace or a comment comes next, located just past the `.`,
     as with a pickle's tag below.
@@ -415,9 +416,9 @@ Each of these is located at the start of the offending token.
 * `` `symbol` too long: more than <max> code points. `` -- A symbol, record
   key, pickle tag, or name (`#ident(...)`, or a string literal after `.` or as
   a method's name) whose string is longer than a symbol may be (see
-  [`symbol`](../data-model/symbol.md#overview-and-semantics)); _max_ is 1024.
-  The same text for an object key in JSON, JSONC, or FVJ1 text. Located at the
-  literal or key. Made at run time, the same is the catchable
+  [`symbol`](../../../src/flan-system/skeletons/core/base/Symbol.flan#overview-and-semantics));
+  _max_ is 1024. The same text for an object key in JSON, JSONC, or FVJ1 text.
+  Located at the literal or key. Made at run time, the same is the catchable
   [`SymbolTooLong`](#symboltoolong).
 * ``Invalid record key: `<word>`.`` -- An unquoted record key (a word or number
   token) which is neither in the tag syntax nor a minimal whole number, such
@@ -429,19 +430,22 @@ Each of these is located at the start of the offending token.
   record included, is the one reported. (A Flan record literal with an
   expression or a `delete` entry in it may repeat a key, the later
   winning;
-  see the [`record`](../data-model/record.md#flan-syntax) page.) JSON and FVJ1
-  objects have the same message, [below](#json-syntax-errors).
+  see the
+  [`record`](../../../src/flan-system/skeletons/core/base/Record.flan#flan-syntax)
+  page.) JSON and FVJ1 objects have the same message,
+  [below](#json-syntax-errors).
 * ``Invalid tag: `<word>`.`` -- An unquoted pickle or hash tag, or `quant`
   unit (for a pickle or a unit, a word or number token; for a hash, the
   first run inside the brackets, which a `:` follows) whose name is not a
   `.`-joined sequence of identifiers, such as `a.1` or `a.1_`, or, for a
   hash, `x-y` or a run of digits written before a `:` (`#0x[01:02]`). Also a
   `#` followed by a decimal digit, which begins a
-  [`blob`](../data-model/blob.md#fval1-syntax) or
-  [`hash`](../data-model/hash.md#fval1-syntax) value in hex, with something
-  other than its base `0x` (`#0X[01]`, `#0b[01]`, `#1abc(1)`); there _word_
-  is the run of letters, digits, and `_` after the `#`, located just past the
-  `#`.
+  [`blob`](../../../src/flan-system/skeletons/core/base/Blob.flan#fval1-syntax)
+  or
+  [`hash`](../../../src/flan-system/skeletons/core/base/Hash.flan#fval1-syntax)
+  value in hex, with something other than its base `0x` (`#0X[01]`, `#0b[01]`,
+  `#1abc(1)`); there _word_ is the run of letters, digits, and `_` after the
+  `#`, located just past the `#`.
 * ``Invalid tag version: `<word>`.`` -- A pickle or hash tag, or `quant`
   unit, whose
   <code>@<i>version</i></code> is not a decimal integer of at least 1 with no
@@ -455,20 +459,23 @@ Each of these is located at the start of the offending token.
   in both syntaxes is `Invalid tag` or `Invalid tag version` instead.
 * ``The pickle tag `<word>` must be quoted: write `#"<word>"`.`` -- In
   Flan, a `#` followed by an identifier other than
-  `base64` and `quant` (which begin a [`blob`](../data-model/blob.md) or
-  [`hash`](../data-model/hash.md) value in base64 and a
-  [`quant`](../data-model/quant.md)), an unquoted tag of a single component
-  with no version, whatever comes after it:
+  `base64` and `quant` (which begin a
+  [`blob`](../../../src/flan-system/skeletons/core/base/Blob.flan) or
+  [`hash`](../../../src/flan-system/skeletons/core/base/Hash.flan) value in
+  base64 and a
+  [`quant`](../../../src/flan-system/skeletons/core/base/Quant.flan)), an
+  unquoted tag of a single component with no version, whatever comes after it:
   `#widget(1)`, `#Foo`, and `#Foo + 1` alike. Such a pickle tag is written
-  quoted (see [`pickle`](../data-model/pickle.md#flan-syntax)). _word_
-  is as written.
+  quoted (see
+  [`pickle`](../../../src/flan-system/skeletons/core/base/Pickle.flan#flan-syntax)).
+  _word_ is as written.
 * ``Cannot use the hash tag `<tag>` in FVAL1: it is not a valid tag.`` -- The
   same, for a hash's algorithm tag outside the
   [tag syntax](../data-model/README.md#tags), such as `"x-y"` or `a.b`.
 * ``Cannot use the quant unit `<unit>` in FVAL1: it is not a valid tag.`` -- The
   same, for a
-  [`quant`](../data-model/quant.md#fval1-syntax)'s unit outside the tag
-  syntax, such as `"x-y"` or `a.b`.
+  [`quant`](../../../src/flan-system/skeletons/core/base/Quant.flan#fval1-syntax)'s
+  unit outside the tag syntax, such as `"x-y"` or `a.b`.
 * ``Unknown format prefix `<prefix>`.`` -- An identifier immediately followed
   by `:` at the top level of a text, where only the format prefix `fval1:` is
   recognized, such as `fval2:` or `fval:`. _prefix_ is as written, colon
@@ -665,7 +672,8 @@ token (a key's location is that of the key):
 
 * `` Number out of range: `<token>`. `` -- A number literal too large in
   magnitude for a double. (An FVAL1 float literal out of a double's range has
-  the same message; see [`float`](../data-model/float.md#fval1-syntax).)
+  the same message; see
+  [`float`](../../../src/flan-system/skeletons/core/base/Float.flan#fval1-syntax).)
 * `` Invalid `\u` escape; four hex digits must follow. `` -- A `\u` not
   followed by four hex digits. Located at the backslash.
 * `Control character in a string must be escaped.` -- A character below U+0020
@@ -1194,12 +1202,12 @@ message has a location only when it comes from a method call:
   `detail` a string, the payload problem as the message reads it.
 * `` Cannot write a pickle tagged `<tag>` as FVJ1: the tag is FVJ1's form of
   a `quant`, written `#quant[<unit>: <int>]`. `` -- The tag is FVJ1's tag of
-  one of the [standard quant units](../data-model/quant.md#overview-and-semantics)
-  (`EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, and `DurationDay@1`),
-  which reads back as a `quant` rather than as a pickle. _unit_ is the
-  unit whose tag it is.
-  Its problem is `core.problem.Fvj1TagIsQuantForm@1 { tag :: Symbol, unit ::
-  Symbol }`.
+  one of the [standard quant
+  units](../../../src/flan-system/skeletons/core/base/Quant.flan#overview-and-semantics)
+  (`EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, and `DurationDay@1`), which
+  reads back as a `quant` rather than as a pickle. _unit_ is the unit whose tag
+  it is. Its problem is `core.problem.Fvj1TagIsQuantForm@1 { tag :: Symbol, unit
+  :: Symbol }`.
 * `` Cannot write the hash tag `<tag>` as FVJ1. `` -- A hash's algorithm tag
   outside the [tag syntax](../data-model/README.md#tags), as for FVAL1 above.
   Its problem is `core.problem.TagNotWritable@1 { formatName :: Symbol, kind ::

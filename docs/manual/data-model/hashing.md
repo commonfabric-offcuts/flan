@@ -1,15 +1,16 @@
 Hashing
 =======
 
-Every value has a hash: a [`hash`](./hash.md) value which identifies it by
-content. Two values that are [equal](./README.md#equality) have the same
-hash, whatever their source text looked like, and a hash depends on nothing
-but the value. Flan defines
-three hash algorithms: `fid1`, which hashes every value of the data model;
-`flan`, which hashes those and the
-[identity-bearing objects](../runtime/README.md#identity-bearing-objects) of
-the runtime library as well; and `sha256`, which hashes a
-[`blob`](./blob.md) value's content alone.
+Every value has a hash: a
+[`hash`](../../../src/flan-system/skeletons/core/base/Hash.flan) value which
+identifies it by content. Two values that are [equal](./README.md#equality) have
+the same hash, whatever their source text looked like, and a hash depends on
+nothing but the value. Flan defines three hash algorithms: `fid1`, which hashes
+every value of the data model; `flan`, which hashes those and the
+[identity-bearing objects](../runtime/README.md#identity-bearing-objects) of the
+runtime library as well; and `sha256`, which hashes a
+[`blob`](../../../src/flan-system/skeletons/core/base/Blob.flan) value's content
+alone.
 
 ```console
 $ flan
@@ -96,13 +97,13 @@ for reference. Where the two disagree, the format wins and this page is wrong.
 | any other `quant` | `30` | `.unit.string` as a string, then `.value` as a complete value | 4.22 |
 
 The four `quant` rows before the last are the [standard quant
-units](./quant.md#overview-and-semantics), each with an `int` value, which
-are fed as the format's values of those kinds; every other `quant` is fed by
-the last row, under the tag byte the format reserves for it (see [other
-`quant`s](#other-quants) below). A pickle is fed by the
-`pickle` row whatever its tag, the [standard pickle
-tags](./standard-pickle-tags.md), `KeyPair@1` and `Unavailable@1`, and
-FVJ1's tags of the standard quant units included.
+units](../../../src/flan-system/skeletons/core/base/Quant.flan#overview-and-semantics),
+each with an `int` value, which are fed as the format's values of those kinds;
+every other `quant` is fed by the last row, under the tag byte the format
+reserves for it (see [other `quant`s](#other-quants) below). A pickle is fed by
+the `pickle` row whatever its tag, the [standard pickle
+tags](./standard-pickle-tags.md), `KeyPair@1` and `Unavailable@1`, and FVJ1's
+tags of the standard quant units included.
 
 Details the table abbreviates:
 
@@ -158,13 +159,13 @@ hashes as a pickle, not as a `blob`, and `#EpochDay@1(42)` as a pickle, not as a
 `quant`.
 
 A `quant` under one of the [standard quant
-units](./quant.md#overview-and-semantics) with an `int` value is fed as the
-value of that kind the hash byte format defines: the tag byte of its row of
-the table, `27`, `28`, `2e`, or `2f`, and then the value's integer payload,
-so that its hash is the one `labs` gives that value. The stream holds neither
-the unit's text nor the value's own tag: `#quant[epochDay: 42]` is
-`28 01 2a`, where `#EpochDay@1(42)` is `12 24 0a 45 70 6f 63 68 44 61 79 40
-31 26 01 2a` and `42` is `26 01 2a`.
+units](../../../src/flan-system/skeletons/core/base/Quant.flan#overview-and-semantics)
+with an `int` value is fed as the value of that kind the hash byte format
+defines: the tag byte of its row of the table, `27`, `28`, `2e`, or `2f`, and
+then the value's integer payload, so that its hash is the one `labs` gives that
+value. The stream holds neither the unit's text nor the value's own tag:
+`#quant[epochDay: 42]` is `28 01 2a`, where `#EpochDay@1(42)` is
+`12 24 0a 45 70 6f 63 68 44 61 79 40 31 26 01 2a` and `42` is `26 01 2a`.
 
 ```console
 $ flan
@@ -197,8 +198,9 @@ of the data model gives another unit a type of its own, so that the hash of a
 
 ### Messages
 
-A [`message`](./message.md) is fed under the tag byte `13`, `TAG_MESSAGE`, which
-the hash byte format reserves for a message ([section
+A [`message`](../../../src/flan-system/skeletons/core/base/Message.flan) is fed
+under the tag byte `13`, `TAG_MESSAGE`, which the hash byte format reserves for
+a message ([section
 4.23](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md#423-messages-reserved),
 with the worked examples of [section
 7.25](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md#725-messages)),

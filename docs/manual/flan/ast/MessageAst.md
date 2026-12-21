@@ -8,7 +8,8 @@ type MessageAst = #core.flan.ast.Message@1 {
 }
 ```
 
-`core.flan.ast.Message@1`: a [`message`](../../data-model/message.md) whose
+`core.flan.ast.Message@1`: a
+[`message`](../../../../src/flan-system/skeletons/core/base/Message.flan) whose
 shape is known as written, which evaluates to the message of its name and its
 arguments' values.
 

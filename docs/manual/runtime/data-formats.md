@@ -67,9 +67,10 @@ All of them are in [`core:base`](./imports.md#core). None is constructable with
 `new`, and no class statement may extend one: `DataFormat` is sealed, and the
 others are final.
 
-`core:dataFormats` is a [`record`](../data-model/record.md) of the formats by
-name. Those are built-in objects which every vat shares, so the record is the
-same in every vat, and each of them [crosses between
+`core:dataFormats` is a
+[`record`](../../../src/flan-system/skeletons/core/base/Record.flan) of the
+formats by name. Those are built-in objects which every vat shares, so the
+record is the same in every vat, and each of them [crosses between
 vats](./vats.md#what-crosses) as itself. `debugger.format` is not among them: it
 is a capability, which a vat is granted with its `debugger`, and has the method
 `write` of a format here, so that it stands wherever a format to write in is

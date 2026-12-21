@@ -13,10 +13,12 @@ text takes the suffix `.fval`, and identifies its version by the `fval1:`
 prefix rather than by its suffix, so a future `fval2` could share the suffix.
 
 This page specifies the format itself: how a text is laid out, its lexical
-structure, its output forms, and its [grammar](#grammar). Each type's syntax
-and rules, and the text written for a value of each type, are on that type's
-page in the [data model](../../data-model/README.md) chapter, and the grammar
-here collects their productions.
+structure, its output forms, and its [grammar](#grammar). Each type's syntax and
+rules, and the text written for a value of each type, are on that type's page,
+the page of its class in the
+[reference](../../../../src/flan-system/skeletons/core/base.flan), which the
+[data model](../../data-model/README.md) chapter lists, and the grammar here
+collects their productions.
 
 FVAL1 is a syntax for values only. Navigating within a value, computing a
 value, and referring to a variable belong to [Flan](../../flan/README.md),
@@ -160,13 +162,15 @@ indented form:
 * An empty structured value (`[]`, `{}`, and `#0x[]`) is written the same way
   in both forms.
 * A `blob` of 32 or fewer bytes is written on a single line; see
-  [`blob`](../../data-model/blob.md#canonical-output-syntax) for longer ones.
+  [`blob`](../../../../src/flan-system/skeletons/core/base/Blob.flan#canonical-output-syntax)
+  for longer ones.
 * A hash, which has internal structure (a tag and a payload), is written on a
   single line when its payload is 48 or fewer characters, in both forms; see
-  [`hash`](../../data-model/hash.md#canonical-output-syntax) for longer ones.
+  [`hash`](../../../../src/flan-system/skeletons/core/base/Hash.flan#canonical-output-syntax)
+  for longer ones.
 * A `quant`, which has internal structure too (a unit and a value), is always
   written on a single line, in both forms; see
-  [`quant`](../../data-model/quant.md#canonical-output-syntax).
+  [`quant`](../../../../src/flan-system/skeletons/core/base/Quant.flan#canonical-output-syntax).
 * A `string` with a newline in it, though unstructured, is written across
   lines, as a multi-line string; see
   [`string`](../../../../src/flan-system/skeletons/core/base/String.flan#canonical-output-syntax).
@@ -302,31 +306,33 @@ Where each group's productions and rules are defined:
   [minimal whole numbers](../../data-model/README.md#minimal-whole-numbers),
   and [tags](../../data-model/README.md#tags): the data model's common
   definitions.
-* [`null`](../../data-model/null.md#fval1-syntax),
-  [`undefined`](../../data-model/undefined.md#fval1-syntax), and
-  [`boolean`](../../data-model/boolean.md#fval1-syntax).
+* [`null`](../../../../src/flan-system/skeletons/core/base/Null.flan#fval1-syntax),
+  [`undefined`](../../../../src/flan-system/skeletons/core/base/Undefined.flan#fval1-syntax),
+  and
+  [`boolean`](../../../../src/flan-system/skeletons/core/base/Boolean.flan#fval1-syntax).
 * [`int`](../../../../src/flan-system/skeletons/core/base/Int.flan#fval1-syntax):
   signs, prefixes, `_` spacing, and leading zeros.
-* [`float`](../../data-model/float.md#fval1-syntax): the dot, exponents, `_`
-  spacing, and the non-finite values.
+* [`float`](../../../../src/flan-system/skeletons/core/base/Float.flan#fval1-syntax):
+  the dot, exponents, `_` spacing, and the non-finite values.
 * [`string`](../../../../src/flan-system/skeletons/core/base/String.flan#fval1-syntax):
   the characters that stand for themselves, what each escape means, and the
   lines, indentation, and quotes of a multi-line string.
-* [`symbol`](../../data-model/symbol.md#fval1-syntax): where an unquoted
-  name ends.
-* [`blob`](../../data-model/blob.md#fval1-syntax): bases, digits, and
-  whitespace.
-* [`hash`](../../data-model/hash.md#fval1-syntax): the tag, its `:`, and
-  telling a hash from a `blob`.
-* [`quant`](../../data-model/quant.md#fval1-syntax): the word `quant`, the
-  unit, and the one number.
-* [`array`](../../data-model/array.md#fval1-syntax): elements and holes.
-* [`record`](../../data-model/record.md#fval1-syntax): keys, quoting, and
-  duplicates.
-* [`pickle`](../../data-model/pickle.md#fval1-syntax): the tag and the
-  payload.
-* [`message`](../../data-model/message.md#fval1-syntax): the `#.`, the name,
-  and the arguments, positional and keyword.
+* [`symbol`](../../../../src/flan-system/skeletons/core/base/Symbol.flan#fval1-syntax):
+  where an unquoted name ends.
+* [`blob`](../../../../src/flan-system/skeletons/core/base/Blob.flan#fval1-syntax):
+  bases, digits, and whitespace.
+* [`hash`](../../../../src/flan-system/skeletons/core/base/Hash.flan#fval1-syntax):
+  the tag, its `:`, and telling a hash from a `blob`.
+* [`quant`](../../../../src/flan-system/skeletons/core/base/Quant.flan#fval1-syntax):
+  the word `quant`, the unit, and the one number.
+* [`array`](../../../../src/flan-system/skeletons/core/base/Array.flan#fval1-syntax):
+  elements and holes.
+* [`record`](../../../../src/flan-system/skeletons/core/base/Record.flan#fval1-syntax):
+  keys, quoting, and duplicates.
+* [`pickle`](../../../../src/flan-system/skeletons/core/base/Pickle.flan#fval1-syntax):
+  the tag and the payload.
+* [`message`](../../../../src/flan-system/skeletons/core/base/Message.flan#fval1-syntax):
+  the `#.`, the name, and the arguments, positional and keyword.
 
 See also:
 
