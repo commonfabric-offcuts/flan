@@ -239,6 +239,15 @@ flan 0.3.0 (Opt-Enter for a new line, /exit to exit)
   multi-line entry containing `/exit`, or any line starting with `.`) is passed
   to Flan as it is.
 
+The session trims an entry before it looks at it: it takes off both ends the
+characters which ECMAScript's `String.prototype.trim()` does, its white space
+and line terminators, which are tab, line feed, vertical tab, form feed,
+carriage return, space, `U+00A0`, `U+1680`, `U+2000` through `U+200A`,
+`U+2028`, `U+2029`, `U+202F`, `U+205F`, `U+3000`, and `U+FEFF`, and no other
+(not `U+0085`, say). An entry which trimming leaves empty runs nothing, and does
+not use up an `entry` number; one whose trimmed text is a command, as above, is
+that command; and any other is passed to Flan as it was typed, untrimmed.
+
 ### Printing, errors, and leaving
 
 Each entry whose value is not `void` prints that value to `stdout` as
@@ -589,3 +598,9 @@ which [`--debug-ast`](#writing-the-ast) writes. `flan`'s own messages are plain.
   [Standards for Command Line
   Interfaces](https://www.gnu.org/prep/standards/html_node/Command_002dLine-Interfaces.html):
   `--help` and `--version`.
+* ECMA-262 (ECMAScript), section 22.1.3.32,
+  [`String.prototype.trim()`](https://tc39.es/ecma262/#sec-string.prototype.trim),
+  with section 12.2, [White Space](https://tc39.es/ecma262/#sec-white-space),
+  and section 12.3, [Line
+  Terminators](https://tc39.es/ecma262/#sec-line-terminators): the characters
+  which the interactive session trims off an entry.
