@@ -1,4 +1,6 @@
-import { FabricArray, FabricInt, FabricString } from '@this/data-model';
+import {
+  FabricArray, FabricInt, FabricPickle, FabricRecord, FabricString
+} from '@this/data-model';
 import { FlanArgError, FlanSyntaxError } from '@this/error';
 import {
   Call, FlanAst, FreeVariables, Function as FunctionNode, Intrinsics, Literal,
@@ -442,6 +444,73 @@ describe('FlanParser', () => {
         .toThrow(FlanSyntaxError);
       expect(() => FlanParser.parseExpression('x.`a`()'))
         .toThrow(FlanSyntaxError);
+    });
+  });
+
+  describe('spans', () => {
+    /**
+     * Gets the text of each node's span in a tree, walking the nodes (which
+     * are pickles) through their payloads.
+     *
+     * @param {*} value The tree, or a part of one.
+     * @param {Array<string>} codePoints The source, as code points.
+     * @param {Array<string>} texts Where the texts go.
+     * @returns {Array<string>} `texts`.
+     */
+    function spanTextsOf(value, codePoints, texts = []) {
+      if (value instanceof FabricPickle) {
+        const span = /** @type {*} */ (value).span;
+
+        if ((span?.start ?? null) !== null) {
+          texts.push(codePoints.slice(span.start, span.start + span.length)
+            .join(''));
+        }
+        spanTextsOf(value.payload, codePoints, texts);
+      } else if (value instanceof FabricRecord) {
+        for (const v of value.values()) {
+          spanTextsOf(v, codePoints, texts);
+        }
+      } else if (value instanceof FabricArray) {
+        for (let i = 0; i < value.length; i++) {
+          spanTextsOf(value.getElseNull(i), codePoints, texts);
+        }
+      }
+
+      return texts;
+    }
+
+    test.each`
+      text
+      ${'const x = 1 + @a // c\nx'}
+      ${'const x = 1 + @a /* c */\nx'}
+      ${'const x = 1 + @a   \nx'}
+      ${'(1 + @a // c\n + 2)'}
+      ${'(1 + @a /* c */ + 2)'}
+      ${'x.y + 1 /* c */'}
+      ${'x.y(1) // c'}
+      ${'[1 /* c */ + 2, 3 // c\n * 4]'}
+      ${'{ a: 1 /* c */ + 2, b: @b // c\n .c }'}
+      ${'[0 /* c */: 1]'}
+      ${'a && b /* c */ || c // c'}
+      ${'a ? b : c /* c */'}
+      ${'!a // c'}
+      ${'f(1 /* c */, x /* c */ + 2)'}
+      ${'{ const v = a /* c */; => v /* c */ }'}
+    `('ends each node\'s span with its last token, before what follows it: $text', ({ text }) => {
+      const program = FlanParser.parseTopLevelProgram(text);
+      const texts   = spanTextsOf(program, [...text]);
+
+      expect(texts.length).toBeGreaterThan(0);
+      for (const t of texts) {
+        expect(t).not.toMatch(/(\s|\*\/|\/\/ c)$/);
+      }
+    });
+
+    test('covers a comment between two of a node\'s tokens', () => {
+      const text  = '1 /* c */ + 2';
+      const texts = spanTextsOf(FlanParser.parseExpression(text), [...text]);
+
+      expect(texts).toContain(text);
     });
   });
 

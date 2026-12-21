@@ -1965,44 +1965,45 @@ export class LanguageParser extends LanguageValueParser {
         this._prot_endAtLineBreaks();
       }
 
+      // The operand so far ends here, with its last token. What ends it is
+      // left unread, so that the operand's text and the stream end there,
+      // before any whitespace and comments after it.
+      const end  = this._prot_stream.position;
       const next = this._prot_peek();
 
-      if ((inList && next.isPunctuation(';'))
+      if (next.kind === 'end') {
+        // In a list (a block's statements among them), the end token is
+        // also a line break's, which ends the statement; the block finds a
+        // true end of the text missing its `}`.
+        if ((closer !== null) && !inList) {
+          throw this._prot_mismatch(next,
+            LanguageParser.#expressionEnds(closer, commaEnds));
+        }
+        return { node, bare, operator: null, start, end };
+      } else if ((inList && next.isPunctuation(';'))
           || ((closer !== null) && next.isPunctuation(closer))
           || ((closer === ']') && LanguageParser.#isSliceToken(next))
           || (commaEnds && next.isPunctuation(','))
           || (next.isPunctuation('?') && !this.#presenceTestAhead())) {
         // A `?` which begins no presence test is a conditional's, which
         // `parseExpression()` reads.
-        return {
-          node, bare, operator: null, start, end: this._prot_stream.position
-        };
+        return { node, bare, operator: null, start, end };
+      } else if (this.#bareForms.has(node)) {
+        throw FlanSyntaxError.formNotOperand(
+          this.#bareWordOf(node), next.location);
+      } else if (LanguageParser.#isBinaryOperator(next)) {
+        return { node, bare, operator: next.text, start, end };
       }
 
       const token = this._prot_next();
       let   name;
       let   args;
 
-      if ((token.kind !== 'end') && this.#bareForms.has(node)) {
-        throw FlanSyntaxError.formNotOperand(
-          this.#bareWordOf(node), token.location);
-      }
       /** @type {Array<?TextSpan>} */
       let   argSpans  = [];
       let   argsStart = null;
 
-      if (token.kind === 'end') {
-        // In a list (a block's statements among them), the end token is
-        // also a line break's, which ends the statement; the block finds a
-        // true end of the text missing its `}`.
-        if ((closer !== null) && !inList) {
-          throw this._prot_mismatch(token,
-            LanguageParser.#expressionEnds(closer, commaEnds));
-        }
-        return {
-          node, bare, operator: null, start, end: this._prot_stream.position
-        };
-      } else if (token.isPunctuation('[')) {
+      if (token.isPunctuation('[')) {
         ({ name, args } = this.#parseBracketRest());
       } else if (token.isPunctuation('.')) {
         const written = this.#parseMemberName();
@@ -2028,13 +2029,6 @@ export class LanguageParser extends LanguageValueParser {
         name      = Call.CALL_METHOD;
         argsStart = token.position;
         ({ args, spans: argSpans } = this.#parseArgs());
-      } else if (LanguageParser.#isBinaryOperator(token)) {
-        this._prot_stream.resetToken();
-
-        return {
-          node, bare, operator: token.text, start,
-          end: this._prot_stream.position
-        };
       } else if (token.isPunctuation('?')) {
         // The presence test, `x?` (see `#presenceTestAhead()`), which ends
         // the operand's postfix forms.
