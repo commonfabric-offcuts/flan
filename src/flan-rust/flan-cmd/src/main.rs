@@ -529,23 +529,21 @@ fn run_session<R: Read, F: FnMut() -> bool, P: FnMut() -> Vec<u8>>(
     mut check_sigint: F,
     take_pending: P,
 ) -> u8 {
-    // Resolve terminal styles (including any OSC 11 background query) while
-    // stdin is still in cooked mode and default SIGINT termination is still
-    // active, before printing the banner or installing interactive SIGINT
-    // handling.
-    styles.warm();
-    if use_termios {
-        terminal::install_session_signal_handlers();
-    }
-
-    // Enter raw mode before printing the banner and first prompt so early
-    // typed-ahead bytes are never double-echoed by cooked mode, then restore
-    // line mode while each entry runs.
+    // Enter raw mode before `styles.warm()` so the controlling terminal never
+    // briefly returns to `ECHO` between the OSC 11 query finishing and the
+    // first prompt; keep default SIGINT termination until after `styles.warm()`
+    // so Ctrl-C / SIGTERM during the query still exits and restores cooked mode
+    // via `handle_fatal` (`SAVED_TERMIOS`).
     let mut raw_guard = if use_termios && both_tty {
         Some(terminal::enter_raw_mode())
     } else {
         None
     };
+
+    styles.warm();
+    if use_termios {
+        terminal::install_session_signal_handlers();
+    }
 
     if interactive_prompts {
         let banner = format!("flan {VERSION} (/help for help, /exit to exit)\n");
