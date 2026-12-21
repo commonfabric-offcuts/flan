@@ -26,12 +26,13 @@ fn add(a :: Int, b :: Int) :: Int => a + b
 ```
 
 * **Delimiting.** A doc comment is laid out as a
-  [multi-line string](../data-model/string.md#multi-line-strings) is, with
-  dashes in place of the quotes: it opens with a run of three or more `-`,
-  which ends its line, and its **content lines** run up to the first line
-  whose first characters, after any spaces and tabs, are a run of dashes of
-  the same length, which closes it. What follows the closing run on its line
-  is read as it is after any other token.
+  [multi-line
+  string](../../../src/flan-system/skeletons/core/base/String.flan#multi-line-strings)
+  is, with dashes in place of the quotes: it opens with a run of three or more
+  `-`, which ends its line, and its **content lines** run up to the first line
+  whose first characters, after any spaces and tabs, are a run of dashes of the
+  same length, which closes it. What follows the closing run on its line is read
+  as it is after any other token.
 * **Content.** The content lines follow a multi-line string's rules for
   indentation: the spaces and tabs before the closing run are the doc
   comment's indentation, which every content line must begin with (but for

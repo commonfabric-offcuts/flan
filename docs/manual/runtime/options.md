@@ -247,7 +247,8 @@ entry4:1:1-41: Cannot combine `--out` with `--append`.
 
 ## The value
 
-`core:options` is a [`record`](../data-model/record.md), made in each vat
-whose programs import it, the first time one does, of that vat's own
-[functions](./function.md): `parse`, in two vats, is two functions, which
-give the same results.
+`core:options` is a
+[`record`](../../../src/flan-system/skeletons/core/base/Record.flan), made in
+each vat whose programs import it, the first time one does, of that vat's own
+[functions](./function.md): `parse`, in two vats, is two functions, which give
+the same results.

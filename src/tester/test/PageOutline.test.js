@@ -70,6 +70,18 @@ describe('ofNamespace()', () => {
 });
 
 describe('ofClass()', () => {
+  test('has the sections of its doc, and checks their anchors', () => {
+    const doc     = 'A C.\n\n## Syntax\n\n### `x` form\n\n## Alpha\n\n## References';
+    const outline = PageOutline.ofClass(classOf('C', [functionOf('get Alpha')],
+      {}, { doc }));
+
+    expect(outline.docHeadings.map(({ level, anchor }) => [level, anchor]))
+      .toStrictEqual([[2, 'syntax'], [3, 'x-form'], [2, 'alpha'], [2, 'references']]);
+    expect([...outline.anchorsOf(CLASS.sourcePath)]).toContain('x-form');
+    expect(outline.problems).toStrictEqual(['The heading `Alpha` of the doc '
+      + 'comment has the anchor `#alpha`, which another heading of the page has']);
+  });
+
   test('has the operators, and then the other methods, each in order', () => {
     const outline = PageOutline.ofClass(CLASS);
 

@@ -180,7 +180,7 @@ under Jest's VM-modules loader.
 Likewise, `@this/util`'s `Utf8Decoder` uses the host's `TextDecoder` (a web
 platform API, not an ECMAScript built-in) when `globalThis` has one, in its
 `fatal` mode, to decode well-formed input fast; its own scan, which defines
-the rule and locates every problem, does the whole job where there is none.
+the rule and finds every problem, does the whole job where there is none.
 
 In the same way, `@this/util`'s byte codecs (`Base64Url`, `Hex`, and
 `TwosComplement`) use the `Uint8Array` base64 and hex methods

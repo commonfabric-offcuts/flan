@@ -14,32 +14,504 @@ is that, so this is a type which is described.
 const Callable = from(fn (-) { throw #core.DocSkeleton@1 {} })
 
 ---
-A `string`, a sequence of zero or more Unicode code points. The manual's page on
-the type [`string`](../../../../../docs/manual/data-model/string.md) specifies
-it, with the forms a literal may have.
+A `string`, a sequence of zero or more Unicode code points.
 
 A program writes one as a literal, `"like this"`, or makes one with a
 [template](../../../../../docs/manual/flan/templates.md), or of an array of
 one-code-point strings with `as String`.
 
-A string's elements are its code points, each given as a string of that one code
-point. They are counted and indexed from zero, with no regard to UTF-8 bytes or
-UTF-16 code units, and a method never splits a surrogate pair. Any code point is
-allowed, even an unpaired surrogate.
+## Overview and semantics
 
-Two strings are equal when they have the same code points in the same order,
-with nothing normalized. They are ordered by the first code point at which they
-differ, and a string which is the beginning of another is before it.
+A `string` is a sequence of zero or more Unicode code points. Any code point is
+allowed, _including unpaired surrogates_, so every JavaScript string is
+representable. It corresponds to the JavaScript `string` of the Common Fabric
+[`labs`](https://github.com/commonfabric/labs) project's data model.
+
+Strings are measured and indexed by code point, not by UTF-8 byte or UTF-16
+code unit.
+
+Two strings are
+[equal](../../../../../docs/manual/data-model/README.md#equality) when they have
+the same code points in the same order, with nothing normalized.
+
+Two strings are [ordered](../../../../../docs/manual/data-model/README.md#order)
+by the first code point at which they differ, and a string which is the
+beginning of another is before it.
+
+The [intra-type
+comparisons](../../../../../docs/manual/data-model/README.md#the-intra-type-comparisons)
+compare any two strings, as they are equal and ordered.
+
+### Lone surrogates
+
+An unpaired surrogate is a code point of its own only where its other half is
+not directly beside it. A lead surrogate (`d800` through `dbff`) directly
+followed by a trail surrogate (`dc00` through `dfff`) is not two code points but
+one, the one which the pair encodes, as in UTF-16.
+
+So wherever strings are joined, a lone lead at the end of one and a lone trail
+at the start of the next become one code point: escapes side by side
+(`"\u{d83d}\u{de00}"` and `"\u{d83d, de00}"` are both `"😀"`), a line of a
+multi-line string and the next, which a `\` at its end joins to it, an array's
+elements joined by [`as String`](./Array.flan#coercion-operator-x-as-c), a
+[template](../../../../../docs/manual/flan/templates.md)'s pieces and holes, and
+the results of [`.map()`](#map). A trail followed by a lead is two code points
+still.
+
+```console
+$ flan
+> ["\u{d83d}", "\u{de00}"] as String
+"😀"
+> (["\u{d83d}", "\u{de00}"] as String).length
+1
+> ["\u{de00}", "\u{d83d}"] as String
+"\u{de00, d83d}"
+```
+
+## FVAL1 syntax
+
+```
+string        ::= singleLine | multiLine
+
+singleLine    ::= '"' stringChar* '"'
+stringChar    ::= plainChar | escape
+plainChar     ::= (any character but '"', "\", and an ASCII control
+                  character; a tab is allowed)
+escape        ::= "\" ("\" | '"' | "n" | "t" | "r" | "e")
+                | "\u{" codePoint (" "* "," " "* codePoint)* "}"
+codePoint     ::= hexDigit+                     (a code point through 10ffff)
+
+multiLine     ::= quotes (a line break) contentLine* indentation "-"? quotes
+                                                (both runs the same length)
+quotes        ::= '"' '"' '"' '"'*
+contentLine   ::= indentation lineChar* "\"? (a line break)
+indentation   ::= (" " | (a tab))*
+lineChar      ::= '"' | plainChar | escape
+```
+
+A string is a token, in one of two forms. A **single-line string** begins and
+ends with one `"`, on one line. A **multi-line string** begins and ends with a
+run of three or more, and has a line of the text for each line of the string.
+Single-quote delimiters are not accepted. `hexDigit` is a hex digit of either
+case.
+
+### Single-line strings
+
+Everything between the quotes is content (whitespace included), and the
+closing quote is on the line of the opening one: a [line
+break](../../../../../docs/manual/formats/fval1/README.md#tokens-whitespace-and-comments)
+before it is a syntax error, with a `\` before the line break or without. Each
+`stringChar` is one of:
+
+* Any character other than `"`, `\`, and an ASCII control character, which
+  stands for itself. This allows arbitrary Unicode content to be written
+  directly. The ASCII control characters are `U+0000` through `U+001F` and
+  `U+007F` (DEL); of these, only tab may appear raw, and every other one
+  must be written as an escape (below). A raw one is a syntax error.
+* One of the backslash escapes `\\` (backslash), `\"` (double quote), `\n`
+  (newline), `\t` (tab), `\r` (carriage return), and `\e` (escape,
+  `U+001B`).
+* The arbitrary Unicode value escape `\u{xxxx}`, where `xxxx` is one or more
+  hex digits (either case) for any Unicode code point from `0` through
+  `10ffff`, _including unpaired surrogates_ such as `\u{d800}`. The braces are
+  required; the JavaScript forms `\u0041` and `\x41` are syntax errors, as is
+  an empty `\u{}`.
+* One `\u{...}` escape may hold several code points in a row, separated by
+  commas: `\u{1b, 5b}` stands for what `\u{1b}\u{5b}` does (and the halves of a
+  surrogate pair make one code point either way: see [lone
+  surrogates](#lone-surrogates)). Any number of spaces (and no other whitespace)
+  may come before and after each comma, and none directly inside the braces.
+  Each code point is as in a single escape, and none may be empty, so `\u{ 1b}`,
+  `\u{1b }`, `\u{1b,}`, and `\u{1b,,5b}` are syntax errors.
+* An unpaired surrogate can be written _only_ in a `\u{...}` escape: text is
+  carried as UTF-8 (see [text
+  encoding](../../../../../docs/manual/formats/fval1/README.md#text-encoding)),
+  which cannot hold one. On output, an unpaired surrogate is always written in
+  such an escape.
+
+Any other character after a backslash (e.g. `\q`) is a syntax error.
+
+Examples:
+
+```json5
+""
+"I am stringy!"
+"quote\"inside and back\\slash"
+"tab\there, newline\nthere"
+"é and 🎉 written directly"
+"\u{e9} and \u{1f389} written as escapes"
+"\u{e9, 20, 1f389} written as one escape"
+"a\u{0}b\u{dfff}c"
+```
+
+### Multi-line strings
+
+A multi-line string opens with a run of three or more quotes, which ends its
+line: anything between the run and the line break, whitespace included, is a
+syntax error. The lines after that are its **content lines**, up to the first
+line whose first characters, after any spaces and tabs, are a run of quotes
+of the same length as the opening run, or a `-` and such a run directly
+after it. That run closes the string, and what follows it on its line is read
+as it is after any other token.
+
+```json5
+"""
+The first line.
+The second, with "quotes" in it.
+"""
+```
+
+That is the string `"The first line.\nThe second, with \"quotes\" in it.\n"`.
+
+* **Lines.** Each content line stands for its text and one newline
+  (`U+000A`), however its line break is written (`\n`, `\r`, or the pair
+  `\r\n`), so a string's content does not depend on the line-ending
+  convention of the text it came from. So the string ends with a newline,
+  and a string with no content lines is empty. A `\` at the end of a content
+  line suppresses that line's newline: on the last content line, the string
+  then ends without one, and on any other, the next line continues it.
+* **No final newline.** A `-` directly before the closing run takes off the
+  last content line's newline, so that the string ends without one. A `-`
+  with no newline to take off is a syntax error: after a last content line
+  which ends with `\`, and where there are no content lines at all.
+* **Indentation.** The spaces and tabs before the closing run, or before the
+  `-` in front of it, are the string's indentation, and are not content:
+  every content line begins with them, character for character, and stands
+  for what follows them. A content line which does not begin with them is a
+  syntax error, unless it holds nothing but spaces and tabs, in which case
+  it stands for an empty line. Whitespace beyond the indentation is content,
+  at the end of a line too.
+* **Quotes.** A quote in a content line stands for itself, and so does a run
+  of them, of any length. Only a run which begins a line, after any spaces
+  and tabs and then a `-` if there is one, is compared with the opening run:
+  one of the same length closes the string, a shorter one is content (and so
+  is a `-` before it), and a longer one is a syntax error. So a string whose
+  content has a line beginning with three quotes, or with `-` and three
+  quotes, is written with runs of four. `\"` is a quote which begins no run.
+* **Escapes.** The escapes are the single-line string's, with the same
+  meanings, and the same control characters must be written as escapes. A raw
+  tab stands for itself.
+
+Examples:
+
+```json5
+"""
+  two spaces begin this line, and none the next \
+which a backslash joined to it, and no newline ends the string
+-"""
+
+[
+  """
+    The closing run sets the indentation,
+      so this line begins with two spaces.
+    """, "the next element"
+]
+
+""""
+A line may begin with three quotes:
+""" like this
+""""
+
+""""
+A line may begin with a dash and three quotes:
+-""" like this
+and the string ends here, with no newline
+-""""
+
+{
+  a: """
+    The dash is at the indentation,
+    under the first character of each line.
+    -""", b: 1
+}
+```
+
+Each of these is a syntax error:
+
+```console
+$ fvi <<<$'"""\n-"""'
+stdin:2:1: Cannot use `-` to end a multi-line string with no lines.
+
+$ fvi <<<$'"""\none line\\\n-"""'
+stdin:3:1: Cannot use `-` to end a multi-line string whose last line ends with `\`.
+
+$ fvi <<<$'"""\none line\n-""""'
+stdin:3:1: Cannot begin a line of a multi-line string with `-` and 4 quotes; the string opens with 3.
+```
+
+## Canonical output syntax
+
+A string is written as a single-line string, except where the indented
+form writes it as a multi-line string (below).
+
+* Characters are output unescaped, except for ASCII control characters
+  (`U+0000` through `U+001F`, and `U+007F` DEL), unpaired surrogates, `"`, and
+  `\`, which are escaped.
+* `\"`, `\\`, `\n`, `\r`, `\t`, and `\e` use those forms. Everything else
+  that is escaped is written in a `\u{...}` escape, with the minimal number of
+  lower case hex digits (e.g. `\u{1}`, `\u{7f}`, `\u{d800}`), and one escape
+  holds each run of such characters in a row. Its code points are separated
+  by `,` in the compact form and by `, ` in the indented form
+  (`\u{0,7f}`, `\u{0, 7f}`). Any other character ends a run, a `\t` or a
+  raw C1 control as much as a letter.
+
+```console
+$ fvi <<<'"\u{41}\u{e9}"'
+"Aé"
+
+$ fvi <<<'"\u{0}\u{7F}\u{9}\u{1}"'
+"\u{0, 7f}\t\u{1}"
+
+$ fvi --write-format=compact <<<'"\u{0}\u{7F}\u{9}\u{1}"'
+"\u{0,7f}\t\u{1}"
+```
+
+The indented form writes a string which has a newline in it as a
+multi-line string, wherever the string is a value: at the top level, as an
+array's element, as a record's value, or as a pickle's payload. (A record
+key and a symbol's name are always single-line strings, and so is every string
+in the compact form.)
+
+* The opening run is where the value starts. Each line of the string is on a
+  line of its own, and the closing run is on the line after the last, with
+  whatever follows the value (a `,`, say) right after it.
+* The content lines and the closing run are indented one level further than
+  the line the string starts on, and not at all when the string is the whole
+  of what is written. An empty line of the string is written as an empty
+  line, with no indentation.
+* A string which does not end with a newline has a `-` directly before its
+  closing run. A `\` is never written at the end of a content line.
+* The escapes are as above, except that a quote is written as itself. A
+  carriage return is written as `\r`, also just before a newline.
+* The runs have three quotes, or more where a line of the string begins with
+  a run of quotes, after any spaces and then a `-` if there is one: then one
+  more than the longest such run.
+
+```console
+$ fvi <<<'{ text: "first\n  second\nlast, with no newline", words: ["x\n", "y"] }'
+{
+  text: """
+    first
+      second
+    last, with no newline
+    -""",
+  words: [
+    """
+      x
+      """,
+    "y"
+  ]
+}
+
+$ fvi <<<'"say \"\"\"hi\"\"\"\n\"\"\" begins this line\n"'
+""""
+say """hi"""
+""" begins this line
+""""
+
+$ fvi --write-format=compact <<<'["x\n", "y"]'
+["x\n","y"]
+```
+
+## Flan syntax
+
+A string literal in a program is FVAL1's, in either form, a single token, and
+its text is never a value position: a string has no interpolation, and a `(`
+inside the quotes is just a character. Flan's interpolation is the
+[template](../../../../../docs/manual/flan/templates.md#templates), written in
+backticks, whose text is raw and whose holes hold expressions
+(`` `n is ${n}` ``): an expression whose value is a `string`, not a literal, and
+not written where a string literal is required. No format writes a `string` as a
+template.
+
+Flan uses the string syntax in places of its own, each time with the
+string's content as what is meant: a quoted member name after a `.`
+(`it."length"` is `it.length`), and a quoted tag of a
+[pickle](./Pickle.flan#flan-syntax) or a [hash](./Hash.flan#flan-syntax).
+
+After an expression, `[start..end]` and `[start..!end]` are the
+[slice
+forms](../../../../../docs/manual/flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls),
+which slice a string by code points (see
+[slices](../../../../../docs/manual/data-model/README.md#slices)).
+
+```console
+$ flan
+> "abcdef"[1..3]
+"bcd"
+> "abcdef"[..!2]
+"ab"
+> "a\u{1f600}b"[1..]
+"😀b"
+```
+
+## Display width
+
+A string's display width, its
+[`.displayWidth`](#displaywidth), is the number of monospace cells the string
+occupies when written on one line. It is also what the columns of [styled
+output](../../../../../docs/manual/formats/styled-output.md#layout) are counted
+by. Where `.length` counts code points, `.displayWidth` counts cells: `"é"` is
+`1` whether written as one code point or as `e` plus a combining accent.
+
+* **Characters.** A grapheme cluster (a base character with its marks, a flag,
+  an emoji sequence) counts as one unit, of none, one, or two cells. Most count
+  one. An East Asian wide or fullwidth character counts two, and so does an
+  emoji, a sequence as much as a single character, and a character with a
+  spacing mark after it. A nonspacing mark, a format character such as a
+  zero-width joiner, and any other character which is not drawn count none.
+  [The width of a grapheme cluster](#the-width-of-a-grapheme-cluster), below,
+  has the rules. Terminals vary, so one may draw a cluster in more cells than
+  it counts, or in fewer.
+* **Control characters.** A newline or other control character counts none (the
+  measure is of cells, not of lines), except `SUB` (`\u{1a}`), which counts one
+  because xterm displays it as an error character.
+* **Escape sequences.** A standard terminal escape sequence counts none too,
+  recognized by its general form (ECMA-48's control sequences and control
+  strings, and the shorter sequences of `ESC`, any intermediate bytes, and a
+  final byte, such as `\e(B` and `\e7`) rather than parsed.
+* **Control strings.** A terminal never shows a control string's payload, so a
+  control string counts none through its end: its terminator (`ESC \`, or `BEL`
+  for an operating system command), or else just before the next `ESC`, `CAN`,
+  or `SUB`, or else the end of the string. An unterminated title or hyperlink
+  sequence thus counts none, payload and all.
+
+```console
+$ flan
+> "e\u{301}".displayWidth
+1
+> "a\nb".displayWidth
+2
+> "ab\e]0;title".displayWidth
+2
+```
+
+### The width of a grapheme cluster
+
+Each stretch of the string between escape sequences is divided into grapheme
+clusters, the extended grapheme clusters of Unicode's
+[UAX #29](https://www.unicode.org/reports/tr29/), and each cluster counts by
+the first of the rules below which applies to it. A character is _invisible_
+if it is default-ignorable (`Default_Ignorable_Code_Point`) or of the general
+category `Cc` (control), `Cf` (format), `Mn` (nonspacing mark), `Me`
+(enclosing mark), or `Cs` (surrogate, so an unpaired one). Any other character,
+a spacing mark (`Mc`) included, is _visible_.
+
+1. **Nothing visible.** A cluster with no visible character counts none. Such
+   are a control character, `\r\n`, an unpaired surrogate, and a mark with no
+   base before it, and a zero-width space or joiner, a soft hyphen, a variation
+   selector, or a Hangul filler on its own. The exception is `SUB`, which
+   counts one.
+2. **Emoji.** A cluster counts two if the whole of it is an emoji of Unicode's
+   recommended set (`RGI_Emoji`, of
+   [UTS #51](https://www.unicode.org/reports/tr51/): single emoji, emoji
+   presentation sequences, keycaps, flags, modifier sequences, tag sequences,
+   and ZWJ sequences). So does a cluster of at most 50 UTF-16 code units (a
+   code point above `U+FFFF` being two) which is a keycap without its
+   variation selector (`0` through `9`, `#`, or `*`, then `U+20E3`), or which
+   has a zero-width joiner (`U+200D`) and two or more `Extended_Pictographic`
+   characters.
+3. **Hangul jamo.** A cluster whose first visible character is a Hangul vowel
+   or trailing jamo (`Hangul_Syllable_Type` `V` or `T`) counts one if that is
+   its only visible character, and two otherwise. (A leading jamo is wide, and
+   comes under the last rule.)
+4. **Any other cluster** counts two if its first visible character is East
+   Asian Wide or Fullwidth (`East_Asian_Width` `W` or `F`), or if a character
+   after that one is a spacing mark (`Mc`) or in the Halfwidth and Fullwidth
+   Forms block (`U+FF00` through `U+FFEF`), and one otherwise. So an East Asian
+   Ambiguous character (`A`) is narrow, as most terminals draw it.
+
+So a wide character counts two whatever its presentation, as a watch with text
+presentation does (`"\u{231a, fe0e}"`), and a narrow one counts two as an
+emoji: `"\u{a9}"` counts one, and `"\u{a9, fe0f}"` two. An emoji presentation
+sequence outside the recommended set (`"0\u{fe0f}"`), a pair of regional
+indicators which is no flag, and a skin tone modifier after a character which
+it does not modify (`"a\u{1f3fb}"`) are not emoji by these rules, and each
+counts one, as its first character does.
+
+Each property is Unicode's, as the implementation's Unicode data has it, so a
+character which a recent version of Unicode added may count differently from
+one implementation or host to another.
+
+```console
+$ flan
+> "\u{231a, fe0e}".displayWidth
+2
+> "\u{a9}".displayWidth
+1
+> "\u{a9, fe0f}".displayWidth
+2
+> "\u{1161}".displayWidth
+1
+> "\u{1100, 1161}".displayWidth
+2
+> "\u{915, 93f}".displayWidth
+2
+```
+
+## What the methods share
+
+Every value of type `string` is of the
+[class](../../../../../docs/manual/runtime/class.md) `String`, which is under
+`Value`. Besides the [universal
+methods](../../../../../docs/manual/data-model/README.md#universal-methods), a
+string has the ones on this page.
+
+A string's elements are its code points, each given as a one-code-point string
+(a lone surrogate counting as one), and indexed from zero counting code points,
+so that a method never splits a surrogate pair. The [search
+methods](../../../../../docs/manual/data-model/README.md#the-search-methods)
+(`locate` and the rest) and the
+[slices](../../../../../docs/manual/data-model/README.md#slices) are those of
+the array-like types, whose overview gives `from:`, the clamping of a slice's
+ends, and the edge cases. The search methods compare code points, so a search
+never matches part of a surrogate pair: half of a pair is not found in a string
+holding the whole pair, though an unpaired surrogate is found where it stands
+alone. An item to look for that is not a one-code-point string, and a sequence
+that is not a `string`, are errors.
+
+## References
+
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project's
+  [`1-fabric-values.md`](../../../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md),
+  [section
+  1.3](../../../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#13-primitive-types):
+  the primitive types, `string` among them.
+* The Unicode Standard: code points and surrogate code units, which the content
+  and escape rules are stated in terms of.
+* For `.displayWidth`: Unicode [UAX #11](https://www.unicode.org/reports/tr11/)
+  (East Asian Width), [UTS #51](https://www.unicode.org/reports/tr51/) (Unicode
+  Emoji), [UAX #29](https://www.unicode.org/reports/tr29/) (grapheme
+  clusters), and the Unicode Character Database's other properties, through
+  [`string-width`](https://github.com/sindresorhus/string-width) (MIT, version
+  8) and `Intl.Segmenter`; ECMA-48 (ISO/IEC 6429) for the forms of control
+  sequences and control strings; and, for the other escape sequences and for
+  where a control string or other escape sequence ends, Paul Williams'
+  description of the DEC terminal parser
+  ([vt100.net](https://vt100.net/emu/dec_ansi_parser)), xterm's
+  [`ctlseqs`](https://invisible-island.net/xterm/ctlseqs/ctlseqs.html) and
+  source, and the parsers of Alacritty, WezTerm, and GNOME VTE; xterm's source
+  also for `SUB`'s column.
+* Swift's multiline string literals (_The Swift Programming Language_, Swift
+  6.4, "Strings and Characters",
+  [source](https://github.com/swiftlang/swift-book/blob/main/TSPL.docc/LanguageGuide/StringsAndCharacters.md);
+  and
+  [SE-0168](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0168-multi-line-string-literals.md)):
+  the design multi-line strings are based on, with the indentation of the
+  closing line taken off every content line and a `\` at the end of a line
+  suppressing its newline. Swift's string ends without the last line's
+  newline; here it ends with it unless a `-` precedes the closing run. And
+  Swift's opens with exactly three quotes, where here it opens with three or
+  more.
 ---
 export final class String extends Value {
   ---
   The display width in columns: how many cells of a terminal the string takes
-  when written on one line. A wide character counts two, a combining mark none,
-  and an emoji sequence two. A control character counts none, a newline
-  included, but for `SUB` (`\u{1a}`), which counts one. A terminal escape
-  sequence counts none. The manual's section on [display
-  width](../../../../../docs/manual/data-model/string.md#display-width) has the
-  details.
+  when written on one line. Each grapheme cluster counts none, one, or two: a
+  wide character or an emoji two, and a nonspacing mark none. A control
+  character counts none, a newline included, but for `SUB` (`\u{1a}`), which
+  counts one. A terminal escape sequence counts none. The section [display
+  width](#display-width), above, has the details.
 
   ```console
   $ flan
@@ -251,8 +723,10 @@ export final class String extends Value {
       [callable](../../../../../docs/manual/runtime/function.md#callables). It
       is called as [`.forEach()`](#foreach) calls it, and each result must be a
       string of one code point. Anything else is an error, `void` included.
-  * returns: The string, with each result in its code point's place. Where every
-    result is the code point it was called with, it is this string itself.
+  * returns: The string, with each result in its code point's place, a lone lead
+    surrogate and a lone trail side by side making one code point (see [lone
+    surrogates](#lone-surrogates)). Where every result is the code point it was
+    called with, it is this string itself.
   ---
   public map(unused function :: Callable) :: String {
     throw #core.DocSkeleton@1 {}
@@ -400,8 +874,9 @@ export final class String extends Value {
       code points.
   * returns: The pieces between the occurrences, in order, the empty ones
     included, so that a separator at the start or the end gives an empty first
-    or last piece. With no occurrence, the whole string is the one piece. With
-    an empty separator, an empty string has no pieces.
+    or last piece. With no occurrence of a separator which is not empty, the
+    one piece is this string itself. With an empty separator, an empty string
+    has no pieces.
   ---
   public split(unused separator :: String) :: Strings {
     throw #core.DocSkeleton@1 {}

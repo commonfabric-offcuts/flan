@@ -93,23 +93,22 @@ To build it and try it yourself, see the
 
 ## Where to look
 
-* [`docs/manual`](./docs/manual): the manual, covering the
-  [data model](./docs/manual/data-model/README.md) (each type's syntax,
-  output, and methods, and hashing), the formats
-  ([FVAL1](./docs/manual/formats/fval1/README.md) with its lexical structure,
-  output forms, and grammar; [FVJ1](./docs/manual/formats/fvj1.md);
-  [JSON](./docs/manual/formats/json.md);
+* [`docs/manual`](./docs/manual): the manual, covering the [data
+  model](./docs/manual/data-model/README.md) (its types, what they share, and
+  hashing), the formats ([FVAL1](./docs/manual/formats/fval1/README.md) with its
+  lexical structure, output forms, and grammar;
+  [FVJ1](./docs/manual/formats/fvj1.md); [JSON](./docs/manual/formats/json.md);
   [`debug`](./docs/manual/formats/debug.md)),
-  [Flan](./docs/manual/flan/README.md) (the language), the
-  [runtime library](./docs/manual/runtime/README.md), the
-  [`fvi` CLI tool](./docs/manual/fvi/README.md), the
-  [`flan` library](./docs/manual/library.md), and the
-  [limits](./docs/manual/limits.md) of the formats and of this
-  implementation.
+  [Flan](./docs/manual/flan/README.md) (the language), the [runtime
+  library](./docs/manual/runtime/README.md), the [`fvi` CLI
+  tool](./docs/manual/fvi/README.md), the [`flan`
+  library](./docs/manual/library.md), and the [limits](./docs/manual/limits.md)
+  of the formats, of the language, and of this implementation.
 * [`src/flan-system`](./src/flan-system): Flan source which is part of the
   implementation, whose doc comments are the
   [reference](https://commonfabric-offcuts.github.io/flan/reference/) to the
-  namespaces which a Flan program imports from.
+  namespaces which a Flan program imports from, and the page of each type of the
+  data model, its class's.
 * [`docs/development`](./docs/development): a quick start, building, testing,
   coding guidelines, and implementation notes.
 * [`conformance`](./conformance): the implementation-independent conformance

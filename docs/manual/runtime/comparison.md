@@ -75,7 +75,7 @@ with any other number of arguments is a
 [runtime error](../flan/errors.md#runtime-error-catalog), and so is an
 argument which [produces `void`](../flan/evaluation.md#producing-void). The
 result
-is a [`boolean`](../data-model/boolean.md).
+is a [`boolean`](../../../src/flan-system/skeletons/core/base/Boolean.flan).
 
 `:==:` looks first at the types of the two values:
 
@@ -199,9 +199,10 @@ $ flan
 
 Each method takes two arguments, each of which must be a value, as the
 equality methods do. The result of `:<=>:` is a
-[`symbol`](../data-model/symbol.md), and that of each of the others is a
-[`boolean`](../data-model/boolean.md). Each looks first at the types of the
-two values:
+[`symbol`](../../../src/flan-system/skeletons/core/base/Symbol.flan), and that
+of each of the others is a
+[`boolean`](../../../src/flan-system/skeletons/core/base/Boolean.flan). Each
+looks first at the types of the two values:
 
 * If the types differ, the two values are in the
   [order](../data-model/README.md#order) of their types, and that decides
@@ -392,13 +393,14 @@ entry2:1:1-7: Cannot compare a value of class `Int` with one of class `Float`.
 
 Two values of one type, type by type:
 
-* [`float`](../data-model/float.md) -- As IEEE 754 compares them.
-* [`quant`](../data-model/quant.md) -- The two must be of one unit, and are
-  compared as their values are by these comparisons: so two with `float`
-  values, as those `float`s are. Two of different units are a runtime
-  error, ``Cannot compare quants of different units: `<unit>`, `<unit>`.``,
-  and two of one unit whose values are an `int` and a `float` are the error
-  of two types, for those values.
+* [`float`](../../../src/flan-system/skeletons/core/base/Float.flan) -- As IEEE
+  754 compares them.
+* [`quant`](../../../src/flan-system/skeletons/core/base/Quant.flan) -- The two
+  must be of one unit, and are compared as their values are by these
+  comparisons: so two with `float` values, as those `float`s are. Two of
+  different units are a runtime error, ``Cannot compare quants of different
+  units: `<unit>`, `<unit>`.``, and two of one unit whose values are an `int`
+  and a `float` are the error of two types, for those values.
 * Every other type -- As the inter-type comparisons compare them, parts and
   all. So two arrays of different lengths, two records of different keys,
   and two pickles of different tags are compared, and are not equal;
@@ -490,8 +492,8 @@ false
 true
 ```
 
-Two [hashes](../data-model/hash.md) of different algorithm tags are
-unequal, and ordered by their tags.
+Two [hashes](../../../src/flan-system/skeletons/core/base/Hash.flan) of
+different algorithm tags are unequal, and ordered by their tags.
 
 ```console
 $ flan
@@ -591,8 +593,11 @@ Comparing values nested more than 512 levels (each array, record, pickle,
 and message a level, and a message's arguments another) by any of the comparisons or methods is a runtime error,
 when the comparison gets that far down: `Cannot compare the values: nesting
 too deep: more than 512 levels.` A comparison which is settled before that
-(by a difference above that level, say), or of a value with itself, is not
-an error, intra-type or inter-type. This is one of the implementation's
+(by a difference above that level, say, or because the two values are the
+[same value](../limits.md#the-same-value)) is not an error, intra-type or
+inter-type, and [comparisons past the
+limit](../limits.md#comparisons-past-the-limit) has the order in which one
+goes down. This is one of the implementation's
 [limits](../limits.md#nesting-depth).
 
 ## References

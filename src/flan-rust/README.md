@@ -37,10 +37,12 @@ A Cargo workspace (`Cargo.toml` here) of twelve crates:
 
 ## Layout and build output
 
-Cargo's output goes to `out/rust-target` (see `.cargo/config.toml`), and
-`scripts/dev-build --rust` collects the deliverables into `out/flan-rust/`:
-`flan`, `fvi`, `fvi.wasm`, `flan.wasm`, and the extracted `flan.wit`. The one
-file a build may write here is `Cargo.lock`, which is checked in.
+Cargo's output goes to `out/rust-target`, from wherever in the project Cargo
+is run (as the project's [`.cargo/config.toml`](../../.cargo/config.toml)
+sets), and `scripts/dev-build` collects the deliverables into
+`out/flan-rust/`: `flan`, `fvi`, `fvi.wasm`, `flan.wasm`, and the extracted
+`flan.wit`. The one file a build may write here is `Cargo.lock`, which is
+checked in.
 
 The passing conformance case list for `out/flan-rust/flan` is tracked in
 `conformance-cases.txt` and run with `scripts/dev-conformance --flan-only

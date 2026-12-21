@@ -1,0 +1,102 @@
+#
+# The order in which equality takes the parts of values nested past the limit
+# on comparing, which decides whether a comparison is settled before the level
+# past the limit or reaches it: an array's length and size, and then the first
+# array's elements, its holes passed over; a record's size, and then its
+# properties in key order, each key before its value; a pickle's tag before
+# its payload; and a message's name, then its positional arguments, then its
+# keyword arguments. The intra-type comparisons take the parts in the same
+# order, and so do the methods which compare by equality, each in an order of
+# its own. `x` and `y` are equal values nested 512 levels, so that inside
+# another value, comparing them reaches the level past the limit; `xx` and `yy`
+# are the two inside an array each.
+#
+# Style departure: lines of `settled.flan` run past 80 columns: each is a row
+# of a table of cases, one row to a line of output.
+#
+
+#
+# Comparisons settled before the level past the limit: by an element of the
+# first array where the second has a hole, by a size or a length, by a key or
+# a value before the deep one, by a tag, a name, or the positional arguments;
+# and the methods which find a match, or a difference, first.
+#
+
+$ fvi --no-read --write-format=compact --load-from=settled.flan
+[false,false,false]
+[false,false,false]
+[false,false,false]
+[false,true,false]
+[0,1,0,1]
+[1,2,2]
+--
+
+#
+# Comparisons which reach it. Equality takes the first array's elements, so
+# `[hole, x, 1] :==: [1, y, hole]` compares `x` with `y`, where the same
+# arrays the other way round are `false` above, and so does `==`.
+#
+
+$ fvi --no-read --load-from=errors.flan arrays
+--
+stderr:
+errors.flan:16:20-49: Cannot compare the values: nesting too deep: more than 512 levels.
+--
+exit 1
+
+$ fvi --no-read --load-from=errors.flan intraType
+--
+stderr:
+errors.flan:17:23-50: Cannot compare the values: nesting too deep: more than 512 levels.
+--
+exit 1
+
+#
+# A record's values in key order, the first property's before the second's.
+#
+
+$ fvi --no-read --load-from=errors.flan records
+--
+stderr:
+errors.flan:21:22-55: Cannot compare the values: nesting too deep: more than 512 levels.
+--
+exit 1
+
+#
+# A message's positional arguments before its keyword arguments.
+#
+
+$ fvi --no-read --load-from=errors.flan messages
+--
+stderr:
+errors.flan:20:22-51: Cannot compare the values: nesting too deep: more than 512 levels.
+--
+exit 1
+
+#
+# The methods: `.locateLast()` compares every element up to `from`, from the
+# first, though the last is the match; `.locateSeq()` compares at each index in
+# order; and `.with()` compares in the order of its pairs, so that the deep
+# pair comes before the one which differs.
+#
+
+$ fvi --no-read --load-from=errors.flan locateLast
+--
+stderr:
+errors.flan:18:24-46: Cannot compare the values: nesting too deep: more than 512 levels.
+--
+exit 1
+
+$ fvi --no-read --load-from=errors.flan locateSeq
+--
+stderr:
+errors.flan:19:23-49: Cannot compare the values: nesting too deep: more than 512 levels.
+--
+exit 1
+
+$ fvi --no-read --load-from=errors.flan with
+--
+stderr:
+errors.flan:22:18-42: Cannot compare the values: nesting too deep: more than 512 levels.
+--
+exit 1

@@ -5,13 +5,14 @@ Two of the type tags that the Common Fabric
 [`labs`](https://github.com/commonfabric/labs) project's data model defines
 name kinds of value that have no type of their own in this data model:
 `KeyPair@1` and `Unavailable@1`. These are the **standard pickle tags**. A
-value under one of them is a [`pickle`](pickle.md) like any other: its
-class is `Pickle`, its parts are its `.tag` and its `.payload`, FVAL1
-reads and writes it as it does every pickle, and it is equal to a pickle
-with the same tag and an equal payload, and to nothing else. Flan gives such
-a pickle no methods of its own: `x.payload[@reason]` is the reason
-of an `Unavailable@1`. It [hashes](./hashing.md) as any pickle does, which
-is the hash `labs` gives the value.
+value under one of them is a
+[`pickle`](../../../src/flan-system/skeletons/core/base/Pickle.flan) like any
+other: its class is `Pickle`, its parts are its `.tag` and its `.payload`, FVAL1
+reads and writes it as it does every pickle, and it is equal to a pickle with
+the same tag and an equal payload, and to nothing else. Flan gives such a pickle
+no methods of its own: `x.payload[@reason]` is the reason of an `Unavailable@1`.
+It [hashes](./hashing.md) as any pickle does, which is the hash `labs` gives the
+value.
 
 ```console
 $ flan
@@ -46,9 +47,11 @@ Only these two tags are standard pickle tags: another version
 (`KeyPair@2`) or the same name under a prefix (`x.KeyPair@1`) is a tag like
 any other. The temporal values of the `labs` data model, which FVJ1 writes
 under the tags `EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, and
-`DurationDay@1`, are not pickles here but [`quant`](quant.md)s, under the
-[standard quant units](quant.md#overview-and-semantics); to FVAL1 and Flan,
-those four are tags like any other.
+`DurationDay@1`, are not pickles here but
+[`quant`](../../../src/flan-system/skeletons/core/base/Quant.flan)s, under the
+[standard quant
+units](../../../src/flan-system/skeletons/core/base/Quant.flan#overview-and-semantics);
+to FVAL1 and Flan, those four are tags like any other.
 
 | Tag              | Stands for                          | Payload  |
 |------------------|-------------------------------------|----------|
@@ -64,9 +67,12 @@ in the state that holds the key bytes. Nothing attaches a meaning to the
 algorithm name or checks the key bytes against it; the convention is the Web
 Crypto normalized spelling, such as `Ed25519` or `RSA-PSS`.
 
-The payload is a [`record`](record.md) of exactly three properties:
-`algorithm`, a non-empty [`string`](string.md), and `publicKey` and
-`privateKey`, each a [`blob`](blob.md).
+The payload is a
+[`record`](../../../src/flan-system/skeletons/core/base/Record.flan) of exactly
+three properties: `algorithm`, a non-empty
+[`string`](../../../src/flan-system/skeletons/core/base/String.flan), and
+`publicKey` and `privateKey`, each a
+[`blob`](../../../src/flan-system/skeletons/core/base/Blob.flan).
 
 ```json5
 #KeyPair@1 {
@@ -93,7 +99,9 @@ A marker standing in for data that is not available, saying why:
 A system can carry one where a value is expected, so that a consumer can tell
 "not yet" from "never" from "broken".
 
-The payload is a [`record`](record.md) of [`string`](string.md)s:
+The payload is a
+[`record`](../../../src/flan-system/skeletons/core/base/Record.flan) of
+[`string`](../../../src/flan-system/skeletons/core/base/String.flan)s:
 
 ```json5
 { reason :: "pending" | "syncing" | "error", errorKind :: ?String,

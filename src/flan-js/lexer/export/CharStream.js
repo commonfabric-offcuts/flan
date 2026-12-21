@@ -393,6 +393,31 @@ export class CharStream {
   }
 
   /**
+   * Peeks at the whole character at or after the current position, without
+   * consuming anything: the two code units of a surrogate pair together, and
+   * any other code unit alone. This is for an error's message, which quotes
+   * a character whole.
+   *
+   * @param {number} [offset] How far past the current position the
+   *   character begins, in code units, as for {@link #peek}, and less than
+   *   one less than {@link CharStream.MAX_LOOKAHEAD}. Default `0`.
+   * @returns {string} The character, or `''` if past the end.
+   */
+  peekChar(offset = 0) {
+    const c = this.peek(offset);
+
+    if ((c >= '\ud800') && (c <= '\udbff')) {
+      const low = this.peek(offset + 1);
+
+      if ((low >= '\udc00') && (low <= '\udfff')) {
+        return c + low;
+      }
+    }
+
+    return c;
+  }
+
+  /**
    * Rewinds to the start of the current token, per {@link #startToken}.
    *
    * @throws {FlanArgError} Thrown if the last token was ended

@@ -9,12 +9,20 @@ everything above them, so with no dependencies of its own:
   built from (`@this/util`'s `TagSyntax`), and `nameTextOf()`, which writes
   a method's or a getter's name as Flan does after a `.`: as is for an
   identifier, otherwise as the string literal that denotes it.
+* `MessageText`: how a message shows the text it quotes, so that no
+  character which is not graphic appears in it as itself: `contentOf()`, for
+  a string quoted as itself (its content as a string literal writes it,
+  without the quotes, with every such character in a `\u{...}` escape), and
+  `visibleOf()`, for text written in a syntax already (with each such
+  character in one).
 * `StringEscapes`: the escapes of the string syntax, as per-slice escapers
   (a single-line string's content, or one line of a multi-line string,
   compact or spaced) and the tests of whether a text needs escaping.
   `@this/util`'s `StringUtil` runs these a slice at a time, with its checks
   against the longest string.
 
-The errors catalog (`@this/error`'s `ProblemCatalog`) writes the names in
-its messages with `nameTextOf()`, so a problem's payload holds the bare
-name and its message the name as Flan writes it.
+The error classes (`@this/error`) show what their messages quote with
+`MessageText`, as the manual's errors page states ("Quoting in messages"),
+and the errors catalog (`ProblemCatalog`) writes a method's or a getter's
+name with `nameTextOf()`: a problem's payload holds the bare name, and its
+message the name as a message shows it.

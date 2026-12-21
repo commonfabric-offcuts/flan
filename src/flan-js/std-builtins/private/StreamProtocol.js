@@ -6,6 +6,7 @@ import {
   FabricForwarder, FabricInputStream, FabricRewindableInputStream,
   FabricStreamMark
 } from '@this/std-core';
+import { MessageText } from '@this/text-syntax';
 import { LineTally, Utf8, Utf8Decoder } from '@this/util';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
@@ -21,8 +22,8 @@ import { LineTally, Utf8, Utf8Decoder } from '@this/util';
  * Low-level protocol and UTF-8 / break helpers shared by the format readers:
  * calling and validating the public methods of `InputStream`,
  * `RewindableInputStream`, and `StreamMark` (`location`, `mark`, `readSome`,
- * `readBytes`, `rewind`, `release`), decoding UTF-8 across chunk boundaries,
- * and scanning for line or null breaks.
+ * `readBytes`, `rewind`, `release`), decoding one slice of UTF-8 and locating
+ * an invalid sequence in it, and scanning for line or null breaks.
  */
 export class StreamProtocol {
   // @defaultConstructor
@@ -33,9 +34,6 @@ export class StreamProtocol {
 
   /** @type {number} Maximum bytes pulled per read once ramped up. */
   static BLOCK_SIZE = 65536;
-
-  /** @type {Uint8Array} Shared empty byte slice. */
-  static EMPTY_BYTES = new Uint8Array(0);
 
   /** @type {number} Initial piece size for series and split reads. */
   static FIRST_PIECE_SIZE = 256;
@@ -80,71 +78,6 @@ export class StreamProtocol {
     return (StreamProtocol.#SINGLE_DECODER !== null)
       ? StreamProtocol.#SINGLE_DECODER.decode(slice)
       : Utf8.decode(slice);
-  }
-
-  /**
-   * Decodes `bytes` through `decoder`, tracking up to 3 trailing incomplete
-   * UTF-8 bytes across chunk boundaries so invalid sequences split across
-   * chunks report the exact starting byte offset.
-   *
-   * @param {Utf8Decoder} decoder The UTF-8 decoder.
-   * @param {Uint8Array} pending Trailing incomplete bytes from prior chunk.
-   * @param {Uint8Array} bytes Fresh chunk bytes.
-   * @param {number} byteStart `decoder.byteOffset` before this chunk.
-   * @param {number} rawEnd Cumulative raw bytes fed through this chunk.
-   * @returns {{ text: string, pending: Uint8Array, problem: ?number }} Result.
-   */
-  static decodeWithPending(decoder, pending, bytes, byteStart, rawEnd) {
-    let text;
-    let problem = null;
-
-    try {
-      text = decoder.decode(bytes);
-    } catch (e) {
-      if (!(e instanceof FlanSyntaxError)) {
-        throw e;
-      }
-
-      if (pending.length === 0) {
-        const found = Utf8Decoder.problemOf(bytes);
-        const end   = found?.offset ?? bytes.length;
-
-        problem = byteStart + end;
-        text    = (end > 0) ? decoder.decode(bytes.subarray(0, end)) : '';
-      } else {
-        const combined = new Uint8Array(pending.length + bytes.length);
-
-        combined.set(pending, 0);
-        combined.set(bytes, pending.length);
-
-        const found = Utf8Decoder.problemOf(combined);
-        const off   = found?.offset ?? combined.length;
-
-        problem = byteStart + off;
-        text    = (off > pending.length)
-          ? decoder.decode(bytes.subarray(0, off - pending.length))
-          : '';
-      }
-
-      return { text, pending: StreamProtocol.EMPTY_BYTES, problem };
-    }
-
-    const pendingCount = rawEnd - decoder.byteOffset;
-    let   nextPending  = StreamProtocol.EMPTY_BYTES;
-
-    if (pendingCount > 0) {
-      if (bytes.length >= pendingCount) {
-        nextPending = bytes.slice(bytes.length - pendingCount);
-      } else {
-        nextPending = new Uint8Array(pendingCount);
-        const fromOld = pendingCount - bytes.length;
-
-        nextPending.set(pending.subarray(pending.length - fromOld), 0);
-        nextPending.set(bytes, fromOld);
-      }
-    }
-
-    return { text, pending: nextPending, problem };
   }
 
   /**
@@ -281,17 +214,16 @@ export class StreamProtocol {
    * @returns {FlanSyntaxError} The located syntax error.
    */
   static invalidUtf8From(origin, skipped, slice, path) {
-    const found  = Utf8Decoder.problemOf(slice);
-    const offset = found?.offset ?? slice.length;
-    const tally  = LineTally.startingAt({
+    const decoder = new Utf8Decoder();
+    const text    = decoder.finish(slice);
+    const offset  = decoder.problemOffset ?? slice.length;
+    const tally   = LineTally.startingAt({
       line:    origin.line,
       column:  origin.column,
       afterCR: skipped ? false : origin.afterCR
     });
 
-    if (offset > 0) {
-      tally.add(StreamProtocol.decodeSingle(slice.subarray(0, offset)));
-    }
+    tally.add(text);
 
     return FlanSyntaxError.invalidUtf8(
       origin.byte + (skipped ? 1 : 0) + offset,
@@ -412,7 +344,7 @@ export class StreamProtocol {
   static #gotText(value) {
     return (value === null)
       ? '`void`'
-      : `a value of class \`${value.className}\``;
+      : `a value of class \`${MessageText.contentOf(value.className)}\``;
   }
 
   /**

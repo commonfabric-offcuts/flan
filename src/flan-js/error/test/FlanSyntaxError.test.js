@@ -17,6 +17,44 @@ describe('FlanSyntaxError', () => {
     expect(() => Fval1Parser.parseOne('[1')).toThrow('1:3: Expected `,` or `]`.');
   });
 
+  test('shows its path as it is but for the characters which are not graphic', () => {
+    const error = FlanSyntaxError.expected('a value',
+      { path: 'a\x1b[31m\ud800 "b"', line: 2, column: 5 });
+
+    expect(error.message).toBe('a\\u{1b}[31m\\u{d800} "b":2:5: Expected a value.');
+    expect(error.path).toBe('a\x1b[31m\ud800 "b"');
+  });
+
+  // A key, a keyword, or a tag, as itself: as a string's content, without the
+  // quotes, every character which is not graphic in a `\u{...}` escape.
+  test.each`
+    make                                                                   | expected
+    ${(l) => FlanSyntaxError.duplicateKey('a"\t\x1b\x9b\u2028\ufeff\ud800', l)} | ${'Duplicate key: `a\\"\\t\\e\\u{9b,2028,feff,d800}`.'}
+    ${(l) => FlanSyntaxError.keywordArgTwice('k\x1bk', l)}                 | ${'Cannot give the keyword argument `k\\ek` twice.'}
+    ${(l) => FlanSyntaxError.keywordArgDeclTwice('k\u2028', l)}            | ${'Cannot declare the keyword argument `k\\u{2028}` twice.'}
+    ${(l) => FlanSyntaxError.throwKeyword('\x9b', l)}                      | ${'Cannot use `\\u{9b}` in a `throw`: it takes the keyword arguments `cause` and `stack`, each at most once.'}
+    ${(l) => FlanSyntaxError.fvj1NotATypeTag('/\x1b', l)}                  | ${'Reserved key `/\\e` must be a type tag.'}
+    ${(l) => FlanSyntaxError.fvj1ReservedKeyAmongOthers('/\ufeff', l)}     | ${'Reserved key `/\\u{feff}` must be the only key of its object.'}
+    ${(l) => FlanSyntaxError.fvj1StateExtraProperty('Bytes@1', '\t', l)}   | ${'Bad state for `Bytes@1`: unexpected property `\\t`.'}
+    ${(l) => FlanSyntaxError.fvj1StateBase64urlBadCharacter('Bytes@1', '\u2028', l)} | ${'Bad state for `Bytes@1`: Invalid base64url character: `\\u{2028}`.'}
+  `('shows what it quotes as itself: $expected', ({ make, expected }) => {
+    expect(make({ line: null, column: null }).message).toBe(expected);
+  });
+
+  // A token, a character, or a run of the text, as written: as it is, but for
+  // the characters which are not graphic, each in a `\u{...}` escape.
+  test.each`
+    make                                                                   | expected
+    ${(l) => FlanSyntaxError.unexpectedCharacter('\x9b', l)}               | ${'Unexpected character: `\\u{9b}`.'}
+    ${(l) => FlanSyntaxError.unexpectedCharacter('\u{1f600}', l)}          | ${'Unexpected character: `\u{1f600}`.'}
+    ${(l) => FlanSyntaxError.invalidEscape('\t', l)}                       | ${'Invalid escape: `\\\\u{9}`.'}
+    ${(l) => FlanSyntaxError.unexpectedTokenAfter('"a\\"\t\u2028\ud800"', 'the value', l)} | ${'Unexpected token `"a\\"\\u{9,2028,d800}"` after the value.'}
+    ${(l) => FlanSyntaxError.unexpectedToken('"\x9b"', 'a value', l)}      | ${'Unexpected token `"\\u{9b}"`; expected a value.'}
+    ${(l) => FlanSyntaxError.fval1PickleTagOutsideSyntax('"a\ufeff"', l)}  | ${'Cannot use the pickle tag `"a\\u{feff}"` in FVAL1: it is not a valid type tag.'}
+  `('shows what it quotes as written: $expected', ({ make, expected }) => {
+    expect(make({ line: null, column: null }).message).toBe(expected);
+  });
+
   test('has its message without the location', () => {
     const error = FlanSyntaxError.expected('a value', { path: 'p', line: 2, column: 5 });
 

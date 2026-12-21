@@ -1,0 +1,75 @@
+#
+# The order in which the order takes the parts of values nested past the limit
+# on comparing, which decides whether a comparison is settled before the level
+# past the limit or reaches it: an array's elements index by index, a hole
+# before an element, and its length last; a record's properties in key order,
+# each key before its value, and its size last; a pickle's tag before its
+# payload; and a message's name, then its positional arguments, then its
+# keyword arguments. The intra-type comparisons take the parts in the same
+# order. `x` and `y` are equal values nested 512 levels, so that inside another
+# value, comparing them reaches the level past the limit.
+#
+# Style departure: lines of `settled.flan` run past 80 columns: each is a row
+# of a table of cases, one row to a line of output.
+#
+
+#
+# Comparisons settled before the level past the limit: by a hole against an
+# element, by an element or a key or a value before the deep one, by a tag, a
+# name, or the positional arguments. `{ a: 1, b: x }` is before `{ a: 2 }`,
+# by the first property, whatever their sizes; and `x` is equal to itself
+# without being looked into.
+#
+
+$ fvi --no-read --write-format=compact --load-from=settled.flan
+[@"<",@">",@"<",@"<"]
+[@"<",@"<",@"<"]
+[@"<",@"<",@"<"]
+[@"<",true,false]
+--
+
+#
+# Comparisons which reach it, where equality would be settled before it: an
+# array with a hole and one without, and an array shorter than another, which
+# equality tells apart by their sizes and lengths, and a record with fewer
+# properties than another.
+#
+
+$ fvi --no-read --load-from=errors.flan arrayHoles
+--
+stderr:
+errors.flan:14:24-45: Cannot compare the values: nesting too deep: more than 512 levels.
+--
+exit 1
+
+$ fvi --no-read --load-from=errors.flan arrayLength
+--
+stderr:
+errors.flan:15:25-40: Cannot compare the values: nesting too deep: more than 512 levels.
+--
+exit 1
+
+$ fvi --no-read --load-from=errors.flan recordSize
+--
+stderr:
+errors.flan:18:25-53: Cannot compare the values: nesting too deep: more than 512 levels.
+--
+exit 1
+
+$ fvi --no-read --load-from=errors.flan intraType
+--
+stderr:
+errors.flan:16:24-50: Cannot compare the values: nesting too deep: more than 512 levels.
+--
+exit 1
+
+#
+# A message's positional arguments before its keyword arguments.
+#
+
+$ fvi --no-read --load-from=errors.flan messages
+--
+stderr:
+errors.flan:17:22-52: Cannot compare the values: nesting too deep: more than 512 levels.
+--
+exit 1
