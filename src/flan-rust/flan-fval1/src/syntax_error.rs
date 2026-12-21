@@ -3,9 +3,8 @@
 use std::fmt;
 
 use flan_data_model::{Problem, RuntimeError};
-use flan_util::{LineTally, Wtf8String};
+use flan_util::{LineTally, Wtf8String, content_of_wtf8, visible_of};
 use num_bigint::BigInt;
-use unicode_general_category::{GeneralCategory, get_general_category};
 
 /// Maximum nesting depth accepted by the FVAL1 reader and writer.
 pub const MAX_DEPTH: usize = 512;
@@ -38,9 +37,9 @@ impl SyntaxLocation {
 impl fmt::Display for SyntaxLocation {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match (&self.path, self.line, self.column) {
-            (Some(p), Some(l), Some(c)) => write!(f, "{p}:{l}:{c}"),
+            (Some(p), Some(l), Some(c)) => write!(f, "{}:{l}:{c}", visible_of(p)),
             (None, Some(l), Some(c)) => write!(f, "{l}:{c}"),
-            (Some(p), _, _) => f.write_str(p),
+            (Some(p), _, _) => f.write_str(&visible_of(p)),
             (None, _, _) => Ok(()),
         }
     }
@@ -116,7 +115,10 @@ impl SyntaxError {
     #[doc(hidden)]
     pub fn unexpected_token(token_text: &str, what: &str, location: SyntaxLocation) -> Self {
         Self::new(
-            format!("Unexpected token `{token_text}`; expected {what}."),
+            format!(
+                "Unexpected token `{}`; expected {what}.",
+                visible_of(token_text)
+            ),
             location,
         )
     }
@@ -125,7 +127,10 @@ impl SyntaxError {
     #[doc(hidden)]
     pub fn unexpected_token_after(token_text: &str, what: &str, location: SyntaxLocation) -> Self {
         Self::new(
-            format!("Unexpected token `{token_text}` after {what}."),
+            format!(
+                "Unexpected token `{}` after {what}.",
+                visible_of(token_text)
+            ),
             location,
         )
     }
@@ -133,17 +138,18 @@ impl SyntaxError {
     /// Unmatched closing delimiter.
     #[doc(hidden)]
     pub fn unmatched_closer(closer: &str, location: SyntaxLocation) -> Self {
-        Self::new(format!("Unmatched `{closer}`."), location)
+        Self::new(format!("Unmatched `{}`.", visible_of(closer)), location)
     }
 
     /// Unexpected reserved word.
     #[doc(hidden)]
     pub fn unexpected_word(word: &str, location: SyntaxLocation) -> Self {
-        Self::new(format!("Unexpected word: `{word}`."), location)
+        Self::new(format!("Unexpected word: `{}`.", visible_of(word)), location)
     }
 
     pub(crate) fn unexpected_character(ch: char, location: SyntaxLocation) -> Self {
-        let shown = format_char_for_error(ch);
+        let mut buf = [0u8; 4];
+        let shown = visible_of(ch.encode_utf8(&mut buf));
         Self::new(format!("Unexpected character: `{shown}`."), location)
     }
 
@@ -169,7 +175,8 @@ impl SyntaxError {
     }
 
     pub(crate) fn invalid_escape(ch: char, location: SyntaxLocation) -> Self {
-        let shown = format_char_for_error(ch);
+        let mut buf = [0u8; 4];
+        let shown = visible_of(ch.encode_utf8(&mut buf));
         Self::new(format!("Invalid escape: `\\{shown}`."), location)
     }
 
@@ -179,7 +186,7 @@ impl SyntaxError {
 
     pub(crate) fn code_point_out_of_range(hex: &str, location: SyntaxLocation) -> Self {
         Self::new(
-            format!("Code point out of range: `\\u{{{hex}}}`."),
+            format!("Code point out of range: `\\u{{{}}}`.", visible_of(hex)),
             location,
         )
     }
@@ -225,39 +232,57 @@ impl SyntaxError {
     }
 
     pub(crate) fn invalid_number(text: &str, location: SyntaxLocation) -> Self {
-        Self::new(format!("Invalid number: `{text}`."), location)
+        Self::new(format!("Invalid number: `{}`.", visible_of(text)), location)
     }
 
     pub(crate) fn number_out_of_range(text: &str, location: SyntaxLocation) -> Self {
-        Self::new(format!("Number out of range: `{text}`."), location)
+        Self::new(
+            format!("Number out of range: `{}`.", visible_of(text)),
+            location,
+        )
     }
 
     pub(crate) fn invalid_symbol(name: &str, location: SyntaxLocation) -> Self {
-        Self::new(format!("Invalid symbol: `@{name}`."), location)
+        Self::new(
+            format!("Invalid symbol: `@{}`.", visible_of(name)),
+            location,
+        )
     }
 
     pub(crate) fn invalid_symbol_version(name: &str, location: SyntaxLocation) -> Self {
-        Self::new(format!("Invalid symbol version: `@{name}`."), location)
+        Self::new(
+            format!("Invalid symbol version: `@{}`.", visible_of(name)),
+            location,
+        )
     }
 
     /// Invalid record key.
     #[doc(hidden)]
     pub fn invalid_record_key(word: &str, location: SyntaxLocation) -> Self {
-        Self::new(format!("Invalid record key: `{word}`."), location)
+        Self::new(
+            format!("Invalid record key: `{}`.", visible_of(word)),
+            location,
+        )
     }
 
     /// Duplicate record key.
     #[doc(hidden)]
-    pub fn duplicate_key(key: &str, location: SyntaxLocation) -> Self {
-        Self::new(format!("Duplicate key: `{key}`."), location)
+    pub fn duplicate_key(key: &Wtf8String, location: SyntaxLocation) -> Self {
+        Self::new(
+            format!("Duplicate key: `{}`.", content_of_wtf8(key)),
+            location,
+        )
     }
 
     pub(crate) fn invalid_tag(word: &str, location: SyntaxLocation) -> Self {
-        Self::new(format!("Invalid tag: `{word}`."), location)
+        Self::new(format!("Invalid tag: `{}`.", visible_of(word)), location)
     }
 
     pub(crate) fn invalid_tag_version(word: &str, location: SyntaxLocation) -> Self {
-        Self::new(format!("Invalid tag version: `{word}`."), location)
+        Self::new(
+            format!("Invalid tag version: `{}`.", visible_of(word)),
+            location,
+        )
     }
 
     pub(crate) fn identifier_pickle_tag(text: &str, location: SyntaxLocation) -> Self {
@@ -269,21 +294,30 @@ impl SyntaxError {
 
     pub(crate) fn fval1_pickle_tag_outside_syntax(text: &str, location: SyntaxLocation) -> Self {
         Self::new(
-            format!("Cannot use the pickle tag `{text}` in FVAL1: it is not a valid type tag."),
+            format!(
+                "Cannot use the pickle tag `{}` in FVAL1: it is not a valid type tag.",
+                visible_of(text)
+            ),
             location,
         )
     }
 
     pub(crate) fn fval1_hash_tag_outside_syntax(text: &str, location: SyntaxLocation) -> Self {
         Self::new(
-            format!("Cannot use the hash tag `{text}` in FVAL1: it is not a valid tag."),
+            format!(
+                "Cannot use the hash tag `{}` in FVAL1: it is not a valid tag.",
+                visible_of(text)
+            ),
             location,
         )
     }
 
     pub(crate) fn fval1_quant_unit_outside_syntax(text: &str, location: SyntaxLocation) -> Self {
         Self::new(
-            format!("Cannot use the quant unit `{text}` in FVAL1: it is not a valid tag."),
+            format!(
+                "Cannot use the quant unit `{}` in FVAL1: it is not a valid tag.",
+                visible_of(text)
+            ),
             location,
         )
     }
@@ -291,7 +325,10 @@ impl SyntaxError {
     /// Not an identifier.
     #[doc(hidden)]
     pub fn not_identifier(word: &str, location: SyntaxLocation) -> Self {
-        Self::new(format!("Not an identifier: `{word}`."), location)
+        Self::new(
+            format!("Not an identifier: `{}`.", visible_of(word)),
+            location,
+        )
     }
 
     pub(crate) fn positional_after_keyword(location: SyntaxLocation) -> Self {
@@ -301,9 +338,12 @@ impl SyntaxError {
         )
     }
 
-    pub(crate) fn keyword_arg_twice(key: &str, location: SyntaxLocation) -> Self {
+    pub(crate) fn keyword_arg_twice(key: &Wtf8String, location: SyntaxLocation) -> Self {
         Self::new(
-            format!("Cannot give the keyword argument `{key}` twice."),
+            format!(
+                "Cannot give the keyword argument `{}` twice.",
+                content_of_wtf8(key)
+            ),
             location,
         )
     }
@@ -315,15 +355,24 @@ impl SyntaxError {
     }
 
     pub(crate) fn unknown_format_prefix(prefix: &str, location: SyntaxLocation) -> Self {
-        Self::new(format!("Unknown format prefix `{prefix}`."), location)
+        Self::new(
+            format!("Unknown format prefix `{}`.", visible_of(prefix)),
+            location,
+        )
     }
 
     pub(crate) fn invalid_hex_digits(run: &str, location: SyntaxLocation) -> Self {
-        Self::new(format!("Invalid hex digits: `{run}`."), location)
+        Self::new(
+            format!("Invalid hex digits: `{}`.", visible_of(run)),
+            location,
+        )
     }
 
     pub(crate) fn odd_hex_digits(digits: &str, location: SyntaxLocation) -> Self {
-        Self::new(format!("Odd number of hex digits: `{digits}`."), location)
+        Self::new(
+            format!("Odd number of hex digits: `{}`.", visible_of(digits)),
+            location,
+        )
     }
 
     pub(crate) fn base64_payload_standard_character(ch: char, location: SyntaxLocation) -> Self {
@@ -382,33 +431,6 @@ impl SyntaxError {
             format!("Nesting too deep: more than {max} levels."),
             location,
         )
-    }
-}
-
-/// Returns `true` if `ch` is a non-graphic character (`\p{C}`, `\p{Zl}`,
-/// `\p{Zp}`, or `\p{Zs}` other than ASCII space), matching
-/// `FlanSyntaxError.#NON_GRAPHIC_REGEX`.
-fn is_non_graphic(ch: char) -> bool {
-    match get_general_category(ch) {
-        GeneralCategory::Control
-        | GeneralCategory::Format
-        | GeneralCategory::Surrogate
-        | GeneralCategory::PrivateUse
-        | GeneralCategory::Unassigned
-        | GeneralCategory::LineSeparator
-        | GeneralCategory::ParagraphSeparator => true,
-        GeneralCategory::SpaceSeparator => ch != ' ',
-        _ => false,
-    }
-}
-
-/// Formats a character for syntax error messages, escaping non-graphic
-/// characters as `\u{...}` to match `FlanSyntaxError`.
-pub(crate) fn format_char_for_error(ch: char) -> String {
-    if is_non_graphic(ch) {
-        format!("\\u{{{:x}}}", ch as u32)
-    } else {
-        ch.to_string()
     }
 }
 
@@ -488,5 +510,26 @@ mod tests {
             SyntaxError::unexpected_character('\u{e000}', loc).message,
             "Unexpected character: `\\u{e000}`."
         );
+
+        // Float with `_` before exponent sign, duplicate keys, keyword args,
+        // and non-graphic paths follow #192 and #194.
+        let e_float = crate::parse_value("1e_-5", None).unwrap_err();
+        assert_eq!(e_float.to_string(), "1:1: Invalid number: `1e_`.");
+        let e_dup = crate::parse_value(
+            "{ \"a\\e\\u{0}\\u{d800}b\": 1, \"a\\e\\u{0, d800}b\": 2 }",
+            None,
+        )
+        .unwrap_err();
+        assert_eq!(
+            e_dup.to_string(),
+            "1:27: Duplicate key: `a\\e\\u{0,d800}b`."
+        );
+        let e_kw = crate::parse_value("#.m(\"a\\eb\": 1, \"a\\eb\": 2)", None).unwrap_err();
+        assert_eq!(
+            e_kw.to_string(),
+            "1:1: Cannot give the keyword argument `a\\eb` twice."
+        );
+        let e_path = crate::parse_value(")", Some("a\u{9b}b")).unwrap_err();
+        assert_eq!(e_path.to_string(), "a\\u{9b}b:1:1: Unmatched `)`.");
     }
 }

@@ -4163,10 +4163,7 @@ impl<'a> Parser<'a> {
                     unreachable!();
                 };
                 if map.contains_key(&k) {
-                    return Err(self.syn(SyntaxError::duplicate_key(
-                        &escape_string_content(&k, false),
-                        self.loc(entry.key_pos),
-                    )));
+                    return Err(self.syn(SyntaxError::duplicate_key(&k, self.loc(entry.key_pos))));
                 }
                 map.insert(k, v);
             }

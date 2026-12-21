@@ -10,7 +10,10 @@
 
 use std::collections::BTreeMap;
 
-use flan_util::{Span, Wtf8Buf, Wtf8String, format_span_location, is_identifier};
+use flan_util::{
+    Span, Wtf8Buf, Wtf8String, content_of_wtf8, format_span_location, is_identifier,
+    visible_of_wtf8,
+};
 use num_bigint::BigInt;
 
 use crate::array::{ArrayItem, FabricArray};
@@ -139,16 +142,18 @@ fn span_to_value(span: Span) -> Value {
     Value::Record(FabricRecord::from_map(map).expect("span keys are short ASCII identifiers"))
 }
 
-fn push_wtf8_upper(out: &mut Wtf8Buf, s: &Wtf8String) {
+fn push_format_name(out: &mut Wtf8Buf, s: &Wtf8String) {
+    let mut upper = Wtf8Buf::new();
     for cp in s.code_points() {
         if let Some(ch) = char::from_u32(cp) {
-            for upper in ch.to_uppercase() {
-                out.push_char(upper);
+            for u in ch.to_uppercase() {
+                upper.push_char(u);
             }
         } else {
-            let _ = out.push_code_point(cp);
+            let _ = upper.push_code_point(cp);
         }
     }
+    out.push_str(&content_of_wtf8(&upper.into_string()));
 }
 
 fn push_member_name(out: &mut Wtf8Buf, name: &Wtf8String) {
@@ -670,7 +675,7 @@ define_problems! {
             out.push_str("Cannot write a value of class `");
             out.push_wtf8(f.class_name);
             out.push_str("` as ");
-            push_wtf8_upper(out, f.format_name);
+            push_format_name(out, f.format_name);
             out.push_char('.');
         },
     },
@@ -685,9 +690,9 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot compare a value of class `");
-            out.push_wtf8(f.first_class_name);
+            out.push_str(&content_of_wtf8(f.first_class_name));
             out.push_str("` with one of class `");
-            out.push_wtf8(f.second_class_name);
+            out.push_str(&content_of_wtf8(f.second_class_name));
             out.push_str("`.");
         },
     },
@@ -717,9 +722,9 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot compare quants of different units: `");
-            out.push_wtf8(f.first);
+            out.push_str(&content_of_wtf8(f.first));
             out.push_str("`, `");
-            out.push_wtf8(f.second);
+            out.push_str(&content_of_wtf8(f.second));
             out.push_str("`.");
         },
     },
@@ -881,7 +886,7 @@ define_problems! {
             let _ = f.format_name;
             if let Some(line) = f.line {
                 if let Some(path) = f.path {
-                    out.push_wtf8(path);
+                    out.push_str(&visible_of_wtf8(path));
                     out.push_str(":");
                 }
                 out.push_str(&line.to_string());
@@ -893,7 +898,7 @@ define_problems! {
                 }
                 out.push_str(": ");
             }
-            out.push_wtf8(f.message);
+            out.push_str(&visible_of_wtf8(f.message));
         },
     },
 
@@ -1031,9 +1036,9 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot write the quant unit `");
-            out.push_wtf8(f.unit);
+            out.push_str(&content_of_wtf8(f.unit));
             out.push_str("` as ");
-            push_wtf8_upper(out, f.format_name);
+            push_format_name(out, f.format_name);
             out.push_str(".");
         },
     },
@@ -1107,11 +1112,11 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot write the ");
-            out.push_wtf8(f.kind);
+            out.push_str(&content_of_wtf8(f.kind));
             out.push_str(" tag `");
-            out.push_wtf8(f.tag);
+            out.push_str(&content_of_wtf8(f.tag));
             out.push_str("` as ");
-            push_wtf8_upper(out, f.format_name);
+            push_format_name(out, f.format_name);
             out.push_str(".");
         },
     },
@@ -1376,15 +1381,17 @@ mod tests {
             Some("program:1:1-6".to_string())
         );
 
-        // Unpaired surrogate in a fact is preserved in the rendered WTF-8 message.
-        let lone_lead = Wtf8String::from_code_points([0xd800]).unwrap();
+        // Non-graphic code points and unpaired surrogates in symbol facts are
+        // escaped per `MessageText.contentOf()`.
+        let lone_lead = Wtf8String::from_code_points([0x1b, 0x9b, 0x2028, 0xd800]).unwrap();
         let units = RuntimeError::new(Problem::ComparedUnitsDiffer {
             first: lone_lead,
             second: Wtf8String::from("s"),
         });
-        let rendered = units.message().unwrap();
-        assert!(rendered.has_surrogates());
-        assert!(rendered.code_points().any(|cp| cp == 0xd800));
+        assert_eq!(
+            units.message().as_ref().and_then(Wtf8String::as_str),
+            Some("Cannot compare quants of different units: `\\e\\u{9b,2028,d800}`, `s`.")
+        );
 
         let sym = RuntimeError::symbol_too_long();
         assert!(!sym.ends_run());
