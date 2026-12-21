@@ -1,4 +1,4 @@
-import { TerminalReply } from '@this/cli-common';
+import { Exit, TerminalReply } from '@this/cli-common';
 import { FlanArgError } from '@this/error';
 import { Flan } from '@this/flan';
 import { Utf8 } from '@this/util';
@@ -700,5 +700,123 @@ describe('FlanCmd: writing output', () => {
       expect(events.filter((e) => /^(open|close) /.test(e)))
         .toStrictEqual(['open out.txt', 'close out.txt']);
     }
+  });
+});
+
+describe('FlanCmd: writes which fail', () => {
+  /**
+   * Runs, with each write to a stream given in `failing` failing with the
+   * error code given there, logging each other write and the exit, if the
+   * run exits. A process's exit does not return, so the exit is the end of
+   * the log: it throws `Exit`, and nothing done after it is logged.
+   *
+   * @param {Array<string>} args The arguments.
+   * @param {{ [fd: number]: string }} failing The error code each write to
+   *   a stream fails with, by the stream.
+   * @param {boolean} [exits] Whether the host has an `exit()`.
+   * @returns {{ status: number, events: Array<string> }} The status, which
+   *   is the exit's if the run exited; and the log: `<fd>: <text>` for each
+   *   write, and `exit <status>` for the exit.
+   */
+  function runFailing(args, failing, exits = true) {
+    const events = [];
+    let   exited = null;
+
+    const write = (/** @type {number} */ fd, /** @type {*} */ data) => {
+      if (exited !== null) {
+        return;
+      } else if (failing[fd] !== undefined) {
+        throw new Error(failing[fd]);
+      }
+
+      events.push(`${fd}: ${(typeof data === 'string')
+        ? data
+        : Utf8.decode(data)}`);
+    };
+
+    const status = FlanCmd.run(args, {
+      version:         'test',
+      argv:            ['flan', ...args],
+      isTTY:           false,
+      columns:         null,
+      env:             {},
+      queryBackground: () => null,
+      write,
+      writeBytes:      write,
+      ...(exits
+        ? {
+          exit: (/** @type {number} */ s) => {
+            events.push(`exit ${s}`);
+            exited = s;
+            throw new Exit(s);
+          }
+        }
+        : {}),
+      openSource: () => {
+        throw new Error('Cannot open file: ENOENT.');
+      }
+    });
+
+    return { status: exited ?? status, events };
+  }
+
+  test('ends the run at once, quietly, with status 141, at a write which finds the reader of stdout gone', () => {
+    for (const program of [
+      'stdout.printStr("x\\n")',
+      'stdout.printStr("x\\n"); intrinsics.exit.break(3)',
+      'stdout.printStr("x\\n"); while (true) { stdout.printStr("y\\n") }'
+    ]) {
+      expect(runFailing(['--eval', program], { 1: 'EPIPE' }))
+        .toStrictEqual({ status: 141, events: ['exit 141'] });
+    }
+  });
+
+  test('still writes what was written to stderr, whose writing out of stdout found its reader gone', () => {
+    expect(runFailing(['--eval', ''
+      + 'stdout.printStr("x\\n"); stderr.printStr("after\\n"); '
+      + 'stderr.printStr("more\\n")'], { 1: 'EPIPE' }))
+      .toStrictEqual({ status: 141, events: ['2: after\n', 'exit 141'] });
+    expect(runFailing(['--eval', 'stdout.printStr("x\\n"); [1][@x]'],
+      { 1: 'EPIPE' }))
+      .toStrictEqual({
+        status: 141,
+        events: [
+          '2: program:1:25-31: Index must be an `Int`; got a value of class'
+            + ' `Symbol`.\n',
+          'exit 141'
+        ]
+      });
+  });
+
+  test('ends the run at once, with status 141, at a write which finds the reader of stderr gone, stdout\'s output written', () => {
+    expect(runFailing(['--no-such-option'], { 2: 'EPIPE' }))
+      .toStrictEqual({ status: 141, events: ['exit 141'] });
+    expect(runFailing(['--eval', ''
+      + 'stdout.printStr("x\\n"); stderr.printStr("y\\n"); '
+      + 'stdout.printStr("z\\n")'], { 2: 'EPIPE' }))
+      .toStrictEqual({ status: 141, events: ['1: x\n', 'exit 141'] });
+  });
+
+  test('reports a write which fails otherwise as a runtime error, with status 1', () => {
+    expect(runFailing(['--eval', 'stdout.printStr("x\\n")'], { 1: 'EBADF' }))
+      .toStrictEqual({
+        status: 1, events: ['2: Cannot write to `stdout`: EBADF.\n']
+      });
+    expect(runFailing(['--eval', 'stdout.writeBytes(#0x[41])'],
+      { 1: 'EBADF' }))
+      .toStrictEqual({
+        status: 1,
+        events: ['2: program:1:1-26: Cannot write to `stdout`: EBADF.\n']
+      });
+    expect(runFailing(['--eval', '[1][@x]'], { 2: 'EBADF' }))
+      .toStrictEqual({ status: 1, events: [] });
+  });
+
+  test('reports a reader gone as any other failure where the host cannot exit', () => {
+    expect(runFailing(['--eval', 'stdout.printStr("x\\n")'], { 1: 'EPIPE' },
+      false))
+      .toStrictEqual({
+        status: 1, events: ['2: Cannot write to `stdout`: EPIPE.\n']
+      });
   });
 });

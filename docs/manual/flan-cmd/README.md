@@ -424,9 +424,12 @@ The exit status is `0` when the program runs to its end (or an interactive
 session ends normally); `1` when the program
 cannot be read or does not parse (or, given as an AST, is not one), uses a
 variable that is not bound, or fails
-as it runs; `2` for a usage error (an unknown or malformed option, or no
-program where one is required); and whatever the program or session
-gives <code>intrinsics.exit.break(<i>status</i>)</code>,
+as it runs, a write of its output which fails included; `2` for a usage error
+(an unknown or malformed option, or no program where one is required); `141`
+when a write finds that the reader of stdout or stderr has gone away, which
+ends the run at once, whatever status it was to end with (see [writes which
+fail](../runtime/streams.md#writes-which-fail)); and whatever the program or
+session gives <code>intrinsics.exit.break(<i>status</i>)</code>,
 which ends it early (0 to 255, so a program may use `1` and `2` too, as it
 likes).
 

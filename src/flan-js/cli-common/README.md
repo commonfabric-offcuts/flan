@@ -27,6 +27,9 @@ its I/O as arguments, so the tools run in the browser tests too.
 * Output batching (`OutputBuffer`), and what a tool grants a program beyond
   its streams (`HostGrants`): its `stdin`, and the file opener of its
   `fileSystem`, each writing out the output the tool holds before each read.
+* The writes to stdout and stderr, each after the output the tool holds, and
+  what a write which fails means (`StandardStreams`): the end of the run, for
+  a reader gone, or else a runtime error.
 * The terminal background query's replies (`TerminalReply`, which says what
   to send and parses what comes back) and `ColorMode`, which parses the
   reply and judges a background light or dark (by `@this/std-tty`'s

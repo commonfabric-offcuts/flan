@@ -2,8 +2,8 @@
 /**
  * The `fvi` CLI, per `docs/manual/fvi/README.md`: the Node-facing layer only.
  * The tool itself is `Fvi.run()`; `@this/cli-node`'s `NodeIo` supplies it
- * with the real stdout, stderr, files, terminal facts, and version, and this
- * file exits with its status.
+ * with the real stdout, stderr, files, terminal facts, version, and process
+ * exit (for a run which ends at once), and this file exits with its status.
  */
 
 import { NodeIo } from '@this/cli-node';
@@ -27,6 +27,7 @@ async function main() {
     terminal:        io.terminal,
     write:           io.write,
     writeBytes:      io.writeBytes,
+    exit:            (exitStatus) => io.exit(exitStatus),
     openSource:      io.openSource,
     openOutput:      io.openOutput
   });
