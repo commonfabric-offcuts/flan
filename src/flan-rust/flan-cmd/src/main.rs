@@ -20,8 +20,8 @@ use flan::tty::{
     AnsiRenderer, Palette, RenderWidth, Rgb, StreamFacts, StreamStyles, TTY_HELP_KEYS, TtyOptions,
 };
 use flan::{
-    HostGrants, Layout, ParseMode, RuntimeError, RuntimeValue, Session, SyntaxLocation, fval1,
-    parse_value, stringify_runtime_debug, write_runtime_debug,
+    EvalError, HostGrants, Layout, ParseMode, RuntimeError, RuntimeValue, Session, SyntaxLocation,
+    fval1, parse_value, stringify_runtime_debug, write_runtime_debug,
 };
 
 const VERSION: &str = env!("FLAN_VERSION");
@@ -408,6 +408,7 @@ fn run_batch<Q: FnMut() -> Option<Rgb>>(
             }
         }
         Ok(_) => 0,
+        Err(EvalError::Exit(code)) => code,
         Err(e) => {
             let _ = writeln!(
                 err_out,
@@ -579,7 +580,16 @@ fn run_session<R: Read, Q: FnMut() -> Option<Rgb>, F: FnMut() -> bool>(
         }
 
         entry_num += 1;
-        eval_session_entry(session, styles, entry, entry_num, stdout, stderr, partial);
+        if let Some(code) =
+            eval_session_entry(session, styles, entry, entry_num, stdout, stderr, partial)
+        {
+            if interactive_prompts && partial.is_partial() {
+                let _ = writeln!(stdout);
+                let _ = stdout.flush();
+                partial.reset();
+            }
+            return code;
+        }
         if interactive_prompts && partial.is_partial() {
             let _ = writeln!(stdout);
             let _ = stdout.flush();
@@ -596,7 +606,7 @@ fn eval_session_entry<Q: FnMut() -> Option<Rgb>>(
     stdout: &mut dyn Write,
     stderr: &mut dyn Write,
     partial: &PartialLineFlag,
-) {
+) -> Option<u8> {
     let path = format!("entry{entry_num}");
     match session.eval(text, Some(&path), ParseMode::Repl) {
         Ok(Some(val)) => {
@@ -612,8 +622,10 @@ fn eval_session_entry<Q: FnMut() -> Option<Rgb>>(
                     write_session_error(stderr, partial, &msg);
                 }
             }
+            None
         }
-        Ok(None) => {}
+        Ok(None) => None,
+        Err(EvalError::Exit(code)) => Some(code),
         Err(e) => {
             let msg = e.format_with_source(Some(text), Some(&path));
             write_session_error(stderr, partial, &msg);
@@ -624,6 +636,7 @@ fn eval_session_entry<Q: FnMut() -> Option<Rgb>>(
                     "Note: Checkpoint restored from before this entry.",
                 );
             }
+            None
         }
     }
 }

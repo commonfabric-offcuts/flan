@@ -207,6 +207,43 @@ fn push_subject(out: &mut Wtf8Buf, callee: &Wtf8String, name: Option<&Wtf8String
     }
 }
 
+fn push_option_start(out: &mut Wtf8Buf, subject: &Wtf8String) {
+    match subject.as_str() {
+        Some("keyword") => out.push_str("Keyword argument"),
+        Some("print") => out.push_str("Print option"),
+        _ => {
+            out.push_str("The ");
+            out.push_str(&content_of_wtf8(subject));
+            out.push_str(" option");
+        }
+    }
+}
+
+fn push_option_noun(out: &mut Wtf8Buf, subject: &Wtf8String) {
+    if subject.as_str() == Some("keyword") {
+        out.push_str("keyword argument");
+    } else {
+        out.push_str(&content_of_wtf8(subject));
+        out.push_str(" option");
+    }
+}
+
+fn push_subject_word(out: &mut Wtf8Buf, subject: &Wtf8String) {
+    if subject.as_str() != Some("keyword") {
+        out.push_str(&content_of_wtf8(subject));
+        out.push_char(' ');
+    }
+}
+
+fn format_extracted_span(s: &ExtractedSpan<'_>) -> Option<String> {
+    let span = Span {
+        path: s.path.map(visible_of_wtf8),
+        start: s.start.and_then(|v| usize::try_from(v).ok()),
+        length: s.length.and_then(|v| usize::try_from(v).ok()),
+    };
+    format_span_location(None, None, &span).filter(|loc| !loc.is_empty())
+}
+
 fn unbound_hint(reference: &Wtf8String) -> &'static str {
     match reference.as_str() {
         Some("iota") => "; make an `iota` with `intrinsics.iota()`",
@@ -500,6 +537,29 @@ define_problems! {
         },
     },
 
+    /// Argument array contained a hole.
+    ArgHasHole {
+        fields: {
+            /// `"method"` or `"function"`.
+            callee: Symbol = "callee",
+            /// Method or function name.
+            name: Symbol = "name",
+            /// 1-based argument index.
+            index: Int = "index",
+            /// Zero-based index of the hole.
+            hole: Int = "hole",
+        },
+        render: |f, out| {
+            out.push_str("Argument ");
+            out.push_str(&f.index.to_string());
+            out.push_str(" of ");
+            push_call(out, f.callee, f.name);
+            out.push_str(" must not have holes; index ");
+            out.push_str(&f.hole.to_string());
+            out.push_str(" is a hole.");
+        },
+    },
+
     /// Argument count or index was negative.
     ArgNegative {
         fields: {
@@ -518,6 +578,63 @@ define_problems! {
             out.push_str(" of ");
             push_call(out, f.callee, f.name);
             out.push_str(" must not be negative; got `");
+            out.push_str(&f.value.to_string());
+            out.push_str("`.");
+        },
+    },
+
+    /// Argument was not well-formed.
+    ArgNotWellFormed {
+        fields: {
+            /// `"method"` or `"function"`.
+            callee: Symbol = "callee",
+            /// Method or function name.
+            name: Symbol = "name",
+            /// 1-based argument index.
+            index: Int = "index",
+            /// Expected form phrase.
+            expected: String = "expected",
+            /// Reason why the value is not well-formed.
+            why: String = "why",
+        },
+        render: |f, out| {
+            out.push_str("Argument ");
+            out.push_str(&f.index.to_string());
+            out.push_str(" of ");
+            push_call(out, f.callee, f.name);
+            out.push_str(" must be ");
+            out.push_str(&visible_of_wtf8(f.expected));
+            out.push_str(": ");
+            out.push_str(&visible_of_wtf8(f.why));
+        },
+    },
+
+    /// Integer argument was out of range.
+    ArgOutOfRange {
+        fields: {
+            /// `"method"` or `"function"`.
+            callee: Symbol = "callee",
+            /// Method or function name.
+            name: Symbol = "name",
+            /// 1-based argument index.
+            index: Int = "index",
+            /// Minimum permitted value.
+            min: Int = "min",
+            /// Maximum permitted value.
+            max: Int = "max",
+            /// Actual value passed.
+            value: Int = "value",
+        },
+        render: |f, out| {
+            out.push_str("Argument ");
+            out.push_str(&f.index.to_string());
+            out.push_str(" of ");
+            push_call(out, f.callee, f.name);
+            out.push_str(" must be from ");
+            out.push_str(&f.min.to_string());
+            out.push_str(" to ");
+            out.push_str(&f.max.to_string());
+            out.push_str("; got `");
             out.push_str(&f.value.to_string());
             out.push_str("`.");
         },
@@ -547,6 +664,33 @@ define_problems! {
             out.push_str("; got a value of class `");
             out.push_str(&content_of_wtf8(f.class_name));
             out.push_str("`.");
+        },
+    },
+
+    /// Argument had the wrong value.
+    ArgWrongValue {
+        fields: {
+            /// `"method"` or `"function"`.
+            callee: Symbol = "callee",
+            /// Method or function name.
+            name: Symbol = "name",
+            /// 1-based argument index.
+            index: Int = "index",
+            /// Expected value description.
+            expected: String = "expected",
+            /// Actual value description.
+            actual: String = "actual",
+        },
+        render: |f, out| {
+            out.push_str("Argument ");
+            out.push_str(&f.index.to_string());
+            out.push_str(" of ");
+            push_call(out, f.callee, f.name);
+            out.push_str(" must be ");
+            out.push_str(&visible_of_wtf8(f.expected));
+            out.push_str("; got ");
+            out.push_str(&visible_of_wtf8(f.actual));
+            out.push_char('.');
         },
     },
 
@@ -601,6 +745,75 @@ define_problems! {
         },
     },
 
+    /// Target of `as` was not a class.
+    AsTargetNotClass {
+        fields: {
+            /// Actual target class name.
+            class_name: Symbol = "className",
+        },
+        render: |f, out| {
+            out.push_str("The target of an `as` must be a class; got a value of class `");
+            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str("`.");
+        },
+    },
+
+    /// Conversion method produced a value not of the target class.
+    AsWrongResult {
+        fields: {
+            /// Conversion method name (`op as` or `op as from`).
+            method_name: Symbol = "methodName",
+            /// Target class name.
+            to_class_name: Symbol = "toClassName",
+            /// Actual result class name.
+            class_name: Symbol = "className",
+        },
+        render: |f, out| {
+            out.push_str("The method `");
+            push_member_name(out, f.method_name);
+            out.push_str("` converting to class `");
+            out.push_str(&content_of_wtf8(f.to_class_name));
+            out.push_str("` produced a value of class `");
+            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str("`.");
+        },
+    },
+
+    /// Palette `border` entry used without print option `width`.
+    BorderWithoutWidth {
+        fields: {},
+        render: |_f, out| {
+            out.push_str("Cannot use a `border` palette entry without a print option `width` of a number of columns.");
+        },
+    },
+
+    /// Breaker invoked after its block/loop/function/program finished.
+    BreakerFinished {
+        fields: {
+            /// Optional breaker name (`break return`, `break break`, `break continue`, `exit`, ...).
+            breaker_name: Opt(Symbol) = "breakerName",
+        },
+        render: |f, out| {
+            match f.breaker_name.and_then(|s| s.as_str()) {
+                Some("break return") => {
+                    out.push_str("Cannot return: its function call has finished.");
+                }
+                Some("break break") => {
+                    out.push_str("Cannot `break`: its loop has finished.");
+                }
+                Some("break continue") => {
+                    out.push_str("Cannot `continue`: its loop has finished.");
+                }
+                Some("exit") => {
+                    out.push_str("Cannot exit: the program has finished.");
+                }
+                _ => {
+                    out.push_str("Cannot `break`: its block has finished.");
+                }
+            }
+        },
+    },
+
     /// Getter access on a class that lacks the getter.
     ClassLacksGetter {
         fields: {
@@ -649,6 +862,23 @@ define_problems! {
             out.push_str("` as ");
             push_format_name(out, f.format_name);
             out.push_char('.');
+        },
+    },
+
+    /// Unknown color option name.
+    ColorUnknown {
+        fields: {
+            /// Option subject (`print`, `keyword`, etc.).
+            subject: Symbol = "subject",
+            /// Unknown color name.
+            name: Symbol = "name",
+        },
+        render: |f, out| {
+            out.push_str("Unknown ");
+            push_subject_word(out, f.subject);
+            out.push_str("color: `");
+            out.push_str(&content_of_wtf8(f.name));
+            out.push_str("`.");
         },
     },
 
@@ -743,6 +973,51 @@ define_problems! {
         },
     },
 
+    /// Callback function passed to a method returned an invalid result.
+    GivenFunctionResult {
+        fields: {
+            /// `"method"` or `"function"`.
+            callee: Symbol = "callee",
+            /// Method or function name.
+            name: Symbol = "name",
+            /// Expected result description.
+            expected: String = "expected",
+            /// Actual result description.
+            actual: String = "actual",
+        },
+        render: |f, out| {
+            out.push_str("The result of the function given to ");
+            push_call(out, f.callee, f.name);
+            out.push_str(" must be ");
+            out.push_str(&visible_of_wtf8(f.expected));
+            out.push_str("; got ");
+            out.push_str(&visible_of_wtf8(f.actual));
+            out.push_char('.');
+        },
+    },
+
+    /// Named import of a name absent from its source.
+    ImportNoName {
+        fields: {
+            /// Missing name.
+            name: Symbol = "name",
+            /// Import source (`<scheme>:<path>`).
+            source: String = "source",
+            /// Optional source span.
+            span: Opt(Span) = "span",
+        },
+        render: |f, out| {
+            let _ = &f.span;
+            out.push_str("Cannot import `");
+            push_member_name(out, f.name);
+            out.push_str("` from `");
+            out.push_str(&content_of_wtf8(f.source));
+            out.push_str("`: it has no `");
+            push_member_name(out, f.name);
+            out.push_str("`.");
+        },
+    },
+
     /// Namespace import reference to a name absent from its source.
     ImportNoNamespaceName {
         fields: {
@@ -764,6 +1039,22 @@ define_problems! {
             out.push_str("` has no `");
             push_member_name(out, f.name);
             out.push_str("`.");
+        },
+    },
+
+    /// Import from an unknown source.
+    ImportNoSource {
+        fields: {
+            /// Import source (`<scheme>:<path>`).
+            source: String = "source",
+            /// Optional source span.
+            span: Opt(Span) = "span",
+        },
+        render: |f, out| {
+            let _ = &f.span;
+            out.push_str("Cannot import from `");
+            out.push_str(&content_of_wtf8(f.source));
+            out.push_str("`: no such source.");
         },
     },
 
@@ -791,6 +1082,58 @@ define_problems! {
             out.push_str("`int` too large: more than ");
             out.push_str(&f.max.to_string());
             out.push_str(" bits.");
+        },
+    },
+
+    /// Required keyword argument was missing.
+    KeywordMissing {
+        fields: {
+            /// `"method"` or `"function"`.
+            callee: Symbol = "callee",
+            /// Optional method or function name.
+            name: Opt(Symbol) = "name",
+            /// Missing keyword name.
+            key: Symbol = "key",
+        },
+        render: |f, out| {
+            push_subject(out, f.callee, f.name);
+            out.push_str(" requires the keyword argument `");
+            out.push_str(&content_of_wtf8(f.key));
+            out.push_str("`.");
+        },
+    },
+
+    /// Unexpected keyword argument was passed.
+    KeywordUnknown {
+        fields: {
+            /// `"method"` or `"function"`.
+            callee: Symbol = "callee",
+            /// Optional method or function name.
+            name: Opt(Symbol) = "name",
+            /// Unexpected keyword name.
+            key: Symbol = "key",
+        },
+        render: |f, out| {
+            push_subject(out, f.callee, f.name);
+            out.push_str(" takes no keyword argument `");
+            out.push_str(&content_of_wtf8(f.key));
+            out.push_str("`.");
+        },
+    },
+
+    /// A `let` variable was used as a type/value guard.
+    MutableGuard {
+        fields: {
+            /// Variable reference text.
+            reference: String = "reference",
+            /// Optional source span.
+            span: Opt(Span) = "span",
+        },
+        render: |f, out| {
+            let _ = &f.span;
+            out.push_str("Cannot use `");
+            out.push_str(&visible_of_wtf8(f.reference));
+            out.push_str("` as a guard: it is a `let` variable.");
         },
     },
 
@@ -837,6 +1180,37 @@ define_problems! {
         },
     },
 
+    /// Value was rejected by a guard (`::`).
+    NotAccepted {
+        fields: {
+            /// Guard's own name if named.
+            guard_name: Opt(Symbol) = "guardName",
+            /// Rejected value's class name.
+            class_name: Symbol = "className",
+            /// Optional guard definition span.
+            span: Opt(Span) = "span",
+        },
+        render: |f, out| {
+            if let Some(gname) = f.guard_name {
+                out.push_str("The value must be accepted by `");
+                out.push_str(&content_of_wtf8(gname));
+                out.push_str("`; got a value of class `");
+                out.push_str(&content_of_wtf8(f.class_name));
+                out.push_str("`.");
+            } else if let Some(where_loc) = f.span.as_ref().and_then(format_extracted_span) {
+                out.push_str("The value must be accepted by the guard made at `");
+                out.push_str(&where_loc);
+                out.push_str("`; got a value of class `");
+                out.push_str(&content_of_wtf8(f.class_name));
+                out.push_str("`.");
+            } else {
+                out.push_str("The value must be accepted by the guard; got a value of class `");
+                out.push_str(&content_of_wtf8(f.class_name));
+                out.push_str("`.");
+            }
+        },
+    },
+
     /// Calling a value whose class is not callable.
     NotCallable {
         fields: {
@@ -847,6 +1221,78 @@ define_problems! {
             out.push_str("Cannot call a value of class `");
             out.push_str(&content_of_wtf8(f.class_name));
             out.push_str("`.");
+        },
+    },
+
+    /// Class cannot be constructed with `new`.
+    NotConstructable {
+        fields: {
+            /// Target class name.
+            class_name: Symbol = "className",
+        },
+        render: |f, out| {
+            out.push_str("Cannot make an instance of class `");
+            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str("` with `new`.");
+        },
+    },
+
+    /// Value cannot be converted with `as`.
+    NotConvertible {
+        fields: {
+            /// Source value class name.
+            class_name: Symbol = "className",
+            /// Target class name.
+            to_class_name: Symbol = "toClassName",
+        },
+        render: |f, out| {
+            out.push_str("Cannot convert a value of class `");
+            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str("` to class `");
+            out.push_str(&content_of_wtf8(f.to_class_name));
+            out.push_str("`.");
+        },
+    },
+
+    /// Value cannot be converted exactly with `as`.
+    NotConvertibleExactly {
+        fields: {
+            /// Source value class name.
+            class_name: Symbol = "className",
+            /// Target class name.
+            to_class_name: Symbol = "toClassName",
+            /// Explanation of why conversion failed.
+            why: String = "why",
+        },
+        render: |f, out| {
+            out.push_str("Cannot convert a value of class `");
+            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str("` to class `");
+            out.push_str(&content_of_wtf8(f.to_class_name));
+            out.push_str("`: ");
+            out.push_str(&visible_of_wtf8(f.why));
+            out.push_char('.');
+        },
+    },
+
+    /// A method returned an unexpected value or class.
+    MethodResult {
+        fields: {
+            /// Method name.
+            method_name: Symbol = "methodName",
+            /// Expected description.
+            expected: String = "expected",
+            /// Actual description.
+            actual: String = "actual",
+        },
+        render: |f, out| {
+            out.push_str("The result of `.");
+            push_member_name(out, f.method_name);
+            out.push_str("()` must be ");
+            out.push_str(&visible_of_wtf8(f.expected));
+            out.push_str("; got ");
+            out.push_str(&visible_of_wtf8(f.actual));
+            out.push_char('.');
         },
     },
 
@@ -1003,6 +1449,156 @@ define_problems! {
         },
     },
 
+    /// Option excluded by another option.
+    OptionExcluded {
+        fields: {
+            /// Option subject (`print`, `keyword`, etc.).
+            subject: Symbol = "subject",
+            /// Option key.
+            key: Symbol = "key",
+            /// Conflicting option description.
+            other: String = "other",
+        },
+        render: |f, out| {
+            out.push_str("Cannot use the ");
+            push_option_noun(out, f.subject);
+            out.push_str(" `");
+            out.push_str(&content_of_wtf8(f.key));
+            out.push_str("` with `");
+            out.push_str(&visible_of_wtf8(f.other));
+            out.push_str("`.");
+        },
+    },
+
+    /// Option value was negative.
+    OptionNegative {
+        fields: {
+            /// Option subject (`print`, `keyword`, etc.).
+            subject: Symbol = "subject",
+            /// Option key.
+            key: Symbol = "key",
+            /// Negative value.
+            value: Int = "value",
+        },
+        render: |f, out| {
+            push_option_start(out, f.subject);
+            out.push_str(" `");
+            out.push_str(&content_of_wtf8(f.key));
+            out.push_str("` must not be negative; got `");
+            out.push_str(&f.value.to_string());
+            out.push_str("`.");
+        },
+    },
+
+    /// Option not supported for format.
+    OptionNotForFormat {
+        fields: {
+            /// Option subject.
+            subject: Symbol = "subject",
+            /// Option key.
+            key: Symbol = "key",
+            /// Format name.
+            format_name: Symbol = "formatName",
+        },
+        render: |f, out| {
+            out.push_str("Cannot use the ");
+            push_option_noun(out, f.subject);
+            out.push_str(" `");
+            out.push_str(&content_of_wtf8(f.key));
+            out.push_str("` with the format `");
+            out.push_str(&content_of_wtf8(f.format_name));
+            out.push_str("`.");
+        },
+    },
+
+    /// Option was not well-formed.
+    OptionNotWellFormed {
+        fields: {
+            /// Option subject.
+            subject: Symbol = "subject",
+            /// Option key.
+            key: Symbol = "key",
+            /// Expected form.
+            expected: String = "expected",
+            /// Explanation.
+            why: String = "why",
+        },
+        render: |f, out| {
+            push_option_start(out, f.subject);
+            out.push_str(" `");
+            out.push_str(&content_of_wtf8(f.key));
+            out.push_str("` must be ");
+            out.push_str(&visible_of_wtf8(f.expected));
+            out.push_str(": ");
+            out.push_str(&visible_of_wtf8(f.why));
+        },
+    },
+
+    /// Unknown option key.
+    OptionUnknown {
+        fields: {
+            /// Option subject.
+            subject: Symbol = "subject",
+            /// Option key.
+            key: Symbol = "key",
+        },
+        render: |f, out| {
+            out.push_str("Unknown ");
+            push_option_noun(out, f.subject);
+            out.push_str(": `");
+            out.push_str(&content_of_wtf8(f.key));
+            out.push_str("`.");
+        },
+    },
+
+    /// Option had wrong class.
+    OptionWrongClass {
+        fields: {
+            /// Option subject.
+            subject: Symbol = "subject",
+            /// Option key.
+            key: Symbol = "key",
+            /// Expected class names.
+            expected: Symbols = "expected",
+            /// Actual class name.
+            class_name: Symbol = "className",
+        },
+        render: |f, out| {
+            push_option_start(out, f.subject);
+            out.push_str(" `");
+            out.push_str(&content_of_wtf8(f.key));
+            out.push_str("` must be ");
+            push_classes(out, &f.expected);
+            out.push_str("; got a value of class `");
+            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str("`.");
+        },
+    },
+
+    /// Option had wrong value.
+    OptionWrongValue {
+        fields: {
+            /// Option subject.
+            subject: Symbol = "subject",
+            /// Option key.
+            key: Symbol = "key",
+            /// Expected description.
+            expected: String = "expected",
+            /// Actual description.
+            actual: String = "actual",
+        },
+        render: |f, out| {
+            push_option_start(out, f.subject);
+            out.push_str(" `");
+            out.push_str(&content_of_wtf8(f.key));
+            out.push_str("` must be ");
+            out.push_str(&visible_of_wtf8(f.expected));
+            out.push_str("; got ");
+            out.push_str(&visible_of_wtf8(f.actual));
+            out.push_char('.');
+        },
+    },
+
     /// A syntactic part (such as an `if` test) had the wrong class.
     PartWrongClass {
         fields: {
@@ -1037,6 +1633,32 @@ define_problems! {
         },
     },
 
+    /// Unknown print format name.
+    PrintFormatUnknown {
+        fields: {
+            /// Format name.
+            name: Symbol = "name",
+        },
+        render: |f, out| {
+            out.push_str("Unknown print format: `");
+            out.push_str(&content_of_wtf8(f.name));
+            out.push_str("`.");
+        },
+    },
+
+    /// Unknown print layout name.
+    PrintLayoutUnknown {
+        fields: {
+            /// Layout name.
+            name: Symbol = "name",
+        },
+        render: |f, out| {
+            out.push_str("Unknown print layout: `");
+            out.push_str(&content_of_wtf8(f.name));
+            out.push_str("`.");
+        },
+    },
+
     /// A quant unit cannot be written in `format_name`.
     QuantUnitNotWritable {
         fields: {
@@ -1063,6 +1685,53 @@ define_problems! {
         render: |f, out| {
             out.push_str("Record key must be a `Symbol` or a `String`; got a value of class `");
             out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str("`.");
+        },
+    },
+
+    /// Slice bound was not an `Int`.
+    SliceBoundNotInt {
+        fields: {
+            /// `"start"` or `"end"`.
+            bound: Symbol = "bound",
+            /// Actual class name.
+            class_name: Symbol = "className",
+        },
+        render: |f, out| {
+            out.push_str("Slice ");
+            out.push_str(&content_of_wtf8(f.bound));
+            out.push_str(" must be an `Int`; got a value of class `");
+            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str("`.");
+        },
+    },
+
+    /// Slice end was less than start.
+    SliceEndBeforeStart {
+        fields: {
+            /// Start index.
+            start: Int = "start",
+            /// End index.
+            end: Int = "end",
+        },
+        render: |f, out| {
+            out.push_str("Slice end must not be less than its start (`");
+            out.push_str(&f.start.to_string());
+            out.push_str("`); got `");
+            out.push_str(&f.end.to_string());
+            out.push_str("`.");
+        },
+    },
+
+    /// Slice start was negative.
+    SliceStartNegative {
+        fields: {
+            /// Negative start index.
+            start: Int = "start",
+        },
+        render: |f, out| {
+            out.push_str("Slice start must not be negative; got `");
+            out.push_str(&f.start.to_string());
             out.push_str("`.");
         },
     },
@@ -1132,6 +1801,234 @@ define_problems! {
         },
     },
 
+    /// `.interpolate()` pieces/holes count mismatch.
+    TemplateHoleCount {
+        fields: {
+            /// Number of pieces.
+            pieces: Int = "pieces",
+            /// Number of holes.
+            holes: Int = "holes",
+        },
+        render: |f, out| {
+            out.push_str("Method `.interpolate()` needs one more piece than holes; got ");
+            out.push_str(&f.pieces.to_string());
+            out.push_str(" and ");
+            out.push_str(&f.holes.to_string());
+            out.push_char('.');
+        },
+    },
+
+    /// Template `array` option received an array with a hole.
+    TemplateArrayHasHole {
+        fields: {
+            /// Index of the first hole.
+            hole: Int = "hole",
+        },
+        render: |f, out| {
+            out.push_str("Template keyword `array` needs an `array` with no holes; index ");
+            out.push_str(&f.hole.to_string());
+            out.push_str(" is a hole.");
+        },
+    },
+
+    /// Template `array` option's `map` function returned `void`.
+    TemplateArrayMapVoid {
+        fields: {
+            /// Element index.
+            index: Int = "index",
+        },
+        render: |f, out| {
+            out.push_str("Template keyword `array`'s `map` must give a value; got `void` for index ");
+            out.push_str(&f.index.to_string());
+            out.push_char('.');
+        },
+    },
+
+    /// Template `array` option used with a non-`Array` hole value.
+    TemplateArrayNotArray {
+        fields: {
+            /// Actual class name.
+            class_name: Symbol = "className",
+        },
+        render: |f, out| {
+            out.push_str("Template keyword `array` needs an `Array`; got a value of class `");
+            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str("`.");
+        },
+    },
+
+    /// Template piece contained an invalid backslash escape.
+    TemplateEscapeNotWellFormed {
+        fields: {
+            /// 0-based piece index.
+            piece: Int = "piece",
+            /// Syntax reason.
+            why: String = "why",
+        },
+        render: |f, out| {
+            out.push_str("Template piece ");
+            out.push_str(&f.piece.to_string());
+            out.push_str(" has an invalid escape: ");
+            out.push_str(&visible_of_wtf8(f.why));
+        },
+    },
+
+    /// Unknown keyword argument on a template hole.
+    TemplateKeywordUnknown {
+        fields: {
+            /// Optional directive name.
+            directive: Opt(Symbol) = "directive",
+            /// Unknown keyword name.
+            key: Symbol = "key",
+        },
+        render: |f, out| {
+            match f.directive {
+                Some(d) => {
+                    out.push_str("Template directive `");
+                    out.push_str(&content_of_wtf8(d));
+                    out.push_char('`');
+                }
+                None => out.push_str("A template hole without a directive"),
+            }
+            out.push_str(" takes no keyword argument `");
+            out.push_str(&content_of_wtf8(f.key));
+            out.push_str("`.");
+        },
+    },
+
+    /// Template `maxWidth` was less than `minWidth`.
+    TemplateMaxBelowMin {
+        fields: {
+            /// Minimum width.
+            min: Int = "min",
+            /// Maximum width.
+            max: Int = "max",
+        },
+        render: |f, out| {
+            out.push_str("Keyword argument `maxWidth` must not be less than `minWidth` (`");
+            out.push_str(&f.min.to_string());
+            out.push_str("`); got `");
+            out.push_str(&f.max.to_string());
+            out.push_str("`.");
+        },
+    },
+
+    /// Template `quote` directive used on a non-`String`.
+    TemplateQuoteNotString {
+        fields: {
+            /// Actual class name.
+            class_name: Symbol = "className",
+        },
+        render: |f, out| {
+            out.push_str("Template directive `quote` needs a `String`; got a value of class `");
+            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str("`.");
+        },
+    },
+
+    /// Unknown template directive name.
+    TemplateUnknownDirective {
+        fields: {
+            /// Directive name.
+            directive: Symbol = "directive",
+        },
+        render: |f, out| {
+            out.push_str("Unknown template directive: `");
+            out.push_str(&content_of_wtf8(f.directive));
+            out.push_str("`.");
+        },
+    },
+
+    /// Text exceeded maximum UTF-16 code unit limit.
+    TextTooLong {
+        ends_run: true,
+        fields: {
+            /// Maximum UTF-16 code units.
+            max: Int = "max",
+        },
+        render: |f, out| {
+            out.push_str("Text too long: more than ");
+            out.push_str(&f.max.to_string());
+            out.push_str(" UTF-16 code units.");
+        },
+    },
+
+    /// `throw` `cause` option was not an `Error`.
+    ThrowCauseNotError {
+        ends_run: true,
+        fields: {
+            /// Actual class name.
+            class_name: Symbol = "className",
+        },
+        render: |f, out| {
+            out.push_str("The `cause` of a `throw` must be an `Error`; got a value of class `");
+            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str("`.");
+        },
+    },
+
+    /// Unknown keyword in braced `throw`.
+    ThrowKeywordUnknown {
+        ends_run: true,
+        fields: {
+            /// Unknown keyword name.
+            key: Symbol = "key",
+        },
+        render: |f, out| {
+            out.push_str("Cannot use keyword `");
+            out.push_str(&content_of_wtf8(f.key));
+            out.push_str("` in a `throw`: it takes only `cause` and `stack`.");
+        },
+    },
+
+    /// `throw` `stack` option was not an `Array`.
+    ThrowStackNotArray {
+        ends_run: true,
+        fields: {
+            /// Actual class name.
+            class_name: Symbol = "className",
+        },
+        render: |f, out| {
+            out.push_str("The `stack` of a `throw` must be an `Array`; got a value of class `");
+            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str("`.");
+        },
+    },
+
+    /// `throw` `stack` option was not a well-formed array of stack frames.
+    ThrowStackNotWellFormed {
+        ends_run: true,
+        fields: {
+            /// Reason why stack is invalid.
+            why: String = "why",
+        },
+        render: |f, out| {
+            out.push_str("The `stack` of a `throw` must be an `array` of stack frames: ");
+            out.push_str(&visible_of_wtf8(f.why));
+        },
+    },
+
+    /// `throw` given wrong value class.
+    ThrowWrongValue {
+        ends_run: true,
+        fields: {
+            /// Actual class name.
+            class_name: Symbol = "className",
+            /// Whether the `throw` was braced.
+            braced: Boolean = "braced",
+        },
+        render: |f, out| {
+            out.push_str("Cannot throw a value of class `");
+            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str("`: ");
+            if f.braced {
+                out.push_str("the problem of a braced `throw` must be a pickle.");
+            } else {
+                out.push_str("a `throw` takes an `Error` or a pickle.");
+            }
+        },
+    },
+
     /// Reference to an unbound variable.
     UnboundVariable {
         fields: {
@@ -1158,6 +2055,14 @@ define_problems! {
         },
     },
 
+    /// Non-optional function produced `void`.
+    VoidResult {
+        fields: {},
+        render: |_f, out| {
+            out.push_str("Cannot return `void` from this function.");
+        },
+    },
+
     /// Expression produced `void` where a value was required.
     VoidUsed {
         fields: {
@@ -1168,6 +2073,23 @@ define_problems! {
             out.push_str("Cannot use an expression which produces `void` as ");
             out.push_str(&visible_of_wtf8(f.use_desc));
             out.push_char('.');
+        },
+    },
+
+    /// Unknown width option name.
+    WidthUnknown {
+        fields: {
+            /// Option subject (`print`, `keyword`, etc.).
+            subject: Symbol = "subject",
+            /// Unknown width name.
+            name: Symbol = "name",
+        },
+        render: |f, out| {
+            out.push_str("Unknown ");
+            push_subject_word(out, f.subject);
+            out.push_str("width: `");
+            out.push_str(&content_of_wtf8(f.name));
+            out.push_str("`.");
         },
     },
 
@@ -1182,6 +2104,20 @@ define_problems! {
             out.push_str("Cannot write the value: nesting too deep: more than ");
             out.push_str(&f.max.to_string());
             out.push_str(" levels.");
+        },
+    },
+
+    /// Writing a value exceeded the format's maximum text length.
+    WrittenTooLong {
+        ends_run: true,
+        fields: {
+            /// Maximum UTF-16 code units.
+            max: Int = "max",
+        },
+        render: |f, out| {
+            out.push_str("Cannot write the value: its text would be more than ");
+            out.push_str(&f.max.to_string());
+            out.push_str(" UTF-16 code units.");
         },
     },
 }

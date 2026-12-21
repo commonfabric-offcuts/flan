@@ -7,7 +7,214 @@ use std::collections::HashSet;
 use flan_fval1::SyntaxError;
 use flan_fval1::SyntaxLocation;
 use flan_fval1::internal::{Lexer, LexerMark, NumberValue, Token, TokenKind, is_word_byte};
-use flan_util::Wtf8String;
+use flan_util::{Wtf8Buf, Wtf8String};
+
+/// Opening delimiter metadata of a template literal (`TemplateTokenizer.readOpener`).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct TemplateOpener {
+    /// Number of opening backticks (`1`, `2`, or `>= 3`).
+    pub count: usize,
+    /// Declared `$` hole marker length (`0` for default `$`).
+    pub marker: usize,
+    /// Whether this is a multi-line template (`count >= 3`).
+    pub multi_line: bool,
+    /// Whether this is an empty single-line template (`` `` ``).
+    pub empty: bool,
+}
+
+/// Reading state for a template literal (`TemplateTokenizer.stateOf`).
+#[derive(Clone, Debug)]
+pub struct TemplateState {
+    /// Opener metadata.
+    pub opener: TemplateOpener,
+    /// Whether the next character starts a line (for multi-line templates).
+    pub at_line_start: bool,
+    /// Byte offsets where each content line starts (for indentation errors).
+    pub line_starts: Vec<usize>,
+}
+
+impl TemplateState {
+    /// Creates initial template state from an opener.
+    pub fn new(opener: TemplateOpener) -> Self {
+        Self {
+            opener,
+            at_line_start: opener.multi_line,
+            line_starts: Vec::new(),
+        }
+    }
+}
+
+/// Start of an interpolation hole inside a template.
+#[derive(Clone, Debug)]
+pub struct TemplateHoleStart {
+    /// Optional directive identifier before `{`.
+    pub name: Option<Wtf8String>,
+    /// Byte offset where the `$` hole marker starts.
+    pub start: usize,
+}
+
+/// Closing delimiter info of a template literal.
+#[derive(Clone, Debug)]
+pub struct TemplateClose {
+    /// Whether a multi-line closing line began with `-`.
+    pub dash: bool,
+    /// Leading spaces/tabs before the closing `-` or backticks.
+    pub indentation: String,
+    /// Byte offset of the closing `-` or backticks.
+    pub at: usize,
+}
+
+/// One scanned piece of a template literal (`TemplateTokenizer.readPiece`).
+#[derive(Clone, Debug)]
+pub struct TemplatePiece {
+    /// Raw literal text before the hole or close.
+    pub text: String,
+    /// Hole opener, if a hole ended this piece.
+    pub hole: Option<TemplateHoleStart>,
+    /// Closing delimiter, if the template ended.
+    pub close: Option<TemplateClose>,
+}
+
+/// Error returned by [`cook_string_escapes`], matching `StringEscapes.cook()`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum CookEscapeError {
+    /// Unknown character after `\`.
+    InvalidEscape(String),
+    /// Missing `{` after `\u`.
+    MissingBrace,
+    /// Malformed `\u{...}` body.
+    InvalidUnicode,
+    /// Code point > `0x10ffff` in `\u{...}`.
+    CodePointOutOfRange(String),
+    /// Trailing `\` at the end of the text.
+    TrailingBackslash,
+}
+
+impl CookEscapeError {
+    /// Formats this error as a syntax-error message (for template parsing).
+    pub fn syntax_message(&self) -> String {
+        match self {
+            Self::MissingBrace => "Expected `{` after `\\u`.".to_string(),
+            Self::InvalidUnicode => "Invalid `\\u{...}` escape.".to_string(),
+            Self::CodePointOutOfRange(hex) => format!("Code point out of range: `\\u{{{hex}}}`."),
+            Self::InvalidEscape(ch) => {
+                format!("Invalid escape: `\\{}`.", flan_util::visible_of(ch))
+            }
+            Self::TrailingBackslash => "A `\\` ends it.".to_string(),
+        }
+    }
+}
+
+/// Cooks raw template piece text by Flan string backslash escapes, matching
+/// JS `StringEscapes.cook()`.
+pub fn cook_string_escapes(text: &Wtf8String) -> Result<Wtf8String, CookEscapeError> {
+    let cps: Vec<u32> = text.code_points().collect();
+    if !cps.contains(&(b'\\' as u32)) {
+        return Ok(text.clone());
+    }
+    let mut out = Wtf8Buf::with_capacity(text.byte_len());
+    let mut i = 0usize;
+    while i < cps.len() {
+        let cp = cps[i];
+        if cp != b'\\' as u32 {
+            let _ = out.push_code_point(cp);
+            i += 1;
+            continue;
+        }
+        let Some(&next) = cps.get(i + 1) else {
+            return Err(CookEscapeError::TrailingBackslash);
+        };
+        match next {
+            0x0a => {
+                // `\<LF>` joins lines.
+                i += 2;
+            }
+            0x5c => {
+                out.push_char('\\');
+                i += 2;
+            }
+            0x22 => {
+                out.push_char('"');
+                i += 2;
+            }
+            0x6e => {
+                out.push_char('\n');
+                i += 2;
+            }
+            0x74 => {
+                out.push_char('\t');
+                i += 2;
+            }
+            0x72 => {
+                out.push_char('\r');
+                i += 2;
+            }
+            0x65 => {
+                out.push_char('\x1b');
+                i += 2;
+            }
+            0x75 => {
+                if cps.get(i + 2) != Some(&(b'{' as u32)) {
+                    return Err(CookEscapeError::MissingBrace);
+                }
+                // Syntax of whole `\u{...}` checked before code-point ranges.
+                let mut j = i + 3;
+                let mut hex_runs: Vec<String> = Vec::new();
+                loop {
+                    let run_start = j;
+                    while j < cps.len() && cps[j] <= 0x7f && (cps[j] as u8).is_ascii_hexdigit() {
+                        j += 1;
+                    }
+                    if j == run_start {
+                        return Err(CookEscapeError::InvalidUnicode);
+                    }
+                    let hex: String = cps[run_start..j]
+                        .iter()
+                        .map(|&c| (c as u8) as char)
+                        .collect();
+                    hex_runs.push(hex);
+                    if cps.get(j) == Some(&(b'}' as u32)) {
+                        j += 1;
+                        break;
+                    }
+                    // Expect ` *, *`
+                    let mut saw_comma = false;
+                    while cps.get(j) == Some(&(b' ' as u32)) {
+                        j += 1;
+                    }
+                    if cps.get(j) == Some(&(b',' as u32)) {
+                        saw_comma = true;
+                        j += 1;
+                    }
+                    while cps.get(j) == Some(&(b' ' as u32)) {
+                        j += 1;
+                    }
+                    if !saw_comma {
+                        return Err(CookEscapeError::InvalidUnicode);
+                    }
+                }
+                for hex in hex_runs {
+                    let val = u32::from_str_radix(&hex, 16)
+                        .ok()
+                        .filter(|&v| v <= 0x10_ffff);
+                    let Some(code_point) = val else {
+                        return Err(CookEscapeError::CodePointOutOfRange(hex));
+                    };
+                    let _ = out.push_code_point(code_point);
+                }
+                i = j;
+            }
+            other => {
+                let mut s = Wtf8Buf::new();
+                let _ = s.push_code_point(other);
+                return Err(CookEscapeError::InvalidEscape(
+                    flan_util::visible_of_wtf8(&s.into_string()),
+                ));
+            }
+        }
+    }
+    Ok(out.into_string())
+}
 
 /// Kind of token produced by [`StatementLexer`].
 #[derive(Clone, Debug, PartialEq)]
@@ -27,8 +234,8 @@ pub enum FlanTokenKind {
     Symbol(Wtf8String),
     /// A greedily scanned number token.
     Number(NumberValue),
-    /// Opening backtick of a template literal (not yet supported).
-    TemplateOpen,
+    /// Opening backtick(s) of a template literal.
+    TemplateOpen(TemplateOpener),
     /// Opening `---` of a doc comment (not yet supported).
     DocComment,
 }
@@ -237,6 +444,22 @@ impl<'a> StatementLexer<'a> {
         self.resume_at_line_breaks(opener_pos);
     }
 
+    /// Saves and turns off line mode (`LanguageValueParser._prot_suspendLineMode`).
+    #[inline]
+    pub fn suspend_line_mode(&mut self) -> LineModeState {
+        let state = self.save_line_mode();
+        self.line_mode = false;
+        self.line_mode_opener = None;
+        state
+    }
+
+    /// Restores suspended line mode (`LanguageValueParser._prot_unsuspendLineMode`).
+    #[inline]
+    pub fn unsuspend_line_mode(&mut self, state: LineModeState) {
+        self.line_mode = state.line_mode;
+        self.line_mode_opener = state.opener;
+    }
+
     /// Notes that an operand ended at the current cursor position (for forms
     /// delegated to `flan_fval1::parser` such as `#0x[...]`, `#base64[...]`,
     /// and `#quant[...]`), matching `StatementTokenizer.markOperandEnd`.
@@ -421,11 +644,11 @@ impl<'a> StatementLexer<'a> {
         let kind = match tok.kind {
             FlanTokenKind::End => TokenKind::End,
             FlanTokenKind::Punct(p) if p.len() == 1 => TokenKind::Punctuation(p.as_bytes()[0]),
-            FlanTokenKind::Punct(_) | FlanTokenKind::TemplateOpen | FlanTokenKind::DocComment => {
-                TokenKind::Word {
-                    is_identifier: false,
-                }
-            }
+            FlanTokenKind::Punct(_)
+            | FlanTokenKind::TemplateOpen(_)
+            | FlanTokenKind::DocComment => TokenKind::Word {
+                is_identifier: false,
+            },
             FlanTokenKind::Word { is_identifier } => TokenKind::Word { is_identifier },
             FlanTokenKind::String(s) => TokenKind::String(s),
             FlanTokenKind::Symbol(s) => TokenKind::Symbol(s),
@@ -447,7 +670,12 @@ impl<'a> StatementLexer<'a> {
         let ticks_end = start + count;
         if count < 3 {
             return Ok(FlanToken {
-                kind: FlanTokenKind::TemplateOpen,
+                kind: FlanTokenKind::TemplateOpen(TemplateOpener {
+                    count,
+                    marker: 0,
+                    multi_line: false,
+                    empty: count == 2,
+                }),
                 pos: start,
                 end: ticks_end,
             });
@@ -479,10 +707,390 @@ impl<'a> StatementLexer<'a> {
         }
         // Token text is just the backticks, matching `StatementTokenizer._impl_next`.
         Ok(FlanToken {
-            kind: FlanTokenKind::TemplateOpen,
+            kind: FlanTokenKind::TemplateOpen(TemplateOpener {
+                count,
+                marker,
+                multi_line: true,
+                empty: false,
+            }),
             pos: start,
             end: ticks_end,
         })
+    }
+
+    /// Reads one literal piece of a template literal (`TemplateTokenizer.readPiece`).
+    pub fn read_template_piece(
+        &mut self,
+        state: &mut TemplateState,
+    ) -> Result<TemplatePiece, SyntaxError> {
+        if state.opener.multi_line {
+            self.read_multi_line_template_piece(state)
+        } else {
+            self.read_single_line_template_piece(state)
+        }
+    }
+
+    fn read_single_line_template_piece(
+        &mut self,
+        state: &TemplateState,
+    ) -> Result<TemplatePiece, SyntaxError> {
+        let mut text = String::new();
+        loop {
+            let run_start = self.inner.pos();
+            while let Some(b) = self.inner.peek_byte() {
+                if b == b'`' || b == b'$' || b == b'\\' || b == b'\n' || b == b'\r' {
+                    break;
+                }
+                if b < 0x20 && b != b'\t' || b == 0x7f {
+                    break;
+                }
+                self.inner.advance(1);
+            }
+            text.push_str(&self.src()[run_start..self.inner.pos()]);
+
+            match self.inner.peek_byte() {
+                Some(b'`') => {
+                    self.inner.advance(1);
+                    return Ok(TemplatePiece {
+                        text,
+                        hole: None,
+                        close: Some(TemplateClose {
+                            dash: false,
+                            indentation: String::new(),
+                            at: 0,
+                        }),
+                    });
+                }
+                Some(b'$') => {
+                    let (lit, hole) = self.scan_template_dollars(state);
+                    text.push_str(&lit);
+                    if let Some(hole) = hole {
+                        return Ok(TemplatePiece {
+                            text,
+                            hole: Some(hole),
+                            close: None,
+                        });
+                    }
+                }
+                Some(b'\\') => {
+                    let esc = self.scan_template_escape(false)?;
+                    text.push_str(&esc);
+                }
+                None | Some(b'\n' | b'\r') => {
+                    return Err(SyntaxError::new(
+                        "Unterminated template.",
+                        self.location_at(self.inner.pos()),
+                    ));
+                }
+                Some(b) => {
+                    return Err(SyntaxError::new(
+                        format!("Control character `\\u{{{:x}}}` cannot appear in a template.", b),
+                        self.location_at(self.inner.pos()),
+                    ));
+                }
+            }
+        }
+    }
+
+    fn read_multi_line_template_piece(
+        &mut self,
+        state: &mut TemplateState,
+    ) -> Result<TemplatePiece, SyntaxError> {
+        let count = state.opener.count;
+        let mut text = String::new();
+        loop {
+            if state.at_line_start {
+                let line_start = self.inner.pos();
+                let lead_start = self.inner.pos();
+                while matches!(self.inner.peek_byte(), Some(b' ' | b'\t')) {
+                    self.inner.advance(1);
+                }
+                let leading = self.src()[lead_start..self.inner.pos()].to_string();
+                let lead_at = self.inner.pos();
+                let has_dash = self.inner.peek_byte() == Some(b'-')
+                    && self.inner.peek_byte_at(1) == Some(b'`');
+                let mut lead = leading.clone();
+
+                if has_dash || self.inner.peek_byte() == Some(b'`') {
+                    if has_dash {
+                        self.inner.advance(1);
+                    }
+                    let ticks_start = self.inner.pos();
+                    while self.inner.peek_byte() == Some(b'`') {
+                        self.inner.advance(1);
+                    }
+                    let ticks_len = self.inner.pos() - ticks_start;
+                    if ticks_len == count {
+                        return Ok(TemplatePiece {
+                            text,
+                            hole: None,
+                            close: Some(TemplateClose {
+                                dash: has_dash,
+                                indentation: leading,
+                                at: lead_at,
+                            }),
+                        });
+                    } else if ticks_len > count {
+                        let begins = if has_dash {
+                            format!("`-` and {ticks_len} backticks")
+                        } else {
+                            format!("{ticks_len} backticks")
+                        };
+                        return Err(SyntaxError::new(
+                            format!(
+                                "Cannot begin a line of a multi-line template with {begins}; the template opens with {count}."
+                            ),
+                            self.location_at(lead_at),
+                        ));
+                    }
+                    if has_dash {
+                        lead.push('-');
+                    }
+                    lead.push_str(&self.src()[ticks_start..self.inner.pos()]);
+                }
+                state.line_starts.push(line_start);
+                state.at_line_start = false;
+                text.push_str(&lead);
+            }
+
+            let run_start = self.inner.pos();
+            while let Some(b) = self.inner.peek_byte() {
+                if b == b'$' || b == b'\\' || b == b'\n' || b == b'\r' {
+                    break;
+                }
+                if b < 0x20 && b != b'\t' || b == 0x7f {
+                    break;
+                }
+                self.inner.advance(1);
+            }
+            text.push_str(&self.src()[run_start..self.inner.pos()]);
+
+            match self.inner.peek_byte() {
+                Some(b'$') => {
+                    let (lit, hole) = self.scan_template_dollars(state);
+                    text.push_str(&lit);
+                    if let Some(hole) = hole {
+                        return Ok(TemplatePiece {
+                            text,
+                            hole: Some(hole),
+                            close: None,
+                        });
+                    }
+                }
+                Some(b'\\') => {
+                    let esc = self.scan_template_escape(true)?;
+                    text.push_str(&esc);
+                }
+                Some(b'\n' | b'\r') => {
+                    self.consume_line_break();
+                    text.push('\n');
+                    state.at_line_start = true;
+                }
+                None => {
+                    return Err(SyntaxError::new(
+                        "Unterminated template.",
+                        self.location_at(self.inner.pos()),
+                    ));
+                }
+                Some(b) => {
+                    return Err(SyntaxError::new(
+                        format!("Control character `\\u{{{:x}}}` cannot appear in a template.", b),
+                        self.location_at(self.inner.pos()),
+                    ));
+                }
+            }
+        }
+    }
+
+    fn scan_template_dollars(
+        &mut self,
+        state: &TemplateState,
+    ) -> (String, Option<TemplateHoleStart>) {
+        let marker = state.opener.marker;
+        if marker == 0 {
+            let start = self.inner.pos();
+            if matches!(self.inner.peek_byte_at(1), Some(b'$' | b'`')) {
+                let ch = self.inner.peek_byte_at(1).unwrap() as char;
+                self.inner.advance(2);
+                return (ch.to_string(), None);
+            }
+            self.inner.advance(1);
+            if let Some(name) = self.scan_template_hole_opener() {
+                return (String::new(), Some(TemplateHoleStart { name, start }));
+            }
+            return ("$".to_string(), None);
+        }
+
+        let run_start = self.inner.pos();
+        while self.inner.peek_byte() == Some(b'$') {
+            self.inner.advance(1);
+        }
+        let after = self.inner.pos();
+        let run_len = after - run_start;
+        if run_len >= marker && self.inner.peek_byte() == Some(b'`') {
+            self.inner.advance(1);
+            let mut lit = self.src()[run_start + marker..after].to_string();
+            lit.push('`');
+            return (lit, None);
+        } else if run_len >= marker
+            && let Some(name) = self.scan_template_hole_opener()
+        {
+            return (
+                self.src()[run_start + marker..after].to_string(),
+                Some(TemplateHoleStart {
+                    name,
+                    start: after - marker,
+                }),
+            );
+        }
+        (self.src()[run_start..after].to_string(), None)
+    }
+
+    fn scan_template_hole_opener(&mut self) -> Option<Option<Wtf8String>> {
+        let b = self.inner.peek_byte()?;
+        if b == b'{' {
+            self.inner.advance(1);
+            return Some(None);
+        }
+        if !(b.is_ascii_alphabetic() || b == b'_') {
+            return None;
+        }
+        let saved = self.inner.pos();
+        let start = saved;
+        while let Some(c) = self.inner.peek_byte() {
+            if c.is_ascii_alphanumeric() || c == b'_' {
+                self.inner.advance(1);
+            } else {
+                break;
+            }
+        }
+        if self.inner.peek_byte() == Some(b'{') {
+            let name = Wtf8String::from(&self.src()[start..self.inner.pos()]);
+            self.inner.advance(1);
+            return Some(Some(name));
+        }
+        self.inner.set_pos(saved);
+        None
+    }
+
+    fn scan_template_escape(&mut self, multi_line: bool) -> Result<String, SyntaxError> {
+        let pos = self.inner.pos();
+        let next = self.inner.peek_byte_at(1);
+        if matches!(next, None | Some(b'\n' | b'\r')) {
+            self.inner.advance(1);
+            if !multi_line || next.is_none() {
+                return Err(SyntaxError::new(
+                    "Unterminated template.",
+                    self.location_at(self.inner.pos()),
+                ));
+            }
+            return Ok("\\".to_string());
+        }
+
+        // Advance past `\` and the full UTF-8 character after it.
+        self.inner.advance(1);
+        let ch_start = self.inner.pos();
+        let ch = self.src()[ch_start..]
+            .chars()
+            .next()
+            .expect("non-empty after backslash");
+        self.inner.advance(ch.len_utf8());
+        let mut text = format!("\\{ch}");
+
+        if ch == 'u' && self.inner.peek_byte() == Some(b'{') {
+            self.inner.advance(1);
+            text.push('{');
+            let body_start = self.inner.pos();
+            while let Some(b) = self.inner.peek_byte() {
+                if b.is_ascii_hexdigit() || b == b',' || b == b' ' {
+                    self.inner.advance(1);
+                } else {
+                    break;
+                }
+            }
+            text.push_str(&self.src()[body_start..self.inner.pos()]);
+            if self.inner.peek_byte() == Some(b'}') {
+                self.inner.advance(1);
+                text.push('}');
+            }
+        }
+
+        if let Err(err) = cook_string_escapes(&Wtf8String::from(text.as_str())) {
+            return Err(SyntaxError::new(err.syntax_message(), self.location_at(pos)));
+        }
+
+        Ok(text)
+    }
+
+    /// Strips indentation and optional trailing newline on a multi-line template
+    /// (`TemplateTokenizer.finishMultiLine`).
+    pub fn finish_multi_line_template(
+        &self,
+        pieces: &mut [String],
+        state: &TemplateState,
+        close: &TemplateClose,
+    ) -> Result<(), SyntaxError> {
+        let indentation = close.indentation.as_str();
+        let mut line_index = 0usize;
+
+        for (p, piece) in pieces.iter_mut().enumerate() {
+            let mut segments: Vec<String> = piece.split('\n').map(str::to_string).collect();
+            let seg_len = segments.len();
+            let mut changed = false;
+
+            for (s, seg) in segments.iter_mut().enumerate() {
+                if (s == 0 && p != 0) || line_index >= state.line_starts.len() {
+                    continue;
+                }
+                if seg.starts_with(indentation) {
+                    if !indentation.is_empty() {
+                        *seg = seg[indentation.len()..].to_string();
+                        changed = true;
+                    }
+                } else if s != seg_len - 1 && seg.bytes().all(|b| b == b' ' || b == b'\t') {
+                    seg.clear();
+                    changed = true;
+                } else {
+                    return Err(SyntaxError::new(
+                        "Cannot begin a line of a multi-line template without the indentation of its closing backticks.",
+                        self.location_at(state.line_starts[line_index]),
+                    ));
+                }
+                line_index += 1;
+            }
+
+            if changed {
+                *piece = segments.join("\n");
+            }
+        }
+
+        if close.dash {
+            if state.line_starts.is_empty() {
+                return Err(SyntaxError::new(
+                    "Cannot use `-` to end a multi-line template with no lines.",
+                    self.location_at(close.at),
+                ));
+            }
+            if let Some(last) = pieces.last_mut() {
+                // Check trailing `\+\n$` (even number of chars means odd number of backslashes).
+                if let Some(without_nl) = last.strip_suffix('\n') {
+                    let bs_count = without_nl
+                        .bytes()
+                        .rev()
+                        .take_while(|&b| b == b'\\')
+                        .count();
+                    if bs_count > 0 && bs_count % 2 == 1 {
+                        return Err(SyntaxError::new(
+                            "Cannot use `-` to end a multi-line template whose last line ends with `\\`.",
+                            self.location_at(close.at),
+                        ));
+                    }
+                }
+                last.pop();
+            }
+        }
+
+        Ok(())
     }
 
     fn scan_doc_comment(&mut self, start: usize) -> Result<FlanToken, SyntaxError> {
