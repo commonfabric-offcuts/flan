@@ -54,7 +54,7 @@ mod tests {
 
     #[test]
     fn matches_ecma262_thresholds_ties_and_dot_zero() {
-        // Cases from `docs/manual/data-model/float.md` and
+        // Cases from `src/flan-system/skeletons/core/base/Float.flan` and
         // `conformance/fval1/types/float/`.
         assert_eq!(format_float(1.0), "1.0");
         assert_eq!(format_float(-1.0), "-1.0");

@@ -610,3 +610,167 @@ fn interactive_session_follows_late_terminal_reply_rule() {
         "late reply + /exit failed: {status:?}, out={out:?}"
     );
 }
+
+#[test]
+fn interactive_session_filters_late_da1_reply_when_stdout_is_piped() {
+    use std::io::Read;
+
+    let mut master: libc::c_int = -1;
+    let mut slave: libc::c_int = -1;
+    let mut ws: libc::winsize = unsafe { std::mem::zeroed() };
+    ws.ws_row = 24;
+    ws.ws_col = 80;
+    assert_eq!(
+        unsafe {
+            libc::openpty(
+                &mut master,
+                &mut slave,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                &mut ws,
+            )
+        },
+        0
+    );
+
+    let flags = unsafe { libc::fcntl(master, libc::F_GETFL) };
+    assert!(flags >= 0);
+    assert_eq!(
+        unsafe { libc::fcntl(master, libc::F_SETFL, flags | libc::O_NONBLOCK) },
+        0
+    );
+
+    let slave_in = unsafe { libc::dup(slave) };
+    let slave_err = unsafe { libc::dup(slave) };
+    assert!(slave_in >= 0 && slave_err >= 0);
+    unsafe { libc::close(slave) };
+
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_flan"));
+    cmd.env("TERM", "xterm-256color")
+        .env_remove("COLORTERM")
+        .env_remove("NO_COLOR")
+        .env_remove("FLAN_TTY")
+        .stdin(unsafe { Stdio::from_raw_fd(slave_in) })
+        .stdout(Stdio::piped())
+        .stderr(unsafe { Stdio::from_raw_fd(slave_err) });
+
+    unsafe {
+        cmd.pre_exec(|| {
+            if libc::setsid() < 0 {
+                return Err(io::Error::last_os_error());
+            }
+            if libc::ioctl(0, libc::TIOCSCTTY as libc::c_ulong, 0) < 0 {
+                return Err(io::Error::last_os_error());
+            }
+            Ok(())
+        });
+    }
+
+    let mut child = cmd.spawn().expect("spawn flan with piped stdout");
+    let mut stdout_pipe = child.stdout.take().expect("piped stdout");
+
+    // Read the OSC 11 + DA1 query from the PTY master (as a real terminal
+    // does so `TCSADRAIN` does not wait for an unread PTY output queue), then
+    // wait past the 1s query timeout (~1.3s) and send a late DA1 reply embedded
+    // in an expression plus `/exit` in a single write.
+    let mut pty_bytes = Vec::new();
+    let query_deadline = Instant::now() + Duration::from_secs(5);
+    while !find_subslice(&pty_bytes, TERMINAL_QUERY) {
+        assert!(
+            Instant::now() < query_deadline,
+            "timed out waiting for TERMINAL_QUERY on PTY master"
+        );
+        let mut tmp = [0u8; 256];
+        let n = unsafe { libc::read(master, tmp.as_mut_ptr().cast(), tmp.len()) };
+        if n > 0 {
+            pty_bytes.extend_from_slice(&tmp[..n as usize]);
+        } else {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+
+    std::thread::sleep(Duration::from_millis(1300));
+    let payload = b"1\x1b[?1;2c+2\n/exit\n";
+    let mut written = 0usize;
+    while written < payload.len() {
+        let n = unsafe {
+            libc::write(
+                master,
+                payload[written..].as_ptr().cast(),
+                payload.len() - written,
+            )
+        };
+        assert!(n > 0, "write to PTY master failed");
+        written += n as usize;
+    }
+
+    // Make `stdout_pipe` non-blocking so we can drain both `stdout_pipe` and
+    // `master` with a bounded deadline (preventing hangs on failure).
+    use std::os::fd::AsRawFd;
+    let out_fd = stdout_pipe.as_raw_fd();
+    let out_flags = unsafe { libc::fcntl(out_fd, libc::F_GETFL) };
+    assert!(out_flags >= 0);
+    assert_eq!(
+        unsafe { libc::fcntl(out_fd, libc::F_SETFL, out_flags | libc::O_NONBLOCK) },
+        0
+    );
+
+    let mut stdout_bytes = Vec::new();
+    let exit_deadline = Instant::now() + Duration::from_secs(5);
+    let status = loop {
+        let mut tmp = [0u8; 4096];
+        match stdout_pipe.read(&mut tmp) {
+            Ok(n) if n > 0 => stdout_bytes.extend_from_slice(&tmp[..n]),
+            _ => {}
+        }
+        let n = unsafe { libc::read(master, tmp.as_mut_ptr().cast(), tmp.len()) };
+        if n > 0 {
+            pty_bytes.extend_from_slice(&tmp[..n as usize]);
+        }
+        if let Some(st) = child.try_wait().expect("try_wait") {
+            // Drain any trailing bytes on both stdout pipe and PTY master.
+            loop {
+                match stdout_pipe.read(&mut tmp) {
+                    Ok(n) if n > 0 => stdout_bytes.extend_from_slice(&tmp[..n]),
+                    _ => break,
+                }
+            }
+            loop {
+                let n = unsafe { libc::read(master, tmp.as_mut_ptr().cast(), tmp.len()) };
+                if n > 0 {
+                    pty_bytes.extend_from_slice(&tmp[..n as usize]);
+                } else {
+                    break;
+                }
+            }
+            break st;
+        }
+        if Instant::now() >= exit_deadline {
+            let _ = child.kill();
+            let _ = child.wait();
+            unsafe { libc::close(master) };
+            panic!(
+                "timed out waiting for flan to exit; stdout={:?}, pty={:?}",
+                String::from_utf8_lossy(&stdout_bytes),
+                String::from_utf8_lossy(&pty_bytes),
+            );
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    unsafe { libc::close(master) };
+
+    let stdout_text = String::from_utf8_lossy(&stdout_bytes);
+    let pty_text = String::from_utf8_lossy(&pty_bytes);
+    assert!(
+        status.success(),
+        "expected exit 0, got {status:?}, stdout={stdout_text:?}, pty={pty_text:?}"
+    );
+    assert!(
+        stdout_text.contains("\n> 3\n"),
+        "expected piped stdout to evaluate 1+2 to 3, got: {stdout_text:?}"
+    );
+    assert!(
+        !pty_text.contains("Unexpected"),
+        "late DA1 reply leaked into cooked prompt stderr: {pty_text:?}"
+    );
+}

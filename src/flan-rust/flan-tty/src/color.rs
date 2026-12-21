@@ -162,12 +162,33 @@ pub const fn rgb_of_index(index: u8) -> Rgb {
     }
 }
 
+/// A validated ANSI-16 color index (`0..16`) into [`STANDARD_COLOR_NAMES`].
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
+pub struct Ansi16Index(u8);
+
+impl Ansi16Index {
+    /// Creates an [`Ansi16Index`] if `index < 16`, returning `None` otherwise.
+    pub const fn new(index: u8) -> Option<Self> {
+        if index < 16 { Some(Self(index)) } else { None }
+    }
+
+    /// Returns the raw index (`0..16`).
+    pub const fn get(self) -> u8 {
+        self.0
+    }
+
+    /// Returns the standard terminal color name for this index.
+    pub const fn name(self) -> &'static str {
+        STANDARD_COLOR_NAMES[self.0 as usize]
+    }
+}
+
 /// One concrete terminal color in the exact form it will be written in.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub enum Color {
-    /// One of the 16 standard colors, stored by index `0..16` into
+    /// One of the 16 standard colors, stored by validated index `0..16` into
     /// [`STANDARD_COLOR_NAMES`].
-    Ansi16(u8),
+    Ansi16(Ansi16Index),
     /// A 256-color xterm index (`0..=255`).
     Xterm256(u8),
     /// A 24-bit RGB color.
@@ -226,7 +247,7 @@ impl Color {
     /// `"xterm28"`, or `"#rrggbb"`).
     pub fn to_text(self) -> String {
         match self {
-            Self::Ansi16(i) => STANDARD_COLOR_NAMES[i as usize].to_string(),
+            Self::Ansi16(i) => i.name().to_string(),
             Self::Xterm256(i) => format!("xterm{i}"),
             Self::Rgb(rgb) => rgb.to_hex_string(),
         }
@@ -242,7 +263,8 @@ impl Color {
     pub fn push_sgr_params(self, foreground: bool, params: &mut Vec<u8>) {
         match self {
             Self::Ansi16(i) => {
-                let base = if i < 8 { 30 + i } else { 90 + (i - 8) };
+                let idx = i.get();
+                let base = if idx < 8 { 30 + idx } else { 90 + (idx - 8) };
                 params.push(if foreground { base } else { base + 10 });
             }
             Self::Xterm256(i) => {
@@ -265,7 +287,7 @@ impl Color {
 /// `rgb`), deriving missing depths from the most precise one given.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct DepthColor {
-    ansi16: u8,
+    ansi16: Ansi16Index,
     xterm256: u8,
     rgb: Rgb,
 }
@@ -274,7 +296,7 @@ impl DepthColor {
     /// Builds a [`DepthColor`] from any non-empty subset of `(ansi16,
     /// xterm256, rgb)`.
     pub fn from_parts(
-        ansi16: Option<u8>,
+        ansi16: Option<Ansi16Index>,
         xterm256: Option<u8>,
         rgb: Option<Rgb>,
     ) -> Result<Self, String> {
@@ -285,7 +307,7 @@ impl DepthColor {
             Some(c) => c,
             None => match xterm256 {
                 Some(idx) => rgb_of_index(idx),
-                None => rgb_of_index(ansi16.expect("at least one part")),
+                None => rgb_of_index(ansi16.expect("at least one part").get()),
             },
         };
         let final_xterm = match xterm256 {
@@ -294,7 +316,7 @@ impl DepthColor {
                 if rgb.is_none()
                     && let Some(idx) = ansi16
                 {
-                    idx
+                    idx.get()
                 } else {
                     nearest_index(final_rgb, 16, 255)
                 }
@@ -302,7 +324,8 @@ impl DepthColor {
         };
         let final_ansi16 = match ansi16 {
             Some(idx) => idx,
-            None => nearest_index(final_rgb, 0, 15),
+            None => Ansi16Index::new(nearest_index(final_rgb, 0, 15))
+                .expect("nearest_index(0..=15) is always < 16"),
         };
         Ok(Self {
             ansi16: final_ansi16,
@@ -440,11 +463,11 @@ fn nearest_index(target: Rgb, first: u8, last: u8) -> u8 {
     best
 }
 
-fn standard_color_index(text: &str) -> Option<u8> {
+fn standard_color_index(text: &str) -> Option<Ansi16Index> {
     STANDARD_COLOR_NAMES
         .iter()
         .position(|&name| name == text)
-        .map(|i| i as u8)
+        .and_then(|i| Ansi16Index::new(i as u8))
 }
 
 fn parse_xterm_index(text: &str) -> Option<u8> {

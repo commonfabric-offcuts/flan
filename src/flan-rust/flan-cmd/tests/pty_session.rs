@@ -435,5 +435,21 @@ mod unix_tests {
             .output()
             .unwrap();
         assert_eq!(out6b.status.code(), Some(1));
+
+        // 7. Write-only stdin (`flan - 0>/dev/null`) surfaces `EBADF` and exits 1.
+        let wo_devnull = OpenOptions::new().write(true).open("/dev/null").unwrap();
+        let out7 = flan_cmd()
+            .arg("-")
+            .stdin(Stdio::from(wo_devnull))
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .output()
+            .unwrap();
+        assert_eq!(out7.status.code(), Some(1));
+        assert!(out7.stdout.is_empty());
+        assert_eq!(
+            String::from_utf8(out7.stderr).unwrap(),
+            "stdin: Cannot read: EBADF.\n"
+        );
     }
 }

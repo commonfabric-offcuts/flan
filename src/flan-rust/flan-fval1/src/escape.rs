@@ -19,7 +19,8 @@ pub fn escape_string_content(s: &Wtf8String, spaced: bool) -> String {
 }
 
 /// Escapes one line of a multi-line FVAL1 string (`"` stays literal).
-pub fn escape_multiline_line(s: &Wtf8String, spaced: bool) -> String {
+#[cfg(test)]
+pub(crate) fn escape_multiline_line(s: &Wtf8String, spaced: bool) -> String {
     escape_impl(s, spaced, false)
 }
 
@@ -33,44 +34,63 @@ pub fn format_quoted_string(s: &Wtf8String, spaced: bool) -> String {
     out
 }
 
+/// Appends one escaped code point to `out`, tracking whether a `\u{...}` run
+/// is currently open in `in_u_run`.
+pub(crate) fn push_escaped_code_point(
+    out: &mut String,
+    in_u_run: &mut bool,
+    cp: u32,
+    spaced: bool,
+    escape_quotes: bool,
+) {
+    if needs_unicode_escape(cp) {
+        if *in_u_run {
+            out.push_str(if spaced { ", " } else { "," });
+        } else {
+            out.push_str("\\u{");
+            *in_u_run = true;
+        }
+        let _ = write!(out, "{cp:x}");
+        return;
+    }
+
+    if *in_u_run {
+        out.push('}');
+        *in_u_run = false;
+    }
+
+    match cp {
+        0x22 if escape_quotes => out.push_str("\\\""),
+        0x5c => out.push_str("\\\\"),
+        0x0a => out.push_str("\\n"),
+        0x0d => out.push_str("\\r"),
+        0x09 => out.push_str("\\t"),
+        0x1b => out.push_str("\\e"),
+        _ => {
+            let ch = char::from_u32(cp).expect("non-surrogate code point is a char");
+            out.push(ch);
+        }
+    }
+}
+
+/// Closes any open `\u{...}` run in `out`.
+#[inline]
+pub(crate) fn finish_escape_run(out: &mut String, in_u_run: &mut bool) {
+    if *in_u_run {
+        out.push('}');
+        *in_u_run = false;
+    }
+}
+
 fn escape_impl(s: &Wtf8String, spaced: bool, escape_quotes: bool) -> String {
     let mut out = String::with_capacity(s.byte_len());
     let mut in_u_run = false;
 
     for cp in s.code_points() {
-        if needs_unicode_escape(cp) {
-            if in_u_run {
-                out.push_str(if spaced { ", " } else { "," });
-            } else {
-                out.push_str("\\u{");
-                in_u_run = true;
-            }
-            let _ = write!(out, "{cp:x}");
-            continue;
-        }
-
-        if in_u_run {
-            out.push('}');
-            in_u_run = false;
-        }
-
-        match cp {
-            0x22 if escape_quotes => out.push_str("\\\""),
-            0x5c => out.push_str("\\\\"),
-            0x0a => out.push_str("\\n"),
-            0x0d => out.push_str("\\r"),
-            0x09 => out.push_str("\\t"),
-            0x1b => out.push_str("\\e"),
-            _ => {
-                let ch = char::from_u32(cp).expect("non-surrogate code point is a char");
-                out.push(ch);
-            }
-        }
+        push_escaped_code_point(&mut out, &mut in_u_run, cp, spaced, escape_quotes);
     }
 
-    if in_u_run {
-        out.push('}');
-    }
+    finish_escape_run(&mut out, &mut in_u_run);
 
     out
 }
