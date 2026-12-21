@@ -188,13 +188,17 @@ impl PtySession {
     }
 
     fn read_until(&mut self, needle: &[u8], timeout: Duration) {
+        self.read_until_from(0, needle, timeout);
+    }
+
+    fn read_until_from(&mut self, from: usize, needle: &[u8], timeout: Duration) {
         let deadline = Instant::now() + timeout;
-        while !find_subslice(&self.buf, needle) {
+        while !find_subslice(&self.buf[from..], needle) {
             let Some(rem) = deadline.checked_duration_since(Instant::now()) else {
                 panic!(
                     "timed out waiting for {:?} in PTY output: {:?}",
                     String::from_utf8_lossy(needle),
-                    String::from_utf8_lossy(&self.buf)
+                    String::from_utf8_lossy(&self.buf[from..])
                 );
             };
             if self.read_once(rem.min(Duration::from_millis(50))).is_none() {
@@ -202,10 +206,10 @@ impl PtySession {
             }
         }
         assert!(
-            find_subslice(&self.buf, needle),
+            find_subslice(&self.buf[from..], needle),
             "PTY closed before seeing {:?}; got: {:?}",
             String::from_utf8_lossy(needle),
-            String::from_utf8_lossy(&self.buf)
+            String::from_utf8_lossy(&self.buf[from..])
         );
     }
 
@@ -496,4 +500,49 @@ fn interactive_session_preserves_typeahead_when_reply_arrives_in_pieces() {
             "iter {iter} failed: {status:?}, out={out:?}"
         );
     }
+}
+
+#[test]
+fn interactive_session_follows_late_terminal_reply_rule() {
+    // 1. Text before and after a late reply survives (`10 * ` + reply + `1 + 1` -> `11`),
+    //    and `/exit` after a late reply exits 0.
+    let mut pty = PtySession::spawn(&[]);
+    pty.read_until(TERMINAL_QUERY, Duration::from_secs(5));
+    // Finish initial query normally (dark mode) and wait for prompt.
+    pty.write_all(b"\x1b]11;rgb:1010/1010/1010\x1b\\\x1b[?62;c");
+    pty.read_until(b"> ", Duration::from_secs(5));
+
+    // Late OSC 11 + DA1 split across 3 pieces (5 ms apart) between `10 * ` and `1 + 1\r`.
+    let mark_ok = pty.buf.len();
+    pty.write_all(b"10 * ");
+    pty.write_all(b"\x1b]11;rgb:10");
+    std::thread::sleep(Duration::from_millis(5));
+    pty.write_all(b"10/1010/1010\x1b\\");
+    std::thread::sleep(Duration::from_millis(5));
+    pty.write_all(b"\x1b[?62;c1 + 1\r");
+    pty.read_until_from(mark_ok, DARK_INT_11.as_bytes(), Duration::from_secs(5));
+    pty.read_until_from(mark_ok, b"\r\n> ", Duration::from_secs(5));
+
+    // Over-64-char late reply is read as typed (appears in prompt echo / syntax error).
+    let over64 = format!("\x1b]11;{}\x07\r", "a".repeat(59));
+    let mark_over = pty.buf.len();
+    pty.write_all(over64.as_bytes());
+    pty.read_until_from(mark_over, b"]11;", Duration::from_secs(5));
+    pty.read_until_from(mark_over, b"\r\n> ", Duration::from_secs(5));
+
+    // Late reply with a gap > 25 ms (60 ms) is read as typed.
+    let mark_slow = pty.buf.len();
+    pty.write_all(b"\x1b]11;rgb:");
+    std::thread::sleep(Duration::from_millis(60));
+    pty.write_all(b"ffff/ffff/ffff\x07\r");
+    pty.read_until_from(mark_slow, b"rgb:ffff", Duration::from_secs(5));
+    pty.read_until_from(mark_slow, b"\r\n> ", Duration::from_secs(5));
+
+    // Late reply immediately followed by `/exit` exits 0.
+    pty.write_all(b"\x1b]11;rgb:1010/1010/1010\x07\x1b[?62;c/exit\r");
+    let (status, out) = pty.wait_exit(Duration::from_secs(5));
+    assert!(
+        status.success(),
+        "late reply + /exit failed: {status:?}, out={out:?}"
+    );
 }

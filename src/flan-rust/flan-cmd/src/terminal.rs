@@ -245,6 +245,47 @@ pub fn take_terminal_input() -> Vec<u8> {
     }
 }
 
+/// Waits up to `timeout` for `stdin` (`fd = 0`) to become readable, returning
+/// `true` if bytes are ready (or EOF is ready) and `false` on timeout or error.
+pub fn wait_stdin_readable(timeout: std::time::Duration) -> bool {
+    #[cfg(unix)]
+    {
+        unix::wait_fd_readable(libc::STDIN_FILENO, timeout)
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = timeout;
+        true
+    }
+}
+
+/// Unbuffered reader directly over OS `stdin` (`fd = 0`) so `select(0)` in
+/// [`wait_stdin_readable`] never disagrees with a user-space `BufReader`
+/// (unlike `std::io::Stdin`).
+pub struct RawStdin;
+
+impl std::io::Read for RawStdin {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        #[cfg(unix)]
+        {
+            if buf.is_empty() {
+                return Ok(0);
+            }
+            // SAFETY: `buf.as_mut_ptr()` is valid for `buf.len()` bytes.
+            let n = unsafe { libc::read(libc::STDIN_FILENO, buf.as_mut_ptr().cast(), buf.len()) };
+            if n < 0 {
+                Err(std::io::Error::last_os_error())
+            } else {
+                Ok(n as usize)
+            }
+        }
+        #[cfg(not(unix))]
+        {
+            std::io::stdin().read(buf)
+        }
+    }
+}
+
 /// Installs interactive-session signal handlers:
 /// * `SIGINT`: non-restarting handler setting `SIGINT_RECEIVED` so `Ctrl-C`
 ///   outside raw mode does not kill the session.
@@ -495,6 +536,20 @@ mod unix {
         Timeout,
         Interrupted,
         Error,
+    }
+
+    pub(super) fn wait_fd_readable(fd: libc::c_int, timeout: Duration) -> bool {
+        let deadline = Instant::now() + timeout;
+        loop {
+            let Some(rem) = deadline.checked_duration_since(Instant::now()) else {
+                return false;
+            };
+            match wait_fd(fd, false, rem) {
+                WaitResult::Ready => return true,
+                WaitResult::Interrupted => continue,
+                WaitResult::Timeout | WaitResult::Error => return false,
+            }
+        }
     }
 
     /// Waits for `fd` to become readable (`for_write == false`) or writable
