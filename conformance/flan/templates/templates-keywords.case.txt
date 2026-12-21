@@ -35,6 +35,22 @@ $ fvi --no-read --write-format=compact '`[${"e\u{301}e\u{301}e\u{301}", maxWidth
 --
 
 #
+# A hole's widths count its own text alone, whatever text outside ASCII is
+# around the hole in the template: a combining mark after a padded hole
+# follows the padding.
+#
+
+$ fvi --no-read --write-format=compact \
+  '`é[${"ab", minWidth: 4}]€[${"xyz", maxWidth: 2}]😀[${"字", minWidth: 3}]ä[${"ää", maxWidth: 1}]`'
+"é[ab  ]€[xy]😀[字 ]ä[ä]"
+--
+
+$ fvi --no-read --write-format=compact \
+  '`😀${"😀😀", maxWidth: 2}|${"😀", minWidth: 3}|${"a", minWidth: 2}̈|`'
+"😀😀|😀 |a ̈|"
+--
+
+#
 # The widths apply to a rendering which is not a `string`'s content, too.
 #
 
