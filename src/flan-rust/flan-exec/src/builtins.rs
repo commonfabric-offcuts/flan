@@ -10,11 +10,11 @@ use flan_data_model::{
     ArrayItem, FabricRecord, MAX_ARRAY_LENGTH, MAX_COMPARE_DEPTH, MAX_INT_BITS,
     MAX_SYMBOL_LENGTH, Problem, RuntimeError, Value, render_problem_message,
 };
-use flan_fval1::{FormatMode, Layout, SpanSink, parse_value};
+use flan_fval1::{FormatMode, Layout, parse_value};
 use flan_parse::{CookEscapeError, cook_string_escapes};
 use flan_tty::{
-    AnsiRenderer, ColorDepth, ColorMode, DepthColor, Palette, RenderWidth, default_palette_record,
-    overlay_palette_records, resolve_palette_record,
+    AnsiRenderer, ColorDepth, ColorMode, DepthColor, Palette, RenderWidth, check_palette_record,
+    default_palette_record, resolve_palette_record,
 };
 use flan_util::{
     Span, Wtf8Buf, Wtf8String, content_of_wtf8, format_span_location, visible_of, visible_of_wtf8,
@@ -386,7 +386,9 @@ pub(crate) fn call_builtin_fn(
                     )));
                 }
             };
-            let mode = DepthColor::mode_of_value(val).map_err(|why| tty_mode_of_problem(&why))?;
+            let mode = DepthColor::from_value(val)
+                .map(|c| c.rgb().color_mode())
+                .map_err(|why| tty_mode_of_problem(&why))?;
             let sym = match mode {
                 ColorMode::Light => "light",
                 ColorMode::Dark => "dark",
@@ -459,6 +461,54 @@ pub(crate) fn call_builtin_fn(
             Ok(Some(RuntimeValue::Data(combined)))
         }
     }
+}
+
+fn overlay_palette_records(palette: &Value, overrides: &Value) -> Result<Value, String> {
+    check_palette_record(palette)?;
+    check_palette_record(overrides)?;
+
+    let Value::Record(base_rec) = palette else {
+        unreachable!()
+    };
+    let Value::Record(over_rec) = overrides else {
+        unreachable!()
+    };
+
+    let mut result: BTreeMap<Wtf8String, Value> = base_rec
+        .iter()
+        .map(|(k, v)| (k.clone(), v.clone()))
+        .collect();
+
+    for (name, style) in over_rec.iter() {
+        if matches!(style, Value::Null) {
+            result.remove(name);
+            continue;
+        }
+        let Value::Record(over_style) = style else {
+            unreachable!("validated by check_palette_record")
+        };
+        let mut props: BTreeMap<Wtf8String, Value> = match result.get(name) {
+            Some(Value::Record(under)) => {
+                under.iter().map(|(k, v)| (k.clone(), v.clone())).collect()
+            }
+            _ => BTreeMap::new(),
+        };
+        for (k, v) in over_style.iter() {
+            if matches!(v, Value::Null) {
+                props.remove(k);
+            } else {
+                props.insert(k.clone(), v.clone());
+            }
+        }
+        result.insert(
+            name.clone(),
+            Value::Record(FabricRecord::from_map(props).expect("valid style keys")),
+        );
+    }
+
+    Ok(Value::Record(
+        FabricRecord::from_map(result).expect("valid palette keys"),
+    ))
 }
 
 fn location_bad_span(key: &str, is_path: bool) -> EvalError {
@@ -1175,12 +1225,16 @@ pub(crate) fn render_formatted_value(
             FormatMode::Debug => Ok(stringify_runtime_debug(val, layout)?),
         };
     }
-    let mut sink = SpanSink::new();
-    write_runtime_value(val, layout, mode, &mut sink)?;
     let pal = palette.unwrap_or_default();
     let renderer = AnsiRenderer::new(pal, width)
         .map_err(|_| EvalError::Runtime(RuntimeError::new(Problem::BorderWithoutWidth {})))?;
-    Ok(renderer.render(&sink.into_spans()))
+    let mut rendered = String::new();
+    {
+        let mut rendering = renderer.start_rendering(|chunk| rendered.push_str(chunk));
+        write_runtime_value(val, layout, mode, &mut rendering)?;
+        rendering.finish();
+    }
+    Ok(rendered)
 }
 
 // ---------------------------------------------------------------------------

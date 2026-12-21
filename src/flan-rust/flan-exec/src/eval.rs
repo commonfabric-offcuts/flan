@@ -2344,11 +2344,7 @@ impl EvalCtx<'_> {
                 args,
                 span,
             } => {
-                let use_desc = if let Some(m) = method_name {
-                    receiver_use_desc(m)
-                } else {
-                    "the receiver of a call"
-                };
+                let use_desc = receiver_use_desc(method_name);
                 let recv = self.require_val(val, use_desc, span)?;
                 let kind = match method_name {
                     Some(name) => CallKind::Method {
@@ -5590,16 +5586,6 @@ impl CallKind<'_> {
     }
 }
 
-fn receiver_use_desc(name: &Wtf8String) -> &'static str {
-    match name.as_str() {
-        Some("op []") => "the receiver of a bracket form",
-        Some("op [..]" | "op [..!]") => "the receiver of a slice form",
-        Some("op ()") => "the receiver of a call",
-        Some(s) if s.starts_with("get ") => "the receiver of a getter call",
-        _ => "the receiver of a method call",
-    }
-}
-
 fn expect_filter_bool(res: Option<RuntimeValue>, span: &Span) -> Result<bool, EvalFlow> {
     match res {
         Some(RuntimeValue::Data(Value::Boolean(b))) => Ok(b),
@@ -5634,15 +5620,6 @@ fn receiver_use_desc(method_name: Option<&Wtf8String>) -> &'static str {
         Some("op [..]" | "op [..!]") => "the receiver of a slice form",
         Some(name) if name.starts_with("get ") => "the receiver of a getter call",
         _ => "the receiver of a method call",
-    }
-}
-
-fn arg_use_desc(method_name: Option<&Wtf8String>) -> &'static str {
-    match method_name.and_then(|n| n.as_str()) {
-        None | Some("op ()") => "a call argument",
-        Some("op []") => "a bracket key",
-        Some("op [..]" | "op [..!]") => "a slice bound",
-        _ => "a method argument",
     }
 }
 
