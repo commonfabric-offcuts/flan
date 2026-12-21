@@ -1102,7 +1102,12 @@ pub(crate) fn eval_method_call(
     let at_arg = |err: RuntimeError, idx_1based: usize| -> EvalError {
         let is_arg_error = matches!(
             err.problem().tag().as_str(),
-            Some("core.problem.ArgWrongClass@1" | "core.problem.ArgNegative@1")
+            Some(
+                "core.problem.ArgWrongClass@1"
+                    | "core.problem.ArgNegative@1"
+                    | "core.problem.NotAClass@1"
+                    | "core.problem.AsTargetNotClass@1"
+            )
         );
         if is_arg_error && let Some(sp) = resolve_arg_span(idx_1based) {
             EvalError::Runtime(err.with_span(sp))
@@ -1340,7 +1345,7 @@ pub(crate) fn eval_method_call(
             };
             if let Some(op) = bin {
                 check_arg_count(name, 2, Some(2), args.len())?;
-                Ok(eval_binary(op, &args[0], &args[1])?)
+                eval_binary(op, &args[0], &args[1]).map_err(|e| at_arg(e, 2))
             } else if let Some(msg) = unsupported_builtin_method(target, name) {
                 Err(EvalError::Unsupported(msg))
             } else {

@@ -862,7 +862,7 @@ fn functions_closures_params_return_and_mutual_recursion() {
 
 #[test]
 fn guards_on_const_let_params_results_and_evaluation_order() {
-    // Codex item 5: dynamic guard naming sibling function in a FuncsRun!
+    // Dynamic guard naming a sibling function in a `FuncsRun`.
     assert_eq!(
         eval_debug(
             "fn f(a :: g) { => a }; fn g(x) { => x }; => f == f",
@@ -1379,6 +1379,14 @@ fn reports_void_used_descriptions_error_extents_and_unsupported_print_str_style(
         (
             "5 as 7",
             "program:1:6: The target of an `as` must be a class; got a value of class `Int`.",
+        ),
+        (
+            "=> intrinsics.\"infix instanceof\"(1, 2)",
+            "program:1:37: Cannot use `instanceof` with a value of class `Int`: it is not a class.",
+        ),
+        (
+            "=> intrinsics.\"infix as\"(1, 2)",
+            "program:1:29: The target of an `as` must be a class; got a value of class `Int`.",
         ),
         (
             "\"a\" as Int",
