@@ -49,6 +49,11 @@ how it is built:
   function made for the object, and a class one more for each static method.
 * A breaker takes a number only where its block uses `breaker k`, as the
   manual allows.
+* The Rust implementation (`src/flan-rust`) numbers its built-ins differently
+  from the JS: `intrinsics` is `0`, `stdout` `1`, `stderr` `2`, so a
+  program's first `iota` is `3` (where the JS's is `10`); its shared built-in
+  classes agree with the JS on 14 of 16 checked, differing on `Message` (`-35`
+  in Rust vs `-37` in JS) and `Function` (`-41` vs `-39`).
 
 Closing it takes a rule in the manual for every number which code can see,
 which each implementation then follows: the objects a vat has before its
@@ -169,6 +174,11 @@ handles the value, while the manual promises nothing of what an implementation
 does there (see [implementation
 guarantees](../manual/formats/fvj1.md#implementation-guarantees)), so one
 which refused it with an error which a `catch` could catch would diverge.
+
+The Rust implementation (`src/flan-rust`) uses explicit heap stacks for parsing
+and evaluation rather than the host call stack, so it evaluates inputs such as
+10,000 nested parentheses and 100,000-term operator chains where the JS's
+engine fails.
 
 Closing it takes the FVJ1 page to state that past a guarantee a value is
 handled or the run ends.

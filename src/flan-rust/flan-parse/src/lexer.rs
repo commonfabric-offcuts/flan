@@ -161,10 +161,11 @@ impl<'a> StatementLexer<'a> {
         self.inner.pos()
     }
 
-    /// Rewinds the byte offset to `pos` (mirroring `CharStream.resetToken`).
+    /// Rewinds the byte offset to `pos` if it is a valid character boundary
+    /// (mirroring `CharStream.resetToken`).
     #[inline]
     pub fn set_pos(&mut self, pos: usize) {
-        self.inner.set_pos(pos);
+        debug_assert!(self.inner.try_set_pos(pos));
     }
 
     /// Returns the exclusive byte offset at the end of the last non-`End` token
@@ -276,12 +277,12 @@ impl<'a> StatementLexer<'a> {
 
     /// Peeks the next token without consuming it (`BaseTokenizer.peek()`).
     pub fn peek_token(&mut self) -> Result<FlanToken, SyntaxError> {
-        let saved_pos = self.inner.pos();
+        let saved_mark = self.inner.mark();
         let saved_last_token_end = self.last_token_end;
         let saved_last_ends_operand = self.last_ends_operand;
         let saved_last_end = self.last_end;
         let tok = self.next_token()?;
-        self.inner.set_pos(saved_pos);
+        self.inner.reset(saved_mark);
         self.last_token_end = saved_last_token_end;
         self.last_ends_operand = saved_last_ends_operand;
         self.last_end = saved_last_end;
@@ -326,23 +327,22 @@ impl<'a> StatementLexer<'a> {
             });
         }
 
+        // Prepare tag-place state just like `ValueTokenizer._impl_next`.
+        let in_tag = self.inner.prepare_tag_position(start);
+
         // Template opener (backtick): `TemplateTokenizer.readOpener`.
         if b == b'`' {
-            self.inner.set_after_tag_open(false);
             return self.scan_template_opener(start);
         }
 
         // Doc comment (`---`): `DocCommentTokenizer.readDocComment`.
         if b == b'-' && self.inner.starts_with("---") {
-            self.inner.set_after_tag_open(false);
             return self.scan_doc_comment(start);
         }
 
         // Bare sign or operator sign (`+`, `+=`, `-`, `-=`): bypasses FVAL1
-        // number scanning and clears tag-place state, matching
-        // `ValueTokenizer.next` / `StatementTokenizer._impl_next`.
+        // number scanning, matching `StatementTokenizer._impl_next`.
         if self.is_bare_sign() || self.is_operator_sign(start) {
-            self.inner.set_after_tag_open(false);
             let punct = if b == b'+' {
                 if self.inner.peek_byte_at(1) == Some(b'=') {
                     "+="
@@ -354,7 +354,7 @@ impl<'a> StatementLexer<'a> {
             } else {
                 "-"
             };
-            self.inner.advance(punct.len());
+            debug_assert!(self.inner.try_advance(punct.len()));
             return Ok(FlanToken {
                 kind: FlanTokenKind::Punct(punct),
                 pos: start,
@@ -362,14 +362,13 @@ impl<'a> StatementLexer<'a> {
             });
         }
 
-        // Prepare tag-place state just like `ValueTokenizer._impl_next`.
-        let in_tag = self.inner.prepare_tag_position(start);
-
         // Check Flan's punctuation set (excluding `+` and `-`, which if they
         // reached here are signed number literals).
         if let Some(punct) = self.match_non_sign_punctuation(b) {
-            self.inner.advance(punct.len());
-            self.inner.set_after_tag_open(punct == "#");
+            debug_assert!(self.inner.try_advance(punct.len()));
+            if punct == "#" {
+                self.inner.mark_after_hash();
+            }
             return Ok(FlanToken {
                 kind: FlanTokenKind::Punct(punct),
                 pos: start,
@@ -378,9 +377,7 @@ impl<'a> StatementLexer<'a> {
         }
 
         // Delegate strings, symbols, words, numbers, and unexpected-character
-        // errors to `flan_fval1`'s `Lexer`, clearing `after_tag_open` so tag
-        // place does not leak to the following token.
-        self.inner.set_after_tag_open(false);
+        // errors to `flan_fval1`'s `Lexer`.
         let fval_tok = self.inner.scan_value_token(start, in_tag)?;
         let kind = match fval_tok.kind {
             TokenKind::End => FlanTokenKind::End,
@@ -413,10 +410,10 @@ impl<'a> StatementLexer<'a> {
         after_operand: bool,
     ) -> Result<Token, SyntaxError> {
         let mut tmp = StatementLexer::new(lexer.src(), lexer.path());
-        tmp.inner.set_pos(start);
+        debug_assert!(tmp.inner.try_set_pos(start));
         tmp.last_ends_operand = after_operand;
         let tok = tmp.scan_next_inner()?;
-        lexer.set_pos(tmp.inner.pos());
+        debug_assert!(lexer.try_set_pos(tmp.inner.pos()));
         let kind = match tok.kind {
             FlanTokenKind::End => TokenKind::End,
             FlanTokenKind::Punct(p) if p.len() == 1 => TokenKind::Punctuation(p.as_bytes()[0]),
@@ -440,7 +437,7 @@ impl<'a> StatementLexer<'a> {
     fn scan_template_opener(&mut self, start: usize) -> Result<FlanToken, SyntaxError> {
         let mut count = 0usize;
         while self.inner.peek_byte() == Some(b'`') {
-            self.inner.advance(1);
+            debug_assert!(self.inner.try_advance(1));
             count += 1;
         }
         let ticks_end = start + count;
@@ -454,7 +451,7 @@ impl<'a> StatementLexer<'a> {
         let marker_at = self.inner.pos();
         let mut marker = 0usize;
         while self.inner.peek_byte() == Some(b'$') {
-            self.inner.advance(1);
+            debug_assert!(self.inner.try_advance(1));
             marker += 1;
         }
         if marker == 1 {
@@ -487,7 +484,7 @@ impl<'a> StatementLexer<'a> {
     fn scan_doc_comment(&mut self, start: usize) -> Result<FlanToken, SyntaxError> {
         let mut count = 0usize;
         while self.inner.peek_byte() == Some(b'-') {
-            self.inner.advance(1);
+            debug_assert!(self.inner.try_advance(1));
             count += 1;
         }
         if !self.consume_line_break() {
@@ -504,15 +501,15 @@ impl<'a> StatementLexer<'a> {
             };
         }
 
-        let content_start = self.inner.pos();
+        let content_start = self.inner.mark();
         let indentation = self.scan_doc_comment_to_closing(count);
-        self.inner.set_pos(content_start);
+        self.inner.reset(content_start);
 
         loop {
             let line_pos = self.inner.pos();
             let lead_start = self.inner.pos();
             while matches!(self.inner.peek_byte(), Some(b' ' | b'\t')) {
-                self.inner.advance(1);
+                debug_assert!(self.inner.try_advance(1));
             }
             let leading = &self.src()[lead_start..self.inner.pos()];
             let lead_at = self.inner.pos();
@@ -521,7 +518,7 @@ impl<'a> StatementLexer<'a> {
             if self.inner.peek_byte() == Some(b'-') {
                 let mut dashes = 0usize;
                 while self.inner.peek_byte() == Some(b'-') {
-                    self.inner.advance(1);
+                    debug_assert!(self.inner.try_advance(1));
                     dashes += 1;
                 }
                 if dashes == count {
@@ -563,8 +560,11 @@ impl<'a> StatementLexer<'a> {
                             self.location_at(self.inner.pos()),
                         ));
                     }
-                    Some(b) if b == b'\t' || (0x20..=0x7e).contains(&b) || b >= 0x80 => {
-                        self.inner.advance(1);
+                    Some(b) if b == b'\t' || (0x20..=0x7e).contains(&b) => {
+                        debug_assert!(self.inner.try_advance(1));
+                    }
+                    Some(b) if b >= 0x80 => {
+                        let _ = self.inner.advance_char();
                     }
                     Some(b) => {
                         return Err(SyntaxError::new(
@@ -590,13 +590,13 @@ impl<'a> StatementLexer<'a> {
         loop {
             let indent_start = self.inner.pos();
             while matches!(self.inner.peek_byte(), Some(b' ' | b'\t')) {
-                self.inner.advance(1);
+                debug_assert!(self.inner.try_advance(1));
             }
             let indent_end = self.inner.pos();
             if self.inner.peek_byte() == Some(b'-') {
                 let mut dashes = 0usize;
                 while self.inner.peek_byte() == Some(b'-') {
-                    self.inner.advance(1);
+                    debug_assert!(self.inner.try_advance(1));
                     dashes += 1;
                 }
                 if dashes >= count {
@@ -605,7 +605,7 @@ impl<'a> StatementLexer<'a> {
                 }
             }
             while !matches!(self.inner.peek_byte(), None | Some(b'\n' | b'\r')) {
-                self.inner.advance(1);
+                let _ = self.inner.advance_char();
             }
             if !self.consume_line_break() {
                 return None;
@@ -616,7 +616,7 @@ impl<'a> StatementLexer<'a> {
     fn consume_line_break(&mut self) -> bool {
         match self.inner.peek_byte() {
             Some(b'\n') => {
-                self.inner.advance(1);
+                debug_assert!(self.inner.try_advance(1));
                 true
             }
             Some(b'\r') => {
@@ -625,7 +625,7 @@ impl<'a> StatementLexer<'a> {
                 } else {
                     1
                 };
-                self.inner.advance(step);
+                debug_assert!(self.inner.try_advance(step));
                 true
             }
             _ => false,

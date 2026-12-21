@@ -164,10 +164,17 @@ impl<'a> Lexer<'a> {
         self.tag_expected = mark.tag_expected;
     }
 
-    /// Rewinds the byte cursor to `pos` without clearing `tag_position`.
+    /// Rewinds or moves the byte cursor to `pos` if `pos` is a valid UTF-8
+    /// character boundary in the source text, returning `false` without
+    /// changing the cursor otherwise.
     #[inline]
-    pub fn set_pos(&mut self, pos: usize) {
-        self.pos = pos;
+    pub fn try_set_pos(&mut self, pos: usize) -> bool {
+        if pos <= self.bytes.len() && self.src.is_char_boundary(pos) {
+            self.pos = pos;
+            true
+        } else {
+            false
+        }
     }
 
     /// Returns the full source text.
@@ -188,10 +195,29 @@ impl<'a> Lexer<'a> {
         self.pos
     }
 
-    /// Advances the byte offset by `n`.
+    /// Advances the byte offset by `n` if `self.pos + n` is a valid UTF-8
+    /// character boundary in the source text, returning `false` without
+    /// changing the cursor otherwise.
     #[inline]
-    pub fn advance(&mut self, n: usize) {
-        self.pos += n;
+    pub fn try_advance(&mut self, n: usize) -> bool {
+        let Some(next) = self.pos.checked_add(n) else {
+            return false;
+        };
+        if next <= self.bytes.len() && self.src.is_char_boundary(next) {
+            self.pos = next;
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Consumes and returns the next UTF-8 scalar value at the cursor, keeping
+    /// the cursor on a character boundary.
+    #[inline]
+    pub fn advance_char(&mut self) -> Option<char> {
+        let ch = self.src[self.pos..].chars().next()?;
+        self.pos += ch.len_utf8();
+        Some(ch)
     }
 
     /// Returns the byte at the current offset, if any.
@@ -339,7 +365,7 @@ impl<'a> Lexer<'a> {
 
     /// Peeks the next ordinary value token without advancing the cursor or
     /// consuming tag-place state.
-    pub fn peek_value_token(&mut self) -> Result<Token, SyntaxError> {
+    pub(crate) fn peek_value_token(&mut self) -> Result<Token, SyntaxError> {
         let saved = self.mark();
         let result = self.next_value_token();
         self.reset(saved);
@@ -455,11 +481,6 @@ impl<'a> Lexer<'a> {
         Ok(token)
     }
 
-    /// Reads the leading token of `#0x[...]` (`HexTokenizer.nextLead`).
-    pub fn next_hex_lead(&mut self) -> Result<Token, SyntaxError> {
-        self.next_hex_lead_with(&mut default_digit_fallback)
-    }
-
     /// Reads the next token inside `#0x[...]` (`HexTokenizer._impl_next`),
     /// calling `fallback` on characters outside hex-runs and FVAL punctuation.
     pub fn next_hex_token_with(
@@ -496,11 +517,6 @@ impl<'a> Lexer<'a> {
         fallback(self, start, false)
     }
 
-    /// Reads the next token inside `#0x[...]` (`HexTokenizer._impl_next`).
-    pub fn next_hex_token(&mut self) -> Result<Token, SyntaxError> {
-        self.next_hex_token_with(&mut default_digit_fallback)
-    }
-
     /// Reads the leading token of `#base64[...]`
     /// (`Base64UrlTokenizer.nextLead`), calling `fallback` on characters
     /// outside base64 runs and FVAL punctuation.
@@ -520,11 +536,6 @@ impl<'a> Lexer<'a> {
             });
         }
         Ok(token)
-    }
-
-    /// Reads the leading token of `#base64[...]` (`Base64UrlTokenizer.nextLead`).
-    pub fn next_base64_lead(&mut self) -> Result<Token, SyntaxError> {
-        self.next_base64_lead_with(&mut default_digit_fallback)
     }
 
     /// Reads the next token inside `#base64[...]`
@@ -571,12 +582,6 @@ impl<'a> Lexer<'a> {
         self.tag_expected = false;
         self.tag_position = None;
         fallback(self, start, false)
-    }
-
-    /// Reads the next token inside `#base64[...]`
-    /// (`Base64UrlTokenizer._impl_next`).
-    pub fn next_base64_token(&mut self) -> Result<Token, SyntaxError> {
-        self.next_base64_token_with(&mut default_digit_fallback)
     }
 
     fn scan_punctuation(&mut self, start: usize) -> Option<Token> {
@@ -1244,7 +1249,7 @@ pub fn default_digit_fallback(
     start: usize,
     _after_operand: bool,
 ) -> Result<Token, SyntaxError> {
-    lexer.after_tag_open = false;
+    lexer.tag_expected = false;
     lexer.tag_position = None;
     if start >= lexer.bytes.len() {
         return Ok(Token {
@@ -1385,4 +1390,30 @@ fn is_float_body(s: &str) -> bool {
         has_dot_or_exp = true;
     }
     has_dot_or_exp && i == bytes.len()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Lexer;
+
+    #[test]
+    fn checked_position_setters_reject_mid_char_and_oob_offsets() {
+        // "é" is 2 UTF-8 bytes (0xc3 0xa9).
+        let mut lex = Lexer::new("éx", None);
+        assert_eq!(lex.pos(), 0);
+        assert!(!lex.try_set_pos(1));
+        assert_eq!(lex.pos(), 0);
+        assert!(!lex.try_advance(1));
+        assert_eq!(lex.pos(), 0);
+        assert!(!lex.try_set_pos(99));
+        assert_eq!(lex.pos(), 0);
+        assert!(lex.try_advance(2));
+        assert_eq!(lex.pos(), 2);
+        assert_eq!(lex.advance_char(), Some('x'));
+        assert_eq!(lex.pos(), 3);
+        assert_eq!(lex.advance_char(), None);
+        assert!(lex.try_set_pos(0));
+        assert_eq!(lex.advance_char(), Some('é'));
+        assert_eq!(lex.pos(), 2);
+    }
 }

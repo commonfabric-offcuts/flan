@@ -5,7 +5,7 @@
 use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
-use std::io::Write;
+use std::io::{self, Write};
 use std::mem;
 use std::sync::{Arc, Mutex};
 
@@ -17,6 +17,9 @@ use flan_fval1::internal::{format_debug_tag, format_key, format_name, write_valu
 use flan_fval1::{FormatMode, Layout, OutputSink, SpanKind, TextSink};
 use flan_util::Wtf8String;
 use num_bigint::BigInt;
+
+use crate::eval::EvalError;
+use crate::problem_err;
 
 /// An identity-bearing `Iota` value with a unique sequence number and optional
 /// name.
@@ -256,11 +259,112 @@ impl ClassObject {
     }
 }
 
+/// Error returned by a host [`StreamWriter`] when writing or flushing fails.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum StreamWriteError {
+    /// The stream's reader has gone away (`EPIPE`): ends the run at once,
+    /// quietly, with exit status 141.
+    ReaderGone,
+    /// Any other host write or flush failure, reported as catchable
+    /// `core.problem.StreamWriteFailed@1 { objectName?, why }`.
+    Failed(String),
+}
+
+/// Host sink backing an [`OutputStreamHandle`].
+pub trait StreamWriter: Send {
+    /// Writes text from `printStr` / `printValue` (a host may buffer `stdout`
+    /// until flushed before another stream write or end-of-run).
+    fn write_text(&mut self, bytes: &[u8]) -> Result<(), StreamWriteError>;
+
+    /// Writes raw bytes from `writeBytes` immediately (flushing any held-back
+    /// output first when needed).
+    fn write_bytes(&mut self, bytes: &[u8]) -> Result<(), StreamWriteError> {
+        self.write_text(bytes)?;
+        self.flush()
+    }
+
+    /// Flushes any buffered output.
+    fn flush(&mut self) -> Result<(), StreamWriteError>;
+}
+
+/// Maps a standard POSIX errno number to its symbolic code name when known.
+fn posix_errno_name(code: i32) -> Option<&'static str> {
+    match code {
+        1 => Some("EPERM"),
+        5 => Some("EIO"),
+        6 => Some("ENXIO"),
+        9 => Some("EBADF"),
+        11 => Some("EAGAIN"),
+        12 => Some("ENOMEM"),
+        13 => Some("EACCES"),
+        22 => Some("EINVAL"),
+        27 => Some("EFBIG"),
+        28 => Some("ENOSPC"),
+        30 => Some("EROFS"),
+        32 => Some("EPIPE"),
+        #[cfg(target_os = "macos")]
+        35 => Some("EAGAIN"),
+        #[cfg(target_os = "macos")]
+        69 => Some("EDQUOT"),
+        #[cfg(not(target_os = "macos"))]
+        122 => Some("EDQUOT"),
+        _ => None,
+    }
+}
+
+/// Converts a [`std::io::Error`] from a host write or flush into a
+/// [`StreamWriteError`].
+pub fn io_error_to_stream_error(err: io::Error) -> StreamWriteError {
+    if err.kind() == io::ErrorKind::BrokenPipe || err.raw_os_error() == Some(32) {
+        return StreamWriteError::ReaderGone;
+    }
+    if let Some(code) = err.raw_os_error() {
+        if let Some(name) = posix_errno_name(code) {
+            return StreamWriteError::Failed(name.to_string());
+        }
+        return StreamWriteError::Failed(format!("ERRNO_{code}"));
+    }
+    let msg = err.to_string();
+    let why = if msg.is_empty() {
+        "write failed".to_string()
+    } else {
+        msg
+    };
+    StreamWriteError::Failed(why)
+}
+
+/// Adapts any [`Write`] + [`Send`] sink into a [`StreamWriter`], surfacing
+/// both write and flush failures.
+pub struct IoStreamWriter<W: Write + Send>(pub W);
+
+impl<W: Write + Send + 'static> IoStreamWriter<W> {
+    /// Boxes `writer` as a `Box<dyn StreamWriter>`.
+    pub fn boxed(writer: W) -> Box<dyn StreamWriter> {
+        Box::new(Self(writer))
+    }
+}
+
+impl<W: Write + Send> StreamWriter for IoStreamWriter<W> {
+    fn write_text(&mut self, bytes: &[u8]) -> Result<(), StreamWriteError> {
+        self.0.write_all(bytes).map_err(io_error_to_stream_error)?;
+        self.0.flush().map_err(io_error_to_stream_error)
+    }
+
+    fn write_bytes(&mut self, bytes: &[u8]) -> Result<(), StreamWriteError> {
+        self.0.write_all(bytes).map_err(io_error_to_stream_error)?;
+        self.0.flush().map_err(io_error_to_stream_error)
+    }
+
+    fn flush(&mut self) -> Result<(), StreamWriteError> {
+        self.0.flush().map_err(io_error_to_stream_error)
+    }
+}
+
 struct OutputStreamState {
     closed: bool,
     is_terminal: bool,
     columns: Option<usize>,
-    writer: Box<dyn Write + Send>,
+    writer: Box<dyn StreamWriter>,
 }
 
 /// Handle to a Flan `OutputStream` (`stdout`, `stderr`, or an in-memory buffer
@@ -287,6 +391,23 @@ impl OutputStreamHandle {
         id: i64,
         name: impl Into<Wtf8String>,
         writer: Box<dyn Write + Send>,
+        is_terminal: bool,
+        columns: Option<usize>,
+    ) -> Self {
+        Self::with_stream_writer(
+            id,
+            name,
+            Box::new(IoStreamWriter(writer)),
+            is_terminal,
+            columns,
+        )
+    }
+
+    /// Creates an output stream backed by a custom [`StreamWriter`].
+    pub fn with_stream_writer(
+        id: i64,
+        name: impl Into<Wtf8String>,
+        writer: Box<dyn StreamWriter>,
         is_terminal: bool,
         columns: Option<usize>,
     ) -> Self {
@@ -333,18 +454,59 @@ impl OutputStreamHandle {
         self.state.lock().expect("stream mutex not poisoned").closed = true;
     }
 
-    /// Writes raw bytes to this stream, failing if closed.
-    pub fn write_bytes(&self, bytes: &[u8]) -> Result<(), RuntimeError> {
+    fn map_write_error(&self, err: StreamWriteError) -> EvalError {
+        match err {
+            StreamWriteError::ReaderGone => EvalError::ReaderGone,
+            StreamWriteError::Failed(why) => {
+                let why = if why.is_empty() {
+                    "write failed".to_string()
+                } else {
+                    why
+                };
+                EvalError::Runtime(problem_err(Problem::StreamWriteFailed {
+                    object_name: Some(self.name.clone()),
+                    why: Wtf8String::from(why),
+                }))
+            }
+        }
+    }
+
+    /// Writes text from `printStr` / `printValue` to this stream, failing if
+    /// closed or if the host write/flush fails.
+    pub fn print_str(&self, bytes: &[u8]) -> Result<(), EvalError> {
         let mut guard = self.state.lock().expect("stream mutex not poisoned");
         if guard.closed {
-            return Err(RuntimeError::new(Problem::StreamClosed {
+            return Err(EvalError::Runtime(problem_err(Problem::StreamClosed {
                 object_name: Some(self.name.clone()),
                 kind: Wtf8String::from("output"),
-            }));
+            })));
         }
-        let _ = guard.writer.write_all(bytes);
-        let _ = guard.writer.flush();
-        Ok(())
+        guard
+            .writer
+            .write_text(bytes)
+            .map_err(|e| self.map_write_error(e))
+    }
+
+    /// Writes raw bytes from `writeBytes` to this stream, failing if closed or
+    /// if the host write/flush fails.
+    pub fn write_bytes(&self, bytes: &[u8]) -> Result<(), EvalError> {
+        let mut guard = self.state.lock().expect("stream mutex not poisoned");
+        if guard.closed {
+            return Err(EvalError::Runtime(problem_err(Problem::StreamClosed {
+                object_name: Some(self.name.clone()),
+                kind: Wtf8String::from("output"),
+            })));
+        }
+        guard
+            .writer
+            .write_bytes(bytes)
+            .map_err(|e| self.map_write_error(e))
+    }
+
+    /// Flushes any buffered bytes on this stream.
+    pub fn flush(&self) -> Result<(), EvalError> {
+        let mut guard = self.state.lock().expect("stream mutex not poisoned");
+        guard.writer.flush().map_err(|e| self.map_write_error(e))
     }
 }
 
@@ -702,7 +864,7 @@ impl RuntimeValue {
     /// Intra-type equality (`==`).
     pub fn intra_equals(&self, other: &Self) -> Result<bool, RuntimeError> {
         if self.type_key() != other.type_key() {
-            return Err(RuntimeError::new(Problem::ComparedClassesDiffer {
+            return Err(problem_err(Problem::ComparedClassesDiffer {
                 first_class_name: Wtf8String::from(self.class_name().as_ref()),
                 second_class_name: Wtf8String::from(other.class_name().as_ref()),
             }));
@@ -716,7 +878,7 @@ impl RuntimeValue {
     /// Intra-type quaternary comparison (`<=>`).
     pub fn intra_compare(&self, other: &Self) -> Result<IntraCompare, RuntimeError> {
         if self.type_key() != other.type_key() {
-            return Err(RuntimeError::new(Problem::ComparedClassesDiffer {
+            return Err(problem_err(Problem::ComparedClassesDiffer {
                 first_class_name: Wtf8String::from(self.class_name().as_ref()),
                 second_class_name: Wtf8String::from(other.class_name().as_ref()),
             }));
@@ -1288,7 +1450,7 @@ fn data_compare_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<Ordering,
 
 fn check_depth(depth: usize) -> Result<(), RuntimeError> {
     if depth > MAX_COMPARE_DEPTH {
-        return Err(RuntimeError::new(Problem::ComparedTooDeep {
+        return Err(problem_err(Problem::ComparedTooDeep {
             max: BigInt::from(MAX_COMPARE_DEPTH),
         }));
     }
@@ -1400,7 +1562,7 @@ pub(crate) fn write_runtime_value(
                 RuntimeValue::RuntimeArray(arr) => {
                     let next_depth = depth + 1;
                     if check_write_depth && next_depth > MAX_COMPARE_DEPTH {
-                        return Err(RuntimeError::new(Problem::WrittenTooDeep {
+                        return Err(problem_err(Problem::WrittenTooDeep {
                             max: BigInt::from(MAX_COMPARE_DEPTH),
                         }));
                     }
@@ -1493,7 +1655,7 @@ pub(crate) fn write_runtime_value(
                 RuntimeValue::RuntimeRecord(map) => {
                     let next_depth = depth + 1;
                     if check_write_depth && next_depth > MAX_COMPARE_DEPTH {
-                        return Err(RuntimeError::new(Problem::WrittenTooDeep {
+                        return Err(problem_err(Problem::WrittenTooDeep {
                             max: BigInt::from(MAX_COMPARE_DEPTH),
                         }));
                     }
@@ -1555,7 +1717,7 @@ pub(crate) fn write_runtime_value(
                 RuntimeValue::RuntimePickle(inner) => {
                     let next_depth = depth + 1;
                     if check_write_depth && next_depth > MAX_COMPARE_DEPTH {
-                        return Err(RuntimeError::new(Problem::WrittenTooDeep {
+                        return Err(problem_err(Problem::WrittenTooDeep {
                             max: BigInt::from(MAX_COMPARE_DEPTH),
                         }));
                     }
@@ -1601,7 +1763,7 @@ fn write_identity_object(
     sink: &mut dyn OutputSink,
 ) -> Result<(), RuntimeError> {
     if matches!(mode, FormatMode::Fval1 { .. }) {
-        return Err(RuntimeError::new(Problem::ClassNotWritable {
+        return Err(problem_err(Problem::ClassNotWritable {
             format_name: Wtf8String::from("fval1"),
             class_name: Wtf8String::from(class_name),
         }));

@@ -1838,7 +1838,7 @@ mod tests {
         empty_expected.insert(Wtf8String::from("index"), Value::int(1));
         empty_expected.insert(
             Wtf8String::from("expected"),
-            Value::Array(crate::array::FabricArray::from_values(vec![])),
+            Value::Array(crate::array::FabricArray::from_values(vec![]).unwrap()),
         );
         empty_expected.insert(Wtf8String::from("className"), Value::symbol("Int").unwrap());
         let empty_expected_pickle = FabricPickle::new(
