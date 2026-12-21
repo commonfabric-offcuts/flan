@@ -1,0 +1,390 @@
+import { FlanError, FlanRuntimeError } from '@this/error';
+
+import { Exit } from '#x/Exit';
+
+/**
+ * How a command-line tool writes to stdout and stderr in one run, and what a
+ * write which fails means, as the manual's page on streams states ("Writes
+ * which fail"). An instance is over the host's I/O environment, whose
+ * `write()` and `writeBytes()` throw an `Error` whose message is the host's
+ * error code when they fail (`EPIPE` for a pipe whose reader has gone away):
+ *
+ * * A write which finds the reader of stdout or stderr gone ends the run at
+ *   once, quietly, through the host's `exit()`, with the status
+ *   {@link StandardStreams.READER_GONE_STATUS}.
+ * * Any other failure is the runtime error `StreamWriteFailed`, named for the
+ *   stream; so is the reader's going away, where the host has no `exit()`.
+ *
+ * A tool holds back its output, to write it in batches ({@link #holdBack}),
+ * and writes out what it holds before it writes anything else
+ * ({@link #writeAfterHeld}), so that everything comes out in the order it was
+ * written: {@link #io} is the host's I/O environment with its writes done that
+ * way. So when a write finds a reader gone, the one thing bound for the other
+ * stream and not yet written is what a write waiting on the output held back
+ * is to write, where writing out the output held back is what found the
+ * reader gone. Before the run ends, that is written, so that nothing sent to
+ * a stream which is still there is lost.
+ *
+ * An instance is stateful, holding how to write out the output held back,
+ * and the write which waits on it.
+ */
+export class StandardStreams {
+  /** @type {object} The host's I/O environment. */
+  #io;
+
+  /**
+   * @type {object} The host's I/O environment, with its writes those of
+   * {@link #writeAfterHeld} and {@link #writeBytesAfterHeld}.
+   */
+  #heldFirstIo;
+
+  /**
+   * @type {?() => void} Function which writes out the output held back, or
+   * `null` if nothing is held back.
+   */
+  #flushHeld = null;
+
+  /**
+   * @type {number} The stream which the write waiting on the output held
+   * back is to, while there is one (see {@link #waitingData}).
+   */
+  #waitingFd = 0;
+
+  /**
+   * @type {?(string|Uint8Array)} What the write waiting on the output held
+   * back is to write, while it waits, or `null` if no write waits.
+   */
+  #waitingData = null;
+
+  /**
+   * @type {boolean} Whether the run is ending for a reader gone, so that a
+   * failure in writing what the waiting write was to write does not end it
+   * again.
+   */
+  #ending = false;
+
+  /**
+   * Constructs an instance.
+   *
+   * @param {object} io The host's I/O environment: `write(fd, text)`;
+   *   `writeBytes(fd, bytes)` (optional); and `exit(status)` (optional),
+   *   which ends the process at once with the status.
+   */
+  constructor(io) {
+    this.#io          = io;
+    this.#heldFirstIo = Object.freeze({
+      ...io,
+      write: (/** @type {number} */ fd, /** @type {string} */ text) =>
+        this.writeAfterHeld(fd, text),
+      writeBytes: (typeof io.writeBytes === 'function')
+        ? (/** @type {number} */ fd, /** @type {Uint8Array} */ bytes) =>
+          this.writeBytesAfterHeld(fd, bytes)
+        : undefined
+    });
+    Object.freeze(this);
+  }
+
+  //
+  // Instance members
+  //
+
+  /**
+   * @returns {object} The host's I/O environment, with its `write()` and
+   * `writeBytes()` (if it has one) those of {@link #writeAfterHeld} and
+   * {@link #writeBytesAfterHeld}: the I/O environment the tool's run does
+   * its I/O through.
+   */
+  get io() {
+    return this.#heldFirstIo;
+  }
+
+  /**
+   * Gets the exit status of a run which ended by throwing: an {@link Exit}'s
+   * status; or for a write which failed and which no message has reported
+   * (one in writing a message, or in writing out what was held back at the
+   * end), `1`, once it is reported on stderr, as a runtime error with no
+   * location. What cannot be written of that report is left unwritten.
+   *
+   * @param {*} error What was thrown.
+   * @returns {number} The status.
+   * @throws {*} The error, if it is neither.
+   */
+  endingStatusOf(error) {
+    if (error instanceof Exit) {
+      return error.status;
+    } else if (!StandardStreams.#isWriteFailure(error)) {
+      throw error;
+    }
+
+    try {
+      this.write(2,
+        `${/** @type {FlanRuntimeError} */ (error).catalogMessage}\n`);
+    } catch (e) {
+      if (!StandardStreams.#isWriteFailure(e)) {
+        throw e;
+      }
+    }
+
+    return StandardStreams.WRITE_FAILED_STATUS;
+  }
+
+  /**
+   * Notes the output which the tool holds back, to write it in batches, so
+   * that it is written out before anything else is ({@link #writeAfterHeld}).
+   * There is at most one at a time.
+   *
+   * @param {() => void} flush Function which writes the output held back
+   *   out: to stdout, through {@link #write}, or to a file.
+   */
+  holdBack(flush) {
+    this.#flushHeld = flush;
+  }
+
+  /**
+   * Does a run, and ends it: calls `body`, which does the run, returning its
+   * exit status or throwing {@link Exit} with it; and then, however it ended,
+   * `finish`, which writes out what is held back and does whatever else ends
+   * the run. The status is as {@link #endingStatusOf} gives it, for a run
+   * which ended by throwing, the throw of `finish` included.
+   *
+   * @param {() => number} body Function which does the run.
+   * @param {() => void} finish Function which ends it.
+   * @returns {number} The exit status.
+   */
+  run(body, finish) {
+    try {
+      try {
+        return body();
+      } finally {
+        finish();
+      }
+    } catch (e) {
+      return this.endingStatusOf(e);
+    }
+  }
+
+  /**
+   * Writes text to stdout or stderr, as it is: the output held back, if it
+   * goes to that stream, is written out through this.
+   *
+   * @param {number} fd The stream: `1` for stdout, `2` for stderr.
+   * @param {string} text The text.
+   * @throws {FlanRuntimeError} Thrown if the write fails, other than for a
+   *   reader gone which ends the run.
+   */
+  write(fd, text) {
+    try {
+      this.#io.write(fd, text);
+    } catch (e) {
+      throw this.#failureOf(fd, e);
+    }
+  }
+
+  /**
+   * Writes text to stdout or stderr after writing out the output held back,
+   * so that it comes after what was written before it. If the output held
+   * back finds the reader of its stream gone, the text is still written, to
+   * a stream which is still there, before the run ends.
+   *
+   * @param {number} fd The stream: `1` for stdout, `2` for stderr.
+   * @param {string} text The text.
+   * @throws {FlanRuntimeError} Thrown if a write fails, as for
+   *   {@link #write}.
+   */
+  writeAfterHeld(fd, text) {
+    this.#flushHeldBefore(fd, text);
+    this.write(fd, text);
+  }
+
+  /**
+   * Writes bytes to stdout or stderr, as they are, as {@link #write} writes
+   * text. The host must have a `writeBytes()`.
+   *
+   * @param {number} fd The stream: `1` for stdout, `2` for stderr.
+   * @param {Uint8Array} bytes The bytes.
+   * @throws {FlanRuntimeError} Thrown if the write fails, as for
+   *   {@link #write}.
+   */
+  writeBytes(fd, bytes) {
+    try {
+      this.#io.writeBytes(fd, bytes);
+    } catch (e) {
+      throw this.#failureOf(fd, e);
+    }
+  }
+
+  /**
+   * Writes bytes to stdout or stderr, as they are, after writing out the
+   * output held back, as {@link #writeAfterHeld} writes text. The host must
+   * have a `writeBytes()`.
+   *
+   * @param {number} fd The stream: `1` for stdout, `2` for stderr.
+   * @param {Uint8Array} bytes The bytes.
+   * @throws {FlanRuntimeError} Thrown if a write fails, as for
+   *   {@link #write}.
+   */
+  writeBytesAfterHeld(fd, bytes) {
+    this.#flushHeldBefore(fd, bytes);
+    this.writeBytes(fd, bytes);
+  }
+
+  /**
+   * Ends the run, a write having found the reader of a stream gone: writes
+   * what the write waiting on the output held back is to write, if one is
+   * and its stream is still there, as far as it can, and then exits, with
+   * {@link StandardStreams.READER_GONE_STATUS}.
+   *
+   * @param {number} goneFd The stream whose reader is gone.
+   */
+  #endForReaderGone(goneFd) {
+    const fd   = this.#waitingFd;
+    const data = this.#waitingData;
+
+    this.#ending      = true;
+    this.#waitingData = null;
+
+    if ((data !== null) && (fd !== goneFd)) {
+      try {
+        if (typeof data === 'string') {
+          this.write(fd, data);
+        } else {
+          this.writeBytes(fd, data);
+        }
+      } catch {
+        // The run is ending, and what cannot be written stays unwritten.
+      }
+    }
+
+    this.#io.exit(StandardStreams.READER_GONE_STATUS);
+  }
+
+  /**
+   * Gets the error a write to stdout or stderr which failed is reported as,
+   * having ended the run if it found the reader gone and the host can exit.
+   *
+   * @param {number} fd The stream: `1` for stdout, `2` for stderr.
+   * @param {*} error What the host's write threw.
+   * @returns {*} What to throw: the error as it is, if it is a `FlanError`
+   *   or the engine's own; and otherwise `StreamWriteFailed`.
+   */
+  #failureOf(fd, error) {
+    if (StandardStreams.#isGivenAsIs(error)) {
+      return error;
+    }
+
+    const why = StandardStreams.#whyOf(error);
+
+    if ((why === StandardStreams.#READER_GONE_CODE) && !this.#ending
+        && (typeof this.#io.exit === 'function')) {
+      this.#endForReaderGone(fd);
+    }
+
+    return FlanRuntimeError.outputWriteFailed(
+      (fd === 1) ? 'stdout' : 'stderr', why);
+  }
+
+  /**
+   * Writes out the output held back, if there is any, before a write of
+   * something else, which waits on it meanwhile.
+   *
+   * @param {number} fd The stream the waiting write is to.
+   * @param {string|Uint8Array} data What it is to write.
+   */
+  #flushHeldBefore(fd, data) {
+    const flushHeld = this.#flushHeld;
+
+    if (flushHeld === null) {
+      return;
+    }
+
+    this.#waitingFd   = fd;
+    this.#waitingData = data;
+
+    try {
+      flushHeld();
+    } finally {
+      this.#waitingData = null;
+    }
+  }
+
+  //
+  // Static members
+  //
+
+  /**
+   * @type {number} The exit status of a run which a write ended by finding
+   * the reader of stdout or stderr gone: `141`, as a Unix tool killed by
+   * `SIGPIPE` exits (`128` and the signal's number, `13`).
+   */
+  static READER_GONE_STATUS = 141;
+
+  /**
+   * @type {number} The exit status of a run which a failed write ended, which
+   * no message could report.
+   */
+  static WRITE_FAILED_STATUS = 1;
+
+  /**
+   * @type {string} The host's error code for a write to a pipe whose reader
+   * has gone away.
+   */
+  static #READER_GONE_CODE = 'EPIPE';
+
+  /**
+   * Gets the error a write to an output which failed is reported as: the
+   * runtime error `StreamWriteFailed`, named for the output and with what
+   * the host's error said (its code alone, as the host's I/O environment
+   * gives it), unless the error is a `FlanError` or the engine's own, which
+   * is given as it is. For an output which is not stdout or stderr, such as
+   * a file, this is all there is to it: a reader gone is a failure like any
+   * other.
+   *
+   * @param {string} name The output's name, as the stream's message names it
+   *   (`stdout`, or a file's path).
+   * @param {*} error What the write threw.
+   * @returns {*} What to throw.
+   */
+  static writeFailureOf(name, error) {
+    return StandardStreams.#isGivenAsIs(error)
+      ? error
+      : FlanRuntimeError.outputWriteFailed(name, StandardStreams.#whyOf(error));
+  }
+
+  /**
+   * Indicates whether an error which a write threw is given as it is, rather
+   * than as the write's failure: a `FlanError`, or the engine's own.
+   *
+   * @param {*} error What the write threw.
+   * @returns {boolean} `true` if it is given as it is.
+   */
+  static #isGivenAsIs(error) {
+    return (error instanceof FlanError)
+      || FlanRuntimeError.isEngineError(error);
+  }
+
+  /**
+   * Indicates whether a thrown value is a write which failed.
+   *
+   * @param {*} thrown What was thrown.
+   * @returns {boolean} `true` if it is the runtime error `StreamWriteFailed`.
+   */
+  static #isWriteFailure(thrown) {
+    return (thrown instanceof FlanRuntimeError)
+      && (thrown.problem?.name === 'StreamWriteFailed');
+  }
+
+  /**
+   * Gets what a write's failure says went wrong: for the host's error, its
+   * message, which is the host's error code alone.
+   *
+   * @param {*} error What the write threw.
+   * @returns {string} What went wrong.
+   */
+  static #whyOf(error) {
+    return (error instanceof Error) ? error.message : String(error);
+  }
+
+  static {
+    Object.freeze(this);
+  }
+}

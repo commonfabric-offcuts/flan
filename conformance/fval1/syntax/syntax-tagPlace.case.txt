@@ -1,0 +1,129 @@
+#
+# Which tokens are in a tag's place, where a word takes in each `.` that a word
+# character follows, with the run after it: a pickle's tag, a record's key,
+# and a `quant`'s unit. Each error here quotes the whole of `a.b` there. The
+# token after `#0x`, `#base64`, or `#quant`, where the `[` is required, and the
+# one after a pickle's tag, where its payload begins, are in no tag's place, so
+# that a word there ends at its `.`, and each error quotes only `a`.
+#
+
+pickle.fval:
+#a.b(1)
+-- no-newline
+
+key.fval:
+{ a.b: 1 }
+-- no-newline
+
+later-key.fval:
+{ a: 1, b.c: 2 }
+-- no-newline
+
+unit.fval:
+#quant[a.b: 1]
+-- no-newline
+
+base64.fval:
+#base64 a.b
+-- no-newline
+
+base64-version.fval:
+#base64 a.b@1
+-- no-newline
+
+hex.fval:
+#0x a.b
+-- no-newline
+
+hex-tag.fval:
+#0x Aa.b: [
+-- no-newline
+
+quant.fval:
+#quant a.b
+-- no-newline
+
+payload.fval:
+#T@1 a.b
+-- no-newline
+
+payload-version.fval:
+#T@1 a.b@1
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < pickle.fval
+--
+stderr:
+stdin:1:2: Cannot use the pickle tag `a.b` in FVAL1: it is not a valid type tag.
+--
+exit 1
+
+$ fvi --read-format=fval1:whole-file < key.fval
+--
+stderr:
+stdin:1:3: Invalid record key: `a.b`.
+--
+exit 1
+
+$ fvi --read-format=fval1:whole-file < later-key.fval
+--
+stderr:
+stdin:1:9: Invalid record key: `b.c`.
+--
+exit 1
+
+$ fvi --read-format=fval1:whole-file < unit.fval
+--
+stderr:
+stdin:1:8: Cannot use the quant unit `a.b` in FVAL1: it is not a valid tag.
+--
+exit 1
+
+$ fvi --read-format=fval1:whole-file < base64.fval
+--
+stderr:
+stdin:1:9: Unexpected token `a`; expected `[`.
+--
+exit 1
+
+$ fvi --read-format=fval1:whole-file < base64-version.fval
+--
+stderr:
+stdin:1:9: Unexpected token `a`; expected `[`.
+--
+exit 1
+
+$ fvi --read-format=fval1:whole-file < hex.fval
+--
+stderr:
+stdin:1:5: Unexpected token `a`; expected `[`.
+--
+exit 1
+
+$ fvi --read-format=fval1:whole-file < hex-tag.fval
+--
+stderr:
+stdin:1:5: Unexpected token `Aa`; expected `[`.
+--
+exit 1
+
+$ fvi --read-format=fval1:whole-file < quant.fval
+--
+stderr:
+stdin:1:8: Unexpected token `a`; expected `[`.
+--
+exit 1
+
+$ fvi --read-format=fval1:whole-file < payload.fval
+--
+stderr:
+stdin:1:6: Unexpected token `a`; expected `(`, `[`, or `{`.
+--
+exit 1
+
+$ fvi --read-format=fval1:whole-file < payload-version.fval
+--
+stderr:
+stdin:1:6: Unexpected token `a`; expected `(`, `[`, or `{`.
+--
+exit 1

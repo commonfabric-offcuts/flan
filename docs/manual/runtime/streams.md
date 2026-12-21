@@ -102,6 +102,51 @@ is not a well-formed style record is a
 [runtime error](../flan/errors.md#runtime-error-catalog), and nothing of the
 string is printed.
 
+## Writes which fail
+
+A print or a write to an output stream can fail where the output goes: a disk
+fills up, say, or the standard output is a file opened only to read. In `flan`
+and `fvi`, and for a stream which a [file system](./file-system.md) opens, the
+failure is the runtime error
+[`StreamWriteFailed`](../flan/errors.md#streamwritefailed),
+<code>Cannot write to &#96;<i>stream</i>&#96;: <i>code</i>.</code>, where
+_code_ is the host's error code alone, such as `ENOSPC` or `EBADF`, located at
+the call which found it. `flan` and `fvi` write the standard output in batches,
+writing out what they hold back of it before each read and before anything else
+is written (see [`flan`](../flan-cmd/README.md#running) and
+[`fvi`](../fvi/README.md#reading-a-series-of-values-the-default)), so a failure
+of `stdout` can come to light at a later call: a print to `stderr`, or a read of
+`stdin` or of a file. What they still hold back when the program ends is written
+out then, and a failure in writing it, which no call of the program's found, has
+no location: the tool reports it as its message alone, and exits with status
+`1`.
+
+```console
+$ flan --eval 'stdout.printStr("x\n")' 1< /dev/null
+Cannot write to `stdout`: EBADF.
+$ echo $?
+1
+```
+
+A write which finds that the reader of the standard output or the standard
+error has gone away (the host's `EPIPE`), as one of `flan`'s or `fvi`'s does
+when its output is piped to `head` and `head` has read all it wants, is no
+error: the run ends at once, quietly, with exit status `141`, as a Unix tool
+which `SIGPIPE` ends does. Nothing is written about it, to either stream, and
+no more of the program runs: no `catch` catches it, and no `finally` runs.
+What was written to the other stream before then is not lost, nor is the
+text of a write to it whose writing out of what was held back first is what
+found the reader gone: with `stdout` gone, `stdout.printStr("x\n");
+stderr.printStr("y\n")` still writes `y` to stderr. A stream which a file
+system opens has no such exception: its reader's going away is a failure as
+any other is.
+
+```console
+$ flan --eval 'while (true) { stdout.printStr("y\n") }' | head -n 1; echo "status ${PIPESTATUS[0]}"
+y
+status 141
+```
+
 ## Input streams
 
 An input stream is an [object](./object.md) of the [class](./class.md)

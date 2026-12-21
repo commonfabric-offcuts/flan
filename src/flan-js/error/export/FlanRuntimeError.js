@@ -1193,6 +1193,20 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
+   * A write to an output stream which failed where the output goes, as a
+   * host's output does with an I/O error.
+   *
+   * @param {?string} objectName The stream's name, or `null` if it has none.
+   * @param {string} problem What the output said went wrong: for a host's
+   *   output, its error code, such as `ENOSPC`.
+   * @returns {FlanRuntimeError} The error.
+   */
+  static outputWriteFailed(objectName, problem) {
+    return FlanRuntimeError.ofProblem('StreamWriteFailed',
+      { objectName, why: problem });
+  }
+
+  /**
    * A read of an input of a command-line tool (its input values, a program
    * file, an option file) which the input failed, as a host's input does
    * with an I/O error. The tool names the input before the message.
