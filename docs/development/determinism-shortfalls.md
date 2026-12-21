@@ -104,8 +104,9 @@ version](../manual/runtime/implementation.md#the-unicode-version)):
   width](../../src/flan-system/skeletons/core/base/String.flan#display-width),
   and so a template hole's `minWidth` and `maxWidth`, and a layout to a width.
   `TextWidth` takes grapheme clusters from `Intl.Segmenter` (the engine's ICU,
-  with the host's default locale), and `string-width` (version 8.3.0) tests
-  the engine's `\p{RGI_Emoji}`, `\p{Extended_Pictographic}`,
+  with the host's default locale), and `string-width` (version 8.3.0), which
+  makes an `Intl.Segmenter` of its own, with the host's default locale too,
+  tests the engine's `\p{RGI_Emoji}`, `\p{Extended_Pictographic}`,
   `\p{Default_Ignorable_Code_Point}`, and other properties, and takes East
   Asian width from the tables of `get-east-asian-width` (version 1.7.0), which
   are of Unicode 18.0.
@@ -123,6 +124,19 @@ points.
 
 The escapes of FVAL1 and JSON (`StringEscapes`, `JsonText`) test only `\p{Cc}`
 and `\p{Cs}`, which no version of Unicode changes.
+
+A few places take whitespace by ECMAScript's `\s` or `String.prototype.trim()`,
+whose white space includes every code point of the engine's `\p{Zs}`, and so
+follow the Unicode version of the Node which runs the JS too, in principle:
+`SourceText`'s `spanOf()` trims a span to its text, which code sees in an AST's
+spans (`flan-parse/private/SourceText.js`, lines 65 and 67); `FlanRunner` takes
+a program's text which begins with `fval1:`, after any whitespace, as its AST
+(`flan-cmd/private/FlanRunner.js`, line 39); and `FlanRepl` trims an entry to
+tell whether it is blank or a command (`flan-cmd/export/FlanRepl.js`, line
+169). This is theoretical today: `\p{Zs}` has had the same 17 code points since
+Unicode 6.3, and Node 26.13.1 and 26.15.0 agree on the 25 code points which
+`\s` and `trim()` take. Testing for a set of code points written out would
+close it.
 
 Closing it takes the implementation carrying its own Unicode data, of the
 release's version, rather than taking its host's. That means shipping tables,
