@@ -5,6 +5,8 @@
 
 use std::fmt;
 
+use crate::message_text::visible_of;
+
 /// A 1-based line and column position within a text.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct LineCol {
@@ -139,14 +141,14 @@ pub fn format_span_location(
     default_path: Option<&str>,
     span: &Span,
 ) -> Option<String> {
-    let where_path = span.path.as_deref().or(default_path);
+    let where_path = span.path.as_deref().or(default_path).map(visible_of);
     let length = span.length.unwrap_or(0);
 
     let Some(text) = text else {
         return match span.start {
-            None => where_path.map(ToOwned::to_owned),
+            None => where_path,
             Some(start) => {
-                let prefix = where_path.unwrap_or("");
+                let prefix = where_path.as_deref().unwrap_or("");
                 if length > 0 {
                     Some(format!("{prefix}@{start}+{length}"))
                 } else {
@@ -163,11 +165,11 @@ pub fn format_span_location(
     }
 
     let Some(start_index) = span.start else {
-        return where_path.map(ToOwned::to_owned);
+        return where_path;
     };
 
     let start = position_of(text, start_index);
-    let head = match where_path {
+    let head = match where_path.as_deref() {
         Some(p) => format!("{p}:{}:{}", start.line, start.column),
         None => format!("{}:{}", start.line, start.column),
     };

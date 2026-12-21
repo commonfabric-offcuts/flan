@@ -144,7 +144,10 @@ impl SyntaxError {
     /// Unexpected reserved word.
     #[doc(hidden)]
     pub fn unexpected_word(word: &str, location: SyntaxLocation) -> Self {
-        Self::new(format!("Unexpected word: `{}`.", visible_of(word)), location)
+        Self::new(
+            format!("Unexpected word: `{}`.", visible_of(word)),
+            location,
+        )
     }
 
     pub(crate) fn unexpected_character(ch: char, location: SyntaxLocation) -> Self {
