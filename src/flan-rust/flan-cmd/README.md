@@ -25,10 +25,12 @@ interactive session.
 
 ## Interactive session behavior and limitations
 
-When an interactive session starts, it resolves stream styles (including any
-OSC 11 background-color query against `/dev/tty`) before printing the banner or
-switching `stdin` into raw mode, and preserves any typed-ahead input bytes read
-alongside the terminal reply so they appear at the prompt.
+When an interactive session starts on a terminal, it switches `stdin` into raw
+mode before resolving stream styles (including any OSC 11 background-color query
+against `/dev/tty`) and printing the banner, so typed-ahead input arriving as
+the reply ends is never echoed before the banner; fatal signals during the query
+still restore the original cooked terminal settings, and any typed-ahead bytes
+read alongside the reply are preserved for the prompt.
 
 The interactive session does not yet implement:
 
