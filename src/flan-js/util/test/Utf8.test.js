@@ -56,6 +56,10 @@ describe('invalid UTF-8', () => {
     ${'truncated four-byte'}        | ${bytes(0xf0, 0x9f, 0x8e)}              | ${0}   | ${1} | ${1}
     ${'bad continuation'}           | ${bytes(0xe2, 0x82, 0x41)}              | ${0}   | ${1} | ${1}
     ${'after a newline'}            | ${bytes(0x61, 0x0a, 0x62, 0x63, 0xff)}  | ${4}   | ${2} | ${3}
+    ${'after a carriage return'}    | ${bytes(0x31, 0x0d, 0xff)}              | ${2}   | ${2} | ${1}
+    ${'after a newline and a CR'}   | ${bytes(0x31, 0x0a, 0x0d, 0xff)}        | ${3}   | ${3} | ${1}
+    ${'after two CRs'}              | ${bytes(0x31, 0x0d, 0x0d, 0x62, 0xff)}  | ${4}   | ${3} | ${2}
+    ${'after a CR LF, one break'}   | ${bytes(0x31, 0x0d, 0x0a, 0x62, 0xff)}  | ${4}   | ${2} | ${2}
     ${'after an astral character'}  | ${bytes(0xf0, 0x9f, 0x8e, 0x89, 0x80)}  | ${4}   | ${1} | ${2}
     ${'after a two-byte character'} | ${bytes(0xc3, 0xa9, 0x0a, 0xc3)}        | ${3}   | ${2} | ${1}
   `('$label: byte $offset at $line:$column', ({ input, offset, line, column }) => {
