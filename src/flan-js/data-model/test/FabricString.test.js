@@ -2,6 +2,7 @@ import {
   FabricArray, FabricFunction, FabricInt, FabricIota, FabricString
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
+import { StringUtil } from '@this/util';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 
@@ -343,5 +344,37 @@ describe('the model method `map`', () => {
     expect(() => new FabricString('a')._model_map(fn(() => result))).toThrow(
       new FlanRuntimeError('The result of the function given to `.map()`'
         + ` must be a one-code-point \`string\`; got ${got}.`));
+  });
+
+  test('joins the results of a string longer than one stretch of them', () => {
+    const length = (2 ** 17) + 3;
+    const result = new FabricString('x'.repeat(length))._model_map(
+      fn((index, point) =>
+        new FabricString(((index % (2 ** 16)) === 1) ? '\u{1f389}' : point)));
+    const value  = /** @type {FabricString} */ (result).value;
+
+    expect(value.length).toBe(length + 3);
+    expect(value.slice(0, 4)).toBe('x\u{1f389}x');
+    expect(value.slice((2 ** 16) + 1, (2 ** 16) + 5)).toBe('x\u{1f389}x');
+    expect(value.slice(-4)).toBe('x\u{1f389}x');
+  });
+
+  test('is held to the bound on strings, counted in UTF-16 code units', () => {
+    const astral = fn(() => new FabricString('\u{1f389}'));
+
+    StringUtil._testing_withMaxLength(4, () => {
+      expect(/** @type {FabricString} */ (
+        new FabricString('ab')._model_map(astral)).value)
+        .toBe('\u{1f389}\u{1f389}');
+
+      const calls = [];
+
+      expect(() => new FabricString('abc')._model_map(fn((index) => {
+        calls.push(index);
+        return new FabricString('\u{1f389}');
+      }))).toThrow(
+        new FlanRuntimeError('Text too long: more than 4 UTF-16 code units.'));
+      expect(calls).toStrictEqual([0, 1, 2]);
+    });
   });
 });
