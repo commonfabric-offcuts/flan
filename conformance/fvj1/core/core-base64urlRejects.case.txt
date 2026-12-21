@@ -1,0 +1,136 @@
+#
+# Base64url states that are syntax errors, each reported for the first rule it
+# breaks, in this order: its padding, its length, its characters, and its
+# leftover bits. The length is counted in code points, so that a character
+# outside the Basic Multilingual Plane is one character, and the padding
+# completes that count to a multiple of four. Every state which takes base64url
+# reads it so: `Bytes@1`, `Hash@1`'s `hash`, an integer state, and the keys of
+# a `KeyPair@1`.
+#
+
+#
+# Padding before the length, the length before a character, and a character
+# before the leftover bits.
+#
+
+reject-1.fvj1:
+fvj1:{"/Bytes@1":"A="}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-1.fvj1
+--
+stderr:
+stdin:1:18: Bad state for `Bytes@1`: Invalid base64url padding.
+--
+exit 1
+
+reject-2.fvj1:
+fvj1:{"/Bytes@1":"A+AAA"}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-2.fvj1
+--
+stderr:
+stdin:1:18: Bad state for `Bytes@1`: Invalid base64url length.
+--
+exit 1
+
+reject-3.fvj1:
+fvj1:{"/Bytes@1":"+B"}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-3.fvj1
+--
+stderr:
+stdin:1:18: Bad state for `Bytes@1`: Invalid base64url character: `+`.
+--
+exit 1
+
+#
+# A character outside the Basic Multilingual Plane counts as one: four
+# characters are a length which may be valid, so `AAA😀` is reported for its
+# `😀`, and five are not, so `AAAA😀` is reported for its length. Three
+# characters and one `=` are padding which may be valid, so `AA😀=` is reported
+# for its `😀`, and two and one `=` are not.
+#
+
+reject-4.fvj1:
+fvj1:{"/Bytes@1":"AAA😀"}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-4.fvj1
+--
+stderr:
+stdin:1:18: Bad state for `Bytes@1`: Invalid base64url character: `😀`.
+--
+exit 1
+
+reject-5.fvj1:
+fvj1:{"/Bytes@1":"AAAA😀"}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-5.fvj1
+--
+stderr:
+stdin:1:18: Bad state for `Bytes@1`: Invalid base64url length.
+--
+exit 1
+
+reject-6.fvj1:
+fvj1:{"/Bytes@1":"AA😀="}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-6.fvj1
+--
+stderr:
+stdin:1:18: Bad state for `Bytes@1`: Invalid base64url character: `😀`.
+--
+exit 1
+
+reject-7.fvj1:
+fvj1:{"/Bytes@1":"A😀="}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-7.fvj1
+--
+stderr:
+stdin:1:18: Bad state for `Bytes@1`: Invalid base64url padding.
+--
+exit 1
+
+#
+# The same of the other states which take base64url.
+#
+
+reject-8.fvj1:
+fvj1:{"/Hash@1":{"hash":"AAA😀","tag":"x"}}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-8.fvj1
+--
+stderr:
+stdin:1:25: Bad state for `Hash@1`: Invalid base64url character: `😀`.
+--
+exit 1
+
+reject-9.fvj1:
+fvj1:{"/BigInt@1":"😀"}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-9.fvj1
+--
+stderr:
+stdin:1:19: Bad state for `BigInt@1`: Invalid base64url length.
+--
+exit 1
+
+reject-10.fvj1:
+fvj1:{"/KeyPair@1":{"algorithm":"A","privateKey":{"/Bytes@1":"AQ"},"publicKey":{"/Bytes@1":"AAA😀"}}}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-10.fvj1
+--
+stderr:
+stdin:1:92: Bad state for `Bytes@1`: Invalid base64url character: `😀`.
+--
+exit 1

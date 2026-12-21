@@ -517,8 +517,15 @@ Each of these is located at the start of the offending token.
   * `` `<char>` is a standard base64 character; base64url uses `-` and `_`. ``
     -- the payload contains `+` or `/`; _char_ is the first of them.
   * `Padding is not allowed.` -- the payload contains `=`.
-  * `Invalid base64url length.` -- the length is 1 more than a multiple of 4.
+  * `Invalid base64url length.` -- the digits number 1 more than a multiple of
+    4.
   * `Non-canonical base64url: leftover bits are not zero.`
+
+  Any other character among the digits, but whitespace and comments, is an
+  error where it is read, before the digits are taken together: an `Unexpected
+  character`, as `😀` is in `#base64[AAAA😀]`, or an `Unexpected token`, as `,`
+  is in `#base64[AQ,ID]`. So the digits are all ASCII, and their count is their
+  length in code points.
 
 ## Flan AST errors
 
@@ -701,9 +708,12 @@ The messages particular to FVJ1, on top of JSON's:
   * `` `<key>` must be non-empty. `` -- a `KeyPair@1` algorithm.
   * `` `tag` is outside the tag syntax. `` -- a `Hash@1` algorithm tag, such
     as `""` or `a.b`.
-  * `Invalid base64url length.`, `Invalid base64url padding.`,
-    `` Invalid base64url character: `<char>`. ``, and
-    `Non-canonical base64url: leftover bits are not zero.`
+  * `Invalid base64url padding.`, `Invalid base64url length.`, `` Invalid
+    base64url character: `<char>`. `` (_char_ being the first outside the
+    alphabet), and `Non-canonical base64url: leftover bits are not zero.` -- a
+    base64url state which breaks the rules of [FVJ1
+    reading](../formats/fvj1.md#reading), reported for the first it breaks, in
+    this order.
   * `an integer needs at least one byte.` and `integer bytes are not minimal.`
   * <code>a symbol's string is at most <i>max</i> code points.</code> -- a
     `Symbol@1` state past a symbol's limit (_max_ is 1024); and

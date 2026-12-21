@@ -152,7 +152,8 @@ is a `SpecialNumber@1` whose state is a number. The state of a `KeyPair@1` or
 reported in the state's own terms (see [FVJ1 syntax
 errors](../flan/errors.md#fvj1-syntax-errors)).
 
-A base64url state is RFC 4648 section 5 text, with these rules:
+A base64url state is RFC 4648 section 5 text, with these rules, in which the
+characters are counted in code points, as a string's length is:
 
 * Padding is accepted exactly as RFC 4648 sections 3.2 and 4 write it: `=` only
   at the end, and exactly as many as complete the final group of characters to
@@ -166,6 +167,11 @@ A base64url state is RFC 4648 section 5 text, with these rules:
 * The bits the characters carry past the last whole byte must be zero, as RFC
   4648 section 3.5 lets a decoder require: `AQ` is the one spelling of the byte
   `0x01`, and `AR` is a syntax error.
+
+A state which breaks several of these rules is reported for the first of them,
+in the order above: `A=` for its padding, `A+AAA` for its length, and `A+` for
+its `+`. A character outside the Basic Multilingual Plane is one character, so
+`AAA😀` is reported for its `😀`, and `AAAA😀` for its length.
 
 An integer state (`BigInt@1`, and the values of `EpochNsec@1`, `EpochDay@1`,
 `DurationNsec@1`, and `DurationDay@1`) is the base64url of
