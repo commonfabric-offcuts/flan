@@ -1615,6 +1615,13 @@ call shows (`base64url-decode`, `base64url-encode`, `hex-decode`,
 `hex-encode`, `twos-complement-from-bigint`, and `twos-complement-to-bigint`),
 and, as the same name with `-large`, on 1 MiB, so that the cost per byte
 shows.
+Decoding UTF-8 (`@this/util`'s `Utf8` and `Utf8Decoder`) is another:
+`Utf8.decode()` of bytes taken whole (`utf8-decode`), `Utf8Decoder` over the
+same bytes in 64 KiB chunks (`utf8-decode-chunked`), and `LineTally` counting
+the text of those chunks, as the stream readers count what they decode
+(`line-tally`), each on about 1 MiB of text with each kind of line break (`\n`
+as `lf`, `\r\n` as `crlf`, and `\r` alone as `cr`) and with none (`none`), so
+that what a kind of line break costs shows.
 Arrays with holes (`@this/data-model`, as
 <code>array-holes-<i>operation</i></code>) are another: read from FVAL1 and
 FVJ1, written as both, and hashed, with one run of holes at 2^16 through 2^32 -
