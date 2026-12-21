@@ -81,24 +81,31 @@ The text is a sequence of spans, each of one kind:
   among them), or the `*` of a <code>hole &#42; <i>N</i></code> hole run; in
   FVJ1 and JSON, a comma or a colon.
 * `delimiter`: A bracket or brace (the brackets of a blob, hash, or quant value
-  among them), or the parentheses around the payload of a pickle; in FVJ1 and
-  JSON, a bracket or brace.
-* `key`: A record key, quoted or not; in FVJ1 and JSON, an object key.
-* `string`: A string, quotes included. Each line of a multi-line string is a
-  span of its own, after its indentation.
+  among them), or a parenthesis around the payload of a pickle or around the
+  arguments of a message; in FVJ1 and JSON, a bracket or brace.
+* `key`: A record key, and a keyword of a message's keyword arguments, each
+  quoted or not; in FVJ1 and JSON, an object key.
+* `string`: A string, quotes included. A multi-line string is a span for each
+  of its lines which has text: the opening run of quotes, each content line
+  after its indentation, and the closing run, with the `-` before it if there
+  is one.
 * `int`: An `int`, including the count of a <code>hole &#42; <i>N</i></code>
   hole run and the value of a quant.
-* `float`: A float, including the value of a quant; in FVJ1 and JSON, a JSON
-  number; and in FVJ1, a special-number state.
+* `float`: A float, the words `nan`, `infinity`, and `-infinity` among them,
+  and including the value of a quant; in FVJ1 and JSON, a JSON number; and in
+  FVJ1, a special-number state.
 * `boolean`: `true` and `false`, in any format.
 * `null`: `null` and `undefined`; in FVJ1 and JSON, `null`.
-* `keyword`: A keyword of FVAL: `void`; the `#` and base that begin a blob or
-  hash value, `#0x` and `#base64`; and the `#quant` that begins a quant value.
-* `type`: A pickle's `#` and tag, a hash algorithm tag, and a quant's unit; in
-  FVJ1, a tag or escape key such as `"/Bytes@1"` or `"/hole"`, and a hash's
-  `tag` state.
-* `blob`: The hex of a blob, a hash's base64url; in FVJ1, a base64url state
-  string.
+* `keyword`: A keyword of FVAL: `hole`, alone or in a
+  <code>hole &#42; <i>N</i></code> hole run; the `#` and base that begin a blob
+  or hash value, `#0x` and `#base64`; and the `#quant` that begins a quant
+  value.
+* `type`: A pickle's `#` and tag, a message's `#.` and name (quoted or not), a
+  hash algorithm tag, and a quant's unit; in FVJ1, a tag or escape key such as
+  `"/Bytes@1"` or `"/hole"`, and a hash's `tag` state.
+* `blob`: The hex of a blob, a hash's base64url, as a span for each run of
+  digits between the spaces and line breaks the layout puts among them; in
+  FVJ1, a base64url state string.
 * `symbol`: A symbol, `@` included; in FVJ1, a symbol's state.
 * `whitespace`: Internal whitespace: the spaces inside forms and between tokens,
   and newlines, each newline a span of its own.
@@ -115,7 +122,12 @@ Three more are of the layout, and no value has them:
   goes on on the next.
 
 The `debug` form is laid out as FVAL is, so its spans are FVAL's: a tag FVAL1
-cannot carry, quoted or not, is a `type` span like any other tag.
+cannot carry, quoted or not, is a `type` span like any other tag. In its form
+for an [identity-bearing object](./debug.md#identity-bearing-objects), the `#`
+and the class's name are one `type` span, the parentheses are `delimiter`s, and
+what is between them is a `symbol` span, the name of the `iota`, quoted or not,
+or an `int`, its sequence number. A state written after it is a `whitespace`
+space and then a record.
 
 ## How a span is written
 

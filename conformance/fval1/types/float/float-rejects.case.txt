@@ -265,3 +265,18 @@ stderr:
 stdin:1:2: Unexpected token `.` after the value.
 --
 exit 1
+
+#
+# An exponent's sign is part of the number only directly after the `e`, so
+# a `_` before it ends the number there, with the `_` last.
+#
+reject-25.fval:
+1e_-5
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-25.fval
+--
+stderr:
+stdin:1:1: Invalid number: `1e_`.
+--
+exit 1

@@ -162,7 +162,8 @@ export class JsonStringTokenizer extends BaseTokenizer {
       throw FlanSyntaxError.unterminatedString(stream.locationAt(position));
     }
 
-    throw FlanSyntaxError.invalidEscape(c, stream.locationAt(position));
+    throw FlanSyntaxError.invalidEscape(
+      stream.peekChar(1), stream.locationAt(position));
   }
 
   //

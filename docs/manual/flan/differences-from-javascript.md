@@ -81,8 +81,8 @@ Defined in: [Values](../data-model/README.md#values),
 JavaScript has one number type, the IEEE 754 double, beside the separate
 `bigint`, and its arithmetic converts strings and booleans to numbers
 freely, though it does not mix a `bigint` with a number. In Flan, an
-[`int`](../../../src/flan-system/skeletons/core/base/Int.flan) is an integer of
-any size and a
+[`int`](../../../src/flan-system/skeletons/core/base/Int.flan) is an integer
+with no fixed width and a
 [`float`](../../../src/flan-system/skeletons/core/base/Float.flan) is a double:
 `1` and `1.0` are values of different types, and never equal. Arithmetic does
 not mix them: `1 + 1.0` is a runtime error, and so is `1 == 1.0`. `/` on two
@@ -517,8 +517,8 @@ direction under consideration).
 JavaScript's `>>>` is an unsigned right shift of a 32-bit number. Flan has
 none.
 
-Why: an `int` is unbounded, as a `bigint` is, and an unsigned shift has no
-meaning on an unbounded number.
+Why: an `int` has no fixed width, as a `bigint` has none, and an unsigned
+shift has no meaning on a number with no fixed width.
 
 Defined in: [Bitwise operators](./operators.md#bitwise-operators).
 

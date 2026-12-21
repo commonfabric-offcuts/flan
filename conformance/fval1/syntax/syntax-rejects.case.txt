@@ -140,3 +140,75 @@ stderr:
 --read-value #1:1:5: Unexpected token `)`; expected a value.
 --
 exit 1
+
+#
+# A character which begins no token, shown whole as itself if it is graphic,
+# and otherwise as its `\u{...}` escape: a letter outside ASCII, then a
+# no-break space, a line separator, a private-use character, a C1 control,
+# and a soft hyphen.
+#
+char-1.txt: values
+"\u{e9}"
+--
+
+char-2.txt: values
+"\u{a0}"
+--
+
+char-3.txt: values
+"\u{2028}"
+--
+
+char-4.txt: values
+"\u{e000}"
+--
+
+char-5.txt: values
+"\u{85}"
+--
+
+char-6.txt: values
+"\u{ad}"
+--
+
+$ fvi --read-format=fval1:whole-file < char-1.txt
+--
+stderr:
+stdin:1:1: Unexpected character: `é`.
+--
+exit 1
+
+$ fvi --read-format=fval1:whole-file < char-2.txt
+--
+stderr:
+stdin:1:1: Unexpected character: `\u{a0}`.
+--
+exit 1
+
+$ fvi --read-format=fval1:whole-file < char-3.txt
+--
+stderr:
+stdin:1:1: Unexpected character: `\u{2028}`.
+--
+exit 1
+
+$ fvi --read-format=fval1:whole-file < char-4.txt
+--
+stderr:
+stdin:1:1: Unexpected character: `\u{e000}`.
+--
+exit 1
+
+$ fvi --read-format=fval1:whole-file < char-5.txt
+--
+stderr:
+stdin:1:1: Unexpected character: `\u{85}`.
+--
+exit 1
+
+$ fvi --read-format=fval1:whole-file < char-6.txt
+--
+stderr:
+stdin:1:1: Unexpected character: `\u{ad}`.
+--
+exit 1

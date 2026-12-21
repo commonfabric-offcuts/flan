@@ -5,8 +5,8 @@ The `debug` form is a way to write any value at all, for a person to read: a
 write-only stringification, in which no value is an error to write. `fvi` writes
 it with `--write-format=debug` (see [`fvi`](../fvi/README.md#debug)), and the
 library with `DebugStringifier`. The one thing that stops it is a value nested
-too deep for the engine's call stack, which ends the run (see [nesting
-depth](../limits.md#nesting-depth)).
+too deep for the engine's call stack, which ends the run (see [depth on this
+engine](../limits.md#depth-on-this-engine)).
 
 It is FVAL1 wherever FVAL1 suffices: every value that FVAL1 can write is
 written exactly as FVAL1 writes it, in the same two layouts, indented
