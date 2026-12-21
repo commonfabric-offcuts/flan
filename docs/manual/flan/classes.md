@@ -871,9 +871,10 @@ as any expression is, in the scope around the class statement. The function
 and class statements of a run are evaluated in order, so a superclass from
 the same run comes before the subclass in the text: a name of the run whose
 statement is not yet evaluated, the class's own included, is an error to
-use, ``Cannot use `<name>` before its definition is evaluated.``, whose
-problem is `core.problem.DefinitionNotEvaluated@1 { name }`. The value is
-`Object` or a class of a class statement which is not `final`: a value which
+use, ``Cannot use `<reference>` before its definition is evaluated.``, whose
+problem is `core.problem.DefinitionNotEvaluated@1 { reference }`, _reference_
+being the name as a reference to it is written. The value is `Object` or a
+class of a class statement which is not `final`: a value which
 is not a class is ``Cannot use `extends` with <value>: it is not a
 class.`` (`core.problem.NotAClass@1`), and a `final` class is ``Cannot extend
 class `<class>`: it is final.`` (`core.problem.NotExtendable@1 {

@@ -3,6 +3,7 @@ import {
   FabricSymbol
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
+import { MessageText } from '@this/text-syntax';
 
 import { FabricVat } from '#x/FabricVat';
 
@@ -195,7 +196,7 @@ export class FabricVats extends FabricObject {
           'an array of names, each a `symbol` or a `string`',
           (name === null)
             ? 'a hole'
-            : `an element of class \`${name.className}\``,
+            : `an element of class \`${MessageText.contentOf(name.className)}\``,
           'keyword');
       }
     }

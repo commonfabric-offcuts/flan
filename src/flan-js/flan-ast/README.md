@@ -25,7 +25,8 @@ with (`Function.EMIT_NAME`) and, if it runs against a value, that value. A
   for the block, whose `break` ends the block early.
 * `VarRef`: a name the environment must bind, written as an identifier or as
   <code>#ident("<i>name</i>")</code>; its static `referenceTextOf()` gives that
-  written form.
+  written form, as a message shows it (see `@this/text-syntax`'s
+  `MessageText`).
 * `Literal`: a value in Flan, which is FVAL1's plus the broad tag forms
   FVAL1 cannot carry, with no format prefix.
 * `Call`: the application of the value of `message`, a message, to the

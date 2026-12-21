@@ -45,6 +45,30 @@ stderr:
 --
 exit 1
 
+#
+# A repeated key is shown as a message shows a string, its content as a
+# string literal writes it, without the quotes, and with every character which
+# is not graphic in a `\u{...}` escape: here an escape character, a C1 control,
+# a line separator, a byte-order mark, a tab, and an unpaired surrogate. JSONC
+# shows it the same way.
+#
+
+$ fvi --read-format=json \
+  --read-value='{"a\u001b\u009b\u2028\ufeff\t\ud800b":1,"a\u001b\u009b\u2028\ufeff\t\ud800b":2}'
+--
+stderr:
+--read-value #1:1:41: Duplicate key: `a\e\u{9b,2028,feff}\t\u{d800}b`.
+--
+exit 1
+
+$ fvi --read-format=jsonc \
+  --read-value='{"a\u001b\u009b\u2028\ufeff\t\ud800b":1,"a\u001b\u009b\u2028\ufeff\t\ud800b":2}'
+--
+stderr:
+--read-value #1:1:41: Duplicate key: `a\e\u{9b,2028,feff}\t\u{d800}b`.
+--
+exit 1
+
 $ fvi --read-format=json --read-value='01'
 --
 stderr:

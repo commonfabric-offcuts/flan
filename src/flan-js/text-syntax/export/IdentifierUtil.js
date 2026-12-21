@@ -1,4 +1,4 @@
-import { StringEscapes } from '#x/StringEscapes';
+import { MessageText } from '#x/MessageText';
 
 /**
  * Utilities for "identifiers," as the manual's data model chapter defines
@@ -58,25 +58,20 @@ export class IdentifierUtil {
 
   /**
    * Gets the text of a name as Flan writes one after a `.` (a method's or a
-   * getter's): as is for an identifier, and otherwise as the string literal
-   * that denotes it (`"get length"`, `"op +"`), its content escaped compactly
-   * (see `StringEscapes`). As error messages write such a name. For a name
-   * of ordinary length: it is escaped in one piece, not in slices with a
-   * check against the longest string, as a writer's strings are.
+   * getter's), as an error message shows it: as is for an identifier, and
+   * otherwise as the string literal that denotes it (`"get length"`,
+   * `"op +"`), its content as a message shows a string's
+   * (`MessageText.contentOf()`). For a name of ordinary length: it is
+   * escaped in one piece, not in slices with a check against the longest
+   * string, as a writer's strings are.
    *
    * @param {string} name The name.
    * @returns {string} The text.
    */
   static nameTextOf(name) {
-    if (IdentifierUtil.isIdentifier(name)) {
-      return name;
-    }
-
-    const content = StringEscapes.needsContentEscape(name)
-      ? StringEscapes.CONTENT_ESCAPER(name)
-      : name;
-
-    return `"${content}"`;
+    return IdentifierUtil.isIdentifier(name)
+      ? name
+      : `"${MessageText.contentOf(name)}"`;
   }
 
   static {

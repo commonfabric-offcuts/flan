@@ -1,5 +1,6 @@
 import { BaseFabricValue, FabricString } from '@this/data-model';
 import { FlanArgError } from '@this/error';
+import { MessageText } from '@this/text-syntax';
 
 /**
  * A color for styled output: exactly one color, in one of the three forms a
@@ -222,7 +223,7 @@ export class Color {
     if (value.typeName !== 'string') {
       throw FlanArgError.invalidColor(
         `must be one color, as a string; got a value of class`
-        + ` \`${value.className}\``);
+        + ` \`${MessageText.contentOf(value.className)}\``);
     }
 
     const text  = /** @type {*} */ (value).value;
@@ -238,8 +239,9 @@ export class Color {
     }
 
     throw FlanArgError.invalidColor(
-      `\`"${text}"\` is not a standard color name, an \`xterm<N>\` index,`
-      + ' or an RGB value (`#` and three or six hex digits)');
+      `\`"${MessageText.contentOf(text)}"\` is not a standard color name,`
+      + ' an `xterm<N>` index, or an RGB value (`#` and three or six hex'
+      + ' digits)');
   }
 
   /**
