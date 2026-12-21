@@ -1,0 +1,20 @@
+fn nest(n) {
+  let value = 1
+  let i = 0
+  while (i < n) {
+    value = [value]
+    i += 1
+  }
+  => value
+}
+
+const x = nest(512)
+const y = nest(512)
+const comparisons = {
+  arrayHoles: fn () => [x, hole] :<=>: [y, 1],
+  arrayLength: fn () => [x] :<=>: [y, 1],
+  intraType: fn () => ({ a: x } <=> { a: y, b: 1 }),
+  messages: fn () => #.m(x, k: 1) :<=>: #.m(y, k: 2),
+  recordSize: fn () => ({ a: x } :<=>: { a: y, b: 1 })
+}
+comparisons[args[0]]()

@@ -95,9 +95,11 @@ position, those are not equal, and neither are the values that contain them.
 
 This implementation compares values nested up to 512 levels, each array,
 record, pickle, and message a level, and a message's arguments another. Past
-that, the comparison is a runtime error:
+that, a comparison which gets that far down is a runtime error:
 `Cannot compare the values: nesting too deep: more than 512 levels.` See
-[limits](../limits.md#nesting-depth).
+[limits](../limits.md#nesting-depth), and [comparisons past the
+limit](../limits.md#comparisons-past-the-limit) for which comparisons get that
+far.
 
 The types of the [runtime library](../runtime/README.md) which are not data,
 [`iota`](../runtime/iota.md) and [`object`](../runtime/object.md), are
@@ -586,8 +588,9 @@ and arrays' only. They share these rules:
   leaves the key out, an array has a hole there, and for a string or a `blob` it
   is an error. For `.filter()`, it is an error.
 * **No change.** Where every result of `.map()` is the element it was called
-  with, or `.filter()` leaves nothing out (and there are no holes), the result
-  is the value itself.
+  with (for an array or a record, the [same value](../limits.md#the-same-value),
+  and for a string or a `blob`, an equal one), or `.filter()` leaves nothing out
+  (and there are no holes), the result is the value itself.
 
 ### Changed copies
 
@@ -607,6 +610,14 @@ value's own. They share these rules:
   where an element was. `.with()` and `.without()` lengthen an array, with
   holes, to reach an index at or beyond its length, and the result of
   `.overlay()` is as long as the longest of the arrays.
+* **No change.** Where a call changes nothing, its result is the value itself,
+  or for `.overlay()` one of the others, not a copy, in the cases which each
+  method's entry in the reference states. `.with()`, and arrays' `.overlay()`,
+  find whether a call changes anything by comparing each element or value which
+  it sets with the one there, by the data model's [equality](#equality), so that
+  on values nested past the limit on nesting, such a call may be a comparison's
+  error ([comparisons past the limit](../limits.md#comparisons-past-the-limit)
+  has the order in which it compares them).
 
 ### The search methods
 

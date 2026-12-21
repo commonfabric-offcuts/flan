@@ -305,6 +305,7 @@ export final class Array extends Value {
     * items: The elements to add, any number of them, even none. One which is an
       array is one element, and is not flattened.
   * returns: This array's elements and holes, followed by the items, in order.
+    With no items, it is this array itself.
   ---
   public append(unused ...items :: Anys) :: Array {
     throw #core.DocSkeleton@1 {}
@@ -333,7 +334,8 @@ export final class Array extends Value {
       this converts nothing.
   * returns: This array's elements and holes, followed by those of each other
     one, in order. A hole stays a hole. An element which is itself an array is
-    not flattened.
+    not flattened. Where just one of the arrays, this one among them, is not
+    empty, it is that array itself, and where none is, this one.
   ---
   public concat(unused ...arrays :: Arrays) :: Array {
     throw #core.DocSkeleton@1 {}
@@ -727,7 +729,11 @@ export final class Array extends Value {
     * arrays: The arrays to lay over this one, any number of them, in order.
       Where two have an element at one index, the later one's is in the result.
   * returns: The array, which is as long as the longest of this one and the
-    others.
+    others. Where it is equal to this one, it is this array itself, and where
+    just one of the arrays, this one among them, has elements and the result is
+    equal to it, it is that array itself. The manual's section on [changed
+    copies](../../../../../docs/manual/data-model/README.md#changed-copies) has
+    how it compares the elements.
   ---
   public overlay(unused ...arrays :: Arrays) :: Array {
     throw #core.DocSkeleton@1 {}
@@ -809,7 +815,11 @@ export final class Array extends Value {
       earlier one of the same index. One argument alone is an index with no
       element, and sets nothing. Any other odd number of arguments is an error.
   * returns: The array. Where an index is the length or more, it is longer than
-    this one, with holes before that index. An index alone does not lengthen it.
+    this one, with holes before that index. With an index alone, or where each
+    element it sets is equal to the one at its index, it is this array itself.
+    The manual's section on [changed
+    copies](../../../../../docs/manual/data-model/README.md#changed-copies) has
+    how it compares them.
   ---
   public with(unused ...pairs :: Anys) :: Array {
     throw #core.DocSkeleton@1 {}
@@ -833,7 +843,8 @@ export final class Array extends Value {
   * args:
     * indices: The indices, any number of them, each not negative.
   * returns: The array. Where an index is the length or more, it is longer than
-    this one, with holes through that index.
+    this one, with holes through that index. With no indices, or where each is
+    that of one of its holes, it is this array itself.
   ---
   public without(unused ...indices :: Ints) :: Array {
     throw #core.DocSkeleton@1 {}
