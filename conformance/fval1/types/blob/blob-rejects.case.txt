@@ -106,6 +106,32 @@ stdin:1:8: Unexpected token `"x"`; expected hex digits or `]`.
 --
 exit 1
 
+#
+# A sign among the digits begins a number token, as every sign in FVAL1 text
+# does, whatever follows it, and the message quotes the whole token.
+#
+
+$ fvi --read-value='#0x[01 -1]'
+--
+stderr:
+--read-value #1:1:8: Unexpected token `-1`; expected hex digits or `]`.
+--
+exit 1
+
+$ fvi --read-value='#0x[01 -x]'
+--
+stderr:
+--read-value #1:1:8: Unexpected token `-x`; expected hex digits or `]`.
+--
+exit 1
+
+$ fvi --read-value='#0x[+1]'
+--
+stderr:
+--read-value #1:1:5: Unexpected token `+1`; expected hex digits, a tag, or `]`.
+--
+exit 1
+
 reject-10.fval:
 #0x[12
 -- no-newline

@@ -1,5 +1,5 @@
 import {
-  BaseFabricValue, FabricArray, FabricRecord, FabricString
+  BaseFabricValue, FabricArray, FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 import { BuiltIns } from '@this/std-builtins';
@@ -51,7 +51,8 @@ export class StandardImports {
    *   the evaluation, an array of values; `argv`, the invocation's raw
    *   arguments, an array of strings, the program first; `env`, the
    *   environment variables, a plain object (such as Node's `process.env`)
-   *   or a `Map`, of which only string values are taken; each of those three
+   *   or a `Map`, of which only string values are taken, under names no
+   *   longer than a symbol may be (the rest left out); each of those three
    *   absent (the default) for none, in which case the grant lacks the name;
    *   and `intrinsics`, what a program's `Intrinsics` nodes and its universal
    *   prelude's `intrinsics` are bound to, a vat's own copy of them in a vat
@@ -149,7 +150,8 @@ export class StandardImports {
    * Makes `env`: a record of strings.
    *
    * @param {*} env The environment variables, name to value, as a plain
-   *   object or a `Map`. Only string values are taken.
+   *   object or a `Map`. Only string values are taken, and only names which
+   *   a record key can be: a name longer than a symbol may be is left out.
    * @returns {FabricRecord} The record.
    */
   static #envOf(env) {
@@ -161,9 +163,11 @@ export class StandardImports {
       ? [...env.entries()]
       : Object.entries(env);
 
+    // A key which is not a string is left for the record to report.
     return new FabricRecord(
       entries
-        .filter(([key_unused, value]) => typeof value === 'string')
+        .filter(([key, value]) => (typeof value === 'string')
+          && ((typeof key !== 'string') || !FabricSymbol.isTooLong(key)))
         .map(([key, value]) => [key, new FabricString(value)]));
   }
 

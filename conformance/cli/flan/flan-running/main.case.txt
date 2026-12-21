@@ -36,6 +36,25 @@ count: 1
 --
 
 #
+# The arguments and the environment are decoded from UTF-8 as `fvi`'s are:
+# each maximal subpart of a sequence which is not well-formed becomes one
+# `U+FFFD` (written here as itself, `�`), and a variable whose name is not
+# well-formed, or is longer than a record key may be, is left out.
+#
+
+$ flan prog.flan $'\xff' $'a\xe2\x82b' $'\xed\xa0\x80'
+["�","a�b","���"]
+count: 3
+--
+
+$ env $'\xffFOO=x' "$(printf 'A%.0s' {1..1025})=x" FOO=$'p\xffq' \
+  flan --eval 'env.filter(fn (k, -) => k.string.endsWithSeq("FOO"))'
+{
+  FOO: "p�q"
+}
+--
+
+#
 # The program can come on stdin (`-`).
 #
 

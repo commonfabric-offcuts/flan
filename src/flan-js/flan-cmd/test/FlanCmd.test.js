@@ -334,7 +334,12 @@ describe('run()', () => {
     /** @type {Array<[Array<string>, string]>} */
     const cases = [
       [[], 'Missing program path (use `flan -` to read a program from stdin).'],
+      [['--'], 'Missing program path (use `flan -` to read a program from stdin).'],
       [['--eval'], '`--eval` needs a program.'],
+      [['--debug-ast'], '`--debug-ast` needs a program.'],
+      [['--debug-ast=docs', '--'], '`--debug-ast` needs a program.'],
+      [['--debug-ast', '--eval'], '`--eval` needs a program.'],
+      [['--eval', '--debug-ast'], '`--eval` needs a program.'],
       [['--frob', 'p'], 'Unknown option: --frob'],
       [['--debug-ast=1', 'p'], '`--debug-ast` takes no value, or `docs`.'],
       [['--tty', 'p'], '`--tty` needs a record.'],
