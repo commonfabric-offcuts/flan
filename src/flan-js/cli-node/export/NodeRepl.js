@@ -9,8 +9,8 @@ import { ReplInputFilter } from '#p/ReplInputFilter';
 /**
  * @typedef {object} ReplSessionDriver The runtime-neutral REPL session driven
  *   by {@link NodeRepl} (such as `FlanRepl`).
- * @property {() => void} warmStyles Resolves terminal styling before stdin
- *   enters raw mode.
+ * @property {() => void} warmStyles Resolves terminal styling before the
+ *   line editor reads the terminal.
  * @property {(text: string, options?: { run?: (fn: () => *) => * }) => {
  *   exitStatus: ?number, wrotePartialLine: boolean }} evaluate Evaluates one
  *   entry.
@@ -104,7 +104,16 @@ export class NodeRepl {
     const takeTerminalInput =
       options.takeTerminalInput ?? (() => new Uint8Array(0));
 
-    // Resolve terminal colors/background while stdin is still in cooked mode.
+    // The terminal is in raw mode from before the session's question to it
+    // (in `warmStyles()`) to the prompt, so that what the user types once the
+    // terminal has answered is neither echoed nor edited by the terminal's
+    // line discipline, but waits for the line editor, which shows it once,
+    // at the prompt. The question's own switch to raw mode and back leaves
+    // the terminal as it finds it.
+    if (isTTY) {
+      input.setRawMode?.(true);
+    }
+
     session.warmStyles();
 
     if (version !== null) {

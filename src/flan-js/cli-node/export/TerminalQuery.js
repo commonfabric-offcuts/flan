@@ -23,9 +23,12 @@ import { TerminalReply } from '@this/cli-common';
  *
  * We put the terminal in raw mode for the exchange (a reply has no newline,
  * so would never be delivered in line mode, and must not be echoed) and
- * restore it after, reply or no reply. Nothing here ever reports a problem: a
- * terminal that cannot be opened, does not answer in time, or answers
- * unintelligibly is simply no answer.
+ * restore it after, reply or no reply, to the settings it had: Node's
+ * `setRawMode(false)` puts back those which the stream found when it was
+ * first put in raw mode, so a terminal already in raw mode, as an
+ * interactive session's is when it asks, stays so. Nothing here ever reports
+ * a problem: a terminal that cannot be opened, does not answer in time, or
+ * answers unintelligibly is simply no answer.
  *
  * ## The terminal's input during the exchange
  *

@@ -354,6 +354,23 @@ describe('with a terminal which answers', () => {
     expect(shown).toMatch(/> 40 \+ 2\r+\n42\r+\n/);
   });
 
+  test('a `flan` session shows once, at its first prompt, what was typed after the terminal answered its question', () => {
+    const result = runOnTerminal([process.execPath, FLAN], {
+      stdin: 'terminal', stdout: 'terminal', stderr: 'terminal', typed: '',
+      steps: [
+        // Once the banner is written: after the answer, before the prompt.
+        { afterQuery: true, until: '(Opt-Enter', send: '40 + 2\r' },
+        { until: '42', send: '/exit\r' }
+      ]
+    });
+    const shown = withoutControls(result.terminal);
+
+    expect(result.status).toBe(0);
+    expect(result.queries).toBe(1);
+    expect(shown.split('40 + 2').length).toBe(2);
+    expect(shown).toMatch(/> 40 \+ 2\r+\n42\r+\n/);
+  });
+
   test('a `flan` session shows at the next prompt what was typed ahead of a question an entry asks', () => {
     const result = runOnTerminal([process.execPath, FLAN], {
       stdin: 'terminal', stdout: 'terminal', stderr: 'terminal', typed: '',
