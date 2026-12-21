@@ -3356,9 +3356,9 @@ fn resolve_call_arg_span(
     let raw = match args.get(arg_idx)? {
         CompiledCallArg::Positional { span, .. }
         | CompiledCallArg::OptionalPositional { span, .. }
-        | CompiledCallArg::Spread { span, .. }
-        | CompiledCallArg::Keyword { span, .. }
-        | CompiledCallArg::KeywordSpread { span, .. } => span,
+        | CompiledCallArg::Keyword { span, .. } => span,
+        CompiledCallArg::Spread { expr_span, .. }
+        | CompiledCallArg::KeywordSpread { expr_span, .. } => expr_span,
     };
     Some(stamp_span(raw, &caller_code.source))
 }
