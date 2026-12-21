@@ -459,6 +459,8 @@ describe('TtyOptions', () => {
       ${'{ colorMode: @none }'}         | ${'Unknown tty color mode: `none`.'}
       ${'{ width: 49 }'}                | ${'The tty option `width` must be an integer from 50 through 10000, `@none`, or `@auto`; got 49.'}
       ${'{ width: 10001 }'}             | ${'The tty option `width` must be an integer from 50 through 10000, `@none`, or `@auto`; got 10001.'}
+      ${'{ width: 9007199254740993 }'}  | ${'The tty option `width` must be an integer from 50 through 10000, `@none`, or `@auto`; got 9007199254740993.'}
+      ${'{ width: -1' + '0'.repeat(400) + ' }'} | ${'The tty option `width` must be an integer from 50 through 10000, `@none`, or `@auto`; got -1' + '0'.repeat(400) + '.'}
       ${'{ width: @wide }'}             | ${'Unknown tty width: `wide`.'}
       ${'{ width: null }'}              | ${'The tty option `width` must be an `Int` or a `Symbol`; got a value of class `Null`.'}
       ${'{ paletteOverrides: 1 }'}      | ${'The tty option `paletteOverrides` must be a `Record`; got a value of class `Int`.'}

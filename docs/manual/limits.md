@@ -152,8 +152,11 @@ Past a limit on depth or on size, the value or text is an error of its own, as
 each entry below states, and each such error ends the run: no `try` catches it
 (see [errors past the limits](./flan/errors.md#errors-which-end-the-run)). A
 guarantee is a floor, which an implementation need not check: what is deeper
-may work or may not, and how it fails is the implementation's own (for this
-implementation, see [depth on this engine](#depth-on-this-engine)).
+may work or may not. How it fails is the implementation's own (for this
+implementation, see [depth on this engine](#depth-on-this-engine)), but it
+fails as an engine failure does, which no code in the vat can catch, so that the
+vat cannot observe where an implementation's limits fall (see
+[determinism](./runtime/README.md#determinism)).
 
 ### Nesting depth
 
@@ -455,7 +458,9 @@ but how that error looks is specific to the implementation, and not part of
 what is promised.
 The exit status is that of any other error at the same point, or `134` when the
 heap is exhausted. Either way, output already written for earlier values stays
-written, as for any [error](./fvi/README.md#errors-and-exit-status).
+written, as for any [error](./fvi/README.md#errors-and-exit-status), and no code
+in the vat can catch the failure, which is what keeps the vat from observing
+where these bounds fall (see [determinism](./runtime/README.md#determinism)).
 
 ### Stated guarantees
 

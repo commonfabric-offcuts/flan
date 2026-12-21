@@ -1,0 +1,59 @@
+#
+# A write to stdout or stderr which fails other than by finding the reader
+# gone is the runtime error `StreamWriteFailed`, with the host's error code,
+# and ends the run with status 1: here, a write to a stream opened only to
+# read, `/dev/null`, which fails with `EBADF`. One which a call of the
+# program's finds is located at the call, and one in writing out the results
+# held, at the end, has no location. One which a read of the input finds, in
+# writing out the results held before it, is reported at the input. A
+# program can catch one.
+#
+
+#
+# At the end of the run.
+#
+$ fvi --read-value=1 it 1< /dev/null
+--
+stderr:
+Cannot write to `stdout`: EBADF.
+--
+exit 1
+
+#
+# At a call of the program's.
+#
+$ fvi --no-read 'stdout.writeBytes(#0x[41])' 1< /dev/null
+--
+stderr:
+program:1:1-26: Cannot write to `stdout`: EBADF.
+--
+exit 1
+
+#
+# Before a read of stdin.
+#
+$ printf '1 2' | fvi it 1< /dev/null
+--
+stderr:
+stdin: Cannot write to `stdout`: EBADF.
+--
+exit 1
+
+#
+# Caught by the program, which goes on.
+#
+$ fvi --no-read \
+    'try { stdout.writeBytes(#0x[41]) } catch { stderr.printStr("caught\n") }' \
+    1< /dev/null
+--
+stderr:
+caught
+--
+
+#
+# Stderr opened only to read, at a usage error, whose message has nowhere to
+# go.
+#
+$ fvi --no-such-option 2< /dev/null
+--
+exit 1

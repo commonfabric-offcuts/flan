@@ -218,7 +218,7 @@ export class AnsiRenderer {
    * not one.
    *
    * @param {*} value The thing in question.
-   * @returns {boolean} `true` iff it is.
+   * @returns {value is number} `true` iff it is.
    */
   static isWidthInRange(value) {
     return Number.isInteger(value)

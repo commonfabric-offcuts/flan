@@ -1,0 +1,78 @@
+#
+# A write which finds that the reader of stdout or stderr has gone away ends
+# the run at once, quietly, with status 141, whatever status the run was to
+# end with. What was written to the other stream stays written, the text of a
+# write to it included, where writing out the output held before it is what
+# found stdout gone. Each command first makes file descriptor 4 a pipe whose
+# reader has gone: a FIFO of its own (the commands share a directory), opened
+# to read and write, so that the open to write does not wait for a reader;
+# then opened to write; then closed for reading, and removed.
+#
+
+#
+# Stdout gone, as the output held is written at the end of the run.
+#
+$ mkfifo gone1 && exec 3<>gone1 4>gone1 3<&- && rm gone1 \
+    && flan --eval 'stdout.printStr("x\n")' >&4
+--
+exit 141
+
+#
+# Stdout gone, and then a program which fails: its message, which writing out
+# the output held before it found stdout gone, is still written.
+#
+$ mkfifo gone2 && exec 3<>gone2 4>gone2 3<&- && rm gone2 \
+    && flan --eval 'stdout.printStr("x\n"); [1][@x]' >&4
+--
+stderr:
+program:1:25-31: Index must be an `Int`; got a value of class `Symbol`.
+--
+exit 141
+
+#
+# Stdout gone, and then a program which ends with `exit.break(3)`.
+#
+$ mkfifo gone3 && exec 3<>gone3 4>gone3 3<&- && rm gone3 \
+    && flan --eval 'stdout.printStr("x\n"); intrinsics.exit.break(3)' >&4
+--
+exit 141
+
+#
+# Stdout gone, and then a print to stderr, and bytes written to it, which
+# are still written.
+#
+$ mkfifo gone4 && exec 3<>gone4 4>gone4 3<&- && rm gone4 \
+    && flan --eval 'stdout.printStr("x\n"); stderr.printStr("after\n")' >&4
+--
+stderr:
+after
+--
+exit 141
+
+$ mkfifo gone5 && exec 3<>gone5 4>gone5 3<&- && rm gone5 \
+    && flan --eval 'stdout.printStr("x\n"); stderr.writeBytes(#0x[79 0a])' >&4
+--
+stderr:
+y
+--
+exit 141
+
+#
+# Stderr gone, at a usage error.
+#
+$ mkfifo gone6 && exec 3<>gone6 4>gone6 3<&- && rm gone6 \
+    && flan --no-such-option 2>&4
+--
+exit 141
+
+#
+# Stderr gone, after a print to stdout, which stays written; nothing after
+# the print to stderr runs.
+#
+$ mkfifo gone7 && exec 3<>gone7 4>gone7 3<&- && rm gone7 \
+    && flan --eval \
+      'stdout.printStr("x\n"); stderr.printStr("y\n"); stdout.printStr("z\n")' \
+      2>&4
+x
+--
+exit 141

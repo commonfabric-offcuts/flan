@@ -1,6 +1,7 @@
 import {
   CliTool, CommandLinePrelude, Exit, HostGrants, OutputBuffer, ProgramChecks,
-  SpanLocations, StreamStyles, TextInput, TtyOptions, WriteFormat
+  SpanLocations, StandardStreams, StreamStyles, TextInput, TtyOptions,
+  WriteFormat
 } from '@this/cli-common';
 import { Fval1Parser } from '@this/codec-fval1';
 import { FabricString } from '@this/data-model';
@@ -93,7 +94,8 @@ ${TtyOptions.HELP_KEYS}
                             \`--debug-ast\` writes.
 
 Exit status: 0 on success; 1 if the program could not be read or parsed, or
-failed as it ran; 2 for a usage error.`;
+failed as it ran; 2 for a usage error; 141 if the reader of stdout or stderr
+went away.`;
 
   /**
    * Parses command-line options for a terminal invocation where no program
@@ -132,40 +134,38 @@ failed as it ran; 2 for a usage error.`;
   /**
    * Runs the tool, writing through a buffer which holds stdout's text until
    * it is full, something else is written, or stdin or a file is read, and
-   * is flushed at the end.
+   * is flushed at the end; each write as `StandardStreams` does it, so that
+   * one which finds the reader of stdout or stderr gone ends the run, and
+   * one which fails otherwise is a runtime error.
    *
    * @param {Array<string>} args The command-line arguments.
    * @param {object} io The I/O environment (see `FlanCmd.run()`).
    * @param {number} bufferSize How much stdout text to hold.
    * @returns {number} The exit status.
-   * @throws {Exit} Thrown to end the run with a status.
    */
   static run(args, io, bufferSize) {
-    const buffer = new OutputBuffer((text) => io.write(1, text), bufferSize);
-    const write  = (fd, text) => {
+    const streams = new StandardStreams(io);
+    const buffer  =
+      new OutputBuffer((text) => streams.write(1, text), bufferSize);
+    const flush   = () => buffer.flush();
+
+    // Text for stderr, and bytes for either stream, go after the text held,
+    // so that everything comes out in the order it was written; a host with
+    // no way to write bytes has none.
+    streams.holdBack(flush);
+
+    const runIo = streams.io;
+    const write = (/** @type {number} */ fd, /** @type {string} */ text) => {
       if (fd === 1) {
         buffer.write(text);
       } else {
-        buffer.flush();
-        io.write(fd, text);
+        runIo.write(fd, text);
       }
     };
 
-    // Bytes go after the text held, so that everything comes out in the
-    // order it was written; a host with no way to write bytes has none.
-    const writeBytes = (typeof io.writeBytes === 'function')
-      ? (/** @type {number} */ fd, /** @type {Uint8Array} */ bytes) => {
-        buffer.flush();
-        io.writeBytes(fd, bytes);
-      }
-      : undefined;
-
-    try {
-      return FlanRunner.#run(args, Object.freeze({ ...io, write, writeBytes }),
-        () => buffer.flush());
-    } finally {
-      buffer.flush();
-    }
+    return streams.run(
+      () => FlanRunner.#run(args, Object.freeze({ ...runIo, write }), flush),
+      flush);
   }
 
   /**

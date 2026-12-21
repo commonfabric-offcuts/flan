@@ -28,10 +28,13 @@ import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
  * at its start.
  *
  * A word in a tag's place may be hierarchical (`a.b.c@1`), where elsewhere a
- * `.` after a word is its own token. A tag's place is the token right after
- * a pickle opener `#`, which the tokenizer notes itself, and the token
- * after a call to {@link #expectTag}, which is how the parser marks a record
- * key's place.
+ * `.` after a word is its own token. A tag's place is the token which begins
+ * right after a pickle opener `#`, with nothing between them, which the
+ * tokenizer notes itself, and the token after a call to {@link #expectTag},
+ * which is how the parser marks the place of a record key and of a `quant`'s
+ * unit. So the token after text which the parser reads past a `#` itself
+ * (the base `0x` or `base64`, the word `quant`, a message's `.`) is not in
+ * a tag's place, and neither is one after whitespace or a comment.
  *
  * A word begins with an ASCII letter or `_`, the characters an identifier
  * (`@this/util`'s `IdentifierUtil`) begins with. A `word` token whose text is
@@ -56,24 +59,25 @@ export class ValueTokenizer extends BaseTokenizer {
   #punctuationSet;
 
   /**
-   * @type {?number} The position of the token in a tag's place (right after
-   * a pickle opener `#`, or after {@link #expectTag}), once that token has
-   * been scanned,
-   * or `null` when the token scanned last was neither in a tag's place nor
-   * one that puts the next token there. A word scanned at this position is
-   * a tag, which may be hierarchical (`a.b.c@1`); only there: elsewhere a
-   * `.` after a word is its own token (as in an expression's getter call).
-   * Keyed by position, not by order, so that peeking at the tag (which scans
-   * it and then rewinds) does not use the context up.
+   * @type {?number} The position of the token in a tag's place: right after
+   * the pickle opener `#` scanned last, or, once the token after a call to
+   * {@link #expectTag} has been scanned, that token's; or `null` when the
+   * token scanned last was neither in a tag's place nor a `#`. A word scanned
+   * at this position is a tag, which may be hierarchical (`a.b.c@1`); only
+   * there: elsewhere a `.` after a word is its own token (as in an
+   * expression's getter call). Keyed by position, not by order, so that
+   * peeking at the tag (which scans it and then rewinds) does not use the
+   * context up, and so that a token which does not begin right after a `#`
+   * is not in its place.
    */
   #tagPosition = null;
 
   /**
-   * @type {boolean} Whether the next token scanned is in a tag's place: the
-   * token scanned last was a pickle opener `#`, or {@link #expectTag} was
-   * called since.
+   * @type {boolean} Whether the next token scanned is in a tag's place
+   * wherever it begins: {@link #expectTag} was called since the last token
+   * was scanned.
    */
-  #afterTagOpen = false;
+  #tagExpected = false;
 
   /**
    * @type {number} The longest text of a number token whose digits are
@@ -117,25 +121,26 @@ export class ValueTokenizer extends BaseTokenizer {
    * scan the token alike; and not every token read after it ends the place
    * (the end of the text does not, nor does a token a subclass scans
    * itself), while a pickle opener read after it makes another, for the
-   * next token scanned. So after such a rewind, the token would otherwise be
-   * scanned as a tag again.
+   * token right after it. So after such a rewind, the token would otherwise
+   * be scanned as a tag again.
    */
   dropTagPlace() {
-    this.#afterTagOpen = false;
-    this.#tagPosition  = null;
+    this.#tagExpected = false;
+    this.#tagPosition = null;
   }
 
   /**
    * Puts the next token scanned in a tag's place, so that a word there may
-   * be hierarchical (see the class header), as after a pickle opener.
-   * The parser calls this right before reading a record key, whose unquoted
-   * form is the tag syntax. Like the place an opener makes, it is keyed by
-   * the position of that token, so peeking at the token and then reading it
+   * be hierarchical (see the class header), as after a pickle opener, but
+   * after any whitespace and comments. The parser calls this right before
+   * reading a record key or a `quant`'s unit, whose unquoted form is the tag
+   * syntax. Like the place an opener makes, it is keyed by the position of
+   * that token, once scanned, so peeking at the token and then reading it
    * scans it the same way both times; and it lasts for that one token, so
    * what follows is scanned as usual.
    */
   expectTag() {
-    this.#afterTagOpen = true;
+    this.#tagExpected = true;
   }
 
   /** @override */
@@ -145,9 +150,11 @@ export class ValueTokenizer extends BaseTokenizer {
 
   /** @override */
   _impl_next() {
-    const position = this._prot_stream.tokenStart;
+    const stream   = this._prot_stream;
+    const position = stream.tokenStart;
 
-    if (this.#afterTagOpen) {
+    if (this.#tagExpected) {
+      this.#tagExpected = false;
       this.#tagPosition = position;
     } else if (this.#tagPosition !== position) {
       this.#tagPosition = null;
@@ -156,9 +163,12 @@ export class ValueTokenizer extends BaseTokenizer {
     const token = this.#next(this.#tagPosition === position);
 
     // `#` is the one punctuation token that begins with `#`, so its first
-    // character code tells it, with no comparison of strings.
-    this.#afterTagOpen = (token.kind === 'punctuation')
-      && (token.text.charCodeAt(0) === 0x23); // `#`
+    // character code tells it, with no comparison of strings. The token in
+    // its tag's place is the one which begins right after it.
+    if ((token.kind === 'punctuation')
+        && (token.text.charCodeAt(0) === 0x23)) { // `#`
+      this.#tagPosition = stream.position;
+    }
 
     return token;
   }

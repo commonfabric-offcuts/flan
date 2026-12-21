@@ -1,6 +1,6 @@
 import {
-  CommandLinePrelude, HostGrants, ProgramChecks, SpanLocations, StreamStyles,
-  TtyOptions
+  CommandLinePrelude, HostGrants, ProgramChecks, SpanLocations,
+  StandardStreams, StreamStyles, TtyOptions
 } from '@this/cli-common';
 import { FlanArgError, FlanError, FlanRuntimeError } from '@this/error';
 import {
@@ -78,6 +78,11 @@ export class FlanRepl {
       throw FlanArgError.mustBe('tty', 'TtyOptions');
     }
 
+    // Each write as `StandardStreams` does it: one which finds the reader
+    // of stdout or stderr gone ends the session, and one which fails
+    // otherwise is a runtime error. Nothing is held back.
+    const hostIo = new StandardStreams(io).io;
+
     /**
      * @param {number} fd The stream descriptor.
      * @param {string} text The text.
@@ -88,20 +93,20 @@ export class FlanRepl {
         this.#wrotePartialLine = !text.endsWith('\n');
       }
 
-      io.write(fd, text);
+      hostIo.write(fd, text);
     };
 
-    const writeBytes = (typeof io.writeBytes === 'function')
+    const writeBytes = (typeof hostIo.writeBytes === 'function')
       ? (/** @type {number} */ fd, /** @type {Uint8Array} */ bytes) => {
         if (bytes.length !== 0) {
           this.#wrotePartialLine = (bytes[bytes.length - 1] !== 0x0a);
         }
 
-        io.writeBytes(fd, bytes);
+        hostIo.writeBytes(fd, bytes);
       }
       : undefined;
 
-    this.#io = Object.freeze({ ...io, write: trackedWrite, writeBytes });
+    this.#io = Object.freeze({ ...hostIo, write: trackedWrite, writeBytes });
 
     const queryBackground = StreamStyles.backgroundQueryOf(this.#io);
     const noopFlush       = () => { /* Interactive writes are unbuffered. */ };
