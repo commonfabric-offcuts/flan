@@ -32,7 +32,6 @@ pub use identifier::{
 };
 pub use location::{LineCol, LineTally, Span, position_of};
 pub use message_text::{
-    content_of, content_of_wtf8, is_non_graphic, name_text_of, name_text_of_wtf8, visible_of,
-    visible_of_wtf8,
+    content_of, content_of_wtf8, is_non_graphic, name_text_of_wtf8, visible_of, visible_of_wtf8,
 };
 pub use wtf8::{InvalidCodePoint, Wtf8Buf, Wtf8CodePoints, Wtf8String};
