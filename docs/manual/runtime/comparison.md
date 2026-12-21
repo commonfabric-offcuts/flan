@@ -593,8 +593,11 @@ Comparing values nested more than 512 levels (each array, record, pickle,
 and message a level, and a message's arguments another) by any of the comparisons or methods is a runtime error,
 when the comparison gets that far down: `Cannot compare the values: nesting
 too deep: more than 512 levels.` A comparison which is settled before that
-(by a difference above that level, say), or of a value with itself, is not
-an error, intra-type or inter-type. This is one of the implementation's
+(by a difference above that level, say, or because the two values are the
+[same value](../limits.md#the-same-value)) is not an error, intra-type or
+inter-type, and [comparisons past the
+limit](../limits.md#comparisons-past-the-limit) has the order in which one
+goes down. This is one of the implementation's
 [limits](../limits.md#nesting-depth).
 
 ## References

@@ -475,7 +475,8 @@ export final class Record extends Value {
       but a record is an error. Unlike a
       [spread](../../../../../docs/manual/flan/operators.md#spreads-and-as),
       this converts nothing.
-  * returns: The record.
+  * returns: The record. Where just one of the records, this one among them,
+    has properties, it is that record itself, and where none has, this one.
   ---
   public overlay(unused ...records :: Records) :: Record {
     throw #core.DocSkeleton@1 {}
@@ -515,7 +516,11 @@ export final class Record extends Value {
       may be any number of pairs, and a later one wins over an earlier one of
       the same key. One argument alone is a key with no value, and sets nothing.
       Any other odd number of arguments is an error.
-  * returns: The record, with this one's other properties as they are.
+  * returns: The record, with this one's other properties as they are. With a
+    key alone, or where each value it sets is equal to the one its key has, it
+    is this record itself. The manual's section on [changed
+    copies](../../../../../docs/manual/data-model/README.md#changed-copies) has
+    how it compares them.
   ---
   public with(unused ...pairs :: Anys) :: Record {
     throw #core.DocSkeleton@1 {}
@@ -535,7 +540,8 @@ export final class Record extends Value {
   * args:
     * keys: The keys, any number of them. One which the record does not have
       makes no difference.
-  * returns: The record of the other properties.
+  * returns: The record of the other properties. With no keys, or where this
+    record has none of them, it is this record itself.
   ---
   public without(unused ...keys :: Keys) :: Record {
     throw #core.DocSkeleton@1 {}

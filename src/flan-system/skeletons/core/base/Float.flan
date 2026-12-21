@@ -303,7 +303,7 @@ export final class Float extends Value {
   * args:
     * other: The divisor.
   * returns: The remainder, with the value's sign. It is `nan` where the divisor
-    is zero or the value is infinite, and the value itself where just the
+    is zero or the value is infinite, and equal to the value where just the
     divisor is infinite.
   ---
   public "op %"(unused other :: Float) :: Float {

@@ -779,8 +779,9 @@ export final class String extends Value {
       code points.
   * returns: The pieces between the occurrences, in order, the empty ones
     included, so that a separator at the start or the end gives an empty first
-    or last piece. With no occurrence, the whole string is the one piece. With
-    an empty separator, an empty string has no pieces.
+    or last piece. With no occurrence of a separator which is not empty, the
+    one piece is this string itself. With an empty separator, an empty string
+    has no pieces.
   ---
   public split(unused separator :: String) :: Strings {
     throw #core.DocSkeleton@1 {}
