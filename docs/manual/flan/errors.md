@@ -60,8 +60,11 @@ The two forms:
     it is one, and otherwise as a string literal; and a variable's (an
     argument's, a class's member's, a namespace's, a named block's), as a
     reference to it is written (`` `#ident("a b")` ``), the name where it is an
-    identifier which is not a reserved word, and otherwise the `#ident(...)`
-    form. Such a string literal's content is as the next form shows a string.
+    identifier which is not a [reserved word](./grammar.md#reserved-words), or
+    is one of the reserved words which are references themselves (`this`,
+    `super`, and `class`), and otherwise the `#ident(...)` form (as
+    `` `#ident("import")` ``). Such a string literal's content is as the next
+    form shows a string.
   * A value whose class may vary, in its rendering in Flan's own syntax, so a
     string shows with its double quotes, as in `` `"x"` ``, and an `int` as
     `` `5` ``.
