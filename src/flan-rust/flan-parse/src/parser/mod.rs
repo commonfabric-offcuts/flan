@@ -527,7 +527,7 @@ enum PostfixPending {
     Index,
     SliceEnd {
         method: &'static str,
-        start_expr: Expr,
+        start_expr: Box<Expr>,
     },
     CallArgs {
         call_kind: CallKind,

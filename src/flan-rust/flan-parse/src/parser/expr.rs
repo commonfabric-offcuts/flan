@@ -500,7 +500,7 @@ impl<'a> Parser<'a> {
                         node,
                         pending: PostfixPending::SliceEnd {
                             method,
-                            start_expr: zero,
+                            start_expr: Box::new(zero),
                         },
                     });
                     return Ok(Step::Call(Task::Expr {
@@ -694,7 +694,7 @@ impl<'a> Parser<'a> {
                         node,
                         pending: PostfixPending::SliceEnd {
                             method,
-                            start_expr: key_pe.expr,
+                            start_expr: Box::new(key_pe.expr),
                         },
                     });
                     Ok(Step::Call(Task::Expr {
@@ -718,7 +718,7 @@ impl<'a> Parser<'a> {
                     name: Wtf8String::from(method),
                     name_span: span.clone(),
                     args: vec![
-                        CallArg::Positional(Box::new(start_expr)),
+                        CallArg::Positional(start_expr),
                         CallArg::Positional(Box::new(end_pe.expr)),
                     ],
                     args_span: span.clone(),
