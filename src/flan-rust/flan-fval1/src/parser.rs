@@ -1065,7 +1065,9 @@ impl<'a> Parser<'a> {
     fn leaf_from(&self, token: &Token) -> Result<Option<Value>, SyntaxError> {
         match &token.kind {
             TokenKind::String(s) => Ok(Some(Value::String(s.clone()))),
-            TokenKind::Symbol(s) => Ok(Some(Value::Symbol(s.clone()))),
+            TokenKind::Symbol(s) => Value::symbol(s.clone()).map(Some).map_err(|_| {
+                SyntaxError::symbol_too_long(MAX_SYMBOL_LENGTH, self.location_at(token.pos))
+            }),
             TokenKind::Number(_) => self.value_from_number(token).map(Some),
             TokenKind::Word { .. } => Ok(match token.text(self.src()) {
                 "true" => Some(Value::Boolean(true)),
@@ -1091,7 +1093,12 @@ impl<'a> Parser<'a> {
         };
 
         match num {
-            NumberValue::Int(n) => Ok(Value::Int(n)),
+            NumberValue::Int(n) => Value::checked_int(n).map_err(|_| {
+                SyntaxError::int_too_large(
+                    flan_data_model::MAX_INT_BITS,
+                    self.location_at(token.pos),
+                )
+            }),
             NumberValue::Invalid => Err(SyntaxError::invalid_number(
                 text,
                 self.location_at(token.pos),

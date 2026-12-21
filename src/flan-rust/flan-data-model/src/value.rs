@@ -4,6 +4,8 @@
 
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, btree_map};
+use std::fmt;
+use std::ops::Deref;
 use std::sync::Arc;
 
 use flan_util::Wtf8String;
@@ -71,16 +73,115 @@ impl ValueType {
     }
 }
 
+/// A validated Flan `int` whose magnitude fits within [`MAX_INT_BITS`] bits.
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
+pub struct FabricInt(BigInt);
+
+impl FabricInt {
+    /// Creates a [`FabricInt`], enforcing [`MAX_INT_BITS`] on `n`'s magnitude.
+    pub fn new(n: BigInt) -> Result<Self, RuntimeError> {
+        if n.bits() > MAX_INT_BITS {
+            return Err(RuntimeError::int_too_large());
+        }
+        Ok(Self(n))
+    }
+
+    /// Returns the underlying [`BigInt`].
+    pub fn as_bigint(&self) -> &BigInt {
+        &self.0
+    }
+
+    /// Consumes this integer and returns the underlying [`BigInt`].
+    pub fn into_bigint(self) -> BigInt {
+        self.0
+    }
+}
+
+impl Deref for FabricInt {
+    type Target = BigInt;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl fmt::Display for FabricInt {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
+    }
+}
+
+macro_rules! impl_fabric_int_from_primitive {
+    ($($t:ty),* $(,)?) => {
+        $(
+            impl From<$t> for FabricInt {
+                fn from(n: $t) -> Self {
+                    Self(BigInt::from(n))
+                }
+            }
+        )*
+    };
+}
+
+impl_fabric_int_from_primitive!(
+    i8, i16, i32, i64, i128, isize, u8, u16, u32, u64, u128, usize
+);
+
+/// A validated Flan `symbol` of at most [`MAX_SYMBOL_LENGTH`] Unicode code
+/// points.
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
+pub struct FabricSymbol(Wtf8String);
+
+impl FabricSymbol {
+    /// Creates a [`FabricSymbol`], enforcing [`MAX_SYMBOL_LENGTH`].
+    pub fn new(s: impl Into<Wtf8String>) -> Result<Self, RuntimeError> {
+        let s = s.into();
+        if s.code_point_len() > MAX_SYMBOL_LENGTH {
+            return Err(RuntimeError::symbol_too_long());
+        }
+        Ok(Self(s))
+    }
+
+    /// Returns the underlying [`Wtf8String`].
+    pub fn as_wtf8(&self) -> &Wtf8String {
+        &self.0
+    }
+
+    /// Consumes this symbol and returns the underlying [`Wtf8String`].
+    pub fn into_wtf8(self) -> Wtf8String {
+        self.0
+    }
+}
+
+impl Deref for FabricSymbol {
+    type Target = Wtf8String;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
 /// The numeric payload of a `quant` value: either an `int` or a `float`.
 #[derive(Clone, Debug)]
 pub enum QuantNumber {
-    /// An arbitrary-precision integer value.
-    Int(BigInt),
+    /// A validated arbitrary-precision integer value.
+    Int(FabricInt),
     /// An IEEE 754 binary64 floating-point value.
     Float(f64),
 }
 
 impl QuantNumber {
+    /// Creates a [`QuantNumber::Int`] from a validated [`FabricInt`] or
+    /// fixed-width Rust integer.
+    pub fn int(n: impl Into<FabricInt>) -> Self {
+        Self::Int(n.into())
+    }
+
+    /// Creates a [`QuantNumber::Int`], enforcing [`MAX_INT_BITS`].
+    pub fn checked_int(n: BigInt) -> Result<Self, RuntimeError> {
+        Ok(Self::Int(FabricInt::new(n)?))
+    }
+
     /// Returns the [`ValueType`] of the underlying number (`Float` or `Int`).
     pub const fn value_type(&self) -> ValueType {
         match self {
@@ -142,28 +243,27 @@ pub enum Value {
     Undefined,
     /// `boolean` (`true` or `false`)
     Boolean(bool),
-    /// Arbitrary-precision `int`
-    Int(BigInt),
+    /// Validated `int` (at most [`MAX_INT_BITS`] magnitude bits)
+    Int(FabricInt),
     /// IEEE 754 binary64 `float`
     Float(f64),
     /// `string` (WTF-8 code point sequence)
     String(Wtf8String),
-    /// `symbol` (WTF-8 code point sequence, at most [`MAX_SYMBOL_LENGTH`] code
-    /// points)
-    Symbol(Wtf8String),
+    /// Validated `symbol` (at most [`MAX_SYMBOL_LENGTH`] code points)
+    Symbol(FabricSymbol),
     /// `blob` (immutable byte sequence)
     Blob(Arc<[u8]>),
     /// `hash` (algorithm tag and payload bytes)
     Hash {
         /// Algorithm tag.
-        tag: Wtf8String,
+        tag: FabricSymbol,
         /// Hash payload bytes.
         payload: Arc<[u8]>,
     },
     /// `quant` (unit symbol and `int` or `float` value)
     Quant {
         /// Unit name.
-        unit: Wtf8String,
+        unit: FabricSymbol,
         /// Numeric value.
         value: QuantNumber,
     },
@@ -178,18 +278,16 @@ pub enum Value {
 }
 
 impl Value {
-    /// Creates a `Value::Int` from any integer convertible into [`BigInt`].
-    pub fn int(n: impl Into<BigInt>) -> Self {
+    /// Creates a `Value::Int` from a validated [`FabricInt`] or fixed-width
+    /// Rust integer.
+    pub fn int(n: impl Into<FabricInt>) -> Self {
         Self::Int(n.into())
     }
 
     /// Creates a `Value::Int`, enforcing [`MAX_INT_BITS`] on the integer's
     /// magnitude.
     pub fn checked_int(n: BigInt) -> Result<Self, RuntimeError> {
-        if n.bits() > MAX_INT_BITS {
-            return Err(RuntimeError::int_too_large());
-        }
-        Ok(Self::Int(n))
+        Ok(Self::Int(FabricInt::new(n)?))
     }
 
     /// Creates a `Value::String` from a [`Wtf8String`] or `&str`.
@@ -199,11 +297,7 @@ impl Value {
 
     /// Creates a `Value::Symbol`, enforcing [`MAX_SYMBOL_LENGTH`].
     pub fn symbol(s: impl Into<Wtf8String>) -> Result<Self, RuntimeError> {
-        let s = s.into();
-        if s.code_point_len() > MAX_SYMBOL_LENGTH {
-            return Err(RuntimeError::symbol_too_long());
-        }
-        Ok(Self::Symbol(s))
+        Ok(Self::Symbol(FabricSymbol::new(s)?))
     }
 
     /// Creates a `Value::Blob` from bytes.
@@ -216,23 +310,18 @@ impl Value {
         tag: impl Into<Wtf8String>,
         payload: impl Into<Arc<[u8]>>,
     ) -> Result<Self, RuntimeError> {
-        let tag = tag.into();
-        if tag.code_point_len() > MAX_SYMBOL_LENGTH {
-            return Err(RuntimeError::symbol_too_long());
-        }
         Ok(Self::Hash {
-            tag,
+            tag: FabricSymbol::new(tag)?,
             payload: payload.into(),
         })
     }
 
     /// Creates a `Value::Quant`, enforcing [`MAX_SYMBOL_LENGTH`] on `unit`.
     pub fn quant(unit: impl Into<Wtf8String>, value: QuantNumber) -> Result<Self, RuntimeError> {
-        let unit = unit.into();
-        if unit.code_point_len() > MAX_SYMBOL_LENGTH {
-            return Err(RuntimeError::symbol_too_long());
-        }
-        Ok(Self::Quant { unit, value })
+        Ok(Self::Quant {
+            unit: FabricSymbol::new(unit)?,
+            value,
+        })
     }
 
     /// Creates a `Value::Pickle`, enforcing [`MAX_SYMBOL_LENGTH`] on `tag`.
@@ -317,8 +406,8 @@ impl Value {
             ) => {
                 if u1 != u2 {
                     return Err(RuntimeError::new(Problem::ComparedUnitsDiffer {
-                        first: u1.clone(),
-                        second: u2.clone(),
+                        first: u1.as_wtf8().clone(),
+                        second: u2.as_wtf8().clone(),
                     }));
                 }
                 match (v1, v2) {
@@ -360,8 +449,8 @@ impl Value {
             ) => {
                 if u1 != u2 {
                     return Err(RuntimeError::new(Problem::ComparedUnitsDiffer {
-                        first: u1.clone(),
-                        second: u2.clone(),
+                        first: u1.as_wtf8().clone(),
+                        second: u2.as_wtf8().clone(),
                     }));
                 }
                 match (v1, v2) {
@@ -646,7 +735,12 @@ fn data_equals_iter(root_a: &Value, root_b: &Value) -> Result<bool, RuntimeError
                         return Ok(false);
                     }
                 }
-                (Value::String(x), Value::String(y)) | (Value::Symbol(x), Value::Symbol(y)) => {
+                (Value::String(x), Value::String(y)) => {
+                    if x != y {
+                        return Ok(false);
+                    }
+                }
+                (Value::Symbol(x), Value::Symbol(y)) => {
                     if x != y {
                         return Ok(false);
                     }
@@ -885,7 +979,13 @@ fn data_compare_iter(root_a: &Value, root_b: &Value) -> Result<Ordering, Runtime
                         return Ok(ord);
                     }
                 }
-                (Value::String(x), Value::String(y)) | (Value::Symbol(x), Value::Symbol(y)) => {
+                (Value::String(x), Value::String(y)) => {
+                    let ord = x.cmp(y);
+                    if ord != Ordering::Equal {
+                        return Ok(ord);
+                    }
+                }
+                (Value::Symbol(x), Value::Symbol(y)) => {
                     let ord = x.cmp(y);
                     if ord != Ordering::Equal {
                         return Ok(ord);
@@ -1125,7 +1225,7 @@ mod tests {
             ),
             Value::Null,
             Value::pickle("Tag@1", Value::Null).unwrap(),
-            Value::quant("m", QuantNumber::Int(BigInt::from(0))).unwrap(),
+            Value::quant("m", QuantNumber::int(0)).unwrap(),
             Value::Record(FabricRecord::empty()),
             Value::string(""),
             Value::symbol("a").unwrap(),
@@ -1216,8 +1316,8 @@ mod tests {
         let q_f_nz = Value::quant("m", QuantNumber::Float(-0.0)).unwrap();
         let q_f_pz = Value::quant("m", QuantNumber::Float(0.0)).unwrap();
         let q_f_nan = Value::quant("m", QuantNumber::Float(f64::NAN)).unwrap();
-        let q_i = Value::quant("m", QuantNumber::Int(BigInt::from(0))).unwrap();
-        let q_other_unit = Value::quant("s", QuantNumber::Int(BigInt::from(0))).unwrap();
+        let q_i = Value::quant("m", QuantNumber::int(0)).unwrap();
+        let q_other_unit = Value::quant("s", QuantNumber::int(0)).unwrap();
 
         assert!(!q_f_nz.data_equals(&q_f_pz).unwrap());
         assert!(q_f_nz.intra_equals(&q_f_pz).unwrap());
@@ -1344,6 +1444,34 @@ mod tests {
         assert!(args_a.data_equals(&args_b).unwrap());
         assert!(Value::message(m1).data_equals(&Value::message(m2)).unwrap());
 
+        // Messages with no keywords share a single empty `FabricRecord`, so
+        // two `#.m(a)` messages sharing `a` inside 511 outer arrays short-
+        // circuit both `args` and `keywords` past the nesting limit.
+        let shared_short_args = FabricArray::from_values(vec![Value::int(1)]);
+        let shared_msg_a = Value::message(
+            FabricMessage::new(
+                Wtf8String::from("m"),
+                shared_short_args.clone(),
+                FabricRecord::empty(),
+            )
+            .unwrap(),
+        );
+        let shared_msg_b = Value::message(
+            FabricMessage::new(
+                Wtf8String::from("m"),
+                shared_short_args,
+                FabricRecord::empty(),
+            )
+            .unwrap(),
+        );
+        let wrapped_msg_a = nested_arrays(MAX_COMPARE_DEPTH - 1, shared_msg_a);
+        let wrapped_msg_b = nested_arrays(MAX_COMPARE_DEPTH - 1, shared_msg_b);
+        assert!(wrapped_msg_a.data_equals(&wrapped_msg_b).unwrap());
+        assert_eq!(
+            wrapped_msg_a.data_compare(&wrapped_msg_b).unwrap(),
+            Ordering::Equal
+        );
+
         // `FabricMessage::new` rejects argument arrays containing holes.
         let with_hole = FabricArray::from_slots(vec![Some(Value::int(1)), None]);
         let hole_err = FabricMessage::new(Wtf8String::from("m"), with_hole, FabricRecord::empty())
@@ -1366,7 +1494,7 @@ mod tests {
         drop(deep_pickle);
 
         let mut deep_rec = Value::Null;
-        for _ in 0..100_000 {
+        for _ in 0..1_000_000 {
             let mut m = BTreeMap::new();
             m.insert(Wtf8String::from("k"), deep_rec);
             deep_rec = Value::Record(FabricRecord::from_map(m).unwrap());
@@ -1374,7 +1502,7 @@ mod tests {
         drop(deep_rec);
 
         let mut deep_msg = Value::Null;
-        for _ in 0..100_000 {
+        for _ in 0..1_000_000 {
             deep_msg = Value::message(
                 FabricMessage::new(
                     Wtf8String::from("m"),

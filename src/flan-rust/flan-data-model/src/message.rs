@@ -1,6 +1,6 @@
 //! Immutable Flan `message` values (`#.name(arg1, arg2, key: val)`).
 
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use flan_util::Wtf8String;
 use num_bigint::BigInt;
@@ -25,9 +25,18 @@ pub struct FabricMessage {
     inner: Option<Arc<MessageInner>>,
 }
 
+fn shared_no_keywords() -> FabricRecord {
+    static NO_KEYWORDS: OnceLock<FabricRecord> = OnceLock::new();
+    NO_KEYWORDS.get_or_init(FabricRecord::empty).clone()
+}
+
 impl FabricMessage {
     /// Creates a new [`FabricMessage`], validating that `name` fits within
     /// [`MAX_SYMBOL_LENGTH`] code points and that `args` has no holes.
+    ///
+    /// Every message with no keyword arguments shares a single empty
+    /// [`FabricRecord`] instance, matching `FabricMessage.#NO_KEYWORDS` in the
+    /// reference implementation.
     pub fn new(
         name: Wtf8String,
         args: FabricArray,
@@ -41,6 +50,11 @@ impl FabricMessage {
                 index: BigInt::from(hole),
             }));
         }
+        let keywords = if keywords.is_empty() {
+            shared_no_keywords()
+        } else {
+            keywords
+        };
         Ok(Self {
             inner: Some(Arc::new(MessageInner {
                 name,
