@@ -169,6 +169,34 @@ read gives where the input has a syntax error and the stream's source then
 fails. Closing it takes the manual to state what a failed read takes, and
 which error comes first.
 
+## Writes in batches
+
+`flan` and `fvi` hold back the text written to `stdout` and write it out in
+batches: before each read, before anything else is written to either standard
+stream, and at the end of the run, as [writes which
+fail](../manual/runtime/streams.md#writes-which-fail) states; and otherwise, as
+the manual leaves to the implementation, once it reaches 65,536 UTF-16 code
+units, the limit of the `OutputBuffer` which each tool makes with its
+`OUTPUT_BUFFER_SIZE` (`FlanCmd`'s and `Fvi`'s). A write which fails, other than
+by finding the reader gone, is `StreamWriteFailed`, which a `catch` catches, at
+the call which wrote out what was held, so code observes when that is: with
+`stdout` open only to read, a loop of one-character prints catches the failure
+at the 65,536th print, after 65,535 have returned (or at the 32,768th, of a
+character outside the Basic Multilingual Plane, which is two code units), where
+an implementation which wrote out each print at once would catch it at the
+first. And where the prints come to less than that, and no read or write to
+`stderr` follows them, the program catches nothing: the failure is found as the
+run ends, and reported with no location, with status 1.
+
+A write which finds the reader gone (the host's `EPIPE`) is no shortfall: it
+ends the run at once, quietly, with status 141, so no code sees which call
+found it.
+
+Closing it takes the manual to fix when held-back output is written out, as at
+each call or at a size which it states; or else a failure in writing it out to
+be found where no code can observe which call found it, as by ending the run,
+as a reader's going away does.
+
 ## The same value
 
 The manual leaves it open whether some values are the [same
@@ -245,8 +273,3 @@ but by starting a new session.
   compares or formats by locale.
 * **Order.** A record's keys are in code point order, `env`'s included, and no
   value is unordered.
-* **Writes to `stdout` and `stderr`.** A write which fails ends the run, which
-  no code in it can catch: with `EngineFailure`, for one to a file descriptor
-  which is not open for writing, and quietly, for one whose reader has gone
-  (`EPIPE`). That `flan` and `fvi` write them in batches decides
-  at which call a failure is found, which no code sees, as the run ends.

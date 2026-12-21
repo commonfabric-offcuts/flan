@@ -166,6 +166,10 @@ These are gaps in the specification, which it has yet to close:
 * After a read fails, how much of the input it took is not specified, and so
   neither is what a later read of the stream gives (see [mixing
   reads](./streams.md#mixing-reads)).
+* `flan` and `fvi` write the standard output in batches, and how large a batch
+  grows before it is written out is not specified, and so neither is which call
+  finds a failure in writing it, which code can catch (see [writes which
+  fail](./streams.md#writes-which-fail)).
 * Past one of an implementation's [FVJ1
   guarantees](../formats/fvj1.md#implementation-guarantees), nothing is
   promised of what becomes of a value.
