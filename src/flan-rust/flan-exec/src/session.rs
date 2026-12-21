@@ -13,7 +13,7 @@ use flan_parse::{
 };
 use flan_util::{Span, Wtf8String, name_text_of_wtf8};
 
-use crate::builtins::{lookup_source_binding, resolve_import_source};
+use crate::builtins::{core_tty_record, is_known_core_source, resolve_core_binding};
 use crate::compile::{CompileEnv, TopLevelEntry, TopLevelSlot, compile_program};
 use crate::heap::{BreakerId, CheckpointLog, SessionHeap};
 use crate::problem_err;
@@ -140,6 +140,7 @@ pub struct Session {
     last_value: Option<RuntimeValue>,
     next_iota_id: i64,
     exit_breaker_id: BreakerId,
+    core_tty_cache: Option<RuntimeValue>,
     heap: SessionHeap,
     sources: SourceStore,
 }
@@ -267,9 +268,23 @@ impl Session {
             last_value: None,
             next_iota_id: 4,
             exit_breaker_id,
+            core_tty_cache: None,
             heap,
             sources: SourceStore::new(),
         }
+    }
+
+    fn resolve_core_tty(&mut self) -> RuntimeValue {
+        if let Some(cached) = &self.core_tty_cache {
+            return cached.clone();
+        }
+        let resolve_id = self.next_iota_id;
+        self.next_iota_id += 1;
+        let overlay_id = self.next_iota_id;
+        self.next_iota_id += 1;
+        let record = core_tty_record(resolve_id, overlay_id);
+        self.core_tty_cache = Some(record.clone());
+        record
     }
 
     /// Creates a new session using the provided `stdout` and `stderr` sinks
@@ -481,7 +496,7 @@ impl Session {
                     "Import source `core:guards` is not supported yet.".to_string(),
                 ));
             }
-            let Some(record) = resolve_import_source(&src) else {
+            if !is_known_core_source(&src) {
                 return Err(EvalError::Runtime(
                     problem_err(Problem::ImportNoSource {
                         source: src,
@@ -489,8 +504,12 @@ impl Session {
                     })
                     .with_span(ref_span),
                 ));
-            };
-            let Some(val) = lookup_source_binding(&record, &r.key) else {
+            }
+            if src.as_str() == Some("core:tty") {
+                let _ = self.resolve_core_tty();
+            }
+            let val = resolve_core_binding(&src, &r.key, &mut || self.resolve_core_tty());
+            let Some(val) = val else {
                 let reference = format!(
                     "{}.{}",
                     reference_text_of(&r.namespace),
@@ -521,7 +540,7 @@ impl Session {
                     "Import source `core:guards` is not supported yet.".to_string(),
                 ));
             }
-            let Some(record) = resolve_import_source(&imp.source) else {
+            if !is_known_core_source(&imp.source) {
                 return Err(EvalError::Runtime(
                     problem_err(Problem::ImportNoSource {
                         source: imp.source.clone(),
@@ -529,7 +548,10 @@ impl Session {
                     })
                     .with_span(imp_span),
                 ));
-            };
+            }
+            if imp.source.as_str() == Some("core:tty") {
+                let _ = self.resolve_core_tty();
+            }
             for b in &imp.bindings {
                 if imp.source.as_str() == Some("core:") && b.key.as_str() == Some("options") {
                     return Err(EvalError::Unsupported(
@@ -541,7 +563,9 @@ impl Session {
                         "Import source `core:guards` is not supported yet.".to_string(),
                     ));
                 }
-                let Some(val) = lookup_source_binding(&record, &b.key) else {
+                let val =
+                    resolve_core_binding(&imp.source, &b.key, &mut || self.resolve_core_tty());
+                let Some(val) = val else {
                     if let Some(ref ns) = imp.namespace {
                         let ref_span = attach_path(&b.span);
                         let reference =

@@ -15,7 +15,9 @@ use flan_data_model::{
     IntraCompare, MAX_ARRAY_LENGTH, MAX_COMPARE_DEPTH, MAX_SYMBOL_LENGTH, Problem, RuntimeError,
     Value,
 };
-use flan_fval1::internal::{format_debug_tag, format_key, format_name, write_value_at_indent_step};
+use flan_fval1::internal::{
+    format_debug_tag, format_key, format_name, write_value_at_indent_step_and_depth,
+};
 use flan_fval1::{FormatMode, Layout, OutputSink, SpanKind, TextSink};
 use flan_tty::{Palette, RenderWidth};
 use flan_util::{Span, Wtf8String, content_of_wtf8};
@@ -1471,7 +1473,12 @@ impl DataFormatKind {
     }
 }
 
-/// Built-in shared function objects exported by `core:errors` and `core:tty`.
+/// Built-in function objects exported by `core:errors` and `core:tty`.
+///
+/// `locationOf`, `messageOf`, and `modeOf` are shared built-in objects with
+/// negative iota IDs; `resolvePalette` and `overlayPalette` are allocated per
+/// vat on first import of `core:tty` (or `tty` from `core:`) and carry their
+/// vat-assigned non-negative iota IDs.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub enum BuiltinFn {
     /// `core:errors.locationOf`
@@ -1480,10 +1487,10 @@ pub enum BuiltinFn {
     ErrorsMessageOf,
     /// `core:tty.modeOf`
     TtyModeOf,
-    /// `core:tty.overlayPalette`
-    TtyOverlayPalette,
-    /// `core:tty.resolvePalette`
-    TtyResolvePalette,
+    /// `core:tty.overlayPalette` (vat-owned identity).
+    TtyOverlayPalette(i64),
+    /// `core:tty.resolvePalette` (vat-owned identity).
+    TtyResolvePalette(i64),
 }
 
 impl BuiltinFn {
@@ -1493,19 +1500,20 @@ impl BuiltinFn {
             Self::ErrorsLocationOf => "locationOf",
             Self::ErrorsMessageOf => "messageOf",
             Self::TtyModeOf => "modeOf",
-            Self::TtyOverlayPalette => "overlayPalette",
-            Self::TtyResolvePalette => "resolvePalette",
+            Self::TtyOverlayPalette(_) => "overlayPalette",
+            Self::TtyResolvePalette(_) => "resolvePalette",
         }
     }
 
-    /// Returns this function's shared negative iota ID.
+    /// Returns this function's iota ID (negative for shared built-ins,
+    /// non-negative vat sequence number for vat-owned `core:tty` functions).
     pub const fn iota_id(self) -> i64 {
         match self {
             Self::ErrorsLocationOf => -1020,
             Self::ErrorsMessageOf => -1021,
             Self::TtyModeOf => -1022,
-            Self::TtyOverlayPalette => -1023,
-            Self::TtyResolvePalette => -1024,
+            Self::TtyOverlayPalette(id) => id,
+            Self::TtyResolvePalette(id) => id,
         }
     }
 }
@@ -3040,6 +3048,7 @@ enum WriteTask<'a> {
     DataValue {
         val: &'a Value,
         indent_level: usize,
+        depth: usize,
     },
     Emit(SpanKind, Cow<'static, str>),
 }
@@ -3094,15 +3103,23 @@ pub(crate) fn write_runtime_value_with_indent_step(
     }];
 
     while let Some(task) = stack.pop() {
+        if sink.should_stop() {
+            return Ok(());
+        }
         match task {
             WriteTask::Emit(kind, text) => sink.emit(kind, &text),
-            WriteTask::DataValue { val, indent_level } => {
-                write_value_at_indent_step(
+            WriteTask::DataValue {
+                val,
+                indent_level,
+                depth,
+            } => {
+                write_value_at_indent_step_and_depth(
                     val,
                     layout,
                     child_mode,
                     indent_level,
                     indent_step,
+                    depth,
                     sink,
                 )?;
             }
@@ -3112,12 +3129,13 @@ pub(crate) fn write_runtime_value_with_indent_step(
                 depth,
             } => match val {
                 RuntimeValue::Data(v) => {
-                    write_value_at_indent_step(
+                    write_value_at_indent_step_and_depth(
                         v,
                         layout,
                         child_mode,
                         indent_level,
                         indent_step,
+                        depth,
                         sink,
                     )?;
                 }
@@ -3282,6 +3300,7 @@ pub(crate) fn write_runtime_value_with_indent_step(
                                 stack.push(WriteTask::DataValue {
                                     val: v,
                                     indent_level: indent_level + 1,
+                                    depth: args_depth,
                                 });
                                 push_kw_key(&mut stack, k);
                             }
@@ -3325,6 +3344,7 @@ pub(crate) fn write_runtime_value_with_indent_step(
                                 stack.push(WriteTask::DataValue {
                                     val: arg,
                                     indent_level: indent_level + 1,
+                                    depth: args_depth,
                                 });
                                 if indented {
                                     stack.push(WriteTask::Emit(

@@ -3,7 +3,10 @@
 use std::fmt;
 
 use flan_data_model::{Problem, ProblemError, RuntimeError};
-use flan_util::{LineTally, Wtf8String, content_of_wtf8, visible_of};
+use flan_util::{
+    LineTally, Wtf8String, content_of_wtf8, decode_wtf8_next, is_wtf8_boundary, visible_of,
+    visible_of_wtf8_bytes,
+};
 use num_bigint::BigInt;
 
 /// Maximum nesting depth accepted by the FVAL1 reader and writer.
@@ -36,6 +39,47 @@ impl SyntaxLocation {
             path: path.map(str::to_string),
             line: Some(pos.line),
             column: Some(pos.column),
+        }
+    }
+
+    /// Computes the 1-based line and column of `byte_offset` in a well-formed
+    /// WTF-8 byte slice `bytes` (which may contain unpaired surrogates).
+    /// Clamps out-of-bounds offsets to `bytes.len()` and aligns mid-code-point
+    /// offsets down to the containing WTF-8 boundary.
+    pub fn from_wtf8_offset(bytes: &[u8], path: Option<&str>, byte_offset: usize) -> Self {
+        let mut end = byte_offset.min(bytes.len());
+        while end > 0 && !is_wtf8_boundary(bytes, end) {
+            end -= 1;
+        }
+        if let Ok(utf8) = std::str::from_utf8(&bytes[..end]) {
+            let mut tally = LineTally::new();
+            tally.add_str(utf8);
+            let pos = tally.position();
+            return Self {
+                path: path.map(str::to_string),
+                line: Some(pos.line),
+                column: Some(pos.column),
+            };
+        }
+        let mut tally = LineTally::new();
+        let mut pos = 0usize;
+        while pos < end {
+            let Some((cp, next)) = decode_wtf8_next(bytes, pos) else {
+                break;
+            };
+            pos = next;
+            if let Some(ch) = char::from_u32(cp) {
+                tally.add_char(ch);
+            } else {
+                // Lone surrogate is one non-line-break code point.
+                tally.add_char('\u{FFFD}');
+            }
+        }
+        let lc = tally.position();
+        Self {
+            path: path.map(str::to_string),
+            line: Some(lc.line),
+            column: Some(lc.column),
         }
     }
 }
@@ -153,6 +197,22 @@ impl SyntaxError {
         )
     }
 
+    /// Unexpected token (possibly containing unpaired surrogates in WTF-8)
+    /// where `what` was expected.
+    pub(crate) fn unexpected_token_bytes(
+        token_bytes: &[u8],
+        what: &str,
+        location: SyntaxLocation,
+    ) -> Self {
+        Self::new(
+            format!(
+                "Unexpected token `{}`; expected {what}.",
+                visible_of_wtf8_bytes(token_bytes)
+            ),
+            location,
+        )
+    }
+
     /// Unexpected token after `what`.
     #[doc(hidden)]
     pub fn unexpected_token_after(token_text: &str, what: &str, location: SyntaxLocation) -> Self {
@@ -160,6 +220,22 @@ impl SyntaxError {
             format!(
                 "Unexpected token `{}` after {what}.",
                 visible_of(token_text)
+            ),
+            location,
+        )
+    }
+
+    /// Unexpected token (possibly containing unpaired surrogates in WTF-8)
+    /// after `what`.
+    pub(crate) fn unexpected_token_after_bytes(
+        token_bytes: &[u8],
+        what: &str,
+        location: SyntaxLocation,
+    ) -> Self {
+        Self::new(
+            format!(
+                "Unexpected token `{}` after {what}.",
+                visible_of_wtf8_bytes(token_bytes)
             ),
             location,
         )
@@ -178,6 +254,13 @@ impl SyntaxError {
             format!("Unexpected word: `{}`.", visible_of(word)),
             location,
         )
+    }
+
+    pub(crate) fn unexpected_code_point(cp: u32, location: SyntaxLocation) -> Self {
+        match char::from_u32(cp) {
+            Some(ch) => Self::unexpected_character(ch, location),
+            None => Self::new(format!("Unexpected character: `\\u{{{cp:x}}}`."), location),
+        }
     }
 
     pub(crate) fn unexpected_character(ch: char, location: SyntaxLocation) -> Self {
@@ -205,6 +288,13 @@ impl SyntaxError {
             format!("Control character `\\u{{{cp:x}}}` in a string must be escaped."),
             location,
         )
+    }
+
+    pub(crate) fn invalid_escape_code_point(cp: u32, location: SyntaxLocation) -> Self {
+        match char::from_u32(cp) {
+            Some(ch) => Self::invalid_escape(ch, location),
+            None => Self::new(format!("Invalid escape: `\\\\u{{{cp:x}}}`."), location),
+        }
     }
 
     pub(crate) fn invalid_escape(ch: char, location: SyntaxLocation) -> Self {

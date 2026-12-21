@@ -160,6 +160,22 @@ pub fn write_value_at_indent_step(
     indent_step: usize,
     sink: &mut dyn OutputSink,
 ) -> Result<(), RuntimeError> {
+    write_value_at_indent_step_and_depth(value, layout, mode, indent_level, indent_step, 0, sink)
+}
+
+/// Writes `value` into `sink` in the chosen `layout` and `mode`, starting at
+/// `indent_level`, `indent_step` spaces per level, and an existing container
+/// nesting depth `initial_depth` (so mixed runtime/data trees enforce
+/// [`MAX_DEPTH`] across the boundary).
+pub fn write_value_at_indent_step_and_depth(
+    value: &Value,
+    layout: Layout,
+    mode: FormatMode,
+    indent_level: usize,
+    indent_step: usize,
+    initial_depth: usize,
+    sink: &mut dyn OutputSink,
+) -> Result<(), RuntimeError> {
     let indented = layout == Layout::Indented;
     if let FormatMode::Fval1 { prefixed: true } = mode {
         sink.emit(SpanKind::Prefix, "fval1:");
@@ -176,10 +192,13 @@ pub fn write_value_at_indent_step(
     let mut stack = vec![WriteStep::Value {
         value,
         indent_level,
-        depth: 0,
+        depth: initial_depth,
     }];
 
     while let Some(step) = stack.pop() {
+        if sink.should_stop() {
+            return Ok(());
+        }
         match step {
             WriteStep::Emit(kind, text) => sink.emit(kind, text),
             WriteStep::Value {

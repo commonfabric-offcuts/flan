@@ -2452,3 +2452,226 @@ try {
         Some("[0,1,2,3,4]")
     );
 }
+
+#[test]
+fn fvj1_message_keywords_validation_standard_pickles_and_message_writer() {
+    // Item 1: `Message@1` keywords decoding to non-record must return catchable
+    // `NotWellFormed` at the keywords column (never panic!).
+    let (res1, _) = eval_debug(
+        r#"try { => dataFormats.fvj1.parse("fvj1:{\"/Message@1\":{\"args\":[],\"keywords\":{\"/Symbol@1\":\"s\"},\"name\":\"m\"}}") } catch (e) { => [e.problem.tag, e.problem.payload[@column], e.problem.payload[@message]] }"#,
+        ParseMode::Eval,
+    );
+    assert_eq!(
+        res1.as_deref(),
+        Some(
+            r#"[@core.problem.NotWellFormed@1,42,"Bad state for `Message@1`: `keywords` must be a record."]"#
+        )
+    );
+
+    let (res2, _) = eval_debug(
+        r#"try { => dataFormats.fvj1.parse("fvj1:{\"/Message@1\":{\"args\":[],\"keywords\":{\"/quote\":5},\"name\":\"m\"}}") } catch (e) { => [e.problem.tag, e.problem.payload[@column], e.problem.payload[@message]] }"#,
+        ParseMode::Eval,
+    );
+    assert_eq!(
+        res2.as_deref(),
+        Some(
+            r#"[@core.problem.NotWellFormed@1,42,"Bad state for `Message@1`: `keywords` must be a record."]"#
+        )
+    );
+
+    // Item 4: Standard pickle tags (`KeyPair@1` and `Unavailable@1`) validated
+    // on both parse and write.
+    let (kp_ok, _) = eval_debug(
+        r#"dataFormats.fvj1.parse("fvj1:{\"/KeyPair@1\":{\"algorithm\":\"Ed25519\",\"privateKey\":{\"/Bytes@1\":\"Aw\"},\"publicKey\":{\"/Bytes@1\":\"AQI\"}}}")"#,
+        ParseMode::Eval,
+    );
+    assert_eq!(
+        kp_ok.as_deref(),
+        Some(r#"#KeyPair@1{algorithm:"Ed25519",privateKey:#0x[03],publicKey:#0x[0102]}"#)
+    );
+
+    let (kp_bad_parse, _) = eval_debug(
+        r#"try { => dataFormats.fvj1.parse("fvj1:{\"/KeyPair@1\":{}}") } catch (e) { => e.problem.payload[@message] }"#,
+        ParseMode::Eval,
+    );
+    assert_eq!(
+        kp_bad_parse.as_deref(),
+        Some(r#""Bad state for `KeyPair@1`: missing property `algorithm`.""#)
+    );
+
+    let (unavail_bad_parse, _) = eval_debug(
+        r#"try { => dataFormats.fvj1.parse("fvj1:{\"/Unavailable@1\":{}}") } catch (e) { => e.problem.payload[@message] }"#,
+        ParseMode::Eval,
+    );
+    assert_eq!(
+        unavail_bad_parse.as_deref(),
+        Some(r#""Bad state for `Unavailable@1`: missing property `reason`.""#)
+    );
+
+    let (unavail_err_kind, _) = eval_debug(
+        r#"try { => dataFormats.fvj1.parse("fvj1:{\"/Unavailable@1\":{\"reason\":\"error\"}}") } catch (e) { => e.problem.payload[@message] }"#,
+        ParseMode::Eval,
+    );
+    assert_eq!(
+        unavail_err_kind.as_deref(),
+        Some(
+            r#""Bad state for `Unavailable@1`: Unavailable reason `error` requires an error kind.""#
+        )
+    );
+
+    assert_eq!(
+        eval_err_msg(
+            "dataFormats.fvj1.write(stdout, #Unavailable@1 {})",
+            ParseMode::Eval
+        ),
+        "e:1:1-49: Cannot write a pickle tagged `Unavailable@1` as FVJ1: missing property `reason`."
+    );
+    assert_eq!(
+        eval_err_msg(
+            "dataFormats.fvj1.write(stdout, #KeyPair@1(1))",
+            ParseMode::Eval
+        ),
+        "e:1:1-45: Cannot write a pickle tagged `KeyPair@1` as FVJ1: expected a `Record`; got a value of class `Int`."
+    );
+    assert_eq!(
+        eval_err_msg(
+            "dataFormats.fvj1.write(stdout, #EpochDay@1(7))",
+            ParseMode::Eval
+        ),
+        "e:1:1-46: Cannot write a pickle tagged `EpochDay@1` as FVJ1: the tag is FVJ1's form of a `quant`, written `#quant[epochDay: <int>]`."
+    );
+
+    // Item 6: Message writer uses ordinary record/array frames (`/quote` for
+    // literal `/`-keyed keywords, blames `metaclass Int` for `#.foo(Int)`).
+    let (_, out_msg) = eval_debug(
+        r#"dataFormats.fvj1.write(stdout, intrinsics.message(@foo, [], {"/a": true}))"#,
+        ParseMode::Eval,
+    );
+    assert_eq!(
+        out_msg,
+        "fvj1:{\"/Message@1\":{\"args\":[],\"keywords\":{\"/quote\":{\"/a\":true}},\"name\":\"foo\"}}\n"
+    );
+    assert_eq!(
+        eval_err_msg(
+            "dataFormats.fvj1.write(stdout, #.foo(Int))",
+            ParseMode::Eval
+        ),
+        "e:1:1-42: Cannot write a value of class `metaclass Int` as FVJ1."
+    );
+}
+
+#[test]
+fn fval1_wtf8_token_order_mixed_depth_json_diagnostics_version_tty_and_catalog() {
+    // Item 2: WTF-8 FVAL1 parsing reads in token order (no surrogate prescan).
+    let err_arr = eval_err_msg(
+        r#"try { => dataFormats.fval1.parse("[hole * 4294967296] \u{d800}") } catch (e) { => e.problem }"#,
+        ParseMode::Eval,
+    );
+    assert_eq!(
+        err_arr,
+        "text:1:9: Array too long: more than 4294967295 elements."
+    );
+
+    let (err_q, _) = eval_debug(
+        r#"try { => dataFormats.fval1.parse("? \u{d800}") } catch (e) { => [e.problem.payload[@column], e.problem.payload[@message]] }"#,
+        ParseMode::Eval,
+    );
+    assert_eq!(
+        err_q.as_deref(),
+        Some(r#"[1,"Unexpected character: `?`."]"#)
+    );
+
+    // Item 3: Mixed runtime/data trees carry nesting depth across boundary in
+    // both orders at depths 511, 512, 513.
+    let err_512_first = eval_err_msg(
+        "import dataFormats from core:dataFormats; let v = 0; let i = 0; while (i < 512) { v = [v]; i += 1 }; => try { dataFormats.fval1.write(stdout, [v, Int], layout: @compact); => 0 } catch { => 7 }",
+        ParseMode::Program,
+    );
+    assert!(
+        err_512_first
+            .ends_with(": Cannot write the value: nesting too deep: more than 512 levels."),
+        "expected uncaught WrittenTooDeep, got: {err_512_first}"
+    );
+    let (res_511_first, _) = eval_debug(
+        "import dataFormats from core:dataFormats; let v = 0; let i = 0; while (i < 511) { v = [v]; i += 1 }; => try { dataFormats.fval1.write(stdout, [v, Int], layout: @compact); => 0 } catch { => 7 }",
+        ParseMode::Program,
+    );
+    assert_eq!(res_511_first.as_deref(), Some("7"));
+    let (res_int_first, _) = eval_debug(
+        "import dataFormats from core:dataFormats; let v = 0; let i = 0; while (i < 512) { v = [v]; i += 1 }; => try { dataFormats.fval1.write(stdout, [Int, v], layout: @compact); => 0 } catch { => 7 }",
+        ParseMode::Program,
+    );
+    assert_eq!(res_int_first.as_deref(), Some("7"));
+
+    // Item 5: `core:tty`'s `resolvePalette` and `overlayPalette` are per-vat
+    // (after `stdout.iota`) both via `core:tty` and via naked `core:`.
+    let (tty_direct, _) = eval_debug(
+        "import { resolvePalette, overlayPalette } from core:tty; => [stdout.iota :<: resolvePalette.iota, stdout.iota :<: overlayPalette.iota]",
+        ParseMode::Program,
+    );
+    assert_eq!(tty_direct.as_deref(), Some("[true,true]"));
+
+    let (tty_naked, _) = eval_debug(
+        "import { tty } from core:; import { resolvePalette } from core:tty; => [stdout.iota :<: tty[@resolvePalette].iota, stdout.iota :<: tty[@overlayPalette].iota, tty[@resolvePalette] :==: resolvePalette]",
+        ParseMode::Program,
+    );
+    assert_eq!(tty_naked.as_deref(), Some("[true,true,true]"));
+
+    // Item 7: JSON/JSONC diagnostics match `docs/manual/flan/errors.md`.
+    for (input, exp_col, exp_msg) in [
+        ("01", 1, "Invalid number: `01`."),
+        ("\"a", 3, "Unterminated string."),
+        ("\"a\\", 3, "Unterminated string."),
+        ("\"\\x\"", 2, "Invalid escape: `\\x`."),
+        (
+            "\"\\u12\"",
+            2,
+            "Invalid `\\u` escape; four hex digits must follow.",
+        ),
+        (
+            "\"a\nb\"",
+            3,
+            "Control character in a string must be escaped.",
+        ),
+    ] {
+        let escaped =
+            flan_fval1::internal::escape_string_content(&flan_util::Wtf8String::from(input), false);
+        let src = format!(
+            r#"try {{ => dataFormats.json.parse("{escaped}", path: "p.json") }} catch (e) {{ => [e.problem.payload[@path], e.problem.payload[@column], e.problem.payload[@message]] }}"#
+        );
+        let (got, _) = eval_debug(&src, ParseMode::Eval);
+        let expected_esc = flan_fval1::internal::escape_string_content(
+            &flan_util::Wtf8String::from(exp_msg),
+            false,
+        );
+        assert_eq!(
+            got.as_deref(),
+            Some(format!(r#"["p.json",{exp_col},"{expected_esc}"]"#).as_str()),
+            "mismatch for JSON input {input:?}"
+        );
+    }
+
+    // Item 8: `core:implementation.build[@version]` matches the release version.
+    let (ver, _) = eval_debug(
+        "import { build } from core:implementation; => build[@version]",
+        ParseMode::Program,
+    );
+    assert_eq!(
+        ver.as_deref(),
+        Some(format!("\"{}\"", env!("FLAN_VERSION")).as_str())
+    );
+
+    // Item 9: `core:errors.messageOf` uses shared runtime-pickle projection and
+    // complete catalog (including `ReadFailed`).
+    let (msg_div, _) = eval_debug(
+        "errors.messageOf(#core.problem.DivisionByZero@1 { extra: Int })",
+        ParseMode::Eval,
+    );
+    assert_eq!(msg_div.as_deref(), Some("\"Division by zero.\""));
+
+    let (msg_read, _) = eval_debug(
+        r#"errors.messageOf(#core.problem.ReadFailed@1 { why: "EIO" })"#,
+        ParseMode::Eval,
+    );
+    assert_eq!(msg_read.as_deref(), Some("\"Cannot read: EIO.\""));
+}

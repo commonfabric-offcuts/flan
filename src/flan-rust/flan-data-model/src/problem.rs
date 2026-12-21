@@ -144,6 +144,26 @@ fn value_as_symbols(v: &Value) -> Option<Vec<&Wtf8String>> {
     Some(out)
 }
 
+fn value_as_strings(v: &Value) -> Option<Vec<&Wtf8String>> {
+    let Value::Array(arr) = v else {
+        return None;
+    };
+    let mut out = Vec::with_capacity(arr.size());
+    for item in arr.items() {
+        match item {
+            ArrayItem::Value {
+                value: Value::String(s),
+                ..
+            } => out.push(s),
+            _ => return None,
+        }
+    }
+    if out.is_empty() {
+        return None;
+    }
+    Some(out)
+}
+
 /// Maximum integer accepted in span `start` and `length` fields (`2^53 - 1`),
 /// matching JS `FabricError.spanOfValue`.
 const MAX_SAFE_SPAN_INT: u64 = (1u64 << 53) - 1;
@@ -227,6 +247,41 @@ fn push_classes(out: &mut Wtf8Buf, names: &[&Wtf8String]) {
         out.push_str(article);
         out.push_str(&content_of_wtf8(c));
         out.push_char('`');
+    }
+}
+
+fn push_word_list(out: &mut Wtf8Buf, words: &[&Wtf8String], last: &str) {
+    match words.len() {
+        0 => {}
+        1 => {
+            out.push_char('`');
+            out.push_str(&content_of_wtf8(words[0]));
+            out.push_char('`');
+        }
+        2 => {
+            out.push_char('`');
+            out.push_str(&content_of_wtf8(words[0]));
+            out.push_str("` ");
+            out.push_str(last);
+            out.push_str(" `");
+            out.push_str(&content_of_wtf8(words[1]));
+            out.push_char('`');
+        }
+        n => {
+            for (i, w) in words.iter().enumerate() {
+                if i == n - 1 {
+                    out.push_str(", ");
+                    out.push_str(last);
+                    out.push_str(" `");
+                } else if i > 0 {
+                    out.push_str(", `");
+                } else {
+                    out.push_char('`');
+                }
+                out.push_str(&content_of_wtf8(w));
+                out.push_char('`');
+            }
+        }
     }
 }
 
@@ -328,6 +383,9 @@ macro_rules! field_owned_type {
     (Symbols) => {
         Vec<Wtf8String>
     };
+    (Strings) => {
+        Vec<Wtf8String>
+    };
     (Span) => {
         Span
     };
@@ -358,6 +416,9 @@ macro_rules! field_borrowed_type {
     (Symbols, $lt:lifetime) => {
         Vec<&$lt Wtf8String>
     };
+    (Strings, $lt:lifetime) => {
+        Vec<&$lt Wtf8String>
+    };
     (Span, $lt:lifetime) => {
         ExtractedSpan<$lt>
     };
@@ -386,6 +447,9 @@ macro_rules! field_to_value {
         Value::Boolean($val)
     };
     (Symbols, $key:expr, $val:expr) => {{
+        if $val.is_empty() {
+            return Err(ProblemError::EmptyField($key));
+        }
         let mut syms = Vec::with_capacity($val.len());
         for s in $val {
             syms.push(Value::Symbol(
@@ -394,6 +458,18 @@ macro_rules! field_to_value {
         }
         Value::Array(
             FabricArray::from_values(syms).expect("problem symbol list fits within array limit"),
+        )
+    }};
+    (Strings, $key:expr, $val:expr) => {{
+        if $val.is_empty() {
+            return Err(ProblemError::EmptyField($key));
+        }
+        let mut strs = Vec::with_capacity($val.len());
+        for s in $val {
+            strs.push(Value::String(s));
+        }
+        Value::Array(
+            FabricArray::from_values(strs).expect("problem string list fits within array limit"),
         )
     }};
     (Span, $key:expr, $val:expr) => {
@@ -439,6 +515,9 @@ macro_rules! value_as {
     };
     (Symbols, $v:expr) => {
         value_as_symbols($v)
+    };
+    (Strings, $v:expr) => {
+        value_as_strings($v)
     };
     (Span, $v:expr) => {
         value_as_span($v)
@@ -2091,6 +2170,759 @@ define_problems! {
             out.push_str("Cannot write the value: its text would be more than ");
             out.push_str(&f.max.to_string());
             out.push_str(" UTF-16 code units.");
+        },
+    },
+
+    /// Using an object or class before construction/initialization completed.
+    ObjectNotReady {
+        ends_run: true,
+        fields: {
+            /// Class name.
+            class_name: Symbol = "className",
+            /// Whether static class initialization is incomplete.
+            is_static: Opt(Boolean) = "static",
+        },
+        render: |f, out| {
+            if f.is_static == Some(true) {
+                out.push_str("Cannot use class `");
+                out.push_str(&content_of_wtf8(f.class_name));
+                out.push_str("` before its initialization is complete.");
+            } else {
+                out.push_str("Cannot use an object of class `");
+                out.push_str(&content_of_wtf8(f.class_name));
+                out.push_str("` before its construction is complete.");
+            }
+        },
+    },
+
+    /// Command-line option missing its required value.
+    CommandOptionNeedsValue {
+        fields: {
+            /// Option spelling.
+            option: String = "option",
+            /// Description of needed value.
+            needs: NonEmptyString = "needs",
+        },
+        render: |f, out| {
+            out.push_char('`');
+            out.push_str(&content_of_wtf8(f.option));
+            out.push_str("` needs ");
+            out.push_str(&visible_of_wtf8(f.needs));
+            out.push_char('.');
+        },
+    },
+
+    /// Command-line option given an invalid choice.
+    CommandOptionNotAChoice {
+        fields: {
+            /// Option spelling.
+            option: String = "option",
+            /// Supplied value.
+            value: String = "value",
+            /// Allowed choices.
+            choices: Strings = "choices",
+        },
+        render: |f, out| {
+            let _ = f.value;
+            out.push_char('`');
+            out.push_str(&content_of_wtf8(f.option));
+            out.push_str("` takes ");
+            push_word_list(out, &f.choices, "or");
+            out.push_char('.');
+        },
+    },
+
+    /// Command-line option given more than once.
+    CommandOptionRepeated {
+        fields: {
+            /// Option spelling.
+            option: String = "option",
+        },
+        render: |f, out| {
+            out.push_str("Cannot repeat `");
+            out.push_str(&content_of_wtf8(f.option));
+            out.push_str("`.");
+        },
+    },
+
+    /// Command-line option given a value when it takes none (or only specific choices).
+    CommandOptionTakesNoValue {
+        fields: {
+            /// Option spelling.
+            option: String = "option",
+            /// Optional allowed value choices.
+            choices: Opt(Strings) = "choices",
+        },
+        render: |f, out| {
+            out.push_char('`');
+            out.push_str(&content_of_wtf8(f.option));
+            match f.choices {
+                None => out.push_str("` takes no value."),
+                Some(choices) => {
+                    out.push_str("` takes no value,");
+                    for c in &choices[..choices.len() - 1] {
+                        out.push_str(" `");
+                        out.push_str(&content_of_wtf8(c));
+                        out.push_str("`,");
+                    }
+                    out.push_str(" or `");
+                    out.push_str(&content_of_wtf8(choices[choices.len() - 1]));
+                    out.push_str("`.");
+                }
+            }
+        },
+    },
+
+    /// Unknown command-line option.
+    CommandOptionUnknown {
+        fields: {
+            /// Unrecognized argument text.
+            arg: NonEmptyString = "arg",
+        },
+        render: |f, out| {
+            out.push_str("Unknown option: ");
+            out.push_str(&content_of_wtf8(f.arg));
+        },
+    },
+
+    /// Two mutually exclusive command-line options combined.
+    CommandOptionsConflict {
+        fields: {
+            /// First option.
+            option1: String = "option1",
+            /// Second option.
+            option2: String = "option2",
+        },
+        render: |f, out| {
+            out.push_str("Cannot combine `");
+            out.push_str(&content_of_wtf8(f.option1));
+            out.push_str("` with `");
+            out.push_str(&content_of_wtf8(f.option2));
+            out.push_str("`.");
+        },
+    },
+
+    /// Vat ended by its controller.
+    EndedByController {
+        fields: {},
+        render: |_f, out| {
+            out.push_str("The vat was ended by its controller.");
+        },
+    },
+
+    /// Child vat exited with a status code.
+    Exited {
+        fields: {
+            /// Exit status.
+            status: Int = "status",
+        },
+        render: |f, out| {
+            out.push_str("The vat's program called `exit` with status ");
+            out.push_str(&f.status.to_string());
+            out.push_char('.');
+        },
+    },
+
+    /// Failed to open a file.
+    FileOpenFailed {
+        fields: {
+            /// Optional reason.
+            why: Opt(NonEmptyString) = "why",
+        },
+        render: |f, out| {
+            match f.why {
+                None => out.push_str("Cannot open file."),
+                Some(w) => {
+                    out.push_str("Cannot open file: ");
+                    out.push_str(&visible_of_wtf8(w));
+                    out.push_char('.');
+                }
+            }
+        },
+    },
+
+    /// Standard FVJ1 pickle tag given an invalid payload.
+    Fvj1PayloadInvalid {
+        fields: {
+            /// Standard pickle tag.
+            tag: Symbol = "tag",
+            /// Payload problem sentence.
+            detail: NonEmptyString = "detail",
+        },
+        render: |f, out| {
+            out.push_str("Cannot write a pickle tagged `");
+            out.push_str(&content_of_wtf8(f.tag));
+            out.push_str("` as FVJ1: ");
+            out.push_str(&visible_of_wtf8(f.detail));
+        },
+    },
+
+    /// Quant unit has no FVJ1 encoding.
+    Fvj1QuantUnitUnsupported {
+        fields: {
+            /// Unsupported quant unit.
+            unit: Symbol = "unit",
+            /// Supported quant units.
+            units: Symbols = "units",
+        },
+        render: |f, out| {
+            out.push_str("Cannot write a `quant` with the unit `");
+            out.push_str(&content_of_wtf8(f.unit));
+            out.push_str("` as FVJ1: FVJ1 has a form only for ");
+            push_word_list(out, &f.units, "and");
+            out.push_char('.');
+        },
+    },
+
+    /// Quant value is not an `Int` when writing FVJ1.
+    Fvj1QuantValueNotInt {
+        fields: {
+            /// Quant unit.
+            unit: Symbol = "unit",
+            /// Actual value's class name.
+            class_name: Symbol = "className",
+        },
+        render: |f, out| {
+            out.push_str("Cannot write a `quant` with the unit `");
+            out.push_str(&content_of_wtf8(f.unit));
+            out.push_str("` as FVJ1: expected an `Int`; got a value of class `");
+            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str("`.");
+        },
+    },
+
+    /// Pickle tag collides with FVJ1's quant tag form.
+    Fvj1TagIsQuantForm {
+        fields: {
+            /// Conflicting pickle tag.
+            tag: Symbol = "tag",
+            /// Corresponding quant unit.
+            unit: Symbol = "unit",
+        },
+        render: |f, out| {
+            out.push_str("Cannot write a pickle tagged `");
+            out.push_str(&content_of_wtf8(f.tag));
+            out.push_str("` as FVJ1: the tag is FVJ1's form of a `quant`, written `#quant[");
+            out.push_str(&content_of_wtf8(f.unit));
+            out.push_str(": <int>]`.");
+        },
+    },
+
+    /// Pickle tag collides with a reserved FVJ1 standard type tag.
+    Fvj1TagIsStandardType {
+        fields: {
+            /// Conflicting pickle tag.
+            tag: Symbol = "tag",
+        },
+        render: |f, out| {
+            out.push_str("Cannot write a pickle tagged `");
+            out.push_str(&content_of_wtf8(f.tag));
+            out.push_str("` as FVJ1: the tag conflicts with an FVJ1 standard type.");
+        },
+    },
+
+    /// Callback given to a higher-order function/method returned an invalid result.
+    GivenFunctionResult {
+        fields: {
+            /// Callee kind (`method` or `function`).
+            callee: Symbol = "callee",
+            /// Method or function name.
+            name: Symbol = "name",
+            /// Expected result description.
+            expected: NonEmptyString = "expected",
+            /// Actual result description.
+            actual: NonEmptyString = "actual",
+        },
+        render: |f, out| {
+            out.push_str("The result of the function given to ");
+            push_call(out, f.callee, f.name);
+            out.push_str(" must be ");
+            out.push_str(&visible_of_wtf8(f.expected));
+            out.push_str("; got ");
+            out.push_str(&visible_of_wtf8(f.actual));
+            out.push_char('.');
+        },
+    },
+
+    /// Vat's grant is missing a required entry.
+    GrantNameMissing {
+        fields: {
+            /// Missing grant name.
+            name: Symbol = "name",
+        },
+        render: |f, out| {
+            out.push_str("The vat's grant must have an entry named `");
+            out.push_str(&content_of_wtf8(f.name));
+            out.push_str("`.");
+        },
+    },
+
+    /// Top-level program's grant tried to reuse a reserved entry name.
+    GrantNameTaken {
+        fields: {
+            /// Reserved entry name.
+            name: Symbol = "name",
+        },
+        render: |f, out| {
+            out.push_str("Cannot give a top-level program `");
+            out.push_str(&content_of_wtf8(f.name));
+            out.push_str("` from the vat's grant: that entry is for writing its results.");
+        },
+    },
+
+    /// Unknown hash algorithm name.
+    HashAlgorithmUnknown {
+        fields: {
+            /// Algorithm name.
+            algorithm: Symbol = "algorithm",
+        },
+        render: |f, out| {
+            out.push_str("Unknown hash algorithm: `");
+            out.push_str(&content_of_wtf8(f.algorithm));
+            out.push_str("`.");
+        },
+    },
+
+    /// Input stream read past a mark's byte limit.
+    MarkLimitExceeded {
+        fields: {
+            /// Byte limit.
+            limit: Int = "limit",
+        },
+        render: |f, out| {
+            out.push_str("Cannot read past a mark's limit of ");
+            out.push_str(&f.limit.to_string());
+            if *f.limit == BigInt::from(1u8) {
+                out.push_str(" byte.");
+            } else {
+                out.push_str(" bytes.");
+            }
+        },
+    },
+
+    /// Attempted to rewind to a released stream mark.
+    MarkReleased {
+        fields: {},
+        render: |_f, out| {
+            out.push_str("Cannot rewind to a released mark.");
+        },
+    },
+
+    /// Class cannot be instantiated with `new`.
+    NotConstructable {
+        fields: {
+            /// Class name.
+            class_name: Symbol = "className",
+        },
+        render: |f, out| {
+            out.push_str("Cannot make an instance of class `");
+            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str("` with `new`.");
+        },
+    },
+
+    /// Subclass attempted to override a `final` method.
+    MethodNotOverridable {
+        fields: {
+            /// Subclass name.
+            class_name: Symbol = "className",
+            /// Method name.
+            name: Symbol = "name",
+            /// Superclass name.
+            superclass_name: Symbol = "superclassName",
+            /// Whether the method is static.
+            is_static: Opt(Boolean) = "static",
+        },
+        render: |f, out| {
+            out.push_str("Cannot override final ");
+            if f.is_static == Some(true) {
+                out.push_str("static ");
+            }
+            out.push_str("method `");
+            push_member_name(out, f.name);
+            out.push_str("` of class `");
+            out.push_str(&content_of_wtf8(f.superclass_name));
+            out.push_str("` in class `");
+            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str("`.");
+        },
+    },
+
+    /// Attempted to reap a vat that is not a child of this vat.
+    NotAChildVat {
+        fields: {},
+        render: |_f, out| {
+            out.push_str("Cannot reap a vat which is not one of this vat's children.");
+        },
+    },
+
+    /// Attempted to extend a final or sealed class.
+    NotExtendable {
+        fields: {
+            /// Class name.
+            class_name: Symbol = "className",
+            /// Whether the class is sealed rather than final.
+            sealed: Opt(Boolean) = "sealed",
+        },
+        render: |f, out| {
+            out.push_str("Cannot extend class `");
+            out.push_str(&content_of_wtf8(f.class_name));
+            if f.sealed == Some(true) {
+                out.push_str("`: it is sealed.");
+            } else {
+                out.push_str("`: it is final.");
+            }
+        },
+    },
+
+    /// Value's class cannot be hashed with the requested algorithm.
+    NotHashable {
+        fields: {
+            /// Value's class name.
+            class_name: Symbol = "className",
+            /// Hash algorithm name.
+            algorithm: Symbol = "algorithm",
+        },
+        render: |f, out| {
+            out.push_str("Cannot hash a value of class `");
+            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str("` with `");
+            out.push_str(&content_of_wtf8(f.algorithm));
+            out.push_str("`.");
+        },
+    },
+
+    /// Generic read failure.
+    ReadFailed {
+        fields: {
+            /// Non-empty failure reason.
+            why: NonEmptyString = "why",
+        },
+        render: |f, out| {
+            out.push_str("Cannot read: ");
+            out.push_str(&visible_of_wtf8(f.why));
+            out.push_char('.');
+        },
+    },
+
+    /// Unknown read split name.
+    ReadSplitUnknown {
+        fields: {
+            /// Split name.
+            name: Symbol = "name",
+        },
+        render: |f, out| {
+            out.push_str("Unknown read split: `");
+            out.push_str(&content_of_wtf8(f.name));
+            out.push_str("`.");
+        },
+    },
+
+    /// Slice bound is not an `Int`.
+    SliceBoundNotInt {
+        fields: {
+            /// Bound name (`start` or `end`).
+            bound: NonEmptySymbol = "bound",
+            /// Actual value's class name.
+            class_name: Symbol = "className",
+        },
+        render: |f, out| {
+            out.push_str("Slice ");
+            out.push_str(&content_of_wtf8(f.bound));
+            out.push_str(" must be an `Int`; got a value of class `");
+            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str("`.");
+        },
+    },
+
+    /// Slice end is less than its start.
+    SliceEndBeforeStart {
+        fields: {
+            /// Start index.
+            start: Int = "start",
+            /// End index.
+            end: Int = "end",
+        },
+        render: |f, out| {
+            out.push_str("Slice end must not be less than its start (`");
+            out.push_str(&f.start.to_string());
+            out.push_str("`); got `");
+            out.push_str(&f.end.to_string());
+            out.push_str("`.");
+        },
+    },
+
+    /// Slice start is negative.
+    SliceStartNegative {
+        fields: {
+            /// Negative start index.
+            start: Int = "start",
+        },
+        render: |f, out| {
+            out.push_str("Slice start must not be negative; got `");
+            out.push_str(&f.start.to_string());
+            out.push_str("`.");
+        },
+    },
+
+    /// `.reader()` called on a non-rewindable stream.
+    StreamNotRewindable {
+        fields: {},
+        render: |_f, out| {
+            out.push_str(
+                "Method `.reader()` needs a `RewindableInputStream`: wrap the stream with `new RewindableInputStream(stream)`, or use `.readToEnd()`.",
+            );
+        },
+    },
+
+    /// Input stream read failure.
+    StreamReadFailed {
+        fields: {
+            /// Optional named stream (`stdin`).
+            object_name: Opt(Symbol) = "objectName",
+            /// Failure reason.
+            why: NonEmptyString = "why",
+        },
+        render: |f, out| {
+            out.push_str("Cannot read from ");
+            match f.object_name {
+                None => out.push_str("an input stream"),
+                Some(name) => {
+                    out.push_char('`');
+                    out.push_str(&content_of_wtf8(name));
+                    out.push_char('`');
+                }
+            }
+            out.push_str(": ");
+            out.push_str(&visible_of_wtf8(f.why));
+            out.push_char('.');
+        },
+    },
+
+    /// Input stream or reader read after a read was stopped.
+    StreamReadStopped {
+        fields: {
+            /// Optional named stream.
+            object_name: Opt(Symbol) = "objectName",
+            /// Stream kind (`reader` or `rewindable`).
+            kind: Symbol = "kind",
+        },
+        render: |f, out| {
+            let what = if f.kind.as_str() == Some("reader") {
+                "this reader"
+            } else {
+                "this rewindable stream"
+            };
+            out.push_str("Cannot read from ");
+            out.push_str(what);
+            if let Some(name) = f.object_name {
+                out.push_str(" of `");
+                out.push_str(&content_of_wtf8(name));
+                out.push_char('`');
+            }
+            out.push_str(": a read of it was stopped. Make a new one.");
+        },
+    },
+
+    /// `super` call to a method not on the superclass.
+    SuperLacksMethod {
+        fields: {
+            /// Superclass name.
+            class_name: Symbol = "className",
+            /// Method or getter name.
+            name: Symbol = "name",
+        },
+        render: |f, out| {
+            out.push_str("Cannot call `super.");
+            if let Some(rest) = f.name.as_bytes().strip_prefix(b"get ") {
+                let mut rest_buf = Wtf8Buf::with_capacity(rest.len());
+                let mut pos = 0usize;
+                while let Some((cp, next)) = flan_util::decode_wtf8_next(rest, pos) {
+                    let _ = rest_buf.push_code_point(cp);
+                    pos = next;
+                }
+                push_member_name(out, &rest_buf.into_string());
+            } else {
+                push_member_name(out, f.name);
+                out.push_str("()");
+            }
+            out.push_str("`: class `");
+            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str("` has no such method.");
+        },
+    },
+
+    /// Template `.interpolate()` piece/hole count mismatch.
+    TemplateHoleCount {
+        fields: {
+            /// Number of pieces.
+            pieces: Int = "pieces",
+            /// Number of holes.
+            holes: Int = "holes",
+        },
+        render: |f, out| {
+            out.push_str("Method `.interpolate()` needs one more piece than holes; got ");
+            out.push_str(&f.pieces.to_string());
+            out.push_str(" and ");
+            out.push_str(&f.holes.to_string());
+            out.push_char('.');
+        },
+    },
+
+    /// Template `array` directive received an array with a hole.
+    TemplateArrayHasHole {
+        fields: {
+            /// Index of the first hole.
+            hole: Int = "hole",
+        },
+        render: |f, out| {
+            out.push_str("Template keyword `array` needs an `array` with no holes; index ");
+            out.push_str(&f.hole.to_string());
+            out.push_str(" is a hole.");
+        },
+    },
+
+    /// Template `array` directive's `map` returned `void`.
+    TemplateArrayMapVoid {
+        fields: {
+            /// Element index.
+            index: Int = "index",
+        },
+        render: |f, out| {
+            out.push_str("Template keyword `array`'s `map` must give a value; got `void` for index ");
+            out.push_str(&f.index.to_string());
+            out.push_char('.');
+        },
+    },
+
+    /// Template `array` directive received a non-Array value.
+    TemplateArrayNotArray {
+        fields: {
+            /// Actual value's class name.
+            class_name: Symbol = "className",
+        },
+        render: |f, out| {
+            out.push_str("Template keyword `array` needs an `Array`; got a value of class `");
+            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str("`.");
+        },
+    },
+
+    /// Template literal piece contains an invalid escape sequence.
+    TemplateEscapeNotWellFormed {
+        fields: {
+            /// 0-based piece index.
+            piece: Int = "piece",
+            /// Explanation sentence.
+            why: NonEmptyString = "why",
+        },
+        render: |f, out| {
+            out.push_str("Template piece ");
+            out.push_str(&f.piece.to_string());
+            out.push_str(" has an invalid escape: ");
+            out.push_str(&visible_of_wtf8(f.why));
+        },
+    },
+
+    /// Unknown keyword argument on a template hole or directive.
+    TemplateKeywordUnknown {
+        fields: {
+            /// Optional directive name.
+            directive: Opt(Symbol) = "directive",
+            /// Unknown keyword name.
+            key: Symbol = "key",
+        },
+        render: |f, out| {
+            match f.directive {
+                None => out.push_str("A template hole without a directive"),
+                Some(d) => {
+                    out.push_str("Template directive `");
+                    out.push_str(&content_of_wtf8(d));
+                    out.push_char('`');
+                }
+            }
+            out.push_str(" takes no keyword argument `");
+            out.push_str(&content_of_wtf8(f.key));
+            out.push_str("`.");
+        },
+    },
+
+    /// Template `maxWidth` is less than `minWidth`.
+    TemplateMaxBelowMin {
+        fields: {
+            /// Minimum width.
+            min: Int = "min",
+            /// Maximum width.
+            max: Int = "max",
+        },
+        render: |f, out| {
+            out.push_str("Keyword argument `maxWidth` must not be less than `minWidth` (`");
+            out.push_str(&f.min.to_string());
+            out.push_str("`); got `");
+            out.push_str(&f.max.to_string());
+            out.push_str("`.");
+        },
+    },
+
+    /// Template `quote` directive received a non-String value.
+    TemplateQuoteNotString {
+        fields: {
+            /// Actual value's class name.
+            class_name: Symbol = "className",
+        },
+        render: |f, out| {
+            out.push_str("Template directive `quote` needs a `String`; got a value of class `");
+            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str("`.");
+        },
+    },
+
+    /// Unknown template directive name.
+    TemplateUnknownDirective {
+        fields: {
+            /// Directive name.
+            directive: Symbol = "directive",
+        },
+        render: |f, out| {
+            out.push_str("Unknown template directive: `");
+            out.push_str(&content_of_wtf8(f.directive));
+            out.push_str("`.");
+        },
+    },
+
+    /// Operation attempted on an ended vat.
+    VatEnded {
+        fields: {
+            /// Reason sentence.
+            reason: NonEmptyString = "reason",
+        },
+        render: |f, out| {
+            out.push_str("The vat has ended: ");
+            out.push_str(&visible_of_wtf8(f.reason));
+        },
+    },
+
+    /// Attempted to initialize a vat twice.
+    VatAlreadyInitialized {
+        fields: {},
+        render: |_f, out| {
+            out.push_str("Cannot initialize a vat twice.");
+        },
+    },
+
+    /// Vat initialization failed.
+    VatInitFailed {
+        fields: {},
+        render: |_f, out| {
+            out.push_str("The vat's initialization did not complete.");
+        },
+    },
+
+    /// Attempted to reap a vat that has not ended.
+    VatNotEnded {
+        fields: {},
+        render: |_f, out| {
+            out.push_str("Cannot reap a vat which has not ended.");
         },
     },
 }
