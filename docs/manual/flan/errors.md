@@ -1164,9 +1164,13 @@ such an error ends the vat, and the controller which made it can catch
 that, as a [`VatEnded`](../runtime/vats.md#errors) error whose cause is an
 `Error` of the problem.
 
-What is past a stated limit is outside what is promised, and a program which
-could catch such an error could make its behavior turn on where one
-implementation's limits fall: all bets are off. The runtime errors past the
+What is past a stated limit is outside what is promised, and so is a failure
+of the engine (below). A program which could catch either could make its
+behavior turn on where one implementation's limits fall, and so observe a
+divergence from the specified behavior. That no code in a vat can catch one is
+the rule which keeps the vat in which one happens from observing that
+divergence (see [determinism](../runtime/README.md#determinism)). The runtime
+errors past the
 limits are those of the problems [`IntTooLarge`](#inttoolarge),
 [`TextTooLong`](#texttoolong), [`ArrayTooLong`](#arraytoolong),
 [`ComparedTooDeep`](#comparedtoodeep), [`WrittenTooDeep`](#writtentoodeep),
