@@ -984,14 +984,18 @@ impl<'a> FlanLexer<'a> {
                     QuantNumber::Float(f64::NAN)
                 } else {
                     match self.lex_number(num_pos)? {
-                        TokenKind::Int { value, .. } => QuantNumber::Int(value),
+                        TokenKind::Int { value, .. } => {
+                            QuantNumber::checked_int(value).expect("lexed int within MAX_INT_BITS")
+                        }
                         TokenKind::Float { value, .. } => QuantNumber::Float(value),
                         _ => unreachable!(),
                     }
                 }
             }
             Some(b) if b.is_ascii_digit() => match self.lex_number(num_pos)? {
-                TokenKind::Int { value, .. } => QuantNumber::Int(value),
+                TokenKind::Int { value, .. } => {
+                    QuantNumber::checked_int(value).expect("lexed int within MAX_INT_BITS")
+                }
                 TokenKind::Float { value, .. } => QuantNumber::Float(value),
                 _ => unreachable!(),
             },
@@ -1597,10 +1601,10 @@ pub(crate) fn literal_value_of(kind: &TokenKind) -> Option<Value> {
             "false" => Some(Value::Boolean(false)),
             _ => None,
         },
-        TokenKind::Int { value, .. } => Some(Value::Int(value.clone())),
+        TokenKind::Int { value, .. } => Value::checked_int(value.clone()).ok(),
         TokenKind::Float { value, .. } => Some(Value::Float(*value)),
         TokenKind::String(s) => Some(Value::String(s.clone())),
-        TokenKind::Symbol(s) => Some(Value::Symbol(s.clone())),
+        TokenKind::Symbol(s) => Value::symbol(s.clone()).ok(),
         TokenKind::Blob(b) => Some(Value::blob(b.clone())),
         TokenKind::Hash { tag, payload } => Value::hash(tag.clone(), payload.clone()).ok(),
         TokenKind::Quant { unit, value } => Value::quant(unit.clone(), value.clone()).ok(),

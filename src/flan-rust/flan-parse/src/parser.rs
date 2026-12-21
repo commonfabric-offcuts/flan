@@ -64,7 +64,7 @@ impl fmt::Display for ParseError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Syntax(e) => fmt::Display::fmt(e, f),
-            Self::Runtime(e) => fmt::Display::fmt(e, f),
+            Self::Runtime(e) => f.write_str(&e.format_with_source(None, None)),
         }
     }
 }

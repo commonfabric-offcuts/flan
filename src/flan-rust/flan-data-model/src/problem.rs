@@ -9,7 +9,6 @@
 //! message and `core:errors`'s `messageOf()` cannot disagree.
 
 use std::collections::BTreeMap;
-use std::fmt;
 
 use flan_util::{Span, Wtf8Buf, Wtf8String, format_span_location, is_identifier};
 use num_bigint::BigInt;
@@ -17,7 +16,7 @@ use num_bigint::BigInt;
 use crate::array::{ArrayItem, FabricArray};
 use crate::pickle::FabricPickle;
 use crate::record::FabricRecord;
-use crate::value::Value;
+use crate::value::{FabricInt, FabricSymbol, Value};
 
 /// Maximum length of a `symbol` (or record key), in Unicode code points.
 pub const MAX_SYMBOL_LENGTH: usize = 1024;
@@ -43,14 +42,14 @@ struct CatalogEntry {
 
 fn value_as_int(v: &Value) -> Option<&BigInt> {
     match v {
-        Value::Int(n) => Some(n),
+        Value::Int(n) => Some(n.as_bigint()),
         _ => None,
     }
 }
 
 fn value_as_symbol(v: &Value) -> Option<&Wtf8String> {
     match v {
-        Value::Symbol(s) => Some(s),
+        Value::Symbol(s) => Some(s.as_wtf8()),
         _ => None,
     }
 }
@@ -79,7 +78,7 @@ fn value_as_symbols(v: &Value) -> Option<Vec<&Wtf8String>> {
             ArrayItem::Value {
                 value: Value::Symbol(s),
                 ..
-            } => out.push(s),
+            } => out.push(s.as_wtf8()),
             _ => return None,
         }
     }
@@ -233,10 +232,12 @@ macro_rules! field_borrowed_type {
 
 macro_rules! field_to_value {
     (Int, $val:expr) => {
-        Value::Int($val)
+        Value::Int(FabricInt::new($val).expect("problem int field fits within MAX_INT_BITS"))
     };
     (Symbol, $val:expr) => {
-        Value::Symbol($val)
+        Value::Symbol(
+            FabricSymbol::new($val).expect("problem symbol field fits within MAX_SYMBOL_LENGTH"),
+        )
     };
     (String, $val:expr) => {
         Value::String($val)
@@ -246,7 +247,14 @@ macro_rules! field_to_value {
     };
     (Symbols, $val:expr) => {
         Value::Array(FabricArray::from_values(
-            $val.into_iter().map(Value::Symbol).collect(),
+            $val.into_iter()
+                .map(|s| {
+                    Value::Symbol(
+                        FabricSymbol::new(s)
+                            .expect("problem symbol field fits within MAX_SYMBOL_LENGTH"),
+                    )
+                })
+                .collect(),
         ))
     };
 }
@@ -1044,8 +1052,11 @@ impl RuntimeError {
         Self::from_pickle(problem.into_pickle())
     }
 
-    /// Creates a runtime error from any problem [`FabricPickle`], deriving
+    /// Creates a runtime error for a system-raised [`FabricPickle`], deriving
     /// `ends_run` from the catalog when the tag is a known system problem.
+    ///
+    /// User `throw` statements must use [`RuntimeError::thrown`] instead so
+    /// thrown pickles never end the run.
     pub fn from_pickle(problem: FabricPickle) -> Self {
         let ends_run = lookup_catalog(problem.tag()).is_some_and(|e| e.ends_run);
         Self {
@@ -1053,6 +1064,21 @@ impl RuntimeError {
                 problem,
                 span: None,
                 ends_run,
+            }),
+        }
+    }
+
+    /// Creates a runtime error for a user-thrown [`FabricPickle`].
+    ///
+    /// A thrown value never ends the run, even if its tag matches a system
+    /// catalog problem that ends the run when raised by the runtime. Whether
+    /// the error is self-located still follows the pickle's tag.
+    pub fn thrown(problem: FabricPickle) -> Self {
+        Self {
+            inner: Box::new(RuntimeErrorInner {
+                problem,
+                span: None,
+                ends_run: false,
             }),
         }
     }
@@ -1117,7 +1143,8 @@ impl RuntimeError {
 
     /// Renders this error's catalog message from its pickle payload in WTF-8,
     /// or `None` if the pickle is not a well-formed catalog problem (in which
-    /// case hosts fall back to its compact `debug` form).
+    /// case hosts format it via `flan_fval1::message_of` into its compact
+    /// `debug` form).
     pub fn message(&self) -> Option<Wtf8String> {
         render_problem_message(&self.inner.problem)
     }
@@ -1142,14 +1169,6 @@ impl RuntimeError {
         }
     }
 }
-
-impl fmt::Display for RuntimeError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.format_with_source(None, None))
-    }
-}
-
-impl std::error::Error for RuntimeError {}
 
 #[cfg(test)]
 mod tests {
@@ -1182,7 +1201,11 @@ mod tests {
             Some("Cannot compare a value of class `Point` with one of class `Int`.")
         );
 
-        let with_span = classes.with_span(Span::new(0, 6));
+        let with_span = classes.with_span(Span {
+            path: None,
+            start: Some(0),
+            length: Some(6),
+        });
         assert_eq!(
             with_span.format_with_source(Some("1 == 1.0"), Some("program")),
             "program:1:1-6: Cannot compare a value of class `Point` with one of class `Int`."
@@ -1217,7 +1240,11 @@ mod tests {
             line: Some(BigInt::from(2)),
             column: Some(BigInt::from(5)),
         })
-        .with_span(Span::new(0, 1));
+        .with_span(Span {
+            path: None,
+            start: Some(0),
+            length: Some(1),
+        });
         assert!(not_wf.is_self_located());
         // Self-located problems do not get an outer span prefix.
         assert_eq!(
@@ -1274,5 +1301,24 @@ mod tests {
         let err = RuntimeError::from_pickle(user_pickle).ending_run();
         assert_eq!(err.message(), None);
         assert!(err.ends_run());
+
+        // A user-thrown pickle never ends the run, even when its tag matches a
+        // system problem that ends the run when raised by the runtime.
+        let mut limit_map = BTreeMap::new();
+        limit_map.insert(Wtf8String::from("max"), Value::int(1));
+        let limit_pickle = FabricPickle::new(
+            "core.problem.ArrayTooLong@1",
+            Value::Record(FabricRecord::from_map(limit_map).unwrap()),
+        )
+        .unwrap();
+        let raised = RuntimeError::from_pickle(limit_pickle.clone());
+        assert!(raised.ends_run());
+        let thrown = RuntimeError::thrown(limit_pickle);
+        assert!(!thrown.ends_run());
+        assert!(!thrown.is_self_located());
+        assert_eq!(
+            thrown.message().as_ref().and_then(Wtf8String::as_str),
+            Some("Array too long: more than 1 elements.")
+        );
     }
 }

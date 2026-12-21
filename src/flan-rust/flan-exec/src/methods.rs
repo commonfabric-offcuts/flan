@@ -25,7 +25,9 @@ pub(crate) fn eval_unary(op: UnaryOp, val: &RuntimeValue) -> Result<RuntimeValue
             })),
         },
         UnaryOp::Neg => match val {
-            RuntimeValue::Data(Value::Int(n)) => Ok(RuntimeValue::Data(Value::Int(-n))),
+            RuntimeValue::Data(Value::Int(n)) => {
+                Ok(RuntimeValue::Data(Value::checked_int(-n.as_bigint())?))
+            }
             RuntimeValue::Data(Value::Float(x)) => Ok(RuntimeValue::Data(Value::Float(-x))),
             _ => Err(RuntimeError::new(Problem::ClassLacksMethod {
                 name: Wtf8String::from("op -"),
@@ -128,7 +130,9 @@ fn eval_arith(
 ) -> Result<RuntimeValue, RuntimeError> {
     match left {
         RuntimeValue::Data(Value::Int(a)) => match right {
-            RuntimeValue::Data(Value::Int(b)) => Ok(RuntimeValue::Data(Value::Int(int_fn(a, b)?))),
+            RuntimeValue::Data(Value::Int(b)) => {
+                Ok(RuntimeValue::Data(Value::checked_int(int_fn(a, b)?)?))
+            }
             _ => Err(RuntimeError::new(Problem::OperandClassesDiffer {
                 verb: Wtf8String::from(verb),
                 first_class_name: Wtf8String::from("Int"),
@@ -230,14 +234,20 @@ fn ordering_symbol(ord: Ordering) -> RuntimeValue {
         Ordering::Equal => "==",
         Ordering::Greater => ">",
     };
-    RuntimeValue::Data(Value::Symbol(Wtf8String::from(s)))
+    RuntimeValue::Data(Value::symbol(s).expect("ordering symbol fits within MAX_SYMBOL_LENGTH"))
 }
 
 fn intra_compare_symbol(cmp: IntraCompare) -> Option<RuntimeValue> {
     match cmp {
-        IntraCompare::Less => Some(RuntimeValue::Data(Value::Symbol(Wtf8String::from("<")))),
-        IntraCompare::Equal => Some(RuntimeValue::Data(Value::Symbol(Wtf8String::from("==")))),
-        IntraCompare::Greater => Some(RuntimeValue::Data(Value::Symbol(Wtf8String::from(">")))),
+        IntraCompare::Less => Some(RuntimeValue::Data(
+            Value::symbol("<").expect("ordering symbol fits within MAX_SYMBOL_LENGTH"),
+        )),
+        IntraCompare::Equal => Some(RuntimeValue::Data(
+            Value::symbol("==").expect("ordering symbol fits within MAX_SYMBOL_LENGTH"),
+        )),
+        IntraCompare::Greater => Some(RuntimeValue::Data(
+            Value::symbol(">").expect("ordering symbol fits within MAX_SYMBOL_LENGTH"),
+        )),
         IntraCompare::Unordered => None,
     }
 }
@@ -293,7 +303,7 @@ fn expect_index_int(key: &RuntimeValue) -> Result<Option<usize>, RuntimeError> {
             if n.sign() == Sign::Minus {
                 return Ok(None);
             }
-            Ok(usize::try_from(n).ok())
+            Ok(usize::try_from(n.as_bigint()).ok())
         }
         _ => Err(RuntimeError::new(Problem::IndexNotInt {
             class_name: Wtf8String::from(key.class_name()),
@@ -303,7 +313,8 @@ fn expect_index_int(key: &RuntimeValue) -> Result<Option<usize>, RuntimeError> {
 
 fn expect_record_key(key: &RuntimeValue) -> Result<&Wtf8String, RuntimeError> {
     match key {
-        RuntimeValue::Data(Value::Symbol(s) | Value::String(s)) => Ok(s),
+        RuntimeValue::Data(Value::Symbol(s)) => Ok(s.as_wtf8()),
+        RuntimeValue::Data(Value::String(s)) => Ok(s),
         _ => Err(RuntimeError::new(Problem::RecordKeyWrongClass {
             class_name: Wtf8String::from(key.class_name()),
         })),
@@ -332,9 +343,9 @@ pub(crate) fn eval_getter(
         (RuntimeValue::Iota(iota), Some("sequence")) => {
             Ok(Some(RuntimeValue::Data(Value::int(iota.id))))
         }
-        (RuntimeValue::Class(cls), Some("name")) => Ok(Some(RuntimeValue::Data(Value::Symbol(
-            Wtf8String::from(cls.name()),
-        )))),
+        (RuntimeValue::Class(cls), Some("name")) => Ok(Some(RuntimeValue::Data(
+            Value::symbol(cls.name()).expect("builtin class name fits within MAX_SYMBOL_LENGTH"),
+        ))),
         (RuntimeValue::Class(cls), Some("superclass")) => {
             Ok(cls.superclass().map(RuntimeValue::Class))
         }
@@ -369,16 +380,16 @@ pub(crate) fn eval_getter(
             Ok(Some(RuntimeValue::Data(Value::int(b.len()))))
         }
         (RuntimeValue::Data(Value::Symbol(s)), Some("string")) => {
-            Ok(Some(RuntimeValue::Data(Value::String(s.clone()))))
+            Ok(Some(RuntimeValue::Data(Value::String(s.as_wtf8().clone()))))
         }
         (RuntimeValue::Data(Value::Pickle(p)), Some("tag")) => {
-            Ok(Some(RuntimeValue::Data(Value::Symbol(p.tag().clone()))))
+            Ok(Some(RuntimeValue::Data(Value::symbol(p.tag().clone())?)))
         }
         (RuntimeValue::Data(Value::Pickle(p)), Some("payload")) => {
             Ok(Some(RuntimeValue::Data(p.payload().clone())))
         }
         (RuntimeValue::RuntimePickle(p), Some("tag")) => {
-            Ok(Some(RuntimeValue::Data(Value::Symbol(p.0.clone()))))
+            Ok(Some(RuntimeValue::Data(Value::symbol(p.0.clone())?)))
         }
         (RuntimeValue::RuntimePickle(p), Some("payload")) => Ok(Some(p.1.clone())),
         (RuntimeValue::Data(Value::Hash { tag, .. }), Some("tag")) => {
@@ -397,7 +408,7 @@ pub(crate) fn eval_getter(
             })))
         }
         (RuntimeValue::Data(Value::Message(m)), Some("name")) => {
-            Ok(Some(RuntimeValue::Data(Value::Symbol(m.name().clone()))))
+            Ok(Some(RuntimeValue::Data(Value::symbol(m.name().clone())?)))
         }
         (RuntimeValue::Data(Value::Message(m)), Some("args")) => {
             Ok(Some(RuntimeValue::Data(Value::Array(m.args().clone()))))
@@ -746,7 +757,10 @@ pub(crate) fn eval_method_call(
         (RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_), Some("keys")) => {
             check_arg_count(name, 0, Some(0), args.len())?;
             let map = record_map(target);
-            let keys: Vec<Value> = map.into_keys().map(Value::Symbol).collect();
+            let keys: Vec<Value> = map
+                .into_keys()
+                .map(Value::symbol)
+                .collect::<Result<_, _>>()?;
             Ok(Some(RuntimeValue::Data(Value::Array(
                 FabricArray::from_values(keys),
             ))))
@@ -866,10 +880,10 @@ fn expect_nonneg_int_arg(
                     callee: Wtf8String::from("method"),
                     name: name.clone(),
                     index: BigInt::from(index),
-                    value: n.clone(),
+                    value: n.as_bigint().clone(),
                 }));
             }
-            usize::try_from(n).map_err(|_| RuntimeError::array_too_long())
+            usize::try_from(n.as_bigint()).map_err(|_| RuntimeError::array_too_long())
         }
         other => Err(arg_wrong_class(name, index, &["Int"], other.class_name())),
     }
@@ -881,7 +895,8 @@ fn expect_key_arg(
     arg: &RuntimeValue,
 ) -> Result<Wtf8String, RuntimeError> {
     match arg {
-        RuntimeValue::Data(Value::Symbol(s) | Value::String(s)) => Ok(s.clone()),
+        RuntimeValue::Data(Value::Symbol(s)) => Ok(s.as_wtf8().clone()),
+        RuntimeValue::Data(Value::String(s)) => Ok(s.clone()),
         other => Err(arg_wrong_class(
             name,
             index,

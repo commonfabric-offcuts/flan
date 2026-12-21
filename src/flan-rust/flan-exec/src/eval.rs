@@ -51,7 +51,7 @@ impl fmt::Display for EvalError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Parse(e) => fmt::Display::fmt(e, f),
-            Self::Runtime(e) => fmt::Display::fmt(e, f),
+            Self::Runtime(e) => f.write_str(&e.format_with_source(None, None)),
         }
     }
 }
@@ -724,11 +724,11 @@ impl EvalCtx<'_> {
                                             callee: Wtf8String::from("method"),
                                             name: Wtf8String::from("emptyArray"),
                                             index: BigInt::from(1),
-                                            value: k,
+                                            value: k.into_bigint(),
                                         })
                                         .with_span(ce.span().clone()));
                                     }
-                                    usize::try_from(&k).map_err(|_| {
+                                    usize::try_from(k.as_bigint()).map_err(|_| {
                                         RuntimeError::array_too_long().with_span(hspan.clone())
                                     })?
                                 }
@@ -768,9 +768,8 @@ impl EvalCtx<'_> {
                 RecordKey::Computed(ke) => {
                     let kv = self.eval_required(ke, "a method argument")?;
                     match kv {
-                        RuntimeValue::Data(Value::Symbol(s) | Value::String(s)) => {
-                            (s, ke.span().clone())
-                        }
+                        RuntimeValue::Data(Value::Symbol(s)) => (s.into_wtf8(), ke.span().clone()),
+                        RuntimeValue::Data(Value::String(s)) => (s, ke.span().clone()),
                         other => {
                             return Err(RuntimeError::new(Problem::RecordKeyWrongClass {
                                 class_name: Wtf8String::from(other.class_name()),
@@ -813,7 +812,8 @@ impl EvalCtx<'_> {
             PickleTag::Computed(te) => {
                 let tv = self.eval_required(te, "a method argument")?;
                 match tv {
-                    RuntimeValue::Data(Value::Symbol(s) | Value::String(s)) => s,
+                    RuntimeValue::Data(Value::Symbol(s)) => s.into_wtf8(),
+                    RuntimeValue::Data(Value::String(s)) => s,
                     other => {
                         return Err(RuntimeError::new(Problem::ArgWrongClass {
                             callee: Wtf8String::from("method"),
