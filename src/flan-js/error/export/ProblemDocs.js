@@ -379,11 +379,15 @@ export class ProblemDocs {
 
       ['ComparedTooDeep', {
         doc:
-          'A comparison, of either set, or the method `op :==:`, `op :<=>:`, '
-          + '`op ==`, or `op <=>`, on two values whose comparison goes more '
-          + 'than 512 levels down, each array, record, pickle, and message a '
-          + 'level (a message\'s arguments being an array and a record within '
-          + 'it): an implementation [limit](../limits.md#nesting-depth).'
+          'A comparison, of either set, the method `op :==:`, `op :<=>:`, '
+          + '`op ==`, or `op <=>`, or a method which compares values by '
+          + 'equality, such as `.locate()` or `.with()`, on two values whose '
+          + 'comparison goes more than 512 levels down, each array, record, '
+          + 'pickle, and message a level (a message\'s arguments being an '
+          + 'array and a record within it): an implementation '
+          + '[limit](../limits.md#nesting-depth). [Comparisons past the '
+          + 'limit](../limits.md#comparisons-past-the-limit) has which '
+          + 'comparisons of deeper values go that far down.'
       }],
 
       ['ComparedClassesDiffer', {

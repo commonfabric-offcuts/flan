@@ -85,9 +85,11 @@ position, those are not equal, and neither are the values that contain them.
 
 This implementation compares values nested up to 512 levels, each array,
 record, pickle, and message a level, and a message's arguments another. Past
-that, the comparison is a runtime error:
+that, a comparison which gets that far down is a runtime error:
 `Cannot compare the values: nesting too deep: more than 512 levels.` See
-[limits](../limits.md#nesting-depth).
+[limits](../limits.md#nesting-depth), and [comparisons past the
+limit](../limits.md#comparisons-past-the-limit) for which comparisons get that
+far.
 
 The types of the [runtime library](../runtime/README.md) which are not data,
 [`iota`](../runtime/iota.md) and [`object`](../runtime/object.md), are
