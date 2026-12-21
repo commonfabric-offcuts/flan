@@ -292,6 +292,25 @@ describe('ValueTokenizer', () => {
       .toStrictEqual(['a', '.', 'b@1', '']);
   });
 
+  test.each`
+    text
+    ${'a.b'}
+    ${'a.b #c'}
+    ${'a.b // c'}
+  `('reads a word as an ordinary one again after reading ahead from a tag\'s place, rewinding, and `dropTagPlace()`: $text', ({ text }) => {
+    const stream    = new CharStream(text);
+    const tokenizer = new ValueTokenizer(stream);
+    const mark      = stream.mark();
+
+    tokenizer.expectTag();
+    expect(tokenizer.next().text).toBe('a.b');
+    tokenizer.next();
+    mark.reset();
+    tokenizer.dropTagPlace();
+    expect(tokenizer.next().text).toBe('a');
+    expect(tokenizer.next().text).toBe('.');
+  });
+
   test('reads symbols as one token and requires the name to be adjacent', () => {
     const [a, b] = tokensOf('@florp @"x y"');
 

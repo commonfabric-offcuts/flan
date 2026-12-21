@@ -30,8 +30,12 @@ it differs from the inherited one. Inheritance stops at a [literal](./LiteralAst
 an AST held as a literal's value is data, not part of the tree around it, and
 its spans are its own.
 
-The text a span covers is the node's own, from its first token through its
-last, with no whitespace before or after it. A `Call` covers all of its text:
+The text a span covers is the node's own, from the start of its first token
+through the end of its last. A comment is not a token, so no span begins or
+ends with one: a span ends at the end of its last token, whatever comes after
+it (whitespace, a comment, a line break, or an operator), and covers a comment
+only between two of its tokens (all of `1 /* c */ + 2`, and of `1 + 2 // c`
+only `1 + 2`). A `Call` covers all of its text:
 its target and what is applied to it (`a.b[1]`, not just `[1]`), and for an
 operator, the operator and its operands (all of `a == b`, and all of `!a`).
 An `Intrinsics` node, which has no text of its own, has no span, and nor has

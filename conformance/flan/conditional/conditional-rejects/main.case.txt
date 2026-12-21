@@ -19,6 +19,13 @@ program:1:1-4: Cannot use an expression which produces `void` as an if test.
 --
 exit 1
 
+$ fvi --no-read '{ 1; => @b } ? 1 : 2'
+--
+stderr:
+program:1:1-12: If test must be a `Boolean`; got a value of class `Symbol`.
+--
+exit 1
+
 $ fvi --no-read 'true ? 1'
 --
 stderr:
