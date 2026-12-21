@@ -2328,23 +2328,16 @@ export class LanguageParser extends LanguageValueParser {
     // Joins the operands around the operators that `matches` accepts, from
     // the left.
     const join = (matches) => {
-      for (let i = 0; i < ops.length; /*i*/) {
-        if (!matches(ops[i])) {
-          i++;
-          continue;
-        }
+      LanguageParser.#joinAround(operands, ops, matches, false,
+        (op, left, right) => {
+          const span = this.#spanOf(left.start, right.end);
 
-        const left  = operands[i];
-        const right = operands[i + 1];
-        const span  = this.#spanOf(left.start, right.end);
-
-        operands.splice(i, 2, {
-          node:  nodeOf(ops[i], left, right, span),
-          start: left.start,
-          end:   right.end
+          return {
+            node:  nodeOf(op, left, right, span),
+            start: left.start,
+            end:   right.end
+          };
         });
-        ops.splice(i, 1);
-      }
     };
 
     join((op) => LanguageParser.#isConjunct(op));
@@ -2443,44 +2436,22 @@ export class LanguageParser extends LanguageValueParser {
       }
     }
 
-    // Joins the operands around the operator at index `i`.
-    const joinAt = (i) => {
-      const info  = /** @type {*} */ (operators.get(ops[i]));
-      const left  = operands[i];
-      const right = operands[i + 1];
-
-      operands.splice(i, 2, {
-        node: Call.of(Intrinsics.of(), info.methodName,
-          [left.node, right.node], this.#spanOf(left.start, right.end)),
-        start:  left.start,
-        end:    right.end,
-        signed: left.signed
-      });
-      ops.splice(i, 1);
-    };
-
     // Joins the operands around the operators of one level, from the left,
     // or for an operator that joins from the right (`**`), from the right.
     const join = (level) => {
+      const atLevel   = (op) => operators.get(op)?.level === level;
       const fromRight = ops.some((op) =>
-        (operators.get(op)?.level === level)
-          && (operators.get(op)?.fromRight === true));
+        atLevel(op) && (operators.get(op)?.fromRight === true));
 
-      if (fromRight) {
-        for (let i = ops.length - 1; i >= 0; i--) {
-          if (operators.get(ops[i])?.level === level) {
-            joinAt(i);
-          }
-        }
-      } else {
-        for (let i = 0; i < ops.length; /*i*/) {
-          if (operators.get(ops[i])?.level === level) {
-            joinAt(i);
-          } else {
-            i++;
-          }
-        }
-      }
+      LanguageParser.#joinAround(operands, ops, atLevel, fromRight,
+        (op, left, right) => ({
+          node: Call.of(Intrinsics.of(),
+            /** @type {*} */ (operators.get(op)).methodName,
+            [left.node, right.node], this.#spanOf(left.start, right.end)),
+          start:  left.start,
+          end:    right.end,
+          signed: left.signed
+        }));
     };
 
     for (let level = 4; level >= 1; level--) {
@@ -6848,6 +6819,67 @@ export class LanguageParser extends LanguageValueParser {
   static #isConjunct(operator) {
     return LanguageParser.#BINARY_OPERATORS.get(
       /** @type {string} */ (operator))?.conjunct === true;
+  }
+
+  /**
+   * Joins the operands of a chain around each of its operators which
+   * `matches` accepts, in place, in one pass: from the left, or with
+   * `fromRight`, from the right. Each such operator and the operands on
+   * either side of it become one operand, which `make` makes of them, so
+   * that a run of them makes a tree which leans to the side it is joined
+   * from; the other operators and operands stay as they are, in order. It
+   * takes time in proportion to the length of the chain.
+   *
+   * @template T
+   * @param {Array<T>} operands The operands, one more than the operators.
+   * @param {Array<string>} ops The operators, each between two operands.
+   * @param {(op: string) => boolean} matches Which operators to join around.
+   * @param {boolean} fromRight Whether to join from the right.
+   * @param {(op: string, left: T, right: T) => T} make Makes the operand
+   *   of an operator and its two operands.
+   */
+  static #joinAround(operands, ops, matches, fromRight, make) {
+    if (fromRight) {
+      // The operands from `at` on, and the operators from `opAt` on, are
+      // those kept so far; `operands[at]` is the right operand of the next
+      // join.
+      let at   = operands.length - 1;
+      let opAt = ops.length;
+
+      for (let i = ops.length - 1; i >= 0; i--) {
+        if (matches(ops[i])) {
+          operands[at] = make(ops[i], operands[i], operands[at]);
+        } else {
+          opAt--;
+          at--;
+          ops[opAt]    = ops[i];
+          operands[at] = operands[i];
+        }
+      }
+
+      operands.splice(0, at);
+      ops.splice(0, opAt);
+    } else {
+      // The operands through `at`, and the first `opCount` operators, are
+      // those kept so far; `operands[at]` is the left operand of the next
+      // join.
+      let at      = 0;
+      let opCount = 0;
+
+      for (let i = 0; i < ops.length; i++) {
+        if (matches(ops[i])) {
+          operands[at] = make(ops[i], operands[at], operands[i + 1]);
+        } else {
+          ops[opCount] = ops[i];
+          opCount++;
+          at++;
+          operands[at] = operands[i + 1];
+        }
+      }
+
+      operands.length = at + 1;
+      ops.length      = opCount;
+    }
   }
 
   /**

@@ -16,7 +16,9 @@ The build which is running.
 
 * `name :: String`: The implementation's name, `"flan-js"` for the JavaScript
   one.
-* `version :: String`: The version of the build's packages.
+* `version :: String`: The version of the
+  [release](../../../../docs/manual/runtime/README.md#determinism) of the
+  runtime which the build is of, that of the build's packages.
 
 ```console
 $ flan
