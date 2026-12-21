@@ -4,7 +4,7 @@
 import { Class } from core:base
 
 ---
-An `int`, an integer of any size, with no fixed width.
+An `int`, an integer with no fixed width, of up to 2^19 bits.
 
 A program writes one as a literal, such as `42`, `-1_000`, or `0xff`, or
 converts a `float` with no fractional part to one, as
@@ -12,8 +12,11 @@ converts a `float` with no fractional part to one, as
 
 ## Overview and semantics
 
-An `int` is an integer of arbitrary size: there is no fixed bit width and no
-overflow. It corresponds to JavaScript's `BigInt`, which the Common
+An `int` is an integer with no fixed bit width and no overflow: its magnitude
+may have any number of bits up to the language's [limit on
+integers](../../../../../docs/manual/limits.md#arrays-and-integers), 2^19
+(524,288), and a literal or a result past that is an error, never a value
+which wraps around. It corresponds to JavaScript's `BigInt`, which the Common
 Fabric [`labs`](https://github.com/commonfabric/labs) project's data model
 carries as `bigint`.
 

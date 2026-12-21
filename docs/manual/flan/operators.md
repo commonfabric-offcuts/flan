@@ -534,11 +534,11 @@ method for the operator:
 they work as JS's on `bigint`s do: an `int` is read as an unbounded two's
 complement, so `-8 & 7` is `0` and `-1 ^ 5` is `-6`; a negative amount shifts
 the other way (`1 << -1` is `0`). There is no `>>>`, which has no meaning on
-unbounded numbers. A second operand of another class is a runtime error
-(``Cannot bitwise-and a value of class `Int` and one of class `Float`.``, and
-"shift", "bitwise-or", and "bitwise-xor" likewise), and a left shift whose
-result would be too large is the runtime error for an `int` too large, before
-anything is computed. The prefix operator `~`, the bitwise "not", is a [prefix
+numbers with no fixed width. A second operand of another class is a runtime
+error (``Cannot bitwise-and a value of class `Int` and one of class
+`Float`.``, and "shift", "bitwise-or", and "bitwise-xor" likewise), and a left
+shift whose result would be too large is the runtime error for an `int` too
+large, before anything is computed. The prefix operator `~`, the bitwise "not", is a [prefix
 operator](#prefix-operators).
 
 `<<` and `>>` bind tightest, then `&`, then `^`, then `|`, as in JS, and
