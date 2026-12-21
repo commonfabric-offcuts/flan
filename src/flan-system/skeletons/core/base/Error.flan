@@ -24,7 +24,10 @@ its stack unchanged.
 ---
 export final class Error extends Object {
   ---
-  The error which this one wraps, or `void` if it was made with none.
+  The error which this one wraps, or `void` if it was made with none. Each read
+  of it gives the [same
+  value](../../../../../docs/manual/limits.md#the-same-value), the error which
+  it was made with as its cause.
 
   ```console
   $ flan
@@ -74,7 +77,9 @@ export final class Error extends Object {
   What went wrong, as data. The system's problems are tagged
   <code>core.problem.<i>Name</i>@1</code>, and the [errors
   catalog](../../../../../docs/manual/flan/errors.md#runtime-errors) has each
-  one. A program's own may have any tag.
+  one. A program's own may have any tag. Each read of it gives the [same
+  value](../../../../../docs/manual/limits.md#the-same-value), which, for an
+  error which a program made, is the pickle which it gave `new` or threw.
 
   ```console
   $ flan
@@ -100,8 +105,9 @@ export final class Error extends Object {
     symbol. It is absent at the top of the program, and for an anonymous
     function.
 
-  The array is empty if the error was made with `stack: []`. Each read of it
-  gives the [same value](../../../../../docs/manual/limits.md#the-same-value).
+  An error made with a stack, given to `new` or in a braced `throw`, has that
+  array, so an empty one if it was made with `stack: []`. Each read of it gives
+  the [same value](../../../../../docs/manual/limits.md#the-same-value).
 
   ```console
   $ flan

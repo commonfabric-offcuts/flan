@@ -14,7 +14,13 @@ const b = [1, 2]
 const r = { a: 1, b: 2 }
 const m = #.m(a, k: r)
 const e = try { => 1 / 0 } catch (e) { => e }
-[same(a, a), same(a, (fn (v) => v)(a)), same(a, void ?? a), same(a, [a][0]), same(a, { k: a }[@k]), same(a, #T@1(a).payload), same(a, m.args[0]), same(r, m.keywords[@k]), same(e.stack, e.stack)]
+const p = #a@1([1])
+const s = [{ span: { start: 1 } }]
+const inner = new Error(p)
+const made = new Error(p, cause: inner, stack: s)
+const thrown = try { throw { p, cause: inner, stack: s } } catch (e) { => e }
+[same(a, a), same(a, (fn (v) => v)(a)), same(a, void ?? a), same(a, [a][0]), same(a, { k: a }[@k]), same(a, #T@1(a).payload), same(a, m.args[0]), same(r, m.keywords[@k])]
 [same(a, a.append()), same(a, a.concat([])), same(a, [].concat(a)), same(a, [...a]), same(a, a.overlay([hole])), same(a, [hole].overlay(a)), same(a, a.overlay([1]))]
 [same(a, a.with(0, 1, 2, 2)), same(a, a.with(1)), same(a, a.without(1)), same(a, a[0..]), same(a, a as Array), same(a, a.map(fn (-, v) => v)), same(b, b.filter(fn (-, -) => true))]
 [same(r, r.overlay({})), same(r, {}.overlay(r)), same(r, { ...r }), same(r, r.with(@a, 1)), same(r, r.with(@b)), same(r, r.without(@c)), same(r, r.map(fn (-, v) => v)), same(r, r.filter(fn (-, -) => true))]
+[same(e.problem, e.problem), same(e.stack, e.stack), same(made.problem, p), same(made.stack, s), same(made.cause, inner), same(thrown.problem, p), same(thrown.stack, s), same(thrown.cause, inner)]
