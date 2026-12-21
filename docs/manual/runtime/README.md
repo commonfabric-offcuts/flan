@@ -42,7 +42,7 @@ Contents:
   the `Guard` class.
 * [The implementation](./implementation.md): `core:implementation`, the
   build (its name and version) and the limits of the implementation running
-  a program.
+  a program; and the version of Unicode which the release provides.
 * [Command-line options](./options.md): `core:options`, which parses a
   command's arguments against a description of its options.
 * [The file system](./file-system.md): the object through which a program
@@ -151,11 +151,6 @@ These are gaps in the specification, which it has yet to close:
   specified, but code can observe them: by `.sequence`, in the [`debug`
   form](../formats/debug.md#identity-bearing-objects), and in a [`flan`
   hash](../data-model/hashing.md#the-flan-algorithm).
-* A string's [display
-  width](../../../src/flan-system/skeletons/core/base/String.flan#display-width),
-  and which characters a message [quotes as
-  escapes](../flan/errors.md#quoting-in-messages), depend on the
-  implementation's Unicode data.
 * After a read fails, how much of the input it took is not specified, and so
   neither is what a later read of the stream gives (see [mixing
   reads](./streams.md#mixing-reads)).

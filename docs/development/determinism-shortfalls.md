@@ -91,8 +91,9 @@ else make the maker itself fail, which the maker cannot catch.
 
 ## Unicode data
 
-Two things which code can observe depend on the Unicode data which an
-implementation carries:
+Two things which code can observe depend on the data of the version of Unicode
+which the release provides, 18.0 (see [the Unicode
+version](../manual/runtime/implementation.md#the-unicode-version)):
 
 * Which characters a message [quotes as
   escapes](../manual/flan/errors.md#quoting-in-messages), which code reads
@@ -106,23 +107,27 @@ implementation carries:
   with the host's default locale), and `string-width` (version 8.3.0) tests
   the engine's `\p{RGI_Emoji}`, `\p{Extended_Pictographic}`,
   `\p{Default_Ignorable_Code_Point}`, and other properties, and takes East
-  Asian width from the tables of `get-east-asian-width` (version 1.7.0).
+  Asian width from the tables of `get-east-asian-width` (version 1.7.0), which
+  are of Unicode 18.0.
 
-So the results depend on the Node which runs the JS, and its ICU. The
-standalone binary's Node, 26.13.1, has ICU 78.3, of Unicode 17.0, and Node
-26.15.0 has ICU 79.1, of Unicode 18.0: the two differ on whether 13,007 code
-points are graphic, so that the same program's message reads ``Unexpected
-character: `՘`.`` under one and ``Unexpected character: `\u{558}`.`` under the
-other. An implementation which takes its data from tables of its own differs
-wherever their version does: a table of general categories of Unicode 16.0
-differs from Node's of Unicode 18.0 on 17,810 code points.
+So, but for East Asian width, the results follow the Unicode version of the Node
+which runs the JS, by its ICU, which need not be the release's. The standalone
+binary's Node, 26.13.1, has ICU 78.3, of Unicode 17.0, and Node 26.15.0 has ICU
+79.1, of Unicode 18.0: the two differ on whether 13,007 code points are graphic,
+so that the same program's message reads ``Unexpected character: `\u{558}`.``
+under the first and, as the release specifies, ``Unexpected character: `՘`.``
+under the second. An implementation which takes its data from tables of its own
+diverges wherever their version is not the release's: a table of general
+categories of Unicode 16.0 differs from Node's of Unicode 18.0 on 17,810 code
+points.
 
 The escapes of FVAL1 and JSON (`StringEscapes`, `JsonText`) test only `\p{Cc}`
 and `\p{Cs}`, which no version of Unicode changes.
 
-Closing it takes one version of the Unicode data, which every implementation
-carries, rather than its host's. That means shipping tables, which the project
-prefers not to check in as generated files, so how is a design question.
+Closing it takes the implementation carrying its own Unicode data, of the
+release's version, rather than taking its host's. That means shipping tables,
+which the project prefers not to check in as generated files, so how is a
+design question.
 
 ## `core:implementation`
 
