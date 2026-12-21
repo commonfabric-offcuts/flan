@@ -34,11 +34,12 @@ import { SpanText } from '#x/SpanText';
  *   shows as a symbol's.
  * * `symbols`: an `array` of `symbol`s; as a fact, an array of their texts.
  *   A list of names (the types an argument may have, say), which a template
- *   joins into a phrase, and so which is never empty.
+ *   joins into a phrase, so that its field is one which must not be empty
+ *   (see {@link FieldSpec}).
  * * `strings`: an `array` of `string`s; as a fact, an array of their texts.
  *   A list of words as given (the values a command-line option takes,
- *   say), which a template joins into a phrase, and so which is never
- *   empty.
+ *   say), which a template joins into a phrase, so that its field is one
+ *   which must not be empty.
  * * `boolean`: a `boolean`; as a fact, a `boolean`.
  * * `span`: a record of the shape of an AST node's span, `{ path?, start?,
  *   length? }`, as a stack frame's `span` is; as a fact, an object of those
@@ -54,7 +55,7 @@ import { SpanText } from '#x/SpanText';
  * absent, and whether it must not be empty: a list, or a text which its
  * message shows as it is, outside backticks (a phrase, or a word the message
  * reads as is), where an empty one would leave a gap. (A name or a key which
- * a message quotes in backticks may be empty: `` `` `` is how a message
+ * a message quotes in backticks may be empty: ``` `` ``` is how a message
  * quotes the empty string.)
  */
 

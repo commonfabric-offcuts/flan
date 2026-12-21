@@ -79,7 +79,7 @@ entry gives it. It gives the problem's compact `debug` form instead when:
   function may lack, and a syntax error's `column`, given its `line`.
 
 An empty `string` or `symbol` which the message quotes in backticks is shown as
-`` `` ``, as a message quotes the empty string. A field which the entry does
+``` `` ```, as a message quotes the empty string. A field which the entry does
 not name is passed over. A span, the type of such a field as `UnboundVariable`'s
 `span`, is a `record` read as a [`Span`](../flan/ast/spans.md) is, field by
 field: a `path` which is not a `string`, and a `start` or a `length` which is
