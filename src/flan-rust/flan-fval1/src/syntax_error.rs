@@ -22,7 +22,7 @@ pub struct SyntaxLocation {
 
 impl SyntaxLocation {
     /// Computes the 1-based line and column of `byte_offset` in `src`.
-    pub(crate) fn from_offset(src: &str, path: Option<&str>, byte_offset: usize) -> Self {
+    pub fn from_offset(src: &str, path: Option<&str>, byte_offset: usize) -> Self {
         let mut tally = LineTally::new();
         tally.add_str(&src[..byte_offset]);
         let pos = tally.position();
@@ -58,7 +58,7 @@ pub struct SyntaxError {
 
 impl SyntaxError {
     /// Creates a syntax error at `location`.
-    pub(crate) fn new(message: impl Into<String>, location: SyntaxLocation) -> Self {
+    pub fn new(message: impl Into<String>, location: SyntaxLocation) -> Self {
         Self {
             message: message.into(),
             location,
@@ -68,7 +68,7 @@ impl SyntaxError {
 
     /// Creates a syntax error past an implementation limit (which ends the
     /// run).
-    pub(crate) fn past_limit(message: impl Into<String>, location: SyntaxLocation) -> Self {
+    pub fn past_limit(message: impl Into<String>, location: SyntaxLocation) -> Self {
         Self {
             message: message.into(),
             location,

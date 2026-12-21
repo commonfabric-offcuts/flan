@@ -1,0 +1,13 @@
+[package]
+name = "flan-parse"
+description = "Hand-written lexer, parser, and static scope checker for the Flan language"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+flan-ast.workspace = true
+flan-data-model.workspace = true
+flan-fval1.workspace = true
+flan-util.workspace = true
+num-bigint.workspace = true

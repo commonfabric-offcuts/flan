@@ -6,6 +6,9 @@ edition.workspace = true
 publish.workspace = true
 
 [dependencies]
+flan-ast.workspace = true
 flan-data-model.workspace = true
+flan-exec.workspace = true
 flan-fval1.workspace = true
+flan-parse.workspace = true
 flan-util.workspace = true

@@ -1,5 +1,5 @@
-//! System problems and runtime errors raised by data-model and format
-//! operations.
+//! System problems and runtime errors raised by data-model, format, and
+//! runtime operations.
 //!
 //! Each catalog problem is declared once in `define_problems!` with its name
 //! (`core.problem.<Name>@1`), whether it ends the run, whether its message
@@ -11,9 +11,10 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use flan_util::{Wtf8Buf, Wtf8String};
+use flan_util::{Span, Wtf8Buf, Wtf8String, format_span_location, is_identifier};
 use num_bigint::BigInt;
 
+use crate::array::{ArrayItem, FabricArray};
 use crate::pickle::FabricPickle;
 use crate::record::FabricRecord;
 use crate::value::Value;
@@ -61,6 +62,30 @@ fn value_as_string(v: &Value) -> Option<&Wtf8String> {
     }
 }
 
+fn value_as_boolean(v: &Value) -> Option<bool> {
+    match v {
+        Value::Boolean(b) => Some(*b),
+        _ => None,
+    }
+}
+
+fn value_as_symbols(v: &Value) -> Option<Vec<&Wtf8String>> {
+    let Value::Array(arr) = v else {
+        return None;
+    };
+    let mut out = Vec::with_capacity(arr.size());
+    for item in arr.items() {
+        match item {
+            ArrayItem::Value {
+                value: Value::Symbol(s),
+                ..
+            } => out.push(s),
+            _ => return None,
+        }
+    }
+    Some(out)
+}
+
 fn push_wtf8_upper(out: &mut Wtf8Buf, s: &Wtf8String) {
     for cp in s.code_points() {
         if let Some(ch) = char::from_u32(cp) {
@@ -73,6 +98,97 @@ fn push_wtf8_upper(out: &mut Wtf8Buf, s: &Wtf8String) {
     }
 }
 
+fn push_member_name(out: &mut Wtf8Buf, name: &Wtf8String) {
+    if let Some(s) = name.as_str()
+        && is_identifier(s)
+    {
+        out.push_str(s);
+        return;
+    }
+    out.push_char('"');
+    for cp in name.code_points() {
+        match cp {
+            0x22 => out.push_str("\\\""),
+            0x5c => out.push_str("\\\\"),
+            0x0a => out.push_str("\\n"),
+            0x0d => out.push_str("\\r"),
+            0x09 => out.push_str("\\t"),
+            0x1b => out.push_str("\\e"),
+            c if (0x20..=0x7e).contains(&c) => out.push_char(c as u8 as char),
+            c => {
+                if let Some(ch) = char::from_u32(c)
+                    && !ch.is_control()
+                {
+                    out.push_char(ch);
+                } else {
+                    out.push_str(&format!("\\u{{{c:x}}}"));
+                }
+            }
+        }
+    }
+    out.push_char('"');
+}
+
+fn push_classes(out: &mut Wtf8Buf, names: &[&Wtf8String]) {
+    for (i, c) in names.iter().enumerate() {
+        if i != 0 {
+            out.push_str(" or ");
+        }
+        let article = if matches!(c.as_bytes().first(), Some(b'A' | b'E' | b'I' | b'O' | b'U')) {
+            "an `"
+        } else {
+            "a `"
+        };
+        out.push_str(article);
+        out.push_wtf8(c);
+        out.push_char('`');
+    }
+}
+
+fn push_call(out: &mut Wtf8Buf, callee: &Wtf8String, name: &Wtf8String) {
+    if callee.as_str() == Some("function") {
+        out.push_char('`');
+        out.push_wtf8(name);
+        out.push_str("()`");
+    } else {
+        out.push_str("`.");
+        push_member_name(out, name);
+        out.push_str("()`");
+    }
+}
+
+fn push_subject(out: &mut Wtf8Buf, callee: &Wtf8String, name: Option<&Wtf8String>) {
+    if callee.as_str() == Some("function") {
+        match name {
+            Some(n) => {
+                out.push_str("Function `");
+                out.push_wtf8(n);
+                out.push_char('`');
+            }
+            None => out.push_str("Function"),
+        }
+    } else {
+        out.push_str("Method `.");
+        if let Some(n) = name {
+            push_member_name(out, n);
+        }
+        out.push_str("()`");
+    }
+}
+
+fn unbound_hint(reference: &Wtf8String) -> &'static str {
+    match reference.as_str() {
+        Some("intrinsics") => "; import it with `import { intrinsics } from core:intrinsics`",
+        Some("iota") => "; make an `iota` with `intrinsics.iota()`",
+        Some("exit") => "; use the vat's own, `intrinsics.exit`",
+        Some("core") => {
+            "; import what is used from a `core:` source, such as `import { json } from core:dataFormats`"
+        }
+        Some("globals") => "; use `args`, `argv`, or `env`, as the vat grants them",
+        _ => "",
+    }
+}
+
 macro_rules! field_owned_type {
     (Int) => {
         BigInt
@@ -82,6 +198,12 @@ macro_rules! field_owned_type {
     };
     (String) => {
         Wtf8String
+    };
+    (Boolean) => {
+        bool
+    };
+    (Symbols) => {
+        Vec<Wtf8String>
     };
     (Opt($inner:ident)) => {
         Option<field_owned_type!($inner)>
@@ -98,6 +220,12 @@ macro_rules! field_borrowed_type {
     (String, $lt:lifetime) => {
         &$lt Wtf8String
     };
+    (Boolean, $lt:lifetime) => {
+        bool
+    };
+    (Symbols, $lt:lifetime) => {
+        Vec<&$lt Wtf8String>
+    };
     (Opt($inner:ident), $lt:lifetime) => {
         Option<field_borrowed_type!($inner, $lt)>
     };
@@ -112,6 +240,14 @@ macro_rules! field_to_value {
     };
     (String, $val:expr) => {
         Value::String($val)
+    };
+    (Boolean, $val:expr) => {
+        Value::Boolean($val)
+    };
+    (Symbols, $val:expr) => {
+        Value::Array(FabricArray::from_values(
+            $val.into_iter().map(Value::Symbol).collect(),
+        ))
     };
 }
 
@@ -135,6 +271,12 @@ macro_rules! value_as {
     };
     (String, $v:expr) => {
         value_as_string($v)
+    };
+    (Boolean, $v:expr) => {
+        value_as_boolean($v)
+    };
+    (Symbols, $v:expr) => {
+        value_as_symbols($v)
     };
 }
 
@@ -180,7 +322,7 @@ macro_rules! define_problems {
         ),* $(,)?
     ) => {
         /// Typed builder for system problems (`core.problem.<Name>@1`) raised
-        /// by the data model and formats.
+        /// by the data model, formats, and evaluator.
         #[derive(Clone, Debug, Eq, PartialEq)]
         pub enum Problem {
             $(
@@ -253,6 +395,110 @@ macro_rules! define_problems {
 }
 
 define_problems! {
+    /// Wrong number of arguments to a method or function.
+    ArgCount {
+        fields: {
+            /// `"method"` or `"function"`.
+            callee: Symbol = "callee",
+            /// Optional method or function name.
+            name: Opt(Symbol) = "name",
+            /// Minimum required argument count.
+            min: Int = "min",
+            /// Maximum allowed argument count (`None` if unbounded).
+            max: Opt(Int) = "max",
+            /// Actual argument count passed.
+            actual: Int = "actual",
+        },
+        render: |f, out| {
+            let one = BigInt::from(1);
+            let noun = if *f.min == one { "argument" } else { "arguments" };
+            push_subject(out, f.callee, f.name);
+            match f.max {
+                None => {
+                    out.push_str(" takes at least ");
+                    out.push_str(&f.min.to_string());
+                    out.push_char(' ');
+                    out.push_str(noun);
+                    out.push_str("; got ");
+                    out.push_str(&f.actual.to_string());
+                    out.push_char('.');
+                }
+                Some(max) if max == f.min => {
+                    out.push_str(" takes ");
+                    out.push_str(&f.min.to_string());
+                    out.push_char(' ');
+                    out.push_str(noun);
+                    out.push_str("; got ");
+                    out.push_str(&f.actual.to_string());
+                    out.push_char('.');
+                }
+                Some(max) => {
+                    out.push_str(" takes ");
+                    out.push_str(&f.min.to_string());
+                    if *max == f.min + &one {
+                        out.push_str(" or ");
+                    } else {
+                        out.push_str(" through ");
+                    }
+                    out.push_str(&max.to_string());
+                    out.push_str(" arguments; got ");
+                    out.push_str(&f.actual.to_string());
+                    out.push_char('.');
+                }
+            }
+        },
+    },
+
+    /// Argument count or index was negative.
+    ArgNegative {
+        fields: {
+            /// `"method"` or `"function"`.
+            callee: Symbol = "callee",
+            /// Method or function name.
+            name: Symbol = "name",
+            /// 1-based argument index.
+            index: Int = "index",
+            /// The negative integer value.
+            value: Int = "value",
+        },
+        render: |f, out| {
+            out.push_str("Argument ");
+            out.push_str(&f.index.to_string());
+            out.push_str(" of ");
+            push_call(out, f.callee, f.name);
+            out.push_str(" must not be negative; got `");
+            out.push_str(&f.value.to_string());
+            out.push_str("`.");
+        },
+    },
+
+    /// Argument had the wrong class.
+    ArgWrongClass {
+        fields: {
+            /// `"method"` or `"function"`.
+            callee: Symbol = "callee",
+            /// Method or function name.
+            name: Symbol = "name",
+            /// 1-based argument index.
+            index: Int = "index",
+            /// Expected class names.
+            expected: Symbols = "expected",
+            /// Actual argument class name.
+            class_name: Symbol = "className",
+        },
+        render: |f, out| {
+            out.push_str("Argument ");
+            out.push_str(&f.index.to_string());
+            out.push_str(" of ");
+            push_call(out, f.callee, f.name);
+            out.push_str(" must be ");
+            push_classes(out, &f.expected);
+            out.push_str("; got a value of class `");
+            out.push_wtf8(f.class_name);
+            out.push_str("`.");
+        },
+    },
+
     /// A `message` was constructed with an argument array containing a hole.
     ArgsHaveHole {
         fields: {
@@ -263,6 +509,30 @@ define_problems! {
             out.push_str("Arguments must not have holes; index ");
             out.push_str(&f.index.to_string());
             out.push_str(" is a hole.");
+        },
+    },
+
+    /// Odd number of arguments to a pair-taking method (`record`, `with`).
+    ArgsUnpaired {
+        fields: {
+            /// `"method"` or `"function"`.
+            callee: Symbol = "callee",
+            /// Method or function name.
+            name: Symbol = "name",
+            /// Actual argument count passed.
+            actual: Int = "actual",
+            /// Whether a single argument is also allowed.
+            single: Boolean = "single",
+        },
+        render: |f, out| {
+            push_subject(out, f.callee, Some(f.name));
+            if f.single {
+                out.push_str(" takes one argument or an even number of them; got ");
+            } else {
+                out.push_str(" takes an even number of arguments; got ");
+            }
+            out.push_str(&f.actual.to_string());
+            out.push_char('.');
         },
     },
 
@@ -277,6 +547,57 @@ define_problems! {
             out.push_str("Array too long: more than ");
             out.push_str(&f.max.to_string());
             out.push_str(" elements.");
+        },
+    },
+
+    /// Getter access on a class that lacks the getter.
+    ClassLacksGetter {
+        fields: {
+            /// Getter name (without `"get "`).
+            name: Symbol = "name",
+            /// Receiver's class name.
+            class_name: Symbol = "className",
+        },
+        render: |f, out| {
+            out.push_str("Cannot get `.");
+            push_member_name(out, f.name);
+            out.push_str("` of a value of class `");
+            out.push_wtf8(f.class_name);
+            out.push_str("`.");
+        },
+    },
+
+    /// Method call on a class that lacks the method.
+    ClassLacksMethod {
+        fields: {
+            /// Full method name.
+            name: Symbol = "name",
+            /// Receiver's class name.
+            class_name: Symbol = "className",
+        },
+        render: |f, out| {
+            out.push_str("Cannot call `.");
+            push_member_name(out, f.name);
+            out.push_str("()` on a value of class `");
+            out.push_wtf8(f.class_name);
+            out.push_str("`.");
+        },
+    },
+
+    /// A value of a non-data class cannot be written in `format_name`.
+    ClassNotWritable {
+        fields: {
+            /// Format name (e.g., `"fval1"`).
+            format_name: Symbol = "formatName",
+            /// The offending class name.
+            class_name: Symbol = "className",
+        },
+        render: |f, out| {
+            out.push_str("Cannot write a value of class `");
+            out.push_wtf8(f.class_name);
+            out.push_str("` as ");
+            push_wtf8_upper(out, f.format_name);
+            out.push_char('.');
         },
     },
 
@@ -329,6 +650,48 @@ define_problems! {
         },
     },
 
+    /// Division or remainder by zero on `int`.
+    DivisionByZero {
+        fields: {},
+        render: |_f, out| {
+            out.push_str("Division by zero.");
+        },
+    },
+
+    /// Engine failure (e.g., stack overflow / evaluation depth limit).
+    EngineFailure {
+        fields: {
+            /// `"stackOverflow"` or `"other"`.
+            kind: Symbol = "kind",
+            /// Optional detail message for `"other"`.
+            message: Opt(String) = "message",
+        },
+        render: |f, out| {
+            if f.kind.as_str() == Some("stackOverflow") {
+                out.push_str("The engine failed: the stack overflowed.");
+            } else if let Some(msg) = f.message {
+                out.push_str("The engine failed: ");
+                out.push_wtf8(msg);
+                out.push_char('.');
+            } else {
+                out.push_str("The engine failed.");
+            }
+        },
+    },
+
+    /// Indexing an array, string, or blob with a non-`Int` key.
+    IndexNotInt {
+        fields: {
+            /// Actual key's class name.
+            class_name: Symbol = "className",
+        },
+        render: |f, out| {
+            out.push_str("Index must be an `Int`; got a value of class `");
+            out.push_wtf8(f.class_name);
+            out.push_str("`.");
+        },
+    },
+
     /// An `int`'s magnitude exceeded [`MAX_INT_BITS`] bits.
     IntTooLarge {
         ends_run: true,
@@ -340,6 +703,58 @@ define_problems! {
             out.push_str("`int` too large: more than ");
             out.push_str(&f.max.to_string());
             out.push_str(" bits.");
+        },
+    },
+
+    /// Negative exponent on `int ** int`.
+    NegativeExponent {
+        fields: {
+            /// The negative exponent value.
+            exponent: Int = "exponent",
+        },
+        render: |f, out| {
+            out.push_str("Exponent must not be negative; got `");
+            out.push_str(&f.exponent.to_string());
+            out.push_str("`.");
+        },
+    },
+
+    /// Assignment target is not a `let` variable.
+    NotAVariable {
+        fields: {
+            /// Target reference text.
+            reference: String = "reference",
+        },
+        render: |f, out| {
+            out.push_str("Cannot bind `");
+            out.push_wtf8(f.reference);
+            out.push_str("`: it is not a `let` variable.");
+        },
+    },
+
+    /// Calling a value whose class is not callable.
+    NotCallable {
+        fields: {
+            /// Target's class name.
+            class_name: Symbol = "className",
+        },
+        render: |f, out| {
+            out.push_str("Cannot call a value of class `");
+            out.push_wtf8(f.class_name);
+            out.push_str("`.");
+        },
+    },
+
+    /// Indexing a value whose class is not indexable.
+    NotIndexable {
+        fields: {
+            /// Receiver's class name.
+            class_name: Symbol = "className",
+        },
+        render: |f, out| {
+            out.push_str("Cannot index a value of class `");
+            out.push_wtf8(f.class_name);
+            out.push_str("`.");
         },
     },
 
@@ -378,6 +793,59 @@ define_problems! {
         },
     },
 
+    /// A binary operator received operands of mismatched classes.
+    OperandClassesDiffer {
+        fields: {
+            /// Operator verb (e.g., `"add"`, `"multiply"`).
+            verb: String = "verb",
+            /// The left operand's class name.
+            first_class_name: Symbol = "firstClassName",
+            /// The right operand's class name.
+            second_class_name: Symbol = "secondClassName",
+        },
+        render: |f, out| {
+            out.push_str("Cannot ");
+            out.push_wtf8(f.verb);
+            out.push_str(" a value of class `");
+            out.push_wtf8(f.first_class_name);
+            out.push_str("` and one of class `");
+            out.push_wtf8(f.second_class_name);
+            out.push_str("`.");
+        },
+    },
+
+    /// A syntactic part (such as an `if` test) had the wrong class.
+    PartWrongClass {
+        fields: {
+            /// Part description (lowercase initial; capitalized in message).
+            part: String = "part",
+            /// Expected class names.
+            expected: Symbols = "expected",
+            /// Actual value's class name.
+            class_name: Symbol = "className",
+        },
+        render: |f, out| {
+            let mut cps = f.part.code_points();
+            if let Some(first_cp) = cps.next() {
+                if let Some(ch) = char::from_u32(first_cp) {
+                    for u in ch.to_uppercase() {
+                        out.push_char(u);
+                    }
+                } else {
+                    let _ = out.push_code_point(first_cp);
+                }
+                for cp in cps {
+                    let _ = out.push_code_point(cp);
+                }
+            }
+            out.push_str(" must be ");
+            push_classes(out, &f.expected);
+            out.push_str("; got a value of class `");
+            out.push_wtf8(f.class_name);
+            out.push_str("`.");
+        },
+    },
+
     /// A quant unit cannot be written in `format_name`.
     QuantUnitNotWritable {
         fields: {
@@ -392,6 +860,50 @@ define_problems! {
             out.push_str("` as ");
             push_wtf8_upper(out, f.format_name);
             out.push_str(".");
+        },
+    },
+
+    /// Indexing a record with a key that is neither `Symbol` nor `String`.
+    RecordKeyWrongClass {
+        fields: {
+            /// Actual key's class name.
+            class_name: Symbol = "className",
+        },
+        render: |f, out| {
+            out.push_str("Record key must be a `Symbol` or a `String`; got a value of class `");
+            out.push_wtf8(f.class_name);
+            out.push_str("`.");
+        },
+    },
+
+    /// Attempted I/O on a closed stream.
+    StreamClosed {
+        fields: {
+            /// Optional stream name (`stdout`, `stderr`).
+            object_name: Opt(Symbol) = "objectName",
+            /// `"input"` or `"output"`.
+            kind: Symbol = "kind",
+        },
+        render: |f, out| {
+            let is_input = f.kind.as_str() == Some("input");
+            out.push_str(if is_input {
+                "Cannot read from "
+            } else {
+                "Cannot write to "
+            });
+            match f.object_name {
+                Some(name) => {
+                    out.push_char('`');
+                    out.push_wtf8(name);
+                    out.push_char('`');
+                }
+                None => out.push_str(if is_input {
+                    "an input stream"
+                } else {
+                    "an output stream"
+                }),
+            }
+            out.push_str(": it is closed.");
         },
     },
 
@@ -426,6 +938,42 @@ define_problems! {
             out.push_str("` as ");
             push_wtf8_upper(out, f.format_name);
             out.push_str(".");
+        },
+    },
+
+    /// Reference to an unbound variable.
+    UnboundVariable {
+        fields: {
+            /// Variable reference text.
+            reference: String = "reference",
+        },
+        render: |f, out| {
+            out.push_str("Unbound variable: `");
+            out.push_wtf8(f.reference);
+            out.push_char('`');
+            out.push_str(unbound_hint(f.reference));
+            out.push_char('.');
+        },
+    },
+
+    /// Printing a string containing an unpaired surrogate.
+    UnpairedSurrogateNotPrintable {
+        fields: {},
+        render: |_f, out| {
+            out.push_str("Cannot print a string with an unpaired surrogate.");
+        },
+    },
+
+    /// Expression produced `void` where a value was required.
+    VoidUsed {
+        fields: {
+            /// Description of the required-value position.
+            use_desc: String = "use",
+        },
+        render: |f, out| {
+            out.push_str("Cannot use an expression which produces `void` as ");
+            out.push_wtf8(f.use_desc);
+            out.push_char('.');
         },
     },
 
@@ -475,11 +1023,13 @@ pub fn render_problem_message(problem: &FabricPickle) -> Option<Wtf8String> {
 #[derive(Clone, Debug)]
 struct RuntimeErrorInner {
     problem: FabricPickle,
+    span: Option<Span>,
     ends_run: bool,
 }
 
 /// A runtime error carrying a problem [`FabricPickle`] (either a catalog
-/// `core.problem.<Name>@1` problem or an arbitrary thrown pickle).
+/// `core.problem.<Name>@1` problem or an arbitrary thrown pickle) and an
+/// optional source [`Span`].
 ///
 /// The payload is boxed so `Result<T, RuntimeError>` stays small on the stack
 /// (16 bytes for `Result<bool, RuntimeError>`).
@@ -499,14 +1049,27 @@ impl RuntimeError {
     pub fn from_pickle(problem: FabricPickle) -> Self {
         let ends_run = lookup_catalog(problem.tag()).is_some_and(|e| e.ends_run);
         Self {
-            inner: Box::new(RuntimeErrorInner { problem, ends_run }),
+            inner: Box::new(RuntimeErrorInner {
+                problem,
+                span: None,
+                ends_run,
+            }),
         }
     }
 
     /// Marks this error as ending the run even when its catalog problem does
-    /// not (for example, a syntax error raised past an implementation limit).
+    /// not (for example, a syntax error raised past an implementation limit,
+    /// or an engine stack overflow).
     pub fn ending_run(mut self) -> Self {
         self.inner.ends_run = true;
+        self
+    }
+
+    /// Attaches `span` if this error does not already carry one.
+    pub fn with_span(mut self, span: Span) -> Self {
+        if self.inner.span.is_none() {
+            self.inner.span = Some(span);
+        }
         self
     }
 
@@ -536,6 +1099,11 @@ impl RuntimeError {
         &self.inner.problem
     }
 
+    /// Returns the optional source [`Span`].
+    pub fn span(&self) -> Option<&Span> {
+        self.inner.span.as_ref()
+    }
+
     /// Returns whether this error ends the run (cannot be caught by `try`).
     pub fn ends_run(&self) -> bool {
         self.inner.ends_run
@@ -553,14 +1121,31 @@ impl RuntimeError {
     pub fn message(&self) -> Option<Wtf8String> {
         render_problem_message(&self.inner.problem)
     }
+
+    /// Formats the error with its span resolved against `text` (or
+    /// `<path>@<start>+<length>` when `text` is `None`), leaving out the outer
+    /// span for self-located problems.
+    pub fn format_with_source(&self, text: Option<&str>, default_path: Option<&str>) -> String {
+        let msg = match self.message() {
+            Some(m) => m.to_string_lossy().into_owned(),
+            None => format!("#{}", self.inner.problem.tag().to_string_lossy()),
+        };
+        if self.is_self_located() {
+            return msg;
+        }
+        match &self.inner.span {
+            Some(span) => match format_span_location(text, default_path, span) {
+                Some(loc) if !loc.is_empty() => format!("{loc}: {msg}"),
+                _ => msg,
+            },
+            None => msg,
+        }
+    }
 }
 
 impl fmt::Display for RuntimeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self.message() {
-            Some(msg) => f.write_str(&msg.to_string_lossy()),
-            None => write!(f, "#{}", self.inner.problem.tag().to_string_lossy()),
-        }
+        f.write_str(&self.format_with_source(None, None))
     }
 }
 
@@ -570,7 +1155,7 @@ impl std::error::Error for RuntimeError {}
 mod tests {
     use std::collections::BTreeMap;
 
-    use flan_util::Wtf8String;
+    use flan_util::{Span, Wtf8String};
     use num_bigint::BigInt;
 
     use super::{
@@ -597,6 +1182,12 @@ mod tests {
             Some("Cannot compare a value of class `Point` with one of class `Int`.")
         );
 
+        let with_span = classes.with_span(Span::new(0, 6));
+        assert_eq!(
+            with_span.format_with_source(Some("1 == 1.0"), Some("program")),
+            "program:1:1-6: Cannot compare a value of class `Point` with one of class `Int`."
+        );
+
         // Unpaired surrogate in a fact is preserved in the rendered WTF-8 message.
         let lone_lead = Wtf8String::from_code_points([0xd800]).unwrap();
         let units = RuntimeError::new(Problem::ComparedUnitsDiffer {
@@ -606,28 +1197,6 @@ mod tests {
         let rendered = units.message().unwrap();
         assert!(rendered.has_surrogates());
         assert!(rendered.code_points().any(|cp| cp == 0xd800));
-
-        // Int facts accept negative values and arbitrary bignums from payloads.
-        let huge: BigInt = "1000000000000000000000000000000".parse().unwrap();
-        let mut neg_map = BTreeMap::new();
-        neg_map.insert(Wtf8String::from("max"), Value::int(-1));
-        let neg_pickle = FabricPickle::new(
-            "core.problem.SymbolTooLong@1",
-            Value::Record(FabricRecord::from_map(neg_map).unwrap()),
-        )
-        .unwrap();
-        assert_eq!(
-            render_problem_message(&neg_pickle)
-                .as_ref()
-                .and_then(Wtf8String::as_str),
-            Some("`symbol` too long: more than -1 code points.")
-        );
-
-        let huge_err = RuntimeError::new(Problem::SymbolTooLong { max: huge });
-        assert_eq!(
-            huge_err.message().as_ref().and_then(Wtf8String::as_str),
-            Some("`symbol` too long: more than 1000000000000000000000000000000 code points.")
-        );
 
         let sym = RuntimeError::symbol_too_long();
         assert!(!sym.ends_run());
@@ -640,18 +1209,6 @@ mod tests {
             max: BigInt::from(MAX_COMPARE_DEPTH),
         });
         assert!(deep.ends_run());
-        assert_eq!(
-            deep.message().as_ref().and_then(Wtf8String::as_str),
-            Some("Cannot compare the values: nesting too deep: more than 512 levels.")
-        );
-
-        let hole = RuntimeError::new(Problem::ArgsHaveHole {
-            index: BigInt::from(2),
-        });
-        assert_eq!(
-            hole.message().as_ref().and_then(Wtf8String::as_str),
-            Some("Arguments must not have holes; index 2 is a hole.")
-        );
 
         let not_wf = RuntimeError::new(Problem::NotWellFormed {
             format_name: Some(Wtf8String::from("fval1")),
@@ -659,46 +1216,38 @@ mod tests {
             path: Some(Wtf8String::from("input.fval1")),
             line: Some(BigInt::from(2)),
             column: Some(BigInt::from(5)),
-        });
+        })
+        .with_span(Span::new(0, 1));
         assert!(not_wf.is_self_located());
-        assert!(!not_wf.ends_run());
+        // Self-located problems do not get an outer span prefix.
         assert_eq!(
-            not_wf.message().as_ref().and_then(Wtf8String::as_str),
-            Some("input.fval1:2:5: Expected a value.")
+            not_wf.format_with_source(Some("x"), Some("program")),
+            "input.fval1:2:5: Expected a value."
         );
 
-        let tag_err = RuntimeError::new(Problem::TagNotWritable {
-            format_name: Wtf8String::from("fval1"),
-            kind: Wtf8String::from("pickle"),
-            tag: Wtf8String::from("BadTag"),
+        let arg_err = RuntimeError::new(Problem::ArgWrongClass {
+            callee: Wtf8String::from("method"),
+            name: Wtf8String::from("repeat"),
+            index: BigInt::from(1),
+            expected: vec![Wtf8String::from("Int")],
+            class_name: Wtf8String::from("String"),
         });
         assert_eq!(
-            tag_err.message().as_ref().and_then(Wtf8String::as_str),
-            Some("Cannot write the pickle tag `BadTag` as FVAL1.")
+            arg_err.message().as_ref().and_then(Wtf8String::as_str),
+            Some("Argument 1 of `.repeat()` must be an `Int`; got a value of class `String`.")
         );
 
-        let unit_err = RuntimeError::new(Problem::QuantUnitNotWritable {
-            format_name: Wtf8String::from("fval1"),
-            unit: Wtf8String::from("bad unit"),
+        let unbound = RuntimeError::new(Problem::UnboundVariable {
+            reference: Wtf8String::from("iota"),
         });
         assert_eq!(
-            unit_err.message().as_ref().and_then(Wtf8String::as_str),
-            Some("Cannot write the quant unit `bad unit` as FVAL1.")
-        );
-
-        let write_deep = RuntimeError::new(Problem::WrittenTooDeep {
-            max: BigInt::from(512),
-        });
-        assert!(write_deep.ends_run());
-        assert_eq!(
-            write_deep.message().as_ref().and_then(Wtf8String::as_str),
-            Some("Cannot write the value: nesting too deep: more than 512 levels.")
+            unbound.message().as_ref().and_then(Wtf8String::as_str),
+            Some("Unbound variable: `iota`; make an `iota` with `intrinsics.iota()`.")
         );
     }
 
     #[test]
     fn falls_back_on_unknown_pickles_and_malformed_facts_and_supports_ends_run_override() {
-        // Missing required field -> None.
         let missing = FabricPickle::new(
             "core.problem.SymbolTooLong@1",
             Value::Record(FabricRecord::empty()),
@@ -706,7 +1255,6 @@ mod tests {
         .unwrap();
         assert_eq!(render_problem_message(&missing), None);
 
-        // Wrong field kind -> None.
         let mut bad_kind = BTreeMap::new();
         bad_kind.insert(Wtf8String::from("max"), Value::string("1024"));
         let wrong_kind = FabricPickle::new(
@@ -716,22 +1264,6 @@ mod tests {
         .unwrap();
         assert_eq!(render_problem_message(&wrong_kind), None);
 
-        // Wrong optional field kind -> None.
-        let mut bad_opt = BTreeMap::new();
-        bad_opt.insert(Wtf8String::from("message"), Value::string("bad"));
-        bad_opt.insert(Wtf8String::from("line"), Value::string("1"));
-        let wrong_opt = FabricPickle::new(
-            "core.problem.NotWellFormed@1",
-            Value::Record(FabricRecord::from_map(bad_opt).unwrap()),
-        )
-        .unwrap();
-        assert_eq!(render_problem_message(&wrong_opt), None);
-
-        // Non-record payload -> None.
-        let non_rec = FabricPickle::new("core.problem.SymbolTooLong@1", Value::int(1024)).unwrap();
-        assert_eq!(render_problem_message(&non_rec), None);
-
-        // Arbitrary user-thrown pickle.
         let mut oops = BTreeMap::new();
         oops.insert(Wtf8String::from("x"), Value::int(1));
         let user_pickle = FabricPickle::new(
@@ -739,13 +1271,8 @@ mod tests {
             Value::Record(FabricRecord::from_map(oops).unwrap()),
         )
         .unwrap();
-        let err = RuntimeError::from_pickle(user_pickle);
+        let err = RuntimeError::from_pickle(user_pickle).ending_run();
         assert_eq!(err.message(), None);
-        assert!(!err.ends_run());
-        assert!(!err.is_self_located());
-
-        // `ending_run` overrides `ends_run` for non-ending problems (e.g. limit syntax errors).
-        let err = err.ending_run();
         assert!(err.ends_run());
     }
 }

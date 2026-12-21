@@ -1,0 +1,10 @@
+[package]
+name = "flan-ast"
+description = "Abstract syntax tree types for the Flan programming language"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+flan-data-model.workspace = true
+flan-util.workspace = true
