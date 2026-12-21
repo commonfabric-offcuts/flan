@@ -22,7 +22,9 @@ A Cargo workspace (`Cargo.toml` here) of ten crates:
 * `flan/`: the umbrella library crate, which re-exports `flan-util`,
   `flan-data-model`, `flan-fval1`, `flan-ast`, `flan-parse`, and `flan-exec`.
 * `flan-cmd/`: the native `flan` CLI binary (`--eval`, file/`-` execution, and
-  interactive REPL).
+  interactive session — currently basic line-by-line input without color, line
+  editing, history, `Opt-Enter`, bracketed paste, or interrupting running
+  entries).
 * `fvi/`: a placeholder CLI binary, built both natively and for
   `wasm32-wasip2`. It is intended to run the system Flan program
   `src/flan-system/programs/fviMain.flan`.
@@ -42,6 +44,9 @@ checked in.
 The passing conformance case list for `out/flan-rust/flan` is tracked in
 `conformance-cases.txt` and run with `scripts/dev-conformance --flan-only
 --only-file=src/flan-rust/conformance-cases.txt --flan=out/flan-rust/flan`.
+Because `--only-file` selects whole case files, the list covers files where
+every `flan` command passes; passing `flan` commands in mixed files that also
+contain a still-failing command are not yet guarded by this list.
 
 Unit tests live beside the code in `#[cfg(test)]` modules. See
 `docs/development/building.md` for the build, lint, and test commands.

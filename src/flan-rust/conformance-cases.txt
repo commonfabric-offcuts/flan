@@ -4,6 +4,10 @@
 #     --only-file=src/flan-rust/conformance-cases.txt \
 #     --flan=out/flan-rust/flan
 #
+# Note: `--only-file` selects whole case files, so this list includes only
+# files where every `flan` command passes; passing `flan` commands in mixed
+# files that also contain a failing command are not yet guarded here.
+#
 # Note: `flan/coreImplementation/coreImplementation-values` pins the JS build's
 # own `core:implementation` record (`build.name` `"flan-js"` and JS limits), so
 # non-JS implementations intentionally omit it.

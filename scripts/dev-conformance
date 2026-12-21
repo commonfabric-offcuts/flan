@@ -16,19 +16,21 @@
 # `scripts/dev-build --sea` makes), and `--fvi` against the given executable,
 # with `--flan` naming that implementation's `flan`, if it has one. The JS and
 # standalone builds have a `flan` (`out/flan-js/bin/flan.js`,
-# `out/node-sea/flan`); the Rust builds do not, so their runs skip the cases'
-# `flan` commands.
+# `out/node-sea/flan`); the native Rust build has a partial `flan`
+# (`out/flan-rust/flan`, run under `--flan-only` against
+# `src/flan-rust/conformance-cases.txt` while full-suite `--rust` runs skip
+# `flan` commands), and the Rust WASM build has no `flan`.
 # `--build` runs `scripts/dev-build` first, building what the selected
 # implementations need: always `--js` (the runner is part of it), `--rust`
 # for the Rust CLIs, and `--sea` for the standalone binary.
 # `--only`, `--only-file`, `--flan-only`, `--shell-only`, `--jobs`, and
-# `--timeout` pass through to the runner, `src/tester/conformance/run-cli.js`, which runs each
-# case's command line through a real shell with the chosen implementation as
-# `fvi` (or `flan` alone under `--flan-only`); see `conformance/README.md` for
-# the harness contract. `--update` rewrites the case files' expectations to what
-# one implementation produced (so exactly one of the implementation options must
-# be given); see "Updating expectations" there. Review the result with
-# `git diff`.
+# `--timeout` pass through to the runner, `src/tester/conformance/run-cli.js`,
+# which runs each case's command line through a real shell with the chosen
+# implementation as `fvi` (or `flan` alone under `--flan-only`); see
+# `conformance/README.md` for the harness contract. `--update` rewrites the case
+# files' expectations to what one implementation produced (so exactly one of the
+# implementation options must be given); see "Updating expectations" there.
+# Review the result with `git diff`.
 #
 # Reaches no network. Checks first that what the run needs is in place:
 # Node, for the runner; with `--js`, the `npm` packages of `out/flan-js`;

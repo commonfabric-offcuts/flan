@@ -1,16 +1,26 @@
-//! Native `flan` command-line tool and interactive REPL.
+//! Native `flan` command-line tool and interactive session.
+//!
+//! Based on `src/flan-js/flan-cmd/export/FlanCmd.js`,
+//! `src/flan-js/flan-cmd/private/FlanRunner.js`,
+//! `src/flan-js/flan-cmd/export/FlanRepl.js`,
+//! `src/flan-js/cli-node/export/NodeIo.js`, and
+//! `src/flan-js/cli-node/export/NodeRepl.js`.
+
+mod terminal;
 
 use std::collections::BTreeMap;
 use std::env;
-use std::fs;
-use std::io::{self, BufRead, IsTerminal, Read, Write};
+use std::fs::File;
+use std::io::{self, IsTerminal, Read, Write};
 use std::process::ExitCode;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use flan::{
     HostGrants, Layout, ParseMode, Session, SyntaxLocation, fval1, stringify_runtime_debug,
 };
 
-const VERSION: &str = env!("CARGO_PKG_VERSION");
+const VERSION: &str = env!("FLAN_VERSION");
 
 const USAGE: &str = "\
 flan: Run a Flan program
@@ -23,24 +33,110 @@ Usage: flan [<option> ...]
 
 With no program at a terminal, starts an interactive session. Otherwise reads
 the Flan program at <program-path> (`-` for stdin), or with `--eval` takes
-<program> as the program's text, and runs it. The arguments after the program
-are `args` (granted), as strings. Options come before the program; everything
-after it is an argument.
+<program> as the program's text, and runs it. A program which begins `fval1:`
+is the program's AST, as FVAL1 (not supported yet). The arguments after the
+program are `args` (granted), as strings. Options come before the program;
+everything after it is an argument.
 
 Options:
   --eval                    Take the program's text in place of its path,
-                            and print its value, if any.
-  --help                    Show this help message and exit.
-  --version                 Show version information and exit.
+                            and print its last statement's value, if any.
+  --debug-ast[=docs]        Write the program's AST, as FVAL1, instead of
+                            running it; with `=docs`, with the text of its
+                            doc comments. (not supported yet)
+  --tty=<record>            The tty options: a record in FVAL, `@<path>` to
+                            read the record from a file, or `none` to treat
+                            stdout and stderr as not terminals (no color and
+                            no layout). Keys, all optional: (not supported yet)
+                              color: `@auto` (default), `@none`, or a depth
+                                (`@ansi16`, `@xterm256`, `@rgb`).
+                              colorMode: `@auto` (default), `@light`, or
+                                `@dark`: which default palette.
+                              paletteOverrides: a palette record, laid
+                                over the default palette.
+                              width: `@auto` (default: the terminal's),
+                                `@none`, or 50 through 10000 columns.
+                            They apply to what the program prints to `stdout`
+                            and `stderr` without saying how, and to what
+                            `flan` writes itself: the value `--eval` prints,
+                            the values of an interactive session, and the AST
+                            `--debug-ast` writes.
 
 Exit status: 0 on success; 1 if the program could not be read or parsed, or
 failed as it ran; 2 for a usage error.";
 
-const REPL_HELP: &str = "\
-Interactive flan session. Enter a Flan expression or statement per line.
-Commands:
-  /help   Show this help message.
-  /exit   End the session (or press Ctrl-D).";
+const SESSION_HELP: &str = "\
+/exit   Exit the session
+/help   Print this help message
+
+Keys:
+  Enter           Evaluate the entry
+  Ctrl-C          Clear entry, or press twice to exit (does not yet interrupt evaluation)
+  Ctrl-D          Exit the session (on an empty line)
+
+Not yet supported: color, intra-line editing, Up/Down history, Opt-Enter multi-line
+editing, and bracketed paste.";
+
+const SIGINT_HINT: &str = "(To exit, press Ctrl+C again or Ctrl+D or type /exit)\n";
+
+/// Writer wrapping `io::stdout()` that exits quietly with status 0 on `EPIPE`
+/// (`BrokenPipe`), matching `NodeIo.write()`.
+struct StdoutWriter;
+
+impl Write for StdoutWriter {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        match io::stdout().write(buf) {
+            Ok(n) => Ok(n),
+            Err(e) if e.kind() == io::ErrorKind::BrokenPipe => std::process::exit(0),
+            Err(e) => Err(e),
+        }
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        match io::stdout().flush() {
+            Ok(()) => Ok(()),
+            Err(e) if e.kind() == io::ErrorKind::BrokenPipe => std::process::exit(0),
+            Err(e) => Err(e),
+        }
+    }
+}
+
+/// Shared flag tracking whether the current interactive session entry wrote
+/// output whose last byte was not `\n` (`FlanRepl.#wrotePartialLine`).
+#[derive(Clone, Default)]
+struct PartialLineFlag(Arc<AtomicBool>);
+
+impl PartialLineFlag {
+    fn reset(&self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
+
+    fn is_partial(&self) -> bool {
+        self.0.load(Ordering::SeqCst)
+    }
+
+    fn note_bytes(&self, bytes: &[u8]) {
+        if !bytes.is_empty() {
+            self.0.store(!bytes.ends_with(b"\n"), Ordering::SeqCst);
+        }
+    }
+}
+
+struct TrackedWriter<W: Write> {
+    inner: W,
+    partial: PartialLineFlag,
+}
+
+impl<W: Write> Write for TrackedWriter<W> {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        self.partial.note_bytes(buf);
+        self.inner.write(buf)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.inner.flush()
+    }
+}
 
 enum CliAction {
     Help,
@@ -110,27 +206,29 @@ fn parse_cli(raw_args: &[String], stdin_is_tty: bool) -> CliAction {
         at += 1;
     }
 
-    if saw_tty {
-        return CliAction::UsageError("`--tty` is not supported yet.".to_string());
-    }
-
-    if debug_ast {
-        if at == raw_args.len() {
-            return CliAction::UsageError("`--debug-ast` needs a program.".to_string());
-        }
-        return CliAction::UsageError("`--debug-ast` is not supported yet.".to_string());
-    }
-
     if at == raw_args.len() {
         if evaluate {
             return CliAction::UsageError("`--eval` needs a program.".to_string());
         }
-        if stdin_is_tty {
-            return CliAction::Interactive;
+        if !stdin_is_tty {
+            return CliAction::UsageError(
+                "Missing program path (use `flan -` to read a program from stdin).".to_string(),
+            );
         }
-        return CliAction::UsageError(
-            "Missing program path (use `flan -` to read a program from stdin).".to_string(),
-        );
+        if debug_ast {
+            return CliAction::UsageError("`--debug-ast` needs a program.".to_string());
+        }
+        if saw_tty {
+            return CliAction::UsageError("`--tty` is not supported yet.".to_string());
+        }
+        return CliAction::Interactive;
+    }
+
+    if debug_ast {
+        return CliAction::UsageError("`--debug-ast` is not supported yet.".to_string());
+    }
+    if saw_tty {
+        return CliAction::UsageError("`--tty` is not supported yet.".to_string());
     }
 
     let first = raw_args[at].clone();
@@ -149,6 +247,24 @@ fn parse_cli(raw_args: &[String], stdin_is_tty: bool) -> CliAction {
 }
 
 fn errno_code_of(err: &io::Error) -> &'static str {
+    #[cfg(unix)]
+    if let Some(code) = err.raw_os_error() {
+        match code {
+            libc::ENOENT => return "ENOENT",
+            libc::EACCES => return "EACCES",
+            libc::EPERM => return "EPERM",
+            libc::EISDIR => return "EISDIR",
+            libc::ENOTDIR => return "ENOTDIR",
+            libc::EEXIST => return "EEXIST",
+            libc::EINVAL => return "EINVAL",
+            libc::ELOOP => return "ELOOP",
+            libc::ENAMETOOLONG => return "ENAMETOOLONG",
+            libc::EMFILE => return "EMFILE",
+            libc::ENFILE => return "ENFILE",
+            libc::EIO => return "EIO",
+            _ => {}
+        }
+    }
     match err.kind() {
         io::ErrorKind::NotFound => "ENOENT",
         io::ErrorKind::PermissionDenied => "EACCES",
@@ -179,13 +295,21 @@ fn read_program_file(path: &str) -> Result<(String, String), String> {
         let mut bytes = Vec::new();
         io::stdin()
             .read_to_end(&mut bytes)
-            .map_err(|e| format!("flan: stdin: Cannot open file: {}.", errno_code_of(&e)))?;
+            .map_err(|e| format!("stdin: Cannot read: {}.", errno_code_of(&e)))?;
         let text = decode_source_utf8(bytes, "stdin")?;
         Ok((text, "stdin".to_string()))
     } else {
-        let bytes = fs::read(path).map_err(|e| {
+        let mut file = File::open(path).map_err(|e| {
             format!(
                 "flan: {}: Cannot open file: {}.",
+                flan::util::visible_of(path),
+                errno_code_of(&e)
+            )
+        })?;
+        let mut bytes = Vec::new();
+        file.read_to_end(&mut bytes).map_err(|e| {
+            format!(
+                "{}: Cannot read: {}.",
                 flan::util::visible_of(path),
                 errno_code_of(&e)
             )
@@ -208,6 +332,7 @@ fn run_batch(
         Ok(Some(val)) if print_result => match stringify_runtime_debug(&val, Layout::Indented) {
             Ok(rendered) => {
                 let _ = writeln!(result_out, "{rendered}");
+                let _ = result_out.flush();
                 0
             }
             Err(e) => {
@@ -231,97 +356,245 @@ fn run_batch(
     }
 }
 
-fn run_repl(
-    stdin: &mut dyn BufRead,
+/// Parses a single trimmed line as a session slash command (`^/([A-Za-z][A-Za-z0-9-]*)$`),
+/// matching `FlanRepl.#COMMAND_PATTERN`.
+fn parse_slash_command(trimmed: &str) -> Option<&str> {
+    let name = trimmed.strip_prefix('/')?;
+    let mut bytes = name.bytes();
+    let first = bytes.next()?;
+    if !first.is_ascii_alphabetic() {
+        return None;
+    }
+    if bytes.all(|b| b.is_ascii_alphanumeric() || b == b'-') {
+        Some(name)
+    } else {
+        None
+    }
+}
+
+/// Outcome of reading one line of raw bytes from the interactive prompt.
+enum PromptRead {
+    Line(Vec<u8>),
+    Eof,
+    Interrupted,
+    IoError(io::Error),
+}
+
+/// Reads raw bytes up to and including `\n` (or EOF), returning
+/// [`PromptRead::Interrupted`] immediately on `ErrorKind::Interrupted` when
+/// `check_sigint()` reports a `SIGINT`.
+fn read_prompt_line<R: Read, F: FnMut() -> bool>(
+    reader: &mut R,
+    buf: &mut Vec<u8>,
+    mut check_sigint: F,
+) -> PromptRead {
+    buf.clear();
+    let mut byte = [0u8; 1];
+    loop {
+        match reader.read(&mut byte) {
+            Ok(0) => {
+                if buf.is_empty() {
+                    return PromptRead::Eof;
+                }
+                return PromptRead::Line(std::mem::take(buf));
+            }
+            Ok(_) => {
+                buf.push(byte[0]);
+                if byte[0] == b'\n' {
+                    return PromptRead::Line(std::mem::take(buf));
+                }
+            }
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => {
+                if check_sigint() {
+                    buf.clear();
+                    return PromptRead::Interrupted;
+                }
+            }
+            Err(e) => return PromptRead::IoError(e),
+        }
+    }
+}
+
+fn write_session_error(stderr: &mut dyn Write, partial: &PartialLineFlag, message: &str) {
+    if partial.is_partial() {
+        let _ = writeln!(stderr);
+        partial.reset();
+    }
+    let _ = writeln!(stderr, "{message}");
+    let _ = stderr.flush();
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_session<R: Read, F: FnMut() -> bool>(
+    stdin: &mut R,
     stdout: &mut dyn Write,
     stderr: &mut dyn Write,
     session: &mut Session,
+    partial: &PartialLineFlag,
     interactive_prompts: bool,
+    mut check_sigint: F,
 ) -> u8 {
+    if interactive_prompts {
+        let _ = writeln!(
+            stdout,
+            "flan {VERSION} (/help for help, /exit to exit; basic line input: no color, line editing, history, Opt-Enter, or bracketed paste yet)"
+        );
+        let _ = stdout.flush();
+    }
+
     let mut entry_num = 0usize;
-    let mut line = String::new();
+    let mut saw_sigint = false;
+    let mut raw_buf = Vec::new();
 
     loop {
         if interactive_prompts {
             let _ = write!(stdout, "> ");
             let _ = stdout.flush();
         }
-        line.clear();
-        match stdin.read_line(&mut line) {
-            Ok(0) => {
+
+        let bytes = match read_prompt_line(stdin, &mut raw_buf, &mut check_sigint) {
+            PromptRead::Line(b) => {
+                saw_sigint = false;
+                b
+            }
+            PromptRead::Eof => {
                 if interactive_prompts {
                     let _ = writeln!(stdout);
+                    let _ = stdout.flush();
                 }
                 return 0;
             }
-            Ok(_) => {
-                let trimmed = line.trim();
-                if trimmed.is_empty() {
-                    continue;
+            PromptRead::Interrupted => {
+                if interactive_prompts {
+                    let _ = writeln!(stdout);
                 }
-                if trimmed == "/exit" || trimmed == "/quit" {
+                if saw_sigint {
+                    let _ = stdout.flush();
                     return 0;
                 }
-                if trimmed == "/help" {
-                    let _ = writeln!(stdout, "{REPL_HELP}");
-                    continue;
-                }
-                entry_num += 1;
-                eval_repl_entry(session, &line, entry_num, stdout, stderr);
+                saw_sigint = true;
+                let _ = write!(stdout, "{SIGINT_HINT}");
+                let _ = stdout.flush();
+                continue;
             }
-            Err(e) => {
+            PromptRead::IoError(e) => {
                 let _ = writeln!(stderr, "flan: {e}");
                 return 1;
             }
+        };
+
+        let decoded = String::from_utf8_lossy(&bytes);
+        let entry = decoded
+            .strip_suffix('\n')
+            .unwrap_or(&decoded)
+            .strip_suffix('\r')
+            .unwrap_or_else(|| decoded.strip_suffix('\n').unwrap_or(&decoded));
+
+        partial.reset();
+
+        let trimmed = entry.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        if let Some(cmd) = parse_slash_command(trimmed) {
+            match cmd {
+                "exit" => return 0,
+                "help" => {
+                    let _ = writeln!(stdout, "{SESSION_HELP}");
+                    let _ = stdout.flush();
+                }
+                other => {
+                    write_session_error(
+                        stderr,
+                        partial,
+                        &format!("Unknown command: `/{other}`. Try `/help`."),
+                    );
+                }
+            }
+            continue;
+        }
+
+        entry_num += 1;
+        eval_session_entry(session, entry, entry_num, stdout, stderr, partial);
+        if interactive_prompts && partial.is_partial() {
+            let _ = writeln!(stdout);
+            let _ = stdout.flush();
+            partial.reset();
         }
     }
 }
 
-fn eval_repl_entry(
+fn eval_session_entry(
     session: &mut Session,
     text: &str,
     entry_num: usize,
     stdout: &mut dyn Write,
     stderr: &mut dyn Write,
+    partial: &PartialLineFlag,
 ) {
     let path = format!("entry{entry_num}");
     match session.eval(text, Some(&path), ParseMode::Repl) {
         Ok(Some(val)) => match stringify_runtime_debug(&val, Layout::Indented) {
             Ok(rendered) => {
+                partial.note_bytes(b"\n");
                 let _ = writeln!(stdout, "{rendered}");
+                let _ = stdout.flush();
             }
             Err(e) => {
-                let _ = writeln!(
-                    stderr,
-                    "{}",
-                    fval1::format_runtime_error(&e, Some(text), Some(&path))
-                );
+                let msg = fval1::format_runtime_error(&e, Some(text), Some(&path));
+                write_session_error(stderr, partial, &msg);
             }
         },
         Ok(None) => {}
         Err(e) => {
-            let _ = writeln!(stderr, "{}", e.format_with_source(Some(text), Some(&path)));
+            let msg = e.format_with_source(Some(text), Some(&path));
+            write_session_error(stderr, partial, &msg);
             if e.ends_run() {
-                let _ = writeln!(stderr, "Note: Checkpoint restored from before this entry.");
+                write_session_error(
+                    stderr,
+                    partial,
+                    "Note: Checkpoint restored from before this entry.",
+                );
             }
         }
     }
 }
 
-fn stdio_session(
+struct StdioFacts {
     stdout_is_tty: bool,
+    stdout_cols: Option<usize>,
     stderr_is_tty: bool,
+    stderr_cols: Option<usize>,
+}
+
+fn stdio_session(
+    facts: &StdioFacts,
     args: Vec<String>,
     argv: Vec<String>,
     env: BTreeMap<String, String>,
+    partial: Option<PartialLineFlag>,
 ) -> Session {
+    let (stdout_writer, stderr_writer): (Box<dyn Write + Send>, Box<dyn Write + Send>) =
+        match partial {
+            Some(flag) => (
+                Box::new(TrackedWriter {
+                    inner: StdoutWriter,
+                    partial: flag.clone(),
+                }),
+                Box::new(TrackedWriter {
+                    inner: io::stderr(),
+                    partial: flag,
+                }),
+            ),
+            None => (Box::new(StdoutWriter), Box::new(io::stderr())),
+        };
     Session::with_grants(HostGrants {
-        stdout_writer: Box::new(io::stdout()),
-        stdout_is_tty,
-        stdout_cols: None,
-        stderr_writer: Box::new(io::stderr()),
-        stderr_is_tty,
-        stderr_cols: None,
+        stdout_writer,
+        stdout_is_tty: facts.stdout_is_tty,
+        stdout_cols: facts.stdout_cols,
+        stderr_writer,
+        stderr_is_tty: facts.stderr_is_tty,
+        stderr_cols: facts.stderr_cols,
         args,
         argv,
         env,
@@ -329,7 +602,9 @@ fn stdio_session(
 }
 
 fn main() -> ExitCode {
-    let raw_argv: Vec<String> = env::args().collect();
+    let raw_argv: Vec<String> = env::args_os()
+        .map(|s| s.to_string_lossy().into_owned())
+        .collect();
     let cli_args = if raw_argv.len() > 1 {
         &raw_argv[1..]
     } else {
@@ -338,15 +613,42 @@ fn main() -> ExitCode {
     let stdin_is_tty = io::stdin().is_terminal();
     let stdout_is_tty = io::stdout().is_terminal();
     let stderr_is_tty = io::stderr().is_terminal();
-    let env_map: BTreeMap<String, String> = env::vars().collect();
+    let stdout_cols = if stdout_is_tty {
+        terminal::stdout_columns()
+    } else {
+        None
+    };
+    let stderr_cols = if stderr_is_tty {
+        terminal::stderr_columns()
+    } else {
+        None
+    };
+    let facts = StdioFacts {
+        stdout_is_tty,
+        stdout_cols,
+        stderr_is_tty,
+        stderr_cols,
+    };
+    let env_map: BTreeMap<String, String> = env::vars_os()
+        .map(|(k, v)| {
+            (
+                k.to_string_lossy().into_owned(),
+                v.to_string_lossy().into_owned(),
+            )
+        })
+        .collect();
 
     let status = match parse_cli(cli_args, stdin_is_tty) {
         CliAction::Help => {
-            println!("{USAGE}");
+            let mut out = StdoutWriter;
+            let _ = writeln!(out, "{USAGE}");
+            let _ = out.flush();
             0
         }
         CliAction::Version => {
-            println!("flan {VERSION}");
+            let mut out = StdoutWriter;
+            let _ = writeln!(out, "flan {VERSION}");
+            let _ = out.flush();
             0
         }
         CliAction::UsageError(msg) => {
@@ -355,8 +657,8 @@ fn main() -> ExitCode {
             2
         }
         CliAction::Eval { program, args } => {
-            let mut session = stdio_session(stdout_is_tty, stderr_is_tty, args, raw_argv, env_map);
-            let mut out = io::stdout();
+            let mut session = stdio_session(&facts, args, raw_argv, env_map, None);
+            let mut out = StdoutWriter;
             let mut err = io::stderr();
             run_batch(
                 &mut session,
@@ -370,9 +672,8 @@ fn main() -> ExitCode {
         }
         CliAction::File { path, args } => match read_program_file(&path) {
             Ok((text, source_path)) => {
-                let mut session =
-                    stdio_session(stdout_is_tty, stderr_is_tty, args, raw_argv, env_map);
-                let mut out = io::stdout();
+                let mut session = stdio_session(&facts, args, raw_argv, env_map, None);
+                let mut out = StdoutWriter;
                 let mut err = io::stderr();
                 run_batch(
                     &mut session,
@@ -390,13 +691,22 @@ fn main() -> ExitCode {
             }
         },
         CliAction::Interactive => {
+            terminal::install_sigint_handler();
+            let partial = PartialLineFlag::default();
             let mut session =
-                stdio_session(stdout_is_tty, stderr_is_tty, Vec::new(), raw_argv, env_map);
-            let stdin = io::stdin();
-            let mut stdin_lock = stdin.lock();
-            let mut out = io::stdout();
+                stdio_session(&facts, Vec::new(), raw_argv, env_map, Some(partial.clone()));
+            let mut stdin = io::stdin();
+            let mut out = StdoutWriter;
             let mut err = io::stderr();
-            run_repl(&mut stdin_lock, &mut out, &mut err, &mut session, true)
+            run_session(
+                &mut stdin,
+                &mut out,
+                &mut err,
+                &mut session,
+                &partial,
+                true,
+                terminal::take_sigint,
+            )
         }
     };
 
@@ -406,12 +716,15 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
-    use std::io::{self, Cursor, Write};
+    use std::io::{self, Cursor, Read, Write};
     use std::sync::{Arc, Mutex};
 
     use flan::{HostGrants, ParseMode, Session};
 
-    use super::{CliAction, decode_source_utf8, parse_cli, run_batch, run_repl};
+    use super::{
+        CliAction, PartialLineFlag, SIGINT_HINT, TrackedWriter, VERSION, decode_source_utf8,
+        parse_cli, parse_slash_command, read_program_file, run_batch, run_session,
+    };
 
     #[derive(Clone, Default)]
     struct SharedBuf(Arc<Mutex<Vec<u8>>>);
@@ -430,8 +743,37 @@ mod tests {
         args.iter().map(|x| (*x).to_string()).collect()
     }
 
+    fn test_session(out: SharedBuf, err: SharedBuf, partial: Option<PartialLineFlag>) -> Session {
+        let (stdout_writer, stderr_writer): (Box<dyn Write + Send>, Box<dyn Write + Send>) =
+            match partial {
+                Some(flag) => (
+                    Box::new(TrackedWriter {
+                        inner: out,
+                        partial: flag.clone(),
+                    }),
+                    Box::new(TrackedWriter {
+                        inner: err,
+                        partial: flag,
+                    }),
+                ),
+                None => (Box::new(out), Box::new(err)),
+            };
+        Session::with_grants(HostGrants {
+            stdout_writer,
+            stdout_is_tty: false,
+            stdout_cols: None,
+            stderr_writer,
+            stderr_is_tty: false,
+            stderr_cols: None,
+            args: Vec::new(),
+            argv: s(&["flan"]),
+            env: BTreeMap::new(),
+        })
+    }
+
     #[test]
     fn parses_cli_flags_and_usage_errors() {
+        assert_eq!(VERSION, "0.3.0");
         assert!(matches!(parse_cli(&s(&["--help"]), false), CliAction::Help));
         assert!(matches!(
             parse_cli(&s(&["--version"]), false),
@@ -441,6 +783,22 @@ mod tests {
         assert!(matches!(
             parse_cli(&s(&[]), false),
             CliAction::UsageError(m) if m.contains("Missing program path")
+        ));
+        assert!(matches!(
+            parse_cli(&s(&["--debug-ast"]), false),
+            CliAction::UsageError(m) if m.contains("Missing program path")
+        ));
+        assert!(matches!(
+            parse_cli(&s(&["--tty=none", "--debug-ast"]), false),
+            CliAction::UsageError(m) if m.contains("Missing program path")
+        ));
+        assert!(matches!(
+            parse_cli(&s(&["--tty=none", "--debug-ast"]), true),
+            CliAction::UsageError(m) if m == "`--debug-ast` needs a program."
+        ));
+        assert!(matches!(
+            parse_cli(&s(&["--tty=none", "--debug-ast", "--eval", "1"]), false),
+            CliAction::UsageError(m) if m == "`--debug-ast` is not supported yet."
         ));
         assert!(matches!(
             parse_cli(&s(&["--eval"]), false),
@@ -465,22 +823,12 @@ mod tests {
     }
 
     #[test]
-    fn runs_eval_program_and_reports_utf8_and_runtime_errors() {
+    fn runs_eval_program_and_reports_utf8_and_directory_read_errors() {
         let out = SharedBuf::default();
         let err = SharedBuf::default();
         let mut res_out = Vec::new();
         let mut err_out = Vec::new();
-        let mut session = Session::with_grants(HostGrants {
-            stdout_writer: Box::new(out.clone()),
-            stdout_is_tty: false,
-            stdout_cols: None,
-            stderr_writer: Box::new(err.clone()),
-            stderr_is_tty: false,
-            stderr_cols: None,
-            args: Vec::new(),
-            argv: s(&["flan", "--eval"]),
-            env: BTreeMap::new(),
-        });
+        let mut session = test_session(out, err, None);
         let code = run_batch(
             &mut session,
             "const n = [1, 2, 3].length; => [n, n]",
@@ -500,30 +848,115 @@ mod tests {
             utf8_err,
             "bad.flan:1:3: Invalid UTF-8 byte sequence at byte 2."
         );
+
+        // Reading a directory succeeds at open() and fails at read() with EISDIR.
+        #[cfg(unix)]
+        {
+            let dir_err = read_program_file("/tmp").unwrap_err();
+            assert_eq!(dir_err, "/tmp: Cannot read: EISDIR.");
+        }
     }
 
     #[test]
-    fn runs_interactive_repl_with_underscore_error_recovery_and_rollback() {
-        let out_stream = SharedBuf::default();
-        let err_stream = SharedBuf::default();
-        let mut session = Session::with_streams(
-            Box::new(out_stream),
-            false,
-            None,
-            Box::new(err_stream),
-            false,
-            None,
-        );
-        let script = "let x = 10\n{ => x + 5 }\n_ + 1\n1 / 0\nx = 99; 2 ** 600000\nx * 2\n/exit\n";
-        let mut input = Cursor::new(script.as_bytes());
-        let mut out = Vec::new();
-        let mut err = Vec::new();
+    fn runs_interactive_session_with_commands_lossy_utf8_line_breaks_and_partial_lines() {
+        assert_eq!(parse_slash_command("/exit"), Some("exit"));
+        assert_eq!(parse_slash_command("/quit"), Some("quit"));
+        assert_eq!(parse_slash_command("/my-cmd2"), Some("my-cmd2"));
+        assert_eq!(parse_slash_command("/exit/"), None);
+        assert_eq!(parse_slash_command("/ exit"), None);
+        assert_eq!(parse_slash_command("/123"), None);
 
-        let code = run_repl(&mut input, &mut out, &mut err, &mut session, false);
+        let partial = PartialLineFlag::default();
+        let combined_out = SharedBuf::default();
+        let combined_err = SharedBuf::default();
+        let mut session = test_session(
+            combined_out.clone(),
+            combined_err.clone(),
+            Some(partial.clone()),
+        );
+
+        // Includes: bad UTF-8 byte in string, unknown slash commands (/quit, /foo)
+        // that do not consume entry numbers, entry with trailing newline error at
+        // line 1 col 4 (`[1,`), partial-line output before error and before prompt,
+        // `_`, and checkpoint rollback.
+        let mut script = Vec::new();
+        script.extend_from_slice(b"\"a\xffb\"\n"); // entry1 -> "a\u{fffd}b"
+        script.extend_from_slice(b"/quit\n"); // unknown command (no entry num)
+        script.extend_from_slice(b"/foo\n"); // unknown command (no entry num)
+        script.extend_from_slice(b"[1,\r\n"); // entry2 -> entry2:1:4
+        script.extend_from_slice(b"stdout.printStr(\"p\"); 1 + @a\n"); // entry3 -> newline before error
+        script.extend_from_slice(b"stdout.printStr(\"q\")\n"); // entry4 -> newline before prompt
+        script.extend_from_slice(b"let x = 10\n"); // entry5
+        script.extend_from_slice(b"x = 99; 2 ** 600000\n"); // entry6 -> rollback
+        script.extend_from_slice(b"x * 2\n"); // entry7 -> 20
+        script.extend_from_slice(b"_ + 1\n"); // entry8 -> 21
+        script.extend_from_slice(b"/exit\n");
+
+        let mut input = Cursor::new(script);
+        let mut out_writer = combined_out.clone();
+        let mut err_writer = combined_err.clone();
+
+        let code = run_session(
+            &mut input,
+            &mut out_writer,
+            &mut err_writer,
+            &mut session,
+            &partial,
+            true,
+            || false,
+        );
         assert_eq!(code, 0);
-        assert_eq!(String::from_utf8(out).unwrap(), "15\n16\n20\n");
-        let err_text = String::from_utf8(err).unwrap();
-        assert!(err_text.contains("entry4:1:1-5: Division by zero.\n"));
+
+        let out_text = String::from_utf8(combined_out.0.lock().unwrap().clone()).unwrap();
+        assert!(out_text.starts_with(&format!("flan {VERSION} ")));
+        assert!(out_text.contains("\"a\u{fffd}b\"\n"));
+        assert!(out_text.contains("q\n> "));
+        assert!(out_text.contains("20\n> 21\n"));
+
+        let err_text = String::from_utf8(combined_err.0.lock().unwrap().clone()).unwrap();
+        assert!(err_text.contains("Unknown command: `/quit`. Try `/help`.\n"));
+        assert!(err_text.contains("Unknown command: `/foo`. Try `/help`.\n"));
+        assert!(
+            err_text.contains("entry2:1:4: Expected a value.\n"),
+            "got err_text={err_text:?}"
+        );
+        assert!(err_text.contains(
+            "\nentry3:1:23-28: Cannot add a value of class `Int` and one of class `Symbol`.\n"
+        ));
         assert!(err_text.contains("Note: Checkpoint restored from before this entry.\n"));
+    }
+
+    #[test]
+    fn interactive_session_handles_double_sigint_to_exit() {
+        struct SigintReader {
+            step: usize,
+        }
+        impl Read for SigintReader {
+            fn read(&mut self, _buf: &mut [u8]) -> io::Result<usize> {
+                self.step += 1;
+                Err(io::Error::new(io::ErrorKind::Interrupted, "SIGINT"))
+            }
+        }
+
+        let partial = PartialLineFlag::default();
+        let out = SharedBuf::default();
+        let err = SharedBuf::default();
+        let mut session = test_session(out.clone(), err.clone(), Some(partial.clone()));
+        let mut reader = SigintReader { step: 0 };
+        let mut out_w = out.clone();
+        let mut err_w = err.clone();
+        let code = run_session(
+            &mut reader,
+            &mut out_w,
+            &mut err_w,
+            &mut session,
+            &partial,
+            true,
+            || true,
+        );
+        assert_eq!(code, 0);
+        assert_eq!(reader.step, 2);
+        let out_text = String::from_utf8(out.0.lock().unwrap().clone()).unwrap();
+        assert!(out_text.contains(SIGINT_HINT));
     }
 }
