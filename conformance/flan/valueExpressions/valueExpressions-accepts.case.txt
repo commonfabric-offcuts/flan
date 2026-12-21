@@ -87,6 +87,12 @@ $ fvi --write-format=compact \
 [hole*3]
 --
 
+$ fvi --write-format=compact \
+  '[hole * `abc`.length]; [1, hole * `${it[@n]}x`.length + 1]' < value.fval
+[hole*3]
+[1,hole*3]
+--
+
 #
 # Pickles: an array or record payload written directly is a literal like any
 # other, so its elements and values are expressions too.
