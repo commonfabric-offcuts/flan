@@ -523,8 +523,7 @@ impl<'a> Parser<'a> {
         separated: bool,
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
-        let is_ns_ref =
-            self.namespace_refs.contains(&name) && self.declaration_of(&name).is_none();
+        let is_ns_ref = self.namespace_refs.contains(&name) && self.declaration_of(&name).is_none();
         let kind = if is_ns_ref {
             Some(DeclKind::Import)
         } else {
@@ -884,7 +883,9 @@ impl<'a> Parser<'a> {
         let what = "an import source, `<scheme>:<path>`";
         let scheme = self.lexer.next_token()?;
         let scheme_ok = match scheme.kind {
-            FlanTokenKind::Word { is_identifier: id } => id || is_identifier(scheme.text(self.src())),
+            FlanTokenKind::Word { is_identifier: id } => {
+                id || is_identifier(scheme.text(self.src()))
+            }
             _ => false,
         };
         if !scheme_ok {

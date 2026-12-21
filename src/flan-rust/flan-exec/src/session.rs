@@ -196,10 +196,8 @@ impl Session {
                     kind: BindingKind::Namespace,
                 },
             );
-            cli_prelude_namespaces.insert(
-                Wtf8String::from(ns),
-                Wtf8String::from(format!("core:{ns}")),
-            );
+            cli_prelude_namespaces
+                .insert(Wtf8String::from(ns), Wtf8String::from(format!("core:{ns}")));
         }
 
         let stdout = OutputStreamHandle::with_stream_writer(
@@ -423,6 +421,11 @@ impl Session {
 
         for imp in &program.imports {
             let imp_span = attach_path(&imp.span);
+            if imp.source.as_str() == Some("core:options") {
+                return Err(EvalError::Unsupported(
+                    "Import source `core:options` is not supported yet.".to_string(),
+                ));
+            }
             let Some(record) = resolve_import_source(&imp.source) else {
                 return Err(EvalError::Runtime(
                     problem_err(Problem::ImportNoSource {
@@ -433,14 +436,16 @@ impl Session {
                 ));
             };
             for b in &imp.bindings {
+                if imp.source.as_str() == Some("core:") && b.key.as_str() == Some("options") {
+                    return Err(EvalError::Unsupported(
+                        "Import source `core:options` is not supported yet.".to_string(),
+                    ));
+                }
                 let Some(val) = lookup_source_binding(&record, &b.key) else {
                     if let Some(ref ns) = imp.namespace {
                         let ref_span = attach_path(&b.span);
-                        let reference = format!(
-                            "{}.{}",
-                            reference_text_of(ns),
-                            name_text_of_wtf8(&b.key)
-                        );
+                        let reference =
+                            format!("{}.{}", reference_text_of(ns), name_text_of_wtf8(&b.key));
                         return Err(EvalError::Runtime(
                             problem_err(Problem::ImportNoNamespaceName {
                                 reference: Wtf8String::from(reference),
@@ -475,6 +480,13 @@ impl Session {
             .cloned()
             .expect("namespace ref belongs to known namespace");
             let ref_span = attach_path(&r.span);
+            if src.as_str() == Some("core:options")
+                || (src.as_str() == Some("core:") && r.key.as_str() == Some("options"))
+            {
+                return Err(EvalError::Unsupported(
+                    "Import source `core:options` is not supported yet.".to_string(),
+                ));
+            }
             let Some(record) = resolve_import_source(&src) else {
                 return Err(EvalError::Runtime(
                     problem_err(Problem::ImportNoSource {

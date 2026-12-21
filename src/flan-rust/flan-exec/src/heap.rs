@@ -582,7 +582,9 @@ fn trace_runtime_value<'a>(
                 cur = e.cause.as_deref();
             }
         }
-        RuntimeValue::Intrinsics { exit: Some(exit), .. } => {
+        RuntimeValue::Intrinsics {
+            exit: Some(exit), ..
+        } => {
             mark_breaker_id(exit.id, mark_gen, breaker_marks);
         }
         RuntimeValue::Intrinsics { exit: None, .. } => {}

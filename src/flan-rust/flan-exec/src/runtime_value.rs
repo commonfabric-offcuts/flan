@@ -13,9 +13,7 @@ use flan_data_model::{
     ArrayItem, FabricArray, FabricArrayBuilder, FabricMessage, FabricRecord, IntraCompare,
     MAX_ARRAY_LENGTH, MAX_COMPARE_DEPTH, MAX_SYMBOL_LENGTH, Problem, RuntimeError, Value,
 };
-use flan_fval1::internal::{
-    format_debug_tag, format_key, format_name, write_value_at_indent_step,
-};
+use flan_fval1::internal::{format_debug_tag, format_key, format_name, write_value_at_indent_step};
 use flan_fval1::{FormatMode, Layout, OutputSink, SpanKind, TextSink};
 use flan_util::{Span, Wtf8String, content_of_wtf8};
 use num_bigint::BigInt;
@@ -2672,7 +2670,14 @@ pub(crate) fn write_runtime_value_with_indent_step(
                 }
                 RuntimeValue::BuiltinFn(bf) => {
                     let name = Wtf8String::from(bf.name());
-                    write_identity_object("Function", Some(&name), bf.iota_id(), mode, indented, sink)?;
+                    write_identity_object(
+                        "Function",
+                        Some(&name),
+                        bf.iota_id(),
+                        mode,
+                        indented,
+                        sink,
+                    )?;
                 }
                 RuntimeValue::OutputStream(s) => {
                     write_identity_object(

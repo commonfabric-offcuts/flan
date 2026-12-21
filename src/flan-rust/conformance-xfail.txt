@@ -4,15 +4,14 @@
 
 cli/flan/flan-ast/main.case.txt # needs --debug-ast; needs serialized fval1: AST input (+more)
 cli/flan/flan-debugAst/main.case.txt # needs --debug-ast
-cli/flan/flan-errors/main.case.txt:38 # needs import statements (PR C)
 cli/flan/flan-errors/main.case.txt:81 # needs unsupported feature (class/new)
-cli/flan/flan-files/main.case.txt:16 # needs import statements (PR C)
+cli/flan/flan-files/main.case.txt:16 # needs host grant (stdin/fileSystem/vats/terminal/debugger)
 cli/flan/flan-files/main.case.txt:26 # needs host grant (stdin/fileSystem/vats/terminal/debugger)
 cli/flan/flan-files/main.case.txt:39 # needs host grant (stdin/fileSystem/vats/terminal/debugger)
-cli/flan/flan-files/main.case.txt:43 # needs import statements (PR C)
+cli/flan/flan-files/main.case.txt:43 # needs host grant (stdin/fileSystem/vats/terminal/debugger)
 cli/flan/flan-files/main.case.txt:62 # needs host grant (stdin/fileSystem/vats/terminal/debugger)
 cli/flan/flan-files/main.case.txt:67 # needs host grant (stdin/fileSystem/vats/terminal/debugger)
-cli/flan/flan-files/main.case.txt:73 # needs import statements (PR C)
+cli/flan/flan-files/main.case.txt:73 # needs host grant (stdin/fileSystem/vats/terminal/debugger)
 cli/flan/flan-files/main.case.txt:87 # needs host grant (stdin/fileSystem/vats/terminal/debugger)
 cli/flan/flan-files/main.case.txt:93 # needs host grant (stdin/fileSystem/vats/terminal/debugger)
 cli/flan/flan-files/main.case.txt:103 # needs host grant (stdin/fileSystem/vats/terminal/debugger)
@@ -25,32 +24,20 @@ cli/flan/flan-files/main.case.txt:153 # needs host grant (stdin/fileSystem/vats/
 cli/flan/flan-files/main.case.txt:165 # needs host grant (stdin/fileSystem/vats/terminal/debugger)
 cli/flan/flan-files/main.case.txt:189 # needs host grant (stdin/fileSystem/vats/terminal/debugger)
 cli/flan/flan-files/main.case.txt:193 # needs host grant (stdin/fileSystem/vats/terminal/debugger)
-cli/flan/flan-running/main.case.txt:12 # needs import statements (PR C)
-cli/flan/flan-running/main.case.txt:17 # needs import statements (PR C)
-cli/flan/flan-running/main.case.txt:33 # needs import statements (PR C)
-cli/flan/flan-running/main.case.txt:45 # needs import statements (PR C)
 cli/flan/flan-running/main.case.txt:50 # needs collection/string higher-order or search methods (PR D)
-cli/flan/flan-running/main.case.txt:61 # needs import statements (PR C)
-cli/flan/flan-running/main.case.txt:82 # needs import statements (PR C)
-cli/flan/flan-running/main.case.txt:86 # needs import statements (PR C)
 cli/flan/flan-running/main.case.txt:151 # uses fvi Flan expression evaluator (not yet implemented in Rust fvi)
-cli/flan/flan-running/main.case.txt:169 # needs import statements (PR C)
-cli/flan/flan-running/main.case.txt:175 # needs import statements (PR C)
+cli/flan/flan-running/main.case.txt:169 # uses fvi via `| quote` (not yet implemented in Rust fvi)
+cli/flan/flan-running/main.case.txt:175 # uses fvi via `| quote` (not yet implemented in Rust fvi)
 cli/flan/flan-running/main.case.txt:184 # uses fvi Flan expression evaluator (not yet implemented in Rust fvi)
-cli/flan/flan-running/main.case.txt:191 # needs import statements (PR C)
-cli/flan/flan-running/main.case.txt:200 # needs import statements (PR C)
-cli/flan/flan-running/main.case.txt:209 # needs import statements (PR C)
-cli/flan/flan-stdin/main.case.txt # needs host grant (stdin/fileSystem/vats/terminal/debugger); needs import statements (PR C)
+cli/flan/flan-running/main.case.txt:191 # uses fvi via `| quote` (not yet implemented in Rust fvi)
+cli/flan/flan-running/main.case.txt:200 # uses fvi via `| quote` (not yet implemented in Rust fvi)
+cli/flan/flan-stdin/main.case.txt # needs host grant (stdin/fileSystem/vats/terminal/debugger)
 cli/prelude/prelude-bindings/main.case.txt:30 # needs host grant (stdin/fileSystem/vats/terminal/debugger)
-cli/prelude/prelude-bindings/main.case.txt:50 # needs import statements (PR C)
-cli/prelude/prelude-bindings/main.case.txt:69 # needs import statements (PR C)
-cli/prelude/prelude-bindings/main.case.txt:134 # needs import statements (PR C)
 cli/prelude/prelude-bindings/main.case.txt:153 # needs --debug-ast
 cli/prelude/prelude-bindings/main.case.txt:246 # needs serialized fval1: AST input
 cli/prelude/prelude-bindings/main.case.txt:253 # needs serialized fval1: AST input
-cli/prelude/prelude-universal/main.case.txt:23 # needs import statements (PR C)
-cli/prelude/prelude-universal/main.case.txt:27 # needs import statements (PR C)
-cli/prelude/prelude-universal/main.case.txt:44 # needs import statements (PR C)
+cli/prelude/prelude-universal/main.case.txt:23 # needs classes / new (deferred past Phase 2)
+cli/prelude/prelude-universal/main.case.txt:27 # needs classes / new (deferred past Phase 2)
 cli/prelude/prelude-universal/main.case.txt:118 # needs --debug-ast
 cli/prelude/prelude-universal/main.case.txt:170 # needs serialized fval1: AST input
 cli/prelude/prelude-universal/main.case.txt:173 # needs serialized fval1: AST input
@@ -59,7 +46,6 @@ cli/prelude/prelude-universal/main.case.txt:181 # needs serialized fval1: AST in
 cli/prelude/prelude-universal/main.case.txt:192 # needs --debug-ast
 flan/arguments/arguments-optional.case.txt:88 # needs --debug-ast
 flan/blocks/blocks-definitions.case.txt:72 # needs --debug-ast
-flan/blocks/blocks-unusedResults.case.txt:140 # needs import statements (PR C)
 flan/classes/classes-instanceof.case.txt # needs --debug-ast
 flan/classes/classes-new.case.txt # needs --debug-ast
 flan/coercion/coercion-results/main.case.txt # needs --debug-ast; unsupported: Classes are not supported yet.
@@ -68,16 +54,37 @@ flan/coercion/coercion-spreads.case.txt:159 # needs --debug-ast
 flan/coercion/coercion-spreads.case.txt:209 # needs --debug-ast
 flan/coercion/coercion-spreads.case.txt:269 # needs --debug-ast
 flan/computedValues/computedValues-evaluationErrors.case.txt:169 # needs array/record spreads or indexed entries (PR D)
-flan/conditional/conditional-results/main.case.txt:104 # needs import statements (PR C)
-flan/coreOptions/coreOptions-descriptions/main.case.txt # needs import statements (PR C)
-flan/coreOptions/coreOptions-parsing/main.case.txt # needs import statements (PR C)
-flan/coreOptions/coreOptions-problems/main.case.txt # needs import statements (PR C)
-flan/coreOptions/coreOptions-stopping/main.case.txt # needs import statements (PR C)
-flan/dataFormats/dataFormats-flanCode/main.case.txt # needs import statements (PR C)
-flan/dataFormats/dataFormats-indent/main.case.txt # needs core:* prelude namespaces (PR C); needs import statements (PR C) (+more)
-flan/dataFormats/dataFormats-objects.case.txt # needs import statements (PR C)
-flan/dataFormats/dataFormats-parse.case.txt # needs import statements (PR C)
-flan/debugger/debugger-basics/main.case.txt # needs core:* prelude namespaces (PR C); needs host grant (stdin/fileSystem/vats/terminal/debugger) (+more)
+flan/coreOptions/coreOptions-descriptions/main.case.txt # needs core:options
+flan/coreOptions/coreOptions-parsing/main.case.txt # needs core:options
+flan/coreOptions/coreOptions-problems/main.case.txt # needs core:options
+flan/coreOptions/coreOptions-stopping/main.case.txt # needs core:options
+flan/dataFormats/dataFormats-flanCode/main.case.txt:10 # needs host grant / flanCode AST serialization
+flan/dataFormats/dataFormats-flanCode/main.case.txt:82 # needs host grant / flanCode AST serialization
+flan/dataFormats/dataFormats-flanCode/main.case.txt:91 # needs host grant / flanCode AST serialization
+flan/dataFormats/dataFormats-flanCode/main.case.txt:106 # needs host grant / flanCode AST serialization
+flan/dataFormats/dataFormats-flanCode/main.case.txt:113 # needs host grant / flanCode AST serialization
+flan/dataFormats/dataFormats-flanCode/main.case.txt:125 # needs host grant / flanCode AST serialization
+flan/dataFormats/dataFormats-flanCode/main.case.txt:137 # needs host grant / flanCode AST serialization
+flan/dataFormats/dataFormats-flanCode/main.case.txt:220 # needs host grant / flanCode AST serialization
+flan/dataFormats/dataFormats-indent/main.case.txt:35 # needs template literals (PR D)
+flan/dataFormats/dataFormats-indent/main.case.txt:60 # needs template literals (PR D)
+flan/dataFormats/dataFormats-indent/main.case.txt:70 # needs template literals (PR D)
+flan/dataFormats/dataFormats-indent/main.case.txt:113 # needs template literals (PR D)
+flan/dataFormats/dataFormats-objects.case.txt:81 # needs host grant / new RewindableInputStream
+flan/dataFormats/dataFormats-objects.case.txt:121 # needs host grant / new RewindableInputStream
+flan/dataFormats/dataFormats-objects.case.txt:128 # needs host grant / new RewindableInputStream
+flan/dataFormats/dataFormats-objects.case.txt:135 # needs host grant / new RewindableInputStream
+flan/dataFormats/dataFormats-objects.case.txt:182 # needs host grant / new RewindableInputStream
+flan/dataFormats/dataFormats-objects.case.txt:189 # needs host grant / new RewindableInputStream
+flan/dataFormats/dataFormats-objects.case.txt:208 # needs host grant / new RewindableInputStream
+flan/dataFormats/dataFormats-objects.case.txt:226 # needs host grant / new RewindableInputStream
+flan/dataFormats/dataFormats-objects.case.txt:233 # needs host grant / new RewindableInputStream
+flan/dataFormats/dataFormats-objects.case.txt:245 # needs host grant / new RewindableInputStream
+flan/dataFormats/dataFormats-objects.case.txt:251 # needs host grant / new RewindableInputStream
+flan/dataFormats/dataFormats-parse.case.txt:51 # needs flanCode.parse AST serialization
+flan/dataFormats/dataFormats-parse.case.txt:58 # needs flanCode.parse AST serialization
+flan/dataFormats/dataFormats-parse.case.txt:69 # needs flanCode.parse AST serialization
+flan/debugger/debugger-basics/main.case.txt # needs host grant (stdin/fileSystem/vats/terminal/debugger)
 flan/declarations/declarations-constGuards/main.case.txt:226 # needs --debug-ast
 flan/declarations/declarations-constGuards/main.case.txt:284 # needs serialized fval1: AST input
 flan/declarations/declarations-constGuards/main.case.txt:288 # needs serialized fval1: AST input
@@ -96,8 +103,6 @@ flan/declarations/declarations-letGuards/main.case.txt:376 # needs serialized fv
 flan/declarations/declarations-letGuards/main.case.txt:383 # needs serialized fval1: AST input
 flan/declarations/declarations-rejects/main.case.txt # needs serialized fval1: AST input
 flan/declarations/declarations-unused.case.txt:28 # needs classes / new (deferred past Phase 2)
-flan/declarations/declarations-unused.case.txt:49 # needs import statements (PR C)
-flan/declarations/declarations-unused.case.txt:56 # needs import statements (PR C)
 flan/declarations/declarations-unused.case.txt:63 # needs classes / new (deferred past Phase 2)
 flan/declarations/declarations-unused.case.txt:70 # needs classes / new (deferred past Phase 2)
 flan/declarations/declarations-unused.case.txt:77 # needs classes / new (deferred past Phase 2)
@@ -127,18 +132,21 @@ flan/docComments/docComments-rejects/main.case.txt:56 # needs doc comments (defe
 flan/docComments/docComments-rejects/main.case.txt:63 # needs doc comments (deferred past Phase 2)
 flan/docComments/docComments-rejects/main.case.txt:84 # unsupported: Classes are not supported yet.
 flan/docComments/docComments-sections/main.case.txt # needs --debug-ast; needs doc comments (deferred past Phase 2) (+more)
-flan/equality/equality-limit/main.case.txt # needs import statements (PR C)
-flan/errors/errors-problems/main.case.txt # needs import statements (PR C)
-flan/errors/errors-stack/main.case.txt:14 # needs import statements (PR C)
-flan/errors/errors-stack/main.case.txt:47 # needs import statements (PR C)
-flan/errors/errors-stack/main.case.txt:79 # needs import statements (PR C)
-flan/errors/errors-throw/main.case.txt:159 # needs core:* prelude namespaces (PR C)
+flan/equality/equality-limit/main.case.txt # needs host grant (stdin/fileSystem/vats/terminal/debugger)
+flan/errors/errors-problems/main.case.txt # needs host grant / classes / new
+flan/errors/errors-stack/main.case.txt:79 # needs collection/string higher-order or search methods (PR D)
+flan/errors/errors-throw/main.case.txt:159 # needs host grant (stdin/fileSystem/vats/terminal/debugger)
 flan/errors/errors-throw/main.case.txt:225 # needs --debug-ast
 flan/errors/errors-throw/main.case.txt:248 # needs --debug-ast
 flan/errors/errors-try.case.txt # needs --debug-ast
-flan/exit/exit-status.case.txt:25 # needs import statements (PR C)
-flan/exit/exit-status.case.txt:66 # needs import statements (PR C)
-flan/functions/functions-argGuards/main.case.txt # needs --debug-ast; needs core:* prelude namespaces (PR C) (+more)
+flan/functions/functions-argGuards/main.case.txt:154 # needs --debug-ast / serialized fval1: AST input
+flan/functions/functions-argGuards/main.case.txt:189 # needs --debug-ast / serialized fval1: AST input
+flan/functions/functions-argGuards/main.case.txt:294 # needs --debug-ast / serialized fval1: AST input
+flan/functions/functions-argGuards/main.case.txt:298 # needs --debug-ast / serialized fval1: AST input
+flan/functions/functions-argGuards/main.case.txt:305 # needs --debug-ast / serialized fval1: AST input
+flan/functions/functions-argGuards/main.case.txt:312 # needs --debug-ast / serialized fval1: AST input
+flan/functions/functions-argGuards/main.case.txt:316 # needs --debug-ast / serialized fval1: AST input
+flan/functions/functions-argGuards/main.case.txt:323 # needs --debug-ast / serialized fval1: AST input
 flan/functions/functions-constructionGuards/main.case.txt:94 # needs classes / new (deferred past Phase 2)
 flan/functions/functions-constructionGuards/main.case.txt:127 # needs classes / new (deferred past Phase 2)
 flan/functions/functions-constructionGuards/main.case.txt:134 # needs classes / new (deferred past Phase 2)
@@ -162,9 +170,14 @@ flan/functions/functions-optionalResult/main.case.txt:265 # needs serialized fva
 flan/functions/functions-optionalResult/main.case.txt:272 # needs serialized fval1: AST input
 flan/functions/functions-optionalResult/main.case.txt:279 # needs serialized fval1: AST input
 flan/functions/functions-placeholders.case.txt # needs --debug-ast; needs serialized fval1: AST input
-flan/functions/functions-resultGuards/main.case.txt # needs --debug-ast; needs import statements (PR C) (+more)
-flan/functions/functions-results/main.case.txt:131 # needs import statements (PR C)
-flan/functions/functions-results/main.case.txt:232 # needs import statements (PR C)
+flan/functions/functions-resultGuards/main.case.txt:295 # needs --debug-ast / serialized fval1: AST input
+flan/functions/functions-resultGuards/main.case.txt:367 # needs --debug-ast / serialized fval1: AST input
+flan/functions/functions-resultGuards/main.case.txt:371 # needs --debug-ast / serialized fval1: AST input
+flan/functions/functions-resultGuards/main.case.txt:378 # needs --debug-ast / serialized fval1: AST input
+flan/functions/functions-resultGuards/main.case.txt:385 # needs --debug-ast / serialized fval1: AST input
+flan/functions/functions-resultGuards/main.case.txt:392 # needs --debug-ast / serialized fval1: AST input
+flan/functions/functions-resultGuards/main.case.txt:399 # needs --debug-ast / serialized fval1: AST input
+flan/functions/functions-results/main.case.txt:131 # needs host grant (stdin/fileSystem/vats/terminal/debugger)
 flan/functions/functions-voidResult/main.case.txt # needs --debug-ast; needs serialized fval1: AST input
 flan/import/import-export.case.txt:49 # needs serialized fval1: AST input
 flan/import/import-export.case.txt:52 # needs serialized fval1: AST input
@@ -172,60 +185,36 @@ flan/import/import-export.case.txt:59 # needs serialized fval1: AST input
 flan/import/import-export.case.txt:66 # needs serialized fval1: AST input
 flan/import/import-export.case.txt:73 # needs serialized fval1: AST input
 flan/import/import-export.case.txt:80 # needs serialized fval1: AST input
-flan/import/import-sources/main.case.txt # needs core:* prelude namespaces (PR C); needs host grant (stdin/fileSystem/vats/terminal/debugger) (+more)
-flan/import/import-syntax/main.case.txt:12 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:25 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:34 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:41 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:48 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:55 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:62 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:69 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:76 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:132 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:149 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:191 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:198 # needs import statements (PR C)
+flan/import/import-sources/main.case.txt:138 # needs host grant (stdin/fileSystem/vats/terminal/debugger)
+flan/import/import-sources/main.case.txt:294 # needs core:options
+flan/import/import-sources/main.case.txt:302 # needs core:options
+flan/import/import-sources/main.case.txt:309 # needs core:options
+flan/import/import-sources/main.case.txt:313 # needs core:options
+flan/import/import-sources/main.case.txt:327 # needs core:options
+flan/import/import-sources/main.case.txt:333 # needs core:options
+flan/import/import-sources/main.case.txt:339 # needs host grant (stdin/fileSystem/vats/terminal/debugger)
+flan/import/import-sources/main.case.txt:348 # needs core:options
+flan/import/import-sources/main.case.txt:370 # needs doc comments (deferred past Phase 2)
 flan/import/import-syntax/main.case.txt:210 # needs --debug-ast
-flan/import/import-syntax/main.case.txt:279 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:283 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:290 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:296 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:303 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:310 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:317 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:324 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:331 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:338 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:345 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:352 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:359 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:385 # needs import statements (PR C)
-flan/import/import-syntax/main.case.txt:392 # needs import statements (PR C)
 flan/import/import-syntax/main.case.txt:405 # needs --debug-ast
-flan/keywords/keywords-rest-rejects.case.txt:88 # needs import statements (PR C)
 flan/keywords/keywords-rest.case.txt # needs --debug-ast
 flan/keywords/keywords-results.case.txt # needs --debug-ast
-flan/literals/literals-symbolLength/main.case.txt:8 # needs core:* prelude namespaces (PR C)
-flan/literals/literals-symbolLength/main.case.txt:35 # needs import statements (PR C)
-flan/literals/literals-symbolLength/main.case.txt:159 # needs import statements (PR C)
-flan/namedBreak/namedBreak-results/main.case.txt:123 # needs import statements (PR C)
-flan/namedBreak/namedBreak-results/main.case.txt:172 # needs import statements (PR C)
+flan/literals/literals-symbolLength/main.case.txt:159 # needs template literals (PR D)
 flan/namedBreak/namedBreak-results/main.case.txt:211 # needs serialized fval1 AST input
-flan/ordering/ordering-intraLimit/main.case.txt # needs import statements (PR C)
-flan/ordering/ordering-limit/main.case.txt # needs import statements (PR C)
+flan/ordering/ordering-intraLimit/main.case.txt # needs host grant (stdin/fileSystem/vats/terminal/debugger)
+flan/ordering/ordering-limit/main.case.txt # needs host grant (stdin/fileSystem/vats/terminal/debugger)
 flan/producesVoid/producesVoid-builtAsts/main.case.txt # needs serialized fval1: AST input
 flan/slices/slices-results.case.txt # needs --debug-ast
-flan/streams/streams-rewindable/main.case.txt # needs host grant (stdin/fileSystem/vats/terminal/debugger); needs import statements (PR C)
-flan/systemFlan/systemFlan-fviErrors/main.case.txt # needs import statements (PR C)
-flan/systemFlan/systemFlan-ttyPolicy/main.case.txt # needs import statements (PR C)
+flan/streams/streams-rewindable/main.case.txt # needs host grant (stdin/fileSystem/vats/terminal/debugger)
+flan/systemFlan/systemFlan-fviErrors/main.case.txt # needs classes / new / host grants
+flan/systemFlan/systemFlan-ttyPolicy/main.case.txt # needs host grant (stdin/fileSystem/vats/terminal/debugger)
 flan/templates/templates-array.case.txt # needs template literals (PR D)
 flan/templates/templates-ast.case.txt # needs --debug-ast
 flan/templates/templates-escapes/main.case.txt # needs template literals (PR D); unsupported: Method `interpolate` on `Intrinsics` is not supported yet. (+more)
 flan/terminal/terminal-object.case.txt # needs host grant (stdin/fileSystem/vats/terminal/debugger)
 flan/userClasses/userClasses-ast/main.case.txt # needs --debug-ast; needs serialized fval1: AST input (+more)
 flan/userClasses/userClasses-classParts.case.txt # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-classReady/main.case.txt # needs classes / new (deferred past Phase 2); needs import statements (PR C) (+more)
+flan/userClasses/userClasses-classReady/main.case.txt # needs classes / new (deferred past Phase 2)
 flan/userClasses/userClasses-constMemberGuards/main.case.txt # needs --debug-ast; needs classes / new (deferred past Phase 2) (+more)
 flan/userClasses/userClasses-debug/main.case.txt # uses fvi Flan expression evaluator (not yet implemented in Rust fvi)
 flan/userClasses/userClasses-definitions/main.case.txt # needs classes / new (deferred past Phase 2)
@@ -295,7 +284,7 @@ flan/userClasses/userClasses-helpers/main.case.txt # needs classes / new (deferr
 flan/userClasses/userClasses-let/main.case.txt # needs --debug-ast; needs classes / new (deferred past Phase 2) (+more)
 flan/userClasses/userClasses-letMemberGuards/main.case.txt # needs classes / new (deferred past Phase 2); needs serialized fval1: AST input
 flan/userClasses/userClasses-members/main.case.txt # needs --debug-ast; needs classes / new (deferred past Phase 2) (+more)
-flan/userClasses/userClasses-metaclassSurfaces.case.txt # needs classes / new (deferred past Phase 2); needs import statements (PR C)
+flan/userClasses/userClasses-metaclassSurfaces.case.txt # needs classes / new (deferred past Phase 2)
 flan/userClasses/userClasses-ready/main.case.txt # needs classes / new (deferred past Phase 2); unsupported: Classes are not supported yet.
 flan/userClasses/userClasses-rejects.case.txt:36 # needs classes / new (deferred past Phase 2)
 flan/userClasses/userClasses-rejects.case.txt:39 # needs classes / new (deferred past Phase 2)
@@ -361,7 +350,7 @@ flan/userClasses/userClasses-statics/main.case.txt:188 # needs classes / new (de
 flan/userClasses/userClasses-statics/main.case.txt:196 # needs classes / new (deferred past Phase 2)
 flan/userClasses/userClasses-statics/main.case.txt:203 # needs classes / new (deferred past Phase 2)
 flan/userClasses/userClasses-statics/main.case.txt:207 # needs classes / new (deferred past Phase 2)
-flan/userClasses/userClasses-statics/main.case.txt:220 # needs import statements (PR C)
+flan/userClasses/userClasses-statics/main.case.txt:220 # needs classes / new (deferred past Phase 2)
 flan/userClasses/userClasses-statics/main.case.txt:236 # needs classes / new (deferred past Phase 2)
 flan/userClasses/userClasses-statics/main.case.txt:248 # needs classes / new (deferred past Phase 2)
 flan/userClasses/userClasses-statics/main.case.txt:270 # needs classes / new (deferred past Phase 2)
@@ -430,15 +419,15 @@ flan/variables/variables-assign-rejects.case.txt:84 # needs serialized fval1: AS
 flan/variables/variables-assign-rejects.case.txt:91 # needs serialized fval1: AST input
 flan/variables/variables-assign-rejects.case.txt:98 # needs serialized fval1: AST input
 flan/variables/variables-let.case.txt:75 # needs array spreads
-flan/vats/vats-callbacks/main.case.txt # needs core:* prelude namespaces (PR C)
-flan/vats/vats-calls/main.case.txt # needs core:* prelude namespaces (PR C)
-flan/vats/vats-children/main.case.txt # needs core:* prelude namespaces (PR C)
-flan/vats/vats-crossing/main.case.txt # needs core:* prelude namespaces (PR C); needs import statements (PR C)
-flan/vats/vats-driver/main.case.txt # needs import statements (PR C)
-flan/vats/vats-ending/main.case.txt # needs core:* prelude namespaces (PR C)
-flan/vats/vats-errors/main.case.txt # needs core:* prelude namespaces (PR C); needs host grant (stdin/fileSystem/vats/terminal/debugger) (+more)
-flan/vats/vats-grants/main.case.txt # needs core:* prelude namespaces (PR C)
-flan/vats/vats-iotas/main.case.txt # needs core:* prelude namespaces (PR C); needs import statements (PR C) (+more)
-flan/vats/vats-topLevel/main.case.txt # needs core:* prelude namespaces (PR C); uses fvi Flan expression evaluator (not yet implemented in Rust fvi)
-flan/while/while-results.case.txt:52 # needs import statements (PR C)
-flan/while/while-results.case.txt:64 # needs import statements (PR C)
+flan/vats/vats-callbacks/main.case.txt # needs host grant (vats)
+flan/vats/vats-calls/main.case.txt # needs host grant (vats)
+flan/vats/vats-children/main.case.txt # needs host grant (vats)
+flan/vats/vats-crossing/main.case.txt # needs host grant (vats)
+flan/vats/vats-driver/main.case.txt # needs host grant (vats)
+flan/vats/vats-ending/main.case.txt # needs host grant (vats)
+flan/vats/vats-errors/main.case.txt # needs host grant (vats)
+flan/vats/vats-grants/main.case.txt # needs host grant (vats)
+flan/vats/vats-iotas/main.case.txt # needs host grant (vats)
+flan/vats/vats-topLevel/main.case.txt # needs host grant (vats)
+flan/while/while-results.case.txt:52 # needs host grant / new RewindableInputStream
+flan/while/while-results.case.txt:64 # needs host grant / new RewindableInputStream

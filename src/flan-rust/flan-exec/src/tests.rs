@@ -1618,3 +1618,238 @@ fn reports_void_used_descriptions_error_extents_and_unsupported_print_str_style(
         "expected Unsupported for printStr style:, got {err:?}"
     );
 }
+
+#[test]
+fn standard_core_intrinsics_is_shared_without_iota_or_exit() {
+    let (mut s, _) = new_session();
+
+    // `core:intrinsics` and `core:` -> `intrinsics[@intrinsics]` expose the same
+    // shared standard `Intrinsics` object (negative sequence), distinct from the
+    // vat's own `intrinsics`.
+    let v = s
+        .eval(
+            "import { intrinsics: std1 } from core:intrinsics\n\
+             import { intrinsics: ns } from core:\n\
+             const std2 = ns[@intrinsics]\n\
+             => [std1 :==: std2, std1 :!=: intrinsics, std1.iota.sequence < 0, intrinsics.iota.sequence >= 0, std1.class == base.Intrinsics]",
+            Some("program"),
+            ParseMode::Eval,
+        )
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        stringify_runtime_debug(&v, Layout::Compact).unwrap(),
+        "[true,true,true,true,true]"
+    );
+
+    // Standard `core:intrinsics` lacks `.iota()` and `.exit`.
+    let iota_src = "import { intrinsics: stdI } from core:intrinsics; => stdI.iota()";
+    let err = s
+        .eval(iota_src, Some("program"), ParseMode::Eval)
+        .unwrap_err();
+    assert_eq!(
+        s.format_error(&err, Some(iota_src), Some("program")),
+        "program:1:54-64: Cannot call `.iota()` on `intrinsics`: it has no such method."
+    );
+
+    let exit_src = "import { intrinsics: stdI } from core:intrinsics; => stdI.exit";
+    let err = s
+        .eval(exit_src, Some("program"), ParseMode::Eval)
+        .unwrap_err();
+    assert_eq!(
+        s.format_error(&err, Some(exit_src), Some("program")),
+        "program:1:54-62: Cannot get `.exit` of `intrinsics`: it has no such getter."
+    );
+}
+
+#[test]
+fn imports_namespaces_core_sources_and_repl_persistence() {
+    let (mut s, _) = new_session();
+
+    // Named imports, aliases, namespace imports, string member names, naked `core:`,
+    // `core:errors`, `core:implementation`, and `core:tty`.
+    let v = s
+        .eval(
+            "import { json, fval1: fv } from core:dataFormats\n\
+             import fmts from core:dataFormats\n\
+             import { errors: errRec, base: baseRec } from core:\n\
+             => [\n\
+               json :==: fmts.\"json\",\n\
+               fv :==: dataFormats.fval1,\n\
+               errRec[@messageOf] :==: errors.messageOf,\n\
+               baseRec[@DataFormat] :==: base.DataFormat,\n\
+               errors.messageOf(#core.problem.DivisionByZero@1 {}),\n\
+               errors.locationOf({ path: \"a.flan\", start: 0, length: 4 }),\n\
+               implementation.build[@name],\n\
+               tty.modeOf(\"#000000\"),\n\
+               tty.modeOf(\"#ffffff\")\n\
+             ]",
+            Some("program"),
+            ParseMode::Eval,
+        )
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        stringify_runtime_debug(&v, Layout::Compact).unwrap(),
+        "[true,true,true,true,\"Division by zero.\",\"a.flan@0+4\",\"flan-rust\",@dark,@light]"
+    );
+
+    // REPL persists both named and namespace imports across entries and allows
+    // inner block shadowing.
+    s.eval(
+        "import { json } from core:dataFormats\nimport fmts from core:dataFormats",
+        Some("entry1"),
+        ParseMode::Repl,
+    )
+    .unwrap();
+    let r = s
+        .eval(
+            "[json.parse(\"[1, true]\"), fmts.json :==: json, { const fmts = @local; => fmts }]",
+            Some("entry2"),
+            ParseMode::Repl,
+        )
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        stringify_runtime_debug(&r, Layout::Compact).unwrap(),
+        "[[1.0,true],true,@local]"
+    );
+
+    // Unknown source / member errors and unsupported `core:options`.
+    let bad_src = "import { a } from core:nope; => a";
+    let err = s
+        .eval(bad_src, Some("program"), ParseMode::Eval)
+        .unwrap_err();
+    assert_eq!(
+        s.format_error(&err, Some(bad_src), Some("program")),
+        "program:1:1-27: Cannot import from `core:nope`: no such source."
+    );
+
+    let bad_key = "import fmts from core:dataFormats; => fmts.yaml";
+    let err = s
+        .eval(bad_key, Some("program"), ParseMode::Eval)
+        .unwrap_err();
+    assert_eq!(
+        s.format_error(&err, Some(bad_key), Some("program")),
+        "program:1:39-47: Cannot import `fmts.yaml`: `core:dataFormats` has no `yaml`."
+    );
+
+    let opt_err = s
+        .eval(
+            "import { parse } from core:options; => parse",
+            Some("program"),
+            ParseMode::Eval,
+        )
+        .unwrap_err();
+    assert!(matches!(opt_err, EvalError::Unsupported(_)));
+}
+
+#[test]
+fn data_formats_parse_write_options_utf8_blob_and_wtf8_paths() {
+    let (mut s, out) = new_session();
+
+    // JSON, JSONC, FVJ1, FVAL1, and string parsing and writing with indent/layout.
+    let v = s
+        .eval(
+            "import { fval1, fvj1, json, jsonc, string } from core:dataFormats\n\
+             fval1.write(stdout, { a: [1, @s] }, indent: 4)\n\
+             => [\n\
+               json.parse(\"{\\\"x\\\": [1, true, null]}\"),\n\
+               jsonc.parse(\"/* c */ [1.5] // end\\n\"),\n\
+               fvj1.parse(\"fvj1:{\\\"/Symbol@1\\\":\\\"ok\\\"}\"),\n\
+               fval1.parse(#0x[5b312c20325d]),\n\
+               string.parse(\"hi\\n\")\n\
+             ]",
+            Some("program"),
+            ParseMode::Eval,
+        )
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        stringify_runtime_debug(&v, Layout::Compact).unwrap(),
+        "[{x:[1.0,true,null]},[1.5],@ok,[1,2],\"hi\\n\"]"
+    );
+    assert_eq!(
+        String::from_utf8(out.0.lock().unwrap().clone()).unwrap(),
+        "{\n    a: [\n        1,\n        @s\n    ]\n}\n"
+    );
+
+    // Invalid UTF-8 `Blob` reports `NotWellFormed` with exact byte offset and
+    // 1-based line:column.
+    let bad_utf8 = "try { dataFormats.json.parse(#0x[610a62ff]) } catch (e) { => e.problem }";
+    let prob = s
+        .eval(bad_utf8, Some("program"), ParseMode::Eval)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        stringify_runtime_debug(&prob, Layout::Compact).unwrap(),
+        "#core.problem.NotWellFormed@1{column:2,formatName:@json,line:2,message:\"Invalid UTF-8 byte sequence at byte 3.\",path:\"text\"}"
+    );
+
+    // Unpaired surrogates in `path` and string input are preserved as WTF-8.
+    let wtf8_src = "try { dataFormats.fval1.parse(\"\\u{d800}\", path: \"p\\u{dc00}\") } catch (e) { => [e.problem.payload[@path], e.problem.payload[@formatName]] }";
+    let wtf8_res = s
+        .eval(wtf8_src, Some("program"), ParseMode::Eval)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        stringify_runtime_debug(&wtf8_res, Layout::Compact).unwrap(),
+        "[\"p\\u{dc00}\",@fval1]"
+    );
+
+    // `indent` with `layout: @compact` raises `OptionExcluded`.
+    let excl = "try { dataFormats.fval1.write(stdout, [1], indent: 4, layout: @compact) } catch (e) { => e.problem }";
+    let excl_res = s
+        .eval(excl, Some("program"), ParseMode::Eval)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        stringify_runtime_debug(&excl_res, Layout::Compact).unwrap(),
+        "#core.problem.OptionExcluded@1{key:@indent,other:\"layout: @compact\",subject:@keyword}"
+    );
+}
+
+#[test]
+fn parses_and_writes_deep_json_and_fvj1_iteratively_on_1mib_stack() {
+    let handle = std::thread::Builder::new()
+        .stack_size(1024 * 1024)
+        .spawn(|| {
+            let (mut s, out) = new_session();
+
+            // 512 nested arrays in JSON and FVJ1 parse and write cleanly on a 1 MiB stack.
+            let depth_512 = format!("{}1{}", "[".repeat(512), "]".repeat(512));
+            let json_src = format!(
+                "const v = dataFormats.json.parse(\"{depth_512}\")\n\
+                 dataFormats.json.write(stdout, v, layout: @compact)\n\
+                 const v2 = dataFormats.fvj1.parse(\"fvj1:{depth_512}\")\n\
+                 dataFormats.fvj1.write(stdout, v2)\n\
+                 => v == v2"
+            );
+            let ok = s
+                .eval(&json_src, Some("program"), ParseMode::Eval)
+                .unwrap()
+                .unwrap();
+            assert_eq!(
+                stringify_runtime_debug(&ok, Layout::Compact).unwrap(),
+                "true"
+            );
+            let written = String::from_utf8(out.0.lock().unwrap().clone()).unwrap();
+            assert!(written.contains(&depth_512));
+
+            // 513 nested arrays reject with uncatchable (`ends_run`) `NotWellFormed`.
+            let depth_513 = format!("{}1{}", "[".repeat(513), "]".repeat(513));
+            let too_deep = format!("dataFormats.json.parse(\"{depth_513}\")");
+            let err = s
+                .eval(&too_deep, Some("program"), ParseMode::Eval)
+                .unwrap_err();
+            assert!(err.ends_run());
+            assert_eq!(
+                s.format_error(&err, Some(&too_deep), Some("program")),
+                "text:1:513: Nesting too deep: more than 512 levels."
+            );
+        })
+        .expect("spawn 1 MiB thread");
+    handle
+        .join()
+        .expect("1 MiB thread parsed and wrote 512-deep JSON/FVJ1 cleanly");
+}

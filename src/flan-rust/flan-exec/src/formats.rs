@@ -114,10 +114,20 @@ pub(crate) fn eval_data_format_method(
             | DataFormatKind::Json
             | DataFormatKind::Jsonc,
             Some("reader"),
-        ) => Some(eval_reader_check(method_name, args, keywords, false, &at_arg)),
-        (DataFormatKind::String, Some("reader")) => {
-            Some(eval_reader_check(method_name, args, keywords, true, &at_arg))
-        }
+        ) => Some(eval_reader_check(
+            method_name,
+            args,
+            keywords,
+            false,
+            &at_arg,
+        )),
+        (DataFormatKind::String, Some("reader")) => Some(eval_reader_check(
+            method_name,
+            args,
+            keywords,
+            true,
+            &at_arg,
+        )),
 
         // `.readToEnd(stream)`
         (
@@ -298,9 +308,10 @@ fn decode_utf8_blob(
                     column: Some(tally.column()),
                 },
             );
-            Err(EvalError::Runtime(
-                syn.into_runtime_error_with_path(Some(format_name), Some(raw_path)),
-            ))
+            Err(EvalError::Runtime(syn.into_runtime_error_with_path(
+                Some(format_name),
+                Some(raw_path),
+            )))
         }
     }
 }
@@ -518,13 +529,15 @@ fn build_renderer(opts: &WriteOptions<'_>) -> Result<Option<AnsiRenderer>, EvalE
         return match render_width {
             RenderWidth::Unlimited => Ok(None),
             RenderWidth::Columns(_) => {
-                let renderer = AnsiRenderer::new(Palette::default(), render_width)
-                    .map_err(|why| EvalError::Runtime(problem_err(Problem::OptionNotWellFormed {
-                        key: Wtf8String::from("palette"),
-                        expected: Wtf8String::from("a palette record"),
-                        why: Wtf8String::from(why),
-                        subject: Wtf8String::from("print"),
-                    })))?;
+                let renderer =
+                    AnsiRenderer::new(Palette::default(), render_width).map_err(|why| {
+                        EvalError::Runtime(problem_err(Problem::OptionNotWellFormed {
+                            key: Wtf8String::from("palette"),
+                            expected: Wtf8String::from("a palette record"),
+                            why: Wtf8String::from(why),
+                            subject: Wtf8String::from("print"),
+                        }))
+                    })?;
                 Ok(Some(renderer))
             }
         };
@@ -1132,10 +1145,7 @@ fn push_open_tagged(stack: &mut Vec<Fvj1WriteTask<'_>>, key: &str) {
         SpanKind::Type,
         Cow::Owned(json_string_text(&Wtf8String::from(full))),
     ));
-    stack.push(Fvj1WriteTask::Emit(
-        SpanKind::Delimiter,
-        Cow::Borrowed("{"),
-    ));
+    stack.push(Fvj1WriteTask::Emit(SpanKind::Delimiter, Cow::Borrowed("{")));
 }
 
 fn emit_open_tagged(sink: &mut dyn OutputSink, key: &str) {
@@ -1267,10 +1277,7 @@ fn write_fvj1_value(value: &RuntimeValue, sink: &mut dyn OutputSink) -> Result<(
                             }));
                         }
                         sink.emit(SpanKind::Delimiter, "[");
-                        stack.push(Fvj1WriteTask::Emit(
-                            SpanKind::Delimiter,
-                            Cow::Borrowed("]"),
-                        ));
+                        stack.push(Fvj1WriteTask::Emit(SpanKind::Delimiter, Cow::Borrowed("]")));
                         let items: Vec<ArrayItem<'_>> = arr.items().collect();
                         let total = items.len();
                         for (idx, item) in items.into_iter().enumerate().rev() {
@@ -1310,8 +1317,7 @@ fn write_fvj1_value(value: &RuntimeValue, sink: &mut dyn OutputSink) -> Result<(
                         }
                         let mut child_literal = literal;
                         if !literal {
-                            let has_reserved =
-                                rec.keys().any(|k| k.as_bytes().starts_with(b"/"));
+                            let has_reserved = rec.keys().any(|k| k.as_bytes().starts_with(b"/"));
                             if has_reserved {
                                 let rec_val = Value::Record(rec.clone());
                                 if is_fvj1_literal(&rec_val, levels)? {
@@ -1327,10 +1333,7 @@ fn write_fvj1_value(value: &RuntimeValue, sink: &mut dyn OutputSink) -> Result<(
                             }
                         }
                         sink.emit(SpanKind::Delimiter, "{");
-                        stack.push(Fvj1WriteTask::Emit(
-                            SpanKind::Delimiter,
-                            Cow::Borrowed("}"),
-                        ));
+                        stack.push(Fvj1WriteTask::Emit(SpanKind::Delimiter, Cow::Borrowed("}")));
                         let total = rec.len();
                         for (idx, (k, v)) in rec.iter().enumerate().rev() {
                             if idx + 1 < total {
@@ -1364,14 +1367,8 @@ fn write_fvj1_value(value: &RuntimeValue, sink: &mut dyn OutputSink) -> Result<(
                         sink.emit(SpanKind::Delimiter, "{");
                         sink.emit(SpanKind::Key, "\"args\"");
                         sink.emit(SpanKind::Punctuation, ":");
-                        stack.push(Fvj1WriteTask::Emit(
-                            SpanKind::Delimiter,
-                            Cow::Borrowed("}"),
-                        ));
-                        stack.push(Fvj1WriteTask::Emit(
-                            SpanKind::Delimiter,
-                            Cow::Borrowed("}"),
-                        ));
+                        stack.push(Fvj1WriteTask::Emit(SpanKind::Delimiter, Cow::Borrowed("}")));
+                        stack.push(Fvj1WriteTask::Emit(SpanKind::Delimiter, Cow::Borrowed("}")));
                         stack.push(Fvj1WriteTask::Emit(
                             SpanKind::Symbol,
                             Cow::Owned(json_string_text(msg.name())),
@@ -1398,15 +1395,10 @@ fn write_fvj1_value(value: &RuntimeValue, sink: &mut dyn OutputSink) -> Result<(
                         let kw = msg.keywords();
                         let has_reserved = kw.keys().any(|k| k.as_bytes().starts_with(b"/"));
                         if has_reserved {
-                            stack.push(Fvj1WriteTask::Emit(
-                                SpanKind::Delimiter,
-                                Cow::Borrowed("}"),
-                            ));
+                            stack
+                                .push(Fvj1WriteTask::Emit(SpanKind::Delimiter, Cow::Borrowed("}")));
                         }
-                        stack.push(Fvj1WriteTask::Emit(
-                            SpanKind::Delimiter,
-                            Cow::Borrowed("}"),
-                        ));
+                        stack.push(Fvj1WriteTask::Emit(SpanKind::Delimiter, Cow::Borrowed("}")));
                         let kw_total = kw.len();
                         for (idx, (k, v)) in kw.iter().enumerate().rev() {
                             if idx + 1 < kw_total {
@@ -1429,10 +1421,7 @@ fn write_fvj1_value(value: &RuntimeValue, sink: &mut dyn OutputSink) -> Result<(
                                 Cow::Owned(json_string_text(k)),
                             ));
                         }
-                        stack.push(Fvj1WriteTask::Emit(
-                            SpanKind::Delimiter,
-                            Cow::Borrowed("{"),
-                        ));
+                        stack.push(Fvj1WriteTask::Emit(SpanKind::Delimiter, Cow::Borrowed("{")));
                         if has_reserved {
                             push_open_tagged(&mut stack, "/object");
                         }
@@ -1449,10 +1438,7 @@ fn write_fvj1_value(value: &RuntimeValue, sink: &mut dyn OutputSink) -> Result<(
                             Cow::Borrowed(","),
                         ));
                         // Args array
-                        stack.push(Fvj1WriteTask::Emit(
-                            SpanKind::Delimiter,
-                            Cow::Borrowed("]"),
-                        ));
+                        stack.push(Fvj1WriteTask::Emit(SpanKind::Delimiter, Cow::Borrowed("]")));
                         let args_arr = msg.args();
                         let args_len = args_arr.len();
                         for i in (0..args_len).rev() {
@@ -1469,10 +1455,7 @@ fn write_fvj1_value(value: &RuntimeValue, sink: &mut dyn OutputSink) -> Result<(
                                 literal: false,
                             });
                         }
-                        stack.push(Fvj1WriteTask::Emit(
-                            SpanKind::Delimiter,
-                            Cow::Borrowed("["),
-                        ));
+                        stack.push(Fvj1WriteTask::Emit(SpanKind::Delimiter, Cow::Borrowed("[")));
                     }
                     JsonValRef::Data(Value::Pickle(p)) => {
                         let tag_s = p.tag().as_str().unwrap_or("");
@@ -1492,10 +1475,7 @@ fn write_fvj1_value(value: &RuntimeValue, sink: &mut dyn OutputSink) -> Result<(
                             }));
                         }
                         emit_open_tagged(sink, tag_s);
-                        stack.push(Fvj1WriteTask::Emit(
-                            SpanKind::Delimiter,
-                            Cow::Borrowed("}"),
-                        ));
+                        stack.push(Fvj1WriteTask::Emit(SpanKind::Delimiter, Cow::Borrowed("}")));
                         stack.push(Fvj1WriteTask::Encode {
                             val: JsonValRef::Data(p.payload()),
                             levels: levels - 1,
@@ -1509,10 +1489,7 @@ fn write_fvj1_value(value: &RuntimeValue, sink: &mut dyn OutputSink) -> Result<(
                             }));
                         }
                         sink.emit(SpanKind::Delimiter, "[");
-                        stack.push(Fvj1WriteTask::Emit(
-                            SpanKind::Delimiter,
-                            Cow::Borrowed("]"),
-                        ));
+                        stack.push(Fvj1WriteTask::Emit(SpanKind::Delimiter, Cow::Borrowed("]")));
                         let entries = arr.entries();
                         let mut pieces: Vec<Result<&RuntimeValue, usize>> = Vec::new();
                         let mut cursor = 0usize;
@@ -1563,16 +1540,11 @@ fn write_fvj1_value(value: &RuntimeValue, sink: &mut dyn OutputSink) -> Result<(
                         let has_reserved = map.keys().any(|k| k.as_bytes().starts_with(b"/"));
                         if has_reserved {
                             emit_open_tagged(sink, "/object");
-                            stack.push(Fvj1WriteTask::Emit(
-                                SpanKind::Delimiter,
-                                Cow::Borrowed("}"),
-                            ));
+                            stack
+                                .push(Fvj1WriteTask::Emit(SpanKind::Delimiter, Cow::Borrowed("}")));
                         }
                         sink.emit(SpanKind::Delimiter, "{");
-                        stack.push(Fvj1WriteTask::Emit(
-                            SpanKind::Delimiter,
-                            Cow::Borrowed("}"),
-                        ));
+                        stack.push(Fvj1WriteTask::Emit(SpanKind::Delimiter, Cow::Borrowed("}")));
                         let total = map.len();
                         for (idx, (k, v)) in map.iter().enumerate().rev() {
                             if idx + 1 < total {
@@ -1614,10 +1586,7 @@ fn write_fvj1_value(value: &RuntimeValue, sink: &mut dyn OutputSink) -> Result<(
                             }));
                         }
                         emit_open_tagged(sink, tag_s);
-                        stack.push(Fvj1WriteTask::Emit(
-                            SpanKind::Delimiter,
-                            Cow::Borrowed("}"),
-                        ));
+                        stack.push(Fvj1WriteTask::Emit(SpanKind::Delimiter, Cow::Borrowed("}")));
                         stack.push(Fvj1WriteTask::Encode {
                             val: JsonValRef::Runtime(&p.1),
                             levels: levels - 1,
@@ -1866,8 +1835,7 @@ impl JsonScanner {
                             if let Ok(low) = self.read_hex4(esc_loc.clone())
                                 && (0xdc00..=0xdfff).contains(&low)
                             {
-                                let combined =
-                                    0x10000 + ((unit - 0xd800) << 10) + (low - 0xdc00);
+                                let combined = 0x10000 + ((unit - 0xd800) << 10) + (low - 0xdc00);
                                 let _ = buf.push_code_point(combined);
                                 continue;
                             }
@@ -1880,7 +1848,10 @@ impl JsonScanner {
                     }
                     other => {
                         return Err(SyntaxError::new(
-                            format!("Invalid escape sequence: `\\{}`.", format_unexpected_cp(other)),
+                            format!(
+                                "Invalid escape sequence: `\\{}`.",
+                                format_unexpected_cp(other)
+                            ),
                             esc_loc,
                         ));
                     }
@@ -2216,8 +2187,10 @@ fn read_json_node(scanner: &mut JsonScanner, max_depth: usize) -> Result<Located
                         let Some(ReadFrame::Object { loc, entries, .. }) = stack.pop() else {
                             unreachable!()
                         };
-                        let plain_entries =
-                            entries.into_iter().map(|(k, kl, v)| (k, kl, v.node)).collect();
+                        let plain_entries = entries
+                            .into_iter()
+                            .map(|(k, kl, v)| (k, kl, v.node))
+                            .collect();
                         finished = Some(LocatedNode {
                             node: JsonNode::Object(plain_entries),
                             loc,
@@ -2311,9 +2284,9 @@ fn decode_plain_json_node(root: JsonNode) -> Result<Value, SyntaxError> {
                 };
                 match top {
                     PlainDecodeFrame::Array { builder, .. } => {
-                        builder
-                            .push_value(val)
-                            .map_err(|_| SyntaxError::new("Array too long.", SyntaxLocation::default()))?;
+                        builder.push_value(val).map_err(|_| {
+                            SyntaxError::new("Array too long.", SyntaxLocation::default())
+                        })?;
                     }
                     PlainDecodeFrame::Object {
                         map, pending_key, ..
@@ -2607,10 +2580,7 @@ fn decode_fvj1_node(root: JsonNode, root_loc: SyntaxLocation) -> Result<Value, S
                                 }
                             }
                             let (Some(hs), Some(ts)) = (hash_str, tag_str) else {
-                                return Err(SyntaxError::new(
-                                    "Invalid FVJ1 `Hash@1` state.",
-                                    loc,
-                                ));
+                                return Err(SyntaxError::new("Invalid FVJ1 `Hash@1` state.", loc));
                             };
                             if !ts.as_str().is_some_and(is_tag) {
                                 return Err(SyntaxError::new(
@@ -2786,8 +2756,9 @@ fn decode_fvj1_node(root: JsonNode, root_loc: SyntaxLocation) -> Result<Value, S
                             unreachable!("MessageKeywords decodes Record")
                         };
                         produced = Some(Value::Message(
-                            FabricMessage::new(name, args, kw)
-                                .map_err(|_| SyntaxError::new("Invalid Message@1.", SyntaxLocation::default()))?,
+                            FabricMessage::new(name, args, kw).map_err(|_| {
+                                SyntaxError::new("Invalid Message@1.", SyntaxLocation::default())
+                            })?,
                         ));
                         continue;
                     }
@@ -2804,7 +2775,7 @@ fn decode_fvj1_node(root: JsonNode, root_loc: SyntaxLocation) -> Result<Value, S
                     literal,
                 } => {
                     let mut pushed_child = false;
-                    while let Some(item) = items.next() {
+                    for item in items.by_ref() {
                         if !*literal
                             && let JsonNode::Object(ref ents) = item
                             && ents.len() == 1
@@ -2816,20 +2787,17 @@ fn decode_fvj1_node(root: JsonNode, root_loc: SyntaxLocation) -> Result<Value, S
                                     ents[0].1.clone(),
                                 ));
                             };
-                            let count: u64 = raw.parse().ok().filter(|&n| n >= 1).ok_or_else(
-                                || {
+                            let count: u64 =
+                                raw.parse().ok().filter(|&n| n >= 1).ok_or_else(|| {
                                     SyntaxError::new(
                                         "FVJ1 `/hole` count must be a positive integer.",
                                         ents[0].1.clone(),
                                     )
-                                },
-                            )?;
-                            if count > (MAX_ARRAY_LENGTH as u64).saturating_sub(builder.len() as u64)
+                                })?;
+                            if count
+                                > (MAX_ARRAY_LENGTH as u64).saturating_sub(builder.len() as u64)
                             {
-                                return Err(SyntaxError::new(
-                                    "Array too long.",
-                                    ents[0].1.clone(),
-                                ));
+                                return Err(SyntaxError::new("Array too long.", ents[0].1.clone()));
                             }
                             builder.push_holes(count).map_err(|_| {
                                 SyntaxError::new("Array too long.", ents[0].1.clone())

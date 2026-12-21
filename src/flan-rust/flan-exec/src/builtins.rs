@@ -389,9 +389,8 @@ fn call_errors_message_of(arg: &RuntimeValue) -> Result<Option<RuntimeValue>, Ev
 fn position_of_wtf8(text: &Wtf8String, index: usize) -> (usize, usize) {
     let mut line = 1usize;
     let mut column = 1usize;
-    let mut count = 0usize;
     let mut prev = 0u32;
-    for cp in text.code_points() {
+    for (count, cp) in text.code_points().enumerate() {
         if count == index {
             break;
         }
@@ -404,7 +403,6 @@ fn position_of_wtf8(text: &Wtf8String, index: usize) -> (usize, usize) {
             column += 1;
         }
         prev = cp;
-        count += 1;
     }
     (line, column)
 }

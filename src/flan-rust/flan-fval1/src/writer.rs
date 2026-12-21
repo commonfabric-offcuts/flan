@@ -418,7 +418,14 @@ fn write_one<'a>(
         Value::Blob(bytes) => write_blob(bytes, indent_level, indent_step, indented, sink),
         Value::Hash { tag, payload } => {
             let tag_text = format_tag(tag, TagKind::Hash, indented, mode)?;
-            write_hash(&tag_text, payload, indent_level, indent_step, indented, sink);
+            write_hash(
+                &tag_text,
+                payload,
+                indent_level,
+                indent_step,
+                indented,
+                sink,
+            );
         }
         Value::Quant { unit, value: qval } => {
             let unit_text = format_tag(unit, TagKind::QuantUnit, indented, mode)?;

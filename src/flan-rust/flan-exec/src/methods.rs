@@ -989,9 +989,12 @@ pub(crate) fn eval_getter(
         (RuntimeValue::Intrinsics { .. }, Some("Terminal")) => Ok(Some(RuntimeValue::Class(
             ClassObject::Class(BuiltinClass::Terminal),
         ))),
-        (RuntimeValue::Intrinsics { exit: Some(exit), .. }, Some("exit")) => {
-            Ok(Some(RuntimeValue::Breaker(exit.clone())))
-        }
+        (
+            RuntimeValue::Intrinsics {
+                exit: Some(exit), ..
+            },
+            Some("exit"),
+        ) => Ok(Some(RuntimeValue::Breaker(exit.clone()))),
         (RuntimeValue::DataFormat(df), Some("name")) => Ok(Some(RuntimeValue::Data(
             Value::symbol(df.name()).expect("data format name fits MAX_SYMBOL_LENGTH"),
         ))),
@@ -1237,11 +1240,11 @@ pub(crate) fn eval_method_call(
         // DataFormat methods.
         (RuntimeValue::DataFormat(df), _) => {
             if let Some(res) =
-                crate::formats::eval_data_format_method(*df, name, args, keywords, &at_arg)
+                crate::formats::eval_data_format_method(*df, name, args, keywords, at_arg)
             {
                 return res;
             }
-            return Err(EvalError::Runtime(missing_method_error(target, name)));
+            Err(EvalError::Runtime(missing_method_error(target, name)))
         }
 
         // Intrinsics methods.

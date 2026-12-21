@@ -2337,7 +2337,10 @@ mod tests {
         assert_eq!(imp_prog.imports.len(), 1);
         assert_eq!(imp_prog.imports[0].source.as_str(), Some("core:base"));
         assert_eq!(imp_prog.imports[0].bindings.len(), 2);
-        assert_eq!(imp_prog.imports[0].bindings[0].key.as_str(), Some("Breaker"));
+        assert_eq!(
+            imp_prog.imports[0].bindings[0].key.as_str(),
+            Some("Breaker")
+        );
         assert_eq!(imp_prog.imports[0].bindings[0].name.as_str(), Some("B"));
 
         let ns_prog =
@@ -2346,15 +2349,18 @@ mod tests {
         assert!(ns_prog.is_single_expr);
         assert_eq!(ns_prog.imports.len(), 1);
         assert_eq!(
-            ns_prog.imports[0].namespace.as_ref().and_then(|s| s.as_str()),
+            ns_prog.imports[0]
+                .namespace
+                .as_ref()
+                .and_then(|s| s.as_str()),
             Some("fmts")
         );
         assert_eq!(ns_prog.imports[0].bindings.len(), 2);
         assert_eq!(ns_prog.imports[0].bindings[0].key.as_str(), Some("json"));
         assert_eq!(ns_prog.imports[0].bindings[1].key.as_str(), Some("fval1"));
 
-        let naked = parse_eval("import { intrinsics: ns } from core:; ns")
-            .expect("naked scheme source");
+        let naked =
+            parse_eval("import { intrinsics: ns } from core:; ns").expect("naked scheme source");
         assert_eq!(naked.imports[0].source.as_str(), Some("core:"));
 
         let assign_ns = parse_eval("import fmts from core:dataFormats; fmts.json = 1")
