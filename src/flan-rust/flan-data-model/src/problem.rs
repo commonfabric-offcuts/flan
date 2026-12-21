@@ -10,7 +10,7 @@
 
 use std::collections::BTreeMap;
 
-use flan_util::{Wtf8Buf, Wtf8String};
+use flan_util::{Wtf8Buf, Wtf8String, content_of_wtf8};
 use num_bigint::BigInt;
 
 use crate::pickle::FabricPickle;
@@ -291,9 +291,9 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot compare a value of class `");
-            out.push_wtf8(f.first_class_name);
+            out.push_str(&content_of_wtf8(f.first_class_name));
             out.push_str("` with one of class `");
-            out.push_wtf8(f.second_class_name);
+            out.push_str(&content_of_wtf8(f.second_class_name));
             out.push_str("`.");
         },
     },
@@ -323,9 +323,9 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot compare quants of different units: `");
-            out.push_wtf8(f.first);
+            out.push_str(&content_of_wtf8(f.first));
             out.push_str("`, `");
-            out.push_wtf8(f.second);
+            out.push_str(&content_of_wtf8(f.second));
             out.push_str("`.");
         },
     },
@@ -605,15 +605,17 @@ mod tests {
             Some("Cannot compare a value of class `Point` with one of class `Int`.")
         );
 
-        // Unpaired surrogate in a fact is preserved in the rendered WTF-8 message.
-        let lone_lead = Wtf8String::from_code_points([0xd800]).unwrap();
+        // Non-graphic code points and unpaired surrogates in symbol facts are
+        // escaped per `MessageText.contentOf()`.
+        let lone_lead = Wtf8String::from_code_points([0x1b, 0x9b, 0x2028, 0xd800]).unwrap();
         let units = RuntimeError::new(Problem::ComparedUnitsDiffer {
             first: lone_lead,
             second: Wtf8String::from("s"),
         });
-        let rendered = units.message().unwrap();
-        assert!(rendered.has_surrogates());
-        assert!(rendered.code_points().any(|cp| cp == 0xd800));
+        assert_eq!(
+            units.message().as_ref().and_then(Wtf8String::as_str),
+            Some("Cannot compare quants of different units: `\\e\\u{9b,2028,d800}`, `s`.")
+        );
 
         // Int facts accept negative values and arbitrary bignums from payloads.
         let huge: BigInt = "1000000000000000000000000000000".parse().unwrap();
