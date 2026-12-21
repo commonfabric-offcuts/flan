@@ -3,147 +3,30 @@
 //! Based on `src/flan-js/flan-cmd/export/FlanCmd.js`,
 //! `src/flan-js/flan-cmd/private/FlanRunner.js`,
 //! `src/flan-js/flan-cmd/export/FlanRepl.js`,
+//! `src/flan-js/cli-common/export/StandardStreams.js`,
 //! `src/flan-js/cli-node/export/NodeIo.js`, and
 //! `src/flan-js/cli-node/export/NodeRepl.js`.
 
+mod editor;
+mod streams;
 mod terminal;
+mod usage;
 
 use std::collections::BTreeMap;
 use std::env;
 use std::fs::File;
 use std::io::{self, IsTerminal, Read, Write};
 use std::process::ExitCode;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 
+use flan::exec::StreamWriteError;
 use flan::{
-    HostGrants, Layout, ParseMode, Session, SyntaxLocation, fval1, stringify_runtime_debug,
+    EvalError, HostGrants, Layout, ParseMode, Session, SyntaxLocation, fval1,
+    stringify_runtime_debug,
 };
 
-const VERSION: &str = env!("FLAN_VERSION");
-
-const USAGE: &str = "\
-flan: Run a Flan program
-
-Usage: flan [<option> ...]
-       flan [<option> ...] [--] <program-path> [<arg> ...]
-       flan [<option> ...] --eval [--] <program> [<arg> ...]
-       flan --help
-       flan --version
-
-With no program at a terminal, starts an interactive session. Otherwise reads
-the Flan program at <program-path> (`-` for stdin), or with `--eval` takes
-<program> as the program's text, and runs it. A program which begins `fval1:`
-is the program's AST, as FVAL1 (not supported yet). The arguments after the
-program are `args` (granted), as strings. Options come before the program;
-everything after it is an argument.
-
-Options:
-  --eval                    Take the program's text in place of its path,
-                            and print its last statement's value, if any.
-  --debug-ast[=docs]        Write the program's AST, as FVAL1, instead of
-                            running it; with `=docs`, with the text of its
-                            doc comments. (not supported yet)
-  --tty=<record>            The tty options: a record in FVAL, `@<path>` to
-                            read the record from a file, or `none` to treat
-                            stdout and stderr as not terminals (no color and
-                            no layout). Keys, all optional: (not supported yet)
-                              color: `@auto` (default), `@none`, or a depth
-                                (`@ansi16`, `@xterm256`, `@rgb`).
-                              colorMode: `@auto` (default), `@light`, or
-                                `@dark`: which default palette.
-                              paletteOverrides: a palette record, laid
-                                over the default palette.
-                              width: `@auto` (default: the terminal's),
-                                `@none`, or 50 through 10000 columns.
-                            They apply to what the program prints to `stdout`
-                            and `stderr` without saying how, and to what
-                            `flan` writes itself: the value `--eval` prints,
-                            the values of an interactive session, and the AST
-                            `--debug-ast` writes.
-
-Exit status: 0 on success; 1 if the program could not be read or parsed, or
-failed as it ran; 2 for a usage error.";
-
-const SESSION_HELP: &str = "\
-/exit   Exit the session
-/help   Print this help message
-
-Keys:
-  Enter           Evaluate the entry
-  Ctrl-C          Clear entry, or press twice to exit
-                  (does not yet interrupt evaluation)
-  Ctrl-D          Exit the session (on an empty line)
-
-Not yet supported: color, intra-line editing, Up/Down history, Opt-Enter
-multi-line editing, and bracketed paste.";
-
-const SIGINT_HINT: &str = "(To exit, press Ctrl+C again or Ctrl+D or type /exit)\n";
-
-/// Writer wrapping `io::stdout()` that exits quietly with status 0 on `EPIPE`
-/// (`BrokenPipe`), matching `NodeIo.write()`.
-struct StdoutWriter;
-
-impl Write for StdoutWriter {
-    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        match io::stdout().write(buf) {
-            Ok(n) => Ok(n),
-            Err(e) if e.kind() == io::ErrorKind::BrokenPipe => {
-                terminal::restore_cooked_mode();
-                std::process::exit(0);
-            }
-            Err(e) => Err(e),
-        }
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        match io::stdout().flush() {
-            Ok(()) => Ok(()),
-            Err(e) if e.kind() == io::ErrorKind::BrokenPipe => {
-                terminal::restore_cooked_mode();
-                std::process::exit(0);
-            }
-            Err(e) => Err(e),
-        }
-    }
-}
-
-/// Shared flag tracking whether the current interactive session entry wrote
-/// output whose last byte was not `\n` (`FlanRepl.#wrotePartialLine`).
-#[derive(Clone, Default)]
-struct PartialLineFlag(Arc<AtomicBool>);
-
-impl PartialLineFlag {
-    fn reset(&self) {
-        self.0.store(false, Ordering::SeqCst);
-    }
-
-    fn is_partial(&self) -> bool {
-        self.0.load(Ordering::SeqCst)
-    }
-
-    fn note_bytes(&self, bytes: &[u8]) {
-        if !bytes.is_empty() {
-            self.0.store(!bytes.ends_with(b"\n"), Ordering::SeqCst);
-        }
-    }
-}
-
-struct TrackedWriter<W: Write> {
-    inner: W,
-    partial: PartialLineFlag,
-}
-
-impl<W: Write> Write for TrackedWriter<W> {
-    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        self.partial.note_bytes(buf);
-        self.inner.write(buf)
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        self.inner.flush()
-    }
-}
+use crate::editor::{LineEditor, PromptRead, read_cooked_prompt_line};
+use crate::streams::{PartialLineFlag, READER_GONE_STATUS, StandardStreams, WRITE_FAILED_STATUS};
+use crate::usage::{SESSION_HELP, SIGINT_HINT, USAGE, VERSION};
 
 enum CliAction {
     Help,
@@ -335,35 +218,47 @@ fn run_batch(
     source_path: &str,
     mode: ParseMode,
     print_result: bool,
-    result_out: &mut dyn Write,
-    err_out: &mut dyn Write,
+    streams: &StandardStreams,
 ) -> u8 {
-    match session.eval(text, Some(source_path), mode) {
+    let status = match session.eval(text, Some(source_path), mode) {
         Ok(Some(val)) if print_result => match stringify_runtime_debug(&val, Layout::Indented) {
             Ok(rendered) => {
-                let _ = writeln!(result_out, "{rendered}");
-                let _ = result_out.flush();
-                0
+                let mut line = rendered.into_bytes();
+                line.push(b'\n');
+                match streams.write_stdout_text(&line) {
+                    Ok(()) => 0,
+                    Err(StreamWriteError::ReaderGone) => READER_GONE_STATUS,
+                    Err(StreamWriteError::Failed(why)) => {
+                        let msg = format!("Cannot write to `stdout`: {why}.");
+                        if streams.write_stderr_line(&msg).is_err() {
+                            READER_GONE_STATUS
+                        } else {
+                            WRITE_FAILED_STATUS
+                        }
+                    }
+                }
             }
             Err(e) => {
-                let _ = writeln!(
-                    err_out,
-                    "{}",
-                    fval1::format_runtime_error(&e, Some(text), Some(source_path))
-                );
-                1
+                let msg = fval1::format_runtime_error(&e, Some(text), Some(source_path));
+                if streams.write_stderr_line(&msg).is_err() {
+                    READER_GONE_STATUS
+                } else {
+                    1
+                }
             }
         },
         Ok(_) => 0,
+        Err(EvalError::ReaderGone) => READER_GONE_STATUS,
         Err(e) => {
-            let _ = writeln!(
-                err_out,
-                "{}",
-                e.format_with_source(Some(text), Some(source_path))
-            );
-            1
+            let msg = e.format_with_source(Some(text), Some(source_path));
+            if streams.write_stderr_line(&msg).is_err() {
+                READER_GONE_STATUS
+            } else {
+                1
+            }
         }
-    }
+    };
+    streams.finish_run(status)
 }
 
 /// Parses a single trimmed line as a session slash command (`^/([A-Za-z][A-Za-z0-9-]*)$`),
@@ -455,144 +350,41 @@ fn js_trim(s: &str) -> &str {
     })
 }
 
-/// Outcome of reading one line of raw bytes from the interactive prompt.
-enum PromptRead {
-    Line(Vec<u8>),
-    Eof,
-    ClearLine,
-    EmptyCtrlC,
-    IoError(io::Error),
-}
+/// Thin `Write` adapter over `StandardStreams` (fd 1) for prompt echoing.
+struct StdoutEcho<'a>(&'a StandardStreams);
 
-/// Pops one UTF-8 scalar value (or a single invalid trailing byte) from `buf`.
-fn pop_utf8_char(buf: &mut Vec<u8>) {
-    if buf.is_empty() {
-        return;
-    }
-    let mut popped = 1usize;
-    while popped < 4 && popped < buf.len() && (buf[buf.len() - popped] & 0xc0) == 0x80 {
-        popped += 1;
-    }
-    let start = buf.len() - popped;
-    if std::str::from_utf8(&buf[start..]).is_ok() {
-        buf.truncate(start);
-    } else {
-        buf.pop();
-    }
-}
-
-/// Reads one entry in non-canonical raw mode, echoing printable input and
-/// handling backspace, Ctrl-C (`0x03`), and Ctrl-D (`0x04`) like `NodeRepl`.
-fn read_raw_prompt_line<R: Read>(
-    reader: &mut R,
-    echo_out: &mut dyn Write,
-    buf: &mut Vec<u8>,
-) -> PromptRead {
-    buf.clear();
-    let mut byte = [0u8; 1];
-    loop {
-        match reader.read(&mut byte) {
-            Ok(0) => {
-                if buf.is_empty() {
-                    return PromptRead::Eof;
-                }
-                return PromptRead::Line(std::mem::take(buf));
+impl Write for StdoutEcho<'_> {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        match self.0.write_stdout_text(buf) {
+            Ok(()) => Ok(buf.len()),
+            Err(StreamWriteError::ReaderGone) => {
+                Err(io::Error::new(io::ErrorKind::BrokenPipe, "EPIPE"))
             }
-            Ok(_) => match byte[0] {
-                0x03 => {
-                    if buf.is_empty() {
-                        return PromptRead::EmptyCtrlC;
-                    }
-                    buf.clear();
-                    return PromptRead::ClearLine;
-                }
-                0x04 => {
-                    if buf.is_empty() {
-                        return PromptRead::Eof;
-                    }
-                    // Ignore Ctrl-D on a non-empty line, matching `NodeRepl`.
-                }
-                0x7f | 0x08 => {
-                    if !buf.is_empty() {
-                        pop_utf8_char(buf);
-                        let _ = echo_out.write_all(b"\x08 \x08");
-                        let _ = echo_out.flush();
-                    }
-                }
-                b'\r' | b'\n' => {
-                    let _ = echo_out.write_all(b"\n");
-                    let _ = echo_out.flush();
-                    return PromptRead::Line(std::mem::take(buf));
-                }
-                b => {
-                    buf.push(b);
-                    if (b >= 0x20 && b != 0x7f) || b == b'\t' {
-                        let _ = echo_out.write_all(&[b]);
-                        let _ = echo_out.flush();
-                    }
-                }
-            },
-            Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
-            Err(e) => return PromptRead::IoError(e),
+            Err(StreamWriteError::Failed(why)) => Err(io::Error::other(why)),
         }
     }
-}
 
-/// Reads raw bytes up to and including `\n` (or EOF) when raw terminal mode is
-/// not active, returning [`PromptRead::EmptyCtrlC`] or
-/// [`PromptRead::ClearLine`] on `ErrorKind::Interrupted` when `check_sigint()`
-/// reports a `SIGINT`.
-fn read_prompt_line<R: Read, F: FnMut() -> bool>(
-    reader: &mut R,
-    buf: &mut Vec<u8>,
-    mut check_sigint: F,
-) -> PromptRead {
-    buf.clear();
-    let mut byte = [0u8; 1];
-    loop {
-        match reader.read(&mut byte) {
-            Ok(0) => {
-                if buf.is_empty() {
-                    return PromptRead::Eof;
-                }
-                return PromptRead::Line(std::mem::take(buf));
-            }
-            Ok(_) => {
-                buf.push(byte[0]);
-                if byte[0] == b'\n' {
-                    return PromptRead::Line(std::mem::take(buf));
-                }
-            }
-            Err(e) if e.kind() == io::ErrorKind::Interrupted => {
-                if check_sigint() {
-                    let was_empty = buf.is_empty();
-                    buf.clear();
-                    return if was_empty {
-                        PromptRead::EmptyCtrlC
-                    } else {
-                        PromptRead::ClearLine
-                    };
-                }
-            }
-            Err(e) => return PromptRead::IoError(e),
-        }
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
     }
 }
 
-fn write_session_error(stderr: &mut dyn Write, partial: &PartialLineFlag, message: &str) {
+fn write_session_error(
+    streams: &StandardStreams,
+    partial: &PartialLineFlag,
+    message: &str,
+) -> Result<(), u8> {
     if partial.is_partial() {
-        let _ = writeln!(stderr);
         partial.reset();
+        streams.write_stderr_line("")?;
     }
-    let _ = writeln!(stderr, "{message}");
-    let _ = stderr.flush();
+    streams.write_stderr_line(message)
 }
 
 #[allow(clippy::too_many_arguments)]
 fn run_session<R: Read, F: FnMut() -> bool>(
     stdin: &mut R,
-    stdout: &mut dyn Write,
-    stderr: &mut dyn Write,
+    streams: &StandardStreams,
     session: &mut Session,
     partial: &PartialLineFlag,
     interactive_prompts: bool,
@@ -610,30 +402,43 @@ fn run_session<R: Read, F: FnMut() -> bool>(
     };
 
     if interactive_prompts {
-        let _ = writeln!(
-            stdout,
-            "flan {VERSION} (/help for help, /exit to exit; basic line input)"
-        );
-        let _ = stdout.flush();
+        let banner = format!("flan {VERSION} (/help for help, /exit to exit)\n");
+        if matches!(
+            streams.write_stdout_text(banner.as_bytes()),
+            Err(StreamWriteError::ReaderGone)
+        ) {
+            drop(raw_guard);
+            if use_termios && both_tty {
+                terminal::finalize_session_termios();
+            }
+            return READER_GONE_STATUS;
+        }
     }
 
     let mut entry_num = 0usize;
     let mut saw_sigint = false;
     let mut raw_buf = Vec::new();
+    let mut editor = LineEditor::new();
+    let prompt = "> ";
 
-    loop {
+    let exit_code = loop {
         if use_termios && both_tty && raw_guard.is_none() {
             raw_guard = Some(terminal::enter_raw_mode());
         }
-        if interactive_prompts {
-            let _ = write!(stdout, "> ");
-            let _ = stdout.flush();
+        if interactive_prompts
+            && matches!(
+                streams.write_stdout_text(prompt.as_bytes()),
+                Err(StreamWriteError::ReaderGone)
+            )
+        {
+            break READER_GONE_STATUS;
         }
 
         let read_res = if raw_input {
-            read_raw_prompt_line(stdin, stdout, &mut raw_buf)
+            let mut echo = StdoutEcho(streams);
+            editor.read_raw_line(stdin, &mut echo, prompt)
         } else {
-            read_prompt_line(stdin, &mut raw_buf, &mut check_sigint)
+            read_cooked_prompt_line(stdin, &mut raw_buf, &mut check_sigint)
         };
 
         let bytes = match read_res {
@@ -642,39 +447,47 @@ fn run_session<R: Read, F: FnMut() -> bool>(
                 b
             }
             PromptRead::Eof => {
-                if both_tty {
-                    let _ = writeln!(stdout);
-                    let _ = stdout.flush();
+                if both_tty
+                    && matches!(
+                        streams.write_stdout_text(b"\n"),
+                        Err(StreamWriteError::ReaderGone)
+                    )
+                {
+                    break READER_GONE_STATUS;
                 }
-                return 0;
+                break 0;
             }
             PromptRead::ClearLine => {
                 saw_sigint = false;
-                if both_tty {
-                    let _ = write!(stdout, "\r\x1b[2K");
-                    let _ = stdout.flush();
+                if !raw_input && both_tty {
+                    let _ = streams.write_stdout_text(b"\n");
                 }
                 continue;
             }
             PromptRead::EmptyCtrlC => {
                 if saw_sigint {
-                    if both_tty {
-                        let _ = writeln!(stdout);
-                        let _ = stdout.flush();
+                    if !raw_input && both_tty {
+                        let _ = streams.write_stdout_text(b"\n");
                     }
-                    return 0;
+                    break 0;
                 }
                 saw_sigint = true;
-                if both_tty {
-                    let _ = write!(stdout, "\r\x1b[2K");
+                if !raw_input && both_tty {
+                    let _ = streams.write_stdout_text(b"\n");
                 }
-                let _ = write!(stdout, "{SIGINT_HINT}");
-                let _ = stdout.flush();
+                if matches!(
+                    streams.write_stdout_text(SIGINT_HINT.as_bytes()),
+                    Err(StreamWriteError::ReaderGone)
+                ) {
+                    break READER_GONE_STATUS;
+                }
                 continue;
             }
             PromptRead::IoError(e) => {
-                let _ = writeln!(stderr, "flan: {e}");
-                return 1;
+                if streams.write_stderr_line(&format!("flan: {e}")).is_err() {
+                    break READER_GONE_STATUS;
+                }
+                break 1;
             }
         };
 
@@ -695,66 +508,97 @@ fn run_session<R: Read, F: FnMut() -> bool>(
         if trimmed.is_empty() {
             continue;
         }
+        editor.push_history(entry);
         if let Some(cmd) = parse_slash_command(trimmed) {
             match cmd {
-                "exit" => return 0,
+                "exit" => break 0,
                 "help" => {
-                    let _ = writeln!(stdout, "{SESSION_HELP}");
-                    let _ = stdout.flush();
+                    let help = format!("{SESSION_HELP}\n");
+                    if matches!(
+                        streams.write_stdout_text(help.as_bytes()),
+                        Err(StreamWriteError::ReaderGone)
+                    ) {
+                        break READER_GONE_STATUS;
+                    }
                 }
                 other => {
-                    write_session_error(
-                        stderr,
+                    if write_session_error(
+                        streams,
                         partial,
                         &format!("Unknown command: `/{other}`. Try `/help`."),
-                    );
+                    )
+                    .is_err()
+                    {
+                        break READER_GONE_STATUS;
+                    }
                 }
             }
             continue;
         }
 
         entry_num += 1;
-        eval_session_entry(session, entry, entry_num, stdout, stderr, partial);
+        if eval_session_entry(session, entry, entry_num, streams, partial).is_err() {
+            break READER_GONE_STATUS;
+        }
         if both_tty && partial.is_partial() {
-            let _ = writeln!(stdout);
-            let _ = stdout.flush();
+            if matches!(
+                streams.write_stdout_text(b"\n"),
+                Err(StreamWriteError::ReaderGone)
+            ) {
+                break READER_GONE_STATUS;
+            }
             partial.reset();
         }
+    };
+
+    drop(raw_guard);
+    if use_termios && both_tty {
+        terminal::finalize_session_termios();
     }
+    exit_code
 }
 
 fn eval_session_entry(
     session: &mut Session,
     text: &str,
     entry_num: usize,
-    stdout: &mut dyn Write,
-    stderr: &mut dyn Write,
+    streams: &StandardStreams,
     partial: &PartialLineFlag,
-) {
+) -> Result<(), u8> {
     let path = format!("entry{entry_num}");
     match session.eval(text, Some(&path), ParseMode::Repl) {
         Ok(Some(val)) => match stringify_runtime_debug(&val, Layout::Indented) {
             Ok(rendered) => {
-                partial.note_bytes(b"\n");
-                let _ = writeln!(stdout, "{rendered}");
-                let _ = stdout.flush();
+                let mut line = rendered.into_bytes();
+                line.push(b'\n');
+                match streams.write_stdout_text(&line) {
+                    Ok(()) => Ok(()),
+                    Err(StreamWriteError::ReaderGone) => Err(READER_GONE_STATUS),
+                    Err(StreamWriteError::Failed(why)) => write_session_error(
+                        streams,
+                        partial,
+                        &format!("Cannot write to `stdout`: {why}."),
+                    ),
+                }
             }
             Err(e) => {
                 let msg = fval1::format_runtime_error(&e, Some(text), Some(&path));
-                write_session_error(stderr, partial, &msg);
+                write_session_error(streams, partial, &msg)
             }
         },
-        Ok(None) => {}
+        Ok(None) => Ok(()),
+        Err(EvalError::ReaderGone) => Err(READER_GONE_STATUS),
         Err(e) => {
             let msg = e.format_with_source(Some(text), Some(&path));
-            write_session_error(stderr, partial, &msg);
+            write_session_error(streams, partial, &msg)?;
             if e.ends_run() {
                 write_session_error(
-                    stderr,
+                    streams,
                     partial,
                     "Note: Checkpoint restored from before this entry.",
-                );
+                )?;
             }
+            Ok(())
         }
     }
 }
@@ -768,30 +612,16 @@ struct StdioFacts {
 
 fn stdio_session(
     facts: &StdioFacts,
+    streams: &StandardStreams,
     args: Vec<String>,
     argv: Vec<String>,
     env: BTreeMap<String, String>,
-    partial: Option<PartialLineFlag>,
 ) -> Session {
-    let (stdout_writer, stderr_writer): (Box<dyn Write + Send>, Box<dyn Write + Send>) =
-        match partial {
-            Some(flag) => (
-                Box::new(TrackedWriter {
-                    inner: StdoutWriter,
-                    partial: flag.clone(),
-                }),
-                Box::new(TrackedWriter {
-                    inner: io::stderr(),
-                    partial: flag,
-                }),
-            ),
-            None => (Box::new(StdoutWriter), Box::new(io::stderr())),
-        };
     Session::with_grants(HostGrants {
-        stdout_writer,
+        stdout_writer: streams.stdout_grant(),
         stdout_is_tty: facts.stdout_is_tty,
         stdout_cols: facts.stdout_cols,
-        stderr_writer,
+        stderr_writer: streams.stderr_grant(),
         stderr_is_tty: facts.stderr_is_tty,
         stderr_cols: facts.stderr_cols,
         args,
@@ -837,69 +667,97 @@ fn main() -> ExitCode {
 
     let status = match parse_cli(cli_args, stdin_is_tty) {
         CliAction::Help => {
-            let mut out = StdoutWriter;
-            let _ = writeln!(out, "{USAGE}");
-            let _ = out.flush();
-            0
+            let streams = StandardStreams::process(true, None);
+            let msg = format!("{USAGE}\n");
+            let code = match streams.write_stdout_text(msg.as_bytes()) {
+                Ok(()) => 0,
+                Err(StreamWriteError::ReaderGone) => READER_GONE_STATUS,
+                Err(StreamWriteError::Failed(why)) => {
+                    if streams
+                        .write_stderr_line(&format!("Cannot write to `stdout`: {why}."))
+                        .is_err()
+                    {
+                        READER_GONE_STATUS
+                    } else {
+                        WRITE_FAILED_STATUS
+                    }
+                }
+            };
+            streams.finish_run(code)
         }
         CliAction::Version => {
-            let mut out = StdoutWriter;
-            let _ = writeln!(out, "flan {VERSION}");
-            let _ = out.flush();
-            0
+            let streams = StandardStreams::process(true, None);
+            let msg = format!("flan {VERSION}\n");
+            let code = match streams.write_stdout_text(msg.as_bytes()) {
+                Ok(()) => 0,
+                Err(StreamWriteError::ReaderGone) => READER_GONE_STATUS,
+                Err(StreamWriteError::Failed(why)) => {
+                    if streams
+                        .write_stderr_line(&format!("Cannot write to `stdout`: {why}."))
+                        .is_err()
+                    {
+                        READER_GONE_STATUS
+                    } else {
+                        WRITE_FAILED_STATUS
+                    }
+                }
+            };
+            streams.finish_run(code)
         }
         CliAction::UsageError(msg) => {
-            eprintln!("flan: {msg}");
-            eprintln!("Try `flan --help`.");
-            2
+            let streams = StandardStreams::process(false, None);
+            let full = format!("flan: {msg}\nTry `flan --help`.");
+            if streams.write_stderr_line(&full).is_err() {
+                READER_GONE_STATUS
+            } else {
+                2
+            }
         }
         CliAction::Eval { program, args } => {
-            let mut session = stdio_session(&facts, args, raw_argv, env_map, None);
-            let mut out = StdoutWriter;
-            let mut err = io::stderr();
+            let streams = StandardStreams::process(true, None);
+            let mut session = stdio_session(&facts, &streams, args, raw_argv, env_map);
             run_batch(
                 &mut session,
                 &program,
                 "program",
                 ParseMode::Eval,
                 true,
-                &mut out,
-                &mut err,
+                &streams,
             )
         }
-        CliAction::File { path, args } => match read_program_file(&path) {
-            Ok((text, source_path)) => {
-                let mut session = stdio_session(&facts, args, raw_argv, env_map, None);
-                let mut out = StdoutWriter;
-                let mut err = io::stderr();
-                run_batch(
-                    &mut session,
-                    &text,
-                    &source_path,
-                    ParseMode::Program,
-                    false,
-                    &mut out,
-                    &mut err,
-                )
+        CliAction::File { path, args } => {
+            let streams = StandardStreams::process(true, None);
+            match read_program_file(&path) {
+                Ok((text, source_path)) => {
+                    let mut session = stdio_session(&facts, &streams, args, raw_argv, env_map);
+                    run_batch(
+                        &mut session,
+                        &text,
+                        &source_path,
+                        ParseMode::Program,
+                        false,
+                        &streams,
+                    )
+                }
+                Err(msg) => {
+                    if streams.write_stderr_line(&msg).is_err() {
+                        READER_GONE_STATUS
+                    } else {
+                        1
+                    }
+                }
             }
-            Err(msg) => {
-                eprintln!("{msg}");
-                1
-            }
-        },
+        }
         CliAction::Interactive => {
             terminal::install_session_signal_handlers();
             let both_tty = stdin_is_tty && stdout_is_tty;
             let partial = PartialLineFlag::default();
-            let mut session =
-                stdio_session(&facts, Vec::new(), raw_argv, env_map, Some(partial.clone()));
+            let streams = StandardStreams::process(false, Some(partial.clone()));
+            let mut session = stdio_session(&facts, &streams, Vec::new(), raw_argv, env_map);
             let mut stdin = io::stdin();
-            let mut out = StdoutWriter;
-            let mut err = io::stderr();
             run_session(
                 &mut stdin,
-                &mut out,
-                &mut err,
+                &streams,
                 &mut session,
                 &partial,
                 true,
@@ -917,26 +775,35 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
-    use std::io::{self, Cursor, Read, Write};
+    use std::io::{self, Cursor, Read};
     use std::sync::{Arc, Mutex};
 
+    use flan::exec::StreamWriteError;
     use flan::{HostGrants, ParseMode, Session};
 
     use super::{
-        CliAction, PartialLineFlag, SESSION_HELP, SIGINT_HINT, TrackedWriter, VERSION,
+        CliAction, PartialLineFlag, SESSION_HELP, SIGINT_HINT, StandardStreams, VERSION,
         decode_source_utf8, js_trim, parse_cli, parse_slash_command, read_program_file, run_batch,
         run_session,
     };
+    use crate::streams::RawFdIo;
 
     #[derive(Clone, Default)]
-    struct SharedBuf(Arc<Mutex<Vec<u8>>>);
+    struct SharedIoState {
+        stdout: Vec<u8>,
+        stderr: Vec<u8>,
+    }
 
-    impl Write for SharedBuf {
-        fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-            self.0.lock().unwrap().extend_from_slice(buf);
-            Ok(buf.len())
-        }
-        fn flush(&mut self) -> io::Result<()> {
+    struct SharedIo(Arc<Mutex<SharedIoState>>);
+
+    impl RawFdIo for SharedIo {
+        fn write_fd(&mut self, fd: i32, bytes: &[u8]) -> Result<(), StreamWriteError> {
+            let mut st = self.0.lock().unwrap();
+            if fd == 1 {
+                st.stdout.extend_from_slice(bytes);
+            } else {
+                st.stderr.extend_from_slice(bytes);
+            }
             Ok(())
         }
     }
@@ -945,32 +812,25 @@ mod tests {
         args.iter().map(|x| (*x).to_string()).collect()
     }
 
-    fn test_session(out: SharedBuf, err: SharedBuf, partial: Option<PartialLineFlag>) -> Session {
-        let (stdout_writer, stderr_writer): (Box<dyn Write + Send>, Box<dyn Write + Send>) =
-            match partial {
-                Some(flag) => (
-                    Box::new(TrackedWriter {
-                        inner: out,
-                        partial: flag.clone(),
-                    }),
-                    Box::new(TrackedWriter {
-                        inner: err,
-                        partial: flag,
-                    }),
-                ),
-                None => (Box::new(out), Box::new(err)),
-            };
-        Session::with_grants(HostGrants {
-            stdout_writer,
+    fn test_streams(
+        hold_stdout: bool,
+        partial: Option<PartialLineFlag>,
+    ) -> (StandardStreams, Arc<Mutex<SharedIoState>>, Session) {
+        let state = Arc::new(Mutex::new(SharedIoState::default()));
+        let streams =
+            StandardStreams::with_io(Box::new(SharedIo(state.clone())), hold_stdout, partial);
+        let session = Session::with_grants(HostGrants {
+            stdout_writer: streams.stdout_grant(),
             stdout_is_tty: false,
             stdout_cols: None,
-            stderr_writer,
+            stderr_writer: streams.stderr_grant(),
             stderr_is_tty: false,
             stderr_cols: None,
             args: Vec::new(),
             argv: s(&["flan"]),
             env: BTreeMap::new(),
-        })
+        });
+        (streams, state, session)
     }
 
     #[test]
@@ -1034,23 +894,21 @@ mod tests {
 
     #[test]
     fn runs_eval_program_and_reports_utf8_and_directory_read_errors() {
-        let out = SharedBuf::default();
-        let err = SharedBuf::default();
-        let mut res_out = Vec::new();
-        let mut err_out = Vec::new();
-        let mut session = test_session(out, err, None);
+        let (streams, state, mut session) = test_streams(true, None);
         let code = run_batch(
             &mut session,
             "const n = [1, 2, 3].length; => [n, n]",
             "program",
             ParseMode::Eval,
             true,
-            &mut res_out,
-            &mut err_out,
+            &streams,
         );
         assert_eq!(code, 0);
-        assert_eq!(String::from_utf8(res_out).unwrap(), "[\n  3,\n  3\n]\n");
-        assert!(err_out.is_empty());
+        assert_eq!(
+            String::from_utf8(state.lock().unwrap().stdout.clone()).unwrap(),
+            "[\n  3,\n  3\n]\n"
+        );
+        assert!(state.lock().unwrap().stderr.is_empty());
 
         // Invalid UTF-8 reports line/col and byte offset.
         let utf8_err = decode_source_utf8(vec![b'1', b' ', 0xc3], "bad.flan").unwrap_err();
@@ -1077,18 +935,8 @@ mod tests {
         assert_eq!(parse_slash_command("/123"), None);
 
         let partial = PartialLineFlag::default();
-        let combined_out = SharedBuf::default();
-        let combined_err = SharedBuf::default();
-        let mut session = test_session(
-            combined_out.clone(),
-            combined_err.clone(),
-            Some(partial.clone()),
-        );
+        let (streams, state, mut session) = test_streams(false, Some(partial.clone()));
 
-        // Includes: bad UTF-8 byte in string, unknown slash commands (/quit, /foo)
-        // that do not consume entry numbers, entry with trailing newline error at
-        // line 1 col 4 (`[1,`), partial-line output before error and before prompt,
-        // `_`, and checkpoint rollback.
         let mut script = Vec::new();
         script.extend_from_slice(b"\"a\xffb\"\n"); // entry1 -> "a\u{fffd}b"
         script.extend_from_slice(b"/quit\n"); // unknown command (no entry num)
@@ -1103,13 +951,10 @@ mod tests {
         script.extend_from_slice(b"/exit\n");
 
         let mut input = Cursor::new(script);
-        let mut out_writer = combined_out.clone();
-        let mut err_writer = combined_err.clone();
 
         let code = run_session(
             &mut input,
-            &mut out_writer,
-            &mut err_writer,
+            &streams,
             &mut session,
             &partial,
             true,
@@ -1120,13 +965,13 @@ mod tests {
         );
         assert_eq!(code, 0);
 
-        let out_text = String::from_utf8(combined_out.0.lock().unwrap().clone()).unwrap();
+        let out_text = String::from_utf8(state.lock().unwrap().stdout.clone()).unwrap();
         assert!(out_text.starts_with(&format!("flan {VERSION} ")));
         assert!(out_text.contains("\"a\u{fffd}b\"\n"));
         assert!(out_text.contains("q\n> "));
         assert!(out_text.contains("20\n> 21\n"));
 
-        let err_text = String::from_utf8(combined_err.0.lock().unwrap().clone()).unwrap();
+        let err_text = String::from_utf8(state.lock().unwrap().stderr.clone()).unwrap();
         assert!(err_text.contains("Unknown command: `/quit`. Try `/help`.\n"));
         assert!(err_text.contains("Unknown command: `/foo`. Try `/help`.\n"));
         assert!(
@@ -1152,16 +997,11 @@ mod tests {
         }
 
         let partial = PartialLineFlag::default();
-        let out = SharedBuf::default();
-        let err = SharedBuf::default();
-        let mut session = test_session(out.clone(), err.clone(), Some(partial.clone()));
+        let (streams, state, mut session) = test_streams(false, Some(partial.clone()));
         let mut reader = SigintReader { step: 0 };
-        let mut out_w = out.clone();
-        let mut err_w = err.clone();
         let code = run_session(
             &mut reader,
-            &mut out_w,
-            &mut err_w,
+            &streams,
             &mut session,
             &partial,
             true,
@@ -1172,7 +1012,7 @@ mod tests {
         );
         assert_eq!(code, 0);
         assert_eq!(reader.step, 2);
-        let out_text = String::from_utf8(out.0.lock().unwrap().clone()).unwrap();
+        let out_text = String::from_utf8(state.lock().unwrap().stdout.clone()).unwrap();
         assert!(out_text.contains(SIGINT_HINT));
     }
 
@@ -1180,7 +1020,7 @@ mod tests {
     fn raw_prompt_handles_long_lines_ctrl_c_ctrl_d_backspace_typeahead_js_trim_and_non_tty_stdout()
     {
         // Banner and /help stay within 80 columns.
-        let banner = format!("flan {VERSION} (/help for help, /exit to exit; basic line input)");
+        let banner = format!("flan {VERSION} (/help for help, /exit to exit)");
         assert!(banner.chars().count() <= 80, "banner len={}", banner.len());
         for line in SESSION_HELP.lines() {
             assert!(
@@ -1194,33 +1034,21 @@ mod tests {
         assert_eq!(js_trim("\u{feff}  /exit \u{feff}"), "/exit");
         assert_eq!(js_trim("\u{0085}1\u{0085}"), "\u{0085}1\u{0085}");
 
-        // Raw prompt:
-        // 1. Typeahead `{ => 1 }\n2\n` evaluates 1 before reading/echoing 2.
-        // 2. Typing `12` + Ctrl-C clears silently (does NOT arm exit); then
-        //    Ctrl-C on empty hints (does NOT exit); then typing `3` + Ctrl-D
-        //    ignores Ctrl-D; backspace removes `3`; `4` + Enter evaluates 4;
-        //    long line (> 1500 bytes) evaluates cleanly; U+FEFF-only line is
-        //    skipped; Ctrl-D on empty line exits 0.
         let long_str = "a".repeat(1500);
         let mut script = Vec::new();
         script.extend_from_slice(b"{ => 1 }\r2\r");
-        script.extend_from_slice(b"12\x03\x03"); // clear `12`, then hint (1st empty Ctrl-C)
-        script.extend_from_slice(b"3\x04\x7f4\r"); // ignore Ctrl-D, backspace `3`, submit `4`
+        script.extend_from_slice(b"12\x03\x03"); // clear `12` (leaves line visible), then hint
+        script.extend_from_slice(b"3\x04\x7f4\r"); // ignore Ctrl-D at end, backspace `3`, submit `4`
         script.extend_from_slice(format!("\"{long_str}\".length\r").as_bytes());
         script.extend_from_slice("\u{feff}\r".as_bytes());
         script.extend_from_slice(b"\x04"); // empty Ctrl-D -> exit 0
 
         let partial = PartialLineFlag::default();
-        let out = SharedBuf::default();
-        let err = SharedBuf::default();
-        let mut session = test_session(out.clone(), err.clone(), Some(partial.clone()));
+        let (streams, state, mut session) = test_streams(false, Some(partial.clone()));
         let mut reader = Cursor::new(script);
-        let mut out_w = out.clone();
-        let mut err_w = err.clone();
         let code = run_session(
             &mut reader,
-            &mut out_w,
-            &mut err_w,
+            &streams,
             &mut session,
             &partial,
             true,
@@ -1230,15 +1058,15 @@ mod tests {
             || false,
         );
         assert_eq!(code, 0);
-        let out_text = String::from_utf8(out.0.lock().unwrap().clone()).unwrap();
-        let err_text = String::from_utf8(err.0.lock().unwrap().clone()).unwrap();
+        let out_text = String::from_utf8(state.lock().unwrap().stdout.clone()).unwrap();
+        let err_text = String::from_utf8(state.lock().unwrap().stderr.clone()).unwrap();
         assert!(err_text.is_empty(), "unexpected stderr: {err_text:?}");
-        // `{ => 1 }` result `1` must appear before `> 2`.
         let pos_one = out_text.find("1\n> 2\n").expect("expected 1 before > 2");
         let pos_two = out_text[pos_one..].find("2\n").unwrap();
         assert!(pos_two > 0);
-        // Ctrl-C on `12` cleared silently, followed by one hint on empty Ctrl-C,
-        // and did NOT exit before evaluating `4` and the 1500-char string.
+        // Ctrl-C leaves `> 12` and `> ` on screen instead of erasing in place.
+        assert!(out_text.contains("> 12\n> \n"));
+        assert!(!out_text.contains("\r\x1b[2K"));
         assert_eq!(out_text.matches(SIGINT_HINT).count(), 1);
         assert!(!out_text.contains("^C"));
         assert!(!out_text.contains("^D"));
@@ -1248,16 +1076,11 @@ mod tests {
         // Non-TTY stdout (`both_tty = false`): no newline before prompt after
         // partial line, and no trailing newline on EOF.
         let partial2 = PartialLineFlag::default();
-        let out2 = SharedBuf::default();
-        let err2 = SharedBuf::default();
-        let mut session2 = test_session(out2.clone(), err2.clone(), Some(partial2.clone()));
+        let (streams2, state2, mut session2) = test_streams(false, Some(partial2.clone()));
         let mut reader2 = Cursor::new(b"stdout.printStr(\"hi\")\n".to_vec());
-        let mut out2_w = out2.clone();
-        let mut err2_w = err2.clone();
         let code2 = run_session(
             &mut reader2,
-            &mut out2_w,
-            &mut err2_w,
+            &streams2,
             &mut session2,
             &partial2,
             true,
@@ -1267,7 +1090,7 @@ mod tests {
             || false,
         );
         assert_eq!(code2, 0);
-        let out2_text = String::from_utf8(out2.0.lock().unwrap().clone()).unwrap();
+        let out2_text = String::from_utf8(state2.lock().unwrap().stdout.clone()).unwrap();
         assert!(
             out2_text.ends_with("> hi> "),
             "expected no extra newlines when stdout is not a tty, got: {out2_text:?}"

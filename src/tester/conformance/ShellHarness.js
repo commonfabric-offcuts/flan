@@ -120,6 +120,44 @@ export class ShellHarness {
   static DEFAULT_TIMEOUT_MS = 60_000;
 
   /**
+   * @type {number} Largest timeout in milliseconds that Node's `setTimeout()`
+   * accepts without overflowing a signed 32-bit integer (`2^31 - 1` ms).
+   */
+  static MAX_TIMEOUT_MS = 2_147_483_647;
+
+  /**
+   * Parses a `--timeout=<seconds>` value into milliseconds for {@link #run}.
+   * `0` disables the timeout; positive values must round to an integer in
+   * `1..=MAX_TIMEOUT_MS` (rejecting sub-millisecond positives that would round
+   * to `0`, and values above Node's 32-bit timer limit that would overflow to
+   * `1` ms).
+   *
+   * @param {string} raw The raw seconds string after `--timeout=`.
+   * @returns {?number} Milliseconds (`0` to disable), or `null` if invalid.
+   */
+  static parseTimeoutMs(raw) {
+    if ((typeof raw !== 'string') || (raw.trim() === '')) {
+      return null;
+    }
+
+    const sec = Number(raw);
+
+    if (!Number.isFinite(sec) || (sec < 0)) {
+      return null;
+    } else if (sec === 0) {
+      return 0;
+    }
+
+    const ms = Math.round(sec * 1000);
+
+    if ((ms < 1) || (ms > ShellHarness.MAX_TIMEOUT_MS)) {
+      return null;
+    }
+
+    return ms;
+  }
+
+  /**
    * Gets how to run a tool given by its path: under this process's Node for a
    * JavaScript file (`.js`), and as itself otherwise.
    *

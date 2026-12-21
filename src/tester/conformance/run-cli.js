@@ -270,7 +270,7 @@ async function updateFiles(dir, sources, results, quoted) {
 
 async function main() {
   let   jobs       = availableParallelism();
-  let   timeoutSec = ShellHarness.DEFAULT_TIMEOUT_MS / 1000;
+  let   timeoutMs  = ShellHarness.DEFAULT_TIMEOUT_MS;
   let   only       = null;
   let   onlyFile   = null;
   let   flanOnly   = false;
@@ -287,7 +287,7 @@ async function main() {
     } else if (arg.startsWith('--jobs=')) {
       jobs = Number(arg.slice('--jobs='.length));
     } else if (arg.startsWith('--timeout=')) {
-      timeoutSec = Number(arg.slice('--timeout='.length));
+      timeoutMs = ShellHarness.parseTimeoutMs(arg.slice('--timeout='.length));
     } else if (arg.startsWith('--only=')) {
       only = arg.slice('--only='.length);
     } else if (arg.startsWith('--only-file=')) {
@@ -320,7 +320,7 @@ async function main() {
 
   if (!(dir && (command.length > 0) && (!flanOnly || (flan !== null))
       && Number.isInteger(jobs) && (jobs > 0)
-      && Number.isFinite(timeoutSec) && (timeoutSec >= 0))) {
+      && (timeoutMs !== null))) {
     console.error('Usage: run-cli.js [--jobs=<n>] [--timeout=<seconds>] '
       + '[--only=<text>] [--only-file=<path>] [--flan-only] [--shell-only] '
       + '[--library=<index.js>] [--flan=<path>] [--flan-system=<dir>] '
@@ -328,8 +328,6 @@ async function main() {
       + '[<command> [<arg>...]]');
     return 2;
   }
-
-  const timeoutMs = Math.round(timeoutSec * 1000);
 
   /** @type {?Set<string>} */
   let onlySet = null;
@@ -440,7 +438,7 @@ async function main() {
           // normally.
           const problem = update
             ? null
-            : problemOf(cmd, result, quoted, timeoutSec);
+            : problemOf(cmd, result, quoted, timeoutMs / 1000);
 
           left--;
           if (left === 0) {

@@ -90,6 +90,17 @@ for arg in "$@"; do
     esac
 done
 
+if (( doFlanOnly )); then
+    if (( doWasm )); then
+        echo '`--wasm` has no `flan` binary; cannot use with `--flan-only`.' 1>&2
+        exit 2
+    fi
+    if [[ ${fviPath} != '' && ${flanPath} == '' ]]; then
+        echo '`--flan-only` with `--fvi` requires `--flan=<path>`.' 1>&2
+        exit 2
+    fi
+fi
+
 if (( !doJs && !doRust && !doWasm && !doSea )) \
     && [[ ${fviPath} == '' ]] \
     && ! (( doFlanOnly && ${#flanPath} > 0 )); then
@@ -99,7 +110,9 @@ if (( !doJs && !doRust && !doWasm && !doSea )) \
     fi
     doJs=1
     doRust=1
-    doWasm=1
+    if (( !doFlanOnly )); then
+        doWasm=1
+    fi
 fi
 
 if (( doUpdate )); then

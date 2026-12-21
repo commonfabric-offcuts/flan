@@ -41,6 +41,8 @@ pub fn enter_raw_mode() -> RawModeGuard {
         if unsafe { libc::tcgetattr(libc::STDIN_FILENO, &mut orig) } != 0 {
             return RawModeGuard { active: false };
         }
+        // Never save `PENDIN` as part of the restored cooked settings.
+        orig.c_lflag &= !libc::PENDIN;
         // SAFETY: `SAVED_TERMIOS` is only read by `restore_cooked_mode` and
         // fatal signal handlers after `RAW_MODE_ACTIVE` is published with
         // `Ordering::Release`.
@@ -69,20 +71,50 @@ pub fn enter_raw_mode() -> RawModeGuard {
 }
 
 /// Restores `stdin` to the cooked terminal attributes saved by
-/// [`enter_raw_mode`], if raw mode is currently active. Safe to call on exit or
-/// `EPIPE`.
+/// [`enter_raw_mode`], if raw mode is currently active. Uses `TCSAFLUSH` when
+/// the input queue is empty so macOS does not leave `PENDIN` set, and
+/// `TCSANOW` when typed-ahead bytes are waiting so nothing is discarded.
 pub fn restore_cooked_mode() {
     #[cfg(unix)]
     {
         if RAW_MODE_ACTIVE.swap(false, Ordering::AcqRel) {
+            let mut avail: libc::c_int = 1;
+            // SAFETY: `ioctl(FIONREAD)` writes the unread byte count into `avail`.
+            let rc = unsafe { libc::ioctl(libc::STDIN_FILENO, libc::FIONREAD, &mut avail) };
+            let action = if rc == 0 && avail == 0 {
+                libc::TCSAFLUSH
+            } else {
+                libc::TCSANOW
+            };
             // SAFETY: `SAVED_TERMIOS` was initialized before `RAW_MODE_ACTIVE`
             // became `true`, and `tcsetattr` is async-signal-safe.
             unsafe {
                 libc::tcsetattr(
                     libc::STDIN_FILENO,
-                    libc::TCSANOW,
+                    action,
                     std::ptr::addr_of!(SAVED_TERMIOS),
                 );
+            }
+        }
+    }
+}
+
+/// Ensures `PENDIN` is cleared when leaving an interactive session if no
+/// unread bytes remain in `stdin`.
+pub fn finalize_session_termios() {
+    #[cfg(unix)]
+    {
+        let mut cur: libc::termios = unsafe { std::mem::zeroed() };
+        if unsafe { libc::tcgetattr(libc::STDIN_FILENO, &mut cur) } == 0
+            && (cur.c_lflag & libc::PENDIN) != 0
+        {
+            let mut avail: libc::c_int = 1;
+            let rc = unsafe { libc::ioctl(libc::STDIN_FILENO, libc::FIONREAD, &mut avail) };
+            if rc == 0 && avail == 0 {
+                cur.c_lflag &= !libc::PENDIN;
+                unsafe {
+                    libc::tcsetattr(libc::STDIN_FILENO, libc::TCSAFLUSH, &cur);
+                }
             }
         }
     }
@@ -133,7 +165,7 @@ pub fn install_session_signal_handlers() {
                 unsafe {
                     libc::tcsetattr(
                         libc::STDIN_FILENO,
-                        libc::TCSANOW,
+                        libc::TCSAFLUSH,
                         std::ptr::addr_of!(SAVED_TERMIOS),
                     );
                 }
