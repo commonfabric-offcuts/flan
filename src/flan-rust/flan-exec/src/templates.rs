@@ -21,8 +21,8 @@ use crate::problem_err;
 use crate::runtime_value::{DataFormatKind, RuntimeValue};
 use crate::session::EvalError;
 
-/// Maximum UTF-16 code-unit length of a Flan string (`StringUtil.MAX_LENGTH`).
-pub(crate) const MAX_STRING_UTF16_LEN: usize = 536_870_888;
+/// Maximum UTF-16 code-unit length of a Flan string (`limits.stringLength`).
+pub(crate) const MAX_STRING_UTF16_LEN: usize = flan_data_model::MAX_STRING_LENGTH;
 
 const ARRAY_EXPECTED: &str = "a record of how to render an array";
 const HOLE_EXPECTED: &str = "a record of a hole's `value`, `name`, and `keywords`";
