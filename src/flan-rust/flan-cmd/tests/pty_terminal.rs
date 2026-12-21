@@ -499,6 +499,55 @@ fn interactive_session_preserves_typeahead_when_reply_arrives_in_pieces() {
             status.success(),
             "iter {iter} failed: {status:?}, out={out:?}"
         );
+        let banner_pos = out
+            .find("flan ")
+            .unwrap_or_else(|| panic!("iter {iter}: missing banner in {out:?}"));
+        assert!(
+            !out[..banner_pos].contains("5 + 5"),
+            "iter {iter}: typed input was echoed before the banner: {out:?}"
+        );
+    }
+}
+
+#[test]
+fn eval_does_not_echo_input_typed_as_reply_ends() {
+    let osc = b"\x1b]11;rgb:1010/1010/1010\x1b\\";
+    let da1 = b"\x1b[?62;c";
+
+    for iter in 0..6 {
+        let mut pty = PtySession::spawn(&["--eval", "123"]);
+        pty.read_until(TERMINAL_QUERY, Duration::from_secs(5));
+        for chunk in osc.chunks(4) {
+            pty.write_all(chunk);
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        if iter % 2 == 0 {
+            let mut tail = Vec::from(da1);
+            tail.extend_from_slice(b"5 + 5\r");
+            pty.write_all(&tail);
+        } else {
+            pty.write_all(da1);
+            pty.write_all(b"5 + 5\r");
+        }
+        let (status, out) = pty.wait_exit_keeping_pty(Duration::from_secs(5));
+        assert!(
+            status.success(),
+            "iter {iter} failed: {status:?}, out={out:?}"
+        );
+        assert!(
+            out.contains(DARK_INT_123),
+            "iter {iter}: missing styled 123 in {out:?}"
+        );
+        assert!(
+            !out.contains("5 + 5"),
+            "iter {iter}: input typed as reply ended was echoed in --eval: {out:?}"
+        );
+        let after = pty.tty_lflag();
+        assert_eq!(
+            after, pty.orig_lflag,
+            "iter {iter}: eval query left termios c_lflag changed: before={:#x} after={after:#x}",
+            pty.orig_lflag
+        );
     }
 }
 
