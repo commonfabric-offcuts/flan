@@ -12,8 +12,8 @@ unset devCommonDir
 # renames it by rewriting package names and import specifiers mechanically.
 umbrellaName='@this'
 
-# The Rust workspace, and where Cargo puts its output (see the workspace's
-# `.cargo/config.toml`).
+# The Rust workspace, and where Cargo puts its output (see the project's
+# `.cargo/config.toml`, at its top).
 rustDir="${srcDir}/flan-rust"
 rustTargetDir="${outDir}/rust-target"
 

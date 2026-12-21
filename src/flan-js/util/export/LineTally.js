@@ -66,36 +66,36 @@ export class LineTally {
       lineStart = 1;
     }
 
-    let nextNewline = LineTally.#indexOf(text, '\n', lineStart);
-    let nextReturn  = LineTally.#indexOf(text, '\r', lineStart);
+    // We walk the line breaks in order, holding the next newline and the next
+    // carriage return, each found by a search of its own which resumes past
+    // the last one taken, so that we search the text once for each. A
+    // carriage return and a newline just after it are one break, which
+    // takes both.
+    let nextNewline = text.indexOf('\n', lineStart);
+    let nextReturn  = text.indexOf('\r', lineStart);
 
-    for (;;) {
-      const at = Math.min(nextNewline, nextReturn);
-
-      if (at >= end) {
-        break;
-      }
-
+    while ((nextNewline !== -1) || (nextReturn !== -1)) {
       line++;
+
+      if ((nextReturn !== -1)
+          && ((nextNewline === -1) || (nextReturn < nextNewline))) {
+        lineStart = nextReturn + 1;
+
+        if (nextNewline === lineStart) {
+          lineStart++;
+          nextNewline = text.indexOf('\n', lineStart);
+        }
+
+        nextReturn = text.indexOf('\r', lineStart);
+      } else {
+        lineStart   = nextNewline + 1;
+        nextNewline = text.indexOf('\n', lineStart);
+      }
+    }
+
+    if (line !== this.#line) {
       column    = 1;
       afterHigh = false;
-      lineStart = at + 1;
-
-      if ((at === nextReturn) && (lineStart < end)
-          && (text.charCodeAt(lineStart) === 0x0a)) {
-        lineStart++;
-      }
-
-      // We search again for a kind of break only once `lineStart` has passed
-      // the last one found, so that we search the text once for each kind of
-      // break.
-      if (nextNewline < lineStart) {
-        nextNewline = LineTally.#indexOf(text, '\n', lineStart);
-      }
-
-      if (nextReturn < lineStart) {
-        nextReturn = LineTally.#indexOf(text, '\r', lineStart);
-      }
     }
 
     // Every character before the first surrogate is a column of its own, so we
@@ -172,21 +172,6 @@ export class LineTally {
     result.#afterCR = origin.afterCR;
 
     return result;
-  }
-
-  /**
-   * Finds a character in a string from `from` onward.
-   *
-   * @param {string} text The string.
-   * @param {string} char The character.
-   * @param {number} from The position to search from.
-   * @returns {number} The index of the character, or `Infinity` if the
-   *   string has none from `from` onward.
-   */
-  static #indexOf(text, char, from) {
-    const result = text.indexOf(char, from);
-
-    return (result === -1) ? Infinity : result;
   }
 
   static {

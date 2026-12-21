@@ -387,7 +387,7 @@ describe('the errors of imports', () => {
   test.each([
     [() => FlanRuntimeError.importNoName('foo', 'core:base'), 'ImportNoName',
       'Cannot import `foo` from `core:base`: it has no `foo`.'],
-    [() => FlanRuntimeError.importNoNamespaceName('ns', 'zip', 'core:base'),
+    [() => FlanRuntimeError.importNoNamespaceName('ns.zip', 'zip', 'core:base'),
       'ImportNoNamespaceName',
       'Cannot import `ns.zip`: `core:base` has no `zip`.'],
     [() => FlanRuntimeError.importNoSource('nope:x'), 'ImportNoSource',
@@ -650,6 +650,8 @@ describe('SpanText', () => {
     ${'ab\ncdef'}   | ${null} | ${{ start: 1, length: 4 }}            | ${'1:2-2:2'}
     ${'ab\ncdef'}   | ${'p'}  | ${{ path: 'q', start: 1 }}            | ${null}
     ${'ab\r\ncd'}   | ${'p'}  | ${{ start: 4, length: 1 }}            | ${'p:2:1'}
+    ${null}         | ${'a\x1b'} | ${{ start: 3, length: 4 }}          | ${'a\\u{1b}@3+4'}
+    ${'ab'}         | ${null} | ${{ path: '\u2028', start: 1 }}       | ${'\\u{2028}:1:2'}
   `('locates $span in $text at $path as $expected',
     ({ text, path, span, expected }) => {
       expect(SpanText.locationOf(text, path, span)).toBe(expected);
@@ -667,5 +669,30 @@ describe('SpanText', () => {
       { start: '<s>', end: '<e>' }))
       .toBe('Slice end must not be less than its start (`<s>`); got `<e>`.');
     expect(ProblemCatalog.templateTextOf('Nope', {})).toBeNull();
+  });
+});
+
+describe('quoting in messages', () => {
+  // A name, a key, or a word, as itself: as a string's content, without the
+  // quotes, every character which is not graphic in a `\u{...}` escape; a
+  // method's or a getter's name as Flan writes it; and a phrase, or a
+  // reference as a program writes it, as it is but for the characters which
+  // are not graphic.
+  test.each`
+    name                     | facts                                                          | expected
+    ${'KeywordUnknown'}      | ${{ callee: 'method', name: 'map', key: 'k\x1b\x9b\u2028\ufeff\t\ud800' }} | ${'Method `.map()` takes no keyword argument `k\\e\\u{9b,2028,feff}\\t\\u{d800}`.'}
+    ${'KeywordUnknown'}      | ${{ callee: 'function', name: 'f\x1b', key: 'k' }}           | ${'Function `f\\e` takes no keyword argument `k`.'}
+    ${'ClassLacksMethod'}    | ${{ name: 'a\x1bb', className: 'C"\\' }}                       | ${'Cannot call `."a\\eb"()` on a value of class `C\\"\\\\`.'}
+    ${'ClassLacksGetter'}    | ${{ name: 'x\u2028', className: 'Int' }}                       | ${'Cannot get `."x\\u{2028}"` of a value of class `Int`.'}
+    ${'TagNotWritable'}      | ${{ formatName: 'fval1', kind: 'pickle', tag: 'a\x9bb' }}      | ${'Cannot write the pickle tag `a\\u{9b}b` as FVAL1.'}
+    ${'ImportNoName'}        | ${{ name: 'a b', source: 'core:\x1b' }}                        | ${'Cannot import `"a b"` from `core:\\e`: it has no `"a b"`.'}
+    ${'UnboundVariable'}     | ${{ reference: '#ident("a\\eb")' }}                           | ${'Unbound variable: `#ident("a\\eb")`.'}
+    ${'UnboundVariable'}     | ${{ reference: 'a\x1bb' }}                                    | ${'Unbound variable: `a\\u{1b}b`.'}
+    ${'ArgWrongValue'}       | ${{ callee: 'method', name: 'm', index: 1, expected: 'a `"x"`', actual: '`"\ufeff"`' }} | ${'Argument 1 of `.m()` must be a `"x"`; got `"\\u{feff}"`.'}
+    ${'VatEnded'}            | ${{ reason: 'Oops\ud800' }}                                   | ${'The vat has ended: Oops\\u{d800}'}
+    ${'CommandOptionUnknown'} | ${{ arg: '--a\x1b' }}                                        | ${'Unknown option: --a\\e'}
+    ${'OptionUnknown'}       | ${{ subject: 't\x1b', key: 'k' }}                              | ${'Unknown t\\e option: `k`.'}
+  `('renders $name from $facts as $expected', ({ name, facts, expected }) => {
+    expect(ProblemCatalog.messageOf(name, facts)).toBe(expected);
   });
 });

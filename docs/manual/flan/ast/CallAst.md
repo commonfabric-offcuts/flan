@@ -8,8 +8,8 @@ type CallAst = #core.flan.ast.Call@1 {
 ```
 
 `core.flan.ast.Call@1`: a call of a method of a value, which applies a
-[`message`](../../data-model/message.md) to the value: the method the message
-names is called, with the message's arguments.
+[`message`](../../../../src/flan-system/skeletons/core/base/Message.flan) to the
+value: the method the message names is called, with the message's arguments.
 
 * `target`: the expression whose value's method is called.
 * `message`: the expression whose value is the message: a
@@ -21,9 +21,10 @@ is looked up on the target's value and called with the message's arguments,
 the keywords checked against those the method takes. A message which is not a
 `message` is a runtime error, located at `message`: ``Message to apply must be
 a `Message`; got a value of class `<class>`.`` This is what
-[applying a message](../../data-model/message.md#applying-a-message),
-<code><i>target</i>(&#42;<i>message</i>)</code>, is, with the message's own
-node as `message`.
+[applying a
+message](../../../../src/flan-system/skeletons/core/base/Message.flan#applying-a-message),
+<code><i>target</i>(&#42;<i>message</i>)</code>, is, with the message's own node
+as `message`.
 
 ## Calls whose shape is known as written
 

@@ -46,29 +46,38 @@ export class SpanKind {
 
   /**
    * @type {SpanKind} A delimiter: a bracket or brace (including the brackets
-   * of a `blob`, `hash`, or `quant` value), or the parentheses around the
-   * payload of a pickle; in FVJ1, a bracket or brace.
+   * of a `blob`, `hash`, or `quant` value), or a parenthesis, around the
+   * payload of a pickle, around the arguments of a message, or in the `debug`
+   * form, around what tells an identity-bearing value from others of its
+   * class; in FVJ1 and JSON, a bracket or brace.
    */
   static DELIMITER = new SpanKind('delimiter');
 
-  /** @type {SpanKind} A record key, or an FVJ1 object key. */
+  /**
+   * @type {SpanKind} A record key, or a keyword of a message's keyword
+   * arguments, each quoted or not; or an FVJ1 or JSON object key.
+   */
   static KEY = new SpanKind('key');
 
   /**
    * @type {SpanKind} A string, quotes included; for a multi-line string,
-   * each of its lines, after the line's indentation.
+   * each of its lines which has text: the opening run of quotes, each content
+   * line after its indentation, and the closing run, with the `-` before it
+   * if there is one.
    */
   static STRING = new SpanKind('string');
 
   /**
-   * @type {SpanKind} An `int`, including the count of a hole run and the
-   * value of a `quant`.
+   * @type {SpanKind} An `int`, including the count of a hole run, the value
+   * of a `quant`, and in the `debug` form, the sequence number of an
+   * identity-bearing value.
    */
   static INT = new SpanKind('int');
 
   /**
-   * @type {SpanKind} A float, including the value of a `quant` and FVJ1's
-   * special-number states.
+   * @type {SpanKind} A float, the words `nan`, `infinity`, and `-infinity`
+   * among them, including the value of a `quant`; a JSON number, in FVJ1 and
+   * JSON; and FVJ1's special-number states.
    */
   static FLOAT = new SpanKind('float');
 
@@ -82,25 +91,33 @@ export class SpanKind {
   static NULL = new SpanKind('null');
 
   /**
-   * @type {SpanKind} A keyword of FVAL: `void`, and the `#` and base that
-   * begin a `blob` or `hash` value (`#0x`, `#base64`), and the `#quant` that
-   * begins a `quant` value.
+   * @type {SpanKind} A keyword of FVAL: `hole`, alone or in a hole run; the
+   * `#` and base that begin a `blob` or `hash` value (`#0x`, `#base64`); and
+   * the `#quant` that begins a `quant` value.
    */
   static KEYWORD = new SpanKind('keyword');
 
   /**
-   * @type {SpanKind} A name: a pickle's `#` and tag, a hash algorithm tag,
-   * a `quant`'s unit, and FVJ1's tag and escape keys such as `"/Bytes@1"`.
+   * @type {SpanKind} A name: a pickle's `#` and tag, a message's `#.` and
+   * name, a hash algorithm tag, a `quant`'s unit, and in the `debug` form,
+   * the `#` and class name of an identity-bearing value; and FVJ1's tag and
+   * escape keys such as `"/Bytes@1"`, and a hash's `tag` state.
    */
   static TYPE = new SpanKind('type');
 
   /**
-   * @type {SpanKind} The digits of a `blob` or hash: the hex of a `blob`, the
-   * base64 of a `hash` value, and FVJ1's base64url state strings.
+   * @type {SpanKind} The digits of a `blob` or hash: the hex of a `blob` and
+   * the base64url of a `hash` value, a span for each run of digits between
+   * the spaces and line breaks the layout puts among them; and FVJ1's
+   * base64url state strings.
    */
   static BLOB = new SpanKind('blob');
 
-  /** @type {SpanKind} A symbol, `@` included, or FVJ1's symbol state. */
+  /**
+   * @type {SpanKind} A symbol, `@` included; in the `debug` form, the name of
+   * an identity-bearing value's `iota`, quoted or not; or FVJ1's symbol
+   * state.
+   */
   static SYMBOL = new SpanKind('symbol');
 
   /**
@@ -126,7 +143,10 @@ export class SpanKind {
    */
   static BORDER = new SpanKind('border');
 
-  /** @type {SpanKind} FVJ1's `fvj1:` prefix. */
+  /**
+   * @type {SpanKind} A format's prefix, where it is written: FVJ1's `fvj1:`,
+   * FVAL1's `fval1:`, and JSONC's `// -*- jsonc -*-`.
+   */
   static PREFIX = new SpanKind('prefix');
 
   /**

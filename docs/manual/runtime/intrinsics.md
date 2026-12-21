@@ -8,11 +8,13 @@ of Flan which are not calls of a value's own methods are defined as: each
 operator](../flan/operators.md#bitwise-operators), and the [coercion
 operator](../flan/operators.md#the-coercion-operator-as) `as`, is a call of one
 of its methods, and so is each [template](../flan/templates.md#templates), each
-[pickle literal](../data-model/pickle.md#flan-syntax) with an expression in it,
-each [message](../data-model/message.md#flan-syntax), and each array and record
-literal with an expression, a spread, or a `delete` entry in it begins with a
-call of its methods that make arrays and records. It also has getters for some
-of the built-in classes; the method
+[pickle
+literal](../../../src/flan-system/skeletons/core/base/Pickle.flan#flan-syntax)
+with an expression in it, each
+[message](../../../src/flan-system/skeletons/core/base/Message.flan#flan-syntax),
+and each array and record literal with an expression, a spread, or a `delete`
+entry in it begins with a call of its methods that make arrays and records. It
+also has getters for some of the built-in classes; the method
 [`.iota()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#iota),
 which makes an `iota`; and the getter
 [`.exit`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#exit),

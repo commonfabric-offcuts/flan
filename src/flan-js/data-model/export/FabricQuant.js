@@ -63,7 +63,7 @@ export class FabricQuant extends BaseFabricValue {
   }
 
   /**
-   * Order by unit, and then by number (an `int` before a `float`, as any
+   * Order by unit, and then by number (a `float` before an `int`, as any
    * two values of those types are).
    *
    * @override

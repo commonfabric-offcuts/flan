@@ -707,9 +707,10 @@ writes it.
 Also selectable with `--write-format=indented` (that is,
 `fval1:indented`). Unstructured values
 take one line, except that a string with a newline in it is written as a
-[multi-line string](../data-model/string.md#canonical-output-syntax);
-structured values are spread across lines with two-space indentation, or
-the <code>indent=<i>n</i></code> variant's number of spaces.
+[multi-line
+string](../../../src/flan-system/skeletons/core/base/String.flan#canonical-output-syntax);
+structured values are spread across lines with two-space indentation, or the
+<code>indent=<i>n</i></code> variant's number of spaces.
 
 ```console
 $ fvi <<<'undefined'

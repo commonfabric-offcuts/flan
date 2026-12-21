@@ -145,6 +145,7 @@ describe.each(PARSERS)('$name.parseOne()', ({ Parser }) => {
     ${'undefined'}            | ${'1:1: Unexpected word: `undefined`.'}
     ${'"a'}                   | ${'1:3: Unterminated string.'}
     ${'"a\\x"'}               | ${'1:3: Invalid escape: `\\x`.'}
+    ${'"\\\u{1f600}"'}        | ${'1:2: Invalid escape: `\\\u{1f600}`.'}
     ${'"\\u12"'}              | ${'1:2: Invalid `\\u` escape; four hex digits must follow.'}
     ${'"a\tb"'}               | ${'1:3: Control character in a string must be escaped.'}
     ${'"a\nb"'}               | ${'1:3: Control character in a string must be escaped.'}

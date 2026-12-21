@@ -1,3 +1,5 @@
+import { MessageText } from '@this/text-syntax';
+
 import { FlanError } from '#x/FlanError';
 
 /**
@@ -11,6 +13,13 @@ import { FlanError } from '#x/FlanError';
  * situation; each takes the facts of the situation followed by a `location`,
  * `{ path, line, column, valueIndex }`, where all but `line` and `column` may
  * be omitted.
+ *
+ * A factory shows what its message quotes as the manual's errors page states
+ * ("Quoting in messages"), by `MessageText`: a key, a keyword, or a tag it
+ * takes as itself, by `contentOf()`; and a token, a character, or a run of
+ * the text, which it takes as written, by `visibleOf()`. A name it takes as
+ * a program writes it (a variable's, by `VarRef.referenceTextOf()`, and a
+ * method's, by `IdentifierUtil.nameTextOf()`) is made so by its caller.
  *
  * A located error carries the 1-based line and column at which the problem
  * was detected, and its message begins with them (and the source path, if
@@ -68,14 +77,17 @@ export class FlanSyntaxError extends FlanError {
    *   valueIndex?: ?number }} location Where the problem was detected.
    *   `path` is the file path or other designation of the source (such as
    *   `stdin`), or `null` if the source has no name; when present it
-   *   prefixes a located message. `line` and `column` are both `null` for an
-   *   error that is not located. `valueIndex` is the 0-based index of the
-   *   value being read, when a parser's document level is reading values.
+   *   prefixes a located message, as it is but for the characters which are
+   *   not graphic (see `MessageText.visibleOf()`). `line` and `column` are
+   *   both `null` for an error that is not located. `valueIndex` is the
+   *   0-based index of the value being read, when a parser's document level
+   *   is reading values.
    */
   constructor(message, { path = null, line, column, valueIndex = null }) {
     super((line === null)
       ? message
-      : `${(path === null) ? '' : `${path}:`}${line}:${column}: ${message}`);
+      : `${(path === null) ? '' : `${MessageText.visibleOf(path)}:`}${line}:`
+        + `${column}: ${message}`);
     this.#path           = path;
     this.#line           = line;
     this.#column         = column;
@@ -149,13 +161,6 @@ export class FlanSyntaxError extends FlanError {
 
   /** @override */
   static NAME = 'FlanSyntaxError';
-
-  /**
-   * @type {RegExp} Matcher for a single character which is not graphic: a
-   * control, format, surrogate, private-use, or unassigned character, or a
-   * separator other than an ordinary space.
-   */
-  static #NON_GRAPHIC_REGEX = /^(?:\p{C}|\p{Zl}|\p{Zp}|[^\P{Zs} ])$/u;
 
   /**
    * A `\u{...}` escape whose code point is beyond `10ffff`.
@@ -326,13 +331,17 @@ export class FlanSyntaxError extends FlanError {
 
   /**
    * A backslash escape in a string which is not one of the recognized ones.
+   * The message shows the character after the backslash as
+   * {@link #unexpectedCharacter} shows its character.
    *
-   * @param {string} char The character after the backslash.
+   * @param {string} char The character after the backslash, whole (both
+   *   halves of a surrogate pair).
    * @param {object} location Where.
    * @returns {FlanSyntaxError} The error.
    */
   static invalidEscape(char, location) {
-    return new FlanSyntaxError(`Invalid escape: \`\\${char}\`.`, location);
+    return new FlanSyntaxError(
+      `Invalid escape: \`\\${MessageText.visibleOf(char)}\`.`, location);
   }
 
   /**
@@ -344,7 +353,7 @@ export class FlanSyntaxError extends FlanError {
    * @returns {FlanSyntaxError} The error.
    */
   static invalidHexDigits(run, location) {
-    return new FlanSyntaxError(`Invalid hex digits: \`${run}\`.`, location);
+    return new FlanSyntaxError(`Invalid hex digits: \`${MessageText.visibleOf(run)}\`.`, location);
   }
 
   /**
@@ -355,7 +364,7 @@ export class FlanSyntaxError extends FlanError {
    * @returns {FlanSyntaxError} The error.
    */
   static invalidNumber(token, location) {
-    return new FlanSyntaxError(`Invalid number: \`${token}\`.`, location);
+    return new FlanSyntaxError(`Invalid number: \`${MessageText.visibleOf(token)}\`.`, location);
   }
 
   /**
@@ -367,7 +376,7 @@ export class FlanSyntaxError extends FlanError {
    * @returns {FlanSyntaxError} The error.
    */
   static invalidRecordKey(word, location) {
-    return new FlanSyntaxError(`Invalid record key: \`${word}\`.`, location);
+    return new FlanSyntaxError(`Invalid record key: \`${MessageText.visibleOf(word)}\`.`, location);
   }
 
   /**
@@ -379,9 +388,11 @@ export class FlanSyntaxError extends FlanError {
    * @returns {FlanSyntaxError} The error.
    */
   static recordNameAlone(name, location) {
+    const shown = MessageText.visibleOf(name);
+
     return new FlanSyntaxError(
-      `A record entry needs a \`:\`; write \`:${name}\` for `
-        + `\`${name}: ${name}\`.`,
+      `A record entry needs a \`:\`; write \`:${shown}\` for `
+        + `\`${shown}: ${shown}\`.`,
       location);
   }
 
@@ -394,7 +405,7 @@ export class FlanSyntaxError extends FlanError {
    * @returns {FlanSyntaxError} The error.
    */
   static invalidTag(word, location) {
-    return new FlanSyntaxError(`Invalid tag: \`${word}\`.`, location);
+    return new FlanSyntaxError(`Invalid tag: \`${MessageText.visibleOf(word)}\`.`, location);
   }
 
   /**
@@ -451,7 +462,7 @@ export class FlanSyntaxError extends FlanError {
    */
   static indexedEntryNegative(index, location) {
     return new FlanSyntaxError(
-      `An indexed entry's index must not be negative; got \`${index}\`.`,
+      `An indexed entry's index must not be negative; got \`${MessageText.visibleOf(index)}\`.`,
       location);
   }
 
@@ -492,7 +503,7 @@ export class FlanSyntaxError extends FlanError {
    */
   static formatPrefixInExpression(prefix, location) {
     return new FlanSyntaxError(
-      `Cannot use the format prefix \`${prefix}\` in an expression.`, location);
+      `Cannot use the format prefix \`${MessageText.visibleOf(prefix)}\` in an expression.`, location);
   }
 
   /**
@@ -1037,7 +1048,7 @@ export class FlanSyntaxError extends FlanError {
    */
   static throwKeyword(key, location) {
     return new FlanSyntaxError(
-      `Cannot use \`${key}\` in a \`throw\`: it takes the keyword arguments `
+      `Cannot use \`${MessageText.contentOf(key)}\` in a \`throw\`: it takes the keyword arguments `
       + '`cause` and `stack`, each at most once.',
       location);
   }
@@ -1204,7 +1215,7 @@ export class FlanSyntaxError extends FlanError {
    */
   static afterPresenceTest(text, location) {
     return new FlanSyntaxError(
-      `Cannot use \`${text}\` after a \`?\` test without parentheses.`,
+      `Cannot use \`${MessageText.visibleOf(text)}\` after a \`?\` test without parentheses.`,
       location);
   }
 
@@ -1260,7 +1271,7 @@ export class FlanSyntaxError extends FlanError {
    */
   static unknownFormatPrefix(prefix, location) {
     return new FlanSyntaxError(
-      `Unknown format prefix \`${prefix}\`.`, location);
+      `Unknown format prefix \`${MessageText.visibleOf(prefix)}\`.`, location);
   }
 
   /**
@@ -1272,7 +1283,7 @@ export class FlanSyntaxError extends FlanError {
    * @returns {FlanSyntaxError} The error.
    */
   static invalidSymbol(name, location) {
-    return new FlanSyntaxError(`Invalid symbol: \`@${name}\`.`, location);
+    return new FlanSyntaxError(`Invalid symbol: \`@${MessageText.visibleOf(name)}\`.`, location);
   }
 
   /**
@@ -1284,7 +1295,7 @@ export class FlanSyntaxError extends FlanError {
    */
   static invalidSymbolVersion(name, location) {
     return new FlanSyntaxError(
-      `Invalid symbol version: \`@${name}\`.`, location);
+      `Invalid symbol version: \`@${MessageText.visibleOf(name)}\`.`, location);
   }
 
   /**
@@ -1295,7 +1306,7 @@ export class FlanSyntaxError extends FlanError {
    * @returns {FlanSyntaxError} The error.
    */
   static invalidTagVersion(word, location) {
-    return new FlanSyntaxError(`Invalid tag version: \`${word}\`.`, location);
+    return new FlanSyntaxError(`Invalid tag version: \`${MessageText.visibleOf(word)}\`.`, location);
   }
 
   /**
@@ -1309,7 +1320,7 @@ export class FlanSyntaxError extends FlanError {
    */
   static fval1HashTagOutsideSyntax(text, location) {
     return new FlanSyntaxError(
-      `Cannot use the hash tag \`${text}\` in FVAL1: it is not a valid tag.`,
+      `Cannot use the hash tag \`${MessageText.visibleOf(text)}\` in FVAL1: it is not a valid tag.`,
       location);
   }
 
@@ -1324,7 +1335,7 @@ export class FlanSyntaxError extends FlanError {
    */
   static fval1QuantUnitOutsideSyntax(text, location) {
     return new FlanSyntaxError(
-      `Cannot use the quant unit \`${text}\` in FVAL1: it is not a valid tag.`,
+      `Cannot use the quant unit \`${MessageText.visibleOf(text)}\` in FVAL1: it is not a valid tag.`,
       location);
   }
 
@@ -1340,7 +1351,7 @@ export class FlanSyntaxError extends FlanError {
    */
   static fval1PickleTagOutsideSyntax(text, location) {
     return new FlanSyntaxError(
-      `Cannot use the pickle tag \`${text}\` in FVAL1: it is not a valid type tag.`,
+      `Cannot use the pickle tag \`${MessageText.visibleOf(text)}\` in FVAL1: it is not a valid type tag.`,
       location);
   }
 
@@ -1355,8 +1366,10 @@ export class FlanSyntaxError extends FlanError {
    * @returns {FlanSyntaxError} The error.
    */
   static identifierPickleTag(text, location) {
+    const shown = MessageText.visibleOf(text);
+
     return new FlanSyntaxError(
-      `The pickle tag \`${text}\` must be quoted: write \`#"${text}"\`.`,
+      `The pickle tag \`${shown}\` must be quoted: write \`#"${shown}"\`.`,
       location);
   }
 
@@ -1535,7 +1548,7 @@ export class FlanSyntaxError extends FlanError {
    */
   static docSectionExtraEntry(got, last, location) {
     return new FlanSyntaxError(
-      `Unexpected entry \`${got}\` in \`* args:\`; the function's last argument is \`${last}\`.`,
+      `Unexpected entry \`${MessageText.visibleOf(got)}\` in \`* args:\`; the function's last argument is \`${last}\`.`,
       location);
   }
 
@@ -1675,14 +1688,15 @@ export class FlanSyntaxError extends FlanError {
    * @returns {FlanSyntaxError} The error.
    */
   static docSectionWrongArg(name, got, why, location) {
-    const head = `Expected the argument \`${name}\` in \`* args:\``;
-    const rest = (why === null)
-      ? `; got \`${got}\`.`
+    const head  = `Expected the argument \`${name}\` in \`* args:\``;
+    const shown = MessageText.visibleOf(got);
+    const rest  = (why === null)
+      ? `; got \`${shown}\`.`
       : {
-        bare:  `, by its name alone; got \`${got}\`.`,
-        key:   `, by the name it binds, not its keyword; got \`${got}\`.`,
-        later: `; got \`${got}\`, which comes after it.`,
-        again: `; got \`${got}\`, which has an entry already.`
+        bare:  `, by its name alone; got \`${shown}\`.`,
+        key:   `, by the name it binds, not its keyword; got \`${shown}\`.`,
+        later: `; got \`${shown}\`, which comes after it.`,
+        again: `; got \`${shown}\`, which has an entry already.`
       }[why];
 
     return new FlanSyntaxError(`${head}${rest}`, location);
@@ -1883,7 +1897,7 @@ export class FlanSyntaxError extends FlanError {
    */
   static keywordArgTwice(key, location) {
     return new FlanSyntaxError(
-      `Cannot give the keyword argument \`${key}\` twice.`, location);
+      `Cannot give the keyword argument \`${MessageText.contentOf(key)}\` twice.`, location);
   }
 
   /**
@@ -1895,7 +1909,7 @@ export class FlanSyntaxError extends FlanError {
    */
   static keywordArgDeclTwice(key, location) {
     return new FlanSyntaxError(
-      `Cannot declare the keyword argument \`${key}\` twice.`, location);
+      `Cannot declare the keyword argument \`${MessageText.contentOf(key)}\` twice.`, location);
   }
 
   /**
@@ -1927,7 +1941,8 @@ export class FlanSyntaxError extends FlanError {
    * A positional argument declared after a keyword argument, in a function's
    * argument list.
    *
-   * @param {string} name The positional argument's name.
+   * @param {string} name The positional argument's name, as a reference
+   *   to it is written, or `-` for a placeholder.
    * @param {object} location Where it is.
    * @returns {FlanSyntaxError} The error.
    */
@@ -1941,7 +1956,8 @@ export class FlanSyntaxError extends FlanError {
    * A required argument declared after an optional one, in a function's
    * argument list.
    *
-   * @param {string} name The required argument's name.
+   * @param {string} name The required argument's name, as a reference to
+   *   it is written, or `-` for a placeholder.
    * @param {object} location Where it is.
    * @returns {FlanSyntaxError} The error.
    */
@@ -2116,7 +2132,8 @@ export class FlanSyntaxError extends FlanError {
    * as a value: a namespace is no value, and its name is written only before
    * a `.` and the name of one of its bindings.
    *
-   * @param {string} name The namespace's name.
+   * @param {string} name The namespace's name, as a reference to it is
+   *   written.
    * @param {object} location Where it is.
    * @returns {FlanSyntaxError} The error.
    */
@@ -2169,8 +2186,10 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * A reference position that requires a `name` (such as an argument guard)
-   * given a reserved word.
+   * A reserved word where a `name` refers to something rather than declaring
+   * it: a variable in an expression, the name of a shorthand entry or of a
+   * keyword argument's shorthand, the name after a named `break` or after
+   * `breaker`, `new`'s class, or a guard.
    *
    * @param {string} word The word.
    * @param {object} location Where it is.
@@ -2189,7 +2208,7 @@ export class FlanSyntaxError extends FlanError {
    * @returns {FlanSyntaxError} The error.
    */
   static notIdentifier(word, location) {
-    return new FlanSyntaxError(`Not an identifier: \`${word}\`.`, location);
+    return new FlanSyntaxError(`Not an identifier: \`${MessageText.visibleOf(word)}\`.`, location);
   }
 
   /**
@@ -2212,7 +2231,7 @@ export class FlanSyntaxError extends FlanError {
    * @returns {FlanSyntaxError} The error.
    */
   static numberOutOfRange(token, location) {
-    return new FlanSyntaxError(`Number out of range: \`${token}\`.`, location);
+    return new FlanSyntaxError(`Number out of range: \`${MessageText.visibleOf(token)}\`.`, location);
   }
 
   /**
@@ -2224,7 +2243,7 @@ export class FlanSyntaxError extends FlanError {
    * @returns {FlanSyntaxError} The error.
    */
   static oddHexDigits(run, location) {
-    return new FlanSyntaxError(`Odd number of hex digits: \`${run}\`.`, location);
+    return new FlanSyntaxError(`Odd number of hex digits: \`${MessageText.visibleOf(run)}\`.`, location);
   }
 
   /**
@@ -2244,18 +2263,18 @@ export class FlanSyntaxError extends FlanError {
   /**
    * A character which cannot begin a value. The message shows a character
    * that is not graphic (a control, format, separator, or otherwise invisible
-   * character) as its `\u{...}` escape, so that it shows something visible.
+   * character) as its `\u{...}` escape, so that it shows something visible
+   * (see `MessageText.visibleOf()`).
    *
-   * @param {string} char The character.
+   * @param {string} char The character, whole (both halves of a surrogate
+   *   pair).
    * @param {object} location Where.
    * @returns {FlanSyntaxError} The error.
    */
   static unexpectedCharacter(char, location) {
-    const shown = FlanSyntaxError.#NON_GRAPHIC_REGEX.test(char)
-      ? `\\u{${char.codePointAt(0).toString(16)}}`
-      : char;
-
-    return new FlanSyntaxError(`Unexpected character: \`${shown}\`.`, location);
+    return new FlanSyntaxError(
+      `Unexpected character: \`${MessageText.visibleOf(char)}\`.`,
+      location);
   }
 
   /**
@@ -2269,7 +2288,7 @@ export class FlanSyntaxError extends FlanError {
    * @returns {FlanSyntaxError} The error.
    */
   static unexpectedToken(tokenText, what, location) {
-    return new FlanSyntaxError(`Unexpected token \`${tokenText}\`; expected ${what}.`, location);
+    return new FlanSyntaxError(`Unexpected token \`${MessageText.visibleOf(tokenText)}\`; expected ${what}.`, location);
   }
 
   /**
@@ -2284,7 +2303,7 @@ export class FlanSyntaxError extends FlanError {
    */
   static unexpectedTokenAfter(tokenText, what, location) {
     return new FlanSyntaxError(
-      `Unexpected token \`${tokenText}\` after ${what}.`, location);
+      `Unexpected token \`${MessageText.visibleOf(tokenText)}\` after ${what}.`, location);
   }
 
   /**
@@ -2317,7 +2336,7 @@ export class FlanSyntaxError extends FlanError {
    * @returns {FlanSyntaxError} The error.
    */
   static unexpectedWord(word, location) {
-    return new FlanSyntaxError(`Unexpected word: \`${word}\`.`, location);
+    return new FlanSyntaxError(`Unexpected word: \`${MessageText.visibleOf(word)}\`.`, location);
   }
 
   /**
@@ -2391,7 +2410,7 @@ export class FlanSyntaxError extends FlanError {
    */
   static fvj1NotATypeTag(key, location) {
     return new FlanSyntaxError(
-      `Reserved key \`${key}\` must be a type tag.`, location);
+      `Reserved key \`${MessageText.contentOf(key)}\` must be a type tag.`, location);
   }
 
   /**
@@ -2413,7 +2432,7 @@ export class FlanSyntaxError extends FlanError {
    */
   static fvj1ReservedKeyAmongOthers(key, location) {
     return new FlanSyntaxError(
-      `Reserved key \`${key}\` must be the only key of its object.`, location);
+      `Reserved key \`${MessageText.contentOf(key)}\` must be the only key of its object.`, location);
   }
 
   /**
@@ -2451,7 +2470,7 @@ export class FlanSyntaxError extends FlanError {
    */
   static fvj1StateBase64urlBadCharacter(tag, char, location) {
     return FlanSyntaxError.#badState(
-      tag, `Invalid base64url character: \`${char}\`.`, location);
+      tag, `Invalid base64url character: \`${MessageText.visibleOf(char)}\`.`, location);
   }
 
   /**
@@ -2499,7 +2518,7 @@ export class FlanSyntaxError extends FlanError {
    */
   static fvj1StateExtraProperty(tag, key, location) {
     return FlanSyntaxError.#badState(
-      tag, `unexpected property \`${key}\`.`, location);
+      tag, `unexpected property \`${MessageText.contentOf(key)}\`.`, location);
   }
 
   /**
@@ -2551,7 +2570,7 @@ export class FlanSyntaxError extends FlanError {
    */
   static fvj1StateMissingProperty(tag, key, location) {
     return FlanSyntaxError.#badState(
-      tag, `missing property \`${key}\`.`, location);
+      tag, `missing property \`${MessageText.contentOf(key)}\`.`, location);
   }
 
   /**
@@ -2565,7 +2584,7 @@ export class FlanSyntaxError extends FlanError {
    */
   static fvj1StatePropertyBadKind(tag, key, what, location) {
     return FlanSyntaxError.#badState(
-      tag, `\`${key}\` must be ${what}.`, location);
+      tag, `\`${MessageText.contentOf(key)}\` must be ${what}.`, location);
   }
 
   /**
@@ -2579,7 +2598,7 @@ export class FlanSyntaxError extends FlanError {
    */
   static fvj1StatePropertyTooLong(tag, key, max, location) {
     return FlanSyntaxError.#badState(
-      tag, `\`${key}\` is at most ${max} code points.`, location);
+      tag, `\`${MessageText.contentOf(key)}\` is at most ${max} code points.`, location);
   }
 
   /**
@@ -2637,12 +2656,12 @@ export class FlanSyntaxError extends FlanError {
    * A record literal (FVAL1, or a literal in Flan) or a JSON object naming
    * one key twice.
    *
-   * @param {string} key The key, as a message writes it.
+   * @param {string} key The key.
    * @param {object} location Where: the key's second occurrence.
    * @returns {FlanSyntaxError} The error.
    */
   static duplicateKey(key, location) {
-    return new FlanSyntaxError(`Duplicate key: \`${key}\`.`, location);
+    return new FlanSyntaxError(`Duplicate key: \`${MessageText.contentOf(key)}\`.`, location);
   }
 
   /**
@@ -2720,7 +2739,7 @@ export class FlanSyntaxError extends FlanError {
    * @returns {FlanSyntaxError} The error.
    */
   static #badState(tag, why, location) {
-    return new FlanSyntaxError(`Bad state for \`${tag}\`: ${why}`, location);
+    return new FlanSyntaxError(`Bad state for \`${MessageText.contentOf(tag)}\`: ${why}`, location);
   }
 
   static {

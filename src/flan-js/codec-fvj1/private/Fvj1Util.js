@@ -47,17 +47,19 @@ export class Fvj1Util {
   /**
    * Checks a base64url state, padding included, reporting the first problem
    * found, if any. Padding, when present, must be what standard base64 would
-   * write: enough `=` to make the length a multiple of 4; anything else is a
-   * `badPadding` problem. The rest is checked as {@link Base64Url.problemOf}
-   * does.
+   * write: enough `=` to make the length a multiple of 4, the length counted
+   * in code points (see `Base64Url.lengthOf()`); anything else is a
+   * `badPadding` problem, which comes first. The rest is checked as
+   * {@link Base64Url.problemOf} does.
    *
    * @param {string} text The state text.
    * @returns {?Base64UrlProblem} `null` if valid; otherwise the problem.
    */
   static base64urlProblemOf(text) {
     const unpadded = Fvj1Util.unpadBase64url(text);
+    const padding  = text.length - unpadded.length;
 
-    if (!Fvj1Util.#isPaddingValid(text, unpadded)) {
+    if (!Fvj1Util.#isPaddingValid(Base64Url.lengthOf(unpadded), padding)) {
       return new Base64UrlProblem('badPadding');
     }
 
@@ -75,7 +77,12 @@ export class Fvj1Util {
   static decodeBase64url(text) {
     const unpadded = Fvj1Util.unpadBase64url(text);
 
-    return Fvj1Util.#isPaddingValid(text, unpadded)
+    // The padding is checked against the length in UTF-16 code units, which
+    // is the length in code points of every text that decodes: one where the
+    // two differ does not decode whatever its padding, and
+    // `base64urlProblemOf()` counts code points to say why.
+    return Fvj1Util.#isPaddingValid(
+      unpadded.length, text.length - unpadded.length)
       ? Base64Url.decodeElseNull(unpadded)
       : null;
   }
@@ -101,15 +108,13 @@ export class Fvj1Util {
    * Indicates whether a base64url state's padding, if any, is what standard
    * base64 would write: enough `=` to make the length a multiple of 4.
    *
-   * @param {string} text The state text.
-   * @param {string} unpadded The text without its trailing `=`.
+   * @param {number} length The length of the text without its trailing `=`.
+   * @param {number} padding How many `=` end the text.
    * @returns {boolean} `true` iff the padding is valid.
    */
-  static #isPaddingValid(text, unpadded) {
-    const padding = text.length - unpadded.length;
-
+  static #isPaddingValid(length, padding) {
     return (padding === 0)
-      || ((padding <= 2) && (((unpadded.length + padding) % 4) === 0));
+      || ((padding <= 2) && (((length + padding) % 4) === 0));
   }
 
   static {

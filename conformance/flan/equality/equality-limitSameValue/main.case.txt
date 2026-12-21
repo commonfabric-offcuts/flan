@@ -1,0 +1,60 @@
+#
+# Values which are the same value, past the limit on comparing: a comparison
+# takes an array or a record compared with the same value as equal without
+# looking into it, so that `same(v, w)`, which compares `v` and `w` each inside
+# 512 levels of arrays, the level past the limit, is `true` only where `v` and
+# `w` are the same value, and is otherwise an error. The same value is what a
+# variable holds, what a function or `??` passes on, a part as the index
+# operator or a getter gives it, and the result of each method which the
+# reference says is the value itself, or one of its arguments, where it is.
+#
+# Style departure: lines of `same.flan` run past 80 columns: each is a row of a
+# table of cases, one row to a line of output. The changed copies are made with
+# the methods, rather than with literals, since the methods are what is tested.
+#
+
+#
+# Each `true`: a variable, a function's result, `??`, the parts of an array, a
+# record, a pickle, and a message; `.append()` with no items, `.concat()` and
+# a spread where one array is not empty, `.overlay()` where one array has
+# elements or the result is equal to this one; `.with()` of an index alone or
+# of elements equal to those there, `.without()` of a hole, a whole slice, `as
+# Array`, `.map()` of the elements themselves, and `.filter()` which leaves
+# nothing out; and the same of records.
+#
+
+$ fvi --no-read --write-format=compact --load-from=same.flan
+[true,true,true,true,true,true,true,true]
+[true,true,true,true,true,true,true]
+[true,true,true,true,true,true,true]
+[true,true,true,true,true,true,true,true]
+--
+
+#
+# Values made anew, which are not the same value as those they are equal to:
+# an array which `.with()` and `.without()` change and change back, two
+# evaluations of a literal with an expression in it, and the `.overlay()` of a
+# record with another which has properties, which makes a record even where it
+# is equal to this one.
+#
+
+$ fvi --no-read --load-from=errors.flan arrayWith
+--
+stderr:
+errors.flan:11:18-47: Cannot compare the values: nesting too deep: more than 512 levels.
+--
+exit 1
+
+$ fvi --no-read --load-from=errors.flan literal
+--
+stderr:
+errors.flan:11:18-47: Cannot compare the values: nesting too deep: more than 512 levels.
+--
+exit 1
+
+$ fvi --no-read --load-from=errors.flan recordOverlay
+--
+stderr:
+errors.flan:11:18-47: Cannot compare the values: nesting too deep: more than 512 levels.
+--
+exit 1

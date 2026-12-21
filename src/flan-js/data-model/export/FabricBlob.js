@@ -1,4 +1,5 @@
 import { FlanArgError, FlanRuntimeError } from '@this/error';
+import { MessageText } from '@this/text-syntax';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricArray } from '#x/FabricArray';
@@ -621,7 +622,8 @@ export class FabricBlob extends BaseFabricValue {
         'map', expected, '`void`');
     } else if (!(result instanceof FabricInt)) {
       throw FlanRuntimeError.methodFunctionResult(
-        'map', expected, `a value of class \`${result.className}\``);
+        'map', expected,
+        `a value of class \`${MessageText.contentOf(result.className)}\``);
     }
 
     const value = result.value;

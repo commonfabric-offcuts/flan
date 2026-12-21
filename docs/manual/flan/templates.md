@@ -17,20 +17,21 @@ holds a backtick only as `` $` `` (a backtick alone would close it), and no
 line break. Two backticks alone are the empty template. A **multi-line template** opens
 with a run of three or more backticks, which ends its line, and its lines
 are laid out as a
-[multi-line string](../data-model/string.md#multi-line-strings)'s are: they
-run through the closing line, the first which begins, after its spaces and
-tabs, with a run of backticks as long as the opening run, or a `-` and such
-a run; that line's spaces and tabs are the indentation, which every content
-line begins with and which is not content (a line of nothing but spaces and
-tabs being an empty line); each content line stands for its text and a
-newline, however its line break is written; and a `-` before the closing
-run takes the last line's newline off. A line which begins with a shorter
-run of backticks is content, and one which begins with a longer run is a
-syntax error; `` $` `` is a backtick which begins no run, as `\"` is a quote
-which begins none in a multi-line string. As in a multi-line string, a `\`
-at the end of a line takes off its newline, so that the next line
-continues it; a `-` before the closing run, after a last line which ends
-so, is a syntax error, there being no newline to take off.
+[multi-line
+string](../../../src/flan-system/skeletons/core/base/String.flan#multi-line-strings)'s
+are: they run through the closing line, the first which begins, after its spaces
+and tabs, with a run of backticks as long as the opening run, or a `-` and such
+a run; that line's spaces and tabs are the indentation, which every content line
+begins with and which is not content (a line of nothing but spaces and tabs
+being an empty line); each content line stands for its text and a newline,
+however its line break is written; and a `-` before the closing run takes the
+last line's newline off. A line which begins with a shorter run of backticks is
+content, and one which begins with a longer run is a syntax error; `` $` `` is a
+backtick which begins no run, as `\"` is a quote which begins none in a
+multi-line string. As in a multi-line string, a `\` at the end of a line takes
+off its newline, so that the next line continues it; a `-` before the closing
+run, after a last line which ends so, is a syntax error, there being no newline
+to take off.
 
 ```console
 $ flan
@@ -58,11 +59,13 @@ const greeting = ```
   every form a call's take (see [keyword
   arguments](./functions.md#keyword-arguments)):
   `k: v`, `:name`, `k: ?v`, and `...: record`. Every hole takes `minWidth`
-  and `maxWidth`, each a non-negative `int`, which count display columns
-  (a wide character is two, a combining mark none) and apply after the
-  value is rendered: `maxWidth` cuts the text to that width at a boundary
-  of its grapheme clusters, leaving out a wide character which would go
-  past it, and then `minWidth` pads it with spaces on the right. A
+  and `maxWidth`, each a non-negative `int`, which count columns of
+  [display
+  width](../../../src/flan-system/skeletons/core/base/String.flan#display-width)
+  and apply after the value is rendered: `maxWidth` cuts the text to that
+  width at a boundary of its grapheme clusters, leaving out a cluster of two
+  columns which would go past it, and then `minWidth` pads it with spaces on
+  the right. A
   `maxWidth` less than the `minWidth` is an error, and so is a keyword the
   hole does not take. Every hole takes `array` too, which renders an
   array's elements one by one (see [rendering an
@@ -114,9 +117,11 @@ const greeting = ```
   ``{ (`k${n}`): 1 }``.
 
 A template's text is its literal pieces, with each hole's rendering between the
-pieces on either side of it; an error about a hole is located at it. The call a
-template is, with each hole's value among its arguments, is on
-[desugaring](./desugaring.md#templates).
+pieces on either side of it, a lone lead surrogate and a lone trail side by side
+making one code point (see [lone
+surrogates](../../../src/flan-system/skeletons/core/base/String.flan#lone-surrogates));
+an error about a hole is located at it. The call a template is, with each hole's
+value among its arguments, is on [desugaring](./desugaring.md#templates).
 
 ```console
 $ flan
@@ -175,10 +180,10 @@ with a `$` ends with `$$`: `` `a$$` `` is `"a$"`. (A template with a
 [declared hole marker](#templates) escapes a backtick with its marker.)
 
 Then the standard interpolator cooks the text between the holes by a
-[string](../data-model/string.md#single-line-strings)'s backslash escapes,
-`\\`, `\"`, `\n`, `\t`, `\r`, `\e`, and `\u{...}`, with their meanings, and,
-in a multi-line template, a `\` at a line's end (see above). Any other
-character after a `\` is a syntax error, as in a string, a `$` and a
+[string](../../../src/flan-system/skeletons/core/base/String.flan#single-line-strings)'s
+backslash escapes, `\\`, `\"`, `\n`, `\t`, `\r`, `\e`, and `\u{...}`, with their
+meanings, and, in a multi-line template, a `\` at a line's end (see above). Any
+other character after a `\` is a syntax error, as in a string, a `$` and a
 backtick included (`` `\${x}` `` is one, and so is `` `\` ``): a backslash
 escapes nothing the syntax reads.
 

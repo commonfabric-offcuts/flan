@@ -17,6 +17,7 @@
     "@this/data-model": "*",
     "@this/error": "*",
     "@this/output": "*",
+    "@this/text-syntax": "*",
     "@this/text-width": "*"
   }
 }

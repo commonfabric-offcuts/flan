@@ -3,6 +3,7 @@ import {
   FabricObject, FabricSymbol, FabricUserObject
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError, SpanText } from '@this/error';
+import { MessageText } from '@this/text-syntax';
 
 import { FabricForwarder } from '#x/FabricForwarder';
 
@@ -479,7 +480,7 @@ export class FabricGuard extends FabricObject {
 
         const got = (result === null)
           ? '`void`'
-          : `a value of class \`${result.className}\``;
+          : `a value of class \`${MessageText.contentOf(result.className)}\``;
 
         throw FlanRuntimeError.functionFunctionResult(
           'from', 'a `Boolean`', got);
@@ -555,7 +556,7 @@ export class FabricGuard extends FabricObject {
 
     const got = (result === null)
       ? '`void`'
-      : `a value of class \`${result.className}\``;
+      : `a value of class \`${MessageText.contentOf(result.className)}\``;
 
     throw FlanRuntimeError.methodResult(methodName, 'a `Boolean`', got);
   }

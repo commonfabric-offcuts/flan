@@ -150,8 +150,8 @@ is a value that is not data: it is equal only to itself. There are two kinds
 of them:
 
 * An [`iota`](./iota.md) is an identity and nothing more. It has a **sequence
-  number**, an [`int`](../data-model/int.md), which `.sequence` yields, and
-  it may have a name, which `.name` yields.
+  number**, an [`int`](../../../src/flan-system/skeletons/core/base/Int.flan),
+  which `.sequence` yields, and it may have a name, which `.name` yields.
 * An [`object`](./object.md) has an `iota` of its own, which `.iota` yields, and
   the object's sequence number is that `iota`'s. A [function](./function.md) is
   an object, and so are a [stream](./streams.md), a [data

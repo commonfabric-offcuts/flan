@@ -6,11 +6,13 @@ An error, in a program, is an object of the class `Error`, which
 [`throw`](../flan/try-and-throw.md#errors-as-values-try-and-throw) throws and a
 `catch` catches. An error carries three things:
 
-* `problem`: a [pickle](../data-model/pickle.md), what went wrong. It is the
-  error's data, and the part a program usually inspects: the system's
-  problems are tagged <code>core.problem.<i>Name</i>@1</code>, their payloads
-  records of the facts (`core.problem.IndexNotInt@1 { className: @Symbol }`); a
-  program's own may be tagged however it likes.
+* `problem`: a
+  [pickle](../../../src/flan-system/skeletons/core/base/Pickle.flan), what went
+  wrong. It is the error's data, and the part a program usually inspects: the
+  system's problems are tagged <code>core.problem.<i>Name</i>@1</code>, their
+  payloads records of the facts
+  (`core.problem.IndexNotInt@1 { className: @Symbol }`); a program's own may be
+  tagged however it likes.
 * `stack`: an `array` of frames, the calls which were being evaluated where
   the error was made, from the innermost out, each a record `{ span, name? }`:
   the [span](../flan/ast/spans.md) of what was being evaluated in the frame

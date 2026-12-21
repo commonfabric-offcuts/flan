@@ -1,5 +1,6 @@
 import { BaseFabricValue } from '@this/data-model';
 import { FlanArgError } from '@this/error';
+import { MessageText } from '@this/text-syntax';
 
 import { Color } from '#x/Color';
 
@@ -232,7 +233,7 @@ export class DepthColor {
 
             default: {
               throw FlanArgError.invalidColor(
-                `unknown depth \`${key}\``);
+                `unknown depth \`${MessageText.contentOf(key)}\``);
             }
           }
         }
@@ -246,7 +247,7 @@ export class DepthColor {
 
       default: {
         throw FlanArgError.invalidColor(
-          `a value of class \`${value.className}\` is not a color`);
+          `a value of class \`${MessageText.contentOf(value.className)}\` is not a color`);
       }
     }
   }

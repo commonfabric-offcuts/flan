@@ -1,10 +1,12 @@
-import { FlanError, FlanRuntimeError } from '@this/error';
-import { StringUtil, Utf8Decoder } from '@this/util';
+import {
+  FlanError, FlanRuntimeError, FlanSyntaxError
+} from '@this/error';
+import { LineTally, StringUtil, Utf8Decoder } from '@this/util';
 
 /**
- * Text read by a command-line tool: an open input decoded as UTF-8 into
- * chunks of text, and chunks collected into one string. The tools read
- * their inputs, and the files their options name, this way.
+ * Text read by a command-line tool: an open input decoded as UTF-8, a chunk
+ * at a time, into one string. The tools read their programs, and the files
+ * their options name, this way.
  */
 export class TextInput {
   // @defaultConstructor
@@ -19,101 +21,78 @@ export class TextInput {
   static #READ_CHUNK_SIZE = 65536;
 
   /**
-   * Checks the length of text that is to be one string, as gathered so far.
+   * Reads an open input to its end, decoding it as UTF-8 a chunk at a time,
+   * each chunk as soon as it has been read, into one string; then closes it.
+   * For an invalid byte sequence, throws the syntax error which locates it,
+   * by a count of the text before it that we make only then; for text longer
+   * than a string can be, or a read which the input fails, a runtime error
+   * (saying, for a read, what the input said: its message, a host error code
+   * such as `EIO` for the tools' inputs), for the caller to report like any
+   * other.
    *
-   * @param {number} length The length, in UTF-16 code units.
-   * @throws {FlanRuntimeError} Thrown if it is longer than a string can
-   *   be (`StringUtil.MAX_LENGTH`).
-   */
-  static checkTextLength(length) {
-    if (length > StringUtil.MAX_LENGTH) {
-      throw FlanRuntimeError.textTooLong(StringUtil.MAX_LENGTH);
-    }
-  }
-
-  /**
-   * Joins the pieces of text that is to be one string, as gathered by a
-   * caller that has checked their length so far.
-   *
-   * @param {Array<string>} pieces The pieces.
-   * @param {number} length Their total length.
+   * @param {{ read: Function, close: Function }} input The open input.
+   * @param {string} name How the input is named in error messages.
    * @returns {string} The text.
-   * @throws {FlanRuntimeError} Thrown if it is longer than a string can
-   *   be.
+   * @throws {FlanSyntaxError} Thrown if the input is not well-formed UTF-8.
+   * @throws {FlanRuntimeError} Thrown if the text is longer than a string
+   *   can be (`StringUtil.MAX_LENGTH`), as soon as that much of it has been
+   *   read, or if a read fails.
    */
-  static joined(pieces, length) {
-    TextInput.checkTextLength(length);
+  static readText(input, name) {
+    const decoder = new Utf8Decoder();
+    const buffer  = new Uint8Array(TextInput.#READ_CHUNK_SIZE);
+    const pieces  = [];
+    let   length  = 0;
+
+    try {
+      for (;;) {
+        const count = TextInput.#readSome(input, buffer);
+        const text  = (count === 0)
+          ? decoder.finish()
+          : decoder.decode(buffer.subarray(0, count));
+
+        if (decoder.problemOffset !== null) {
+          throw TextInput.#invalidUtf8(
+            decoder.problemOffset, [...pieces, text], name);
+        } else if (text !== '') {
+          length += text.length;
+
+          if (length > StringUtil.MAX_LENGTH) {
+            throw FlanRuntimeError.textTooLong(StringUtil.MAX_LENGTH);
+          }
+
+          pieces.push(text);
+        }
+
+        if (count === 0) {
+          break;
+        }
+      }
+    } finally {
+      input.close();
+    }
 
     return (pieces.length === 1) ? pieces[0] : pieces.join('');
   }
 
   /**
-   * Reads an open input to its end, decoding it as UTF-8, a chunk at a time,
-   * each chunk as soon as it has been read; reads the next chunk only when
-   * the caller asks for more text, so a parser consuming the chunks reads
-   * the input only as far as it needs, until the input ends; then closes it.
-   * For an invalid byte sequence, throws the decoder's syntax error, and for
-   * a read which the input fails, a runtime error saying what the input said
-   * (its message, a host error code such as `EIO` for the tools' inputs),
-   * for the caller to report like any other.
+   * Makes the syntax error for an invalid byte sequence, located by a count
+   * of the text before it.
    *
-   * @param {{ read: Function, close: Function }} input The open input.
+   * @param {number} offset The byte offset of the sequence.
+   * @param {ReadonlyArray<string>} pieces All the text before it, in order.
    * @param {string} name How the input is named in error messages.
-   * @yields {string} Each non-empty chunk of decoded text.
+   * @returns {FlanSyntaxError} The error.
    */
-  static *readChunks(input, name) {
-    const decoder = new Utf8Decoder(name);
-    const buffer  = new Uint8Array(TextInput.#READ_CHUNK_SIZE);
+  static #invalidUtf8(offset, pieces, name) {
+    const tally = new LineTally();
 
-    try {
-      for (;;) {
-        const count = TextInput.#readSome(input, buffer);
-
-        if (count === 0) {
-          break;
-        }
-
-        const text = decoder.decode(buffer.subarray(0, count));
-
-        if (text !== '') {
-          yield text;
-        }
-      }
-
-      const rest = decoder.finish();
-
-      if (rest !== '') {
-        yield rest;
-      }
-    } finally {
-      input.close();
-    }
-  }
-
-  /**
-   * Collects text, which may arrive in chunks, into one string.
-   *
-   * @param {string|Iterator<string>} text The text, or its chunks.
-   * @returns {string} The whole text.
-   * @throws {FlanRuntimeError} Thrown if the text is longer than a
-   *   string can be (`StringUtil.MAX_LENGTH`), as soon as that much of it
-   *   has been read.
-   */
-  static wholeTextOf(text) {
-    if (typeof text === 'string') {
-      return text;
+    for (const piece of pieces) {
+      tally.add(piece);
     }
 
-    const chunks = [];
-    let   length = 0;
-
-    for (let next = text.next(); !next.done; next = text.next()) {
-      length += next.value.length;
-      TextInput.checkTextLength(length);
-      chunks.push(next.value);
-    }
-
-    return TextInput.joined(chunks, length);
+    return FlanSyntaxError.invalidUtf8(
+      offset, { path: name, line: tally.line, column: tally.column });
   }
 
   /**

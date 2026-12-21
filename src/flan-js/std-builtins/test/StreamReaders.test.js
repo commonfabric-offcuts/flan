@@ -429,6 +429,78 @@ describe('StreamReaders, FormatReader, and public-method format reading', () => 
           .toThrow('test:1:3: Invalid UTF-8 byte sequence at byte 2.');
       }
     });
+
+    test('invalid UTF-8 after each kind of line break is located as in the whole, split anywhere, by every reader', () => {
+      // One FVAL1 value over lines ending in `\r`, `\r\n`, and `\n`, with the
+      // invalid byte in a string on line 4, at column 4; one at the very
+      // start; and one deep in a long value, of 30,000 lines ending in each
+      // kind of break in turn, on line 30,001, at column 4.
+      const head   = Utf8.encode('[1,\r2,\r\n3,\n"ab');
+      const breaks = ['\n', '\r\n', '\r'];
+      const lines  = ['['];
+
+      for (let i = 0; i < 30_000; i++) {
+        lines.push(`"\u00e9",${breaks[i % 3]}`);
+      }
+
+      const longHead = Utf8.encode(`${lines.join('')}"ab`);
+
+      /** @type {Array<[Uint8Array, string, ?Array<number|Array<number>>]>} */
+      const inputs = [
+        [
+          Uint8Array.from([...head, 0xff, 0x22, 0x5d]),
+          `test:4:4: Invalid UTF-8 byte sequence at byte ${head.length}.`,
+          null
+        ],
+        [
+          Uint8Array.from([0xff, 0x31]),
+          'test:1:1: Invalid UTF-8 byte sequence at byte 0.',
+          null
+        ],
+        [
+          Uint8Array.from([...longHead, 0xff, 0x22, 0x5d]),
+          `test:30001:4: Invalid UTF-8 byte sequence at byte ${longHead.length}.`,
+          [4093, 65536]
+        ]
+      ];
+
+      /** @type {Array<[string, (stream: *) => *]>} */
+      const readers = [
+        ['value', (s) => format('fval1')._model_reader(s)._model_read()],
+        ['value (public)', (s) => format('fval1')._model_reader(s).readPublic()],
+        ['whole', (s) => WholeStreamReader.readWhole(s, format('fval1').parser)],
+        ['whole text', (s) => WholeStreamReader.readRestText(s)]
+      ];
+
+      for (const [bytes, message, sizes] of inputs) {
+        expect(() => Utf8.decode(bytes, 'test')).toThrow(message);
+
+        /** @type {Array<number|Array<number>>} */
+        const chunkings = sizes ?? [1];
+
+        if (sizes === null) {
+          for (let split = 1; split < bytes.length; split++) {
+            chunkings.push([split, 65536]);
+          }
+        }
+
+        for (const chunking of chunkings) {
+          for (const [label, read] of readers) {
+            const { stream } = rewindableStream(bytes, chunking);
+            let   caught     = /** @type {?Error} */ (null);
+
+            try {
+              read(stream);
+            } catch (e) {
+              caught = /** @type {Error} */ (e);
+            }
+
+            expect([label, chunking, caught?.message])
+              .toStrictEqual([label, chunking, message]);
+          }
+        }
+      }
+    });
   });
 
   describe('`\\r\\n` split between pieces', () => {

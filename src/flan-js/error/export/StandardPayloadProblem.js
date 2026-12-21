@@ -1,3 +1,5 @@
+import { MessageText } from '@this/text-syntax';
+
 /**
  * What is wrong with the payload of a pickle under one of the standard
  * pickle tags (`@this/standard-pickles`'s `StandardPickleTag`), as a
@@ -8,7 +10,9 @@
  * runtime error when such a pickle is written as FVJ1
  * (`FlanRuntimeError.fvj1BadPayload()`). The check itself is
  * `StandardPickleTag`'s, which makes a problem with the static factory for
- * its situation and never writes message text. Instances are frozen.
+ * its situation and never writes message text. A key, a reason, a kind, or
+ * a class's name in the text is shown as the manual's errors page states
+ * (by `MessageText.contentOf()`). Instances are frozen.
  */
 export class StandardPayloadProblem {
   /** @type {string} The tag. */
@@ -76,7 +80,7 @@ export class StandardPayloadProblem {
    */
   static emptyProperty(tag, key) {
     return new StandardPayloadProblem(
-      tag, key, `\`${key}\` must be non-empty.`);
+      tag, key, `\`${MessageText.contentOf(key)}\` must be non-empty.`);
   }
 
   /**
@@ -88,7 +92,7 @@ export class StandardPayloadProblem {
    */
   static extraProperty(tag, key) {
     return new StandardPayloadProblem(
-      tag, key, `unexpected property \`${key}\`.`);
+      tag, key, `unexpected property \`${MessageText.contentOf(key)}\`.`);
   }
 
   /**
@@ -100,7 +104,7 @@ export class StandardPayloadProblem {
    */
   static missingProperty(tag, key) {
     return new StandardPayloadProblem(
-      tag, null, `missing property \`${key}\`.`);
+      tag, null, `missing property \`${MessageText.contentOf(key)}\`.`);
   }
 
   /**
@@ -115,9 +119,9 @@ export class StandardPayloadProblem {
    */
   static propertyWrongClass(tag, key, expectedClassName, actualClassName) {
     return new StandardPayloadProblem(tag, key,
-      `\`${key}\` must be`
+      `\`${MessageText.contentOf(key)}\` must be`
         + ` ${StandardPayloadProblem.#aClass(expectedClassName)}; got a value`
-        + ` of class \`${actualClassName}\`.`);
+        + ` of class \`${MessageText.contentOf(actualClassName)}\`.`);
   }
 
   /**
@@ -141,7 +145,7 @@ export class StandardPayloadProblem {
    */
   static unavailableReasonTakesNoKind(tag, reason) {
     return new StandardPayloadProblem(tag, null,
-      `Unavailable reason \`${reason}\` does not take an error kind.`);
+      `Unavailable reason \`${MessageText.contentOf(reason)}\` does not take an error kind.`);
   }
 
   /**
@@ -154,7 +158,7 @@ export class StandardPayloadProblem {
    */
   static unavailableReasonTakesNoMessage(tag, reason) {
     return new StandardPayloadProblem(tag, null,
-      `Unavailable reason \`${reason}\` does not take a message.`);
+      `Unavailable reason \`${MessageText.contentOf(reason)}\` does not take a message.`);
   }
 
   /**
@@ -166,7 +170,7 @@ export class StandardPayloadProblem {
    */
   static unavailableUnknownErrorKind(tag, kind) {
     return new StandardPayloadProblem(tag, null,
-      `Unknown unavailable error kind: \`${kind}\`.`);
+      `Unknown unavailable error kind: \`${MessageText.contentOf(kind)}\`.`);
   }
 
   /**
@@ -178,7 +182,7 @@ export class StandardPayloadProblem {
    */
   static unavailableUnknownReason(tag, reason) {
     return new StandardPayloadProblem(tag, null,
-      `Unknown unavailable reason: \`${reason}\`.`);
+      `Unknown unavailable reason: \`${MessageText.contentOf(reason)}\`.`);
   }
 
   /**
@@ -193,7 +197,7 @@ export class StandardPayloadProblem {
   static wrongClass(tag, expectedClassName, actualClassName) {
     return new StandardPayloadProblem(tag, null,
       `expected ${StandardPayloadProblem.#aClass(expectedClassName)}; `
-        + `got a value of class \`${actualClassName}\`.`);
+        + `got a value of class \`${MessageText.contentOf(actualClassName)}\`.`);
   }
 
   /**
@@ -204,7 +208,7 @@ export class StandardPayloadProblem {
    * @returns {string} The name, in backticks, after its article.
    */
   static #aClass(className) {
-    return `${/^[AEIOU]/.test(className) ? 'an' : 'a'} \`${className}\``;
+    return `${/^[AEIOU]/.test(className) ? 'an' : 'a'} \`${MessageText.contentOf(className)}\``;
   }
 
   static {
