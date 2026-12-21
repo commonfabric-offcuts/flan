@@ -1433,8 +1433,9 @@ export class LanguageValueParser extends BaseValueParser {
    * hole count, which this grammar takes as an expression written as it
    * stands, as an element is, any token that can begin an expression other
    * than a number (which the base class reads as a literal count): a word, a
-   * string, a symbol, a `(`, `[`, `{`, or `#`, or a prefix operator. To take
-   * only a part there, this would admit only a `(` at a hole count.
+   * string, a symbol, a template's opening backticks, a `(`, `[`, `{`, or
+   * `#`, or a prefix operator. To take only a part there, this would admit
+   * only a `(` at a hole count.
    *
    * @param {Token} token The token.
    * @param {string} position The position: `element`, `recordValue`, or
@@ -1449,7 +1450,8 @@ export class LanguageValueParser extends BaseValueParser {
     switch (token.kind) {
       case 'word':
       case 'string':
-      case 'symbol': {
+      case 'symbol':
+      case 'templateOpen': {
         return true;
       }
 

@@ -48,8 +48,15 @@ $ flan --eval 'import { modeOf } from core:tty
 `.queryBackground()` asks by the exchange which `fvi` and `flan` use for their
 own palettes, where their [color mode](../terminal-output.md#the-color-mode) is
 detected. It puts the terminal in raw mode, and restores it after, whatever
-comes of it. Nothing is printed, and nothing is reported: a terminal which does
-not answer, or whose answer is not understood, has given no color.
+comes of it, but for a signal which ends the process during the exchange,
+which the exchange cannot act on: `SIGINT` or `SIGTERM` leaves the terminal in
+line mode, but on macOS with its `PENDIN` flag set (its input marked as still
+to be processed as lines, until something reads it), and `SIGHUP` leaves it in
+raw mode. An interactive `flan` session handles these signals itself from the
+point where it has asked for its own palette, as it starts, and so handles one
+which arrives during a later exchange once the exchange is over. Nothing is
+printed, and nothing is reported: a terminal which does not answer, or whose
+answer is not understood, has given no color.
 
 * **What is sent.** The xterm query for the background color, OSC 11
   (`ESC ] 11 ; ? BEL`), and right after it a request for the terminal's
@@ -63,7 +70,9 @@ not answer, or whose answer is not understood, has given no color.
   means that the terminal has sent all of its replies, and the waiting stops. A
   terminal that answers both, as most do, takes one round trip. One that answers
   neither is waited for up to one second. A reply which arrives after the
-  waiting has stopped is left on the terminal's input.
+  waiting has stopped is left on the terminal's input, for whatever reads it
+  next to read as typed, but for an interactive `flan` session's prompt, which
+  [drops it](../flan-cmd/README.md#printing-errors-and-leaving).
 
 The replies come back mixed with whatever the user has typed at the terminal and
 no program has read yet, and reading them reads that too. Input that arrives

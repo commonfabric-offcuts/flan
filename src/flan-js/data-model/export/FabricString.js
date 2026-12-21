@@ -150,17 +150,31 @@ export class FabricString extends BaseFabricValue {
    * place; `void` and anything else are errors. The function is called as any
    * call is (see `FabricObject.callerForArg()`), and an escape from it passes
    * through. The string is walked once; where every result is the code point it
-   * was called with, the result is this string, not a copy.
+   * was called with, the result is this string, not a copy. Results which
+   * would make a string longer than a string may be are an error, as soon as
+   * the results so far would.
+   *
+   * We join the results a stretch at a time, so that what is held as the
+   * string is made is its text and the results of one stretch, not an entry
+   * per code point: an array of one entry per code point would be held to the
+   * engine's bound on an array's length, short of the bound on strings (on
+   * Node 26.15.0, an array cannot be made longer than 2^27 elements, where a
+   * string can hold about 2^29 code units).
    *
    * @param {BaseFabricValue} fn The function.
    * @returns {FabricString} The string.
    * @throws {FlanRuntimeError} Thrown if `fn` cannot be called, if a
-   *   result is not a one-code-point `string`, or by a call of it.
+   *   result is not a one-code-point `string`, if the string would be longer
+   *   than a string may be, or by a call of it.
    */
   _model_map(fn) {
     const call    = FabricObject.callerForArg('map', 1, fn);
+    const max     = StringUtil.MAX_LENGTH;
     const value   = this.#value;
-    const parts   = [];
+    const stretch = FabricString.#MAP_STRETCH_LENGTH;
+    const pieces  = [];
+    let   texts   = [];
+    let   length  = 0;
     let   changed = false;
     let   index   = 0;
 
@@ -171,12 +185,30 @@ export class FabricString extends BaseFabricValue {
         call([FabricInt.from(index), new FabricString(point)]);
       const text   = FabricString.#codePointResult(result);
 
-      parts.push(text);
+      length += text.length;
+
+      if (length > max) {
+        // Past the bound on strings, which the engine would reach first.
+        throw FlanRuntimeError.textTooLong(max);
+      }
+
+      texts.push(text);
       changed ||= (text !== point);
       at += size;
+
+      if (texts.length === stretch) {
+        pieces.push(texts.join(''));
+        texts = [];
+      }
     }
 
-    return changed ? new FabricString(parts.join('')) : this;
+    if (!changed) {
+      return this;
+    }
+
+    pieces.push(texts.join(''));
+
+    return new FabricString(pieces.join(''));
   }
 
   /**
@@ -582,6 +614,12 @@ export class FabricString extends BaseFabricValue {
 
   /** @override */
   static TYPE_NAME = 'string';
+
+  /**
+   * @type {number} How many results `map` joins into one piece of its
+   * string (see {@link #_model_map}).
+   */
+  static #MAP_STRETCH_LENGTH = 2 ** 16;
 
   /**
    * @type {RegExp} Matcher for a surrogate, either half. A string without one

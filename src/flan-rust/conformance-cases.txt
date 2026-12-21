@@ -10,6 +10,9 @@
 #   scripts/dev-conformance --rust --flan-only \
 #     --xfail-file=src/flan-rust/conformance-xfail.txt
 
+cli/flan/flan-ast/main.case.txt:151
+cli/flan/flan-ast/main.case.txt:164
+cli/flan/flan-ast/main.case.txt:171
 cli/flan/flan-errors/main.case.txt:8
 cli/flan/flan-errors/main.case.txt:23
 cli/flan/flan-errors/main.case.txt:30

@@ -137,3 +137,69 @@ stderr:
 program:1:10-15: Cannot use an expression which produces `void` as a slice bound.
 --
 exit 1
+
+#
+# A plain argument, positional or keyword, of a call or a message whose
+# arguments are not plain (with an optional argument or a spread among them, or
+# an optional or computed keyword argument, or a keyword spread), which is made
+# as it runs: its positional arguments are an array literal's elements, and its
+# keyword arguments a record literal's values, so each is a method argument,
+# whatever the form. A spread's operand is the argument of the spread's
+# conversion.
+#
+
+$ fvi --no-read 'fn f(a, ?e) => [a, e?]; f(1, ?void, void)'
+--
+stderr:
+program:1:37-40: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1
+
+$ fvi --no-read 'fn f(...r) => r; f(?1, void)'
+--
+stderr:
+program:1:24-27: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1
+
+$ fvi --no-read 'fn f(...r) => r; f(...[1], void)'
+--
+stderr:
+program:1:28-31: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1
+
+$ fvi --no-read 'fn f(:?k, :?j) => [k?, j?]; f(k: ?void, j: void)'
+--
+stderr:
+program:1:44-47: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1
+
+$ fvi --no-read 'fn f(a, :?k) => [a, k?]; f(void, (@k): 1)'
+--
+stderr:
+program:1:28-31: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1
+
+$ fvi --no-read '#.m(?void, void)'
+--
+stderr:
+program:1:12-15: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1
+
+$ fvi --no-read '"abc"."op []"(?void, void)'
+--
+stderr:
+program:1:22-25: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1
+
+$ fvi --no-read 'fn f(...r) => r; f(...void)'
+--
+stderr:
+program:1:23-26: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1

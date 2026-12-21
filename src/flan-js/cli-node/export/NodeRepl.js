@@ -9,8 +9,8 @@ import { ReplInputFilter } from '#p/ReplInputFilter';
 /**
  * @typedef {object} ReplSessionDriver The runtime-neutral REPL session driven
  *   by {@link NodeRepl} (such as `FlanRepl`).
- * @property {() => void} warmStyles Resolves terminal styling before stdin
- *   enters raw mode.
+ * @property {() => void} warmStyles Resolves terminal styling before the
+ *   line editor reads the terminal.
  * @property {(text: string, options?: { run?: (fn: () => *) => * }) => {
  *   exitStatus: ?number, wrotePartialLine: boolean }} evaluate Evaluates one
  *   entry.
@@ -19,12 +19,12 @@ import { ReplInputFilter } from '#p/ReplInputFilter';
 
 /**
  * Interactive Node terminal driver for `flan`: layers {@link ReplInputFilter}
- * (for Opt-Enter, Shift-Enter, and bracketed paste) in front of Node's
- * built-in `node:repl` (for intra-line editing, multi-line buffer editing,
- * Up/Down history, Ctrl-C, and Ctrl-D), switches stdin back to cooked mode
- * during evaluation so synchronous `stdin` reads and `SIGINT` interruption
- * (`node:vm` `breakOnSigint`) both work, and resolves to the process exit
- * status.
+ * (for Opt-Enter, Shift-Enter, bracketed paste, and the terminal's replies
+ * which come too late) in front of Node's built-in `node:repl` (for intra-line
+ * editing, multi-line buffer editing, Up/Down history, Ctrl-C, and Ctrl-D),
+ * switches stdin back to cooked mode during evaluation so synchronous `stdin`
+ * reads and `SIGINT` interruption (`node:vm` `breakOnSigint`) both work, and
+ * resolves to the process exit status.
  *
  * What the user typed ahead of a prompt reaches it, as in a shell, even where
  * a question to the terminal read it from the terminal in the meantime (the
@@ -104,7 +104,16 @@ export class NodeRepl {
     const takeTerminalInput =
       options.takeTerminalInput ?? (() => new Uint8Array(0));
 
-    // Resolve terminal colors/background while stdin is still in cooked mode.
+    // The terminal is in raw mode from before the session's question to it
+    // (in `warmStyles()`) to the prompt, so that what the user types once the
+    // terminal has answered is neither echoed nor edited by the terminal's
+    // line discipline, but waits for the line editor, which shows it once,
+    // at the prompt. The question's own switch to raw mode and back leaves
+    // the terminal as it finds it.
+    if (isTTY) {
+      input.setRawMode?.(true);
+    }
+
     session.warmStyles();
 
     if (version !== null) {
@@ -123,6 +132,16 @@ export class NodeRepl {
     /**
      * Synchronously disables terminal escape modes and raw mode if active.
      * Safe to call from signal handlers, `process.on('exit')`, or crash paths.
+     *
+     * On macOS, putting the terminal back in line mode marks the input it
+     * holds as still to be processed as lines (the `PENDIN` flag), whether or
+     * not it holds any, until something reads it, so the terminal a session
+     * leaves behind can have that flag set, depending on timing. We leave it
+     * set: the shell's next read of the terminal clears it, while a read
+     * here, such as `TerminalQuery` makes once it has restored the terminal,
+     * could take a line which the user typed ahead for the shell, and which
+     * could not be put back (Node offers no way to tell whether there is any
+     * input without reading it).
      */
     const restoreTerminal = () => {
       if (!isTTY || !inPromptMode) {

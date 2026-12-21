@@ -239,7 +239,7 @@ export class FlanRepl {
 
   /**
    * Resolves stream styles once up front so any terminal background query runs
-   * before stdin enters raw mode for interactive line editing.
+   * before the line editor reads the terminal.
    */
   warmStyles() {
     this.#styles.formatFor(1, FlanRepl.#RESULT_FORMAT);

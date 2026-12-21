@@ -796,7 +796,7 @@ exit 1
 $ flan sideRefBare.fval1
 --
 stderr:
-sideRefBare.fval1: At `body.funcs[0].instanceMethods[0].expr`: Cannot use `class` except to begin a class statement or `class.<name>`.
+sideRefBare.fval1: At `body.funcs[0].instanceMethods[0].expr`: Cannot use `class` except to begin a class or `class.<name>`.
 --
 exit 1
 
