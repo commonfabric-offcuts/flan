@@ -1,0 +1,30 @@
+import { messageOf } from core:errors
+
+messageOf(#core.problem.PartWrongClass@1 {
+  part: "alpha",
+  expected: [@String],
+  className: @Int
+})
+messageOf(#core.problem.PartWrongClass@1 {
+  part: "ß",
+  expected: [@String],
+  className: @Int
+})
+messageOf(#core.problem.PartWrongClass@1 {
+  part: "𐐨",
+  expected: [@String],
+  className: @Int
+})
+messageOf(#core.problem.PartWrongClass@1 {
+  part: "éa",
+  expected: [@String],
+  className: @Int
+})
+messageOf(#core.problem.QuantUnitNotWritable@1 {
+  formatName: @"ßfval1",
+  unit: @x
+})
+messageOf(#core.problem.ClassNotWritable@1 {
+  formatName: @"éjson",
+  className: @Iota
+})
