@@ -18,7 +18,7 @@ pub const DEFAULT_PALETTE_KEY: &str = "default";
 
 /// Default palette record for a light terminal background (verbatim from
 /// `DefaultPalette.LIGHT_TEXT`).
-pub const DEFAULT_LIGHT_PALETTE_TEXT: &str = r##"{
+pub(crate) const DEFAULT_LIGHT_PALETTE_TEXT: &str = r##"{
   default:      {},
   key:          { bold: true, color: "red" },
   string:       { color: "xterm28" },
@@ -38,7 +38,7 @@ pub const DEFAULT_LIGHT_PALETTE_TEXT: &str = r##"{
 
 /// Default palette record for a dark terminal background (verbatim from
 /// `DefaultPalette.DARK_TEXT`).
-pub const DEFAULT_DARK_PALETTE_TEXT: &str = r##"{
+pub(crate) const DEFAULT_DARK_PALETTE_TEXT: &str = r##"{
   default:      {},
   key:          { bold: true, color: { ansi16: "red", rgb: "#ee4444" } },
   string:       { color: "green" },
@@ -68,7 +68,7 @@ pub fn default_palette_record(mode: ColorMode) -> Value {
 /// Tri-state value for a single [`Style`] property: absent, explicitly unset
 /// (`null`), or set to a value.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub enum StyleProp<T> {
+pub(crate) enum StyleProp<T> {
     /// Not specified in this style entry.
     #[default]
     Absent,
@@ -119,13 +119,13 @@ impl<T: Copy> StyleProp<T> {
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct Style {
     /// Whether text is bold.
-    pub bold: StyleProp<bool>,
+    pub(crate) bold: StyleProp<bool>,
     /// Whether text is dim.
-    pub dim: StyleProp<bool>,
+    pub(crate) dim: StyleProp<bool>,
     /// Foreground color.
-    pub color: StyleProp<Color>,
+    pub(crate) color: StyleProp<Color>,
     /// Background color.
-    pub background: StyleProp<Color>,
+    pub(crate) background: StyleProp<Color>,
 }
 
 impl Style {
@@ -183,48 +183,6 @@ impl Style {
             color: self.color.with_default(defaults.color),
             background: self.background.with_default(defaults.background),
         }
-    }
-
-    /// Converts this style into a Flan record value.
-    pub fn to_value(self) -> Value {
-        let mut map = BTreeMap::new();
-        match self.bold {
-            StyleProp::Absent => {}
-            StyleProp::Unset => {
-                map.insert(Wtf8String::from("bold"), Value::Null);
-            }
-            StyleProp::Set(b) => {
-                map.insert(Wtf8String::from("bold"), Value::Boolean(b));
-            }
-        }
-        match self.dim {
-            StyleProp::Absent => {}
-            StyleProp::Unset => {
-                map.insert(Wtf8String::from("dim"), Value::Null);
-            }
-            StyleProp::Set(b) => {
-                map.insert(Wtf8String::from("dim"), Value::Boolean(b));
-            }
-        }
-        match self.color {
-            StyleProp::Absent => {}
-            StyleProp::Unset => {
-                map.insert(Wtf8String::from("color"), Value::Null);
-            }
-            StyleProp::Set(c) => {
-                map.insert(Wtf8String::from("color"), c.to_value());
-            }
-        }
-        match self.background {
-            StyleProp::Absent => {}
-            StyleProp::Unset => {
-                map.insert(Wtf8String::from("background"), Value::Null);
-            }
-            StyleProp::Set(c) => {
-                map.insert(Wtf8String::from("background"), c.to_value());
-            }
-        }
-        Value::Record(FabricRecord::from_map(map).expect("valid style keys"))
     }
 
     /// Parses a resolved style record (each color is one concrete [`Color`]).
@@ -301,20 +259,6 @@ pub struct Palette {
 }
 
 impl Palette {
-    /// Creates an empty palette.
-    pub fn new() -> Self {
-        Self {
-            styles: BTreeMap::new(),
-        }
-    }
-
-    /// Creates a palette from an iterator of `(PaletteKey, Option<Style>)`.
-    pub fn from_entries(entries: impl IntoIterator<Item = (PaletteKey, Option<Style>)>) -> Self {
-        Self {
-            styles: entries.into_iter().collect(),
-        }
-    }
-
     /// Returns `true` iff the palette has a non-removed entry for `key`.
     pub fn has(&self, key: PaletteKey) -> bool {
         matches!(self.styles.get(&key), Some(Some(_)))
@@ -380,19 +324,6 @@ impl Palette {
             styles.insert(pk, parsed_style);
         }
         Ok(Self { styles })
-    }
-
-    /// Converts this palette to a Flan record value.
-    pub fn to_value(&self) -> Value {
-        let mut map = BTreeMap::new();
-        for (&key, &style) in &self.styles {
-            let v = match style {
-                None => Value::Null,
-                Some(s) => s.to_value(),
-            };
-            map.insert(Wtf8String::from(key.name()), v);
-        }
-        Value::Record(FabricRecord::from_map(map).expect("valid palette keys"))
     }
 }
 
@@ -500,56 +431,6 @@ pub fn resolve_palette(value: &Value, depth: ColorDepth) -> Result<Palette, Stri
     Palette::from_value(&resolved)
 }
 
-/// Lays `overrides` over `palette`, name by name and property by property
-/// (matching `core:tty`'s `overlayPalette()`).
-pub fn overlay_palette_records(palette: &Value, overrides: &Value) -> Result<Value, String> {
-    check_palette_record(palette)?;
-    check_palette_record(overrides)?;
-
-    let Value::Record(base_rec) = palette else {
-        unreachable!()
-    };
-    let Value::Record(over_rec) = overrides else {
-        unreachable!()
-    };
-
-    let mut result: BTreeMap<Wtf8String, Value> = base_rec
-        .iter()
-        .map(|(k, v)| (k.clone(), v.clone()))
-        .collect();
-
-    for (name, style) in over_rec.iter() {
-        if matches!(style, Value::Null) {
-            result.remove(name);
-            continue;
-        }
-        let Value::Record(over_style) = style else {
-            unreachable!("validated by check_palette_record")
-        };
-        let mut props: BTreeMap<Wtf8String, Value> = match result.get(name) {
-            Some(Value::Record(under)) => {
-                under.iter().map(|(k, v)| (k.clone(), v.clone())).collect()
-            }
-            _ => BTreeMap::new(),
-        };
-        for (k, v) in over_style.iter() {
-            if matches!(v, Value::Null) {
-                props.remove(k);
-            } else {
-                props.insert(k.clone(), v.clone());
-            }
-        }
-        result.insert(
-            name.clone(),
-            Value::Record(FabricRecord::from_map(props).expect("valid style keys")),
-        );
-    }
-
-    Ok(Value::Record(
-        FabricRecord::from_map(result).expect("valid palette keys"),
-    ))
-}
-
 /// Per-mode or mode-independent palette override (from `--tty`'s
 /// `paletteOverrides`).
 #[derive(Clone, Debug)]
@@ -619,7 +500,10 @@ impl PaletteOverride {
     /// Returns `true` iff the override for `mode` has a non-removed entry for
     /// `key`.
     pub fn has_for_mode(&self, mode: ColorMode, key: PaletteKey) -> bool {
-        self.for_mode(mode, ColorDepth::Rgb)
-            .is_some_and(|p| p.has(key))
+        let Some(Value::Record(rec)) = self.record_for_mode(mode) else {
+            return false;
+        };
+        rec.get(&Wtf8String::from(key.name()))
+            .is_some_and(|v| !matches!(v, Value::Null))
     }
 }

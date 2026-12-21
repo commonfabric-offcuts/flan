@@ -119,8 +119,9 @@ pub fn stderr_columns() -> Option<usize> {
 }
 
 /// Queries the controlling terminal (`/dev/tty`) for its background color
-/// using OSC 11 + DA1 sentinel with a 1-second deadline, restoring terminal
-/// settings before returning.
+/// using OSC 11 + DA1 sentinel via `select()` with a 1-second deadline,
+/// storing any interleaved user-typed bytes for [`take_terminal_input`] and
+/// restoring terminal settings before returning.
 pub fn query_background() -> Option<Rgb> {
     #[cfg(unix)]
     {
@@ -129,6 +130,19 @@ pub fn query_background() -> Option<Rgb> {
     #[cfg(not(unix))]
     {
         None
+    }
+}
+
+/// Takes any user-typed bytes that were read from `/dev/tty` alongside an
+/// OSC 11 / DA1 reply and have not yet been delivered to an input reader.
+pub fn take_terminal_input() -> Vec<u8> {
+    #[cfg(unix)]
+    {
+        unix::take_terminal_input()
+    }
+    #[cfg(not(unix))]
+    {
+        Vec::new()
     }
 }
 
@@ -216,12 +230,15 @@ fn terminal_columns(fd: libc::c_int) -> Option<usize> {
 mod unix {
     use std::ffi::CStr;
     use std::mem::MaybeUninit;
+    use std::sync::Mutex;
     use std::time::{Duration, Instant};
 
     use flan::tty::{Rgb, TERMINAL_QUERY, scan_terminal_reply};
 
     const TIMEOUT: Duration = Duration::from_millis(1000);
     const DEV_TTY: &CStr = c"/dev/tty";
+
+    static PENDING_TERMINAL_INPUT: Mutex<Vec<u8>> = Mutex::new(Vec::new());
 
     struct RawTtyGuard {
         fd: libc::c_int,
@@ -240,6 +257,13 @@ mod unix {
             unsafe {
                 libc::close(self.fd);
             }
+        }
+    }
+
+    pub(super) fn take_terminal_input() -> Vec<u8> {
+        match PENDING_TERMINAL_INPUT.lock() {
+            Ok(mut pending) => std::mem::take(&mut *pending),
+            Err(poisoned) => std::mem::take(&mut *poisoned.into_inner()),
         }
     }
 
@@ -282,7 +306,69 @@ mod unix {
         let bytes = read_replies(fd);
         drop(guard);
 
-        scan_terminal_reply(&bytes).color
+        let scan = scan_terminal_reply(&bytes);
+        if !scan.input.is_empty() {
+            match PENDING_TERMINAL_INPUT.lock() {
+                Ok(mut pending) => pending.extend_from_slice(&scan.input),
+                Err(poisoned) => poisoned.into_inner().extend_from_slice(&scan.input),
+            }
+        }
+        scan.color
+    }
+
+    enum WaitResult {
+        Ready,
+        Timeout,
+        Interrupted,
+        Error,
+    }
+
+    /// Waits for `fd` to become readable (`for_write == false`) or writable
+    /// (`for_write == true`) using `select()`, which works on `/dev/tty` on
+    /// macOS where `poll()` returns `POLLNVAL`.
+    fn wait_fd(fd: libc::c_int, for_write: bool, rem: Duration) -> WaitResult {
+        if fd < 0 || (fd as usize) >= libc::FD_SETSIZE {
+            return WaitResult::Error;
+        }
+        let mut fds = MaybeUninit::<libc::fd_set>::zeroed();
+        // SAFETY: `fds` is a valid aligned `fd_set` buffer and `fd` is in
+        // `0..FD_SETSIZE`.
+        let fds = unsafe {
+            let ptr = fds.as_mut_ptr();
+            libc::FD_ZERO(ptr);
+            libc::FD_SET(fd, ptr);
+            fds.assume_init_mut()
+        };
+        let mut tv = libc::timeval {
+            tv_sec: rem.as_secs().min(libc::time_t::MAX as u64) as libc::time_t,
+            tv_usec: rem.subsec_micros() as libc::suseconds_t,
+        };
+        let (readfds, writefds) = if for_write {
+            (std::ptr::null_mut(), fds as *mut libc::fd_set)
+        } else {
+            (fds as *mut libc::fd_set, std::ptr::null_mut())
+        };
+        // SAFETY: `readfds`/`writefds` point to initialized `fd_set` or null,
+        // `fd + 1 <= FD_SETSIZE`, and `tv` is a valid `timeval`.
+        let rc = unsafe { libc::select(fd + 1, readfds, writefds, std::ptr::null_mut(), &mut tv) };
+        if rc < 0 {
+            if std::io::Error::last_os_error().raw_os_error() == Some(libc::EINTR) {
+                WaitResult::Interrupted
+            } else {
+                WaitResult::Error
+            }
+        } else if rc == 0 {
+            WaitResult::Timeout
+        } else {
+            // SAFETY: `fd` is in `0..FD_SETSIZE` and `fds` was populated by
+            // `select`.
+            let ready = unsafe { libc::FD_ISSET(fd, fds) };
+            if ready {
+                WaitResult::Ready
+            } else {
+                WaitResult::Timeout
+            }
+        }
     }
 
     fn write_all_nonblocking(fd: libc::c_int, mut buf: &[u8]) -> bool {
@@ -305,18 +391,10 @@ mod unix {
                     let Some(rem) = deadline.checked_duration_since(Instant::now()) else {
                         return false;
                     };
-                    let ms = rem.as_millis().min(i32::MAX as u128) as libc::c_int;
-                    let mut pfd = libc::pollfd {
-                        fd,
-                        events: libc::POLLOUT,
-                        revents: 0,
-                    };
-                    // SAFETY: single valid `pollfd`.
-                    let rc = unsafe { libc::poll(&mut pfd, 1, ms) };
-                    if rc <= 0 {
-                        return false;
+                    match wait_fd(fd, true, rem) {
+                        WaitResult::Ready | WaitResult::Interrupted => continue,
+                        WaitResult::Timeout | WaitResult::Error => return false,
                     }
-                    continue;
                 }
             }
             return false;
@@ -330,27 +408,10 @@ mod unix {
         let mut buf = [0u8; 256];
 
         while let Some(rem) = deadline.checked_duration_since(Instant::now()) {
-            let ms = rem.as_millis().min(i32::MAX as u128) as libc::c_int;
-            let mut pfd = libc::pollfd {
-                fd,
-                events: libc::POLLIN,
-                revents: 0,
-            };
-            // SAFETY: single valid `pollfd`.
-            let rc = unsafe { libc::poll(&mut pfd, 1, ms) };
-            if rc < 0 {
-                if std::io::Error::last_os_error().raw_os_error() == Some(libc::EINTR) {
-                    continue;
-                }
-                break;
-            }
-            if rc == 0 {
-                break;
-            }
-            if (pfd.revents & (libc::POLLERR | libc::POLLHUP | libc::POLLNVAL)) != 0
-                && (pfd.revents & libc::POLLIN) == 0
-            {
-                break;
+            match wait_fd(fd, false, rem) {
+                WaitResult::Interrupted => continue,
+                WaitResult::Timeout | WaitResult::Error => break,
+                WaitResult::Ready => {}
             }
 
             // SAFETY: `buf` is valid for `buf.len()` bytes.

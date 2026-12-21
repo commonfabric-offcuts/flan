@@ -1,0 +1,334 @@
+#![cfg(unix)]
+
+use std::io;
+use std::mem::MaybeUninit;
+use std::os::fd::{FromRawFd, RawFd};
+use std::os::unix::process::CommandExt;
+use std::process::{Child, Command, ExitStatus, Stdio};
+use std::time::{Duration, Instant};
+
+const TERMINAL_QUERY: &[u8] = b"\x1b]11;?\x07\x1b[c";
+const DARK_INT_123: &str = "\x1b[38;5;104m123\x1b[0m";
+const LIGHT_INT_123: &str = "\x1b[38;5;4m123\x1b[0m";
+const DARK_INT_11: &str = "\x1b[38;5;104m11\x1b[0m";
+
+struct PtySession {
+    master: RawFd,
+    child: Child,
+    buf: Vec<u8>,
+}
+
+impl PtySession {
+    fn spawn(args: &[&str]) -> Self {
+        let mut master: libc::c_int = -1;
+        let mut slave: libc::c_int = -1;
+        let mut ws: libc::winsize = unsafe { std::mem::zeroed() };
+        ws.ws_row = 24;
+        ws.ws_col = 80;
+
+        // SAFETY: `openpty` writes valid file descriptors into `master`/`slave`.
+        let rc = unsafe {
+            libc::openpty(
+                &mut master,
+                &mut slave,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                &mut ws,
+            )
+        };
+        assert_eq!(rc, 0, "openpty failed: {}", io::Error::last_os_error());
+
+        // Make master non-blocking for `select()`-driven reads.
+        // SAFETY: `master` is a valid open descriptor.
+        let flags = unsafe { libc::fcntl(master, libc::F_GETFL) };
+        assert!(flags >= 0, "fcntl(F_GETFL) failed");
+        assert_eq!(
+            unsafe { libc::fcntl(master, libc::F_SETFL, flags | libc::O_NONBLOCK) },
+            0,
+            "fcntl(F_SETFL) failed"
+        );
+
+        // Duplicate slave for stdin/stdout/stderr so `Command` closes them cleanly.
+        let slave_in = unsafe { libc::dup(slave) };
+        let slave_out = unsafe { libc::dup(slave) };
+        let slave_err = unsafe { libc::dup(slave) };
+        assert!(slave_in >= 0 && slave_out >= 0 && slave_err >= 0);
+        unsafe { libc::close(slave) };
+
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_flan"));
+        cmd.args(args)
+            .env("TERM", "xterm-256color")
+            .env_remove("COLORTERM")
+            .env_remove("NO_COLOR")
+            .stdin(unsafe { Stdio::from_raw_fd(slave_in) })
+            .stdout(unsafe { Stdio::from_raw_fd(slave_out) })
+            .stderr(unsafe { Stdio::from_raw_fd(slave_err) });
+
+        // SAFETY: `pre_exec` runs async-signal-safe `setsid` and `ioctl(TIOCSCTTY)`
+        // in the forked child so `/dev/tty` opens the PTY slave.
+        unsafe {
+            cmd.pre_exec(|| {
+                if libc::setsid() < 0 {
+                    return Err(io::Error::last_os_error());
+                }
+                if libc::ioctl(0, libc::TIOCSCTTY as libc::c_ulong, 0) < 0 {
+                    return Err(io::Error::last_os_error());
+                }
+                Ok(())
+            });
+        }
+
+        let child = cmd.spawn().expect("spawn flan in PTY");
+        Self {
+            master,
+            child,
+            buf: Vec::new(),
+        }
+    }
+
+    fn write_all(&self, mut data: &[u8]) {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while !data.is_empty() {
+            let n = unsafe { libc::write(self.master, data.as_ptr().cast(), data.len()) };
+            if n > 0 {
+                data = &data[n as usize..];
+                continue;
+            }
+            let err = io::Error::last_os_error();
+            if err.raw_os_error() == Some(libc::EINTR) {
+                continue;
+            }
+            if err.raw_os_error() == Some(libc::EAGAIN)
+                || err.raw_os_error() == Some(libc::EWOULDBLOCK)
+            {
+                assert!(Instant::now() < deadline, "timed out writing to PTY master");
+                std::thread::sleep(Duration::from_millis(5));
+                continue;
+            }
+            panic!("write to PTY master failed: {err}");
+        }
+    }
+
+    fn read_once(&mut self, timeout: Duration) -> Option<usize> {
+        let mut fds = MaybeUninit::<libc::fd_set>::zeroed();
+        let fds = unsafe {
+            let ptr = fds.as_mut_ptr();
+            libc::FD_ZERO(ptr);
+            libc::FD_SET(self.master, ptr);
+            fds.assume_init_mut()
+        };
+        let mut tv = libc::timeval {
+            tv_sec: timeout.as_secs() as libc::time_t,
+            tv_usec: timeout.subsec_micros() as libc::suseconds_t,
+        };
+        let rc = unsafe {
+            libc::select(
+                self.master + 1,
+                fds,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                &mut tv,
+            )
+        };
+        if rc <= 0 {
+            return Some(0);
+        }
+        let mut tmp = [0u8; 4096];
+        let n = unsafe { libc::read(self.master, tmp.as_mut_ptr().cast(), tmp.len()) };
+        if n > 0 {
+            self.buf.extend_from_slice(&tmp[..n as usize]);
+            Some(n as usize)
+        } else if n == 0 {
+            None
+        } else {
+            let raw = io::Error::last_os_error().raw_os_error();
+            if raw == Some(libc::EIO) {
+                // Linux reports PTY slave close as EIO.
+                None
+            } else if raw == Some(libc::EINTR)
+                || raw == Some(libc::EAGAIN)
+                || raw == Some(libc::EWOULDBLOCK)
+            {
+                Some(0)
+            } else {
+                None
+            }
+        }
+    }
+
+    fn read_until(&mut self, needle: &[u8], timeout: Duration) {
+        let deadline = Instant::now() + timeout;
+        while !find_subslice(&self.buf, needle) {
+            let Some(rem) = deadline.checked_duration_since(Instant::now()) else {
+                panic!(
+                    "timed out waiting for {:?} in PTY output: {:?}",
+                    String::from_utf8_lossy(needle),
+                    String::from_utf8_lossy(&self.buf)
+                );
+            };
+            if self.read_once(rem.min(Duration::from_millis(50))).is_none() {
+                break;
+            }
+        }
+        assert!(
+            find_subslice(&self.buf, needle),
+            "PTY closed before seeing {:?}; got: {:?}",
+            String::from_utf8_lossy(needle),
+            String::from_utf8_lossy(&self.buf)
+        );
+    }
+
+    fn wait_exit(mut self, timeout: Duration) -> (ExitStatus, String) {
+        let deadline = Instant::now() + timeout;
+        loop {
+            if let Some(status) = self.child.try_wait().expect("try_wait") {
+                // Drain any buffered bytes remaining on the master side.
+                while let Some(n) = self.read_once(Duration::from_millis(20)) {
+                    if n == 0 {
+                        break;
+                    }
+                }
+                let text = String::from_utf8_lossy(&self.buf).into_owned();
+                return (status, text);
+            }
+            if Instant::now() >= deadline {
+                let _ = self.child.kill();
+                let _ = self.child.wait();
+                panic!(
+                    "child did not exit within {timeout:?}; output so far: {:?}",
+                    String::from_utf8_lossy(&self.buf)
+                );
+            }
+            let _ = self.read_once(Duration::from_millis(20));
+        }
+    }
+}
+
+impl Drop for PtySession {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+        unsafe { libc::close(self.master) };
+    }
+}
+
+fn find_subslice(haystack: &[u8], needle: &[u8]) -> bool {
+    if needle.is_empty() {
+        return true;
+    }
+    haystack.windows(needle.len()).any(|w| w == needle)
+}
+
+#[test]
+fn eval_reads_dark_and_light_osc11_replies_in_pty() {
+    // Dark terminal reply (ST terminator).
+    let start = Instant::now();
+    let mut dark = PtySession::spawn(&["--eval", "123"]);
+    dark.read_until(TERMINAL_QUERY, Duration::from_secs(5));
+    dark.write_all(b"\x1b]11;rgb:1010/1010/1010\x1b\\\x1b[?62;c");
+    let (status, out) = dark.wait_exit(Duration::from_secs(5));
+    assert!(
+        status.success(),
+        "dark eval failed: {status:?}, out={out:?}"
+    );
+    assert!(
+        start.elapsed() < Duration::from_secs(2),
+        "dark reply should not wait for timeout; elapsed={:?}",
+        start.elapsed()
+    );
+    assert!(
+        out.contains(DARK_INT_123),
+        "expected dark palette 123, got: {out:?}"
+    );
+    assert!(
+        !out.contains("rgb:1010"),
+        "OSC 11 reply must not echo to output: {out:?}"
+    );
+
+    // Light terminal reply (BEL terminator).
+    let mut light = PtySession::spawn(&["--eval", "123"]);
+    light.read_until(TERMINAL_QUERY, Duration::from_secs(5));
+    light.write_all(b"\x1b]11;rgb:ffff/ffff/ffff\x07\x1b[?62;c");
+    let (status, out) = light.wait_exit(Duration::from_secs(5));
+    assert!(
+        status.success(),
+        "light eval failed: {status:?}, out={out:?}"
+    );
+    assert!(
+        out.contains(LIGHT_INT_123),
+        "expected light palette 123, got: {out:?}"
+    );
+}
+
+#[test]
+fn eval_waits_one_second_and_falls_back_to_light_on_silent_pty() {
+    let mut silent = PtySession::spawn(&["--eval", "123"]);
+    silent.read_until(TERMINAL_QUERY, Duration::from_secs(5));
+    let query_seen = Instant::now();
+    let (status, out) = silent.wait_exit(Duration::from_secs(5));
+    let elapsed = query_seen.elapsed();
+    assert!(
+        status.success(),
+        "silent eval failed: {status:?}, out={out:?}"
+    );
+    assert!(
+        elapsed >= Duration::from_millis(850) && elapsed < Duration::from_secs(3),
+        "expected ~1s timeout on silent PTY, got {elapsed:?}"
+    );
+    assert!(
+        out.contains(LIGHT_INT_123),
+        "expected light palette fallback, got: {out:?}"
+    );
+}
+
+#[test]
+fn interactive_session_warms_before_banner_styles_output_and_keeps_typeahead() {
+    let mut pty = PtySession::spawn(&[]);
+    pty.read_until(TERMINAL_QUERY, Duration::from_secs(5));
+    // Verify the banner has not been written yet while waiting on OSC 11.
+    assert!(
+        !find_subslice(&pty.buf, b"flan "),
+        "OSC 11 query must happen before banner; got: {:?}",
+        String::from_utf8_lossy(&pty.buf)
+    );
+    // Send typed-ahead `"10 * "` interleaved with dark OSC 11 + DA1 replies.
+    pty.write_all(b"10 * \x1b]11;rgb:1010/1010/1010\x1b\\\x1b[?62;c");
+    pty.read_until(b"> 10 * ", Duration::from_secs(5));
+
+    // Finish the expression and submit.
+    pty.write_all(b"1 + 1\r");
+    pty.read_until(DARK_INT_11.as_bytes(), Duration::from_secs(5));
+
+    pty.write_all(b"/exit\r");
+    let (status, out) = pty.wait_exit(Duration::from_secs(5));
+    assert!(status.success(), "session failed: {status:?}, out={out:?}");
+    assert!(
+        !out.contains("Unexpected character"),
+        "reply bytes leaked into session input: {out:?}"
+    );
+}
+
+#[test]
+fn interactive_session_preserves_three_pasted_lines_during_query() {
+    let mut pty = PtySession::spawn(&[]);
+    pty.read_until(TERMINAL_QUERY, Duration::from_secs(5));
+    // Interleave three pasted lines with the OSC 11 and DA1 replies.
+    pty.write_all(b"1\n\x1b]11;rgb:1010/1010/1010\x1b\\2\n3\n\x1b[?62;c");
+    pty.read_until(b"\x1b[38;5;104m3\x1b[0m", Duration::from_secs(5));
+
+    pty.write_all(b"/exit\r");
+    let (status, out) = pty.wait_exit(Duration::from_secs(5));
+    assert!(status.success(), "session failed: {status:?}, out={out:?}");
+    assert!(
+        out.contains("\x1b[38;5;104m1\x1b[0m"),
+        "missing styled 1 in: {out:?}"
+    );
+    assert!(
+        out.contains("\x1b[38;5;104m2\x1b[0m"),
+        "missing styled 2 in: {out:?}"
+    );
+    assert!(
+        out.contains("\x1b[38;5;104m3\x1b[0m"),
+        "missing styled 3 in: {out:?}"
+    );
+}

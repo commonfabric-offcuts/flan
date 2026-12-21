@@ -8,9 +8,9 @@
 
 mod terminal;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::env;
-use std::fs::{self, File};
+use std::fs::File;
 use std::io::{self, IsTerminal, Read, Write};
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -174,9 +174,17 @@ fn parse_tty_option(value: &str) -> Result<TtyOptions, String> {
         if path == "-" {
             return Err("Cannot read `--tty` from stdin.".to_string());
         }
-        let bytes = fs::read(path).map_err(|e| {
+        let mut file = File::open(path).map_err(|e| {
             format!(
                 "--tty: {}: Cannot open file: {}.",
+                flan::util::visible_of(path),
+                errno_code_of(&e)
+            )
+        })?;
+        let mut bytes = Vec::new();
+        file.read_to_end(&mut bytes).map_err(|e| {
+            format!(
+                "--tty: {}: Cannot read: {}.",
                 flan::util::visible_of(path),
                 errno_code_of(&e)
             )
@@ -442,52 +450,6 @@ fn parse_slash_command(trimmed: &str) -> Option<&str> {
     }
 }
 
-/// Validates the syntax of a `--tty=<value>` record before `--tty` is
-/// repeated, matching `CliTool.ttyOptionsOf` error ordering.
-fn validate_tty_syntax(value: &str) -> Result<(), String> {
-    if value == "none" {
-        return Ok(());
-    }
-    if let Some(path) = value.strip_prefix('@') {
-        if path == "-" {
-            return Err("Cannot read `--tty` from stdin.".to_string());
-        }
-        let mut file = File::open(path).map_err(|e| {
-            format!(
-                "--tty: {}: Cannot open file: {}.",
-                flan::util::visible_of(path),
-                errno_code_of(&e)
-            )
-        })?;
-        let mut bytes = Vec::new();
-        file.read_to_end(&mut bytes).map_err(|e| {
-            format!(
-                "--tty: {}: Cannot read: {}.",
-                flan::util::visible_of(path),
-                errno_code_of(&e)
-            )
-        })?;
-        let text = decode_source_utf8(bytes, path).map_err(|e| format!("--tty: {e}"))?;
-        let val = fval1::parse_value(&text, Some(path)).map_err(|e| format!("--tty: {e}"))?;
-        if !matches!(val, flan::data_model::Value::Record(_)) {
-            return Err(format!(
-                "--tty: {}: Expected a record; got a value of class `{}`.",
-                flan::util::visible_of(path),
-                val.class_name()
-            ));
-        }
-        return Ok(());
-    }
-    let val = fval1::parse_value(value, None).map_err(|e| format!("--tty: {e}"))?;
-    if !matches!(val, flan::data_model::Value::Record(_)) {
-        return Err(format!(
-            "--tty: Expected a record; got a value of class `{}`.",
-            val.class_name()
-        ));
-    }
-    Ok(())
-}
-
 /// Trims leading and trailing ECMA-262 `WhiteSpace` and `LineTerminator` code
 /// points, matching JS `String.prototype.trim()` (which trims U+FEFF and does
 /// not trim U+0085).
@@ -648,8 +610,51 @@ fn write_session_error(stderr: &mut dyn Write, partial: &PartialLineFlag, messag
     let _ = stderr.flush();
 }
 
+/// Reader that delivers any pending bytes captured from `/dev/tty` during a
+/// background-color query before reading from the underlying `stdin` stream.
+struct PendingReader<'a, R: Read, P: FnMut() -> Vec<u8>> {
+    inner: &'a mut R,
+    pending: VecDeque<u8>,
+    take_pending: P,
+}
+
+impl<'a, R: Read, P: FnMut() -> Vec<u8>> PendingReader<'a, R, P> {
+    fn new(inner: &'a mut R, take_pending: P) -> Self {
+        Self {
+            inner,
+            pending: VecDeque::new(),
+            take_pending,
+        }
+    }
+
+    fn pull_pending(&mut self) {
+        let extra = (self.take_pending)();
+        if !extra.is_empty() {
+            self.pending.extend(extra);
+        }
+    }
+}
+
+impl<R: Read, P: FnMut() -> Vec<u8>> Read for PendingReader<'_, R, P> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        self.pull_pending();
+        if !self.pending.is_empty() {
+            let mut n = 0usize;
+            while n < buf.len() {
+                let Some(b) = self.pending.pop_front() else {
+                    break;
+                };
+                buf[n] = b;
+                n += 1;
+            }
+            return Ok(n);
+        }
+        self.inner.read(buf)
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
-fn run_session<R: Read, Q: FnMut() -> Option<Rgb>, F: FnMut() -> bool>(
+fn run_session<R: Read, Q: FnMut() -> Option<Rgb>, F: FnMut() -> bool, P: FnMut() -> Vec<u8>>(
     stdin: &mut R,
     stdout: &mut dyn Write,
     stderr: &mut dyn Write,
@@ -661,7 +666,12 @@ fn run_session<R: Read, Q: FnMut() -> Option<Rgb>, F: FnMut() -> bool>(
     raw_input: bool,
     use_termios: bool,
     mut check_sigint: F,
+    take_pending: P,
 ) -> u8 {
+    // Resolve terminal styles (including any OSC 11 background query) while
+    // stdin is still in cooked mode, before printing the banner.
+    styles.warm();
+
     // Enter raw mode before printing the banner and first prompt so early
     // typed-ahead bytes are never double-echoed by cooked mode.
     let mut raw_guard = if use_termios && both_tty {
@@ -678,6 +688,7 @@ fn run_session<R: Read, Q: FnMut() -> Option<Rgb>, F: FnMut() -> bool>(
         let _ = stdout.flush();
     }
 
+    let mut pending_stdin = PendingReader::new(stdin, take_pending);
     let mut entry_num = 0usize;
     let mut saw_sigint = false;
     let mut raw_buf = Vec::new();
@@ -692,9 +703,9 @@ fn run_session<R: Read, Q: FnMut() -> Option<Rgb>, F: FnMut() -> bool>(
         }
 
         let read_res = if raw_input {
-            read_raw_prompt_line(stdin, stdout, &mut raw_buf)
+            read_raw_prompt_line(&mut pending_stdin, stdout, &mut raw_buf)
         } else {
-            read_prompt_line(stdin, &mut raw_buf, &mut check_sigint)
+            read_prompt_line(&mut pending_stdin, &mut raw_buf, &mut check_sigint)
         };
 
         let bytes = match read_res {
@@ -998,6 +1009,7 @@ fn main() -> ExitCode {
                 both_tty,
                 both_tty,
                 terminal::take_sigint,
+                terminal::take_terminal_input,
             )
         }
     };
@@ -1017,8 +1029,7 @@ mod tests {
     use super::{
         CliAction, PartialLineFlag, SESSION_HELP, SIGINT_HINT, TrackedWriter, VERSION,
         decode_source_utf8, js_trim, parse_cli, parse_slash_command, parse_tty_option,
-        read_program_file, run_batch,
-        run_session,
+        read_program_file, run_batch, run_session,
     };
 
     #[derive(Clone, Default)]
@@ -1180,6 +1191,9 @@ mod tests {
         {
             let dir_err = read_program_file("/tmp").unwrap_err();
             assert_eq!(dir_err, "/tmp: Cannot read: EISDIR.");
+
+            let tty_dir_err = parse_tty_option("@/tmp").unwrap_err();
+            assert_eq!(tty_dir_err, "--tty: /tmp: Cannot read: EISDIR.");
         }
     }
 
@@ -1261,6 +1275,7 @@ mod tests {
             false,
             false,
             || false,
+            Vec::new,
         );
         assert_eq!(code, 0);
 
@@ -1315,6 +1330,7 @@ mod tests {
             false,
             false,
             || true,
+            Vec::new,
         );
         assert_eq!(code, 0);
         assert_eq!(reader.step, 2);
@@ -1359,6 +1375,7 @@ mod tests {
         let partial = PartialLineFlag::default();
         let out = SharedBuf::default();
         let err = SharedBuf::default();
+        let mut styles = plain_styles();
         let mut session = test_session(out.clone(), err.clone(), Some(partial.clone()));
         let mut reader = Cursor::new(script);
         let mut out_w = out.clone();
@@ -1368,12 +1385,14 @@ mod tests {
             &mut out_w,
             &mut err_w,
             &mut session,
+            &mut styles,
             &partial,
             true,
             true,
             true,
             false,
             || false,
+            Vec::new,
         );
         assert_eq!(code, 0);
         let out_text = String::from_utf8(out.0.lock().unwrap().clone()).unwrap();
@@ -1396,6 +1415,7 @@ mod tests {
         let partial2 = PartialLineFlag::default();
         let out2 = SharedBuf::default();
         let err2 = SharedBuf::default();
+        let mut styles2 = plain_styles();
         let mut session2 = test_session(out2.clone(), err2.clone(), Some(partial2.clone()));
         let mut reader2 = Cursor::new(b"stdout.printStr(\"hi\")\n".to_vec());
         let mut out2_w = out2.clone();
@@ -1405,18 +1425,84 @@ mod tests {
             &mut out2_w,
             &mut err2_w,
             &mut session2,
+            &mut styles2,
             &partial2,
             true,
             false,
             false,
             false,
             || false,
+            Vec::new,
         );
         assert_eq!(code2, 0);
         let out2_text = String::from_utf8(out2.0.lock().unwrap().clone()).unwrap();
         assert!(
             out2_text.ends_with("> hi> "),
             "expected no extra newlines when stdout is not a tty, got: {out2_text:?}"
+        );
+    }
+
+    #[test]
+    fn session_warms_styles_before_banner_and_prepends_pending_terminal_input() {
+        let partial = PartialLineFlag::default();
+        let out = SharedBuf::default();
+        let err = SharedBuf::default();
+        let pending = Arc::new(Mutex::new(Vec::<u8>::new()));
+        let pending_for_query = pending.clone();
+        let out_for_query = out.clone();
+        let mut env = BTreeMap::new();
+        env.insert("TERM".to_string(), "xterm-256color".to_string());
+        let mut styles = StreamStyles::new(
+            TtyOptions::default(),
+            env,
+            StreamFacts {
+                is_terminal: true,
+                columns: Some(80),
+            },
+            StreamFacts {
+                is_terminal: true,
+                columns: Some(80),
+            },
+            move || {
+                // Background query must run before the banner is written.
+                assert!(
+                    out_for_query.0.lock().unwrap().is_empty(),
+                    "query_background must run before banner"
+                );
+                // Simulate typed-ahead input captured alongside OSC 11 reply.
+                pending_for_query
+                    .lock()
+                    .unwrap()
+                    .extend_from_slice(b"10 * ");
+                Some(flan::tty::Rgb::new(0x10, 0x10, 0x10))
+            },
+        );
+        let mut session = test_session(out.clone(), err.clone(), Some(partial.clone()));
+        let mut reader = Cursor::new(b"1 + 1\r/exit\r".to_vec());
+        let mut out_w = out.clone();
+        let mut err_w = err.clone();
+        let code = run_session(
+            &mut reader,
+            &mut out_w,
+            &mut err_w,
+            &mut session,
+            &mut styles,
+            &partial,
+            true,
+            true,
+            true,
+            false,
+            || false,
+            || std::mem::take(&mut *pending.lock().unwrap()),
+        );
+        assert_eq!(code, 0);
+        let out_text = String::from_utf8(out.0.lock().unwrap().clone()).unwrap();
+        let err_text = String::from_utf8(err.0.lock().unwrap().clone()).unwrap();
+        assert!(err_text.is_empty(), "unexpected stderr: {err_text:?}");
+        // Dark palette at xterm256 renders Int `11` with ANSI SGR.
+        assert!(
+            out_text.contains("\x1b[38;5;104m11\x1b[0m"),
+            "expected styled dark-palette 11, got: {out_text:?}"
         );
     }
 }

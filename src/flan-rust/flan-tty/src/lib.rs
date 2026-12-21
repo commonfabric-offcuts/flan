@@ -14,22 +14,16 @@ mod reply;
 pub use color::{
     Color, ColorDepth, ColorMode, DepthColor, Rgb, STANDARD_COLOR_NAMES, rgb_of_index,
 };
-pub use options::{
-    StreamFacts, StreamStyles, TTY_HELP_KEYS, TtyColorModeOption, TtyColorOption, TtyFacts,
-    TtyOptions, TtyWidthOption,
-};
+pub use options::{StreamFacts, StreamStyles, TTY_HELP_KEYS, TtyOptions};
 pub use palette::{
-    DEFAULT_DARK_PALETTE_TEXT, DEFAULT_LIGHT_PALETTE_TEXT, DEFAULT_PALETTE_KEY, Palette,
-    PaletteKey, PaletteOverride, Style, check_palette_record, default_palette_record,
-    overlay_palette_records, resolve_palette, resolve_palette_record,
+    DEFAULT_PALETTE_KEY, Palette, PaletteKey, PaletteOverride, Style, check_palette_record,
+    default_palette_record, resolve_palette, resolve_palette_record,
 };
 pub use renderer::{
     AnsiRenderer, AnsiRendering, CONTINUATION_MARKER, DEFAULT_WIDTH, HANGING_INDENT_MIN_ROOM,
     MAX_WIDTH, MIN_WIDTH, RESET, RenderWidth,
 };
-pub use reply::{
-    DA1_QUERY, OSC11_QUERY, ScanResult, TERMINAL_QUERY, parse_osc_reply, scan_terminal_reply,
-};
+pub use reply::{ScanResult, TERMINAL_QUERY, scan_terminal_reply};
 
 #[cfg(test)]
 mod tests {
@@ -38,10 +32,9 @@ mod tests {
     use flan_fval1::{Layout, OutputSpan, SpanKind, parse_value, spans_fval1};
 
     use super::{
-        AnsiRenderer, Color, ColorDepth, ColorMode, DepthColor, Palette, PaletteKey, RenderWidth,
-        Rgb, StreamFacts, StreamStyles, TtyOptions, default_palette_record,
-        overlay_palette_records, parse_osc_reply, resolve_palette, resolve_palette_record,
-        scan_terminal_reply,
+        AnsiRenderer, Color, ColorDepth, ColorMode, DepthColor, PaletteKey, PaletteOverride,
+        RenderWidth, Rgb, StreamFacts, StreamStyles, TtyOptions, default_palette_record,
+        resolve_palette, scan_terminal_reply,
     };
 
     #[test]
@@ -99,6 +92,7 @@ mod tests {
     fn default_palettes_overlay_and_resolve() {
         let light = default_palette_record(ColorMode::Light);
         let dark = default_palette_record(ColorMode::Dark);
+        let light_pal = resolve_palette(&light, ColorDepth::Rgb).unwrap();
         assert!(resolve_palette(&light, ColorDepth::Ansi16).is_ok());
         assert!(resolve_palette(&dark, ColorDepth::Rgb).is_ok());
 
@@ -107,9 +101,8 @@ mod tests {
             None,
         )
         .unwrap();
-        let combined = overlay_palette_records(&light, &over).unwrap();
-        let resolved = resolve_palette_record(&combined, ColorDepth::Rgb).unwrap();
-        let pal = Palette::from_value(&resolved).unwrap();
+        let over_pal = resolve_palette(&over, ColorDepth::Rgb).unwrap();
+        let pal = light_pal.with_overrides(&over_pal);
         assert!(!pal.has(PaletteKey::Kind(SpanKind::Key)));
         let int_style = pal.style_for(SpanKind::Int);
         assert!(int_style.bold());
@@ -118,6 +111,11 @@ mod tests {
             pal.style_for(SpanKind::String).color(),
             Some(Color::Rgb(Rgb::new(0x12, 0x34, 0x56)))
         );
+
+        let override_rec = PaletteOverride::from_value(&over).unwrap();
+        assert!(override_rec.has_for_mode(ColorMode::Light, PaletteKey::Kind(SpanKind::Int)));
+        assert!(!override_rec.has_for_mode(ColorMode::Light, PaletteKey::Kind(SpanKind::Key)));
+        assert!(!override_rec.has_for_mode(ColorMode::Dark, PaletteKey::Kind(SpanKind::Border)));
     }
 
     #[test]
@@ -173,14 +171,14 @@ mod tests {
     #[test]
     fn terminal_reply_parses_osc11_and_preserves_typeahead() {
         assert_eq!(
-            parse_osc_reply(b"\x1b]11;rgb:ffff/0000/1e1e\x07"),
+            scan_terminal_reply(b"\x1b]11;rgb:ffff/0000/1e1e\x07").color,
             Some(Rgb::new(0xff, 0x00, 0x1e))
         );
         assert_eq!(
-            parse_osc_reply(b"\x1b]11;rgb:f/0/a\x1b\\"),
+            scan_terminal_reply(b"\x1b]11;rgb:f/0/a\x1b\\").color,
             Some(Rgb::new(0xff, 0x00, 0xaa))
         );
-        assert_eq!(parse_osc_reply(b"\x1b]11;bogus\x07"), None);
+        assert_eq!(scan_terminal_reply(b"\x1b]11;bogus\x07").color, None);
 
         let res = scan_terminal_reply(b"hi\x1b]11;rgb:1010/2020/3030\x1b\\mid\x1b[?62;c!end");
         assert!(res.complete);
@@ -198,7 +196,7 @@ mod tests {
     fn tty_options_policy_and_stream_styles() {
         let mut env = BTreeMap::new();
         env.insert("TERM".to_string(), "xterm-256color".to_string());
-        let opts = TtyOptions::default_options();
+        let opts = TtyOptions::default();
         assert_eq!(opts.depth_for(true, &env), Some(ColorDepth::Xterm256));
         assert_eq!(opts.depth_for(false, &env), None);
         assert!(opts.needs_background(true, &env));

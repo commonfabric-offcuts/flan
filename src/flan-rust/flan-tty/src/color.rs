@@ -414,12 +414,6 @@ impl DepthColor {
             ColorDepth::Rgb => Color::Rgb(self.rgb),
         }
     }
-
-    /// Judges the terminal background mode (`light` or `dark`) for a color
-    /// [`Value`] (equivalent to `core:tty`'s `modeOf()`).
-    pub fn mode_of_value(value: &Value) -> Result<ColorMode, String> {
-        Ok(Self::from_value(value)?.rgb().color_mode())
-    }
 }
 
 /// Finds the index in `first..=last` with minimal squared Euclidean RGB
