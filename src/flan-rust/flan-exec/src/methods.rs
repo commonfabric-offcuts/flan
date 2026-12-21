@@ -482,7 +482,7 @@ pub(crate) fn eval_op_as(
             BuiltinClass::Blob,
         ) => {
             let (len, map) = array_sparse_map(val);
-            let mut bytes = Vec::with_capacity(len);
+            let mut bytes = Vec::with_capacity(map.len());
             for i in 0..len {
                 let Some(elem) = map.get(&i) else {
                     return Err(array_as_err("Blob", format!("element {i} is a hole")));
@@ -667,6 +667,48 @@ fn f64_integral_to_bigint(x: f64) -> BigInt {
     if neg { -mag } else { mag }
 }
 
+/// Validates that `val` is a dense `Array` (containing no holes) without
+/// copying elements. Assumes the caller already checked that `val` is an
+/// `Array`.
+fn check_dense_array_no_holes(val: &RuntimeValue) -> Result<(), RuntimeError> {
+    match val {
+        RuntimeValue::Data(Value::Array(arr)) => {
+            if arr.size() == arr.len() {
+                return Ok(());
+            }
+            for item in arr.items() {
+                if let ArrayItem::Holes { index, .. } = item {
+                    return Err(problem_err(Problem::ArgsHaveHole {
+                        index: BigInt::from(index),
+                    }));
+                }
+            }
+            Ok(())
+        }
+        RuntimeValue::RuntimeArray(arr) => {
+            if arr.size() == arr.len() {
+                return Ok(());
+            }
+            let mut cursor = 0usize;
+            for (idx, _) in arr.entries() {
+                if *idx > cursor {
+                    return Err(problem_err(Problem::ArgsHaveHole {
+                        index: BigInt::from(cursor),
+                    }));
+                }
+                cursor = *idx + 1;
+            }
+            if arr.len() > cursor {
+                return Err(problem_err(Problem::ArgsHaveHole {
+                    index: BigInt::from(cursor),
+                }));
+            }
+            Ok(())
+        }
+        _ => unreachable!("caller verified Array class"),
+    }
+}
+
 /// Extracts all elements from a dense `Array` (`Value::Array` or
 /// `RuntimeArray`), rejecting holes with [`Problem::ArgsHaveHole`] and
 /// non-arrays with [`Problem::PartWrongClass`].
@@ -675,7 +717,7 @@ pub(crate) fn extract_dense_array_args(
 ) -> Result<Vec<RuntimeValue>, RuntimeError> {
     match val {
         RuntimeValue::Data(Value::Array(arr)) => {
-            let mut out = Vec::with_capacity(arr.len());
+            let mut out = Vec::with_capacity(arr.size());
             for item in arr.items() {
                 match item {
                     ArrayItem::Value { value, .. } => out.push(RuntimeValue::Data(value.clone())),
@@ -689,7 +731,7 @@ pub(crate) fn extract_dense_array_args(
             Ok(out)
         }
         RuntimeValue::RuntimeArray(arr) => {
-            let mut out = Vec::with_capacity(arr.len());
+            let mut out = Vec::with_capacity(arr.size());
             let mut cursor = 0usize;
             for (idx, elem) in arr.entries() {
                 if *idx > cursor {
@@ -1066,16 +1108,8 @@ pub(crate) fn eval_getter(
         (RuntimeValue::RuntimeMessage(m), Some("name")) => {
             Ok(Some(RuntimeValue::Data(Value::symbol(m.name.clone())?)))
         }
-        (RuntimeValue::RuntimeMessage(m), Some("args")) => {
-            let mut b = RuntimeArrayBuilder::new();
-            for a in &m.args {
-                b.push(a.clone())?;
-            }
-            Ok(Some(b.finish()?))
-        }
-        (RuntimeValue::RuntimeMessage(m), Some("keywords")) => {
-            Ok(Some(RuntimeValue::from_record_map(m.keywords.clone())?))
-        }
+        (RuntimeValue::RuntimeMessage(m), Some("args")) => Ok(Some(m.args.clone())),
+        (RuntimeValue::RuntimeMessage(m), Some("keywords")) => Ok(Some(m.keywords.clone())),
         _ => {
             let mut full = Wtf8Buf::from("get ");
             full.push_wtf8(name);
@@ -1290,26 +1324,32 @@ pub(crate) fn eval_method_call(
                     class_name: Wtf8String::from(args[0].class_name().as_ref()),
                 })));
             };
-            let pos_args = extract_dense_array_args(&args[1])?;
-            let kw_map = match args.get(2) {
-                None => BTreeMap::new(),
-                Some(RuntimeValue::Data(Value::Record(r))) => r
-                    .iter()
-                    .map(|(k, v)| (k.clone(), RuntimeValue::Data(v.clone())))
-                    .collect(),
-                Some(RuntimeValue::RuntimeRecord(m)) => (**m).clone(),
-                Some(other) => {
-                    return Err(EvalError::Runtime(problem_err(Problem::PartWrongClass {
-                        part: Wtf8String::from("keyword arguments"),
-                        expected: vec![Wtf8String::from("Record")],
-                        class_name: Wtf8String::from(other.class_name().as_ref()),
-                    })));
-                }
-            };
-            Ok(Some(RuntimeValue::from_message(
+            if !matches!(
+                &args[1],
+                RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_)
+            ) {
+                return Err(EvalError::Runtime(problem_err(Problem::PartWrongClass {
+                    part: Wtf8String::from("arguments"),
+                    expected: vec![Wtf8String::from("Array")],
+                    class_name: Wtf8String::from(args[1].class_name().as_ref()),
+                })));
+            }
+            // Validate keywords' class BEFORE scanning `args` for holes,
+            // matching `FabricMessage` construction order in the JS reference.
+            if let Some(kw) = args.get(2)
+                && !is_record(kw)
+            {
+                return Err(EvalError::Runtime(problem_err(Problem::PartWrongClass {
+                    part: Wtf8String::from("keyword arguments"),
+                    expected: vec![Wtf8String::from("Record")],
+                    class_name: Wtf8String::from(kw.class_name().as_ref()),
+                })));
+            }
+            check_dense_array_no_holes(&args[1])?;
+            Ok(Some(RuntimeValue::from_message_containers(
                 msg_name.as_wtf8().clone(),
-                pos_args,
-                kw_map,
+                args[1].clone(),
+                args.get(2).cloned(),
             )?))
         }
         (RuntimeValue::Intrinsics(_), Some(op_name)) if op_name.starts_with("infix ") => {
@@ -1742,12 +1782,6 @@ pub(crate) fn eval_method_call(
             Some("overlay"),
         ) => {
             check_no_keywords(name, keywords)?;
-            let mut count = if record_len(target) == 0 {
-                0usize
-            } else {
-                1usize
-            };
-            let mut non_empty = if count == 0 { None } else { Some(target) };
             for (idx, arg) in args.iter().enumerate() {
                 if !is_record(arg) {
                     return Err(at_arg(
@@ -1755,22 +1789,8 @@ pub(crate) fn eval_method_call(
                         idx + 1,
                     ));
                 }
-                if record_len(arg) != 0 {
-                    non_empty = Some(arg);
-                    count += 1;
-                }
             }
-            if count == 0 {
-                return Ok(Some(target.clone()));
-            }
-            if count == 1 {
-                return Ok(Some(non_empty.expect("one non-empty record").clone()));
-            }
-            let mut map = record_map(target);
-            for arg in args {
-                map.extend(record_map(arg));
-            }
-            Ok(Some(RuntimeValue::from_record_map(map)?))
+            Ok(Some(record_overlay(target, args)?))
         }
 
         _ => {
@@ -1780,6 +1800,35 @@ pub(crate) fn eval_method_call(
             Err(EvalError::Runtime(missing_method_error(target, name)))
         }
     }
+}
+
+/// Shared implementation of `Record.overlay` (and post-step-0 literal /
+/// spread stretches in record literals): reuses the single non-empty record
+/// when at most one operand is non-empty, and otherwise builds a fresh merged
+/// record without comparing replaced values.
+pub(crate) fn record_overlay(
+    target: &RuntimeValue,
+    others: &[RuntimeValue],
+) -> Result<RuntimeValue, RuntimeError> {
+    let mut count = usize::from(record_len(target) != 0);
+    let mut non_empty = if count == 0 { None } else { Some(target) };
+    for arg in others {
+        if record_len(arg) != 0 {
+            non_empty = Some(arg);
+            count += 1;
+        }
+    }
+    if count == 0 {
+        return Ok(target.clone());
+    }
+    if count == 1 {
+        return Ok(non_empty.expect("one non-empty record").clone());
+    }
+    let mut map = record_map(target);
+    for arg in others {
+        map.extend(record_map(arg));
+    }
+    RuntimeValue::from_record_map(map)
 }
 
 fn arg_wrong_class(

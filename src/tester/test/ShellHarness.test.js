@@ -78,3 +78,41 @@ describe('CaseUpdater timeout handling', () => {
     expect(update.kept[0].note).toBe('kept: the command timed out');
   });
 });
+
+describe('ShellHarness.unexpectedFailureOf', () => {
+  const normalCmd = { status: 0, stderr: Buffer.alloc(0) };
+
+  test('flags timeouts, signals, crashes, panics, and missing-binary errors', () => {
+    expect(ShellHarness.unexpectedFailureOf(
+      normalCmd,
+      { status: null, signal: 'SIGKILL', stderr: Buffer.alloc(0), timedOut: true },
+      0.001)).toBe('timed out after 0.001s');
+    expect(ShellHarness.unexpectedFailureOf(
+      normalCmd,
+      { status: null, signal: 'SIGSEGV', stderr: Buffer.alloc(0), timedOut: false },
+      60)).toBe('terminated by signal SIGSEGV');
+    expect(ShellHarness.unexpectedFailureOf(
+      normalCmd,
+      { status: 139, signal: null, stderr: Buffer.alloc(0), timedOut: false },
+      60)).toBe('terminated by signal (exit status 139)');
+    expect(ShellHarness.unexpectedFailureOf(
+      normalCmd,
+      { status: 127, signal: null, stderr: Buffer.alloc(0), timedOut: false },
+      60)).toBe('harness command error (exit status 127)');
+    expect(ShellHarness.unexpectedFailureOf(
+      normalCmd,
+      { status: 101, signal: null, stderr: Buffer.from('thread panicked at foo'), timedOut: false },
+      60)).toBe('process panicked (exit status 101)');
+  });
+
+  test('allows ordinary non-zero exits and expected signal statuses', () => {
+    expect(ShellHarness.unexpectedFailureOf(
+      normalCmd,
+      { status: 1, signal: null, stderr: Buffer.from('unsupported\n'), timedOut: false },
+      60)).toBeNull();
+    expect(ShellHarness.unexpectedFailureOf(
+      { status: 141, stderr: Buffer.alloc(0) },
+      { status: 141, signal: null, stderr: Buffer.alloc(0), timedOut: false },
+      60)).toBeNull();
+  });
+});

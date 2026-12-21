@@ -17,7 +17,6 @@ use flan_ast::{
     ParamKind, PickleTag, Program, RecordEntry, RecordKey, RecordValue, ResultGuard, Statement,
     UnaryOp,
 };
-use flan_data_model::Value;
 use flan_parse::BindingKind;
 use flan_util::{Span, Wtf8String};
 
@@ -540,6 +539,9 @@ struct Boundary {
     self_name: Option<Wtf8String>,
     self_capture_slot: Option<u32>,
     has_return_breaker: bool,
+    /// Pre-reserved slot at the function's top scope so `ensure_return_breaker_slot`
+    /// never allocates inside an inner block whose slot range is later reused.
+    return_breaker_pre_slot: Option<u32>,
     return_breaker_slot: Option<u32>,
 }
 
@@ -557,6 +559,7 @@ impl Boundary {
             self_name,
             self_capture_slot: None,
             has_return_breaker: false,
+            return_breaker_pre_slot: None,
             return_breaker_slot: None,
         }
     }
@@ -917,7 +920,9 @@ impl<'a> Compiler<'a> {
         if let Some(slot) = boundary.return_breaker_slot {
             return slot;
         }
-        let slot = boundary.alloc_slot();
+        let slot = boundary
+            .return_breaker_pre_slot
+            .expect("return breaker slot pre-reserved at function boundary");
         boundary.return_breaker_slot = Some(slot);
         slot
     }
@@ -1352,10 +1357,9 @@ impl<'a> Compiler<'a> {
                             other => (other, false),
                         };
                     if has_return_breaker {
-                        self.boundaries
-                            .last_mut()
-                            .expect("fn boundary")
-                            .has_return_breaker = true;
+                        let b = self.boundaries.last_mut().expect("fn boundary");
+                        b.has_return_breaker = true;
+                        b.return_breaker_pre_slot = Some(b.alloc_slot());
                     }
                     let body_id = self.reserve_expr();
                     let body_span = exec_span(body_ast).clone();
@@ -1716,16 +1720,17 @@ impl<'a> Compiler<'a> {
                 ..
             } => {
                 // Compile `return` (`("break return").break(...)`) directly to
-                // `CompiledExpr::Return` (no breaker iota allocated).
+                // `CompiledExpr::Return` (no breaker iota allocated) ONLY when
+                // the active boundary actually owns an unshadowed return
+                // breaker (never in arrow-body functions or top-level code,
+                // where `#ident("break return")` may resolve to an outer value).
                 if name.as_str() == Some("break")
                     && let Expr::Var { name: tname, .. } = target.as_ref()
                     && tname.as_str() == Some("break return")
-                    && self
-                        .boundaries
-                        .last_mut()
-                        .expect("active boundary")
-                        .lookup_local_mut(tname)
-                        .is_none()
+                    && {
+                        let top = self.boundaries.last_mut().expect("active boundary");
+                        top.has_return_breaker && top.lookup_local_mut(tname).is_none()
+                    }
                 {
                     match args.as_slice() {
                         [] => {
@@ -2256,7 +2261,3 @@ fn plan_record_steps(entries: &[RecordEntry], literal_span: &Span) -> Vec<Record
 
     steps
 }
-
-/// Unused helper guard so `Value` import is only needed when used.
-#[allow(dead_code)]
-fn _assert_value_used(_: &Value) {}

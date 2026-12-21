@@ -18,9 +18,10 @@ desugared calls; reading or writing serialized ASTs is not yet supported.
   errors raised inside functions defined in earlier entries format with exact
   `line:column` locations.
 * `heap`: flat-arena `SessionHeap` (`cells`, `funcs`, `breakers` with free lists
-  and zero recursive `Drop`), `Copy` handles (`CellId`, `FuncHandle`,
-  `BreakerHandle`), iterative mark-and-sweep cycle collection, and cell-identity
-  `CheckpointLog` undo on `ends_run` errors.
+  and zero recursive `Drop`), `Copy` arena IDs (`CellId`, `FuncId`, `BreakerId`)
+  and `Clone` handles (`FuncHandle`, `BreakerHandle`), iterative mark-and-sweep
+  cycle collection with per-collection container deduplication, and
+  cell-identity `CheckpointLog` undo on `ends_run` errors.
 * `compile`: single-pass iterative compiler from `flan_ast::Program` into a
   shared immutable `Rc<CodeUnit>` with indexed arenas, flat closure captures,
   sibling-block slot reuse, in-place `let` cell promotion, 3-pass `FuncsRun`
