@@ -1201,14 +1201,19 @@ Lexical points worth knowing when writing another implementation:
   keyword or identifier.
 * In a tag's place, a word may also be hierarchical: each `.` that a word
   character follows continues it, so `a.b.C@2` is one token, while `a .b@2`
-  and `a. b@2` are not. A tag's place is the token right after `#`, which
-  the tokenizer notes itself, and a record key's (after `{` and
-  after each `,` in a record), which the parser marks by calling
-  `ValueTokenizer.expectTag()` just before reading the key. Either way the
-  place is keyed by the token's position, so a peek and the read after it
-  scan the token alike, and it lasts for that one token: the value after a
-  key's `:` is read as usual. Elsewhere a `.` after a word is its own token,
-  as in an expression's getter call.
+  and `a. b@2` are not. A tag's place is the token which begins right after
+  `#`, with nothing between them, which the tokenizer notes itself, and a
+  record key's (after `{` and after each `,` in a record) and a `quant`'s
+  unit's, which the parser marks by calling `ValueTokenizer.expectTag()`
+  just before reading the key or the unit. Either way the place is keyed by
+  the token's position, so a peek and the read after it scan the token
+  alike, and it lasts for that one token: the value after a key's `:` is
+  read as usual. Since the place after a `#` is the position right after it,
+  the token after text which the parser reads past the `#` itself (the base
+  `0x` or `base64`, the word `quant`, a message's `.`) is in no tag's place:
+  in `#base64 a.b`, the token where the `[` is required is `a`, as in
+  `#T@1 a.b` it is where the payload begins. Elsewhere a `.` after a word is
+  its own token, as in an expression's getter call.
 * A keyword followed directly by word characters (`truefalse`, `true_`) is one
   bad token; `true[1]` and `[1][2]` are two values.
 * A symbol is one token, `@` immediately followed by its name; `@ florp` is

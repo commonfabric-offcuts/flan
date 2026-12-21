@@ -391,17 +391,28 @@ $ flan
 Each stretch of the string between escape sequences is divided into grapheme
 clusters, the extended grapheme clusters of Unicode's
 [UAX #29](https://www.unicode.org/reports/tr29/), and each cluster counts by
-the first of the rules below which applies to it. A character is _invisible_
-if it is default-ignorable (`Default_Ignorable_Code_Point`) or of the general
-category `Cc` (control), `Cf` (format), `Mn` (nonspacing mark), `Me`
-(enclosing mark), or `Cs` (surrogate, so an unpaired one). Any other character,
-a spacing mark (`Mc`) included, is _visible_.
+the first of the rules below which applies to it. In that division, an
+unpaired surrogate is a character whose `Grapheme_Cluster_Break` is `Other`,
+the value Unicode's data gives every surrogate code point, and not a control:
+a character before it whose value is `Prepend` is in its cluster, and so is
+each one after it whose value is `Extend`, `SpacingMark`, or `ZWJ`. So
+`"\u{d800, 301}"` is one cluster, and so is `"\u{d4e, d800, e33}"`, `U+0D4E`
+being `Prepend`, and `U+0E33`, a letter, `SpacingMark`. Where no such
+character is beside it, as between two letters, an unpaired surrogate is a
+cluster of its own.
+
+A character is _invisible_ if it is default-ignorable
+(`Default_Ignorable_Code_Point`) or of the general category `Cc` (control), `Cf`
+(format), `Mn` (nonspacing mark), `Me` (enclosing mark), or `Cs` (surrogate, so
+an unpaired one). Any other character, a spacing mark (`Mc`) included, is
+_visible_.
 
 1. **Nothing visible.** A cluster with no visible character counts none. Such
-   are a control character, `\r\n`, an unpaired surrogate, and a mark with no
-   base before it, and a zero-width space or joiner, a soft hyphen, a variation
-   selector, or a Hangul filler on its own. The exception is `SUB`, which
-   counts one.
+   are a control character, `\r\n`, an unpaired surrogate on its own or with
+   only invisible characters in its cluster (`"\u{d800, 301}"`), and a mark
+   with no base before it, and a zero-width space or joiner, a soft hyphen, a
+   variation selector, or a Hangul filler on its own. The exception is `SUB`,
+   which counts one.
 2. **Emoji.** A cluster counts two if the whole of it is an emoji of Unicode's
    recommended set (`RGI_Emoji`, of
    [UTS #51](https://www.unicode.org/reports/tr51/): single emoji, emoji
@@ -429,6 +440,12 @@ indicators which is no flag, and a skin tone modifier after a character which
 it does not modify (`"a\u{1f3fb}"`) are not emoji by these rules, and each
 counts one, as its first character does.
 
+An unpaired surrogate is invisible wherever it is, so a cluster with one in it
+counts by its other characters: `"\u{d4e, d800, e33}"` counts one, by its
+first visible character, `U+0D4E`, since `U+0E33` is a letter (`Lo`) and not
+a spacing mark; and `"\u{d800, 93f}"` counts one, by its spacing mark, its
+only visible character.
+
 Each property is Unicode's, as the implementation's Unicode data has it, so a
 character which a recent version of Unicode added may count differently from
 one implementation or host to another.
@@ -447,6 +464,10 @@ $ flan
 2
 > "\u{915, 93f}".displayWidth
 2
+> "\u{d800, 301}".displayWidth
+0
+> "\u{d4e, d800, e33}".displayWidth
+1
 ```
 
 ## What the methods share

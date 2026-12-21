@@ -119,7 +119,9 @@ give produces
   a context which writes each result, as `fvi` does, writes nothing for it.
 * Anywhere a value is required, an expression which produces `void` is a
   runtime error: as the receiver of a getter call, a method call, a bracket
-  form, or a call; as an argument or a bracket key; as an array element, a
+  form, a slice form, or a call; as an argument, a bracket key, or a slice
+  bound (each form being the one whose method is called, however the call is
+  written, as [`VoidUsed`](./errors.md#voidused) states); as an array element, a
   hole count, a record key or value, or a pickle's tag or payload; and as
   the operand of a spread entry, and the arguments of a call with an
   argument spread. It does not make a hole or remove an entry: those are

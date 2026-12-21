@@ -171,11 +171,24 @@ describe('PrintFormat', () => {
     expect(from(text).width).toBe(width);
   });
 
-  test('reads a width too large to be a number as a finite one', () => {
-    const digits = '9'.repeat(400);
+  test.each`
+    digits
+    ${'9007199254740991'}
+    ${'9'.repeat(15)}
+    ${'50'}
+  `('reads the width $digits, a safe integer, as a `number`', ({ digits }) => {
+    expect(from(`{ width: ${digits} }`).width).toBe(Number(digits));
+    expect(from(`{ width: -${digits} }`).width).toBe(-Number(digits));
+  });
 
-    expect(from(`{ width: ${digits} }`).width).toBe(Number.MAX_VALUE);
-    expect(from(`{ width: -${digits} }`).width).toBe(-Number.MAX_VALUE);
+  test.each`
+    digits
+    ${'9007199254740992'}
+    ${'9007199254740993'}
+    ${'9'.repeat(400)}
+  `('reads the width $digits, past the safe integers, as the `bigint` it is', ({ digits }) => {
+    expect(from(`{ width: ${digits} }`).width).toBe(BigInt(digits));
+    expect(from(`{ width: -${digits} }`).width).toBe(-BigInt(digits));
   });
 
   test.each`
