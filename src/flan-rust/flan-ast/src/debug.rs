@@ -6,9 +6,10 @@ use flan_data_model::Value;
 use flan_util::{Span, Wtf8String};
 
 use crate::{
-    ArrayItem, AssignStmt, BinaryOp, BlockResult, CallArg, CompoundOp, ConstDecl, Expr, FnDef,
-    GuardRef, KeywordArg, KeywordArgValue, LetDecl, MessageName, ParamDecl, PickleTag, Program,
-    RecordEntry, RecordKey, RecordValue, ResultGuard, Statement, UnaryOp,
+    ArrayItem, AssignStmt, BinaryOp, BlockResult, CallArg, CatchBinding, CompoundOp, ConstDecl,
+    Expr, FnDef, GuardRef, KeywordArg, KeywordArgValue, LetDecl, MessageName, ParamDecl, PickleTag,
+    Program, RecordEntry, RecordKey, RecordValue, ResultGuard, Statement, ThrowExpr, ThrowKeyword,
+    TryExpr, UnaryOp,
 };
 
 enum AstDebugTask<'a> {
@@ -35,6 +36,12 @@ enum AstDebugTask<'a> {
     CallArg(&'a CallArg),
     CallArgSlice(std::slice::Iter<'a, CallArg>, bool),
     BlockResult(&'a BlockResult),
+    TryExpr(&'a TryExpr),
+    ThrowExpr(&'a ThrowExpr),
+    ThrowKeyword(&'a ThrowKeyword),
+    ThrowKeywordSlice(std::slice::Iter<'a, ThrowKeyword>, bool),
+    OptThrowKeywords(Option<&'a [ThrowKeyword]>),
+    OptCatchBinding(Option<&'a CatchBinding>),
     OptBlockResult(Option<&'a BlockResult>),
     OptExpr(Option<&'a Expr>),
     OptString(Option<&'a String>),
@@ -64,6 +71,7 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
             AstDebugTask::OptGuardRef(g) => fmt::Debug::fmt(&g, f)?,
             AstDebugTask::OptResultGuard(g) => fmt::Debug::fmt(&g, f)?,
             AstDebugTask::OptCompoundOp(op) => fmt::Debug::fmt(&op, f)?,
+            AstDebugTask::OptCatchBinding(b) => fmt::Debug::fmt(&b, f)?,
             AstDebugTask::Params(p) => fmt::Debug::fmt(&p, f)?,
             AstDebugTask::Wtf8(s) => fmt::Debug::fmt(s, f)?,
             AstDebugTask::Span(s) => fmt::Debug::fmt(s, f)?,
@@ -72,8 +80,57 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
             AstDebugTask::Usize(n) => fmt::Debug::fmt(&n, f)?,
             AstDebugTask::UnaryOp(op) => fmt::Debug::fmt(&op, f)?,
             AstDebugTask::BinaryOp(op) => fmt::Debug::fmt(&op, f)?,
-            AstDebugTask::OptBlockResult(None) | AstDebugTask::OptExpr(None) => {
+            AstDebugTask::OptBlockResult(None)
+            | AstDebugTask::OptExpr(None)
+            | AstDebugTask::OptThrowKeywords(None) => {
                 f.write_str("None")?;
+            }
+            AstDebugTask::OptThrowKeywords(Some(kws)) => {
+                f.write_str("Some([")?;
+                stack.push(AstDebugTask::Str("])"));
+                stack.push(AstDebugTask::ThrowKeywordSlice(kws.iter(), true));
+            }
+            AstDebugTask::ThrowKeywordSlice(mut it, first) => {
+                if let Some(kw) = it.next() {
+                    if !first {
+                        f.write_str(", ")?;
+                    }
+                    stack.push(AstDebugTask::ThrowKeywordSlice(it, false));
+                    stack.push(AstDebugTask::ThrowKeyword(kw));
+                }
+            }
+            AstDebugTask::ThrowKeyword(kw) => {
+                f.write_str("ThrowKeyword { key: ")?;
+                stack.push(AstDebugTask::Str(" }"));
+                stack.push(AstDebugTask::Span(&kw.span));
+                stack.push(AstDebugTask::Str(", span: "));
+                stack.push(AstDebugTask::Bool(kw.optional));
+                stack.push(AstDebugTask::Str(", optional: "));
+                stack.push(AstDebugTask::Expr(&kw.value));
+                stack.push(AstDebugTask::Str(", value: "));
+                stack.push(AstDebugTask::Wtf8(&kw.key));
+            }
+            AstDebugTask::TryExpr(t) => {
+                f.write_str("TryExpr { body: ")?;
+                stack.push(AstDebugTask::Str(" }"));
+                stack.push(AstDebugTask::Span(&t.span));
+                stack.push(AstDebugTask::Str(", span: "));
+                stack.push(AstDebugTask::OptExpr(t.finally_block.as_ref()));
+                stack.push(AstDebugTask::Str(", finally_block: "));
+                stack.push(AstDebugTask::OptExpr(t.handler.as_ref()));
+                stack.push(AstDebugTask::Str(", handler: "));
+                stack.push(AstDebugTask::OptCatchBinding(t.catch_binding.as_ref()));
+                stack.push(AstDebugTask::Str(", catch_binding: "));
+                stack.push(AstDebugTask::Expr(&t.body));
+            }
+            AstDebugTask::ThrowExpr(t) => {
+                f.write_str("ThrowExpr { problem: ")?;
+                stack.push(AstDebugTask::Str(" }"));
+                stack.push(AstDebugTask::Span(&t.span));
+                stack.push(AstDebugTask::Str(", span: "));
+                stack.push(AstDebugTask::OptThrowKeywords(t.keywords.as_deref()));
+                stack.push(AstDebugTask::Str(", keywords: "));
+                stack.push(AstDebugTask::Expr(&t.problem));
             }
             AstDebugTask::OptBlockResult(Some(res)) => {
                 f.write_str("Some(")?;
@@ -585,6 +642,23 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
                     stack.push(AstDebugTask::Str(", then_branch: "));
                     stack.push(AstDebugTask::Expr(test));
                 }
+                Expr::Loop { body, span } => {
+                    f.write_str("Loop { body: ")?;
+                    stack.push(AstDebugTask::Str(" }"));
+                    stack.push(AstDebugTask::Span(span));
+                    stack.push(AstDebugTask::Str(", span: "));
+                    stack.push(AstDebugTask::Expr(body));
+                }
+                Expr::Try(t) => {
+                    f.write_str("Try(")?;
+                    stack.push(AstDebugTask::Str(")"));
+                    stack.push(AstDebugTask::TryExpr(t));
+                }
+                Expr::Throw(t) => {
+                    f.write_str("Throw(")?;
+                    stack.push(AstDebugTask::Str(")"));
+                    stack.push(AstDebugTask::ThrowExpr(t));
+                }
                 Expr::Fn(def) => {
                     f.write_str("Fn(")?;
                     stack.push(AstDebugTask::Str(")"));
@@ -689,6 +763,24 @@ impl fmt::Debug for CallArg {
 impl fmt::Debug for BlockResult {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         run_ast_debug(f, AstDebugTask::BlockResult(self))
+    }
+}
+
+impl fmt::Debug for TryExpr {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        run_ast_debug(f, AstDebugTask::TryExpr(self))
+    }
+}
+
+impl fmt::Debug for ThrowKeyword {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        run_ast_debug(f, AstDebugTask::ThrowKeyword(self))
+    }
+}
+
+impl fmt::Debug for ThrowExpr {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        run_ast_debug(f, AstDebugTask::ThrowExpr(self))
     }
 }
 

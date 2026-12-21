@@ -315,6 +315,7 @@ fn run_batch<Q: FnMut() -> Option<Rgb>>(
         }
         Ok(_) => 0,
         Err(EvalError::ReaderGone) => READER_GONE_STATUS,
+        Err(EvalError::Exit(code)) => code,
         Err(e) => {
             let msg = session.format_error(&e, Some(text), Some(source_path));
             match streams.write_stderr_line(&msg) {
@@ -654,8 +655,8 @@ fn run_session<R: Read, Q: FnMut() -> Option<Rgb>, F: FnMut() -> bool, P: FnMut(
         }
 
         entry_num += 1;
-        if eval_session_entry(session, styles, entry, entry_num, streams, partial).is_err() {
-            break READER_GONE_STATUS;
+        if let Err(code) = eval_session_entry(session, styles, entry, entry_num, streams, partial) {
+            break code;
         }
         if both_tty && partial.is_partial() {
             if matches!(
@@ -709,6 +710,7 @@ fn eval_session_entry<Q: FnMut() -> Option<Rgb>>(
         }
         Ok(None) => Ok(()),
         Err(EvalError::ReaderGone) => Err(READER_GONE_STATUS),
+        Err(EvalError::Exit(code)) => Err(code),
         Err(e) => {
             let msg = session.format_error(&e, Some(text), Some(&path));
             write_session_error(streams, partial, &msg)?;

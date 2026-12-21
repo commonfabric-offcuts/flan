@@ -1505,35 +1505,25 @@ impl<'a> Parser<'a> {
                         ));
                     }
                     "block" => {
-                        return Err(ParseError::Unsupported(
-                            "Named `block` expressions are not supported yet.".into(),
-                        ));
+                        return self.start_named_block(token.pos, in_list, stack);
                     }
                     "breaker" => {
-                        return Err(ParseError::Unsupported(
-                            "`breaker` expressions are not supported yet.".into(),
-                        ));
+                        return self.parse_breaker(token.pos);
                     }
                     "while" => {
-                        return Err(ParseError::Unsupported(
-                            "`while` loops are not supported yet.".into(),
-                        ));
+                        return self.start_while(token.pos, in_list, stack);
                     }
                     "fn" => {
                         return self.start_fn(token.pos, in_list, closer, comma_ends, stack);
                     }
                     "break" | "continue" => {
-                        return Err(ParseError::Unsupported(
-                            "`break`/`continue` are not supported yet.".into(),
-                        ));
+                        return self.start_loop_break(&token, in_list, closer, comma_ends, stack);
                     }
                     "return" => {
                         return self.start_return(token.pos, in_list, closer, comma_ends, stack);
                     }
                     "try" => {
-                        return Err(ParseError::Unsupported(
-                            "`try` expressions are not supported yet.".into(),
-                        ));
+                        return self.start_try(token.pos, in_list, stack);
                     }
                     "catch" | "finally" => {
                         return Err(self.syn_msg(
@@ -1544,9 +1534,7 @@ impl<'a> Parser<'a> {
                         ));
                     }
                     "throw" => {
-                        return Err(ParseError::Unsupported(
-                            "`throw` expressions are not supported yet.".into(),
-                        ));
+                        return self.start_throw(token.pos, in_list, closer, comma_ends, stack);
                     }
                     "new" => {
                         return Err(ParseError::Unsupported(

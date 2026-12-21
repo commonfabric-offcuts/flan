@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 #[cfg(test)]
 use std::io::Write;
+use std::sync::Arc;
 
 use flan_data_model::{FabricArray, FabricRecord, RuntimeError, Value};
 use flan_parse::{
@@ -12,11 +13,11 @@ use flan_parse::{
 use flan_util::Wtf8String;
 
 use crate::compile::{CompileEnv, TopLevelEntry, TopLevelSlot, compile_program};
-use crate::heap::{CheckpointLog, SessionHeap};
+use crate::heap::{BreakerId, CheckpointLog, SessionHeap};
 #[cfg(test)]
 use crate::runtime_value::IoStreamWriter;
 use crate::runtime_value::{
-    BuiltinClass, ClassObject, OutputStreamHandle, RuntimeValue, StreamWriter,
+    BuiltinClass, ClassObject, ErrorObject, OutputStreamHandle, RuntimeValue, StreamWriter,
 };
 use crate::source::SourceStore;
 use crate::vm::{LocalSlot, Vm};
@@ -31,9 +32,16 @@ pub enum EvalError {
     Parse(ParseError),
     /// Runtime error raised during evaluation.
     Runtime(RuntimeError),
+    /// Uncaught `Error` whose problem is a runtime pickle carrying
+    /// identity-bearing objects (formatted via compact debug form).
+    Thrown(Arc<ErrorObject>),
     /// The reader of `stdout` or `stderr` went away (`EPIPE`): ends the run
     /// quietly with exit status 141, bypassing `catch` and `finally`.
     ReaderGone,
+    /// The program called `intrinsics.exit.break([status])`, ending the run
+    /// with the given exit status `0..=255` after running enclosing `finally`
+    /// blocks.
+    Exit(u8),
     /// A recognized built-in method or feature outside the currently
     /// implemented subset.
     Unsupported(String),
@@ -45,7 +53,8 @@ impl EvalError {
         match self {
             Self::Parse(e) => e.format_with_source(text, default_path),
             Self::Runtime(e) => flan_fval1::format_runtime_error(e, text, default_path),
-            Self::ReaderGone => String::new(),
+            Self::Thrown(e) => e.format_uncaught(text, default_path),
+            Self::ReaderGone | Self::Exit(_) => String::new(),
             Self::Unsupported(msg) => msg.clone(),
         }
     }
@@ -56,7 +65,7 @@ impl EvalError {
             Self::Parse(e) => e.ends_run(),
             Self::Runtime(e) => e.ends_run(),
             Self::ReaderGone => true,
-            Self::Unsupported(_) => false,
+            Self::Thrown(_) | Self::Exit(_) | Self::Unsupported(_) => false,
         }
     }
 }
@@ -66,7 +75,8 @@ impl fmt::Display for EvalError {
         match self {
             Self::Parse(e) => fmt::Display::fmt(e, f),
             Self::Runtime(e) => f.write_str(&flan_fval1::format_runtime_error(e, None, None)),
-            Self::ReaderGone => Ok(()),
+            Self::Thrown(e) => f.write_str(&e.format_uncaught(None, None)),
+            Self::ReaderGone | Self::Exit(_) => Ok(()),
             Self::Unsupported(msg) => f.write_str(msg),
         }
     }
@@ -124,6 +134,7 @@ pub struct Session {
     auto_last_value: bool,
     last_value: Option<RuntimeValue>,
     next_iota_id: i64,
+    exit_breaker_id: BreakerId,
     heap: SessionHeap,
     sources: SourceStore,
 }
@@ -146,13 +157,24 @@ impl Session {
         }
 
         // Vat-scoped built-in objects get non-negative sequence numbers
-        // starting at 0 (`intrinsics`, `stdout`, `stderr`).
+        // starting at 0 (`intrinsics`, `stdout`, `stderr`, `exit`).
         let intrinsics_id = 0;
         let stdout_id = 1;
         let stderr_id = 2;
+        let exit_id = 3;
+
+        let mut heap = SessionHeap::new();
+        let exit_breaker = heap.alloc_exit_breaker(exit_id);
+        let exit_breaker_id = exit_breaker.id;
 
         let intr_key = Wtf8String::from("intrinsics");
-        prelude.insert(intr_key.clone(), RuntimeValue::Intrinsics(intrinsics_id));
+        prelude.insert(
+            intr_key.clone(),
+            RuntimeValue::Intrinsics {
+                id: intrinsics_id,
+                exit: exit_breaker,
+            },
+        );
         universal_prelude_scope.insert(
             intr_key,
             BindingInfo {
@@ -233,8 +255,9 @@ impl Session {
             top_level_scope: HashMap::new(),
             auto_last_value: true,
             last_value: None,
-            next_iota_id: 3,
-            heap: SessionHeap::new(),
+            next_iota_id: 4,
+            exit_breaker_id,
+            heap,
             sources: SourceStore::new(),
         }
     }
@@ -304,6 +327,18 @@ impl Session {
     ) -> String {
         match err {
             EvalError::Runtime(re) => self.format_runtime_error(re, current_text, default_path),
+            EvalError::Thrown(e) => {
+                if let Some(span_path) = e.first_span().and_then(|s| s.path) {
+                    if Some(span_path.as_str()) == default_path && current_text.is_some() {
+                        return e.format_uncaught(current_text, default_path);
+                    }
+                    if let Some(entry) = self.sources.get(&span_path) {
+                        return e.format_uncaught(Some(entry.text.as_str()), Some(&span_path));
+                    }
+                    return e.format_uncaught(None, Some(&span_path));
+                }
+                e.format_uncaught(current_text, default_path)
+            }
             other => other.format_with_source(current_text, default_path),
         }
     }
@@ -387,6 +422,7 @@ impl Session {
             std::rc::Rc::clone(&code),
             &mut self.heap,
             &mut self.next_iota_id,
+            self.exit_breaker_id,
             &self.top_level,
             &self.last_value,
             checkpoint.as_mut(),
@@ -439,9 +475,13 @@ impl Session {
     }
 
     fn collect_session_roots(&mut self, keep_val: Option<&RuntimeValue>) {
+        let prelude = &self.prelude;
         let top_level = &self.top_level;
         let last_value = &self.last_value;
         self.heap.collect_garbage(|marker| {
+            for val in prelude.values() {
+                marker.mark_value(val);
+            }
             for entry in top_level.values() {
                 match &entry.slot {
                     TopLevelSlot::Val(v) => marker.mark_opt_value(v),

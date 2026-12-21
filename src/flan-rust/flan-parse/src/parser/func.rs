@@ -26,6 +26,7 @@ impl<'a> Parser<'a> {
         let (name, name_span) = if self.name_ahead_else_none()?.is_some() {
             let tok = self.lexer.next_token()?;
             let n = self.name_from(&tok, true)?;
+            self.check_not_block_name(&n, tok.pos)?;
             (Some(n), Some(self.span_of(tok.pos, tok.end)))
         } else {
             (None, None)
@@ -70,13 +71,14 @@ impl<'a> Parser<'a> {
                 let rest_name = self.arg_name_of(&name_tok, unused_mark.as_ref())?;
                 let (guard, _) = self.parse_binding_guard(None, BinderKind::RestArgument)?;
                 let param_span = self.span_from(tok.pos);
-                if let Some(ref rn) = rest_name
-                    && !names.insert(rn.clone())
-                {
-                    return Err(self.syn_msg(
-                        name_tok.pos,
-                        format!("Cannot declare `{}` twice.", reference_text_of(rn)),
-                    ));
+                if let Some(ref rn) = rest_name {
+                    self.check_not_block_name(rn, name_tok.pos)?;
+                    if !names.insert(rn.clone()) {
+                        return Err(self.syn_msg(
+                            name_tok.pos,
+                            format!("Cannot declare `{}` twice.", reference_text_of(rn)),
+                        ));
+                    }
                 }
                 params.push(ParamDecl {
                     name: rest_name,
@@ -115,13 +117,14 @@ impl<'a> Parser<'a> {
                         ),
                     ));
                 }
-                if let Some(ref b) = binding
-                    && !names.insert(b.clone())
-                {
-                    return Err(self.syn_msg(
-                        name_pos,
-                        format!("Cannot declare `{}` twice.", reference_text_of(b)),
-                    ));
+                if let Some(ref b) = binding {
+                    self.check_not_block_name(b, name_pos)?;
+                    if !names.insert(b.clone()) {
+                        return Err(self.syn_msg(
+                            name_pos,
+                            format!("Cannot declare `{}` twice.", reference_text_of(b)),
+                        ));
+                    }
                 }
                 let kind = if opt {
                     ParamKind::OptionalKeyword { key }
@@ -179,13 +182,14 @@ impl<'a> Parser<'a> {
                     ),
                 ));
             }
-            if let Some(ref n) = arg_name
-                && !names.insert(n.clone())
-            {
-                return Err(self.syn_msg(
-                    tok.pos,
-                    format!("Cannot declare `{}` twice.", reference_text_of(n)),
-                ));
+            if let Some(ref n) = arg_name {
+                self.check_not_block_name(n, tok.pos)?;
+                if !names.insert(n.clone()) {
+                    return Err(self.syn_msg(
+                        tok.pos,
+                        format!("Cannot declare `{}` twice.", reference_text_of(n)),
+                    ));
+                }
             }
 
             let kind = if is_rest {

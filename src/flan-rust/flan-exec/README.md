@@ -31,10 +31,10 @@ desugared calls; reading or writing serialized ASTs is not yet supported.
   and rollback.
 * `runtime_value`: `RuntimeValue` combining all 14 `flan-data-model` types with
   identity-bearing runtime objects (`Iota`, built-in `Class` and metaclass
-  objects, `Function`, `Intrinsics`, `OutputStream`), sparse runtime arrays,
-  runtime messages, `StreamWriter` error propagation (`ReaderGone` /
-  `StreamWriteFailed`), iterative drop and `debug`/FVAL1 rendering, and
-  comparison semantics.
+  objects, `Function`, `Breaker`, `Error`, `Intrinsics`, `OutputStream`),
+  sparse runtime arrays, runtime messages, `StreamWriter` error propagation
+  (`ReaderGone` / `StreamWriteFailed`), iterative drop and `debug`/FVAL1
+  rendering, and comparison semantics.
 * `methods`: arithmetic (including correctly rounded `flan_util::float_pow` and
   ECMA-262 `Math.round`), bitwise operators, `as` coercions, `instanceof`,
   comparison, indexing, getters, `Class.accepts`/`assertAccepts`, and core
@@ -47,15 +47,18 @@ This slice supports data and computed literals (arrays, records, pickles,
 message literals `#.name(...)`), arithmetic/bitwise/comparison/boolean/`??`/
 `?`/ternary/`as`/`instanceof` operators, `const`/`let`/assignments (including
 declaration guards `:: G` / `:: ?G`), lexical blocks (`=>` and `=> ?`),
-`if`/`else`, functions (`fn` expressions and mutually recursive `fn` statement
-runs, flat closures, optional/rest/keyword/keyword-rest/placeholder parameters,
-call spreads and keyword arguments, argument and result guards `:: G` / `:: ?G`
-/ `:: void`, and `return`), `target(*message)`, getters, indexing, core built-in
-methods, and `Program`, `Eval`, and persistent `Repl` modes (with `_`, implicit
-top-level `let`, earlier-entry source lookup, and cell-identity checkpoint
-rollback on `ends_run` errors). Loops (`while`), named `block`/`break`/
-`continue`, `try`/`catch`/`finally`, `throw`, `import`, templates, array/record
-spreads, classes, slices, and serialized AST input are outside this slice.
+named blocks (`block <name>`, `breaker <name>`, `break`), `while` loops
+(`break` / `continue`), `try`/`catch`/`finally`, `throw` (unbraced and braced
+with `cause` and `stack`), `Error` and `Breaker` runtime values,
+`intrinsics.exit`, `if`/`else`, functions (`fn` expressions and mutually
+recursive `fn` statement runs, flat closures, optional/rest/keyword/
+keyword-rest/placeholder parameters, call spreads and keyword arguments,
+argument and result guards `:: G` / `:: ?G` / `:: void`, and `return`),
+`target(*message)`, getters, indexing, core built-in methods, and `Program`,
+`Eval`, and persistent `Repl` modes (with `_`, implicit top-level `let`,
+earlier-entry source lookup, and cell-identity checkpoint rollback on
+`ends_run` errors). `import`, templates, array/record spreads, classes, slices,
+and serialized AST input are outside this slice.
 
 ## References
 

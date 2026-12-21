@@ -15,10 +15,10 @@ use flan_data_model::{
 };
 use flan_fval1::internal::{format_debug_tag, format_key, format_name, write_value_at_indent};
 use flan_fval1::{FormatMode, Layout, OutputSink, SpanKind, TextSink};
-use flan_util::Wtf8String;
+use flan_util::{Span, Wtf8String, content_of_wtf8};
 use num_bigint::BigInt;
 
-use crate::heap::FuncHandle;
+use crate::heap::{BreakerHandle, FuncHandle};
 use crate::problem_err;
 use crate::session::EvalError;
 
@@ -76,6 +76,8 @@ pub enum BuiltinClass {
     Iota,
     /// `Error`
     Error,
+    /// `Breaker`
+    Breaker,
     /// `Function`
     Function,
     /// `OutputStream`
@@ -118,6 +120,7 @@ impl BuiltinClass {
             Self::Class => "Class",
             Self::Iota => "Iota",
             Self::Error => "Error",
+            Self::Breaker => "Breaker",
             Self::Function => "Function",
             Self::OutputStream => "OutputStream",
             Self::Intrinsics => "Intrinsics",
@@ -153,9 +156,12 @@ impl BuiltinClass {
         match self {
             Self::Any => None,
             Self::Value | Self::Object | Self::Iota => Some(Self::Any),
-            Self::Class | Self::Error | Self::Function | Self::OutputStream | Self::Intrinsics => {
-                Some(Self::Object)
-            }
+            Self::Class
+            | Self::Error
+            | Self::Breaker
+            | Self::Function
+            | Self::OutputStream
+            | Self::Intrinsics => Some(Self::Object),
             Self::Array
             | Self::Blob
             | Self::Boolean
@@ -737,12 +743,316 @@ pub struct RuntimeMessageObject {
     pub keywords: BTreeMap<Wtf8String, RuntimeValue>,
 }
 
+/// A single captured stack frame (`{ span, name? }`) on an [`ErrorObject`].
+#[derive(Clone, Debug)]
+pub struct RawStackFrame {
+    /// Span of the expression or call site in this frame.
+    pub span: Option<Span>,
+    /// Function name, or `None` for anonymous functions and top-level frames.
+    pub name: Option<Wtf8String>,
+}
+
+/// Representation of an [`ErrorObject`]'s stack: either raw captured frames
+/// (materialized lazily by `.stack`) or a validated user-provided `Array`.
+#[derive(Clone, Debug)]
+pub enum ErrorStack {
+    /// Captured VM stack frames, innermost first.
+    Raw(Vec<RawStackFrame>),
+    /// Explicitly supplied stack `Array` (already validated).
+    Value(FabricArray),
+}
+
+/// Runtime `Error` object (`BuiltinClass::Error`, superclass `Object`).
+///
+/// Drops arbitrarily deep `.cause` chains iteratively so releasing a
+/// 100,000-deep chain cannot overflow a 1 MiB stack.
+#[derive(Clone, Debug)]
+pub struct ErrorObject {
+    /// Unique monotonic `iota` sequence number.
+    pub iota: i64,
+    /// Underlying problem pickle (`e.problem`: `Data(Value::Pickle)` or
+    /// `RuntimePickle`).
+    pub problem: RuntimeValue,
+    /// Optional wrapped cause error (`e.cause`).
+    pub cause: Option<Arc<ErrorObject>>,
+    /// Captured or explicitly supplied stack (`e.stack`).
+    pub stack: ErrorStack,
+}
+
+impl Drop for ErrorObject {
+    fn drop(&mut self) {
+        let mut stack: Vec<RuntimeValue> = Vec::new();
+        let mut cur_problem = mem::replace(&mut self.problem, RuntimeValue::Data(Value::Null));
+        drain_runtime_children(&mut cur_problem, &mut stack);
+        drop(cur_problem);
+        let mut cur = self.cause.take();
+        while let Some(arc) = cur {
+            match Arc::try_unwrap(arc) {
+                Ok(mut inner) => {
+                    let mut inner_problem =
+                        mem::replace(&mut inner.problem, RuntimeValue::Data(Value::Null));
+                    drain_runtime_children(&mut inner_problem, &mut stack);
+                    drop(inner_problem);
+                    cur = inner.cause.take();
+                }
+                Err(_) => break,
+            }
+        }
+        while let Some(mut child) = stack.pop() {
+            drain_runtime_children(&mut child, &mut stack);
+        }
+    }
+}
+
+/// Maximum safe integer for span `start` and `length` (`2^53 - 1`), matching
+/// `FabricError.spanOfValue`.
+const MAX_SAFE_SPAN_INT: u64 = (1u64 << 53) - 1;
+
+impl ErrorObject {
+    /// Returns the span of the first stack frame, if any (`FabricError.#firstSpan`).
+    pub fn first_span(&self) -> Option<Span> {
+        match &self.stack {
+            ErrorStack::Raw(frames) => frames.first().and_then(|f| f.span.clone()),
+            ErrorStack::Value(arr) => {
+                let first = arr.get(0)?;
+                let Value::Record(frame_rec) = first else {
+                    return None;
+                };
+                let Value::Record(span_rec) = frame_rec.get(&Wtf8String::from("span"))? else {
+                    return None;
+                };
+                let path = match span_rec.get(&Wtf8String::from("path")) {
+                    Some(Value::String(s)) => Some(s.to_string_lossy().into_owned()),
+                    _ => None,
+                };
+                let start = match span_rec.get(&Wtf8String::from("start")) {
+                    Some(Value::Int(n)) => u64::try_from(n.as_bigint())
+                        .ok()
+                        .filter(|&v| v <= MAX_SAFE_SPAN_INT)
+                        .and_then(|v| usize::try_from(v).ok()),
+                    _ => None,
+                };
+                let length = match span_rec.get(&Wtf8String::from("length")) {
+                    Some(Value::Int(n)) => u64::try_from(n.as_bigint())
+                        .ok()
+                        .filter(|&v| v <= MAX_SAFE_SPAN_INT)
+                        .and_then(|v| usize::try_from(v).ok()),
+                    _ => None,
+                };
+                if path.is_none() && start.is_none() && length.is_none() {
+                    None
+                } else {
+                    Some(Span {
+                        path,
+                        start,
+                        length,
+                    })
+                }
+            }
+        }
+    }
+
+    /// Converts this `Error` into a [`RuntimeError`] when its problem is a
+    /// pure-data [`FabricPickle`], or returns `None` when its problem is a
+    /// [`RuntimeValue::RuntimePickle`] holding identity-bearing objects.
+    pub fn to_runtime_error(&self) -> Option<RuntimeError> {
+        let RuntimeValue::Data(Value::Pickle(ref p)) = self.problem else {
+            return None;
+        };
+        let mut err = RuntimeError::thrown(p.clone());
+        if !err.is_self_located()
+            && let Some(sp) = self.first_span()
+        {
+            err = err.with_span(sp);
+        }
+        Some(err)
+    }
+
+    /// Formats this uncaught `Error` whose problem is a runtime pickle
+    /// (`FabricError.messageOf` fallback: compact `debug` form wrapped in
+    /// `visible_of`, prefixed with the first stack frame's location if any).
+    pub fn format_uncaught(&self, text: Option<&str>, default_path: Option<&str>) -> String {
+        let compact =
+            stringify_runtime_debug(&self.problem, flan_fval1::Layout::Compact).unwrap_or_default();
+        let msg = flan_util::visible_of(&compact);
+        if let Some(sp) = self.first_span()
+            && let Some(loc) =
+                flan_util::format_span_location(text, default_path, &sp).filter(|s| !s.is_empty())
+        {
+            return format!("{loc}: {msg}");
+        }
+        msg
+    }
+
+    /// Materializes `.stack` as a pure data `Value::Array`.
+    pub fn stack_value(&self) -> Value {
+        match &self.stack {
+            ErrorStack::Value(arr) => Value::Array(arr.clone()),
+            ErrorStack::Raw(frames) => {
+                let mut out = Vec::with_capacity(frames.len());
+                for f in frames {
+                    let mut span_map = BTreeMap::new();
+                    if let Some(ref sp) = f.span {
+                        if let Some(len) = sp.length {
+                            span_map.insert(Wtf8String::from("length"), Value::int(len));
+                        }
+                        if let Some(ref p) = sp.path {
+                            span_map.insert(Wtf8String::from("path"), Value::string(p.as_str()));
+                        }
+                        if let Some(start) = sp.start {
+                            span_map.insert(Wtf8String::from("start"), Value::int(start));
+                        }
+                    }
+                    let span_rec = Value::Record(
+                        FabricRecord::from_map(span_map).expect("span keys fit MAX_SYMBOL_LENGTH"),
+                    );
+                    let mut frame_map = BTreeMap::new();
+                    if let Some(ref name) = f.name
+                        && let Ok(sym) = Value::symbol(name.clone())
+                    {
+                        frame_map.insert(Wtf8String::from("name"), sym);
+                    }
+                    frame_map.insert(Wtf8String::from("span"), span_rec);
+                    out.push(Value::Record(
+                        FabricRecord::from_map(frame_map)
+                            .expect("frame keys fit MAX_SYMBOL_LENGTH"),
+                    ));
+                }
+                Value::Array(
+                    FabricArray::from_values(out).expect("stack frames fit MAX_ARRAY_LENGTH"),
+                )
+            }
+        }
+    }
+}
+
+/// Validates a user-supplied `stack` array (`FabricError.stackProblemElseNull`),
+/// returning the pure [`FabricArray`] if well-formed or the exact error
+/// sentence describing the first defect.
+pub fn validate_stack_array(val: &RuntimeValue) -> Result<FabricArray, String> {
+    let check_frame = |frame: &RuntimeValue, index: usize| -> Result<(), String> {
+        let entries: Vec<(&Wtf8String, Cow<'_, RuntimeValue>)> = match frame {
+            RuntimeValue::Data(Value::Record(r)) => r
+                .iter()
+                .map(|(k, v)| (k, Cow::Owned(RuntimeValue::Data(v.clone()))))
+                .collect(),
+            RuntimeValue::RuntimeRecord(m) => {
+                m.iter().map(|(k, v)| (k, Cow::Borrowed(v))).collect()
+            }
+            _ => {
+                return Err(format!(
+                    "Its element at index {index} must be a `Record`; got a value of class `{}`.",
+                    content_of_wtf8(&Wtf8String::from(frame.class_name().as_ref()))
+                ));
+            }
+        };
+
+        let mut has_span = false;
+        for (key, value) in entries {
+            match key.as_str() {
+                Some("name") => {
+                    if !matches!(value.as_ref(), RuntimeValue::Data(Value::Symbol(_))) {
+                        return Err(format!(
+                            "The `name` of its element at index {index} must be a `Symbol`; got a value of class `{}`.",
+                            content_of_wtf8(&Wtf8String::from(value.class_name().as_ref()))
+                        ));
+                    }
+                }
+                Some("span") => {
+                    let span_entries: Vec<(&Wtf8String, Cow<'_, RuntimeValue>)> = match value
+                        .as_ref()
+                    {
+                        RuntimeValue::Data(Value::Record(r)) => r
+                            .iter()
+                            .map(|(k, v)| (k, Cow::Owned(RuntimeValue::Data(v.clone()))))
+                            .collect(),
+                        RuntimeValue::RuntimeRecord(m) => {
+                            m.iter().map(|(k, v)| (k, Cow::Borrowed(v))).collect()
+                        }
+                        _ => {
+                            return Err(format!(
+                                "The `span` of its element at index {index} must be a `Record`; got a value of class `{}`.",
+                                content_of_wtf8(&Wtf8String::from(value.class_name().as_ref()))
+                            ));
+                        }
+                    };
+                    for (field, field_val) in span_entries {
+                        let expected_cls = match field.as_str() {
+                            Some("length" | "start") => "Int",
+                            Some("path") => "String",
+                            _ => {
+                                return Err(format!(
+                                    "The `span` of its element at index {index} has an unknown key, `{}`.",
+                                    content_of_wtf8(field)
+                                ));
+                            }
+                        };
+                        let actual_cls = field_val.class_name();
+                        if actual_cls.as_ref() != expected_cls {
+                            let article = if expected_cls == "Int" { "an" } else { "a" };
+                            return Err(format!(
+                                "The `{}` of the `span` of its element at index {index} must be {article} `{expected_cls}`; got a value of class `{}`.",
+                                field.as_str().expect("known ASCII span field"),
+                                content_of_wtf8(&Wtf8String::from(actual_cls.as_ref()))
+                            ));
+                        }
+                    }
+                    has_span = true;
+                }
+                _ => {
+                    return Err(format!(
+                        "Its element at index {index} has an unknown key, `{}`.",
+                        content_of_wtf8(key)
+                    ));
+                }
+            }
+        }
+
+        if !has_span {
+            return Err(format!("Its element at index {index} has no `span`."));
+        }
+        Ok(())
+    };
+
+    match val {
+        RuntimeValue::Data(Value::Array(arr)) => {
+            for item in arr.items() {
+                match item {
+                    ArrayItem::Holes { index, .. } => {
+                        return Err(format!("It has a hole at index {index}."));
+                    }
+                    ArrayItem::Value { index, value } => {
+                        check_frame(&RuntimeValue::Data(value.clone()), index)?;
+                    }
+                }
+            }
+            Ok(arr.clone())
+        }
+        RuntimeValue::RuntimeArray(arr) => {
+            let mut cursor = 0usize;
+            for (index, elem) in arr.entries() {
+                if *index > cursor {
+                    return Err(format!("It has a hole at index {cursor}."));
+                }
+                check_frame(elem, *index)?;
+                cursor = *index + 1;
+            }
+            if arr.len() > cursor {
+                return Err(format!("It has a hole at index {cursor}."));
+            }
+            unreachable!("validated stack array has only data values")
+        }
+        _ => unreachable!("validate_stack_array expects an Array"),
+    }
+}
+
 /// A value produced during Flan evaluation.
 ///
 /// Pure interchange data values stay wrapped in [`RuntimeValue::Data`];
 /// containers that hold at least one identity-bearing object use the runtime
-/// container variants so `stdout`, `Int`, `intrinsics.iota()`, functions, etc.
-/// can live inside arrays, records, pickles, and messages.
+/// container variants so `stdout`, `Int`, `intrinsics.iota()`, functions,
+/// breakers, errors, etc. can live inside arrays, records, pickles, and
+/// messages.
 #[derive(Clone, Debug)]
 pub enum RuntimeValue {
     /// Any pure interchange data value.
@@ -751,12 +1061,22 @@ pub enum RuntimeValue {
     Iota(IotaObject),
     /// A built-in `Class` or metaclass object.
     Class(ClassObject),
-    /// The `intrinsics` object.
-    Intrinsics(i64),
+    /// The `intrinsics` object (carrying its iota ID and the vat's `exit`
+    /// breaker).
+    Intrinsics {
+        /// Monotonic iota ID of `intrinsics`.
+        id: i64,
+        /// The vat's `exit` breaker (`intrinsics.exit`).
+        exit: BreakerHandle,
+    },
     /// An `OutputStream` object (`stdout`, `stderr`).
     OutputStream(OutputStreamHandle),
     /// A user-defined `Function` closure stored in the session heap.
     Function(FuncHandle),
+    /// A `Breaker` object stored in the session heap.
+    Breaker(BreakerHandle),
+    /// An `Error` object.
+    Error(Arc<ErrorObject>),
     /// An array containing at least one identity-bearing object.
     RuntimeArray(Arc<SparseRuntimeArray>),
     /// A record containing at least one identity-bearing object.
@@ -780,6 +1100,17 @@ impl Drop for RuntimeValue {
 
 fn drain_runtime_children(val: &mut RuntimeValue, stack: &mut Vec<RuntimeValue>) {
     match val {
+        RuntimeValue::Error(arc) => {
+            if let Some(err) = Arc::get_mut(arc) {
+                stack.push(mem::replace(
+                    &mut err.problem,
+                    RuntimeValue::Data(Value::Null),
+                ));
+                if let Some(cause) = err.cause.take() {
+                    stack.push(RuntimeValue::Error(cause));
+                }
+            }
+        }
         RuntimeValue::RuntimeArray(arc) => {
             if let Some(arr) = Arc::get_mut(arc) {
                 for (_, elem) in mem::take(&mut arr.entries) {
@@ -903,11 +1234,14 @@ impl RuntimeValue {
     }
 
     /// Returns `true` if this value may transitively reference heap-allocated
-    /// handles (`Function` or runtime containers).
+    /// handles (`Function`, `Breaker`, `Intrinsics`, or runtime containers).
     pub(crate) fn needs_gc_trace(&self) -> bool {
         matches!(
             self,
             Self::Function(_)
+                | Self::Breaker(_)
+                | Self::Error(_)
+                | Self::Intrinsics { .. }
                 | Self::RuntimeArray(_)
                 | Self::RuntimeRecord(_)
                 | Self::RuntimePickle(_)
@@ -921,9 +1255,11 @@ impl RuntimeValue {
             Self::Data(v) => ClassObject::Class(BuiltinClass::from_value_type(v.value_type())),
             Self::Iota(_) => ClassObject::Class(BuiltinClass::Iota),
             Self::Class(cls) => cls.class_of(),
-            Self::Intrinsics(_) => ClassObject::Class(BuiltinClass::Intrinsics),
+            Self::Intrinsics { .. } => ClassObject::Class(BuiltinClass::Intrinsics),
             Self::OutputStream(_) => ClassObject::Class(BuiltinClass::OutputStream),
             Self::Function(_) => ClassObject::Class(BuiltinClass::Function),
+            Self::Breaker(_) => ClassObject::Class(BuiltinClass::Breaker),
+            Self::Error(_) => ClassObject::Class(BuiltinClass::Error),
             Self::RuntimeArray(_) => ClassObject::Class(BuiltinClass::Array),
             Self::RuntimeRecord(_) => ClassObject::Class(BuiltinClass::Record),
             Self::RuntimePickle(_) => ClassObject::Class(BuiltinClass::Pickle),
@@ -944,9 +1280,12 @@ impl RuntimeValue {
         match self {
             Self::Data(v) => BuiltinClass::from_value_type(v.value_type()).name(),
             Self::Iota(_) => "Iota",
-            Self::Class(_) | Self::Intrinsics(_) | Self::OutputStream(_) | Self::Function(_) => {
-                "Object"
-            }
+            Self::Class(_)
+            | Self::Intrinsics { .. }
+            | Self::OutputStream(_)
+            | Self::Function(_)
+            | Self::Breaker(_)
+            | Self::Error(_) => "Object",
             Self::RuntimeArray(_) => "Array",
             Self::RuntimeRecord(_) => "Record",
             Self::RuntimePickle(_) => "Pickle",
@@ -959,7 +1298,12 @@ impl RuntimeValue {
     pub const fn is_object(&self) -> bool {
         matches!(
             self,
-            Self::Class(_) | Self::Intrinsics(_) | Self::OutputStream(_) | Self::Function(_)
+            Self::Class(_)
+                | Self::Intrinsics { .. }
+                | Self::OutputStream(_)
+                | Self::Function(_)
+                | Self::Breaker(_)
+                | Self::Error(_)
         )
     }
 
@@ -968,9 +1312,10 @@ impl RuntimeValue {
     pub fn object_name(&self) -> Option<Wtf8String> {
         match self {
             Self::Class(cls) => Some(Wtf8String::from(cls.name().as_ref())),
-            Self::Intrinsics(_) => Some(Wtf8String::from("intrinsics")),
+            Self::Intrinsics { .. } => Some(Wtf8String::from("intrinsics")),
             Self::OutputStream(s) => Some(s.name().clone()),
             Self::Function(f) => f.name.clone(),
+            Self::Breaker(b) => b.iota_name.clone(),
             _ => None,
         }
     }
@@ -979,7 +1324,7 @@ impl RuntimeValue {
     pub fn object_iota(&self) -> Option<IotaObject> {
         match self {
             Self::Class(cls) => Some(cls.iota()),
-            Self::Intrinsics(id) => Some(IotaObject {
+            Self::Intrinsics { id, .. } => Some(IotaObject {
                 id: *id,
                 name: Some(Wtf8String::from("intrinsics")),
             }),
@@ -991,6 +1336,14 @@ impl RuntimeValue {
                 id: f.iota,
                 name: f.name.clone(),
             }),
+            Self::Breaker(b) => Some(IotaObject {
+                id: b.iota,
+                name: b.iota_name.clone(),
+            }),
+            Self::Error(e) => Some(IotaObject {
+                id: e.iota,
+                name: None,
+            }),
             _ => None,
         }
     }
@@ -1000,7 +1353,7 @@ impl RuntimeValue {
     fn object_order_key(&self) -> Option<(Cow<'static, str>, i64, i64)> {
         match self {
             Self::Class(cls) => Some((cls.class_name(), cls.class_of().iota_id(), cls.iota_id())),
-            Self::Intrinsics(id) => Some((
+            Self::Intrinsics { id, .. } => Some((
                 Cow::Borrowed("Intrinsics"),
                 BuiltinClass::Intrinsics.id(),
                 *id,
@@ -1015,6 +1368,10 @@ impl RuntimeValue {
                 BuiltinClass::Function.id(),
                 f.iota,
             )),
+            Self::Breaker(b) => {
+                Some((Cow::Borrowed("Breaker"), BuiltinClass::Breaker.id(), b.iota))
+            }
+            Self::Error(e) => Some((Cow::Borrowed("Error"), BuiltinClass::Error.id(), e.iota)),
             _ => None,
         }
     }
@@ -1201,8 +1558,8 @@ fn data_equals_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<bool, Runt
                 }
             }
             (
-                CmpVal::Runtime(RuntimeValue::Intrinsics(x)),
-                CmpVal::Runtime(RuntimeValue::Intrinsics(y)),
+                CmpVal::Runtime(RuntimeValue::Intrinsics { id: x, .. }),
+                CmpVal::Runtime(RuntimeValue::Intrinsics { id: y, .. }),
             ) => {
                 if x != y {
                     return Ok(false);
@@ -1220,6 +1577,19 @@ fn data_equals_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<bool, Runt
                 CmpVal::Runtime(RuntimeValue::Function(x)),
                 CmpVal::Runtime(RuntimeValue::Function(y)),
             ) => {
+                if x.iota != y.iota {
+                    return Ok(false);
+                }
+            }
+            (
+                CmpVal::Runtime(RuntimeValue::Breaker(x)),
+                CmpVal::Runtime(RuntimeValue::Breaker(y)),
+            ) => {
+                if x.iota != y.iota {
+                    return Ok(false);
+                }
+            }
+            (CmpVal::Runtime(RuntimeValue::Error(x)), CmpVal::Runtime(RuntimeValue::Error(y))) => {
                 if x.iota != y.iota {
                     return Ok(false);
                 }
@@ -1979,7 +2349,7 @@ pub(crate) fn write_runtime_value(
                         sink,
                     )?;
                 }
-                RuntimeValue::Intrinsics(id) => {
+                RuntimeValue::Intrinsics { id, .. } => {
                     let name = Wtf8String::from("intrinsics");
                     write_identity_object("Intrinsics", Some(&name), *id, mode, indented, sink)?;
                 }
@@ -2002,6 +2372,19 @@ pub(crate) fn write_runtime_value(
                         indented,
                         sink,
                     )?;
+                }
+                RuntimeValue::Breaker(b) => {
+                    write_identity_object(
+                        "Breaker",
+                        b.iota_name.as_ref(),
+                        b.iota,
+                        mode,
+                        indented,
+                        sink,
+                    )?;
+                }
+                RuntimeValue::Error(e) => {
+                    write_identity_object("Error", None, e.iota, mode, indented, sink)?;
                 }
                 RuntimeValue::RuntimeMessage(msg) => {
                     let msg_depth = depth + 1;
@@ -2320,18 +2703,34 @@ mod tests {
     use std::cmp::Ordering;
 
     use flan_data_model::{FabricArrayBuilder, IntraCompare, Value};
+    use std::sync::Arc;
+
     use flan_fval1::Layout;
+    use flan_util::Wtf8String;
 
     use super::{
-        BuiltinClass, ClassObject, RuntimeArrayBuilder, RuntimeValue, stringify_runtime_debug,
+        BuiltinClass, ClassObject, ErrorObject, ErrorStack, RuntimeArrayBuilder, RuntimeValue,
+        stringify_runtime_debug,
     };
+    use crate::heap::{BreakerHandle, BreakerId};
+
+    fn test_intrinsics() -> RuntimeValue {
+        RuntimeValue::Intrinsics {
+            id: 0,
+            exit: BreakerHandle {
+                id: BreakerId(0),
+                iota: 3,
+                iota_name: Some(Wtf8String::from("exit")),
+            },
+        }
+    }
 
     #[test]
     fn drops_deep_runtime_containers_iteratively_on_1mib_stack() {
         let handle = std::thread::Builder::new()
             .stack_size(1024 * 1024)
             .spawn(|| {
-                let mut val = RuntimeValue::Intrinsics(0);
+                let mut val = test_intrinsics();
                 for _ in 0..200_000 {
                     let mut b = RuntimeArrayBuilder::new();
                     b.push(val).unwrap();
@@ -2343,6 +2742,33 @@ mod tests {
         handle
             .join()
             .expect("1 MiB thread dropped deep RuntimeArray cleanly");
+    }
+
+    #[test]
+    fn drops_deep_error_cause_chain_iteratively_on_1mib_stack() {
+        let handle = std::thread::Builder::new()
+            .stack_size(1024 * 1024)
+            .spawn(|| {
+                let mut err = Arc::new(ErrorObject {
+                    iota: 10,
+                    problem: RuntimeValue::Data(Value::Null),
+                    cause: None,
+                    stack: ErrorStack::Raw(Vec::new()),
+                });
+                for i in 11..110_011i64 {
+                    err = Arc::new(ErrorObject {
+                        iota: i,
+                        problem: RuntimeValue::Data(Value::Null),
+                        cause: Some(err),
+                        stack: ErrorStack::Raw(Vec::new()),
+                    });
+                }
+                drop(err);
+            })
+            .expect("spawn 1 MiB thread");
+        handle
+            .join()
+            .expect("1 MiB thread dropped 110,000-deep ErrorObject cause chain cleanly");
     }
 
     #[test]
@@ -2366,12 +2792,12 @@ mod tests {
                 for _ in 0..200 {
                     let mut ba = RuntimeArrayBuilder::new();
                     ba.push(a).unwrap();
-                    ba.push(RuntimeValue::Intrinsics(0)).unwrap();
+                    ba.push(test_intrinsics()).unwrap();
                     a = ba.finish().unwrap();
 
                     let mut bb = RuntimeArrayBuilder::new();
                     bb.push(b).unwrap();
-                    bb.push(RuntimeValue::Intrinsics(0)).unwrap();
+                    bb.push(test_intrinsics()).unwrap();
                     b = bb.finish().unwrap();
                 }
                 let err_eq = a.data_equals(&b).unwrap_err();
@@ -2417,7 +2843,7 @@ mod tests {
 
     #[test]
     fn compact_printing_deep_runtime_container_is_linear() {
-        let mut val = RuntimeValue::Intrinsics(0);
+        let mut val = test_intrinsics();
         for _ in 0..20_000 {
             let mut b = RuntimeArrayBuilder::new();
             b.push(val).unwrap();

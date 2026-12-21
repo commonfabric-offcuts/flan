@@ -727,7 +727,7 @@ fn functions_closures_params_return_and_mutual_recursion() {
     );
     assert_eq!(
         eval_debug("fn (x) => x", ParseMode::Eval).0.as_deref(),
-        Some("#Function(3)")
+        Some("#Function(4)")
     );
 
     // Optional, rest, keyword, optional keyword, keyword rest, placeholders, spreads, computed keywords.
@@ -1241,4 +1241,212 @@ fn formats_errors_in_earlier_repl_entries_with_line_and_column() {
         s.format_error(&err2, Some(e4), Some("entry4")),
         "entry3:1:14-16: The value must be accepted by `Int`; got a value of class `String`."
     );
+}
+
+#[test]
+fn named_blocks_breakers_while_try_throw_and_exit() {
+    // Named blocks, `breaker <name>`, cross-closure break/return, and `BreakerFinished`.
+    assert_eq!(
+        eval_debug(
+            "block done {\n\
+               const f = fn () { break done @fromClosure }\n\
+               f()\n\
+               => @unreachable\n\
+             }",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("@fromClosure")
+    );
+    assert_eq!(
+        eval_debug(
+            "let saved = null\n\
+             block k { saved = breaker k }\n\
+             => try { saved.break(2) } catch (e) { => e.problem }",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("#core.problem.BreakerFinished@1{breakerName:@\"break k\"}")
+    );
+    assert_eq!(
+        eval_debug(
+            "let saved = null\n\
+             fn f() { saved = #ident(\"break return\"); return 1 }\n\
+             f()\n\
+             => try { saved.break(2) } catch (e) { => e.problem }",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("#core.problem.BreakerFinished@1{breakerName:@\"break return\"}")
+    );
+
+    // `while`, `break`, `continue`, and `try`/`catch`/`finally` ordering + overrides.
+    assert_eq!(
+        eval_debug(
+            "let log = []\n\
+             let i = 0\n\
+             const out = while (i < 5) {\n\
+               i += 1\n\
+               if (i == 2) { continue }\n\
+               try {\n\
+                 if (i == 4) { break @stopped }\n\
+                 log = log.append(i)\n\
+               } finally {\n\
+                 log = log.append(-i)\n\
+               }\n\
+             }\n\
+             => [out, log]",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("[@stopped,[1,-1,3,-3,-4]]")
+    );
+    assert_eq!(
+        eval_debug(
+            "block k { try { break k 1 } finally { break k 2 } }",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("2")
+    );
+
+    // `throw` (unbraced, braced with `cause`/`stack`, rethrow preserving stack, RuntimePickle).
+    assert_eq!(
+        eval_debug(
+            "const e1 = try { => [1][@x] } catch (e) { => e }\n\
+             const e2 = try { throw { #my.Wrap@1(@outer), cause: e1, stack: [] } } catch (e) { => e }\n\
+             => [e2.problem, e2.cause.problem, e2.stack, e1.cause?]",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("[#my.Wrap@1(@outer),#core.problem.IndexNotInt@1{className:@Symbol},[],false]")
+    );
+    assert_eq!(
+        eval_debug(
+            "const f = fn () => 42\n\
+             => try { throw #my.WithFn@1(f) } catch (e) { => (e.problem.payload)() }",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("42")
+    );
+
+    // Stack capture across named/anonymous calls and result-guard failure inside callee.
+    assert_eq!(
+        eval_debug(
+            "fn inner() { throw #a@1(1) }\n\
+             const mid = fn () { return inner() }\n\
+             fn outer() { return mid() }\n\
+             => try { => outer() } catch (e) { => [e.stack.length, e.stack[0][@name], e.stack[1][@name]?, e.stack[2][@name], e.stack[3][@name]?] }",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("[4,@inner,false,@outer,false]")
+    );
+    assert_eq!(
+        eval_debug(
+            "fn bad() :: Int { => \"nope\" }\n\
+             => try { => bad() } catch (e) { => [e.stack.length, e.stack[0][@name]] }",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("[2,@bad]")
+    );
+
+    // `ends_run` errors bypass both `catch` and `finally` and roll back REPL checkpoints.
+    let (mut s, out) = new_session();
+    s.eval("let x = 10", Some("e1"), ParseMode::Repl).unwrap();
+    let err = s
+        .eval(
+            "x = 99; try { throw 5 } catch { stdout.printStr(\"NO1\") } finally { stdout.printStr(\"NO2\") }",
+            Some("e2"),
+            ParseMode::Repl,
+        )
+        .unwrap_err();
+    assert!(err.ends_run());
+    assert!(out.0.lock().unwrap().is_empty());
+    let rolled = s.eval("x", Some("e3"), ParseMode::Repl).unwrap().unwrap();
+    assert_eq!(
+        stringify_runtime_debug(&rolled, Layout::Compact).unwrap(),
+        "10"
+    );
+
+    // `intrinsics.exit.break` runs enclosing `finally`, bypasses `catch`, and returns `EvalError::Exit`.
+    let (mut s, out) = new_session();
+    let exit_err = s
+        .eval(
+            "try { intrinsics.exit.break(7) } catch { stdout.printStr(\"NO\") } finally { stdout.printStr(\"FIN\") }",
+            Some("prog"),
+            ParseMode::Eval,
+        )
+        .unwrap_err();
+    assert!(matches!(exit_err, EvalError::Exit(7)));
+    assert_eq!(
+        String::from_utf8(out.0.lock().unwrap().clone()).unwrap(),
+        "FIN"
+    );
+}
+
+#[test]
+fn runs_deep_try_finally_and_while_loop_on_1mib_stack_with_bounded_gc() {
+    let handle = std::thread::Builder::new()
+        .stack_size(1024 * 1024)
+        .spawn(|| {
+            // 2,000 nested `try`/`finally` blocks unwinding via `throw` on a 1 MiB stack.
+            let depth = 2_000usize;
+            let mut src = String::from("let n = 0\ntry {\n");
+            for _ in 0..depth {
+                src.push_str("try { ");
+            }
+            src.push_str("throw #my.Deep@1(0)");
+            for _ in 0..depth {
+                src.push_str(" } finally { n += 1 }");
+            }
+            src.push_str("\n} catch (unused e) {}\n=> n");
+            let (res, _) = eval_debug(&src, ParseMode::Eval);
+            assert_eq!(res.as_deref(), Some("2000"));
+
+            // Tight `while` loop creating 10,000 closure-cell cycles keeps heap bounded.
+            let (mut s, _) = new_session();
+            let loop_src = "\
+                let i = 0\n\
+                while (i < 10000) {\n\
+                  let ?c\n\
+                  fn cyc() => c\n\
+                  c = cyc\n\
+                  cyc()\n\
+                  i += 1\n\
+                }\n\
+                => i";
+            let val = s
+                .eval(loop_src, Some("prog"), ParseMode::Eval)
+                .unwrap()
+                .unwrap();
+            assert_eq!(
+                stringify_runtime_debug(&val, Layout::Compact).unwrap(),
+                "10000"
+            );
+            let (live_funcs, live_cells) = s.live_heap_counts();
+            assert!(
+                live_funcs < 2048,
+                "expected bounded live_funcs after while-loop GC, got {live_funcs}"
+            );
+            assert!(
+                live_cells < 2048,
+                "expected bounded live_cells after while-loop GC, got {live_cells}"
+            );
+        })
+        .expect("spawn 1 MiB thread");
+    handle
+        .join()
+        .expect("1 MiB thread ran deep try/finally and bounded while loop cleanly");
 }

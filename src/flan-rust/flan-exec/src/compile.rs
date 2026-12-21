@@ -366,6 +366,15 @@ pub(crate) enum CompiledStmt {
     Expr(ExprId),
 }
 
+/// Compiled keyword entry inside [`CompiledExpr::Throw`].
+#[derive(Clone, Debug)]
+pub(crate) struct CompiledThrowKeyword {
+    pub(crate) key: Wtf8String,
+    pub(crate) value: ExprId,
+    pub(crate) value_span: Span,
+    pub(crate) optional: bool,
+}
+
 /// Compiled expression inside [`CodeUnit::exprs`].
 #[derive(Clone, Debug)]
 pub(crate) enum CompiledExpr {
@@ -412,6 +421,27 @@ pub(crate) enum CompiledExpr {
     Block {
         stmts: Vec<StmtId>,
         result: Option<CompiledBlockResult>,
+        /// Optional heap breaker binding `(local_slot, binding_name)`, set
+        /// only when the block's breaker is observed as a value or captured
+        /// across a closure boundary.
+        breaker: Option<(u32, Wtf8String)>,
+        /// Whether any direct same-frame `LocalBreak` targets this block.
+        is_break_target: bool,
+    },
+    Loop {
+        body: ExprId,
+    },
+    Try {
+        body: ExprId,
+        catch_slot: Option<u32>,
+        handler: Option<ExprId>,
+        finally_block: Option<ExprId>,
+    },
+    Throw {
+        problem: ExprId,
+        problem_span: Span,
+        keywords: Option<Vec<CompiledThrowKeyword>>,
+        span: Span,
     },
     Get {
         target: ExprId,
@@ -422,6 +452,9 @@ pub(crate) enum CompiledExpr {
         target: ExprId,
         name: Wtf8String,
         args: Vec<CompiledCallArg>,
+        /// True when calling `.break(...)` on a `Var("break ...")` breaker
+        /// reference, so `void` reports `"the value of a \`break\` or \`return\`"`.
+        is_escape_call: bool,
         span: Span,
     },
     Call {
@@ -464,6 +497,12 @@ pub(crate) enum CompiledExpr {
     },
     MakeFn(FuncCodeId),
     Return {
+        expr: Option<ExprId>,
+        optional: bool,
+        expr_span: Option<Span>,
+    },
+    LocalBreak {
+        target_block: ExprId,
         expr: Option<ExprId>,
         optional: bool,
         expr_span: Option<Span>,
@@ -528,9 +567,17 @@ struct LocalBinding {
     promotables: Vec<PromotableSite>,
 }
 
+struct BlockBreakerInfo {
+    expr_id: ExprId,
+    name: Wtf8String,
+    slot: u32,
+    materialized: bool,
+}
+
 struct BlockScope {
     saved_next_slot: u32,
     bindings: HashMap<Wtf8String, LocalBinding>,
+    breaker: Option<BlockBreakerInfo>,
 }
 
 struct Boundary {
@@ -542,7 +589,8 @@ struct Boundary {
     self_name: Option<Wtf8String>,
     self_capture_slot: Option<u32>,
     has_return_breaker: bool,
-    return_breaker_slot: Option<u32>,
+    return_breaker_pre_slot: Option<u32>,
+    return_breaker_used: bool,
 }
 
 impl Boundary {
@@ -553,13 +601,15 @@ impl Boundary {
             block_stack: vec![BlockScope {
                 saved_next_slot: 0,
                 bindings: HashMap::new(),
+                breaker: None,
             }],
             captures: Vec::new(),
             capture_map: HashMap::new(),
             self_name,
             self_capture_slot: None,
             has_return_breaker: false,
-            return_breaker_slot: None,
+            return_breaker_pre_slot: None,
+            return_breaker_used: false,
         }
     }
 
@@ -572,10 +622,21 @@ impl Boundary {
         slot
     }
 
-    fn push_block(&mut self) {
+    fn push_block(&mut self, breaker_spec: Option<(ExprId, Wtf8String)>) {
+        let saved_next_slot = self.next_slot;
+        let breaker = breaker_spec.map(|(expr_id, name)| {
+            let slot = self.alloc_slot();
+            BlockBreakerInfo {
+                expr_id,
+                name,
+                slot,
+                materialized: false,
+            }
+        });
         self.block_stack.push(BlockScope {
-            saved_next_slot: self.next_slot,
+            saved_next_slot,
             bindings: HashMap::new(),
+            breaker,
         });
     }
 
@@ -597,6 +658,30 @@ impl Boundary {
         for scope in self.block_stack.iter_mut().rev() {
             if let Some(binding) = scope.bindings.get_mut(name) {
                 return Some(binding);
+            }
+            // If this scope binds a breaker of `name`, stop searching outer
+            // scopes so the breaker shadows any outer variable of the same name.
+            if scope.breaker.as_ref().is_some_and(|b| &b.name == name) {
+                return None;
+            }
+        }
+        None
+    }
+
+    /// Searches this boundary's block stack innermost-out for either a regular
+    /// local binding or a block breaker matching `name`.
+    fn lookup_local_or_breaker(
+        &mut self,
+        name: &Wtf8String,
+    ) -> Option<Result<&mut LocalBinding, &mut BlockBreakerInfo>> {
+        for scope in self.block_stack.iter_mut().rev() {
+            if let Some(binding) = scope.bindings.get_mut(name) {
+                return Some(Ok(binding));
+            }
+            if let Some(ref mut brk) = scope.breaker
+                && &brk.name == name
+            {
+                return Some(Err(brk));
             }
         }
         None
@@ -630,8 +715,12 @@ enum CompileWork<'a> {
     FinishFn {
         func_code_id: FuncCodeId,
     },
-    PushBlockScope,
+    PushBlockScope(Option<(ExprId, Wtf8String)>),
     PopBlockScope,
+    BindCatch {
+        name: Wtf8String,
+        slot: u32,
+    },
     BindConst {
         name: Wtf8String,
         slot: u32,
@@ -789,6 +878,12 @@ impl<'a> Compiler<'a> {
         ResolvedOuter::Unbound
     }
 
+    fn materialize_block_breaker(&mut self, expr_id: ExprId, slot: u32, name: Wtf8String) {
+        if let CompiledExpr::Block { breaker, .. } = &mut self.exprs[expr_id.0 as usize] {
+            *breaker = Some((slot, name));
+        }
+    }
+
     /// Resolves `name` from boundary `start_idx` outward, threading flat
     /// captures through intervening closure boundaries and promoting captured
     /// local `let` variables to cells.
@@ -798,18 +893,33 @@ impl<'a> Compiler<'a> {
         name: &Wtf8String,
         site_for_current: Option<PromotableSite>,
     ) -> VarLoc {
-        // 1. Check local scopes in `start_idx`.
-        if let Some(binding) = self.boundaries[start_idx].lookup_local_mut(name) {
-            let slot = binding.slot;
-            if binding.is_cell {
-                return VarLoc::LocalCell(slot);
+        // 1. Check local scopes and block breakers in `start_idx`.
+        if let Some(found) = self.boundaries[start_idx].lookup_local_or_breaker(name) {
+            match found {
+                Ok(binding) => {
+                    let slot = binding.slot;
+                    if binding.is_cell {
+                        return VarLoc::LocalCell(slot);
+                    }
+                    if binding.is_mutable
+                        && let Some(site) = site_for_current
+                    {
+                        binding.promotables.push(site);
+                    }
+                    return VarLoc::LocalVal(slot);
+                }
+                Err(brk) => {
+                    let slot = brk.slot;
+                    let expr_id = brk.expr_id;
+                    let bname = brk.name.clone();
+                    let need_patch = !brk.materialized;
+                    brk.materialized = true;
+                    if need_patch {
+                        self.materialize_block_breaker(expr_id, slot, bname);
+                    }
+                    return VarLoc::LocalVal(slot);
+                }
             }
-            if binding.is_mutable
-                && let Some(site) = site_for_current
-            {
-                binding.promotables.push(site);
-            }
-            return VarLoc::LocalVal(slot);
         }
 
         // 2. Check existing captures or lazy standalone self-name in `start_idx`.
@@ -838,14 +948,29 @@ impl<'a> Compiler<'a> {
         let mut b = start_idx;
         while b > 0 {
             b -= 1;
-            if let Some(binding) = self.boundaries[b].lookup_local_mut(name) {
-                let slot = binding.slot;
-                let is_mutable = binding.is_mutable;
-                let is_cell = binding.is_cell;
-                if is_mutable && !is_cell {
-                    self.promote_binding_at(b, name);
+            if let Some(found) = self.boundaries[b].lookup_local_or_breaker(name) {
+                match found {
+                    Ok(binding) => {
+                        let slot = binding.slot;
+                        let is_mutable = binding.is_mutable;
+                        let is_cell = binding.is_cell;
+                        if is_mutable && !is_cell {
+                            self.promote_binding_at(b, name);
+                        }
+                        found_at = Some((b, true, slot, is_mutable || is_cell));
+                    }
+                    Err(brk) => {
+                        let slot = brk.slot;
+                        let expr_id = brk.expr_id;
+                        let bname = brk.name.clone();
+                        let need_patch = !brk.materialized;
+                        brk.materialized = true;
+                        if need_patch {
+                            self.materialize_block_breaker(expr_id, slot, bname);
+                        }
+                        found_at = Some((b, true, slot, false));
+                    }
                 }
-                found_at = Some((b, true, slot, is_mutable || is_cell));
                 break;
             }
             if let Some(&(cap_idx, is_cell)) = self.boundaries[b].capture_map.get(name) {
@@ -916,12 +1041,10 @@ impl<'a> Compiler<'a> {
 
     fn ensure_return_breaker_slot(&mut self, boundary_idx: usize) -> u32 {
         let boundary = &mut self.boundaries[boundary_idx];
-        if let Some(slot) = boundary.return_breaker_slot {
-            return slot;
-        }
-        let slot = boundary.alloc_slot();
-        boundary.return_breaker_slot = Some(slot);
-        slot
+        boundary.return_breaker_used = true;
+        boundary
+            .return_breaker_pre_slot
+            .expect("function boundary pre-allocated return breaker slot")
     }
 
     fn resolve_var(&mut self, name: &Wtf8String, expr_id: ExprId) -> VarLoc {
@@ -1099,17 +1222,31 @@ impl<'a> Compiler<'a> {
     fn drain_work(&mut self, stack: &mut Vec<CompileWork<'a>>) {
         while let Some(work) = stack.pop() {
             match work {
-                CompileWork::PushBlockScope => {
+                CompileWork::PushBlockScope(breaker_spec) => {
                     self.boundaries
                         .last_mut()
                         .expect("active boundary")
-                        .push_block();
+                        .push_block(breaker_spec);
                 }
                 CompileWork::PopBlockScope => {
                     self.boundaries
                         .last_mut()
                         .expect("active boundary")
                         .pop_block();
+                }
+                CompileWork::BindCatch { name, slot } => {
+                    self.boundaries
+                        .last_mut()
+                        .expect("active boundary")
+                        .insert_binding(
+                            name,
+                            LocalBinding {
+                                slot,
+                                is_mutable: false,
+                                is_cell: false,
+                                promotables: Vec::new(),
+                            },
+                        );
                 }
                 CompileWork::BindConst {
                     name,
@@ -1356,10 +1493,9 @@ impl<'a> Compiler<'a> {
                             other => (other, false),
                         };
                     if has_return_breaker {
-                        self.boundaries
-                            .last_mut()
-                            .expect("fn boundary")
-                            .has_return_breaker = true;
+                        let b = self.boundaries.last_mut().expect("fn boundary");
+                        b.has_return_breaker = true;
+                        b.return_breaker_pre_slot = Some(b.alloc_slot());
                     }
                     let body_id = self.reserve_expr();
                     let body_span = exec_span(body_ast).clone();
@@ -1397,7 +1533,11 @@ impl<'a> Compiler<'a> {
                     fc.frame_size = boundary.max_slot;
                     fc.capture_specs = boundary.captures;
                     fc.self_capture_slot = boundary.self_capture_slot;
-                    fc.return_breaker_slot = boundary.return_breaker_slot;
+                    fc.return_breaker_slot = if boundary.return_breaker_used {
+                        boundary.return_breaker_pre_slot
+                    } else {
+                        None
+                    };
                 }
                 CompileWork::Stmt { ast, target_id } => match ast {
                     Statement::Const(c) => {
@@ -1692,11 +1832,100 @@ impl<'a> Compiler<'a> {
                     None
                 };
                 let stmt_ids = self.compile_stmt_list(statements, stack);
-                stack.push(CompileWork::PushBlockScope);
+                let breaker_spec = breaker.as_ref().map(|b| (target_id, b.clone()));
+                stack.push(CompileWork::PushBlockScope(breaker_spec));
                 self.exprs[target_id.0 as usize] = CompiledExpr::Block {
                     stmts: stmt_ids,
                     result: compiled_result,
+                    breaker: None,
+                    is_break_target: false,
                 };
+            }
+            Expr::Loop { body, .. } => {
+                let bid = self.reserve_expr();
+                self.exprs[target_id.0 as usize] = CompiledExpr::Loop { body: bid };
+                stack.push(CompileWork::Expr {
+                    ast: body,
+                    target_id: bid,
+                });
+            }
+            Expr::Try(t) => {
+                let body_id = self.reserve_expr();
+                let handler_id = t.handler.as_ref().map(|_| self.reserve_expr());
+                let finally_id = t.finally_block.as_ref().map(|_| self.reserve_expr());
+                let catch_slot = t.catch_binding.as_ref().map(|_| {
+                    self.boundaries
+                        .last_mut()
+                        .expect("active boundary")
+                        .alloc_slot()
+                });
+                self.exprs[target_id.0 as usize] = CompiledExpr::Try {
+                    body: body_id,
+                    catch_slot,
+                    handler: handler_id,
+                    finally_block: finally_id,
+                };
+                // Push in reverse order: finally, handler (with catch binding scope), body.
+                if let (Some(fin), Some(fid)) = (t.finally_block.as_ref(), finally_id) {
+                    stack.push(CompileWork::Expr {
+                        ast: fin,
+                        target_id: fid,
+                    });
+                }
+                if let (Some(h), Some(hid)) = (t.handler.as_ref(), handler_id) {
+                    if let (Some(cb), Some(slot)) = (t.catch_binding.as_ref(), catch_slot) {
+                        stack.push(CompileWork::PopBlockScope);
+                        stack.push(CompileWork::Expr {
+                            ast: h,
+                            target_id: hid,
+                        });
+                        stack.push(CompileWork::BindCatch {
+                            name: cb.name.clone(),
+                            slot,
+                        });
+                        stack.push(CompileWork::PushBlockScope(None));
+                    } else {
+                        stack.push(CompileWork::Expr {
+                            ast: h,
+                            target_id: hid,
+                        });
+                    }
+                }
+                stack.push(CompileWork::Expr {
+                    ast: &t.body,
+                    target_id: body_id,
+                });
+            }
+            Expr::Throw(t) => {
+                let prob_id = self.reserve_expr();
+                let mut child_exprs: Vec<(&'a Expr, ExprId)> = Vec::new();
+                child_exprs.push((&t.problem, prob_id));
+                let compiled_kws = t.keywords.as_ref().map(|kws| {
+                    let mut out = Vec::with_capacity(kws.len());
+                    for kw in kws {
+                        let vid = self.reserve_expr();
+                        child_exprs.push((&kw.value, vid));
+                        out.push(CompiledThrowKeyword {
+                            key: kw.key.clone(),
+                            value: vid,
+                            value_span: exec_span(&kw.value).clone(),
+                            optional: kw.optional,
+                        });
+                    }
+                    out
+                });
+                self.exprs[target_id.0 as usize] = CompiledExpr::Throw {
+                    problem: prob_id,
+                    problem_span: exec_span(&t.problem).clone(),
+                    keywords: compiled_kws,
+                    span: t.span.clone(),
+                };
+                for (ast, eid) in child_exprs.into_iter().rev() {
+                    stack.push(CompileWork::Expr {
+                        ast,
+                        target_id: eid,
+                    });
+                }
             }
             Expr::Get {
                 target, name, span, ..
@@ -1719,54 +1948,78 @@ impl<'a> Compiler<'a> {
                 span,
                 ..
             } => {
-                // Compile `return` (`("break return").break(...)`) directly to
-                // `CompiledExpr::Return` (no breaker iota allocated).
-                if name.as_str() == Some("break")
-                    && let Expr::Var { name: tname, .. } = target.as_ref()
-                    && tname.as_str() == Some("break return")
-                    && self
-                        .boundaries
-                        .last_mut()
-                        .expect("active boundary")
-                        .lookup_local_mut(tname)
-                        .is_none()
-                {
-                    match args.as_slice() {
-                        [] => {
-                            self.exprs[target_id.0 as usize] = CompiledExpr::Return {
-                                expr: None,
-                                optional: true,
-                                expr_span: None,
-                            };
+                // Compile direct same-frame escapes (`return`, `break`,
+                // `continue`, `break <name>`) without allocating a heap
+                // `Breaker` or burning an `iota`.
+                let is_escape_call = name.as_str() == Some("break")
+                    && matches!(
+                        target.as_ref(),
+                        Expr::Var { name: tname, .. } if tname.as_bytes().starts_with(b"break ")
+                    );
+                if is_escape_call && let Expr::Var { name: tname, .. } = target.as_ref() {
+                    enum LocalEscapeKind {
+                        Return,
+                        Block(ExprId),
+                    }
+                    let local_escape = {
+                        let top = self.boundaries.last_mut().expect("active boundary");
+                        let has_ret = top.has_return_breaker;
+                        match top.lookup_local_or_breaker(tname) {
+                            Some(Ok(_)) => None, // shadowed by a regular variable
+                            Some(Err(brk)) => Some(LocalEscapeKind::Block(brk.expr_id)),
+                            None if tname.as_str() == Some("break return") && has_ret => {
+                                Some(LocalEscapeKind::Return)
+                            }
+                            None => None,
+                        }
+                    };
+                    if let Some(escape_kind) = local_escape {
+                        let parsed_arg = match args.as_slice() {
+                            [] => Some((None, true, None)),
+                            [CallArg::Positional(e)] => {
+                                let eid = self.reserve_expr();
+                                stack.push(CompileWork::Expr {
+                                    ast: e,
+                                    target_id: eid,
+                                });
+                                Some((Some(eid), false, Some(exec_span(e).clone())))
+                            }
+                            [CallArg::OptionalPositional { expr: e, .. }] => {
+                                let eid = self.reserve_expr();
+                                stack.push(CompileWork::Expr {
+                                    ast: e,
+                                    target_id: eid,
+                                });
+                                Some((Some(eid), true, Some(exec_span(e).clone())))
+                            }
+                            _ => None,
+                        };
+                        if let Some((expr_opt, optional, expr_span)) = parsed_arg {
+                            match escape_kind {
+                                LocalEscapeKind::Return => {
+                                    self.exprs[target_id.0 as usize] = CompiledExpr::Return {
+                                        expr: expr_opt,
+                                        optional,
+                                        expr_span,
+                                    };
+                                }
+                                LocalEscapeKind::Block(target_block) => {
+                                    if let CompiledExpr::Block {
+                                        is_break_target, ..
+                                    } = &mut self.exprs[target_block.0 as usize]
+                                    {
+                                        *is_break_target = true;
+                                    }
+                                    self.exprs[target_id.0 as usize] = CompiledExpr::LocalBreak {
+                                        target_block,
+                                        expr: expr_opt,
+                                        optional,
+                                        expr_span,
+                                    };
+                                }
+                            }
                             return;
                         }
-                        [CallArg::Positional(e)] => {
-                            let eid = self.reserve_expr();
-                            self.exprs[target_id.0 as usize] = CompiledExpr::Return {
-                                expr: Some(eid),
-                                optional: false,
-                                expr_span: Some(exec_span(e).clone()),
-                            };
-                            stack.push(CompileWork::Expr {
-                                ast: e,
-                                target_id: eid,
-                            });
-                            return;
-                        }
-                        [CallArg::OptionalPositional { expr: e, .. }] => {
-                            let eid = self.reserve_expr();
-                            self.exprs[target_id.0 as usize] = CompiledExpr::Return {
-                                expr: Some(eid),
-                                optional: true,
-                                expr_span: Some(exec_span(e).clone()),
-                            };
-                            stack.push(CompileWork::Expr {
-                                ast: e,
-                                target_id: eid,
-                            });
-                            return;
-                        }
-                        _ => {}
                     }
                 }
 
@@ -1776,6 +2029,7 @@ impl<'a> Compiler<'a> {
                     target: tid,
                     name: name.clone(),
                     args: compiled_args,
+                    is_escape_call,
                     span: span.clone(),
                 };
                 stack.push(CompileWork::Expr {
