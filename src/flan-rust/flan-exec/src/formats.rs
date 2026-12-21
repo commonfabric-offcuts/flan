@@ -894,6 +894,7 @@ enum JsonWriteTask<'a> {
         depth: usize,
     },
     Emit(SpanKind, Cow<'static, str>),
+    Hole,
 }
 
 #[derive(Clone, Copy)]
@@ -919,6 +920,7 @@ fn write_json_value(
     while let Some(task) = stack.pop() {
         match task {
             JsonWriteTask::Emit(kind, text) => sink.emit(kind, &text),
+            JsonWriteTask::Hole => return Err(problem_err(Problem::JsonHolesNotWritable {})),
             JsonWriteTask::Val {
                 val,
                 indent_level,
@@ -958,13 +960,23 @@ fn write_json_value(
                                 max: BigInt::from(MAX_DEPTH),
                             }));
                         }
-                        if arr.size() != arr.len() {
-                            return Err(problem_err(Problem::JsonHolesNotWritable {}));
-                        }
                         if arr.is_empty() {
                             sink.emit(SpanKind::Delimiter, "[]");
                             continue;
                         }
+                        let len = arr.len();
+                        let (prefix_len, has_hole) = if arr.size() == len {
+                            (len, false)
+                        } else {
+                            let mut count = 0usize;
+                            for item in arr.items() {
+                                match item {
+                                    flan_data_model::ArrayItem::Value { .. } => count += 1,
+                                    flan_data_model::ArrayItem::Holes { .. } => break,
+                                }
+                            }
+                            (count, true)
+                        };
                         sink.emit(SpanKind::Delimiter, "[");
                         let child_indent = if indented {
                             indent_unit.repeat(indent_level + 1)
@@ -987,9 +999,11 @@ fn write_json_value(
                                 Cow::Borrowed("\n"),
                             ));
                         }
-                        let len = arr.len();
-                        for i in (0..len).rev() {
-                            let elem = arr.get(i).expect("dense array element");
+                        if has_hole {
+                            stack.push(JsonWriteTask::Hole);
+                        }
+                        for i in (0..prefix_len).rev() {
+                            let elem = arr.get(i).expect("dense prefix array element");
                             if i + 1 < len {
                                 stack.push(JsonWriteTask::Emit(
                                     SpanKind::Punctuation,
@@ -1020,13 +1034,22 @@ fn write_json_value(
                                 max: BigInt::from(MAX_DEPTH),
                             }));
                         }
-                        if arr.size() != arr.len() {
-                            return Err(problem_err(Problem::JsonHolesNotWritable {}));
-                        }
                         if arr.is_empty() {
                             sink.emit(SpanKind::Delimiter, "[]");
                             continue;
                         }
+                        let len = arr.len();
+                        let entries = arr.entries();
+                        let has_hole = arr.size() != len;
+                        let prefix_len = if has_hole {
+                            entries
+                                .iter()
+                                .enumerate()
+                                .take_while(|(i, (idx, _))| *idx == *i)
+                                .count()
+                        } else {
+                            entries.len()
+                        };
                         sink.emit(SpanKind::Delimiter, "[");
                         let child_indent = if indented {
                             indent_unit.repeat(indent_level + 1)
@@ -1049,9 +1072,10 @@ fn write_json_value(
                                 Cow::Borrowed("\n"),
                             ));
                         }
-                        let entries = arr.entries();
-                        let len = entries.len();
-                        for i in (0..len).rev() {
+                        if has_hole {
+                            stack.push(JsonWriteTask::Hole);
+                        }
+                        for i in (0..prefix_len).rev() {
                             if i + 1 < len {
                                 stack.push(JsonWriteTask::Emit(
                                     SpanKind::Punctuation,

@@ -2358,3 +2358,108 @@ fn runs_nested_higher_order_and_template_map_callbacks_iteratively_on_1mib_stack
         .join()
         .expect("1 MiB thread ran higher-order + template callbacks cleanly");
 }
+
+#[test]
+fn call_spread_arg_errors_locate_operand_span() {
+    let (mut s, _) = new_session();
+    let src = "intrinsics.\"infix instanceof\"(...[1, 2])";
+    let err = s.eval(src, Some("program"), ParseMode::Eval).unwrap_err();
+    assert_eq!(
+        s.format_error(&err, Some(src), Some("program")),
+        "program:1:34-39: Cannot use `instanceof` with a value of class `Int`: it is not a class."
+    );
+}
+
+#[test]
+fn tail_break_void_checked_at_innermost_if_branch_result() {
+    let (mut s, _) = new_session();
+    let src = "=> block k { => if (true) { => (break k) } else { => 1 } }";
+    let err = s.eval(src, Some("program"), ParseMode::Eval).unwrap_err();
+    assert_eq!(
+        s.format_error(&err, Some(src), Some("program")),
+        "program:1:33-39: Cannot use an expression which produces `void` as the result of this block."
+    );
+}
+
+#[test]
+fn tail_break_and_return_void_caught_inside_try() {
+    assert_eq!(
+        eval_debug(
+            "=> block k { => try { => (break k) } catch (e) { => e.problem.tag } }",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("@core.problem.VoidUsed@1")
+    );
+    assert_eq!(
+        eval_debug(
+            "=> block k { => try { => { break k } } catch (e) { => e.problem.tag } }",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("@core.problem.VoidUsed@1")
+    );
+    assert_eq!(
+        eval_debug(
+            "fn f() { => try { => (return) } catch (e) { => e.problem.tag } }; => f()",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("@core.problem.VoidUsed@1")
+    );
+}
+
+#[test]
+fn non_tail_or_optional_break_void_unwinds_to_outer_block() {
+    let (mut s, _) = new_session();
+    let src = "=> block k { => try { => (break k ?void) } catch (e) { => e.problem.tag } }";
+    let err = s.eval(src, Some("program"), ParseMode::Eval).unwrap_err();
+    assert_eq!(
+        s.format_error(&err, Some(src), Some("program")),
+        "program:1:17-73: Cannot use an expression which produces `void` as the result of this block."
+    );
+
+    let src2 = "=> block k { => try { (break k); => 1 } catch (e) { => e.problem.tag } }";
+    let err2 = s.eval(src2, Some("program"), ParseMode::Eval).unwrap_err();
+    assert_eq!(
+        s.format_error(&err2, Some(src2), Some("program")),
+        "program:1:17-70: Cannot use an expression which produces `void` as the result of this block."
+    );
+}
+
+#[test]
+fn json_write_checks_array_elements_and_holes_in_index_order() {
+    let (mut s, out) = new_session();
+
+    // `[1, hole]` reports `Int` before the hole at index 1.
+    let src1 = "dataFormats.json.write(stdout, [1, hole])";
+    let err1 = s.eval(src1, Some("program"), ParseMode::Eval).unwrap_err();
+    assert_eq!(
+        s.format_error(&err1, Some(src1), Some("program")),
+        "program:1:1-41: Cannot write a value of class `Int` as JSON."
+    );
+
+    // `[1.5, hole]` streams `[1.5,` under `incrementalWrites: true`, then reports holes.
+    let src2 =
+        "dataFormats.json.write(stdout, [1.5, hole], layout: @compact, incrementalWrites: true)";
+    let err2 = s.eval(src2, Some("program"), ParseMode::Eval).unwrap_err();
+    assert_eq!(
+        s.format_error(&err2, Some(src2), Some("program")),
+        "program:1:1-86: Cannot write an array with holes as JSON."
+    );
+    assert_eq!(
+        String::from_utf8(out.0.lock().unwrap().clone()).unwrap(),
+        "[1.5,"
+    );
+
+    // Runtime array `[Int, hole]` also checks index 0 before the hole.
+    let src3 = "dataFormats.json.write(stdout, [Int, hole])";
+    let err3 = s.eval(src3, Some("program"), ParseMode::Eval).unwrap_err();
+    assert_eq!(
+        s.format_error(&err3, Some(src3), Some("program")),
+        "program:1:1-43: Cannot write a value of class `metaclass Int` as JSON."
+    );
+}

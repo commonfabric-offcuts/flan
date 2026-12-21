@@ -357,7 +357,6 @@ pub(crate) enum CompiledCallArg {
     Spread {
         expr: ExprId,
         expr_span: Span,
-        span: Span,
     },
     Keyword {
         key: CompiledRecordKey,
@@ -369,7 +368,6 @@ pub(crate) enum CompiledCallArg {
     KeywordSpread {
         expr: ExprId,
         expr_span: Span,
-        span: Span,
     },
 }
 
@@ -1186,12 +1184,11 @@ impl<'a> Compiler<'a> {
                     });
                     child_exprs.push((e, eid));
                 }
-                CallArg::Spread { expr: e, span } => {
+                CallArg::Spread { expr: e, .. } => {
                     let eid = self.reserve_expr();
                     out.push(CompiledCallArg::Spread {
                         expr: eid,
                         expr_span: exec_span(e).clone(),
-                        span: span.clone(),
                     });
                     child_exprs.push((e, eid));
                 }
@@ -1221,12 +1218,11 @@ impl<'a> Compiler<'a> {
                         span: kw.span.clone(),
                     });
                 }
-                CallArg::KeywordSpread { expr: e, span } => {
+                CallArg::KeywordSpread { expr: e, .. } => {
                     let eid = self.reserve_expr();
                     out.push(CompiledCallArg::KeywordSpread {
                         expr: eid,
                         expr_span: exec_span(e).clone(),
-                        span: span.clone(),
                     });
                     child_exprs.push((e, eid));
                 }
