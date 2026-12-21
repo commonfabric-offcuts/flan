@@ -7,6 +7,16 @@ too. The format of a case file and the harness
 that runs one are specified here, and nowhere else; every tool that reads or
 writes case files follows this document.
 
+Every case is for every implementation. Nothing marks a case or a command as one
+implementation's own, and a run skips a command only where the implementation
+has no `flan` to run (see [the harness](#the-harness)), or, in the [in-process
+run](#the-in-process-run), where the command is not of the shape that run reads.
+So a case pins only what the manual requires of every implementation. What the
+manual leaves to each, such as the figures of `core:implementation` which are an
+implementation's own (see the manual's
+[limits](../docs/manual/limits.md#limits-of-this-implementation)), a case pins
+by its kind at most, and an implementation's own tests pin the rest.
+
 ## Layout
 
 The top level groups the areas by what their cases are mostly about:

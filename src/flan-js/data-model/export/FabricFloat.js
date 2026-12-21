@@ -1,4 +1,5 @@
 import { FlanArgError, FlanRuntimeError } from '@this/error';
+import { FloatPow } from '@this/util';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 
@@ -177,17 +178,18 @@ export class FabricFloat extends BaseFabricValue {
 
   /**
    * The model method `op **`, which the binary operator `**` calls (through
-   * the intrinsics object): this value raised to the power of the other, as
-   * JS's `**` defines it. That is IEEE 754's `pow` except where JS's
-   * definition differs: `1.0 ** nan` is `nan` (IEEE gives `1.0`), and `1.0` or
-   * `-1.0` to an infinite power is `nan` (IEEE gives `1.0`).
+   * the intrinsics object): this value raised to the power of the other,
+   * correctly rounded, as {@link FloatPow} computes it. Its special cases are
+   * exactly those of ECMA-262's `Number::exponentiate`, which differ from
+   * IEEE 754's `pow` in three: `1.0 ** nan` is `nan` (IEEE gives `1.0`), and
+   * `1.0` or `-1.0` to an infinite power is `nan` (IEEE gives `1.0`).
    *
    * @param {BaseFabricValue} other The exponent.
    * @returns {FabricFloat} The result.
    */
   ['_model_op **'](other) {
-    return new FabricFloat(
-      this.#value ** FabricFloat.#otherValue(other, 'exponentiate'));
+    return new FabricFloat(FloatPow.pow(
+      this.#value, FabricFloat.#otherValue(other, 'exponentiate')));
   }
 
   /**

@@ -192,10 +192,11 @@ one that is not is an error, located at the variable's first use.
 
 Running `flan` with no program argument when stdin is a terminal starts an
 interactive session in one vat, printing a one-line banner and prompting with
-`> `. `--tty` applies to the session; `--eval` and `--debug-ast` require a
-program and exit with status 2 if none is given. When stdin is not a terminal,
-`flan` with no program exits with status 2 and suggests `flan -` to read a
-program from stdin.
+`> `. `--tty` applies to the session. `--eval` and `--debug-ast` require a
+program, so with either and none, `flan` starts no session: that is a usage
+error, whether or not stdin is a terminal, and so is no program at all when
+stdin is not a terminal (see [errors and exit
+status](#errors-and-exit-status)).
 
 ```
 flan 0.3.0 (Opt-Enter for a new line, /exit to exit)
@@ -285,6 +286,28 @@ entry2:1:25-34: Cannot add a value of class `Int` and one of class `String`.
 6
 > _ * 2
 12
+```
+
+An entry may leave its output in the middle of a line, as
+`stdout.printStr("partial")` does. The session notes, for each entry, whether
+the last text the entry has written, to `stdout` or to `stderr` (the session's
+own output included), ends with something other than a newline (`U+000A`); a
+write of no text changes nothing. Where it does, the session writes a newline
+to `stderr` before what it writes there itself: an error's message, or a note
+such as `Interrupted.`, which so begins a line. And where it still does once the
+entry is done, the session writes a newline to `stdout` before the next prompt,
+if `stdout` is a terminal. An entry's value is printed where the entry's output
+left off, with no newline before it.
+
+```console
+$ flan
+> stdout.printStr("partial"); [1][@x]
+partial
+entry1:1:29-35: Index must be an `Int`; got a value of class `Symbol`.
+> stdout.printStr("partial")
+partial
+> stdout.printStr("partial "); 1
+partial 1
 ```
 
 Before each entry runs, the session takes a checkpoint. If an error which [ends
@@ -402,10 +425,33 @@ session ends normally); `1` when the program
 cannot be read or does not parse (or, given as an AST, is not one), uses a
 variable that is not bound, or fails
 as it runs; `2` for a usage error (an unknown or malformed option, or no
-program when stdin is not a terminal); and whatever the program or session
+program where one is required); and whatever the program or session
 gives <code>intrinsics.exit.break(<i>status</i>)</code>,
 which ends it early (0 to 255, so a program may use `1` and `2` too, as it
 likes).
+
+A usage error is reported before anything is run, writes nothing to stdout,
+and is two lines on stderr:
+
+<pre>
+flan: <i>message</i>
+Try `flan --help`.
+</pre>
+
+With no program, the message names what requires one, and is the same whether
+or not stdin is a terminal: ``flan: `--eval` needs a program.`` with `--eval`
+(and with `--debug-ast` too), ``flan: `--debug-ast` needs a program.`` with
+`--debug-ast` alone, and with neither, where stdin is not a terminal,
+``flan: Missing program path (use `flan -` to read a program from stdin).``
+
+```console
+$ flan --debug-ast
+flan: `--debug-ast` needs a program.
+Try `flan --help`.
+$ flan < /dev/null
+flan: Missing program path (use `flan -` to read a program from stdin).
+Try `flan --help`.
+```
 
 A message with a position to cite begins with it, in the forms the
 [errors page](../flan/errors.md#location) gives, and has no `flan:` before it;

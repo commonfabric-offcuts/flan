@@ -1,0 +1,12 @@
+import { messageOf } from core:errors
+
+fn guardAt(span) => messageOf(#core.problem.NotAccepted@1 {
+  className: @Int,
+  :span
+})
+
+guardAt({ path: "p", start: 3 })
+guardAt({ path: "p", start: -1 })
+guardAt({ path: 1, start: 3, length: "2" })
+guardAt({ start: 9007199254740992 })
+guardAt(1)

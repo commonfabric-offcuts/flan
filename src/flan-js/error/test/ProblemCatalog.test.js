@@ -75,10 +75,54 @@ describe('ProblemCatalog', () => {
     expect(opt).toEqual(['name', 'max']);
   });
 
+  test('marks the fields which may not be empty: a list, and a text shown as it is', () => {
+    const filledOf = (name) => ProblemCatalog.fieldsOf(name)
+      ?.filter((f) => f.filled).map((f) => f.name);
+
+    expect(filledOf('ArgWrongValue')).toEqual(['expected', 'actual']);
+    expect(filledOf('ArgWrongClass')).toEqual(['expected']);
+    expect(filledOf('PartWrongClass')).toEqual(['part', 'expected']);
+    expect(filledOf('HashAlgorithmUnknown')).toEqual([]);
+  });
+
+  test('renders no message for a method with no `name`, which a method always has', () => {
+    expect(ProblemCatalog.messageOf('ArgCount',
+      { callee: 'method', min: 1, max: 1, actual: 2 })).toBeNull();
+    expect(ProblemCatalog.messageOf('KeywordUnknown',
+      { callee: 'method', key: 'k' })).toBeNull();
+    expect(ProblemCatalog.messageOf('ObjectLacksMethod',
+      { form: 'getter', objectName: 'stdout' })).toBeNull();
+    expect(ProblemCatalog.messageOf('ArgCount',
+      { callee: 'function', min: 1, max: 1, actual: 2 }))
+      .toBe('Function takes 1 argument; got 2.');
+    expect(ProblemCatalog.messageOf('ObjectLacksMethod',
+      { form: 'call', objectName: 'stdout' }))
+      .toBe('Cannot call `stdout`: it has no method `op ()`.');
+  });
+
+  test('renders no located message for a line with no column', () => {
+    expect(ProblemCatalog.messageOf('NotWellFormed',
+      { message: 'Oops.', line: 1 })).toBeNull();
+    expect(ProblemCatalog.messageOf('NotWellFormed',
+      { message: 'Oops.', line: 1, column: 2 })).toBe('1:2: Oops.');
+  });
+
+  test('lists the quant units it names as a sentence does, however many', () => {
+    const textOf = (units) => ProblemCatalog.messageOf(
+      'Fvj1QuantUnitUnsupported', { unit: 'x', units });
+
+    expect(textOf(['a'])).toBe('Cannot write a `quant` with the unit `x` as'
+      + ' FVJ1: FVJ1 has a form only for `a`.');
+    expect(textOf(['a', 'b'])).toBe('Cannot write a `quant` with the unit `x`'
+      + ' as FVJ1: FVJ1 has a form only for `a` and `b`.');
+    expect(textOf(['a', 'b', 'c'])).toBe('Cannot write a `quant` with the'
+      + ' unit `x` as FVJ1: FVJ1 has a form only for `a`, `b`, and `c`.');
+  });
+
   test('gives the fields of a problem\'s payload', () => {
     expect(ProblemCatalog.fieldsOf('SliceEndBeforeStart')).toEqual([
-      { name: 'start', kind: 'int', opt: false },
-      { name: 'end', kind: 'int', opt: false }
+      { name: 'start', kind: 'int', opt: false, filled: false },
+      { name: 'end', kind: 'int', opt: false, filled: false }
     ]);
   });
 
@@ -403,8 +447,8 @@ describe('the errors of imports', () => {
 
   test('each may say where it is, by a span', () => {
     expect(ProblemCatalog.fieldsOf('ImportNoSource')).toEqual([
-      { name: 'source', kind: 'string', opt: false },
-      { name: 'span', kind: 'span', opt: true }
+      { name: 'source', kind: 'string', opt: false, filled: false },
+      { name: 'span', kind: 'span', opt: true, filled: false }
     ]);
     expect(ProblemCatalog.messageOf('ImportNoSource',
       { source: 'nope:x', span: { path: 'p', start: 0, length: 3 } }))
@@ -449,7 +493,7 @@ describe('the errors past the limits', () => {
       expect(error.catalogMessage).toBe(message);
       expect(ProblemCatalog.messageOf(name, problem.facts)).toBe(message);
       expect(ProblemCatalog.fieldsOf(name)).toEqual(
-        [{ name: 'max', kind: 'int', opt: false }]);
+        [{ name: 'max', kind: 'int', opt: false, filled: false }]);
       expect(ProblemCatalog.endsRun(name)).toBe(true);
     });
 
