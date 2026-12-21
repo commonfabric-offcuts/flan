@@ -59,13 +59,6 @@ impl FabricPickle {
         }
     }
 
-    /// Returns `true` if this handle is the sole owner of its backing storage.
-    pub(crate) fn is_unique(&self) -> bool {
-        self.inner
-            .as_ref()
-            .is_some_and(|arc| Arc::strong_count(arc) == 1 && Arc::weak_count(arc) == 0)
-    }
-
     /// Moves out the owned payload container if this is the sole handle,
     /// leaving `self` empty so its `Drop` is a no-op.
     pub(crate) fn into_unique_inner(mut self) -> Option<PickleInner> {

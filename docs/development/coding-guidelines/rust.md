@@ -26,10 +26,17 @@ bottom of the module. Integration tests, when there are any, go in a crate's
 
 ## Crate design
 
-* Library crates (`flan-util`, `flan-text-width`, `flan-data-model`,
-  `flan-fval1`, and `flan`) are pure Rust with no OS I/O and use `BTreeMap`
-  rather than `HashMap`, so they compile cleanly for both native hosts and
-  `wasm32-wasip2`.
+* Library crates (`flan-util`, `flan-data-model`, `flan-fval1`, and `flan`) are
+  pure Rust with no OS I/O, so they compile cleanly for both native hosts and
+  `wasm32-wasip2`. Record storage uses `BTreeMap` so properties stay in
+  canonical code-point key order.
 * Traversals of values and interchange-format readers use explicit stacks
   rather than call-stack recursion, so deeply nested values and inputs at the
   stated limits cannot overflow the thread stack.
+
+## Current scope
+
+The workspace currently provides `flan-util`, `flan-data-model`, and
+`flan-fval1`, re-exported through `flan`. The `fvi` CLI and `flan-wasm`
+component remain placeholders. More guidelines will follow as the
+implementation grows.

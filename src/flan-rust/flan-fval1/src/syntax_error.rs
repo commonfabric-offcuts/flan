@@ -2,7 +2,9 @@
 
 use std::fmt;
 
-use flan_data_model::Problem;
+use flan_data_model::{Problem, RuntimeError};
+use flan_util::Wtf8String;
+use num_bigint::BigInt;
 
 /// Maximum nesting depth accepted by the FVAL1 reader and writer.
 pub const MAX_DEPTH: usize = 512;
@@ -80,15 +82,18 @@ impl SyntaxError {
         }
     }
 
-    /// Converts this syntax error into a catalog [`Problem::NotWellFormed`].
-    pub fn to_problem(&self, format_name: Option<&'static str>) -> Problem {
-        Problem::NotWellFormed {
-            format_name,
-            message: self.message.clone(),
-            path: self.location.path.clone(),
-            line: self.location.line,
-            column: self.location.column,
-        }
+    /// Converts this syntax error into a [`RuntimeError`] carrying
+    /// `core.problem.NotWellFormed@1`, preserving `ends_run` for errors past
+    /// implementation limits.
+    pub fn into_runtime_error(&self, format_name: Option<&'static str>) -> RuntimeError {
+        let err = RuntimeError::new(Problem::NotWellFormed {
+            format_name: format_name.map(Wtf8String::from),
+            message: Wtf8String::from(self.message.as_str()),
+            path: self.location.path.as_deref().map(Wtf8String::from),
+            line: self.location.line.map(BigInt::from),
+            column: self.location.column.map(BigInt::from),
+        });
+        if self.ends_run { err.ending_run() } else { err }
     }
 }
 

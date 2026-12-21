@@ -5,13 +5,14 @@
 //! overflow the thread stack.
 
 use flan_data_model::{
-    FabricArray, FabricMessage, FabricRecord, Problem, QuantNumber, RuntimeError, Value,
+    ArrayItem, FabricArray, FabricMessage, FabricRecord, Problem, QuantNumber, RuntimeError, Value,
     format_float,
 };
 use flan_util::{
     Wtf8String, encode_base64url, encode_hex, is_identifier, is_tag, is_type_tag, is_unquoted_key,
     is_unquoted_pickle_tag, is_unquoted_tag,
 };
+use num_bigint::BigInt;
 
 use crate::escape::{escape_multiline_line, format_quoted_string};
 use crate::output::{OutputSink, OutputSpan, SpanKind, SpanSink, TextSink};
@@ -252,7 +253,9 @@ fn check_write_depth(depth: usize, max_depth: Option<usize>) -> Result<(), Runti
     if let Some(limit) = max_depth
         && depth > limit
     {
-        return Err(RuntimeError::new(Problem::WrittenTooDeep { max: limit }));
+        return Err(RuntimeError::new(Problem::WrittenTooDeep {
+            max: BigInt::from(limit),
+        }));
     }
     Ok(())
 }
@@ -307,17 +310,17 @@ fn format_tag(
             }
             match kind {
                 TagKind::Pickle => Err(RuntimeError::new(Problem::TagNotWritable {
-                    format_name: "fval1",
-                    kind: "pickle",
+                    format_name: Wtf8String::from("fval1"),
+                    kind: Wtf8String::from("pickle"),
                     tag: tag.clone(),
                 })),
                 TagKind::Hash => Err(RuntimeError::new(Problem::TagNotWritable {
-                    format_name: "fval1",
-                    kind: "hash",
+                    format_name: Wtf8String::from("fval1"),
+                    kind: Wtf8String::from("hash"),
                     tag: tag.clone(),
                 })),
                 TagKind::QuantUnit => Err(RuntimeError::new(Problem::QuantUnitNotWritable {
-                    format_name: "fval1",
+                    format_name: Wtf8String::from("fval1"),
                     unit: tag.clone(),
                 })),
             }
@@ -537,35 +540,12 @@ fn push_array<'a>(
     stack: &mut Vec<WriteStep<'a>>,
 ) {
     sink.emit(SpanKind::Delimiter, "[");
-    let slots = arr.as_slots();
-    if slots.is_empty() {
+    if arr.is_empty() {
         sink.emit(SpanKind::Delimiter, "]");
         return;
     }
 
-    // Group consecutive holes into runs before pushing in reverse onto stack.
-    enum ArrayItem<'a> {
-        Val(&'a Value),
-        Holes(usize),
-    }
-
-    let mut items = Vec::new();
-    let mut i = 0;
-    while i < slots.len() {
-        match &slots[i] {
-            Some(v) => {
-                items.push(ArrayItem::Val(v));
-                i += 1;
-            }
-            None => {
-                let start = i;
-                while i < slots.len() && slots[i].is_none() {
-                    i += 1;
-                }
-                items.push(ArrayItem::Holes(i - start));
-            }
-        }
-    }
+    let items: Vec<ArrayItem<'a>> = arr.items().collect();
 
     stack.push(WriteStep::Emit(SpanKind::Delimiter, "]"));
     if indented {
@@ -575,12 +555,12 @@ fn push_array<'a>(
     let inner = indent_level + 1;
     for (idx, item) in items.into_iter().enumerate().rev() {
         match item {
-            ArrayItem::Val(v) => stack.push(WriteStep::Value {
+            ArrayItem::Value { value: v, .. } => stack.push(WriteStep::Value {
                 value: v,
                 indent_level: inner,
                 depth: next_depth,
             }),
-            ArrayItem::Holes(n) => stack.push(WriteStep::Holes(n)),
+            ArrayItem::Holes { count: n, .. } => stack.push(WriteStep::Holes(n)),
         }
         if indented {
             stack.push(WriteStep::Newline(inner));
@@ -684,7 +664,15 @@ fn push_message<'a>(
         }
     }
 
-    for (idx, v) in msg.args().iter().enumerate().rev() {
+    let pos_items: Vec<&'a Value> = msg
+        .args()
+        .items()
+        .filter_map(|item| match item {
+            ArrayItem::Value { value, .. } => Some(value),
+            ArrayItem::Holes { .. } => None,
+        })
+        .collect();
+    for (idx, v) in pos_items.into_iter().enumerate().rev() {
         stack.push(WriteStep::Value {
             value: v,
             indent_level: inner,

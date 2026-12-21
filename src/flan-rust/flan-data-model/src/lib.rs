@@ -10,12 +10,13 @@ pub mod problem;
 pub mod record;
 pub mod value;
 
-pub use array::FabricArray;
+pub use array::{ArrayItem, FabricArray, FabricArrayBuilder};
 pub use float_fmt::format_float;
 pub use message::FabricMessage;
 pub use pickle::FabricPickle;
-pub use problem::{MAX_COMPARE_DEPTH, MAX_SYMBOL_LENGTH, Problem, RuntimeError};
-pub use record::FabricRecord;
-pub use value::{
-    IntraCompare, QuantNumber, Value, ValueType, float_data_compare, float_data_equals,
+pub use problem::{
+    MAX_ARRAY_LENGTH, MAX_COMPARE_DEPTH, MAX_INT_BITS, MAX_SYMBOL_LENGTH, Problem, RuntimeError,
+    render_problem_message,
 };
+pub use record::FabricRecord;
+pub use value::{IntraCompare, QuantNumber, Value, ValueType};

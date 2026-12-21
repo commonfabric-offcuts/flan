@@ -9,10 +9,10 @@ use std::sync::Arc;
 use flan_util::Wtf8String;
 use num_bigint::BigInt;
 
-use crate::array::FabricArray;
+use crate::array::{ArrayStorage, FabricArray};
 use crate::message::{FabricMessage, MessageInner};
 use crate::pickle::{FabricPickle, PickleInner};
-use crate::problem::{MAX_COMPARE_DEPTH, MAX_SYMBOL_LENGTH, Problem, RuntimeError};
+use crate::problem::{MAX_COMPARE_DEPTH, MAX_INT_BITS, MAX_SYMBOL_LENGTH, Problem, RuntimeError};
 use crate::record::FabricRecord;
 
 /// The 14 types of the Flan interchange data model, ordered in the manual's
@@ -181,6 +181,15 @@ impl Value {
     /// Creates a `Value::Int` from any integer convertible into [`BigInt`].
     pub fn int(n: impl Into<BigInt>) -> Self {
         Self::Int(n.into())
+    }
+
+    /// Creates a `Value::Int`, enforcing [`MAX_INT_BITS`] on the integer's
+    /// magnitude.
+    pub fn checked_int(n: BigInt) -> Result<Self, RuntimeError> {
+        if n.bits() > MAX_INT_BITS {
+            return Err(RuntimeError::int_too_large());
+        }
+        Ok(Self::Int(n))
     }
 
     /// Creates a `Value::String` from a [`Wtf8String`] or `&str`.
@@ -373,7 +382,7 @@ impl Value {
 
 /// Data-model equality for `f64`: `nan == nan`, `-0.0 != 0.0`.
 #[inline]
-pub fn float_data_equals(a: f64, b: f64) -> bool {
+fn float_data_equals(a: f64, b: f64) -> bool {
     if a.is_nan() && b.is_nan() {
         return true;
     }
@@ -383,7 +392,7 @@ pub fn float_data_equals(a: f64, b: f64) -> bool {
 /// Data-model total order for `f64`: `-infinity < ... < -0.0 < 0.0 < ... <
 /// +infinity < nan`.
 #[inline]
-pub fn float_data_compare(a: f64, b: f64) -> Ordering {
+fn float_data_compare(a: f64, b: f64) -> Ordering {
     if float_data_equals(a, b) {
         return Ordering::Equal;
     }
@@ -421,7 +430,7 @@ fn float_intra_compare(a: f64, b: f64) -> IntraCompare {
 fn check_compare_depth(depth: usize) -> Result<(), RuntimeError> {
     if depth > MAX_COMPARE_DEPTH {
         return Err(RuntimeError::new(Problem::ComparedTooDeep {
-            max: MAX_COMPARE_DEPTH,
+            max: BigInt::from(MAX_COMPARE_DEPTH),
         }));
     }
     Ok(())
@@ -432,122 +441,159 @@ fn cannot_compare_classes_error(
     second_class_name: &'static str,
 ) -> RuntimeError {
     RuntimeError::new(Problem::ComparedClassesDiffer {
-        first_class_name,
-        second_class_name,
+        first_class_name: Wtf8String::from(first_class_name),
+        second_class_name: Wtf8String::from(second_class_name),
     })
 }
 
 // ---------------------------------------------------------------------------
-// Iterative drop for container types (without `impl Drop for Value`)
+// Cursor-based iterative drop for container types
 // ---------------------------------------------------------------------------
 
-enum DropWork {
-    Array(Box<[Option<Value>]>),
-    Record(BTreeMap<Wtf8String, Value>),
-    Pickle(PickleInner),
-    Message(MessageInner),
+enum DropFrame {
+    DenseArray {
+        values: Box<[Value]>,
+        index: usize,
+    },
+    SparseArray {
+        entries: Box<[(usize, Value)]>,
+        index: usize,
+    },
+    Record {
+        iter: btree_map::IntoIter<Wtf8String, Value>,
+    },
+    Message {
+        args: Option<FabricArray>,
+        keywords: Option<FabricRecord>,
+    },
 }
 
-pub(crate) fn drop_array_slice(mut slice: Box<[Option<Value>]>) {
-    let mut stack = Vec::new();
-    for slot in slice.iter_mut() {
-        if let Some(val) = slot.as_mut() {
-            push_unique_container(val, &mut stack);
+fn storage_to_drop_frame(storage: ArrayStorage) -> DropFrame {
+    match storage {
+        ArrayStorage::Dense(values) => DropFrame::DenseArray { values, index: 0 },
+        ArrayStorage::Sparse { entries, .. } => DropFrame::SparseArray { entries, index: 0 },
+    }
+}
+
+pub(crate) fn drop_array_storage(storage: ArrayStorage) {
+    drain_drop_stack(vec![storage_to_drop_frame(storage)]);
+}
+
+pub(crate) fn drop_record_map(map: BTreeMap<Wtf8String, Value>) {
+    drain_drop_stack(vec![DropFrame::Record {
+        iter: map.into_iter(),
+    }]);
+}
+
+pub(crate) fn drop_pickle_inner(inner: PickleInner) {
+    if let Some(frame) = take_unique_frame(inner.payload) {
+        drain_drop_stack(vec![frame]);
+    }
+}
+
+pub(crate) fn drop_message_inner(inner: MessageInner) {
+    drain_drop_stack(vec![DropFrame::Message {
+        args: Some(inner.args),
+        keywords: Some(inner.keywords),
+    }]);
+}
+
+/// Unwraps a uniquely-owned container into a [`DropFrame`], peeling chains of
+/// uniquely-owned `Pickle`s in place. Leaves and shared containers are dropped
+/// directly without pushing onto the drop stack.
+fn take_unique_frame(mut val: Value) -> Option<DropFrame> {
+    loop {
+        match val {
+            Value::Array(a) => {
+                return a.into_unique_inner().map(storage_to_drop_frame);
+            }
+            Value::Record(r) => {
+                return r.into_unique_inner().map(|map| DropFrame::Record {
+                    iter: map.into_iter(),
+                });
+            }
+            Value::Pickle(p) => {
+                if let Some(inner) = p.into_unique_inner() {
+                    val = inner.payload;
+                    continue;
+                }
+                return None;
+            }
+            Value::Message(m) => {
+                return m.into_unique_inner().map(|inner| DropFrame::Message {
+                    args: Some(inner.args),
+                    keywords: Some(inner.keywords),
+                });
+            }
+            _ => return None,
         }
     }
-    drop(slice);
-    drain_drop_stack(stack);
 }
 
-pub(crate) fn drop_record_map(mut map: BTreeMap<Wtf8String, Value>) {
-    let mut stack = Vec::new();
-    for val in map.values_mut() {
-        push_unique_container(val, &mut stack);
-    }
-    drop(map);
-    drain_drop_stack(stack);
-}
-
-pub(crate) fn drop_pickle_inner(mut inner: PickleInner) {
-    let mut stack = Vec::new();
-    push_unique_container(&mut inner.payload, &mut stack);
-    drop(inner);
-    drain_drop_stack(stack);
-}
-
-pub(crate) fn drop_message_inner(mut inner: MessageInner) {
-    let mut stack = Vec::new();
-    if let Some(args) = Arc::get_mut(&mut inner.args) {
-        for val in args.iter_mut() {
-            push_unique_container(val, &mut stack);
-        }
-    }
-    if inner.keywords.is_unique()
-        && let Some(map) = std::mem::take(&mut inner.keywords).into_unique_inner()
-    {
-        stack.push(DropWork::Record(map));
-    }
-    drop(inner);
-    drain_drop_stack(stack);
-}
-
-/// If `val` is a uniquely-owned container, detaches its unwrapped backing
-/// storage onto `stack` and leaves `Value::Null` in place. Leaf values and
-/// shared containers are left untouched and dropped in place without heap
-/// queueing.
-fn push_unique_container(val: &mut Value, stack: &mut Vec<DropWork>) {
-    let is_unique = match val {
-        Value::Array(a) => a.is_unique(),
-        Value::Record(r) => r.is_unique(),
-        Value::Pickle(p) => p.is_unique(),
-        Value::Message(m) => m.is_unique(),
-        _ => return,
-    };
-    if !is_unique {
-        return;
-    }
-    let work = match std::mem::replace(val, Value::Null) {
-        Value::Array(a) => a.into_unique_inner().map(DropWork::Array),
-        Value::Record(r) => r.into_unique_inner().map(DropWork::Record),
-        Value::Pickle(p) => p.into_unique_inner().map(DropWork::Pickle),
-        Value::Message(m) => m.into_unique_inner().map(DropWork::Message),
-        _ => None,
-    };
-    if let Some(item) = work {
-        stack.push(item);
-    }
-}
-
-fn drain_drop_stack(mut stack: Vec<DropWork>) {
-    while let Some(work) = stack.pop() {
-        match work {
-            DropWork::Array(mut slice) => {
-                for slot in slice.iter_mut() {
-                    if let Some(val) = slot.as_mut() {
-                        push_unique_container(val, &mut stack);
+fn drain_drop_stack(mut stack: Vec<DropFrame>) {
+    while let Some(frame) = stack.last_mut() {
+        let next_frame = match frame {
+            DropFrame::DenseArray { values, index } => {
+                let mut child = None;
+                while *index < values.len() {
+                    let i = *index;
+                    *index += 1;
+                    let val = std::mem::replace(&mut values[i], Value::Null);
+                    if let Some(next) = take_unique_frame(val) {
+                        child = Some(next);
+                        break;
                     }
                 }
+                child
             }
-            DropWork::Record(mut map) => {
-                for val in map.values_mut() {
-                    push_unique_container(val, &mut stack);
-                }
-            }
-            DropWork::Pickle(mut inner) => {
-                push_unique_container(&mut inner.payload, &mut stack);
-            }
-            DropWork::Message(mut inner) => {
-                if let Some(args) = Arc::get_mut(&mut inner.args) {
-                    for val in args.iter_mut() {
-                        push_unique_container(val, &mut stack);
+            DropFrame::SparseArray { entries, index } => {
+                let mut child = None;
+                while *index < entries.len() {
+                    let i = *index;
+                    *index += 1;
+                    let val = std::mem::replace(&mut entries[i].1, Value::Null);
+                    if let Some(next) = take_unique_frame(val) {
+                        child = Some(next);
+                        break;
                     }
                 }
-                if inner.keywords.is_unique()
-                    && let Some(map) = std::mem::take(&mut inner.keywords).into_unique_inner()
-                {
-                    stack.push(DropWork::Record(map));
+                child
+            }
+            DropFrame::Record { iter } => {
+                let mut child = None;
+                for (_key, val) in iter.by_ref() {
+                    if let Some(next) = take_unique_frame(val) {
+                        child = Some(next);
+                        break;
+                    }
+                }
+                child
+            }
+            DropFrame::Message { args, keywords } => {
+                if let Some(a) = args.take() {
+                    if let Some(storage) = a.into_unique_inner() {
+                        Some(storage_to_drop_frame(storage))
+                    } else {
+                        continue;
+                    }
+                } else if let Some(k) = keywords.take() {
+                    if let Some(map) = k.into_unique_inner() {
+                        Some(DropFrame::Record {
+                            iter: map.into_iter(),
+                        })
+                    } else {
+                        continue;
+                    }
+                } else {
+                    None
                 }
             }
+        };
+
+        if let Some(next) = next_frame {
+            stack.push(next);
+        } else {
+            stack.pop();
         }
     }
 }
@@ -558,15 +604,9 @@ fn drain_drop_stack(mut stack: Vec<DropWork>) {
 
 enum EqFrame<'a> {
     Array {
-        a: &'a [Option<Value>],
-        b: &'a [Option<Value>],
-        index: usize,
-        depth: usize,
-    },
-    Slice {
-        a: &'a [Value],
-        b: &'a [Value],
-        index: usize,
+        a: &'a FabricArray,
+        b: &'a FabricArray,
+        entry_pos: usize,
         depth: usize,
     },
     Record {
@@ -648,13 +688,13 @@ fn data_equals_iter(root_a: &Value, root_b: &Value) -> Result<bool, RuntimeError
                     if !x.ptr_eq(y) {
                         let next = depth + 1;
                         check_compare_depth(next)?;
-                        if x.len() != y.len() {
+                        if x.len() != y.len() || x.size() != y.size() {
                             return Ok(false);
                         }
                         frames.push(EqFrame::Array {
-                            a: x.as_slots(),
-                            b: y.as_slots(),
-                            index: 0,
+                            a: x,
+                            b: y,
+                            entry_pos: 0,
                             depth: next,
                         });
                     }
@@ -667,8 +707,8 @@ fn data_equals_iter(root_a: &Value, root_b: &Value) -> Result<bool, RuntimeError
                             return Ok(false);
                         }
                         frames.push(EqFrame::Record {
-                            a: x.iter(),
-                            b: y.iter(),
+                            a: x.btree_iter(),
+                            b: y.btree_iter(),
                             depth: next,
                         });
                     }
@@ -698,16 +738,16 @@ fn data_equals_iter(root_a: &Value, root_b: &Value) -> Result<bool, RuntimeError
                             b_kw: y.keywords(),
                             msg_depth,
                         });
-                        if !x.args_ptr_eq(y) {
+                        if !x.args().ptr_eq(y.args()) {
                             let args_depth = msg_depth + 1;
                             check_compare_depth(args_depth)?;
                             if x.args().len() != y.args().len() {
                                 return Ok(false);
                             }
-                            frames.push(EqFrame::Slice {
+                            frames.push(EqFrame::Array {
                                 a: x.args(),
                                 b: y.args(),
-                                index: 0,
+                                entry_pos: 0,
                                 depth: args_depth,
                             });
                         }
@@ -722,39 +762,24 @@ fn data_equals_iter(root_a: &Value, root_b: &Value) -> Result<bool, RuntimeError
         while let Some(frame) = frames.last_mut() {
             match frame {
                 EqFrame::Array {
-                    a: sa,
-                    b: sb,
-                    index,
+                    a: arr_a,
+                    b: arr_b,
+                    entry_pos,
                     depth: d,
                 } => {
-                    while *index < sa.len() {
-                        let i = *index;
-                        *index += 1;
-                        match (&sa[i], &sb[i]) {
-                            (None, None) => {}
-                            (Some(v1), Some(v2)) => {
+                    // Walk `arr_a`'s present elements only, skipping runs of
+                    // holes in O(1). Equal `len` and `size` guarantee that
+                    // every hole matches if every present element of `arr_a`
+                    // has an equal element at the same index in `arr_b`.
+                    if let Some((idx, v1)) = arr_a.present_at(*entry_pos) {
+                        *entry_pos += 1;
+                        match arr_b.get(idx) {
+                            Some(v2) => {
                                 next_pair = Some((v1, v2, *d));
                                 break;
                             }
-                            _ => return Ok(false),
+                            None => return Ok(false),
                         }
-                    }
-                    if next_pair.is_some() {
-                        break;
-                    }
-                    frames.pop();
-                }
-                EqFrame::Slice {
-                    a: sa,
-                    b: sb,
-                    index,
-                    depth: d,
-                } => {
-                    if *index < sa.len() {
-                        let i = *index;
-                        *index += 1;
-                        next_pair = Some((&sa[i], &sb[i], *d));
-                        break;
                     }
                     frames.pop();
                 }
@@ -788,8 +813,8 @@ fn data_equals_iter(root_a: &Value, root_b: &Value) -> Result<bool, RuntimeError
                         return Ok(false);
                     }
                     frames.push(EqFrame::Record {
-                        a: ak.iter(),
-                        b: bk.iter(),
+                        a: ak.btree_iter(),
+                        b: bk.btree_iter(),
                         depth: kw_depth,
                     });
                 }
@@ -809,15 +834,10 @@ fn data_equals_iter(root_a: &Value, root_b: &Value) -> Result<bool, RuntimeError
 
 enum CmpFrame<'a> {
     Array {
-        a: &'a [Option<Value>],
-        b: &'a [Option<Value>],
-        index: usize,
-        depth: usize,
-    },
-    Slice {
-        a: &'a [Value],
-        b: &'a [Value],
-        index: usize,
+        a: &'a FabricArray,
+        b: &'a FabricArray,
+        pos_a: usize,
+        pos_b: usize,
         depth: usize,
     },
     Record {
@@ -912,9 +932,10 @@ fn data_compare_iter(root_a: &Value, root_b: &Value) -> Result<Ordering, Runtime
                         let next = depth + 1;
                         check_compare_depth(next)?;
                         frames.push(CmpFrame::Array {
-                            a: x.as_slots(),
-                            b: y.as_slots(),
-                            index: 0,
+                            a: x,
+                            b: y,
+                            pos_a: 0,
+                            pos_b: 0,
                             depth: next,
                         });
                     }
@@ -924,8 +945,8 @@ fn data_compare_iter(root_a: &Value, root_b: &Value) -> Result<Ordering, Runtime
                         let next = depth + 1;
                         check_compare_depth(next)?;
                         frames.push(CmpFrame::Record {
-                            a: x.iter(),
-                            b: y.iter(),
+                            a: x.btree_iter(),
+                            b: y.btree_iter(),
                             depth: next,
                         });
                     }
@@ -957,13 +978,14 @@ fn data_compare_iter(root_a: &Value, root_b: &Value) -> Result<Ordering, Runtime
                             b_kw: y.keywords(),
                             msg_depth,
                         });
-                        if !x.args_ptr_eq(y) {
+                        if !x.args().ptr_eq(y.args()) {
                             let args_depth = msg_depth + 1;
                             check_compare_depth(args_depth)?;
-                            frames.push(CmpFrame::Slice {
+                            frames.push(CmpFrame::Array {
                                 a: x.args(),
                                 b: y.args(),
-                                index: 0,
+                                pos_a: 0,
+                                pos_b: 0,
                                 depth: args_depth,
                             });
                         }
@@ -978,52 +1000,38 @@ fn data_compare_iter(root_a: &Value, root_b: &Value) -> Result<Ordering, Runtime
         while let Some(frame) = frames.last_mut() {
             match frame {
                 CmpFrame::Array {
-                    a: sa,
-                    b: sb,
-                    index,
+                    a: arr_a,
+                    b: arr_b,
+                    pos_a,
+                    pos_b,
                     depth: d,
                 } => {
-                    let min_len = sa.len().min(sb.len());
-                    while *index < min_len {
-                        let i = *index;
-                        *index += 1;
-                        match (&sa[i], &sb[i]) {
-                            (None, None) => {}
-                            (None, Some(_)) => return Ok(Ordering::Less),
-                            (Some(_), None) => return Ok(Ordering::Greater),
-                            (Some(v1), Some(v2)) => {
-                                next_pair = Some((v1, v2, *d));
+                    let min_len = arr_a.len().min(arr_b.len());
+                    let next_a = arr_a.present_at(*pos_a).filter(|(i, _)| *i < min_len);
+                    let next_b = arr_b.present_at(*pos_b).filter(|(i, _)| *i < min_len);
+                    match (next_a, next_b) {
+                        (Some((ia, va)), Some((ib, vb))) => match ia.cmp(&ib) {
+                            Ordering::Equal => {
+                                *pos_a += 1;
+                                *pos_b += 1;
+                                next_pair = Some((va, vb, *d));
                                 break;
                             }
+                            // `ia < ib` means `arr_a` has an element where `arr_b`
+                            // has a hole, and a hole orders before any value.
+                            Ordering::Less => return Ok(Ordering::Greater),
+                            Ordering::Greater => return Ok(Ordering::Less),
+                        },
+                        (Some(_), None) => return Ok(Ordering::Greater),
+                        (None, Some(_)) => return Ok(Ordering::Less),
+                        (None, None) => {
+                            let len_ord = arr_a.len().cmp(&arr_b.len());
+                            if len_ord != Ordering::Equal {
+                                return Ok(len_ord);
+                            }
+                            frames.pop();
                         }
                     }
-                    if next_pair.is_some() {
-                        break;
-                    }
-                    let len_ord = sa.len().cmp(&sb.len());
-                    if len_ord != Ordering::Equal {
-                        return Ok(len_ord);
-                    }
-                    frames.pop();
-                }
-                CmpFrame::Slice {
-                    a: sa,
-                    b: sb,
-                    index,
-                    depth: d,
-                } => {
-                    let min_len = sa.len().min(sb.len());
-                    if *index < min_len {
-                        let i = *index;
-                        *index += 1;
-                        next_pair = Some((&sa[i], &sb[i], *d));
-                        break;
-                    }
-                    let len_ord = sa.len().cmp(&sb.len());
-                    if len_ord != Ordering::Equal {
-                        return Ok(len_ord);
-                    }
-                    frames.pop();
                 }
                 CmpFrame::Record {
                     a: ia,
@@ -1057,8 +1065,8 @@ fn data_compare_iter(root_a: &Value, root_b: &Value) -> Result<Ordering, Runtime
                     let kw_depth = md + 1;
                     check_compare_depth(kw_depth)?;
                     frames.push(CmpFrame::Record {
-                        a: ak.iter(),
-                        b: bk.iter(),
+                        a: ak.btree_iter(),
+                        b: bk.btree_iter(),
                         depth: kw_depth,
                     });
                 }
@@ -1085,9 +1093,9 @@ mod tests {
     use num_bigint::BigInt;
 
     use super::{IntraCompare, QuantNumber, Value};
-    use crate::array::FabricArray;
+    use crate::array::{ArrayItem, FabricArray, FabricArrayBuilder};
     use crate::message::FabricMessage;
-    use crate::problem::{MAX_COMPARE_DEPTH, MAX_SYMBOL_LENGTH, Problem};
+    use crate::problem::{MAX_ARRAY_LENGTH, MAX_COMPARE_DEPTH, MAX_INT_BITS, MAX_SYMBOL_LENGTH};
     use crate::record::FabricRecord;
 
     fn nested_arrays(depth: usize, leaf: Value) -> Value {
@@ -1108,7 +1116,12 @@ mod tests {
             Value::hash("fid1", vec![]).unwrap(),
             Value::int(0),
             Value::message(
-                FabricMessage::new(Wtf8String::from("m"), vec![], FabricRecord::empty()).unwrap(),
+                FabricMessage::new(
+                    Wtf8String::from("m"),
+                    FabricArray::empty(),
+                    FabricRecord::empty(),
+                )
+                .unwrap(),
             ),
             Value::Null,
             Value::pickle("Tag@1", Value::Null).unwrap(),
@@ -1248,13 +1261,35 @@ mod tests {
         let deep_other = nested_arrays(MAX_COMPARE_DEPTH + 1, Value::int(1));
         let eq_err = deep.data_equals(&deep_other).unwrap_err();
         assert_eq!(
-            eq_err.problem(),
-            &Problem::ComparedTooDeep {
-                max: MAX_COMPARE_DEPTH
-            }
+            eq_err.problem().tag().as_str(),
+            Some("core.problem.ComparedTooDeep@1")
         );
         assert!(eq_err.ends_run());
         assert!(deep.data_compare(&deep_other).is_err());
+
+        // Array `:==:` checks length and non-hole element count (`size`) first,
+        // then walks left's present elements, skipping left's holes.
+        // `[deep, hole] :==: [deep', 1]` has different sizes -> `false`, no error.
+        let arr_size_a = Value::Array(FabricArray::from_slots(vec![Some(deep.clone()), None]));
+        let arr_size_b = Value::Array(FabricArray::from_slots(vec![
+            Some(deep_other.clone()),
+            Some(Value::int(1)),
+        ]));
+        assert!(!arr_size_a.data_equals(&arr_size_b).unwrap());
+
+        // `[hole, deep, 1] :==: [1, deep', hole]` has matching len & size (3, 2);
+        // index 0 is skipped (hole on left), so index 1 hits `ComparedTooDeep`.
+        let arr_hole_a = Value::Array(FabricArray::from_slots(vec![
+            None,
+            Some(deep.clone()),
+            Some(Value::int(1)),
+        ]));
+        let arr_hole_b = Value::Array(FabricArray::from_slots(vec![
+            Some(Value::int(1)),
+            Some(deep_other.clone()),
+            None,
+        ]));
+        assert!(arr_hole_a.data_equals(&arr_hole_b).is_err());
 
         // Records are compared in canonical key order: `{a: deep, b: 1}` vs
         // `{a: deep_other, b: 2}` visits `a` before `b` and fails on depth.
@@ -1272,37 +1307,66 @@ mod tests {
         // A 0-arg message still counts its argument list as a nesting level:
         // 511 outer arrays + 1 message + 1 args list = 513 -> error.
         let msg_a = Value::message(
-            FabricMessage::new(Wtf8String::from("m"), vec![], FabricRecord::empty()).unwrap(),
+            FabricMessage::new(
+                Wtf8String::from("m"),
+                FabricArray::empty(),
+                FabricRecord::empty(),
+            )
+            .unwrap(),
         );
         let msg_b = Value::message(
-            FabricMessage::new(Wtf8String::from("m"), vec![], FabricRecord::empty()).unwrap(),
+            FabricMessage::new(
+                Wtf8String::from("m"),
+                FabricArray::empty(),
+                FabricRecord::empty(),
+            )
+            .unwrap(),
         );
         let deep_msg_a = nested_arrays(MAX_COMPARE_DEPTH - 1, msg_a);
         let deep_msg_b = nested_arrays(MAX_COMPARE_DEPTH - 1, msg_b);
         assert!(deep_msg_a.data_equals(&deep_msg_b).is_err());
         assert!(deep_msg_a.data_compare(&deep_msg_b).is_err());
 
-        // Moving fields out of `Value` in a match works (no `impl Drop for Value`).
-        let moved = match Value::string("ok") {
-            Value::String(s) => s,
-            _ => unreachable!(),
-        };
-        assert_eq!(moved.as_str(), Some("ok"));
+        // `FabricMessage::args` returns the stored `FabricArray` directly, so
+        // `m.args :==: m.args` (and messages sharing the same `FabricArray`)
+        // short-circuit past the nesting limit.
+        let shared_args = FabricArray::from_values(vec![deep.clone()]);
+        let m1 = FabricMessage::new(
+            Wtf8String::from("m"),
+            shared_args.clone(),
+            FabricRecord::empty(),
+        )
+        .unwrap();
+        let m2 =
+            FabricMessage::new(Wtf8String::from("m"), shared_args, FabricRecord::empty()).unwrap();
+        let args_a = Value::Array(m1.args().clone());
+        let args_b = Value::Array(m1.args().clone());
+        assert!(args_a.data_equals(&args_b).unwrap());
+        assert!(Value::message(m1).data_equals(&Value::message(m2)).unwrap());
+
+        // `FabricMessage::new` rejects argument arrays containing holes.
+        let with_hole = FabricArray::from_slots(vec![Some(Value::int(1)), None]);
+        let hole_err = FabricMessage::new(Wtf8String::from("m"), with_hole, FabricRecord::empty())
+            .unwrap_err();
+        assert_eq!(
+            hole_err.problem().tag().as_str(),
+            Some("core.problem.ArgsHaveHole@1")
+        );
     }
 
     #[test]
     fn iterative_container_drop_handles_deep_structures() {
-        let deep_arr = nested_arrays(2000, Value::int(0));
+        let deep_arr = nested_arrays(1_000_000, Value::int(0));
         drop(deep_arr);
 
         let mut deep_pickle = Value::Null;
-        for _ in 0..2000 {
+        for _ in 0..1_000_000 {
             deep_pickle = Value::pickle("P@1", deep_pickle).unwrap();
         }
         drop(deep_pickle);
 
         let mut deep_rec = Value::Null;
-        for _ in 0..2000 {
+        for _ in 0..100_000 {
             let mut m = BTreeMap::new();
             m.insert(Wtf8String::from("k"), deep_rec);
             deep_rec = Value::Record(FabricRecord::from_map(m).unwrap());
@@ -1310,12 +1374,86 @@ mod tests {
         drop(deep_rec);
 
         let mut deep_msg = Value::Null;
-        for _ in 0..2000 {
+        for _ in 0..100_000 {
             deep_msg = Value::message(
-                FabricMessage::new(Wtf8String::from("m"), vec![deep_msg], FabricRecord::empty())
-                    .unwrap(),
+                FabricMessage::new(
+                    Wtf8String::from("m"),
+                    FabricArray::from_values(vec![deep_msg]),
+                    FabricRecord::empty(),
+                )
+                .unwrap(),
             );
         }
         drop(deep_msg);
+    }
+
+    #[test]
+    fn sparse_hole_runs_and_array_and_int_limits() {
+        // An array of `2^32 - 1` holes uses O(1) time and memory.
+        let mut max_holes = FabricArrayBuilder::new();
+        max_holes.push_holes(MAX_ARRAY_LENGTH as u64).unwrap();
+        let max_arr = max_holes.build();
+        assert_eq!(max_arr.len(), MAX_ARRAY_LENGTH);
+        assert_eq!(max_arr.size(), 0);
+        assert_eq!(max_arr.first_hole(), Some(0));
+        let items: Vec<_> = max_arr.items().collect();
+        assert_eq!(items.len(), 1);
+        assert!(matches!(
+            items[0],
+            ArrayItem::Holes {
+                index: 0,
+                count
+            } if count == MAX_ARRAY_LENGTH
+        ));
+
+        // Exceeding `2^32 - 1` returns `ArrayTooLong` (`ends_run == true`).
+        let mut too_long = FabricArrayBuilder::new();
+        let err = too_long
+            .push_holes(MAX_ARRAY_LENGTH as u64 + 1)
+            .unwrap_err();
+        assert!(err.ends_run());
+        assert_eq!(
+            err.message().as_ref().and_then(Wtf8String::as_str),
+            Some("Array too long: more than 4294967295 elements.")
+        );
+
+        // Comparing sparse arrays with billion-hole runs settles in O(1).
+        let mut b1 = FabricArrayBuilder::new();
+        b1.push_holes(1_000_000_000).unwrap();
+        b1.push_value(Value::int(1)).unwrap();
+        let mut b2 = FabricArrayBuilder::new();
+        b2.push_holes(1_000_000_000).unwrap();
+        b2.push_value(Value::int(2)).unwrap();
+        let mut b3 = FabricArrayBuilder::new();
+        b3.push_holes(999_999_999).unwrap();
+        b3.push_value(Value::int(1)).unwrap();
+        b3.push_holes(1).unwrap();
+
+        let v1 = Value::Array(b1.build());
+        let v2 = Value::Array(b2.build());
+        let v3 = Value::Array(b3.build());
+        let vmax = Value::Array(max_arr);
+
+        assert!(v1.data_equals(&v1.clone()).unwrap());
+        assert!(!v1.data_equals(&v2).unwrap());
+        assert_eq!(v1.data_compare(&v2).unwrap(), Ordering::Less);
+        // At index 999_999_999, `v1` has a hole and `v3` has `1` -> `v1 < v3`.
+        assert_eq!(v1.data_compare(&v3).unwrap(), Ordering::Less);
+        assert_eq!(vmax.data_compare(&v1).unwrap(), Ordering::Less);
+
+        // `Value::checked_int` enforces `MAX_INT_BITS` (524,288 bits).
+        let at_limit = (BigInt::from(1u8) << MAX_INT_BITS) - 1u8;
+        let neg_at_limit = -&at_limit;
+        assert!(Value::checked_int(at_limit).is_ok());
+        assert!(Value::checked_int(neg_at_limit).is_ok());
+
+        let over_limit = BigInt::from(1u8) << MAX_INT_BITS;
+        let err = Value::checked_int(over_limit.clone()).unwrap_err();
+        assert!(err.ends_run());
+        assert_eq!(
+            err.message().as_ref().and_then(Wtf8String::as_str),
+            Some("`int` too large: more than 524288 bits.")
+        );
+        assert!(Value::checked_int(-over_limit).is_err());
     }
 }

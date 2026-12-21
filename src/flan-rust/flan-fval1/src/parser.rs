@@ -645,9 +645,9 @@ impl<'a> Parser<'a> {
                     };
                     self.depth -= 2;
                     let rec = FabricRecord::from_map(keywords)
-                        .map_err(|e| self.lexer.error(open_line, open_col, e.message()))?;
-                    let msg = FabricMessage::new(name, args, rec)
-                        .map_err(|e| self.lexer.error(open_line, open_col, e.message()))?;
+                        .map_err(|e| self.lexer.error(open_line, open_col, e.to_string()))?;
+                    let msg = FabricMessage::new(name, FabricArray::from_values(args), rec)
+                        .map_err(|e| self.lexer.error(open_line, open_col, e.to_string()))?;
                     return Ok(Some(Value::message(msg)));
                 }
                 if tok.kind == TokenKind::Eof {
@@ -737,7 +737,7 @@ impl<'a> Parser<'a> {
                         };
                         self.depth -= 1;
                         let rec = FabricRecord::from_map(entries)
-                            .map_err(|e| self.lexer.error(next.line, next.column, e.message()))?;
+                            .map_err(|e| self.lexer.error(next.line, next.column, e.to_string()))?;
                         Ok(Some(Value::Record(rec)))
                     }
                     _ => Err(self
@@ -752,7 +752,7 @@ impl<'a> Parser<'a> {
                 }
                 self.depth -= 1;
                 let pickle = Value::pickle(tag, val)
-                    .map_err(|e| self.lexer.error(close.line, close.column, e.message()))?;
+                    .map_err(|e| self.lexer.error(close.line, close.column, e.to_string()))?;
                 Ok(Some(pickle))
             }
             ContainerFrame::PickleDirect { tag } => {
@@ -789,9 +789,9 @@ impl<'a> Parser<'a> {
                         };
                         self.depth -= 2;
                         let rec = FabricRecord::from_map(keywords)
-                            .map_err(|e| self.lexer.error(next.line, next.column, e.message()))?;
-                        let msg = FabricMessage::new(name, args, rec)
-                            .map_err(|e| self.lexer.error(next.line, next.column, e.message()))?;
+                            .map_err(|e| self.lexer.error(next.line, next.column, e.to_string()))?;
+                        let msg = FabricMessage::new(name, FabricArray::from_values(args), rec)
+                            .map_err(|e| self.lexer.error(next.line, next.column, e.to_string()))?;
                         Ok(Some(Value::message(msg)))
                     }
                     _ => Err(self

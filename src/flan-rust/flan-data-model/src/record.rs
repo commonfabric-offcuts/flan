@@ -59,7 +59,13 @@ impl FabricRecord {
     }
 
     /// Iterates over `(key, value)` pairs in canonical code-point key order.
-    pub fn iter(&self) -> btree_map::Iter<'_, Wtf8String, Value> {
+    pub fn iter(&self) -> impl Iterator<Item = (&Wtf8String, &Value)> {
+        self.btree_iter()
+    }
+
+    /// Returns the underlying `BTreeMap` iterator for crate-internal traversal
+    /// frames.
+    pub(crate) fn btree_iter(&self) -> btree_map::Iter<'_, Wtf8String, Value> {
         match self.entries.as_deref() {
             Some(map) => map.iter(),
             None => btree_map::Iter::default(),
@@ -82,13 +88,6 @@ impl FabricRecord {
             (Some(a), Some(b)) => Arc::ptr_eq(a, b),
             _ => false,
         }
-    }
-
-    /// Returns `true` if this handle is the sole owner of its backing map.
-    pub(crate) fn is_unique(&self) -> bool {
-        self.entries
-            .as_ref()
-            .is_some_and(|arc| Arc::strong_count(arc) == 1 && Arc::weak_count(arc) == 0)
     }
 
     /// Moves out the owned map if this is the sole handle, leaving `self`

@@ -3,21 +3,23 @@
 use std::sync::Arc;
 
 use flan_util::Wtf8String;
+use num_bigint::BigInt;
 
-use crate::problem::{MAX_SYMBOL_LENGTH, RuntimeError};
+use crate::array::FabricArray;
+use crate::problem::{MAX_SYMBOL_LENGTH, Problem, RuntimeError};
 use crate::record::FabricRecord;
-use crate::value::{Value, drop_message_inner};
+use crate::value::drop_message_inner;
 
 #[derive(Debug)]
 pub(crate) struct MessageInner {
     pub(crate) name: Wtf8String,
-    pub(crate) args: Arc<Box<[Value]>>,
+    pub(crate) args: FabricArray,
     pub(crate) keywords: FabricRecord,
 }
 
 /// An immutable Flan `message`: a method name (a symbol, up to
-/// [`MAX_SYMBOL_LENGTH`] code points), positional arguments, and keyword
-/// arguments.
+/// [`MAX_SYMBOL_LENGTH`] code points), positional arguments (a hole-free
+/// [`FabricArray`]), and keyword arguments.
 #[derive(Clone, Debug)]
 pub struct FabricMessage {
     inner: Option<Arc<MessageInner>>,
@@ -25,19 +27,24 @@ pub struct FabricMessage {
 
 impl FabricMessage {
     /// Creates a new [`FabricMessage`], validating that `name` fits within
-    /// [`MAX_SYMBOL_LENGTH`] code points.
+    /// [`MAX_SYMBOL_LENGTH`] code points and that `args` has no holes.
     pub fn new(
         name: Wtf8String,
-        args: Vec<Value>,
+        args: FabricArray,
         keywords: FabricRecord,
     ) -> Result<Self, RuntimeError> {
         if name.code_point_len() > MAX_SYMBOL_LENGTH {
             return Err(RuntimeError::symbol_too_long());
         }
+        if let Some(hole) = args.first_hole() {
+            return Err(RuntimeError::new(Problem::ArgsHaveHole {
+                index: BigInt::from(hole),
+            }));
+        }
         Ok(Self {
             inner: Some(Arc::new(MessageInner {
                 name,
-                args: Arc::new(args.into_boxed_slice()),
+                args,
                 keywords,
             })),
         })
@@ -54,8 +61,8 @@ impl FabricMessage {
         &self.inner_ref().name
     }
 
-    /// Returns the positional arguments.
-    pub fn args(&self) -> &[Value] {
+    /// Returns the positional arguments as a [`FabricArray`].
+    pub fn args(&self) -> &FabricArray {
         &self.inner_ref().args
     }
 
@@ -70,19 +77,6 @@ impl FabricMessage {
             (Some(a), Some(b)) => Arc::ptr_eq(a, b),
             _ => false,
         }
-    }
-
-    /// Returns `true` if `self` and `other` share the same positional argument
-    /// storage.
-    pub(crate) fn args_ptr_eq(&self, other: &Self) -> bool {
-        Arc::ptr_eq(&self.inner_ref().args, &other.inner_ref().args)
-    }
-
-    /// Returns `true` if this handle is the sole owner of its backing storage.
-    pub(crate) fn is_unique(&self) -> bool {
-        self.inner
-            .as_ref()
-            .is_some_and(|arc| Arc::strong_count(arc) == 1 && Arc::weak_count(arc) == 0)
     }
 
     /// Moves out the owned inner struct if this is the sole handle, leaving

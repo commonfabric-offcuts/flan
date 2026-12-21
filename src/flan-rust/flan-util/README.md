@@ -20,6 +20,14 @@ external dependencies and no OS I/O:
   `Wtf8String` and `Wtf8Buf`.
 * [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648), section 5: the base64url
   alphabet and canonical encoding rules followed by `byte_codec`.
+* Nick Galbreath's [`stringencoders`](https://github.com/client9/stringencoders)
+  library (MIT license),
+  [`src/modp_b64.c`](https://raw.githubusercontent.com/client9/stringencoders/master/src/modp_b64.c)
+  and
+  [`src/modp_b16.c`](https://raw.githubusercontent.com/client9/stringencoders/master/src/modp_b16.c):
+  the technique in `byte_codec`'s decoders of looking up a group of digits,
+  combining table values with OR, and testing bit 7 once per group. The
+  technique only; the code is not a port.
 * The Common Fabric [`labs`](https://github.com/commonfabric/labs) project's
   [`1-fabric-values.md`](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md),
   sections 2.5.1 through 2.5.3: the tag and type tag syntaxes and limits.
