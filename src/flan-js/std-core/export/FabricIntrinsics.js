@@ -617,15 +617,21 @@ export class FabricIntrinsics extends FabricObject {
    * The method `interpolate`, which a template calls: the template's text,
    * from its literal pieces and the record of each of its holes (see
    * `TemplateRenderer`). It takes any number of arguments, the pieces first
-   * (see `BaseFabricValue._prot_variadic()`).
+   * (see `BaseFabricValue._prot_variadic()`), and so at least one.
    *
-   * @param {BaseFabricValue} pieces The literal pieces, an `array` of
-   *   `string`s, one more than the holes.
+   * @param {BaseFabricValue|undefined} pieces The literal pieces, an `array`
+   *   of `string`s, one more than the holes, or `undefined` for a call with
+   *   no arguments.
    * @param {...BaseFabricValue} holes The holes' records.
    * @returns {FabricString} The text.
-   * @throws {FlanRuntimeError} Thrown if a hole cannot be rendered.
+   * @throws {FlanRuntimeError} Thrown if there are no arguments, or if a hole
+   *   cannot be rendered.
    */
   _model_interpolate(pieces, ...holes) {
+    if (pieces === undefined) {
+      throw FlanRuntimeError.methodArgCountAtLeast('interpolate', 1, 0);
+    }
+
     return TemplateRenderer.interpolate(pieces, holes);
   }
 
