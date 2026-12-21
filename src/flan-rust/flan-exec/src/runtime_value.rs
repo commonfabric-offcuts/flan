@@ -1688,6 +1688,43 @@ impl fmt::Debug for RuntimeValue {
     }
 }
 
+impl RuntimeValue {
+    /// Returns `true` if `self` and `other` have the exact same value identity
+    /// without performing a structural comparison.
+    ///
+    /// Covers every [`RuntimeValue`] variant (including shared data containers,
+    /// `intrinsics`, and `OutputStream` handles) so `.map()` preserves original
+    /// container identity whenever every callback returns its input unchanged.
+    pub(crate) fn same_identity(&self, other: &Self) -> bool {
+        match self {
+            Self::Data(x) => matches!(other, Self::Data(y) if x.same_identity(y)),
+            Self::Iota(x) => matches!(other, Self::Iota(y) if x.id == y.id),
+            Self::Class(x) => matches!(other, Self::Class(y) if x == y),
+            Self::Intrinsics { id: x, .. } => {
+                matches!(other, Self::Intrinsics { id: y, .. } if x == y)
+            }
+            Self::DataFormat(x) => matches!(other, Self::DataFormat(y) if x == y),
+            Self::BuiltinFn(x) => matches!(other, Self::BuiltinFn(y) if x == y),
+            Self::OutputStream(x) => matches!(other, Self::OutputStream(y) if x.id == y.id),
+            Self::Function(x) => matches!(other, Self::Function(y) if x.id == y.id),
+            Self::Breaker(x) => matches!(other, Self::Breaker(y) if x.id == y.id),
+            Self::Error(x) => matches!(other, Self::Error(y) if Arc::ptr_eq(x, y)),
+            Self::RuntimeArray(x) => {
+                matches!(other, Self::RuntimeArray(y) if Arc::ptr_eq(x, y))
+            }
+            Self::RuntimeRecord(x) => {
+                matches!(other, Self::RuntimeRecord(y) if Arc::ptr_eq(x, y))
+            }
+            Self::RuntimePickle(x) => {
+                matches!(other, Self::RuntimePickle(y) if Arc::ptr_eq(x, y))
+            }
+            Self::RuntimeMessage(x) => {
+                matches!(other, Self::RuntimeMessage(y) if Arc::ptr_eq(x, y))
+            }
+        }
+    }
+}
+
 fn fmt_runtime_array_debug(arr: &SparseRuntimeArray, f: &mut fmt::Formatter<'_>) -> fmt::Result {
     let mut stack = vec![
         RuntimeDebugStep::Str("] }"),

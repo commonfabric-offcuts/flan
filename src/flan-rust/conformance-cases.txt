@@ -330,10 +330,7 @@ flan/namedBreak/namedBreak-results/main.case.txt:119
 flan/namedBreak/namedBreak-results/main.case.txt:123
 flan/namedBreak/namedBreak-results/main.case.txt:172
 flan/producesVoid/producesVoid-escapes.case.txt
-flan/systemFlan/systemFlan-fviErrors/main.case.txt:14
-flan/systemFlan/systemFlan-fviErrors/main.case.txt:18
-flan/systemFlan/systemFlan-fviErrors/main.case.txt:26
-flan/systemFlan/systemFlan-fviErrors/main.case.txt:45
+flan/systemFlan/systemFlan-fviErrors/main.case.txt
 flan/templates/templates-array.case.txt
 flan/templates/templates-escapes/main.case.txt:47
 flan/templates/templates-escapes/main.case.txt:61

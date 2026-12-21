@@ -55,13 +55,16 @@ desugared calls; reading or writing serialized ASTs is not yet supported.
   `endsWith`, `startsWithSeq`, `endsWithSeq`, `locate`, `locateLast`,
   `locateSeq`, `locateLastSeq`, `split`), and identity-preserving changed copies
   on arrays and records.
+* `higher_order`: iterative state machine (`CollectionIterState`) for visiting
+  methods (`forEach`, `map`, `filter` on `Array` and `Record`; `forEach` and
+  `map` on `String` and `Blob`), preserving container identity on unchanged
+  results and running callbacks on the VM continuation stack with zero native
+  recursion.
 * `templates`: `intrinsics.interpolate` and template literal rendering (piece
   backslash-escape cooking, directives `quote`/`fval1`/`fvj1`/`json`/`jsonc`/
   `debug`, `minWidth`/`maxWidth` with WTF-8 grapheme/control-string-safe
-  truncation, `array` formatting specs, and `TextTooLong` enforcement). Higher-
-  order collection methods (`forEach`, `map`, `filter` on arrays, records,
-  strings, and blobs) and template `array: { map }` callbacks run iteratively on
-  the VM continuation stack with zero native recursion.
+  truncation, `array` formatting specs, iterative `array: { map }` callbacks on
+  the VM stack, and `TextTooLong` enforcement).
 
 ## Supported subset
 
@@ -101,5 +104,6 @@ classes, doc comments, and serialized AST input are outside this slice.
   `docs/manual/data-model/standard-pickle-tags.md`).
 * JS reference sources: `src/flan-js/codec-json/`, `src/flan-js/codec-fvj1/`,
   `src/flan-js/standard-pickles/`, `src/flan-js/error/export/ProblemCatalog.js`,
-  `src/flan-js/std-builtins/`, `src/flan-js/std-print/`, and
+  `src/flan-js/std-builtins/`, `src/flan-js/std-print/`,
+  `src/flan-js/std-core/private/TemplateRenderer.js` (`TemplateRenderer`), and
   `src/flan-system/core/tty.flan`.

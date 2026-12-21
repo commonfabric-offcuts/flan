@@ -567,16 +567,15 @@ fn build_standalone_renderer(
     if explicit_palette.is_none() && width.is_unlimited() {
         return Ok(None);
     }
-    let renderer = AnsiRenderer::new(explicit_palette.unwrap_or_default(), width).map_err(
-        |why| {
+    let renderer =
+        AnsiRenderer::new(explicit_palette.unwrap_or_default(), width).map_err(|why| {
             EvalError::Runtime(problem_err(Problem::OptionNotWellFormed {
                 key: Wtf8String::from("palette"),
                 expected: Wtf8String::from("a palette record"),
                 why: Wtf8String::from(why),
                 subject: Wtf8String::from(subject),
             }))
-        },
-    )?;
+        })?;
     Ok(Some(renderer))
 }
 

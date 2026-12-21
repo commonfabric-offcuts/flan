@@ -2515,8 +2515,11 @@ fn wtf8_cp_index_to_byte(s: &Wtf8String, cp_index: usize) -> usize {
     let bytes = s.as_bytes();
     let mut byte_idx = 0usize;
     let mut cps = 0usize;
-    while cps < cp_index && byte_idx < bytes.len() {
-        byte_idx += wtf8_seq_len(bytes[byte_idx]);
+    while cps < cp_index {
+        let Some((_, next)) = flan_util::decode_wtf8_next(bytes, byte_idx) else {
+            break;
+        };
+        byte_idx = next;
         cps += 1;
     }
     byte_idx
@@ -2526,24 +2529,14 @@ fn wtf8_byte_to_cp_index(s: &Wtf8String, target_byte: usize) -> usize {
     let bytes = s.as_bytes();
     let mut byte_idx = 0usize;
     let mut cps = 0usize;
-    while byte_idx < target_byte && byte_idx < bytes.len() {
-        byte_idx += wtf8_seq_len(bytes[byte_idx]);
+    while byte_idx < target_byte {
+        let Some((_, next)) = flan_util::decode_wtf8_next(bytes, byte_idx) else {
+            break;
+        };
+        byte_idx = next;
         cps += 1;
     }
     cps
-}
-
-#[inline]
-fn wtf8_seq_len(b0: u8) -> usize {
-    if b0 < 0x80 {
-        1
-    } else if b0 < 0xe0 {
-        2
-    } else if b0 < 0xf0 {
-        3
-    } else {
-        4
-    }
 }
 
 fn string_locate(haystack: &Wtf8String, needle: &Wtf8String, from_cp: usize) -> Option<usize> {
@@ -2602,34 +2595,11 @@ fn wtf8_from_valid_bytes(bytes: &[u8]) -> Wtf8String {
     }
     let mut buf = Wtf8Buf::with_capacity(bytes.len());
     let mut i = 0usize;
-    while i < bytes.len() {
-        let b0 = bytes[i];
-        let (cp, len) = if b0 < 0x80 {
-            (b0 as u32, 1)
-        } else if b0 < 0xe0 {
-            (
-                (((b0 & 0x1f) as u32) << 6) | ((bytes[i + 1] & 0x3f) as u32),
-                2,
-            )
-        } else if b0 < 0xf0 {
-            (
-                (((b0 & 0x0f) as u32) << 12)
-                    | (((bytes[i + 1] & 0x3f) as u32) << 6)
-                    | ((bytes[i + 2] & 0x3f) as u32),
-                3,
-            )
-        } else {
-            (
-                (((b0 & 0x07) as u32) << 18)
-                    | (((bytes[i + 1] & 0x3f) as u32) << 12)
-                    | (((bytes[i + 2] & 0x3f) as u32) << 6)
-                    | ((bytes[i + 3] & 0x3f) as u32),
-                4,
-            )
-        };
+    while let Some((cp, next)) = flan_util::decode_wtf8_next(bytes, i) {
         buf.push_code_point(cp).expect("valid WTF-8 slice");
-        i += len;
+        i = next;
     }
+    debug_assert_eq!(i, bytes.len());
     buf.into_string()
 }
 

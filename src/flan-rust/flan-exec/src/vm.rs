@@ -11,8 +11,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use flan_ast::{BinaryOp, CompoundOp, UnaryOp};
-use flan_data_model::{ArrayItem, FabricRecord, Problem, RuntimeError, Value};
-use flan_util::{Span, Wtf8Buf, Wtf8String, content_of_wtf8};
+use flan_data_model::{FabricRecord, Problem, RuntimeError, Value};
+use flan_util::{Span, Wtf8Buf, Wtf8String};
 use num_bigint::{BigInt, Sign};
 
 use crate::compile::{
@@ -24,10 +24,11 @@ use crate::compile::{
 use crate::heap::{
     BreakerId, CaptureSlot, CellId, CheckpointLog, FuncEntry, FuncId, GcMarker, SessionHeap,
 };
+use crate::higher_order::{CollectionIterState, IterStep};
 use crate::methods::{
-    OrderedChanges, array_len, array_size, check_no_keywords, check_positional_count, eval_as,
-    eval_binary, eval_getter, eval_index, eval_method_call, eval_unary, extract_dense_array_args,
-    missing_method_error, record_map, record_overlay, record_with_pairs, record_without_keys,
+    OrderedChanges, check_no_keywords, check_positional_count, eval_as, eval_binary, eval_getter,
+    eval_index, eval_method_call, eval_unary, extract_dense_array_args, missing_method_error,
+    record_map, record_overlay, record_with_pairs, record_without_keys,
 };
 use crate::problem_err;
 use crate::runtime_value::{
@@ -472,78 +473,6 @@ enum Cont {
     Interpolate(Box<InterpolateState>),
 }
 
-enum CollectionIterKind {
-    ArrayForEach {
-        entries: Vec<(usize, RuntimeValue)>,
-        pos: usize,
-    },
-    ArrayMap {
-        source: RuntimeValue,
-        len: usize,
-        entries: Vec<(usize, RuntimeValue)>,
-        pos: usize,
-        builder: RuntimeArrayBuilder,
-        next_cursor: usize,
-        changed: bool,
-    },
-    ArrayFilter {
-        source: RuntimeValue,
-        source_dense: bool,
-        entries: Vec<(usize, RuntimeValue)>,
-        pos: usize,
-        kept: RuntimeArrayBuilder,
-        dropped_any: bool,
-    },
-    RecordForEach {
-        entries: Vec<(Wtf8String, RuntimeValue)>,
-        pos: usize,
-    },
-    RecordMap {
-        source: RuntimeValue,
-        entries: Vec<(Wtf8String, RuntimeValue)>,
-        pos: usize,
-        out: BTreeMap<Wtf8String, RuntimeValue>,
-        changed: bool,
-    },
-    RecordFilter {
-        source: RuntimeValue,
-        entries: Vec<(Wtf8String, RuntimeValue)>,
-        pos: usize,
-        out: BTreeMap<Wtf8String, RuntimeValue>,
-        dropped_any: bool,
-    },
-    StringForEach {
-        source: Wtf8String,
-        byte_pos: usize,
-        cp_index: usize,
-    },
-    StringMap {
-        source: Wtf8String,
-        byte_pos: usize,
-        cp_index: usize,
-        cur_cp: u32,
-        out: Wtf8Buf,
-        out_u16_len: usize,
-        changed: bool,
-    },
-    BlobForEach {
-        source: Arc<[u8]>,
-        pos: usize,
-    },
-    BlobMap {
-        source: Arc<[u8]>,
-        pos: usize,
-        out: Vec<u8>,
-        changed: bool,
-    },
-}
-
-struct CollectionIterState {
-    callback: RuntimeValue,
-    call_span: Span,
-    kind: CollectionIterKind,
-}
-
 struct EvaluatedTemplateHole {
     value: Option<RuntimeValue>,
     name: Option<Wtf8String>,
@@ -745,73 +674,7 @@ impl Cont {
                     marker.mark_breaker(*bid);
                 }
             }
-            Self::CollectionIter(state) => {
-                marker.mark_value(&state.callback);
-                match &state.kind {
-                    CollectionIterKind::ArrayForEach { entries, .. } => {
-                        for (_, v) in entries {
-                            marker.mark_value(v);
-                        }
-                    }
-                    CollectionIterKind::ArrayMap {
-                        source,
-                        entries,
-                        builder,
-                        ..
-                    } => {
-                        marker.mark_value(source);
-                        for (_, v) in entries {
-                            marker.mark_value(v);
-                        }
-                        for v in builder.values_iter() {
-                            marker.mark_value(v);
-                        }
-                    }
-                    CollectionIterKind::ArrayFilter {
-                        source,
-                        entries,
-                        kept,
-                        ..
-                    } => {
-                        marker.mark_value(source);
-                        for (_, v) in entries {
-                            marker.mark_value(v);
-                        }
-                        for v in kept.values_iter() {
-                            marker.mark_value(v);
-                        }
-                    }
-                    CollectionIterKind::RecordForEach { entries, .. } => {
-                        for (_, v) in entries {
-                            marker.mark_value(v);
-                        }
-                    }
-                    CollectionIterKind::RecordMap {
-                        source,
-                        entries,
-                        out,
-                        ..
-                    }
-                    | CollectionIterKind::RecordFilter {
-                        source,
-                        entries,
-                        out,
-                        ..
-                    } => {
-                        marker.mark_value(source);
-                        for (_, v) in entries {
-                            marker.mark_value(v);
-                        }
-                        for v in out.values() {
-                            marker.mark_value(v);
-                        }
-                    }
-                    CollectionIterKind::StringForEach { .. }
-                    | CollectionIterKind::StringMap { .. }
-                    | CollectionIterKind::BlobForEach { .. }
-                    | CollectionIterKind::BlobMap { .. } => {}
-                }
-            }
+            Self::CollectionIter(state) => state.mark_gc(marker),
             Self::TemplateEval(state) => {
                 marker.mark_opt_value(&state.cur_value);
                 for v in state.cur_keywords.values() {
@@ -3011,7 +2874,10 @@ impl<'a> Vm<'a> {
                 }
                 self.unwind(UnwindReason::Return(val))
             }
-            Cont::CollectionIter(state) => self.resume_collection_iter(state, val),
+            Cont::CollectionIter(state) => {
+                let step = state.resume(val)?;
+                self.run_collection_iter_step(step)
+            }
             Cont::TemplateEval(state) => self.resume_template_eval(state, val),
             Cont::Interpolate(state) => self.resume_interpolate(state, val),
             Cont::FnReturn {
@@ -3343,7 +3209,7 @@ impl<'a> Vm<'a> {
             };
 
             // Iterative higher-order collection methods on the VM stack.
-            if let Some(action) = self.try_start_collection_iter(
+            if let Some(step) = CollectionIterState::try_start(
                 &recv,
                 &name,
                 &pos_args,
@@ -3351,7 +3217,7 @@ impl<'a> Vm<'a> {
                 &resolve_arg_span,
                 &span,
             )? {
-                return Ok(action);
+                return self.run_collection_iter_step(step);
             }
 
             // Built-in `intrinsics.interpolate(pieces, ...holes)` (iterative
@@ -3385,500 +3251,19 @@ impl<'a> Vm<'a> {
         }
     }
 
-    // -----------------------------------------------------------------------
-    // Iterative higher-order collection methods (`forEach`, `map`, `filter`)
-    // -----------------------------------------------------------------------
-
-    fn try_start_collection_iter(
-        &mut self,
-        recv: &RuntimeValue,
-        name: &Wtf8String,
-        pos_args: &[RuntimeValue],
-        keywords: &BTreeMap<Wtf8String, RuntimeValue>,
-        resolve_arg_span: &dyn Fn(usize) -> Option<Span>,
-        call_span: &Span,
-    ) -> Result<Option<VmAction>, EvalError> {
-        let m = name.as_str();
-        let is_hof = matches!(
-            (recv, m),
-            (
-                RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_),
-                Some("forEach" | "map" | "filter"),
-            ) | (
-                RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_),
-                Some("forEach" | "map" | "filter"),
-            ) | (
-                RuntimeValue::Data(Value::String(_)),
-                Some("forEach" | "map")
-            ) | (RuntimeValue::Data(Value::Blob(_)), Some("forEach" | "map"))
-        );
-        if !is_hof {
-            return Ok(None);
-        }
-
-        check_positional_count(name, 1, Some(1), pos_args.len())
-            .map_err(|e| EvalError::Runtime(e.with_span(call_span.clone())))?;
-        check_no_keywords(name, keywords)
-            .map_err(|e| EvalError::Runtime(e.with_span(call_span.clone())))?;
-
-        let callback = pos_args[0].clone();
-        if !matches!(
-            callback,
-            RuntimeValue::Function(_) | RuntimeValue::BuiltinFn(_)
-        ) {
-            let arg_span = resolve_arg_span(1).unwrap_or_else(|| call_span.clone());
-            return Err(EvalError::Runtime(
-                missing_method_error(&callback, &Wtf8String::from("op ()")).with_span(arg_span),
-            ));
-        }
-
-        let kind = match (recv, m) {
-            (
-                RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_),
-                Some("forEach"),
-            ) => CollectionIterKind::ArrayForEach {
-                entries: collect_array_entries(recv),
-                pos: 0,
-            },
-            (RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_), Some("map")) => {
-                let len = array_len(recv);
-                CollectionIterKind::ArrayMap {
-                    source: recv.clone(),
-                    len,
-                    entries: collect_array_entries(recv),
-                    pos: 0,
-                    builder: RuntimeArrayBuilder::new(),
-                    next_cursor: 0,
-                    changed: false,
-                }
-            }
-            (
-                RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_),
-                Some("filter"),
-            ) => {
-                let source_dense = array_len(recv) == array_size(recv);
-                CollectionIterKind::ArrayFilter {
-                    source: recv.clone(),
-                    source_dense,
-                    entries: collect_array_entries(recv),
-                    pos: 0,
-                    kept: RuntimeArrayBuilder::new(),
-                    dropped_any: false,
-                }
-            }
-            (
-                RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_),
-                Some("forEach"),
-            ) => CollectionIterKind::RecordForEach {
-                entries: record_map(recv).into_iter().collect(),
-                pos: 0,
-            },
-            (
-                RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_),
-                Some("map"),
-            ) => CollectionIterKind::RecordMap {
-                source: recv.clone(),
-                entries: record_map(recv).into_iter().collect(),
-                pos: 0,
-                out: BTreeMap::new(),
-                changed: false,
-            },
-            (
-                RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_),
-                Some("filter"),
-            ) => CollectionIterKind::RecordFilter {
-                source: recv.clone(),
-                entries: record_map(recv).into_iter().collect(),
-                pos: 0,
-                out: BTreeMap::new(),
-                dropped_any: false,
-            },
-            (RuntimeValue::Data(Value::String(s)), Some("forEach")) => {
-                CollectionIterKind::StringForEach {
-                    source: s.clone(),
-                    byte_pos: 0,
-                    cp_index: 0,
-                }
-            }
-            (RuntimeValue::Data(Value::String(s)), Some("map")) => CollectionIterKind::StringMap {
-                source: s.clone(),
-                byte_pos: 0,
-                cp_index: 0,
-                cur_cp: 0,
-                out: Wtf8Buf::with_capacity(s.as_bytes().len()),
-                out_u16_len: 0,
-                changed: false,
-            },
-            (RuntimeValue::Data(Value::Blob(b)), Some("forEach")) => {
-                CollectionIterKind::BlobForEach {
-                    source: Arc::clone(b),
-                    pos: 0,
-                }
-            }
-            (RuntimeValue::Data(Value::Blob(b)), Some("map")) => CollectionIterKind::BlobMap {
-                source: Arc::clone(b),
-                pos: 0,
-                out: Vec::with_capacity(b.len()),
-                changed: false,
-            },
-            _ => unreachable!(),
-        };
-
-        let state = Box::new(CollectionIterState {
-            callback,
-            call_span: call_span.clone(),
-            kind,
-        });
-        self.advance_collection_iter(state).map(Some)
-    }
-
-    fn advance_collection_iter(
-        &mut self,
-        mut state: Box<CollectionIterState>,
-    ) -> Result<VmAction, EvalError> {
-        let next_args: Option<Vec<RuntimeValue>> = match &mut state.kind {
-            CollectionIterKind::ArrayForEach { entries, pos } => {
-                if *pos < entries.len() {
-                    let (idx, elem) = &entries[*pos];
-                    Some(vec![RuntimeValue::Data(Value::int(*idx)), elem.clone()])
-                } else {
-                    return Ok(VmAction::Value(None));
-                }
-            }
-            CollectionIterKind::ArrayMap {
-                source,
-                len,
-                entries,
-                pos,
-                builder,
-                next_cursor,
-                changed,
+    fn run_collection_iter_step(&mut self, step: IterStep) -> Result<VmAction, EvalError> {
+        match step {
+            IterStep::Done(val) => Ok(VmAction::Value(val)),
+            IterStep::Call {
+                callback,
+                args,
+                call_span,
+                state,
             } => {
-                if *pos < entries.len() {
-                    let (idx, elem) = &entries[*pos];
-                    Some(vec![RuntimeValue::Data(Value::int(*idx)), elem.clone()])
-                } else {
-                    if *len > *next_cursor {
-                        builder.push_holes(*len - *next_cursor).map_err(|e| {
-                            EvalError::Runtime(e.with_span(state.call_span.clone()))
-                        })?;
-                    }
-                    let res = if *changed {
-                        let b = std::mem::replace(builder, RuntimeArrayBuilder::new());
-                        b.finish()
-                            .map_err(|e| EvalError::Runtime(e.with_span(state.call_span.clone())))?
-                    } else {
-                        source.clone()
-                    };
-                    return Ok(VmAction::Value(Some(res)));
-                }
-            }
-            CollectionIterKind::ArrayFilter {
-                source,
-                source_dense,
-                entries,
-                pos,
-                kept,
-                dropped_any,
-            } => {
-                if *pos < entries.len() {
-                    let (idx, elem) = &entries[*pos];
-                    Some(vec![RuntimeValue::Data(Value::int(*idx)), elem.clone()])
-                } else {
-                    let res = if !*dropped_any && *source_dense {
-                        source.clone()
-                    } else {
-                        let b = std::mem::replace(kept, RuntimeArrayBuilder::new());
-                        b.finish()
-                            .map_err(|e| EvalError::Runtime(e.with_span(state.call_span.clone())))?
-                    };
-                    return Ok(VmAction::Value(Some(res)));
-                }
-            }
-            CollectionIterKind::RecordForEach { entries, pos } => {
-                if *pos < entries.len() {
-                    let (k, v) = &entries[*pos];
-                    let sym = Value::symbol(k.clone())
-                        .map_err(|e| EvalError::Runtime(e.with_span(state.call_span.clone())))?;
-                    Some(vec![RuntimeValue::Data(sym), v.clone()])
-                } else {
-                    return Ok(VmAction::Value(None));
-                }
-            }
-            CollectionIterKind::RecordMap {
-                source,
-                entries,
-                pos,
-                out,
-                changed,
-            } => {
-                if *pos < entries.len() {
-                    let (k, v) = &entries[*pos];
-                    let sym = Value::symbol(k.clone())
-                        .map_err(|e| EvalError::Runtime(e.with_span(state.call_span.clone())))?;
-                    Some(vec![RuntimeValue::Data(sym), v.clone()])
-                } else {
-                    let res = if *changed {
-                        let map = std::mem::take(out);
-                        RuntimeValue::from_record_map(map)
-                            .map_err(|e| EvalError::Runtime(e.with_span(state.call_span.clone())))?
-                    } else {
-                        source.clone()
-                    };
-                    return Ok(VmAction::Value(Some(res)));
-                }
-            }
-            CollectionIterKind::RecordFilter {
-                source,
-                entries,
-                pos,
-                out,
-                dropped_any,
-            } => {
-                if *pos < entries.len() {
-                    let (k, v) = &entries[*pos];
-                    let sym = Value::symbol(k.clone())
-                        .map_err(|e| EvalError::Runtime(e.with_span(state.call_span.clone())))?;
-                    Some(vec![RuntimeValue::Data(sym), v.clone()])
-                } else {
-                    let res = if *dropped_any {
-                        let map = std::mem::take(out);
-                        RuntimeValue::from_record_map(map)
-                            .map_err(|e| EvalError::Runtime(e.with_span(state.call_span.clone())))?
-                    } else {
-                        source.clone()
-                    };
-                    return Ok(VmAction::Value(Some(res)));
-                }
-            }
-            CollectionIterKind::StringForEach {
-                source,
-                byte_pos,
-                cp_index,
-            } => {
-                let bytes = source.as_bytes();
-                if *byte_pos < bytes.len() {
-                    let (cp, len) = decode_wtf8_cp(bytes, *byte_pos);
-                    *byte_pos += len;
-                    let idx = *cp_index;
-                    *cp_index += 1;
-                    let mut buf = Wtf8Buf::new();
-                    buf.push_code_point(cp).expect("valid wtf8 cp");
-                    Some(vec![
-                        RuntimeValue::Data(Value::int(idx)),
-                        RuntimeValue::Data(Value::String(buf.into_string())),
-                    ])
-                } else {
-                    return Ok(VmAction::Value(None));
-                }
-            }
-            CollectionIterKind::StringMap {
-                source,
-                byte_pos,
-                cp_index,
-                cur_cp,
-                out,
-                changed,
-                ..
-            } => {
-                let bytes = source.as_bytes();
-                if *byte_pos < bytes.len() {
-                    let (cp, len) = decode_wtf8_cp(bytes, *byte_pos);
-                    *byte_pos += len;
-                    let idx = *cp_index;
-                    *cp_index += 1;
-                    *cur_cp = cp;
-                    let mut buf = Wtf8Buf::new();
-                    buf.push_code_point(cp).expect("valid wtf8 cp");
-                    Some(vec![
-                        RuntimeValue::Data(Value::int(idx)),
-                        RuntimeValue::Data(Value::String(buf.into_string())),
-                    ])
-                } else {
-                    let s = if *changed {
-                        std::mem::take(out).into_string()
-                    } else {
-                        source.clone()
-                    };
-                    return Ok(VmAction::Value(Some(RuntimeValue::Data(Value::String(s)))));
-                }
-            }
-            CollectionIterKind::BlobForEach { source, pos } => {
-                if *pos < source.len() {
-                    let idx = *pos;
-                    let b = source[idx];
-                    Some(vec![
-                        RuntimeValue::Data(Value::int(idx)),
-                        RuntimeValue::Data(Value::int(b as usize)),
-                    ])
-                } else {
-                    return Ok(VmAction::Value(None));
-                }
-            }
-            CollectionIterKind::BlobMap {
-                source,
-                pos,
-                out,
-                changed,
-            } => {
-                if *pos < source.len() {
-                    let idx = *pos;
-                    let b = source[idx];
-                    Some(vec![
-                        RuntimeValue::Data(Value::int(idx)),
-                        RuntimeValue::Data(Value::int(b as usize)),
-                    ])
-                } else {
-                    let res = if *changed {
-                        Value::blob(std::mem::take(out))
-                    } else {
-                        Value::Blob(Arc::clone(source))
-                    };
-                    return Ok(VmAction::Value(Some(RuntimeValue::Data(res))));
-                }
-            }
-        };
-
-        let args = next_args.expect("early-returned when done");
-        let cb = state.callback.clone();
-        let call_span = state.call_span.clone();
-        self.cont_stack.push(Cont::CollectionIter(state));
-        self.dispatch_call(cb, None, args, BTreeMap::new(), None, None, call_span)
-    }
-
-    fn resume_collection_iter(
-        &mut self,
-        mut state: Box<CollectionIterState>,
-        val: Option<RuntimeValue>,
-    ) -> Result<VmAction, EvalError> {
-        let call_span = state.call_span.clone();
-        match &mut state.kind {
-            CollectionIterKind::ArrayForEach { pos, .. } => {
-                *pos += 1;
-            }
-            CollectionIterKind::ArrayMap {
-                entries,
-                pos,
-                builder,
-                next_cursor,
-                changed,
-                ..
-            } => {
-                let (idx, orig) = &entries[*pos];
-                if *idx > *next_cursor {
-                    builder
-                        .push_holes(*idx - *next_cursor)
-                        .map_err(|e| EvalError::Runtime(e.with_span(call_span.clone())))?;
-                }
-                match val {
-                    Some(v) => {
-                        if !*changed && !runtime_val_identical(&v, orig) {
-                            *changed = true;
-                        }
-                        builder
-                            .push(v)
-                            .map_err(|e| EvalError::Runtime(e.with_span(call_span)))?;
-                    }
-                    None => {
-                        *changed = true;
-                        builder
-                            .push_holes(1)
-                            .map_err(|e| EvalError::Runtime(e.with_span(call_span)))?;
-                    }
-                }
-                *next_cursor = *idx + 1;
-                *pos += 1;
-            }
-            CollectionIterKind::ArrayFilter {
-                entries,
-                pos,
-                kept,
-                dropped_any,
-                ..
-            } => {
-                let keep = expect_filter_bool(val, &call_span)?;
-                if keep {
-                    let elem = entries[*pos].1.clone();
-                    kept.push(elem)
-                        .map_err(|e| EvalError::Runtime(e.with_span(call_span)))?;
-                } else {
-                    *dropped_any = true;
-                }
-                *pos += 1;
-            }
-            CollectionIterKind::RecordForEach { pos, .. } => {
-                *pos += 1;
-            }
-            CollectionIterKind::RecordMap {
-                entries,
-                pos,
-                out,
-                changed,
-                ..
-            } => {
-                let (k, orig) = &entries[*pos];
-                match val {
-                    Some(v) => {
-                        if !*changed && !runtime_val_identical(&v, orig) {
-                            *changed = true;
-                        }
-                        out.insert(k.clone(), v);
-                    }
-                    None => {
-                        *changed = true;
-                    }
-                }
-                *pos += 1;
-            }
-            CollectionIterKind::RecordFilter {
-                entries,
-                pos,
-                out,
-                dropped_any,
-                ..
-            } => {
-                let keep = expect_filter_bool(val, &call_span)?;
-                if keep {
-                    let (k, v) = &entries[*pos];
-                    out.insert(k.clone(), v.clone());
-                } else {
-                    *dropped_any = true;
-                }
-                *pos += 1;
-            }
-            CollectionIterKind::StringForEach { .. } => {}
-            CollectionIterKind::StringMap {
-                cur_cp,
-                out,
-                out_u16_len,
-                changed,
-                ..
-            } => {
-                let new_cp = expect_map_code_point(val, &call_span)?;
-                *out_u16_len = check_string_map_utf16_bound(*out_u16_len, new_cp, &call_span)?;
-                if new_cp != *cur_cp {
-                    *changed = true;
-                }
-                out.push_code_point(new_cp).expect("valid code point");
-            }
-            CollectionIterKind::BlobForEach { pos, .. } => {
-                *pos += 1;
-            }
-            CollectionIterKind::BlobMap {
-                source,
-                pos,
-                out,
-                changed,
-            } => {
-                let byte = expect_map_byte(val, &call_span)?;
-                if byte != source[*pos] {
-                    *changed = true;
-                }
-                out.push(byte);
-                *pos += 1;
+                self.cont_stack.push(Cont::CollectionIter(state));
+                self.dispatch_call(callback, None, args, BTreeMap::new(), None, None, call_span)
             }
         }
-        self.advance_collection_iter(state)
     }
 
     // -----------------------------------------------------------------------
@@ -5013,8 +4398,10 @@ impl<'a> Vm<'a> {
                                     lit_map.insert(k.clone(), v.clone());
                                     entry_idx += 1;
                                 }
-                                let lit_rec = RuntimeValue::from_record_map(lit_map)
-                                    .map_err(|e| EvalError::Runtime(e.with_span(call_span.clone())))?;
+                                let lit_rec =
+                                    RuntimeValue::from_record_map(lit_map).map_err(|e| {
+                                        EvalError::Runtime(e.with_span(call_span.clone()))
+                                    })?;
                                 pending_overlays.push(lit_rec);
                             }
                             CompiledRecordEntry::Spread {
@@ -5055,24 +4442,6 @@ impl<'a> Vm<'a> {
 
         Ok(VmAction::Value(Some(record)))
     }
-}
-
-pub(crate) fn check_string_map_utf16_bound(
-    cur_u16_len: usize,
-    cp: u32,
-    span: &Span,
-) -> Result<usize, EvalError> {
-    let add_u16 = if cp > 0xFFFF { 2 } else { 1 };
-    let next = cur_u16_len.saturating_add(add_u16);
-    if next > MAX_STRING_UTF16_LEN {
-        return Err(EvalError::Runtime(
-            problem_err(Problem::TextTooLong {
-                max: BigInt::from(MAX_STRING_UTF16_LEN),
-            })
-            .with_span(span.clone()),
-        ));
-    }
-    Ok(next)
 }
 
 fn call_args_of(code: &CodeUnit, expr_id: ExprId) -> &[CompiledCallArg] {
@@ -5185,191 +4554,6 @@ fn require_bool(
                 class_name: Wtf8String::from(other.class_name().as_ref()),
             })
             .with_span(span.clone()),
-        )),
-    }
-}
-
-fn collect_array_entries(arr: &RuntimeValue) -> Vec<(usize, RuntimeValue)> {
-    match arr {
-        RuntimeValue::Data(Value::Array(a)) => {
-            let mut out = Vec::with_capacity(a.size());
-            for item in a.items() {
-                if let ArrayItem::Value { index, value } = item {
-                    out.push((index, RuntimeValue::Data(value.clone())));
-                }
-            }
-            out
-        }
-        RuntimeValue::RuntimeArray(a) => a.entries().to_vec(),
-        _ => Vec::new(),
-    }
-}
-
-fn decode_wtf8_cp(bytes: &[u8], pos: usize) -> (u32, usize) {
-    let b0 = bytes[pos];
-    if b0 < 0x80 {
-        (b0 as u32, 1)
-    } else if b0 < 0xe0 {
-        (
-            (((b0 & 0x1f) as u32) << 6) | ((bytes[pos + 1] & 0x3f) as u32),
-            2,
-        )
-    } else if b0 < 0xf0 {
-        (
-            (((b0 & 0x0f) as u32) << 12)
-                | (((bytes[pos + 1] & 0x3f) as u32) << 6)
-                | ((bytes[pos + 2] & 0x3f) as u32),
-            3,
-        )
-    } else {
-        (
-            (((b0 & 0x07) as u32) << 18)
-                | (((bytes[pos + 1] & 0x3f) as u32) << 12)
-                | (((bytes[pos + 2] & 0x3f) as u32) << 6)
-                | ((bytes[pos + 3] & 0x3f) as u32),
-            4,
-        )
-    }
-}
-
-/// Fast identity check for `Array.map` / `Record.map` change detection.
-/// Conservative (`false` simply materializes the copy, never breaks semantics).
-fn runtime_val_identical(a: &RuntimeValue, b: &RuntimeValue) -> bool {
-    match (a, b) {
-        (RuntimeValue::Data(Value::Null), RuntimeValue::Data(Value::Null))
-        | (RuntimeValue::Data(Value::Undefined), RuntimeValue::Data(Value::Undefined)) => true,
-        (RuntimeValue::Data(Value::Boolean(x)), RuntimeValue::Data(Value::Boolean(y))) => x == y,
-        (RuntimeValue::Data(Value::Int(x)), RuntimeValue::Data(Value::Int(y))) => x == y,
-        (RuntimeValue::Data(Value::Float(x)), RuntimeValue::Data(Value::Float(y))) => {
-            x.to_bits() == y.to_bits()
-        }
-        (RuntimeValue::Data(Value::String(x)), RuntimeValue::Data(Value::String(y))) => x == y,
-        (RuntimeValue::Data(Value::Symbol(x)), RuntimeValue::Data(Value::Symbol(y))) => x == y,
-        (RuntimeValue::Data(Value::Blob(x)), RuntimeValue::Data(Value::Blob(y))) => {
-            Arc::ptr_eq(x, y)
-        }
-        (RuntimeValue::Function(x), RuntimeValue::Function(y)) => x.id == y.id,
-        (RuntimeValue::BuiltinFn(x), RuntimeValue::BuiltinFn(y)) => x == y,
-        (RuntimeValue::Breaker(x), RuntimeValue::Breaker(y)) => x.id == y.id,
-        (RuntimeValue::Class(x), RuntimeValue::Class(y)) => x == y,
-        (RuntimeValue::DataFormat(x), RuntimeValue::DataFormat(y)) => x == y,
-        (RuntimeValue::Iota(x), RuntimeValue::Iota(y)) => x.id == y.id,
-        (RuntimeValue::Error(x), RuntimeValue::Error(y)) => Arc::ptr_eq(x, y),
-        (RuntimeValue::RuntimeArray(x), RuntimeValue::RuntimeArray(y)) => Arc::ptr_eq(x, y),
-        (RuntimeValue::RuntimeRecord(x), RuntimeValue::RuntimeRecord(y)) => Arc::ptr_eq(x, y),
-        (RuntimeValue::RuntimePickle(x), RuntimeValue::RuntimePickle(y)) => Arc::ptr_eq(x, y),
-        (RuntimeValue::RuntimeMessage(x), RuntimeValue::RuntimeMessage(y)) => Arc::ptr_eq(x, y),
-        _ => false,
-    }
-}
-
-fn expect_filter_bool(val: Option<RuntimeValue>, call_span: &Span) -> Result<bool, EvalError> {
-    match val {
-        Some(RuntimeValue::Data(Value::Boolean(b))) => Ok(b),
-        None => Err(EvalError::Runtime(
-            problem_err(Problem::GivenFunctionResult {
-                callee: Wtf8String::from("method"),
-                name: Wtf8String::from("filter"),
-                expected: Wtf8String::from("a `Boolean`"),
-                actual: Wtf8String::from("`void`"),
-            })
-            .with_span(call_span.clone()),
-        )),
-        Some(other) => Err(EvalError::Runtime(
-            problem_err(Problem::GivenFunctionResult {
-                callee: Wtf8String::from("method"),
-                name: Wtf8String::from("filter"),
-                expected: Wtf8String::from("a `Boolean`"),
-                actual: Wtf8String::from(format!(
-                    "a value of class `{}`",
-                    content_of_wtf8(&Wtf8String::from(other.class_name().as_ref()))
-                )),
-            })
-            .with_span(call_span.clone()),
-        )),
-    }
-}
-
-fn expect_map_code_point(val: Option<RuntimeValue>, call_span: &Span) -> Result<u32, EvalError> {
-    let expected = Wtf8String::from("a one-code-point `string`");
-    match val {
-        None => Err(EvalError::Runtime(
-            problem_err(Problem::GivenFunctionResult {
-                callee: Wtf8String::from("method"),
-                name: Wtf8String::from("map"),
-                expected,
-                actual: Wtf8String::from("`void`"),
-            })
-            .with_span(call_span.clone()),
-        )),
-        Some(RuntimeValue::Data(Value::String(ref s))) => {
-            let cp_len = s.code_point_len();
-            if cp_len != 1 {
-                return Err(EvalError::Runtime(
-                    problem_err(Problem::GivenFunctionResult {
-                        callee: Wtf8String::from("method"),
-                        name: Wtf8String::from("map"),
-                        expected,
-                        actual: Wtf8String::from(format!("a `string` of {cp_len} code points")),
-                    })
-                    .with_span(call_span.clone()),
-                ));
-            }
-            Ok(s.code_points().next().expect("checked 1 code point"))
-        }
-        Some(other) => Err(EvalError::Runtime(
-            problem_err(Problem::GivenFunctionResult {
-                callee: Wtf8String::from("method"),
-                name: Wtf8String::from("map"),
-                expected,
-                actual: Wtf8String::from(format!(
-                    "a value of class `{}`",
-                    content_of_wtf8(&Wtf8String::from(other.class_name().as_ref()))
-                )),
-            })
-            .with_span(call_span.clone()),
-        )),
-    }
-}
-
-fn expect_map_byte(val: Option<RuntimeValue>, call_span: &Span) -> Result<u8, EvalError> {
-    let expected = Wtf8String::from("an `int` from 0 to 255");
-    match val {
-        None => Err(EvalError::Runtime(
-            problem_err(Problem::GivenFunctionResult {
-                callee: Wtf8String::from("method"),
-                name: Wtf8String::from("map"),
-                expected,
-                actual: Wtf8String::from("`void`"),
-            })
-            .with_span(call_span.clone()),
-        )),
-        Some(RuntimeValue::Data(Value::Int(ref n))) => {
-            let v = n.as_bigint();
-            if v.sign() == Sign::Minus || v > &BigInt::from(255) {
-                return Err(EvalError::Runtime(
-                    problem_err(Problem::GivenFunctionResult {
-                        callee: Wtf8String::from("method"),
-                        name: Wtf8String::from("map"),
-                        expected,
-                        actual: Wtf8String::from(format!("`{v}`")),
-                    })
-                    .with_span(call_span.clone()),
-                ));
-            }
-            Ok(u8::try_from(v).expect("0..=255 fits in u8"))
-        }
-        Some(other) => Err(EvalError::Runtime(
-            problem_err(Problem::GivenFunctionResult {
-                callee: Wtf8String::from("method"),
-                name: Wtf8String::from("map"),
-                expected,
-                actual: Wtf8String::from(format!(
-                    "a value of class `{}`",
-                    content_of_wtf8(&Wtf8String::from(other.class_name().as_ref()))
-                )),
-            })
-            .with_span(call_span.clone()),
         )),
     }
 }

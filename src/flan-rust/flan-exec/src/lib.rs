@@ -9,6 +9,7 @@ mod builtins;
 mod compile;
 mod formats;
 mod heap;
+mod higher_order;
 mod methods;
 mod runtime_value;
 mod session;

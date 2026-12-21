@@ -2549,11 +2549,11 @@ fn string_map_enforces_max_string_length_utf16_bound() {
     let span = flan_util::Span::default();
     // 134,217,720 emoji = 268,435,440 UTF-16 code units fits exactly.
     assert_eq!(
-        crate::vm::check_string_map_utf16_bound(max - 2, 0x1F600, &span).unwrap(),
+        crate::higher_order::check_string_map_utf16_bound(max - 2, 0x1F600, &span).unwrap(),
         max
     );
     // One more emoji (268,435,442 UTF-16 code units) fails with `TextTooLong` (`ends_run`).
-    let err = crate::vm::check_string_map_utf16_bound(max, 0x1F600, &span).unwrap_err();
+    let err = crate::higher_order::check_string_map_utf16_bound(max, 0x1F600, &span).unwrap_err();
     assert!(err.ends_run());
     assert_eq!(
         err.format_with_source(None, None),
@@ -3440,4 +3440,90 @@ fn fval1_wtf8_token_order_mixed_depth_json_diagnostics_version_tty_and_catalog()
         ParseMode::Eval,
     );
     assert_eq!(msg_read.as_deref(), Some("\"Cannot read: EIO.\""));
+}
+
+#[test]
+fn codex_review_2_pr212_regressions() {
+    let wrap_512 = "fn N(v) { let x = v; let i = 0; while (i < 512) { x = [x]; i += 1 }; => x }";
+
+    // Item 1: `map` preserves container identity for every value kind (nested
+    // data containers, `intrinsics`, `OutputStream`, `Message`, `Pickle`,
+    // `Blob`, `Quant`), without ever performing a structural comparison.
+    for expr in [
+        "const a = [[1]]; => N(a) :==: N(a.map(fn (-, v) => v))",
+        "const a = [intrinsics]; => N(a) :==: N(a.map(fn (-, v) => v))",
+        "const r = { k: [1] }; => N(r) :==: N(r.map(fn (-, v) => v))",
+        "const a = [stdout]; => N(a) :==: N(a.map(fn (-, v) => v))",
+        "const a = [#.foo(1), #t@1(1), #0x[aa], #quant[m: 1]]; => N(a) :==: N(a.map(fn (-, v) => v))",
+        "const d = N(1); const a = [d]; => N(a) :==: N(a.map(fn (-, v) => v))",
+    ] {
+        let src = format!("{wrap_512}; {expr}");
+        let (got, _) = eval_debug(&src, ParseMode::Eval);
+        assert_eq!(got.as_deref(), Some("true"), "failed for: {expr}");
+    }
+
+    // Returning a freshly built equal element MUST allocate a new outer
+    // container (so comparing inside `N(...)` hits `ComparedTooDeep`), while
+    // `map` itself never raises `ComparedTooDeep` even for 512-deep elements.
+    for expr in [
+        "const a = [[1]]; => N(a) :==: N(a.map(fn (-, -) => [1]))",
+        "const r = { k: [1] }; => N(r) :==: N(r.map(fn (-, -) => [1]))",
+    ] {
+        let src = format!("{wrap_512}; {expr}");
+        let err = eval_err_msg(&src, ParseMode::Eval);
+        assert!(
+            err.contains("Cannot compare the values: nesting too deep: more than 512 levels."),
+            "expected ComparedTooDeep for {expr}, got: {err}"
+        );
+    }
+    let (deep_mapped, _) = eval_debug(
+        &format!("{wrap_512}; const a = [N(1)]; const b = a.map(fn (-, -) => N(1)); => b.length"),
+        ParseMode::Eval,
+    );
+    assert_eq!(deep_mapped.as_deref(), Some("1"));
+
+    // Item 2: record literal spreads and stretches share `.overlay()`, `.with()`,
+    // and `.without()` semantics (identity reuse and deep comparison).
+    for expr in [
+        "const r = { a: 1 }; const v = 1; const b = { ...r, a: v }; => N(r) :==: N(b)",
+        "const r = { a: 1 }; const b = { ...r }; => N(r) :==: N(b)",
+    ] {
+        let src = format!("{wrap_512}; {expr}");
+        let (got, _) = eval_debug(&src, ParseMode::Eval);
+        assert_eq!(got.as_deref(), Some("true"), "failed for: {expr}");
+    }
+    for expr in [
+        "const r = { a: 1 }; const b = { ...r, a: 1 }; => N(r) :==: N(b)",
+        "const r = { a: 1 }; const b = { ...r, ...r }; => N(r) :==: N(b)",
+        "const x = N(0); const y = N(0); => { a: [x], a: ?[y] }.size",
+        "const x = N(0); const y = N(0); => { a: [x], b: delete, a: [y] }.size",
+    ] {
+        let src = format!("{wrap_512}; {expr}");
+        let err = eval_err_msg(&src, ParseMode::Eval);
+        assert!(
+            err.contains("Cannot compare the values: nesting too deep: more than 512 levels."),
+            "expected ComparedTooDeep for {expr}, got: {err}"
+        );
+    }
+
+    // Item 3: `cook_pieces` must not preallocate from sparse logical `len`.
+    let sparse_err = eval_err_msg(
+        "intrinsics.interpolate(intrinsics.emptyArray(4294967295), {})",
+        ParseMode::Eval,
+    );
+    assert_eq!(
+        sparse_err,
+        "e:1:24-56: Argument 1 of `.interpolate()` must be an array of `string`s; got a hole at index 0."
+    );
+
+    // Item 4 (`js-rulings-4.md` item 3): unknown hole keys use `content_of_wtf8`
+    // so ESC renders as `\e` rather than `\u{1b}`.
+    let esc_key_err = eval_err_msg(
+        r#"intrinsics.interpolate(["", ""], { "\u{1b}": 1 })"#,
+        ParseMode::Eval,
+    );
+    assert!(
+        esc_key_err.contains(r#"a record with the key `\e`"#),
+        "expected \\e escape in unknown hole key error, got: {esc_key_err}"
+    );
 }

@@ -106,7 +106,7 @@ pub(crate) fn cook_pieces(
         }
     };
 
-    let mut out = Vec::with_capacity(len);
+    let mut out = Vec::new();
     for i in 0..len {
         let elem = match pieces {
             RuntimeValue::Data(Value::Array(arr)) => arr.get(i).cloned().map(RuntimeValue::Data),
@@ -211,7 +211,7 @@ pub(crate) fn parse_hole(
     for key in entries.keys() {
         if !matches!(key.as_str(), Some("value" | "name" | "keywords")) {
             let mut actual = Wtf8Buf::from("a record with the key `");
-            actual.push_wtf8(key);
+            actual.push_str(&content_of_wtf8(key));
             actual.push_str("`");
             return Err(EvalError::Runtime(
                 problem_err(Problem::ArgWrongValue {

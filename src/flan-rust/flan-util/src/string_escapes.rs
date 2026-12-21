@@ -99,7 +99,8 @@ pub fn cook_string_escapes(input: &Wtf8String) -> Result<Wtf8String, EscapeError
                 i = cook_unicode_escape(bytes, bs, &mut out)?;
             }
             _ => {
-                let (cp, _) = decode_wtf8_code_point_at(bytes, bs + 1);
+                let (cp, _) = crate::decode_wtf8_next(bytes, bs + 1)
+                    .expect("input WTF-8 holds valid code points");
                 let mut ch_buf = Wtf8Buf::new();
                 ch_buf
                     .push_code_point(cp)
@@ -207,40 +208,12 @@ fn cook_unicode_escape(bytes: &[u8], bs: usize, out: &mut Wtf8Buf) -> Result<usi
 /// by a leading low surrogate in `slice`).
 fn push_raw_wtf8_slice(out: &mut Wtf8Buf, slice: &[u8]) {
     let mut i = 0usize;
-    while i < slice.len() {
-        let (cp, len) = decode_wtf8_code_point_at(slice, i);
+    while let Some((cp, next)) = crate::decode_wtf8_next(slice, i) {
         out.push_code_point(cp)
             .expect("input WTF-8 holds valid code points");
-        i += len;
+        i = next;
     }
-}
-
-fn decode_wtf8_code_point_at(bytes: &[u8], pos: usize) -> (u32, usize) {
-    let b0 = bytes[pos];
-    if b0 < 0x80 {
-        (b0 as u32, 1)
-    } else if b0 < 0xe0 {
-        let b1 = bytes[pos + 1];
-        ((((b0 & 0x1f) as u32) << 6) | ((b1 & 0x3f) as u32), 2)
-    } else if b0 < 0xf0 {
-        let b1 = bytes[pos + 1];
-        let b2 = bytes[pos + 2];
-        (
-            (((b0 & 0x0f) as u32) << 12) | (((b1 & 0x3f) as u32) << 6) | ((b2 & 0x3f) as u32),
-            3,
-        )
-    } else {
-        let b1 = bytes[pos + 1];
-        let b2 = bytes[pos + 2];
-        let b3 = bytes[pos + 3];
-        (
-            (((b0 & 0x07) as u32) << 18)
-                | (((b1 & 0x3f) as u32) << 12)
-                | (((b2 & 0x3f) as u32) << 6)
-                | ((b3 & 0x3f) as u32),
-            4,
-        )
-    }
+    debug_assert_eq!(i, slice.len());
 }
 
 #[cfg(test)]
