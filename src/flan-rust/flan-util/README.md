@@ -10,11 +10,11 @@ so that the crate compiles cleanly for both native hosts and `wasm32-wasip2`:
 * `identifier`: predicates and limits for identifiers, minimal whole numbers,
   tags, type tags, unquoted tags, and unquoted record keys.
 * `location`: source spans (`Span`), 1-based line and column positions
-  (`LineCol`, `LineTally`), and span location formatting.
+  (`LineCol`, `LineTally`), and `LineCol` formatting.
 * `byte_codec`: strict hex and unpadded base64url encoding and decoding.
 * `message_text`: error-message quoting rules (`visible_of`, `content_of`,
-  `name_text_of`, and `is_non_graphic`) for strings, syntax tokens, and Flan
-  member names.
+  `name_text_of_wtf8`, and `is_non_graphic`) for strings, syntax tokens, and
+  Flan member names.
 * `float_pow`: correctly rounded binary64 power (`float_pow(x, y)`), ported
   from CORE-MATH's `cr_pow()` in three phases (double-double fast path,
   128-bit `Dint`, and 256-bit `Qint`) using Rust's native fused multiply-add
@@ -31,6 +31,10 @@ so that the crate compiles cleanly for both native hosts and `wasm32-wasip2`:
 
 ## References
 
+* `src/flan-js/text-syntax/export/MessageText.js` (`MessageText`) and
+  `src/flan-js/text-syntax/export/IdentifierUtil.js` (`IdentifierUtil`): the
+  error-message quoting and member-name formatting rules ported in
+  `message_text`.
 * Simon Sapin, [The WTF-8 encoding](https://wtf-8.codeberg.page/): the
   well-formedness and surrogate-pair concatenation rules followed by
   `Wtf8String` and `Wtf8Buf`.
