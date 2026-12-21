@@ -4,6 +4,7 @@ import {
   FabricString, FabricSymbol
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
+import { StringUtil } from '@this/util';
 
 import { Coercion } from '#p/Coercion';
 
@@ -107,6 +108,22 @@ describe('coerce()', () => {
 
     expect(error).toBeInstanceOf(FlanRuntimeError);
     expect(error.message).toBe(message);
+  });
+
+  test('an array as a `string` is held to the bound on strings, counted in UTF-16 code units', () => {
+    StringUtil._testing_withMaxLength(4, () => {
+      expect(/** @type {FabricString} */ (Coercion.coerce(
+        value('["a", "b", "😀"]'), cls('string'))).value).toBe('ab😀');
+
+      for (const text of ['["a", "b", "c", "d", "e"]', '["a", "b", "c", "😀"]']) {
+        const error = thrownBy(() => Coercion.coerce(value(text), cls('string')));
+
+        expect(error).toBeInstanceOf(FlanRuntimeError);
+        expect(error.problem?.name).toBe('TextTooLong');
+        expect(error.message).toBe(
+          'Text too long: more than 4 UTF-16 code units.');
+      }
+    });
   });
 
   test('each side answers only for its own targets', () => {

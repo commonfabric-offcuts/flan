@@ -152,25 +152,22 @@ which error comes first.
 
 ## Past the implementation's limits
 
-Past each of its own limits, the JS ends the run, or the vat, with no code in
-it able to catch that, as the manual requires: the stack, with `EngineFailure`;
-the heap, by the end of the process (status `134`); and its bound on strings,
-with `TextTooLong`, `WrittenTooLong`, `Token too long`, and `Payload too long`.
-None is a shortfall in itself. But two bounds of the engine are reached by
-paths which [limits](../manual/limits.md#limits-of-this-implementation) does
-not list, each ending the run with `EngineFailure` of the kind `@other`, whose
-message is the engine's: `x as String` of an array, which does not check the
-bound on strings (`RangeError: Invalid string length`); and a record, which
-holds at most 2^24 properties, the most a V8 `Map` holds (`RangeError: Map
-maximum size exceeded`). And past an FVJ1 guarantee the JS handles the value,
-while the manual promises nothing of what an implementation does there (see
-[implementation
+Past each of its own limits, which
+[limits](../manual/limits.md#limits-of-this-implementation) lists, the JS ends
+the run, or the vat, with no code in it able to catch that, as the manual
+requires: the stack, with `EngineFailure`; the heap, by the end of the process
+(status `134`); its bound on strings, with `TextTooLong`, `WrittenTooLong`,
+`Token too long`, and `Payload too long`; and the most properties a record
+holds, 2^24, the most a V8 `Map` holds, with `EngineFailure` of the kind
+`@other`, whose message is the engine's (`RangeError: Map maximum size
+exceeded`). None is a shortfall in itself. But past an FVJ1 guarantee the JS
+handles the value, while the manual promises nothing of what an implementation
+does there (see [implementation
 guarantees](../manual/formats/fvj1.md#implementation-guarantees)), so one
 which refused it with an error which a `catch` could catch would diverge.
 
-Closing it takes the two paths to check the bounds, or `limits.md` to list
-them, and the FVJ1 page to state that past a guarantee a value is handled or
-the run ends.
+Closing it takes the FVJ1 page to state that past a guarantee a value is
+handled or the run ends.
 
 ## The interactive session
 

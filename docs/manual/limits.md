@@ -654,10 +654,11 @@ carry its state from one time round to the next.
     `string:multi`, or a program with `--load-from`) is an error as soon as that
     much has been read: `Text too long: more than 536870888 UTF-16 code units.`
     (for input, a value error; for a program, a usage error).
-  * A [template](./flan/templates.md#templates) whose text would be longer,
-    or a hole whose `minWidth` would pad its text past the bound, is a
-    runtime error, reported before the string is made: `Text too long: more
-    than 536870888 UTF-16 code units.`
+  * A [template](./flan/templates.md#templates) whose text would be longer, a
+    hole whose `minWidth` would pad its text past the bound, or an array whose
+    elements, [`as String`](../../src/flan-system/skeletons/core/base/Array.flan#coercion-operator-x-as-c),
+    would join into a longer string, is a runtime error, reported before the
+    string is made: `Text too long: more than 536870888 UTF-16 code units.`
   * With `--incremental-writes=off` (the default when the output is not a
     terminal), a value whose written text would be longer is a runtime error,
     reported before any of it is written: `Cannot write the value: its text
@@ -703,6 +704,10 @@ carry its state from one time round to the next.
   about 1.1 seconds and 360 MiB (the engine stores an array with a run that long
   as a dictionary, which takes more time and memory per element); and each after
   a run of three holes, about 1.2 seconds and 335 MiB.
+* **Records.** A record holds at most 2^24 (16,777,216) properties, the most
+  the engine's `Map` holds. One with more, however it is made (read from text,
+  say, or by a program), is past that bound of the engine's: the run ends with
+  the problem [`EngineFailure`](./flan/errors.md#enginefailure).
 * **Integers.** A hex, binary, or decimal literal or an FVJ1 state too large
   for an `int` (see [arrays and integers](#arrays-and-integers)) is that error
   before it is converted where its count of digits or bytes shows it to be too
