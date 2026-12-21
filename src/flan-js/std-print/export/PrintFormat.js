@@ -38,8 +38,10 @@ export class PrintFormat {
   #style;
 
   /**
-   * @type {number} The output width the text is laid out to: a number of
-   * columns, or {@link PrintFormat.UNLIMITED_WIDTH}.
+   * @type {number|bigint} The output width the text is laid out to: a
+   * number of columns, or {@link PrintFormat.UNLIMITED_WIDTH}; or, as the
+   * options gave it, an integer which is no number of columns, which a
+   * renderer reports (see {@link PrintFormat.widthOption}).
    */
   #width;
 
@@ -72,8 +74,9 @@ export class PrintFormat {
    * @param {boolean} prefixed Whether the output has the format's prefix.
    * @param {?PrintStyle} [style] How the output is styled, or `null` for
    *   plain text.
-   * @param {number} [width] The output width the text is laid out to: an
-   *   integer, or {@link PrintFormat.UNLIMITED_WIDTH} for no layout.
+   * @param {number|bigint} [width] The output width the text is laid out
+   *   to: an integer, a `number` or (for one past the safe integers) a
+   *   `bigint`, or {@link PrintFormat.UNLIMITED_WIDTH} for no layout.
    * @param {boolean} [incrementalWrites] Whether the text is written as it
    *   is made.
    * @param {ReadonlyArray<string>} [unspecified] The style options which the
@@ -105,7 +108,7 @@ export class PrintFormat {
     } else if ((style !== null) && !(style instanceof PrintStyle)) {
       throw FlanArgError.mustBeOneOf('style', ['PrintStyle', 'null']);
     } else if ((width !== PrintFormat.UNLIMITED_WIDTH)
-        && !Number.isInteger(width)) {
+        && !Number.isInteger(width) && (typeof width !== 'bigint')) {
       throw FlanArgError.mustBeOneOf('width', ['integer', 'Infinity']);
     } else if (typeof incrementalWrites !== 'boolean') {
       throw FlanArgError.mustBe('incrementalWrites', 'boolean');
@@ -195,8 +198,9 @@ export class PrintFormat {
   }
 
   /**
-   * @returns {number} The output width the text is laid out to: a number of
-   * columns, or {@link PrintFormat.UNLIMITED_WIDTH}.
+   * @returns {number|bigint} The output width the text is laid out to: a
+   * number of columns, or {@link PrintFormat.UNLIMITED_WIDTH}; or, as the
+   * options gave it, an integer which is no number of columns.
    */
   get width() {
     return this.#width;
@@ -246,7 +250,7 @@ export class PrintFormat {
    * It returns this instance when nothing changes.
    *
    * @param {?PrintStyle} style The host's style, or `null` for plain.
-   * @param {number} width The host's width: an integer, or
+   * @param {number|bigint} width The host's width: an integer, or
    *   {@link PrintFormat.UNLIMITED_WIDTH}.
    * @returns {PrintFormat} The format with the defaults filled in.
    */
@@ -386,6 +390,12 @@ export class PrintFormat {
   static #STYLE_KEYS =
     Object.freeze([PrintStyle.KEY_PALETTE, PrintFormat.KEY_WIDTH]);
 
+  /** @type {bigint} The least safe integer, `Number.MIN_SAFE_INTEGER`. */
+  static #MIN_SAFE = BigInt(Number.MIN_SAFE_INTEGER);
+
+  /** @type {bigint} The greatest safe integer, `Number.MAX_SAFE_INTEGER`. */
+  static #MAX_SAFE = BigInt(Number.MAX_SAFE_INTEGER);
+
   /**
    * @type {PrintFormat} What `core.dataFormats.debug.write()` prints in when
    * it is given no options: the `debug` form, indented, with neither style
@@ -446,7 +456,7 @@ export class PrintFormat {
     // As given: `undefined` for a key the record lacks.
     /** @type {BaseFabricValue|undefined} */
     let palette;
-    /** @type {number|undefined} */
+    /** @type {number|bigint|undefined} */
     let width;
 
     const entries = /** @type {Iterable<[string, *]>} */ (
@@ -576,26 +586,32 @@ export class PrintFormat {
   }
 
   /**
-   * Gets the width which the `width` option gives: an `int` as a number
-   * (whatever its size: its range is the renderer's to check), or the
-   * symbol {@link PrintFormat.NO_WIDTH_NAME} as
+   * Gets the width which the `width` option gives: an `int` exactly,
+   * whatever its size, as a `number` where it is a safe integer
+   * (`Number.isSafeInteger()`) and otherwise as a `bigint` (its range is
+   * the renderer's to check, and an error about it quotes it as given), or
+   * the symbol {@link PrintFormat.NO_WIDTH_NAME} as
    * {@link PrintFormat.UNLIMITED_WIDTH}.
    *
    * @param {string} key The option's key.
    * @param {*} value The option's value.
    * @param {string} subject What the options are of, for the error (see
    *   `FlanRuntimeError.optionClass()`).
-   * @returns {number} The width.
+   * @returns {number|bigint} The width.
    * @throws {FlanRuntimeError} Thrown if the value is neither.
    */
   static widthOption(key, value, subject) {
     switch (value.typeName) {
       case 'int': {
-        // An `int` too large to be a finite number is far out of range all
-        // the same, and must not read as `Infinity`, which is no limit.
-        const width = Number(value.value);
+        // A width past the safe integers is far out of range, and stays a
+        // `bigint`, so that it never reads as another integer, or as
+        // `Infinity`, which is no limit.
+        const width = /** @type {bigint} */ (value.value);
 
-        return Math.min(Math.max(width, -Number.MAX_VALUE), Number.MAX_VALUE);
+        return ((width >= PrintFormat.#MIN_SAFE)
+            && (width <= PrintFormat.#MAX_SAFE))
+          ? Number(width)
+          : width;
       }
 
       case 'symbol': {

@@ -935,6 +935,7 @@ describe('the output width', () => {
     ${'0'}
     ${'-80'}
     ${'99999999999999999999'}
+    ${'9007199254740993'}
     ${'536870888'}
   `('is a usage error for `width: $value`', ({ value }) => {
     const result = run([...ARGS, bordered({ width: value }), '1']);
@@ -943,7 +944,7 @@ describe('the output width', () => {
     expect(result.stdout).toBe('');
     expect(result.stderr).toMatch(new RegExp(
       '^fvi: --tty: The tty option `width` must be an integer from 50 '
-      + 'through 10000, `@none`, or `@auto`; got [-0-9.e+]+\\.\\n'
+      + `through 10000, \`@none\`, or \`@auto\`; got ${value}\\.\\n`
       + 'Try `fvi --help`\\.\\n$'));
   });
 

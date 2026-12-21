@@ -84,7 +84,14 @@ What a message holds but does not quote follows the same rule: the path its
 location begins with, a phrase it reads as is (what an argument must be, say),
 and the compact `debug` form which is the message of a program's own problem
 (see [errors as values](#errors-as-values)) are as they are, but for the
-characters which are not graphic.
+characters which are not graphic. A number which a message holds for a value,
+quoted or not, is written in the canonical output syntax of the value's type,
+[`int`](../../../src/flan-system/skeletons/core/base/Int.flan#canonical-output-syntax)
+or
+[`float`](../../../src/flan-system/skeletons/core/base/Float.flan#canonical-output-syntax):
+an `int` exactly, whatever its size, so that a `width` of `9007199254740993` is
+``Print option `width` must be an integer from 50 through 10000, or `@none`;
+got 9007199254740993.``
 
 ## Syntax errors
 

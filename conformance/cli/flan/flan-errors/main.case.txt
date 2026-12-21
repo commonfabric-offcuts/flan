@@ -187,3 +187,11 @@ flan: --tty: Unknown tty option: `nope`.
 Try `flan --help`.
 --
 exit 2
+
+$ flan --tty='{ width: 9007199254740993 }' --eval 1
+--
+stderr:
+flan: --tty: The tty option `width` must be an integer from 50 through 10000, `@none`, or `@auto`; got 9007199254740993.
+Try `flan --help`.
+--
+exit 2
