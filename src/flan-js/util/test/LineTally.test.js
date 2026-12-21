@@ -47,6 +47,62 @@ describe('LineTally', () => {
     }
   });
 
+  test('counts every short text as a walk of its characters does, split anywhere', () => {
+    // A walk of the code units, by the rule: `\r` is a break; `\n` is one
+    // unless it ends a CRLF pair; the low half of a surrogate pair is no
+    // column of its own.
+    const walk = (text) => {
+      let line    = 1;
+      let column  = 1;
+      let afterCR = false;
+      let high    = false;
+
+      for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+
+        if (c === '\r') {
+          line++;
+          column = 1;
+        } else if (c === '\n') {
+          if (!afterCR) {
+            line++;
+            column = 1;
+          }
+        } else if (!(high && (c >= '\udc00') && (c <= '\udfff'))) {
+          column++;
+        }
+
+        afterCR = (c === '\r');
+        high    = (c >= '\ud800') && (c <= '\udbff');
+      }
+
+      return { line, column, afterCR };
+    };
+
+    const units = ['a', '\r', '\n', '\ud83d', '\ude00'];
+    let   texts = [''];
+
+    for (let length = 1; length <= 5; length++) {
+      texts = texts.flatMap((t) => units.map((u) => t + u));
+
+      for (const text of texts) {
+        const want = walk(text);
+
+        for (let cut = 0; cut <= text.length; cut++) {
+          const tally = new LineTally();
+
+          tally.add(text.slice(0, cut));
+          tally.add(text.slice(cut));
+          expect({
+            line:    tally.line,
+            column:  tally.column,
+            afterCR: tally.afterCR
+          }).toStrictEqual(want);
+        }
+      }
+    }
+  });
+
   test('`startingAt()` continues from an origin and `copy()` is independent', () => {
     const tally = LineTally.startingAt({ line: 3, column: 1, afterCR: true });
 

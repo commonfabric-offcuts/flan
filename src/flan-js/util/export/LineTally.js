@@ -66,23 +66,30 @@ export class LineTally {
       lineStart = 1;
     }
 
-    // Every newline is a line break. A carriage return is one too, unless it
-    // is the first half of a CRLF pair, whose newline is counted already.
-    // So we search the text once for each, with nothing to match up between
-    // the two searches.
-    const from = lineStart;
+    // We walk the line breaks in order, holding the next newline and the next
+    // carriage return, each found by a search of its own which resumes past
+    // the last one taken, so that we search the text once for each. A
+    // carriage return and a newline just after it are one break, which
+    // takes both.
+    let nextNewline = text.indexOf('\n', lineStart);
+    let nextReturn  = text.indexOf('\r', lineStart);
 
-    for (let at = text.indexOf('\n', from); at !== -1;
-      at = text.indexOf('\n', at + 1)) {
+    while ((nextNewline !== -1) || (nextReturn !== -1)) {
       line++;
-      lineStart = at + 1;
-    }
 
-    for (let at = text.indexOf('\r', from); at !== -1;
-      at = text.indexOf('\r', at + 1)) {
-      if (text.charCodeAt(at + 1) !== 0x0a) {
-        line++;
-        lineStart = Math.max(lineStart, at + 1);
+      if ((nextReturn !== -1)
+          && ((nextNewline === -1) || (nextReturn < nextNewline))) {
+        lineStart = nextReturn + 1;
+
+        if (nextNewline === lineStart) {
+          lineStart++;
+          nextNewline = text.indexOf('\n', lineStart);
+        }
+
+        nextReturn = text.indexOf('\r', lineStart);
+      } else {
+        lineStart   = nextNewline + 1;
+        nextNewline = text.indexOf('\n', lineStart);
       }
     }
 
