@@ -447,7 +447,8 @@ session ends normally); `1` when the program
 cannot be read or does not parse (or, given as an AST, is not one), uses a
 variable that is not bound, or fails
 as it runs, a write of its output which fails included; `2` for a usage error
-(an unknown or malformed option, or no program where one is required); `141`
+(an unknown or malformed option, or no program where one is required), or `1`
+if its message cannot be written, as for any write which fails; `141`
 when a write finds that the reader of stdout or stderr has gone away, which
 ends the run at once, whatever status it was to end with (see [writes which
 fail](../runtime/streams.md#writes-which-fail)); and whatever the program or
