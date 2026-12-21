@@ -6,4 +6,4 @@ edition.workspace = true
 publish.workspace = true
 
 [dependencies]
-unicode-general-category.workspace = true
+icu_properties.workspace = true
