@@ -86,6 +86,19 @@ impl Drop for RawModeGuard {
     }
 }
 
+#[cfg(unix)]
+fn fatal_signal_set() -> libc::sigset_t {
+    let mut set: libc::sigset_t = unsafe { std::mem::zeroed() };
+    // SAFETY: `sigemptyset`/`sigaddset` operate on a local `sigset_t`.
+    unsafe {
+        libc::sigemptyset(&mut set);
+        libc::sigaddset(&mut set, libc::SIGINT);
+        libc::sigaddset(&mut set, libc::SIGTERM);
+        libc::sigaddset(&mut set, libc::SIGHUP);
+    }
+    set
+}
+
 /// Switches `stdin` into non-canonical mode with `ECHO`, `ISIG`, `IEXTEN`,
 /// `ICRNL`, and `IXON` disabled (`VMIN = 1`, `VTIME = 0`), using `TCSANOW` so
 /// typed-ahead bytes in the kernel input queue are preserved.
@@ -108,9 +121,9 @@ pub fn enter_raw_mode() -> RawModeGuard {
 
         let block_set = fatal_signal_set();
         let mut old_mask: libc::sigset_t = unsafe { std::mem::zeroed() };
-        // SAFETY: Block terminating signals while updating saved termios and
-        // switching `stdin` into raw mode so the fatal handler never sees a
-        // half-updated state.
+        // SAFETY: Block terminating signals while updating `SAVED_TERMIOS`,
+        // publishing `RAW_MODE_ACTIVE`, and switching `stdin` into raw mode so
+        // the fatal handler never sees half-updated state.
         unsafe {
             libc::sigprocmask(libc::SIG_BLOCK, &block_set, &mut old_mask);
             *std::ptr::addr_of_mut!(SAVED_TERMIOS) = orig;
@@ -139,34 +152,40 @@ pub fn enter_raw_mode() -> RawModeGuard {
 /// `TCSANOW` when typed-ahead bytes are waiting so nothing is discarded.
 pub fn restore_cooked_mode() {
     #[cfg(unix)]
-    {
-        let block_set = fatal_signal_set();
-        let mut old_mask: libc::sigset_t = unsafe { std::mem::zeroed() };
+    restore_cooked_mode_with_hook(|| {});
+}
+
+#[cfg(unix)]
+fn restore_cooked_mode_with_hook(after_swap_hook: impl FnOnce()) {
+    let block_set = fatal_signal_set();
+    let mut old_mask: libc::sigset_t = unsafe { std::mem::zeroed() };
+    // SAFETY: Mask fatal signals across clearing `RAW_MODE_ACTIVE` and calling
+    // `tcsetattr` so a signal arriving at the handoff cannot skip restoration.
+    unsafe {
+        libc::sigprocmask(libc::SIG_BLOCK, &block_set, &mut old_mask);
+    }
+    if RAW_MODE_ACTIVE.swap(false, Ordering::AcqRel) {
+        after_swap_hook();
+        let mut avail: libc::c_int = 1;
+        // SAFETY: `ioctl(FIONREAD)` writes the unread byte count into `avail`.
+        let rc = unsafe { libc::ioctl(libc::STDIN_FILENO, libc::FIONREAD, &mut avail) };
+        let action = if rc == 0 && avail == 0 {
+            libc::TCSAFLUSH
+        } else {
+            libc::TCSANOW
+        };
+        // SAFETY: `SAVED_TERMIOS` was initialized before `RAW_MODE_ACTIVE`
+        // became `true`, and `tcsetattr` is async-signal-safe.
         unsafe {
-            libc::sigprocmask(libc::SIG_BLOCK, &block_set, &mut old_mask);
+            libc::tcsetattr(
+                libc::STDIN_FILENO,
+                action,
+                std::ptr::addr_of!(SAVED_TERMIOS),
+            );
         }
-        if RAW_MODE_ACTIVE.swap(false, Ordering::AcqRel) {
-            let mut avail: libc::c_int = 1;
-            // SAFETY: `ioctl(FIONREAD)` writes the unread byte count into `avail`.
-            let rc = unsafe { libc::ioctl(libc::STDIN_FILENO, libc::FIONREAD, &mut avail) };
-            let action = if rc == 0 && avail == 0 {
-                libc::TCSAFLUSH
-            } else {
-                libc::TCSANOW
-            };
-            // SAFETY: `SAVED_TERMIOS` was initialized before `RAW_MODE_ACTIVE`
-            // became `true`, and `tcsetattr` is async-signal-safe.
-            unsafe {
-                libc::tcsetattr(
-                    libc::STDIN_FILENO,
-                    action,
-                    std::ptr::addr_of!(SAVED_TERMIOS),
-                );
-            }
-        }
-        unsafe {
-            libc::sigprocmask(libc::SIG_SETMASK, &old_mask, std::ptr::null_mut());
-        }
+    }
+    unsafe {
+        libc::sigprocmask(libc::SIG_SETMASK, &old_mask, std::ptr::null_mut());
     }
 }
 
@@ -721,5 +740,85 @@ mod unix {
         }
 
         all
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sigterm_delivered_during_restore_handoff_still_restores_cooked_mode() {
+        let mut master: libc::c_int = -1;
+        let mut slave: libc::c_int = -1;
+        // SAFETY: `openpty` creates a fresh PTY pair for this test.
+        assert_eq!(
+            unsafe {
+                libc::openpty(
+                    &mut master,
+                    &mut slave,
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                )
+            },
+            0
+        );
+
+        let mut orig: libc::termios = unsafe { std::mem::zeroed() };
+        assert_eq!(unsafe { libc::tcgetattr(slave, &mut orig) }, 0);
+        orig.c_lflag |= libc::ICANON | libc::ECHO | libc::ISIG;
+        orig.c_lflag &= !libc::PENDIN;
+        assert_eq!(unsafe { libc::tcsetattr(slave, libc::TCSAFLUSH, &orig) }, 0);
+
+        // SAFETY: Fork a child that puts `slave` on fd 0, enters raw mode,
+        // installs the fatal handler, and raises `SIGTERM` inside the exact
+        // handoff window between `RAW_MODE_ACTIVE.swap(false)` and `tcsetattr`.
+        let pid = unsafe { libc::fork() };
+        assert!(pid >= 0, "fork failed");
+        if pid == 0 {
+            unsafe {
+                libc::close(master);
+                if libc::dup2(slave, libc::STDIN_FILENO) < 0 {
+                    libc::_exit(91);
+                }
+                if slave != libc::STDIN_FILENO {
+                    libc::close(slave);
+                }
+            }
+            install_session_signal_handlers();
+            let guard = enter_raw_mode();
+            if !guard.active {
+                unsafe { libc::_exit(92) };
+            }
+            std::mem::forget(guard);
+            restore_cooked_mode_with_hook(|| {
+                // SAFETY: `SIGTERM` is blocked across the swap + `tcsetattr`
+                // critical section, so it remains pending until cooked mode is
+                // restored and `SIG_SETMASK` unblocks it.
+                unsafe {
+                    libc::raise(libc::SIGTERM);
+                }
+            });
+            unsafe { libc::_exit(93) };
+        }
+
+        let mut status: libc::c_int = 0;
+        let waited = unsafe { libc::waitpid(pid, &mut status, 0) };
+        assert_eq!(waited, pid);
+        assert!(
+            libc::WIFSIGNALED(status) && libc::WTERMSIG(status) == libc::SIGTERM,
+            "expected child to terminate with SIGTERM, got status {status:#x}"
+        );
+
+        let mut after: libc::termios = unsafe { std::mem::zeroed() };
+        assert_eq!(unsafe { libc::tcgetattr(slave, &mut after) }, 0);
+        unsafe {
+            libc::close(master);
+            libc::close(slave);
+        }
+        assert_ne!(after.c_lflag & libc::ICANON, 0, "ICANON must be restored");
+        assert_ne!(after.c_lflag & libc::ECHO, 0, "ECHO must be restored");
+        assert_ne!(after.c_lflag & libc::ISIG, 0, "ISIG must be restored");
     }
 }

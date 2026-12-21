@@ -8,15 +8,15 @@ use std::cmp::Ordering;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::hash::Hash;
 
-use flan_ast::{BinaryOp, CallArg, UnaryOp};
+use flan_ast::{BinaryOp, UnaryOp};
 use flan_data_model::{
     ArrayItem, FabricArray, FabricArrayBuilder, IntraCompare, MAX_ARRAY_LENGTH, MAX_INT_BITS,
-    MAX_SYMBOL_LENGTH, Problem, QuantNumber, RuntimeError, Value,
+    Problem, QuantNumber, RuntimeError, Value,
 };
 use flan_util::{Span, Wtf8Buf, Wtf8String};
 use num_bigint::{BigInt, Sign};
 
-use crate::eval::{EvalError, exec_span};
+use crate::eval::EvalError;
 use crate::problem_err;
 use crate::runtime_value::{
     BuiltinClass, ClassObject, IotaObject, RuntimeArrayBuilder, RuntimeValue,
@@ -624,41 +624,13 @@ pub(crate) fn eval_getter(
     }
 }
 
-/// Resolves the source span for the 1-based evaluated argument `idx_1based`
-/// lazily from the AST argument list (avoiding per-call span cloning on the
-/// non-error path).
-fn resolve_arg_span<'a>(
-    call_args: &'a [CallArg],
-    omitted_args: &[usize],
-    idx_1based: usize,
-) -> Option<&'a Span> {
-    let target = idx_1based.checked_sub(1)?;
-    if omitted_args.is_empty() {
-        return call_args.get(target).map(|a| exec_span(a.expr()));
-    }
-    let mut kept = 0usize;
-    let mut omit_pos = 0usize;
-    for (i, arg) in call_args.iter().enumerate() {
-        if omitted_args.get(omit_pos) == Some(&i) {
-            omit_pos += 1;
-            continue;
-        }
-        if kept == target {
-            return Some(exec_span(arg.expr()));
-        }
-        kept += 1;
-    }
-    None
-}
-
 /// Evaluates a method call `target.name(args...)`, locating argument errors at
-/// the offending argument's span from `call_args` when available.
+/// the offending argument's span from `arg_spans` when available.
 pub(crate) fn eval_method_call(
     target: &RuntimeValue,
     name: &Wtf8String,
     args: &[RuntimeValue],
-    call_args: &[CallArg],
-    omitted_args: &[usize],
+    arg_spans: &[&Span],
     next_iota_id: &mut i64,
 ) -> Result<Option<RuntimeValue>, EvalError> {
     let at_arg = |err: RuntimeError, idx_1based: usize| -> EvalError {
@@ -666,8 +638,8 @@ pub(crate) fn eval_method_call(
             err.problem().tag().as_str(),
             Some("core.problem.ArgWrongClass@1" | "core.problem.ArgNegative@1")
         );
-        if is_arg_error && let Some(sp) = resolve_arg_span(call_args, omitted_args, idx_1based) {
-            EvalError::Runtime(err.with_span(sp.clone()))
+        if is_arg_error && let Some(sp) = idx_1based.checked_sub(1).and_then(|i| arg_spans.get(i)) {
+            EvalError::Runtime(err.with_span((*sp).clone()))
         } else {
             EvalError::Runtime(err)
         }
@@ -769,7 +741,7 @@ pub(crate) fn eval_method_call(
             let mut map = BTreeMap::new();
             for (idx, chunk) in args.as_chunks::<2>().0.iter().enumerate() {
                 let pos = idx * 2 + 1;
-                let key = expect_key_arg(name, pos, &chunk[0]).map_err(|e| at_arg(e, pos))?;
+                let key = expect_key_class(name, pos, &chunk[0]).map_err(|e| at_arg(e, pos))?;
                 map.insert(key, chunk[1].clone());
             }
             Ok(Some(RuntimeValue::from_record_map(map)?))
@@ -828,6 +800,7 @@ pub(crate) fn eval_method_call(
         // OutputStream methods (`stdout`, `stderr`).
         (RuntimeValue::OutputStream(stream), Some("printStr")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
+            stream.check_open()?;
             match &args[0] {
                 RuntimeValue::Data(Value::String(s)) => {
                     let Some(utf8) = s.as_str() else {
@@ -1140,7 +1113,7 @@ pub(crate) fn eval_method_call(
         }
         (RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_), Some("with")) => {
             if args.len() == 1 {
-                let _ = expect_key_arg(name, 1, &args[0]).map_err(|e| at_arg(e, 1))?;
+                let _ = expect_key_class(name, 1, &args[0]).map_err(|e| at_arg(e, 1))?;
                 return Ok(Some(target.clone()));
             }
             if !args.len().is_multiple_of(2) {
@@ -1154,53 +1127,21 @@ pub(crate) fn eval_method_call(
             let mut pairs = OrderedChanges::new();
             for (idx, chunk) in args.as_chunks::<2>().0.iter().enumerate() {
                 let pos = idx * 2 + 1;
-                let key = expect_key_arg(name, pos, &chunk[0]).map_err(|e| at_arg(e, pos))?;
+                let key = expect_key_class(name, pos, &chunk[0]).map_err(|e| at_arg(e, pos))?;
                 pairs.set(key, chunk[1].clone());
             }
-            let mut changed = false;
-            for (key, value) in pairs.entries() {
-                match record_get(target, key) {
-                    Some(current) => {
-                        if !current.data_equals(value)? {
-                            changed = true;
-                            break;
-                        }
-                    }
-                    None => {
-                        changed = true;
-                        break;
-                    }
-                }
-            }
-            if !changed {
-                return Ok(Some(target.clone()));
-            }
-            let mut map = record_map(target);
-            for (key, value) in pairs.into_entries() {
-                map.insert(key, value);
-            }
-            Ok(Some(RuntimeValue::from_record_map(map)?))
+            Ok(Some(record_with_pairs(target, pairs)?))
         }
         (
             RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_),
             Some("without"),
         ) => {
-            let mut to_remove = HashSet::new();
+            let mut keys = Vec::with_capacity(args.len());
             for (idx, arg) in args.iter().enumerate() {
                 let pos = idx + 1;
-                let key = expect_key_arg(name, pos, arg).map_err(|e| at_arg(e, pos))?;
-                if record_contains_key(target, &key) {
-                    to_remove.insert(key);
-                }
+                keys.push(expect_key_class(name, pos, arg).map_err(|e| at_arg(e, pos))?);
             }
-            if to_remove.is_empty() {
-                return Ok(Some(target.clone()));
-            }
-            let mut map = record_map(target);
-            for key in to_remove {
-                map.remove(&key);
-            }
-            Ok(Some(RuntimeValue::from_record_map(map)?))
+            Ok(Some(record_without_keys(target, keys)?))
         }
         (
             RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_),
@@ -1317,46 +1258,95 @@ fn expect_array_index_arg(
     Ok(i)
 }
 
-fn expect_key_arg(
+/// Applies ordered `(key, value)` updates to a record with `FabricRecord.withPairs`
+/// semantics: checks whether any entry changes in first-seen key order via
+/// `data_equals` (reusing `target` when unchanged), and validates symbol key
+/// lengths only when constructing a new record.
+pub(crate) fn record_with_pairs(
+    target: &RuntimeValue,
+    pairs: OrderedChanges<Wtf8String, RuntimeValue>,
+) -> Result<RuntimeValue, EvalError> {
+    let mut changed = false;
+    for (key, value) in pairs.entries() {
+        match record_get(target, key) {
+            Some(current) => {
+                if !current.data_equals(value)? {
+                    changed = true;
+                    break;
+                }
+            }
+            None => {
+                changed = true;
+                break;
+            }
+        }
+    }
+    if !changed {
+        return Ok(target.clone());
+    }
+    let mut map = record_map(target);
+    for (key, value) in pairs.into_entries() {
+        map.insert(key, value);
+    }
+    Ok(RuntimeValue::from_record_map(map)?)
+}
+
+/// Removes `keys` from a record with `FabricRecord._model_without` semantics,
+/// reusing `target` when no given key is present.
+pub(crate) fn record_without_keys(
+    target: &RuntimeValue,
+    keys: impl IntoIterator<Item = Wtf8String>,
+) -> Result<RuntimeValue, EvalError> {
+    let mut to_remove = HashSet::new();
+    for key in keys {
+        if record_contains_key(target, &key) {
+            to_remove.insert(key);
+        }
+    }
+    if to_remove.is_empty() {
+        return Ok(target.clone());
+    }
+    let mut map = record_map(target);
+    for key in to_remove {
+        map.remove(&key);
+    }
+    Ok(RuntimeValue::from_record_map(map)?)
+}
+
+fn expect_key_class(
     name: &Wtf8String,
     index: usize,
     arg: &RuntimeValue,
 ) -> Result<Wtf8String, RuntimeError> {
-    let key = match arg {
-        RuntimeValue::Data(Value::Symbol(s)) => s.as_wtf8().clone(),
-        RuntimeValue::Data(Value::String(s)) => s.clone(),
-        other => {
-            return Err(arg_wrong_class(
-                name,
-                index,
-                &["Symbol", "String"],
-                other.class_name().as_ref(),
-            ));
-        }
-    };
-    if key.code_point_len() > MAX_SYMBOL_LENGTH {
-        return Err(RuntimeError::symbol_too_long());
+    match arg {
+        RuntimeValue::Data(Value::Symbol(s)) => Ok(s.as_wtf8().clone()),
+        RuntimeValue::Data(Value::String(s)) => Ok(s.clone()),
+        other => Err(arg_wrong_class(
+            name,
+            index,
+            &["Symbol", "String"],
+            other.class_name().as_ref(),
+        )),
     }
-    Ok(key)
 }
 
 /// Insertion-ordered map preserving first-seen key order while letting later
 /// assignments overwrite earlier values, matching JS `Map` and
 /// `FabricArray.#Changes`.
-struct OrderedChanges<K, V> {
+pub(crate) struct OrderedChanges<K, V> {
     slots: HashMap<K, usize>,
     entries: Vec<(K, V)>,
 }
 
 impl<K: Eq + Hash + Clone, V> OrderedChanges<K, V> {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             slots: HashMap::new(),
             entries: Vec::new(),
         }
     }
 
-    fn set(&mut self, key: K, value: V) {
+    pub(crate) fn set(&mut self, key: K, value: V) {
         if let Some(&idx) = self.slots.get(&key) {
             self.entries[idx].1 = value;
         } else {
