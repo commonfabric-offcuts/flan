@@ -7,9 +7,9 @@ import { StreamProtocol } from '#p/StreamProtocol';
 
 /**
  * Incremental UTF-8 text accumulator shared by whole-stream and split-string
- * readers: decodes chunks with {@link StreamProtocol.decodeWithPending},
- * tracks lines and columns via {@link LineTally} for exact UTF-8 error
- * locations, and enforces {@link StringUtil.MAX_LENGTH}.
+ * readers: decodes chunks with a {@link Utf8Decoder}, tracks lines and
+ * columns via {@link LineTally} for exact UTF-8 error locations, and enforces
+ * {@link StringUtil.MAX_LENGTH}.
  */
 export class TextCollector {
   /** @type {?string} Stream name for errors, or `null`. */
@@ -30,9 +30,6 @@ export class TextCollector {
   /** @type {Array<string>} Decoded text pieces. */
   #pieces = [];
 
-  /** @type {Uint8Array} Trailing incomplete UTF-8 bytes from prior chunk. */
-  #pending = StreamProtocol.EMPTY_BYTES;
-
   /** @type {number} Cumulative raw bytes appended. */
   #rawAt = 0;
 
@@ -49,7 +46,7 @@ export class TextCollector {
     this.#path       = path;
     this.#origin     = origin;
     this.#originByte = origin.byte;
-    this.#decoder    = new Utf8Decoder(path);
+    this.#decoder    = new Utf8Decoder();
     this.#tally      = LineTally.startingAt(origin);
   }
 
@@ -68,35 +65,8 @@ export class TextCollector {
       return;
     }
 
-    const byteStart = this.#decoder.byteOffset;
-
     this.#rawAt += slice.length;
-
-    const decoded = StreamProtocol.decodeWithPending(
-      this.#decoder, this.#pending, slice, byteStart, this.#rawAt);
-
-    this.#pending = decoded.pending;
-
-    if (decoded.text !== '') {
-      this.#length += decoded.text.length;
-
-      if (this.#length > StringUtil.MAX_LENGTH) {
-        throw FlanRuntimeError.textTooLong(StringUtil.MAX_LENGTH);
-      }
-
-      this.#tally.add(decoded.text);
-      this.#pieces.push(decoded.text);
-    }
-
-    if (decoded.problem !== null) {
-      throw FlanSyntaxError.invalidUtf8(
-        this.#originByte + decoded.problem,
-        {
-          path:   this.#path,
-          line:   this.#tally.line,
-          column: this.#tally.column
-        });
-    }
+    this.#take(this.#decoder.decode(slice));
   }
 
   /**
@@ -106,21 +76,7 @@ export class TextCollector {
    * @returns {string} The decoded text.
    */
   finish() {
-    try {
-      this.#decoder.finish();
-    } catch (e) {
-      if (e instanceof FlanSyntaxError) {
-        throw FlanSyntaxError.invalidUtf8(
-          this.#originByte + this.#decoder.byteOffset,
-          {
-            path:   this.#path,
-            line:   this.#tally.line,
-            column: this.#tally.column
-          });
-      }
-
-      throw e;
-    }
+    this.#take(this.#decoder.finish());
 
     return this.#pieces.join('');
   }
@@ -139,6 +95,37 @@ export class TextCollector {
    */
   skipByte() {
     this.#originByte++;
+  }
+
+  /**
+   * Takes the text of a decode, and then, if the decoding stopped at an
+   * invalid sequence, throws the error for it, located just past the text.
+   *
+   * @param {string} text The text.
+   */
+  #take(text) {
+    if (text !== '') {
+      this.#length += text.length;
+
+      if (this.#length > StringUtil.MAX_LENGTH) {
+        throw FlanRuntimeError.textTooLong(StringUtil.MAX_LENGTH);
+      }
+
+      this.#tally.add(text);
+      this.#pieces.push(text);
+    }
+
+    const problem = this.#decoder.problemOffset;
+
+    if (problem !== null) {
+      throw FlanSyntaxError.invalidUtf8(
+        this.#originByte + problem,
+        {
+          path:   this.#path,
+          line:   this.#tally.line,
+          column: this.#tally.column
+        });
+    }
   }
 
   static {

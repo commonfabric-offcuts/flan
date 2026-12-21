@@ -1363,10 +1363,13 @@ the errors the manual specifies, to the character, for those who want them.
   the time of reading a file. Where
   the host has `TextDecoder` (about 1.3 GB/s here), `Utf8Decoder` decodes
   each chunk with it in its `fatal` mode (the same well-formedness rule), and
-  runs its own scan only to locate a problem; the line and column the
-  decoder reports for one are counted from each decoded chunk with native
-  string searches. The decoding is not fused into the character stream: the
-  host decoder is far faster than a scanner written in JavaScript could be.
+  runs its own scan only to find where a problem is. The decoder counts no
+  lines or columns: an invalid sequence stops it, after the text before the
+  sequence, and the code that reports the error counts that text then (a
+  program file's text, which the tool gathers anyway; a `blob`, decoded
+  whole) or has a count of its own (a stream reader, from the stream's
+  location). The decoding is not fused into the character stream: the host
+  decoder is far faster than a scanner written in JavaScript could be.
 * **Input streams.** `FabricInputStream` holds its mutable state (its
   `ByteSource`, byte buffer, and closed state) in `InputStreamState`, shared
   across streams remade in other vats via `FabricInputStream#remake()`. Plain
