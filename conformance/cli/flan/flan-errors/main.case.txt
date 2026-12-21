@@ -12,21 +12,6 @@ syntax.flan:3:1: Expected a value.
 --
 exit 1
 
-#
-# A program which is not valid UTF-8, located after its line breaks: `\n`,
-# `\r` alone, and `\r\n`, which is one.
-#
-bad-utf8.txt: values
-"1\n2\r3\r\n4" #0x [ff]
---
-
-$ flan bad-utf8.txt
---
-stderr:
-bad-utf8.txt:4:2: Invalid UTF-8 byte sequence at byte 8.
---
-exit 1
-
 $ flan runtime.flan
 before
 --

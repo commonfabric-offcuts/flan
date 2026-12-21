@@ -109,10 +109,44 @@ export class Base64Url {
   }
 
   /**
+   * Gets the length of a text as the rules of base64url count it: in code
+   * points, a lone surrogate counting as one, as a string's length is
+   * counted. That is its count of UTF-16 code units unless it holds a
+   * character outside the Basic Multilingual Plane, which no valid text does;
+   * so only what says why a text is not valid needs this, and a decoder does
+   * not.
+   *
+   * @param {string} text The text.
+   * @returns {number} Its length, in code points.
+   */
+  static lengthOf(text) {
+    const length = text.length;
+    let   pairs  = 0;
+
+    for (let i = 0; i < (length - 1); i++) {
+      const c = text.charCodeAt(i);
+
+      if ((c >= 0xd800) && (c <= 0xdbff)) {
+        const next = text.charCodeAt(i + 1);
+
+        if ((next >= 0xdc00) && (next <= 0xdfff)) {
+          // A surrogate pair, one code point.
+          pairs++;
+          i++;
+        }
+      }
+    }
+
+    return length - pairs;
+  }
+
+  /**
    * Checks whether a string is valid canonical unpadded base64url, reporting
-   * the first problem found, if any. This is what {@link #decode} reports
+   * the first problem found, if any, in this order: the length, counted in
+   * code points (see {@link #lengthOf}), then the first character outside the
+   * alphabet, and then the leftover bits. This is what {@link #decode} reports
    * when it throws; a caller that reports the problem in its own terms (as
-   * the parser does) uses this directly.
+   * the parser does) uses this directly, once the text has failed to decode.
    *
    * @param {string} text The text to check.
    * @returns {?Base64UrlProblem} `null` if `text` is valid; otherwise the
@@ -120,12 +154,11 @@ export class Base64Url {
    *   outside the alphabet), or `nonCanonical`.
    */
   static problemOf(text) {
-    const length = text.length;
-
-    if ((length % 4) === 1) {
+    if ((Base64Url.lengthOf(text) % 4) === 1) {
       return new Base64UrlProblem('badLength');
     }
 
+    const length  = text.length;
     const isDigit = Base64Url.#IS_DIGIT;
 
     for (let i = 0; i < length; i++) {

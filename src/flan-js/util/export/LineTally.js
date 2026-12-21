@@ -66,29 +66,36 @@ export class LineTally {
       lineStart = 1;
     }
 
-    // Every newline is a line break. A carriage return is one too, unless it
-    // is the first half of a CRLF pair, whose newline is counted already.
-    // So we search the text once for each, with nothing to match up between
-    // the two searches.
-    const from = lineStart;
+    let nextNewline = LineTally.#indexOf(text, '\n', lineStart);
+    let nextReturn  = LineTally.#indexOf(text, '\r', lineStart);
 
-    for (let at = text.indexOf('\n', from); at !== -1;
-      at = text.indexOf('\n', at + 1)) {
-      line++;
-      lineStart = at + 1;
-    }
+    for (;;) {
+      const at = Math.min(nextNewline, nextReturn);
 
-    for (let at = text.indexOf('\r', from); at !== -1;
-      at = text.indexOf('\r', at + 1)) {
-      if (text.charCodeAt(at + 1) !== 0x0a) {
-        line++;
-        lineStart = Math.max(lineStart, at + 1);
+      if (at >= end) {
+        break;
       }
-    }
 
-    if (line !== this.#line) {
+      line++;
       column    = 1;
       afterHigh = false;
+      lineStart = at + 1;
+
+      if ((at === nextReturn) && (lineStart < end)
+          && (text.charCodeAt(lineStart) === 0x0a)) {
+        lineStart++;
+      }
+
+      // We search again for a kind of break only once `lineStart` has passed
+      // the last one found, so that we search the text once for each kind of
+      // break.
+      if (nextNewline < lineStart) {
+        nextNewline = LineTally.#indexOf(text, '\n', lineStart);
+      }
+
+      if (nextReturn < lineStart) {
+        nextReturn = LineTally.#indexOf(text, '\r', lineStart);
+      }
     }
 
     // Every character before the first surrogate is a column of its own, so we
@@ -165,6 +172,21 @@ export class LineTally {
     result.#afterCR = origin.afterCR;
 
     return result;
+  }
+
+  /**
+   * Finds a character in a string from `from` onward.
+   *
+   * @param {string} text The string.
+   * @param {string} char The character.
+   * @param {number} from The position to search from.
+   * @returns {number} The index of the character, or `Infinity` if the
+   *   string has none from `from` onward.
+   */
+  static #indexOf(text, char, from) {
+    const result = text.indexOf(char, from);
+
+    return (result === -1) ? Infinity : result;
   }
 
   static {

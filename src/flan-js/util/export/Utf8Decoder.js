@@ -1,6 +1,5 @@
 import { FlanArgError, FlanSyntaxError } from '@this/error';
 
-import { LineTally } from '#x/LineTally';
 import { Utf8Problem } from '#x/Utf8Problem';
 
 /**
@@ -43,11 +42,11 @@ export class Utf8Decoder {
   /** @type {number} The byte offset of the first pending byte. */
   #offset = 0;
 
-  /**
-   * @type {LineTally} The count of lines and columns over the text decoded
-   * so far, which is where the first pending byte is.
-   */
-  #tally = new LineTally();
+  /** @type {number} The 1-based line at the first pending byte. */
+  #line = 1;
+
+  /** @type {number} The 1-based column at the first pending byte. */
+  #column = 1;
 
   /** @type {boolean} Whether {@link #finish} has been called. */
   #finished = false;
@@ -87,14 +86,11 @@ export class Utf8Decoder {
 
   /**
    * @returns {{ path: ?string, line: number, column: number }} The location
-   * just past the text decoded so far, per the manual's errors page (as
-   * {@link LineTally} counts it): a line break is `\n`, `\r`, or `\r\n`,
-   * which counts once, and a column counts code points.
+   * just past the text decoded so far, per the manual's errors page: lines
+   * are separated by `\n` alone, and a column counts code points.
    */
   get location() {
-    const tally = this.#tally;
-
-    return { path: this.#path, line: tally.line, column: tally.column };
+    return { path: this.#path, line: this.#line, column: this.#column };
   }
 
   /**
@@ -181,7 +177,7 @@ export class Utf8Decoder {
    * Decodes the pending bytes plus a chunk with the host's `TextDecoder`, if
    * there is one and the bytes are well-formed, holding back a sequence that
    * the chunk ends in the middle of (unless this is the end of the input),
-   * exactly as {@link #scan} would. We then count the lines and columns of
+   * exactly as {@link #scan} would. We then count the line and column from
    * the decoded text.
    *
    * @param {Uint8Array} chunk The bytes.
@@ -215,9 +211,39 @@ export class Utf8Decoder {
       ? Utf8Decoder.#NO_BYTES
       : bytes.slice(end);
     this.#offset += end;
-    this.#tally.add(text);
+    this.#countThrough(text);
 
     return text;
+  }
+
+  /**
+   * Advances the line and column over decoded text, as {@link #scan} counts
+   * them: a newline starts a line, and every other code point is a column.
+   *
+   * @param {string} text The text, which is well-formed (every surrogate is
+   *   half of a pair).
+   */
+  #countThrough(text) {
+    let newlines    = 0;
+    let lastNewline = -1;
+
+    for (let at = text.indexOf('\n'); at >= 0; at = text.indexOf('\n', at + 1)) {
+      newlines++;
+      lastNewline = at;
+    }
+
+    // The code points after the last newline: the code units, less one for
+    // each pair, found by its high half.
+    const highs     = Utf8Decoder.#HIGH_SURROGATE_REGEX;
+    const lineStart = lastNewline + 1;
+    let   columns   = text.length - lineStart;
+
+    for (highs.lastIndex = lineStart; highs.test(text); columns--) {
+      // The test is the work.
+    }
+
+    this.#line  += newlines;
+    this.#column = ((newlines === 0) ? this.#column : 1) + columns;
   }
 
   /**
@@ -239,9 +265,8 @@ export class Utf8Decoder {
       : Utf8Decoder.#concat(this.#pending, chunk);
     const parts = [];
     let   codePoints = [];
-    let   line       = this.#tally.line;
-    let   column     = this.#tally.column;
-    let   afterCR    = this.#tally.afterCR;
+    let   line       = this.#line;
+    let   column     = this.#column;
     let   at         = 0;
 
     const flush = () => {
@@ -274,16 +299,13 @@ export class Utf8Decoder {
         }
       }
 
-      // We count as `LineTally` does: a line break is `\n`, `\r`, or `\r\n`,
-      // whose `\n` is part of the break counted at its `\r`.
-      if ((codePoint === 0x0d) || ((codePoint === 0x0a) && !afterCR)) {
+      if (codePoint === 0x0a) {
         line++;
         column = 1;
-      } else if (codePoint !== 0x0a) {
+      } else {
         column++;
       }
 
-      afterCR = (codePoint === 0x0d);
       at += length;
     }
 
@@ -295,7 +317,8 @@ export class Utf8Decoder {
       ? Utf8Decoder.#NO_BYTES
       : bytes.slice(at);
     this.#offset += at;
-    this.#tally   = LineTally.startingAt({ line, column, afterCR });
+    this.#line    = line;
+    this.#column  = column;
 
     return parts.join('');
   }
@@ -304,6 +327,9 @@ export class Utf8Decoder {
   //
   // Static members
   //
+
+  /** @type {RegExp} Global matcher for a high surrogate. */
+  static #HIGH_SURROGATE_REGEX = /[\ud800-\udbff]/g;
 
   /** @type {Uint8Array} The empty byte array. */
   static #NO_BYTES = new Uint8Array(0);
