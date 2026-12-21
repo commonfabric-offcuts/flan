@@ -42,8 +42,8 @@ of itself, as values a program can read. Its bindings, as a record's shape:
   * `intBits`: the most bits an `int`'s magnitude has (see
     [arrays and integers](../limits.md#arrays-and-integers)).
   * `nestingDepth`: the most levels of nesting FVAL1, FVJ1, JSON, and JSONC
-    text is read to, and a value is written to in them (see [nesting
-    depth](../limits.md#nesting-depth)).
+    text and a program's literals are read to, and a value is written to in
+    the formats (see [nesting depth](../limits.md#nesting-depth)).
   * `recursionDepth`: how deep recursion, in calls of Flan functions from a
     program's top level, is guaranteed to go (see [recursion
     depth](../limits.md#recursion-depth)).
