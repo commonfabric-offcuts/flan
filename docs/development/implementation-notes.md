@@ -684,7 +684,9 @@ one for each environment it runs in; what a desugaring makes (its functions,
 and a top-level program's face and its class); and what a `core:` module
 makes, when the vat evaluates it (see the next section). So a program's own
 numbers depend on what the runtime made in its vat before them, which is why
-the manual specifies their order and not the numbers themselves.
+the manual specifies their order and not the numbers themselves. Code can see
+the numbers all the same, so they are one of the [determinism
+shortfalls](./determinism-shortfalls.md#iota-sequence-numbers).
 
 ## System Flan
 
