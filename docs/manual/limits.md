@@ -184,17 +184,40 @@ implementation, see [depth on this engine](#depth-on-this-engine)).
   within the limit (see
   [incremental writing](./fvi/README.md#incremental-writing)). The `debug` form,
   which is never read back, has no limit.
-* **Flan programs.** A literal's arrays and records are read as FVAL1 text
-  is, so a literal whose arrays and records nest past 512 levels within it is
-  the same syntax error. Nesting through what the expression grammar reads,
-  inside a literal or outside one (parentheses, an expression that begins with
-  a variable, a pickle literal's parenthesized payload, a spread's operand,
-  a method call's or a call's arguments, a bracket form's key, a template's
-  hole, a function, a class, a block, an `if`, a `while`, a `try`, an
-  operator's operands), is not counted that way: it is guaranteed to **64
-  levels**, the limit on Flan source nesting, which the conformance suite tests
-  through every form that nests. So a value nested deeper than 64 levels
-  through pickles is read from input or built, not written as one literal.
+* **Flan programs.** A program's literals are read to the same 512 levels, and
+  their levels are counted as FVAL1's are: each array, record, and pickle is a
+  level, so a pickle whose payload is in `[...]` or `{...}` is two. A literal
+  is a level deeper than the literal it is written in where it is an element
+  of that one or a record's value, or where it begins one (the `[0]` of
+  `[[0].length]`), and where it is a pickle's payload in `[...]` or `{...}`.
+  Any other element or value is an expression, which is no level and does not
+  end the count around it: `[x, [x, …]]` has a level for each of its arrays,
+  as `[0, [0, …]]` does. A literal anywhere inside such an expression
+  (`[([…])]`, `[[0] + […]]`, `[x.f([…])]`), or in a pickle's parenthesized
+  payload (`#T@1([…])`), is counted from its own first level, as one outside
+  every literal is. A message, which in FVAL1 text is a level and its
+  arguments another, is an expression in a program, and so no level. A
+  literal of more than 512 levels is the same syntax error, `Nesting too deep:
+  more than 512 levels.`, located at the token where the level past the limit
+  begins.
+
+  Nesting through what the expression grammar reads, inside a literal or
+  outside one (parentheses, an element or a value which is an expression, a
+  pickle literal's parenthesized payload, a message's arguments, a spread's
+  operand, a method call's or a call's arguments, a bracket form's key, a
+  template's hole, a function, a class, a block, an `if`, a `while`, a `try`,
+  an operator's operands), is not counted: it is guaranteed to **64 levels**,
+  the limit on Flan source nesting, which the conformance suite tests through
+  every form that nests. The two are guaranteed each with the other kind of
+  nesting shallow: a literal of 512 levels at a program's top level, whose
+  elements and values (such as the `x`s of `[x, [x, …]]`) nest a level or two
+  themselves, and 64 levels of the expression grammar's forms, with literals of
+  a level or two among them (as in `[([…])]`). A program which nests deeply in
+  both ways at once, as one with a literal of 512 levels inside 64 levels of
+  functions, or inside an expression in another literal of hundreds of levels,
+  is past what is guaranteed. So a value nested deeper than 64 levels through
+  pickles' parenthesized payloads is read from input or built, not written as
+  one literal.
 * **Comparing values.** Equality (the comparisons `:==:` and `:!=:`, the
   method `op :==:`, the library's `equals()`, and the methods which compare
   values by equality, such as `.locate()` and `.with()`, which are one
@@ -450,10 +473,11 @@ reads back from FVJ1, each in a fraction of a second; and a value nested 512 lev
 deep, the guarantee for depth, reads and writes in FVAL1, FVJ1, and JSON
 alike (see [nesting depth](#nesting-depth)). Of the language's guarantees for
 Flan programs, each form measured reaches source nesting of 64 levels about
-twice over or more (see [depth on this engine](#depth-on-this-engine)), and the
-shapes tested reach recursion of 256 calls from about 360 to about 1,140 calls
-deep, by the shape of the function's body (see [recursion
-depth](#recursion-depth)).
+twice over or more, a literal of 512 levels with expressions in it is
+evaluated with about three tenths of the stack to spare (see [depth on this
+engine](#depth-on-this-engine)), and the shapes tested reach recursion of 256
+calls from about 360 to about 1,140 calls deep, by the shape of the function's
+body (see [recursion depth](#recursion-depth)).
 
 ### Depth on this engine
 
@@ -466,10 +490,16 @@ depth](#recursion-depth)).
   records it escapes with `/object`; FVAL1 and JSON, about a tenth), so the
   limit holds when the writer is called with at least that much of the stack
   free, as from a program's top level.
-* **Flan programs.** Nesting through what the expression grammar reads
-  recurses. Deeper than the 64 levels guaranteed may work or may not; past what
-  the engine's call stack holds, the run ends as "Everything else", below,
-  states.
+* **Flan programs.** A program's literals are read as text is, so reading one
+  takes the same small part of the stack however deep it is, and one with no
+  expression in it is then a value. Nesting through what the expression
+  grammar reads recurses, and so does evaluating a literal with an expression
+  anywhere in it, level by level: one of 512 levels takes about seven tenths of
+  the engine's default call stack (arrays, records, and pickles alike), so it
+  is evaluated at a program's top level, but not inside much other nesting
+  (64 levels of functions, say). Deeper than the 64 levels guaranteed may work
+  or may not; past what the engine's call stack holds, the run ends as
+  "Everything else", below, states.
 * **Comparing values.** The comparison is recursive, since a value's parts are
   compared by their own methods: a comparison at the limit takes up to about a
   third of the engine's default call stack (records; arrays, about a fifth;

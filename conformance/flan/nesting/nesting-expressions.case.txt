@@ -2,9 +2,9 @@
 # Flan source nesting is guaranteed to 64 levels, through every form
 # that nests in a program, among them parentheses, computed values, a
 # pickle's parenthesized payload, method calls, keyword arguments, bracket
-# keys, functions, blocks, `if`, `while`, and the operators. Each program
-# nests one form 64 levels deep. Deeper nesting may fail, so no case tests
-# past the guarantee.
+# keys, functions, blocks, `if`, `while`, the operators, messages, spreads,
+# templates, `try`, and classes. Each program nests one form 64 levels deep.
+# Deeper nesting may fail, so no case tests past the guarantee.
 #
 # Style departure: the programs nest on one line each, past 80 columns,
 # since how deep they nest is what this file shows.
@@ -95,5 +95,45 @@ keyword-arguments.flan:
 --
 
 $ fvi --no-read --write-format=compact --load-from=keyword-arguments.flan
+1
+--
+
+messages.flan:
+#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(#.f(0)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))).name
+--
+
+$ fvi --no-read --write-format=compact --load-from=messages.flan
+@f
+--
+
+spreads.flan:
+[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[...[0]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]].length
+--
+
+$ fvi --no-read --write-format=compact --load-from=spreads.flan
+1
+--
+
+templates.flan:
+`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${`${0}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`}`
+--
+
+$ fvi --no-read --write-format=compact --load-from=templates.flan
+"0"
+--
+
+tries.flan:
+try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => try { => 1 } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 } } catch { => 0 }
+--
+
+$ fvi --no-read --write-format=compact --load-from=tries.flan
+1
+--
+
+classes.flan:
+new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => new (class { public m() => 1 })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m() })().m()
+--
+
+$ fvi --no-read --write-format=compact --load-from=classes.flan
 1
 --
