@@ -212,3 +212,20 @@ stderr:
 stdin:1:1: Unexpected character: `\u{ad}`.
 --
 exit 1
+
+#
+# A token is shown as it is written, but for each character which is not
+# graphic, which is in a `\u{...}` escape, as such a character alone is: here
+# a string after the value, with a C1 control, a line separator, a byte-order
+# mark, and a tab written in it as themselves.
+#
+token-1.txt: values
+"1 \"a\u{9b, 2028, feff}\tb\""
+--
+
+$ fvi --read-format=fval1:whole-file < token-1.txt
+--
+stderr:
+stdin:1:3: Unexpected token `"a\u{9b,2028,feff,9}b"` after the value.
+--
+exit 1

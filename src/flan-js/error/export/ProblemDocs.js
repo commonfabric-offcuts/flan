@@ -292,8 +292,9 @@ export class ProblemDocs {
           + '`int` are the same error. The same method call written '
           + '<code>."get <i>name</i>"()</code> reports '
           + '[`ClassLacksMethod`](#classlacksmethod) instead.) In this and the '
-          + 'method entries, _name_ is written as an identifier when it is one '
-          + 'and as a string literal otherwise: `."op []"`.'
+          + 'method entries, _name_ is shown as [quoting in '
+          + 'messages](#quoting-in-messages) states: as an identifier when it '
+          + 'is one, and as a string literal otherwise, `."op []"`.'
       }],
 
       ['ClassLacksMethod', {
