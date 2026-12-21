@@ -1124,9 +1124,7 @@ define_problems! {
             let mut cps = f.part.code_points();
             if let Some(first_cp) = cps.next() {
                 if let Some(ch) = char::from_u32(first_cp) {
-                    for u in ch.to_uppercase() {
-                        cap.push_char(u);
-                    }
+                    cap.push_char(ch.to_ascii_uppercase());
                 } else {
                     let _ = cap.push_code_point(first_cp);
                 }
@@ -1959,5 +1957,39 @@ mod tests {
         )
         .unwrap();
         assert_eq!(render_problem_message(&empty_expected_pickle), None);
+
+        // Initial capitalization in `PartWrongClass` is ASCII-only (`ß`, `é`,
+        // `𐐨` stay unchanged; `a` becomes `A`).
+        for (part, expected_prefix) in [
+            ("ß", "ß must be a `String`; got a value of class `Int`."),
+            (
+                "élan",
+                "élan must be a `String`; got a value of class `Int`.",
+            ),
+            ("𐐨x", "𐐨x must be a `String`; got a value of class `Int`."),
+            ("arg", "Arg must be a `String`; got a value of class `Int`."),
+        ] {
+            let mut m = BTreeMap::new();
+            m.insert(Wtf8String::from("part"), Value::string(part));
+            m.insert(
+                Wtf8String::from("expected"),
+                Value::Array(
+                    crate::array::FabricArray::from_values(vec![Value::symbol("String").unwrap()])
+                        .unwrap(),
+                ),
+            );
+            m.insert(Wtf8String::from("className"), Value::symbol("Int").unwrap());
+            let p = FabricPickle::new(
+                "core.problem.PartWrongClass@1",
+                Value::Record(FabricRecord::from_map(m).unwrap()),
+            )
+            .unwrap();
+            assert_eq!(
+                render_problem_message(&p)
+                    .as_ref()
+                    .and_then(Wtf8String::as_str),
+                Some(expected_prefix)
+            );
+        }
     }
 }
