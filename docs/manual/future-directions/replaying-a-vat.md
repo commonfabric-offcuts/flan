@@ -35,10 +35,12 @@ there" ([_Event Loop
 Concurrency_](http://www.erights.org/elib/concurrency/event-loop.html)).
 
 Decided so far: a vat and the vats it made are replayed as one. A child is not
-separate from its parent. It [ends when its parent
-does](../runtime/vats.md#ending), and likewise, restoring the parent restores
-the child. So what passes between them is not input, and the log has only what
-crosses the boundary around them all.
+separate from its parent: it is a hermetic inner child, part of what its parent
+runs (see [determinism](../runtime/README.md#determinism)). It [ends when its
+parent does](../runtime/vats.md#ending), and likewise, restoring the parent
+restores the child. So what passes between them is not input, and the log has
+only what crosses the boundary around them all. What a vat learns across a link
+to a vat on the other side of it is input, and so is in the log.
 
 Open:
 
@@ -50,13 +52,10 @@ Open:
   [`iota`](../runtime/iota.md#sequence-numbers)s, by which to find the new one
   for each.
 * What else a run depends on: how deep the stack may go differs by host and by
-  implementation, so a replay may meet an engine failure where the run it
-  replays did not, or the other way round; and a person may interrupt a run at
-  any moment. [Deterministic metering](./per-vat-metering.md) bears on the
-  first.
-* How to replay a vat which saw a child of its own end by an engine failure:
-  what passes between the two is not input, but the parent sees the child end
-  (see [determinism](../runtime/README.md#determinism)).
+  implementation, so a replay may meet an engine failure, in the vat or in a
+  child of it, where the run it replays did not, or the other way round; and a
+  person may interrupt a run at any moment. [Deterministic
+  metering](./per-vat-metering.md) bears on the first.
 * How a replay on another implementation gives the vat what
   [`core:implementation`](../runtime/implementation.md) held in the run it
   replays, which the vat imports rather than being granted.

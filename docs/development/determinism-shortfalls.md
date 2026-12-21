@@ -60,23 +60,6 @@ sequence, so that they depend neither on the order in which an implementation
 loads its code nor on which sources a program imports. Conformance cases then
 pin the numbers.
 
-## What a vat sees of the vats it made
-
-An engine failure, or an error past one of the implementation's own limits, in
-a vat which a program made ends that vat, and its maker sees it end: `VatEnded`,
-and the vat's `.endReason`, carry the problem which ended it, as
-`EngineFailure { kind, message? }`, whose `message` is the engine's own text, or
-`TextTooLong { max }`, whose `max` is this implementation's bound on strings. So
-a program can make a vat to find where its implementation's stack runs out. The
-same goes for a comparison past the limit on depth, which ends the run or not
-by which values are the same value, which the manual leaves open in places (see
-[the same value](../manual/limits.md#the-same-value)).
-
-Closing it is a design question: for example, a failure of the engine in a vat
-could end every vat from the one which a host made down, as a replay treats
-them as one, or what the maker sees could be the same in every implementation,
-as input which a replay's log holds.
-
 ## Unicode data
 
 Two things which code can observe depend on the Unicode data which an
@@ -174,6 +157,13 @@ but by starting a new session.
 
 ## Checked, and not a shortfall
 
+* **The vats a program makes.** Each is a hermetic inner child of the vat which
+  made it (see [determinism](../manual/runtime/README.md#determinism)): it runs
+  in its maker's thread, a call into it running to its end before it returns,
+  and it ends when its maker does. So what its maker sees of it, its end
+  included (`VatEnded`, and the vat's `.endReason`, with the problem which ended
+  it), is part of what the maker runs, not input. No vat here is on the other
+  side of a link between vats.
 * **Arithmetic on `float`s.** `**` is correctly rounded (`FloatPow`), and the
   engine's functions on its path are exact ones (`Math.sqrt`, which IEEE 754
   rounds correctly, `Math.abs`, `Math.round`, and the like). An implementation

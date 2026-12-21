@@ -88,7 +88,9 @@ same input, every implementation which complies behaves as they specify, and
 nothing which the code can see differs from one such implementation to another,
 or from one run to another. So two implementations can evaluate a vat in step,
 and a vat can be [replayed](../future-directions/replaying-a-vat.md) on any
-implementation which complies.
+implementation which complies. This is about a single vat: what can happen in
+it, and what it can observe. It makes no claim that a network of vats is
+replayable together.
 
 What comes into a vat from outside it is its **input**, which may differ from
 one run, and from one implementation, to another. That is no divergence, and a
@@ -109,6 +111,13 @@ replay gives a vat its input again, from a log. The input is:
 * In an [interactive session](../flan-cmd/README.md#interactive-session), each
   entry, as it is typed.
 
+What a vat observes of another vat is one of two things. A child reified
+entirely within the observing vat, a hermetic inner child, as each vat which
+[`vats`](./vats.md) makes is, is part of what the observing vat runs, the
+child's run and its failure included. What a vat learns of a vat on the other
+side of a link between vats, that vat's failure included, is input, which a
+replay gives it again.
+
 An implementation which complies departs from the specification in one way
 alone: by failing. An **engine failure** is a failure of what runs the
 program, not of the program: the engine running out of stack, or failing
@@ -128,9 +137,6 @@ where one implementation's limits fall.
 
 These are gaps in the specification, which it has yet to close:
 
-* A vat which made another sees that one end, by
-  [`VatEnded`](./vats.md#errors) and `.endReason`, with the problem which
-  ended it. So a program which makes a vat can observe a failure in it.
 * The exact [sequence numbers](./iota.md#sequence-numbers) of `iota`s are not
   specified, but code can observe them: by `.sequence`, in the [`debug`
   form](../formats/debug.md#identity-bearing-objects), and in a [`flan`
