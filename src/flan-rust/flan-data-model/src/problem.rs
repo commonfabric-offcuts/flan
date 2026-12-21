@@ -1,6 +1,6 @@
 //! System problems and runtime errors raised by data-model operations.
 //!
-//! Each catalog problem is declared once in [`define_problems!`] with its name
+//! Each catalog problem is declared once in `define_problems!` with its name
 //! (`core.problem.<Name>@1`), whether it ends the run, whether its message
 //! carries its own location, its payload fields, and its WTF-8 message
 //! template. Message rendering always reads from the problem's
@@ -8,14 +8,13 @@
 //! message and `core:errors`'s `messageOf()` cannot disagree.
 
 use std::collections::BTreeMap;
-use std::fmt;
 
 use flan_util::{Wtf8Buf, Wtf8String};
 use num_bigint::BigInt;
 
 use crate::pickle::FabricPickle;
 use crate::record::FabricRecord;
-use crate::value::Value;
+use crate::value::{FabricInt, FabricSymbol, Value};
 
 /// Maximum length of a `symbol` (or record key), in Unicode code points.
 pub const MAX_SYMBOL_LENGTH: usize = 1024;
@@ -41,14 +40,14 @@ struct CatalogEntry {
 
 fn extract_int<'a>(rec: &'a FabricRecord, key: &str) -> Option<&'a BigInt> {
     match rec.get(&Wtf8String::from(key))? {
-        Value::Int(n) => Some(n),
+        Value::Int(n) => Some(n.as_bigint()),
         _ => None,
     }
 }
 
 fn extract_symbol<'a>(rec: &'a FabricRecord, key: &str) -> Option<&'a Wtf8String> {
     match rec.get(&Wtf8String::from(key))? {
-        Value::Symbol(s) => Some(s),
+        Value::Symbol(s) => Some(s.as_wtf8()),
         _ => None,
     }
 }
@@ -73,10 +72,12 @@ macro_rules! field_borrowed_type {
 
 macro_rules! field_to_value {
     (Int, $val:expr) => {
-        Value::Int($val)
+        Value::Int(FabricInt::new($val).expect("problem int field fits within MAX_INT_BITS"))
     };
     (Symbol, $val:expr) => {
-        Value::Symbol($val)
+        Value::Symbol(
+            FabricSymbol::new($val).expect("problem symbol field fits within MAX_SYMBOL_LENGTH"),
+        )
     };
 }
 
@@ -348,12 +349,29 @@ impl RuntimeError {
         Self::from_pickle(problem.into_pickle())
     }
 
-    /// Creates a runtime error from any problem [`FabricPickle`], deriving
+    /// Creates a runtime error for a system-raised [`FabricPickle`], deriving
     /// `ends_run` from the catalog when the tag is a known system problem.
+    ///
+    /// User `throw` statements must use [`RuntimeError::thrown`] instead so
+    /// thrown pickles never end the run.
     pub fn from_pickle(problem: FabricPickle) -> Self {
         let ends_run = lookup_catalog(problem.tag()).is_some_and(|e| e.ends_run);
         Self {
             inner: Box::new(RuntimeErrorInner { problem, ends_run }),
+        }
+    }
+
+    /// Creates a runtime error for a user-thrown [`FabricPickle`].
+    ///
+    /// A thrown value never ends the run, even if its tag matches a system
+    /// catalog problem that ends the run when raised by the runtime. Whether
+    /// the error is self-located still follows the pickle's tag.
+    pub fn thrown(problem: FabricPickle) -> Self {
+        Self {
+            inner: Box::new(RuntimeErrorInner {
+                problem,
+                ends_run: false,
+            }),
         }
     }
 
@@ -403,22 +421,12 @@ impl RuntimeError {
 
     /// Renders this error's catalog message from its pickle payload in WTF-8,
     /// or `None` if the pickle is not a well-formed catalog problem (in which
-    /// case hosts fall back to its compact `debug` form).
+    /// case hosts format it via `flan_fval1::message_of` into its compact
+    /// `debug` form).
     pub fn message(&self) -> Option<Wtf8String> {
         render_problem_message(&self.inner.problem)
     }
 }
-
-impl fmt::Display for RuntimeError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self.message() {
-            Some(msg) => f.write_str(&msg.to_string_lossy()),
-            None => write!(f, "#{}", self.inner.problem.tag().to_string_lossy()),
-        }
-    }
-}
-
-impl std::error::Error for RuntimeError {}
 
 #[cfg(test)]
 mod tests {
@@ -548,5 +556,24 @@ mod tests {
         // `ending_run` overrides `ends_run` for non-ending problems (e.g. limit syntax errors).
         let err = err.ending_run();
         assert!(err.ends_run());
+
+        // A user-thrown pickle never ends the run, even when its tag matches a
+        // system problem that ends the run when raised by the runtime.
+        let mut limit_map = BTreeMap::new();
+        limit_map.insert(Wtf8String::from("max"), Value::int(1));
+        let limit_pickle = FabricPickle::new(
+            "core.problem.ArrayTooLong@1",
+            Value::Record(FabricRecord::from_map(limit_map).unwrap()),
+        )
+        .unwrap();
+        let raised = RuntimeError::from_pickle(limit_pickle.clone());
+        assert!(raised.ends_run());
+        let thrown = RuntimeError::thrown(limit_pickle);
+        assert!(!thrown.ends_run());
+        assert!(!thrown.is_self_located());
+        assert_eq!(
+            thrown.message().as_ref().and_then(Wtf8String::as_str),
+            Some("Array too long: more than 1 elements.")
+        );
     }
 }

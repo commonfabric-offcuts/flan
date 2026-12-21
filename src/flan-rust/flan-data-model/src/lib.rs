@@ -19,4 +19,4 @@ pub use problem::{
     render_problem_message,
 };
 pub use record::FabricRecord;
-pub use value::{IntraCompare, QuantNumber, Value, ValueType};
+pub use value::{FabricInt, FabricSymbol, IntraCompare, QuantNumber, Value, ValueType};
