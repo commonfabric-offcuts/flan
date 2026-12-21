@@ -307,13 +307,13 @@ impl ValuePosition {
 }
 
 enum ArrayEntry {
-    LitValue(Value),
-    LitHoles(usize),
+    LitValue(Value, Span),
+    LitHoles(usize, Span),
     Expr(ArrayItem),
 }
 
 enum RecEntryVal {
-    Lit(Value),
+    Lit(Value, Span),
     Computed(RecordValue),
 }
 
@@ -321,6 +321,7 @@ struct RecEntry {
     key: RecordKey,
     key_pos: usize,
     val: RecEntryVal,
+    span: Span,
 }
 
 enum ValueItem {
@@ -1539,7 +1540,13 @@ impl<'a> Parser<'a> {
                             &sep, stack,
                         );
                     }
-                    push_array_value(&mut items, &mut length, &mut has_expr, val);
+                    push_array_value(
+                        &mut items,
+                        &mut length,
+                        &mut has_expr,
+                        val,
+                        self.span_of(item_start, val_end),
+                    );
                     self.after_array_item(depth, open_pos, items, length, has_expr, sep, stack)
                 }
                 ArrayState::Continued => {
@@ -1558,8 +1565,8 @@ impl<'a> Parser<'a> {
                     };
                     length += 1;
                     has_expr = true;
-                    items.push(ArrayEntry::Expr(ArrayItem::Hole {
-                        count: Some(count_expr),
+                    items.push(ArrayEntry::Expr(ArrayItem::HoleRun {
+                        count: count_expr,
                         span: self.span_from(entry_start),
                     }));
                     let sep = self.lexer.next_token()?;
@@ -1605,18 +1612,28 @@ impl<'a> Parser<'a> {
                             val_end, &sep, stack,
                         );
                     }
-                    push_record_entry(&mut entries, &mut has_expr, key, key_pos, val);
+                    push_record_entry(
+                        &mut entries,
+                        &mut has_expr,
+                        key,
+                        key_pos,
+                        val,
+                        self.span_of(val_start, val_end),
+                        self.span_of(key_pos, val_end),
+                    );
                     self.after_record_entry(depth, open_pos, entries, has_expr, sep, stack)
                 }
                 RecordState::Continued { key, key_pos } => {
                     let Ret::Expr(expr) = ret else {
                         unreachable!();
                     };
+                    let entry_span = self.span_from(key_pos);
                     has_expr = true;
                     entries.push(RecEntry {
                         key,
                         key_pos,
                         val: RecEntryVal::Computed(RecordValue::Expr(expr)),
+                        span: entry_span,
                     });
                     let sep = self.lexer.next_token()?;
                     self.after_record_entry(depth, open_pos, entries, has_expr, sep, stack)
@@ -3414,10 +3431,11 @@ impl<'a> Parser<'a> {
             }
             self.lexer.reset(mark);
         }
-        let val = parse_hex_form_broad_with(
-            self.lexer.inner_mut(),
-            &mut StatementLexer::scan_digit_fallback,
-        )?;
+        let mut last_ends_operand = false;
+        let mut fallback = |lexer: &mut flan_fval1::internal::Lexer<'_>, start: usize| {
+            StatementLexer::scan_digit_fallback(lexer, start, &mut last_ends_operand)
+        };
+        let val = parse_hex_form_broad_with(self.lexer.inner_mut(), &mut fallback)?;
         self.lexer.mark_operand_end();
         Ok(val)
     }
@@ -3427,10 +3445,11 @@ impl<'a> Parser<'a> {
         if !peek.is_punct("[") {
             return Err(self.mismatch(&peek, "`[`"));
         }
-        let val = parse_base64_form_broad_with(
-            self.lexer.inner_mut(),
-            &mut StatementLexer::scan_digit_fallback,
-        )?;
+        let mut last_ends_operand = false;
+        let mut fallback = |lexer: &mut flan_fval1::internal::Lexer<'_>, start: usize| {
+            StatementLexer::scan_digit_fallback(lexer, start, &mut last_ends_operand)
+        };
+        let val = parse_base64_form_broad_with(self.lexer.inner_mut(), &mut fallback)?;
         self.lexer.mark_operand_end();
         Ok(val)
     }
@@ -3582,7 +3601,10 @@ impl<'a> Parser<'a> {
             if token.is_word(self.src(), "hole") {
                 if self.consume_punct("*")?.is_none() {
                     length += 1;
-                    items.push(ArrayEntry::LitHoles(1));
+                    items.push(ArrayEntry::LitHoles(
+                        1,
+                        self.span_of(entry_start, token.end),
+                    ));
                 } else {
                     let count_tok = self.lexer.next_token()?;
                     if !matches!(count_tok.kind, FlanTokenKind::Number(_)) {
@@ -3607,7 +3629,10 @@ impl<'a> Parser<'a> {
                     }
                     let count = self.parse_literal_hole_count(&count_tok, length)?;
                     length += count;
-                    items.push(ArrayEntry::LitHoles(count));
+                    items.push(ArrayEntry::LitHoles(
+                        count,
+                        self.span_of(entry_start, count_tok.end),
+                    ));
                 }
                 let sep = self.lexer.next_token()?;
                 if sep.is_punct("]") {
@@ -3641,7 +3666,10 @@ impl<'a> Parser<'a> {
                     );
                 }
                 length += 1;
-                items.push(ArrayEntry::LitValue(leaf));
+                items.push(ArrayEntry::LitValue(
+                    leaf,
+                    self.span_of(entry_start, leaf_end),
+                ));
                 if sep.is_punct("]") {
                     let res = self.finish_array(open_pos, items, has_expr)?;
                     self.lexer.resume_at_line_breaks(open_pos);
@@ -3774,12 +3802,12 @@ impl<'a> Parser<'a> {
             let mut builder = FabricArrayBuilder::new();
             for entry in items {
                 match entry {
-                    ArrayEntry::LitValue(v) => {
+                    ArrayEntry::LitValue(v, _) => {
                         builder.push_value(v).map_err(|_| {
                             SyntaxError::array_too_long(MAX_ARRAY_LENGTH, self.loc(open_pos))
                         })?;
                     }
-                    ArrayEntry::LitHoles(n) => {
+                    ArrayEntry::LitHoles(n, _) => {
                         builder.push_holes(n as u64).map_err(|_| {
                             SyntaxError::array_too_long(MAX_ARRAY_LENGTH, self.loc(open_pos))
                         })?;
@@ -3792,20 +3820,15 @@ impl<'a> Parser<'a> {
             let mut ast_items = Vec::with_capacity(items.len());
             for entry in items {
                 match entry {
-                    ArrayEntry::LitValue(v) => ast_items.push(ArrayItem::Element(Expr::Literal {
-                        value: v,
-                        span: Span::default(),
-                    })),
-                    ArrayEntry::LitHoles(n) => ast_items.push(ArrayItem::Hole {
-                        count: if n == 1 {
-                            None
-                        } else {
-                            Some(Expr::Literal {
-                                value: Value::int(n),
-                                span: Span::default(),
-                            })
-                        },
-                        span: Span::default(),
+                    ArrayEntry::LitValue(v, item_span) => {
+                        ast_items.push(ArrayItem::Element(Expr::Literal {
+                            value: v,
+                            span: item_span,
+                        }))
+                    }
+                    ArrayEntry::LitHoles(n, item_span) => ast_items.push(ArrayItem::LitHoles {
+                        count: n,
+                        span: item_span,
                     }),
                     ArrayEntry::Expr(it) => ast_items.push(it),
                 }
@@ -3933,12 +3956,14 @@ impl<'a> Parser<'a> {
 
             if val_tok.is_word(self.src(), "delete") {
                 let del_span = self.span_of(val_tok.pos, val_tok.end);
+                let entry_span = self.span_of(key_pos, val_tok.end);
                 let sep = self.lexer.next_token()?;
                 has_expr = true;
                 entries.push(RecEntry {
                     key,
                     key_pos,
                     val: RecEntryVal::Computed(RecordValue::Delete(del_span)),
+                    span: entry_span,
                 });
                 if sep.is_punct("}") {
                     let res = self.finish_record(open_pos, entries, has_expr)?;
@@ -3981,7 +4006,8 @@ impl<'a> Parser<'a> {
                 entries.push(RecEntry {
                     key,
                     key_pos,
-                    val: RecEntryVal::Lit(leaf),
+                    val: RecEntryVal::Lit(leaf, self.span_of(val_pos, leaf_end)),
+                    span: self.span_of(key_pos, leaf_end),
                 });
                 if sep.is_punct("}") {
                     let res = self.finish_record(open_pos, entries, has_expr)?;
@@ -4137,7 +4163,7 @@ impl<'a> Parser<'a> {
                 let RecordKey::Static(k) = entry.key else {
                     unreachable!();
                 };
-                let RecEntryVal::Lit(v) = entry.val else {
+                let RecEntryVal::Lit(v, _) = entry.val else {
                     unreachable!();
                 };
                 if map.contains_key(&k) {
@@ -4153,13 +4179,17 @@ impl<'a> Parser<'a> {
                 .into_iter()
                 .map(|e| {
                     let value = match e.val {
-                        RecEntryVal::Lit(v) => RecordValue::Expr(Expr::Literal {
+                        RecEntryVal::Lit(v, val_span) => RecordValue::Expr(Expr::Literal {
                             value: v,
-                            span: Span::default(),
+                            span: val_span,
                         }),
                         RecEntryVal::Computed(rv) => rv,
                     };
-                    RecordEntry { key: e.key, value }
+                    RecordEntry {
+                        key: e.key,
+                        value,
+                        span: e.span,
+                    }
                 })
                 .collect();
             Ok(ValueItem::Expr {
@@ -4348,11 +4378,12 @@ fn push_array_value(
     length: &mut usize,
     has_expr: &mut bool,
     val: ValueItem,
+    span: Span,
 ) {
     match val {
         ValueItem::Lit(v) => {
             *length += 1;
-            items.push(ArrayEntry::LitValue(v));
+            items.push(ArrayEntry::LitValue(v, span));
         }
         ValueItem::Expr { expr, .. } => {
             *length += 1;
@@ -4362,7 +4393,7 @@ fn push_array_value(
         ValueItem::Optional(expr) => {
             *length += 1;
             *has_expr = true;
-            items.push(ArrayEntry::Expr(ArrayItem::OptionalElement(expr)));
+            items.push(ArrayEntry::Expr(ArrayItem::OptionalElement { expr, span }));
         }
     }
 }
@@ -4373,9 +4404,11 @@ fn push_record_entry(
     key: RecordKey,
     key_pos: usize,
     val: ValueItem,
+    val_span: Span,
+    entry_span: Span,
 ) {
     let rec_val = match val {
-        ValueItem::Lit(v) => RecEntryVal::Lit(v),
+        ValueItem::Lit(v) => RecEntryVal::Lit(v, val_span),
         ValueItem::Expr { expr, .. } => {
             *has_expr = true;
             RecEntryVal::Computed(RecordValue::Expr(expr))
@@ -4389,6 +4422,7 @@ fn push_record_entry(
         key,
         key_pos,
         val: rec_val,
+        span: entry_span,
     });
 }
 
@@ -4681,6 +4715,52 @@ mod tests {
         assert_eq!(e3, "test:1:9: Unexpected token `/=`; expected `:`.");
         let e4 = parse_eval("#0x[\"x\" ::").unwrap_err().to_string();
         assert_eq!(e4, "test:1:9: Unexpected token `::`; expected `:`.");
+        // Sign after a blob's string label is tokenized as an operator (`-`/`+`),
+        // while a sign in digit place stays joined with its number (`-1`).
+        for (src, expected) in [
+            (
+                "#0x[\"x\" -1]",
+                "test:1:9: Unexpected token `-`; expected `:`.",
+            ),
+            (
+                "#0x[\"x\" +1]",
+                "test:1:9: Unexpected token `+`; expected `:`.",
+            ),
+            (
+                "#0x[\"x\" -0x10]",
+                "test:1:9: Unexpected token `-`; expected `:`.",
+            ),
+            (
+                "#0x[\"x\" -1e3]",
+                "test:1:9: Unexpected token `-`; expected `:`.",
+            ),
+            (
+                "#0x[\"x\" -nan]",
+                "test:1:9: Unexpected token `-`; expected `:`.",
+            ),
+            (
+                "#0x[\"x\" -infinity]",
+                "test:1:9: Unexpected token `-`; expected `:`.",
+            ),
+            (
+                "#base64[\"x\" -1]",
+                "test:1:13: Unexpected token `-`; expected `:`.",
+            ),
+            (
+                "#0x[01 -1]",
+                "test:1:8: Unexpected token `-1`; expected hex digits or `]`.",
+            ),
+            (
+                "#0x[\"x\": -1]",
+                "test:1:10: Unexpected token `-1`; expected hex digits or `]`.",
+            ),
+        ] {
+            assert_eq!(
+                parse_eval(src).unwrap_err().to_string(),
+                expected,
+                "src={src}"
+            );
+        }
     }
 
     #[test]

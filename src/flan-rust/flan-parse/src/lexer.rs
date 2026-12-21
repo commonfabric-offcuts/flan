@@ -403,11 +403,20 @@ impl<'a> StatementLexer<'a> {
     /// Scans a fallback token from `lexer` at `start` (used by `#0x[...]` and
     /// `#base64[...]` digit forms for any non-digit token, matching JS
     /// `BaseValueParser` passing `StatementTokenizer` as the digit tokenizer's
-    /// fallback and punctuation tokenizer).
-    pub fn scan_digit_fallback(lexer: &mut Lexer<'_>, start: usize) -> Result<Token, SyntaxError> {
+    /// fallback and punctuation tokenizer), carrying `last_ends_operand` across
+    /// consecutive fallback calls within one digit form so a sign right after a
+    /// string hash tag (`#0x["x" -1]`) is tokenized as `-`, while a sign in
+    /// digit position (`#0x[01 -1]`) stays joined as `-1`.
+    pub fn scan_digit_fallback(
+        lexer: &mut Lexer<'_>,
+        start: usize,
+        last_ends_operand: &mut bool,
+    ) -> Result<Token, SyntaxError> {
         let mut tmp = StatementLexer::new(lexer.src(), lexer.path());
         tmp.inner.set_pos(start);
+        tmp.last_ends_operand = *last_ends_operand;
         let tok = tmp.scan_next_inner()?;
+        *last_ends_operand = ends_operand(&tok);
         lexer.set_pos(tmp.inner.pos());
         let kind = match tok.kind {
             FlanTokenKind::End => TokenKind::End,
