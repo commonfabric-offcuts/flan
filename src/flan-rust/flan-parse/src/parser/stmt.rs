@@ -834,6 +834,7 @@ impl<'a> Parser<'a> {
                 name: Wtf8String::from("break"),
                 name_span: Span::default(),
                 args: Vec::new(),
+                args_span: span.clone(),
                 span,
             };
             return Ok(Step::Done(Ret::Primary(PrimaryResult {
@@ -917,6 +918,7 @@ impl<'a> Parser<'a> {
             name: Wtf8String::from("break"),
             name_span: Span::default(),
             args: vec![arg],
+            args_span: span.clone(),
             span,
         };
         Ok(Step::Done(Ret::Primary(PrimaryResult {

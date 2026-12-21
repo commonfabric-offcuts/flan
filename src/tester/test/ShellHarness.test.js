@@ -116,3 +116,43 @@ describe('ShellHarness.unexpectedFailureOf', () => {
       60)).toBeNull();
   });
 });
+
+describe('ShellHarness.isExpectedUnsupportedFailure', () => {
+  test('accepts unsupported-feature diagnostics and non-zero 2>/dev/null exits', () => {
+    expect(ShellHarness.isExpectedUnsupportedFailure(
+      { text: 'flan --eval "class C {}"' },
+      { status: 1, stdout: Buffer.alloc(0), stderr: Buffer.from('Classes are not supported yet.\n') }))
+      .toBe(true);
+    expect(ShellHarness.isExpectedUnsupportedFailure(
+      { text: 'fvi --version | flan -' },
+      { status: 0, stdout: Buffer.alloc(0), stderr: Buffer.from('fvi: Not yet implemented.\n') }))
+      .toBe(true);
+    expect(ShellHarness.isExpectedUnsupportedFailure(
+      { text: 'flan --eval "class C {}" 2>&1' },
+      { status: 1, stdout: Buffer.from('Classes are not supported yet.\n'), stderr: Buffer.alloc(0) }))
+      .toBe(true);
+    expect(ShellHarness.isExpectedUnsupportedFailure(
+      { text: 'flan --eval "class C {}" 2>/dev/null' },
+      { status: 1, stdout: Buffer.alloc(0), stderr: Buffer.alloc(0) }))
+      .toBe(true);
+  });
+
+  test('rejects wrong answers exiting 0 and unrelated runtime errors', () => {
+    expect(ShellHarness.isExpectedUnsupportedFailure(
+      { text: 'flan --eval "1 + 1"' },
+      { status: 0, stdout: Buffer.from('42\n'), stderr: Buffer.alloc(0) }))
+      .toBe(false);
+    expect(ShellHarness.isExpectedUnsupportedFailure(
+      { text: 'flan --eval "1 + 1" 2>/dev/null' },
+      { status: 0, stdout: Buffer.from('42\n'), stderr: Buffer.alloc(0) }))
+      .toBe(false);
+    expect(ShellHarness.isExpectedUnsupportedFailure(
+      { text: 'flan --eval "1 / 0"' },
+      { status: 1, stdout: Buffer.alloc(0), stderr: Buffer.from('program:1:1: Division by zero.\n') }))
+      .toBe(false);
+    expect(ShellHarness.isExpectedUnsupportedFailure(
+      { text: 'flan --eval "stdout.printStr(\\"not supported yet\\")"' },
+      { status: 0, stdout: Buffer.from('not supported yet'), stderr: Buffer.alloc(0) }))
+      .toBe(false);
+  });
+});

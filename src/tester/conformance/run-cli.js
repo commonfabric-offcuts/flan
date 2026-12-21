@@ -520,12 +520,14 @@ async function main() {
           xfailSelector?.reasonFor(file.path, cmd.line) ?? null;
 
         if (problem !== null) {
-          if ((xfailReason !== null) && !problem.unexpected) {
+          if ((xfailReason !== null)
+            && !problem.unexpected
+            && ShellHarness.isExpectedUnsupportedFailure(cmd, result)) {
             xfailed++;
           } else {
             failed++;
             const label = (xfailReason !== null)
-              ? `${problem.text} (xfail does not mask abnormal failure: ${xfailReason})`
+              ? `${problem.text} (xfail does not mask ${problem.unexpected ? 'abnormal' : 'non-unsupported'} failure: ${xfailReason})`
               : problem.text;
             report(file.path, cmd, label, result, quoted);
           }

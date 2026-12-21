@@ -214,6 +214,41 @@ export class ShellHarness {
   }
 
   /**
+   * Indicates whether a failing command's outcome matches an unsupported-
+   * feature diagnostic (rather than silently succeeding with a wrong answer or
+   * failing with an unrelated error). Used when judging `--xfail-file` entries
+   * so that expected-failure markers cannot mask wrong-value regressions.
+   *
+   * @param {{ text?: string }} command The `CommandSection`.
+   * @param {{ status: ?number, stdout: Buffer, stderr: Buffer }} result The
+   *   command outcome.
+   * @returns {boolean} `true` iff the outcome is an unsupported-feature
+   *   failure.
+   */
+  static isExpectedUnsupportedFailure(command, result) {
+    const cmdText = command.text ?? '';
+    const stderrText = result.stderr.toString('utf8');
+    const diagText = cmdText.includes('2>&1')
+      ? `${stderrText}\n${result.stdout.toString('utf8')}`
+      : stderrText;
+
+    if (/\bnot supported yet\b|\bnot yet implemented\b/i.test(diagText)) {
+      return true;
+    }
+
+    // Commands that explicitly discard stderr (`2>/dev/null`) hide the
+    // unsupported diagnostic; still require a non-zero exit so a wrong value
+    // exiting 0 is never masked.
+    if (cmdText.includes('2>/dev/null')
+      && (result.status !== 0)
+      && (result.stderr.length === 0)) {
+      return true;
+    }
+
+    return false;
+  }
+
+  /**
    * Gets how to run a tool given by its path: under this process's Node for a
    * JavaScript file (`.js`), and as itself otherwise.
    *
