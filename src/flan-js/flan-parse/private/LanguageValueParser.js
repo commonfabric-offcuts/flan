@@ -359,11 +359,12 @@ export class LanguageValueParser extends BaseValueParser {
    * @param {BaseFabricValue|object} value The value: a literal value, a
    *   computed value, or a parenthesized expression.
    * @param {number} start The position of the value's first token.
+   * @param {number} end The position just past the value's last token.
    * @param {string} position The position: `element` or `recordValue`.
    * @returns {?(NodeBox|IndexedItem)} The expression, in a box, or the
    *   indexed entry; or `null` if the value is none of those.
    */
-  _impl_continueValue(value, start, position) {
+  _impl_continueValue(value, start, end, position) {
     if (position === 'element') {
       this._prot_stream.resetToken();
 
@@ -371,7 +372,7 @@ export class LanguageValueParser extends BaseValueParser {
 
       if (colon.isPunctuation(':')) {
         this._prot_next();
-        return this.#indexedEntryOf(value, start, colon.position);
+        return this.#indexedEntryOf(value, start, end);
       }
     }
 
@@ -385,9 +386,10 @@ export class LanguageValueParser extends BaseValueParser {
 
     stream.resetToken();
 
-    // A literal value has no span yet; it ends where the token after it
-    // begins. A computed value or a parenthesized expression has its own.
-    const valueSpan = (node.span === null) ? this._prot_spanOf(start) : null;
+    // A literal value has no span yet; it ends with its last token. A
+    // computed value or a parenthesized expression has its own.
+    const valueSpan =
+      (node.span === null) ? this._prot_spanOf(start, end) : null;
     const primary   = (valueSpan === null)
       ? node
       : FlanAst.withSpan(node, valueSpan);
@@ -403,6 +405,16 @@ export class LanguageValueParser extends BaseValueParser {
 
     return new NodeBox(this._impl_parseEntryExpression(
       LanguageValueParser.#closerAt(position), primary, start));
+  }
+
+  /**
+   * Notes that an operand ended just now (see {@link #_prot_noteOperandEnd}),
+   * at a digits form's `]`, so that a sign after it is an operator.
+   *
+   * @override
+   */
+  _impl_noteDigitsFormEnd() {
+    this._prot_noteOperandEnd();
   }
 
   /**
@@ -720,7 +732,8 @@ export class LanguageValueParser extends BaseValueParser {
   /**
    * Notes that an operand ended just now (see `StatementTokenizer`'s
    * `markOperandEnd()`): after a template, which is read past its opening
-   * token.
+   * token, and after a digits form, whose `]` the base's own tokenizer
+   * reads.
    */
   _prot_noteOperandEnd() {
     this.#statementTokenizer?.markOperandEnd();
@@ -1249,10 +1262,10 @@ export class LanguageValueParser extends BaseValueParser {
    * @param {BaseFabricValue|object} index The index as the base class read
    *   it: a literal value, or a part, computed value, or expression in a box.
    * @param {number} start The position of the index's first token.
-   * @param {number} colonPosition The position of the `:`.
+   * @param {number} end The position just past the index's last token.
    * @returns {IndexedItem} The indexed entry.
    */
-  #indexedEntryOf(index, start, colonPosition) {
+  #indexedEntryOf(index, start, end) {
     const location = () => this._prot_stream.locationAt(start);
     let   indexNode;
 
@@ -1268,7 +1281,7 @@ export class LanguageValueParser extends BaseValueParser {
           String(value), location());
       }
 
-      indexNode = Literal.of(index, this._prot_spanOf(start, colonPosition));
+      indexNode = Literal.of(index, this._prot_spanOf(start, end));
     } else if ((index instanceof NodeBox)
         && this.#parenthesized.has(index.node)) {
       indexNode = /** @type {*} */ (index.node);

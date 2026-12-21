@@ -84,6 +84,47 @@ $ FOO='[1, 2]' fvi --no-read 'env[@FOO]'
 --
 
 #
+# A variable whose name is longer than a record key may be (1,024 code points)
+# is left out, quietly; one at that length is there.
+#
+$ env "$(printf 'A%.0s' {1..1025})=x" "$(printf 'B%.0s' {1..1024})=y" \
+  fvi --no-read --write-format=compact \
+  'env.keys().filter(fn (-, k) => k.string.length > 100)'\
+'.map(fn (-, k) => [k.string.length, env[k]])'
+[[1024,"y"]]
+--
+
+#
+# The arguments and the environment are bytes, decoded as UTF-8: each maximal
+# subpart of a sequence which is not well-formed becomes one `U+FFFD` (written
+# here as itself, `�`). So a byte which never begins a character is one, and
+# so is a sequence cut short, while an overlong form and a surrogate's are one
+# for each byte. A variable whose name is not well-formed UTF-8 is left out.
+#
+$ fvi --no-read --write-format=compact 'args' $'\xff' $'a\xe2\x82b' \
+  $'\xc0\x80' $'\xed\xa0\x80' $'\xf0\x9f\x98\x80'
+["�","a�b","��","���","😀"]
+--
+
+$ FOO=$'p\xffq' fvi --no-read 'env[@FOO]'
+"p�q"
+--
+
+$ env $'\xffFOO=x' $'FOO=y' fvi --no-read --write-format=compact \
+  'env.filter(fn (k, -) => k.string.endsWithSeq("FOO"))'
+{FOO:"y"}
+--
+
+#
+# What is read from the arguments is read from the decoded text: here, a
+# program and an argument read as FVAL1.
+#
+$ fvi --no-read --arg-format=fval1 --write-format=compact $'["\xff", args]' \
+  $'"\xe2\x82"'
+["�",["�"]]
+--
+
+#
 # `args`: everything after the expression argument, options included, each
 # a string by default.
 #

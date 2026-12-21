@@ -10,10 +10,13 @@
 //! * [`location`]: Source spans, 1-based line/column tracking, and formatted
 //!   error locations.
 //! * [`byte_codec`]: Strict hex and unpadded base64url encoding and decoding.
+//! * [`mod@float_pow`]: Correctly rounded binary64 power (`x ** y`) with
+//!   ECMA-262 special cases.
 //! * [`message_text`]: Error-message quoting rules for strings, syntax tokens,
 //!   and Flan member names.
 
 pub mod byte_codec;
+pub mod float_pow;
 pub mod identifier;
 pub mod location;
 pub mod message_text;
@@ -22,6 +25,7 @@ pub mod wtf8;
 pub use byte_codec::{
     Base64UrlError, HexError, decode_base64url, decode_hex, encode_base64url, encode_hex,
 };
+pub use float_pow::float_pow;
 pub use identifier::{
     MAX_IDENTIFIER_LENGTH, MAX_TAG_COMPONENTS, MAX_VERSION_DIGITS, is_identifier,
     is_minimal_whole_number, is_tag, is_type_tag, is_unquoted_key, is_unquoted_pickle_tag,

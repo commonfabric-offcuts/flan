@@ -41,6 +41,41 @@ stdin:1:6: Cannot use the hash tag `"x"` in FVAL1: it is not a valid tag.
 exit 1
 
 #
+# The quoted tag is a string, a token which ends an operand, so a sign after
+# it is an operator's token, and the message quotes the sign alone, even
+# before a digit. After the `:`, among the digits, a sign before a digit
+# begins a number, quoted whole.
+#
+
+$ fvi --no-read '#0x["x" -1]'
+--
+stderr:
+program:1:9: Unexpected token `-`; expected `:`.
+--
+exit 2
+
+$ fvi --no-read '#base64["x" +1]'
+--
+stderr:
+program:1:13: Unexpected token `+`; expected `:`.
+--
+exit 2
+
+$ fvi --read-value='#0x["x" -1]'
+--
+stderr:
+--read-value #1:1:5: Cannot use the hash tag `"x"` in FVAL1: it is not a valid tag.
+--
+exit 1
+
+$ fvi --no-read '#0x["x": 01 -1]'
+--
+stderr:
+program:1:13: Unexpected token `-1`; expected hex digits or `]`.
+--
+exit 2
+
+#
 # `#base64` is one form, of a `blob` or `hash` value in base64, as `#0x` is in
 # hex; any other identifier after `#` is not a form Flan has, and a `#` and a
 # digit begin no form but `#0x`.

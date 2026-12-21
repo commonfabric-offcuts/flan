@@ -1,8 +1,8 @@
 flan-util
 =========
 
-Shared foundational utilities for the Rust Flan implementation, with zero
-external dependencies and no OS I/O:
+Shared foundational utilities for the Rust Flan implementation, with no OS I/O
+so that the crate compiles cleanly for both native hosts and `wasm32-wasip2`:
 
 * `wtf8`: `Wtf8String` and `Wtf8Buf`, representing Flan strings as sequences of
   Unicode code points (unpaired surrogates included) in WTF-8 encoding, where
@@ -12,6 +12,22 @@ external dependencies and no OS I/O:
 * `location`: source spans (`Span`), 1-based line and column positions
   (`LineCol`, `LineTally`), and span location formatting.
 * `byte_codec`: strict hex and unpadded base64url encoding and decoding.
+* `message_text`: error-message quoting rules (`visible_of`, `content_of`,
+  `name_text_of`, and `is_non_graphic`) for strings, syntax tokens, and Flan
+  member names.
+* `float_pow`: correctly rounded binary64 power (`float_pow(x, y)`), ported
+  from CORE-MATH's `cr_pow()` in three phases (double-double fast path,
+  128-bit `Dint`, and 256-bit `Qint`) using Rust's native fused multiply-add
+  (`f64::mul_add`), with ECMA-262 `Number::exponentiate` special cases.
+
+## Dependencies
+
+* `unicode-general-category` (1.x, `Apache-2.0`): used by `message_text` to
+  classify non-graphic Unicode code points (`Cc`, `Cf`, `Cn`, `Co`, `Cs`,
+  `Zl`, `Zp`, `Zs`). Version 1.1.0 ships Unicode 16.0.0 data; it agrees with
+  Node 26's Unicode 18.0.0 tables on every code point except 17,810 code
+  points that Unicode 16.0.0 leaves unassigned (`Cn`) and Unicode 18.0.0
+  assigns.
 
 ## References
 
@@ -31,6 +47,28 @@ external dependencies and no OS I/O:
 * The Common Fabric [`labs`](https://github.com/commonfabric/labs) project's
   [`1-fabric-values.md`](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md),
   sections 2.5.1 through 2.5.3: the tag and type tag syntaxes and limits.
+* [CORE-MATH](https://core-math.gitlabpages.inria.fr/)'s correctly rounded
+  `pow` for binary64, `cr_pow()`, by Tom Hubrecht and Paul Zimmermann:
+  `src/binary64/pow/pow.c`, `pow.h`, `dint.h`, and `qint.h` of
+  <https://gitlab.inria.fr/core-math/core-math> at commit
+  `2ce8a3cef5a8403648c8651010e3e2d6927fc8e9` (2026-12-20), MIT license (see
+  [CORE-MATH's license](#core-maths-license)), of which `float_pow` is a port,
+  keeping its structure, its tables, and its error bounds; and its `pow.wc`, a
+  sample of which `float_pow`'s unit tests check.
+* Tom Hubrecht, Claude-Pierre Jeannerod, and Paul Zimmermann, "Towards a
+  correctly-rounded and fast power function in binary64 arithmetic", ARITH
+  2023 (with full proofs at <https://inria.hal.science/hal-04159652>): the
+  algorithm which CORE-MATH's `pow` implements, and the proof that it rounds
+  correctly.
+* Christoph Lauter and Vincent Lefèvre, "An efficient rounding boundary test
+  for `pow(x, y)` in double precision", IEEE Transactions on Computers 58(2),
+  2009: the detection of exact and halfway powers ported from CORE-MATH's
+  `exact_pow()`.
+* [ECMA-262](https://tc39.es/ecma262/#sec-numeric-types-number-exponentiate)
+  section 6.1.6.1.3, `Number::exponentiate`: the special cases of `float_pow`.
+* [IEEE 754-2019](https://standards.ieee.org/ieee/754/6210/): its recommended
+  operation `pow`, correctly rounded, which `float_pow` implements aside from
+  ECMA-262's special cases.
 
 ### Possibly recalled
 
@@ -40,3 +78,30 @@ external dependencies and no OS I/O:
   `push_wtf8`, `push_code_point`, `to_string_lossy`), the boundary
   surrogate-pair merge (`truncate(len - 3)` followed by `push_char`), and the
   `Debug` escape formatting. No source was consulted directly while writing it.
+
+### CORE-MATH's license
+
+The CORE-MATH files of which `float_pow` is a port carry these notices:
+`pow.c` and `pow.h`, "Copyright (c) 2022-2025 CERN and Inria"; `dint.h` and
+`qint.h`, "Copyright (c) 2022, 2023 CERN and Inria"; each, "Authors: Tom
+Hubrecht and Paul Zimmermann", and this license:
+
+```text
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
