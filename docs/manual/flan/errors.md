@@ -963,6 +963,11 @@ Some objects' methods raise several of these, as follows:
 * The messages of a [stream](../runtime/streams.md)'s methods and a
   [data format](../runtime/data-formats.md)'s `write`:
   `Cannot print a string with an unpaired surrogate.` (`printStr`);
+  for a print or write which fails where the output goes,
+  `` Cannot write to `<stream>`: <problem>. `` (or <code>Cannot write to an
+  output stream: <i>problem</i>.</code> for a stream with no name), where
+  _problem_ is the host's error code alone, such as `ENOSPC` (see [writes which
+  fail](../runtime/streams.md#writes-which-fail));
   for their [keyword arguments](./functions.md#keyword-arguments), besides
   the runtime's `` Method `.write()` takes no keyword argument `<key>`. ``
   for one they do not take (`format` included, since the format is the one
@@ -1214,7 +1219,8 @@ Those problems are [`OptionWrongClass`](#optionwrongclass),
 [`ReadSplitUnknown`](#readsplitunknown),
 [`BorderWithoutWidth`](#borderwithoutwidth),
 [`UnpairedSurrogateNotPrintable`](#unpairedsurrogatenotprintable),
-[`StreamReadFailed`](#streamreadfailed), [`FileOpenFailed`](#fileopenfailed),
+[`StreamReadFailed`](#streamreadfailed),
+[`StreamWriteFailed`](#streamwritefailed), [`FileOpenFailed`](#fileopenfailed),
 and [`ReadFailed`](#readfailed).
 
 ### FVAL1 encoding errors

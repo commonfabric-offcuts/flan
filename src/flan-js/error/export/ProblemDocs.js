@@ -1104,6 +1104,20 @@ export class ProblemDocs {
         ]
       }],
 
+      ['StreamWriteFailed', {
+        doc:
+          'A print or write to an output stream which failed where the '
+          + 'output goes, as a write does to a full disk (see [writes which '
+          + 'fail](../runtime/streams.md#writes-which-fail)). _objectName_ is '
+          + 'the stream\'s name, absent for one with none; _why_ is the '
+          + 'host\'s error code. Located at the call which found it; one in '
+          + 'writing out what a tool held back of `stdout` at the end of a '
+          + 'run has no location. A write which finds that the reader of a '
+          + 'tool\'s `stdout` or `stderr` has gone away is not this error: it '
+          + 'ends the run.',
+        forms: [{}, { objectName: null }]
+      }],
+
       ['SuperLacksMethod', {
         doc:
           'A call on `super`, in a class\'s code (see '

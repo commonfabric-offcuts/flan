@@ -1,4 +1,4 @@
-import { Exit } from '@this/cli-common';
+import { StandardStreams } from '@this/cli-common';
 import { FlanArgError } from '@this/error';
 
 import { FviRunner } from '#p/FviRunner';
@@ -13,7 +13,8 @@ import { FviRunner } from '#p/FviRunner';
  * implementation of the tool's option semantics.
  *
  * Exit status: 0 on success; 1 for a parse, evaluation, or input error; 2
- * for a usage error. Each run is an instance of the private `FviRunner`.
+ * for a usage error; 141 if a write finds the reader of stdout or stderr
+ * gone. Each run is an instance of the private `FviRunner`.
  */
 export class Fvi {
   //
@@ -47,10 +48,15 @@ export class Fvi {
    *   isPresent(), queryBackground() }`, the first whether there is one and
    *   the second asking it for its background color as `{ r, g, b }` or
    *   `null`; without it, `terminal` answers as "no terminal"); `write(fd,
-   *   text)` (writes to stdout, `1`, or stderr, `2`); `writeBytes(fd,
-   *   bytes)` (optional: writes a `Uint8Array` as it is; without it, bytes
-   *   a program writes to `stdout` or `stderr` go as text, and must be
-   *   UTF-8); `openSource(path)`,
+   *   text)` (writes to stdout, `1`, or stderr, `2`, or throws an `Error`
+   *   whose message is the host's error code if it cannot: `EPIPE` for a
+   *   reader gone); `writeBytes(fd, bytes)` (optional: writes a
+   *   `Uint8Array` as it is, failing as `write` does; without it, bytes a
+   *   program writes to `stdout` or `stderr` go as text, and must be
+   *   UTF-8); `exit(status)` (optional: ends the process at once with the
+   *   status, which a write that finds the reader of stdout or stderr gone
+   *   calls; without it, such a write fails as any other does, see
+   *   `StandardStreams`); `openSource(path)`,
    *   which opens an input (`-` for stdin) as `{ read(buffer), close() }`,
    *   `read` filling the start of a `Uint8Array` and returning how many bytes
    *   it read (`0` at the end), or throws an `Error` whose message says why it
@@ -58,8 +64,9 @@ export class Fvi {
    *   for the results of `--write-to` (emptied first) or, with `append`,
    *   `--append-to` (its contents kept), creating it if absent, as `{
    *   write(text), writeBytes(bytes), close(), isTTY, columns }`
-   *   (`writeBytes` optional, as for `io`; the last two as for stdout, both
-   *   optional, for a file that is no terminal), or throws an `Error` as
+   *   (`writeBytes` optional, as for `io`, and both failing as `write`
+   *   does; the last two as for stdout, both optional, for a file that is
+   *   no terminal), or throws an `Error` as
    *   `openSource()` does. The output is written in batches, each
    *   `write()` carrying many results, and all of it before `run()` returns
    *   or throws.
@@ -75,19 +82,15 @@ export class Fvi {
       throw FlanArgError.mustBe('io.argv', 'Array<string>');
     }
 
+    const streams = new StandardStreams(io);
+
+    /** @type {?FviRunner} */
     let runner = null;
 
-    try {
-      runner = FviRunner.fromArgs(args, io, Fvi.OUTPUT_BUFFER_SIZE);
+    return streams.run(() => {
+      runner = FviRunner.fromArgs(args, streams, Fvi.OUTPUT_BUFFER_SIZE);
       return runner.run();
-    } catch (e) {
-      if (e instanceof Exit) {
-        return e.status;
-      }
-      throw e;
-    } finally {
-      runner?.finish();
-    }
+    }, () => runner?.finish());
   }
 
   static {
