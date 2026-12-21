@@ -310,6 +310,19 @@ export class FlanAstErrors {
   }
 
   /**
+   * A span's `start` or `length` larger than a span's counts may be.
+   *
+   * @param {string} path Where: the field.
+   * @param {string} field The field's name.
+   * @param {number} max The largest a span's count may be.
+   * @returns {FlanAstError} The error.
+   */
+  static spanFieldTooLarge(path, field, max) {
+    return FlanAstErrors.#error(path,
+      `\`${field}\` too large: more than ${max}.`);
+  }
+
+  /**
    * A `VoidWrangler` with fewer than two operands.
    *
    * @param {string} path Where: the field.

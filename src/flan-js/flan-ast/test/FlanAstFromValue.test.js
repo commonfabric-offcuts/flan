@@ -258,6 +258,7 @@ describe('FlanAst.fromValue()', () => {
     ['a keyword given twice', null, () => node('Message', { name: '@op ()', args: [], keywords: ['@k', lit(1), '@k', lit(2)] }), 'At `keywords[2]`: Cannot give the keyword argument `k` twice.'],
     ['too few operands', null, () => node('VoidWrangler', { operands: [lit(1)] }), 'At `operands`: Expected at least two operands; got 1.'],
     ['a bad span', null, () => node('VarRef', { name: '@x', span: { start: -1 } }), 'At `span.start`: Expected a non-negative `int`; got a value of class `Int`.'],
+    ['a span count past 2^53 - 1', null, () => node('VarRef', { name: '@x', span: { length: new FabricInt(2n ** 53n) } }), 'At `span.length`: `length` too large: more than 9007199254740991.'],
     ['a span with an unknown field', null, () => node('VarRef', { name: '@x', span: { line: 1 } }), 'At `span`: Unexpected field `line` in a span.'],
     ['a class-side reference outside a class', null, () => node('Program', { body: call(ref('class'), '@"get k"', []) }), 'At `body`: Cannot use `class.<name>` outside a class\'s body.'],
     ['an instance variable with an `expr`', null, () => node('Class', { name: '@P', superclass: ref('Object'), instanceVars: [node('ClassVar', { name: '@x', expr: lit(1) })], instanceConstructor: ctorNode(), staticConstructor: staticNode() }), 'At `instanceVars[0]`: Unexpected field `expr` in a `ClassVar`.'],

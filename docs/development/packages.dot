@@ -57,11 +57,12 @@ digraph packages {
   "flan" -> "flan-exec";
   "flan" -> "hash-flan";
   "flan" -> "hash-sha256";
-  "flan-ast" -> "fval-syntax";
+  "flan-ast" -> "data-model";
   "flan-cmd" -> "cli-node";
   "flan-cmd" -> "flan";
   "flan-exec" -> "std-builtins";
   "flan-parse" -> "flan-ast";
+  "flan-parse" -> "fval-syntax";
   "flan-system" -> "flan-exec";
   "fval-syntax" -> "data-model";
   "fval-syntax" -> "lexer";

@@ -1490,9 +1490,12 @@ export class AstReader {
       } else if ((field === 'start') || (field === 'length')) {
         const n = (v instanceof FabricInt) ? v.value : null;
 
-        if ((n === null) || (n < 0n) || (n > BigInt(Number.MAX_SAFE_INTEGER))) {
+        if ((n === null) || (n < 0n)) {
           throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(here),
             'a non-negative `int`', AstReader.#got(v));
+        } else if (n > BigInt(Number.MAX_SAFE_INTEGER)) {
+          throw FlanAstErrors.spanFieldTooLarge(FlanAstErrors.pathText(here),
+            field, Number.MAX_SAFE_INTEGER);
         }
         span[field] = Number(n);
       } else {

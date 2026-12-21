@@ -144,11 +144,15 @@ export class FabricGuards {
 
         result.path = fieldValue.value;
       } else if ((key === 'start') || (key === 'length')) {
-        if (!(fieldValue instanceof FabricInt) || (fieldValue.value < 0n)
-            || (fieldValue.value > BigInt(Number.MAX_SAFE_INTEGER))) {
+        if (!(fieldValue instanceof FabricInt) || (fieldValue.value < 0n)) {
           throw FlanRuntimeError.optionNotWellFormed(
             'span', 'a span record',
             `\`${key}\` must be an \`int\`, not negative.`, 'keyword');
+        } else if (fieldValue.value > BigInt(Number.MAX_SAFE_INTEGER)) {
+          throw FlanRuntimeError.optionNotWellFormed(
+            'span', 'a span record',
+            `\`${key}\` too large: more than ${Number.MAX_SAFE_INTEGER}.`,
+            'keyword');
         }
 
         result[key] = Number(fieldValue.value);
