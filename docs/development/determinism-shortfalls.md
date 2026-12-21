@@ -125,16 +125,14 @@ points.
 The escapes of FVAL1 and JSON (`StringEscapes`, `JsonText`) test only `\p{Cc}`
 and `\p{Cs}`, which no version of Unicode changes.
 
-A few places take whitespace by ECMAScript's `\s` or `String.prototype.trim()`,
-whose white space includes every code point of the engine's `\p{Zs}`, and so
-follow the Unicode version of the Node which runs the JS too, in principle:
+Two places take whitespace by ECMAScript's `String.prototype.trim()` and its
+kin, whose white space includes every code point of the engine's `\p{Zs}`, and
+so follow the Unicode version of the Node which runs the JS too, in principle:
 `SourceText`'s `spanOf()` trims a span to its text, which code sees in an AST's
-spans; `FlanRunner`'s `#run()` takes a program's text which begins with
-`fval1:`, after any whitespace, as its AST, by its `#AST_REGEX`; and
-`FlanRepl`'s `evaluate()` trims an entry to tell whether it is blank or a
-command. This is theoretical today: `\p{Zs}` has had the same 17 code points
-since Unicode 6.3, and Node 26.13.1 and 26.15.0 agree on the 25 code points
-which `\s` and `trim()` take. Testing for a set of code points written out would
+spans; and `FlanRepl`'s `evaluate()` trims an entry to tell whether it is blank
+or a command. This is theoretical today: `\p{Zs}` has had the same 17 code
+points since Unicode 6.3, and Node 26.13.1 and 26.15.0 agree on the 25 code
+points which `trim()` takes. Testing for a set of code points written out would
 close it.
 
 Closing it takes the implementation carrying its own Unicode data, of the

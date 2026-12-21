@@ -33,10 +33,12 @@ export class FlanRunner {
 
   /**
    * @type {RegExp} Text which is a program's AST rather than its source:
-   * FVAL1 text beginning with the format prefix `fval1:` (after any
-   * whitespace), which no Flan program can begin with.
+   * FVAL1 text beginning with the format prefix `fval1:`, which no Flan
+   * program can begin with, after any whitespace: FVAL1's, which is Flan's
+   * too (space, tab, newline, and carriage return), not the wider set of a
+   * regular expression's `\s`.
    */
-  static #AST_REGEX = /^\s*fval1:/;
+  static #AST_REGEX = /^[ \t\n\r]*fval1:/;
 
   /**
    * @type {string} The name a program given with `--eval` has in locations

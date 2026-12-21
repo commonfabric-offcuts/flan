@@ -53,9 +53,11 @@ given.
 
 A program may also be given as its AST (see [below](#running-an-ast)): text
 which begins with the [FVAL1](../formats/fval1/README.md) format prefix
-`fval1:`, after any whitespace, is read as one FVAL1 value, the program's
-AST, rather than parsed as Flan. No Flan program can begin with a format
-prefix, so the two never clash.
+`fval1:`, after any
+[whitespace](../formats/fval1/README.md#tokens-whitespace-and-comments) (space,
+tab, newline, or carriage return, which is Flan's whitespace too), is read as
+one FVAL1 value, the program's AST, rather than parsed as Flan. No Flan program
+can begin with a format prefix, so the two never clash.
 
 ## Running
 

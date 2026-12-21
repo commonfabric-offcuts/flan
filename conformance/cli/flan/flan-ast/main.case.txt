@@ -115,7 +115,7 @@ $ flan --debug-ast sum.flan
 
 #
 # An AST written by hand, from a file, and one given with `--eval`, whose
-# value `--eval` prints. Whitespace before the prefix is allowed.
+# value `--eval` prints.
 #
 
 $ flan hand.fval1
@@ -133,9 +133,27 @@ $ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Literal@1 
 ]
 --
 
+#
+# Whitespace before the prefix is allowed: FVAL1's, which is Flan's too,
+# space, tab, newline, and carriage return. Any other character before it,
+# such as U+00A0 (no-break space), makes the text no AST: it is read as Flan,
+# in which that character begins no token.
+#
+
 $ flan --eval '  fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Literal@1 { value: 3 } }'
 3
 --
+
+$ flan --eval $'\t\n\r fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Literal@1 { value: 4 } }'
+4
+--
+
+$ flan --eval $'\xc2\xa0fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Literal@1 { value: 5 } }'
+--
+stderr:
+program:1:1: Unexpected character: `\u{a0}`.
+--
+exit 1
 
 #
 # The AST's spans point into its source, which `flan` does not have: a
