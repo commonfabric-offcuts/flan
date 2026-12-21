@@ -61,7 +61,7 @@ gives, never synthesized from values or member guards. Every constructor takes:
 * `name: name :: ?Symbol | String` -- an explicit name for the guard.
 * `span: span :: ?Span` -- a [`Span`](../flan/ast/spans.md) record
   (`{ path :: ?String, start :: ?Int, length :: ?Int }`, with `start` and
-  `length` non-negative `int`s and no other keys) naming where the guard was
+  `length` in their range and no other keys) naming where the guard was
   made. `span:` exists for code that constructs guards and for guard syntax,
   whose parser will pass each annotation's span to the constructors it desugars
   to.

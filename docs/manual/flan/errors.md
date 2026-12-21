@@ -688,6 +688,9 @@ keyword:
   leave out); a span record,
   a `string` for its `path`, and a non-negative `int` for its `start` and
   `length`.
+* `` `<field>` too large: more than 9007199254740991. `` -- a span's `start`
+  or `length` past 2^53 - 1 (see [spans](./ast/spans.md)), located at the
+  field.
 * ``Cannot declare `<name>` twice.`` -- two of a block's `imports`' names
   (a namespace import's name among them), `vars`, and `funcs` with one
   name, two of an `Import`'s `bindings` with one `name`, or two of a
