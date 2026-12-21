@@ -7,7 +7,8 @@
 
 use std::fmt::Write as _;
 
-use unicode_general_category::{GeneralCategory, get_general_category};
+use icu_properties::CodePointMapData;
+use icu_properties::props::GeneralCategory;
 
 use crate::identifier::is_identifier;
 use crate::wtf8::Wtf8String;
@@ -24,7 +25,7 @@ pub fn is_non_graphic(cp: u32) -> bool {
         return false;
     }
     matches!(
-        get_general_category(ch),
+        CodePointMapData::<GeneralCategory>::new().get(ch),
         GeneralCategory::Control
             | GeneralCategory::Format
             | GeneralCategory::Surrogate
