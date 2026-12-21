@@ -531,6 +531,7 @@ enum PostfixPending {
     },
     CallArgs {
         call_kind: CallKind,
+        args_open_pos: usize,
     },
     ApplyMessage {
         star_pos: usize,
@@ -564,8 +565,13 @@ enum ArgPending {
 }
 
 enum MessageLitState {
-    ComputedName { open_paren_pos: usize },
-    Args { name: MessageName },
+    ComputedName {
+        open_paren_pos: usize,
+    },
+    Args {
+        name: MessageName,
+        args_open_pos: usize,
+    },
 }
 
 enum ArrayState {

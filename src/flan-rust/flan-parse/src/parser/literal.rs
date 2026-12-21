@@ -64,7 +64,7 @@ impl<'a> Parser<'a> {
         }
         let name = self.member_name_from_token(&first)?;
         let name_span = self.span_of(first.pos, first.end);
-        self.expect_punct("(", None)?;
+        let open = self.expect_punct("(", None)?;
         stack.push(ParseFrame::MessageLiteral {
             hash_pos,
             state: MessageLitState::Args {
@@ -72,6 +72,7 @@ impl<'a> Parser<'a> {
                     name,
                     span: name_span,
                 },
+                args_open_pos: open.pos,
             },
         });
         Ok(Step::Call(Task::ArgList { closer: ")" }))
@@ -91,22 +92,32 @@ impl<'a> Parser<'a> {
                 };
                 self.expect_punct(")", None)?;
                 self.lexer.resume_at_line_breaks(open_paren_pos);
-                self.expect_punct("(", None)?;
+                let open = self.expect_punct("(", None)?;
                 stack.push(ParseFrame::MessageLiteral {
                     hash_pos,
                     state: MessageLitState::Args {
                         name: MessageName::Computed(Box::new(name_pe.expr)),
+                        args_open_pos: open.pos,
                     },
                 });
                 Ok(Step::Call(Task::ArgList { closer: ")" }))
             }
-            MessageLitState::Args { name } => {
+            MessageLitState::Args {
+                name,
+                args_open_pos,
+            } => {
                 let Ret::ArgList(args) = ret else {
                     unreachable!();
                 };
+                let args_span = self.span_from(args_open_pos);
                 let span = self.span_from(hash_pos);
                 Ok(Step::Done(Ret::Primary(PrimaryResult::plain(
-                    Expr::MessageLiteral { name, args, span },
+                    Expr::MessageLiteral {
+                        name,
+                        args,
+                        args_span,
+                        span,
+                    },
                 ))))
             }
         }

@@ -40,9 +40,17 @@ impl SourceStore {
         }
     }
 
-    /// Releases strong pins from the previous `eval`'s error diagnostic.
+    /// Releases strong pins from the previous `eval`'s error diagnostic and
+    /// immediately removes any entries whose weak references became dead.
     pub(crate) fn clear_error_pins(&mut self) {
-        self.last_error_pins.clear();
+        let pins = std::mem::take(&mut self.last_error_pins);
+        for rc in pins {
+            let path = rc.path.clone();
+            drop(rc);
+            if let Some(p) = path {
+                self.prune_if_dead(&p);
+            }
+        }
     }
 
     /// Creates a shared [`SourceEntry`] for `(path, text)` and, when `persist`
@@ -101,6 +109,13 @@ impl SourceStore {
             .values()
             .filter(|w| w.strong_count() > 0)
             .count()
+    }
+
+    /// Returns the total number of keys (live or dead) currently in the
+    /// internal weak map.
+    #[cfg(test)]
+    pub(crate) fn map_len(&self) -> usize {
+        self.entries.len()
     }
 }
 

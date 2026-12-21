@@ -527,7 +527,7 @@ impl<'a> Parser<'a> {
                 }));
             } else if token.is_punct(".") {
                 let (name, name_span) = self.parse_member_name()?;
-                if self.consume_punct("(")?.is_some() {
+                if let Some(open) = self.consume_punct("(")? {
                     let peek_arg = self.lexer.peek_token()?;
                     if peek_arg.is_punct("*") {
                         return Err(self.syn_msg(
@@ -544,6 +544,7 @@ impl<'a> Parser<'a> {
                         node,
                         pending: PostfixPending::CallArgs {
                             call_kind: CallKind::Method { name, name_span },
+                            args_open_pos: open.pos,
                         },
                     });
                     return Ok(Step::Call(Task::ArgList { closer: ")" }));
@@ -584,6 +585,7 @@ impl<'a> Parser<'a> {
                     node,
                     pending: PostfixPending::CallArgs {
                         call_kind: CallKind::Call,
+                        args_open_pos: token.pos,
                     },
                 });
                 return Ok(Step::Call(Task::ArgList { closer: ")" }));
@@ -676,6 +678,7 @@ impl<'a> Parser<'a> {
                             name: Wtf8String::from(method),
                             name_span: span.clone(),
                             args: vec![CallArg::Positional(Box::new(key_pe.expr))],
+                            args_span: span.clone(),
                             span,
                         };
                         return self.continue_postfix(
@@ -718,21 +721,27 @@ impl<'a> Parser<'a> {
                         CallArg::Positional(Box::new(start_expr)),
                         CallArg::Positional(Box::new(end_pe.expr)),
                     ],
+                    args_span: span.clone(),
                     span,
                 };
                 self.continue_postfix(
                     in_list, closer, comma_ends, start, signed, new_node, None, None, stack,
                 )
             }
-            PostfixPending::CallArgs { call_kind } => {
+            PostfixPending::CallArgs {
+                call_kind,
+                args_open_pos,
+            } => {
                 let Ret::ArgList(args) = ret else {
                     unreachable!();
                 };
+                let args_span = self.span_from(args_open_pos);
                 let span = self.span_from(start);
                 let new_node = match call_kind {
                     CallKind::Call => Expr::Call {
                         target: Box::new(node),
                         args,
+                        args_span,
                         span,
                     },
                     CallKind::Method { name, name_span } => Expr::MethodCall {
@@ -740,6 +749,7 @@ impl<'a> Parser<'a> {
                         name,
                         name_span,
                         args,
+                        args_span,
                         span,
                     },
                 };

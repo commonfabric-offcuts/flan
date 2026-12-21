@@ -324,6 +324,12 @@ impl Session {
         self.sources.retained_count()
     }
 
+    /// Returns the total number of entries (live or dead) in the source map.
+    #[cfg(test)]
+    pub(crate) fn source_map_len(&self) -> usize {
+        self.sources.map_len()
+    }
+
     /// Returns `true` if a live source entry is still retained for `path`.
     #[cfg(test)]
     pub(crate) fn has_retained_source(&self, path: &str) -> bool {
