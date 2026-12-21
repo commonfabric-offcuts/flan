@@ -145,8 +145,8 @@ impl Session {
         }
 
         // Vat-scoped built-in objects get non-negative sequence numbers
-        // starting at 0 (`intrinsics`, `stdout`, `stderr`), matching JS
-        // `IotaFactory` + `Vat`.
+        // starting at 0 (`intrinsics`, `stdout`, `stderr`). Sequence numbers
+        // are unspecified by the manual and need not match the JS reference.
         let intrinsics_id = 0;
         let stdout_id = 1;
         let stderr_id = 2;
@@ -501,6 +501,7 @@ enum Frame<'a> {
         next_idx: usize,
         state: RecordCurState<'a>,
         map: BTreeMap<Wtf8String, RuntimeValue>,
+        span: &'a Span,
     },
     /// Evaluating computed tag of `Expr::Pickle`.
     PickleTag {
@@ -510,10 +511,15 @@ enum Frame<'a> {
     },
     /// Evaluating payload of `Expr::Pickle`.
     PicklePayload {
-        tag: Wtf8String,
+        tag: PicklePayloadTag,
         payload_span: &'a Span,
         span: &'a Span,
     },
+}
+
+enum PicklePayloadTag {
+    Static(Wtf8String),
+    Computed(RuntimeValue),
 }
 
 enum ArrayCurKind<'a> {
@@ -531,9 +537,17 @@ enum RecordCurState<'a> {
         val: &'a RecordValue,
     },
     Val {
-        key: Wtf8String,
+        key: RecordEntryKey<'a>,
         optional: bool,
         val_span: &'a Span,
+    },
+}
+
+enum RecordEntryKey<'a> {
+    Static(Wtf8String),
+    Computed {
+        val: RuntimeValue,
+        key_span: &'a Span,
     },
 }
 
@@ -669,7 +683,7 @@ impl<'a> EvalCtx<'_> {
             } => {
                 frames.push(Frame::LogicalLeft {
                     is_and: true,
-                    left_span: exec_span(left),
+                    left_span: left.span(),
                     right,
                 });
                 Ok(EvalAction::Expr(left))
@@ -682,7 +696,7 @@ impl<'a> EvalCtx<'_> {
             } => {
                 frames.push(Frame::LogicalLeft {
                     is_and: false,
-                    left_span: exec_span(left),
+                    left_span: left.span(),
                     right,
                 });
                 Ok(EvalAction::Expr(left))
@@ -708,7 +722,7 @@ impl<'a> EvalCtx<'_> {
                 ..
             } => {
                 frames.push(Frame::IfTest {
-                    test_span: exec_span(test),
+                    test_span: test.span(),
                     then_branch,
                     else_branch: else_branch.as_deref(),
                 });
@@ -761,13 +775,13 @@ impl<'a> EvalCtx<'_> {
             Expr::Array { items, span } => {
                 self.advance_array(items, 0, RuntimeArrayBuilder::new(), span, frames)
             }
-            Expr::Record { entries, .. } => {
-                self.advance_record(entries, 0, BTreeMap::new(), frames)
+            Expr::Record { entries, span } => {
+                self.advance_record(entries, 0, BTreeMap::new(), span, frames)
             }
             Expr::Pickle { tag, payload, span } => match tag {
                 PickleTag::Static(t) => {
                     frames.push(Frame::PicklePayload {
-                        tag: t.clone(),
+                        tag: PicklePayloadTag::Static(t.clone()),
                         payload_span: exec_span(payload),
                         span,
                     });
@@ -1082,7 +1096,7 @@ impl<'a> EvalCtx<'_> {
                     )))));
                 }
                 frames.push(Frame::LogicalRight {
-                    right_span: exec_span(right),
+                    right_span: right.span(),
                 });
                 Ok(EvalAction::Expr(right))
             }
@@ -1279,54 +1293,25 @@ impl<'a> EvalCtx<'_> {
                 next_idx,
                 state,
                 mut map,
+                span,
             } => match state {
                 RecordCurState::Key {
                     key_span,
                     val: rec_val,
                 } => {
                     let kv = require_val(val, "a method argument", key_span)?;
-                    let key = match kv {
-                        RuntimeValue::Data(Value::Symbol(ref s)) => s.as_wtf8().clone(),
-                        RuntimeValue::Data(Value::String(ref s)) => s.clone(),
-                        other => {
-                            let method_name = if matches!(rec_val, RecordValue::Delete(_)) {
-                                "without"
-                            } else if next_idx == 1 {
-                                "record"
-                            } else {
-                                "with"
-                            };
-                            return Err(EvalError::Runtime(
-                                RuntimeError::new(Problem::ArgWrongClass {
-                                    callee: Wtf8String::from("method"),
-                                    name: Wtf8String::from(method_name),
-                                    index: BigInt::from(1),
-                                    expected: vec![
-                                        Wtf8String::from("Symbol"),
-                                        Wtf8String::from("String"),
-                                    ],
-                                    class_name: Wtf8String::from(other.class_name().as_ref()),
-                                })
-                                .with_span(key_span.clone()),
-                            ));
-                        }
-                    };
-                    if key.code_point_len() > flan_data_model::MAX_SYMBOL_LENGTH {
-                        return Err(EvalError::Runtime(
-                            RuntimeError::symbol_too_long().with_span(key_span.clone()),
-                        ));
-                    }
                     match rec_val {
                         RecordValue::Expr(ve) => {
                             frames.push(Frame::Record {
                                 entries,
                                 next_idx,
                                 state: RecordCurState::Val {
-                                    key,
+                                    key: RecordEntryKey::Computed { val: kv, key_span },
                                     optional: false,
                                     val_span: exec_span(ve),
                                 },
                                 map,
+                                span,
                             });
                             Ok(EvalAction::Expr(ve))
                         }
@@ -1335,17 +1320,19 @@ impl<'a> EvalCtx<'_> {
                                 entries,
                                 next_idx,
                                 state: RecordCurState::Val {
-                                    key,
+                                    key: RecordEntryKey::Computed { val: kv, key_span },
                                     optional: true,
                                     val_span: exec_span(ve),
                                 },
                                 map,
+                                span,
                             });
                             Ok(EvalAction::Expr(ve))
                         }
                         RecordValue::Delete(_) => {
+                            let key = expect_record_key_val(&kv, "without", key_span)?;
                             map.remove(&key);
-                            self.advance_record(entries, next_idx, map, frames)
+                            self.advance_record(entries, next_idx, map, span, frames)
                         }
                     }
                 }
@@ -1354,15 +1341,34 @@ impl<'a> EvalCtx<'_> {
                     optional,
                     val_span,
                 } => {
-                    if optional {
-                        if let Some(v) = val {
-                            map.insert(key, v);
-                        }
+                    let resolved_val = if optional {
+                        val
                     } else {
-                        let v = require_val(val, "a method argument", val_span)?;
-                        map.insert(key, v);
+                        Some(require_val(val, "a method argument", val_span)?)
+                    };
+                    let key_name = match key {
+                        RecordEntryKey::Static(k) => k,
+                        RecordEntryKey::Computed { val: kv, key_span } => {
+                            let method_name = if !optional && next_idx == 1 {
+                                "record"
+                            } else {
+                                "with"
+                            };
+                            let k = expect_record_key_val(&kv, method_name, key_span)?;
+                            if resolved_val.is_some()
+                                && k.code_point_len() > flan_data_model::MAX_SYMBOL_LENGTH
+                            {
+                                return Err(EvalError::Runtime(
+                                    RuntimeError::symbol_too_long().with_span(span.clone()),
+                                ));
+                            }
+                            k
+                        }
+                    };
+                    if let Some(v) = resolved_val {
+                        map.insert(key_name, v);
                     }
-                    self.advance_record(entries, next_idx, map, frames)
+                    self.advance_record(entries, next_idx, map, span, frames)
                 }
             },
             Frame::PickleTag {
@@ -1371,21 +1377,8 @@ impl<'a> EvalCtx<'_> {
                 span,
             } => {
                 let tv = require_val(val, "a method argument", tag_span)?;
-                let tag = match tv {
-                    RuntimeValue::Data(Value::Symbol(ref s)) => s.as_wtf8().clone(),
-                    other => {
-                        return Err(EvalError::Runtime(
-                            RuntimeError::new(Problem::PartWrongClass {
-                                part: Wtf8String::from("pickle tag"),
-                                expected: vec![Wtf8String::from("Symbol")],
-                                class_name: Wtf8String::from(other.class_name().as_ref()),
-                            })
-                            .with_span(span.clone()),
-                        ));
-                    }
-                };
                 frames.push(Frame::PicklePayload {
-                    tag,
+                    tag: PicklePayloadTag::Computed(tv),
                     payload_span: exec_span(payload),
                     span,
                 });
@@ -1397,7 +1390,23 @@ impl<'a> EvalCtx<'_> {
                 span,
             } => {
                 let pv = require_val(val, "a method argument", payload_span)?;
-                let p = RuntimeValue::from_pickle(tag, pv)
+                let tag_str = match tag {
+                    PicklePayloadTag::Static(t) => t,
+                    PicklePayloadTag::Computed(tv) => match tv {
+                        RuntimeValue::Data(Value::Symbol(ref s)) => s.as_wtf8().clone(),
+                        other => {
+                            return Err(EvalError::Runtime(
+                                RuntimeError::new(Problem::PartWrongClass {
+                                    part: Wtf8String::from("pickle tag"),
+                                    expected: vec![Wtf8String::from("Symbol")],
+                                    class_name: Wtf8String::from(other.class_name().as_ref()),
+                                })
+                                .with_span(span.clone()),
+                            ));
+                        }
+                    },
+                };
+                let p = RuntimeValue::from_pickle(tag_str, pv)
                     .map_err(|e| EvalError::Runtime(e.with_span(span.clone())))?;
                 Ok(EvalAction::Value(Some(p)))
             }
@@ -1493,6 +1502,7 @@ impl<'a> EvalCtx<'_> {
         entries: &'a [RecordEntry],
         mut idx: usize,
         mut map: BTreeMap<Wtf8String, RuntimeValue>,
+        span: &'a Span,
         frames: &mut Vec<Frame<'a>>,
     ) -> Result<EvalAction<'a>, EvalError> {
         while idx < entries.len() {
@@ -1508,11 +1518,12 @@ impl<'a> EvalCtx<'_> {
                             entries,
                             next_idx: idx,
                             state: RecordCurState::Val {
-                                key: k.clone(),
+                                key: RecordEntryKey::Static(k.clone()),
                                 optional: false,
                                 val_span: exec_span(ve),
                             },
                             map,
+                            span,
                         });
                         return Ok(EvalAction::Expr(ve));
                     }
@@ -1521,11 +1532,12 @@ impl<'a> EvalCtx<'_> {
                             entries,
                             next_idx: idx,
                             state: RecordCurState::Val {
-                                key: k.clone(),
+                                key: RecordEntryKey::Static(k.clone()),
                                 optional: true,
                                 val_span: exec_span(ve),
                             },
                             map,
+                            span,
                         });
                         return Ok(EvalAction::Expr(ve));
                     }
@@ -1539,12 +1551,36 @@ impl<'a> EvalCtx<'_> {
                             val: &entry.value,
                         },
                         map,
+                        span,
                     });
                     return Ok(EvalAction::Expr(ke));
                 }
             }
         }
-        Ok(EvalAction::Value(Some(RuntimeValue::from_record_map(map)?)))
+        let rec = RuntimeValue::from_record_map(map)
+            .map_err(|e| EvalError::Runtime(e.with_span(span.clone())))?;
+        Ok(EvalAction::Value(Some(rec)))
+    }
+}
+
+fn expect_record_key_val(
+    kv: &RuntimeValue,
+    method_name: &str,
+    key_span: &Span,
+) -> Result<Wtf8String, EvalError> {
+    match kv {
+        RuntimeValue::Data(Value::Symbol(s)) => Ok(s.as_wtf8().clone()),
+        RuntimeValue::Data(Value::String(s)) => Ok(s.clone()),
+        other => Err(EvalError::Runtime(
+            RuntimeError::new(Problem::ArgWrongClass {
+                callee: Wtf8String::from("method"),
+                name: Wtf8String::from(method_name),
+                index: BigInt::from(1),
+                expected: vec![Wtf8String::from("Symbol"), Wtf8String::from("String")],
+                class_name: Wtf8String::from(other.class_name().as_ref()),
+            })
+            .with_span(key_span.clone()),
+        )),
     }
 }
 
@@ -1723,12 +1759,12 @@ mod tests {
             None,
         );
 
-        // Non-optional block result span is the `=>` expression's span.
+        // `if` test errors locate at the whole test operand (including blocks).
         let src = "if ({ const x = Object; => x }) { => 1 }";
         let err = session.eval(src, Some("p"), ParseMode::Eval).unwrap_err();
         assert_eq!(
             err.format_with_source(Some(src), Some("p")),
-            "p:1:28: If test must be a `Boolean`; got a value of class `metaclass Object`."
+            "p:1:5-30: If test must be a `Boolean`; got a value of class `metaclass Object`."
         );
 
         // Code-point spans on non-ASCII strings (emoji is 1 code point, 4 UTF-8 bytes).
@@ -1745,6 +1781,71 @@ mod tests {
         assert_eq!(
             err3.format_with_source(Some(src3), Some("p")),
             "p:1:1-12: Cannot use `new` with a value of class `Int`: it is not a class."
+        );
+
+        // Operand spans end at their last token (excluding trailing space/comment/next op).
+        let src4 = "7.0 % 2 % 2";
+        let err4 = session.eval(src4, Some("p"), ParseMode::Eval).unwrap_err();
+        assert_eq!(
+            err4.format_with_source(Some(src4), Some("p")),
+            "p:1:1-7: Cannot take the remainder of a value of class `Float` and one of class `Int`."
+        );
+        let src5 = "[1 && 1]";
+        let err5 = session.eval(src5, Some("p"), ParseMode::Eval).unwrap_err();
+        assert_eq!(
+            err5.format_with_source(Some(src5), Some("p")),
+            "p:1:2: If test must be a `Boolean`; got a value of class `Int`."
+        );
+        let src6 = "1 + @a ";
+        let err6 = session.eval(src6, Some("p"), ParseMode::Eval).unwrap_err();
+        assert_eq!(
+            err6.format_with_source(Some(src6), Some("p")),
+            "p:1:1-6: Cannot add a value of class `Int` and one of class `Symbol`."
+        );
+        let src7 = "const x = 1 + @a // c\nx";
+        let err7 = session.eval(src7, Some("p"), ParseMode::Eval).unwrap_err();
+        assert_eq!(
+            err7.format_with_source(Some(src7), Some("p")),
+            "p:1:11-16: Cannot add a value of class `Int` and one of class `Symbol`."
+        );
+    }
+
+    #[test]
+    fn evaluates_computed_pickle_payload_before_tag_check_and_locates_long_record_key() {
+        let out = SharedBuf::default();
+        let err = SharedBuf::default();
+        let mut session = Session::with_streams(
+            Box::new(out.clone()),
+            false,
+            None,
+            Box::new(err),
+            false,
+            None,
+        );
+
+        // Payload runs before tag class check.
+        let src1 = "#({ stdout.printStr(\"t\"); => \"x\" })({ stdout.printStr(\"p\"); => 1 })";
+        let e1 = session.eval(src1, Some("p"), ParseMode::Eval).unwrap_err();
+        assert_eq!(out.take_string(), "tp");
+        assert!(
+            e1.format_with_source(Some(src1), Some("p"))
+                .contains("Pickle tag must be a `Symbol`; got a value of class `String`.")
+        );
+
+        let src2 = "#(\"x\")(1 + @a)";
+        let e2 = session.eval(src2, Some("p"), ParseMode::Eval).unwrap_err();
+        assert_eq!(
+            e2.format_with_source(Some(src2), Some("p")),
+            "p:1:8-13: Cannot add a value of class `Int` and one of class `Symbol`."
+        );
+
+        // Too-long computed record key is located at the record literal.
+        let long_key = "x".repeat(1025);
+        let src3 = format!("{{ (\"{long_key}\"): 1 }}");
+        let e3 = session.eval(&src3, Some("p"), ParseMode::Eval).unwrap_err();
+        assert_eq!(
+            e3.format_with_source(Some(&src3), Some("p")),
+            "p:1:1-1036: `symbol` too long: more than 1024 code points."
         );
     }
 
@@ -1821,5 +1922,35 @@ mod tests {
         handle
             .join()
             .expect("1 MiB thread evaluated 50k chains cleanly");
+    }
+
+    #[test]
+    fn if_and_boolean_test_errors_locate_whole_operand() {
+        let eval_err = |src: &str| {
+            let out = SharedBuf::default();
+            let err = SharedBuf::default();
+            let mut session =
+                Session::with_streams(Box::new(out), false, None, Box::new(err), false, None);
+            session
+                .eval(src, Some("e"), ParseMode::Eval)
+                .expect_err("expected error")
+                .format_with_source(Some(src), Some("e"))
+        };
+        assert_eq!(
+            eval_err("{ 1; const v = @b; => v } || true"),
+            "e:1:1-25: If test must be a `Boolean`; got a value of class `Symbol`."
+        );
+        assert_eq!(
+            eval_err("true && { 1; const v = @b; => v }"),
+            "e:1:9-33: If test must be a `Boolean`; got a value of class `Symbol`."
+        );
+        assert_eq!(
+            eval_err("if ({ 1; const v = @b; => v }) { => 1 }"),
+            "e:1:5-29: If test must be a `Boolean`; got a value of class `Symbol`."
+        );
+        assert_eq!(
+            eval_err("{ 1; =>? intrinsics.iota().name } || true"),
+            "e:1:1-33: Cannot use an expression which produces `void` as an if test."
+        );
     }
 }

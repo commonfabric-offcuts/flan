@@ -18,10 +18,9 @@ use flan_ast::{
 use flan_data_model::{
     FabricArrayBuilder, FabricRecord, MAX_ARRAY_LENGTH, MAX_SYMBOL_LENGTH, RuntimeError, Value,
 };
-use flan_fval1::escape::escape_string_content;
-use flan_fval1::parser::{
-    TagKind, parse_base64_form_broad_with, parse_broad_tag, parse_hex_form_broad_with,
-    value_from_number_token, word_form_ahead,
+use flan_fval1::internal::{
+    NumberValue, TagKind, escape_string_content, is_word_byte, parse_base64_form_broad_with,
+    parse_broad_tag, parse_hex_form_broad_with, value_from_number_token, word_form_ahead,
 };
 use flan_fval1::{MAX_DEPTH, SyntaxError, SyntaxLocation};
 use flan_util::{Span, Wtf8String, is_identifier, is_unquoted_key};
@@ -701,7 +700,7 @@ impl<'a> Parser<'a> {
 
     #[inline]
     fn span_from(&self, start: usize) -> Span {
-        self.span_of(start, self.lexer.pos())
+        self.span_of(start, self.lexer.last_token_end())
     }
 
     #[cold]
@@ -1558,10 +1557,12 @@ impl<'a> Parser<'a> {
                     let Ret::Value(val) = ret else {
                         unreachable!();
                     };
+                    let val_end = self.lexer.last_token_end();
                     let sep = self.lexer.next_token()?;
                     if !sep.is_punct(",") && !sep.is_punct("]") {
                         return self.begin_continue_value_for_array(
-                            depth, open_pos, items, length, has_expr, val, item_start, &sep, stack,
+                            depth, open_pos, items, length, has_expr, val, item_start, val_end,
+                            &sep, stack,
                         );
                     }
                     push_array_value(&mut items, &mut length, &mut has_expr, val);
@@ -1622,11 +1623,12 @@ impl<'a> Parser<'a> {
                     let Ret::Value(val) = ret else {
                         unreachable!();
                     };
+                    let val_end = self.lexer.last_token_end();
                     let sep = self.lexer.next_token()?;
                     if !sep.is_punct(",") && !sep.is_punct("}") {
                         return self.begin_continue_value_for_record(
-                            depth, open_pos, entries, has_expr, key, key_pos, val, val_start, &sep,
-                            stack,
+                            depth, open_pos, entries, has_expr, key, key_pos, val, val_start,
+                            val_end, &sep, stack,
                         );
                     }
                     push_record_entry(&mut entries, &mut has_expr, key, key_pos, val);
@@ -1909,7 +1911,7 @@ impl<'a> Parser<'a> {
                 let name_mark = self.consume_punct("?")?;
                 let name_tok = self.lexer.next_token()?;
                 let name = self.name_from(&name_tok, true)?;
-                let name_span = self.span_of(name_tok.pos, self.lexer.pos());
+                let name_span = self.span_of(name_tok.pos, name_tok.end);
 
                 if self.declared.contains_key(&name) {
                     return Err(self.syn_msg(
@@ -2216,7 +2218,7 @@ impl<'a> Parser<'a> {
                 return Ok(Step::Done(Ret::Operand(ParsedOperand {
                     expr: node,
                     start,
-                    end: self.lexer.pos(),
+                    end: self.lexer.last_token_end(),
                     operator: None,
                     prefix_op,
                     bare_form,
@@ -2233,7 +2235,7 @@ impl<'a> Parser<'a> {
                 return Ok(Step::Done(Ret::Operand(ParsedOperand {
                     expr: node,
                     start,
-                    end: self.lexer.pos(),
+                    end: self.lexer.last_token_end(),
                     operator: None,
                     prefix_op,
                     bare_form,
@@ -2241,6 +2243,7 @@ impl<'a> Parser<'a> {
                 })));
             }
 
+            let prev_end = self.lexer.last_token_end();
             let token = self.lexer.next_token()?;
 
             if token.kind != FlanTokenKind::End
@@ -2258,7 +2261,7 @@ impl<'a> Parser<'a> {
                 return Ok(Step::Done(Ret::Operand(ParsedOperand {
                     expr: node,
                     start,
-                    end: self.lexer.pos(),
+                    end: prev_end,
                     operator: None,
                     prefix_op,
                     bare_form,
@@ -2372,10 +2375,11 @@ impl<'a> Parser<'a> {
             } else if is_binary_operator(&token, self.src()) {
                 let op_text = token.text(self.src()).to_string();
                 self.lexer.set_pos(token.pos);
+                self.lexer.set_last_token_end(prev_end);
                 return Ok(Step::Done(Ret::Operand(ParsedOperand {
                     expr: node,
                     start,
-                    end: self.lexer.pos(),
+                    end: prev_end,
                     operator: Some(op_text),
                     prefix_op,
                     bare_form,
@@ -3022,7 +3026,7 @@ impl<'a> Parser<'a> {
         branches: Vec<(usize, Expr, Expr)>,
         final_else: Option<Expr>,
     ) -> PrimaryResult {
-        let end = self.lexer.pos();
+        let end = self.lexer.last_token_end();
         let mut acc = final_else;
         for (pos, test, then_branch) in branches.into_iter().rev() {
             acc = Some(Expr::If {
@@ -3423,11 +3427,7 @@ impl<'a> Parser<'a> {
 
     fn parse_hex_form_with_line_mode(&mut self) -> Result<Value, ParseError> {
         if self.lexer.inner().starts_with("0x")
-            && !self
-                .lexer
-                .inner()
-                .peek_byte_at(2)
-                .is_some_and(flan_fval1::lexer::is_word_byte)
+            && !self.lexer.inner().peek_byte_at(2).is_some_and(is_word_byte)
         {
             let mark = self.lexer.mark();
             self.lexer.inner_mut().advance(2);
@@ -3495,6 +3495,7 @@ impl<'a> Parser<'a> {
         &mut self,
         item: ValueItem,
         start: usize,
+        val_end: usize,
         pos: ValuePosition,
         sep: &FlanToken,
         what: &str,
@@ -3540,7 +3541,7 @@ impl<'a> Parser<'a> {
                         .as_bytes()
                         .get(start)
                         .is_some_and(|&b| b == b'+' || b == b'-');
-                let span = self.span_of(start, sep.pos);
+                let span = self.span_of(start, val_end);
                 (Expr::Literal { value: v, span }, sig)
             }
             ValueItem::Expr { expr, .. } => (expr, false),
@@ -3550,6 +3551,7 @@ impl<'a> Parser<'a> {
         };
 
         self.lexer.set_pos(sep.pos);
+        self.lexer.set_last_token_end(val_end);
         Ok(GivenPrimary {
             expr: primary_expr,
             start,
@@ -3645,6 +3647,7 @@ impl<'a> Parser<'a> {
             }
 
             if let Some(leaf) = self.leaf_from(&token)? {
+                let leaf_end = token.end;
                 let sep = self.lexer.next_token()?;
                 if !sep.is_punct(",") && !sep.is_punct("]") {
                     return self.begin_continue_value_for_array(
@@ -3655,6 +3658,7 @@ impl<'a> Parser<'a> {
                         has_expr,
                         ValueItem::Lit(leaf),
                         entry_start,
+                        leaf_end,
                         &sep,
                         stack,
                     );
@@ -3698,11 +3702,18 @@ impl<'a> Parser<'a> {
         has_expr: bool,
         val: ValueItem,
         start: usize,
+        val_end: usize,
         sep: &FlanToken,
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
-        let given =
-            self.prepare_continue_value(val, start, ValuePosition::Element, sep, "`,` or `]`")?;
+        let given = self.prepare_continue_value(
+            val,
+            start,
+            val_end,
+            ValuePosition::Element,
+            sep,
+            "`,` or `]`",
+        )?;
         stack.push(ParseFrame::ValueArray {
             depth,
             open_pos,
@@ -3748,6 +3759,11 @@ impl<'a> Parser<'a> {
         count_tok: &FlanToken,
         current_len: usize,
     ) -> Result<usize, ParseError> {
+        if matches!(count_tok.kind, FlanTokenKind::Number(NumberValue::Float(_))) {
+            return Err(self.syn(SyntaxError::hole_count_not_positive(
+                self.loc(count_tok.pos),
+            )));
+        }
         let ft = count_tok.to_fval_token().expect("number converts");
         let val = value_from_number_token(self.lexer.inner_mut(), &ft)?;
         let Value::Int(n) = val else {
@@ -3967,6 +3983,7 @@ impl<'a> Parser<'a> {
             }
 
             if let Some(leaf) = self.leaf_from(&val_tok)? {
+                let leaf_end = val_tok.end;
                 let sep = self.lexer.next_token()?;
                 if !sep.is_punct(",") && !sep.is_punct("}") {
                     return self.begin_continue_value_for_record(
@@ -3978,6 +3995,7 @@ impl<'a> Parser<'a> {
                         key_pos,
                         ValueItem::Lit(leaf),
                         val_pos,
+                        leaf_end,
                         &sep,
                         stack,
                     );
@@ -4034,11 +4052,18 @@ impl<'a> Parser<'a> {
         key_pos: usize,
         val: ValueItem,
         start: usize,
+        val_end: usize,
         sep: &FlanToken,
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
-        let given =
-            self.prepare_continue_value(val, start, ValuePosition::RecordValue, sep, "`,` or `}`")?;
+        let given = self.prepare_continue_value(
+            val,
+            start,
+            val_end,
+            ValuePosition::RecordValue,
+            sep,
+            "`,` or `}`",
+        )?;
         stack.push(ParseFrame::ValueRecord {
             depth,
             open_pos,
@@ -4641,5 +4666,50 @@ mod tests {
         // Keyword arg lookahead propagates lexer errors on the peeked token.
         let e = parse_eval("f(a, foo@T@1e)").unwrap_err();
         assert_eq!(e.to_string(), "test:1:12: Invalid symbol: `@1e`.");
+    }
+
+    #[test]
+    fn clears_tag_place_after_delegated_value_token() {
+        let cases: &[(&str, &str)] = &[
+            ("#T@1 a.b", "`a`"),
+            ("#\"T\"a.b(1)", "`a`"),
+            ("#quant[m a.b]", "`a`"),
+            ("{ a: 1, \"s\"a.b: 2 }", "`a`"),
+            ("#0x[00] a.b", "`a`"),
+            ("#base64[AA] a.b", "`a`"),
+        ];
+        for &(src, expected_tok) in cases {
+            let err = parse_eval(src).unwrap_err().to_string();
+            assert!(
+                err.contains(expected_tok) && !err.contains("`a.b`"),
+                "for {src:?}, got unexpected error: {err}"
+            );
+        }
+    }
+
+    #[test]
+    fn reads_blob_payload_fallback_tokens_with_statement_lexer() {
+        let e1 = parse_eval("#0x[01 -a").unwrap_err().to_string();
+        assert_eq!(
+            e1,
+            "test:1:8: Unexpected token `-`; expected hex digits or `]`."
+        );
+        let e2 = parse_eval("#0x[1 +=]").unwrap_err().to_string();
+        assert_eq!(
+            e2,
+            "test:1:7: Unexpected token `+=`; expected hex digits or `]`."
+        );
+        let e3 = parse_eval("#0x[\"x\" /=").unwrap_err().to_string();
+        assert_eq!(e3, "test:1:9: Unexpected token `/=`; expected `:`.");
+        let e4 = parse_eval("#0x[\"x\" ::").unwrap_err().to_string();
+        assert_eq!(e4, "test:1:9: Unexpected token `::`; expected `:`.");
+    }
+
+    #[test]
+    fn rejects_underflowed_float_hole_count_as_not_positive_int() {
+        let e1 = parse_eval("[hole * 1e-400]").unwrap_err().to_string();
+        assert_eq!(e1, "test:1:9: Hole count must be a positive integer.");
+        let e2 = parse_eval("[hole * 1e999]").unwrap_err().to_string();
+        assert_eq!(e2, "test:1:9: Hole count must be a positive integer.");
     }
 }

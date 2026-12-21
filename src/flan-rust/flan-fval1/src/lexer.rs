@@ -1230,6 +1230,13 @@ impl<'a> Lexer<'a> {
 pub fn default_digit_fallback(lexer: &mut Lexer<'_>, start: usize) -> Result<Token, SyntaxError> {
     lexer.after_tag_open = false;
     lexer.tag_position = None;
+    if start >= lexer.bytes.len() {
+        return Ok(Token {
+            kind: TokenKind::End,
+            pos: start,
+            end: start,
+        });
+    }
     lexer.scan_value_token(start, false)
 }
 
