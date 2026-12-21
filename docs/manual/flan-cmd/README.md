@@ -228,7 +228,10 @@ flan 0.3.0 (Opt-Enter for a new line, /exit to exit)
   prompt; while a result is being printed, stops printing, prints
   `Interrupted while printing.`, and keeps the completed entry's bindings and
   `_` (without restoring a checkpoint).
-* `Ctrl-D`: on an empty line, exits the session with status 0.
+* `Ctrl-D`: on an empty entry, exits the session with status 0. In an entry
+  with anything in it, a line break or a space included, it deletes the
+  character after the cursor, as Delete does, or does nothing with the cursor
+  at the end of the entry.
 * `/help` and `/exit`: an entry whose whole trimmed text is a single line of
   `/` followed by a command name (letters, digits, and `-`, starting with a
   letter) is handled as a session command rather than Flan code. `/help` prints
