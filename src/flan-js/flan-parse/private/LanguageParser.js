@@ -349,6 +349,24 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
+   * Gets the location of the name which a declaration of the text declares, as
+   * a syntax error found after the parse is located: a declaration's node has
+   * no span for its name, so this reads the start of the declaration again.
+   *
+   * @param {TextSpan} span The declaration's span: a `const` or `let`
+   *   declaration's, a function or class statement's, or an argument's.
+   * @returns {{ path: ?string, line: ?number, column: ?number,
+   *   valueIndex: ?number }} The location.
+   */
+  locationOfDeclaredName(span) {
+    const { position, text } = this._prot_textFrom(span);
+    const reader             = new LanguageParser(text);
+
+    return this._prot_stream.locationAt(
+      position + reader.#nextDeclaredNamePosition());
+  }
+
+  /**
    * Parses one statement of a list: a `const` declaration, if the statement
    * begins with that word, and otherwise an expression, through the `;`,
    * line break, or end of text that ends it, which is left unconsumed. An
@@ -1367,6 +1385,25 @@ export class LanguageParser extends LanguageValueParser {
 
     return stream.locationAt(
       start + lineEnd - textLine.length + column);
+  }
+
+  /**
+   * Reads the start of a declaration, an argument's included, through the
+   * token its name starts with.
+   *
+   * @returns {number} The position of that token.
+   */
+  #nextDeclaredNamePosition() {
+    for (;;) {
+      const token = this._prot_next();
+
+      // What comes before the name is the keywords, marks, and, for a keyword
+      // argument, the key and its `:`.
+      if (!LanguageParser.#DECLARATION_STARTS.includes(token.text)
+          && !this._prot_peek().isPunctuation(':')) {
+        return token.position;
+      }
+    }
   }
 
   /**
@@ -6629,6 +6666,16 @@ export class LanguageParser extends LanguageValueParser {
     ['~', 'op ~'],
     ['+', 'op +'],
     ['-', 'op -']
+  ]);
+
+  /**
+   * @type {ReadonlyArray<string>} The tokens which come before the name in a
+   * declaration, an argument's included (see {@link
+   * #nextDeclaredNamePosition}).
+   */
+  static #DECLARATION_STARTS = Object.freeze([
+    VarDef.KEYWORD, VarDef.LET_KEYWORD, FunctionNode.KEYWORD,
+    Class.FINAL_KEYWORD, Class.KEYWORD, '?', '...', ':'
   ]);
 
   /**

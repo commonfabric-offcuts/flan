@@ -49,7 +49,7 @@ export class VatHandle {
 
   /**
    * @type {?Program} The program it was made of, as given, which says what
-   * its grant must have, or `null` once initialized (or once ended).
+   * its initialization takes, or `null` once initialized (or once ended).
    */
   #program;
 
@@ -250,9 +250,9 @@ export class VatHandle {
   }
 
   /**
-   * Initializes the vat: calls its init function with the arguments (the
-   * grant), which cross into the vat, and gives its result, the vat's
-   * face, which crosses out of it. Once only.
+   * Initializes the vat: calls its init function with the arguments, which
+   * cross into the vat, and gives its result, the vat's face, which crosses
+   * out of it. Once only.
    *
    * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments.
    * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
@@ -282,8 +282,13 @@ export class VatHandle {
     this.#initializing = true;
 
     try {
-      const result = this.#invoke(init, program, args, keywords,
-        callerIotas);
+      const argError = VatMains.initErrorElseNull(program, args, keywords);
+
+      if (argError !== null) {
+        throw argError;
+      }
+
+      const result = this.#invoke(init, args, keywords, callerIotas);
 
       this.#initializing = false;
       return result;
@@ -337,7 +342,6 @@ export class VatHandle {
    * the result out of it, as values cross between vats.
    *
    * @param {FabricFunction} init The init function.
-   * @param {Program} program The program the vat was made of, as given.
    * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments.
    * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
    *   arguments, or `null` for none.
@@ -345,7 +349,7 @@ export class VatHandle {
    *   identities.
    * @returns {?BaseFabricValue} The result, or `null` for `void`.
    */
-  #invoke(init, program, args, keywords, callerIotas) {
+  #invoke(init, args, keywords, callerIotas) {
     const side       = this.#side;
     const callerSide = VatSides.of(callerIotas);
     const inArgs     = args.map((a) => VatSides.cross(a, callerSide, side));
@@ -374,15 +378,7 @@ export class VatHandle {
       state.callSite    = callSite;
       state.iotaFactory = iotaFactory;
 
-      // With a grant which does not fit the program, none of the program ran:
-      // the error arose in the desugaring's own code, which is no part of any
-      // program's text. It is an error of the caller's argument, so it is
-      // raised as one, for the call to locate. (What ends the vat, such as
-      // running out of stack, is not about the grant.)
-      throw (ErrorValues.endsVat(e)
-        ? null
-        : VatMains.grantErrorElseNull(program, args[0] ?? null))
-        ?? this.#errorFor(e, callerIotas);
+      throw this.#errorFor(e, callerIotas);
     } finally {
       state.top         = top;
       state.callSite    = callSite;

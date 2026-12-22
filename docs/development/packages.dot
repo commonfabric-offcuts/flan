@@ -39,6 +39,7 @@ digraph packages {
   "std-tty";
   "text-syntax";
   "text-width";
+  "unicode";
   "util";
 
   "cli-common" -> "flan-system";
@@ -85,6 +86,7 @@ digraph packages {
   "std-print" -> "codec-fvj1";
   "std-print" -> "std-tty";
   "std-tty" -> "codec-fval1";
+  "text-syntax" -> "unicode";
   "text-width" -> "error";
   "util" -> "error";
 }

@@ -2455,32 +2455,6 @@ define_problems! {
         },
     },
 
-    /// Vat's grant is missing a required entry.
-    GrantNameMissing {
-        fields: {
-            /// Missing grant name.
-            name: Symbol = "name",
-        },
-        render: |f, out| {
-            out.push_str("The vat's grant must have an entry named `");
-            out.push_str(&content_of_wtf8(f.name));
-            out.push_str("`.");
-        },
-    },
-
-    /// Top-level program's grant tried to reuse a reserved entry name.
-    GrantNameTaken {
-        fields: {
-            /// Reserved entry name.
-            name: Symbol = "name",
-        },
-        render: |f, out| {
-            out.push_str("Cannot give a top-level program `");
-            out.push_str(&content_of_wtf8(f.name));
-            out.push_str("` from the vat's grant: that entry is for writing its results.");
-        },
-    },
-
     /// Unknown hash algorithm name.
     HashAlgorithmUnknown {
         fields: {

@@ -15,6 +15,8 @@ out its tests.
 * `TerminalQuery`: the conversation with the controlling terminal, through
   `/dev/tty`, that asks for its background color. What it sends and how it
   reads the replies is `@this/cli-common`'s `TerminalReply`.
+* `EntryHistory` (private): the entries which an interactive session keeps for
+  `Up` and `Down`, within its bounds, for `NodeRepl`.
 * `SyncIoUtil` (private): reading and writing a non-blocking descriptor
   synchronously, pausing and retrying on `EAGAIN`, which `NodeIo` uses.
 

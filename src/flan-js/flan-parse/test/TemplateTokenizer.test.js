@@ -122,6 +122,7 @@ describe('TemplateTokenizer', () => {
       text              | message
       ${'`a\\q`'}       | ${'1:3: Invalid escape: `\\q`.'}
       ${'`a\\${x}`'}    | ${'1:3: Invalid escape: `\\$`.'}
+      ${'`a\\😀`'}      | ${'1:3: Invalid escape: `\\😀`.'}
       ${'`a\\`'}        | ${'1:3: Invalid escape: `\\``.'}
       ${'`\\u41`'}      | ${'1:2: Expected `{` after `\\u`.'}
       ${'`\\u{}`'}      | ${'1:2: Invalid `\\u{...}` escape.'}

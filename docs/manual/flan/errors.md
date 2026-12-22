@@ -971,8 +971,8 @@ unbound variable:
   for `globals`, ``; use `args`, `argv`, or `env`, as the vat grants them
   ``; for `iota`, ``; make an `iota` with `intrinsics.iota()` ``; and for
   `exit`, ``; use the vat's own, `intrinsics.exit` ``. A name the vat grants,
-  such as `stdout`, is never unbound in a program which takes its grant
-  through its free names (see [vats](../runtime/vats.md)).
+  such as `stdout`, is never unbound (see [the
+  grant](../runtime/vats.md#the-grant)).
   Its problem is `core.problem.UnboundVariable@1 { reference :: String,
   span :: ?Span }`. A program can catch it where it arises as the program
   runs (from an AST made otherwise than by parsing); one found before the

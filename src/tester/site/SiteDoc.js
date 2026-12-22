@@ -48,18 +48,6 @@ export class SiteDoc {
     return this.#blocks;
   }
 
-  /**
-   * @returns {Array<string>} The path of the page which each entry of its
-   * lists links to, in order. An entry is an item which begins with a link to a
-   * page, as each does in a page's contents.
-   */
-  get contents() {
-    return this.nodesOf('item')
-      .map((item) => item.children[0]?.children[0])
-      .filter((node) => (node?.type === 'link') && node.has('page'))
-      .map((node) => node.get('page'));
-  }
-
   /** @returns {string} The path of its page on the site. */
   get page() {
     return this.#page;

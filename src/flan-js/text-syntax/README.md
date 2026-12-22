@@ -2,7 +2,8 @@
 =================
 
 The basics of Flan's text syntax that the error classes need as much as
-everything above them, so with no dependencies of its own:
+everything above them, so with no dependency but `@this/unicode`, for the
+categories of characters:
 
 * `IdentifierUtil`: the identifier syntax (an ASCII letter or `_`, then
   ASCII letters, digits, and `_`, at most 100 characters), which tags are
