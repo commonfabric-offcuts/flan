@@ -732,6 +732,8 @@ fn scan_cooked_escape<I: PromptInput>(
             None => EscapeKey::Ignored,
             Some(buf) => EscapeKey::Replay(buf),
         }),
+        // `Opt-Enter` is `Enter` in line mode, where an entry is one line.
+        b'\n' => Ok(EscapeKey::Replay(vec![b'\n'])),
         _ => Ok(EscapeKey::Replay(vec![0x1b, second])),
     }
 }
