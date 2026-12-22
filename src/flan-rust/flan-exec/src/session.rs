@@ -14,7 +14,7 @@ use flan_parse::{
 };
 use flan_util::{Span, Wtf8String, name_text_of_wtf8};
 
-use crate::builtins::{core_tty_record, is_known_core_source, resolve_core_binding};
+use crate::builtins::{builtin_core_record, is_known_core_source, lookup_source_binding};
 use crate::compile::{CompileEnv, TopLevelEntry, TopLevelSlot, compile_program};
 use crate::heap::{BreakerId, CheckpointLog, SessionHeap};
 use crate::problem_err;
@@ -25,6 +25,7 @@ use crate::runtime_value::{
     write_runtime_value_with_indent_step_and_state,
 };
 use crate::source::SourceStore;
+use crate::system_modules::SystemModules;
 use crate::vm::{LocalSlot, Vm};
 
 /// Command-line prelude namespace names (`CommandLinePrelude.NAMESPACES`).
@@ -170,7 +171,7 @@ pub struct Session {
     last_value: Option<RuntimeValue>,
     next_iota_id: i64,
     exit_breaker_id: BreakerId,
-    core_tty_cache: Option<RuntimeValue>,
+    system_modules: SystemModules,
     heap: SessionHeap,
     sources: SourceStore,
 }
@@ -298,19 +299,75 @@ impl Session {
             last_value: None,
             next_iota_id: FIRST_GRANTED_ID + GRANTED_NAMES.len() as i64,
             exit_breaker_id,
-            core_tty_cache: None,
+            system_modules: SystemModules::new(),
             heap,
             sources: SourceStore::new(),
         }
     }
 
-    fn resolve_core_tty(&mut self) -> RuntimeValue {
-        if let Some(cached) = &self.core_tty_cache {
-            return cached.clone();
+    #[cfg(test)]
+    pub(crate) fn set_module_overrides(&mut self, overrides: HashMap<(String, String), String>) {
+        self.system_modules = SystemModules::with_overrides(overrides);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn load_system_module_for_test(
+        &mut self,
+        scheme: &str,
+        name: &str,
+    ) -> Result<Option<RuntimeValue>, EvalError> {
+        self.system_modules.load_source(
+            scheme,
+            name,
+            &mut self.heap,
+            &mut self.next_iota_id,
+            self.exit_breaker_id,
+            &self.top_level,
+            &self.last_value,
+        )
+    }
+
+    fn resolve_core_binding_in_session(
+        &mut self,
+        source: &Wtf8String,
+        key: &Wtf8String,
+    ) -> Result<Option<RuntimeValue>, EvalError> {
+        let Some(path) = source.as_str().and_then(|s| s.strip_prefix("core:")) else {
+            return Ok(None);
+        };
+        if path.is_empty() {
+            let Some(k) = key.as_str() else {
+                return Ok(None);
+            };
+            if self.system_modules.has_module("core", k) {
+                return self.system_modules.load_source(
+                    "core",
+                    k,
+                    &mut self.heap,
+                    &mut self.next_iota_id,
+                    self.exit_breaker_id,
+                    &self.top_level,
+                    &self.last_value,
+                );
+            }
+            return Ok(builtin_core_record(k));
         }
-        let record = core_tty_record();
-        self.core_tty_cache = Some(record.clone());
-        record
+        if self.system_modules.has_module("core", path) {
+            let rec = self
+                .system_modules
+                .load_source(
+                    "core",
+                    path,
+                    &mut self.heap,
+                    &mut self.next_iota_id,
+                    self.exit_breaker_id,
+                    &self.top_level,
+                    &self.last_value,
+                )?
+                .expect("checked has_module");
+            return Ok(lookup_source_binding(&rec, key));
+        }
+        Ok(builtin_core_record(path).and_then(|rec| lookup_source_binding(&rec, key)))
     }
 
     /// Creates a new session using the provided `stdout` and `stderr` sinks
@@ -493,7 +550,7 @@ impl Session {
 
         let is_repl = mode == ParseMode::Repl;
         let prelude_scope = match mode {
-            ParseMode::Program => &self.universal_prelude_scope,
+            ParseMode::Program | ParseMode::Module => &self.universal_prelude_scope,
             ParseMode::Eval | ParseMode::Repl => &self.cli_prelude_scope,
         };
         let empty = HashMap::new();
@@ -551,20 +608,6 @@ impl Session {
             .cloned()
             .expect("namespace ref belongs to known namespace");
             let ref_span = attach_path(&r.span);
-            if src.as_str() == Some("core:options")
-                || (src.as_str() == Some("core:") && r.key.as_str() == Some("options"))
-            {
-                return Err(EvalError::Unsupported(
-                    "Import source `core:options` is not supported yet.".to_string(),
-                ));
-            }
-            if src.as_str() == Some("core:guards")
-                || (src.as_str() == Some("core:") && r.key.as_str() == Some("guards"))
-            {
-                return Err(EvalError::Unsupported(
-                    "Import source `core:guards` is not supported yet.".to_string(),
-                ));
-            }
             if !is_known_core_source(&src) {
                 return Err(EvalError::Runtime(
                     problem_err(Problem::ImportNoSource {
@@ -574,10 +617,7 @@ impl Session {
                     .with_span(ref_span),
                 ));
             }
-            if src.as_str() == Some("core:tty") {
-                let _ = self.resolve_core_tty();
-            }
-            let val = resolve_core_binding(&src, &r.key, &mut || self.resolve_core_tty());
+            let val = self.resolve_core_binding_in_session(&src, &r.key)?;
             let Some(val) = val else {
                 let reference = format!(
                     "{}.{}",
@@ -599,16 +639,6 @@ impl Session {
 
         for imp in &program.imports {
             let imp_span = attach_path(&imp.span);
-            if imp.source.as_str() == Some("core:options") {
-                return Err(EvalError::Unsupported(
-                    "Import source `core:options` is not supported yet.".to_string(),
-                ));
-            }
-            if imp.source.as_str() == Some("core:guards") {
-                return Err(EvalError::Unsupported(
-                    "Import source `core:guards` is not supported yet.".to_string(),
-                ));
-            }
             if !is_known_core_source(&imp.source) {
                 return Err(EvalError::Runtime(
                     problem_err(Problem::ImportNoSource {
@@ -618,22 +648,8 @@ impl Session {
                     .with_span(imp_span),
                 ));
             }
-            if imp.source.as_str() == Some("core:tty") {
-                let _ = self.resolve_core_tty();
-            }
             for b in &imp.bindings {
-                if imp.source.as_str() == Some("core:") && b.key.as_str() == Some("options") {
-                    return Err(EvalError::Unsupported(
-                        "Import source `core:options` is not supported yet.".to_string(),
-                    ));
-                }
-                if imp.source.as_str() == Some("core:") && b.key.as_str() == Some("guards") {
-                    return Err(EvalError::Unsupported(
-                        "Import source `core:guards` is not supported yet.".to_string(),
-                    ));
-                }
-                let val =
-                    resolve_core_binding(&imp.source, &b.key, &mut || self.resolve_core_tty());
+                let val = self.resolve_core_binding_in_session(&imp.source, &b.key)?;
                 let Some(val) = val else {
                     if let Some(ref ns) = imp.namespace {
                         let ref_span = attach_path(&b.span);
@@ -671,6 +687,8 @@ impl Session {
             auto_last_value: self.auto_last_value,
             last_value: self.last_value.as_ref(),
             is_repl,
+            module_iota_source: None,
+            module_exports: None,
         };
         let code = compile_program(&program, source_entry, &compile_env);
 
@@ -682,6 +700,7 @@ impl Session {
         };
 
         let gc_before = self.heap.gc_count();
+        let extra_roots = self.system_modules.cached_roots();
         let run_res = Vm::run_root(
             std::rc::Rc::clone(&code),
             &mut self.heap,
@@ -689,6 +708,7 @@ impl Session {
             self.exit_breaker_id,
             &self.top_level,
             &self.last_value,
+            &extra_roots,
             checkpoint.as_mut(),
         );
 
@@ -801,6 +821,7 @@ impl Session {
         let prelude = &self.prelude;
         let top_level = &self.top_level;
         let last_value = &self.last_value;
+        let module_roots = self.system_modules.cached_roots();
         self.heap.collect_garbage(|marker| {
             for val in prelude.values() {
                 marker.mark_value(val);
@@ -810,6 +831,9 @@ impl Session {
                     TopLevelSlot::Val(v) => marker.mark_opt_value(v),
                     TopLevelSlot::Cell(cid) => marker.mark_cell(*cid),
                 }
+            }
+            for val in &module_roots {
+                marker.mark_value(val);
             }
             marker.mark_opt_value(last_value);
             if let Some(v) = keep_val {

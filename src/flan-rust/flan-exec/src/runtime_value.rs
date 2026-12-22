@@ -24,8 +24,8 @@ use flan_util::{Span, Wtf8String, content_of_wtf8};
 use num_bigint::BigInt;
 
 use crate::heap::{
-    BreakerHandle, FuncHandle, SessionHeap, UserClassHandle, UserClassId, UserObjectHandle,
-    UserObjectId,
+    BreakerHandle, FuncHandle, GuardHandle, SessionHeap, UserClassHandle, UserClassId,
+    UserObjectHandle, UserObjectId,
 };
 use crate::problem_err;
 use crate::session::EvalError;
@@ -1388,6 +1388,17 @@ impl ErrorObject {
         msg
     }
 
+    /// Returns a copy of this `Error` with a new `iota` and `cause` (used when
+    /// an internal-iota `Error` escapes a system Flan module into a vat).
+    pub(crate) fn with_iota(&self, iota: i64, cause: Option<Arc<ErrorObject>>) -> Arc<ErrorObject> {
+        Arc::new(ErrorObject::new(
+            iota,
+            self.problem.clone(),
+            cause,
+            self.stack.clone(),
+        ))
+    }
+
     /// Returns `.stack` as a pure data `Value::Array`, caching the
     /// materialized array for [`ErrorStack::Raw`] so repeated reads return the
     /// exact same value (`Arc` identity).
@@ -1645,19 +1656,26 @@ impl DataFormatKind {
     }
 }
 
-/// Built-in function objects exported by `core:errors` and `core:tty`.
+/// Built-in function objects exported by `core:errors`, `core:guards`, and
+/// `core:tty`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub enum BuiltinFn {
     /// `core:errors.locationOf`
     ErrorsLocationOf,
     /// `core:errors.messageOf`
     ErrorsMessageOf,
+    /// `core:guards.arrayOf`
+    GuardsArrayOf,
+    /// `core:guards.exact`
+    GuardsExact,
+    /// `core:guards.from`
+    GuardsFrom,
+    /// `core:guards.oneOf`
+    GuardsOneOf,
+    /// `core:guards.union`
+    GuardsUnion,
     /// `core:tty.modeOf`
     TtyModeOf,
-    /// `core:tty.overlayPalette`
-    TtyOverlayPalette,
-    /// `core:tty.resolvePalette`
-    TtyResolvePalette,
 }
 
 impl BuiltinFn {
@@ -1666,9 +1684,12 @@ impl BuiltinFn {
         match self {
             Self::ErrorsLocationOf => "locationOf",
             Self::ErrorsMessageOf => "messageOf",
+            Self::GuardsArrayOf => "arrayOf",
+            Self::GuardsExact => "exact",
+            Self::GuardsFrom => "from",
+            Self::GuardsOneOf => "oneOf",
+            Self::GuardsUnion => "union",
             Self::TtyModeOf => "modeOf",
-            Self::TtyOverlayPalette => "overlayPalette",
-            Self::TtyResolvePalette => "resolvePalette",
         }
     }
 
@@ -1677,9 +1698,12 @@ impl BuiltinFn {
         system_iotas::id_of(match self {
             Self::ErrorsLocationOf => "core:errors.locationOf",
             Self::ErrorsMessageOf => "core:errors.messageOf",
+            Self::GuardsArrayOf => "core:guards.arrayOf",
+            Self::GuardsExact => "core:guards.exact",
+            Self::GuardsFrom => "core:guards.from",
+            Self::GuardsOneOf => "core:guards.oneOf",
+            Self::GuardsUnion => "core:guards.union",
             Self::TtyModeOf => "core:tty.modeOf",
-            Self::TtyOverlayPalette => "core:tty.overlayPalette",
-            Self::TtyResolvePalette => "core:tty.resolvePalette",
         })
     }
 }
@@ -1724,6 +1748,8 @@ pub enum RuntimeValue {
     Error(Arc<ErrorObject>),
     /// An instance of a user-defined class stored in the session heap.
     UserObject(UserObjectHandle),
+    /// A built-in `Guard` created by `core:guards` stored in the session heap.
+    Guard(GuardHandle),
     /// An array containing at least one identity-bearing object.
     RuntimeArray(Arc<SparseRuntimeArray>),
     /// A record containing at least one identity-bearing object.
@@ -1783,6 +1809,7 @@ impl RuntimeValue {
             Self::Breaker(x) => matches!(other, Self::Breaker(y) if x.id == y.id),
             Self::Error(x) => matches!(other, Self::Error(y) if Arc::ptr_eq(x, y)),
             Self::UserObject(x) => matches!(other, Self::UserObject(y) if x == y),
+            Self::Guard(x) => matches!(other, Self::Guard(y) if x == y),
             Self::RuntimeArray(x) => {
                 matches!(other, Self::RuntimeArray(y) if Arc::ptr_eq(x, y))
             }
@@ -1851,6 +1878,7 @@ fn drive_runtime_debug_stack(
                 RuntimeValue::DataFormat(df) => write!(f, "DataFormat({df:?})")?,
                 RuntimeValue::BuiltinFn(bf) => write!(f, "BuiltinFn({bf:?})")?,
                 RuntimeValue::UserObject(oh) => write!(f, "UserObject({oh:?})")?,
+                RuntimeValue::Guard(gh) => write!(f, "Guard({gh:?})")?,
                 RuntimeValue::Error(err) => {
                     stack.push(RuntimeDebugStep::Str(")"));
                     stack.push(RuntimeDebugStep::Error(err));
@@ -2104,6 +2132,7 @@ impl RuntimeValue {
                 | Self::Breaker(_)
                 | Self::Error(_)
                 | Self::UserObject(_)
+                | Self::Guard(_)
                 | Self::Class(ClassObject::UserClass(_) | ClassObject::UserMetaclass(_))
                 | Self::Intrinsics { exit: Some(_), .. }
                 | Self::RuntimeArray(_)
@@ -2127,6 +2156,7 @@ impl RuntimeValue {
             Self::Breaker(_) => ClassObject::Class(BuiltinClass::Breaker),
             Self::Error(_) => ClassObject::Class(BuiltinClass::Error),
             Self::UserObject(oh) => ClassObject::UserClass(oh.class.clone()),
+            Self::Guard(_) => ClassObject::Class(BuiltinClass::Guard),
             Self::RuntimeArray(_) => ClassObject::Class(BuiltinClass::Array),
             Self::RuntimeRecord(_) => ClassObject::Class(BuiltinClass::Record),
             Self::RuntimePickle(_) => ClassObject::Class(BuiltinClass::Pickle),
@@ -2160,7 +2190,8 @@ impl RuntimeValue {
             | Self::Function(_)
             | Self::Breaker(_)
             | Self::Error(_)
-            | Self::UserObject(_) => "Object",
+            | Self::UserObject(_)
+            | Self::Guard(_) => "Object",
             Self::RuntimeArray(_) => "Array",
             Self::RuntimeRecord(_) => "Record",
             Self::RuntimePickle(_) => "Pickle",
@@ -2182,6 +2213,7 @@ impl RuntimeValue {
                 | Self::Breaker(_)
                 | Self::Error(_)
                 | Self::UserObject(_)
+                | Self::Guard(_)
         )
     }
 
@@ -2197,6 +2229,7 @@ impl RuntimeValue {
             Self::Function(f) => f.name.clone(),
             Self::Breaker(b) => b.iota_name.clone(),
             Self::UserObject(oh) => oh.class.iota_name.clone(),
+            Self::Guard(gh) => gh.iota_name.clone(),
             _ => None,
         }
     }
@@ -2236,6 +2269,10 @@ impl RuntimeValue {
             Self::UserObject(oh) => Some(IotaObject {
                 id: oh.iota,
                 name: oh.class.iota_name.clone(),
+            }),
+            Self::Guard(gh) => Some(IotaObject {
+                id: gh.iota,
+                name: gh.iota_name.clone(),
             }),
             _ => None,
         }
@@ -2282,6 +2319,7 @@ impl RuntimeValue {
             )),
             Self::Error(e) => Some((Wtf8String::from("Error"), BuiltinClass::Error.id(), e.iota)),
             Self::UserObject(oh) => Some((oh.class.name.clone(), oh.class.iota, oh.iota)),
+            Self::Guard(gh) => Some((Wtf8String::from("Guard"), BuiltinClass::Guard.id(), gh.iota)),
             _ => None,
         }
     }
@@ -2502,6 +2540,11 @@ fn data_equals_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<bool, Runt
                 CmpVal::Runtime(RuntimeValue::UserObject(y)),
             ) => {
                 if x.iota != y.iota {
+                    return Ok(false);
+                }
+            }
+            (CmpVal::Runtime(RuntimeValue::Guard(x)), CmpVal::Runtime(RuntimeValue::Guard(y))) => {
+                if x != y {
                     return Ok(false);
                 }
             }
@@ -3603,6 +3646,16 @@ pub(crate) fn write_runtime_value_with_indent_step_and_state(
                 }
                 RuntimeValue::Error(e) => {
                     write_identity_object("Error", None, e.iota, mode, indented, sink)?;
+                }
+                RuntimeValue::Guard(gh) => {
+                    write_identity_object(
+                        "Guard",
+                        gh.iota_name.as_ref(),
+                        gh.iota,
+                        mode,
+                        indented,
+                        sink,
+                    )?;
                 }
                 RuntimeValue::UserObject(oh) => {
                     write_identity_object_wtf8(

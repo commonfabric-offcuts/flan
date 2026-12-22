@@ -7,7 +7,8 @@ use flan_ast::{BlockResult, Expr, FnDef, ParamDecl, ParamKind, ResultGuard, Stat
 use flan_fval1::internal::word_form_ahead;
 use flan_util::{Span, Wtf8String, content_of_wtf8};
 
-use crate::lexer::{FlanToken, FlanTokenKind};
+use crate::doc_section::{DocSection, VoidReason};
+use crate::lexer::{DocCommentData, FlanToken, FlanTokenKind};
 
 use super::{
     BinderKind, DeclKind, FnBodyState, KeywordParamDecl, ParseError, ParseFrame, Parser,
@@ -23,8 +24,18 @@ impl<'a> Parser<'a> {
         comma_ends: bool,
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
+        let doc = if self
+            .pending_fn_doc
+            .as_ref()
+            .is_some_and(|(p, _, _)| *p == kw_pos)
+        {
+            let (_, d, dp) = self.pending_fn_doc.take().expect("checked Some");
+            Some((d, dp))
+        } else {
+            None
+        };
         self.start_fn_impl(
-            kw_pos, in_list, closer, comma_ends, false, None, true, stack,
+            kw_pos, in_list, closer, comma_ends, false, None, true, doc, stack,
         )
     }
 
@@ -34,6 +45,7 @@ impl<'a> Parser<'a> {
         is_constructor: bool,
         member_name: Option<(Wtf8String, Span)>,
         binds_own_name: bool,
+        doc: Option<(Box<DocCommentData>, usize)>,
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
         self.start_fn_impl(
@@ -44,6 +56,7 @@ impl<'a> Parser<'a> {
             is_constructor,
             member_name,
             binds_own_name,
+            doc,
             stack,
         )
     }
@@ -58,8 +71,15 @@ impl<'a> Parser<'a> {
         is_constructor: bool,
         member_name: Option<(Wtf8String, Span)>,
         binds_own_name: bool,
+        doc: Option<(Box<DocCommentData>, usize)>,
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
+        let doc_section = match doc {
+            Some((ref d, dpos)) => {
+                DocSection::from_doc(d, dpos, &|off| self.loc(off))?.map(Box::new)
+            }
+            None => None,
+        };
         let (name, name_span) = if let Some((mn, msp)) = member_name {
             (Some(mn), Some(msp))
         } else if !is_constructor && self.name_ahead_else_none()?.is_some() {
@@ -83,11 +103,8 @@ impl<'a> Parser<'a> {
 
         loop {
             let mut tok = self.lexer.next_token()?;
-            if tok.kind == FlanTokenKind::DocComment {
-                return Err(self.syn_msg(
-                    tok.pos,
-                    "Unexpected doc comment; a doc comment documents a file, a `const`, `let`, function, or class statement, or a class's member.",
-                ));
+            if matches!(tok.kind, FlanTokenKind::DocComment(_)) {
+                return Err(self.doc_comment_not_expected(tok.pos));
             }
             if tok.is_punct(")") {
                 break;
@@ -227,6 +244,13 @@ impl<'a> Parser<'a> {
             }
         }
 
+        if let Some(ref sec) = doc_section {
+            sec.check_args(&params, &|off| self.loc(off))?;
+            if is_constructor {
+                sec.check_returns(Some(VoidReason::Constructor), &|off| self.loc(off))?;
+            }
+        }
+
         if in_list {
             self.lexer.end_at_line_breaks();
         }
@@ -249,6 +273,9 @@ impl<'a> Parser<'a> {
             ResultGuard::Void(_) => ResultGuardKind::Void,
         });
         let is_void_result = result_kind == Some(ResultGuardKind::Void);
+        if is_void_result && let Some(ref sec) = doc_section {
+            sec.check_returns(Some(VoidReason::VoidResultGuard), &|off| self.loc(off))?;
+        }
 
         let body_tok = self.lexer.next_token()?;
 
@@ -284,6 +311,7 @@ impl<'a> Parser<'a> {
                 params,
                 result_guard,
                 binds_own_name,
+                doc_section,
                 state: FnBodyState::Block {
                     open_brace_pos: body_tok.pos,
                     saved_line_mode,
@@ -312,6 +340,7 @@ impl<'a> Parser<'a> {
                 params,
                 result_guard,
                 binds_own_name,
+                doc_section,
                 state: FnBodyState::Arrow { result_opt },
             });
             if result_opt {
@@ -349,6 +378,7 @@ impl<'a> Parser<'a> {
         params: Vec<ParamDecl>,
         result_guard: Option<ResultGuard>,
         binds_own_name: bool,
+        doc_section: Option<Box<DocSection>>,
         state: FnBodyState,
         ret: Ret,
     ) -> Result<Step, ParseError> {
@@ -391,6 +421,34 @@ impl<'a> Parser<'a> {
                 open_pos,
                 "Cannot give a result guard to a function whose body has no result.",
             ));
+        }
+
+        if let Some(ref sec) = doc_section
+            && !matches!(result_guard, Some(ResultGuard::Optional { .. }))
+        {
+            let void_reason = if open_brace_pos_opt.is_some() {
+                if matches!(&body_expr, Expr::Block { result: None, .. })
+                    && !ret_ctx.used
+                    && !always_exits(&body_expr)
+                {
+                    Some(VoidReason::NoResult)
+                } else {
+                    None
+                }
+            } else if matches!(
+                &body_expr,
+                Expr::Void { .. }
+                    | Expr::Block {
+                        breaker: None,
+                        result: None,
+                        ..
+                    }
+            ) {
+                Some(VoidReason::VoidBody)
+            } else {
+                None
+            };
+            sec.check_returns(void_reason, &|off| self.loc(off))?;
         }
 
         if ret_ctx.used {

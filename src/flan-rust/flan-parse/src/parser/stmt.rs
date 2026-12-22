@@ -86,10 +86,20 @@ impl<'a> Parser<'a> {
                 name_span,
                 keyword_pos,
                 marked_unused,
+                exported,
             } => {
                 let Ret::Expr(init_pe) = ret else {
                     unreachable!();
                 };
+                if let Some(exp_pos) = exported {
+                    if is_let {
+                        return Err(self.syn_msg(
+                            exp_pos,
+                            "Cannot export a `let`: an import binds a `const`.",
+                        ));
+                    }
+                    self.exports.push(name.clone());
+                }
                 let span = self.span_from(keyword_pos);
                 let decl_kind = if is_let {
                     if optional {
@@ -133,11 +143,15 @@ impl<'a> Parser<'a> {
                 name,
                 name_span,
                 first_pos,
+                doc_pos,
                 marked_unused,
             } => {
                 let Ret::Expr(init_pe) = ret else {
                     unreachable!();
                 };
+                if let Some(pos) = doc_pos {
+                    return Err(self.doc_comment_not_expected(pos));
+                }
                 let span = self.span_from(first_pos);
                 self.declared.insert(name.clone(), DeclKind::Let);
                 statements.push(Statement::Let(Box::new(LetDecl {
@@ -160,13 +174,24 @@ impl<'a> Parser<'a> {
                 first_pos,
                 op,
                 optional_span,
+                doc_pos,
                 marked_unused,
+                exported,
             } => {
                 let Ret::Expr(rhs_pe) = ret else {
                     unreachable!();
                 };
+                if let Some(pos) = doc_pos {
+                    return Err(self.doc_comment_not_expected(pos));
+                }
                 if let Some(mark_pos) = marked_unused {
                     return Err(self.unused_not_definition(mark_pos));
+                }
+                if let Some(exp_pos) = exported {
+                    return Err(self.syn_msg(
+                        exp_pos,
+                        "Cannot export anything but a `const`, a function statement, or a class statement.",
+                    ));
                 }
                 let span = self.span_from(first_pos);
                 statements.push(Statement::Assign(Box::new(AssignStmt {
@@ -186,7 +211,9 @@ impl<'a> Parser<'a> {
                 first_pos,
                 first_was_paren,
                 signed,
+                doc_pos,
                 marked_unused,
+                exported,
             } => {
                 let Ret::Primary(primary) = ret else {
                     unreachable!();
@@ -202,7 +229,9 @@ impl<'a> Parser<'a> {
                         name.clone(),
                         name_span.clone(),
                         first_pos,
+                        doc_pos,
                         marked_unused,
+                        exported,
                         closer,
                         no_result,
                         at_top,
@@ -222,7 +251,9 @@ impl<'a> Parser<'a> {
                     separated,
                     pending: BlockPending::ExprStmtDone {
                         outer_stmt_nesting,
+                        doc_pos,
                         marked_unused,
+                        exported,
                     },
                 });
                 let given = super::GivenPrimary {
@@ -241,7 +272,9 @@ impl<'a> Parser<'a> {
             }
             BlockPending::ExprStmtDone {
                 outer_stmt_nesting,
+                doc_pos,
                 marked_unused,
+                exported,
             } => {
                 let Ret::Expr(mut pe) = ret else {
                     unreachable!();
@@ -269,11 +302,14 @@ impl<'a> Parser<'a> {
                             span: Span::default(),
                         }),
                     );
-                    let fn_name = def.name.as_ref().expect("checked Some");
+                    let fn_name = def.name.as_ref().expect("checked Some").clone();
                     // That the name is not declared already was checked when it
                     // was read (see `start_fn()`).
                     self.declared.insert(fn_name.clone(), DeclKind::Function);
                     def.unused = marked_unused.is_some();
+                    if exported.is_some() {
+                        self.exports.push(fn_name);
+                    }
                     statements.push(Statement::Fn(def));
                 } else if pe.bare_form.is_some()
                     && let Expr::Class(ref mut def_slot) = pe.expr
@@ -328,13 +364,25 @@ impl<'a> Parser<'a> {
                     );
                     // That the name is not declared already was checked when it
                     // was read (see `start_class()`).
-                    let cls_name = def.name.as_ref().expect("checked Some");
+                    let cls_name = def.name.as_ref().expect("checked Some").clone();
                     self.declared.insert(cls_name.clone(), DeclKind::Class);
                     def.unused = marked_unused.is_some();
+                    if exported.is_some() {
+                        self.exports.push(cls_name);
+                    }
                     statements.push(Statement::Class(def));
                 } else {
+                    if let Some(pos) = doc_pos {
+                        return Err(self.doc_comment_not_expected(pos));
+                    }
                     if let Some(mark_pos) = marked_unused {
                         return Err(self.unused_not_definition(mark_pos));
+                    }
+                    if let Some(exp_pos) = exported {
+                        return Err(self.syn_msg(
+                            exp_pos,
+                            "Cannot export anything but a `const`, a function statement, or a class statement.",
+                        ));
                     }
                     statements.push(Statement::Expr(Box::new(pe.expr)));
                 }
@@ -377,11 +425,27 @@ impl<'a> Parser<'a> {
 
             self.lexer.end_at_line_breaks();
             let mut first = self.lexer.next_token()?;
+            let mut doc_tok = None;
 
-            if first.kind == FlanTokenKind::DocComment {
-                return Err(ParseError::Unsupported(
-                    "Doc comments (`---`) are not supported yet.".into(),
-                ));
+            if let FlanTokenKind::DocComment(doc) = first.kind {
+                let doc_pos = first.pos;
+                if at_top && self.at_program_start && doc.blank_line_after && !doc.end_after {
+                    self.at_program_start = false;
+                    continue;
+                }
+                self.check_doc_attachment(&doc, doc_pos)?;
+                first = self.next_after_doc(doc_pos)?;
+                if first.is_word(self.src(), "import")
+                    || first.is_punct("=>")
+                    || first.is_punct("?")
+                {
+                    return Err(self.doc_comment_not_expected(doc_pos));
+                }
+                doc_tok = Some((doc, doc_pos));
+            }
+
+            if at_top {
+                self.at_program_start = false;
             }
 
             if first.is_word(self.src(), "import") {
@@ -399,12 +463,19 @@ impl<'a> Parser<'a> {
                 self.imports_open = false;
             }
 
-            if first.is_word(self.src(), "export") {
-                return Err(self.syn_msg(
-                    first.pos,
-                    "Cannot use `export` except at the top level of a module.",
-                ));
-            }
+            let exported = if first.is_word(self.src(), "export") {
+                if !(at_top && self.mode == ParseMode::Module) {
+                    return Err(self.syn_msg(
+                        first.pos,
+                        "Cannot use `export` except at the top level of a module.",
+                    ));
+                }
+                let exp_pos = first.pos;
+                first = self.lexer.next_token()?;
+                Some(exp_pos)
+            } else {
+                None
+            };
 
             let marked_unused = if first.is_word(self.src(), "unused") {
                 let mark_pos = first.pos;
@@ -417,6 +488,12 @@ impl<'a> Parser<'a> {
             if first.is_punct("=>") {
                 if let Some(mark_pos) = marked_unused {
                     return Err(self.unused_not_definition(mark_pos));
+                }
+                if at_top && self.mode == ParseMode::Module {
+                    return Err(self.syn_msg(
+                        first.pos,
+                        "Cannot use a `=>` statement at a module's top level: a module gives what it exports.",
+                    ));
                 }
                 if no_result {
                     return Err(self.syn_msg(first.pos, "Cannot give a result in this function."));
@@ -492,6 +569,12 @@ impl<'a> Parser<'a> {
                         ));
                     }
                     let span = self.span_from(first.pos);
+                    if let Some(exp_pos) = exported {
+                        return Err(self.syn_msg(
+                            exp_pos,
+                            "Cannot export a `let`: an import binds a `const`.",
+                        ));
+                    }
                     self.declared.insert(name.clone(), DeclKind::LetOpt);
                     statements.push(Statement::Let(Box::new(LetDecl {
                         name,
@@ -526,6 +609,7 @@ impl<'a> Parser<'a> {
                         name_span,
                         keyword_pos: first.pos,
                         marked_unused,
+                        exported,
                     },
                 });
                 return Ok(Step::Call(Task::Expr {
@@ -540,6 +624,12 @@ impl<'a> Parser<'a> {
             let signed = is_signed_start(&first, self.src());
             let first_pos = first.pos;
             let first_was_paren = first.is_punct("(");
+            let doc_pos = doc_tok.as_ref().map(|&(_, p)| p);
+            if first.is_word(self.src(), "fn")
+                && let Some((doc, dpos)) = doc_tok
+            {
+                self.pending_fn_doc = Some((first_pos, doc, dpos));
+            }
             self.statement_start = Some(first_pos);
             stack.push(ParseFrame::BlockBody {
                 closer,
@@ -551,7 +641,9 @@ impl<'a> Parser<'a> {
                     first_pos,
                     first_was_paren,
                     signed,
+                    doc_pos,
                     marked_unused,
+                    exported,
                 },
             });
             if first.is_word(self.src(), "final")
@@ -574,7 +666,9 @@ impl<'a> Parser<'a> {
         name: Wtf8String,
         name_span: Span,
         first_pos: usize,
+        doc_pos: Option<usize>,
         marked_unused: Option<usize>,
+        exported: Option<usize>,
         closer: Option<&'static str>,
         no_result: bool,
         at_top: bool,
@@ -611,6 +705,7 @@ impl<'a> Parser<'a> {
                     name,
                     name_span,
                     first_pos,
+                    doc_pos,
                     marked_unused,
                 },
             });
@@ -689,7 +784,9 @@ impl<'a> Parser<'a> {
                     first_pos,
                     op: Some(compound),
                     optional_span: None,
+                    doc_pos,
                     marked_unused,
+                    exported,
                 },
             });
             return Ok(Step::Call(Task::Expr {
@@ -724,7 +821,9 @@ impl<'a> Parser<'a> {
                     first_pos,
                     op: None,
                     optional_span: Some(q_span),
+                    doc_pos,
                     marked_unused,
+                    exported,
                 },
             });
             self.skip_to_operand(true)?;
@@ -749,7 +848,9 @@ impl<'a> Parser<'a> {
                 first_pos,
                 op: None,
                 optional_span: None,
+                doc_pos,
                 marked_unused,
+                exported,
             },
         });
         Ok(Step::Call(Task::Expr {

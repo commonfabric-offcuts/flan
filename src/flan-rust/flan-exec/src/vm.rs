@@ -25,19 +25,21 @@ use crate::compile::{
 };
 use crate::heap::{
     BreakerId, CaptureSlot, CellId, CheckpointLog, ClassResolvedGuards, DeferredFnGuards,
-    FuncEntry, FuncId, GcMarker, ObjectLevel, ResolvedFnGuards, SessionHeap, StaticLevel,
-    UserClassEntry, UserClassHandle, UserClassId, UserObjectHandle, UserObjectId,
+    FuncEntry, FuncId, GcMarker, GuardHandle, GuardKind, ObjectLevel, ResolvedFnGuards,
+    SessionHeap, StaticLevel, UserClassEntry, UserClassHandle, UserClassId, UserObjectHandle,
+    UserObjectId,
 };
 use crate::higher_order::{CollectionIterState, IterStep};
 use crate::methods::{
-    OrderedChanges, check_dense_array_args, check_no_keywords, check_positional_count, eval_as,
-    eval_binary, eval_getter, eval_index, eval_method_call, eval_unary, extract_dense_array_args,
-    missing_method_error, record_map, record_overlay, record_with_pairs, record_without_keys,
+    OrderedChanges, array_get, array_len, array_size, check_dense_array_args, check_no_keywords,
+    check_positional_count, eval_as, eval_binary, eval_getter, eval_index, eval_method_call,
+    eval_unary, extract_dense_array_args, missing_method_error, record_map, record_overlay,
+    record_with_pairs, record_without_keys,
 };
 use crate::problem_err;
 use crate::runtime_value::{
-    BuiltinClass, ClassObject, ErrorObject, ErrorStack, RawStackFrame, RuntimeArrayBuilder,
-    RuntimeValue, validate_stack_array,
+    BuiltinClass, BuiltinFn, ClassObject, ErrorObject, ErrorStack, RawStackFrame,
+    RuntimeArrayBuilder, RuntimeValue, validate_stack_array,
 };
 use crate::session::EvalError;
 use crate::source::{SourceEntry, stamp_span};
@@ -793,6 +795,59 @@ enum PendingPickleTag {
     Computed(RuntimeValue),
 }
 
+/// Active continuation state for iterative built-in `Guard` checking.
+enum GuardEvalCont {
+    /// Finishes `.assertAccepts(item)` on a built-in `Guard`: returns `void`
+    /// on `true`, throws `NotAccepted` at `call_span` on `false`.
+    AssertAccepts {
+        guard: GuardHandle,
+        item_class: Wtf8String,
+        call_span: Span,
+    },
+    /// Validates the `Boolean` result of a `from(predicate)` call.
+    FromResult { call_span: Span },
+    /// Validates the `Boolean` result of a user-object member's `.accepts()`.
+    UserAcceptsResult { call_span: Span },
+    /// Advances a `union(...)` check across remaining members.
+    Union {
+        members: Vec<RuntimeValue>,
+        next_idx: usize,
+        item: RuntimeValue,
+        call_span: Span,
+    },
+    /// Advances an `arrayOf(...)` check across remaining array elements.
+    ArrayOf {
+        element_guard: RuntimeValue,
+        array: RuntimeValue,
+        next_idx: usize,
+        len: usize,
+        call_span: Span,
+    },
+}
+
+impl GuardEvalCont {
+    fn trace_gc(&self, marker: &mut GcMarker<'_>) {
+        match self {
+            Self::AssertAccepts { guard, .. } => marker.mark_guard(guard.id),
+            Self::FromResult { .. } | Self::UserAcceptsResult { .. } => {}
+            Self::Union { members, item, .. } => {
+                for m in members {
+                    marker.mark_value(m);
+                }
+                marker.mark_value(item);
+            }
+            Self::ArrayOf {
+                element_guard,
+                array,
+                ..
+            } => {
+                marker.mark_value(element_guard);
+                marker.mark_value(array);
+            }
+        }
+    }
+}
+
 /// Explicit heap-allocated continuation frames.
 enum Cont {
     /// Executing a statement slice inside a block or top-level program.
@@ -885,6 +940,9 @@ enum Cont {
     },
     /// Continuation after an iterative custom-guard `.assertAccepts(val)` call.
     GuardCheckAfter { after: GuardAfter },
+    /// Continuation driving iterative built-in `Guard` checking (`.accepts`,
+    /// `.assertAccepts`, `union`, `arrayOf`, `from`, user-object members).
+    GuardEval(Box<GuardEvalCont>),
     /// Continuation after a user-defined `val."op as"(target_cls)` coercion call.
     CoercionAfterOpAs {
         val: RuntimeValue,
@@ -1147,6 +1205,9 @@ impl Cont {
             Self::GuardCheckAfter { after } => {
                 after.trace_gc(marker);
             }
+            Self::GuardEval(ge) => {
+                ge.trace_gc(marker);
+            }
             Self::CoercionAfterOpAs {
                 val,
                 target_cls,
@@ -1393,12 +1454,14 @@ pub(crate) struct Vm<'a> {
     exit_breaker_id: BreakerId,
     top_level: &'a HashMap<Wtf8String, TopLevelEntry>,
     last_value: &'a Option<RuntimeValue>,
+    extra_gc_roots: &'a [RuntimeValue],
     checkpoint: Option<&'a mut CheckpointLog>,
     call_stack: Vec<CallFrame>,
     cont_stack: Vec<Cont>,
 }
 
 impl<'a> Vm<'a> {
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn run_root(
         code: Rc<CodeUnit>,
         heap: &'a mut SessionHeap,
@@ -1406,6 +1469,7 @@ impl<'a> Vm<'a> {
         exit_breaker_id: BreakerId,
         top_level: &'a HashMap<Wtf8String, TopLevelEntry>,
         last_value: &'a Option<RuntimeValue>,
+        extra_gc_roots: &'a [RuntimeValue],
         checkpoint: Option<&'a mut CheckpointLog>,
     ) -> Result<RootRunResult, EvalError> {
         let root_locals = vec![LocalSlot::Val(None); code.root_frame_size as usize];
@@ -1418,6 +1482,7 @@ impl<'a> Vm<'a> {
             exit_breaker_id,
             top_level,
             last_value,
+            extra_gc_roots,
             checkpoint,
             call_stack: vec![CallFrame {
                 code,
@@ -1492,12 +1557,57 @@ impl<'a> Vm<'a> {
         stamp_span(span, self.cur_source())
     }
 
+    #[inline]
+    fn is_internal_frame(&self) -> bool {
+        self.call_stack.last().is_some_and(|f| f.code.is_internal)
+    }
+
+    #[inline]
+    fn alloc_iota_id(&mut self) -> i64 {
+        if self.is_internal_frame() {
+            system_iotas::INTERNAL_ID
+        } else {
+            let id = *self.next_iota_id;
+            *self.next_iota_id += 1;
+            id
+        }
+    }
+
+    /// Renumbers an `Error` (and any prefix of its `cause` chain) whose `iota`
+    /// is [`system_iotas::INTERNAL_ID`] when entering a non-internal vat frame,
+    /// numbering outer errors before their causes (matching JS
+    /// `ErrorValues.#numbered`).
+    fn renumber_internal_error(&mut self, err: Arc<ErrorObject>) -> Arc<ErrorObject> {
+        if self.is_internal_frame() || err.iota != system_iotas::INTERNAL_ID {
+            return err;
+        }
+        let mut chain: Vec<(i64, Arc<ErrorObject>)> = Vec::new();
+        let mut cur: Option<Arc<ErrorObject>> = Some(err);
+        while let Some(e) = cur {
+            if e.iota != system_iotas::INTERNAL_ID {
+                cur = Some(e);
+                break;
+            }
+            let new_iota = *self.next_iota_id;
+            *self.next_iota_id += 1;
+            let next = e.cause.clone();
+            chain.push((new_iota, e));
+            cur = next;
+        }
+        let mut rebuilt = cur;
+        for (new_iota, orig) in chain.into_iter().rev() {
+            rebuilt = Some(orig.with_iota(new_iota, rebuilt));
+        }
+        rebuilt.expect("chain had at least one error")
+    }
+
     fn maybe_collect_gc(&mut self, current_val: Option<&RuntimeValue>) {
         if !self.heap.should_gc() {
             return;
         }
         let top_level = self.top_level;
         let last_value = self.last_value;
+        let extra_gc_roots = self.extra_gc_roots;
         let exit_breaker_id = self.exit_breaker_id;
         let call_stack = &self.call_stack;
         let cont_stack = &self.cont_stack;
@@ -1512,6 +1622,9 @@ impl<'a> Vm<'a> {
                 }
             }
             marker.mark_opt_value(last_value);
+            for root in extra_gc_roots {
+                marker.mark_value(root);
+            }
             for frame in call_stack {
                 marker.mark_code_unit(&frame.code);
                 if let Some(fid) = frame.func_id {
@@ -1856,6 +1969,261 @@ impl<'a> Vm<'a> {
         }
     }
 
+    fn begin_guard_accepts(
+        &mut self,
+        mut guard: RuntimeValue,
+        mut item: RuntimeValue,
+        call_span: Span,
+    ) -> Result<VmAction, EvalError> {
+        loop {
+            match &guard {
+                RuntimeValue::Class(cls) => {
+                    return Ok(VmAction::Value(Some(RuntimeValue::Data(Value::Boolean(
+                        cls.is_instance(&item),
+                    )))));
+                }
+                RuntimeValue::Guard(gh) => {
+                    let pred = match &self.heap.guard(gh.id).kind {
+                        GuardKind::Exact(expected) => {
+                            let eq = item
+                                .data_equals(expected)
+                                .map_err(|e| EvalError::Runtime(e.with_span(call_span.clone())))?;
+                            return Ok(VmAction::Value(Some(RuntimeValue::Data(Value::Boolean(
+                                eq,
+                            )))));
+                        }
+                        GuardKind::Union(members) => {
+                            if members.is_empty() {
+                                return Ok(VmAction::Value(Some(RuntimeValue::Data(
+                                    Value::Boolean(false),
+                                ))));
+                            }
+                            let members = members.clone();
+                            let first = members[0].clone();
+                            if members.len() > 1 {
+                                self.cont_stack.push(Cont::GuardEval(Box::new(
+                                    GuardEvalCont::Union {
+                                        members,
+                                        next_idx: 1,
+                                        item: item.clone(),
+                                        call_span: call_span.clone(),
+                                    },
+                                )));
+                            }
+                            guard = first;
+                            continue;
+                        }
+                        GuardKind::ArrayOf(elem_guard) => {
+                            if !matches!(
+                                item,
+                                RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_)
+                            ) {
+                                return Ok(VmAction::Value(Some(RuntimeValue::Data(
+                                    Value::Boolean(false),
+                                ))));
+                            }
+                            let len = array_len(&item);
+                            if array_size(&item) != len {
+                                return Ok(VmAction::Value(Some(RuntimeValue::Data(
+                                    Value::Boolean(false),
+                                ))));
+                            }
+                            if len == 0 {
+                                return Ok(VmAction::Value(Some(RuntimeValue::Data(
+                                    Value::Boolean(true),
+                                ))));
+                            }
+                            let elem_guard = elem_guard.clone();
+                            let first_elem =
+                                array_get(&item, 0).expect("dense array element 0 exists");
+                            if len > 1 {
+                                self.cont_stack.push(Cont::GuardEval(Box::new(
+                                    GuardEvalCont::ArrayOf {
+                                        element_guard: elem_guard.clone(),
+                                        array: item,
+                                        next_idx: 1,
+                                        len,
+                                        call_span: call_span.clone(),
+                                    },
+                                )));
+                            }
+                            guard = elem_guard;
+                            item = first_elem;
+                            continue;
+                        }
+                        GuardKind::From(pred) => pred.clone(),
+                    };
+                    self.cont_stack
+                        .push(Cont::GuardEval(Box::new(GuardEvalCont::FromResult {
+                            call_span: call_span.clone(),
+                        })));
+                    return self.dispatch_call(
+                        pred,
+                        None,
+                        vec![item],
+                        BTreeMap::new(),
+                        None,
+                        None,
+                        call_span,
+                    );
+                }
+                RuntimeValue::UserObject(_) => {
+                    self.cont_stack.push(Cont::GuardEval(Box::new(
+                        GuardEvalCont::UserAcceptsResult {
+                            call_span: call_span.clone(),
+                        },
+                    )));
+                    return self.dispatch_call(
+                        guard,
+                        Some(Wtf8String::from("accepts")),
+                        vec![item],
+                        BTreeMap::new(),
+                        None,
+                        None,
+                        call_span,
+                    );
+                }
+                other => {
+                    return Err(EvalError::Runtime(
+                        missing_method_error(other, &Wtf8String::from("accepts"))
+                            .with_span(call_span),
+                    ));
+                }
+            }
+        }
+    }
+
+    fn resume_guard_eval(
+        &mut self,
+        cont: GuardEvalCont,
+        val: Option<RuntimeValue>,
+    ) -> Result<VmAction, EvalError> {
+        match cont {
+            GuardEvalCont::AssertAccepts {
+                guard,
+                item_class,
+                call_span,
+            } => {
+                let accepted = matches!(val, Some(RuntimeValue::Data(Value::Boolean(true))));
+                if accepted {
+                    Ok(VmAction::Value(None))
+                } else {
+                    let problem = if let Some(sp) = guard.span {
+                        Problem::NotAccepted {
+                            guard_name: None,
+                            class_name: item_class,
+                            span: Some(sp),
+                        }
+                    } else {
+                        Problem::NotAccepted {
+                            guard_name: Some(guard.name),
+                            class_name: item_class,
+                            span: None,
+                        }
+                    };
+                    Err(EvalError::Runtime(
+                        problem_err(problem).with_span(call_span),
+                    ))
+                }
+            }
+            GuardEvalCont::FromResult { call_span } => match val {
+                Some(RuntimeValue::Data(Value::Boolean(b))) => {
+                    Ok(VmAction::Value(Some(RuntimeValue::Data(Value::Boolean(b)))))
+                }
+                other => {
+                    let got = match other {
+                        None => "`void`".to_string(),
+                        Some(v) => format!(
+                            "a value of class `{}`",
+                            flan_util::content_of_wtf8(&v.class_name_wtf8())
+                        ),
+                    };
+                    Err(EvalError::Runtime(
+                        problem_err(Problem::GivenFunctionResult {
+                            callee: Wtf8String::from("function"),
+                            name: Wtf8String::from("from"),
+                            expected: Wtf8String::from("a `Boolean`"),
+                            actual: Wtf8String::from(got),
+                        })
+                        .with_span(call_span),
+                    ))
+                }
+            },
+            GuardEvalCont::UserAcceptsResult { call_span } => match val {
+                Some(RuntimeValue::Data(Value::Boolean(b))) => {
+                    Ok(VmAction::Value(Some(RuntimeValue::Data(Value::Boolean(b)))))
+                }
+                other => {
+                    let got = match other {
+                        None => "`void`".to_string(),
+                        Some(v) => format!(
+                            "a value of class `{}`",
+                            flan_util::content_of_wtf8(&v.class_name_wtf8())
+                        ),
+                    };
+                    Err(EvalError::Runtime(
+                        problem_err(Problem::MethodResult {
+                            method_name: Wtf8String::from("accepts"),
+                            expected: Wtf8String::from("a `Boolean`"),
+                            actual: Wtf8String::from(got),
+                        })
+                        .with_span(call_span),
+                    ))
+                }
+            },
+            GuardEvalCont::Union {
+                members,
+                next_idx,
+                item,
+                call_span,
+            } => {
+                let accepted = matches!(val, Some(RuntimeValue::Data(Value::Boolean(true))));
+                if accepted {
+                    return Ok(VmAction::Value(Some(RuntimeValue::Data(Value::Boolean(
+                        true,
+                    )))));
+                }
+                let next_member = members[next_idx].clone();
+                if next_idx + 1 < members.len() {
+                    self.cont_stack
+                        .push(Cont::GuardEval(Box::new(GuardEvalCont::Union {
+                            members,
+                            next_idx: next_idx + 1,
+                            item: item.clone(),
+                            call_span: call_span.clone(),
+                        })));
+                }
+                self.begin_guard_accepts(next_member, item, call_span)
+            }
+            GuardEvalCont::ArrayOf {
+                element_guard,
+                array,
+                next_idx,
+                len,
+                call_span,
+            } => {
+                let accepted = matches!(val, Some(RuntimeValue::Data(Value::Boolean(true))));
+                if !accepted {
+                    return Ok(VmAction::Value(Some(RuntimeValue::Data(Value::Boolean(
+                        false,
+                    )))));
+                }
+                let next_elem = array_get(&array, next_idx).expect("dense array element exists");
+                if next_idx + 1 < len {
+                    self.cont_stack
+                        .push(Cont::GuardEval(Box::new(GuardEvalCont::ArrayOf {
+                            element_guard: element_guard.clone(),
+                            array,
+                            next_idx: next_idx + 1,
+                            len,
+                            call_span: call_span.clone(),
+                        })));
+                }
+                self.begin_guard_accepts(element_guard, next_elem, call_span)
+            }
+        }
+    }
+
     fn advance_arg_guard_loop(
         &mut self,
         mut st: Box<ArgGuardState>,
@@ -2021,8 +2389,7 @@ impl<'a> Vm<'a> {
         cause: Option<Arc<ErrorObject>>,
         stack: ErrorStack,
     ) -> Arc<ErrorObject> {
-        let iota = *self.next_iota_id;
-        *self.next_iota_id += 1;
+        let iota = self.alloc_iota_id();
         Arc::new(ErrorObject::new(iota, problem, cause, stack))
     }
 
@@ -2545,8 +2912,7 @@ impl<'a> Vm<'a> {
         };
 
         let captures = self.populate_captures(&fc.capture_specs);
-        let iota_id = *self.next_iota_id;
-        *self.next_iota_id += 1;
+        let iota_id = fc.iota_override.unwrap_or_else(|| self.alloc_iota_id());
 
         let handle = self.heap.alloc_func(FuncEntry {
             code: Rc::clone(&code),
@@ -2571,9 +2937,7 @@ impl<'a> Vm<'a> {
         if !is_reachable {
             return system_iotas::INTERNAL_ID;
         }
-        let id = *self.next_iota_id;
-        *self.next_iota_id += 1;
-        id
+        self.alloc_iota_id()
     }
 
     fn eval_funcs_run(&mut self, entries: &[(u32, FuncCodeId)]) -> Result<(), EvalError> {
@@ -2583,8 +2947,7 @@ impl<'a> Vm<'a> {
         let mut func_ids = Vec::with_capacity(entries.len());
         for &(slot, func_code_id) in entries {
             let fc = &code.funcs[func_code_id.0 as usize];
-            let iota_id = *self.next_iota_id;
-            *self.next_iota_id += 1;
+            let iota_id = fc.iota_override.unwrap_or_else(|| self.alloc_iota_id());
             let handle = self.heap.alloc_func(FuncEntry {
                 code: Rc::clone(&code),
                 func_idx: func_code_id,
@@ -2716,14 +3079,24 @@ impl<'a> Vm<'a> {
                         if let Some(bid) = return_breaker {
                             self.heap.finish_breaker(bid);
                         }
-                        let _ = self.call_stack.pop().expect("callee call frame present");
-                        reason = other;
+                        let popped = self.call_stack.pop().expect("callee call frame present");
+                        reason = match other {
+                            UnwindReason::Error(err_obj) if !popped.code.is_internal => {
+                                UnwindReason::Error(self.renumber_internal_error(err_obj))
+                            }
+                            other => other,
+                        };
                     }
                 },
                 Cont::GuardCheckAfter {
                     after: GuardAfter::FnReturnDone { .. },
                 } => {
-                    let _ = self.call_stack.pop().expect("callee call frame present");
+                    let popped = self.call_stack.pop().expect("callee call frame present");
+                    if !popped.code.is_internal
+                        && let UnwindReason::Error(err_obj) = reason
+                    {
+                        reason = UnwindReason::Error(self.renumber_internal_error(err_obj));
+                    }
                 }
                 Cont::MakeClassSuper {
                     after: MakeClassAfter::DefRun(st),
@@ -2738,6 +3111,7 @@ impl<'a> Vm<'a> {
                     handler,
                 } => match reason {
                     UnwindReason::Error(err_obj) => {
+                        let err_obj = self.renumber_internal_error(err_obj);
                         if let Some(slot) = catch_slot {
                             self.frame_mut().locals[slot as usize] =
                                 LocalSlot::Val(Some(RuntimeValue::Error(err_obj)));
@@ -3544,6 +3918,7 @@ impl<'a> Vm<'a> {
                 self.finish_assign_store(target, name, name_span, Some(v), stmt_span, guard_mode)
             }
             Cont::GuardCheckAfter { after } => self.finish_guard_after(after),
+            Cont::GuardEval(ge) => self.resume_guard_eval(*ge, val),
             Cont::CoercionAfterOpAs {
                 val: orig_val,
                 target_cls,
@@ -4981,7 +5356,36 @@ impl<'a> Vm<'a> {
             return self.invoke_user_function(fh.id, pos_args, keywords, span);
         }
         if is_function_call && let RuntimeValue::BuiltinFn(bf) = recv {
-            return match crate::builtins::call_builtin_fn(bf, &pos_args, &keywords) {
+            let res = if matches!(
+                bf,
+                BuiltinFn::GuardsArrayOf
+                    | BuiltinFn::GuardsExact
+                    | BuiltinFn::GuardsFrom
+                    | BuiltinFn::GuardsOneOf
+                    | BuiltinFn::GuardsUnion
+            ) {
+                let is_internal = self.is_internal_frame();
+                let next_iota_id = &mut self.next_iota_id;
+                crate::guards::call_guard_constructor(
+                    bf,
+                    &pos_args,
+                    &keywords,
+                    self.heap,
+                    &mut || {
+                        if is_internal {
+                            system_iotas::INTERNAL_ID
+                        } else {
+                            let id = **next_iota_id;
+                            **next_iota_id += 1;
+                            id
+                        }
+                    },
+                )
+                .map(Some)
+            } else {
+                crate::builtins::call_builtin_fn(bf, &pos_args, &keywords)
+            };
+            return match res {
                 Ok(val) => Ok(VmAction::Value(val)),
                 Err(EvalError::Runtime(re)) => {
                     let err_with_span = if re.is_self_located() {
@@ -5161,6 +5565,28 @@ impl<'a> Vm<'a> {
                         missing_method_error(&recv, &name).with_span(span),
                     ));
                 }
+            }
+
+            // Built-in `Guard` protocol methods (`.accepts()` and `.assertAccepts()`),
+            // evaluated iteratively on the VM continuation stack.
+            if let RuntimeValue::Guard(ref gh) = recv
+                && matches!(name.as_str(), Some("accepts" | "assertAccepts"))
+            {
+                check_positional_count(&name, 1, Some(1), pos_args.len())
+                    .map_err(|e| EvalError::Runtime(e.with_span(span.clone())))?;
+                check_no_keywords(&name, &keywords)
+                    .map_err(|e| EvalError::Runtime(e.with_span(span.clone())))?;
+                let item = pos_args.into_iter().next().expect("checked len == 1");
+                if name.as_str() == Some("assertAccepts") {
+                    let item_class = item.class_name_wtf8();
+                    self.cont_stack
+                        .push(Cont::GuardEval(Box::new(GuardEvalCont::AssertAccepts {
+                            guard: gh.clone(),
+                            item_class,
+                            call_span: span.clone(),
+                        })));
+                }
+                return self.begin_guard_accepts(recv, item, span);
             }
 
             // Built-in `Error."op new"(problem, cause: ?, stack: ?)`.
@@ -6495,10 +6921,9 @@ impl<'a> Vm<'a> {
 
         let captures = self.populate_captures(&cc.capture_specs);
 
-        let class_iota = *self.next_iota_id;
-        *self.next_iota_id += 1;
-        let meta_iota = *self.next_iota_id;
-        *self.next_iota_id += 1;
+        let (class_iota, meta_iota) = cc
+            .iota_override
+            .unwrap_or_else(|| (self.alloc_iota_id(), self.alloc_iota_id()));
 
         let name = cc
             .name
@@ -6623,8 +7048,7 @@ impl<'a> Vm<'a> {
                     } else {
                         None
                     };
-                    let iota_id = *self.next_iota_id;
-                    *self.next_iota_id += 1;
+                    let iota_id = fc.iota_override.unwrap_or_else(|| self.alloc_iota_id());
                     let handle = self.heap.alloc_func(FuncEntry {
                         code: Rc::clone(&code),
                         func_idx: func_code_id,
@@ -6762,8 +7186,7 @@ impl<'a> Vm<'a> {
             let mut static_helper_ids = Vec::with_capacity(lcc.static_helpers.len());
             let mut helper_pairs = Vec::with_capacity(lcc.static_helpers.len());
             for (i, (hname, hfid, hslot)) in lcc.static_helpers.iter().enumerate() {
-                let iota_id = *self.next_iota_id;
-                *self.next_iota_id += 1;
+                let iota_id = self.alloc_iota_id();
                 let hg = &lvl_sh_guards[i];
                 let fh = self.heap.alloc_func(FuncEntry {
                     code: Rc::clone(&lvl_code),
@@ -6995,6 +7418,7 @@ impl<'a> Vm<'a> {
                 | Cont::FinallyResume { .. }
                 | Cont::BlockResult { .. }
                 | Cont::GuardCheckAfter { .. }
+                | Cont::GuardEval(_)
                 | Cont::CoercionAfterOpAs { .. }
                 | Cont::CoercionAfterOpAsFrom { .. }
                 | Cont::StaticRefTarget { .. }
@@ -7119,8 +7543,7 @@ impl<'a> Vm<'a> {
                 .map_err(|e| EvalError::Runtime(e.with_span(call_span.clone())))?;
         }
 
-        let obj_iota = *self.next_iota_id;
-        *self.next_iota_id += 1;
+        let obj_iota = self.alloc_iota_id();
 
         let mut levels = Vec::with_capacity(chain.len());
         for lvl_ch in &chain {
@@ -7171,8 +7594,7 @@ impl<'a> Vm<'a> {
             if !lcc.helpers.is_empty() {
                 let mut helper_ids = Vec::with_capacity(lcc.helpers.len());
                 for (i, (hname, hfid, hslot)) in lcc.helpers.iter().enumerate() {
-                    let iota_id = *self.next_iota_id;
-                    *self.next_iota_id += 1;
+                    let iota_id = self.alloc_iota_id();
                     let hg = &helper_guards[i];
                     let fh = self.heap.alloc_func(FuncEntry {
                         code: Rc::clone(&lvl_code),

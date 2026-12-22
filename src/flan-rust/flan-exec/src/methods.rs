@@ -1039,6 +1039,9 @@ pub(crate) fn eval_getter(
         (RuntimeValue::BuiltinFn(bf), Some("name")) => Ok(Some(RuntimeValue::Data(
             Value::symbol(bf.name()).expect("builtin function name fits MAX_SYMBOL_LENGTH"),
         ))),
+        (RuntimeValue::Guard(gh), Some("name")) => {
+            Ok(Some(RuntimeValue::Data(Value::symbol(gh.name.clone())?)))
+        }
         (RuntimeValue::Error(e), Some("problem")) => Ok(Some(e.problem.clone())),
         (RuntimeValue::Error(e), Some("cause")) => Ok(e
             .cause
@@ -2961,7 +2964,7 @@ pub(crate) fn array_size(val: &RuntimeValue) -> usize {
     }
 }
 
-fn array_get(val: &RuntimeValue, index: usize) -> Option<RuntimeValue> {
+pub(crate) fn array_get(val: &RuntimeValue, index: usize) -> Option<RuntimeValue> {
     match val {
         RuntimeValue::Data(Value::Array(a)) => a.get(index).cloned().map(RuntimeValue::Data),
         RuntimeValue::RuntimeArray(a) => a.get(index).cloned(),

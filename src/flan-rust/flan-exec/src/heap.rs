@@ -39,6 +39,54 @@ pub(crate) struct UserClassId(pub(crate) u32);
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub(crate) struct UserObjectId(pub(crate) u32);
 
+/// Arena handle for a heap-allocated built-in `Guard`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+pub(crate) struct GuardId(pub(crate) u32);
+
+/// Lightweight value-level handle to a built-in `Guard` stored in the session
+/// heap (`core:guards`).
+#[derive(Clone, Debug)]
+pub struct GuardHandle {
+    /// Arena slot in the session heap.
+    pub(crate) id: GuardId,
+    /// Unique monotonic `iota` sequence number (or `system_iotas::INTERNAL_ID`
+    /// for unreachable internal exact guards inside `oneOf`).
+    pub iota: i64,
+    /// Display name returned by `.name` (a `Symbol`).
+    pub name: Wtf8String,
+    /// Optional `iota` name (`Some` for named, span-named, or inherited-name
+    /// guards; `None` for unnamed neutral guards).
+    pub iota_name: Option<Wtf8String>,
+    /// Span identifying this guard when named by `span:` (no `name:`), or
+    /// `None` otherwise.
+    pub span: Option<Span>,
+}
+
+impl PartialEq for GuardHandle {
+    fn eq(&self, other: &Self) -> bool {
+        self.id == other.id && self.iota == other.iota
+    }
+}
+
+impl Eq for GuardHandle {}
+
+/// Underlying check definition of a built-in `Guard`.
+pub(crate) enum GuardKind {
+    /// `exact(value)`: accepts only values equal to `value` by `:==:`.
+    Exact(RuntimeValue),
+    /// `union(...members)`: accepts what any member guard accepts.
+    Union(Vec<RuntimeValue>),
+    /// `arrayOf(element)`: accepts dense arrays whose elements all pass `element`.
+    ArrayOf(RuntimeValue),
+    /// `from(predicate)`: accepts values for which calling `predicate(v)` returns `true`.
+    From(RuntimeValue),
+}
+
+/// Heap-allocated built-in `Guard` entry.
+pub(crate) struct GuardEntry {
+    pub(crate) kind: GuardKind,
+}
+
 /// Lightweight value-level handle to a user-defined `Class` (and its metaclass)
 /// stored in the session heap.
 ///
@@ -294,6 +342,11 @@ pub(crate) struct SessionHeap {
     free_user_objects: Vec<u32>,
     live_user_objects: usize,
 
+    guards: Vec<Option<GuardEntry>>,
+    guard_marks: Vec<u32>,
+    free_guards: Vec<u32>,
+    live_guards: usize,
+
     current_epoch: u64,
     mark_gen: u32,
     allocs_since_gc: usize,
@@ -332,6 +385,10 @@ impl SessionHeap {
             user_object_marks: Vec::new(),
             free_user_objects: Vec::new(),
             live_user_objects: 0,
+            guards: Vec::new(),
+            guard_marks: Vec::new(),
+            free_guards: Vec::new(),
+            live_guards: 0,
             current_epoch: 0,
             mark_gen: 0,
             allocs_since_gc: 0,
@@ -654,6 +711,53 @@ impl SessionHeap {
             .expect("live UserObjectId points to occupied slot")
     }
 
+    /// Allocates a new built-in `Guard` entry in the arena.
+    pub(crate) fn alloc_guard(
+        &mut self,
+        iota: i64,
+        name: Wtf8String,
+        iota_name: Option<Wtf8String>,
+        span: Option<Span>,
+        kind: GuardKind,
+    ) -> GuardHandle {
+        self.live_guards += 1;
+        self.allocs_since_gc += 1;
+        let id = if let Some(idx) = self.free_guards.pop() {
+            let id = GuardId(idx);
+            let handle = GuardHandle {
+                id,
+                iota,
+                name,
+                iota_name,
+                span,
+            };
+            self.guards[idx as usize] = Some(GuardEntry { kind });
+            self.guard_marks[idx as usize] = 0;
+            return handle;
+        } else {
+            let idx = u32::try_from(self.guards.len()).expect("heap guard arena fits in u32");
+            GuardId(idx)
+        };
+        let handle = GuardHandle {
+            id,
+            iota,
+            name,
+            iota_name,
+            span,
+        };
+        self.guards.push(Some(GuardEntry { kind }));
+        self.guard_marks.push(0);
+        handle
+    }
+
+    /// Reads a built-in `Guard` entry immutably.
+    #[inline]
+    pub(crate) fn guard(&self, id: GuardId) -> &GuardEntry {
+        self.guards[id.0 as usize]
+            .as_ref()
+            .expect("live GuardId points to occupied slot")
+    }
+
     /// Runs a full iterative mark-and-sweep cycle collection starting from the
     /// roots visited by `seed_roots`.
     ///
@@ -667,6 +771,7 @@ impl SessionHeap {
             self.breaker_marks.fill(0);
             self.user_class_marks.fill(0);
             self.user_object_marks.fill(0);
+            self.guard_marks.fill(0);
             self.mark_gen = 1;
         }
         let mark_gen = self.mark_gen;
@@ -683,6 +788,7 @@ impl SessionHeap {
                 breaker_marks: &mut self.breaker_marks,
                 user_class_marks: &mut self.user_class_marks,
                 user_object_marks: &mut self.user_object_marks,
+                guard_marks: &mut self.guard_marks,
                 id_worklist: &mut id_worklist,
                 seen_codes: &mut seen_codes,
                 seen_containers: &mut seen_containers,
@@ -892,6 +998,20 @@ impl SessionHeap {
                         }
                     }
                 }
+                GcId::Guard(gid) => {
+                    if let Some(entry) = &self.guards[gid.0 as usize] {
+                        match &entry.kind {
+                            GuardKind::Exact(v) | GuardKind::ArrayOf(v) | GuardKind::From(v) => {
+                                val_stack.push(v)
+                            }
+                            GuardKind::Union(members) => {
+                                for m in members {
+                                    val_stack.push(m);
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             while let Some(val) = val_stack.pop() {
@@ -903,6 +1023,7 @@ impl SessionHeap {
                     &mut self.breaker_marks,
                     &mut self.user_class_marks,
                     &mut self.user_object_marks,
+                    &mut self.guard_marks,
                     &mut id_worklist,
                     &mut seen_containers,
                     &mut val_stack,
@@ -953,6 +1074,13 @@ impl SessionHeap {
                 self.live_user_objects -= 1;
             }
         }
+        for i in 0..self.guards.len() {
+            if self.guards[i].is_some() && self.guard_marks[i] != mark_gen {
+                self.guards[i] = None;
+                self.free_guards.push(i as u32);
+                self.live_guards -= 1;
+            }
+        }
 
         self.allocs_since_gc = 0;
         self.gc_count = self.gc_count.wrapping_add(1);
@@ -960,7 +1088,8 @@ impl SessionHeap {
             + self.live_funcs
             + self.live_breakers
             + self.live_user_classes
-            + self.live_user_objects;
+            + self.live_user_objects
+            + self.live_guards;
         self.gc_threshold = (total_live.saturating_mul(2)).max(GC_MIN_THRESHOLD);
     }
 }
@@ -971,6 +1100,7 @@ enum GcId {
     Func(FuncId),
     UserClass(UserClassId),
     UserObject(UserObjectId),
+    Guard(GuardId),
 }
 
 /// Root-marking handle passed to callers during [`SessionHeap::collect_garbage`].
@@ -981,6 +1111,7 @@ pub(crate) struct GcMarker<'a> {
     breaker_marks: &'a mut [u32],
     user_class_marks: &'a mut [u32],
     user_object_marks: &'a mut [u32],
+    guard_marks: &'a mut [u32],
     id_worklist: &'a mut Vec<GcId>,
     seen_codes: &'a mut HashSet<*const CodeUnit>,
     seen_containers: &'a mut HashSet<usize>,
@@ -1008,6 +1139,10 @@ impl GcMarker<'_> {
         mark_user_object_id(id, self.mark_gen, self.user_object_marks, self.id_worklist);
     }
 
+    pub(crate) fn mark_guard(&mut self, id: GuardId) {
+        mark_guard_id(id, self.mark_gen, self.guard_marks, self.id_worklist);
+    }
+
     pub(crate) fn mark_value(&mut self, val: &RuntimeValue) {
         let mut stack = vec![val];
         while let Some(v) = stack.pop() {
@@ -1019,6 +1154,7 @@ impl GcMarker<'_> {
                 self.breaker_marks,
                 self.user_class_marks,
                 self.user_object_marks,
+                self.guard_marks,
                 self.id_worklist,
                 self.seen_containers,
                 &mut stack,
@@ -1098,6 +1234,15 @@ fn mark_user_object_id(
     }
 }
 
+#[inline]
+fn mark_guard_id(id: GuardId, mark_gen: u32, marks: &mut [u32], worklist: &mut Vec<GcId>) {
+    let idx = id.0 as usize;
+    if idx < marks.len() && marks[idx] != mark_gen {
+        marks[idx] = mark_gen;
+        worklist.push(GcId::Guard(id));
+    }
+}
+
 fn mark_class_chain(
     cls: &ClassObject,
     mark_gen: u32,
@@ -1119,6 +1264,7 @@ fn trace_runtime_value<'a>(
     breaker_marks: &mut [u32],
     user_class_marks: &mut [u32],
     user_object_marks: &mut [u32],
+    guard_marks: &mut [u32],
     worklist: &mut Vec<GcId>,
     seen_containers: &mut HashSet<usize>,
     val_stack: &mut Vec<&'a RuntimeValue>,
@@ -1129,6 +1275,9 @@ fn trace_runtime_value<'a>(
         }
         RuntimeValue::Breaker(bh) => {
             mark_breaker_id(bh.id, mark_gen, breaker_marks);
+        }
+        RuntimeValue::Guard(gh) => {
+            mark_guard_id(gh.id, mark_gen, guard_marks, worklist);
         }
         RuntimeValue::Class(cls) => {
             mark_class_chain(cls, mark_gen, user_class_marks, worklist);

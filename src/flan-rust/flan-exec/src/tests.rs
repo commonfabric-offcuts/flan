@@ -3,14 +3,16 @@
 //! iterative cycle-collecting GC, 1 MiB stack safety, and earlier-entry source
 //! lookup.
 
+use std::collections::HashMap;
 use std::io::{self, Write};
 use std::sync::{Arc, Mutex};
 
+use flan_data_model::Value;
 use flan_fval1::Layout;
 use flan_parse::ParseMode;
 
 use crate::runtime_value::stringify_runtime_debug;
-use crate::{EvalError, Session};
+use crate::{EvalError, RuntimeValue, Session};
 
 #[derive(Clone, Default)]
 struct SharedBuf(Arc<Mutex<Vec<u8>>>);
@@ -1796,14 +1798,14 @@ fn imports_namespaces_core_sources_and_repl_persistence() {
         "program:1:39-47: Cannot import `fmts.yaml`: `core:dataFormats` has no `yaml`."
     );
 
-    let opt_err = s
+    let parse_val = s
         .eval(
             "import { parse } from core:options; => parse",
             Some("program"),
             ParseMode::Eval,
         )
-        .unwrap_err();
-    assert!(matches!(opt_err, EvalError::Unsupported(_)));
+        .unwrap();
+    assert!(matches!(parse_val, Some(RuntimeValue::Function(_))));
 }
 
 #[test]
@@ -1944,16 +1946,15 @@ fn data_format_incremental_writes_messages_core_guards_and_string_limit() {
         "[1.5,"
     );
 
-    // `core:guards` and `core:`'s `guards` report unsupported rather than missing.
+    // `core:guards` and `core:`'s `guards` resolve to the built-in guards namespace.
     for src in [
         "import g from core:guards; g.exact",
         "import { guards } from core:; guards",
         "import c from core:; c.guards",
     ] {
-        let err = s.eval(src, Some("program"), ParseMode::Eval).unwrap_err();
         assert!(
-            matches!(err, EvalError::Unsupported(_)),
-            "expected Unsupported for {src:?}, got {err:?}"
+            s.eval(src, Some("program"), ParseMode::Eval).is_ok(),
+            "expected Ok for {src:?}"
         );
     }
 
@@ -4696,5 +4697,173 @@ fn defineUnder() {
     assert_eq!(
         rendered,
         r#"["program@52+13","program@121+6","program@155+30","program@215+13"]"#
+    );
+}
+
+#[test]
+fn core_guards_constructors_deep_nesting_and_errors() {
+    // All 5 constructors, naming precedence, flattening, unwrapping, user guards.
+    let (res, _) = eval_debug(
+        r#"
+        import { arrayOf, exact, from, oneOf, union } from core:guards
+        const e = exact(@ok)
+        const u = union(Int, String)
+        const o = oneOf(1, 2, 1)
+        const a = arrayOf(u)
+        fn isEven(n) => (n instanceof Int) && ((n % 2) == 0)
+        const p = from(isEven)
+        => [
+          e.accepts(@ok),
+          e.accepts(@no),
+          union(Int, Int) == Int,
+          union(u, Int) == u,
+          o.accepts(2),
+          o.accepts(3),
+          a.accepts([1, "x"]),
+          a.accepts([1, hole]),
+          p.name,
+          p.accepts(4),
+          p.accepts(3)
+        ]
+        "#,
+        ParseMode::Program,
+    );
+    assert_eq!(
+        res.unwrap(),
+        r#"[true,false,true,true,true,false,true,false,@isEven,true,false]"#
+    );
+
+    // Deep nested `arrayOf` and `union` evaluate iteratively on a 1 MiB stack.
+    let handle = std::thread::Builder::new()
+        .stack_size(1024 * 1024)
+        .spawn(|| {
+            let (res, _) = eval_debug(
+                r#"
+                import { arrayOf, exact, union } from core:guards
+                let g = Int
+                let val = 7
+                let i = 0
+                while (i < 400) {
+                  g = arrayOf(g)
+                  val = [val]
+                  i += 1
+                }
+                let u = exact(0)
+                let j = 1
+                while (j < 200) {
+                  u = union(u, exact(j))
+                  j += 1
+                }
+                => [g.accepts(val), u.accepts(199), u.accepts(200)]
+                "#,
+                ParseMode::Program,
+            );
+            assert_eq!(res.unwrap(), "[true,true,false]");
+        })
+        .unwrap();
+    handle.join().unwrap();
+}
+
+#[test]
+fn system_flan_modules_core_options_core_tty_sys_and_loader_errors() {
+    // `core:options` and `core:tty` (Flan part) use fixed system iotas, consume
+    // zero vat iotas, strip module frames on errors, and renumber escaping errors.
+    let (res, _) = eval_debug(
+        r#"
+        import { parse } from core:options
+        import { defaultPalettes, modeOf, overlayPalette, resolvePalette } from core:tty
+        const before = intrinsics.iota().sequence
+        const parsed = parse({ options: { v: { long: "verbose", short: "v", repeat: @all } } }, ["-vv", "x"])
+        const pal = resolvePalette(overlayPalette(defaultPalettes[@dark], { int: { color: "magenta" } }), @ansi16)
+        const after = intrinsics.iota().sequence
+        const err = try { => resolvePalette(1, @rgb) } catch (e) { => e }
+        const afterErr = intrinsics.iota().sequence
+        => [
+          parse.iota.sequence,
+          modeOf.iota.sequence,
+          overlayPalette.iota.sequence,
+          resolvePalette.iota.sequence,
+          after - before,
+          err.iota.sequence - after,
+          afterErr - after,
+          parsed[@options][@v],
+          pal[@int][@color]
+        ]
+        "#,
+        ParseMode::Program,
+    );
+    assert_eq!(res.unwrap(), r#"[-8,-7,-6,-5,1,1,2,2,"magenta"]"#);
+
+    // User code cannot import `sys:` modules.
+    let (mut s, _) = new_session();
+    let bad_sys = "import { raise } from sys:moduleErrors; => raise";
+    let err = s
+        .eval(bad_sys, Some("program"), ParseMode::Eval)
+        .unwrap_err();
+    assert_eq!(
+        s.format_error(&err, Some(bad_sys), Some("program")),
+        "program:1:1-38: Cannot import from `sys:moduleErrors`: no such source."
+    );
+
+    // Every embedded `sys:` module loads cleanly into the session.
+    for name in ["moduleErrors", "ttyPolicy", "fviOptions", "fviErrors"] {
+        let rec = s
+            .load_system_module_for_test("sys", name)
+            .unwrap_or_else(|e| panic!("failed to load sys:{name}: {e}"))
+            .unwrap_or_else(|| panic!("sys:{name} missing"));
+        assert!(matches!(
+            rec,
+            RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_)
+        ));
+    }
+
+    // Loader detects cycles, free variables, duplicate built-ins, and missing exports.
+    let mut cycle_overrides = HashMap::new();
+    cycle_overrides.insert(
+        ("sys".to_string(), "cycA".to_string()),
+        "import { b } from sys:cycB\nexport const a = b\n".to_string(),
+    );
+    cycle_overrides.insert(
+        ("sys".to_string(), "cycB".to_string()),
+        "import { a } from sys:cycA\nexport const b = a\n".to_string(),
+    );
+    s.set_module_overrides(cycle_overrides);
+    let cyc_err = s
+        .load_system_module_for_test("sys", "cycA")
+        .unwrap_err()
+        .format_with_source(None, None);
+    assert!(
+        cyc_err.contains("cycle of imports"),
+        "expected cycle error, got: {cyc_err}"
+    );
+
+    let mut free_overrides = HashMap::new();
+    free_overrides.insert(
+        ("sys".to_string(), "badFree".to_string()),
+        "export const x = stdout\n".to_string(),
+    );
+    s.set_module_overrides(free_overrides);
+    let free_err = s
+        .load_system_module_for_test("sys", "badFree")
+        .unwrap_err()
+        .format_with_source(None, None);
+    assert!(
+        free_err.contains("stdout"),
+        "expected free-variable error, got: {free_err}"
+    );
+
+    let mut dup_overrides = HashMap::new();
+    dup_overrides.insert(
+        ("core".to_string(), "tty".to_string()),
+        "export fn modeOf(x) => x\n".to_string(),
+    );
+    s.set_module_overrides(dup_overrides);
+    let dup_err = s
+        .load_system_module_for_test("core", "tty")
+        .unwrap_err()
+        .format_with_source(None, None);
+    assert!(
+        dup_err.contains("already has it built in"),
+        "expected built-in collision error, got: {dup_err}"
     );
 }

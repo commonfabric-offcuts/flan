@@ -1,8 +1,9 @@
 //! Built-in `core:` import sources (`core:base`, `core:dataFormats`,
-//! `core:errors`, `core:implementation`, `core:intrinsics`, `core:tty`, and
-//! the naked `core:` namespace) and shared built-in functions, based on the JS
-//! reference's `CoreSources`, `FabricDataFormats`, `FabricErrors`,
-//! `FabricImplementation`, `FabricTty`, and `src/flan-system/core/tty.flan`.
+//! `core:errors`, `core:guards`, `core:implementation`, `core:intrinsics`,
+//! `core:tty` built-in members, and the naked `core:` namespace) and shared
+//! built-in functions, based on the JS reference's `CoreSources`,
+//! `FabricDataFormats`, `FabricErrors`, `FabricGuards`, `FabricImplementation`,
+//! and `FabricTty`.
 
 use std::collections::BTreeMap;
 
@@ -11,10 +12,7 @@ use flan_data_model::{
     MAX_SYMBOL_LENGTH, Problem, Value,
 };
 use flan_fval1::{Layout, MAX_DEPTH};
-use flan_tty::{
-    ColorDepth, ColorMode, DepthColor, check_palette_record, default_palette_record,
-    resolve_palette_record,
-};
+use flan_tty::{ColorMode, DepthColor, default_palette_record};
 use flan_util::{Wtf8String, content_of_wtf8, visible_of, visible_of_wtf8};
 use num_bigint::BigInt;
 
@@ -42,7 +40,9 @@ const FVJ1_STRING_LENGTH: u64 = 1u64 << 24;
 /// `FabricErrors.#locationOf`.
 const MAX_SAFE_SPAN_INT: u64 = (1u64 << 53) - 1;
 
-/// Returns `true` if `source` is a supported `core:` import source.
+/// Returns `true` if `source` is a supported `core:` import source (including
+/// `core:` sources provided by embedded system Flan modules such as
+/// `core:options` and `core:tty`).
 pub(crate) fn is_known_core_source(source: &Wtf8String) -> bool {
     let Some(s) = source.as_str() else {
         return false;
@@ -52,45 +52,40 @@ pub(crate) fn is_known_core_source(source: &Wtf8String) -> bool {
     };
     matches!(
         path,
-        "" | "base" | "dataFormats" | "errors" | "implementation" | "intrinsics" | "tty"
+        "" | "base"
+            | "dataFormats"
+            | "errors"
+            | "guards"
+            | "implementation"
+            | "intrinsics"
+            | "options"
+            | "tty"
     )
 }
 
-/// Resolves a single binding `key` from a known `core:` import source,
-/// invoking `resolve_tty` lazily only when `core:tty` itself (or `tty` from
-/// the naked `core:` namespace) is needed.
-pub(crate) fn resolve_core_binding(
-    source: &Wtf8String,
-    key: &Wtf8String,
-    resolve_tty: &mut impl FnMut() -> RuntimeValue,
-) -> Option<RuntimeValue> {
-    let path = source.as_str()?.strip_prefix("core:")?;
+/// Returns the purely built-in record for a `core:` source path (`"base"`,
+/// `"dataFormats"`, `"errors"`, `"guards"`, `"implementation"`,
+/// `"intrinsics"`, or the built-in half of `"tty"`), or `None` if `path` has
+/// no built-in record (such as `"options"`).
+pub(crate) fn builtin_core_record(path: &str) -> Option<RuntimeValue> {
     match path {
-        "tty" => {
-            let tty = resolve_tty();
-            lookup_source_binding(&tty, key)
-        }
-        "" => match key.as_str()? {
-            "base" => Some(core_base_record()),
-            "dataFormats" => Some(core_data_formats_record()),
-            "errors" => Some(core_errors_record()),
-            "implementation" => Some(core_implementation_record()),
-            "intrinsics" => Some(core_intrinsics_record()),
-            "tty" => Some(resolve_tty()),
-            _ => None,
-        },
-        "base" => lookup_source_binding(&core_base_record(), key),
-        "dataFormats" => lookup_source_binding(&core_data_formats_record(), key),
-        "errors" => lookup_source_binding(&core_errors_record(), key),
-        "implementation" => lookup_source_binding(&core_implementation_record(), key),
-        "intrinsics" => lookup_source_binding(&core_intrinsics_record(), key),
+        "base" => Some(core_base_record()),
+        "dataFormats" => Some(core_data_formats_record()),
+        "errors" => Some(core_errors_record()),
+        "guards" => Some(core_guards_record()),
+        "implementation" => Some(core_implementation_record()),
+        "intrinsics" => Some(core_intrinsics_record()),
+        "tty" => Some(core_tty_builtin_record()),
         _ => None,
     }
 }
 
 /// Looks up a single key on a resolved namespace record (`Data(Record)` or
 /// `RuntimeRecord`).
-fn lookup_source_binding(record: &RuntimeValue, key: &Wtf8String) -> Option<RuntimeValue> {
+pub(crate) fn lookup_source_binding(
+    record: &RuntimeValue,
+    key: &Wtf8String,
+) -> Option<RuntimeValue> {
     match record {
         RuntimeValue::Data(Value::Record(r)) => r.get(key).cloned().map(RuntimeValue::Data),
         RuntimeValue::RuntimeRecord(m) => m.get(key).cloned(),
@@ -128,6 +123,31 @@ fn core_errors_record() -> RuntimeValue {
         RuntimeValue::BuiltinFn(BuiltinFn::ErrorsMessageOf),
     );
     RuntimeValue::from_record_map(map).expect("core:errors keys fit MAX_SYMBOL_LENGTH")
+}
+
+fn core_guards_record() -> RuntimeValue {
+    let mut map = BTreeMap::new();
+    map.insert(
+        Wtf8String::from("arrayOf"),
+        RuntimeValue::BuiltinFn(BuiltinFn::GuardsArrayOf),
+    );
+    map.insert(
+        Wtf8String::from("exact"),
+        RuntimeValue::BuiltinFn(BuiltinFn::GuardsExact),
+    );
+    map.insert(
+        Wtf8String::from("from"),
+        RuntimeValue::BuiltinFn(BuiltinFn::GuardsFrom),
+    );
+    map.insert(
+        Wtf8String::from("oneOf"),
+        RuntimeValue::BuiltinFn(BuiltinFn::GuardsOneOf),
+    );
+    map.insert(
+        Wtf8String::from("union"),
+        RuntimeValue::BuiltinFn(BuiltinFn::GuardsUnion),
+    );
+    RuntimeValue::from_record_map(map).expect("core:guards keys fit MAX_SYMBOL_LENGTH")
 }
 
 fn core_implementation_record() -> RuntimeValue {
@@ -214,8 +234,10 @@ fn core_intrinsics_record() -> RuntimeValue {
     RuntimeValue::from_record_map(map).expect("core:intrinsics keys fit MAX_SYMBOL_LENGTH")
 }
 
-/// Builds the `core:tty` record.
-pub(crate) fn core_tty_record() -> RuntimeValue {
+/// Builds the built-in part of the `core:tty` record (`defaultPalettes` and
+/// `modeOf`). `overlayPalette` and `resolvePalette` are merged from the
+/// embedded `src/flan-system/core/tty.flan` module.
+pub(crate) fn core_tty_builtin_record() -> RuntimeValue {
     let mut palettes = BTreeMap::new();
     palettes.insert(
         Wtf8String::from("dark"),
@@ -234,14 +256,6 @@ pub(crate) fn core_tty_record() -> RuntimeValue {
     map.insert(
         Wtf8String::from("modeOf"),
         RuntimeValue::BuiltinFn(BuiltinFn::TtyModeOf),
-    );
-    map.insert(
-        Wtf8String::from("overlayPalette"),
-        RuntimeValue::BuiltinFn(BuiltinFn::TtyOverlayPalette),
-    );
-    map.insert(
-        Wtf8String::from("resolvePalette"),
-        RuntimeValue::BuiltinFn(BuiltinFn::TtyResolvePalette),
     );
     RuntimeValue::from_record_map(map).expect("core:tty keys fit MAX_SYMBOL_LENGTH")
 }
@@ -312,21 +326,6 @@ fn fn_arg_not_well_formed(
     }))
 }
 
-fn fn_arg_wrong_value(
-    name: &'static str,
-    index: usize,
-    expected: impl Into<String>,
-    actual: impl Into<String>,
-) -> EvalError {
-    EvalError::Runtime(problem_err(Problem::ArgWrongValue {
-        callee: Wtf8String::from("function"),
-        name: Wtf8String::from(name),
-        index: BigInt::from(index),
-        expected: Wtf8String::from(expected.into()),
-        actual: Wtf8String::from(actual.into()),
-    }))
-}
-
 /// Calls one of the built-in shared functions from `core:errors` or `core:tty`.
 pub(crate) fn call_builtin_fn(
     func: BuiltinFn,
@@ -337,7 +336,11 @@ pub(crate) fn call_builtin_fn(
     let (min, max) = match func {
         BuiltinFn::ErrorsMessageOf | BuiltinFn::TtyModeOf => (1, 1),
         BuiltinFn::ErrorsLocationOf => (1, 2),
-        BuiltinFn::TtyOverlayPalette | BuiltinFn::TtyResolvePalette => (2, 2),
+        BuiltinFn::GuardsArrayOf
+        | BuiltinFn::GuardsExact
+        | BuiltinFn::GuardsFrom
+        | BuiltinFn::GuardsOneOf
+        | BuiltinFn::GuardsUnion => unreachable!("core:guards constructors run in Vm"),
     };
     fn_check_arity(name, min, max, args.len())?;
     fn_check_no_keywords(name, keywords)?;
@@ -345,8 +348,11 @@ pub(crate) fn call_builtin_fn(
         BuiltinFn::ErrorsMessageOf => call_errors_message_of(&args[0]),
         BuiltinFn::ErrorsLocationOf => call_errors_location_of(&args[0], args.get(1)),
         BuiltinFn::TtyModeOf => call_tty_mode_of(&args[0]),
-        BuiltinFn::TtyOverlayPalette => call_tty_overlay_palette(&args[0], &args[1]),
-        BuiltinFn::TtyResolvePalette => call_tty_resolve_palette(&args[0], &args[1]),
+        BuiltinFn::GuardsArrayOf
+        | BuiltinFn::GuardsExact
+        | BuiltinFn::GuardsFrom
+        | BuiltinFn::GuardsOneOf
+        | BuiltinFn::GuardsUnion => unreachable!("core:guards constructors run in Vm"),
     }
 }
 
@@ -574,242 +580,4 @@ fn check_runtime_depth_color_error(m: &BTreeMap<Wtf8String, RuntimeValue>) -> St
         }
     }
     "Invalid color: no depth given.".to_string()
-}
-
-/// Validates a palette argument (supporting both pure-data `Record` and
-/// `RuntimeRecord`) matching `src/flan-system/core/tty.flan`'s `checkPalette()`.
-fn validate_palette_arg<'a>(
-    fn_name: &'static str,
-    index: usize,
-    arg: &'a RuntimeValue,
-) -> Result<&'a Value, EvalError> {
-    match arg {
-        RuntimeValue::Data(v @ Value::Record(_)) => {
-            check_palette_record(v)
-                .map_err(|why| fn_arg_not_well_formed(fn_name, index, "a palette record", why))?;
-            Ok(v)
-        }
-        RuntimeValue::RuntimeRecord(map) => {
-            // Walk in the exact same 3-pass order as `tty.flan` to produce the
-            // exact error message for non-data members inside a palette record.
-            for style in map.values() {
-                match style {
-                    RuntimeValue::Data(Value::Record(sr)) => {
-                        for (k, member) in sr.iter() {
-                            if matches!(k.as_str(), Some("color" | "background"))
-                                && !matches!(member, Value::Null)
-                                && let Err(why) = DepthColor::from_value(member)
-                            {
-                                return Err(fn_arg_not_well_formed(
-                                    fn_name,
-                                    index,
-                                    "a palette record",
-                                    why,
-                                ));
-                            }
-                        }
-                    }
-                    RuntimeValue::RuntimeRecord(sm) => {
-                        for (k, member) in sm.iter() {
-                            if matches!(k.as_str(), Some("color" | "background"))
-                                && !matches!(member, RuntimeValue::Data(Value::Null))
-                            {
-                                let why = match member {
-                                    RuntimeValue::Data(v) => match DepthColor::from_value(v) {
-                                        Ok(_) => continue,
-                                        Err(e) => e,
-                                    },
-                                    RuntimeValue::RuntimeRecord(dm) => {
-                                        check_runtime_depth_color_error(dm.as_ref())
-                                    }
-                                    other => format!(
-                                        "Invalid color: a value of class `{}` is not a color.",
-                                        other.class_name()
-                                    ),
-                                };
-                                return Err(fn_arg_not_well_formed(
-                                    fn_name,
-                                    index,
-                                    "a palette record",
-                                    why,
-                                ));
-                            }
-                        }
-                    }
-                    _ => {}
-                }
-            }
-            for style in map.values() {
-                if matches!(style, RuntimeValue::Data(Value::Null)) {
-                    continue;
-                }
-                match style {
-                    RuntimeValue::Data(Value::Record(sr)) => {
-                        for (k, member) in sr.iter() {
-                            match k.as_str() {
-                                Some("bold" | "dim") => {
-                                    if !matches!(member, Value::Boolean(_) | Value::Null) {
-                                        return Err(fn_arg_not_well_formed(
-                                            fn_name,
-                                            index,
-                                            "a palette record",
-                                            format!(
-                                                "`{}` must be a `Boolean` or a `Null`.",
-                                                k.as_str().unwrap()
-                                            ),
-                                        ));
-                                    }
-                                }
-                                Some("color" | "background") => {}
-                                _ => {
-                                    return Err(fn_arg_not_well_formed(
-                                        fn_name,
-                                        index,
-                                        "a palette record",
-                                        format!(
-                                            "`style` has unrecognized option `{}`.",
-                                            content_of_wtf8(k)
-                                        ),
-                                    ));
-                                }
-                            }
-                        }
-                    }
-                    RuntimeValue::RuntimeRecord(sm) => {
-                        for (k, member) in sm.iter() {
-                            match k.as_str() {
-                                Some("bold" | "dim") => {
-                                    if !matches!(
-                                        member,
-                                        RuntimeValue::Data(Value::Boolean(_) | Value::Null)
-                                    ) {
-                                        return Err(fn_arg_not_well_formed(
-                                            fn_name,
-                                            index,
-                                            "a palette record",
-                                            format!(
-                                                "`{}` must be a `Boolean` or a `Null`.",
-                                                k.as_str().unwrap()
-                                            ),
-                                        ));
-                                    }
-                                }
-                                Some("color" | "background") => {}
-                                _ => {
-                                    return Err(fn_arg_not_well_formed(
-                                        fn_name,
-                                        index,
-                                        "a palette record",
-                                        format!(
-                                            "`style` has unrecognized option `{}`.",
-                                            content_of_wtf8(k)
-                                        ),
-                                    ));
-                                }
-                            }
-                        }
-                    }
-                    _ => {
-                        return Err(fn_arg_not_well_formed(
-                            fn_name,
-                            index,
-                            "a palette record",
-                            "`style` must be a `Record` or a `Null`.",
-                        ));
-                    }
-                }
-            }
-            for k in map.keys() {
-                if k.as_str()
-                    .and_then(flan_tty::PaletteKey::from_name)
-                    .is_none()
-                {
-                    return Err(fn_arg_not_well_formed(
-                        fn_name,
-                        index,
-                        "a palette record",
-                        format!("Unknown span kind: `{}`.", content_of_wtf8(k)),
-                    ));
-                }
-            }
-            unreachable!("RuntimeRecord always holds at least one non-data value")
-        }
-        other => Err(fn_arg_class(fn_name, index, &["Record"], other)),
-    }
-}
-
-fn call_tty_resolve_palette(
-    palette_arg: &RuntimeValue,
-    depth_arg: &RuntimeValue,
-) -> Result<Option<RuntimeValue>, EvalError> {
-    let name = "resolvePalette";
-    let palette_val = validate_palette_arg(name, 1, palette_arg)?;
-    let RuntimeValue::Data(Value::Symbol(sym)) = depth_arg else {
-        return Err(fn_arg_class(name, 2, &["Symbol"], depth_arg));
-    };
-    let depth = match sym.as_str() {
-        Some("ansi16") => ColorDepth::Ansi16,
-        Some("xterm256") => ColorDepth::Xterm256,
-        Some("rgb") => ColorDepth::Rgb,
-        _ => {
-            let sym_text = stringify_runtime_debug(depth_arg, Layout::Compact)?;
-            return Err(fn_arg_wrong_value(
-                name,
-                2,
-                "`@ansi16`, `@xterm256`, or `@rgb`",
-                format!("`{sym_text}`"),
-            ));
-        }
-    };
-    let resolved = resolve_palette_record(palette_val, depth)
-        .map_err(|why| fn_arg_not_well_formed(name, 1, "a palette record", why))?;
-    Ok(Some(RuntimeValue::Data(resolved)))
-}
-
-fn call_tty_overlay_palette(
-    palette_arg: &RuntimeValue,
-    overrides_arg: &RuntimeValue,
-) -> Result<Option<RuntimeValue>, EvalError> {
-    let name = "overlayPalette";
-    let Value::Record(base_rec) = validate_palette_arg(name, 1, palette_arg)? else {
-        unreachable!("validated Record")
-    };
-    let Value::Record(over_rec) = validate_palette_arg(name, 2, overrides_arg)? else {
-        unreachable!("validated Record")
-    };
-
-    let mut result: BTreeMap<Wtf8String, Value> = base_rec
-        .iter()
-        .map(|(k, v)| (k.clone(), v.clone()))
-        .collect();
-    for (span_key, style_val) in over_rec.iter() {
-        if matches!(style_val, Value::Null) {
-            result.remove(span_key);
-            continue;
-        }
-        let Value::Record(over_style) = style_val else {
-            unreachable!("validated style is Record or Null")
-        };
-        let mut props: BTreeMap<Wtf8String, Value> = match result.get(span_key) {
-            Some(Value::Record(existing)) => existing
-                .iter()
-                .map(|(k, v)| (k.clone(), v.clone()))
-                .collect(),
-            _ => BTreeMap::new(),
-        };
-        for (prop_key, prop_val) in over_style.iter() {
-            if matches!(prop_val, Value::Null) {
-                props.remove(prop_key);
-            } else {
-                props.insert(prop_key.clone(), prop_val.clone());
-            }
-        }
-        result.insert(
-            span_key.clone(),
-            Value::Record(FabricRecord::from_map(props)?),
-        );
-    }
-    Ok(Some(RuntimeValue::Data(Value::Record(
-        FabricRecord::from_map(result)?,
-    ))))
 }

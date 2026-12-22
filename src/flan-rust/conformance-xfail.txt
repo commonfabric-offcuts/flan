@@ -155,91 +155,6 @@ flan/coercion/coercion-spreads.case.txt: flan --debug-ast --eval '[...xs, ...[1]
 flan/coercion/coercion-spreads.case.txt: flan --debug-ast --eval '{ ...r }' [7a899186] needs --debug-ast
 flan/coercion/coercion-spreads.case.txt: flan --debug-ast --eval 'f(...xs)' [405eb34e] needs --debug-ast
 flan/coercion/coercion-spreads.case.txt: flan --debug-ast --eval 'f(...: r)' [c9f014f5] needs --debug-ast
-flan/coreOptions/coreOptions-descriptions/main.case.txt: flan check.flan '{ conflicts: [[@a, @b]], options: { a: { ch... [205b3f66] needs import `core:options`
-flan/coreOptions/coreOptions-descriptions/main.case.txt: flan check.flan '1' [7c99c2e2] needs import `core:options`
-flan/coreOptions/coreOptions-descriptions/main.case.txt: flan check.flan '{}' [ffa6cad7] needs import `core:options`
-flan/coreOptions/coreOptions-descriptions/main.case.txt: flan check.flan '{ options: {}, extra: 1 }' [0ed1c2f4] needs import `core:options`
-flan/coreOptions/coreOptions-descriptions/main.case.txt: flan check.flan '{ zz: 1, options: {}, extra: 1 }' [bb7e7c97] needs import `core:options`
-flan/coreOptions/coreOptions-descriptions/main.case.txt: flan check.flan '{ options: [] }' [ea520445] needs import `core:options`
-flan/coreOptions/coreOptions-descriptions/main.case.txt: flan check.flan '{ options: { a: "a" } }' [fc1615fb] needs import `core:options`
-flan/coreOptions/coreOptions-descriptions/main.case.txt: flan check.flan '{ options: { a: {} } }' [cdff98aa] needs import `core:options`
-flan/coreOptions/coreOptions-descriptions/main.case.txt: flan check.flan '{ options: { a: { long: "a", size: 1 } } }' [80584ee9] needs import `core:options`
-flan/coreOptions/coreOptions-descriptions/main.case.txt: flan check.flan '{ options: { a: { size: 1, long: "a", color... [e60d397d] needs import `core:options`
-flan/coreOptions/coreOptions-descriptions/main.case.txt: flan check.flan '{ options: { a: { long: @a } } }' [5f34ad57] needs import `core:options`
-flan/coreOptions/coreOptions-descriptions/main.case.txt: flan check.flan '{ options: { a: { long: "" } } }' [d75665e2] needs import `core:options`
-flan/coreOptions/coreOptions-descriptions/main.case.txt: flan check.flan '{ options: { a: { long: "-a" } } }' [0c3a2a8c] needs import `core:options`
-flan/coreOptions/coreOptions-descriptions/main.case.txt: flan check.flan '{ options: { a: { long: "a=b" } } }' [138430ba] needs import `core:options`
-flan/coreOptions/coreOptions-descriptions/main.case.txt: flan check.flan '{ options: { a: { short: "ab" } } }' [f26e094d] needs import `core:options`
-flan/coreOptions/coreOptions-descriptions/main.case.txt: flan check.flan '{ options: { a: { short: "-" } } }' [5f236b11] needs import `core:options`
-flan/coreOptions/coreOptions-descriptions/main.case.txt: flan check.flan '{ options: { a: { long: "a", takes: 1 } } }... [bdd24da6] needs import `core:options`
-flan/coreOptions/coreOptions-descriptions/main.case.txt: flan check.flan '{ options: { a: { long: "a", optional: true... [236d35bf] needs import `core:options`
-flan/coreOptions/coreOptions-descriptions/main.case.txt: flan check.flan '{ options: { a: { empty: 1, long: "a", take... [80f4a085] needs import `core:options`
-flan/coreOptions/coreOptions-descriptions/main.case.txt: flan check.flan '{ options: { a: { long: "a", stops: 1 } } }... [c436722f] needs import `core:options`
-flan/coreOptions/coreOptions-descriptions/main.case.txt: flan check.flan '{ options: { a: { choices: ["x"], long: "a"... [4797dba5] needs import `core:options`
-flan/coreOptions/coreOptions-descriptions/main.case.txt: flan check.flan '{ options: { a: { choices: [], long: "a", t... [89076dd1] needs import `core:options`
-flan/coreOptions/coreOptions-descriptions/main.case.txt: flan check.flan '{ options: { a: { choices: [@x], long: "a",... [40fb35f1] needs import `core:options`
-flan/coreOptions/coreOptions-descriptions/main.case.txt: flan check.flan '{ options: { a: { long: "a", repeat: @twice... [42bc969a] needs import `core:options`
-flan/coreOptions/coreOptions-descriptions/main.case.txt: flan check.flan '{ options: { a: { long: "x" }, b: { long: "... [77c44eb8] needs import `core:options`
-flan/coreOptions/coreOptions-descriptions/main.case.txt: flan check.flan '{ options: { a: { short: "x" }, b: { short:... [fa8429bc] needs import `core:options`
-flan/coreOptions/coreOptions-descriptions/main.case.txt: flan check.flan '{ conflicts: [[@a]], options: { a: { long:... [5d9f4c15] needs import `core:options`
-flan/coreOptions/coreOptions-descriptions/main.case.txt: flan check.flan '{ conflicts: [[@a, @b]], options: { a: { lo... [e25eb01b] needs import `core:options`
-flan/coreOptions/coreOptions-descriptions/main.case.txt: flan check.flan '{ conflicts: @a, options: {} }' [39f1451d] needs import `core:options`
-flan/coreOptions/coreOptions-descriptions/main.case.txt: flan --eval 'import { parse } from core:options; parse({ opt... [262b0856] needs import `core:options`
-flan/coreOptions/coreOptions-descriptions/main.case.txt: flan --eval 'import { parse } from core:options; parse({ opt... [772a2de7] needs import `core:options`
-flan/coreOptions/coreOptions-parsing/main.case.txt: flan parse.flan [6c2af4ae] needs import `core:options`
-flan/coreOptions/coreOptions-parsing/main.case.txt: flan parse.flan --quiet --out=a=b --empty= [8a8335ef] needs import `core:options`
-flan/coreOptions/coreOptions-parsing/main.case.txt: flan parse.flan -aq -oout.txt -iqa [8e142d03] needs import `core:options`
-flan/coreOptions/coreOptions-parsing/main.case.txt: flan parse.flan -qaifile [8d8b71cc] needs import `core:options`
-flan/coreOptions/coreOptions-parsing/main.case.txt: flan parse.flan -q file.txt --out=x -a [eb9e9f47] needs import `core:options`
-flan/coreOptions/coreOptions-parsing/main.case.txt: flan parse.flan -q - -a [e0a12eff] needs import `core:options`
-flan/coreOptions/coreOptions-parsing/main.case.txt: flan parse.flan -q -- -a -- x [f6ee9e06] needs import `core:options`
-flan/coreOptions/coreOptions-parsing/main.case.txt: flan parse.flan --debug x [577253df] needs import `core:options`
-flan/coreOptions/coreOptions-parsing/main.case.txt: flan parse.flan -vv --verbose -v --input=a -ib --input=c -q... [cdc59a92] needs import `core:options`
-flan/coreOptions/coreOptions-parsing/main.case.txt: flan parse.flan --debug=parser [4175cbc1] needs import `core:options`
-flan/coreOptions/coreOptions-parsing/main.case.txt: flan parse.flan --debug [d7ebeb8f] needs import `core:options`
-flan/coreOptions/coreOptions-parsing/main.case.txt: flan parse.flan --mode=on [1f5dd21b] needs import `core:options`
-flan/coreOptions/coreOptions-parsing/main.case.txt: flan parse.flan -moff [b50b35fd] needs import `core:options`
-flan/coreOptions/coreOptions-parsing/main.case.txt: flan parse.flan $(for i in $(seq 1000); do echo -v; done) --... [8313f36a] needs import `core:options`
-flan/coreOptions/coreOptions-problems/main.case.txt: flan parse.flan --bogus [dcebeb88] needs import `core:options`
-flan/coreOptions/coreOptions-problems/main.case.txt: flan parse.flan --bogus=1 [af81d47a] needs import `core:options`
-flan/coreOptions/coreOptions-problems/main.case.txt: flan parse.flan --write [845c91e7] needs import `core:options`
-flan/coreOptions/coreOptions-problems/main.case.txt: flan parse.flan --Write-to=x [ea7ec0e6] needs import `core:options`
-flan/coreOptions/coreOptions-problems/main.case.txt: flan parse.flan -ax [caa2f75c] needs import `core:options`
-flan/coreOptions/coreOptions-problems/main.case.txt: flan parse.flan -1 [1270b2bc] needs import `core:options`
-flan/coreOptions/coreOptions-problems/main.case.txt: flan parse.flan ---x [16569c75] needs import `core:options`
-flan/coreOptions/coreOptions-problems/main.case.txt: flan parse.flan --write-to [426b9a83] needs import `core:options`
-flan/coreOptions/coreOptions-problems/main.case.txt: flan parse.flan --write-to= [4d64991a] needs import `core:options`
-flan/coreOptions/coreOptions-problems/main.case.txt: flan parse.flan --tty --read-value=1 [ac87204d] needs import `core:options`
-flan/coreOptions/coreOptions-problems/main.case.txt: flan parse.flan -ao [b9a2dc99] needs import `core:options`
-flan/coreOptions/coreOptions-problems/main.case.txt: flan parse.flan --read-value= [49368db7] needs import `core:options`
-flan/coreOptions/coreOptions-problems/main.case.txt: flan parse.flan --eval=1 [c8ca3e58] needs import `core:options`
-flan/coreOptions/coreOptions-problems/main.case.txt: flan parse.flan --no-read= [6a75a9a1] needs import `core:options`
-flan/coreOptions/coreOptions-problems/main.case.txt: flan parse.flan --debug-ast=1 [87f16234] needs import `core:options`
-flan/coreOptions/coreOptions-problems/main.case.txt: flan parse.flan --level=mid [64b40821] needs import `core:options`
-flan/coreOptions/coreOptions-problems/main.case.txt: flan parse.flan --debug-ast --debug-ast=docs --level --level... [4704b565] needs import `core:options`
-flan/coreOptions/coreOptions-problems/main.case.txt: flan parse.flan --debug-ast --level=low [ae4fa8d1] needs import `core:options`
-flan/coreOptions/coreOptions-problems/main.case.txt: flan parse.flan --incremental-writes=bogus [93cc9c56] needs import `core:options`
-flan/coreOptions/coreOptions-problems/main.case.txt: flan parse.flan --tty=none --tty=none [8d2d0112] needs import `core:options`
-flan/coreOptions/coreOptions-problems/main.case.txt: flan parse.flan -oa -ob [88a52003] needs import `core:options`
-flan/coreOptions/coreOptions-problems/main.case.txt: flan parse.flan --append-to=b --write-to=a [fbf68114] needs import `core:options`
-flan/coreOptions/coreOptions-problems/main.case.txt: flan parse.flan --write-to=a --append-to=b --no-read --read-... [be5d662a] needs import `core:options`
-flan/coreOptions/coreOptions-problems/main.case.txt: flan parse.flan -oa -a [c74f43bd] needs import `core:options`
-flan/coreOptions/coreOptions-problems/main.case.txt: flan parse.flan --write-to=a --append-to=b --bogus --eval=1 [1d4a6332] needs import `core:options`
-flan/coreOptions/coreOptions-problems/main.case.txt: flan --eval 'import { parse } from core:options; parse({ opt... [1e44b968] needs import `core:options`
-flan/coreOptions/coreOptions-stopping/main.case.txt: flan parse.flan --help [f03c872b] needs import `core:options`
-flan/coreOptions/coreOptions-stopping/main.case.txt: flan parse.flan --help --bogus [ba44ccfd] needs import `core:options`
-flan/coreOptions/coreOptions-stopping/main.case.txt: flan parse.flan --help --bogus --out [d1e9ffa3] needs import `core:options`
-flan/coreOptions/coreOptions-stopping/main.case.txt: flan parse.flan --version --help [b367ddbd] needs import `core:options`
-flan/coreOptions/coreOptions-stopping/main.case.txt: flan parse.flan -a --help x [80ece155] needs import `core:options`
-flan/coreOptions/coreOptions-stopping/main.case.txt: flan parse.flan --bogus --help [ca19e169] needs import `core:options`
-flan/coreOptions/coreOptions-stopping/main.case.txt: flan parse.flan -o --help [9848edbb] needs import `core:options`
-flan/coreOptions/coreOptions-stopping/main.case.txt: flan parse.flan --out=x -a [a2d4d051] needs import `core:options`
-flan/coreOptions/coreOptions-stopping/main.case.txt: flan parse.flan --out=x -a --help [0b33095a] needs import `core:options`
-flan/coreOptions/coreOptions-stopping/main.case.txt: flan parse.flan -ah -z [997dfac3] needs import `core:options`
-flan/coreOptions/coreOptions-stopping/main.case.txt: flan parse.flan -hz [ceb8c3f7] needs import `core:options`
-flan/coreOptions/coreOptions-stopping/main.case.txt: flan parse.flan x --help [be97b2a3] needs import `core:options`
-flan/coreOptions/coreOptions-stopping/main.case.txt: flan parse.flan -- --help [3865c939] needs import `core:options`
-flan/coreOptions/coreOptions-stopping/main.case.txt: flan parse.flan --help=1 [a45fcc69] needs import `core:options`
 flan/dataFormats/dataFormats-flanCode/main.case.txt: flan --eval 'import { flanCode } from core:dataFormats; flan... [e1906a8f] needs grant `stdin`
 flan/dataFormats/dataFormats-flanCode/main.case.txt: flan --eval 'import { flanCode } from core:dataFormats; flan... [525e4ecd] needs grant `fileSystem`
 flan/dataFormats/dataFormats-flanCode/main.case.txt: printf '' | flan --eval 'import { flanCode } from core:dataF... [345ef8cd] needs grant `stdin`
@@ -305,7 +220,6 @@ flan/declarations/declarations-rejects/main.case.txt: flan --eval 'fval1: #core.
 flan/declarations/declarations-unused.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [1a79e6fa] needs serialized fval1: AST input
 flan/declarations/declarations-unused.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [e10b6d04] needs serialized fval1: AST input
 flan/declarations/declarations-unused.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [19ad5d47] needs serialized fval1: AST input
-flan/docComments/docComments-attachment/main.case.txt: flan docs.flan [16d494d6] needs doc comments
 flan/docComments/docComments-attachment/main.case.txt: flan --debug-ast=docs small.flan [50bca22e] needs --debug-ast
 flan/docComments/docComments-attachment/main.case.txt: flan --debug-ast small.flan [7bcfc56e] needs --debug-ast
 flan/docComments/docComments-attachment/main.case.txt: flan --debug-ast=docs layout.flan [4122a429] needs --debug-ast
@@ -315,35 +229,11 @@ flan/docComments/docComments-attachment/main.case.txt: flan --debug-ast --eval '
 flan/docComments/docComments-attachment/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [639b8b3b] needs serialized fval1: AST input
 flan/docComments/docComments-attachment/main.case.txt: flan --debug-ast --eval 'fval1: #core.flan.ast.Program@1 { b... [865cee0a] needs --debug-ast
 flan/docComments/docComments-attachment/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [eaf51a31] needs serialized fval1: AST input
-flan/docComments/docComments-attachment/main.case.txt: flan nested.flan [bccb3aca] needs doc comments
 flan/docComments/docComments-attachment/main.case.txt: flan --debug-ast=docs nested.flan | fvi --write-format=compa... [7e8c2fe7] needs --debug-ast
 flan/docComments/docComments-attachment/main.case.txt: flan --debug-ast nested.flan | fvi --write-format=compact --... [90b1fda7] needs --debug-ast
-flan/docComments/docComments-rejects/main.case.txt: flan blankLine.flan [fbc8611f] needs doc comments
-flan/docComments/docComments-rejects/main.case.txt: flan comment.flan [2ce58794] needs doc comments
-flan/docComments/docComments-rejects/main.case.txt: flan nothingAfter.flan [4219e8b0] needs doc comments
-flan/docComments/docComments-rejects/main.case.txt: flan twice.flan [bb303f8f] needs doc comments
-flan/docComments/docComments-rejects/main.case.txt: flan inBlock.flan [3f1af38b] needs doc comments
-flan/docComments/docComments-rejects/main.case.txt: flan inBlockResult.flan [6c266548] needs doc comments
-flan/docComments/docComments-rejects/main.case.txt: flan expression.flan [9ad355a5] needs doc comments
-flan/docComments/docComments-rejects/main.case.txt: flan import.flan [0202c44c] needs doc comments
-flan/docComments/docComments-rejects/main.case.txt: flan inExpression.flan [4b6411c8] needs doc comments
-flan/docComments/docComments-rejects/main.case.txt: flan staticBlock.flan [a05780a2] needs classes
-flan/docComments/docComments-sections/main.case.txt: flan sections.flan [27dd467f] needs doc comments
 flan/docComments/docComments-sections/main.case.txt: flan --debug-ast=docs sections.flan | fvi --write-format=com... [cba8528d] needs --debug-ast
 flan/docComments/docComments-sections/main.case.txt: flan --debug-ast=docs stubs.flan | fvi --write-format=compac... [8db79bbc] needs --debug-ast
 flan/docComments/docComments-sections/main.case.txt: flan --debug-ast=docs optional.flan | fvi --write-format=com... [b08e2135] needs --debug-ast
-flan/docComments/docComments-sections/main.case.txt: flan wrongName.flan [fbc562a1] needs doc comments
-flan/docComments/docComments-sections/main.case.txt: flan notBare.flan [acf00298] needs doc comments
-flan/docComments/docComments-sections/main.case.txt: flan missing.flan [d19e4b5b] needs doc comments
-flan/docComments/docComments-sections/main.case.txt: flan extra.flan [cb8428f9] needs doc comments
-flan/docComments/docComments-sections/main.case.txt: flan notLast.flan [f0a23e4c] needs doc comments
-flan/docComments/docComments-sections/main.case.txt: flan noResult.flan [cbc3b6a1] needs doc comments
-flan/docComments/docComments-sections/main.case.txt: flan someThrow.flan [0dc22d53] needs doc comments
-flan/docComments/docComments-sections/main.case.txt: flan entryForm.flan [95fd505d] needs doc comments
-flan/docComments/docComments-sections/main.case.txt: flan tab.flan [dcfdcf7e] needs doc comments
-flan/docComments/docComments-sections/main.case.txt: flan voidBody.flan [4f57b181] needs doc comments
-flan/docComments/docComments-sections/main.case.txt: flan textOrder.flan [df343e10] needs doc comments
-flan/docComments/docComments-sections/main.case.txt: flan voidResult.flan [e9485aa2] needs doc comments
 flan/equality/equality-limit/main.case.txt: flan pickles.flan < pickles.fval [f37d3324] needs classes / `new`
 flan/equality/equality-limit/main.case.txt: flan picklesNe.flan < picklesNe.fval [81210c16] needs classes / `new`
 flan/equality/equality-limit/main.case.txt: flan picklesMethod.flan < picklesMethod.fval [2feb254e] needs classes / `new`
@@ -400,10 +290,6 @@ flan/functions/functions-voidResult/main.case.txt: flan --eval 'fval1: #core.fla
 flan/identity/identity-numbers/main.case.txt: flan --eval '=> [intrinsics, intrinsics.exit, debugger, debu... [0eb55414] Grant `debugger` is not supported yet
 flan/identity/identity-numbers/main.case.txt: flan --eval '=> vats.make(dataFormats.flanCode.parse("=> [in... [2d054829] Grant `vats` is not supported yet
 flan/identity/identity-numbers/main.case.txt: flan crossing.flan [03705313] Grant `vats` is not supported yet
-flan/identity/identity-numbers/main.case.txt: flan --eval 'import { parse } from core:options; import { re... [9aefe845] Import source `core:options` is not supported yet
-flan/identity/identity-numbers/main.case.txt: flan --eval 'import c from core:; => [c.options.size, c.tty.... [4df29b15] Import source `core:options` is not supported yet
-flan/identity/identity-numbers/main.case.txt: flan shared.flan [109af144] Import source `core:guards` is not supported yet
-flan/identity/identity-numbers/main.case.txt: flan --eval 'import { arrayOf, exact, from, oneOf, union } f... [a4de307b] Import source `core:guards` is not supported yet
 flan/identity/identity-numbers/main.case.txt: flan face.flan [3373d750] Grant `vats` is not supported yet
 flan/identity/identity-numbers/main.case.txt: flan errors.flan [9730d65e] Grant `vats` is not supported yet
 flan/import/import-export.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [fe67028d] needs serialized fval1: AST input
@@ -413,15 +299,7 @@ flan/import/import-export.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1
 flan/import/import-export.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [4a7b6e8a] needs serialized fval1: AST input
 flan/import/import-export.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [5bbeb7da] needs serialized fval1: AST input
 flan/import/import-sources/main.case.txt: flan --eval 'stdout.printStr("out\n"); stderr.printStr("err\... [a4fa876e] needs grant `terminal`
-flan/import/import-sources/main.case.txt: flan --eval 'import { parse } from core:options; => parse.cl... [e90dc7d0] needs import `core:options`
-flan/import/import-sources/main.case.txt: flan --eval 'import options from core:options; => options.pa... [d2c2e140] needs import `core:options`
-flan/import/import-sources/main.case.txt: flan --eval 'import { parse: p1 } from core:options; import... [eebc8647] needs import `core:options`
-flan/import/import-sources/main.case.txt: flan --eval 'import { options } from core:; import { parse }... [838cfc9e] needs import `core:options`
-flan/import/import-sources/main.case.txt: flan --eval 'import { options } from core:; => [options[@par... [a72d0854] needs import `core:options`
-flan/import/import-sources/main.case.txt: flan --eval 'import c from core:; => [c.options[@parse].iota... [8a30a79a] needs import `core:options`
 flan/import/import-sources/main.case.txt: flan --eval 'const seq = fn (src) => vats.make(dataFormats.f... [247de722] needs grant `vats`
-flan/import/import-sources/main.case.txt: flan --eval 'import { nope } from core:options; => nope' [8a1de62e] needs import `core:options`
-flan/import/import-sources/main.case.txt: flan both.flan [09a00c9e] needs doc comments
 flan/import/import-syntax/main.case.txt: flan --debug-ast --eval 'import { fval1: f, json: j } from c... [92d0808c] needs --debug-ast
 flan/import/import-syntax/main.case.txt: flan --debug-ast --eval 'import fmts from core:dataFormats;... [e7e0f052] needs --debug-ast
 flan/keywords/keywords-rest.case.txt: flan --debug-ast --eval '(fn (...: r) => r)(...: s, k: 1)' [b3c0f8f3] needs --debug-ast
@@ -462,13 +340,6 @@ flan/streams/streams-rewindable/main.case.txt: printf '1 {"a": 2}\nline\n@sym' |
 flan/streams/streams-rewindable/main.case.txt: flan --eval 'import { fval1 } from core:dataFormats; fval1.r... [d98c239e] needs grant `stdin`
 flan/streams/streams-rewindable/main.case.txt: flan --eval 'import { string } from core:dataFormats; string... [57b236bb] needs grant `stdin`
 flan/streams/streams-rewindable/main.case.txt: flan misbehavingForwarder.flan < empty.txt [31367711] needs classes
-flan/systemFlan/systemFlan-ttyPolicy/main.case.txt: flan --eval "$(sh compose.txt exports.flan)" [6c66e208] needs import `core:guards`
-flan/systemFlan/systemFlan-ttyPolicy/main.case.txt: flan --eval "$(sh compose.txt isTerminal.flan)" [beec44c7] needs import `core:guards`
-flan/systemFlan/systemFlan-ttyPolicy/main.case.txt: flan --eval "$(sh compose.txt widths.flan)" [b50efe04] needs import `core:guards`
-flan/systemFlan/systemFlan-ttyPolicy/main.case.txt: flan --eval "$(sh compose.txt incrementalWrites.flan)" [f13dec31] needs import `core:guards`
-flan/systemFlan/systemFlan-ttyPolicy/main.case.txt: flan --eval "$(sh compose.txt depths.flan)" [c8129a45] needs import `core:guards`
-flan/systemFlan/systemFlan-ttyPolicy/main.case.txt: flan --eval "$(sh compose.txt modes.flan)" [d9d1fcad] needs import `core:guards`
-flan/systemFlan/systemFlan-ttyPolicy/main.case.txt: flan --eval "$(sh compose.txt decide.flan)" [bc865287] needs import `core:guards`
 flan/templates/templates-ast.case.txt: flan --debug-ast --eval '`a${x}b`' [8dae154f] needs --debug-ast
 flan/templates/templates-ast.case.txt: flan --debug-ast --eval '``' [79cff0ca] needs --debug-ast
 flan/templates/templates-ast.case.txt: flan --debug-ast --eval '`$quote{x, minWidth: 2}`' [a1018fae] needs --debug-ast
@@ -494,8 +365,6 @@ flan/userClasses/userClasses-debug/main.case.txt: flan write.flan | fvi --no-rea
 flan/userClasses/userClasses-debug/main.case.txt: flan --eval 'class Point { unused const x; unused const y; c... [3f34b661] fvi: Not yet implemented
 flan/userClasses/userClasses-docComments/main.case.txt: flan --debug-ast=docs documented.flan | fvi --write-format=c... [1b57e121] needs --debug-ast
 flan/userClasses/userClasses-docComments/main.case.txt: flan --debug-ast documented.flan | fvi --write-format=compac... [342b4b88] needs --debug-ast
-flan/userClasses/userClasses-docComments/main.case.txt: flan returns.flan [268fa156] needs classes
-flan/userClasses/userClasses-expressions/main.case.txt: flan docAnon.flan [5bc731b7] needs doc comments
 flan/userClasses/userClasses-expressions/main.case.txt: flan --debug-ast --eval 'unused const C = class {}' [107dc4eb] needs --debug-ast
 flan/userClasses/userClasses-expressions/main.case.txt: flan anon.fval1 [9c806f20] needs serialized fval1: AST input
 flan/userClasses/userClasses-expressions/main.case.txt: flan unnamedStatement.fval1 [4eb61d4f] needs serialized fval1: AST input

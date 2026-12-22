@@ -31,8 +31,10 @@ use flan_fval1::{SyntaxError, SyntaxLocation};
 use flan_util::{Span, Wtf8Buf, Wtf8String, content_of_wtf8, is_identifier};
 
 use crate::check::{BindingKind, ScopeBindings};
+use crate::doc_section::DocSection;
 use crate::lexer::{
-    FlanToken, FlanTokenKind, LineModeState, StatementLexer, TemplateHoleStart, TemplateState,
+    DocCommentData, FlanToken, FlanTokenKind, LineModeState, StatementLexer, TemplateHoleStart,
+    TemplateState,
 };
 
 use args::{ArgListKind, ArgRules, WrongKeywords};
@@ -50,6 +52,10 @@ pub enum ParseMode {
     /// undeclared top-level names, and last expression statement promoted to
     /// an optional result.
     Repl,
+    /// A Flan module (`src/flan-system/`): top-level `const`, function, and
+    /// class statements may be prefixed with `export`, and top-level `=>` is
+    /// disallowed.
+    Module,
 }
 
 /// Error returned by parsing or static scope checking.
@@ -184,7 +190,7 @@ pub fn parse_program(
     let body = parser.parse_root()?;
 
     let (is_single_expr, statements, result) = match mode {
-        ParseMode::Program => (false, body.statements, body.result),
+        ParseMode::Program | ParseMode::Module => (false, body.statements, body.result),
         ParseMode::Eval => {
             if body.result.is_none()
                 && !body.separated
@@ -233,6 +239,7 @@ pub fn parse_program(
         path: path.map(str::to_string),
         is_single_expr,
         imports: parser.imports,
+        exports: parser.exports,
         namespace_refs: parser.outer_namespace_refs,
         statements,
         result,
@@ -448,11 +455,13 @@ enum BlockPending {
         name_span: Span,
         keyword_pos: usize,
         marked_unused: Option<usize>,
+        exported: Option<usize>,
     },
     ReplImplicitLet {
         name: Wtf8String,
         name_span: Span,
         first_pos: usize,
+        doc_pos: Option<usize>,
         marked_unused: Option<usize>,
     },
     Assign {
@@ -461,17 +470,23 @@ enum BlockPending {
         first_pos: usize,
         op: Option<CompoundOp>,
         optional_span: Option<Span>,
+        doc_pos: Option<usize>,
         marked_unused: Option<usize>,
+        exported: Option<usize>,
     },
     ExprStmtPrimary {
         first_pos: usize,
         first_was_paren: bool,
         signed: bool,
+        doc_pos: Option<usize>,
         marked_unused: Option<usize>,
+        exported: Option<usize>,
     },
     ExprStmtDone {
         outer_stmt_nesting: Option<usize>,
+        doc_pos: Option<usize>,
         marked_unused: Option<usize>,
+        exported: Option<usize>,
     },
 }
 
@@ -727,6 +742,7 @@ enum ParseFrame {
         params: Vec<ParamDecl>,
         result_guard: Option<ResultGuard>,
         binds_own_name: bool,
+        doc_section: Option<Box<DocSection>>,
         state: FnBodyState,
     },
     ClassExtends {
@@ -894,11 +910,17 @@ struct Parser<'a> {
     declared: HashMap<Wtf8String, DeclKind>,
     outer_scopes: Vec<HashMap<Wtf8String, DeclKind>>,
     imports: Vec<ImportDecl>,
+    exports: Vec<Wtf8String>,
     outer_namespace_refs: Vec<NamespaceRefUse>,
     ns_import_index: HashMap<Wtf8String, usize>,
     namespace_refs: HashSet<Wtf8String>,
     block_names: Vec<Wtf8String>,
     imports_open: bool,
+    /// Whether nothing at the program's top has been read yet (for file doc
+    /// comments).
+    at_program_start: bool,
+    /// Pending doc comment for a statement-level `fn` starting at `.0`.
+    pending_fn_doc: Option<(usize, Box<DocCommentData>, usize)>,
     return_uses: Vec<ReturnContext>,
     nesting: usize,
     statement_nesting: Option<usize>,
@@ -963,11 +985,14 @@ impl<'a> Parser<'a> {
             declared: HashMap::new(),
             outer_scopes: Vec::new(),
             imports: Vec::new(),
+            exports: Vec::new(),
             outer_namespace_refs: Vec::new(),
             ns_import_index: HashMap::new(),
             namespace_refs: HashSet::new(),
             block_names: Vec::new(),
             imports_open: true,
+            at_program_start: true,
+            pending_fn_doc: None,
             return_uses: Vec::new(),
             nesting: 0,
             statement_nesting: None,
@@ -1040,6 +1065,7 @@ impl<'a> Parser<'a> {
     fn mismatch(&self, token: &FlanToken, what: &str) -> ParseError {
         match &token.kind {
             FlanTokenKind::Malformed(error) => self.syn((**error).clone()),
+            FlanTokenKind::DocComment(_) => self.doc_comment_not_expected(token.pos),
             FlanTokenKind::End => self.syn(SyntaxError::expected(what, self.loc(token.pos))),
             _ => self.syn(SyntaxError::unexpected_token(
                 token.text(self.src()),
@@ -1047,6 +1073,50 @@ impl<'a> Parser<'a> {
                 self.loc(token.pos),
             )),
         }
+    }
+
+    #[cold]
+    pub(super) fn doc_comment_not_expected(&self, pos: usize) -> ParseError {
+        self.syn_msg(
+            pos,
+            "Unexpected doc comment; a doc comment documents a file, a `const`, `let`, function, or class statement, or a class's member.",
+        )
+    }
+
+    pub(super) fn check_doc_attachment(
+        &self,
+        doc: &DocCommentData,
+        pos: usize,
+    ) -> Result<(), ParseError> {
+        if doc.end_after {
+            return Err(self.syn_msg(pos, "A doc comment must be followed by what it documents."));
+        }
+        if doc.blank_line_after {
+            return Err(self.syn_msg(
+                pos,
+                "Cannot have a blank line between a doc comment and what it documents.",
+            ));
+        }
+        if doc.comment_after {
+            return Err(self.syn_msg(
+                pos,
+                "Cannot have a comment between a doc comment and what it documents.",
+            ));
+        }
+        Ok(())
+    }
+
+    pub(super) fn next_after_doc(&mut self, doc_pos: usize) -> Result<FlanToken, ParseError> {
+        self.lexer.skip_whitespace()?;
+        self.lexer.end_at_line_breaks();
+        let next = self.lexer.next_token()?;
+        if matches!(next.kind, FlanTokenKind::DocComment(_)) {
+            return Err(self.syn_msg(
+                doc_pos,
+                "A doc comment must be followed by what it documents.",
+            ));
+        }
+        Ok(next)
     }
 
     fn expect_punct(&mut self, p: &str, what: Option<&str>) -> Result<FlanToken, ParseError> {
@@ -1584,6 +1654,7 @@ impl<'a> Parser<'a> {
                 params,
                 result_guard,
                 binds_own_name,
+                doc_section,
                 state,
             } => self.resume_fn_body(
                 in_list,
@@ -1593,6 +1664,7 @@ impl<'a> Parser<'a> {
                 params,
                 result_guard,
                 binds_own_name,
+                doc_section,
                 state,
                 ret,
             ),
