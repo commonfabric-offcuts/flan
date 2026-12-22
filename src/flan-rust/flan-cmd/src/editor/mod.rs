@@ -219,6 +219,13 @@ impl SessionEntry {
         }
     }
 
+    pub fn leave<W: FnMut(&str)>(&mut self, size: ScreenSize, write: &mut W) {
+        match self {
+            Self::Raw(e) => e.leave(size, write),
+            Self::Line(_) => {}
+        }
+    }
+
     pub fn next<W: FnMut(&str)>(
         &mut self,
         is_sent: bool,

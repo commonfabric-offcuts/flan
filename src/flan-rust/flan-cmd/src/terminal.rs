@@ -6,14 +6,16 @@
 //! `NodeRepl.js`.
 
 #[cfg(unix)]
-use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
+use std::sync::atomic::AtomicI32;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use flan::tty::Rgb;
 
 use crate::editor::{DISABLE_TERMINAL_MODES, ENABLE_TERMINAL_MODES};
 
-#[cfg(unix)]
 static SIGINT_RECEIVED: AtomicBool = AtomicBool::new(false);
+
+static INTERRUPT_IO_ACTIVE: AtomicBool = AtomicBool::new(false);
 
 #[cfg(unix)]
 static SESSION_HANDLERS_INSTALLED: AtomicBool = AtomicBool::new(false);
@@ -32,6 +34,12 @@ static SIGWINCH_PIPE_READ: AtomicI32 = AtomicI32::new(-1);
 
 #[cfg(unix)]
 static SIGWINCH_PIPE_WRITE: AtomicI32 = AtomicI32::new(-1);
+
+#[cfg(unix)]
+static SIGCONT_PIPE_READ: AtomicI32 = AtomicI32::new(-1);
+
+#[cfg(unix)]
+static SIGCONT_PIPE_WRITE: AtomicI32 = AtomicI32::new(-1);
 
 #[cfg(unix)]
 static mut SAVED_TERMIOS: libc::termios = unsafe { std::mem::zeroed() };
@@ -541,17 +549,56 @@ pub fn install_session_signal_handlers(catch_interrupts: bool) {
     }
 }
 
+/// Returns the static `SIGINT` atomic flag shared with [`flan::exec::InterruptSource`].
+pub fn sigint_flag() -> &'static AtomicBool {
+    &SIGINT_RECEIVED
+}
+
+/// Returns `true` if `SIGINT` arrived while an interruptible interactive
+/// evaluation or result print is in progress.
+pub fn is_io_interrupted() -> bool {
+    INTERRUPT_IO_ACTIVE.load(Ordering::Relaxed) && SIGINT_RECEIVED.load(Ordering::Relaxed)
+}
+
+/// RAII scope that activates `SIGINT` interruption of blocking reads/writes
+/// during an interactive entry's evaluation and result printing, clearing any
+/// stale or trailing `SIGINT` at both boundaries.
+pub struct InterruptScope {
+    active: bool,
+}
+
+impl InterruptScope {
+    pub fn enter(enabled: bool) -> Self {
+        if enabled {
+            SIGINT_RECEIVED.store(false, Ordering::SeqCst);
+            INTERRUPT_IO_ACTIVE.store(true, Ordering::SeqCst);
+        }
+        Self { active: enabled }
+    }
+}
+
+impl Drop for InterruptScope {
+    fn drop(&mut self) {
+        if self.active {
+            INTERRUPT_IO_ACTIVE.store(false, Ordering::SeqCst);
+            SIGINT_RECEIVED.store(false, Ordering::SeqCst);
+        }
+    }
+}
+
 /// Returns `true` if a `SIGINT` has arrived since the last call, clearing the
 /// flag.
 pub fn take_sigint() -> bool {
+    SIGINT_RECEIVED.swap(false, Ordering::SeqCst)
+}
+
+/// Suspends the process group with `SIGTSTP` (after the caller has left raw
+/// mode and disabled terminal escape modes) and waits for `SIGCONT` — or up to
+/// 100 ms when no job-control shell stops the process group, matching
+/// `NodeRepl.#SUSPEND_TIMEOUT_MSEC`.
+pub fn suspend_process() {
     #[cfg(unix)]
-    {
-        SIGINT_RECEIVED.swap(false, Ordering::SeqCst)
-    }
-    #[cfg(not(unix))]
-    {
-        false
-    }
+    unix::suspend_process();
 }
 
 #[cfg(unix)]
@@ -602,9 +649,119 @@ mod unix {
 
     use super::{
         FATAL_HANDLERS_INSTALLED, QUERY_FD, QUERY_SAVED_TERMIOS, QUERY_TERMIOS_ACTIVE,
-        SESSION_HANDLERS_INSTALLED, SIGINT_RECEIVED, SIGWINCH_PIPE_READ, WaitPromptEvent,
-        drain_sigwinch, fatal_signal_set, handle_fatal,
+        SESSION_HANDLERS_INSTALLED, SIGCONT_PIPE_READ, SIGCONT_PIPE_WRITE, SIGINT_RECEIVED,
+        SIGWINCH_PIPE_READ, WaitPromptEvent, drain_sigwinch, fatal_signal_set, handle_fatal,
     };
+
+    const SUSPEND_TIMEOUT: Duration = Duration::from_millis(100);
+
+    fn ensure_sigcont_pipe() -> Option<libc::c_int> {
+        let existing = SIGCONT_PIPE_READ.load(Ordering::Acquire);
+        if existing >= 0 {
+            return Some(existing);
+        }
+        let mut fds = [-1 as libc::c_int; 2];
+        // SAFETY: `pipe` writes two valid fds into `fds` on success.
+        if unsafe { libc::pipe(fds.as_mut_ptr()) } != 0 {
+            return None;
+        }
+        for &fd in &fds {
+            // SAFETY: Configure both pipe ends non-blocking and close-on-exec.
+            unsafe {
+                let fl = libc::fcntl(fd, libc::F_GETFL);
+                if fl >= 0 {
+                    libc::fcntl(fd, libc::F_SETFL, fl | libc::O_NONBLOCK);
+                }
+                let fd_fl = libc::fcntl(fd, libc::F_GETFD);
+                if fd_fl >= 0 {
+                    libc::fcntl(fd, libc::F_SETFD, fd_fl | libc::FD_CLOEXEC);
+                }
+            }
+        }
+        SIGCONT_PIPE_READ.store(fds[0], Ordering::Release);
+        SIGCONT_PIPE_WRITE.store(fds[1], Ordering::Release);
+        Some(fds[0])
+    }
+
+    fn drain_sigcont(fd: libc::c_int) -> bool {
+        let mut got = false;
+        let mut buf = [0u8; 64];
+        loop {
+            // SAFETY: `fd` is non-blocking and `buf` is valid.
+            let n = unsafe { libc::read(fd, buf.as_mut_ptr().cast(), buf.len()) };
+            if n > 0 {
+                got = true;
+            } else {
+                break;
+            }
+        }
+        got
+    }
+
+    pub(super) fn suspend_process() {
+        extern "C" fn handle_sigcont(_sig: libc::c_int) {
+            let fd = SIGCONT_PIPE_WRITE.load(Ordering::Acquire);
+            if fd >= 0 {
+                let byte: u8 = b'c';
+                // SAFETY: `libc::write` of 1 byte to a non-blocking pipe is
+                // async-signal-safe.
+                unsafe {
+                    let _ = libc::write(fd, (&raw const byte).cast(), 1);
+                }
+            }
+        }
+
+        let pipe_rd = ensure_sigcont_pipe();
+        if let Some(fd) = pipe_rd {
+            let _ = drain_sigcont(fd);
+        }
+
+        let mut sa: libc::sigaction = unsafe { std::mem::zeroed() };
+        sa.sa_sigaction = handle_sigcont as *const () as usize;
+        sa.sa_flags = 0;
+        let mut old_sa: libc::sigaction = unsafe { std::mem::zeroed() };
+        let installed = unsafe {
+            libc::sigemptyset(&mut sa.sa_mask);
+            libc::sigaction(libc::SIGCONT, &sa, &mut old_sa) == 0
+        };
+
+        // SAFETY: Raising `SIGTSTP` to the current process group stops the
+        // process under a job-control shell and is ignored by POSIX for an
+        // orphaned process group.
+        unsafe {
+            libc::kill(0, libc::SIGTSTP);
+        }
+
+        if let Some(fd) = pipe_rd {
+            let deadline = Instant::now() + SUSPEND_TIMEOUT;
+            loop {
+                if drain_sigcont(fd) {
+                    break;
+                }
+                let Some(rem) = deadline.checked_duration_since(Instant::now()) else {
+                    break;
+                };
+                match wait_fd(fd, false, rem) {
+                    WaitResult::Ready => {
+                        let _ = drain_sigcont(fd);
+                        break;
+                    }
+                    WaitResult::Interrupted => continue,
+                    WaitResult::Timeout | WaitResult::Error => break,
+                }
+            }
+        }
+
+        if installed {
+            // SAFETY: Restoring previous `SIGCONT` disposition saved above.
+            unsafe {
+                libc::sigaction(libc::SIGCONT, &old_sa, std::ptr::null_mut());
+            }
+        }
+        if let Some(fd) = pipe_rd {
+            let _ = drain_sigcont(fd);
+        }
+    }
 
     const TIMEOUT: Duration = Duration::from_millis(1000);
     const DEV_TTY: &CStr = c"/dev/tty";

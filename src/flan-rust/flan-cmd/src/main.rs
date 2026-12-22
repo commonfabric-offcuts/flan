@@ -12,16 +12,19 @@ mod streams;
 mod terminal;
 mod usage;
 
+use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::env;
 use std::fs::File;
 use std::io::{self, IsTerminal, Read};
 use std::process::ExitCode;
+use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use flan::data_model::MAX_STRING_LENGTH;
-use flan::exec::{EmptyByteSource, StreamWriteError};
+use flan::exec::{EmptyByteSource, InterruptSource, StreamWriteError};
+use flan::fval1::{OutputSink, SpanKind};
 use flan::tty::{AnsiRenderer, Palette, RenderWidth, StreamFacts, StreamStyles, TtyOptions};
 use flan::{
     EvalError, HostGrants, Layout, ParseMode, RuntimeError, RuntimeValue, Session, SyntaxLocation,
@@ -437,7 +440,7 @@ fn run_batch(
                     let mut line = rendered.into_bytes();
                     line.push(b'\n');
                     match streams.write_stdout_text(&line) {
-                        Ok(()) => RunStatus::Exit(0),
+                        Ok(()) | Err(StreamWriteError::Interrupted) => RunStatus::Exit(0),
                         Err(StreamWriteError::ReaderGone) => RunStatus::ReaderGone,
                         Err(StreamWriteError::Failed { why, .. }) => {
                             let msg = format!("Cannot write to `stdout`: {why}.");
@@ -521,6 +524,7 @@ struct SessionMode {
     can_edit: bool,
     use_termios: bool,
     timed_stdin: bool,
+    catch_interrupts: bool,
 }
 
 struct SessionDriver<'a> {
@@ -651,6 +655,7 @@ impl<'a> SessionDriver<'a> {
                     self.entry_num,
                     self.streams,
                     self.partial,
+                    self.mode.catch_interrupts,
                 ) {
                     self.exit_code = Some(code);
                     return;
@@ -659,11 +664,32 @@ impl<'a> SessionDriver<'a> {
         }
 
         self.enter_prompt_mode();
+        if self.mode.catch_interrupts {
+            let _ = terminal::take_sigint();
+        }
         self.pull_pending(take_pending);
         if self.mode.both_tty && self.partial.is_partial() {
             self.write_text("\n");
             self.partial.reset();
         }
+    }
+
+    fn suspend_session(&mut self) {
+        if !self.mode.use_termios || !self.mode.can_edit {
+            return;
+        }
+        let size = self.screen_size();
+        let mut out = String::new();
+        self.entry.leave(size, &mut |s| out.push_str(s));
+        if self.mode.interactive_prompts {
+            self.write_text(&out);
+        }
+        if self.exit_code.is_some() {
+            return;
+        }
+        self.leave_prompt_mode();
+        terminal::suspend_process();
+        self.enter_prompt_mode();
     }
 
     fn interrupt_entry(&mut self) {
@@ -703,7 +729,10 @@ impl<'a> SessionDriver<'a> {
                 Some(KeyAction::Interrupt) => {
                     self.interrupt_entry();
                 }
-                Some(KeyAction::Suspend) | None => {}
+                Some(KeyAction::Suspend) => {
+                    self.suspend_session();
+                }
+                None => {}
             }
             if self.exit_code.is_some() {
                 return;
@@ -896,6 +925,182 @@ fn run_session<R: Read, F: FnMut() -> bool, P: FnMut() -> Vec<u8>>(
     exit_code
 }
 
+/// Soft flush threshold for streaming interactive result printing (flushed at
+/// newline boundaries so ANSI SGR spans stay balanced across chunks).
+const RESULT_LINE_FLUSH_BYTES: usize = 4096;
+
+/// Hard flush cap for streaming interactive result printing on very long lines
+/// without newlines.
+const RESULT_HARD_FLUSH_BYTES: usize = 65_536;
+
+struct StreamingResultSink<'a> {
+    streams: &'a StandardStreams,
+    buf: String,
+    stopped: Rc<Cell<bool>>,
+    interrupted: bool,
+    write_err: Option<StreamWriteError>,
+    catch_interrupts: bool,
+}
+
+impl<'a> StreamingResultSink<'a> {
+    fn new(streams: &'a StandardStreams, stopped: Rc<Cell<bool>>, catch_interrupts: bool) -> Self {
+        Self {
+            streams,
+            buf: String::new(),
+            stopped,
+            interrupted: false,
+            write_err: None,
+            catch_interrupts,
+        }
+    }
+
+    fn check_interrupt(&mut self) -> bool {
+        if self.catch_interrupts && terminal::is_io_interrupted() {
+            self.interrupted = true;
+            self.stopped.set(true);
+            self.buf.clear();
+            true
+        } else {
+            false
+        }
+    }
+
+    fn push_str(&mut self, text: &str) {
+        if self.stopped.get() || self.check_interrupt() {
+            return;
+        }
+        self.buf.push_str(text);
+        if (text.ends_with('\n') && self.buf.len() >= RESULT_LINE_FLUSH_BYTES)
+            || self.buf.len() >= RESULT_HARD_FLUSH_BYTES
+        {
+            self.flush();
+        }
+    }
+
+    fn flush(&mut self) {
+        if self.stopped.get() || self.check_interrupt() || self.buf.is_empty() {
+            return;
+        }
+        let res = if self.catch_interrupts {
+            self.streams
+                .write_stdout_text_interruptible(self.buf.as_bytes())
+        } else {
+            self.streams.write_stdout_text(self.buf.as_bytes())
+        };
+        self.buf.clear();
+        match res {
+            Ok(()) => {}
+            Err(StreamWriteError::Interrupted) => {
+                self.interrupted = true;
+                self.stopped.set(true);
+            }
+            Err(e) => {
+                self.write_err = Some(e);
+                self.stopped.set(true);
+            }
+        }
+    }
+}
+
+impl OutputSink for StreamingResultSink<'_> {
+    fn emit(&mut self, _kind: SpanKind, text: &str) {
+        self.push_str(text);
+    }
+
+    fn newline(&mut self, indent: &str) {
+        self.push_str("\n");
+        self.push_str(indent);
+    }
+
+    fn should_stop(&self) -> bool {
+        self.stopped.get() || (self.catch_interrupts && terminal::is_io_interrupted())
+    }
+}
+
+struct StoppableResultSink<'a, S: OutputSink> {
+    inner: &'a mut S,
+    stopped: Rc<Cell<bool>>,
+    catch_interrupts: bool,
+}
+
+impl<S: OutputSink> OutputSink for StoppableResultSink<'_, S> {
+    fn emit(&mut self, kind: SpanKind, text: &str) {
+        if !self.should_stop() {
+            self.inner.emit(kind, text);
+        }
+    }
+
+    fn newline(&mut self, indent: &str) {
+        if !self.should_stop() {
+            self.inner.newline(indent);
+        }
+    }
+
+    fn should_stop(&self) -> bool {
+        self.stopped.get()
+            || (self.catch_interrupts && terminal::is_io_interrupted())
+            || self.inner.should_stop()
+    }
+}
+
+enum PrintResultOutcome {
+    Ok,
+    Interrupted,
+    Runtime(RuntimeError),
+    Write(StreamWriteError),
+}
+
+fn stream_session_result(
+    session: &Session,
+    val: &RuntimeValue,
+    palette: Option<Palette>,
+    width: RenderWidth,
+    streams: &StandardStreams,
+    catch_interrupts: bool,
+) -> PrintResultOutcome {
+    let stopped = Rc::new(Cell::new(false));
+    let mut batch = StreamingResultSink::new(streams, Rc::clone(&stopped), catch_interrupts);
+
+    let res = if palette.is_none() && width.is_unlimited() {
+        let r = session.write_debug_with_state(val, Layout::Indented, &mut batch);
+        if r.is_ok() && !batch.should_stop() {
+            batch.push_str("\n");
+        }
+        r
+    } else {
+        let renderer = AnsiRenderer::new(palette.unwrap_or_default(), width)
+            .expect("StreamStyles strips border when width is unlimited");
+        let r = {
+            let mut rendering = renderer.start_rendering(|chunk| batch.push_str(chunk));
+            let mut sink = StoppableResultSink {
+                inner: &mut rendering,
+                stopped: Rc::clone(&stopped),
+                catch_interrupts,
+            };
+            let r = session.write_debug_with_state(val, Layout::Indented, &mut sink);
+            if r.is_ok() && !sink.should_stop() {
+                rendering.finish();
+            }
+            r
+        };
+        if r.is_ok() && !batch.should_stop() {
+            batch.push_str("\n");
+        }
+        r
+    };
+
+    batch.flush();
+    if batch.interrupted || (catch_interrupts && terminal::is_io_interrupted()) {
+        PrintResultOutcome::Interrupted
+    } else if let Some(err) = batch.write_err {
+        PrintResultOutcome::Write(err)
+    } else if let Err(err) = res {
+        PrintResultOutcome::Runtime(err)
+    } else {
+        PrintResultOutcome::Ok
+    }
+}
+
 fn eval_session_entry(
     session: &mut Session,
     styles: &dyn StyleProvider,
@@ -903,35 +1108,53 @@ fn eval_session_entry(
     entry_num: usize,
     streams: &StandardStreams,
     partial: &PartialLineFlag,
+    catch_interrupts: bool,
 ) -> Result<(), u8> {
     let path = format!("entry{entry_num}");
-    match session.eval(text, Some(&path), ParseMode::Repl) {
+    let scope = terminal::InterruptScope::enter(catch_interrupts);
+    let eval_res = session.eval(text, Some(&path), ParseMode::Repl);
+    match eval_res {
         Ok(Some(val)) => {
             let (palette, width) = styles.stdout_style();
-            match render_runtime_value(session, &val, palette, width) {
-                Ok(rendered) => {
-                    let mut line = rendered.into_bytes();
-                    line.push(b'\n');
-                    match streams.write_stdout_text(&line) {
-                        Ok(()) => Ok(()),
-                        Err(StreamWriteError::ReaderGone) => Err(READER_GONE_STATUS),
-                        Err(StreamWriteError::Failed { why, .. }) => write_session_error(
-                            streams,
-                            partial,
-                            &format!("Cannot write to `stdout`: {why}."),
-                        ),
-                    }
+            let outcome =
+                stream_session_result(session, &val, palette, width, streams, catch_interrupts);
+            drop(scope);
+            match outcome {
+                PrintResultOutcome::Ok => Ok(()),
+                PrintResultOutcome::Interrupted => {
+                    write_session_error(streams, partial, "Interrupted while printing.")
                 }
-                Err(e) => {
+                PrintResultOutcome::Write(StreamWriteError::ReaderGone) => Err(READER_GONE_STATUS),
+                PrintResultOutcome::Write(StreamWriteError::Interrupted) => {
+                    write_session_error(streams, partial, "Interrupted while printing.")
+                }
+                PrintResultOutcome::Write(StreamWriteError::Failed { why, .. }) => {
+                    write_session_error(
+                        streams,
+                        partial,
+                        &format!("Cannot write to `stdout`: {why}."),
+                    )
+                }
+                PrintResultOutcome::Runtime(e) => {
                     let msg = session.format_runtime_error(&e, Some(text), Some(&path));
                     write_session_error(streams, partial, &msg)
                 }
             }
         }
-        Ok(None) => Ok(()),
-        Err(EvalError::ReaderGone) => Err(READER_GONE_STATUS),
-        Err(EvalError::Exit(code)) => Err(code),
+        Ok(None) => {
+            drop(scope);
+            Ok(())
+        }
+        Err(EvalError::ReaderGone) => {
+            drop(scope);
+            Err(READER_GONE_STATUS)
+        }
+        Err(EvalError::Exit(code)) => {
+            drop(scope);
+            Err(code)
+        }
         Err(e) => {
+            drop(scope);
             let msg = session.format_error(&e, Some(text), Some(&path));
             write_session_error(streams, partial, &msg)?;
             if e.ends_run() {
@@ -1025,7 +1248,7 @@ fn main() -> ExitCode {
             let streams = StandardStreams::process(true, None);
             let msg = format!("{}\n", usage_text());
             let code = match streams.write_stdout_text(msg.as_bytes()) {
-                Ok(()) => RunStatus::Exit(0),
+                Ok(()) | Err(StreamWriteError::Interrupted) => RunStatus::Exit(0),
                 Err(StreamWriteError::ReaderGone) => RunStatus::ReaderGone,
                 Err(StreamWriteError::Failed { why, .. }) => {
                     match streams.write_stderr_line(&format!("Cannot write to `stdout`: {why}.")) {
@@ -1041,7 +1264,7 @@ fn main() -> ExitCode {
             let streams = StandardStreams::process(true, None);
             let msg = format!("flan {VERSION}\n");
             let code = match streams.write_stdout_text(msg.as_bytes()) {
-                Ok(()) => RunStatus::Exit(0),
+                Ok(()) | Err(StreamWriteError::Interrupted) => RunStatus::Exit(0),
                 Err(StreamWriteError::ReaderGone) => RunStatus::ReaderGone,
                 Err(StreamWriteError::Failed { why, .. }) => {
                     match streams.write_stderr_line(&format!("Cannot write to `stdout`: {why}.")) {
@@ -1160,6 +1383,10 @@ fn main() -> ExitCode {
                 raw_argv,
                 env_map,
             );
+            if both_tty {
+                session
+                    .set_interrupt_source(Some(InterruptSource::Static(terminal::sigint_flag())));
+            }
             let mut stdin = terminal::RawStdin;
             run_session(
                 &mut stdin,
@@ -1174,6 +1401,7 @@ fn main() -> ExitCode {
                     can_edit,
                     use_termios: can_edit,
                     timed_stdin: stdin_is_tty,
+                    catch_interrupts: both_tty,
                 },
                 terminal::take_sigint,
                 terminal::take_terminal_input,
@@ -1533,6 +1761,7 @@ mod tests {
                 can_edit: false,
                 use_termios: false,
                 timed_stdin: false,
+                catch_interrupts: false,
             },
             || false,
             Vec::new,
@@ -1587,6 +1816,7 @@ mod tests {
                 can_edit: false,
                 use_termios: false,
                 timed_stdin: false,
+                catch_interrupts: false,
             },
             || true,
             Vec::new,
@@ -1641,6 +1871,7 @@ mod tests {
                 can_edit: true,
                 use_termios: false,
                 timed_stdin: false,
+                catch_interrupts: false,
             },
             || false,
             Vec::new,
@@ -1684,6 +1915,7 @@ mod tests {
                 can_edit: false,
                 use_termios: false,
                 timed_stdin: false,
+                catch_interrupts: false,
             },
             || false,
             Vec::new,
@@ -1744,6 +1976,7 @@ mod tests {
                 can_edit: true,
                 use_termios: false,
                 timed_stdin: false,
+                catch_interrupts: false,
             },
             || false,
             || std::mem::take(&mut *pending.lock().unwrap()),
@@ -1778,6 +2011,7 @@ mod tests {
                 can_edit: false,
                 use_termios: false,
                 timed_stdin: false,
+                catch_interrupts: false,
             },
             || false,
             Vec::new,

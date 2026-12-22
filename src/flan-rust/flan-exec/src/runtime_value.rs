@@ -460,6 +460,9 @@ pub enum StreamWriteError {
     /// The stream's reader has gone away (`EPIPE`): ends the run at once,
     /// quietly, with exit status 141.
     ReaderGone,
+    /// Writing was interrupted by the host (for example, `Ctrl-C` in an
+    /// interactive session).
+    Interrupted,
     /// Any other host write or flush failure, reported as catchable
     /// `core.problem.StreamWriteFailed@1 { objectName?, why }`.
     ///
@@ -732,6 +735,7 @@ impl OutputStreamHandle {
     fn map_write_error(&self, err: StreamWriteError) -> EvalError {
         match err {
             StreamWriteError::ReaderGone => EvalError::ReaderGone,
+            StreamWriteError::Interrupted => EvalError::Interrupted,
             StreamWriteError::Failed { stream, why } => {
                 let why = if why.is_empty() {
                     "write failed".to_string()
