@@ -33,8 +33,8 @@ import { ValueTokenizer } from '#x/ValueTokenizer';
  * (`docs/flan/`). There are two grammars. FVAL1, the strict interchange syntax,
  * is `@this/codec-fval1`'s `Fval1Parser`, which adds the document level (a
  * series of values, or exactly one, each optionally prefixed `fval1:`); Flan's
- * value grammar, a superset of FVAL1's, is `@this/flan-parse`'s, which reads the
- * literals of an expression.
+ * value grammar, a superset of FVAL1's, is `@this/flan-parse`'s, which reads
+ * the literals of an expression.
  * The one production they differ in is the tag of a pickle or a hash: this
  * class reads the broad tag forms (a quoted string, or an unquoted `.`-joined
  * run of identifiers with an optional whole-number version) and leaves it to a
