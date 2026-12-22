@@ -8,12 +8,13 @@ a program has as `vats` where the evaluating context grants it:
 [`flan`](../flan-cmd/README.md) does, and `fvi` does not. A program which is
 not granted it cannot make vats.
 
-A vat made this way is one program, fixed when the vat is made. Making it
-runs none of the program's code. Initializing it, `vat.init(grant)`, once,
-hands it its **grant**, what it is given (conventionally a record of
-capabilities and data), and runs the program's initialization, which gives
-the vat's **face**: what the outside then calls. The grant crosses into the
-vat, and the face out of it, as values cross between vats
+A vat made this way is one program, fixed when the vat is made, and so is its
+[**grant**](#the-grant), what it is given: a record of capabilities and data, to
+whose entries the program's free names are bound. Making the vat, with
+<code>vats.make(<i>program</i>, grant: <i>grant</i>)</code>, runs none of the
+program's code. Initializing it, `vat.init(...)`, once, runs the program's
+initialization, which gives the vat's **face**: what the outside then calls. The
+grant crosses into the vat, and the face out of it, as values cross between vats
 ([below](#what-crosses)): an object (a function included) as a forwarder,
 whose calls run in the vat; data as it is. The state a program keeps
 between calls lives in its face's closure, inside the vat.
@@ -33,38 +34,69 @@ $ flan
 13
 ```
 
-## Initialization and the face
+## The grant
 
-What `init` does depends on the program's kind:
+A program takes its vat's grant through the names it uses **free**, those it
+neither declares nor imports, in `main` and its other functions as in its
+top-level code. Each is bound to the grant's entry of that name, as a constant
+declared around the whole program is, so what the program declares hides an
+entry of the same name.
 
-* A program which declares a function `main` at its top level has its
-  other top-level code run by `vat.init(...)`, and then `main` called with
-  what `init` was given (the grant, or nothing), its result the face. Its
-  free names are unbound variables, an error when the vat is made. A
-  program which declares `main` has no `=>` result of its own.
-* Any other program takes its grant through the names it uses **free**:
-  each one is bound to the grant's entry of that name, as if the program's
-  body were a function declaring those names as keyword arguments, called
-  with the grant's entries as its keyword arguments. The grant must then
-  be a record (or nothing, which is an empty one) with an entry for each
-  free name; its other entries are no harm. A grant which does not fit is an
-  error of the call of `init`, located there
-  ([`PartWrongClass`](../flan/errors.md#partwrongclass) or
-  [`GrantNameMissing`](../flan/errors.md#grantnamemissing)), which fails the
-  initialization before any of the program runs. Such a program's result is
-  the face.
-* A top-level program (one parsed with `form: @topLevel`, as `fvi` runs
-  one) takes its grant so too, and its face is an object which runs it,
-  writing its results itself: see [below](#top-level-programs).
+* A free name which the grant has no entry for is an [unbound
+  variable](../flan/errors.md#unboundvariable), an error of `vats.make()`,
+  whatever kind of program it is.
+* The grant is a record, and anything else is an error of `vats.make()`. One
+  which is left out is the same as an empty one.
+* An entry's key may be any string, since [any string may be a
+  name](../flan/expressions.md#expressions). One which no free name of the
+  program has is no harm, and the program cannot reach its value.
+
+All of the grant's entries, the ones the program does not use included, cross
+into the vat ([below](#what-crosses)) as the vat is made, which runs no code of
+the maker's either. No grant is reachable any other way: there is no import
+source for one. A vat's exit breaker is not granted: every vat has its own, in
+its intrinsics, `intrinsics.exit`, which ends that vat.
 
 ```console
 $ flan
-> const v = vats.make(dataFormats.flanCode.parse("=> config[@n] * 2"))
-> v.init({ config: { n: 21 } })
+> const program = dataFormats.flanCode.parse("=> config[@n] * 2")
+> vats.make(program, grant: { config: { n: 21 }, other: 1 }).init()
 42
-> const w = vats.make(dataFormats.flanCode.parse("=> config[@n] * 2"))
-> w.init({ n: 21 })
-entry4:1:1-17: The vat's grant must have an entry named `config`.
+> vats.make(program, grant: { n: 21 })
+entry3:1:1-36: Unbound variable: `config`.
+> const withMain = dataFormats.flanCode.parse("fn main(x) => x * factor")
+> vats.make(withMain, grant: { factor: 10 }).init(5)
+50
+```
+
+## Initialization and the face
+
+What `init` does, and which arguments it takes, depends on the program's kind:
+
+* A program which declares a function `main` at its top level has its
+  other top-level code run by `vat.init(...)`, and then `main` called with
+  the arguments `init` was given, positional and keyword, its result the face.
+  A program which declares `main` has no `=>` result of its own.
+* A top-level program (one parsed with `form: @topLevel`, as `fvi` runs
+  one) has as its face an object which runs it, writing its results itself, as
+  the keyword arguments of `init` say: see [below](#top-level-programs).
+* Any other program is run by `init`, which takes no arguments, and its result
+  is the face.
+
+The arguments cross into the vat as values cross between vats
+([below](#what-crosses)). For a program without `main`, arguments which `init`
+does not take, or one which it lacks, are an error of the call of `init`,
+located there, with the message which any method's call has. As any error of an
+initialization does, it ends the vat; it does so before any of the program runs.
+
+```console
+$ flan
+> const v = vats.make(dataFormats.flanCode.parse("=> 21 * 2"))
+> v.init()
+42
+> const w = vats.make(dataFormats.flanCode.parse("=> 21 * 2"))
+> w.init(1)
+entry4:1:1-9: Method `.init()` takes 0 arguments; got 1.
 > w.endReason
 #core.problem.VatInitFailed@1 {}
 ```
@@ -78,7 +110,7 @@ A program is made into the form a vat runs by
 A top-level program is a sequence of statements, each of whose values is a
 result, run against a value (bound under the name `itemName:` gives, when
 the program is parsed) or against none. In a vat, it writes its own results.
-Its grant has, besides the names the program uses free:
+Its `init` takes these keyword arguments, and nothing else:
 
 * `resultFile` -- The [output stream](./streams.md) the results are written
   to.
@@ -88,12 +120,9 @@ Its grant has, besides the names the program uses free:
 * `print` (optional) -- A record of the keyword arguments of the writing,
   such as `layout`; none if it is left out.
 
-A grant which lacks `resultFile` or `format` fails the initialization, as one
-which lacks a free name does. These three entries are for the writing alone: a
-program which uses one of their names free is not given it, and its
-initialization fails
-([`GrantNameTaken`](../flan/errors.md#grantnametaken)). The face is an object
-with one method, [`.run()`](#run).
+These are for the writing alone, and the program cannot reach them: a name of
+theirs which it uses free is the grant's entry, as any other is. The face is an
+object with one method, [`.run()`](#run).
 
 The emit function, `#ident("emit result")`, writes a result from anywhere,
 such as a nested function or a loop, at once: the results and what the
@@ -105,9 +134,10 @@ writing a result is the writing's, located by none of the program's text.
 
 The face and its class are the program's, made by its
 [desugaring](../flan/desugaring.md#programs-and-imports), and take the
-vat's sequence numbers, before any the program's own text takes. [`fvi`](../fvi/README.md#expressions) runs its program this way, in
-a vat of its own, granted the capabilities its page lists, its result
-file, and the format `--write-format` names.
+vat's sequence numbers, before any the program's own text takes.
+[`fvi`](../fvi/README.md#expressions) runs its program this way, in a vat of its
+own, granted the capabilities its page lists, and initialized with its result
+file and the format `--write-format` names.
 
 #### `.run()`
 
@@ -131,7 +161,7 @@ $ flan
 |   itemName: @it
 | )
 > const v = vats.make(program)
-> const face = v.init({ format: dataFormats.fval1, resultFile: stdout })
+> const face = v.init(format: dataFormats.fval1, resultFile: stdout)
 > face.run(5)
 6
 50
@@ -144,9 +174,9 @@ $ flan
 
 Besides [an object's](../../../src/flan-system/skeletons/core/base/Object.flan),
 `vats` has one method, `.make()`, which makes a vat of a program's AST, a
-[`ProgramAst`](../flan/ast/ProgramAst.md). The class `Vats`' [reference
-page](../../../src/flan-system/skeletons/core/base/Vats.flan) specifies it. The
-vat is granted nothing yet: that is its `init`'s.
+[`ProgramAst`](../flan/ast/ProgramAst.md), with a [grant](#the-grant). The class
+`Vats`' [reference
+page](../../../src/flan-system/skeletons/core/base/Vats.flan) specifies it.
 
 ## The `Vat` class
 
@@ -175,24 +205,12 @@ true
 entry9:1:1-4: The vat has ended: The vat was ended by its controller.
 ```
 
-## What a vat is granted
-
-A vat is granted what its `init` is given, from what the making program
-holds, which crosses into the new vat as values cross between vats
-([below](#what-crosses)): data as it is, a built-in capability (a stream,
-the terminal, `fileSystem`, `vats`, `debugger` and its `format`) made
-again in the new vat, and any other object as a forwarder. A `fileSystem` made again opens files with
-the same host facility, the streams it opens being the new vat's objects;
-and a `vats` made again makes vats, the new vat's children. No grant is
-reachable any other way: there is no import source for one. A vat's exit
-breaker is not granted: every vat has its own, in its intrinsics,
-`intrinsics.exit`, which ends that vat.
-
 ## What crosses
 
-Values cross between vats in both directions: a vat's grant and its face,
-and the arguments of a call of a forwarder and its result. An object or `iota` of one vat is never one of another's; what
-stands for it there is the receiving vat's own:
+Values cross between vats in both directions: a vat's grant, the arguments of
+its `init`, and its face, and the arguments of a call of a forwarder and its
+result. An object or `iota` of one vat is never one of another's; what stands
+for it there is the receiving vat's own:
 
 * **Data** crosses as it is. A value which holds an object or `iota` (as
   an array's element, a record's value, a pickle's payload, or a message's
@@ -208,9 +226,10 @@ stands for it there is the receiving vat's own:
   A stream (the standard streams `stdin`, `stdout`, and `stderr` included, as
   well as one a file system opened) is another stream of the same underlying
   input or output; a `fileSystem` or `vats` is the vat's own where it has one
-  (else another, over the same host facility); a terminal object is another
-  reaching the same terminal; and a `debugger`'s `format` is the `format` of
-  its `debugger` made again. An output stream made again writes through the
+  (else another, over the same host facility, so that the streams the one opens
+  are the receiving vat's objects, and the vats the other makes are that vat's
+  children); a terminal object is another reaching the same terminal; and a
+  `debugger`'s `format` is the `format` of its `debugger` made again. An output stream made again writes through the
   same output in order with the original, with the same `.isTerminal` and
   `.columns` getters. An input stream made again (a plain `InputStream`; a
   [`RewindableInputStream`](./streams.md#rewindable-input-streams) crosses as
@@ -258,7 +277,7 @@ $ flan
 > const program = dataFormats.flanCode.parse(
 |   "=> `${f(20)}, ${f.class.name}`"
 | )
-> vats.make(program).init({ f: twice })
+> vats.make(program, grant: { f: twice }).init()
 "40, @Forwarder"
 ```
 
@@ -272,18 +291,21 @@ there: a vat which passes its own `exit` lets the receiver end it, and a
 
 ## Errors
 
-* A program given to
-  [`.make()`](../../../src/flan-system/skeletons/core/base/Vats.flan#make) which
-  is not one, an unbound variable (in a program which declares `main`, or one
-  `grantNames` rules out), and an import of what is not there are runtime errors
-  of the call, which the caller can catch, the unbound variable found first. The
-  last two are located in the given program, not the caller's, by the fact
-  `span` of their problems (see
-  [`UnboundVariable`](../flan/errors.md#unboundvariable) and
-  [`ImportNoName`](../flan/errors.md#importnoname) and its kin), a record as a
-  stack frame's `span` is, which `core:errors`' `locationOf()` gives by lines
-  and columns with the program's text (see [errors of
-  `.make()`](#errors-of-make)).
+* These are runtime errors of a call of
+  [`.make()`](../../../src/flan-system/skeletons/core/base/Vats.flan#make),
+  which the caller can catch, and which are found in this order:
+  * A program given which is not one, or which declares `main` and has a result
+    of its own.
+  * An unbound variable, the first name which the program uses free and which
+    its grant has no entry for (see
+    [`UnboundVariable`](../flan/errors.md#unboundvariable)).
+  * An import of what is not there (see
+    [`ImportNoName`](../flan/errors.md#importnoname) and its kin).
+
+  The last two are located in the given program, not the caller's, by the fact
+  `span` of their problems, a record as a stack frame's `span` is, which
+  `core:errors`' `locationOf()` gives by lines and columns with the program's
+  text (see [errors of `.make()`](#errors-of-make)).
 * An error which the vat's program raises and does not catch ends the call:
   it crosses into the calling vat as an `Error` does
   ([above](#what-crosses)), made again there, and the calling program can
@@ -306,9 +328,9 @@ there: a vat which passes its own `exit` lets the receiver end it, and a
 
 ### Errors of `.make()`
 
-Here a program which declares `main` has an unbound variable, and then one which
-does not has a name which `grantNames` rules out. Each is located in the text of
-the program given.
+Here a program which declares `main` has an unbound variable, and then a
+top-level program uses a name which its grant lacks. Each is located in the text
+of the program given.
 
 ```console
 $ flan
@@ -328,7 +350,7 @@ $ flan
 |   itemName: @it
 | )
 > const e = try {
-|   => vats.make(program, grantNames: [@rate])
+|   => vats.make(program, grant: { rate: 2 })
 | } catch (e) {
 |   => e
 | }

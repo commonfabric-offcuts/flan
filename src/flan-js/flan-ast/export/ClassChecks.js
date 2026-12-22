@@ -16,11 +16,12 @@ import { VarRef } from '#x/VarRef';
 
 /**
  * @typedef {{ message: string, span: ?FlanSpan,
- *   path: ?ReadonlyArray<string|number> }} ClassProblem
+ *   path: ?ReadonlyArray<string|number>, isOfName?: boolean }} ClassProblem
  * A rule of a class statement a tree breaks: the message, the span of where
- * (the nearest one), and the path from the tree's root to there. (Within
- * the checks, `path` is `null` while only finding, before a second walk
- * says where; see `firstOf`.)
+ * (the nearest one), and the path from the tree's root to there; and, if
+ * `isOfName`, that what breaks it is the name which the declaration there
+ * declares, which has no span of its own. (Within the checks, `path` is `null`
+ * while only finding, before a second walk says where; see `firstOf`.)
  */
 
 /**
@@ -753,7 +754,8 @@ export class ClassChecks {
             + `${ClassChecks.#varWordOf(
               /** @type {ClassVar} */ (ivars.get(name)), true)}'s name.`,
           span: a.span ?? ctor.span ?? node.span,
-          path: AstWalk.step(ctorPath, 'args', i)
+          path: AstWalk.step(ctorPath, 'args', i),
+          isOfName: true
         };
       }
 
@@ -1258,8 +1260,9 @@ export class ClassChecks {
           return ClassChecks.#uses(node, path, state, context, here, true);
         }
 
-        const declared = [...node.vars.map((v) => v.name),
-          ...node.funcs.map((f) => /** @type {string} */ (f.name))];
+        const decls    = [...node.vars, ...node.funcs];
+        const declared =
+          decls.map((d) => /** @type {string} */ (d.name));
 
         for (const [i, name] of declared.entries()) {
           if (context.ivars.has(name)) {
@@ -1270,10 +1273,11 @@ export class ClassChecks {
                 : `Cannot declare \`${VarRef.referenceTextOf(name)}\` in the constructor: it is `
                   + `${ClassChecks.#varWordOf(context.ivars.get(name), true)}'s `
                   + 'name.',
-              span: here,
+              span: decls[i].span ?? here,
               path: AstWalk.step(path,
                 (i < node.vars.length) ? 'vars' : 'funcs',
-                (i < node.vars.length) ? i : (i - node.vars.length))
+                (i < node.vars.length) ? i : (i - node.vars.length)),
+              isOfName: true
             };
           }
         }

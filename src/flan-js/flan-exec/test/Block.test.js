@@ -236,6 +236,13 @@ describe('Block', () => {
         /as the result of this block/);
     });
 
+    test('is located at the result, past a nested definition', () => {
+      expect(() => run('block k { void; const a = 1; => [a, break k] }'))
+        .toThrow(/^@32\+12: /);
+      expect(() => run('block k { void; => { => [break k] } }'))
+        .toThrow(/^@19\+16: /);
+    });
+
     test('is no error where marked `=> ?`', () => {
       expect(run('{ => ?void }')).toBeNull();
       expect(run('block k { break k; => ?1 }')).toBeNull();

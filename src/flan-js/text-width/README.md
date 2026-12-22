@@ -7,13 +7,14 @@ padding, border, and wrapping. `TextWidth.of(text)` is the width in columns;
 with its width (`0`, `1`, or `2`), the unit a renderer cuts and pads by so
 that no cluster is ever split.
 
-The clusters come from `@this/unicode`'s `GraphemeCluster`. The width of each is
-`ClusterWidth`'s (private), whose rules are stated in the
-[reference](../../flan-system/skeletons/core/base/String.flan#the-width-of-a-grapheme-cluster):
-the judgment calls a terminal makes, over the properties which Unicode gives
-characters. RGI emoji sequences and keycaps are double width, Hangul jamo
-sequences collapse to one syllable block, spacing marks and halfwidth dakuten
-add width, and non-printing clusters take none. Tabs and other control
+The clusters are those of `@this/unicode`'s `GraphemeCluster`, but for a skin
+tone with nothing to modify, which is one of its own (private `ClusterWalker`).
+The width of each is by private `ClusterWidth`. The
+[reference](../../flan-system/skeletons/core/base/String.flan#the-width-of-a-grapheme-cluster)
+has the rules of both: the judgment calls a terminal makes, over the properties
+which Unicode gives characters. RGI emoji sequences and keycaps are double
+width, Hangul jamo sequences collapse to one syllable block, spacing marks and
+halfwidth dakuten add width, and non-printing clusters take none. Tabs and other control
 characters count as zero columns; rendered output holds none. The exception is
 `SUB`, which counts one column, because xterm displays it as an error
 character (as does GNOME VTE, though Alacritty and WezTerm display nothing).
@@ -44,14 +45,15 @@ zero.
 ## References
 
 * [`string-width`](https://github.com/sindresorhus/string-width) (Sindre
-  Sorhus, MIT), version 8.3.0: the rules for the width of a cluster, which
-  `ClusterWidth` follows.
+  Sorhus, MIT), version 8.3.0: what the rules for the width of a cluster are
+  based on.
 * Unicode [UAX #29](https://www.unicode.org/reports/tr29/), Unicode Text
   Segmentation: grapheme clusters, through `@this/unicode`.
 * Unicode [UAX #11](https://www.unicode.org/reports/tr11/), East Asian Width:
   the wide and fullwidth characters.
 * Unicode [UTS #51](https://www.unicode.org/reports/tr51/), Unicode Emoji:
-  emoji presentation and sequences.
+  emoji presentation and sequences, and where a skin tone is a swatch by itself
+  ("Diversity").
 * [ECMA-48](https://ecma-international.org/publications-and-standards/standards/ecma-48/)
   (5th edition, June 1991; ISO/IEC 6429): the general forms of control
   sequences and control strings, and the string terminator, that the escape

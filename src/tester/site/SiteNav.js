@@ -2,21 +2,24 @@ import { HtmlRenderer } from './HtmlRenderer.js';
 import { HtmlUtil } from './HtmlUtil.js';
 import { NavNode } from './NavNode.js';
 
+/** @typedef {import('./DocNode.js').DocNode} DocNode */
 /** @typedef {import('./SiteDoc.js').SiteDoc} SiteDoc */
 
 /**
- * The site's navigation, made from where the pages are, and from the contents
- * which they list. Runtime-neutral.
+ * The site's navigation, and the order of its pages, made from the one list of
+ * them, `docs/contents.md`. Runtime-neutral.
  *
- * A directory's `index.html` has the directory's other pages under it, and so
- * does the page <code><i>name</i>.html</code> beside a directory
- * <code><i>name</i>/</code>. Pages are in the order in which the nearest
- * `index.html` above them lists them, and then come any it does not list.
+ * Each item of the list is a place, with those of the lists in it under it. It
+ * is one of these:
  *
- * An `index.html` also has under it each page of another place at the top which
- * it lists, as a whole page, as the data model's lists the classes' pages of
- * the types which they are the pages of. Such a place is a link to the page,
- * labeled with the link's text, and the page's own place is where it is.
+ * * A link, and nothing else: the page's own place, labeled with the link's
+ *   text. Every page has exactly one.
+ * * "See" and a link: a link to a page whose own place is elsewhere, with
+ *   nothing under it.
+ * * Text with no link: a group of pages, which has no page of its own.
+ *
+ * Anything else in the list is a problem, and so is a page with no place, or
+ * with two.
  */
 export class SiteNav {
   /** @type {ReadonlyMap<string, SiteDoc>} The documents, by page. */
@@ -25,23 +28,48 @@ export class SiteNav {
   /** @type {ReadonlyArray<NavNode>} The places at the top, in order. */
   #roots;
 
+  /** @type {ReadonlyArray<SiteDoc>} The documents, in the pages' order. */
+  #order;
+
+  /** @type {Array<string>} The problems found in the list. */
+  #problems = [];
+
   /**
    * Constructs an instance.
    *
    * @param {Array<SiteDoc>} docs The documents.
-   * @param {Array<string>} rootDirs The directories to have at the top, in
-   *   order. Each has an `index.html`.
+   * @param {ReadonlyArray<DocNode>} contents The blocks of the file which has
+   *   the list, in which only its outermost lists matter here.
    */
-  constructor(docs, rootDirs) {
+  constructor(docs, contents) {
     this.#docs  = new Map(docs.map((doc) => [doc.page, doc]));
-    this.#roots = Object.freeze(rootDirs.map((dir) =>
-      this.#nodeOf(`${dir}/index.html`, dir, [])));
+    this.#roots = Object.freeze(this.#nodesIn(contents));
+    this.#order = Object.freeze(
+      this.#roots.flatMap((root) => root.docsInOrder));
+
+    for (const doc of docs) {
+      const count = this.#order.filter((each) => each === doc).length;
+
+      if (count !== 1) {
+        this.#noteProblem(`\`${doc.sources[0]}\``,
+          `Expected one entry for its page, \`${doc.page}\`; got ${count}.`);
+      }
+    }
+
     Object.freeze(this);
   }
 
   //
   // Instance members
   //
+
+  /**
+   * @returns {Array<string>} The problems found in the list, each with the
+   * file's path.
+   */
+  get problems() {
+    return [...this.#problems];
+  }
 
   /** @returns {ReadonlyArray<NavNode>} The places at the top, in order. */
   get roots() {
@@ -83,6 +111,24 @@ export class SiteNav {
   }
 
   /**
+   * Finds the pages before and after a page.
+   *
+   * @param {string} page The path of the page.
+   * @returns {{ previous: ?SiteDoc, next: ?SiteDoc }} The document of each, or
+   *   `null` if there is none.
+   */
+  neighborsOf(page) {
+    const at = this.#order.findIndex((doc) => doc.page === page);
+
+    return (at < 0)
+      ? { previous: null, next: null }
+      : {
+        previous: this.#order[at - 1] ?? null,
+        next:     this.#order[at + 1] ?? null
+      };
+  }
+
+  /**
    * Finds the way to a page.
    *
    * @param {string} page The path of the page.
@@ -94,139 +140,77 @@ export class SiteNav {
   }
 
   /**
-   * Makes the places in a directory, but for its `index.html`.
+   * Makes the place of one item of the list. If there is a problem with the
+   * item, this notes it, and makes a group, so that what is under it has its
+   * place all the same.
    *
-   * @param {string} dir The directory.
-   * @param {ReadonlyArray<string>} contents The pages which the nearest
-   *   `index.html` lists, in order.
-   * @param {Array<{ page: string, label: string }>} [elsewhere] The pages
-   *   elsewhere which that `index.html` lists, if it is the directory's, each
-   *   with its label.
-   * @returns {Array<NavNode>} The places, in order.
-   */
-  #nodesIn(dir, contents, elsewhere = []) {
-    // The name of each page and of each directory, the same for a page and the
-    // directory beside it, with the earliest place in the contents of anything
-    // which has it.
-    const names = new Map();
-
-    for (const page of this.#docs.keys()) {
-      if (page.startsWith(`${dir}/`) && (page !== `${dir}/index.html`)) {
-        const [name] = page.slice(dir.length + 1).split('/');
-        const base   = name.replace(/\.html$/, '');
-        const at     = contents.indexOf(page);
-
-        names.set(base, Math.min(
-          names.get(base) ?? Infinity, (at < 0) ? Infinity : at));
-      }
-    }
-
-    const places = [
-      ...[...names].map(([name, at]) => ({
-        name, at,
-        make: () => {
-          const full = `${dir}/${name}`;
-          const page = this.#docs.has(`${full}.html`)
-            ? `${full}.html`
-            : `${full}/index.html`;
-
-          return this.#nodeOf(page, full, contents);
-        }
-      })),
-      ...elsewhere.map(({ page, label }) => ({
-        name: page,
-        at:   contents.indexOf(page),
-        make: () => new NavNode(this.#docs.get(page) ?? null, label, [], true)
-      }))
-    ];
-
-    return places
-      .sort(({ name: nameA, at: a }, { name: nameB, at: b }) =>
-        ((a < b) || ((a === b) && (nameA < nameB))) ? -1 : 1)
-      .map(({ make }) => make());
-  }
-
-  /**
-   * Finds the pages of other places at the top which an `index.html` lists as
-   * whole pages, each with the text of its first link there as its label.
-   *
-   * @param {SiteDoc} index The document of the `index.html`.
-   * @param {string} dir Its directory.
-   * @returns {Array<{ page: string, label: string }>} The pages, in order.
-   */
-  #elsewhereOf(index, dir) {
-    const top   = `${dir.split('/')[0]}/`;
-    const found = new Map();
-
-    for (const item of index.nodesOf('item')) {
-      const link = item.children[0]?.children[0];
-      const page = ((link?.type === 'link') && link.has('page'))
-        ? link.get('page')
-        : null;
-
-      if ((typeof page === 'string') && (link?.get('anchor') === null)
-          && this.#docs.has(page) && !page.startsWith(top)
-          && !found.has(page)) {
-        found.set(page, HtmlRenderer.labelOf(link.children));
-      }
-    }
-
-    return [...found].map(([page, label]) => ({ page, label }));
-  }
-
-  /**
-   * Makes one place.
-   *
-   * @param {string} page The path of its page, which need not exist.
-   * @param {string} dir The directory of those under it, which need not exist.
-   * @param {ReadonlyArray<string>} contents The pages which the nearest
-   *   `index.html` above it lists, in order.
+   * @param {DocNode} item The item.
    * @returns {NavNode} The place.
    */
-  #nodeOf(page, dir, contents) {
-    const doc = this.#docs.get(page);
+  #nodeOf(item) {
+    const [first, ...rest] = item.children;
+    const inlines          = first?.children ?? [];
+    const link             = inlines.at(-1);
+    const before           = inlines.slice(0, -1)
+      .map((node) => node.plainText).join('');
 
-    if (!doc) {
-      return new NavNode(null, SiteNav.#groupLabelOf(dir),
-        this.#nodesIn(dir, contents));
+    const groupOf = () =>
+      new NavNode(null, HtmlRenderer.labelOf(inlines), this.#nodesIn(rest));
+
+    if (!inlines.some((node) => node.type === 'link')) {
+      return groupOf();
+    } else if ((link?.type !== 'link') || !/^(?:See\s)?$/.test(before)) {
+      this.#noteProblem(`\`${first.plainText}\``,
+        'Expected a link alone, "See" and a link, or text with no link.');
+      return groupOf();
     }
 
-    const isIndex = page.endsWith('/index.html');
+    const doc = (link.has('page') && (link.get('anchor') === null))
+      ? this.#docs.get(link.get('page'))
+      : undefined;
 
-    return new NavNode(doc, HtmlRenderer.labelOf(doc.title.children),
-      this.#nodesIn(dir, isIndex ? doc.contents : contents,
-        isIndex ? this.#elsewhereOf(doc, dir) : []));
+    if (!doc) {
+      this.#noteProblem(
+        `\`${first.plainText}\``, 'Expected a link to a page of the site.');
+      return groupOf();
+    }
+
+    const label = HtmlRenderer.labelOf(link.children);
+
+    return (before === '')
+      ? new NavNode(doc, label, this.#nodesIn(rest))
+      : new NavNode(doc, label, [], true);
+  }
+
+  /**
+   * Makes the places which the lists among some blocks have.
+   *
+   * @param {ReadonlyArray<DocNode>} blocks The blocks.
+   * @returns {Array<NavNode>} The places, in order.
+   */
+  #nodesIn(blocks) {
+    return blocks
+      .filter((block) => block.type === 'list')
+      .flatMap((list) => list.children)
+      .map((item) => this.#nodeOf(item));
+  }
+
+  /**
+   * Notes a problem with the list.
+   *
+   * @param {string} what What it is about.
+   * @param {string} problem The problem.
+   */
+  #noteProblem(what, problem) {
+    this.#problems.push(`${SiteNav.CONTENTS_PATH}: ${what}: ${problem}`);
   }
 
   //
   // Static members
   //
 
-  /**
-   * @type {ReadonlyMap<string, string>} The label of each directory which has
-   * no page.
-   */
-  static #GROUP_LABELS = new Map([
-    ['manual/formats', 'Formats'],
-    ['reference/core', '<code>core:</code>'],
-    ['reference/sys',  '<code>sys:</code>']
-  ]);
-
-  /**
-   * Gets the label of a directory which has no page.
-   *
-   * @param {string} dir The directory.
-   * @returns {string} The label, as HTML.
-   */
-  static #groupLabelOf(dir) {
-    const label = SiteNav.#GROUP_LABELS.get(dir);
-
-    if (label === undefined) {
-      throw new Error(`${dir}: Expected an \`index.html\`, or a label for it in \`SiteNav\`.`);
-    }
-
-    return label;
-  }
+  /** @type {string} The path of the file which has the list. */
+  static CONTENTS_PATH = 'docs/contents.md';
 
   /**
    * Renders the list of a page's sections.

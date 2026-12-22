@@ -1,7 +1,7 @@
 import { CorpusItem } from './CorpusItem.js';
 import { Generators } from './Generators.js';
 
-/** @typedef {import('./Mode.js').Mode} Mode */
+/** @typedef {import('./BaseMode.js').BaseMode} BaseMode */
 
 /**
  * The arguments of the diff tool's runner (`run-diff.js`), parsed and
@@ -11,6 +11,9 @@ import { Generators } from './Generators.js';
  * name.
  */
 export class DiffOptions {
+  /** @type {?string} The tool to compare, or `null` for the default. */
+  #tool = null;
+
   /** @type {?string} The tree given as the first argument. */
   #treeDir = null;
 
@@ -62,6 +65,9 @@ export class DiffOptions {
   /** @type {number} How many differences of each class to show. */
   #show = 3;
 
+  /** @type {number} How many kinds of difference to find a small input for. */
+  #minimize = 0;
+
   /** @type {?string} The directory to write differences into, or `null`. */
   #out = null;
 
@@ -96,6 +102,22 @@ export class DiffOptions {
       throw new Error('`--via` and `--map` cannot both be given.');
     } else if ((this.#readFormat !== null) && (this.#corpus === null)) {
       throw new Error('`--read-format` applies to `--corpus`, which is not given.');
+    }
+
+    const generators = Generators.forTool(this.tool).map((g) => g.name);
+
+    for (const name of this.#generate) {
+      if (!generators.includes(name) && (name !== 'all')) {
+        throw new Error(`\`--generate=${name}\` makes programs, which are for \`--tool=flan\`.`);
+      }
+    }
+
+    if (this.#generate.includes('all')) {
+      this.#generate = generators;
+    }
+
+    if ((this.tool === 'flan') && (this.#via !== null)) {
+      throw new Error('`--via` is for `--tool=fvi`.');
     }
 
     Object.freeze(this.#generate);
@@ -165,6 +187,14 @@ export class DiffOptions {
     return this.#only;
   }
 
+  /**
+   * @returns {number} How many kinds of unexplained difference to find a small
+   * input for.
+   */
+  get minimize() {
+    return this.#minimize;
+  }
+
   /** @returns {?string} The directory to write differences into, or `null`. */
   get out() {
     return this.#out;
@@ -195,6 +225,11 @@ export class DiffOptions {
     return this.#show;
   }
 
+  /** @returns {string} The tool to compare, `fvi` or `flan`. */
+  get tool() {
+    return this.#tool ?? 'fvi';
+  }
+
   /** @returns {string} The build under test. */
   get tree() {
     return this.#tree ?? this.treeDir;
@@ -215,8 +250,8 @@ export class DiffOptions {
    * Gets the modes to run: those `--only` names, in the order given, or all
    * of them.
    *
-   * @param {ReadonlyArray<Mode>} modes The modes there are.
-   * @returns {Array<Mode>} The modes to run.
+   * @param {ReadonlyArray<BaseMode>} modes The modes there are.
+   * @returns {Array<BaseMode>} The modes to run.
    * @throws {Error} Thrown for a name of no mode.
    */
   modesFrom(modes) {
@@ -253,6 +288,12 @@ export class DiffOptions {
     switch (name) {
       case 'baseline': {
         this.#baseline = once(this.#baseline);
+        break;
+      }
+
+      case 'tool': {
+        this.#tool =
+          DiffOptions.#oneOf(name, once(this.#tool), ['fvi', 'flan']);
         break;
       }
 
@@ -314,10 +355,9 @@ export class DiffOptions {
       }
 
       case 'generate': {
-        const all   = Generators.ALL.map((g) => g.name);
-        const names = (value === 'all') ? all : value.split(',');
+        const all = [...Generators.ALL.map((g) => g.name), 'all'];
 
-        for (const n of names) {
+        for (const n of value.split(',')) {
           DiffOptions.#oneOf(name, n, all);
 
           if (!this.#generate.includes(n)) {
@@ -346,6 +386,11 @@ export class DiffOptions {
 
       case 'count': {
         this.#count = DiffOptions.#wholeNumber(name, value, 0);
+        break;
+      }
+
+      case 'minimize': {
+        this.#minimize = DiffOptions.#wholeNumber(name, value, 0);
         break;
       }
 

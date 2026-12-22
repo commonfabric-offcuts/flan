@@ -774,6 +774,19 @@ export class LanguageValueParser extends BaseValueParser {
     return this.#sourceText.spanOf(start, end);
   }
 
+  /**
+   * Gets the text from where a node's span starts, to read some of it again.
+   *
+   * @param {TextSpan} span The span.
+   * @returns {{ position: number, text: string }} Where it starts, in UTF-16
+   *   code units, and the text from there on.
+   */
+  _prot_textFrom(span) {
+    const position = this.#sourceText.positionOf(span.start);
+
+    return { position, text: this.#sourceText.textFrom(position) };
+  }
+
 
   /**
    * Gets the expression a spread's operand stands for: its value converted to
