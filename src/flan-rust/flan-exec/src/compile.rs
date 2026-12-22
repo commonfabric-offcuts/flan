@@ -23,6 +23,7 @@ use flan_util::{Span, Wtf8String};
 use crate::heap::CellId;
 use crate::runtime_value::RuntimeValue;
 use crate::source::SourceEntry;
+use crate::system_iotas;
 
 /// Index into [`CodeUnit::exprs`].
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
@@ -54,6 +55,11 @@ pub(crate) struct CompileEnv<'a> {
     pub(crate) auto_last_value: bool,
     pub(crate) last_value: Option<&'a RuntimeValue>,
     pub(crate) is_repl: bool,
+    /// When compiling a system Flan module (`<scheme>:<name>`), the module's
+    /// source name used to look up exported function/class `IotaPlan` IDs.
+    pub(crate) module_iota_source: Option<&'a str>,
+    /// Exported top-level definition names of a system Flan module.
+    pub(crate) module_exports: Option<&'a HashSet<Wtf8String>>,
 }
 
 /// Persistent top-level REPL binding stored in [`Session`](crate::Session).
@@ -197,6 +203,8 @@ pub(crate) struct FuncCode {
     pub(crate) result_opt: bool,
     pub(crate) body: ExprId,
     pub(crate) body_span: Span,
+    /// Optional fixed `iota` ID from a system Flan module's `IotaPlan`.
+    pub(crate) iota_override: Option<i64>,
 }
 
 impl FuncCode {
@@ -221,6 +229,7 @@ impl FuncCode {
             result_opt: true,
             body: ExprId(0),
             body_span: Span::default(),
+            iota_override: None,
         }
     }
 }
@@ -263,6 +272,9 @@ pub(crate) struct ClassCode {
     pub(crate) static_methods: Vec<(Wtf8String, FuncCodeId)>,
     pub(crate) static_final_method_names: Vec<Wtf8String>,
     pub(crate) static_helpers: Vec<(Wtf8String, FuncCodeId, u32)>,
+    /// Optional fixed `(class_iota, metaclass_iota)` from a system module's
+    /// `IotaPlan`.
+    pub(crate) iota_override: Option<(i64, i64)>,
 }
 
 impl ClassCode {
@@ -295,6 +307,7 @@ impl ClassCode {
             static_methods: Vec::new(),
             static_final_method_names: Vec::new(),
             static_helpers: Vec::new(),
+            iota_override: None,
         }
     }
 }
@@ -810,6 +823,9 @@ pub(crate) enum CompiledExpr {
 /// Shared immutable compiled unit for one Flan program or REPL entry.
 pub(crate) struct CodeUnit {
     pub(crate) source: Rc<SourceEntry>,
+    /// `true` for system Flan modules (`src/flan-system/`), whose non-exported
+    /// allocations take internal iotas rather than consuming the vat's sequence.
+    pub(crate) is_internal: bool,
     pub(crate) const_pool: Vec<RuntimeValue>,
     /// Indices into [`Self::const_pool`] whose values require GC tracing
     /// (functions or runtime containers holding functions).
@@ -1139,6 +1155,8 @@ struct Compiler<'a> {
     root_stmts: Vec<StmtId>,
     root_result: Option<CompiledBlockResult>,
     root_top_bindings: Vec<TopLevelBindingSpec>,
+    func_iota_overrides: Vec<(FuncCodeId, i64)>,
+    class_iota_overrides: Vec<(ClassCodeId, (i64, i64))>,
 }
 
 impl<'a> Compiler<'a> {
@@ -1159,13 +1177,22 @@ impl<'a> Compiler<'a> {
             root_stmts: Vec::new(),
             root_result: None,
             root_top_bindings: Vec::new(),
+            func_iota_overrides: Vec::new(),
+            class_iota_overrides: Vec::new(),
         }
     }
 
     fn finish(mut self) -> Rc<CodeUnit> {
         let root_boundary = self.boundaries.pop().expect("root boundary present");
+        for (fid, id) in self.func_iota_overrides {
+            self.funcs[fid.0 as usize].iota_override = Some(id);
+        }
+        for (cid, ids) in self.class_iota_overrides {
+            self.classes[cid.0 as usize].iota_override = Some(ids);
+        }
         Rc::new(CodeUnit {
             source: self.source,
+            is_internal: self.env.module_iota_source.is_some(),
             const_pool: self.const_pool,
             gc_const_indices: self.gc_const_indices,
             exprs: self.exprs,
@@ -1214,8 +1241,38 @@ impl<'a> Compiler<'a> {
         ClassCodeId(id)
     }
 
+    fn is_top_level_scope(&self) -> bool {
+        self.boundaries.len() == 1 && self.boundaries[0].block_stack.len() == 1
+    }
+
     fn is_top_level_repl_scope(&self) -> bool {
-        self.env.is_repl && self.boundaries.len() == 1 && self.boundaries[0].block_stack.len() == 1
+        self.env.is_repl && self.is_top_level_scope()
+    }
+
+    fn note_module_func_iota(&mut self, name: &Wtf8String, fid: FuncCodeId) {
+        if let (Some(src), Some(exports)) = (self.env.module_iota_source, self.env.module_exports)
+            && self.is_top_level_scope()
+            && exports.contains(name)
+            && let Some(n) = name.as_str()
+        {
+            let unique = format!("{src}.{n}");
+            let id = system_iotas::try_id_of(&unique).unwrap_or(system_iotas::INTERNAL_ID);
+            self.func_iota_overrides.push((fid, id));
+        }
+    }
+
+    fn note_module_class_iota(&mut self, name: &Wtf8String, cid: ClassCodeId) {
+        if let (Some(src), Some(exports)) = (self.env.module_iota_source, self.env.module_exports)
+            && self.is_top_level_scope()
+            && exports.contains(name)
+            && let Some(n) = name.as_str()
+        {
+            let unique = format!("{src}.{n}");
+            let cls_id = system_iotas::try_id_of(&unique).unwrap_or(system_iotas::INTERNAL_ID);
+            let meta_id = system_iotas::try_id_of(&format!("{unique}.class"))
+                .unwrap_or(system_iotas::INTERNAL_ID);
+            self.class_iota_overrides.push((cid, (cls_id, meta_id)));
+        }
     }
 
     fn promote_binding_at(&mut self, boundary_idx: usize, name: &Wtf8String) {
@@ -1944,6 +2001,7 @@ impl<'a> Compiler<'a> {
                                 .alloc_slot();
                             let func_code_id = self.reserve_func();
                             if let Some(ref name) = fn_def.name {
+                                self.note_module_func_iota(name, func_code_id);
                                 if is_top_repl {
                                     self.root_top_bindings.push(TopLevelBindingSpec {
                                         name: name.clone(),
@@ -1997,6 +2055,9 @@ impl<'a> Compiler<'a> {
                                         .name
                                         .clone()
                                         .unwrap_or_else(|| Wtf8String::from("(anonymous)"));
+                                    if let Some(ref fn_name) = fn_def.name {
+                                        self.note_module_func_iota(fn_name, func_code_id);
+                                    }
                                     if is_top_repl && fn_def.name.is_some() {
                                         self.root_top_bindings.push(TopLevelBindingSpec {
                                             name: name.clone(),
@@ -2031,6 +2092,9 @@ impl<'a> Compiler<'a> {
                                 Statement::Class(class_def) => {
                                     let class_code_id = self.reserve_class();
                                     let name = class_def.own_name();
+                                    if let Some(ref cls_name) = class_def.name {
+                                        self.note_module_class_iota(cls_name, class_code_id);
+                                    }
                                     if is_top_repl && class_def.name.is_some() {
                                         self.root_top_bindings.push(TopLevelBindingSpec {
                                             name: name.clone(),
@@ -2275,6 +2339,7 @@ impl<'a> Compiler<'a> {
                         result_opt: fn_def.result_opt,
                         body: body_id,
                         body_span,
+                        iota_override: None,
                     };
 
                     stack.push(CompileWork::FinishFn { func_code_id });
@@ -2502,6 +2567,7 @@ impl<'a> Compiler<'a> {
                         static_methods: Vec::new(),
                         static_final_method_names: class_def.static_final_method_names.clone(),
                         static_helpers: Vec::new(),
+                        iota_override: None,
                     };
 
                     stack.push(CompileWork::FinishClass {

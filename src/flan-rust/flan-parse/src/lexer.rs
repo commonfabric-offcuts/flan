@@ -77,6 +77,24 @@ pub struct TemplatePiece {
     pub close: Option<TemplateClose>,
 }
 
+/// Decoded doc comment (`--- ... ---`) and gap metadata for attachment checks.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DocCommentData {
+    /// Stripped content lines, each terminated by `\n`.
+    pub text: String,
+    /// Starting byte offset in source for each line of `text`.
+    pub line_starts: Vec<usize>,
+    /// Whether two or more line breaks lie between the closing dashes and the
+    /// next token.
+    pub blank_line_after: bool,
+    /// Whether a `//` or `/*` comment is the first non-whitespace after the
+    /// closing dashes.
+    pub comment_after: bool,
+    /// Whether the input ends right after the whitespace following the closing
+    /// dashes.
+    pub end_after: bool,
+}
+
 /// Kind of token produced by [`StatementLexer`].
 #[derive(Clone, Debug, PartialEq)]
 pub enum FlanTokenKind {
@@ -97,8 +115,8 @@ pub enum FlanTokenKind {
     Number(NumberValue),
     /// Opening backtick(s) of a template literal (`TemplateOpener`).
     TemplateOpen(TemplateOpener),
-    /// Opening `---` of a doc comment (not yet supported).
-    DocComment,
+    /// A doc comment (`--- ... ---`).
+    DocComment(Box<DocCommentData>),
     /// Text which is no token, met in looking ahead (see
     /// [`StatementLexer::peek_token`]), with its syntax error.
     Malformed(Box<SyntaxError>),
@@ -543,7 +561,7 @@ impl<'a> StatementLexer<'a> {
             FlanTokenKind::Punct(p) if p.len() == 1 => TokenKind::Punctuation(p.as_bytes()[0]),
             FlanTokenKind::Punct(_)
             | FlanTokenKind::TemplateOpen(_)
-            | FlanTokenKind::DocComment
+            | FlanTokenKind::DocComment(_)
             | FlanTokenKind::Malformed(_) => TokenKind::Word {
                 is_identifier: false,
             },
@@ -1134,6 +1152,9 @@ impl<'a> StatementLexer<'a> {
         let indentation = self.scan_doc_comment_to_closing(count);
         self.inner.reset(content_start);
 
+        let mut text = String::new();
+        let mut line_starts = Vec::new();
+
         loop {
             let line_pos = self.inner.pos();
             let lead_start = self.inner.pos();
@@ -1143,6 +1164,7 @@ impl<'a> StatementLexer<'a> {
             let leading = &self.src()[lead_start..self.inner.pos()];
             let lead_at = self.inner.pos();
             let mut has_dashes = false;
+            let mut dash_slice: &str = "";
 
             if self.inner.peek_byte() == Some(b'-') {
                 let mut dashes = 0usize;
@@ -1161,25 +1183,38 @@ impl<'a> StatementLexer<'a> {
                     ));
                 }
                 has_dashes = true;
+                dash_slice = &self.src()[lead_at..self.inner.pos()];
             }
 
-            if let Some(ref indent) = indentation
-                && !leading.starts_with(indent.as_str())
-            {
-                let next_is_break =
-                    !has_dashes && matches!(self.inner.peek_byte(), Some(b'\n' | b'\r'));
-                if !next_is_break {
-                    return Err(SyntaxError::new(
-                        "A line of a doc comment must match the indentation of its closing dashes.",
-                        self.location_at(line_pos),
-                    ));
+            let stripped_start = if let Some(ref indent) = indentation {
+                if leading.starts_with(indent.as_str()) {
+                    text.push_str(&leading[indent.len()..]);
+                    text.push_str(dash_slice);
+                    lead_start + indent.len()
+                } else {
+                    let next_is_break =
+                        !has_dashes && matches!(self.inner.peek_byte(), Some(b'\n' | b'\r'));
+                    if !next_is_break {
+                        return Err(SyntaxError::new(
+                            "A line of a doc comment must match the indentation of its closing dashes.",
+                            self.location_at(line_pos),
+                        ));
+                    }
+                    lead_start
                 }
-            }
+            } else {
+                lead_start
+            };
+            line_starts.push(stripped_start);
 
+            let rest_start = self.inner.pos();
             // Scan rest of line, rejecting control chars other than `\t`.
             loop {
                 match self.inner.peek_byte() {
                     Some(b'\n' | b'\r') => {
+                        let rest_end = self.inner.pos();
+                        text.push_str(&self.src()[rest_start..rest_end]);
+                        text.push('\n');
                         self.consume_line_break();
                         break;
                     }
@@ -1208,10 +1243,36 @@ impl<'a> StatementLexer<'a> {
             }
         }
 
+        let end = self.inner.pos();
+        // Inspect the gap after the closing dashes without consuming it.
+        let after_mark = self.inner.mark();
+        let mut breaks = 0usize;
+        loop {
+            while matches!(self.inner.peek_byte(), Some(b' ' | b'\t')) {
+                assert!(self.inner.try_advance(1), "expected gap indent");
+            }
+            if self.consume_line_break() {
+                breaks += 1;
+            } else {
+                break;
+            }
+        }
+        let next_b = self.inner.peek_byte();
+        let comment_after =
+            next_b == Some(b'/') && matches!(self.inner.peek_byte_at(1), Some(b'/' | b'*'));
+        let end_after = next_b.is_none();
+        self.inner.reset(after_mark);
+
         Ok(FlanToken {
-            kind: FlanTokenKind::DocComment,
+            kind: FlanTokenKind::DocComment(Box::new(DocCommentData {
+                text,
+                line_starts,
+                blank_line_after: breaks >= 2,
+                comment_after,
+                end_after,
+            })),
             pos: start,
-            end: self.inner.pos(),
+            end,
         })
     }
 

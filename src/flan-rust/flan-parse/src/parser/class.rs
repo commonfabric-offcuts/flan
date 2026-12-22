@@ -489,11 +489,14 @@ impl<'a> Parser<'a> {
             if token.is_punct("}") {
                 return self.finish_class_body(state);
             }
-            if token.kind == FlanTokenKind::DocComment {
-                return Err(ParseError::Unsupported(
-                    "Doc comments (`---`) are not supported yet.".into(),
-                ));
-            }
+            let doc_tok = if let FlanTokenKind::DocComment(doc) = token.kind {
+                let doc_pos = token.pos;
+                self.check_doc_attachment(&doc, doc_pos)?;
+                token = self.next_after_doc(doc_pos)?;
+                Some((doc, doc_pos))
+            } else {
+                None
+            };
 
             let marked_unused = if token.is_word(self.src(), "unused") {
                 let pos = token.pos;
@@ -678,6 +681,9 @@ impl<'a> Parser<'a> {
                             self.consume_class_member_end()?;
                         }
                         None if next.is_punct("{") => {
+                            if let Some((_, dpos)) = doc_tok {
+                                return Err(self.doc_comment_not_expected(dpos));
+                            }
                             if let Some(pos) = marked_unused {
                                 return Err(self.unused_not_definition(pos));
                             }
@@ -731,6 +737,7 @@ impl<'a> Parser<'a> {
                                 false,
                                 Some((mname, mspan)),
                                 false,
+                                doc_tok,
                                 stack,
                             );
                         }
@@ -754,7 +761,8 @@ impl<'a> Parser<'a> {
                                 is_static: true,
                             };
                             stack.push(ParseFrame::ClassBody(Box::new(state)));
-                            return self.start_member_fn(next.pos, false, None, false, stack);
+                            return self
+                                .start_member_fn(next.pos, false, None, false, doc_tok, stack);
                         }
                         Some("class") => {
                             self.lexer.end_at_line_breaks();
@@ -812,6 +820,7 @@ impl<'a> Parser<'a> {
                                     false,
                                     Some((mname, mspan)),
                                     false,
+                                    doc_tok,
                                     stack,
                                 );
                             } else {
@@ -839,7 +848,7 @@ impl<'a> Parser<'a> {
                     self.this_allowed = true;
                     state.pending = ClassMemberPending::Constructor;
                     stack.push(ParseFrame::ClassBody(Box::new(state)));
-                    return self.start_member_fn(member_start, true, None, false, stack);
+                    return self.start_member_fn(member_start, true, None, false, doc_tok, stack);
                 }
                 Some("public") => {
                     if let Some(pos) = marked_unused {
@@ -866,6 +875,7 @@ impl<'a> Parser<'a> {
                         false,
                         Some((mname, mspan)),
                         false,
+                        doc_tok,
                         stack,
                     );
                 }
@@ -889,7 +899,7 @@ impl<'a> Parser<'a> {
                         is_static: false,
                     };
                     stack.push(ParseFrame::ClassBody(Box::new(state)));
-                    return self.start_member_fn(member_start, false, None, false, stack);
+                    return self.start_member_fn(member_start, false, None, false, doc_tok, stack);
                 }
                 Some("final") => {
                     if let Some(pos) = marked_unused {
@@ -932,6 +942,7 @@ impl<'a> Parser<'a> {
                             false,
                             Some((mname, mspan)),
                             false,
+                            doc_tok,
                             stack,
                         );
                     } else {

@@ -1157,6 +1157,7 @@ fn check_unused_bindings(
     path: Option<&str>,
     mode: ParseMode,
 ) -> Result<(), ParseError> {
+    let exported_names: HashSet<&Wtf8String> = program.exports.iter().collect();
     let mut tracked: Vec<TrackedBinding> = Vec::new();
     let mut scopes: Vec<HashMap<Wtf8String, Option<usize>>> = vec![HashMap::new()];
     let mut class_stack: Vec<(Wtf8String, HashMap<Wtf8String, usize>)> = Vec::new();
@@ -1275,7 +1276,9 @@ fn check_unused_bindings(
                         Statement::Fn(f) => {
                             if let Some(ref name) = f.name {
                                 let is_main = is_top_level && name.as_str() == Some("main");
+                                let is_exported = is_top_level && exported_names.contains(name);
                                 let pre_used = is_main
+                                    || is_exported
                                     || (is_top_level && mode == ParseMode::Repl && !f.unused);
                                 let idx = tracked.len();
                                 tracked.push(TrackedBinding {
@@ -1292,7 +1295,8 @@ fn check_unused_bindings(
                         }
                         Statement::Class(c) => {
                             if let Some(ref name) = c.name {
-                                let pre_used = is_top_level && mode == ParseMode::Repl && !c.unused;
+                                let pre_used = (is_top_level && exported_names.contains(name))
+                                    || (is_top_level && mode == ParseMode::Repl && !c.unused);
                                 let idx = tracked.len();
                                 tracked.push(TrackedBinding {
                                     name: name.clone(),
@@ -1458,7 +1462,8 @@ fn check_unused_bindings(
                         what: Some("variable"),
                         span: c.span.clone(),
                         unused: c.unused,
-                        pre_used: is_top_level && mode == ParseMode::Repl && !c.unused,
+                        pre_used: (is_top_level && exported_names.contains(&c.name))
+                            || (is_top_level && mode == ParseMode::Repl && !c.unused),
                     });
                     stack.push(UnusedWork::Expr(&c.value));
                     if let Some(ref g) = c.guard {
@@ -2904,6 +2909,165 @@ mod tests {
             ),
         ] {
             let err = check_eval(src).unwrap_err().to_string();
+            assert!(
+                err.contains(expected),
+                "for `{src}` expected `{expected}`, got `{err}`"
+            );
+        }
+    }
+
+    #[test]
+    fn parses_and_checks_doc_comments_sections_and_module_exports() {
+        let check_mode = |src: &str, mode: ParseMode| -> Result<flan_ast::Program, ParseError> {
+            let mut prelude = HashMap::new();
+            for name in ["Object", "Int"] {
+                prelude.insert(
+                    Wtf8String::from(name),
+                    BindingInfo {
+                        kind: BindingKind::Prelude,
+                    },
+                );
+            }
+            let empty = HashMap::new();
+            let prog = crate::parse_program(src, Some("mod.flan"), mode, &prelude, &empty)?;
+            check_program(&prog, src, Some("mod.flan"), mode, &prelude, &empty, &empty)?;
+            Ok(prog)
+        };
+
+        // Valid doc comments: file doc, declarations, functions with sections,
+        // fenced code block in doc comment, class & members, module exports.
+        let mod_src = "\
+---
+Module overview.
+
+```
+* args:
+  * ignored: inside fence
+```
+---
+
+---
+Constant doc.
+---
+export const ANSWER = 42
+
+---
+Adds two ints.
+
+* args:
+  * a: First value.
+  * b: Second value.
+* returns: The sum.
+---
+export fn add(a, b) => a + b
+
+---
+A documented class.
+---
+export class Box {
+  ---
+  Inner value.
+  ---
+  const v
+
+  ---
+  Makes a box.
+
+  * args:
+    * v: Value.
+  ---
+  constructor(v) {}
+
+  ---
+  Reads the value.
+
+  * returns: The value.
+  ---
+  public get() => v
+}
+";
+        let prog = check_mode(mod_src, ParseMode::Module).expect("valid module");
+        assert_eq!(prog.exports.len(), 3);
+        assert_eq!(prog.exports[0].as_str(), Some("ANSWER"));
+        assert_eq!(prog.exports[1].as_str(), Some("add"));
+        assert_eq!(prog.exports[2].as_str(), Some("Box"));
+
+        // Optional result guard skips `* returns:` void check.
+        check_mode(
+            "---\nDoc.\n* returns: Maybe.\n---\nexport fn maybe() :: ?Int {}\n",
+            ParseMode::Module,
+        )
+        .expect("optional result guard allows `* returns:` on empty body");
+
+        // Doc comment attachment and section errors.
+        for (src, mode, expected) in [
+            (
+                "const a = 0\n---\nDoc.\n---\n\nconst x = a\n=> x",
+                ParseMode::Program,
+                "Cannot have a blank line between a doc comment and what it documents.",
+            ),
+            (
+                "---\nDoc.\n---\n// gap\nconst x = 1\n=> x",
+                ParseMode::Program,
+                "Cannot have a comment between a doc comment and what it documents.",
+            ),
+            (
+                "---\nDoc.\n---",
+                ParseMode::Program,
+                "A doc comment must be followed by what it documents.",
+            ),
+            (
+                "---\nFirst.\n---\n---\nSecond.\n---\nconst x = 1\n=> x",
+                ParseMode::Program,
+                "A doc comment must be followed by what it documents.",
+            ),
+            (
+                "---\nBad.\n---\n1 + 2",
+                ParseMode::Program,
+                "Unexpected doc comment;",
+            ),
+            (
+                "class A {\n  ---\n  Bad.\n  ---\n  static {}\n}\n=> A",
+                ParseMode::Program,
+                "Unexpected doc comment;",
+            ),
+            (
+                "---\nDoc.\n* args:\n  * b: Wrong.\n---\nfn f(a) => a\n=> f",
+                ParseMode::Program,
+                "Expected the argument `a` in `* args:`; got `b`.",
+            ),
+            (
+                "---\nDoc.\n* returns: Bad.\n---\nfn f() :: void {}\n=> f",
+                ParseMode::Program,
+                "Cannot use `* returns:` in the doc comment of a function whose result guard is `:: void`",
+            ),
+            (
+                "class A {\n  ---\n  Bad.\n  * returns: Nope.\n  ---\n  constructor() {}\n}\n=> A",
+                ParseMode::Program,
+                "Cannot use `* returns:` in the doc comment of a constructor",
+            ),
+            (
+                "export const X = 1",
+                ParseMode::Program,
+                "Cannot use `export` except at the top level of a module.",
+            ),
+            (
+                "export let x = 1",
+                ParseMode::Module,
+                "Cannot export a `let`: an import binds a `const`.",
+            ),
+            (
+                "export 1 + 2",
+                ParseMode::Module,
+                "Cannot export anything but a `const`, a function statement, or a class statement.",
+            ),
+            (
+                "=> 1",
+                ParseMode::Module,
+                "Cannot use a `=>` statement at a module's top level: a module gives what it exports.",
+            ),
+        ] {
+            let err = check_mode(src, mode).unwrap_err().to_string();
             assert!(
                 err.contains(expected),
                 "for `{src}` expected `{expected}`, got `{err}`"

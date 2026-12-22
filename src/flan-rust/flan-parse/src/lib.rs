@@ -5,6 +5,7 @@
 
 mod check;
 mod class_checks;
+mod doc_section;
 mod lexer;
 mod parser;
 

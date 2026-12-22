@@ -1513,10 +1513,8 @@ impl<'a> Parser<'a> {
                 let state = TemplateState::new(*opener);
                 return self.advance_template(token.pos, state, Vec::new(), Vec::new(), stack);
             }
-            FlanTokenKind::DocComment => {
-                return Err(ParseError::Unsupported(
-                    "Doc comments (`---`) are not supported yet.".into(),
-                ));
+            FlanTokenKind::DocComment(_) => {
+                return Err(self.doc_comment_not_expected(token.pos));
             }
             FlanTokenKind::Word { .. } => {
                 let word = token.text(self.src());
@@ -2226,8 +2224,8 @@ impl<'a> Parser<'a> {
             return self.syn((**error).clone());
         }
         let text = token.text(self.src());
-        if token.kind == FlanTokenKind::DocComment {
-            return ParseError::Unsupported("Doc comments (`---`) are not supported yet.".into());
+        if matches!(token.kind, FlanTokenKind::DocComment(_)) {
+            return self.doc_comment_not_expected(token.pos);
         }
         if is_assignment_operator(token) {
             return if statement_top {
@@ -2464,7 +2462,7 @@ pub(super) fn is_signed_start(token: &FlanToken, src: &str) -> bool {
 
 pub(super) fn starts_operand(token: &FlanToken, src: &str) -> bool {
     match token.kind {
-        FlanTokenKind::End | FlanTokenKind::DocComment => false,
+        FlanTokenKind::End | FlanTokenKind::DocComment(_) => false,
         FlanTokenKind::Punct(p) => matches!(p, "(" | "[" | "{" | "#" | "!" | "~" | "+" | "-"),
         FlanTokenKind::Word { .. } => !matches!(token.text(src), "as" | "instanceof"),
         _ => true,

@@ -102,11 +102,15 @@ pub(crate) fn metaclass_id(name: &str) -> i64 {
 
 /// Returns the number of anything else which has a unique name, given that name.
 pub(crate) fn id_of(unique_name: &str) -> i64 {
-    let at = OTHER_NAMES
-        .binary_search(&unique_name)
-        .expect("every unique name is listed");
+    try_id_of(unique_name).expect("every unique name is listed")
+}
 
-    from_end(CLASS_NAMES.len() * 2 + at)
+/// Returns the number of a unique name if it is listed, or `None` if it is
+/// not (such as a `sys:` module's or test module's export, which gets
+/// [`INTERNAL_ID`]).
+pub(crate) fn try_id_of(unique_name: &str) -> Option<i64> {
+    let at = OTHER_NAMES.binary_search(&unique_name).ok()?;
+    Some(from_end(CLASS_NAMES.len() * 2 + at))
 }
 
 /// Returns the number of the unique name at a place in the order of them all.

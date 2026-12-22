@@ -65,6 +65,8 @@ pub struct Program {
     pub namespace_refs: Vec<NamespaceRefUse>,
     /// Statements in evaluation order.
     pub statements: Vec<Statement>,
+    /// Exported top-level binding names in module mode (empty otherwise).
+    pub exports: Vec<Wtf8String>,
     /// Optional top-level `=>` result (or synthesized last-expression result
     /// in REPL mode).
     pub result: Option<BlockResult>,
