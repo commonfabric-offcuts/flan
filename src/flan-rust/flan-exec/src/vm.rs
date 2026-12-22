@@ -2013,10 +2013,10 @@ impl<'a> Vm<'a> {
                 }
                 let mut cause: Option<Arc<ErrorObject>> = None;
                 let mut stack: Option<ErrorStack> = None;
-                for (key, kw_val) in collected {
+                for (key, kw_val) in &collected {
                     match key.as_str() {
                         Some("cause") => {
-                            let RuntimeValue::Error(ref e) = kw_val else {
+                            let RuntimeValue::Error(e) = kw_val else {
                                 return Err(EvalError::Runtime(
                                     problem_err(Problem::ThrowCauseNotError {
                                         class_name: Wtf8String::from(kw_val.class_name().as_ref()),
@@ -2038,7 +2038,7 @@ impl<'a> Vm<'a> {
                                     .with_span(span),
                                 ));
                             }
-                            match validate_stack_array(&kw_val) {
+                            match validate_stack_array(kw_val) {
                                 Ok(arr) => stack = Some(ErrorStack::Value(arr)),
                                 Err(why) => {
                                     return Err(EvalError::Runtime(
@@ -2051,8 +2051,13 @@ impl<'a> Vm<'a> {
                             }
                         }
                         _ => {
+                            let keys: Vec<Wtf8String> = collected
+                                .keys()
+                                .filter(|k| !matches!(k.as_str(), Some("cause" | "stack")))
+                                .cloned()
+                                .collect();
                             return Err(EvalError::Runtime(
-                                problem_err(Problem::ThrowKeywordUnknown { key }).with_span(span),
+                                problem_err(Problem::ThrowKeywordUnknown { keys }).with_span(span),
                             ));
                         }
                     }

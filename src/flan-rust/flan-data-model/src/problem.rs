@@ -1579,17 +1579,21 @@ define_problems! {
         },
     },
 
-    /// An unknown keyword argument was passed to a `throw`.
+    /// Unknown keyword arguments were passed to a `throw`.
     ThrowKeywordUnknown {
         ends_run: true,
         fields: {
-            /// Unexpected keyword name.
-            key: Symbol = "key",
+            /// Unexpected keyword names, in key order.
+            keys: Symbols = "keys",
         },
         render: |f, out| {
-            out.push_str("Cannot use keyword `");
-            out.push_str(&content_of_wtf8(f.key));
-            out.push_str("` in a `throw`: it takes only `cause` and `stack`.");
+            out.push_str(if f.keys.len() == 1 {
+                "Cannot use keyword "
+            } else {
+                "Cannot use keywords "
+            });
+            out.push_str(&flan_util::list_of(&f.keys, "and"));
+            out.push_str(" in a `throw`: it takes only `cause` and `stack`.");
         },
     },
 
@@ -2128,13 +2132,23 @@ mod tests {
             )
         );
         let throw_kw = RuntimeError::try_new(Problem::ThrowKeywordUnknown {
-            key: Wtf8String::from("foo"),
+            keys: vec![Wtf8String::from("foo")],
         })
         .unwrap();
         assert!(throw_kw.ends_run());
         assert_eq!(
             throw_kw.message().as_ref().and_then(Wtf8String::as_str),
             Some("Cannot use keyword `foo` in a `throw`: it takes only `cause` and `stack`.")
+        );
+        let throw_kws = RuntimeError::try_new(Problem::ThrowKeywordUnknown {
+            keys: vec![Wtf8String::from("aa"), Wtf8String::from("zz")],
+        })
+        .unwrap();
+        assert_eq!(
+            throw_kws.message().as_ref().and_then(Wtf8String::as_str),
+            Some(
+                "Cannot use keywords `aa` and `zz` in a `throw`: it takes only `cause` and `stack`."
+            )
         );
 
         // Fallible construction never panics on oversized symbols, oversized ints,

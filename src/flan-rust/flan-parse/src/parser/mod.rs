@@ -677,7 +677,7 @@ enum ParseFrame {
     ArgList {
         closer: &'static str,
         args: Vec<CallArg>,
-        seen_keys: HashSet<Wtf8String>,
+        seen_keys: Option<HashSet<Wtf8String>>,
         had_keyword: bool,
         pending: ArgPending,
     },
@@ -1292,7 +1292,12 @@ impl<'a> Parser<'a> {
                 if self.consume_punct(closer)?.is_some() {
                     return Ok(Step::Done(Ret::ArgList(Vec::new())));
                 }
-                self.start_next_arg(closer, Vec::new(), HashSet::new(), false, stack)
+                let seen_keys = if matches!(stack.last(), Some(ParseFrame::ThrowBraced { .. })) {
+                    None
+                } else {
+                    Some(HashSet::new())
+                };
+                self.start_next_arg(closer, Vec::new(), seen_keys, false, stack)
             }
         }
     }

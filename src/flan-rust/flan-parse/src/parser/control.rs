@@ -5,7 +5,7 @@ use flan_ast::{
     CallArg, CatchBinding, Expr, KeywordArgValue, RecordKey, Statement, ThrowExpr, ThrowKeyword,
     TryExpr,
 };
-use flan_util::{Span, Wtf8Buf, Wtf8String, content_of_wtf8};
+use flan_util::{Span, Wtf8Buf, Wtf8String};
 
 use crate::lexer::{FlanToken, FlanTokenKind};
 
@@ -612,55 +612,74 @@ impl<'a> Parser<'a> {
             return Err(self.syn_msg(kw_pos, "A braced `throw` must begin with its problem."));
         };
         let mut keywords = Vec::new();
+        let mut taken = std::collections::HashSet::new();
+        let mut first_bad_cp: Option<usize> = None;
+        let mut bad_keys: Vec<Wtf8String> = Vec::new();
         for arg in iter {
             match arg {
                 CallArg::Keyword(kw) => {
                     let key_cp = kw.key_span.start.unwrap_or(0);
-                    let key_name = match kw.key {
-                        RecordKey::Static(k) => k,
-                        RecordKey::Computed(_) => {
-                            return Err(self.syn_msg_cp(
-                                key_cp,
-                                "Cannot use `(...):` in a `throw`: it takes the keyword arguments `cause` and `stack`, each at most once.",
-                            ));
+                    match kw.key {
+                        RecordKey::Static(k)
+                            if matches!(k.as_str(), Some("cause" | "stack"))
+                                && taken.insert(k.clone()) =>
+                        {
+                            if first_bad_cp.is_none() {
+                                let (value, optional) = match kw.value {
+                                    KeywordArgValue::Expr(e) => (*e, false),
+                                    KeywordArgValue::Optional { expr, .. } => (*expr, true),
+                                };
+                                keywords.push(ThrowKeyword {
+                                    key: k,
+                                    value,
+                                    optional,
+                                    span: kw.span,
+                                });
+                            }
                         }
-                    };
-                    if !matches!(key_name.as_str(), Some("cause" | "stack")) {
-                        return Err(self.syn_msg_cp(
-                            key_cp,
-                            format!(
-                                "Cannot use `{}` in a `throw`: it takes the keyword arguments `cause` and `stack`, each at most once.",
-                                content_of_wtf8(&key_name)
-                            ),
-                        ));
+                        RecordKey::Static(k) => {
+                            first_bad_cp.get_or_insert(key_cp);
+                            if !bad_keys.contains(&k) {
+                                bad_keys.push(k);
+                            }
+                        }
+                        RecordKey::Computed(_) => {
+                            first_bad_cp.get_or_insert(key_cp);
+                            let marker = Wtf8String::from("(...):");
+                            if !bad_keys.contains(&marker) {
+                                bad_keys.push(marker);
+                            }
+                        }
                     }
-                    let (value, optional) = match kw.value {
-                        KeywordArgValue::Expr(e) => (*e, false),
-                        KeywordArgValue::Optional { expr, .. } => (*expr, true),
-                    };
-                    keywords.push(ThrowKeyword {
-                        key: key_name,
-                        value,
-                        optional,
-                        span: kw.span,
-                    });
                 }
                 CallArg::KeywordSpread { span, .. } => {
                     let spread_cp = span.start.unwrap_or(0);
-                    return Err(self.syn_msg_cp(
-                        spread_cp,
-                        "Cannot use `...:` in a `throw`: it takes the keyword arguments `cause` and `stack`, each at most once.",
-                    ));
+                    first_bad_cp.get_or_insert(spread_cp);
+                    let marker = Wtf8String::from("...:");
+                    if !bad_keys.contains(&marker) {
+                        bad_keys.push(marker);
+                    }
                 }
                 CallArg::Positional { .. }
                 | CallArg::OptionalPositional { .. }
                 | CallArg::Spread { .. } => {
-                    return Err(self.syn_msg(
-                        kw_pos,
-                        "A braced `throw` holds one problem, then any keyword arguments.",
-                    ));
+                    if first_bad_cp.is_none() {
+                        return Err(self.syn_msg(
+                            kw_pos,
+                            "A braced `throw` holds one problem, then any keyword arguments.",
+                        ));
+                    }
                 }
             }
+        }
+        if let Some(bad_cp) = first_bad_cp {
+            return Err(self.syn_msg_cp(
+                bad_cp,
+                format!(
+                    "Cannot use {} in a `throw`: it takes the keyword arguments `cause` and `stack`, each at most once.",
+                    flan_util::list_of(&bad_keys, "and")
+                ),
+            ));
         }
         let span = self.span_from(kw_pos);
         Ok(Step::Done(Ret::Primary(PrimaryResult {

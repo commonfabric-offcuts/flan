@@ -219,7 +219,7 @@ fn check_loop_breaks(
         }
         let block_hint = if word == "break"
             && args.len() == 1
-            && let CallArg::Positional(val) = &args[0]
+            && let CallArg::Positional { expr: val, .. } = &args[0]
             && let Expr::Var { name: vn, .. } = val.as_ref()
             && let Some(vs) = vn.as_str()
             && is_identifier(vs)
