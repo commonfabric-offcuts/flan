@@ -660,16 +660,17 @@ export class ProblemDocs {
           'A read of a '
           + '[`RewindableInputStream`](../../src/flan-system/skeletons/core/base/RewindableInputStream.flan) '
           + 'that would look past an active '
-          + '[`StreamMark`](../../src/flan-system/skeletons/core/base/StreamMark.flan)\'s `maxBytes` '
-          + 'limit (_limit_). Live marks stay intact and rewindable.'
+          + '[`StreamMark`](../../src/flan-system/skeletons/core/base/StreamMark.flan)\'s '
+          + '`maxBytes` limit (_limit_). Live marks stay intact and rewindable.'
       }],
 
       ['MarkReleased', {
         doc:
           '[`.rewind()`](../../src/flan-system/skeletons/core/base/StreamMark.flan#rewind) '
-          + 'on a [`StreamMark`](../../src/flan-system/skeletons/core/base/StreamMark.flan) that has '
-          + 'already been released or invalidated by rewinding to an earlier '
-          + 'mark.'
+          + 'on a '
+          + '[`StreamMark`](../../src/flan-system/skeletons/core/base/StreamMark.flan) '
+          + 'that has already been released or invalidated by rewinding to an '
+          + 'earlier mark.'
       }],
 
       ['MethodNotOverridable', {
@@ -1057,8 +1058,8 @@ export class ProblemDocs {
           + '[closed](../../src/flan-system/skeletons/core/base/OutputStream.flan#close): '
           + 'by the program, or by the evaluating context, as a tool closes '
           + 'stdin once it has read it itself (see [input '
-          + 'streams](../../src/flan-system/skeletons/core/base/InputStream.flan)). Located at the '
-          + 'method call.',
+          + 'streams](../../src/flan-system/skeletons/core/base/InputStream.flan)). '
+          + 'Located at the method call.',
         forms: [
           { kind: 'input' },
           { kind: 'output' },
@@ -1068,8 +1069,10 @@ export class ProblemDocs {
 
       ['StreamNotRewindable', {
         doc:
-          'A [data format](../../src/flan-system/skeletons/core/dataFormats.flan) `.reader()` given a '
-          + 'plain [`InputStream`](../../src/flan-system/skeletons/core/base/InputStream.flan) '
+          'A [data '
+          + 'format](../../src/flan-system/skeletons/core/dataFormats.flan) '
+          + '`.reader()` given a plain '
+          + '[`InputStream`](../../src/flan-system/skeletons/core/base/InputStream.flan) '
           + 'instead of a '
           + '[`RewindableInputStream`](../../src/flan-system/skeletons/core/base/RewindableInputStream.flan). '
           + 'Wrap the stream with `new RewindableInputStream(stream)`, or use '
@@ -1080,25 +1083,26 @@ export class ProblemDocs {
       ['StreamReadFailed', {
         doc:
           'A read from an [input '
-          + 'stream](../../src/flan-system/skeletons/core/base/InputStream.flan) which failed in the '
-          + 'host. _objectName_ is the stream\'s name, absent for one with '
-          + 'none; _why_ is the host\'s error code.',
+          + 'stream](../../src/flan-system/skeletons/core/base/InputStream.flan) '
+          + 'which failed in the host. _objectName_ is the stream\'s name, '
+          + 'absent for one with none; _why_ is the host\'s error code.',
         forms: [{}, { objectName: null }]
       }],
 
       ['StreamReadStopped', {
         doc:
           'A read of a '
-          + '[`FormatReader`](../../src/flan-system/skeletons/core/base/FormatReader.flan) or '
+          + '[`FormatReader`](../../src/flan-system/skeletons/core/base/FormatReader.flan) '
+          + 'or '
           + '[`RewindableInputStream`](../../src/flan-system/skeletons/core/base/RewindableInputStream.flan) '
           + 'which an [interactive '
-          + 'session](../tools/flan.md#interactive-session) closed because '
-          + 'an earlier read of it was stopped partway by a crash or `Ctrl-C`. '
+          + 'session](../tools/flan.md#interactive-session) closed because an '
+          + 'earlier read of it was stopped partway by a crash or `Ctrl-C`. '
           + 'It can only come up in an interactive session; the underlying '
           + 'stream (such as `stdin`) stays open, so making a new wrapper or '
           + 'reader over it works. _kind_ is `reader` or `stream`, and '
-          + '_objectName_ is the underlying stream\'s name, absent for one with '
-          + 'none. Located at the method call.',
+          + '_objectName_ is the underlying stream\'s name, absent for one '
+          + 'with none. Located at the method call.',
         forms: [
           { kind: 'reader' },
           { kind: 'reader', objectName: null },
@@ -1109,15 +1113,15 @@ export class ProblemDocs {
 
       ['StreamWriteFailed', {
         doc:
-          'A print or write to an output stream which failed where the '
-          + 'output goes, as a write does to a full disk (see [writes which '
-          + 'fail](../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail)). _objectName_ is '
-          + 'the stream\'s name, absent for one with none; _why_ is the '
-          + 'host\'s error code. Located at the call which found it; one in '
-          + 'writing out what a tool held back of `stdout` at the end of a '
-          + 'run has no location. A write which finds that the reader of a '
-          + 'tool\'s `stdout` or `stderr` has gone away is not this error: it '
-          + 'ends the run.',
+          'A print or write to an output stream which failed where the output '
+          + 'goes, as a write does to a full disk (see [writes which '
+          + 'fail](../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail)). '
+          + '_objectName_ is the stream\'s name, absent for one with none; '
+          + '_why_ is the host\'s error code. Located at the call which found '
+          + 'it; one in writing out what a tool held back of `stdout` at the '
+          + 'end of a run has no location. A write which finds that the '
+          + 'reader of a tool\'s `stdout` or `stderr` has gone away is not '
+          + 'this error: it ends the run.',
         forms: [{}, { objectName: null }]
       }],
 

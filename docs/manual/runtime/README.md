@@ -27,13 +27,16 @@ Contents:
   program finds them.
 * [Functions](../../../src/flan-system/skeletons/core/base/Function.flan): the
   objects that can be called.
-* [Streams](../../../src/flan-system/skeletons/core/base/OutputStream.flan): the objects `stdout` and `stderr`, which a program
-  prints to, and `stdin`, which it reads from.
+* [Streams](../../../src/flan-system/skeletons/core/base/OutputStream.flan): the
+  objects `stdout` and `stderr`, which a program prints to, and
+  [`stdin`](../../../src/flan-system/skeletons/core/base/InputStream.flan),
+  which it reads from.
 * [`debugger`](../../../src/flan-system/skeletons/core/base/Debugger.flan): the
   object which renders a value in the `debug` form showing objects' state, a
   capability a host may grant.
-* [Data formats](../../../src/flan-system/skeletons/core/dataFormats.flan): `core:dataFormats`, the formats a
-  program reads values from a stream in, and prints them to one in.
+* [Data formats](../../../src/flan-system/skeletons/core/dataFormats.flan):
+  `core:dataFormats`, the formats a program reads values from a stream in, and
+  prints them to one in.
 * [Terminal palettes](./tty.md): `core:tty`, the default palettes, and what a
   program needs to choose a palette for a terminal.
 * [Breakers](../../../src/flan-system/skeletons/core/base/Breaker.flan): the
@@ -238,9 +241,10 @@ opposed to the intrinsics object, which is for the calls that parsing
 generates), are the [`core:` import sources](./imports.md#core): `core:base`
 holds the built-in
 [classes](../../../src/flan-system/skeletons/core/base/Class.flan), each by
-name; `core:dataFormats` the [data formats](../../../src/flan-system/skeletons/core/dataFormats.flan); `core:errors`
-the functions which [render errors](./errors.md); `core:guards` the built-in
-[guard constructors](./guards.md); `core:implementation` what [the
+name; `core:dataFormats` the [data
+formats](../../../src/flan-system/skeletons/core/dataFormats.flan);
+`core:errors` the functions which [render errors](./errors.md); `core:guards`
+the built-in [guard constructors](./guards.md); `core:implementation` what [the
 implementation](./implementation.md) says of itself; and `core:tty` the
 [terminal palettes](./tty.md). Each is a record, the same in every vat.
 
@@ -266,8 +270,10 @@ of them:
   `iota` of its own, which `.iota` yields, and the object's sequence number is
   that `iota`'s. A
   [function](../../../src/flan-system/skeletons/core/base/Function.flan) is an
-  object, and so are a [stream](../../../src/flan-system/skeletons/core/base/OutputStream.flan), a [data
-  format](../../../src/flan-system/skeletons/core/dataFormats.flan), the [intrinsics object](./intrinsics.md), and a
+  object, and so are a
+  [stream](../../../src/flan-system/skeletons/core/base/OutputStream.flan), a
+  [data format](../../../src/flan-system/skeletons/core/dataFormats.flan), the
+  [intrinsics object](./intrinsics.md), and a
   [class](../../../src/flan-system/skeletons/core/base/Class.flan); which of
   them an object is, is its class, which `.class` yields.
 

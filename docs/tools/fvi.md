@@ -182,8 +182,8 @@ the input is written and how it is read:
   section below; `string` reads the input as text, each item becoming one
   `string` value; and `flan-code` reads the input as a Flan program, as [Flan
   code](#reading-flan-code). Each is the [data
-  format](../../src/flan-system/skeletons/core/dataFormats.flan) of the same name, which a program
-  reads with (`flan-code` is `flanCode`).
+  format](../../src/flan-system/skeletons/core/dataFormats.flan) of the same
+  name, which a program reads with (`flan-code` is `flanCode`).
 * _variants_ is a comma-separated list. `multi` (the default) reads a series
   of items, and `whole-file` reads the whole input as exactly one; the two are
   mutually exclusive. For `string` with `multi`, one of `newline-separated` (the
@@ -227,9 +227,9 @@ already produced for earlier files, reported as
 Stdin is read once: when `fvi` has read it to its end, as a source, it closes
 it, so a second `-` is an error when it is reached, after any output already
 produced for the sources before it, reported as a read of a [closed
-stream](../../src/flan-system/skeletons/core/base/InputStream.flan) is: ``stdin: Cannot read
-from `stdin`: it is closed.`` The program's `stdin` is the same stdin, and is
-closed with it (see [Expressions](#expressions)).
+stream](../../src/flan-system/skeletons/core/base/InputStream.flan) is: ``stdin:
+Cannot read from `stdin`: it is closed.`` The program's `stdin` is the same
+stdin, and is closed with it (see [Expressions](#expressions)).
 
 ```console
 $ printf 'a\n' | fvi --read-format=string --write-format=compact --read-from=- --read-from=-
@@ -556,20 +556,21 @@ import of a source or a name which is not there is a usage error, located at the
 import and found before any input is read, as an unbound variable is.
 
 The program reads stdin through `stdin`, an [input
-stream](../../src/flan-system/skeletons/core/base/InputStream.flan), as a program run by
-[`flan`](./flan.md) does. Where `fvi` reads its input from stdin too, the two
-share it: `fvi` reads it through the same `stdin`, with the methods of
-[`core:dataFormats`](../../src/flan-system/skeletons/core/dataFormats.flan), as a program would, and
-each read, the program's or `fvi`'s, takes bytes the other has not, so a program
-which reads `stdin` while `fvi` reads values from it takes some of the input
-from under `fvi`. Which bytes each gets is not specified. Once `fvi` has read
-stdin to its end, it [closes](#reading-from-files) it, for the program too: a
-read of `stdin` after that, as in a run against the one value of a `whole-file`
-read, is the error ``Cannot read from `stdin`: it is closed.``, and so is a read
-by `fvi` of a `stdin` which the program has closed. Before each read of `stdin`,
-`fvi` writes out what output it has held back, so that a prompt the program
-writes comes out before the program waits for input. The program opens files
-through `fileSystem`, the [file
+stream](../../src/flan-system/skeletons/core/base/InputStream.flan), as a
+program run by [`flan`](./flan.md) does. Where `fvi` reads its input from stdin
+too, the two share it: `fvi` reads it through the same `stdin`, with the methods
+of [`core:dataFormats`](../../src/flan-system/skeletons/core/dataFormats.flan),
+as a program would, and each read, the program's or `fvi`'s, takes bytes the
+other has not, so a program which reads `stdin` while `fvi` reads values from it
+takes some of the input from under `fvi`. Which bytes each gets is not
+specified. Once `fvi` has read stdin to its end, it
+[closes](#reading-from-files) it, for the program too: a read of `stdin` after
+that, as in a run against the one value of a `whole-file` read, is the error
+``Cannot read from `stdin`: it is closed.``, and so is a read by `fvi` of a
+`stdin` which the program has closed. Before each read of `stdin`, `fvi` writes
+out what output it has held back, so that a prompt the program writes comes out
+before the program waits for input. The program opens files through
+`fileSystem`, the [file
 system](../../src/flan-system/skeletons/core/base/FileSystem.flan), as a program
 run by `flan` does, and `fvi` closes the files still open when the program ends,
 however it ends.
@@ -952,8 +953,9 @@ disk fills up, can leave part of a result written under either setting.
 
 ### Printing
 
-A program prints with the [streams](../../src/flan-system/skeletons/core/base/OutputStream.flan) `stdout` and
-`stderr`, which are the standard output and the standard error of the
+A program prints with the
+[streams](../../src/flan-system/skeletons/core/base/OutputStream.flan) `stdout`
+and `stderr`, which are the standard output and the standard error of the
 process, whatever the output options are: with `--write-to` or `--append-to`,
 the results go to the file and what is printed to `stdout` still goes to the
 standard output.
@@ -970,13 +972,13 @@ keyword argument of that call says, wherever it is printed to;
 A value which a program prints to `stdout` or `stderr` takes `fvi`'s settings
 for that stream where the program does not say how: one printed with no
 [`palette` or no
-`width`](../../src/flan-system/skeletons/core/dataFormats.flan#the-style-keyword-arguments) of its
-own is colored and laid out as the `--tty` option and where the stream goes
-decide (see [terminal output](./terminal-output.md#what-it-applies-to)),
+`width`](../../src/flan-system/skeletons/core/dataFormats.flan#the-style-keyword-arguments)
+of its own is colored and laid out as the `--tty` option and where the stream
+goes decide (see [terminal output](./terminal-output.md#what-it-applies-to)),
 whatever the results are, and wherever they go. A string which it prints is
 plain, unless the program gives it a
-[style](../../src/flan-system/skeletons/core/base/OutputStream.flan#the-style-of-a-printed-string). The results
-themselves are printed as [below](#terminal-output).
+[style](../../src/flan-system/skeletons/core/base/OutputStream.flan#the-style-of-a-printed-string).
+The results themselves are printed as [below](#terminal-output).
 
 ```console
 $ fvi --write-format=compact 'import { debug } from core:dataFormats; stdout.printStr("before\n"); it; debug.write(stdout, it.length)' <<<'[1, 2]'
@@ -1050,9 +1052,10 @@ it was:
   program against a value.
 * `2`: A usage error: something about the command line. One whose message
   cannot be written is `1`, as for any write which fails.
-* `141`: A write found that the reader of stdout or stderr had gone away,
-  which ends the run at once, quietly, whatever status it was to end with
-  (see [writes which fail](../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail)).
+* `141`: A write found that the reader of stdout or stderr had gone away, which
+  ends the run at once, quietly, whatever status it was to end with (see [writes
+  which
+  fail](../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail)).
 
 The program itself may end the run early, with any status from 0 to 255, by
 calling <code>exit.break(<i>status</i>)</code> (or `exit.break()`, for 0; `exit`

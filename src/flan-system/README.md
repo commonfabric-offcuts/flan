@@ -122,9 +122,8 @@ which stands in for what the implementation has. The docs lint checks it against
 the JavaScript implementation. Its form is in the [Flan coding
 guidelines](../../docs/development/coding-guidelines/flan.md#skeletons).
 
-* `skeletons/core/dataFormats.flan` -- `core:dataFormats`, the data formats, whose
-  classes are in `core:base`
-  ([`src/flan-system/skeletons/core/dataFormats.flan`](./skeletons/core/dataFormats.flan)).
+* `skeletons/core/dataFormats.flan` -- `core:dataFormats`, the data formats,
+  whose classes are in `core:base`.
 * `skeletons/core/errors.flan` -- `core:errors`, the rendering of the parts of
   an error as text
   ([`docs/manual/runtime/errors.md`](../../docs/manual/runtime/errors.md)).

@@ -51,10 +51,10 @@ and the function `modeOf`. Its other members, `overlayPalette` and
 
 * The manual's `docs/manual/runtime/README.md`,
   `docs/manual/runtime/intrinsics.md`, `docs/manual/runtime/comparison.md`,
-  `src/flan-system/skeletons/core/base/OutputStream.flan`, and `docs/manual/runtime/args.md`: the
-  built-in objects, the intrinsics object and its comparison methods, the
-  `stream` object's methods, and the run's `args`, `argv`, and `env`;
-  `src/flan-system/skeletons/core/base.flan`: the classes and `core:base`;
-  and `docs/manual/runtime/tty.md`: `core:tty`.
+  `src/flan-system/skeletons/core/base/OutputStream.flan`, and
+  `docs/manual/runtime/args.md`: the built-in objects, the intrinsics object and
+  its comparison methods, the `stream` object's methods, and the run's `args`,
+  `argv`, and `env`; `src/flan-system/skeletons/core/base.flan`: the classes and
+  `core:base`; and `docs/manual/runtime/tty.md`: `core:tty`.
 * `docs/development/implementation-notes.md`, "Built-in objects' sequence
   numbers": the numbers `BuiltIns` gives.

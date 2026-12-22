@@ -7,7 +7,8 @@ make of one the palette that suits a terminal. `flan` and `fvi` choose theirs by
 the same steps (see [terminal output](../../tools/terminal-output.md)). What a
 palette is, and what it does to a value's text, is in [styled
 output](../../formats/styled-output.md), and a program prints by one with a data
-format's [`write`](../../../src/flan-system/skeletons/core/dataFormats.flan#the-style-keyword-arguments).
+format's
+[`write`](../../../src/flan-system/skeletons/core/dataFormats.flan#the-style-keyword-arguments).
 
 * `defaultPalettes`: the [default palettes](#the-default-palettes),
   `{ light, dark }`.

@@ -52,7 +52,8 @@ The interactive session does not yet implement:
 ## References
 
 * `docs/tools/flan.md`: `flan` CLI specification.
-* `src/flan-system/skeletons/core/base/OutputStream.flan`: "Writes which fail" specification.
+* `src/flan-system/skeletons/core/base/OutputStream.flan`: "Writes which fail"
+  specification.
 * `src/flan-js/flan-cmd/`: JavaScript reference implementation (`FlanCmd.js`,
   `FlanRunner.js`, `FlanRepl.js`).
 * `src/flan-js/cli-common/export/StandardStreams.js`: standard stream error

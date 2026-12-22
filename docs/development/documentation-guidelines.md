@@ -187,9 +187,9 @@ named, with no attribution of its own.
   document of it by its file name, as a link to the copy, and links each section
   which it cites to its heading there, so that the link check verifies both. A
   source file gives the copy's path from the top of the project.
-* A documentation file which names something in code is named for it, in
-  that name's case and style (`IfAst.md`, `debugger.md`), as the coding
-  guidelines' [naming](./coding-guidelines/README.md#naming) rule states.
+* A documentation file which names something in code is named for it, in that
+  name's case and style (`IfAst.md`), as the coding guidelines'
+  [naming](./coding-guidelines/README.md#naming) rule states.
 * Flan, the language, is a proper noun, written plainly rather than in
   backticks (`flan` where a directory name is wanted). `fvi` is one tool that
   evaluates Flan. What evaluates Flan is the language runtime, or just the

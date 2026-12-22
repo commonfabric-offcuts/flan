@@ -95,10 +95,11 @@ run's [`args`, `argv`, and `env`](../manual/runtime/args.md):
 The program runs as a block does: its statements in order, their values
 discarded, and then its `=>` statement's expression, if it has one, for the
 program's value. What the program prints to `stdout` and `stderr` (see
-[streams](../../src/flan-system/skeletons/core/base/OutputStream.flan)) is its output; a program run from a
-file prints nothing more. With `--eval`, the program's value, if it has one, is
-printed to `stdout` as the program's own <code>debugger.inspectTo(<i>value</i>,
-stdout)</code> would print it with no options (see
+[streams](../../src/flan-system/skeletons/core/base/OutputStream.flan)) is its
+output; a program run from a file prints nothing more. With `--eval`, the
+program's value, if it has one, is printed to `stdout` as the program's own
+<code>debugger.inspectTo(<i>value</i>, stdout)</code> would print it with no
+options (see
 [`debugger`](../../src/flan-system/skeletons/core/base/Debugger.flan)): an
 object of a [class the program defines](../flan/classes.md#output-forms) is
 printed with its instance variables (`#P(2) { x: 1 }`). It is the value of the
@@ -109,18 +110,20 @@ nothing, so `--eval 'a; b'` prints nothing where `--eval 'a; => b'` prints `b`'s
 value, and `--eval '{ a: 1 }[@b]'` prints nothing.
 
 The program reads stdin through `stdin`, an [input
-stream](../../src/flan-system/skeletons/core/base/InputStream.flan), which `flan` binds always:
-as bytes, or as values in the formats `fvi` reads, either the whole rest of
-stdin as one value with a [data format](../../src/flan-system/skeletons/core/dataFormats.flan)'s
-`readToEnd` (as `fvi`'s `whole-file` reads stdin), or a value at a time through
-a format's `reader` over a `RewindableInputStream`, the two kinds of read mixed
-as the program likes. For a program given as `-`, `flan` reads stdin to its end
-for the program's text and then closes it, so `stdin` is
-[closed](../../src/flan-system/skeletons/core/base/InputStream.flan) from the start: a read of
-it is the error ``Cannot read from `stdin`: it is closed.``, not the end of the
-input. `flan` writes the program's output in batches, and before each read of
-`stdin`, or of a file the program opens, writes out what it has held back, so
-that a prompt the program writes comes out before the program waits for input.
+stream](../../src/flan-system/skeletons/core/base/InputStream.flan), which
+`flan` binds always: as bytes, or as values in the formats `fvi` reads, either
+the whole rest of stdin as one value with a [data
+format](../../src/flan-system/skeletons/core/dataFormats.flan)'s `readToEnd` (as
+`fvi`'s `whole-file` reads stdin), or a value at a time through a format's
+`reader` over a `RewindableInputStream`, the two kinds of read mixed as the
+program likes. For a program given as `-`, `flan` reads stdin to its end for the
+program's text and then closes it, so `stdin` is
+[closed](../../src/flan-system/skeletons/core/base/InputStream.flan) from the
+start: a read of it is the error ``Cannot read from `stdin`: it is closed.``,
+not the end of the input. `flan` writes the program's output in batches, and
+before each read of `stdin`, or of a file the program opens, writes out what it
+has held back, so that a prompt the program writes comes out before the program
+waits for input.
 
 The program opens files through `fileSystem`, the [file
 system](../../src/flan-system/skeletons/core/base/FileSystem.flan), which `flan`
@@ -527,9 +530,10 @@ as it runs, a write of its output which fails included; `2` for a usage error
 its message cannot be written, as for any write which fails; `141` when a write
 finds that the reader of stdout or stderr has gone away, which ends the run at
 once, whatever status it was to end with (see [writes which
-fail](../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail)); and whatever the program
-or session gives <code>intrinsics.exit.break(<i>status</i>)</code>, which ends
-it early (0 to 255, so a program may use `1` and `2` too, as it likes).
+fail](../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail));
+and whatever the program or session gives
+<code>intrinsics.exit.break(<i>status</i>)</code>, which ends it early (0 to
+255, so a program may use `1` and `2` too, as it likes).
 
 A signal which `flan` was started with ignored stays ignored, as is the
 convention on Unix: so `nohup flan` runs on after a `SIGHUP`, and a run which a
