@@ -53,7 +53,7 @@ Keys:
   Enter           Evaluate the entry
   Opt-Enter       Add a new line to the entry
   Up / Down       Move within a multi-line entry, or through history
-  Ctrl-C          Clear entry, or press twice to exit
+  Ctrl-C          Clear entry, interrupt, or press twice to exit
   Ctrl-D          Exit the session (on an empty line)";
 
 pub const SIGINT_HINT: &str = "(To exit, press Ctrl+C again or Ctrl+D or type /exit)\n";

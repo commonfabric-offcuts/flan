@@ -28,7 +28,7 @@ session.
   and async-signal-safe terminal restoration.
 * `usage`: CLI `--help`, version, and interactive `/help` text.
 
-## Interactive session behavior and limitations
+## Interactive session behavior
 
 When an interactive session starts on a terminal, it switches `stdin` into raw
 mode before resolving stream styles (including any OSC 11 background-color query
@@ -38,13 +38,13 @@ still restore the original cooked terminal settings, and any typed-ahead bytes
 read alongside the reply are preserved for the prompt.
 
 Where `TERM` is `dumb`, or `stdout` is not a terminal, the session leaves the
-terminal in line mode and reads whole lines. In the latter case, `SIGINT` is not
-caught, so that `Ctrl-C` ends the session.
-
-The interactive session does not yet implement:
-
-* Interrupting a running evaluation or printing with `Ctrl-C`.
-* `Ctrl-Z` suspension and resuming on `SIGCONT`.
+terminal in line mode and reads whole lines. Where `stdout` is a terminal,
+`Ctrl-C` interrupts a running evaluation (restoring the pre-entry checkpoint and
+marking any interrupted `RewindableInputStream` or `FormatReader` stopped while
+keeping plain `stdin` open) or interrupts printing a result (keeping the
+completed entry's bindings and `_`), and `Ctrl-Z` suspends with `SIGTSTP` after
+restoring terminal settings and resumes cleanly on `SIGCONT`. Where `stdout` is
+not a terminal, `SIGINT` is not caught, so that `Ctrl-C` ends the session.
 
 ## References
 

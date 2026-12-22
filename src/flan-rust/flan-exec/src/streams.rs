@@ -15,6 +15,7 @@ use num_bigint::BigInt;
 
 use crate::problem_err;
 use crate::runtime_value::{OutputStreamHandle, StreamWriter};
+use crate::session::EvalError;
 
 /// Block size for `RewindableState` history ring (64 KiB).
 const REWIND_BLOCK_SIZE: usize = 65_536;
@@ -94,16 +95,22 @@ pub fn io_error_code(err: &io::Error) -> String {
 
 /// Error returned by a host [`ByteSource`] when reading fails.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct StreamReadError {
-    /// Non-empty host error code or reason string (e.g., `"EIO"`, `"EBADF"`).
-    pub why: String,
+pub enum StreamReadError {
+    /// Reading was interrupted by the host (for example, `Ctrl-C` in an
+    /// interactive session).
+    Interrupted,
+    /// Any other host read failure, reported as catchable `StreamReadFailed`.
+    Failed {
+        /// Non-empty host error code or reason string (e.g., `"EIO"`, `"EBADF"`).
+        why: String,
+    },
 }
 
 impl StreamReadError {
     /// Creates a read failure with the given reason string.
     pub fn failed(why: impl Into<String>) -> Self {
         let why = why.into();
-        Self {
+        Self::Failed {
             why: if why.is_empty() {
                 "read failed".to_string()
             } else {
@@ -258,14 +265,19 @@ impl InputStreamState {
         Ok(())
     }
 
-    fn map_read_error(path: &Wtf8String, err: StreamReadError) -> RuntimeError {
-        problem_err(Problem::StreamReadFailed {
-            object_name: stream_object_name(path),
-            why: Wtf8String::from(err.why),
-        })
+    fn map_read_error(path: &Wtf8String, err: StreamReadError) -> EvalError {
+        match err {
+            StreamReadError::Interrupted => EvalError::Interrupted,
+            StreamReadError::Failed { why } => {
+                EvalError::Runtime(problem_err(Problem::StreamReadFailed {
+                    object_name: stream_object_name(path),
+                    why: Wtf8String::from(why),
+                }))
+            }
+        }
     }
 
-    pub(crate) fn read_byte(&mut self, path: &Wtf8String) -> Result<Option<u8>, RuntimeError> {
+    pub(crate) fn read_byte(&mut self, path: &Wtf8String) -> Result<Option<u8>, EvalError> {
         self.check_open(path)?;
         if self.eof {
             return Ok(None);
@@ -288,7 +300,7 @@ impl InputStreamState {
         &mut self,
         count: usize,
         path: &Wtf8String,
-    ) -> Result<Option<Vec<u8>>, RuntimeError> {
+    ) -> Result<Option<Vec<u8>>, EvalError> {
         self.check_open(path)?;
         if self.eof {
             return Ok(None);
@@ -320,7 +332,7 @@ impl InputStreamState {
         &mut self,
         max_bytes: usize,
         path: &Wtf8String,
-    ) -> Result<Option<Vec<u8>>, RuntimeError> {
+    ) -> Result<Option<Vec<u8>>, EvalError> {
         self.check_open(path)?;
         if self.eof {
             return Ok(None);
@@ -341,7 +353,7 @@ impl InputStreamState {
     }
 
     /// Reads all remaining bytes until EOF, returning an empty `Vec` at EOF.
-    pub(crate) fn read_all(&mut self, path: &Wtf8String) -> Result<Vec<u8>, RuntimeError> {
+    pub(crate) fn read_all(&mut self, path: &Wtf8String) -> Result<Vec<u8>, EvalError> {
         self.check_open(path)?;
         let mut out = Vec::new();
         if self.eof {
@@ -448,7 +460,7 @@ impl InputStreamHandle {
     }
 
     /// Reads the next byte, or `None` at EOF.
-    pub fn read_byte(&self) -> Result<Option<u8>, RuntimeError> {
+    pub fn read_byte(&self) -> Result<Option<u8>, EvalError> {
         self.state
             .lock()
             .expect("input stream mutex not poisoned")
@@ -456,7 +468,7 @@ impl InputStreamHandle {
     }
 
     /// Reads up to `count` bytes (caller validated `count > 0`), or `None` at EOF.
-    pub fn read_bytes(&self, count: usize) -> Result<Option<Vec<u8>>, RuntimeError> {
+    pub fn read_bytes(&self, count: usize) -> Result<Option<Vec<u8>>, EvalError> {
         self.state
             .lock()
             .expect("input stream mutex not poisoned")
@@ -465,7 +477,7 @@ impl InputStreamHandle {
 
     /// Reads some arrived bytes (1..=`max_bytes`, caller validated `max_bytes > 0`),
     /// or `None` at EOF.
-    pub fn read_some(&self, max_bytes: usize) -> Result<Option<Vec<u8>>, RuntimeError> {
+    pub fn read_some(&self, max_bytes: usize) -> Result<Option<Vec<u8>>, EvalError> {
         self.state
             .lock()
             .expect("input stream mutex not poisoned")
@@ -473,7 +485,7 @@ impl InputStreamHandle {
     }
 
     /// Reads all remaining bytes until EOF.
-    pub fn read_all(&self) -> Result<Vec<u8>, RuntimeError> {
+    pub fn read_all(&self) -> Result<Vec<u8>, EvalError> {
         self.state
             .lock()
             .expect("input stream mutex not poisoned")
@@ -664,7 +676,6 @@ impl RewindableState {
         }
     }
 
-    #[allow(dead_code)]
     pub(crate) fn abort_from_interrupt(&mut self) {
         if !self.closed {
             self.clear_on_close(true);
@@ -775,18 +786,26 @@ impl RewindableState {
         best
     }
 
-    fn ensure_one_byte_at(&mut self, abs: usize, path: &Wtf8String) -> Result<bool, RuntimeError> {
+    fn ensure_one_byte_at(&mut self, abs: usize, path: &Wtf8String) -> Result<bool, EvalError> {
         if abs < self.history_end {
             return Ok(true);
         }
         if self.ended {
             return Ok(false);
         }
-        let byte = self
+        let res = self
             .wrapped
             .lock()
             .expect("input stream mutex not poisoned")
-            .read_byte(path)?;
+            .read_byte(path);
+        let byte = match res {
+            Ok(b) => b,
+            Err(EvalError::Interrupted) => {
+                self.abort_from_interrupt();
+                return Err(EvalError::Interrupted);
+            }
+            Err(e) => return Err(e),
+        };
         match byte {
             None => {
                 self.ended = true;
@@ -807,13 +826,15 @@ impl RewindableState {
         abs: usize,
         max_bytes: usize,
         path: &Wtf8String,
-    ) -> Result<Option<Vec<u8>>, RuntimeError> {
+    ) -> Result<Option<Vec<u8>>, EvalError> {
         let effective_max = if let Some((ceil, limit_max)) = self.effective_limit() {
             if abs >= ceil {
                 if self.ensure_one_byte_at(abs, path)? {
-                    return Err(problem_err(Problem::MarkLimitExceeded {
-                        limit: BigInt::from(limit_max),
-                    }));
+                    return Err(EvalError::Runtime(problem_err(
+                        Problem::MarkLimitExceeded {
+                            limit: BigInt::from(limit_max),
+                        },
+                    )));
                 }
                 return Ok(None);
             }
@@ -829,11 +850,19 @@ impl RewindableState {
             return Ok(None);
         }
         let want = effective_max.min(REWIND_BLOCK_SIZE);
-        let read_opt = self
+        let res = self
             .wrapped
             .lock()
             .expect("input stream mutex not poisoned")
-            .read_some(want, path)?;
+            .read_some(want, path);
+        let read_opt = match res {
+            Ok(v) => v,
+            Err(EvalError::Interrupted) => {
+                self.abort_from_interrupt();
+                return Err(EvalError::Interrupted);
+            }
+            Err(e) => return Err(e),
+        };
         match read_opt {
             None => {
                 self.ended = true;
@@ -851,7 +880,7 @@ impl RewindableState {
         offset: usize,
         max_bytes: usize,
         path: &Wtf8String,
-    ) -> Result<Option<Vec<u8>>, RuntimeError> {
+    ) -> Result<Option<Vec<u8>>, EvalError> {
         self.check_open(path)?;
         let abs = self.cursor.saturating_add(offset);
         self.view_at(abs, max_bytes, path)
@@ -876,14 +905,22 @@ impl RewindableState {
         self.history_end = self.cursor;
     }
 
-    pub(crate) fn read_byte(&mut self, path: &Wtf8String) -> Result<Option<u8>, RuntimeError> {
+    pub(crate) fn read_byte(&mut self, path: &Wtf8String) -> Result<Option<u8>, EvalError> {
         self.check_open(path)?;
         if self.marks.is_empty() && self.cursor == self.history_end {
-            let opt = self
+            let res = self
                 .wrapped
                 .lock()
                 .expect("input stream mutex not poisoned")
-                .read_byte(path)?;
+                .read_byte(path);
+            let opt = match res {
+                Ok(v) => v,
+                Err(EvalError::Interrupted) => {
+                    self.abort_from_interrupt();
+                    return Err(EvalError::Interrupted);
+                }
+                Err(e) => return Err(e),
+            };
             return match opt {
                 None => {
                     self.ended = true;
@@ -907,14 +944,22 @@ impl RewindableState {
         &mut self,
         limit: usize,
         path: &Wtf8String,
-    ) -> Result<Option<Vec<u8>>, RuntimeError> {
+    ) -> Result<Option<Vec<u8>>, EvalError> {
         self.check_open(path)?;
         if self.marks.is_empty() && self.cursor == self.history_end {
-            let opt = self
+            let res = self
                 .wrapped
                 .lock()
                 .expect("input stream mutex not poisoned")
-                .read_bytes(limit, path)?;
+                .read_bytes(limit, path);
+            let opt = match res {
+                Ok(v) => v,
+                Err(EvalError::Interrupted) => {
+                    self.abort_from_interrupt();
+                    return Err(EvalError::Interrupted);
+                }
+                Err(e) => return Err(e),
+            };
             return match opt {
                 None => {
                     self.ended = true;
@@ -949,14 +994,22 @@ impl RewindableState {
         &mut self,
         limit: usize,
         path: &Wtf8String,
-    ) -> Result<Option<Vec<u8>>, RuntimeError> {
+    ) -> Result<Option<Vec<u8>>, EvalError> {
         self.check_open(path)?;
         if self.marks.is_empty() && self.cursor == self.history_end {
-            let opt = self
+            let res = self
                 .wrapped
                 .lock()
                 .expect("input stream mutex not poisoned")
-                .read_some(limit, path)?;
+                .read_some(limit, path);
+            let opt = match res {
+                Ok(v) => v,
+                Err(EvalError::Interrupted) => {
+                    self.abort_from_interrupt();
+                    return Err(EvalError::Interrupted);
+                }
+                Err(e) => return Err(e),
+            };
             return match opt {
                 None => {
                     self.ended = true;
@@ -975,14 +1028,22 @@ impl RewindableState {
         Ok(Some(chunk))
     }
 
-    pub(crate) fn read_all(&mut self, path: &Wtf8String) -> Result<Vec<u8>, RuntimeError> {
+    pub(crate) fn read_all(&mut self, path: &Wtf8String) -> Result<Vec<u8>, EvalError> {
         self.check_open(path)?;
         if self.marks.is_empty() && self.cursor == self.history_end {
-            let bytes = self
+            let res = self
                 .wrapped
                 .lock()
                 .expect("input stream mutex not poisoned")
-                .read_all(path)?;
+                .read_all(path);
+            let bytes = match res {
+                Ok(v) => v,
+                Err(EvalError::Interrupted) => {
+                    self.abort_from_interrupt();
+                    return Err(EvalError::Interrupted);
+                }
+                Err(e) => return Err(e),
+            };
             self.ended = true;
             self.tally_direct(&bytes);
             return Ok(bytes);
@@ -1134,6 +1195,15 @@ impl RewindableInputStreamHandle {
             .close();
     }
 
+    /// Marks this wrapper closed after an interrupted read without closing the
+    /// underlying plain stream.
+    pub(crate) fn abort_from_interrupt(&self) {
+        self.state
+            .lock()
+            .expect("rewindable mutex not poisoned")
+            .abort_from_interrupt();
+    }
+
     /// Fails with `StreamClosed` / `StreamReadStopped` if closed.
     pub fn check_open(&self) -> Result<(), RuntimeError> {
         self.state
@@ -1143,7 +1213,7 @@ impl RewindableInputStreamHandle {
     }
 
     /// Reads the next byte, or `None` at EOF.
-    pub fn read_byte(&self) -> Result<Option<u8>, RuntimeError> {
+    pub fn read_byte(&self) -> Result<Option<u8>, EvalError> {
         self.state
             .lock()
             .expect("rewindable mutex not poisoned")
@@ -1151,7 +1221,7 @@ impl RewindableInputStreamHandle {
     }
 
     /// Reads up to `count` bytes (caller validated `count > 0`), or `None` at EOF.
-    pub fn read_bytes(&self, count: usize) -> Result<Option<Vec<u8>>, RuntimeError> {
+    pub fn read_bytes(&self, count: usize) -> Result<Option<Vec<u8>>, EvalError> {
         self.state
             .lock()
             .expect("rewindable mutex not poisoned")
@@ -1160,7 +1230,7 @@ impl RewindableInputStreamHandle {
 
     /// Reads some arrived bytes (1..=`max_bytes`, caller validated `max_bytes > 0`),
     /// or `None` at EOF.
-    pub fn read_some(&self, max_bytes: usize) -> Result<Option<Vec<u8>>, RuntimeError> {
+    pub fn read_some(&self, max_bytes: usize) -> Result<Option<Vec<u8>>, EvalError> {
         self.state
             .lock()
             .expect("rewindable mutex not poisoned")
@@ -1168,7 +1238,7 @@ impl RewindableInputStreamHandle {
     }
 
     /// Reads all remaining bytes until EOF.
-    pub fn read_all(&self) -> Result<Vec<u8>, RuntimeError> {
+    pub fn read_all(&self) -> Result<Vec<u8>, EvalError> {
         self.state
             .lock()
             .expect("rewindable mutex not poisoned")
@@ -1198,7 +1268,7 @@ impl RewindableInputStreamHandle {
         &self,
         offset: usize,
         max_bytes: usize,
-    ) -> Result<Option<Vec<u8>>, RuntimeError> {
+    ) -> Result<Option<Vec<u8>>, EvalError> {
         self.state
             .lock()
             .expect("rewindable mutex not poisoned")
@@ -1218,11 +1288,19 @@ impl RewindableInputStreamHandle {
 /// caller calls `consume(n)`.
 pub(crate) struct RewindableChunkSource<'a> {
     stream: &'a RewindableInputStreamHandle,
+    interrupted: bool,
 }
 
 impl<'a> RewindableChunkSource<'a> {
     pub(crate) fn new(stream: &'a RewindableInputStreamHandle) -> Self {
-        Self { stream }
+        Self {
+            stream,
+            interrupted: false,
+        }
+    }
+
+    pub(crate) const fn is_interrupted(&self) -> bool {
+        self.interrupted
     }
 }
 
@@ -1232,15 +1310,51 @@ impl ByteChunkSource for RewindableChunkSource<'_> {
         offset: usize,
         max_bytes: usize,
     ) -> Result<Option<Vec<u8>>, RuntimeError> {
-        self.stream.peek_at(offset, max_bytes)
+        match self.stream.peek_at(offset, max_bytes) {
+            Ok(chunk) => Ok(chunk),
+            Err(EvalError::Interrupted) => {
+                self.interrupted = true;
+                Err(problem_err(Problem::StreamReadFailed {
+                    object_name: stream_object_name(self.stream.name()),
+                    why: Wtf8String::from("EINTR"),
+                }))
+            }
+            Err(EvalError::Runtime(r)) => Err(r),
+            Err(_) => unreachable!("peek_at only returns Runtime or Interrupted"),
+        }
     }
 }
 
 /// [`ByteChunkSource`] adapter consuming chunks directly from a plain
 /// [`InputStreamHandle`] or [`RewindableInputStreamHandle`] for `.readToEnd()`.
-pub(crate) enum WholeChunkSource<'a> {
+pub(crate) struct WholeChunkSource<'a> {
+    kind: WholeChunkKind<'a>,
+    interrupted: bool,
+}
+
+enum WholeChunkKind<'a> {
     Plain(&'a InputStreamHandle),
     Rewindable(&'a RewindableInputStreamHandle),
+}
+
+impl<'a> WholeChunkSource<'a> {
+    pub(crate) fn plain(stream: &'a InputStreamHandle) -> Self {
+        Self {
+            kind: WholeChunkKind::Plain(stream),
+            interrupted: false,
+        }
+    }
+
+    pub(crate) fn rewindable(stream: &'a RewindableInputStreamHandle) -> Self {
+        Self {
+            kind: WholeChunkKind::Rewindable(stream),
+            interrupted: false,
+        }
+    }
+
+    pub(crate) const fn is_interrupted(&self) -> bool {
+        self.interrupted
+    }
 }
 
 impl ByteChunkSource for WholeChunkSource<'_> {
@@ -1249,9 +1363,21 @@ impl ByteChunkSource for WholeChunkSource<'_> {
         _offset: usize,
         max_bytes: usize,
     ) -> Result<Option<Vec<u8>>, RuntimeError> {
-        match self {
-            Self::Plain(s) => s.read_some(max_bytes),
-            Self::Rewindable(s) => s.read_some(max_bytes),
+        let (res, name) = match self.kind {
+            WholeChunkKind::Plain(s) => (s.read_some(max_bytes), s.name()),
+            WholeChunkKind::Rewindable(s) => (s.read_some(max_bytes), s.name()),
+        };
+        match res {
+            Ok(chunk) => Ok(chunk),
+            Err(EvalError::Interrupted) => {
+                self.interrupted = true;
+                Err(problem_err(Problem::StreamReadFailed {
+                    object_name: stream_object_name(name),
+                    why: Wtf8String::from("EINTR"),
+                }))
+            }
+            Err(EvalError::Runtime(r)) => Err(r),
+            Err(_) => unreachable!("read_some only returns Runtime or Interrupted"),
         }
     }
 }

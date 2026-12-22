@@ -102,6 +102,17 @@ impl PartialLineFlag {
 /// write directly to Unix fds 1 and 2 in production and to mock sinks in tests.
 pub trait RawFdIo: Send {
     fn write_fd(&mut self, fd: i32, bytes: &[u8]) -> Result<(), StreamWriteError>;
+
+    /// Writes `bytes` to `fd`, stopping early with [`StreamWriteError::Interrupted`]
+    /// if an interrupt arrives during an interactive evaluation or result print.
+    /// Returns the number of bytes actually written before stopping on error.
+    fn write_fd_interruptible(
+        &mut self,
+        fd: i32,
+        bytes: &[u8],
+    ) -> Result<(), (usize, StreamWriteError)> {
+        self.write_fd(fd, bytes).map_err(|e| (0, e))
+    }
 }
 
 /// Production host I/O writing directly to OS file descriptors 1 and 2 so
@@ -125,6 +136,21 @@ impl RawFdIo for ProcessFdIo {
                 err.write_all(bytes).and_then(|()| err.flush())
             };
             res.map_err(io_error_to_stream_error)
+        }
+    }
+
+    fn write_fd_interruptible(
+        &mut self,
+        fd: i32,
+        bytes: &[u8],
+    ) -> Result<(), (usize, StreamWriteError)> {
+        #[cfg(unix)]
+        {
+            write_all_unix_fd_interruptible(fd, bytes)
+        }
+        #[cfg(not(unix))]
+        {
+            self.write_fd(fd, bytes).map_err(|e| (0, e))
         }
     }
 }
@@ -155,6 +181,39 @@ fn write_all_unix_fd(fd: i32, mut bytes: &[u8]) -> Result<(), StreamWriteError> 
     Ok(())
 }
 
+#[cfg(unix)]
+fn write_all_unix_fd_interruptible(fd: i32, bytes: &[u8]) -> Result<(), (usize, StreamWriteError)> {
+    let mut written = 0usize;
+    while written < bytes.len() {
+        if crate::terminal::is_io_interrupted() {
+            return Err((written, StreamWriteError::Interrupted));
+        }
+        let rest = &bytes[written..];
+        // SAFETY: `rest.as_ptr()` is valid for `rest.len()` bytes.
+        let n = unsafe { libc::write(fd, rest.as_ptr().cast(), rest.len()) };
+        if n > 0 {
+            written += n as usize;
+            continue;
+        }
+        if n == 0 {
+            return Err((written, StreamWriteError::failed("EIO")));
+        }
+        let err = std::io::Error::last_os_error();
+        if err.kind() == std::io::ErrorKind::Interrupted {
+            if crate::terminal::is_io_interrupted() {
+                return Err((written, StreamWriteError::Interrupted));
+            }
+            continue;
+        }
+        if err.kind() == std::io::ErrorKind::WouldBlock {
+            std::thread::sleep(std::time::Duration::from_millis(1));
+            continue;
+        }
+        return Err((written, io_error_to_stream_error(err)));
+    }
+    Ok(())
+}
+
 struct StreamsInner {
     io: Box<dyn RawFdIo>,
     hold_stdout: bool,
@@ -169,6 +228,7 @@ fn stream_name_for_fd(fd: i32) -> &'static str {
 fn tag_stream_error(fd: i32, err: StreamWriteError) -> StreamWriteError {
     match err {
         StreamWriteError::ReaderGone => StreamWriteError::ReaderGone,
+        StreamWriteError::Interrupted => StreamWriteError::Interrupted,
         StreamWriteError::Failed { stream, why } => StreamWriteError::Failed {
             stream: stream.or_else(|| Some(stream_name_for_fd(fd).to_string())),
             why,
@@ -206,6 +266,45 @@ impl StreamsInner {
         }
     }
 
+    fn write_text_interruptible(&mut self, fd: i32, bytes: &[u8]) -> Result<(), StreamWriteError> {
+        if fd == 1 && self.hold_stdout {
+            return self.write_text(fd, bytes);
+        }
+        self.flush_held_before(fd, bytes)?;
+        match self.io.write_fd_interruptible(fd, bytes) {
+            Ok(()) => {
+                if let Some(ref flag) = self.partial {
+                    flag.note_bytes(bytes);
+                }
+                Ok(())
+            }
+            Err((written, err)) => {
+                if let Some(ref flag) = self.partial {
+                    flag.note_bytes(&bytes[..written]);
+                }
+                Err(tag_stream_error(fd, err))
+            }
+        }
+    }
+
+    fn write_bytes_interruptible(&mut self, fd: i32, bytes: &[u8]) -> Result<(), StreamWriteError> {
+        self.flush_held_before(fd, bytes)?;
+        match self.io.write_fd_interruptible(fd, bytes) {
+            Ok(()) => {
+                if let Some(ref flag) = self.partial {
+                    flag.note_bytes(bytes);
+                }
+                Ok(())
+            }
+            Err((written, err)) => {
+                if let Some(ref flag) = self.partial {
+                    flag.note_bytes(&bytes[..written]);
+                }
+                Err(tag_stream_error(fd, err))
+            }
+        }
+    }
+
     fn write_text(&mut self, fd: i32, bytes: &[u8]) -> Result<(), StreamWriteError> {
         if let Some(ref flag) = self.partial {
             flag.note_bytes(bytes);
@@ -216,14 +315,6 @@ impl StreamsInner {
                 return self.flush_held_before(1, &[]);
             }
             return Ok(());
-        }
-        self.flush_held_before(fd, bytes)?;
-        self.write_fd_tagged(fd, bytes)
-    }
-
-    fn write_bytes(&mut self, fd: i32, bytes: &[u8]) -> Result<(), StreamWriteError> {
-        if let Some(ref flag) = self.partial {
-            flag.note_bytes(bytes);
         }
         self.flush_held_before(fd, bytes)?;
         self.write_fd_tagged(fd, bytes)
@@ -326,6 +417,15 @@ impl StandardStreams {
             .write_text(1, bytes)
     }
 
+    /// Writes text to `stdout` interruptibly (checking for `SIGINT` when an
+    /// interactive `InterruptScope` is active).
+    pub fn write_stdout_text_interruptible(&self, bytes: &[u8]) -> Result<(), StreamWriteError> {
+        self.inner
+            .lock()
+            .expect("streams mutex not poisoned")
+            .write_text_interruptible(1, bytes)
+    }
+
     /// Writes text to `stderr`, flushing any held-back `stdout` first (and
     /// still delivering `bytes` to `stderr` if flushing `stdout` hits `EPIPE`).
     #[cfg(test)]
@@ -357,6 +457,7 @@ impl StandardStreams {
         match guard.write_text(2, &msg) {
             Ok(()) => Ok(()),
             Err(StreamWriteError::ReaderGone) => Err(READER_GONE_STATUS),
+            Err(StreamWriteError::Interrupted) => Ok(()),
             Err(StreamWriteError::Failed { stream, why }) => {
                 if stream.as_deref() == Some("stdout") {
                     let report = format!("Cannot write to `stdout`: {why}.\n");
@@ -398,6 +499,7 @@ impl StandardStreams {
         match guard.flush() {
             Ok(()) => current_status,
             Err(StreamWriteError::ReaderGone) => READER_GONE_STATUS,
+            Err(StreamWriteError::Interrupted) => current_status,
             Err(StreamWriteError::Failed { stream, why }) => {
                 let name = stream.as_deref().unwrap_or("stdout");
                 let msg = format!("Cannot write to `{name}`: {why}.\n");
@@ -422,7 +524,7 @@ impl StreamWriter for GrantStreamWriter {
             .inner
             .lock()
             .expect("streams mutex not poisoned")
-            .write_text(self.fd, bytes)
+            .write_text_interruptible(self.fd, bytes)
     }
 
     fn write_bytes(&mut self, bytes: &[u8]) -> Result<(), StreamWriteError> {
@@ -430,7 +532,7 @@ impl StreamWriter for GrantStreamWriter {
             .inner
             .lock()
             .expect("streams mutex not poisoned")
-            .write_bytes(self.fd, bytes)
+            .write_bytes_interruptible(self.fd, bytes)
     }
 
     fn flush(&mut self) -> Result<(), StreamWriteError> {
@@ -515,6 +617,9 @@ impl<P: FnMut() -> Vec<u8> + Send> ByteSource for ProcessStdinSource<P> {
 #[cfg(unix)]
 fn read_some_unix_fd(fd: i32, buf: &mut [u8]) -> Result<usize, StreamReadError> {
     loop {
+        if crate::terminal::is_io_interrupted() {
+            return Err(StreamReadError::Interrupted);
+        }
         // SAFETY: `buf` is valid for `buf.len()` writable bytes.
         let n = unsafe { libc::read(fd, buf.as_mut_ptr().cast(), buf.len()) };
         if n >= 0 {
@@ -522,6 +627,9 @@ fn read_some_unix_fd(fd: i32, buf: &mut [u8]) -> Result<usize, StreamReadError> 
         }
         let err = io::Error::last_os_error();
         if err.kind() == io::ErrorKind::Interrupted {
+            if crate::terminal::is_io_interrupted() {
+                return Err(StreamReadError::Interrupted);
+            }
             continue;
         }
         if err.kind() == io::ErrorKind::WouldBlock {
@@ -535,6 +643,9 @@ fn read_some_unix_fd(fd: i32, buf: &mut [u8]) -> Result<usize, StreamReadError> 
 #[cfg(unix)]
 fn write_all_file_fd(fd: i32, mut bytes: &[u8]) -> Result<(), StreamWriteError> {
     while !bytes.is_empty() {
+        if crate::terminal::is_io_interrupted() {
+            return Err(StreamWriteError::Interrupted);
+        }
         // SAFETY: `bytes.as_ptr()` is valid for `bytes.len()` bytes.
         let n = unsafe { libc::write(fd, bytes.as_ptr().cast(), bytes.len()) };
         if n > 0 {
@@ -546,6 +657,9 @@ fn write_all_file_fd(fd: i32, mut bytes: &[u8]) -> Result<(), StreamWriteError> 
         }
         let err = io::Error::last_os_error();
         if err.kind() == io::ErrorKind::Interrupted {
+            if crate::terminal::is_io_interrupted() {
+                return Err(StreamWriteError::Interrupted);
+            }
             continue;
         }
         if err.kind() == io::ErrorKind::WouldBlock {

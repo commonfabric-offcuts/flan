@@ -31,7 +31,7 @@ pub use runtime_value::{
     StreamWriter, io_error_to_stream_error, stringify_runtime_debug, stringify_runtime_fval1,
     write_runtime_debug,
 };
-pub use session::{EvalError, HostGrants, Session};
+pub use session::{EvalError, HostGrants, InterruptSource, Session};
 pub use streams::{
     ByteSource, EmptyByteSource, FileOpenError, FileOpener, FileSystemHandle, InputStreamHandle,
     IoByteSource, NoFileOpener, RewindableInputStreamHandle, StreamLocation, StreamMarkHandle,

@@ -5284,3 +5284,228 @@ fn deeply_nested_static_classes_fail_orderly_with_stack_overflow() {
         err.format_with_source(Some(&src), Some("deep.flan"))
     );
 }
+
+#[test]
+fn interrupt_source_stops_infinite_loop_bypasses_try_finally_and_restores_checkpoint() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    struct TriggeringSource {
+        flag: Arc<AtomicBool>,
+    }
+
+    impl crate::ByteSource for TriggeringSource {
+        fn read(&mut self, _buf: &mut [u8]) -> Result<usize, crate::StreamReadError> {
+            self.flag.store(true, Ordering::SeqCst);
+            Ok(0)
+        }
+    }
+
+    let flag = Arc::new(AtomicBool::new(false));
+    let mut sess = Session::with_grants(crate::HostGrants {
+        stdin_source: Box::new(TriggeringSource {
+            flag: Arc::clone(&flag),
+        }),
+        stdin_is_tty: false,
+        stdin_closed: false,
+        file_opener: Arc::new(crate::NoFileOpener),
+        stdout_writer: crate::IoStreamWriter::boxed(Box::new(Vec::<u8>::new())),
+        stdout_is_tty: false,
+        stdout_cols: None,
+        stderr_writer: crate::IoStreamWriter::boxed(Box::new(Vec::<u8>::new())),
+        stderr_is_tty: false,
+        stderr_cols: None,
+        args: Vec::new(),
+        argv: Vec::new(),
+        env: std::collections::BTreeMap::new(),
+    });
+    sess.set_interrupt_source(Some(crate::InterruptSource::Shared(Arc::clone(&flag))));
+
+    sess.eval("let a = 1; let b = 10", Some("entry1"), ParseMode::Repl)
+        .unwrap();
+
+    // Trigger the interrupt flag from a background thread while the VM spins
+    // in `while (true) {}` inside `try / catch / finally`.
+    let flag_for_thread = Arc::clone(&flag);
+    let handle = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(15));
+        flag_for_thread.store(true, Ordering::SeqCst);
+    });
+
+    let err = sess
+        .eval(
+            "a = 99; let c = 5; try { while (true) {} } catch { a = 77 } finally { b = 20 }",
+            Some("entry2"),
+            ParseMode::Repl,
+        )
+        .expect_err("infinite loop must be interrupted");
+    handle.join().unwrap();
+
+    assert!(matches!(err, EvalError::Interrupted));
+    assert!(err.ends_run());
+    assert_eq!(err.to_string(), "Interrupted.");
+
+    flag.store(false, Ordering::SeqCst);
+    let check = sess
+        .eval("[a, b]", Some("entry3"), ParseMode::Repl)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        stringify_runtime_debug(&check, Layout::Compact).unwrap(),
+        "[1,10]"
+    );
+
+    // `c` was never committed.
+    let unbound = sess
+        .eval("c", Some("entry4"), ParseMode::Repl)
+        .expect_err("interrupted entry declaration must not commit");
+    assert!(!unbound.ends_run());
+}
+
+#[test]
+fn interrupted_stream_read_aborts_rewindable_and_reader_while_keeping_plain_stdin_open() {
+    struct ScriptedSource {
+        steps: std::collections::VecDeque<Result<Vec<u8>, crate::StreamReadError>>,
+    }
+
+    impl crate::ByteSource for ScriptedSource {
+        fn read(&mut self, buf: &mut [u8]) -> Result<usize, crate::StreamReadError> {
+            match self.steps.pop_front() {
+                None => Ok(0),
+                Some(Err(e)) => Err(e),
+                Some(Ok(bytes)) => {
+                    let take = buf.len().min(bytes.len());
+                    buf[..take].copy_from_slice(&bytes[..take]);
+                    if take < bytes.len() {
+                        self.steps.push_front(Ok(bytes[take..].to_vec()));
+                    }
+                    Ok(take)
+                }
+            }
+        }
+    }
+
+    let source = ScriptedSource {
+        steps: std::collections::VecDeque::from([
+            Ok(b"first\n".to_vec()),
+            Err(crate::StreamReadError::Interrupted),
+            Ok(b"after\n".to_vec()),
+            Err(crate::StreamReadError::Interrupted),
+            Ok(b"42\n".to_vec()),
+            Err(crate::StreamReadError::Interrupted),
+            Ok(b"z".to_vec()),
+        ]),
+    };
+
+    let mut sess = Session::with_grants(crate::HostGrants {
+        stdin_source: Box::new(source),
+        stdin_is_tty: false,
+        stdin_closed: false,
+        file_opener: Arc::new(crate::NoFileOpener),
+        stdout_writer: crate::IoStreamWriter::boxed(Box::new(Vec::<u8>::new())),
+        stdout_is_tty: false,
+        stdout_cols: None,
+        stderr_writer: crate::IoStreamWriter::boxed(Box::new(Vec::<u8>::new())),
+        stderr_is_tty: false,
+        stderr_cols: None,
+        args: Vec::new(),
+        argv: Vec::new(),
+        env: std::collections::BTreeMap::new(),
+    });
+
+    // 1. Read "first" through string reader over RewindableInputStream(stdin).
+    let first = sess
+        .eval(
+            "const sIn = new base.RewindableInputStream(stdin); const rIn = dataFormats.string.reader(sIn); rIn.read()",
+            Some("entry1"),
+            ParseMode::Repl,
+        )
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        stringify_runtime_debug(&first, Layout::Compact).unwrap(),
+        "\"first\""
+    );
+
+    // 2. Interrupt during `rIn.read()` bypasses `try/catch` and stops `rIn` & `sIn`.
+    let err = sess
+        .eval(
+            "try { rIn.read() } catch { => 0 }",
+            Some("entry2"),
+            ParseMode::Repl,
+        )
+        .expect_err("interrupted read must bypass catch");
+    assert!(matches!(err, EvalError::Interrupted));
+
+    // 3. Subsequent `rIn.read()` and `sIn.readByte()` both fail with `StreamReadStopped`.
+    let r_err = sess
+        .eval("rIn.read()", Some("entry3"), ParseMode::Repl)
+        .expect_err("aborted reader must fail");
+    assert_eq!(
+        r_err.format_with_source(Some("rIn.read()"), Some("entry3")),
+        "entry3:1:1-10: Cannot read from this reader of `stdin`: a read of it was stopped. Make a new one."
+    );
+    let s_err = sess
+        .eval("sIn.readByte()", Some("entry4"), ParseMode::Repl)
+        .expect_err("aborted rewindable stream must fail");
+    assert_eq!(
+        s_err.format_with_source(Some("sIn.readByte()"), Some("entry4")),
+        "entry4:1:1-14: Cannot read from this rewindable stream of `stdin`: a read of it was stopped. Make a new one."
+    );
+
+    // 4. Plain `stdin` stays open for a fresh wrapper and reader.
+    let after = sess
+        .eval(
+            "dataFormats.string.reader(new base.RewindableInputStream(stdin)).read()",
+            Some("entry5"),
+            ParseMode::Repl,
+        )
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        stringify_runtime_debug(&after, Layout::Compact).unwrap(),
+        "\"after\""
+    );
+
+    // 5. Value format reader (`fval1`) interrupted mid-read marks reader & stream stopped.
+    sess.eval(
+        "const s2 = new base.RewindableInputStream(stdin); const r2 = dataFormats.fval1.reader(s2)",
+        Some("entry6"),
+        ParseMode::Repl,
+    )
+    .unwrap();
+    assert!(matches!(
+        sess.eval("r2.read()", Some("entry7"), ParseMode::Repl),
+        Err(EvalError::Interrupted)
+    ));
+    let r2_err = sess
+        .eval("r2.read()", Some("entry8"), ParseMode::Repl)
+        .expect_err("aborted fval1 reader must fail");
+    assert!(
+        r2_err
+            .to_string()
+            .contains("Cannot read from this reader of `stdin`: a read of it was stopped.")
+    );
+    let v42 = sess
+        .eval(
+            "dataFormats.fval1.reader(new base.RewindableInputStream(stdin)).read()",
+            Some("entry9"),
+            ParseMode::Repl,
+        )
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        stringify_runtime_debug(&v42, Layout::Compact).unwrap(),
+        "42"
+    );
+
+    // 6. Direct `stdin.readByte()` interrupted keeps `stdin` open.
+    assert!(matches!(
+        sess.eval("stdin.readByte()", Some("entry10"), ParseMode::Repl),
+        Err(EvalError::Interrupted)
+    ));
+    let z = sess
+        .eval("stdin.readByte()", Some("entry11"), ParseMode::Repl)
+        .unwrap()
+        .unwrap();
+    assert_eq!(stringify_runtime_debug(&z, Layout::Compact).unwrap(), "122");
+}
