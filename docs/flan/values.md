@@ -1,5 +1,5 @@
-Data model
-==========
+Values
+======
 
 The **interchange data model** is the set of values that the `flan` library and
 the `fvi` tool read, write, and compute with. A value of the model is a
@@ -14,23 +14,16 @@ and each type's page names the part of that model it corresponds to.
 [FVAL1](../formats/fval1/README.md) is the model's native textual
 representation, and each type's page states its syntax and output in its terms.
 The other formats, [FVJ1](../formats/fvj1.md), [JSON and
-JSONC](../formats/json.md), and the [`debug` form](../formats/debug.md),
-map values onto syntaxes of their own. [Flan](./README.md), the
-language, extends FVAL1's syntax so that a program can compute values, and
-reaches into values through the [methods](./shared-methods.md) of their classes.
+JSONC](../formats/json.md), and the [`debug` form](../formats/debug.md), map
+values onto syntaxes of their own. [Flan](./README.md), the language, extends
+FVAL1's syntax so that a program can compute values, and reaches into values
+through the [methods](./shared-methods.md) of their classes.
 
-Contents:
+## What a value is
 
-* The type pages, listed under [Types](#types).
-* [Standard pickle tags](./standard-pickle-tags.md): the two tags of
-  the `labs` data model whose pickles FVJ1 gives forms of its own.
-* [Hashing](../formats/hashing.md): `.hash()` and the hash algorithms.
-
-## Values
-
-* Every value has exactly one type, one of those listed below, and is of its
-  type's [class](../../src/flan-system/skeletons/core/base/Class.flan) (`Int`
-  for an `int`), which the getter call `.class` yields.
+* Every value of the model has exactly one [type](#types), and is of its type's
+  [class](../../src/flan-system/skeletons/core/base/Class.flan) (`Int` for an
+  `int`), which the getter call `.class` yields.
 * A value is a tree. An `array`, a `record`, a `pickle`, or a `message`
   contains other values, which may contain values in turn; nothing contains
   itself.
@@ -44,7 +37,7 @@ Contents:
 
 ## Identity-bearing objects
 
-A value of the [data model](./values.md) is data: it is what it holds, two
+A value of the data model is data: it is what it holds, two
 of them with the same content are [equal](./comparing.md#equality),
 and there is nothing else to tell them apart. An **identity-bearing object**
 is a value that is not data: it is equal only to itself. There are two kinds
@@ -66,12 +59,10 @@ of them:
   [class](../../src/flan-system/skeletons/core/base/Class.flan); which of
   them an object is, is its class, which `.class` yields.
 
-Sequence numbers are given out by the vat, in the order in which its `iota`s are
-made, those of its built-in objects before any which a program makes (see
-[sequence
-numbers](../../src/flan-system/skeletons/core/base/Iota.flan#sequence-numbers));
-[`intrinsics.iota()`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#iota)
-is the one method that makes an `iota` alone.
+An `iota`'s sequence number is given out by the
+[vat](../manual/runtime/README.md#vats) which makes it, and `iota`s and objects
+are ordered by these (see [sequence
+numbers](../../src/flan-system/skeletons/core/base/Iota.flan#sequence-numbers)).
 
 ```console
 $ flan
@@ -100,32 +91,42 @@ differs where data is required:
 
 ## Types
 
-* [`array`](../../src/flan-system/skeletons/core/base/Array.flan) --
-  `[1, "x", null]`
-* [`blob`](../../src/flan-system/skeletons/core/base/Blob.flan) --
-  `#0x[01ab9927 5678]`
-* [`boolean`](../../src/flan-system/skeletons/core/base/Boolean.flan) --
-  `true`
-* [`float`](../../src/flan-system/skeletons/core/base/Float.flan) --
-  `3.14159`
-* [`hash`](../../src/flan-system/skeletons/core/base/Hash.flan) --
-  `#base64[md5: CY9rzUYh03PK3k6DJie09g]`
-* [`int`](../../src/flan-system/skeletons/core/base/Int.flan) -- `76543`
-* [`message`](../../src/flan-system/skeletons/core/base/Message.flan) --
-  `#.round(2, mode: @half)`
-* [`null`](../../src/flan-system/skeletons/core/base/Null.flan) -- `null`
-* [`pickle`](../../src/flan-system/skeletons/core/base/Pickle.flan) --
-  `#MyType@123 { x: 876 }`
-* [`quant`](../../src/flan-system/skeletons/core/base/Quant.flan) --
-  `#quant[durationNsec: 123123456]`
-* [`record`](../../src/flan-system/skeletons/core/base/Record.flan) --
-  `{ key: "value", otherKey: ["other", "value"] }`
-* [`string`](../../src/flan-system/skeletons/core/base/String.flan) --
-  `"I am stringy!"`
-* [`symbol`](../../src/flan-system/skeletons/core/base/Symbol.flan) --
-  `@MySymbol`
-* [`undefined`](../../src/flan-system/skeletons/core/base/Undefined.flan) --
-  `undefined`
+* [`array`](../../src/flan-system/skeletons/core/base/Array.flan): An ordered
+  sequence of zero or more elements, each a value of any type. An example:
+  `[1, "x", null]`.
+* [`blob`](../../src/flan-system/skeletons/core/base/Blob.flan): A sequence of
+  zero or more bytes. An example: `#0x[01ab9927 5678]`.
+* [`boolean`](../../src/flan-system/skeletons/core/base/Boolean.flan): One of
+  the two truth values, `true` and `false`. An example: `true`.
+* [`float`](../../src/flan-system/skeletons/core/base/Float.flan): An IEEE 754
+  64-bit floating-point number, the infinities and `nan` included. An example:
+  `3.14159`.
+* [`hash`](../../src/flan-system/skeletons/core/base/Hash.flan): A cryptographic
+  hash or a similar digest: an algorithm tag, and the bytes of the digest. An
+  example: `#base64[md5: CY9rzUYh03PK3k6DJie09g]`.
+* [`int`](../../src/flan-system/skeletons/core/base/Int.flan): An integer with
+  no fixed width. An example: `76543`.
+* [`message`](../../src/flan-system/skeletons/core/base/Message.flan): A method
+  call with its target taken away: the name of a method, and the arguments to
+  call it with. An example: `#.round(2, mode: @half)`.
+* [`null`](../../src/flan-system/skeletons/core/base/Null.flan): The one value
+  `null`, as in JSON and JavaScript. An example: `null`.
+* [`pickle`](../../src/flan-system/skeletons/core/base/Pickle.flan): A
+  type-tagged value: a type tag, which names what kind of thing it is, and a
+  payload, which is any value. An example: `#MyType@123 { x: 876 }`.
+* [`quant`](../../src/flan-system/skeletons/core/base/Quant.flan): A number with
+  a unit, which names what the number counts or measures. An example:
+  `#quant[durationNsec: 123123456]`.
+* [`record`](../../src/flan-system/skeletons/core/base/Record.flan): A
+  collection of named properties, each a value of any type. An example:
+  `{ key: "value", otherKey: ["other", "value"] }`.
+* [`string`](../../src/flan-system/skeletons/core/base/String.flan): A sequence
+  of zero or more Unicode code points. An example: `"I am stringy!"`.
+* [`symbol`](../../src/flan-system/skeletons/core/base/Symbol.flan): A name used
+  as a value, which stands for itself rather than for text. An example:
+  `@MySymbol`.
+* [`undefined`](../../src/flan-system/skeletons/core/base/Undefined.flan): The
+  one value `undefined`, as in JavaScript. An example: `undefined`.
 
 Taken together, these cover:
 
@@ -147,29 +148,8 @@ Taken together, these cover:
   tags](./standard-pickle-tags.md) (`#Unavailable@1 { reason: "pending"
   }`).
 
-Other sensible basic types may be added over time. See
-[Future types](#future-types) below.
-
-Each type's page has these sections, in this order, after a list of them:
-
-* **Overview and semantics**: what a value of the type is, and the part of the
-  `labs` data model it corresponds to.
-* **FVAL1 syntax**: how a value of the type is written in FVAL1, as productions
-  in the FVAL1 chapter's [notation](../formats/fval1/README.md#notation) and
-  the rules that go with them. The FVAL1 chapter collects every type's
-  productions into one [grammar](../formats/fval1/README.md#grammar).
-* **Canonical output syntax**: the one text that FVAL1 writes for a value of
-  the type, in each of the
-  [output forms](../formats/fval1/README.md#output-forms).
-* **Flan syntax**: what [Flan](./README.md) adds to the type's FVAL1
-  syntax.
-* A topic of the type's own, if it has one, such as the display width of a
-  [`string`](../../src/flan-system/skeletons/core/base/String.flan#display-width).
-* **What the methods share**: the type's class, and the rules which its methods
-  share.
-* The summary of the class's methods, and an entry for each.
-* **References**: what the page draws on, the part of the `labs` data model's
-  specification among them.
+Other sensible basic types may be added over time (see [future
+types](#future-types)).
 
 ## Common definitions
 

@@ -25,12 +25,11 @@ changing the grammar.
 
 ## References
 
-* The manual's `docs/formats/fval1/README.md` and the type pages in
-  `docs/flan/values.md`: the value syntax this package parses, type by
-  type; `docs/flan/README.md` and the type pages' "Flan syntax"
-  sections for Flan's tag rule and computed values; and
-  `docs/flan/errors.md` for every syntax error's text and location
-  rule.
+* The manual's `docs/formats/fval1/README.md` and the pages of the types'
+  classes, in `src/flan-system/skeletons/core/base/`: the value syntax this
+  package parses, type by type; `docs/flan/README.md` and the type pages' "Flan
+  syntax" sections for Flan's tag rule and computed values; and
+  `docs/flan/errors.md` for every syntax error's text and location rule.
 * [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: base64url, for
   byte and hash payloads (through `@this/util`); and section 3.5, the zero
   bits past the last whole byte, which `Base64UrlPayload` requires of a

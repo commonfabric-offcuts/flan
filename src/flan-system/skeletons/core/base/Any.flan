@@ -139,7 +139,9 @@ export class Any {
   Tells how the value and another of its type stand in the [intra-type
   order](../../../../../docs/flan/comparing.md#the-intra-type-comparisons).
   The operators `<=>`, `<`, `<=`, `>`, and `>=` call this, and there is no
-  method for any of the last four.
+  method for any of the last four. An array's, a record's, a pickle's, or a
+  message's parts are each ordered with the other value's as `op :<=>:` orders
+  them, and a `quant`'s value by that value's own `op <=>`.
 
   ```console
   $ flan
@@ -164,7 +166,9 @@ export class Any {
   Tells whether the value is equal to another of its type by the [intra-type
   comparison](../../../../../docs/flan/comparing.md#the-intra-type-comparisons).
   The operator `==` calls this, and so does `!=`, for the opposite of the
-  result. There is no method `op !=`.
+  result. There is no method `op !=`. An array's, a record's, a pickle's, or a
+  message's parts are each compared with the other value's as `op :==:` compares
+  them, and a `quant`'s value by that value's own `op ==`.
 
   ```console
   $ flan

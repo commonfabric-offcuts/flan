@@ -16,9 +16,9 @@ This page specifies the format itself: how a text is laid out, its lexical
 structure, its output forms, and its [grammar](#grammar). Each type's syntax and
 rules, and the text written for a value of each type, are on that type's page,
 the page of its class in the
-[reference](../../../src/flan-system/skeletons/core/base.flan), which the [data
-model](../../flan/values.md) chapter lists, and the grammar here
-collects their productions.
+[reference](../../../src/flan-system/skeletons/core/base.flan), which the page
+on [values](../../flan/values.md#types) lists, and the grammar here collects
+their productions.
 
 FVAL1 is a syntax for values only. Navigating within a value, computing a
 value, and referring to a variable belong to [Flan](../../flan/README.md),

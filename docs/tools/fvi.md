@@ -14,8 +14,8 @@ In a single run, `fvi`:
 3. Writes each result to stdout (or to a file) in one of the defined
    [output forms](../formats/fval1/README.md#output-forms).
 
-Values and their syntax are covered by the [data model](../flan/values.md)
-and [FVAL1](../formats/fval1) chapters and programs by the [Flan](../flan) page;
+Values and their syntax are covered by the pages on [values](../flan/values.md)
+and [FVAL1](../formats/fval1), and programs by the [Flan](../flan) chapter;
 this page covers how the tool is driven from a shell. To run a Flan program
 once, as a script, rather than against values, see the [`flan`
 command](./flan.md).

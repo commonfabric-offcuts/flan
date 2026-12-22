@@ -47,10 +47,10 @@ true
 
 [`intrinsics.iota()`](./Intrinsics.flan#iota) makes an `iota`, with the next
 sequence number of the [vat](../../../../../docs/manual/runtime/README.md#vats)
-it is evaluated in, as making an object there takes one. Each vat has an
-[intrinsics object](./Intrinsics.flan) of its
-own, which makes the vat's `iota`s, and which every program has as `intrinsics`
-without importing it.
+it is evaluated in, as making an object there takes one, and is the one method
+which makes an `iota` alone. Each vat has an [intrinsics
+object](./Intrinsics.flan) of its own, which makes the vat's `iota`s, and which
+every program has as `intrinsics` without importing it.
 
 ```console
 $ flan

@@ -1,32 +1,16 @@
 Methods which types share
 =========================
 
-[Flan](./README.md) works with a value by calling a **method** of the
-value's [class](../../src/flan-system/skeletons/core/base/Class.flan),
-written after an expression and applying to its value: a method call
-(`.name(arguments)`), or one of the forms that stand for one, a getter call
-(`.name`), the bracket form (`[key]`), or a call (`(arguments)`); written before
-it, a prefix operator (`!a`, `~a`, `+a`, `-a`), which stands for one too; or
-written between two values, an arithmetic or bitwise operator (`a + b`, `a &
-b`), which calls the first operand's method with the second, or a comparison
-operator, which calls the comparison methods below. FVAL1 has none of them.
-Everything a value responds to is a method, and the form says which: a getter
-call `.name` calls the method `get name`, the bracket form the method `op []`, a
-call the method `op ()`, a prefix operator the method `op`, one space, and the
-operator (`!a` calls `op !`), and an arithmetic or bitwise operator the first
-operand's method of the same name (`a + b` calls `op +`), as Flan's
-[desugaring](./desugaring.md) states.
-
-The class of each type has a page in the
-[reference](../../src/flan-system/skeletons/core/base.flan), with an entry
-for each of its methods. A method the class does not have is a runtime error. An
-entry gives the method's signature in the manual's type notation. That of an
-operator or a bracket form is headed by its name in words, and has the method's
-own name in its signature, as in `."op []"(index :: Int)`.
+[Flan](./README.md) works with a value by calling the **methods** of its
+[class](../../src/flan-system/skeletons/core/base/Class.flan), as
+[expressions](./expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
+and [operators](./operators.md) do.
 
 A method means the same wherever it applies. The class's page in the
 [reference](../../src/flan-system/skeletons/core/base.flan) specifies what it
-does for one type, and this section has the rules which the types share.
+does for one type, and this page has the rules which the types share. Those
+which every value has are on the page of
+[`Any`](../../src/flan-system/skeletons/core/base/Any.flan).
 
 Most of these methods yield a value, so that one can be followed by another. A
 lookup, which is `op []` or one of the `locate` methods, may [produce

@@ -28,12 +28,13 @@ import { ValueTokenizer } from '#x/ValueTokenizer';
 /**
  * Base class for the parsers of `FabricValue` literal text: the productions the
  * value grammars share, per the manual's FVAL1 chapter
- * (`docs/formats/fval1/`), data model chapter
- * (`docs/flan/values.md`), and Flan page (`docs/flan/`). There are
- * two grammars. FVAL1, the strict interchange syntax, is `@this/codec-fval1`'s
- * `Fval1Parser`, which adds the document level (a series of values, or exactly
- * one, each optionally prefixed `fval1:`); Flan's value grammar, a superset of
- * FVAL1's, is `@this/flan-parse`'s, which reads the literals of an expression.
+ * (`docs/formats/fval1/`), the pages of the types' classes
+ * (`src/flan-system/skeletons/core/base/`), and the Flan chapter
+ * (`docs/flan/`). There are two grammars. FVAL1, the strict interchange syntax,
+ * is `@this/codec-fval1`'s `Fval1Parser`, which adds the document level (a
+ * series of values, or exactly one, each optionally prefixed `fval1:`); Flan's
+ * value grammar, a superset of FVAL1's, is `@this/flan-parse`'s, which reads the
+ * literals of an expression.
  * The one production they differ in is the tag of a pickle or a hash: this
  * class reads the broad tag forms (a quoted string, or an unquoted `.`-joined
  * run of identifiers with an optional whole-number version) and leaves it to a

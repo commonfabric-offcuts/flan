@@ -30,16 +30,15 @@ AST types](./ast/README.md) page, and what each form is made of, the methods it
 calls included, on the [desugaring](./desugaring.md) page. What it adds to the
 syntax of each type is on that type's page, under "Flan syntax", with the
 methods of its class: the page of the class in the
-[reference](../../src/flan-system/skeletons/core/base.flan). The [data
-model](./values.md) chapter's overview gives the meaning of
-each method that more than one class has and the [universal
-methods](../../src/flan-system/skeletons/core/base/Any.flan). The
-[runtime](../manual/runtime/README.md) chapter describes the objects a program
-works with, and the import sources it gets them from. How `fvi` evaluates a
-program against each value read is described in the [`fvi`
-manual](../tools/fvi.md#expressions), and how `flan` runs one in the [`flan`
-manual](../tools/flan.md). How to write Flan code, its layout and naming, is on
-the [code style](./style.md) page.
+[reference](../../src/flan-system/skeletons/core/base.flan). What a value is,
+and the types, are on the page on [values](./values.md), and the rules of the
+methods which several types have are on the page on
+[those](./shared-methods.md). The [runtime](../manual/runtime/README.md) chapter
+describes the objects a program works with, and the import sources it gets them
+from. How `fvi` evaluates a program against each value read is described in the
+[`fvi` manual](../tools/fvi.md#expressions), and how `flan` runs one in the
+[`flan` manual](../tools/flan.md). How to write Flan code, its layout and
+naming, is on the [code style](./style.md) page.
 
 ## The motto
 
@@ -53,8 +52,13 @@ vat. Carrying on confused can quietly corrupt everything it touches afterward.
 
 The specification is in these pages, in this order:
 
-* [Data model](./values.md)
+* [Values](./values.md)
+  * [Identity-bearing objects](./values.md#identity-bearing-objects)
+  * [Types](./values.md#types)
+  * [Common definitions](./values.md#common-definitions)
+* [Comparing values](./comparing.md)
 * [Comparisons](../manual/runtime/comparison.md)
+* [Methods which types share](./shared-methods.md)
 * [Standard pickle tags](./standard-pickle-tags.md)
 * [Programs](./programs.md)
   * [Top-level programs](./programs.md#top-level-programs)

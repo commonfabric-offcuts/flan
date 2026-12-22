@@ -154,11 +154,26 @@ manual.
   "Overview and semantics" is the first. Then come the topics of the class's
   own, "What the methods share", if there is anything to say there, and
   "References", which the class's page has at its end. A class of one of the
-  [data model](../../flan/values.md)'s types has the sections of a
-  type's page, with the syntaxes after the overview. The page puts the others
-  before the summary of the methods, and lists all of its sections after the
-  introduction. A heading's anchor may not be one which the page has already,
-  that of an entry included: the docs lint reports one which is.
+  [data model](../../flan/values.md)'s types has the sections of a type's page
+  (below). The page puts the others before the summary of the methods, and lists
+  all of its sections after the introduction. A heading's anchor may not be one
+  which the page has already, that of an entry included: the docs lint reports
+  one which is.
+* The sections of a type's page are these, in this order:
+  * "Overview and semantics": what a value of the type is, and the part of the
+    `labs` data model it corresponds to.
+  * "FVAL1 syntax": how a value of the type is written in FVAL1, as productions
+    in the [notation](../../formats/fval1/README.md#notation) of FVAL1's page
+    and the rules that go with them. That page collects every type's productions
+    into one [grammar](../../formats/fval1/README.md#grammar).
+  * "Canonical output syntax": the one text that FVAL1 writes for a value of the
+    type, in each of the [output
+    forms](../../formats/fval1/README.md#output-forms).
+  * "Flan syntax": what Flan adds to the type's FVAL1 syntax.
+  * A topic of the type's own, if it has one, such as the display width of a
+    [`string`](../../../src/flan-system/skeletons/core/base/String.flan#display-width).
+  * "What the methods share", and "References", the part of the `labs` data
+    model's specification among them.
 * Each method, and the constructor, has an example, which ends the description
   in its doc comment. The docs lint reports one with none.
   * It is one to three entries of a session, mostly, with no more set up than
