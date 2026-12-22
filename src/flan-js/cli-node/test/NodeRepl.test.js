@@ -430,7 +430,7 @@ describe('NodeRepl (real PTY end-to-end)', () => {
     }
   });
 
-  test('edits with keys which come together, and goes on with the entry after `Ctrl-Z`', () => {
+  test.each(Array.from({ length: 100 }, (_unused, i) => i))('TEMPORARY %d: edits with keys which come together, and goes on with the entry after `Ctrl-Z`', () => {
     const res = runFlanPty(['--tty=none'], [
       { send: '13\x1b[D2\r' },
       // No shell stops the process here, so the session goes on by itself. What
