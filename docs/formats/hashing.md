@@ -316,9 +316,10 @@ What follows from the definition:
   hash byte format leaves unassigned, and they change if it assigns them. Every
   implementation of one release computes the same hash of data, and of an
   identity-bearing object, or a value with one inside it, since the object's
-  [sequence number](../../src/flan-system/skeletons/core/base/Iota.flan#sequence-numbers) is specified;
-  which the conformance suite checks. A hash meant to be kept, or compared with
-  one made elsewhere, is a `fid1` hash.
+  [sequence
+  number](../../src/flan-system/skeletons/core/base/Iota.flan#sequence-numbers)
+  is specified; which the conformance suite checks. A hash meant to be kept, or
+  compared with one made elsewhere, is a `fid1` hash.
 
 ## The `sha256` algorithm
 

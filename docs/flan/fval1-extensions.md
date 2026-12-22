@@ -34,13 +34,12 @@ chapter specifies them. The additions:
   record key may: `it."length"` is `it.length`, and a name which is not an
   identifier is written this way.
 * **Everything applied to a value is a method call.** A getter call, a bracket
-  form, and a call are not operations of their own: `a.name` is another way
-  to write `a."get name"()`, `a[k]` is another way to write `a."op []"(k)`,
-  and `f(x, y)` is another way to write `f."op ()"(x, y)`, each a call of
-  the method so named (see
-  [desugaring](./desugaring.md#access-forms)). A
-  [function](../../src/flan-system/skeletons/core/base/Function.flan) is an object which has the method
-  `op ()`.
+  form, and a call are not operations of their own: `a.name` is another way to
+  write `a."get name"()`, `a[k]` is another way to write `a."op []"(k)`, and
+  `f(x, y)` is another way to write `f."op ()"(x, y)`, each a call of the method
+  so named (see [desugaring](./desugaring.md#access-forms)). A
+  [function](../../src/flan-system/skeletons/core/base/Function.flan) is an
+  object which has the method `op ()`.
 * **Tags beyond the tag rule.** A pickle or hash tag, or a `quant` unit,
   in a literal may be outside its FVAL1
   [tag syntax](../manual/data-model/README.md#tags), unquoted or quoted

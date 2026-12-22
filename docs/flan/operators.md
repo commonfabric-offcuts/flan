@@ -59,8 +59,8 @@ A `void` wrangler's result does not say which operand it came from: when the
 first operand may produce a value equal to the alternative, the result is the
 same either way. A program which needs to know whether there was a value uses an
 alternative that no result can be equal to. An
-[`iota`](../../src/flan-system/skeletons/core/base/Iota.flan) is such a thing, being equal only to itself:
-the program makes one, keeps it with a [`const`
+[`iota`](../../src/flan-system/skeletons/core/base/Iota.flan) is such a thing,
+being equal only to itself: the program makes one, keeps it with a [`const`
 declaration](./declarations.md#const-declarations), gives it as the alternative,
 and then asks whether the result is equal to it, with the [comparison
 operator](#comparison-operators) `:==:`.
@@ -573,7 +573,8 @@ entry7:1:7: Cannot mix `&` with `==` without parentheses.
 ## The coercion operator `as`
 
 The **coercion operator** `as`, written between two expressions as `x as C`,
-converts a value to a [class](../../src/flan-system/skeletons/core/base/Class.flan): `C` is a class (a
+converts a value to a
+[class](../../src/flan-system/skeletons/core/base/Class.flan): `C` is a class (a
 `Class` object), such as `Float` or `OutputStream`, which a program reaches
 through [`core:base`](../manual/runtime/imports.md). The data types' classes,
 and `Object`, are in every program's [universal
@@ -595,11 +596,12 @@ call it is):
 
 Every value has the method `op as` (see [universal
 methods](../manual/data-model/README.md#universal-methods)), and every class the
-method `op as from` (see [classes](../../src/flan-system/skeletons/core/base/Class.flan)), each giving no
+method `op as from` (see
+[classes](../../src/flan-system/skeletons/core/base/Class.flan)), each giving no
 answer unless a data type's class, or a [class a program
-defines](./classes.md#getters-and-operators), has its own. So both are
-always called, as any method is, and a side without a conversion leaves it
-to the other.
+defines](./classes.md#getters-and-operators), has its own. So both are always
+called, as any method is, and a side without a conversion leaves it to the
+other.
 
 `C` may also be a [forwarder](../manual/runtime/vats.md#what-crosses) for a
 class of another vat, which answers for its class by cross-vat calls: its method
@@ -709,9 +711,10 @@ entry5:1:5: Cannot convert a value of class `Int` to class `Array`.
 
 The **instance-test operator** `instanceof`, written between two expressions as
 `x instanceof C`, says whether a value is an instance of a
-[class](../../src/flan-system/skeletons/core/base/Class.flan): whether its class is `C` or a class under
-it, a [`boolean`](../../src/flan-system/skeletons/core/base/Boolean.flan). Every
-value has a class, so any value may be tested: `1 instanceof Int`, `1 instanceof
+[class](../../src/flan-system/skeletons/core/base/Class.flan): whether its class
+is `C` or a class under it, a
+[`boolean`](../../src/flan-system/skeletons/core/base/Boolean.flan). Every value
+has a class, so any value may be tested: `1 instanceof Int`, `1 instanceof
 Value`, and `1 instanceof Any` are `true`, and `1 instanceof Object` is `false`.
 `C` answers the test, by its method `op instanceof from` (see
 [desugaring](./desugaring.md#binary-operators-and-the-intrinsics-object)): a

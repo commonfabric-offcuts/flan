@@ -103,28 +103,27 @@ Flan are each vat's own (see below).
 
 ### Sources written in Flan
 
-A `core:` source's members may be written in Flan, as `core:options`' are,
-and `core:tty`'s `resolvePalette` and `overlayPalette`:
-a module of the system's
+A `core:` source's members may be written in Flan, as `core:options`' are, and
+`core:tty`'s `resolvePalette` and `overlayPalette`: a module of the system's
 ([system Flan](../../../src/flan-system/README.md), the same for every
 implementation) whose exports are the source's members, or join its built-in
-ones, if it has any, under names of their own. Such a member is no
-built-in object: each vat makes its own of the module, the first time one of
-its programs imports the source, or imports the source's name from the
-naked `core:` (`import { options } from core:`, or a namespace import of
-`core:` with a reference to `options`), or the first time another module
-which imports what it exports is made (see [Modules](#modules)), so that
-the module's functions are objects of the vat which calls them, and a vat
-which never imports them never makes them. Their [sequence
-numbers](../../../src/flan-system/skeletons/core/base/Iota.flan#the-systems-own) are as a built-in member's are, though, and
-making them changes no others. They are pure all the same, as every
-`core:` member is: a module imports only from the `core:` sources and the
-implementation's internal modules ([`sys:`](#sys)), and is granted nothing,
-so its functions are functions of their arguments, conveying no authority.
-Flan is evaluated only in a vat, so it is a vat which has such a member: an
-import resolution a host makes, to hand to a vat, holds the built-in
-members alone, and the vat adds the rest (see
-[Which context offers which sources](#which-context-offers-which-sources)).
+ones, if it has any, under names of their own. Such a member is no built-in
+object: each vat makes its own of the module, the first time one of its programs
+imports the source, or imports the source's name from the naked `core:` (`import
+{ options } from core:`, or a namespace import of `core:` with a reference to
+`options`), or the first time another module which imports what it exports is
+made (see [Modules](#modules)), so that the module's functions are objects of
+the vat which calls them, and a vat which never imports them never makes them.
+Their [sequence
+numbers](../../../src/flan-system/skeletons/core/base/Iota.flan#the-systems-own)
+are as a built-in member's are, though, and making them changes no others. They
+are pure all the same, as every `core:` member is: a module imports only from
+the `core:` sources and the implementation's internal modules ([`sys:`](#sys)),
+and is granted nothing, so its functions are functions of their arguments,
+conveying no authority. Flan is evaluated only in a vat, so it is a vat which
+has such a member: an import resolution a host makes, to hand to a vat, holds
+the built-in members alone, and the vat adds the rest (see [Which context offers
+which sources](#which-context-offers-which-sources)).
 
 ```console
 $ flan

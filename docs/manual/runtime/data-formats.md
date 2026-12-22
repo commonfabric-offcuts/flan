@@ -47,13 +47,16 @@ $ printf '[1, 2] {"a": 3}' | flan --eval 'import { RewindableInputStream } from 
 
 ## The value
 
-A data format is an [object](../../../src/flan-system/skeletons/core/base/Object.flan), whose `iota` is named as the format
-is. So it is [equal](../data-model/README.md#equality) only to itself, and the
-[`debug` form](../../formats/debug.md) alone writes it, as `#ValueFormat(json)`.
+A data format is an
+[object](../../../src/flan-system/skeletons/core/base/Object.flan), whose `iota`
+is named as the format is. So it is [equal](../data-model/README.md#equality)
+only to itself, and the [`debug` form](../../formats/debug.md) alone writes it,
+as `#ValueFormat(json)`.
 
-Its [class](../../../src/flan-system/skeletons/core/base/Class.flan) is under `DataFormat`, so <code><i>x</i> instanceof
-DataFormat</code> holds of every data format, and `:: DataFormat` is the guard
-for one. The classes under `DataFormat` differ in their methods:
+Its [class](../../../src/flan-system/skeletons/core/base/Class.flan) is under
+`DataFormat`, so <code><i>x</i> instanceof DataFormat</code> holds of every data
+format, and `:: DataFormat` is the guard for one. The classes under `DataFormat`
+differ in their methods:
 
 * `ValueFormat` -- The formats which values are both read and written in:
   `fval1`, `fvj1`, `json`, and `jsonc`.

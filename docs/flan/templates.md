@@ -218,11 +218,12 @@ sep: ", " }}` quotes each name. `array`'s value is a record of:
   last. By default, nothing.
 * `empty`: the whole rendering of an empty array, delimiters and all. By
   default, `open` and `close` together.
-* `map`: a [callable](../../src/flan-system/skeletons/core/base/Function.flan#callables), called for each
-  element, with its index and the element, as an array's
-  [`map`](../../src/flan-system/skeletons/core/base/Array.flan#map) calls
-  one; what it gives is rendered in the element's place, by the hole's
-  directive. It must give a value: `void` is an error.
+* `map`: a
+  [callable](../../src/flan-system/skeletons/core/base/Function.flan#callables),
+  called for each element, with its index and the element, as an array's
+  [`map`](../../src/flan-system/skeletons/core/base/Array.flan#map) calls one;
+  what it gives is rendered in the element's place, by the hole's directive. It
+  must give a value: `void` is an error.
 
 Each is a `string` but `map`, and each is optional but `sep`. They are
 values of the hole's expression, not template text, so a string literal

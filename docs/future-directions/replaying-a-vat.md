@@ -53,8 +53,8 @@ Open:
   open at the right place.
 * What becomes of the references which others hold to the old vat's objects.
   Objects which a replay makes in the same order could have the same
-  [`iota`](../../src/flan-system/skeletons/core/base/Iota.flan#sequence-numbers)s, by which to find the
-  new one for each.
+  [`iota`](../../src/flan-system/skeletons/core/base/Iota.flan#sequence-numbers)s,
+  by which to find the new one for each.
 * What else a run depends on: how deep the stack may go differs by host and by
   implementation, so a replay may meet an engine failure where the run it
   replays did not, or the other way round; and a person may interrupt a run at

@@ -28,9 +28,9 @@ Contents:
 
 ## Values
 
-* Every value has exactly one type, one of those listed below, and is of
-  its type's [class](../../../src/flan-system/skeletons/core/base/Class.flan) (`Int` for an `int`), which the
-  getter call `.class` yields.
+* Every value has exactly one type, one of those listed below, and is of its
+  type's [class](../../../src/flan-system/skeletons/core/base/Class.flan) (`Int`
+  for an `int`), which the getter call `.class` yields.
 * A value is a tree. An `array`, a `record`, a `pickle`, or a `message`
   contains other values, which may contain values in turn; nothing contains
   itself.
@@ -102,7 +102,8 @@ limit](../../limits.md#comparisons-past-the-limit) for which comparisons get
 that far.
 
 The types of the [runtime library](../runtime/README.md) which are not data,
-[`iota`](../../../src/flan-system/skeletons/core/base/Iota.flan) and [`object`](../../../src/flan-system/skeletons/core/base/Object.flan), are
+[`iota`](../../../src/flan-system/skeletons/core/base/Iota.flan) and
+[`object`](../../../src/flan-system/skeletons/core/base/Object.flan), are
 [identity-bearing](../runtime/README.md#identity-bearing-objects): a value of
 either is equal only to itself.
 
@@ -120,12 +121,12 @@ the first is before the third; and two values are equal exactly when neither
 is before the other.
 
 Two values of different types are in the order of the names of their
-[classes](../../../src/flan-system/skeletons/core/base/Class.flan), whatever the values: `Array`, `Blob`,
-`Boolean`, `Float`, `Hash`, `Int`, `Iota`, `Message`, `Null`, `Pickle`,
-`Quant`, `Record`, `String`, `Symbol`, `Undefined`; and every
-[object](../../../src/flan-system/skeletons/core/base/Object.flan) is after all of them. So every `float` is
-before every `int`, every string before every symbol, and every object
-after `undefined`.
+[classes](../../../src/flan-system/skeletons/core/base/Class.flan), whatever the
+values: `Array`, `Blob`, `Boolean`, `Float`, `Hash`, `Int`, `Iota`, `Message`,
+`Null`, `Pickle`, `Quant`, `Record`, `String`, `Symbol`, `Undefined`; and every
+[object](../../../src/flan-system/skeletons/core/base/Object.flan) is after all
+of them. So every `float` is before every `int`, every string before every
+symbol, and every object after `undefined`.
 
 Two values of one type are in the order the type defines:
 
@@ -176,14 +177,16 @@ one's own method
 [`op :<=>:`](../../../src/flan-system/skeletons/core/base/Any.flan#trinary-compare-operators-x--y-x--y-and-the-like),
 given the second.
 
-The types of the [runtime library](../runtime/README.md) which are not data
-are ordered by identity. Two [`iota`](../../../src/flan-system/skeletons/core/base/Iota.flan)s are in the order
-of their sequence numbers. Two [objects](../../../src/flan-system/skeletons/core/base/Object.flan), whatever
-their classes, are in the order of the names of their classes; two of
-classes of one name, in the order of their classes' sequence numbers (a
-class's name is not unique: two classes of one name may be made in
-different scopes, or by one class statement evaluated twice); and two of
-one class, in the order of their own sequence numbers, their `iota`s'.
+The types of the [runtime library](../runtime/README.md) which are not data are
+ordered by identity. Two
+[`iota`](../../../src/flan-system/skeletons/core/base/Iota.flan)s are in the
+order of their sequence numbers. Two
+[objects](../../../src/flan-system/skeletons/core/base/Object.flan), whatever
+their classes, are in the order of the names of their classes; two of classes of
+one name, in the order of their classes' sequence numbers (a class's name is not
+unique: two classes of one name may be made in different scopes, or by one class
+statement evaluated twice); and two of one class, in the order of their own
+sequence numbers, their `iota`s'.
 
 The limit on nesting which [equality](#equality) has applies to the order
 too: values nested more than 512 levels are a runtime error to compare, if
@@ -212,12 +215,11 @@ comparisons**. They compare like with like, and comparing two values of
 different types is an error and not an answer. ([Equality](#equality) and
 the [order](#order) above are the comparisons for any two values.)
 
-For two values of one type, the intra-type comparisons are the comparisons
-for any two values, parts and all, but for two types, `float` and `quant`.
-So they differ from those comparisons only at the top: what is compared
-must be of one type, and two `float`s or two `quant`s are compared their
-own way. The parts of an
-[`array`](../../../src/flan-system/skeletons/core/base/Array.flan), a
+For two values of one type, the intra-type comparisons are the comparisons for
+any two values, parts and all, but for two types, `float` and `quant`. So they
+differ from those comparisons only at the top: what is compared must be of one
+type, and two `float`s or two `quant`s are compared their own way. The parts of
+an [`array`](../../../src/flan-system/skeletons/core/base/Array.flan), a
 [`record`](../../../src/flan-system/skeletons/core/base/Record.flan), a
 [`pickle`](../../../src/flan-system/skeletons/core/base/Pickle.flan), or a
 [`message`](../../../src/flan-system/skeletons/core/base/Message.flan) are
@@ -225,9 +227,9 @@ compared as [equality](#equality) and the [order](#order) compare them, a
 `float` among them included, so that two arrays of different lengths, two
 records of different keys, and two pickles of different tags are compared, not
 an error: `[1, 2]` is not equal to `[1, 2, 3]`, and is before it. Two
-[`object`](../../../src/flan-system/skeletons/core/base/Object.flan)s are of one type whatever their classes, and
-are compared by identity, and ordered by class and sequence number, as [the
-order](#order) has them.
+[`object`](../../../src/flan-system/skeletons/core/base/Object.flan)s are of one
+type whatever their classes, and are compared by identity, and ordered by class
+and sequence number, as [the order](#order) has them.
 
 The two types compared their own way:
 
@@ -506,19 +508,19 @@ alone, and treats a tag that departs from a convention like any other.
 ## Methods
 
 [Flan](../../flan/README.md) works with a value by calling a **method** of the
-value's [class](../../../src/flan-system/skeletons/core/base/Class.flan), written after an expression and applying to its value: a
-method call (`.name(arguments)`), or one of the forms that stand for one, a
-getter call (`.name`), the bracket form (`[key]`), or a call
-(`(arguments)`); written before it, a prefix operator (`!a`, `~a`, `+a`,
-`-a`), which stands for one too; or written between two values, an
-arithmetic or bitwise operator (`a + b`, `a & b`), which calls the first
-operand's method with the second, or a comparison operator, which calls the
-comparison methods below. FVAL1 has none of them. Everything a value
-responds to is a method, and the form says which: a getter call `.name`
-calls the method `get name`, the bracket form the method `op []`, a call
-the method `op ()`, a prefix operator the method `op`, one space, and the
-operator (`!a` calls `op !`), and an arithmetic or bitwise operator the
-first operand's method of the same name (`a + b` calls `op +`), as Flan's
+value's [class](../../../src/flan-system/skeletons/core/base/Class.flan),
+written after an expression and applying to its value: a method call
+(`.name(arguments)`), or one of the forms that stand for one, a getter call
+(`.name`), the bracket form (`[key]`), or a call (`(arguments)`); written before
+it, a prefix operator (`!a`, `~a`, `+a`, `-a`), which stands for one too; or
+written between two values, an arithmetic or bitwise operator (`a + b`, `a &
+b`), which calls the first operand's method with the second, or a comparison
+operator, which calls the comparison methods below. FVAL1 has none of them.
+Everything a value responds to is a method, and the form says which: a getter
+call `.name` calls the method `get name`, the bracket form the method `op []`, a
+call the method `op ()`, a prefix operator the method `op`, one space, and the
+operator (`!a` calls `op !`), and an arithmetic or bitwise operator the first
+operand's method of the same name (`a + b` calls `op +`), as Flan's
 [desugaring](../../flan/desugaring.md) states.
 
 The class of each type has a page in the
@@ -576,9 +578,9 @@ and arrays' only. They share these rules:
 * **The arguments.** The function is called with two, first the key or index,
   and then the value there, which is what `[key]` gives for it.
 * **The call.** The function may be any
-  [callable](../../../src/flan-system/skeletons/core/base/Function.flan#callables), and its call is like any other.
-  So it must take two arguments, and an escape from it passes through the
-  method, as a [`break` of a named
+  [callable](../../../src/flan-system/skeletons/core/base/Function.flan#callables),
+  and its call is like any other. So it must take two arguments, and an escape
+  from it passes through the method, as a [`break` of a named
   `block`](../../flan/blocks.md#named-blocks-and-break) around the method call
   does, which is how to stop early. The calls are made one after another, so
   they do not deepen the [recursion](../../limits.md#recursion-depth) as nested
@@ -680,7 +682,8 @@ itself included by `op [..]` and not by `op [..!]`.
 
 ### Universal methods
 
-Every value has the methods of the [class](../../../src/flan-system/skeletons/core/base/Class.flan) `Any`, which
+Every value has the methods of the
+[class](../../../src/flan-system/skeletons/core/base/Class.flan) `Any`, which
 every other class is under. The class's [reference
 page](../../../src/flan-system/skeletons/core/base/Any.flan) specifies them:
 

@@ -44,7 +44,8 @@ below):
   with no holes whose elements are all accepted by
   `element`, tested in index order. `element` must be a guard.
 * `from(predicate :: Callable, name: name :: ?Symbol | String, span: span ::
-  ?Span) :: Guard`: a guard that wraps a [callable](../../../src/flan-system/skeletons/core/base/Function.flan#callables)
+  ?Span) :: Guard`: a guard that wraps a
+  [callable](../../../src/flan-system/skeletons/core/base/Function.flan#callables)
   returning a `Boolean`. `.accepts(item)` calls `predicate(item)` and requires a
   `Boolean` result (a non-`Boolean` or `void` result is a runtime error,
   [`GivenFunctionResult`](../../flan/errors.md#givenfunctionresult)); any error
@@ -175,8 +176,10 @@ true
 
 `core:guards` is a
 [`record`](../../../src/flan-system/skeletons/core/base/Record.flan), the same
-in every vat, whose values are [functions](../../../src/flan-system/skeletons/core/base/Function.flan), built-in objects
-shared by every vat: `exact`, `union`, `oneOf`, `arrayOf`, and `from`.
+in every vat, whose values are
+[functions](../../../src/flan-system/skeletons/core/base/Function.flan),
+built-in objects shared by every vat: `exact`, `union`, `oneOf`, `arrayOf`, and
+`from`.
 
 ## Errors
 

@@ -250,5 +250,5 @@ entry4:1:1-41: Cannot combine `--out` with `--append`.
 `core:options` is a
 [`record`](../../../src/flan-system/skeletons/core/base/Record.flan), made in
 each vat whose programs import it, the first time one does, of that vat's own
-[functions](../../../src/flan-system/skeletons/core/base/Function.flan): `parse`, in two vats, is two functions, which give
-the same results.
+[functions](../../../src/flan-system/skeletons/core/base/Function.flan):
+`parse`, in two vats, is two functions, which give the same results.

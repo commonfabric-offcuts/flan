@@ -179,14 +179,14 @@ other, which may be written out.
 * A class a program defines makes an object, of the arguments its constructor
   takes (see [classes](../../../../../docs/flan/classes.md#objects)).
 * Every other class makes no instance this way, and its `op new` is an error,
-  ``Cannot make an instance of class `<class>` with `new`.``: `Any`, `Value`, and `Object`,
-  which are abstract; the classes of the data types, whose values are written as
-  literals or made by their methods; the classes of objects which only the
-  system makes (`Function`, `OutputStream`, `Iota`, `Class`, and the rest); and
-  the metaclasses.
-* A `new` of a value which is not a class is an error too,
-  ``Cannot use `new` with <value>: it is not a class.``, as is an `instanceof`
-  whose right-hand side does not answer it (``Cannot use `instanceof` with …``).
+  ``Cannot make an instance of class `<class>` with `new`.``: `Any`, `Value`,
+  and `Object`, which are abstract; the classes of the data types, whose values
+  are written as literals or made by their methods; the classes of objects which
+  only the system makes (`Function`, `OutputStream`, `Iota`, `Class`, and the
+  rest); and the metaclasses.
+* A `new` of a value which is not a class is an error too, ``Cannot use `new`
+  with <value>: it is not a class.``, as is an `instanceof` whose right-hand
+  side does not answer it (``Cannot use `instanceof` with …``).
 
 Each is a catchable
 [problem](../../../../../docs/flan/errors.md#runtime-errors),
