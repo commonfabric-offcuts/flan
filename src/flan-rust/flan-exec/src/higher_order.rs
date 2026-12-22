@@ -10,7 +10,7 @@ use flan_data_model::{ArrayItem, Problem, Value};
 use flan_util::{Span, Wtf8Buf, Wtf8String, content_of_wtf8, decode_wtf8_next};
 use num_bigint::{BigInt, Sign};
 
-use crate::heap::GcMarker;
+use crate::heap::{GcMarker, SessionHeap};
 use crate::methods::{
     array_len, array_size, check_no_keywords, check_positional_count, missing_method_error,
     record_map,
@@ -116,6 +116,7 @@ impl CollectionIterState {
         keywords: &BTreeMap<Wtf8String, RuntimeValue>,
         resolve_arg_span: &dyn Fn(usize) -> Option<Span>,
         call_span: &Span,
+        heap: &SessionHeap,
     ) -> Result<Option<IterStep>, EvalError> {
         let m = name.as_str();
         let is_hof = matches!(
@@ -141,14 +142,38 @@ impl CollectionIterState {
             .map_err(|e| EvalError::Runtime(e.with_span(call_span.clone())))?;
 
         let callback = pos_args[0].clone();
-        if !matches!(
-            callback,
-            RuntimeValue::Function(_) | RuntimeValue::BuiltinFn(_)
-        ) {
-            let arg_span = resolve_arg_span(1).unwrap_or_else(|| call_span.clone());
-            return Err(EvalError::Runtime(
-                missing_method_error(&callback, &Wtf8String::from("op ()")).with_span(arg_span),
-            ));
+        match &callback {
+            RuntimeValue::Function(_) | RuntimeValue::BuiltinFn(_) => {}
+            RuntimeValue::UserObject(oh) => {
+                let obj = heap.user_object(oh.id);
+                if !obj.ready {
+                    return Err(EvalError::Runtime(
+                        problem_err(Problem::ObjectNotReady {
+                            class_name: oh.class.name.clone(),
+                            is_static: None,
+                        })
+                        .ending_run()
+                        .with_span(call_span.clone()),
+                    ));
+                }
+                if !heap
+                    .user_class(oh.class.id)
+                    .method_table
+                    .contains_key(&Wtf8String::from("op ()"))
+                {
+                    let arg_span = resolve_arg_span(1).unwrap_or_else(|| call_span.clone());
+                    return Err(EvalError::Runtime(
+                        missing_method_error(&callback, &Wtf8String::from("op ()"))
+                            .with_span(arg_span),
+                    ));
+                }
+            }
+            _ => {
+                let arg_span = resolve_arg_span(1).unwrap_or_else(|| call_span.clone());
+                return Err(EvalError::Runtime(
+                    missing_method_error(&callback, &Wtf8String::from("op ()")).with_span(arg_span),
+                ));
+            }
         }
 
         let kind = match (recv, m) {

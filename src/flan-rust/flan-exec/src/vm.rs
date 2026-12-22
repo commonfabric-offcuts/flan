@@ -16,13 +16,16 @@ use flan_util::{Span, Wtf8Buf, Wtf8String};
 use num_bigint::{BigInt, Sign};
 
 use crate::compile::{
-    ArrayStepKind, AssignTarget, CaptureSpec, CodeUnit, CompiledArrayItem, CompiledBlockResult,
-    CompiledCallArg, CompiledExpr, CompiledGuardRef, CompiledMessageName, CompiledPickleTag,
-    CompiledRecordEntry, CompiledRecordKey, CompiledRecordValue, CompiledStmt, ExprId, FuncCodeId,
-    KwStep, KwStepKind, RecordStepKind, StmtId, TopLevelEntry, TopLevelSlot, VarLoc,
+    ArrayStepKind, AssignGuardMode, AssignTarget, CaptureSpec, ClassCodeId, CodeUnit,
+    CompiledArrayItem, CompiledBlockResult, CompiledCallArg, CompiledDef, CompiledExpr,
+    CompiledGuardRef, CompiledMessageName, CompiledPickleTag, CompiledRecordEntry,
+    CompiledRecordKey, CompiledRecordValue, CompiledStmt, ExprId, FuncCodeId, KwStep, KwStepKind,
+    MemberGuardMode, RecordStepKind, StmtId, TopLevelEntry, TopLevelSlot, VarLoc,
 };
 use crate::heap::{
-    BreakerId, CaptureSlot, CellId, CheckpointLog, FuncEntry, FuncId, GcMarker, SessionHeap,
+    BreakerId, CaptureSlot, CellId, CheckpointLog, ClassResolvedGuards, FuncEntry, FuncId,
+    GcMarker, ObjectLevel, ResolvedFnGuards, SessionHeap, UserClassEntry, UserClassHandle,
+    UserClassId, UserObjectHandle, UserObjectId,
 };
 use crate::higher_order::{CollectionIterState, IterStep};
 use crate::methods::{
@@ -60,6 +63,8 @@ pub(crate) enum LocalSlot {
 pub(crate) struct CallFrame {
     pub(crate) code: Rc<CodeUnit>,
     pub(crate) func_id: Option<FuncId>,
+    pub(crate) class_env: Option<(UserClassId, UserObjectId, u16)>,
+    pub(crate) method_name: Option<Wtf8String>,
     pub(crate) call_site: Option<Span>,
     pub(crate) locals: Vec<LocalSlot>,
 }
@@ -136,12 +141,217 @@ enum CallKind {
         name: Wtf8String,
         is_escape_call: bool,
     },
+    SuperConstruct,
     MessageLiteral {
         msg_name: Wtf8String,
     },
     MessageLiteralComputed {
         name_val: RuntimeValue,
     },
+}
+
+enum PendingAssignGuard {
+    UseCellGuard,
+    SkipCellGuard,
+    CheckedConst {
+        guard: RuntimeValue,
+        check_span: Span,
+    },
+    InitCell {
+        guard: RuntimeValue,
+        guard_span: Span,
+        check_span: Span,
+    },
+}
+
+impl PendingAssignGuard {
+    fn trace_gc(&self, marker: &mut GcMarker<'_>) {
+        match self {
+            Self::UseCellGuard | Self::SkipCellGuard => {}
+            Self::CheckedConst { guard, .. } | Self::InitCell { guard, .. } => {
+                marker.mark_value(guard);
+            }
+        }
+    }
+}
+
+struct ArgGuardState {
+    code: Rc<CodeUnit>,
+    func_code_id: FuncCodeId,
+    func_id: Option<FuncId>,
+    class_env: Option<(UserClassId, UserObjectId, u16)>,
+    method_name: Option<Wtf8String>,
+    call_site: Option<Span>,
+    check_span: Span,
+    locals: Vec<LocalSlot>,
+    arg_guards: Vec<Option<(RuntimeValue, Span)>>,
+    result_guard: Option<(RuntimeValue, Span, bool)>,
+    next_check: usize,
+}
+
+impl ArgGuardState {
+    fn trace_gc(&self, marker: &mut GcMarker<'_>) {
+        marker.mark_code_unit(&self.code);
+        if let Some(fid) = self.func_id {
+            marker.mark_func(fid);
+        }
+        if let Some((cid, oid, _)) = self.class_env {
+            marker.mark_user_class(cid);
+            marker.mark_user_object(oid);
+        }
+        for slot in &self.locals {
+            match slot {
+                LocalSlot::Val(v) => marker.mark_opt_value(v),
+                LocalSlot::Cell(cid) => marker.mark_cell(*cid),
+            }
+        }
+        for (gv, _) in self.arg_guards.iter().flatten() {
+            marker.mark_value(gv);
+        }
+        if let Some((gv, _, _)) = &self.result_guard {
+            marker.mark_value(gv);
+        }
+    }
+}
+
+enum GuardAfter {
+    ConstStore {
+        slot: u32,
+        val: Option<RuntimeValue>,
+    },
+    LetStore {
+        slot: u32,
+        boxed: bool,
+        guard: Option<(RuntimeValue, Span)>,
+        val: Option<RuntimeValue>,
+    },
+    CellWrite {
+        cid: CellId,
+        val: Option<RuntimeValue>,
+    },
+    InitCellWrite {
+        cid: CellId,
+        guard: RuntimeValue,
+        guard_span: Span,
+        val: Option<RuntimeValue>,
+    },
+    InitCellOnly {
+        cid: CellId,
+        guard: RuntimeValue,
+        guard_span: Span,
+    },
+    MemberGuardDone,
+    FnReturnDone {
+        val: Option<RuntimeValue>,
+    },
+    ArgGuardContinue(Box<ArgGuardState>),
+}
+
+impl GuardAfter {
+    fn trace_gc(&self, marker: &mut GcMarker<'_>) {
+        match self {
+            Self::ConstStore { val, .. } | Self::FnReturnDone { val } => {
+                marker.mark_opt_value(val);
+            }
+            Self::LetStore { guard, val, .. } => {
+                if let Some((gv, _)) = guard {
+                    marker.mark_value(gv);
+                }
+                marker.mark_opt_value(val);
+            }
+            Self::CellWrite { cid, val } => {
+                marker.mark_cell(*cid);
+                marker.mark_opt_value(val);
+            }
+            Self::InitCellWrite {
+                cid, guard, val, ..
+            } => {
+                marker.mark_cell(*cid);
+                marker.mark_value(guard);
+                marker.mark_opt_value(val);
+            }
+            Self::InitCellOnly { cid, guard, .. } => {
+                marker.mark_cell(*cid);
+                marker.mark_value(guard);
+            }
+            Self::MemberGuardDone => {}
+            Self::ArgGuardContinue(st) => st.trace_gc(marker),
+        }
+    }
+}
+
+enum CoercionAfter {
+    Return,
+    CallPosSpread {
+        expr_id: ExprId,
+        receiver: Option<RuntimeValue>,
+        kind: CallKind,
+        next_arg: usize,
+        expr_span: Span,
+        acc: Box<CallArgsAcc>,
+        span: Span,
+    },
+    CallKwSpread {
+        expr_id: ExprId,
+        receiver: Option<RuntimeValue>,
+        kind: CallKind,
+        next_arg: usize,
+        acc: Box<CallArgsAcc>,
+        span: Span,
+    },
+    ArraySpread {
+        expr_id: ExprId,
+        step_idx: usize,
+        item_idx: usize,
+        pending: Vec<ArrayPendingPart>,
+        builder: RuntimeArrayBuilder,
+        span: Span,
+    },
+    RecordSpread {
+        expr_id: ExprId,
+        step_idx: usize,
+        entry_idx: usize,
+        pending_pairs: Vec<(PendingRecordKey, RuntimeValue)>,
+        pending_keys: Vec<PendingRecordKey>,
+        pending_overlays: Vec<RuntimeValue>,
+        record: RuntimeValue,
+        span: Span,
+    },
+    TemplateKwSpread {
+        state: Box<TemplateEvalState>,
+    },
+}
+
+enum DefRunCreated {
+    Fn(FuncId, FuncCodeId),
+    Class(UserClassId),
+}
+
+struct DefRunState {
+    stmt_id: StmtId,
+    cells: Vec<CellId>,
+    next_idx: usize,
+    created: Vec<DefRunCreated>,
+    span: Span,
+}
+
+impl DefRunState {
+    fn trace_gc(&self, marker: &mut GcMarker<'_>) {
+        for &cid in &self.cells {
+            marker.mark_cell(cid);
+        }
+        for item in &self.created {
+            match item {
+                DefRunCreated::Fn(fid, _) => marker.mark_func(*fid),
+                DefRunCreated::Class(cid) => marker.mark_user_class(*cid),
+            }
+        }
+    }
+}
+
+enum MakeClassAfter {
+    Standalone,
+    DefRun(Box<DefRunState>),
 }
 
 enum CallArgWait {
@@ -575,6 +785,38 @@ enum Cont {
         lhs_val: Option<RuntimeValue>,
         value_span: Span,
         stmt_span: Span,
+        is_instance_var: bool,
+        guard_mode: PendingAssignGuard,
+    },
+    /// Finishing a compound assignment (`x op= rhs`) whose binary operator
+    /// dispatched to a user-defined object method.
+    AssignCompoundResult {
+        target: AssignTarget,
+        name: Wtf8String,
+        name_span: Span,
+        stmt_span: Span,
+        is_instance_var: bool,
+        guard_mode: PendingAssignGuard,
+    },
+    /// Continuation after an iterative custom-guard `.assertAccepts(val)` call.
+    GuardCheckAfter { after: GuardAfter },
+    /// Continuation after a user-defined `val."op as"(target_cls)` coercion call.
+    CoercionAfter {
+        from_class_name: Wtf8String,
+        target_cls: ClassObject,
+        err_span: Span,
+        after: Box<CoercionAfter>,
+    },
+    /// Continuation after evaluating a class's superclass expression.
+    MakeClassSuper {
+        class_code_id: ClassCodeId,
+        super_span: Span,
+        after: MakeClassAfter,
+    },
+    /// Continuation marking a newly constructed user object as ready.
+    FinishConstruct {
+        obj: UserObjectHandle,
+        call_span: Span,
     },
     /// Finishing a unary prefix operator.
     Unary { op: UnaryOp, span: Span },
@@ -701,7 +943,8 @@ enum Cont {
     /// Function call return boundary (finishes any return breaker, enforces
     /// result guard / `result_opt`, and pops the active [`CallFrame`]).
     FnReturn {
-        func_id: FuncId,
+        func_code_id: FuncCodeId,
+        result_guard: Option<(RuntimeValue, Span, bool)>,
         return_breaker: Option<BreakerId>,
     },
     /// Iterative higher-order collection method (`forEach`, `map`, `filter` on
@@ -787,7 +1030,118 @@ impl Cont {
                     marker.mark_value(gv);
                 }
             }
-            Self::Assign { lhs_val, .. } => marker.mark_opt_value(lhs_val),
+            Self::Assign {
+                lhs_val,
+                guard_mode,
+                ..
+            } => {
+                marker.mark_opt_value(lhs_val);
+                guard_mode.trace_gc(marker);
+            }
+            Self::AssignCompoundResult { guard_mode, .. } => {
+                guard_mode.trace_gc(marker);
+            }
+            Self::GuardCheckAfter { after } => {
+                after.trace_gc(marker);
+            }
+            Self::CoercionAfter {
+                target_cls, after, ..
+            } => {
+                if let ClassObject::UserClass(uh) | ClassObject::UserMetaclass(uh) = target_cls {
+                    marker.mark_user_class(uh.id);
+                }
+                match after.as_ref() {
+                    CoercionAfter::Return => {}
+                    CoercionAfter::CallPosSpread {
+                        receiver,
+                        kind,
+                        acc,
+                        ..
+                    }
+                    | CoercionAfter::CallKwSpread {
+                        receiver,
+                        kind,
+                        acc,
+                        ..
+                    } => {
+                        marker.mark_opt_value(receiver);
+                        if let CallKind::MessageLiteralComputed { name_val } = kind {
+                            marker.mark_value(name_val);
+                        }
+                        acc.trace_gc(marker);
+                    }
+                    CoercionAfter::ArraySpread {
+                        pending, builder, ..
+                    } => {
+                        for p in pending {
+                            match p {
+                                ArrayPendingPart::Elem(v) | ArrayPendingPart::Spread(v) => {
+                                    marker.mark_value(v);
+                                }
+                                ArrayPendingPart::IndexedPair { index, val, .. } => {
+                                    marker.mark_value(index);
+                                    marker.mark_value(val);
+                                }
+                                ArrayPendingPart::IndexedHole { index, .. } => {
+                                    marker.mark_value(index);
+                                }
+                                ArrayPendingPart::IndexedOpt { index, val, .. } => {
+                                    marker.mark_value(index);
+                                    marker.mark_opt_value(val);
+                                }
+                                ArrayPendingPart::Holes(_) => {}
+                            }
+                        }
+                        for v in builder.values_iter() {
+                            marker.mark_value(v);
+                        }
+                    }
+                    CoercionAfter::RecordSpread {
+                        pending_pairs,
+                        pending_keys,
+                        pending_overlays,
+                        record,
+                        ..
+                    } => {
+                        for (k, v) in pending_pairs {
+                            if let PendingRecordKey::Computed { val, .. } = k {
+                                marker.mark_value(val);
+                            }
+                            marker.mark_value(v);
+                        }
+                        for k in pending_keys {
+                            if let PendingRecordKey::Computed { val, .. } = k {
+                                marker.mark_value(val);
+                            }
+                        }
+                        for ov in pending_overlays {
+                            marker.mark_value(ov);
+                        }
+                        marker.mark_value(record);
+                    }
+                    CoercionAfter::TemplateKwSpread { state } => {
+                        marker.mark_opt_value(&state.cur_value);
+                        for v in state.cur_keywords.values() {
+                            marker.mark_value(v);
+                        }
+                        for hole in &state.evaluated {
+                            marker.mark_opt_value(&hole.value);
+                            for v in hole.keywords.values() {
+                                marker.mark_value(v);
+                            }
+                        }
+                    }
+                }
+            }
+            Self::MakeClassSuper { after, .. } => {
+                if let MakeClassAfter::DefRun(st) = after {
+                    st.trace_gc(marker);
+                }
+            }
+            Self::FinishConstruct { obj, .. } => {
+                marker.mark_user_object(obj.id);
+                marker.mark_user_class(obj.class.id);
+            }
             Self::BinaryRight { left_val, .. } => marker.mark_value(left_val),
             Self::CallArgs {
                 receiver,
@@ -901,10 +1255,13 @@ impl Cont {
                 }
             }
             Self::FnReturn {
-                func_id,
+                result_guard,
                 return_breaker,
+                ..
             } => {
-                marker.mark_func(*func_id);
+                if let Some((gv, _, _)) = result_guard {
+                    marker.mark_value(gv);
+                }
                 if let Some(bid) = return_breaker {
                     marker.mark_breaker(*bid);
                 }
@@ -1019,6 +1376,8 @@ impl<'a> Vm<'a> {
             call_stack: vec![CallFrame {
                 code,
                 func_id: None,
+                class_env: None,
+                method_name: None,
                 call_site: None,
                 locals: root_locals,
             }],
@@ -1111,6 +1470,10 @@ impl<'a> Vm<'a> {
                 if let Some(fid) = frame.func_id {
                     marker.mark_func(fid);
                 }
+                if let Some((cid, oid, _)) = frame.class_env {
+                    marker.mark_user_class(cid);
+                    marker.mark_user_object(oid);
+                }
                 for slot in &frame.locals {
                     match slot {
                         LocalSlot::Val(v) => marker.mark_opt_value(v),
@@ -1130,6 +1493,25 @@ impl<'a> Vm<'a> {
         });
     }
 
+    fn read_cell_val(
+        &self,
+        cid: CellId,
+        span: &Span,
+        source: &SourceEntry,
+    ) -> Result<Option<RuntimeValue>, EvalError> {
+        let cell = self.heap.cell(cid);
+        if let Some(ref pending_name) = cell.pending_name {
+            let sp = stamp_span(span, source);
+            return Err(EvalError::Runtime(
+                problem_err(Problem::DefinitionNotEvaluated {
+                    reference: Wtf8String::from(flan_parse::reference_text_of(pending_name)),
+                })
+                .with_span(sp),
+            ));
+        }
+        Ok(cell.value.clone())
+    }
+
     fn read_var_loc(
         &self,
         loc: VarLoc,
@@ -1137,30 +1519,48 @@ impl<'a> Vm<'a> {
         span: &Span,
     ) -> Result<Option<RuntimeValue>, EvalError> {
         let frame = self.frame();
+        let src = &frame.code.source;
         match loc {
             VarLoc::ConstVal(Some(idx)) => Ok(Some(frame.code.const_pool[idx.0 as usize].clone())),
             VarLoc::ConstVal(None) => Ok(None),
-            VarLoc::TopLevelCell(cid) => Ok(self.heap.cell(cid).value.clone()),
+            VarLoc::TopLevelCell(cid) => self.read_cell_val(cid, span, src),
             VarLoc::LocalVal(slot) => match &frame.locals[slot as usize] {
                 LocalSlot::Val(v) => Ok(v.clone()),
-                LocalSlot::Cell(cid) => Ok(self.heap.cell(*cid).value.clone()),
+                LocalSlot::Cell(cid) => self.read_cell_val(*cid, span, src),
             },
             VarLoc::LocalCell(slot) => match &frame.locals[slot as usize] {
-                LocalSlot::Cell(cid) => Ok(self.heap.cell(*cid).value.clone()),
+                LocalSlot::Cell(cid) => self.read_cell_val(*cid, span, src),
                 LocalSlot::Val(v) => Ok(v.clone()),
             },
             VarLoc::CaptureVal(idx) => {
                 let fid = frame.func_id.expect("CaptureVal inside function frame");
                 match &self.heap.func(fid).captures[idx as usize] {
                     CaptureSlot::Value(v) => Ok(v.clone()),
-                    CaptureSlot::Cell(cid) => Ok(self.heap.cell(*cid).value.clone()),
+                    CaptureSlot::Cell(cid) => self.read_cell_val(*cid, span, src),
                 }
             }
             VarLoc::CaptureCell(idx) => {
                 let fid = frame.func_id.expect("CaptureCell inside function frame");
                 match &self.heap.func(fid).captures[idx as usize] {
-                    CaptureSlot::Cell(cid) => Ok(self.heap.cell(*cid).value.clone()),
+                    CaptureSlot::Cell(cid) => self.read_cell_val(*cid, span, src),
                     CaptureSlot::Value(v) => Ok(v.clone()),
+                }
+            }
+            VarLoc::ClassCaptureVal(idx) | VarLoc::ClassCaptureCell(idx) => {
+                let (cls_id, _, _) = frame
+                    .class_env
+                    .expect("ClassCapture inside class member frame");
+                match &self.heap.user_class(cls_id).captures[idx as usize] {
+                    CaptureSlot::Value(v) => Ok(v.clone()),
+                    CaptureSlot::Cell(cid) => self.read_cell_val(*cid, span, src),
+                }
+            }
+            VarLoc::LevelVal(slot) | VarLoc::LevelCell(slot) => {
+                let (_, obj_id, lvl_idx) =
+                    frame.class_env.expect("Level inside class member frame");
+                match &self.heap.user_object(obj_id).levels[lvl_idx as usize].slots[slot as usize] {
+                    CaptureSlot::Value(v) => Ok(v.clone()),
+                    CaptureSlot::Cell(cid) => self.read_cell_val(*cid, span, src),
                 }
             }
             VarLoc::Unbound => {
@@ -1183,44 +1583,206 @@ impl<'a> Vm<'a> {
         Ok((gv, gspan))
     }
 
-    fn check_guard_sync(
-        &mut self,
-        guard: &RuntimeValue,
-        value: &RuntimeValue,
-        check_span: &Span,
-    ) -> Result<(), EvalError> {
-        // Fast path for built-in Class guards (`Class.assertAccepts` cannot be
-        // overridden).
-        if let RuntimeValue::Class(cls) = guard {
-            if !cls.is_instance(value) {
+    fn eval_guard_in_class(
+        &self,
+        cls_id: UserClassId,
+        g: &CompiledGuardRef,
+    ) -> Result<(RuntimeValue, Span), EvalError> {
+        let cls = self.heap.user_class(cls_id);
+        let src = &cls.code.source;
+        let gspan = stamp_span(&g.span, src);
+        let val = match g.loc {
+            VarLoc::ConstVal(Some(idx)) => Some(cls.code.const_pool[idx.0 as usize].clone()),
+            VarLoc::ConstVal(None) => None,
+            VarLoc::TopLevelCell(cid) => self.read_cell_val(cid, &g.span, src)?,
+            VarLoc::ClassCaptureVal(idx) | VarLoc::ClassCaptureCell(idx) => {
+                match &cls.captures[idx as usize] {
+                    CaptureSlot::Value(v) => v.clone(),
+                    CaptureSlot::Cell(cid) => self.read_cell_val(*cid, &g.span, src)?,
+                }
+            }
+            VarLoc::Unbound => {
                 return Err(EvalError::Runtime(
-                    problem_err(Problem::NotAccepted {
-                        guard_name: Some(Wtf8String::from(cls.name().as_ref())),
-                        class_name: Wtf8String::from(value.class_name().as_ref()),
-                        span: None,
+                    problem_err(Problem::UnboundVariable {
+                        reference: Wtf8String::from(flan_parse::reference_text_of(&g.name)),
+                        span: Some(gspan.clone()),
                     })
-                    .with_span(check_span.clone()),
+                    .with_span(gspan),
                 ));
             }
-            return Ok(());
+            other => unreachable!("unexpected VarLoc {other:?} in class-level guard"),
+        };
+        let gv = require_val(val, "the receiver of a method call", &gspan)?;
+        Ok((gv, gspan))
+    }
+
+    fn begin_guard_check(
+        &mut self,
+        guard: RuntimeValue,
+        value: RuntimeValue,
+        check_span: Span,
+        after: GuardAfter,
+    ) -> Result<VmAction, EvalError> {
+        // Fast path for Class guards (`Class.assertAccepts` cannot be overridden).
+        if let RuntimeValue::Class(ref cls) = guard {
+            if !cls.is_instance(&value) {
+                return Err(EvalError::Runtime(
+                    problem_err(Problem::NotAccepted {
+                        guard_name: Some(cls.name_wtf8()),
+                        class_name: value.class_name_wtf8(),
+                        span: None,
+                    })
+                    .with_span(check_span),
+                ));
+            }
+            return self.finish_guard_after(after);
         }
-        // Any other value: invoke `.assertAccepts(value)`.
-        let empty_kw = BTreeMap::new();
-        let no_span = |_: usize| None;
-        eval_method_call(
+        // Any other value: invoke `.assertAccepts(value)` iteratively on the VM stack.
+        self.cont_stack.push(Cont::GuardCheckAfter { after });
+        self.dispatch_call(
             guard,
-            &Wtf8String::from("assertAccepts"),
-            std::slice::from_ref(value),
-            &empty_kw,
-            &no_span,
-            self.next_iota_id,
+            Some(Wtf8String::from("assertAccepts")),
+            vec![value],
+            BTreeMap::new(),
+            None,
+            None,
+            check_span,
         )
-        .map_err(|e| attach_span_stamped(e, check_span))?;
-        Ok(())
+    }
+
+    fn finish_guard_after(&mut self, after: GuardAfter) -> Result<VmAction, EvalError> {
+        match after {
+            GuardAfter::ConstStore { slot, val } => {
+                self.frame_mut().locals[slot as usize] = LocalSlot::Val(val);
+                Ok(VmAction::Value(None))
+            }
+            GuardAfter::LetStore {
+                slot,
+                boxed,
+                guard,
+                val,
+            } => {
+                if boxed {
+                    let cid = self.heap.alloc_cell(val, guard);
+                    self.frame_mut().locals[slot as usize] = LocalSlot::Cell(cid);
+                } else {
+                    self.frame_mut().locals[slot as usize] = LocalSlot::Val(val);
+                }
+                Ok(VmAction::Value(None))
+            }
+            GuardAfter::CellWrite { cid, val } => {
+                self.heap
+                    .write_cell(cid, val, self.checkpoint.as_deref_mut());
+                Ok(VmAction::Value(None))
+            }
+            GuardAfter::InitCellWrite {
+                cid,
+                guard,
+                guard_span,
+                val,
+            } => {
+                self.heap.init_cell_guard(cid, guard, guard_span);
+                self.heap
+                    .write_cell(cid, val, self.checkpoint.as_deref_mut());
+                Ok(VmAction::Value(None))
+            }
+            GuardAfter::InitCellOnly {
+                cid,
+                guard,
+                guard_span,
+            } => {
+                self.heap.init_cell_guard(cid, guard, guard_span);
+                Ok(VmAction::Value(None))
+            }
+            GuardAfter::MemberGuardDone => Ok(VmAction::Value(None)),
+            GuardAfter::FnReturnDone { val } => {
+                let _ = self.call_stack.pop().expect("callee call frame present");
+                self.maybe_collect_gc(val.as_ref());
+                Ok(VmAction::Value(val))
+            }
+            GuardAfter::ArgGuardContinue(st) => self.advance_arg_guard_loop(st),
+        }
+    }
+
+    fn advance_arg_guard_loop(
+        &mut self,
+        mut st: Box<ArgGuardState>,
+    ) -> Result<VmAction, EvalError> {
+        let checks_len = st.code.funcs[st.func_code_id.0 as usize]
+            .arg_guard_checks
+            .len();
+        while st.next_check < checks_len {
+            let check = st.code.funcs[st.func_code_id.0 as usize].arg_guard_checks[st.next_check];
+            st.next_check += 1;
+            let LocalSlot::Val(Some(arg_val)) = &st.locals[check.slot as usize] else {
+                continue;
+            };
+            let arg_val = arg_val.clone();
+            if let Some((gv, _)) = st.arg_guards[check.guard_idx as usize].clone() {
+                let check_span = st.check_span.clone();
+                if let RuntimeValue::Class(ref cls) = gv {
+                    if !cls.is_instance(&arg_val) {
+                        return Err(EvalError::Runtime(
+                            problem_err(Problem::NotAccepted {
+                                guard_name: Some(cls.name_wtf8()),
+                                class_name: arg_val.class_name_wtf8(),
+                                span: None,
+                            })
+                            .with_span(check_span),
+                        ));
+                    }
+                    continue;
+                }
+                return self.begin_guard_check(
+                    gv,
+                    arg_val,
+                    check_span,
+                    GuardAfter::ArgGuardContinue(st),
+                );
+            }
+        }
+
+        // All argument guards passed: allocate optional return breaker and enter body.
+        let fc = &st.code.funcs[st.func_code_id.0 as usize];
+        let return_breaker = if let Some(rb_slot) = fc.return_breaker_slot {
+            let id = self.breaker_iota_id(fc.is_return_breaker_reachable);
+            let bh = self
+                .heap
+                .alloc_breaker(id, Some(Wtf8String::from("break return")));
+            let bid = bh.id;
+            st.locals[rb_slot as usize] = LocalSlot::Val(Some(RuntimeValue::Breaker(bh)));
+            Some(bid)
+        } else {
+            None
+        };
+        let body = fc.body;
+        self.cont_stack.push(Cont::FnReturn {
+            func_code_id: st.func_code_id,
+            result_guard: st.result_guard,
+            return_breaker,
+        });
+        self.call_stack.push(CallFrame {
+            code: st.code,
+            func_id: st.func_id,
+            class_env: st.class_env,
+            method_name: st.method_name,
+            call_site: st.call_site,
+            locals: st.locals,
+        });
+        Ok(VmAction::Eval(body))
     }
 
     fn populate_captures(&self, specs: &[CaptureSpec]) -> Vec<CaptureSlot> {
+        self.populate_captures_with_env(specs, None)
+    }
+
+    fn populate_captures_with_env(
+        &self,
+        specs: &[CaptureSpec],
+        class_env_override: Option<(UserClassId, UserObjectId, u16)>,
+    ) -> Vec<CaptureSlot> {
         let frame = self.frame();
+        let class_env = class_env_override.or(frame.class_env);
         let mut caps = Vec::with_capacity(specs.len());
         for &spec in specs {
             match spec {
@@ -1231,6 +1793,17 @@ impl<'a> Vm<'a> {
                 CaptureSpec::FromCapture(idx) => {
                     let fid = frame.func_id.expect("FromCapture inside function frame");
                     caps.push(self.heap.func(fid).captures[idx as usize].clone());
+                }
+                CaptureSpec::FromClassCapture(idx) => {
+                    let (cls_id, _, _) = class_env.expect("FromClassCapture inside class env");
+                    caps.push(self.heap.user_class(cls_id).captures[idx as usize].clone());
+                }
+                CaptureSpec::FromLevelSlot(slot) => {
+                    let (_, obj_id, lvl_idx) = class_env.expect("FromLevelSlot inside class env");
+                    caps.push(
+                        self.heap.user_object(obj_id).levels[lvl_idx as usize].slots[slot as usize]
+                            .clone(),
+                    );
                 }
                 CaptureSpec::SelfRef => {
                     caps.push(CaptureSlot::Value(None));
@@ -1245,9 +1818,11 @@ impl<'a> Vm<'a> {
         let Some(top_idx) = self.call_stack.len().checked_sub(1) else {
             return vec![RawStackFrame { span, name: None }];
         };
-        let top_name = self.call_stack[top_idx]
+        let top_frame = &self.call_stack[top_idx];
+        let top_name = top_frame
             .func_id
-            .and_then(|fid| self.heap.func(fid).name.clone());
+            .and_then(|fid| self.heap.func(fid).name.clone())
+            .or_else(|| top_frame.method_name.clone());
         frames.push(RawStackFrame {
             span,
             name: top_name,
@@ -1260,7 +1835,8 @@ impl<'a> Vm<'a> {
             let caller = &self.call_stack[idx - 1];
             let caller_name = caller
                 .func_id
-                .and_then(|fid| self.heap.func(fid).name.clone());
+                .and_then(|fid| self.heap.func(fid).name.clone())
+                .or_else(|| caller.method_name.clone());
             frames.push(RawStackFrame {
                 span: Some(call_site),
                 name: caller_name,
@@ -1298,6 +1874,14 @@ impl<'a> Vm<'a> {
                     return_breaker: Some(bid),
                     ..
                 } => self.heap.finish_breaker(bid),
+                Cont::MakeClassSuper {
+                    after: MakeClassAfter::DefRun(st),
+                    ..
+                } => {
+                    for cid in st.cells {
+                        self.heap.settle_cell(cid);
+                    }
+                }
                 _ => {}
             }
         }
@@ -1619,6 +2203,13 @@ impl<'a> Vm<'a> {
                 }
             }
             CompiledExpr::MakeFn(func_code_id) => self.eval_make_fn(*func_code_id),
+            CompiledExpr::MakeClass(class_code_id) => {
+                self.start_make_class(*class_code_id, MakeClassAfter::Standalone)
+            }
+            CompiledExpr::SuperConstruct { span, .. } => {
+                let stamped = self.stamp(span);
+                self.start_call_args(expr_id, None, CallKind::SuperConstruct, stamped)
+            }
             CompiledExpr::Return {
                 expr,
                 optional,
@@ -1837,14 +2428,25 @@ impl<'a> Vm<'a> {
                     }
                 }
                 Cont::FnReturn {
-                    func_id,
+                    func_code_id,
+                    result_guard,
                     return_breaker,
                 } => match reason {
                     UnwindReason::Return(val) => {
-                        return self.finish_fn_return(func_id, return_breaker, val);
+                        return self.finish_fn_return(
+                            func_code_id,
+                            result_guard,
+                            return_breaker,
+                            val,
+                        );
                     }
                     UnwindReason::Breaker { id, val } if return_breaker == Some(id) => {
-                        return self.finish_fn_return(func_id, return_breaker, val);
+                        return self.finish_fn_return(
+                            func_code_id,
+                            result_guard,
+                            return_breaker,
+                            val,
+                        );
                     }
                     other => {
                         if let Some(bid) = return_breaker {
@@ -1854,6 +2456,19 @@ impl<'a> Vm<'a> {
                         reason = other;
                     }
                 },
+                Cont::GuardCheckAfter {
+                    after: GuardAfter::FnReturnDone { .. },
+                } => {
+                    let _ = self.call_stack.pop().expect("callee call frame present");
+                }
+                Cont::MakeClassSuper {
+                    after: MakeClassAfter::DefRun(st),
+                    ..
+                } => {
+                    for cid in st.cells {
+                        self.heap.settle_cell(cid);
+                    }
+                }
                 Cont::TryCatch {
                     catch_slot,
                     handler,
@@ -1891,7 +2506,8 @@ impl<'a> Vm<'a> {
 
     fn finish_fn_return(
         &mut self,
-        func_id: FuncId,
+        func_code_id: FuncCodeId,
+        result_guard: Option<(RuntimeValue, Span, bool)>,
         return_breaker: Option<BreakerId>,
         val: Option<RuntimeValue>,
     ) -> Result<VmAction, EvalError> {
@@ -1902,59 +2518,69 @@ impl<'a> Vm<'a> {
         // Check result guard / `result_opt` while the callee frame is still
         // innermost on `call_stack` so any raised error captures this
         // activation in its stack trace (matching JS `FunctionExec`).
-        let fc_idx = self.heap.func(func_id).func_idx;
-        let result_guard = self.heap.func(func_id).result_guard.clone();
         let (result_opt, body_span) = {
             let f = self.frame();
             (
-                f.code.funcs[fc_idx.0 as usize].result_opt,
-                stamp_span(&f.code.funcs[fc_idx.0 as usize].body_span, &f.code.source),
+                f.code.funcs[func_code_id.0 as usize].result_opt,
+                stamp_span(
+                    &f.code.funcs[func_code_id.0 as usize].body_span,
+                    &f.code.source,
+                ),
             )
         };
 
-        let check_res: Result<Option<RuntimeValue>, EvalError> =
-            if let Some((guard_val, guard_span, guard_opt)) = result_guard {
-                match val {
-                    None => {
-                        if guard_opt {
-                            Ok(None)
-                        } else {
-                            Err(EvalError::Runtime(
-                                problem_err(Problem::VoidResult {}).with_span(guard_span),
-                            ))
-                        }
+        if let Some((guard_val, guard_span, guard_opt)) = result_guard {
+            match val {
+                None => {
+                    if guard_opt {
+                        let _ = self.call_stack.pop().expect("callee call frame present");
+                        self.maybe_collect_gc(None);
+                        return Ok(VmAction::Value(None));
                     }
-                    Some(v) => self
-                        .check_guard_sync(&guard_val, &v, &guard_span)
-                        .map(|()| Some(v)),
+                    let err = EvalError::Runtime(
+                        problem_err(Problem::VoidResult {}).with_span(guard_span),
+                    );
+                    return self.handle_fn_return_error(err);
                 }
-            } else if val.is_none() && !result_opt {
-                Err(EvalError::Runtime(
-                    problem_err(Problem::VoidUsed {
-                        use_desc: Wtf8String::from("the result of this function"),
-                    })
-                    .with_span(body_span),
-                ))
-            } else {
-                Ok(val)
-            };
-
-        match check_res {
-            Ok(checked) => {
-                let _ = self.call_stack.pop().expect("callee call frame present");
-                self.maybe_collect_gc(checked.as_ref());
-                Ok(VmAction::Value(checked))
+                Some(v) => {
+                    return match self.begin_guard_check(
+                        guard_val,
+                        v.clone(),
+                        guard_span,
+                        GuardAfter::FnReturnDone { val: Some(v) },
+                    ) {
+                        Ok(action) => Ok(action),
+                        Err(e) => self.handle_fn_return_error(e),
+                    };
+                }
             }
-            Err(EvalError::Runtime(re)) if !re.ends_run() && self.has_try_handler() => {
+        } else if val.is_none() && !result_opt {
+            let err = EvalError::Runtime(
+                problem_err(Problem::VoidUsed {
+                    use_desc: Wtf8String::from("the result of this function"),
+                })
+                .with_span(body_span),
+            );
+            return self.handle_fn_return_error(err);
+        }
+
+        let _ = self.call_stack.pop().expect("callee call frame present");
+        self.maybe_collect_gc(val.as_ref());
+        Ok(VmAction::Value(val))
+    }
+
+    fn handle_fn_return_error(&mut self, err: EvalError) -> Result<VmAction, EvalError> {
+        match err {
+            EvalError::Runtime(re) if !re.ends_run() && self.has_try_handler() => {
                 let stack = ErrorStack::Raw(self.capture_stack(re.span().cloned()));
                 let problem = RuntimeValue::Data(Value::Pickle(re.problem().clone()));
                 let err_obj = self.make_error_object(problem, None, stack);
                 let _ = self.call_stack.pop().expect("callee call frame present");
                 self.unwind(UnwindReason::Error(err_obj))
             }
-            Err(e) => {
+            other => {
                 let _ = self.call_stack.pop().expect("callee call frame present");
-                Err(e)
+                Err(other)
             }
         }
     }
@@ -1993,6 +2619,90 @@ impl<'a> Vm<'a> {
                                 self.cont_stack.pop();
                             }
                             continue;
+                        }
+                        CompiledStmt::DefRun { entries, span } => {
+                            let run_span = self.stamp(span);
+                            self.cont_stack.push(Cont::Block {
+                                stmts_expr,
+                                next_stmt,
+                            });
+                            return self.start_def_run(sid, entries.len(), run_span);
+                        }
+                        CompiledStmt::MemberGuard { guard, mode } => {
+                            let (gv, gspan) = self.eval_guard_ref(guard)?;
+                            match mode {
+                                MemberGuardMode::StoreLocal(slot) => {
+                                    self.frame_mut().locals[*slot as usize] =
+                                        LocalSlot::Val(Some(gv));
+                                    continue;
+                                }
+                                MemberGuardMode::CheckCell {
+                                    level_slot,
+                                    check_span,
+                                } => {
+                                    let (_, obj_id, lvl_idx) = self
+                                        .frame()
+                                        .class_env
+                                        .expect("MemberGuard inside constructor");
+                                    let CaptureSlot::Cell(cid) =
+                                        self.heap.user_object(obj_id).levels[lvl_idx as usize]
+                                            .slots
+                                            [*level_slot as usize]
+                                    else {
+                                        unreachable!("ivar level slot holds CellId");
+                                    };
+                                    if let Some(cur_val) = self.heap.cell(cid).value.clone() {
+                                        let csp = self.stamp(check_span);
+                                        self.cont_stack.push(Cont::Block {
+                                            stmts_expr,
+                                            next_stmt,
+                                        });
+                                        return self.begin_guard_check(
+                                            gv,
+                                            cur_val,
+                                            csp,
+                                            GuardAfter::MemberGuardDone,
+                                        );
+                                    }
+                                    continue;
+                                }
+                                MemberGuardMode::InitCell {
+                                    level_slot,
+                                    check_span,
+                                } => {
+                                    let (_, obj_id, lvl_idx) = self
+                                        .frame()
+                                        .class_env
+                                        .expect("MemberGuard inside constructor");
+                                    let CaptureSlot::Cell(cid) =
+                                        self.heap.user_object(obj_id).levels[lvl_idx as usize]
+                                            .slots
+                                            [*level_slot as usize]
+                                    else {
+                                        unreachable!("ivar level slot holds CellId");
+                                    };
+                                    let cur_val = self.heap.cell(cid).value.clone();
+                                    if let (Some(v), Some(csp)) = (cur_val, check_span) {
+                                        let stamped_csp = self.stamp(csp);
+                                        self.cont_stack.push(Cont::Block {
+                                            stmts_expr,
+                                            next_stmt,
+                                        });
+                                        return self.begin_guard_check(
+                                            gv.clone(),
+                                            v,
+                                            stamped_csp,
+                                            GuardAfter::InitCellOnly {
+                                                cid,
+                                                guard: gv,
+                                                guard_span: gspan,
+                                            },
+                                        );
+                                    }
+                                    self.heap.init_cell_guard(cid, gv, gspan);
+                                    continue;
+                                }
+                            }
                         }
                         CompiledStmt::Const {
                             slot,
@@ -2071,13 +2781,54 @@ impl<'a> Vm<'a> {
                             value,
                             value_span,
                             span,
+                            is_instance_var,
+                            guard_mode,
                         } => {
+                            let pending_guard = match guard_mode {
+                                AssignGuardMode::Normal => PendingAssignGuard::UseCellGuard,
+                                AssignGuardMode::PendingGuardedArg => {
+                                    PendingAssignGuard::SkipCellGuard
+                                }
+                                AssignGuardMode::CheckedConstInit { guard, check_span } => {
+                                    let (gv, _) = self.eval_guard_ref(guard)?;
+                                    PendingAssignGuard::CheckedConst {
+                                        guard: gv,
+                                        check_span: self.stamp(check_span),
+                                    }
+                                }
+                                AssignGuardMode::InitGuardedCell { guard, check_span } => {
+                                    let (gv, gspan) = self.eval_guard_ref(guard)?;
+                                    PendingAssignGuard::InitCell {
+                                        guard: gv,
+                                        guard_span: gspan,
+                                        check_span: self.stamp(check_span),
+                                    }
+                                }
+                                AssignGuardMode::SlotChecked {
+                                    guard_slot,
+                                    check_span,
+                                } => {
+                                    let LocalSlot::Val(Some(gv)) =
+                                        &self.frame().locals[*guard_slot as usize]
+                                    else {
+                                        unreachable!("pre-evaluated const member guard present");
+                                    };
+                                    PendingAssignGuard::CheckedConst {
+                                        guard: gv.clone(),
+                                        check_span: self.stamp(check_span),
+                                    }
+                                }
+                            };
                             let lhs_val = if op.is_some() {
                                 let loc = match *target {
                                     AssignTarget::TopLevelCell(cid) => VarLoc::TopLevelCell(cid),
                                     AssignTarget::LocalVal(s) => VarLoc::LocalVal(s),
                                     AssignTarget::LocalCell(s) => VarLoc::LocalCell(s),
                                     AssignTarget::CaptureCell(i) => VarLoc::CaptureCell(i),
+                                    AssignTarget::ClassCaptureCell(i) => {
+                                        VarLoc::ClassCaptureCell(i)
+                                    }
+                                    AssignTarget::LevelCell(s) => VarLoc::LevelCell(s),
                                     AssignTarget::Unbound => VarLoc::Unbound,
                                 };
                                 let cur = self.read_var_loc(loc, name, name_span)?;
@@ -2100,6 +2851,8 @@ impl<'a> Vm<'a> {
                                 lhs_val,
                                 value_span: self.stamp(value_span),
                                 stmt_span: self.stamp(span),
+                                is_instance_var: *is_instance_var,
+                                guard_mode: pending_guard,
                             });
                             return Ok(VmAction::Eval(*value));
                         }
@@ -2337,8 +3090,13 @@ impl<'a> Vm<'a> {
                         .with_span(value_span),
                     ));
                 }
-                if let (Some((gv, gspan)), Some(v)) = (&guard, &val) {
-                    self.check_guard_sync(gv, v, gspan)?;
+                if let (Some((gv, gspan)), Some(v)) = (guard, val.clone()) {
+                    return self.begin_guard_check(
+                        gv,
+                        v,
+                        gspan,
+                        GuardAfter::ConstStore { slot, val },
+                    );
                 }
                 self.frame_mut().locals[slot as usize] = LocalSlot::Val(val);
                 Ok(VmAction::Value(None))
@@ -2358,8 +3116,18 @@ impl<'a> Vm<'a> {
                         .with_span(value_span),
                     ));
                 }
-                if let (Some((gv, gspan)), Some(v)) = (&guard, &val) {
-                    self.check_guard_sync(gv, v, gspan)?;
+                if let (Some((gv, gspan)), Some(v)) = (guard.clone(), val.clone()) {
+                    return self.begin_guard_check(
+                        gv,
+                        v,
+                        gspan,
+                        GuardAfter::LetStore {
+                            slot,
+                            boxed,
+                            guard,
+                            val,
+                        },
+                    );
                 }
                 if boxed {
                     let cid = self.heap.alloc_cell(val, guard);
@@ -2378,16 +3146,41 @@ impl<'a> Vm<'a> {
                 lhs_val,
                 value_span,
                 stmt_span,
+                is_instance_var,
+                guard_mode,
             } => {
+                let void_desc = if is_instance_var {
+                    "the value of an instance variable"
+                } else {
+                    "the value of an assignment"
+                };
                 let new_val = if let Some(compound) = op {
                     let rhs = require_val(val, "a method argument", &value_span)?;
                     let cur = lhs_val.expect("compound lhs saved");
+                    if let RuntimeValue::UserObject(ref oh) = cur {
+                        self.cont_stack.push(Cont::AssignCompoundResult {
+                            target,
+                            name,
+                            name_span,
+                            stmt_span: stmt_span.clone(),
+                            is_instance_var,
+                            guard_mode,
+                        });
+                        let op_name = binary_op_method_name(compound.to_binary_op())
+                            .expect("compound op is user-definable binary op");
+                        return self.dispatch_user_object_binary_op(
+                            oh.clone(),
+                            op_name,
+                            rhs,
+                            stmt_span,
+                        );
+                    }
                     let res = eval_binary(compound.to_binary_op(), &cur, &rhs)
                         .map_err(|e| EvalError::Runtime(e.with_span(stmt_span.clone())))?;
                     let v = res.ok_or_else(|| {
                         EvalError::Runtime(
                             problem_err(Problem::VoidUsed {
-                                use_desc: Wtf8String::from("the value of an assignment"),
+                                use_desc: Wtf8String::from(void_desc),
                             })
                             .with_span(stmt_span.clone()),
                         )
@@ -2397,7 +3190,7 @@ impl<'a> Vm<'a> {
                     if val.is_none() && !optional {
                         return Err(EvalError::Runtime(
                             problem_err(Problem::VoidUsed {
-                                use_desc: Wtf8String::from("the value of an assignment"),
+                                use_desc: Wtf8String::from(void_desc),
                             })
                             .with_span(value_span),
                         ));
@@ -2405,44 +3198,72 @@ impl<'a> Vm<'a> {
                     val
                 };
 
-                match target {
-                    AssignTarget::LocalVal(slot) => {
-                        self.frame_mut().locals[slot as usize] = LocalSlot::Val(new_val);
-                    }
-                    AssignTarget::LocalCell(slot) => {
-                        let LocalSlot::Cell(cid) = self.frame().locals[slot as usize] else {
-                            unreachable!("LocalCell slot holds CellId");
-                        };
-                        self.write_checked_cell(cid, new_val, &stmt_span)?;
-                    }
-                    AssignTarget::CaptureCell(cap_idx) => {
-                        let fid = self
-                            .frame()
-                            .func_id
-                            .expect("CaptureCell inside function frame");
-                        let CaptureSlot::Cell(cid) = self.heap.func(fid).captures[cap_idx as usize]
-                        else {
-                            unreachable!("CaptureCell holds CellId");
-                        };
-                        self.write_checked_cell(cid, new_val, &stmt_span)?;
-                    }
-                    AssignTarget::TopLevelCell(cid) => {
-                        self.write_checked_cell(cid, new_val, &stmt_span)?;
-                    }
-                    AssignTarget::Unbound => {
+                self.finish_assign_store(target, name, name_span, new_val, stmt_span, guard_mode)
+            }
+            Cont::AssignCompoundResult {
+                target,
+                name,
+                name_span,
+                stmt_span,
+                is_instance_var,
+                guard_mode,
+            } => {
+                let void_desc = if is_instance_var {
+                    "the value of an instance variable"
+                } else {
+                    "the value of an assignment"
+                };
+                let v = require_val(val, void_desc, &stmt_span)?;
+                self.finish_assign_store(target, name, name_span, Some(v), stmt_span, guard_mode)
+            }
+            Cont::GuardCheckAfter { after } => self.finish_guard_after(after),
+            Cont::CoercionAfter {
+                from_class_name,
+                target_cls,
+                err_span,
+                after,
+            } => match val {
+                None => Err(EvalError::Runtime(
+                    problem_err(Problem::NotConvertible {
+                        class_name: from_class_name,
+                        to_class_name: target_cls.name_wtf8(),
+                    })
+                    .with_span(err_span),
+                )),
+                Some(res) => {
+                    if !target_cls.is_instance(&res) {
                         return Err(EvalError::Runtime(
-                            problem_err(Problem::UnboundVariable {
-                                reference: Wtf8String::from(flan_parse::reference_text_of(&name)),
-                                span: Some(name_span.clone()),
+                            problem_err(Problem::AsWrongResult {
+                                method_name: Wtf8String::from("op as"),
+                                to_class_name: target_cls.name_wtf8(),
+                                class_name: res.class_name_wtf8(),
                             })
-                            .with_span(name_span),
+                            .with_span(err_span),
                         ));
                     }
+                    self.finish_coercion_after(res, *after)
                 }
-                Ok(VmAction::Value(None))
+            },
+            Cont::MakeClassSuper {
+                class_code_id,
+                super_span,
+                after,
+            } => self.finish_make_class(class_code_id, val, super_span, after),
+            Cont::FinishConstruct { obj, .. } => {
+                self.heap.user_object_mut(obj.id).ready = true;
+                Ok(VmAction::Value(Some(RuntimeValue::UserObject(obj))))
             }
             Cont::Unary { op, span } => {
                 let v = require_val(val, "the receiver of a method call", &span)?;
+                if let RuntimeValue::UserObject(ref oh) = v {
+                    let op_name = match op {
+                        UnaryOp::Pos => "op +",
+                        UnaryOp::Neg => "op -",
+                        UnaryOp::Not => "op !",
+                        UnaryOp::BitNot => "op ~",
+                    };
+                    return self.dispatch_user_object_op(oh.clone(), op_name, Vec::new(), span);
+                }
                 let out = eval_unary(op, &v).map_err(|e| EvalError::Runtime(e.with_span(span)))?;
                 Ok(VmAction::Value(Some(out)))
             }
@@ -2469,9 +3290,25 @@ impl<'a> Vm<'a> {
                 span,
             } => {
                 let rv = require_val(val, "a method argument", &right_span)?;
-                let err_span = if op == BinaryOp::InstanceOf
-                    || (op == BinaryOp::As && !matches!(rv, RuntimeValue::Class(_)))
+                if op == BinaryOp::As {
+                    let RuntimeValue::Class(ref target_cls) = rv else {
+                        let out = eval_as(&left_val, &rv)
+                            .map_err(|e| EvalError::Runtime(e.with_span(right_span)))?;
+                        return Ok(VmAction::Value(Some(out)));
+                    };
+                    return self.start_coercion(
+                        left_val,
+                        target_cls.clone(),
+                        span,
+                        CoercionAfter::Return,
+                    );
+                }
+                if let RuntimeValue::UserObject(ref oh) = left_val
+                    && let Some(op_name) = binary_op_method_name(op)
                 {
+                    return self.dispatch_user_object_binary_op(oh.clone(), op_name, rv, span);
+                }
+                let err_span = if op == BinaryOp::InstanceOf {
                     right_span
                 } else {
                     span
@@ -2541,6 +3378,21 @@ impl<'a> Vm<'a> {
             }
             Cont::Get { name, span } => {
                 let recv = require_val(val, "the receiver of a getter call", &span)?;
+                if let RuntimeValue::UserObject(ref oh) = recv
+                    && !matches!(name.as_str(), Some("class" | "iota"))
+                {
+                    let mut get_buf = Wtf8Buf::new();
+                    get_buf.push_str("get ");
+                    get_buf.push_wtf8(&name);
+                    let get_name = get_buf.into_string();
+                    return self.dispatch_user_object_method(
+                        oh.clone(),
+                        get_name,
+                        Vec::new(),
+                        BTreeMap::new(),
+                        span,
+                    );
+                }
                 let out = eval_getter(&recv, &name).map_err(|e| attach_span_stamped(e, &span))?;
                 Ok(VmAction::Value(out))
             }
@@ -2591,7 +3443,7 @@ impl<'a> Vm<'a> {
                     "a method argument"
                 } else {
                     match &kind {
-                        CallKind::Direct => "a call argument",
+                        CallKind::Direct | CallKind::SuperConstruct => "a call argument",
                         CallKind::Method {
                             is_escape_call: true,
                             ..
@@ -2633,28 +3485,20 @@ impl<'a> Vm<'a> {
                     }
                     CallArgWait::Spread { expr_span } => {
                         let v = require_val(val, arg_use, &expr_span)?;
-                        let arr_cls = RuntimeValue::Class(ClassObject::Class(BuiltinClass::Array));
-                        let arr = eval_as(&v, &arr_cls)
-                            .map_err(|e| EvalError::Runtime(e.with_span(expr_span.clone())))?;
-                        if acc.single_pos_spread {
-                            acc.pos_spread = Some((arr, expr_span));
-                        } else {
-                            let (arr_len, arr_size) = match &arr {
-                                RuntimeValue::Data(Value::Array(a)) => (a.len(), a.size()),
-                                RuntimeValue::RuntimeArray(a) => (a.len(), a.size()),
-                                _ => unreachable!("eval_as Array produces Array"),
-                            };
-                            if arr_len == arr_size {
-                                let cur_len = acc.pos_builder.len();
-                                let origins = acc
-                                    .pos_origins
-                                    .get_or_insert_with(|| (0..cur_len as u32).collect());
-                                origins.extend(std::iter::repeat_n((next_arg - 1) as u32, arr_len));
-                            }
-                            acc.pos_builder
-                                .extend_from_runtime(&arr)
-                                .map_err(|e| EvalError::Runtime(e.with_span(args_span)))?;
-                        }
+                        return self.start_coercion(
+                            v,
+                            ClassObject::Class(BuiltinClass::Array),
+                            expr_span.clone(),
+                            CoercionAfter::CallPosSpread {
+                                expr_id,
+                                receiver,
+                                kind,
+                                next_arg,
+                                expr_span,
+                                acc,
+                                span,
+                            },
+                        );
                     }
                     CallArgWait::KeywordComputedKey {
                         key_span,
@@ -2711,10 +3555,19 @@ impl<'a> Vm<'a> {
                     }
                     CallArgWait::KeywordSpread { expr_span } => {
                         let v = require_val(val, arg_use, &expr_span)?;
-                        let rec_cls = RuntimeValue::Class(ClassObject::Class(BuiltinClass::Record));
-                        let rec = eval_as(&v, &rec_cls)
-                            .map_err(|e| EvalError::Runtime(e.with_span(expr_span)))?;
-                        acc.kw_pending_overlays.push(PendingKwOverlay::Rec(rec));
+                        return self.start_coercion(
+                            v,
+                            ClassObject::Class(BuiltinClass::Record),
+                            expr_span,
+                            CoercionAfter::CallKwSpread {
+                                expr_id,
+                                receiver,
+                                kind,
+                                next_arg,
+                                acc,
+                                span,
+                            },
+                        );
                     }
                 }
                 self.advance_call_args(expr_id, receiver, kind, next_arg, acc, span)
@@ -2800,6 +3653,9 @@ impl<'a> Vm<'a> {
                 span,
             } => {
                 let kv = require_val(val, "a bracket key", &key_span)?;
+                if let RuntimeValue::UserObject(ref oh) = receiver {
+                    return self.dispatch_user_object_op(oh.clone(), "op []", vec![kv], span);
+                }
                 let out = eval_index(&receiver, &kv)
                     .map_err(|e| EvalError::Runtime(e.with_span(span)))?;
                 Ok(VmAction::Value(out))
@@ -2866,10 +3722,19 @@ impl<'a> Vm<'a> {
                     }
                     ArrayCurKind::Spread { expr_span } => {
                         let v = require_val(val, "a method argument", &expr_span)?;
-                        let arr_cls = RuntimeValue::Class(ClassObject::Class(BuiltinClass::Array));
-                        let arr = eval_as(&v, &arr_cls)
-                            .map_err(|e| EvalError::Runtime(e.with_span(expr_span)))?;
-                        pending.push(ArrayPendingPart::Spread(arr));
+                        return self.start_coercion(
+                            v,
+                            ClassObject::Class(BuiltinClass::Array),
+                            expr_span,
+                            CoercionAfter::ArraySpread {
+                                expr_id,
+                                step_idx,
+                                item_idx,
+                                pending,
+                                builder,
+                                span,
+                            },
+                        );
                     }
                     ArrayCurKind::IndexedPairIdx {
                         index_span,
@@ -2947,7 +3812,7 @@ impl<'a> Vm<'a> {
                 state,
                 mut pending_pairs,
                 mut pending_keys,
-                mut pending_overlays,
+                pending_overlays,
                 mut record,
                 span,
             } => match state {
@@ -3062,19 +3927,20 @@ impl<'a> Vm<'a> {
                 }
                 RecordCurState::Spread { expr_span } => {
                     let v = require_val(val, "a method argument", &expr_span)?;
-                    let rec_cls = RuntimeValue::Class(ClassObject::Class(BuiltinClass::Record));
-                    let rec = eval_as(&v, &rec_cls)
-                        .map_err(|e| EvalError::Runtime(e.with_span(expr_span)))?;
-                    pending_overlays.push(rec);
-                    self.advance_record(
-                        expr_id,
-                        step_idx,
-                        entry_idx,
-                        pending_pairs,
-                        pending_keys,
-                        pending_overlays,
-                        record,
-                        span,
+                    self.start_coercion(
+                        v,
+                        ClassObject::Class(BuiltinClass::Record),
+                        expr_span,
+                        CoercionAfter::RecordSpread {
+                            expr_id,
+                            step_idx,
+                            entry_idx,
+                            pending_pairs,
+                            pending_keys,
+                            pending_overlays,
+                            record,
+                            span,
+                        },
                     )
                 }
             },
@@ -3139,24 +4005,135 @@ impl<'a> Vm<'a> {
             Cont::TemplateEval(state) => self.resume_template_eval(state, val),
             Cont::Interpolate(state) => self.resume_interpolate(state, val),
             Cont::FnReturn {
-                func_id,
+                func_code_id,
+                result_guard,
                 return_breaker,
-            } => self.finish_fn_return(func_id, return_breaker, val),
+            } => self.finish_fn_return(func_code_id, result_guard, return_breaker, val),
         }
     }
 
-    fn write_checked_cell(
+    fn finish_assign_store(
         &mut self,
-        cid: CellId,
+        target: AssignTarget,
+        name: Wtf8String,
+        name_span: Span,
         new_val: Option<RuntimeValue>,
-        stmt_span: &Span,
-    ) -> Result<(), EvalError> {
-        if let (Some((gv, _)), Some(v)) = (self.heap.cell(cid).guard.clone(), &new_val) {
-            self.check_guard_sync(&gv, v, stmt_span)?;
+        stmt_span: Span,
+        guard_mode: PendingAssignGuard,
+    ) -> Result<VmAction, EvalError> {
+        let cid = match target {
+            AssignTarget::LocalVal(slot) => {
+                self.frame_mut().locals[slot as usize] = LocalSlot::Val(new_val);
+                return Ok(VmAction::Value(None));
+            }
+            AssignTarget::LocalCell(slot) => {
+                let LocalSlot::Cell(cid) = self.frame().locals[slot as usize] else {
+                    unreachable!("LocalCell slot holds CellId");
+                };
+                cid
+            }
+            AssignTarget::CaptureCell(cap_idx) => {
+                let fid = self
+                    .frame()
+                    .func_id
+                    .expect("CaptureCell inside function frame");
+                let CaptureSlot::Cell(cid) = self.heap.func(fid).captures[cap_idx as usize] else {
+                    unreachable!("CaptureCell holds CellId");
+                };
+                cid
+            }
+            AssignTarget::ClassCaptureCell(cap_idx) => {
+                let (cls_id, _, _) = self
+                    .frame()
+                    .class_env
+                    .expect("ClassCaptureCell inside class member frame");
+                let CaptureSlot::Cell(cid) =
+                    self.heap.user_class(cls_id).captures[cap_idx as usize]
+                else {
+                    unreachable!("ClassCaptureCell holds CellId");
+                };
+                cid
+            }
+            AssignTarget::LevelCell(slot) => {
+                let (_, obj_id, lvl_idx) = self
+                    .frame()
+                    .class_env
+                    .expect("LevelCell inside class member frame");
+                let CaptureSlot::Cell(cid) =
+                    self.heap.user_object(obj_id).levels[lvl_idx as usize].slots[slot as usize]
+                else {
+                    unreachable!("LevelCell holds CellId");
+                };
+                cid
+            }
+            AssignTarget::TopLevelCell(cid) => cid,
+            AssignTarget::Unbound => {
+                return Err(EvalError::Runtime(
+                    problem_err(Problem::UnboundVariable {
+                        reference: Wtf8String::from(flan_parse::reference_text_of(&name)),
+                        span: Some(name_span.clone()),
+                    })
+                    .with_span(name_span),
+                ));
+            }
+        };
+
+        match guard_mode {
+            PendingAssignGuard::SkipCellGuard => {
+                self.heap
+                    .write_cell(cid, new_val, self.checkpoint.as_deref_mut());
+                Ok(VmAction::Value(None))
+            }
+            PendingAssignGuard::UseCellGuard => {
+                if let (Some((gv, _)), Some(v)) = (self.heap.cell(cid).guard.clone(), &new_val) {
+                    return self.begin_guard_check(
+                        gv,
+                        v.clone(),
+                        stmt_span,
+                        GuardAfter::CellWrite { cid, val: new_val },
+                    );
+                }
+                self.heap
+                    .write_cell(cid, new_val, self.checkpoint.as_deref_mut());
+                Ok(VmAction::Value(None))
+            }
+            PendingAssignGuard::CheckedConst { guard, check_span } => {
+                if let Some(ref v) = new_val {
+                    return self.begin_guard_check(
+                        guard,
+                        v.clone(),
+                        check_span,
+                        GuardAfter::CellWrite { cid, val: new_val },
+                    );
+                }
+                self.heap
+                    .write_cell(cid, new_val, self.checkpoint.as_deref_mut());
+                Ok(VmAction::Value(None))
+            }
+            PendingAssignGuard::InitCell {
+                guard,
+                guard_span,
+                check_span,
+            } => {
+                if let Some(ref v) = new_val {
+                    return self.begin_guard_check(
+                        guard.clone(),
+                        v.clone(),
+                        check_span,
+                        GuardAfter::InitCellWrite {
+                            cid,
+                            guard,
+                            guard_span,
+                            val: new_val,
+                        },
+                    );
+                }
+                self.heap.init_cell_guard(cid, guard, guard_span);
+                self.heap
+                    .write_cell(cid, new_val, self.checkpoint.as_deref_mut());
+                Ok(VmAction::Value(None))
+            }
         }
-        self.heap
-            .write_cell(cid, new_val, self.checkpoint.as_deref_mut());
-        Ok(())
     }
 
     fn start_call_args(
@@ -3523,7 +4500,7 @@ impl<'a> Vm<'a> {
                         .map_err(|e| EvalError::Runtime(e.with_span(span)))?;
                 Ok(VmAction::Value(Some(msg)))
             }
-            CallKind::Direct | CallKind::Method { .. } => {
+            CallKind::Direct | CallKind::Method { .. } | CallKind::SuperConstruct => {
                 let pos_args = if single_pos_spread {
                     let (arr, expr_span) = pos_spread.expect("single positional spread evaluated");
                     let elems = extract_dense_array_args(&arr)
@@ -3546,6 +4523,9 @@ impl<'a> Vm<'a> {
                 } else {
                     BTreeMap::new()
                 };
+                if matches!(kind, CallKind::SuperConstruct) {
+                    return self.eval_super_construct(pos_args, keywords, span);
+                }
                 let method_name = match kind {
                     CallKind::Direct => None,
                     CallKind::Method { name, .. } => Some(name),
@@ -3579,6 +4559,15 @@ impl<'a> Vm<'a> {
             None => true,
             Some(m) => m.as_str() == Some("op ()"),
         };
+        if is_function_call && let RuntimeValue::UserObject(ref oh) = recv {
+            return self.dispatch_user_object_method(
+                oh.clone(),
+                Wtf8String::from("op ()"),
+                pos_args,
+                keywords,
+                span,
+            );
+        }
         if is_function_call && let RuntimeValue::Function(ref fh) = recv {
             return self.invoke_user_function(fh.id, pos_args, keywords, span);
         }
@@ -3674,8 +4663,66 @@ impl<'a> Vm<'a> {
                 &keywords,
                 &resolve_arg_span,
                 &span,
+                self.heap,
             )? {
                 return self.run_collection_iter_step(step);
+            }
+
+            // User-defined class construction (`new C(...)` / `C."op new"(...)`).
+            if let RuntimeValue::Class(ClassObject::UserClass(ref uh)) = recv
+                && name.as_str() == Some("op new")
+            {
+                return self.construct_user_object(uh.clone(), pos_args, keywords, span);
+            }
+
+            // User-defined object method dispatch (universal `Object` methods
+            // fall through to `eval_method_call` even before the object is ready).
+            if let RuntimeValue::UserObject(ref oh) = recv
+                && !matches!(
+                    name.as_str(),
+                    Some(
+                        "get class"
+                            | "class"
+                            | "get iota"
+                            | "iota"
+                            | "hash"
+                            | "op :==:"
+                            | "op :<=>:"
+                            | "op =="
+                            | "op <=>"
+                    )
+                )
+            {
+                let obj = self.heap.user_object(oh.id);
+                if !obj.ready {
+                    return Err(EvalError::Runtime(
+                        problem_err(Problem::ObjectNotReady {
+                            class_name: oh.class.name.clone(),
+                            is_static: None,
+                        })
+                        .ending_run()
+                        .with_span(span),
+                    ));
+                }
+                if self
+                    .heap
+                    .user_class(oh.class.id)
+                    .method_table
+                    .contains_key(&name)
+                {
+                    return self.dispatch_user_object_method(
+                        oh.clone(),
+                        name,
+                        pos_args,
+                        keywords,
+                        span,
+                    );
+                }
+                if name.as_str() != Some("op as") {
+                    return Err(EvalError::Runtime(
+                        missing_method_error(&recv, &name).with_span(span),
+                    ));
+                }
             }
 
             // Built-in `Error."op new"(problem, cause: ?, stack: ?)`.
@@ -3688,6 +4735,50 @@ impl<'a> Vm<'a> {
                     .construct_error(pos_args, &keywords, &resolve_arg_span, &span)
                     .map_err(|e| attach_span_stamped(e, &span))?;
                 return Ok(VmAction::Value(Some(RuntimeValue::Error(err_obj))));
+            }
+
+            // Built-in `intrinsics."infix ..."(a, b)` for user objects:
+            // binary operators dispatch to the receiver's `op <sym>` method
+            // (and report `ClassLacksMethod` if missing); `infix as` runs
+            // user `op as` coercion.
+            if matches!(recv, RuntimeValue::Intrinsics { .. })
+                && let Some(op_str) = name.as_str()
+                && let Some(rest) = op_str.strip_prefix("infix ")
+                && pos_args.len() == 2
+                && keywords.is_empty()
+            {
+                if rest == "as"
+                    && let RuntimeValue::Class(ref target_cls) = pos_args[1]
+                {
+                    return self.start_coercion(
+                        pos_args[0].clone(),
+                        target_cls.clone(),
+                        span,
+                        CoercionAfter::Return,
+                    );
+                }
+                if let Some(op_name) = match rest {
+                    "+" => Some("op +"),
+                    "-" => Some("op -"),
+                    "*" => Some("op *"),
+                    "/" => Some("op /"),
+                    "%" => Some("op %"),
+                    "**" => Some("op **"),
+                    "&" => Some("op &"),
+                    "|" => Some("op |"),
+                    "^" => Some("op ^"),
+                    "<<" => Some("op <<"),
+                    ">>" => Some("op >>"),
+                    _ => None,
+                } && let RuntimeValue::UserObject(ref oh) = pos_args[0]
+                {
+                    return self.dispatch_user_object_binary_op(
+                        oh.clone(),
+                        op_name,
+                        pos_args[1].clone(),
+                        span,
+                    );
+                }
             }
 
             // Built-in `intrinsics.interpolate(pieces, ...holes)` (iterative
@@ -4014,10 +5105,12 @@ impl<'a> Vm<'a> {
             }
             TemplateEvalWait::KeywordSpread { expr_span } => {
                 let v = require_val(val, "a method argument", &expr_span)?;
-                let rec_cls = RuntimeValue::Class(ClassObject::Class(BuiltinClass::Record));
-                let rec = eval_as(&v, &rec_cls)
-                    .map_err(|e| EvalError::Runtime(e.with_span(expr_span)))?;
-                state.cur_keywords.extend(record_map(&rec));
+                return self.start_coercion(
+                    v,
+                    ClassObject::Class(BuiltinClass::Record),
+                    expr_span,
+                    CoercionAfter::TemplateKwSpread { state },
+                );
             }
         }
         self.advance_template_hole_keywords(state)
@@ -4166,12 +5259,13 @@ impl<'a> Vm<'a> {
                         h.name.clone(),
                         h.keywords.clone(),
                         &h.span,
+                        self.heap,
                     )?;
                     (parsed, h.span.clone())
                 }
                 InterpolateHoles::FromCall(holes) => {
                     let (hv, hspan) = &holes[state.hole_idx];
-                    let parsed = parse_hole(hv, state.hole_idx + 2, hspan)?;
+                    let parsed = parse_hole(hv, state.hole_idx + 2, hspan, self.heap)?;
                     (parsed, hspan.clone())
                 }
             };
@@ -4319,8 +5413,41 @@ impl<'a> Vm<'a> {
         keywords: BTreeMap<Wtf8String, RuntimeValue>,
         call_span: Span,
     ) -> Result<VmAction, EvalError> {
-        let callee_code = Rc::clone(&self.heap.func(func_id).code);
-        let fc_idx = self.heap.func(func_id).func_idx;
+        let f = self.heap.func(func_id);
+        let callee_code = Rc::clone(&f.code);
+        let fc_idx = f.func_idx;
+        let arg_guards = f.arg_guards.clone();
+        let result_guard = f.result_guard.clone();
+        self.invoke_func_code(
+            callee_code,
+            fc_idx,
+            Some(func_id),
+            None,
+            None,
+            arg_guards,
+            result_guard,
+            pos_args,
+            keywords,
+            Some(call_span.clone()),
+            call_span,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn invoke_func_code(
+        &mut self,
+        callee_code: Rc<CodeUnit>,
+        fc_idx: FuncCodeId,
+        func_id: Option<FuncId>,
+        class_env: Option<(UserClassId, UserObjectId, u16)>,
+        method_name: Option<Wtf8String>,
+        arg_guards: Vec<Option<(RuntimeValue, Span)>>,
+        result_guard: Option<(RuntimeValue, Span, bool)>,
+        pos_args: Vec<RuntimeValue>,
+        keywords: BTreeMap<Wtf8String, RuntimeValue>,
+        call_site: Option<Span>,
+        call_span: Span,
+    ) -> Result<VmAction, EvalError> {
         let fc = &callee_code.funcs[fc_idx.0 as usize];
 
         // 1. Positional arity check.
@@ -4432,22 +5559,22 @@ impl<'a> Vm<'a> {
             locals[kw_rest_slot as usize] = LocalSlot::Val(Some(rec));
         }
 
-        // 5. Check argument guards in declaration order before pushing callee
-        //    frame (errors locate at `call_span`).
+        // 5. Check argument guards iteratively before pushing callee frame
+        //    (errors locate at `call_span`).
         if !fc.arg_guard_checks.is_empty() {
-            let arg_guards = self.heap.func(func_id).arg_guards.clone();
-            for check in &fc.arg_guard_checks {
-                let LocalSlot::Val(ref maybe_val) = locals[check.slot as usize] else {
-                    continue;
-                };
-                let Some(arg_val) = maybe_val else {
-                    // Omitted optional argument is skipped.
-                    continue;
-                };
-                if let Some((ref gv, _)) = arg_guards[check.guard_idx as usize] {
-                    self.check_guard_sync(gv, arg_val, &call_span)?;
-                }
-            }
+            return self.advance_arg_guard_loop(Box::new(ArgGuardState {
+                code: callee_code,
+                func_code_id: fc_idx,
+                func_id,
+                class_env,
+                method_name,
+                call_site,
+                check_span: call_span,
+                locals,
+                arg_guards,
+                result_guard,
+                next_check: 0,
+            }));
         }
 
         // 5b. Allocate the function's return breaker if its body observes
@@ -4467,16 +5594,861 @@ impl<'a> Vm<'a> {
         // 6. Push callee frame and `Cont::FnReturn`, then evaluate body.
         let body = fc.body;
         self.cont_stack.push(Cont::FnReturn {
-            func_id,
+            func_code_id: fc_idx,
+            result_guard,
             return_breaker,
         });
         self.call_stack.push(CallFrame {
             code: callee_code,
-            func_id: Some(func_id),
-            call_site: Some(call_span),
+            func_id,
+            class_env,
+            method_name,
+            call_site,
             locals,
         });
         Ok(VmAction::Eval(body))
+    }
+
+    // -----------------------------------------------------------------------
+    // User-defined classes, object construction, method dispatch, coercion
+    // -----------------------------------------------------------------------
+
+    fn start_coercion(
+        &mut self,
+        val: RuntimeValue,
+        target_cls: ClassObject,
+        err_span: Span,
+        after: CoercionAfter,
+    ) -> Result<VmAction, EvalError> {
+        if target_cls.is_instance(&val) {
+            return self.finish_coercion_after(val, after);
+        }
+        if let RuntimeValue::UserObject(ref oh) = val {
+            let obj = self.heap.user_object(oh.id);
+            if !obj.ready {
+                return Err(EvalError::Runtime(
+                    problem_err(Problem::ObjectNotReady {
+                        class_name: oh.class.name.clone(),
+                        is_static: None,
+                    })
+                    .ending_run()
+                    .with_span(err_span),
+                ));
+            }
+            let op_as = Wtf8String::from("op as");
+            if !self
+                .heap
+                .user_class(oh.class.id)
+                .method_table
+                .contains_key(&op_as)
+            {
+                return Err(EvalError::Runtime(
+                    problem_err(Problem::NotConvertible {
+                        class_name: oh.class.name.clone(),
+                        to_class_name: target_cls.name_wtf8(),
+                    })
+                    .with_span(err_span),
+                ));
+            }
+            let target_arg = RuntimeValue::Class(target_cls.clone());
+            let oh_cloned = oh.clone();
+            self.cont_stack.push(Cont::CoercionAfter {
+                from_class_name: oh_cloned.class.name.clone(),
+                target_cls,
+                err_span: err_span.clone(),
+                after: Box::new(after),
+            });
+            return self.dispatch_user_object_method(
+                oh_cloned,
+                op_as,
+                vec![target_arg],
+                BTreeMap::new(),
+                err_span,
+            );
+        }
+        let target_val = RuntimeValue::Class(target_cls);
+        let converted =
+            eval_as(&val, &target_val).map_err(|e| EvalError::Runtime(e.with_span(err_span)))?;
+        self.finish_coercion_after(converted, after)
+    }
+
+    fn finish_coercion_after(
+        &mut self,
+        converted: RuntimeValue,
+        after: CoercionAfter,
+    ) -> Result<VmAction, EvalError> {
+        match after {
+            CoercionAfter::Return => Ok(VmAction::Value(Some(converted))),
+            CoercionAfter::CallPosSpread {
+                expr_id,
+                receiver,
+                kind,
+                next_arg,
+                expr_span,
+                mut acc,
+                span,
+            } => {
+                let code = Rc::clone(&self.frame().code);
+                let args_span = self.stamp(call_args_span_of(&code, expr_id));
+                if acc.single_pos_spread {
+                    acc.pos_spread = Some((converted, expr_span));
+                } else {
+                    let (arr_len, arr_size) = match &converted {
+                        RuntimeValue::Data(Value::Array(a)) => (a.len(), a.size()),
+                        RuntimeValue::RuntimeArray(a) => (a.len(), a.size()),
+                        _ => unreachable!("Array coercion produces Array"),
+                    };
+                    if arr_len == arr_size {
+                        let cur_len = acc.pos_builder.len();
+                        let origins = acc
+                            .pos_origins
+                            .get_or_insert_with(|| (0..cur_len as u32).collect());
+                        origins.extend(std::iter::repeat_n((next_arg - 1) as u32, arr_len));
+                    }
+                    acc.pos_builder
+                        .extend_from_runtime(&converted)
+                        .map_err(|e| EvalError::Runtime(e.with_span(args_span)))?;
+                }
+                self.advance_call_args(expr_id, receiver, kind, next_arg, acc, span)
+            }
+            CoercionAfter::CallKwSpread {
+                expr_id,
+                receiver,
+                kind,
+                next_arg,
+                mut acc,
+                span,
+            } => {
+                acc.kw_pending_overlays
+                    .push(PendingKwOverlay::Rec(converted));
+                self.advance_call_args(expr_id, receiver, kind, next_arg, acc, span)
+            }
+            CoercionAfter::ArraySpread {
+                expr_id,
+                step_idx,
+                item_idx,
+                mut pending,
+                builder,
+                span,
+            } => {
+                pending.push(ArrayPendingPart::Spread(converted));
+                self.advance_array(expr_id, step_idx, item_idx, pending, builder, span)
+            }
+            CoercionAfter::RecordSpread {
+                expr_id,
+                step_idx,
+                entry_idx,
+                pending_pairs,
+                pending_keys,
+                mut pending_overlays,
+                record,
+                span,
+            } => {
+                pending_overlays.push(converted);
+                self.advance_record(
+                    expr_id,
+                    step_idx,
+                    entry_idx,
+                    pending_pairs,
+                    pending_keys,
+                    pending_overlays,
+                    record,
+                    span,
+                )
+            }
+            CoercionAfter::TemplateKwSpread { mut state } => {
+                state.cur_keywords.extend(record_map(&converted));
+                self.advance_template_hole_keywords(state)
+            }
+        }
+    }
+
+    fn start_make_class(
+        &mut self,
+        class_code_id: ClassCodeId,
+        after: MakeClassAfter,
+    ) -> Result<VmAction, EvalError> {
+        let (super_expr, super_span) = {
+            let cc = &self.frame().code.classes[class_code_id.0 as usize];
+            (cc.superclass, self.stamp(&cc.superclass_span))
+        };
+        self.cont_stack.push(Cont::MakeClassSuper {
+            class_code_id,
+            super_span,
+            after,
+        });
+        Ok(VmAction::Eval(super_expr))
+    }
+
+    fn finish_make_class(
+        &mut self,
+        class_code_id: ClassCodeId,
+        super_val: Option<RuntimeValue>,
+        super_span: Span,
+        after: MakeClassAfter,
+    ) -> Result<VmAction, EvalError> {
+        let code = Rc::clone(&self.frame().code);
+        let cc = &code.classes[class_code_id.0 as usize];
+        let class_span = self.stamp(&cc.span);
+
+        let sv = require_val(super_val, "a class's superclass", &super_span)?;
+        let RuntimeValue::Class(ref super_cls) = sv else {
+            return Err(EvalError::Runtime(
+                problem_err(Problem::NotAClass {
+                    class_name: sv.class_name_wtf8(),
+                    operator: Wtf8String::from("extends"),
+                })
+                .with_span(super_span),
+            ));
+        };
+        let super_cls = super_cls.clone();
+
+        let mut method_table: HashMap<Wtf8String, (UserClassId, u32)> = HashMap::new();
+        match &super_cls {
+            ClassObject::Class(BuiltinClass::Object) => {}
+            ClassObject::UserClass(uh) => {
+                if uh.is_final {
+                    return Err(EvalError::Runtime(
+                        problem_err(Problem::NotExtendable {
+                            class_name: uh.name.clone(),
+                            sealed: None,
+                        })
+                        .with_span(super_span),
+                    ));
+                }
+                let super_entry = self.heap.user_class(uh.id);
+                method_table = super_entry.method_table.clone();
+                // Check final method overrides if a shadowed `Object` user class
+                // declared final methods.
+                let mut cur_super = Some(uh.clone());
+                while let Some(sc) = cur_super {
+                    let se = self.heap.user_class(sc.id);
+                    let scc = &se.code.classes[se.class_idx.0 as usize];
+                    for (mname, _) in &cc.methods {
+                        if scc.final_method_names.contains(mname) {
+                            let own_name = cc
+                                .name
+                                .clone()
+                                .unwrap_or_else(|| Wtf8String::from("(anonymous)"));
+                            return Err(EvalError::Runtime(
+                                problem_err(Problem::MethodNotOverridable {
+                                    class_name: own_name,
+                                    name: mname.clone(),
+                                    superclass_name: sc.name.clone(),
+                                    is_static: None,
+                                })
+                                .with_span(class_span),
+                            ));
+                        }
+                    }
+                    cur_super = match sc.superclass.as_ref() {
+                        ClassObject::UserClass(parent) => Some(parent.clone()),
+                        _ => None,
+                    };
+                }
+            }
+            ClassObject::Class(bc) => {
+                let is_sealed = matches!(
+                    bc,
+                    BuiltinClass::Any
+                        | BuiltinClass::Value
+                        | BuiltinClass::DataFormat
+                        | BuiltinClass::InputStream
+                );
+                return Err(EvalError::Runtime(
+                    problem_err(Problem::NotExtendable {
+                        class_name: super_cls.name_wtf8(),
+                        sealed: is_sealed.then_some(true),
+                    })
+                    .with_span(super_span),
+                ));
+            }
+            ClassObject::Metaclass(_) | ClassObject::UserMetaclass(_) => {
+                return Err(EvalError::Runtime(
+                    problem_err(Problem::NotExtendable {
+                        class_name: super_cls.name_wtf8(),
+                        sealed: None,
+                    })
+                    .with_span(super_span),
+                ));
+            }
+        }
+
+        let captures = self.populate_captures(&cc.capture_specs);
+
+        let class_iota = *self.next_iota_id;
+        *self.next_iota_id += 1;
+        let meta_iota = *self.next_iota_id;
+        *self.next_iota_id += 1;
+
+        let name = cc
+            .name
+            .clone()
+            .unwrap_or_else(|| Wtf8String::from("(anonymous)"));
+        let iota_name = cc.name.clone();
+        let mut meta_buf = Wtf8Buf::new();
+        meta_buf.push_str("metaclass ");
+        meta_buf.push_wtf8(&name);
+        let meta_name = meta_buf.into_string();
+        let meta_iota_name = iota_name.as_ref().map(|n| {
+            let mut mb = Wtf8Buf::new();
+            mb.push_str("metaclass ");
+            mb.push_wtf8(n);
+            mb.into_string()
+        });
+
+        let handle = UserClassHandle {
+            id: UserClassId(0),
+            iota: class_iota,
+            meta_iota,
+            name,
+            iota_name,
+            meta_name,
+            meta_iota_name,
+            is_final: cc.is_final,
+            superclass: Arc::new(super_cls),
+        };
+        let allocated = self.heap.alloc_user_class(UserClassEntry {
+            code: Rc::clone(&code),
+            class_idx: class_code_id,
+            handle,
+            captures,
+            guards: ClassResolvedGuards {
+                resolved: false,
+                ctor: ResolvedFnGuards::default(),
+                methods: vec![ResolvedFnGuards::default(); cc.methods.len()],
+                helpers: vec![ResolvedFnGuards::default(); cc.helpers.len()],
+            },
+            method_table,
+            ready: false,
+        });
+
+        {
+            let entry = self.heap.user_class_mut(allocated.id);
+            for (i, (mname, _)) in cc.methods.iter().enumerate() {
+                entry
+                    .method_table
+                    .insert(mname.clone(), (allocated.id, i as u32));
+            }
+            if let Some(self_slot) = cc.self_capture_slot {
+                entry.captures[self_slot as usize] = CaptureSlot::Value(Some(RuntimeValue::Class(
+                    ClassObject::UserClass(allocated.clone()),
+                )));
+            }
+        }
+
+        match after {
+            MakeClassAfter::Standalone => {
+                self.resolve_class_guards(allocated.id)?;
+                self.heap.user_class_mut(allocated.id).ready = true;
+                Ok(VmAction::Value(Some(RuntimeValue::Class(
+                    ClassObject::UserClass(allocated),
+                ))))
+            }
+            MakeClassAfter::DefRun(mut st) => {
+                let cur_idx = st.next_idx;
+                let cid = st.cells[cur_idx];
+                self.heap.settle_cell(cid);
+                self.heap.write_cell(
+                    cid,
+                    Some(RuntimeValue::Class(ClassObject::UserClass(
+                        allocated.clone(),
+                    ))),
+                    self.checkpoint.as_deref_mut(),
+                );
+                st.created.push(DefRunCreated::Class(allocated.id));
+                st.next_idx += 1;
+                self.advance_def_run(st)
+            }
+        }
+    }
+
+    fn start_def_run(
+        &mut self,
+        stmt_id: StmtId,
+        count: usize,
+        span: Span,
+    ) -> Result<VmAction, EvalError> {
+        let code = Rc::clone(&self.frame().code);
+        let CompiledStmt::DefRun { entries, .. } = &code.stmts[stmt_id.0 as usize] else {
+            unreachable!("start_def_run points to CompiledStmt::DefRun");
+        };
+        let mut cells = Vec::with_capacity(count);
+        for (slot, name, _) in entries {
+            let cid = self.heap.alloc_pending_cell(name.clone());
+            self.frame_mut().locals[*slot as usize] = LocalSlot::Cell(cid);
+            cells.push(cid);
+        }
+        let st = Box::new(DefRunState {
+            stmt_id,
+            cells,
+            next_idx: 0,
+            created: Vec::with_capacity(count),
+            span,
+        });
+        self.advance_def_run(st)
+    }
+
+    fn advance_def_run(&mut self, mut st: Box<DefRunState>) -> Result<VmAction, EvalError> {
+        let code = Rc::clone(&self.frame().code);
+        let CompiledStmt::DefRun { entries, .. } = &code.stmts[st.stmt_id.0 as usize] else {
+            unreachable!("advance_def_run points to CompiledStmt::DefRun");
+        };
+        while st.next_idx < entries.len() {
+            let (_, _, def) = entries[st.next_idx];
+            match def {
+                CompiledDef::Fn(func_code_id) => {
+                    let fc = &code.funcs[func_code_id.0 as usize];
+                    let captures = self.populate_captures(&fc.capture_specs);
+                    let iota_id = *self.next_iota_id;
+                    *self.next_iota_id += 1;
+                    let handle = self.heap.alloc_func(FuncEntry {
+                        code: Rc::clone(&code),
+                        func_idx: func_code_id,
+                        iota_id,
+                        name: fc.name.clone(),
+                        captures,
+                        arg_guards: Vec::new(),
+                        result_guard: None,
+                    });
+                    let cid = st.cells[st.next_idx];
+                    self.heap.settle_cell(cid);
+                    self.heap.write_cell(
+                        cid,
+                        Some(RuntimeValue::Function(handle.clone())),
+                        self.checkpoint.as_deref_mut(),
+                    );
+                    st.created.push(DefRunCreated::Fn(handle.id, func_code_id));
+                    st.next_idx += 1;
+                }
+                CompiledDef::Class(class_code_id) => {
+                    return self.start_make_class(class_code_id, MakeClassAfter::DefRun(st));
+                }
+            }
+        }
+
+        // Pass 2: resolve all run-level guards in text order.
+        let pass2_res = (|| -> Result<(), EvalError> {
+            for item in &st.created {
+                match *item {
+                    DefRunCreated::Fn(fid, func_code_id) => {
+                        let fc = &code.funcs[func_code_id.0 as usize];
+                        let mut arg_guards = Vec::with_capacity(fc.arg_guards.len());
+                        for g in &fc.arg_guards {
+                            arg_guards.push(Some(self.eval_guard_ref(g)?));
+                        }
+                        let result_guard = if let Some(ref rg) = fc.result_guard {
+                            let (gv, gspan) = self.eval_guard_ref(&rg.guard)?;
+                            Some((gv, gspan, rg.optional))
+                        } else {
+                            None
+                        };
+                        let f = self.heap.func_mut(fid);
+                        f.arg_guards = arg_guards;
+                        f.result_guard = result_guard;
+                    }
+                    DefRunCreated::Class(cls_id) => {
+                        self.resolve_class_guards(cls_id)?;
+                    }
+                }
+            }
+            // Pass 3: mark all classes ready (static blocks arrive in PR 2).
+            for item in &st.created {
+                if let DefRunCreated::Class(cls_id) = *item {
+                    self.heap.user_class_mut(cls_id).ready = true;
+                }
+            }
+            Ok(())
+        })();
+
+        for cid in &st.cells {
+            self.heap.settle_cell(*cid);
+        }
+        pass2_res.map_err(|e| attach_span_stamped(e, &st.span))?;
+        Ok(VmAction::Value(None))
+    }
+
+    fn resolve_class_guards(&mut self, cls_id: UserClassId) -> Result<(), EvalError> {
+        if self.heap.user_class(cls_id).guards.resolved {
+            return Ok(());
+        }
+        let (code, class_idx) = {
+            let entry = self.heap.user_class(cls_id);
+            (Rc::clone(&entry.code), entry.class_idx)
+        };
+        let cc = &code.classes[class_idx.0 as usize];
+
+        let eval_fn_guards = |fc_id: FuncCodeId| -> Result<ResolvedFnGuards, EvalError> {
+            let fc = &code.funcs[fc_id.0 as usize];
+            let mut arg_guards = Vec::with_capacity(fc.arg_guards.len());
+            for g in &fc.arg_guards {
+                arg_guards.push(Some(self.eval_guard_in_class(cls_id, g)?));
+            }
+            let result_guard = if let Some(ref rg) = fc.result_guard {
+                let (gv, gspan) = self.eval_guard_in_class(cls_id, &rg.guard)?;
+                Some((gv, gspan, rg.optional))
+            } else {
+                None
+            };
+            Ok(ResolvedFnGuards {
+                arg_guards,
+                result_guard,
+            })
+        };
+
+        let ctor_guards = eval_fn_guards(cc.ctor)?;
+        let mut method_guards = Vec::with_capacity(cc.methods.len());
+        for &(_, mid) in &cc.methods {
+            method_guards.push(eval_fn_guards(mid)?);
+        }
+        let mut helper_guards = Vec::with_capacity(cc.helpers.len());
+        for &(_, hid, _) in &cc.helpers {
+            helper_guards.push(eval_fn_guards(hid)?);
+        }
+
+        let guards = &mut self.heap.user_class_mut(cls_id).guards;
+        guards.ctor = ctor_guards;
+        guards.methods = method_guards;
+        guards.helpers = helper_guards;
+        guards.resolved = true;
+        Ok(())
+    }
+
+    fn construct_user_object(
+        &mut self,
+        cls_handle: UserClassHandle,
+        pos_args: Vec<RuntimeValue>,
+        keywords: BTreeMap<Wtf8String, RuntimeValue>,
+        call_span: Span,
+    ) -> Result<VmAction, EvalError> {
+        self.resolve_class_guards(cls_handle.id)?;
+
+        // Collect class levels from topmost user superclass down to `cls_handle`.
+        let mut chain: Vec<UserClassHandle> = Vec::new();
+        let mut cur = Some(cls_handle.clone());
+        while let Some(ch) = cur {
+            let next = match ch.superclass.as_ref() {
+                ClassObject::UserClass(parent) => Some(parent.clone()),
+                _ => None,
+            };
+            chain.push(ch);
+            cur = next;
+        }
+        chain.reverse();
+
+        // Validate simple zero-arg constructor arity before allocating the object.
+        let (own_code, own_class_idx, ctor_id, ctor_is_simple, ctor_is_simple_zero_arg) = {
+            let entry = self.heap.user_class(cls_handle.id);
+            let cc = &entry.code.classes[entry.class_idx.0 as usize];
+            (
+                Rc::clone(&entry.code),
+                entry.class_idx,
+                cc.ctor,
+                cc.ctor_is_simple,
+                cc.ctor_is_simple_zero_arg,
+            )
+        };
+        let _ = own_class_idx;
+
+        if ctor_is_simple_zero_arg {
+            let new_name = Wtf8String::from("op new");
+            check_no_keywords(&new_name, &keywords)
+                .map_err(|e| EvalError::Runtime(e.with_span(call_span.clone())))?;
+            check_positional_count(&new_name, 0, Some(0), pos_args.len())
+                .map_err(|e| EvalError::Runtime(e.with_span(call_span.clone())))?;
+        }
+
+        let obj_iota = *self.next_iota_id;
+        *self.next_iota_id += 1;
+
+        let mut levels = Vec::with_capacity(chain.len());
+        for lvl_ch in &chain {
+            self.resolve_class_guards(lvl_ch.id)?;
+            let (lvl_code, lvl_cidx) = {
+                let entry = self.heap.user_class(lvl_ch.id);
+                (Rc::clone(&entry.code), entry.class_idx)
+            };
+            let lcc = &lvl_code.classes[lvl_cidx.0 as usize];
+            let mut slots = vec![CaptureSlot::Value(None); lcc.level_slot_count as usize];
+            slots[lcc.class_slot as usize] = CaptureSlot::Value(Some(RuntimeValue::Class(
+                ClassObject::UserClass(lvl_ch.clone()),
+            )));
+            let mut var_cells = Vec::with_capacity(lcc.vars.len());
+            for v in &lcc.vars {
+                let cid = self.heap.alloc_cell(None, None);
+                slots[v.level_slot as usize] = CaptureSlot::Cell(cid);
+                var_cells.push((v.name.clone(), cid));
+            }
+            levels.push(ObjectLevel {
+                class_id: lvl_ch.id,
+                slots,
+                var_cells,
+            });
+        }
+
+        let obj_handle = self
+            .heap
+            .alloc_user_object(cls_handle.clone(), obj_iota, levels);
+
+        // Bind `this` and allocate helper closures on each level.
+        for (lvl_idx, lvl_ch) in chain.iter().enumerate() {
+            let (lvl_code, lvl_cidx, helper_guards) = {
+                let entry = self.heap.user_class(lvl_ch.id);
+                (
+                    Rc::clone(&entry.code),
+                    entry.class_idx,
+                    entry.guards.helpers.clone(),
+                )
+            };
+            let lcc = &lvl_code.classes[lvl_cidx.0 as usize];
+            self.heap.user_object_mut(obj_handle.id).levels[lvl_idx].slots
+                [lcc.this_slot as usize] =
+                CaptureSlot::Value(Some(RuntimeValue::UserObject(obj_handle.clone())));
+
+            if !lcc.helpers.is_empty() {
+                let mut helper_ids = Vec::with_capacity(lcc.helpers.len());
+                for (i, (hname, hfid, hslot)) in lcc.helpers.iter().enumerate() {
+                    let iota_id = *self.next_iota_id;
+                    *self.next_iota_id += 1;
+                    let hg = &helper_guards[i];
+                    let fh = self.heap.alloc_func(FuncEntry {
+                        code: Rc::clone(&lvl_code),
+                        func_idx: *hfid,
+                        iota_id,
+                        name: Some(hname.clone()),
+                        captures: Vec::new(),
+                        arg_guards: hg.arg_guards.clone(),
+                        result_guard: hg.result_guard.clone(),
+                    });
+                    helper_ids.push((fh.id, *hfid));
+                    self.heap.user_object_mut(obj_handle.id).levels[lvl_idx].slots
+                        [*hslot as usize] = CaptureSlot::Value(Some(RuntimeValue::Function(fh)));
+                }
+                let env = Some((lvl_ch.id, obj_handle.id, lvl_idx as u16));
+                for (fid, hfid) in helper_ids {
+                    let hfc = &lvl_code.funcs[hfid.0 as usize];
+                    let caps = self.populate_captures_with_env(&hfc.capture_specs, env);
+                    self.heap.func_mut(fid).captures = caps;
+                }
+            }
+        }
+
+        let own_lvl_idx = (chain.len() - 1) as u16;
+        let ctor_guards = self.heap.user_class(cls_handle.id).guards.ctor.clone();
+
+        self.cont_stack.push(Cont::FinishConstruct {
+            obj: obj_handle.clone(),
+            call_span: call_span.clone(),
+        });
+        self.invoke_func_code(
+            own_code,
+            ctor_id,
+            None,
+            Some((cls_handle.id, obj_handle.id, own_lvl_idx)),
+            None,
+            ctor_guards.arg_guards,
+            ctor_guards.result_guard,
+            pos_args,
+            keywords,
+            if ctor_is_simple {
+                None
+            } else {
+                Some(call_span.clone())
+            },
+            call_span,
+        )
+    }
+
+    fn eval_super_construct(
+        &mut self,
+        pos_args: Vec<RuntimeValue>,
+        keywords: BTreeMap<Wtf8String, RuntimeValue>,
+        span: Span,
+    ) -> Result<VmAction, EvalError> {
+        let (cls_id, obj_id, lvl_idx) = self
+            .frame()
+            .class_env
+            .expect("SuperConstruct inside class constructor");
+        let super_cls = Arc::clone(&self.heap.user_class(cls_id).handle.superclass);
+        let err_span = if span.start.is_some() {
+            span
+        } else {
+            self.cont_stack
+                .iter()
+                .rev()
+                .find_map(|c| match c {
+                    Cont::FinishConstruct { call_span, .. } => Some(call_span.clone()),
+                    _ => None,
+                })
+                .unwrap_or(span)
+        };
+        match super_cls.as_ref() {
+            ClassObject::Class(BuiltinClass::Object) => {
+                let new_name = Wtf8String::from("op new");
+                check_no_keywords(&new_name, &keywords)
+                    .map_err(|e| EvalError::Runtime(e.with_span(err_span.clone())))?;
+                check_positional_count(&new_name, 0, Some(0), pos_args.len())
+                    .map_err(|e| EvalError::Runtime(e.with_span(err_span)))?;
+                Ok(VmAction::Value(None))
+            }
+            ClassObject::UserClass(super_uh) => {
+                self.resolve_class_guards(super_uh.id)?;
+                let (super_code, ctor_id, ctor_is_simple, ctor_is_simple_zero_arg, ctor_guards) = {
+                    let entry = self.heap.user_class(super_uh.id);
+                    let cc = &entry.code.classes[entry.class_idx.0 as usize];
+                    (
+                        Rc::clone(&entry.code),
+                        cc.ctor,
+                        cc.ctor_is_simple,
+                        cc.ctor_is_simple_zero_arg,
+                        entry.guards.ctor.clone(),
+                    )
+                };
+                if ctor_is_simple_zero_arg {
+                    let new_name = Wtf8String::from("op new");
+                    check_no_keywords(&new_name, &keywords)
+                        .map_err(|e| EvalError::Runtime(e.with_span(err_span.clone())))?;
+                    check_positional_count(&new_name, 0, Some(0), pos_args.len())
+                        .map_err(|e| EvalError::Runtime(e.with_span(err_span.clone())))?;
+                }
+                self.invoke_func_code(
+                    super_code,
+                    ctor_id,
+                    None,
+                    Some((super_uh.id, obj_id, lvl_idx - 1)),
+                    None,
+                    ctor_guards.arg_guards,
+                    ctor_guards.result_guard,
+                    pos_args,
+                    keywords,
+                    if ctor_is_simple {
+                        None
+                    } else {
+                        Some(err_span.clone())
+                    },
+                    err_span,
+                )
+            }
+            _ => unreachable!("validated superclass is Object or UserClass"),
+        }
+    }
+
+    /// Dispatches a binary operator (`+`, `-`, `*`, `/`, `%`, `**`, `<<`, `>>`,
+    /// `&`, `^`, `|`) on a user-defined object, matching JS
+    /// `FabricIntrinsics.#callBinary`: checks readiness, invokes the class's
+    /// `op <sym>` method if defined, and otherwise reports `ClassLacksMethod`.
+    fn dispatch_user_object_binary_op(
+        &mut self,
+        oh: UserObjectHandle,
+        op_name: &str,
+        rhs: RuntimeValue,
+        span: Span,
+    ) -> Result<VmAction, EvalError> {
+        let obj = self.heap.user_object(oh.id);
+        if !obj.ready {
+            return Err(EvalError::Runtime(
+                problem_err(Problem::ObjectNotReady {
+                    class_name: oh.class.name.clone(),
+                    is_static: None,
+                })
+                .ending_run()
+                .with_span(span),
+            ));
+        }
+        let method_name = Wtf8String::from(op_name);
+        if !self
+            .heap
+            .user_class(oh.class.id)
+            .method_table
+            .contains_key(&method_name)
+        {
+            return Err(EvalError::Runtime(
+                problem_err(Problem::ClassLacksMethod {
+                    name: method_name,
+                    class_name: oh.class.name.clone(),
+                })
+                .with_span(span),
+            ));
+        }
+        self.dispatch_user_object_method(oh, method_name, vec![rhs], BTreeMap::new(), span)
+    }
+
+    fn dispatch_user_object_op(
+        &mut self,
+        oh: UserObjectHandle,
+        op_name: &str,
+        pos_args: Vec<RuntimeValue>,
+        span: Span,
+    ) -> Result<VmAction, EvalError> {
+        self.dispatch_user_object_method(
+            oh,
+            Wtf8String::from(op_name),
+            pos_args,
+            BTreeMap::new(),
+            span,
+        )
+    }
+
+    fn dispatch_user_object_method(
+        &mut self,
+        oh: UserObjectHandle,
+        method_name: Wtf8String,
+        pos_args: Vec<RuntimeValue>,
+        keywords: BTreeMap<Wtf8String, RuntimeValue>,
+        call_span: Span,
+    ) -> Result<VmAction, EvalError> {
+        let obj = self.heap.user_object(oh.id);
+        if !obj.ready {
+            return Err(EvalError::Runtime(
+                problem_err(Problem::ObjectNotReady {
+                    class_name: oh.class.name.clone(),
+                    is_static: None,
+                })
+                .ending_run()
+                .with_span(call_span),
+            ));
+        }
+        let Some(&(def_cls_id, method_idx)) = self
+            .heap
+            .user_class(oh.class.id)
+            .method_table
+            .get(&method_name)
+        else {
+            return Err(EvalError::Runtime(
+                missing_method_error(&RuntimeValue::UserObject(oh), &method_name)
+                    .with_span(call_span),
+            ));
+        };
+        self.resolve_class_guards(def_cls_id)?;
+        let lvl_idx = self
+            .heap
+            .user_object(oh.id)
+            .levels
+            .iter()
+            .position(|l| l.class_id == def_cls_id)
+            .expect("definer class level present on object") as u16;
+        let (code, func_code_id, guards) = {
+            let def_entry = self.heap.user_class(def_cls_id);
+            let cc = &def_entry.code.classes[def_entry.class_idx.0 as usize];
+            (
+                Rc::clone(&def_entry.code),
+                cc.methods[method_idx as usize].1,
+                def_entry.guards.methods[method_idx as usize].clone(),
+            )
+        };
+        self.invoke_func_code(
+            code,
+            func_code_id,
+            None,
+            Some((def_cls_id, oh.id, lvl_idx)),
+            Some(method_name),
+            guards.arg_guards,
+            guards.result_guard,
+            pos_args,
+            keywords,
+            Some(call_span.clone()),
+            call_span,
+        )
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -5016,11 +6988,29 @@ impl<'a> Vm<'a> {
     }
 }
 
+fn binary_op_method_name(op: BinaryOp) -> Option<&'static str> {
+    match op {
+        BinaryOp::Add => Some("op +"),
+        BinaryOp::Sub => Some("op -"),
+        BinaryOp::Mul => Some("op *"),
+        BinaryOp::Div => Some("op /"),
+        BinaryOp::Rem => Some("op %"),
+        BinaryOp::Pow => Some("op **"),
+        BinaryOp::Shl => Some("op <<"),
+        BinaryOp::Shr => Some("op >>"),
+        BinaryOp::BitAnd => Some("op &"),
+        BinaryOp::BitXor => Some("op ^"),
+        BinaryOp::BitOr => Some("op |"),
+        _ => None,
+    }
+}
+
 fn call_args_of(code: &CodeUnit, expr_id: ExprId) -> &[CompiledCallArg] {
     match &code.exprs[expr_id.0 as usize] {
         CompiledExpr::Call { args, .. }
         | CompiledExpr::MethodCall { args, .. }
-        | CompiledExpr::MessageLiteral { args, .. } => args,
+        | CompiledExpr::MessageLiteral { args, .. }
+        | CompiledExpr::SuperConstruct { args, .. } => args,
         _ => unreachable!("expected call/message expr"),
     }
 }
@@ -5029,7 +7019,8 @@ fn call_kw_steps_of(code: &CodeUnit, expr_id: ExprId) -> &[KwStep] {
     match &code.exprs[expr_id.0 as usize] {
         CompiledExpr::Call { kw_steps, .. }
         | CompiledExpr::MethodCall { kw_steps, .. }
-        | CompiledExpr::MessageLiteral { kw_steps, .. } => kw_steps,
+        | CompiledExpr::MessageLiteral { kw_steps, .. }
+        | CompiledExpr::SuperConstruct { kw_steps, .. } => kw_steps,
         _ => unreachable!("expected call/message expr"),
     }
 }
@@ -5038,7 +7029,8 @@ fn call_args_span_of(code: &CodeUnit, expr_id: ExprId) -> &Span {
     match &code.exprs[expr_id.0 as usize] {
         CompiledExpr::Call { args_span, .. }
         | CompiledExpr::MethodCall { args_span, .. }
-        | CompiledExpr::MessageLiteral { args_span, .. } => args_span,
+        | CompiledExpr::MessageLiteral { args_span, .. }
+        | CompiledExpr::SuperConstruct { args_span, .. } => args_span,
         _ => unreachable!("expected call/message expr"),
     }
 }

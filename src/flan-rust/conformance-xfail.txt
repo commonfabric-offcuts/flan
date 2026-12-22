@@ -58,7 +58,6 @@ cli/flan/flan-debugAst/main.case.txt: flan --debug-ast --eval 'unused let ?x; x 
 cli/flan/flan-debugAst/main.case.txt: flan --debug-ast --eval 'let x = 1; x -= 2' [a9c83622] needs --debug-ast
 cli/flan/flan-debugAst/main.case.txt: flan --debug-ast --eval '[...xs, 0: (a), (n): ?b]' [380dcf85] needs --debug-ast
 cli/flan/flan-debugAst/main.case.txt: flan --debug-ast --eval '{ ...r, k: ?v }' [f8ac1a94] needs --debug-ast
-cli/flan/flan-errors/main.case.txt: flan --eval 'stdout.printStr("before\n"); ' 'class Loop { un... [c8852611] needs classes
 cli/flan/flan-files/main.case.txt: flan --eval 'import { FileSystem } from core:base; [fileSyst... [ea2ef03c] needs grant `fileSystem`
 cli/flan/flan-files/main.case.txt: flan --eval 'const a = intrinsics.iota(); const s = fileSyst... [3c81ce91] needs grant `fileSystem`
 cli/flan/flan-files/main.case.txt: flan --eval 'fileSystem.openRead("notes.txt").readAll().leng... [b4cd01a9] needs grant `fileSystem`
@@ -298,7 +297,6 @@ flan/declarations/declarations-constGuards/main.case.txt: flan --eval 'fval1: #c
 flan/declarations/declarations-constGuards/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [4e3e3d1e] needs serialized fval1: AST input
 flan/declarations/declarations-constGuards/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [0e3de648] needs serialized fval1: AST input
 flan/declarations/declarations-constGuards/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [8566be69] needs serialized fval1: AST input
-flan/declarations/declarations-letGuards/main.case.txt: flan --eval 'class N { public "op +"(unused y) => "nope" };... [7adbfd82] needs classes
 flan/declarations/declarations-letGuards/main.case.txt: flan --eval 'let x :: Int = 1; class C { static { x = 2 }; p... [c77ee60d] needs classes
 flan/declarations/declarations-letGuards/main.case.txt: flan --eval 'let x :: Int = 1; class C { static { x = "no" }... [ca818a67] needs classes
 flan/declarations/declarations-letGuards/main.case.txt: flan --debug-ast --eval 'let x :: ?Int; => x?' [d3ad8412] needs --debug-ast
@@ -310,10 +308,8 @@ flan/declarations/declarations-rejects/main.case.txt: flan --eval 'fval1: #core.
 flan/declarations/declarations-unused.case.txt: flan --eval 'class C { static const s = 1; public m() => 1 }... [b601d4a1] needs classes
 flan/declarations/declarations-unused.case.txt: flan --eval 'class C { static fn h() => 1; public m() => 2 }... [a4a268c5] needs classes
 flan/declarations/declarations-unused.case.txt: flan --eval 'class C { class Inner {}; public m() => 2 }; =>... [702dca8e] needs classes
-flan/declarations/declarations-unused.case.txt: flan --eval 'unused const a = 1; unused let n = 0; n = 1; un... [6cb89384] needs classes
 flan/declarations/declarations-unused.case.txt: flan --eval 'class C { unused const x; unused static let s =... [5fcd0d74] needs classes
 flan/declarations/declarations-unused.case.txt: flan --eval 'class C { static const s = 1; public m() => cla... [b84d152d] needs classes
-flan/declarations/declarations-unused.case.txt: flan --eval 'class C { public m() => 1 }; => new C().m()' [b8825aaa] needs classes
 flan/declarations/declarations-unused.case.txt: flan --eval 'class P { const x; const y = 2; constructor(x)... [d27884cb] needs classes
 flan/declarations/declarations-unused.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [1a79e6fa] needs serialized fval1: AST input
 flan/declarations/declarations-unused.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [e10b6d04] needs serialized fval1: AST input
@@ -384,7 +380,6 @@ flan/functions/functions-argGuards/main.case.txt: flan --eval 'fval1: #core.flan
 flan/functions/functions-constructionGuards/main.case.txt: flan --eval 'class C { class Inner {}; public make() :: Inne... [8fd78745] needs classes
 flan/functions/functions-constructionGuards/main.case.txt: flan --eval 'class C { static const T; static { T = Int }; s... [22cb76ba] needs classes
 flan/functions/functions-constructionGuards/main.case.txt: flan --eval 'class C { static fn P(unused x) => true; static... [9a23191a] needs classes
-flan/functions/functions-definitions/main.case.txt: flan --eval 'const g = fn () { class K { const v; constructo... [ae28258a] needs classes
 flan/functions/functions-guardNames/main.case.txt: flan --eval 'class C { static let G = Int; static public f(x... [c42fe40f] needs classes
 flan/functions/functions-guardNames/main.case.txt: flan --eval 'class C { static let G = Int; static public f(x... [0410b2df] needs classes
 flan/functions/functions-guardNames/main.case.txt: flan --eval 'class C { static let G = Int; static { const x... [8fea0b5a] needs classes
@@ -428,8 +423,7 @@ flan/identity/identity-numbers/main.case.txt: flan --eval 'import c from core:; 
 flan/identity/identity-numbers/main.case.txt: flan shared.flan [109af144] Import source `core:guards` is not supported yet
 flan/identity/identity-numbers/main.case.txt: flan --eval 'import { arrayOf, exact, from, oneOf, union } f... [a4de307b] Import source `core:guards` is not supported yet
 flan/identity/identity-numbers/main.case.txt: flan face.flan [3373d750] Grant `vats` is not supported yet
-flan/identity/identity-numbers/main.case.txt: flan made.flan [9f7026b4] Classes are not supported yet
-flan/identity/identity-numbers/main.case.txt: flan --eval 'class C { public m() { unused const u = return... [c11b2793] needs classes
+flan/identity/identity-numbers/main.case.txt: flan made.flan [9f7026b4] needs class inheritance and statics
 flan/identity/identity-numbers/main.case.txt: flan errors.flan [9730d65e] Grant `vats` is not supported yet
 flan/import/import-export.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [fe67028d] needs serialized fval1: AST input
 flan/import/import-export.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [104e2664] needs serialized fval1: AST input
@@ -537,12 +531,8 @@ flan/userClasses/userClasses-classReady/main.case.txt: flan --eval 'class O { st
 flan/userClasses/userClasses-classReady/main.case.txt: flan --eval 'class O { unused static const K = 1; static fn... [7ec68177] needs classes
 flan/userClasses/userClasses-classReady/main.case.txt: flan --eval 'class O { static fn h() => 2; static class I ex... [eea013a9] needs classes
 flan/userClasses/userClasses-classReady/main.case.txt: flan --eval 'class O { unused static const K = 1; static cla... [3e62c911] needs classes
-flan/userClasses/userClasses-constMemberGuards/main.case.txt: flan --eval 'class C { const x :: Int = "no"; public get() =... [61bb5b64] needs classes
-flan/userClasses/userClasses-constMemberGuards/main.case.txt: flan --eval 'class C { const x :: Int; constructor(x) {}; pu... [dc52d465] needs classes
-flan/userClasses/userClasses-constMemberGuards/main.case.txt: flan --eval 'class C { const x :: Int; constructor() { x = "... [f9d2a7bc] needs classes
 flan/userClasses/userClasses-constMemberGuards/main.case.txt: flan --eval 'class C { static const x :: Int = "no"; static... [a1635019] needs classes
 flan/userClasses/userClasses-constMemberGuards/main.case.txt: flan --eval 'class C { static const x :: Int; static { x = "... [d08d4034] needs classes
-flan/userClasses/userClasses-constMemberGuards/main.case.txt: flan --eval 'class C { const x :: ?Int = "no"; public get()... [0f26b36e] needs classes
 flan/userClasses/userClasses-constMemberGuards/main.case.txt: flan --eval 'class C { static const T; static const x :: T;... [1c4cf99d] needs classes
 flan/userClasses/userClasses-constMemberGuards/main.case.txt: flan --eval 'class C { static const T = Int; const x :: T =... [1202d27d] needs classes
 flan/userClasses/userClasses-constMemberGuards/main.case.txt: flan --eval 'class C { const T = Int; static const x :: T =... [5c086571] needs classes
@@ -554,14 +544,8 @@ flan/userClasses/userClasses-constMemberGuards/main.case.txt: flan --debug-ast -
 flan/userClasses/userClasses-constMemberGuards/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [842cd7d0] needs serialized fval1: AST input
 flan/userClasses/userClasses-constMemberGuards/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [d87b0728] needs serialized fval1: AST input
 flan/userClasses/userClasses-constMemberGuards/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [06db18d1] needs serialized fval1: AST input
-flan/userClasses/userClasses-debug/main.case.txt: flan write.flan | fvi --no-read --write-format=compact 'cons... [27aba552] needs classes
-flan/userClasses/userClasses-debug/main.case.txt: flan --eval 'class Point { unused const x; unused const y; c... [3f34b661] needs classes
-flan/userClasses/userClasses-definitions/main.case.txt: flan --eval 'class P { const b = 4; const a = b * 2; public... [6132e94b] needs classes
-flan/userClasses/userClasses-definitions/main.case.txt: flan --eval 'final class F { const x = 1; public get() => x... [cdaf9348] needs classes
-flan/userClasses/userClasses-definitions/main.case.txt: flan --eval 'class A { unused const x = 1 }; => new A(1)' [6182a7b3] needs classes
-flan/userClasses/userClasses-definitions/main.case.txt: flan --eval 'class P { unused const x = 1 }; => new P().x()' [a13ff6c9] needs classes
-flan/userClasses/userClasses-definitions/main.case.txt: flan --eval 'const #ident("new args") = 10; class P { const... [8bdcc83a] needs classes
-flan/userClasses/userClasses-definitions/main.case.txt: flan --eval 'const #ident("arg x") = 10; class P { const x;... [40511f6a] needs classes
+flan/userClasses/userClasses-debug/main.case.txt: flan write.flan | fvi --no-read --write-format=compact 'cons... [27aba552] fvi: Not yet implemented
+flan/userClasses/userClasses-debug/main.case.txt: flan --eval 'class Point { unused const x; unused const y; c... [3f34b661] fvi: Not yet implemented
 flan/userClasses/userClasses-docComments/main.case.txt: flan --debug-ast=docs documented.flan | fvi --write-format=c... [1b57e121] needs --debug-ast
 flan/userClasses/userClasses-docComments/main.case.txt: flan --debug-ast documented.flan | fvi --write-format=compac... [342b4b88] needs --debug-ast
 flan/userClasses/userClasses-docComments/main.case.txt: flan returns.flan [268fa156] needs classes
@@ -569,7 +553,6 @@ flan/userClasses/userClasses-expressions/main.case.txt: flan basics.flan [61609c
 flan/userClasses/userClasses-expressions/main.case.txt: flan mixin.flan [3f65a4a0] needs classes
 flan/userClasses/userClasses-expressions/main.case.txt: flan names.flan [05d6903b] needs classes
 flan/userClasses/userClasses-expressions/main.case.txt: flan --eval 'const O = class { static public inner() => clas... [a61278b3] needs classes
-flan/userClasses/userClasses-expressions/main.case.txt: flan --eval 'const A = class {}; const N = class N {}; const... [968a75b1] needs classes
 flan/userClasses/userClasses-expressions/main.case.txt: flan --eval 'final class F {}; unused class C extends F {};... [fb3ab484] needs classes
 flan/userClasses/userClasses-expressions/main.case.txt: flan docAnon.flan [5bc731b7] needs doc comments
 flan/userClasses/userClasses-expressions/main.case.txt: flan --debug-ast --eval 'unused const C = class {}' [107dc4eb] needs --debug-ast
@@ -595,7 +578,6 @@ flan/userClasses/userClasses-extends/main.case.txt: flan --eval 'class B extends
 flan/userClasses/userClasses-extends/main.case.txt: flan --eval 'class A {}; class B extends A {}; => new B(k: 1... [43135111] needs classes
 flan/userClasses/userClasses-extends/main.case.txt: flan --eval 'class B extends Object {}; => new B(k: 1, j: 2)... [77e869e3] needs classes
 flan/userClasses/userClasses-extends/main.case.txt: flan --eval 'class A {}; class B extends A { constructor() {... [f83600ee] needs classes
-flan/userClasses/userClasses-extends/main.case.txt: flan --eval 'class A { constructor(k: -) {} }; => new A(z: 1... [c7a26554] needs classes
 flan/userClasses/userClasses-extends/main.case.txt: flan --eval 'class A { public m() => super.m() }; => new A()... [4fa4da2c] needs classes
 flan/userClasses/userClasses-extends/main.case.txt: flan --eval 'class A {}; class B extends A { public m() => s... [d1e6f5c5] needs classes
 flan/userClasses/userClasses-extends/main.case.txt: flan --eval 'class A {}; unused class B extends A { unused c... [dfa6d86b] needs classes
@@ -630,19 +612,12 @@ flan/userClasses/userClasses-final/main.case.txt: flan --eval 'class A { final p
 flan/userClasses/userClasses-final/main.case.txt: flan --debug-ast small.flan | grep -c -E 'finalMethodNames|s... [10f35578] needs --debug-ast
 flan/userClasses/userClasses-final/main.case.txt: flan finalAst.fval1 [b5c13fb6] needs serialized fval1: AST input
 flan/userClasses/userClasses-final/main.case.txt: flan badFinal.fval1 [98dfd6ff] needs serialized fval1: AST input
-flan/userClasses/userClasses-gettersOperators/main.case.txt: flan --eval 'class V { public "op as"(cls) => ?((cls == Stri... [66558da3] needs classes
-flan/userClasses/userClasses-gettersOperators/main.case.txt: flan --eval 'class S { public size() => @method; public "get... [9b381f21] needs classes
-flan/userClasses/userClasses-helpers/main.case.txt: flan --eval 'class C { unused fn h() => 1 }; => new C().h()' [55ac9101] needs classes
 flan/userClasses/userClasses-let/main.case.txt: flan --eval 'class A { let x = 1; static public m() { x = 2... [9bf441db] needs classes
 flan/userClasses/userClasses-let/main.case.txt: flan --eval 'class A { static let k = 1; public m() { k = 2... [289a943b] needs classes
 flan/userClasses/userClasses-let/main.case.txt: flan --eval 'class A { let n = 0 }; class B extends A { publ... [3859164d] needs classes
 flan/userClasses/userClasses-let/main.case.txt: flan --eval 'class A { static let n = 0; public m() { class.... [e3325177] needs classes
 flan/userClasses/userClasses-let/main.case.txt: flan --debug-ast small.flan | grep -c 'mutable: true' [adb60cfe] needs --debug-ast
 flan/userClasses/userClasses-let/main.case.txt: flan letMethod.fval1 [471af2aa] needs serialized fval1: AST input
-flan/userClasses/userClasses-letMemberGuards/main.case.txt: flan --eval 'class C { let x :: Int = "no"; public get() =>... [20aca875] needs classes
-flan/userClasses/userClasses-letMemberGuards/main.case.txt: flan --eval 'class C { let x :: Int = 1; public set(v) { x =... [85ceab6b] needs classes
-flan/userClasses/userClasses-letMemberGuards/main.case.txt: flan --eval 'class C { let x :: Int; constructor(x) {}; publ... [e61fb36c] needs classes
-flan/userClasses/userClasses-letMemberGuards/main.case.txt: flan --eval 'class C { let x :: Int; constructor(f) { if (f)... [4638568b] needs classes
 flan/userClasses/userClasses-letMemberGuards/main.case.txt: flan --eval 'class C { let x :: Int = 1; constructor() { sup... [91b652a0] needs classes
 flan/userClasses/userClasses-letMemberGuards/main.case.txt: flan --eval 'class Base { let x :: Int; constructor(x) {}; p... [85d42977] needs classes
 flan/userClasses/userClasses-letMemberGuards/main.case.txt: flan --eval 'class S { static let x :: Int = "no"; static pu... [6cabdc64] needs classes
@@ -684,22 +659,12 @@ flan/userClasses/userClasses-metaclassSurfaces.case.txt: flan --eval 'import { C
 flan/userClasses/userClasses-metaclassSurfaces.case.txt: flan --eval 'class B { unused static const K = 1 }; new (B.c... [ad1136d5] needs classes
 flan/userClasses/userClasses-metaclassSurfaces.case.txt: flan --eval 'class B { static public s() => 1 }; B.class.s()... [6a797cd6] needs classes
 flan/userClasses/userClasses-metaclassSurfaces.case.txt: flan --eval 'class B { static public s() => 1 }; B.class.k' [59640a57] needs classes
-flan/userClasses/userClasses-ready/main.case.txt: flan early.flan [ba5c4326] needs classes
 flan/userClasses/userClasses-ready/main.case.txt: flan --eval 'class A { public m() => 1 }; class B extends A... [fb670dfc] needs classes
-flan/userClasses/userClasses-ready/main.case.txt: flan --eval 'let ?kept; class A { constructor() { kept = thi... [97dc94fc] needs classes
-flan/userClasses/userClasses-ready/main.case.txt: flan --eval 'class A { constructor() { unused const n = try... [b2e07a78] needs classes
 flan/userClasses/userClasses-ready/main.case.txt: flan --eval 'class O { class I extends ((this instanceof O)... [b44c36b9] needs classes
 flan/userClasses/userClasses-ready/main.case.txt: flan --eval 'class O { unused class I extends this.m() {}; p... [67b299ea] needs classes
 flan/userClasses/userClasses-ready/main.case.txt: flan --eval 'class O { static class S extends ((this == O) ?... [c2d80e04] needs classes
-flan/userClasses/userClasses-rejects.case.txt: flan --eval 'unused class A { unused const x = this }' [8c365c99] needs classes
-flan/userClasses/userClasses-rejects.case.txt: flan --eval 'unused const a = class A {}' [bef539f2] needs classes
 flan/userClasses/userClasses-rejects.case.txt: flan --eval 'class A { class I {}; constructor(a, k: ?I) {}... [6e0ed79e] Classes are not supported yet
 flan/userClasses/userClasses-rejects.case.txt: flan --eval 'class A { class I {}; constructor() { void; con... [bcbcb4ab] Classes are not supported yet
-flan/userClasses/userClasses-rejects.case.txt: flan --eval 'unused class A { unused const x; constructor(a)... [8d727a9e] needs classes
-flan/userClasses/userClasses-rejects.case.txt: flan --eval 'unused class A { unused const x; constructor(a)... [fe188950] needs classes
-flan/userClasses/userClasses-rejects.case.txt: flan --eval 'unused class A { unused const x; constructor(a)... [9a2da5e6] needs classes
-flan/userClasses/userClasses-rejects.case.txt: flan --eval 'class A { unused const x = void }; new A()' [987ee32e] needs classes
-flan/userClasses/userClasses-rejects.case.txt: flan --eval 'class A { unused const x; constructor() { x = v... [2c57a500] needs classes
 flan/userClasses/userClasses-rejects.case.txt: flan --eval 'class A { unused static const x = void }; A' [060f6e95] needs classes
 flan/userClasses/userClasses-rejects.case.txt: flan --eval 'class A { unused static const x; static { x = v... [be4feb82] needs classes
 flan/userClasses/userClasses-statics/main.case.txt: flan --eval 'class Celsius { const degrees; constructor(degr... [ff43625a] needs classes
@@ -722,8 +687,6 @@ flan/userClasses/userClasses-statics/main.case.txt: flan --eval 'class P { stati
 flan/userClasses/userClasses-statics/main.case.txt: flan --eval 'class P { static const K = 1; public m() { clas... [0417c7bb] needs classes
 flan/userClasses/userClasses-statics/main.case.txt: flan --eval 'class P { static fn h() => 1; public m() { clas... [fc05fb64] needs classes
 flan/userClasses/userClasses-statics/main.case.txt: flan --eval 'unused class A { unused static const S = new A(... [a5991677] needs classes
-flan/userClasses/userClasses-statics/main.case.txt: flan --eval 'import { Class } from core:base; class P {}; =>... [b139b485] needs classes
-flan/userClasses/userClasses-statics/main.case.txt: flan --eval 'class P {}; new (P.class)()' [e62d6a2f] needs classes
 flan/userClasses/userClasses-statics/main.case.txt: flan --eval 'class K { unused static const N = 1 }; => [K, K... [16e50d10] needs classes
 flan/userClasses/userClasses-statics/main.case.txt: flan --eval 'class P { static const A = 1; static const B; s... [11bfbe29] needs classes
 flan/userClasses/userClasses-statics/main.case.txt: flan --eval 'let log = []; fn note(x) { log = log.append(x);... [6f4e8538] needs classes

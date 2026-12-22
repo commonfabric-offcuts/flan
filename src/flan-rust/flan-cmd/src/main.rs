@@ -24,7 +24,7 @@ use flan::exec::StreamWriteError;
 use flan::tty::{AnsiRenderer, Palette, RenderWidth, StreamFacts, StreamStyles, TtyOptions};
 use flan::{
     EvalError, HostGrants, Layout, ParseMode, RuntimeError, RuntimeValue, Session, SyntaxLocation,
-    parse_value, stringify_runtime_debug, write_runtime_debug,
+    parse_value,
 };
 
 use crate::editor::{LineEditor, PromptInput, PromptRead, TimedRead};
@@ -395,12 +395,13 @@ fn read_program_file(path: &str) -> Result<(String, String), String> {
 }
 
 fn render_runtime_value(
+    session: &Session,
     val: &RuntimeValue,
     palette: Option<Palette>,
     width: RenderWidth,
 ) -> Result<String, RuntimeError> {
     if palette.is_none() && width.is_unlimited() {
-        return stringify_runtime_debug(val, Layout::Indented);
+        return session.stringify_debug_with_state(val, Layout::Indented);
     }
 
     let renderer = AnsiRenderer::new(palette.unwrap_or_default(), width)
@@ -408,7 +409,7 @@ fn render_runtime_value(
     let mut rendered = String::new();
     {
         let mut sink = renderer.start_rendering(|chunk| rendered.push_str(chunk));
-        write_runtime_debug(val, Layout::Indented, &mut sink)?;
+        session.write_debug_with_state(val, Layout::Indented, &mut sink)?;
         sink.finish();
     }
     Ok(rendered)
@@ -427,7 +428,7 @@ fn run_batch(
     let status = match session.eval(text, Some(source_path), mode) {
         Ok(Some(val)) if print_result => {
             let (palette, width) = styles.stdout_style();
-            match render_runtime_value(&val, palette, width) {
+            match render_runtime_value(session, &val, palette, width) {
                 Ok(rendered) => {
                     let mut line = rendered.into_bytes();
                     line.push(b'\n');
@@ -846,7 +847,7 @@ fn eval_session_entry(
     match session.eval(text, Some(&path), ParseMode::Repl) {
         Ok(Some(val)) => {
             let (palette, width) = styles.stdout_style();
-            match render_runtime_value(&val, palette, width) {
+            match render_runtime_value(session, &val, palette, width) {
                 Ok(rendered) => {
                     let mut line = rendered.into_bytes();
                     line.push(b'\n');
