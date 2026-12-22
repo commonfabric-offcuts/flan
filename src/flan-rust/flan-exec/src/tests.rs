@@ -727,7 +727,7 @@ fn functions_closures_params_return_and_mutual_recursion() {
     );
     assert_eq!(
         eval_debug("fn (x) => x", ParseMode::Eval).0.as_deref(),
-        Some("#Function(3)")
+        Some("#Function(4)")
     );
 
     // Optional, rest, keyword, optional keyword, keyword rest, placeholders, spreads, computed keywords.
@@ -1244,6 +1244,214 @@ fn formats_errors_in_earlier_repl_entries_with_line_and_column() {
 }
 
 #[test]
+fn named_blocks_breakers_while_try_throw_and_exit() {
+    // Named blocks, `breaker <name>`, cross-closure break/return, and `BreakerFinished`.
+    assert_eq!(
+        eval_debug(
+            "block done {\n\
+               const f = fn () { break done @fromClosure }\n\
+               f()\n\
+               => @unreachable\n\
+             }",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("@fromClosure")
+    );
+    assert_eq!(
+        eval_debug(
+            "let saved = null\n\
+             block k { saved = breaker k }\n\
+             => try { saved.break(2) } catch (e) { => e.problem }",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("#core.problem.BreakerFinished@1{breakerName:@\"break k\"}")
+    );
+    assert_eq!(
+        eval_debug(
+            "let saved = null\n\
+             fn f() { saved = #ident(\"break return\"); return 1 }\n\
+             f()\n\
+             => try { saved.break(2) } catch (e) { => e.problem }",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("#core.problem.BreakerFinished@1{breakerName:@\"break return\"}")
+    );
+
+    // `while`, `break`, `continue`, and `try`/`catch`/`finally` ordering + overrides.
+    assert_eq!(
+        eval_debug(
+            "let log = []\n\
+             let i = 0\n\
+             const out = while (i < 5) {\n\
+               i += 1\n\
+               if (i == 2) { continue }\n\
+               try {\n\
+                 if (i == 4) { break @stopped }\n\
+                 log = log.append(i)\n\
+               } finally {\n\
+                 log = log.append(-i)\n\
+               }\n\
+             }\n\
+             => [out, log]",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("[@stopped,[1,-1,3,-3,-4]]")
+    );
+    assert_eq!(
+        eval_debug(
+            "block k { try { break k 1 } finally { break k 2 } }",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("2")
+    );
+
+    // `throw` (unbraced, braced with `cause`/`stack`, rethrow preserving stack, RuntimePickle).
+    assert_eq!(
+        eval_debug(
+            "const e1 = try { => [1][@x] } catch (e) { => e }\n\
+             const e2 = try { throw { #my.Wrap@1(@outer), cause: e1, stack: [] } } catch (e) { => e }\n\
+             => [e2.problem, e2.cause.problem, e2.stack, e1.cause?]",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("[#my.Wrap@1(@outer),#core.problem.IndexNotInt@1{className:@Symbol},[],false]")
+    );
+    assert_eq!(
+        eval_debug(
+            "const f = fn () => 42\n\
+             => try { throw #my.WithFn@1(f) } catch (e) { => (e.problem.payload)() }",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("42")
+    );
+
+    // Stack capture across named/anonymous calls and result-guard failure inside callee.
+    assert_eq!(
+        eval_debug(
+            "fn inner() { throw #a@1(1) }\n\
+             const mid = fn () { return inner() }\n\
+             fn outer() { return mid() }\n\
+             => try { => outer() } catch (e) { => [e.stack.length, e.stack[0][@name], e.stack[1][@name]?, e.stack[2][@name], e.stack[3][@name]?] }",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("[4,@inner,false,@outer,false]")
+    );
+    assert_eq!(
+        eval_debug(
+            "fn bad() :: Int { => \"nope\" }\n\
+             => try { => bad() } catch (e) { => [e.stack.length, e.stack[0][@name]] }",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("[2,@bad]")
+    );
+
+    // `ends_run` errors bypass both `catch` and `finally` and roll back REPL checkpoints.
+    let (mut s, out) = new_session();
+    s.eval("let x = 10", Some("e1"), ParseMode::Repl).unwrap();
+    let err = s
+        .eval(
+            "x = 99; try { throw 5 } catch { stdout.printStr(\"NO1\") } finally { stdout.printStr(\"NO2\") }",
+            Some("e2"),
+            ParseMode::Repl,
+        )
+        .unwrap_err();
+    assert!(err.ends_run());
+    assert!(out.0.lock().unwrap().is_empty());
+    let rolled = s.eval("x", Some("e3"), ParseMode::Repl).unwrap().unwrap();
+    assert_eq!(
+        stringify_runtime_debug(&rolled, Layout::Compact).unwrap(),
+        "10"
+    );
+
+    // `intrinsics.exit.break` runs enclosing `finally`, bypasses `catch`, and returns `EvalError::Exit`.
+    let (mut s, out) = new_session();
+    let exit_err = s
+        .eval(
+            "try { intrinsics.exit.break(7) } catch { stdout.printStr(\"NO\") } finally { stdout.printStr(\"FIN\") }",
+            Some("prog"),
+            ParseMode::Eval,
+        )
+        .unwrap_err();
+    assert!(matches!(exit_err, EvalError::Exit(7)));
+    assert_eq!(
+        String::from_utf8(out.0.lock().unwrap().clone()).unwrap(),
+        "FIN"
+    );
+}
+
+#[test]
+fn runs_deep_try_finally_and_while_loop_on_1mib_stack_with_bounded_gc() {
+    let handle = std::thread::Builder::new()
+        .stack_size(1024 * 1024)
+        .spawn(|| {
+            // 2,000 nested `try`/`finally` blocks unwinding via `throw` on a 1 MiB stack.
+            let depth = 2_000usize;
+            let mut src = String::from("let n = 0\ntry {\n");
+            for _ in 0..depth {
+                src.push_str("try { ");
+            }
+            src.push_str("throw #my.Deep@1(0)");
+            for _ in 0..depth {
+                src.push_str(" } finally { n += 1 }");
+            }
+            src.push_str("\n} catch (unused e) {}\n=> n");
+            let (res, _) = eval_debug(&src, ParseMode::Eval);
+            assert_eq!(res.as_deref(), Some("2000"));
+
+            // Tight `while` loop creating 10,000 closure-cell cycles keeps heap bounded.
+            let (mut s, _) = new_session();
+            let loop_src = "\
+                let i = 0\n\
+                while (i < 10000) {\n\
+                  let ?c\n\
+                  fn cyc() => c\n\
+                  c = cyc\n\
+                  cyc()\n\
+                  i += 1\n\
+                }\n\
+                => i";
+            let val = s
+                .eval(loop_src, Some("prog"), ParseMode::Eval)
+                .unwrap()
+                .unwrap();
+            assert_eq!(
+                stringify_runtime_debug(&val, Layout::Compact).unwrap(),
+                "10000"
+            );
+            let (live_funcs, live_cells) = s.live_heap_counts();
+            assert!(
+                live_funcs < 2048,
+                "expected bounded live_funcs after while-loop GC, got {live_funcs}"
+            );
+            assert!(
+                live_cells < 2048,
+                "expected bounded live_cells after while-loop GC, got {live_cells}"
+            );
+        })
+        .expect("spawn 1 MiB thread");
+    handle
+        .join()
+        .expect("1 MiB thread ran deep try/finally and bounded while loop cleanly");
+}
+
+#[test]
 fn return_breaker_is_a_breaker_and_stack_overflow_is_unlocated() {
     let (mut s, _) = new_session();
 
@@ -1396,11 +1604,65 @@ fn reports_void_used_descriptions_error_extents_and_unsupported_print_str_style(
             "(fn f(...xs) => xs)(...[1, hole])",
             "program:1:24-32: Arguments must not have holes; index 1 is a hole.",
         ),
+        (
+            "=> block k { => (break k) }",
+            "program:1:18-24: Cannot use an expression which produces `void` as the result of this block.",
+        ),
+        (
+            "const x = block k { => (break k) }; => x",
+            "program:1:25-31: Cannot use an expression which produces `void` as the result of this block.",
+        ),
+        (
+            "(fn f(a) => a)(block k { => (break k) })",
+            "program:1:30-36: Cannot use an expression which produces `void` as the result of this block.",
+        ),
+        (
+            "block #ident(\"if\") { break if }",
+            "program:1:28: Cannot use `if` as a name: it is a reserved word.",
+        ),
+        (
+            "fn f() :: Int { if (true) { throw #a@1 {} } }",
+            "program:1:15: Cannot give a result guard to a function whose body has no result.",
+        ),
+        (
+            "fn f() :: Int { block b { throw #a@1 {} } }",
+            "program:1:15: Cannot give a result guard to a function whose body has no result.",
+        ),
+        (
+            "fn f() :: Int { try { throw #a@1 {} } catch { unused const x = 1 } }",
+            "program:1:15: Cannot give a result guard to a function whose body has no result.",
+        ),
     ] {
         let err = s.eval(src, Some("program"), ParseMode::Eval).unwrap_err();
         assert_eq!(
             s.format_error(&err, Some(src), Some("program")),
             expected,
+            "for source {src:?}"
+        );
+    }
+
+    // Plainly-throwing function bodies are allowed with named result guards.
+    for (src, expected) in [
+        (
+            "fn stub() :: Int { throw #a@1 {} }; => try { => stub() } catch (e) { => e.problem }",
+            "#a@1{}",
+        ),
+        (
+            "fn stub(c) :: Int { if (c) { throw #a@1 {} } else { throw #b@1 {} } }; => try { => stub(false) } catch (e) { => e.problem }",
+            "#b@1{}",
+        ),
+        (
+            "fn stub() :: Int { try { throw #a@1 {} } finally { unused const x = 1 } }; => try { => stub() } catch (e) { => e.problem }",
+            "#a@1{}",
+        ),
+        (
+            "fn stub() :: Int { try { unused const x = 1 } finally { throw #c@1 {} } }; => try { => stub() } catch (e) { => e.problem }",
+            "#c@1{}",
+        ),
+    ] {
+        assert_eq!(
+            eval_debug(src, ParseMode::Eval).0.as_deref(),
+            Some(expected),
             "for source {src:?}"
         );
     }
@@ -1427,6 +1689,66 @@ fn call_spread_arg_errors_locate_operand_span() {
     assert_eq!(
         s.format_error(&err, Some(src), Some("program")),
         "program:1:34-39: Cannot use `instanceof` with a value of class `Int`: it is not a class."
+    );
+}
+
+#[test]
+fn tail_break_void_checked_at_innermost_if_branch_result() {
+    let (mut s, _) = new_session();
+    let src = "=> block k { => if (true) { => (break k) } else { => 1 } }";
+    let err = s.eval(src, Some("program"), ParseMode::Eval).unwrap_err();
+    assert_eq!(
+        s.format_error(&err, Some(src), Some("program")),
+        "program:1:33-39: Cannot use an expression which produces `void` as the result of this block."
+    );
+}
+
+#[test]
+fn tail_break_and_return_void_caught_inside_try() {
+    assert_eq!(
+        eval_debug(
+            "=> block k { => try { => (break k) } catch (e) { => e.problem.tag } }",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("@core.problem.VoidUsed@1")
+    );
+    assert_eq!(
+        eval_debug(
+            "=> block k { => try { => { break k } } catch (e) { => e.problem.tag } }",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("@core.problem.VoidUsed@1")
+    );
+    assert_eq!(
+        eval_debug(
+            "fn f() { => try { => (return) } catch (e) { => e.problem.tag } }; => f()",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("@core.problem.VoidUsed@1")
+    );
+}
+
+#[test]
+fn non_tail_or_optional_break_void_unwinds_to_outer_block() {
+    let (mut s, _) = new_session();
+    let src = "=> block k { => try { => (break k ?void) } catch (e) { => e.problem.tag } }";
+    let err = s.eval(src, Some("program"), ParseMode::Eval).unwrap_err();
+    assert_eq!(
+        s.format_error(&err, Some(src), Some("program")),
+        "program:1:17-73: Cannot use an expression which produces `void` as the result of this block."
+    );
+
+    let src2 = "=> block k { => try { (break k); => 1 } catch (e) { => e.problem.tag } }";
+    let err2 = s.eval(src2, Some("program"), ParseMode::Eval).unwrap_err();
+    assert_eq!(
+        s.format_error(&err2, Some(src2), Some("program")),
+        "program:1:17-70: Cannot use an expression which produces `void` as the result of this block."
     );
 }
 
@@ -1683,6 +2005,80 @@ fn record_literal_stretches_match_with_and_without_semantics() {
             eval_err_msg(&src, ParseMode::Program)
         );
     }
+}
+
+#[test]
+fn runtime_pickle_catalog_rendering_wtf8_stack_paths_cached_stack_and_initial_iotas() {
+    // 1. Runtime pickle with an extra non-data field still renders through the
+    //    catalog (`#core.problem.DivisionByZero@1 { extra: Int }` -> "Division by zero.").
+    let msg = eval_err_msg(
+        "throw #core.problem.DivisionByZero@1 { extra: Int }",
+        ParseMode::Eval,
+    );
+    assert!(
+        msg.ends_with(": Division by zero."),
+        "expected catalog rendering for runtime pickle, got: {msg}"
+    );
+
+    // 1b. Self-located `NotWellFormed@1` falling back to its compact debug form
+    //     must NOT prepend a `program:...:` throw-site prefix.
+    let nwf_msg = eval_err_msg(
+        r#"throw #core.problem.NotWellFormed@1 { message: "Oops.", line: 1, extra: Int }"#,
+        ParseMode::Eval,
+    );
+    assert_eq!(
+        nwf_msg,
+        r#"#core.problem.NotWellFormed@1{extra:#Class(Int),line:1,message:"Oops."}"#
+    );
+
+    // 2. Stack frame path containing an unpaired surrogate preserves `\u{d800}`
+    //    both when thrown directly and when caught and rethrown.
+    let direct_src = r#"throw { #a@1(1), stack: [{ span: { path: "\u{d800}", start: 0 } }] }"#;
+    let direct_msg = eval_err_msg(direct_src, ParseMode::Eval);
+    assert_eq!(direct_msg, r"\u{d800}@0: #a@1(1)");
+
+    let rethrow_src = r#"
+try {
+  throw { #a@1(1), stack: [{ span: { path: "\u{d800}", start: 0 } }] }
+} catch (e) {
+  throw e
+}
+"#;
+    let rethrow_msg = eval_err_msg(rethrow_src, ParseMode::Program);
+    assert_eq!(rethrow_msg, r"\u{d800}@0: #a@1(1)");
+
+    // 3. Repeated reads of a raw error's `.stack` return the exact same Array
+    //    value (`Arc` identity, surviving 512 array wrappers under `:==:`).
+    let wrap = |inner: &str, depth: usize| -> String {
+        let mut s = String::with_capacity(inner.len() + depth * 2);
+        for _ in 0..depth {
+            s.push('[');
+        }
+        s.push_str(inner);
+        for _ in 0..depth {
+            s.push(']');
+        }
+        s
+    };
+    let deep_s = wrap("e.stack", 512);
+    let stack_id_src = format!("=> try {{ 1 / 0 }} catch (e) {{ => {deep_s} :==: {deep_s} }}");
+    assert_eq!(
+        eval_debug(&stack_id_src, ParseMode::Program).0.as_deref(),
+        Some("true")
+    );
+
+    // 4. Initial iota sequence numbers match `determinism-shortfalls.md`
+    //    (`intrinsics` 0, `stdout` 1, `stderr` 2, `intrinsics.exit` 3, first
+    //    explicit `intrinsics.iota()` 4).
+    assert_eq!(
+        eval_debug(
+            "[intrinsics.iota.sequence, stdout.iota.sequence, stderr.iota.sequence, intrinsics.exit.iota.sequence, intrinsics.iota().sequence]",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("[0,1,2,3,4]")
+    );
 }
 
 #[test]
@@ -1963,5 +2359,21 @@ fn review_verify_10_pr208_spread_holes_message_identity_and_source_pruning() {
         s2.source_map_len() <= 1024,
         "expected bounded source_map_len after 3000 anon fns, got {}",
         s2.source_map_len()
+    );
+}
+
+#[test]
+fn nonexistent_methods_report_method_missing() {
+    assert_eq!(
+        eval_err_msg(r#"stdout.print("a")"#, ParseMode::Eval),
+        "e:1:1-17: Cannot call `.print()` on `stdout`: it has no such method."
+    );
+    assert_eq!(
+        eval_err_msg("stdout.printValue(1)", ParseMode::Eval),
+        "e:1:1-20: Cannot call `.printValue()` on `stdout`: it has no such method."
+    );
+    assert_eq!(
+        eval_err_msg(r#"intrinsics.template("a")"#, ParseMode::Eval),
+        "e:1:1-24: Cannot call `.template()` on `intrinsics`: it has no such method."
     );
 }

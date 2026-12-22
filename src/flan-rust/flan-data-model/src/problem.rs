@@ -1565,6 +1565,86 @@ define_problems! {
         },
     },
 
+    /// A `throw`'s `cause` keyword argument was not an `Error`.
+    ThrowCauseNotError {
+        ends_run: true,
+        fields: {
+            /// Actual value's class name.
+            class_name: Symbol = "className",
+        },
+        render: |f, out| {
+            out.push_str("The `cause` of a `throw` must be an `Error`; got a value of class `");
+            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str("`.");
+        },
+    },
+
+    /// Unknown keyword arguments were passed to a `throw`.
+    ThrowKeywordUnknown {
+        ends_run: true,
+        fields: {
+            /// Unexpected keyword names, in key order.
+            keys: Symbols = "keys",
+        },
+        render: |f, out| {
+            out.push_str(if f.keys.len() == 1 {
+                "Cannot use keyword "
+            } else {
+                "Cannot use keywords "
+            });
+            out.push_str(&flan_util::list_of(&f.keys, "and"));
+            out.push_str(" in a `throw`: it takes only `cause` and `stack`.");
+        },
+    },
+
+    /// A `throw`'s `stack` keyword argument was not an `Array`.
+    ThrowStackNotArray {
+        ends_run: true,
+        fields: {
+            /// Actual value's class name.
+            class_name: Symbol = "className",
+        },
+        render: |f, out| {
+            out.push_str("The `stack` of a `throw` must be an `Array`; got a value of class `");
+            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str("`.");
+        },
+    },
+
+    /// A `throw`'s `stack` array was not a well-formed array of stack frames.
+    ThrowStackNotWellFormed {
+        ends_run: true,
+        fields: {
+            /// Non-empty explanation sentence.
+            why: NonEmptyString = "why",
+        },
+        render: |f, out| {
+            out.push_str("The `stack` of a `throw` must be an `array` of stack frames: ");
+            out.push_str(&visible_of_wtf8(f.why));
+        },
+    },
+
+    /// A `throw` was given a value of the wrong class.
+    ThrowWrongValue {
+        ends_run: true,
+        fields: {
+            /// Actual value's class name.
+            class_name: Symbol = "className",
+            /// Whether this was the braced form `throw { ... }`.
+            braced: Boolean = "braced",
+        },
+        render: |f, out| {
+            out.push_str("Cannot throw a value of class `");
+            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str("`: ");
+            if f.braced {
+                out.push_str("the problem of a braced `throw` must be a pickle.");
+            } else {
+                out.push_str("a `throw` takes an `Error` or a pickle.");
+            }
+        },
+    },
+
     /// Reference to an unbound variable.
     UnboundVariable {
         fields: {
@@ -1994,6 +2074,81 @@ mod tests {
         assert_eq!(
             write_anon.message().as_ref().and_then(Wtf8String::as_str),
             Some("Cannot write to an output stream: ENOSPC.")
+        );
+
+        // `Throw*` catalog problems all end the run and render verbatim.
+        let throw_unbraced = RuntimeError::try_new(Problem::ThrowWrongValue {
+            class_name: Wtf8String::from("Int"),
+            braced: false,
+        })
+        .unwrap();
+        assert!(throw_unbraced.ends_run());
+        assert_eq!(
+            throw_unbraced
+                .message()
+                .as_ref()
+                .and_then(Wtf8String::as_str),
+            Some("Cannot throw a value of class `Int`: a `throw` takes an `Error` or a pickle.")
+        );
+        let throw_braced = RuntimeError::try_new(Problem::ThrowWrongValue {
+            class_name: Wtf8String::from("Error"),
+            braced: true,
+        })
+        .unwrap();
+        assert!(throw_braced.ends_run());
+        assert_eq!(
+            throw_braced.message().as_ref().and_then(Wtf8String::as_str),
+            Some(
+                "Cannot throw a value of class `Error`: the problem of a braced `throw` must be a pickle."
+            )
+        );
+        let throw_cause = RuntimeError::try_new(Problem::ThrowCauseNotError {
+            class_name: Wtf8String::from("Int"),
+        })
+        .unwrap();
+        assert!(throw_cause.ends_run());
+        assert_eq!(
+            throw_cause.message().as_ref().and_then(Wtf8String::as_str),
+            Some("The `cause` of a `throw` must be an `Error`; got a value of class `Int`.")
+        );
+        let throw_stack = RuntimeError::try_new(Problem::ThrowStackNotArray {
+            class_name: Wtf8String::from("Int"),
+        })
+        .unwrap();
+        assert!(throw_stack.ends_run());
+        assert_eq!(
+            throw_stack.message().as_ref().and_then(Wtf8String::as_str),
+            Some("The `stack` of a `throw` must be an `Array`; got a value of class `Int`.")
+        );
+        let throw_wf = RuntimeError::try_new(Problem::ThrowStackNotWellFormed {
+            why: Wtf8String::from("It has a hole at index 0."),
+        })
+        .unwrap();
+        assert!(throw_wf.ends_run());
+        assert_eq!(
+            throw_wf.message().as_ref().and_then(Wtf8String::as_str),
+            Some(
+                "The `stack` of a `throw` must be an `array` of stack frames: It has a hole at index 0."
+            )
+        );
+        let throw_kw = RuntimeError::try_new(Problem::ThrowKeywordUnknown {
+            keys: vec![Wtf8String::from("foo")],
+        })
+        .unwrap();
+        assert!(throw_kw.ends_run());
+        assert_eq!(
+            throw_kw.message().as_ref().and_then(Wtf8String::as_str),
+            Some("Cannot use keyword `foo` in a `throw`: it takes only `cause` and `stack`.")
+        );
+        let throw_kws = RuntimeError::try_new(Problem::ThrowKeywordUnknown {
+            keys: vec![Wtf8String::from("aa"), Wtf8String::from("zz")],
+        })
+        .unwrap();
+        assert_eq!(
+            throw_kws.message().as_ref().and_then(Wtf8String::as_str),
+            Some(
+                "Cannot use keywords `aa` and `zz` in a `throw`: it takes only `cause` and `stack`."
+            )
         );
 
         // Fallible construction never panics on oversized symbols, oversized ints,

@@ -54,7 +54,8 @@ pub struct BreakerHandle {
     pub(crate) id: BreakerId,
     /// Unique monotonic `iota` sequence number.
     pub iota: i64,
-    /// Optional `iota` name (`None` for block/loop/function breakers).
+    /// Optional `iota` name (`Some("exit")` for `intrinsics.exit`, `None` for
+    /// block/loop/function breakers).
     pub iota_name: Option<Wtf8String>,
 }
 
@@ -93,6 +94,7 @@ pub(crate) struct FuncEntry {
 pub(crate) struct BreakerEntry {
     pub(crate) binding_name: Option<Wtf8String>,
     pub(crate) active: bool,
+    pub(crate) is_exit: bool,
 }
 
 /// Per-entry undo log recording the first pre-entry value of every pre-existing
@@ -297,15 +299,32 @@ impl SessionHeap {
             .expect("live FuncId points to occupied slot")
     }
 
-    /// Allocates a new breaker entry in the arena.
+    /// Allocates a new block/loop/function breaker entry in the arena.
     pub(crate) fn alloc_breaker(
         &mut self,
         iota_id: i64,
         binding_name: Option<Wtf8String>,
     ) -> BreakerHandle {
+        self.alloc_breaker_inner(iota_id, binding_name, None, false)
+    }
+
+    /// Allocates the vat's `intrinsics.exit` breaker entry in the arena.
+    pub(crate) fn alloc_exit_breaker(&mut self, iota_id: i64) -> BreakerHandle {
+        let exit_name = Some(Wtf8String::from("exit"));
+        self.alloc_breaker_inner(iota_id, exit_name.clone(), exit_name, true)
+    }
+
+    fn alloc_breaker_inner(
+        &mut self,
+        iota_id: i64,
+        binding_name: Option<Wtf8String>,
+        iota_name: Option<Wtf8String>,
+        is_exit: bool,
+    ) -> BreakerHandle {
         let entry = BreakerEntry {
             binding_name,
             active: true,
+            is_exit,
         };
         self.live_breakers += 1;
         self.allocs_since_gc += 1;
@@ -322,7 +341,7 @@ impl SessionHeap {
         BreakerHandle {
             id,
             iota: iota_id,
-            iota_name: None,
+            iota_name,
         }
     }
 
@@ -585,6 +604,21 @@ fn trace_runtime_value<'a>(
         RuntimeValue::Breaker(bh) => {
             mark_breaker_id(bh.id, mark_gen, breaker_marks);
         }
+        RuntimeValue::Error(err) => {
+            let mut cur: Option<&Arc<crate::runtime_value::ErrorObject>> = Some(err);
+            while let Some(arc) = cur {
+                if !seen_containers.insert(Arc::as_ptr(arc) as usize) {
+                    break;
+                }
+                if arc.problem.needs_gc_trace() {
+                    val_stack.push(&arc.problem);
+                }
+                cur = arc.cause.as_ref();
+            }
+        }
+        RuntimeValue::Intrinsics { exit, .. } => {
+            mark_breaker_id(exit.id, mark_gen, breaker_marks);
+        }
         RuntimeValue::RuntimeArray(arr) => {
             if seen_containers.insert(Arc::as_ptr(arr) as usize) {
                 for (_, elem) in arr.entries() {
@@ -613,7 +647,6 @@ fn trace_runtime_value<'a>(
         RuntimeValue::Data(_)
         | RuntimeValue::Iota(_)
         | RuntimeValue::Class(_)
-        | RuntimeValue::Intrinsics(_)
         | RuntimeValue::OutputStream(_) => {}
     }
 }

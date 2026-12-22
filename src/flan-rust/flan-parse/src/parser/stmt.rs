@@ -405,6 +405,7 @@ impl<'a> Parser<'a> {
                 let name_mark = self.consume_punct("?")?;
                 let name_tok = self.lexer.next_token()?;
                 let name = self.name_from(&name_tok, true)?;
+                self.check_not_block_name(&name, name_tok.pos)?;
                 let name_span = self.span_of(name_tok.pos, name_tok.end);
 
                 if self.declared.contains_key(&name) {
@@ -530,6 +531,7 @@ impl<'a> Parser<'a> {
             && kind.is_none()
             && peek.is_punct("=")
         {
+            self.check_not_block_name(&name, first_pos)?;
             self.lexer.next_token()?; // consume `=`
             self.lexer.end_at_line_breaks();
             self.lexer.skip_to_token()?;
@@ -561,6 +563,7 @@ impl<'a> Parser<'a> {
                 Some(DeclKind::Const) => format!("Cannot bind `const {shown}`."),
                 Some(DeclKind::Function) => format!("Cannot bind function `{shown}`."),
                 Some(DeclKind::Argument) => format!("Cannot bind argument `{shown}`."),
+                Some(DeclKind::Catch) => format!("Cannot bind catch name `{shown}`."),
                 Some(DeclKind::Import | DeclKind::Namespace) => {
                     format!("Cannot bind import `{shown}`.")
                 }
@@ -801,7 +804,7 @@ impl<'a> Parser<'a> {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn start_escape_value(
+    pub(super) fn start_escape_value(
         &mut self,
         kw_pos: usize,
         kw_word: &'static str,
@@ -933,7 +936,7 @@ impl<'a> Parser<'a> {
     }
 }
 
-fn ends_escape_form(token: &FlanToken, src: &str) -> bool {
+pub(super) fn ends_escape_form(token: &FlanToken, src: &str) -> bool {
     matches!(
         token.kind,
         FlanTokenKind::End | FlanTokenKind::Punct(";" | "}" | ")" | "]" | "," | ":" | ".")

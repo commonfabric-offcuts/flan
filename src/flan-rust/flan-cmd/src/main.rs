@@ -26,7 +26,9 @@ use flan::{
 };
 
 use crate::editor::{LineEditor, PromptInput, PromptRead, TimedRead};
-use crate::streams::{PartialLineFlag, READER_GONE_STATUS, StandardStreams, WRITE_FAILED_STATUS};
+use crate::streams::{
+    PartialLineFlag, READER_GONE_STATUS, RunStatus, StandardStreams, WRITE_FAILED_STATUS,
+};
 use crate::usage::{SESSION_HELP, SIGINT_HINT, VERSION, usage_text};
 
 enum CliAction {
@@ -401,13 +403,14 @@ fn run_batch<Q: FnMut() -> Option<Rgb>>(
                     let mut line = rendered.into_bytes();
                     line.push(b'\n');
                     match streams.write_stdout_text(&line) {
-                        Ok(()) => 0,
-                        Err(StreamWriteError::ReaderGone) => READER_GONE_STATUS,
+                        Ok(()) => RunStatus::Exit(0),
+                        Err(StreamWriteError::ReaderGone) => RunStatus::ReaderGone,
                         Err(StreamWriteError::Failed { why, .. }) => {
                             let msg = format!("Cannot write to `stdout`: {why}.");
                             match streams.write_stderr_line(&msg) {
-                                Ok(()) => WRITE_FAILED_STATUS,
-                                Err(code) => code,
+                                Ok(()) => RunStatus::Exit(WRITE_FAILED_STATUS),
+                                Err(READER_GONE_STATUS) => RunStatus::ReaderGone,
+                                Err(code) => RunStatus::Exit(code),
                             }
                         }
                     }
@@ -415,19 +418,22 @@ fn run_batch<Q: FnMut() -> Option<Rgb>>(
                 Err(e) => {
                     let msg = session.format_runtime_error(&e, Some(text), Some(source_path));
                     match streams.write_stderr_line(&msg) {
-                        Ok(()) => 1,
-                        Err(code) => code,
+                        Ok(()) => RunStatus::Exit(1),
+                        Err(READER_GONE_STATUS) => RunStatus::ReaderGone,
+                        Err(code) => RunStatus::Exit(code),
                     }
                 }
             }
         }
-        Ok(_) => 0,
-        Err(EvalError::ReaderGone) => READER_GONE_STATUS,
+        Ok(_) => RunStatus::Exit(0),
+        Err(EvalError::ReaderGone) => RunStatus::ReaderGone,
+        Err(EvalError::Exit(code)) => RunStatus::Exit(code),
         Err(e) => {
             let msg = session.format_error(&e, Some(text), Some(source_path));
             match streams.write_stderr_line(&msg) {
-                Ok(()) => 1,
-                Err(code) => code,
+                Ok(()) => RunStatus::Exit(1),
+                Err(READER_GONE_STATUS) => RunStatus::ReaderGone,
+                Err(code) => RunStatus::Exit(code),
             }
         }
     };
@@ -778,8 +784,8 @@ fn run_session<R: Read, Q: FnMut() -> Option<Rgb>, F: FnMut() -> bool, P: FnMut(
         }
 
         entry_num += 1;
-        if eval_session_entry(session, styles, entry, entry_num, streams, partial).is_err() {
-            break READER_GONE_STATUS;
+        if let Err(code) = eval_session_entry(session, styles, entry, entry_num, streams, partial) {
+            break code;
         }
         if both_tty && partial.is_partial() {
             if matches!(
@@ -833,6 +839,7 @@ fn eval_session_entry<Q: FnMut() -> Option<Rgb>>(
         }
         Ok(None) => Ok(()),
         Err(EvalError::ReaderGone) => Err(READER_GONE_STATUS),
+        Err(EvalError::Exit(code)) => Err(code),
         Err(e) => {
             let msg = session.format_error(&e, Some(text), Some(&path));
             write_session_error(streams, partial, &msg)?;
@@ -909,12 +916,13 @@ fn main() -> ExitCode {
             let streams = StandardStreams::process(true, None);
             let msg = format!("{}\n", usage_text());
             let code = match streams.write_stdout_text(msg.as_bytes()) {
-                Ok(()) => 0,
-                Err(StreamWriteError::ReaderGone) => READER_GONE_STATUS,
+                Ok(()) => RunStatus::Exit(0),
+                Err(StreamWriteError::ReaderGone) => RunStatus::ReaderGone,
                 Err(StreamWriteError::Failed { why, .. }) => {
                     match streams.write_stderr_line(&format!("Cannot write to `stdout`: {why}.")) {
-                        Ok(()) => WRITE_FAILED_STATUS,
-                        Err(code) => code,
+                        Ok(()) => RunStatus::Exit(WRITE_FAILED_STATUS),
+                        Err(READER_GONE_STATUS) => RunStatus::ReaderGone,
+                        Err(code) => RunStatus::Exit(code),
                     }
                 }
             };
@@ -924,12 +932,13 @@ fn main() -> ExitCode {
             let streams = StandardStreams::process(true, None);
             let msg = format!("flan {VERSION}\n");
             let code = match streams.write_stdout_text(msg.as_bytes()) {
-                Ok(()) => 0,
-                Err(StreamWriteError::ReaderGone) => READER_GONE_STATUS,
+                Ok(()) => RunStatus::Exit(0),
+                Err(StreamWriteError::ReaderGone) => RunStatus::ReaderGone,
                 Err(StreamWriteError::Failed { why, .. }) => {
                     match streams.write_stderr_line(&format!("Cannot write to `stdout`: {why}.")) {
-                        Ok(()) => WRITE_FAILED_STATUS,
-                        Err(code) => code,
+                        Ok(()) => RunStatus::Exit(WRITE_FAILED_STATUS),
+                        Err(READER_GONE_STATUS) => RunStatus::ReaderGone,
+                        Err(code) => RunStatus::Exit(code),
                     }
                 }
             };
@@ -1569,5 +1578,43 @@ mod tests {
         let custom = super::errno_code_of(&io::Error::other("disk offline"));
         assert_eq!(custom, "disk offline");
         assert_ne!(custom, "EIO");
+    }
+
+    #[test]
+    fn explicit_exit_141_flushes_buffered_stdout_and_finally_output() {
+        let mut styles = plain_styles();
+        let (streams, state, mut session) = test_streams(true, None);
+        let code = run_batch(
+            &mut session,
+            &mut styles,
+            "stdout.printStr(\"before\"); intrinsics.exit.break(141)",
+            "program",
+            ParseMode::Eval,
+            true,
+            &streams,
+        );
+        assert_eq!(code, 141);
+        assert_eq!(
+            String::from_utf8(state.lock().unwrap().stdout.clone()).unwrap(),
+            "before"
+        );
+        assert!(state.lock().unwrap().stderr.is_empty());
+
+        let (streams2, state2, mut session2) = test_streams(true, None);
+        let code2 = run_batch(
+            &mut session2,
+            &mut styles,
+            "try { intrinsics.exit.break(141) } finally { stdout.printStr(\"F\") }",
+            "program",
+            ParseMode::Eval,
+            true,
+            &streams2,
+        );
+        assert_eq!(code2, 141);
+        assert_eq!(
+            String::from_utf8(state2.lock().unwrap().stdout.clone()).unwrap(),
+            "F"
+        );
+        assert!(state2.lock().unwrap().stderr.is_empty());
     }
 }

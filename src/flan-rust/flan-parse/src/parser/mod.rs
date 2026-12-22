@@ -9,6 +9,7 @@
 //! (`[...]`, `{...}`, `#Tag [...]`, `#Tag {...}`) enforce
 //! [`flan_fval1::MAX_DEPTH`] (512) per the manual.
 
+mod control;
 mod expr;
 mod func;
 mod literal;
@@ -18,8 +19,8 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 
 use flan_ast::{
-    ArrayItem, BlockResult, CallArg, CompoundOp, Expr, GuardRef, MessageName, ParamDecl, PickleTag,
-    Program, RecordKey, RecordValue, ResultGuard, Statement,
+    ArrayItem, BlockResult, CallArg, CatchBinding, CompoundOp, Expr, GuardRef, MessageName,
+    ParamDecl, PickleTag, Program, RecordKey, RecordValue, ResultGuard, Statement,
 };
 use flan_data_model::{MAX_SYMBOL_LENGTH, RuntimeError, Value};
 use flan_fval1::internal::word_form_ahead;
@@ -237,6 +238,7 @@ enum DeclKind {
     LetOpt,
     Function,
     Argument,
+    Catch,
     Import,
     Namespace,
 }
@@ -464,6 +466,37 @@ enum IfState {
     },
 }
 
+enum WhileState {
+    Cond {
+        open_paren_pos: usize,
+    },
+    Body {
+        cond: Box<Expr>,
+        open_brace_pos: usize,
+        saved_line_mode: LineModeState,
+    },
+}
+
+enum TryState {
+    Body {
+        open_brace_pos: usize,
+        saved_line_mode: LineModeState,
+    },
+    Handler {
+        body: Box<Expr>,
+        catch_binding: Option<CatchBinding>,
+        open_brace_pos: usize,
+        saved_line_mode: LineModeState,
+    },
+    Finally {
+        body: Box<Expr>,
+        catch_binding: Option<CatchBinding>,
+        handler: Option<Box<Expr>>,
+        open_brace_pos: usize,
+        saved_line_mode: LineModeState,
+    },
+}
+
 enum FnBodyState {
     Block {
         open_brace_pos: usize,
@@ -596,6 +629,30 @@ enum ParseFrame {
         open_pos: usize,
         saved_line_mode: LineModeState,
     },
+    NamedBlock {
+        kw_pos: usize,
+        plain_name: Wtf8String,
+        open_brace_pos: usize,
+        saved_line_mode: LineModeState,
+    },
+    While {
+        in_list: bool,
+        kw_pos: usize,
+        state: WhileState,
+    },
+    Try {
+        in_list: bool,
+        kw_pos: usize,
+        state: TryState,
+    },
+    ThrowBraced {
+        kw_pos: usize,
+        open_brace_pos: usize,
+        saved_line_mode: LineModeState,
+    },
+    ThrowValue {
+        kw_pos: usize,
+    },
     EscapeValue {
         kw_pos: usize,
         kw_word: &'static str,
@@ -620,7 +677,7 @@ enum ParseFrame {
     ArgList {
         closer: &'static str,
         args: Vec<CallArg>,
-        seen_keys: HashSet<Wtf8String>,
+        seen_keys: Option<HashSet<Wtf8String>>,
         had_keyword: bool,
         pending: ArgPending,
     },
@@ -741,6 +798,7 @@ struct Parser<'a> {
     prelude_declared: Vec<(Wtf8String, DeclKind)>,
     declared: HashMap<Wtf8String, DeclKind>,
     outer_scopes: Vec<HashMap<Wtf8String, DeclKind>>,
+    block_names: Vec<Wtf8String>,
     imports_open: bool,
     return_uses: Vec<ReturnContext>,
     nesting: usize,
@@ -795,6 +853,7 @@ impl<'a> Parser<'a> {
             prelude_declared,
             declared: HashMap::new(),
             outer_scopes: Vec::new(),
+            block_names: Vec::new(),
             imports_open: true,
             return_uses: Vec::new(),
             nesting: 0,
@@ -1233,7 +1292,12 @@ impl<'a> Parser<'a> {
                 if self.consume_punct(closer)?.is_some() {
                     return Ok(Step::Done(Ret::ArgList(Vec::new())));
                 }
-                self.start_next_arg(closer, Vec::new(), HashSet::new(), false, stack)
+                let seen_keys = if matches!(stack.last(), Some(ParseFrame::ThrowBraced { .. })) {
+                    None
+                } else {
+                    Some(HashSet::new())
+                };
+                self.start_next_arg(closer, Vec::new(), seen_keys, false, stack)
             }
         }
     }
@@ -1283,6 +1347,33 @@ impl<'a> Parser<'a> {
                     },
                 ))))
             }
+
+            ParseFrame::NamedBlock {
+                kw_pos,
+                plain_name,
+                open_brace_pos,
+                saved_line_mode,
+            } => self.resume_named_block(kw_pos, plain_name, open_brace_pos, saved_line_mode, ret),
+
+            ParseFrame::While {
+                in_list,
+                kw_pos,
+                state,
+            } => self.resume_while(in_list, kw_pos, state, ret, stack),
+
+            ParseFrame::Try {
+                in_list,
+                kw_pos,
+                state,
+            } => self.resume_try(in_list, kw_pos, state, ret, stack),
+
+            ParseFrame::ThrowBraced {
+                kw_pos,
+                open_brace_pos,
+                saved_line_mode,
+            } => self.resume_throw_braced(kw_pos, open_brace_pos, saved_line_mode, ret),
+
+            ParseFrame::ThrowValue { kw_pos } => self.resume_throw_value(kw_pos, ret),
 
             ParseFrame::EscapeValue {
                 kw_pos,
@@ -1667,6 +1758,22 @@ mod tests {
                     " }".repeat(1024)
                 );
                 assert!(parse_eval(&ifs).is_ok());
+
+                let trys = format!(
+                    "{}{}{}",
+                    "try { => ".repeat(512),
+                    "1",
+                    " } finally {}".repeat(512)
+                );
+                assert!(parse_eval(&trys).is_ok());
+
+                let whiles = format!(
+                    "{}{}{}",
+                    "while (false) { ".repeat(512),
+                    "break",
+                    " }".repeat(512)
+                );
+                assert!(parse_eval(&whiles).is_ok());
 
                 let fns = format!("{}{}{}", "fn () => ".repeat(1024), "1", "");
                 assert!(parse_eval(&fns).is_ok());
@@ -2180,15 +2287,13 @@ mod tests {
         };
         assert!(matches!(e.as_ref(), Expr::Array { .. }));
 
-        // PR B/C/D features remain cleanly unsupported.
-        assert!(matches!(
-            parse_eval("while (true) {}"),
-            Err(ParseError::Unsupported(_))
-        ));
-        assert!(matches!(
-            parse_eval("try {} catch {}"),
-            Err(ParseError::Unsupported(_))
-        ));
+        // Slice 2 control-flow forms parse cleanly.
+        assert!(parse_eval("while (true) { break 1 }").is_ok());
+        assert!(parse_eval("block k { break k 1 }").is_ok());
+        assert!(parse_eval("try { => 1 } catch (e) { => e } finally { 2 }").is_ok());
+        assert!(parse_eval("throw { #a@1(1), cause: ?c, stack: [] }").is_ok());
+
+        // PR C/D/class features remain cleanly unsupported.
         assert!(matches!(
             parse_eval("class C {}"),
             Err(ParseError::Unsupported(_))

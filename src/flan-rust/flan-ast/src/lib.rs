@@ -503,6 +503,53 @@ pub struct BlockResult {
     pub span: Span,
 }
 
+/// Optional error binding in a `catch (e)` / `catch (unused e)` clause.
+#[derive(Clone, Debug)]
+pub struct CatchBinding {
+    /// Bound variable name.
+    pub name: Wtf8String,
+    /// Whether marked `unused`.
+    pub unused: bool,
+    /// Span of the bound name.
+    pub span: Span,
+}
+
+/// Payload of a `try { ... } [catch [(name)] { ... }] [finally { ... }]` expression.
+pub struct TryExpr {
+    /// Body expression (a block).
+    pub body: Expr,
+    /// Optional `catch` error binding.
+    pub catch_binding: Option<CatchBinding>,
+    /// Optional `catch` handler expression (a block).
+    pub handler: Option<Expr>,
+    /// Optional `finally` expression (a block).
+    pub finally_block: Option<Expr>,
+    /// Whole `try` expression span.
+    pub span: Span,
+}
+
+/// One keyword argument (`cause:` or `stack:`) in a braced `throw { ... }`.
+pub struct ThrowKeyword {
+    /// Keyword name (`"cause"` or `"stack"`).
+    pub key: Wtf8String,
+    /// Value expression.
+    pub value: Expr,
+    /// Whether marked `?` (`void` omits the keyword).
+    pub optional: bool,
+    /// Span of the keyword argument.
+    pub span: Span,
+}
+
+/// Payload of a `throw <expr>` or braced `throw { <problem>, cause: ..., stack: ... }`.
+pub struct ThrowExpr {
+    /// Problem expression (or `Error` to rethrow in unbraced form).
+    pub problem: Expr,
+    /// `Some(entries)` for braced `throw { ... }`, `None` for unbraced `throw <expr>`.
+    pub keywords: Option<Vec<ThrowKeyword>>,
+    /// Whole `throw` expression span.
+    pub span: Span,
+}
+
 /// A Flan expression.
 pub enum Expr {
     /// A pre-parsed data literal (`null`, `undefined`, `boolean`, `int`,
@@ -673,6 +720,17 @@ pub enum Expr {
         /// Whole `if` / ternary span.
         span: Span,
     },
+    /// An infinite loop expression (used for desugared `while` loops).
+    Loop {
+        /// Loop body expression (evaluated repeatedly until exited by a breaker).
+        body: Box<Expr>,
+        /// Whole loop span.
+        span: Span,
+    },
+    /// A `try { ... } [catch [(name)] { ... }] [finally { ... }]` expression.
+    Try(Box<TryExpr>),
+    /// A `throw <expr>` or braced `throw { <problem>, ... }` expression.
+    Throw(Box<ThrowExpr>),
     /// A function expression `fn [name](params...) ...`.
     Fn(Box<FnDef>),
 }
@@ -698,7 +756,10 @@ impl Expr {
             | Self::Call { span, .. }
             | Self::ApplyMessage { span, .. }
             | Self::Block { span, .. }
-            | Self::If { span, .. } => span,
+            | Self::If { span, .. }
+            | Self::Loop { span, .. } => span,
+            Self::Try(t) => &t.span,
+            Self::Throw(t) => &t.span,
             Self::Fn(def) => &def.span,
         }
     }
@@ -723,7 +784,10 @@ impl Expr {
             | Self::Call { span, .. }
             | Self::ApplyMessage { span, .. }
             | Self::Block { span, .. }
-            | Self::If { span, .. } => *span = new_span,
+            | Self::If { span, .. }
+            | Self::Loop { span, .. } => *span = new_span,
+            Self::Try(t) => t.span = new_span,
+            Self::Throw(t) => t.span = new_span,
             Self::Fn(def) => def.span = new_span,
         }
     }
@@ -879,8 +943,66 @@ fn take_expr_children(expr: &mut Expr, stack: &mut Vec<Expr>) {
                 stack.push(*eb);
             }
         }
+        Expr::Loop { body, .. } => {
+            stack.push(mem::replace(body.as_mut(), dummy_expr()));
+        }
+        Expr::Try(t) => {
+            stack.push(mem::replace(&mut t.body, dummy_expr()));
+            if let Some(h) = t.handler.take() {
+                stack.push(h);
+            }
+            if let Some(f) = t.finally_block.take() {
+                stack.push(f);
+            }
+        }
+        Expr::Throw(t) => {
+            stack.push(mem::replace(&mut t.problem, dummy_expr()));
+            if let Some(kws) = t.keywords.take() {
+                for mut kw in kws {
+                    stack.push(mem::replace(&mut kw.value, dummy_expr()));
+                }
+            }
+        }
         Expr::Fn(def) => {
             stack.push(mem::replace(def.body.as_mut(), dummy_expr()));
+        }
+    }
+}
+
+impl Drop for TryExpr {
+    fn drop(&mut self) {
+        let mut stack = vec![mem::replace(&mut self.body, dummy_expr())];
+        if let Some(h) = self.handler.take() {
+            stack.push(h);
+        }
+        if let Some(f) = self.finally_block.take() {
+            stack.push(f);
+        }
+        while let Some(mut child) = stack.pop() {
+            take_expr_children(&mut child, &mut stack);
+        }
+    }
+}
+
+impl Drop for ThrowKeyword {
+    fn drop(&mut self) {
+        let mut stack = vec![mem::replace(&mut self.value, dummy_expr())];
+        while let Some(mut child) = stack.pop() {
+            take_expr_children(&mut child, &mut stack);
+        }
+    }
+}
+
+impl Drop for ThrowExpr {
+    fn drop(&mut self) {
+        let mut stack = vec![mem::replace(&mut self.problem, dummy_expr())];
+        if let Some(kws) = self.keywords.take() {
+            for mut kw in kws {
+                stack.push(mem::replace(&mut kw.value, dummy_expr()));
+            }
+        }
+        while let Some(mut child) = stack.pop() {
+            take_expr_children(&mut child, &mut stack);
         }
     }
 }

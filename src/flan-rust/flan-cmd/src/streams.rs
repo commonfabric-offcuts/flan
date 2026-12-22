@@ -198,6 +198,17 @@ pub struct StandardStreams {
     inner: Arc<Mutex<StreamsInner>>,
 }
 
+/// Outcome of a batch run prior to flushing held-back `stdout`, keeping an
+/// explicit `intrinsics.exit.break(141)` distinct from `EPIPE` (`ReaderGone`)
+/// until after [`StandardStreams::finish_run`] flushes buffered output.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum RunStatus {
+    /// Normal completion or explicit exit code (must still flush held `stdout`).
+    Exit(u8),
+    /// A write already failed with `EPIPE` (`ReaderGone`).
+    ReaderGone,
+}
+
 impl StandardStreams {
     /// Creates standard streams over the real process fds 1 and 2.
     pub fn process(hold_stdout: bool, partial: Option<PartialLineFlag>) -> Self {
@@ -293,10 +304,16 @@ impl StandardStreams {
     /// Flushes any held-back `stdout` at the end of a run, mapping `EPIPE` to
     /// `141` and any other write failure to an unlocated message on `stderr`
     /// with exit status `1`.
-    pub fn finish_run(&self, current_status: u8) -> u8 {
-        if current_status == READER_GONE_STATUS {
-            return READER_GONE_STATUS;
-        }
+    ///
+    /// Keeps [`RunStatus::ReaderGone`] distinct from [`RunStatus::Exit(141)`]
+    /// so an explicit `intrinsics.exit.break(141)` still flushes buffered
+    /// `stdout` (including output written in `finally` blocks) on a healthy
+    /// pipe and still surfaces a final write error such as `EBADF`.
+    pub fn finish_run(&self, status: RunStatus) -> u8 {
+        let current_status = match status {
+            RunStatus::ReaderGone => return READER_GONE_STATUS,
+            RunStatus::Exit(code) => code,
+        };
         let mut guard = self.inner.lock().expect("streams mutex not poisoned");
         match guard.flush() {
             Ok(()) => current_status,
@@ -354,7 +371,7 @@ mod tests {
 
     use flan::exec::StreamWriteError;
 
-    use super::{READER_GONE_STATUS, RawFdIo, StandardStreams, WRITE_FAILED_STATUS};
+    use super::{READER_GONE_STATUS, RawFdIo, RunStatus, StandardStreams, WRITE_FAILED_STATUS};
 
     #[derive(Clone, Default)]
     struct MockIoState {
@@ -410,7 +427,7 @@ mod tests {
         }));
         let streams = StandardStreams::with_io(Box::new(MockIo(state.clone())), true, None);
         streams.write_stdout_text(b"x\n").unwrap();
-        let status = streams.finish_run(0);
+        let status = streams.finish_run(RunStatus::Exit(0));
         assert_eq!(status, WRITE_FAILED_STATUS);
         assert_eq!(
             String::from_utf8(state.lock().unwrap().stderr.clone()).unwrap(),
@@ -474,5 +491,52 @@ mod tests {
             grant.write_bytes(b"A\n"),
             Err(StreamWriteError::failed_on("stdout", "EBADF"))
         );
+    }
+
+    #[test]
+    fn finish_run_distinguishes_explicit_exit_141_from_reader_gone() {
+        // 1. Healthy pipe + explicit Exit(141): flushes held stdout and returns 141.
+        let state1 = Arc::new(Mutex::new(MockIoState::default()));
+        let streams1 = StandardStreams::with_io(Box::new(MockIo(state1.clone())), true, None);
+        streams1.write_stdout_text(b"before").unwrap();
+        assert_eq!(streams1.finish_run(RunStatus::Exit(141)), 141);
+        assert_eq!(state1.lock().unwrap().stdout, b"before");
+        assert!(state1.lock().unwrap().stderr.is_empty());
+
+        // 2. Closed pipe (EPIPE) + explicit Exit(141): returns 141 quietly.
+        let state2 = Arc::new(Mutex::new(MockIoState {
+            stdout_err: Some(StreamWriteError::ReaderGone),
+            ..Default::default()
+        }));
+        let streams2 = StandardStreams::with_io(Box::new(MockIo(state2.clone())), true, None);
+        streams2.write_stdout_text(b"before").unwrap();
+        assert_eq!(streams2.finish_run(RunStatus::Exit(141)), 141);
+        assert!(state2.lock().unwrap().stderr.is_empty());
+
+        // 3. Failed final write (EBADF) + explicit Exit(141): reports error and exits 1.
+        let state3 = Arc::new(Mutex::new(MockIoState {
+            stdout_err: Some(StreamWriteError::failed("EBADF")),
+            ..Default::default()
+        }));
+        let streams3 = StandardStreams::with_io(Box::new(MockIo(state3.clone())), true, None);
+        streams3.write_stdout_text(b"before").unwrap();
+        assert_eq!(
+            streams3.finish_run(RunStatus::Exit(141)),
+            WRITE_FAILED_STATUS
+        );
+        assert_eq!(
+            String::from_utf8(state3.lock().unwrap().stderr.clone()).unwrap(),
+            "Cannot write to `stdout`: EBADF.\n"
+        );
+
+        // 4. ReaderGone skips flush and returns 141 quietly.
+        let state4 = Arc::new(Mutex::new(MockIoState {
+            stdout_err: Some(StreamWriteError::failed("EBADF")),
+            ..Default::default()
+        }));
+        let streams4 = StandardStreams::with_io(Box::new(MockIo(state4.clone())), true, None);
+        streams4.write_stdout_text(b"ignored").unwrap();
+        assert_eq!(streams4.finish_run(RunStatus::ReaderGone), 141);
+        assert!(state4.lock().unwrap().stderr.is_empty());
     }
 }

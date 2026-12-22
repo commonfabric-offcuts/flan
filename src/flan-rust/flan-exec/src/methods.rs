@@ -138,17 +138,10 @@ fn unsupported_builtin_method(target: &RuntimeValue, name: &Wtf8String) -> Optio
             matches!(s, "filter" | "forEach" | "map")
         }
         RuntimeValue::Class(_) => s == "op new",
-        RuntimeValue::Intrinsics(_) => matches!(
+        RuntimeValue::Intrinsics { .. } => matches!(
             s,
-            "get exit"
-                | "get Breaker"
-                | "get FileSystem"
-                | "get InputStream"
-                | "get Terminal"
-                | "interpolate"
-                | "template"
+            "get FileSystem" | "get InputStream" | "get Terminal" | "interpolate"
         ),
-        RuntimeValue::OutputStream(_) => matches!(s, "print" | "printValue"),
         _ => false,
     };
     if is_known {
@@ -1049,30 +1042,42 @@ pub(crate) fn eval_getter(
         (RuntimeValue::Class(cls), Some("superclass")) => {
             Ok(cls.superclass().map(RuntimeValue::Class))
         }
-        (RuntimeValue::Intrinsics(_), Some("Array")) => Ok(Some(RuntimeValue::Class(
+        (RuntimeValue::Intrinsics { .. }, Some("Array")) => Ok(Some(RuntimeValue::Class(
             ClassObject::Class(BuiltinClass::Array),
         ))),
-        (RuntimeValue::Intrinsics(_), Some("Any")) => Ok(Some(RuntimeValue::Class(
+        (RuntimeValue::Intrinsics { .. }, Some("Any")) => Ok(Some(RuntimeValue::Class(
             ClassObject::Class(BuiltinClass::Any),
         ))),
-        (RuntimeValue::Intrinsics(_), Some("Breaker")) => Ok(Some(RuntimeValue::Class(
+        (RuntimeValue::Intrinsics { .. }, Some("Breaker")) => Ok(Some(RuntimeValue::Class(
             ClassObject::Class(BuiltinClass::Breaker),
         ))),
-        (RuntimeValue::Intrinsics(_), Some("Class")) => Ok(Some(RuntimeValue::Class(
+        (RuntimeValue::Intrinsics { .. }, Some("Class")) => Ok(Some(RuntimeValue::Class(
             ClassObject::Class(BuiltinClass::Class),
         ))),
-        (RuntimeValue::Intrinsics(_), Some("Function")) => Ok(Some(RuntimeValue::Class(
+        (RuntimeValue::Intrinsics { .. }, Some("Error")) => Ok(Some(RuntimeValue::Class(
+            ClassObject::Class(BuiltinClass::Error),
+        ))),
+        (RuntimeValue::Intrinsics { .. }, Some("Function")) => Ok(Some(RuntimeValue::Class(
             ClassObject::Class(BuiltinClass::Function),
         ))),
-        (RuntimeValue::Intrinsics(_), Some("Intrinsics")) => Ok(Some(RuntimeValue::Class(
+        (RuntimeValue::Intrinsics { .. }, Some("Intrinsics")) => Ok(Some(RuntimeValue::Class(
             ClassObject::Class(BuiltinClass::Intrinsics),
         ))),
-        (RuntimeValue::Intrinsics(_), Some("OutputStream")) => Ok(Some(RuntimeValue::Class(
+        (RuntimeValue::Intrinsics { .. }, Some("OutputStream")) => Ok(Some(RuntimeValue::Class(
             ClassObject::Class(BuiltinClass::OutputStream),
         ))),
-        (RuntimeValue::Intrinsics(_), Some("Record")) => Ok(Some(RuntimeValue::Class(
+        (RuntimeValue::Intrinsics { .. }, Some("Record")) => Ok(Some(RuntimeValue::Class(
             ClassObject::Class(BuiltinClass::Record),
         ))),
+        (RuntimeValue::Intrinsics { exit, .. }, Some("exit")) => {
+            Ok(Some(RuntimeValue::Breaker(exit.clone())))
+        }
+        (RuntimeValue::Error(e), Some("problem")) => Ok(Some(e.problem.clone())),
+        (RuntimeValue::Error(e), Some("cause")) => Ok(e
+            .cause
+            .as_ref()
+            .map(|c| RuntimeValue::Error(std::sync::Arc::clone(c)))),
+        (RuntimeValue::Error(e), Some("stack")) => Ok(Some(RuntimeValue::Data(e.stack_value()))),
         (RuntimeValue::Function(f), Some("name")) => {
             let fname = f
                 .name
@@ -1301,13 +1306,13 @@ pub(crate) fn eval_method_call(
         }
 
         // Intrinsics methods.
-        (RuntimeValue::Intrinsics(_), Some("iota")) => {
+        (RuntimeValue::Intrinsics { .. }, Some("iota")) => {
             check_arg_count(name, 0, Some(0), args.len())?;
             let id = *next_iota_id;
             *next_iota_id += 1;
             Ok(Some(RuntimeValue::Iota(IotaObject { id, name: None })))
         }
-        (RuntimeValue::Intrinsics(_), Some("emptyArray")) => {
+        (RuntimeValue::Intrinsics { .. }, Some("emptyArray")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
             let count = expect_nonneg_int_arg(name, 1, &args[0]).map_err(|e| at_arg(e, 1))?;
             if count > MAX_ARRAY_LENGTH {
@@ -1317,7 +1322,7 @@ pub(crate) fn eval_method_call(
             builder.push_holes(count as u64)?;
             Ok(Some(RuntimeValue::Data(Value::Array(builder.build()))))
         }
-        (RuntimeValue::Intrinsics(_), Some("array")) => {
+        (RuntimeValue::Intrinsics { .. }, Some("array")) => {
             check_no_keywords(name, keywords)?;
             let mut builder = RuntimeArrayBuilder::new();
             for arg in args {
@@ -1325,7 +1330,7 @@ pub(crate) fn eval_method_call(
             }
             Ok(Some(builder.finish()?))
         }
-        (RuntimeValue::Intrinsics(_), Some("record")) => {
+        (RuntimeValue::Intrinsics { .. }, Some("record")) => {
             check_no_keywords(name, keywords)?;
             if !args.len().is_multiple_of(2) {
                 return Err(EvalError::Runtime(problem_err(Problem::ArgsUnpaired {
@@ -1343,7 +1348,7 @@ pub(crate) fn eval_method_call(
             }
             Ok(Some(RuntimeValue::from_record_map(map)?))
         }
-        (RuntimeValue::Intrinsics(_), Some("pickle")) => {
+        (RuntimeValue::Intrinsics { .. }, Some("pickle")) => {
             check_arg_count(name, 2, Some(2), args.len())?;
             let RuntimeValue::Data(Value::Symbol(ref tag)) = args[0] else {
                 return Err(at_arg(
@@ -1360,7 +1365,7 @@ pub(crate) fn eval_method_call(
                 args[1].clone(),
             )?))
         }
-        (RuntimeValue::Intrinsics(_), Some("message")) => {
+        (RuntimeValue::Intrinsics { .. }, Some("message")) => {
             check_arg_count(name, 2, Some(3), args.len())?;
             let RuntimeValue::Data(Value::Symbol(ref msg_name)) = args[0] else {
                 return Err(EvalError::Runtime(problem_err(Problem::PartWrongClass {
@@ -1397,7 +1402,7 @@ pub(crate) fn eval_method_call(
                 args.get(2).cloned(),
             )?))
         }
-        (RuntimeValue::Intrinsics(_), Some(op_name)) if op_name.starts_with("infix ") => {
+        (RuntimeValue::Intrinsics { .. }, Some(op_name)) if op_name.starts_with("infix ") => {
             let bin = match op_name {
                 "infix +" => Some(BinaryOp::Add),
                 "infix -" => Some(BinaryOp::Sub),

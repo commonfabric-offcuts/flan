@@ -51,7 +51,6 @@ cli/flan/flan-files/main.case.txt:153 # needs grant `fileSystem`
 cli/flan/flan-files/main.case.txt:165 # needs grant `fileSystem`
 cli/flan/flan-files/main.case.txt:189 # needs grant `fileSystem`
 cli/flan/flan-files/main.case.txt:193 # needs grant `fileSystem`
-cli/flan/flan-readerGone.case.txt:35 # needs `Intrinsics.get exit`
 cli/flan/flan-running/main.case.txt:12 # needs import statements
 cli/flan/flan-running/main.case.txt:17 # needs import statements
 cli/flan/flan-running/main.case.txt:33 # needs import statements
@@ -120,7 +119,6 @@ cli/flan/flan-stdin/main.case.txt:500 # needs import statements
 cli/flan/flan-stdin/main.case.txt:507 # needs import statements
 cli/flan/flan-stdin/main.case.txt:515 # needs grant `stdin`
 cli/flan/flan-stdin/main.case.txt:523 # needs grant `stdin`
-cli/flan/flan-writeFailed.case.txt:33 # needs try/catch/finally
 cli/prelude/prelude-bindings/main.case.txt:30 # needs grant `stdin`
 cli/prelude/prelude-bindings/main.case.txt:50 # needs import statements
 cli/prelude/prelude-bindings/main.case.txt:69 # needs import statements
@@ -139,23 +137,7 @@ cli/prelude/prelude-universal/main.case.txt:181 # needs serialized fval1: AST in
 cli/prelude/prelude-universal/main.case.txt:192 # needs --debug-ast
 flan/arguments/arguments-optional.case.txt:88 # needs --debug-ast
 flan/blocks/blocks-definitions.case.txt:72 # needs --debug-ast
-flan/blocks/blocks-unusedResults.case.txt:70 # needs named blocks / break / continue
-flan/blocks/blocks-unusedResults.case.txt:77 # needs named blocks / break / continue
-flan/blocks/blocks-unusedResults.case.txt:88 # needs named blocks / break / continue
-flan/blocks/blocks-unusedResults.case.txt:98 # needs while loops
-flan/blocks/blocks-unusedResults.case.txt:105 # needs while loops
-flan/blocks/blocks-unusedResults.case.txt:112 # needs named blocks / break / continue
-flan/blocks/blocks-unusedResults.case.txt:119 # needs while loops
-flan/blocks/blocks-unusedResults.case.txt:128 # needs while loops
 flan/blocks/blocks-unusedResults.case.txt:140 # needs import statements
-flan/blocks/blocks-unusedResults.case.txt:150 # needs named blocks / break / continue
-flan/blocks/blocks-unusedResults.case.txt:181 # needs while loops
-flan/blocks/blocks-unusedResults.case.txt:193 # needs while loops
-flan/blocks/blocks-unusedResults.case.txt:209 # needs try/catch/finally
-flan/blocks/blocks-unusedResults.case.txt:224 # needs named blocks / break / continue
-flan/blocks/blocks-unusedResults.case.txt:233 # needs while loops
-flan/blocks/blocks-unusedResults.case.txt:240 # needs named blocks / break / continue
-flan/blocks/blocks-unusedResults.case.txt:247 # needs named blocks / break / continue
 flan/classes/classes-instanceof.case.txt # needs --debug-ast
 flan/classes/classes-new.case.txt # needs --debug-ast
 flan/coercion/coercion-results/main.case.txt:65 # needs classes
@@ -184,7 +166,7 @@ flan/dataFormats/dataFormats-indent/main.case.txt:92 # needs prelude `dataFormat
 flan/dataFormats/dataFormats-indent/main.case.txt:99 # needs prelude `dataFormats`
 flan/dataFormats/dataFormats-indent/main.case.txt:106 # needs prelude `dataFormats`
 flan/dataFormats/dataFormats-indent/main.case.txt:113 # needs template literals
-flan/dataFormats/dataFormats-indent/main.case.txt:124 # needs try/catch/finally
+flan/dataFormats/dataFormats-indent/main.case.txt:124 # needs prelude `dataFormats`
 flan/dataFormats/dataFormats-objects.case.txt # needs import statements
 flan/dataFormats/dataFormats-parse.case.txt # needs import statements
 flan/debugger/debugger-basics/main.case.txt:8 # needs prelude `base`
@@ -212,8 +194,6 @@ flan/debugger/debugger-basics/main.case.txt:209 # needs prelude `dataFormats`
 flan/debugger/debugger-basics/main.case.txt:220 # needs prelude `dataFormats`
 flan/debugger/debugger-basics/main.case.txt:227 # needs prelude `dataFormats`
 flan/debugger/debugger-basics/main.case.txt:236 # needs prelude `dataFormats`
-flan/declarations/declarations-constGuards/main.case.txt:50 # needs throw expressions
-flan/declarations/declarations-constGuards/main.case.txt:57 # needs throw expressions
 flan/declarations/declarations-constGuards/main.case.txt:226 # needs --debug-ast
 flan/declarations/declarations-constGuards/main.case.txt:284 # needs serialized fval1: AST input
 flan/declarations/declarations-constGuards/main.case.txt:288 # needs serialized fval1: AST input
@@ -222,10 +202,7 @@ flan/declarations/declarations-constGuards/main.case.txt:298 # needs serialized 
 flan/declarations/declarations-constGuards/main.case.txt:305 # needs serialized fval1: AST input
 flan/declarations/declarations-constGuards/main.case.txt:312 # needs serialized fval1: AST input
 flan/declarations/declarations-constGuards/main.case.txt:319 # needs serialized fval1: AST input
-flan/declarations/declarations-letGuards/main.case.txt:61 # needs try/catch/finally
 flan/declarations/declarations-letGuards/main.case.txt:69 # needs classes
-flan/declarations/declarations-letGuards/main.case.txt:150 # needs throw expressions
-flan/declarations/declarations-letGuards/main.case.txt:171 # needs throw expressions
 flan/declarations/declarations-letGuards/main.case.txt:194 # needs classes
 flan/declarations/declarations-letGuards/main.case.txt:198 # needs classes
 flan/declarations/declarations-letGuards/main.case.txt:289 # needs --debug-ast
@@ -235,7 +212,6 @@ flan/declarations/declarations-letGuards/main.case.txt:376 # needs serialized fv
 flan/declarations/declarations-letGuards/main.case.txt:383 # needs serialized fval1: AST input
 flan/declarations/declarations-rejects/main.case.txt # needs serialized fval1: AST input
 flan/declarations/declarations-unused.case.txt:28 # needs classes
-flan/declarations/declarations-unused.case.txt:42 # needs try/catch/finally
 flan/declarations/declarations-unused.case.txt:49 # needs import statements
 flan/declarations/declarations-unused.case.txt:56 # needs import statements
 flan/declarations/declarations-unused.case.txt:63 # needs classes
@@ -244,7 +220,6 @@ flan/declarations/declarations-unused.case.txt:77 # needs classes
 flan/declarations/declarations-unused.case.txt:84 # needs classes
 flan/declarations/declarations-unused.case.txt:91 # needs classes
 flan/declarations/declarations-unused.case.txt:123 # needs classes
-flan/declarations/declarations-unused.case.txt:131 # needs try/catch/finally
 flan/declarations/declarations-unused.case.txt:135 # needs `Array.map`
 flan/declarations/declarations-unused.case.txt:142 # needs classes
 flan/declarations/declarations-unused.case.txt:152 # needs classes
@@ -296,32 +271,18 @@ flan/docComments/docComments-sections/main.case.txt:113 # needs doc comments
 flan/docComments/docComments-sections/main.case.txt:120 # needs doc comments
 flan/docComments/docComments-sections/main.case.txt:127 # needs doc comments
 flan/equality/equality-limit/main.case.txt # needs import statements
-flan/errors/errors-ignoredResults.case.txt # needs try/catch/finally
 flan/errors/errors-problems/main.case.txt # needs import statements
 flan/errors/errors-stack/main.case.txt:14 # needs import statements
 flan/errors/errors-stack/main.case.txt:47 # needs import statements
 flan/errors/errors-stack/main.case.txt:79 # needs import statements
-flan/errors/errors-throw/main.case.txt:63 # needs throw expressions
 flan/errors/errors-throw/main.case.txt:150 # needs serialized fval1: AST input
 flan/errors/errors-throw/main.case.txt:157 # needs serialized fval1: AST input
-flan/errors/errors-throw/main.case.txt:166 # needs try/catch/finally
 flan/errors/errors-throw/main.case.txt:176 # needs prelude `dataFormats`
 flan/errors/errors-throw/main.case.txt:251 # needs --debug-ast
 flan/errors/errors-throw/main.case.txt:274 # needs --debug-ast
 flan/errors/errors-try.case.txt # needs --debug-ast
 flan/exit/exit-status.case.txt:25 # needs import statements
-flan/exit/exit-status.case.txt:33 # needs `Intrinsics.get exit`
-flan/exit/exit-status.case.txt:37 # needs `Intrinsics.get exit`
-flan/exit/exit-status.case.txt:40 # needs `Intrinsics.get exit`
-flan/exit/exit-status.case.txt:45 # needs `Intrinsics.get exit`
-flan/exit/exit-status.case.txt:49 # needs `Intrinsics.get exit`
-flan/exit/exit-status.case.txt:57 # needs `Intrinsics.get exit`
 flan/exit/exit-status.case.txt:66 # needs import statements
-flan/exit/exit-status.case.txt:72 # needs `Intrinsics.get exit`
-flan/exit/exit-status.case.txt:81 # needs `Intrinsics.get exit`
-flan/exit/exit-status.case.txt:88 # needs `Intrinsics.get exit`
-flan/exit/exit-status.case.txt:95 # needs `Intrinsics.get exit`
-flan/exit/exit-status.case.txt:102 # needs `Intrinsics.get exit`
 flan/functions/functions-argGuards/main.case.txt:154 # needs prelude `dataFormats`
 flan/functions/functions-argGuards/main.case.txt:189 # needs --debug-ast
 flan/functions/functions-argGuards/main.case.txt:294 # needs serialized fval1: AST input
@@ -331,7 +292,6 @@ flan/functions/functions-argGuards/main.case.txt:312 # needs serialized fval1: A
 flan/functions/functions-argGuards/main.case.txt:316 # needs serialized fval1: AST input
 flan/functions/functions-argGuards/main.case.txt:323 # needs serialized fval1: AST input
 flan/functions/functions-argGuards/main.case.txt:515 # needs import statements
-flan/functions/functions-constructionGuards/main.case.txt:34 # needs throw expressions
 flan/functions/functions-constructionGuards/main.case.txt:94 # needs classes
 flan/functions/functions-constructionGuards/main.case.txt:127 # needs classes
 flan/functions/functions-constructionGuards/main.case.txt:134 # needs classes
@@ -461,19 +421,12 @@ flan/keywords/keywords-results.case.txt # needs --debug-ast
 flan/literals/literals-symbolLength/main.case.txt:8 # needs prelude `implementation`
 flan/literals/literals-symbolLength/main.case.txt:35 # needs import statements
 flan/literals/literals-symbolLength/main.case.txt:159 # needs import statements
-flan/namedBreak/namedBreak-results/main.case.txt:41 # needs named blocks / break / continue
-flan/namedBreak/namedBreak-results/main.case.txt:119 # needs named blocks / break / continue
 flan/namedBreak/namedBreak-results/main.case.txt:123 # needs import statements
 flan/namedBreak/namedBreak-results/main.case.txt:172 # needs import statements
 flan/namedBreak/namedBreak-results/main.case.txt:211 # needs serialized fval1: AST input
 flan/ordering/ordering-intraLimit/main.case.txt # needs import statements
 flan/ordering/ordering-limit/main.case.txt # needs import statements
 flan/producesVoid/producesVoid-builtAsts/main.case.txt # needs serialized fval1: AST input
-flan/producesVoid/producesVoid-escapes.case.txt:19 # needs while loops
-flan/producesVoid/producesVoid-escapes.case.txt:26 # needs named blocks / break / continue
-flan/producesVoid/producesVoid-escapes.case.txt:51 # needs while loops
-flan/producesVoid/producesVoid-escapes.case.txt:63 # needs named blocks / break / continue
-flan/producesVoid/producesVoid-escapes.case.txt:71 # needs while loops
 flan/slices/slices-results.case.txt # needs --debug-ast
 flan/streams/streams-rewindable/main.case.txt:35 # needs import statements
 flan/streams/streams-rewindable/main.case.txt:54 # needs import statements
@@ -538,13 +491,13 @@ flan/userClasses/userClasses-ast/main.case.txt:237 # needs serialized fval1: AST
 flan/userClasses/userClasses-ast/main.case.txt:244 # needs serialized fval1: AST input
 flan/userClasses/userClasses-ast/main.case.txt:255 # needs serialized fval1: AST input
 flan/userClasses/userClasses-classParts.case.txt # needs classes
-flan/userClasses/userClasses-classReady/main.case.txt:22 # needs try/catch/finally
+flan/userClasses/userClasses-classReady/main.case.txt:22 # needs classes
 flan/userClasses/userClasses-classReady/main.case.txt:33 # needs classes
 flan/userClasses/userClasses-classReady/main.case.txt:42 # needs classes
 flan/userClasses/userClasses-classReady/main.case.txt:51 # needs classes
 flan/userClasses/userClasses-classReady/main.case.txt:61 # needs classes
-flan/userClasses/userClasses-classReady/main.case.txt:73 # needs try/catch/finally
-flan/userClasses/userClasses-classReady/main.case.txt:80 # needs try/catch/finally
+flan/userClasses/userClasses-classReady/main.case.txt:73 # needs classes
+flan/userClasses/userClasses-classReady/main.case.txt:80 # needs classes
 flan/userClasses/userClasses-classReady/main.case.txt:90 # needs classes
 flan/userClasses/userClasses-classReady/main.case.txt:101 # needs classes
 flan/userClasses/userClasses-classReady/main.case.txt:108 # needs classes
@@ -617,7 +570,7 @@ flan/userClasses/userClasses-extends/main.case.txt:164 # needs classes
 flan/userClasses/userClasses-extends/main.case.txt:172 # needs classes
 flan/userClasses/userClasses-extends/main.case.txt:184 # needs classes
 flan/userClasses/userClasses-extends/main.case.txt:191 # needs classes
-flan/userClasses/userClasses-extends/main.case.txt:198 # needs try/catch/finally
+flan/userClasses/userClasses-extends/main.case.txt:198 # needs classes
 flan/userClasses/userClasses-extends/main.case.txt:208 # needs classes
 flan/userClasses/userClasses-extends/main.case.txt:215 # needs classes
 flan/userClasses/userClasses-extends/main.case.txt:222 # needs classes
@@ -783,7 +736,7 @@ flan/userClasses/userClasses-statics/main.case.txt:35 # needs classes
 flan/userClasses/userClasses-statics/main.case.txt:46 # needs classes
 flan/userClasses/userClasses-statics/main.case.txt:61 # needs classes
 flan/userClasses/userClasses-statics/main.case.txt:65 # needs classes
-flan/userClasses/userClasses-statics/main.case.txt:72 # needs try/catch/finally
+flan/userClasses/userClasses-statics/main.case.txt:72 # needs classes
 flan/userClasses/userClasses-statics/main.case.txt:88 # needs classes
 flan/userClasses/userClasses-statics/main.case.txt:98 # needs classes
 flan/userClasses/userClasses-statics/main.case.txt:106 # needs classes
@@ -867,10 +820,7 @@ flan/variables/variables-assign-rejects.case.txt:77 # needs serialized fval1: AS
 flan/variables/variables-assign-rejects.case.txt:84 # needs serialized fval1: AST input
 flan/variables/variables-assign-rejects.case.txt:91 # needs serialized fval1: AST input
 flan/variables/variables-assign-rejects.case.txt:98 # needs serialized fval1: AST input
-flan/variables/variables-compound.case.txt:99 # needs while loops
-flan/variables/variables-let.case.txt:25 # needs while loops
-flan/variables/variables-let.case.txt:29 # needs while loops
-flan/variables/variables-let.case.txt:75 # needs while loops
+flan/variables/variables-let.case.txt:75 # needs array spreads
 flan/vats/vats-callbacks/main.case.txt # needs prelude `dataFormats`
 flan/vats/vats-calls/main.case.txt # needs prelude `dataFormats`
 flan/vats/vats-children/main.case.txt # needs prelude `dataFormats`
@@ -920,25 +870,14 @@ flan/vats/vats-errors/main.case.txt:127 # needs grant `vats`
 flan/vats/vats-errors/main.case.txt:134 # needs prelude `dataFormats`
 flan/vats/vats-errors/main.case.txt:141 # needs prelude `dataFormats`
 flan/vats/vats-errors/main.case.txt:148 # needs prelude `dataFormats`
-flan/vats/vats-errors/main.case.txt:159 # needs try/catch/finally
-flan/vats/vats-errors/main.case.txt:180 # needs try/catch/finally
-flan/vats/vats-errors/main.case.txt:192 # needs try/catch/finally
+flan/vats/vats-errors/main.case.txt:159 # needs prelude `dataFormats`
+flan/vats/vats-errors/main.case.txt:180 # needs prelude `dataFormats`
+flan/vats/vats-errors/main.case.txt:192 # needs prelude `dataFormats`
 flan/vats/vats-grants/main.case.txt # needs prelude `dataFormats`
 flan/vats/vats-iotas/main.case.txt:12 # needs prelude `dataFormats`
 flan/vats/vats-iotas/main.case.txt:32 # needs prelude `dataFormats`
 flan/vats/vats-iotas/main.case.txt:39 # needs prelude `dataFormats`
 flan/vats/vats-iotas/main.case.txt:56 # needs import statements
 flan/vats/vats-topLevel/main.case.txt # needs prelude `dataFormats`
-flan/voidBracket/voidBracket-rejects.case.txt:67 # needs while loops
-flan/while/while-escapes.case.txt:20 # needs while loops
-flan/while/while-escapes.case.txt:37 # needs named blocks / break / continue
-flan/while/while-escapes.case.txt:46 # needs while loops
-flan/while/while-escapes.case.txt:50 # needs while loops
-flan/while/while-escapes.case.txt:62 # needs while loops
-flan/while/while-escapes.case.txt:76 # needs while loops
-flan/while/while-escapes.case.txt:87 # needs try/catch/finally
-flan/while/while-escapes.case.txt:91 # needs try/catch/finally
-flan/while/while-escapes.case.txt:95 # needs try/catch/finally
-flan/while/while-results.case.txt:39 # needs while loops
 flan/while/while-results.case.txt:52 # needs import statements
 flan/while/while-results.case.txt:64 # needs import statements

@@ -3,9 +3,10 @@ flan-cmd
 
 Native `flan` CLI binary (`out/flan-rust/flan`), implementing `--eval`,
 `--tty`, file and stdin (`-`) execution, `--help`, `--version`, exit codes
-`0`/`1`/`2`/`141`, Unix terminal width (`TIOCGWINSZ`) and `select()`-based OSC
-11 / DA1 background-color queries (with a 1-second deadline), and an
-interactive session.
+`0`/`1`/`2`/`141` and program-requested `intrinsics.exit.break([status])`
+(`0..=255`), Unix terminal width (`TIOCGWINSZ`) and `select()`-based OSC 11 /
+DA1 background-color queries (with a 1-second deadline), and an interactive
+session.
 
 * `main`: CLI option parsing, batch execution, and interactive session loop.
 * `streams`: unified host `StandardStreams` policy matching

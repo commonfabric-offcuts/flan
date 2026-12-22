@@ -8,6 +8,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use flan_ast::{BinaryOp, CompoundOp, UnaryOp};
 use flan_data_model::{FabricRecord, Problem, RuntimeError, Value};
@@ -29,7 +30,10 @@ use crate::methods::{
     missing_method_error, record_map, record_overlay, record_with_pairs, record_without_keys,
 };
 use crate::problem_err;
-use crate::runtime_value::{BuiltinClass, ClassObject, RuntimeArrayBuilder, RuntimeValue};
+use crate::runtime_value::{
+    BuiltinClass, ClassObject, ErrorObject, ErrorStack, RawStackFrame, RuntimeArrayBuilder,
+    RuntimeValue, validate_stack_array,
+};
 use crate::session::EvalError;
 use crate::source::{SourceEntry, stamp_span};
 
@@ -49,7 +53,63 @@ pub(crate) enum LocalSlot {
 pub(crate) struct CallFrame {
     pub(crate) code: Rc<CodeUnit>,
     pub(crate) func_id: Option<FuncId>,
+    pub(crate) call_site: Option<Span>,
     pub(crate) locals: Vec<LocalSlot>,
+}
+
+/// Active non-local control-flow transfer being unwound across continuations.
+enum UnwindReason {
+    /// Same-frame `return [val]` targeting the nearest `Cont::FnReturn`.
+    Return(Option<RuntimeValue>),
+    /// Same-frame `break`/`continue` targeting `target_block`'s `Cont::BlockExit`.
+    LocalBreak {
+        target_block: ExprId,
+        val: Option<RuntimeValue>,
+    },
+    /// Heap `Breaker.break([val])` targeting the matching `BlockExit` or `FnReturn`.
+    Breaker {
+        id: BreakerId,
+        val: Option<RuntimeValue>,
+    },
+    /// `intrinsics.exit.break([code])`: runs enclosing `finally`, bypasses `catch`.
+    Exit(u8),
+    /// Catchable `Error` (`try`/`catch` intercepts; `finally` runs on the way out).
+    Error(Arc<ErrorObject>),
+}
+
+impl UnwindReason {
+    fn trace_gc(&self, marker: &mut GcMarker<'_>) {
+        match self {
+            Self::Return(v) | Self::LocalBreak { val: v, .. } => marker.mark_opt_value(v),
+            Self::Breaker { id, val } => {
+                marker.mark_breaker(*id);
+                marker.mark_opt_value(val);
+            }
+            Self::Error(err) => {
+                let mut cur: Option<&ErrorObject> = Some(err.as_ref());
+                while let Some(e) = cur {
+                    marker.mark_value(&e.problem);
+                    cur = e.cause.as_deref();
+                }
+            }
+            Self::Exit(_) => {}
+        }
+    }
+}
+
+/// Outcome saved while a `finally` block executes.
+enum FinallyPending {
+    Normal(Option<RuntimeValue>),
+    Unwind(UnwindReason),
+}
+
+impl FinallyPending {
+    fn trace_gc(&self, marker: &mut GcMarker<'_>) {
+        match self {
+            Self::Normal(v) => marker.mark_opt_value(v),
+            Self::Unwind(reason) => reason.trace_gc(marker),
+        }
+    }
 }
 
 /// Result of running a root [`CodeUnit`].
@@ -65,9 +125,16 @@ enum VmAction {
 
 enum CallKind {
     Direct,
-    Method(Wtf8String),
-    MessageLiteral { msg_name: Wtf8String },
-    MessageLiteralComputed { name_val: RuntimeValue },
+    Method {
+        name: Wtf8String,
+        is_escape_call: bool,
+    },
+    MessageLiteral {
+        msg_name: Wtf8String,
+    },
+    MessageLiteralComputed {
+        name_val: RuntimeValue,
+    },
 }
 
 enum CallArgWait {
@@ -389,6 +456,46 @@ enum Cont {
         stmts_expr: Option<ExprId>, // None => root_stmts / root_result
         next_stmt: usize,
     },
+    /// Block exit boundary: finishes the block's heap breaker (if any) and
+    /// catches breaks targeting this block.
+    BlockExit {
+        block_expr_id: ExprId,
+        breaker_id: Option<BreakerId>,
+    },
+    /// Infinite loop driver (`while` desugars to a named block wrapping `Loop`).
+    Loop { body: ExprId },
+    /// `try` catch handler boundary.
+    TryCatch {
+        catch_slot: Option<u32>,
+        handler: ExprId,
+    },
+    /// `try` finally handler boundary.
+    TryFinally { finally_block: ExprId },
+    /// Resumes a `try`'s pending normal value or unwind after `finally` ends.
+    FinallyResume { pending: FinallyPending },
+    /// Problem expression of `throw` evaluated.
+    ThrowProblem {
+        expr_id: ExprId,
+        problem_span: Span,
+        span: Span,
+    },
+    /// Evaluating keyword arguments of a braced `throw { problem, k: v, ... }`.
+    ThrowKeywords {
+        expr_id: ExprId,
+        problem: RuntimeValue,
+        next_kw: usize,
+        cur_key: Wtf8String,
+        cur_optional: bool,
+        cur_val_span: Span,
+        collected: BTreeMap<Wtf8String, RuntimeValue>,
+        span: Span,
+    },
+    /// Evaluating expression of a same-frame `break` / `continue`.
+    LocalBreak {
+        target_block: ExprId,
+        optional: bool,
+        expr_span: Span,
+    },
     /// Checking a block's `=>` result expression.
     BlockResult { optional: bool, expr_span: Span },
     /// Finishing `const name [:: G] = expr`.
@@ -459,6 +566,7 @@ enum Cont {
     CallTarget {
         expr_id: ExprId,
         method_name: Option<Wtf8String>,
+        is_escape_call: bool,
         span: Span,
     },
     /// Computed name of `#.(expr)(args...)` evaluated.
@@ -537,8 +645,8 @@ enum Cont {
     },
     /// Evaluating expression of `return expr` / `return ?expr`.
     Return { optional: bool, expr_span: Span },
-    /// Function call return boundary (enforces result guard / `result_opt` and
-    /// pops the active [`CallFrame`]).
+    /// Function call return boundary (finishes any return breaker, enforces
+    /// result guard / `result_opt`, and pops the active [`CallFrame`]).
     FnReturn {
         func_id: FuncId,
         return_breaker: Option<BreakerId>,
@@ -628,6 +736,20 @@ impl Cont {
                 tag: PendingPickleTag::Static(_),
                 ..
             } => {}
+            Self::BlockExit { breaker_id, .. } => {
+                if let Some(bid) = breaker_id {
+                    marker.mark_breaker(*bid);
+                }
+            }
+            Self::FinallyResume { pending } => pending.trace_gc(marker),
+            Self::ThrowKeywords {
+                problem, collected, ..
+            } => {
+                marker.mark_value(problem);
+                for v in collected.values() {
+                    marker.mark_value(v);
+                }
+            }
             Self::FnReturn {
                 func_id,
                 return_breaker,
@@ -638,6 +760,11 @@ impl Cont {
                 }
             }
             Self::Block { .. }
+            | Self::Loop { .. }
+            | Self::TryCatch { .. }
+            | Self::TryFinally { .. }
+            | Self::ThrowProblem { .. }
+            | Self::LocalBreak { .. }
             | Self::BlockResult { .. }
             | Self::Unary { .. }
             | Self::BinaryLeft { .. }
@@ -661,6 +788,7 @@ impl Cont {
 pub(crate) struct Vm<'a> {
     heap: &'a mut SessionHeap,
     next_iota_id: &'a mut i64,
+    exit_breaker_id: BreakerId,
     top_level: &'a HashMap<Wtf8String, TopLevelEntry>,
     last_value: &'a Option<RuntimeValue>,
     checkpoint: Option<&'a mut CheckpointLog>,
@@ -673,6 +801,7 @@ impl<'a> Vm<'a> {
         code: Rc<CodeUnit>,
         heap: &'a mut SessionHeap,
         next_iota_id: &'a mut i64,
+        exit_breaker_id: BreakerId,
         top_level: &'a HashMap<Wtf8String, TopLevelEntry>,
         last_value: &'a Option<RuntimeValue>,
         checkpoint: Option<&'a mut CheckpointLog>,
@@ -684,12 +813,14 @@ impl<'a> Vm<'a> {
         let mut vm = Self {
             heap,
             next_iota_id,
+            exit_breaker_id,
             top_level,
             last_value,
             checkpoint,
             call_stack: vec![CallFrame {
                 code,
                 func_id: None,
+                call_site: None,
                 locals: root_locals,
             }],
             cont_stack: Vec::new(),
@@ -762,11 +893,13 @@ impl<'a> Vm<'a> {
         }
         let top_level = self.top_level;
         let last_value = self.last_value;
+        let exit_breaker_id = self.exit_breaker_id;
         let call_stack = &self.call_stack;
         let cont_stack = &self.cont_stack;
         let checkpoint = self.checkpoint.as_deref();
 
         self.heap.collect_garbage(|marker| {
+            marker.mark_breaker(exit_breaker_id);
             for entry in top_level.values() {
                 match &entry.slot {
                     TopLevelSlot::Val(v) => marker.mark_opt_value(v),
@@ -908,17 +1041,97 @@ impl<'a> Vm<'a> {
         caps
     }
 
+    fn capture_stack(&self, span: Option<Span>) -> Vec<RawStackFrame> {
+        let mut frames = Vec::with_capacity(self.call_stack.len());
+        let Some(top_idx) = self.call_stack.len().checked_sub(1) else {
+            return vec![RawStackFrame { span, name: None }];
+        };
+        let top_name = self.call_stack[top_idx]
+            .func_id
+            .and_then(|fid| self.heap.func(fid).name.clone());
+        frames.push(RawStackFrame {
+            span,
+            name: top_name,
+        });
+        let mut idx = top_idx;
+        while idx > 0 {
+            let Some(call_site) = self.call_stack[idx].call_site.clone() else {
+                break;
+            };
+            let caller = &self.call_stack[idx - 1];
+            let caller_name = caller
+                .func_id
+                .and_then(|fid| self.heap.func(fid).name.clone());
+            frames.push(RawStackFrame {
+                span: Some(call_site),
+                name: caller_name,
+            });
+            idx -= 1;
+        }
+        frames
+    }
+
+    fn make_error_object(
+        &mut self,
+        problem: RuntimeValue,
+        cause: Option<Arc<ErrorObject>>,
+        stack: ErrorStack,
+    ) -> Arc<ErrorObject> {
+        let iota = *self.next_iota_id;
+        *self.next_iota_id += 1;
+        Arc::new(ErrorObject::new(iota, problem, cause, stack))
+    }
+
+    fn has_try_handler(&self) -> bool {
+        self.cont_stack
+            .iter()
+            .any(|c| matches!(c, Cont::TryCatch { .. } | Cont::TryFinally { .. }))
+    }
+
+    fn finish_all_active_breakers(&mut self) {
+        for cont in self.cont_stack.drain(..) {
+            match cont {
+                Cont::BlockExit {
+                    breaker_id: Some(bid),
+                    ..
+                }
+                | Cont::FnReturn {
+                    return_breaker: Some(bid),
+                    ..
+                } => self.heap.finish_breaker(bid),
+                _ => {}
+            }
+        }
+    }
+
     fn run_loop(&mut self, mut action: VmAction) -> Result<Option<RuntimeValue>, EvalError> {
         loop {
-            match action {
-                VmAction::Eval(expr_id) => {
-                    action = self.step_expr(expr_id)?;
-                }
+            let step_res = match action {
+                VmAction::Eval(expr_id) => self.step_expr(expr_id),
                 VmAction::Value(val) => {
                     let Some(cont) = self.cont_stack.pop() else {
                         return Ok(val);
                     };
-                    action = self.step_cont(cont, val)?;
+                    self.step_cont(cont, val)
+                }
+            };
+            match step_res {
+                Ok(next) => action = next,
+                Err(EvalError::Runtime(re)) if !re.ends_run() && self.has_try_handler() => {
+                    let stack = ErrorStack::Raw(self.capture_stack(re.span().cloned()));
+                    let problem = RuntimeValue::Data(Value::Pickle(re.problem().clone()));
+                    let err_obj = self.make_error_object(problem, None, stack);
+                    match self.unwind(UnwindReason::Error(err_obj)) {
+                        Ok(next) => action = next,
+                        Err(e) => {
+                            self.finish_all_active_breakers();
+                            return Err(e);
+                        }
+                    }
+                }
+                Err(e) => {
+                    self.finish_all_active_breakers();
+                    return Err(e);
                 }
             }
         }
@@ -1002,12 +1215,77 @@ impl<'a> Vm<'a> {
                 });
                 Ok(VmAction::Eval(*test))
             }
-            CompiledExpr::Block { .. } => {
+            CompiledExpr::Block {
+                breaker,
+                is_break_target,
+                result,
+                ..
+            } => {
+                if let Some(res) = result
+                    && !res.optional
+                {
+                    self.cont_stack.push(Cont::BlockResult {
+                        optional: false,
+                        expr_span: self.stamp(&res.expr_span),
+                    });
+                }
+                let breaker_id = if let Some((slot, ref name)) = *breaker {
+                    let iota_id = *self.next_iota_id;
+                    *self.next_iota_id += 1;
+                    let bh = self.heap.alloc_breaker(iota_id, Some(name.clone()));
+                    let bid = bh.id;
+                    self.frame_mut().locals[slot as usize] =
+                        LocalSlot::Val(Some(RuntimeValue::Breaker(bh)));
+                    Some(bid)
+                } else {
+                    None
+                };
+                if breaker_id.is_some() || *is_break_target {
+                    self.cont_stack.push(Cont::BlockExit {
+                        block_expr_id: expr_id,
+                        breaker_id,
+                    });
+                }
                 self.cont_stack.push(Cont::Block {
                     stmts_expr: Some(expr_id),
                     next_stmt: 0,
                 });
                 Ok(VmAction::Value(None))
+            }
+            CompiledExpr::Loop { body } => {
+                self.cont_stack.push(Cont::Loop { body: *body });
+                Ok(VmAction::Eval(*body))
+            }
+            CompiledExpr::Try {
+                body,
+                catch_slot,
+                handler,
+                finally_block,
+            } => {
+                if let Some(fb) = finally_block {
+                    self.cont_stack
+                        .push(Cont::TryFinally { finally_block: *fb });
+                }
+                if let Some(h) = handler {
+                    self.cont_stack.push(Cont::TryCatch {
+                        catch_slot: *catch_slot,
+                        handler: *h,
+                    });
+                }
+                Ok(VmAction::Eval(*body))
+            }
+            CompiledExpr::Throw {
+                problem,
+                problem_span,
+                span,
+                ..
+            } => {
+                self.cont_stack.push(Cont::ThrowProblem {
+                    expr_id,
+                    problem_span: self.stamp(problem_span),
+                    span: self.stamp(span),
+                });
+                Ok(VmAction::Eval(*problem))
             }
             CompiledExpr::Get { target, name, span } => {
                 self.cont_stack.push(Cont::Get {
@@ -1017,11 +1295,16 @@ impl<'a> Vm<'a> {
                 Ok(VmAction::Eval(*target))
             }
             CompiledExpr::MethodCall {
-                target, name, span, ..
+                target,
+                name,
+                is_escape_call,
+                span,
+                ..
             } => {
                 self.cont_stack.push(Cont::CallTarget {
                     expr_id,
                     method_name: Some(name.clone()),
+                    is_escape_call: *is_escape_call,
                     span: self.stamp(span),
                 });
                 Ok(VmAction::Eval(*target))
@@ -1030,6 +1313,7 @@ impl<'a> Vm<'a> {
                 self.cont_stack.push(Cont::CallTarget {
                     expr_id,
                     method_name: None,
+                    is_escape_call: false,
                     span: self.stamp(span),
                 });
                 Ok(VmAction::Eval(*target))
@@ -1146,8 +1430,32 @@ impl<'a> Vm<'a> {
                         expr_span: self.stamp(expr_span.as_ref().expect("return expr span")),
                     });
                     Ok(VmAction::Eval(*eid))
+                } else if self.is_tail_void_escape(None) {
+                    Ok(VmAction::Value(None))
                 } else {
-                    self.unwind_to_fn_return(None)
+                    self.unwind(UnwindReason::Return(None))
+                }
+            }
+            CompiledExpr::LocalBreak {
+                target_block,
+                expr,
+                optional,
+                expr_span,
+            } => {
+                if let Some(eid) = expr {
+                    self.cont_stack.push(Cont::LocalBreak {
+                        target_block: *target_block,
+                        optional: *optional,
+                        expr_span: self.stamp(expr_span.as_ref().expect("local break expr span")),
+                    });
+                    Ok(VmAction::Eval(*eid))
+                } else if self.is_tail_void_escape(Some(*target_block)) {
+                    Ok(VmAction::Value(None))
+                } else {
+                    self.unwind(UnwindReason::LocalBreak {
+                        target_block: *target_block,
+                        val: None,
+                    })
                 }
             }
         }
@@ -1239,40 +1547,119 @@ impl<'a> Vm<'a> {
         Ok(())
     }
 
-    fn unwind_to_fn_return(&mut self, val: Option<RuntimeValue>) -> Result<VmAction, EvalError> {
-        while let Some(cont) = self.cont_stack.pop() {
-            if let Cont::FnReturn {
-                func_id,
-                return_breaker,
-            } = cont
-            {
-                return self.finish_fn_return(func_id, return_breaker, val);
+    /// Returns `true` when a value-less same-frame `break`/`return` is in tail
+    /// position of its target block (or enclosing function), matching JS
+    /// `TailBreaks`: every continuation strictly between the current expression
+    /// and the target's `BlockExit` (or `FnReturn`) is an unnamed-block
+    /// `BlockResult`, `TryCatch`, `TryFinally`, or an unnamed `Cont::Block`
+    /// whose final statement just completed with no `=>` result.
+    fn is_tail_void_escape(&self, target_block: Option<ExprId>) -> bool {
+        let code = &self.frame().code;
+        for cont in self.cont_stack.iter().rev() {
+            match cont {
+                Cont::BlockExit { block_expr_id, .. } => {
+                    return target_block == Some(*block_expr_id);
+                }
+                Cont::FnReturn { .. } => {
+                    return target_block.is_none();
+                }
+                Cont::BlockResult { .. } | Cont::TryCatch { .. } | Cont::TryFinally { .. } => {}
+                Cont::Block {
+                    stmts_expr: Some(blk_id),
+                    next_stmt,
+                } => {
+                    if let CompiledExpr::Block {
+                        stmts,
+                        result: None,
+                        breaker: None,
+                        is_break_target: false,
+                        ..
+                    } = &code.exprs[blk_id.0 as usize]
+                        && *next_stmt == stmts.len()
+                    {
+                        continue;
+                    }
+                    return false;
+                }
+                _ => return false,
             }
         }
-        Ok(VmAction::Value(val))
+        false
     }
 
-    fn unwind_to_breaker(
-        &mut self,
-        target: BreakerId,
-        val: Option<RuntimeValue>,
-    ) -> Result<VmAction, EvalError> {
+    fn unwind(&mut self, mut reason: UnwindReason) -> Result<VmAction, EvalError> {
         while let Some(cont) = self.cont_stack.pop() {
-            if let Cont::FnReturn {
-                func_id,
-                return_breaker,
-            } = cont
-            {
-                if return_breaker == Some(target) {
-                    return self.finish_fn_return(func_id, return_breaker, val);
+            match cont {
+                Cont::BlockExit {
+                    block_expr_id,
+                    breaker_id,
+                } => {
+                    if let Some(bid) = breaker_id {
+                        self.heap.finish_breaker(bid);
+                    }
+                    match reason {
+                        UnwindReason::LocalBreak { target_block, val }
+                            if target_block == block_expr_id =>
+                        {
+                            return Ok(VmAction::Value(val));
+                        }
+                        UnwindReason::Breaker { id, val } if breaker_id == Some(id) => {
+                            return Ok(VmAction::Value(val));
+                        }
+                        other => reason = other,
+                    }
                 }
-                if let Some(bid) = return_breaker {
-                    self.heap.finish_breaker(bid);
+                Cont::FnReturn {
+                    func_id,
+                    return_breaker,
+                } => match reason {
+                    UnwindReason::Return(val) => {
+                        return self.finish_fn_return(func_id, return_breaker, val);
+                    }
+                    UnwindReason::Breaker { id, val } if return_breaker == Some(id) => {
+                        return self.finish_fn_return(func_id, return_breaker, val);
+                    }
+                    other => {
+                        if let Some(bid) = return_breaker {
+                            self.heap.finish_breaker(bid);
+                        }
+                        let _ = self.call_stack.pop().expect("callee call frame present");
+                        reason = other;
+                    }
+                },
+                Cont::TryCatch {
+                    catch_slot,
+                    handler,
+                } => match reason {
+                    UnwindReason::Error(err_obj) => {
+                        if let Some(slot) = catch_slot {
+                            self.frame_mut().locals[slot as usize] =
+                                LocalSlot::Val(Some(RuntimeValue::Error(err_obj)));
+                        }
+                        return Ok(VmAction::Eval(handler));
+                    }
+                    other => reason = other,
+                },
+                Cont::TryFinally { finally_block } => {
+                    self.cont_stack.push(Cont::FinallyResume {
+                        pending: FinallyPending::Unwind(reason),
+                    });
+                    return Ok(VmAction::Eval(finally_block));
                 }
-                let _ = self.call_stack.pop().expect("callee call frame present");
+                _ => {}
             }
         }
-        Ok(VmAction::Value(val))
+
+        match reason {
+            UnwindReason::Exit(code) => Err(EvalError::Exit(code)),
+            UnwindReason::Error(err_obj) => match err_obj.to_runtime_error() {
+                Some(re) => Err(EvalError::Runtime(re)),
+                None => Err(EvalError::Thrown(err_obj)),
+            },
+            UnwindReason::Return(val)
+            | UnwindReason::LocalBreak { val, .. }
+            | UnwindReason::Breaker { val, .. } => Ok(VmAction::Value(val)),
+        }
     }
 
     fn finish_fn_return(
@@ -1284,45 +1671,65 @@ impl<'a> Vm<'a> {
         if let Some(bid) = return_breaker {
             self.heap.finish_breaker(bid);
         }
-        // Pop the callee frame before GC or returning to caller.
-        let popped = self.call_stack.pop().expect("callee call frame present");
+
+        // Check result guard / `result_opt` while the callee frame is still
+        // innermost on `call_stack` so any raised error captures this
+        // activation in its stack trace (matching JS `FunctionExec`).
         let fc_idx = self.heap.func(func_id).func_idx;
         let result_guard = self.heap.func(func_id).result_guard.clone();
-        let result_opt = popped.code.funcs[fc_idx.0 as usize].result_opt;
-        let body_span = stamp_span(
-            &popped.code.funcs[fc_idx.0 as usize].body_span,
-            &popped.code.source,
-        );
-
-        let checked = if let Some((guard_val, guard_span, guard_opt)) = result_guard {
-            match val {
-                None => {
-                    if guard_opt {
-                        None
-                    } else {
-                        return Err(EvalError::Runtime(
-                            problem_err(Problem::VoidResult {}).with_span(guard_span),
-                        ));
-                    }
-                }
-                Some(v) => {
-                    self.check_guard_sync(&guard_val, &v, &guard_span)?;
-                    Some(v)
-                }
-            }
-        } else if val.is_none() && !result_opt {
-            return Err(EvalError::Runtime(
-                problem_err(Problem::VoidUsed {
-                    use_desc: Wtf8String::from("the result of this function"),
-                })
-                .with_span(body_span),
-            ));
-        } else {
-            val
+        let (result_opt, body_span) = {
+            let f = self.frame();
+            (
+                f.code.funcs[fc_idx.0 as usize].result_opt,
+                stamp_span(&f.code.funcs[fc_idx.0 as usize].body_span, &f.code.source),
+            )
         };
 
-        self.maybe_collect_gc(checked.as_ref());
-        Ok(VmAction::Value(checked))
+        let check_res: Result<Option<RuntimeValue>, EvalError> =
+            if let Some((guard_val, guard_span, guard_opt)) = result_guard {
+                match val {
+                    None => {
+                        if guard_opt {
+                            Ok(None)
+                        } else {
+                            Err(EvalError::Runtime(
+                                problem_err(Problem::VoidResult {}).with_span(guard_span),
+                            ))
+                        }
+                    }
+                    Some(v) => self
+                        .check_guard_sync(&guard_val, &v, &guard_span)
+                        .map(|()| Some(v)),
+                }
+            } else if val.is_none() && !result_opt {
+                Err(EvalError::Runtime(
+                    problem_err(Problem::VoidUsed {
+                        use_desc: Wtf8String::from("the result of this function"),
+                    })
+                    .with_span(body_span),
+                ))
+            } else {
+                Ok(val)
+            };
+
+        match check_res {
+            Ok(checked) => {
+                let _ = self.call_stack.pop().expect("callee call frame present");
+                self.maybe_collect_gc(checked.as_ref());
+                Ok(VmAction::Value(checked))
+            }
+            Err(EvalError::Runtime(re)) if !re.ends_run() && self.has_try_handler() => {
+                let stack = ErrorStack::Raw(self.capture_stack(re.span().cloned()));
+                let problem = RuntimeValue::Data(Value::Pickle(re.problem().clone()));
+                let err_obj = self.make_error_object(problem, None, stack);
+                let _ = self.call_stack.pop().expect("callee call frame present");
+                self.unwind(UnwindReason::Error(err_obj))
+            }
+            Err(e) => {
+                let _ = self.call_stack.pop().expect("callee call frame present");
+                Err(e)
+            }
+        }
     }
 
     fn step_cont(&mut self, cont: Cont, val: Option<RuntimeValue>) -> Result<VmAction, EvalError> {
@@ -1338,7 +1745,7 @@ impl<'a> Vm<'a> {
                 let (stmts, result): (&[StmtId], Option<&CompiledBlockResult>) = match stmts_expr {
                     None => (&code.root_stmts, code.root_result.as_ref()),
                     Some(eid) => match &code.exprs[eid.0 as usize] {
-                        CompiledExpr::Block { stmts, result } => (stmts, result.as_ref()),
+                        CompiledExpr::Block { stmts, result, .. } => (stmts, result.as_ref()),
                         _ => unreachable!("Cont::Block points to CompiledExpr::Block"),
                     },
                 };
@@ -1480,14 +1887,200 @@ impl<'a> Vm<'a> {
                 }
 
                 if let Some(res) = result {
-                    self.cont_stack.push(Cont::BlockResult {
-                        optional: res.optional,
-                        expr_span: self.stamp(&res.expr_span),
-                    });
+                    // For `CompiledExpr::Block`, any non-optional `Cont::BlockResult`
+                    // was already pushed outside `Cont::BlockExit` so breaking out
+                    // with `void` is checked with `"the result of this block"`.
+                    if stmts_expr.is_none() && !res.optional {
+                        self.cont_stack.push(Cont::BlockResult {
+                            optional: false,
+                            expr_span: self.stamp(&res.expr_span),
+                        });
+                    }
                     Ok(VmAction::Eval(res.expr))
                 } else {
                     Ok(VmAction::Value(None))
                 }
+            }
+            Cont::BlockExit { breaker_id, .. } => {
+                if let Some(bid) = breaker_id {
+                    self.heap.finish_breaker(bid);
+                }
+                Ok(VmAction::Value(val))
+            }
+            Cont::Loop { body } => {
+                self.maybe_collect_gc(None);
+                self.cont_stack.push(Cont::Loop { body });
+                Ok(VmAction::Eval(body))
+            }
+            Cont::TryCatch { .. } => Ok(VmAction::Value(val)),
+            Cont::TryFinally { finally_block } => {
+                self.cont_stack.push(Cont::FinallyResume {
+                    pending: FinallyPending::Normal(val),
+                });
+                Ok(VmAction::Eval(finally_block))
+            }
+            Cont::FinallyResume { pending } => match pending {
+                FinallyPending::Normal(v) => Ok(VmAction::Value(v)),
+                FinallyPending::Unwind(reason) => self.unwind(reason),
+            },
+            Cont::ThrowProblem {
+                expr_id,
+                problem_span,
+                span,
+            } => {
+                let pv = require_val(val, "the problem of a `throw`", &problem_span)?;
+                let code = Rc::clone(&self.frame().code);
+                let CompiledExpr::Throw { keywords, .. } = &code.exprs[expr_id.0 as usize] else {
+                    unreachable!("Cont::ThrowProblem points to CompiledExpr::Throw");
+                };
+                let braced = keywords.is_some();
+                if !braced && let RuntimeValue::Error(ref err_obj) = pv {
+                    return self.unwind(UnwindReason::Error(Arc::clone(err_obj)));
+                }
+                if !matches!(
+                    pv,
+                    RuntimeValue::Data(Value::Pickle(_)) | RuntimeValue::RuntimePickle(_)
+                ) {
+                    return Err(EvalError::Runtime(
+                        problem_err(Problem::ThrowWrongValue {
+                            class_name: Wtf8String::from(pv.class_name().as_ref()),
+                            braced,
+                        })
+                        .with_span(problem_span),
+                    ));
+                }
+                if let Some(kws) = keywords
+                    && !kws.is_empty()
+                {
+                    let first = &kws[0];
+                    let val_span = self.stamp(&first.value_span);
+                    self.cont_stack.push(Cont::ThrowKeywords {
+                        expr_id,
+                        problem: pv,
+                        next_kw: 1,
+                        cur_key: first.key.clone(),
+                        cur_optional: first.optional,
+                        cur_val_span: val_span,
+                        collected: BTreeMap::new(),
+                        span,
+                    });
+                    return Ok(VmAction::Eval(first.value));
+                }
+                let stack = ErrorStack::Raw(self.capture_stack(Some(span)));
+                let err_obj = self.make_error_object(pv, None, stack);
+                self.unwind(UnwindReason::Error(err_obj))
+            }
+            Cont::ThrowKeywords {
+                expr_id,
+                problem,
+                next_kw,
+                cur_key,
+                cur_optional,
+                cur_val_span,
+                mut collected,
+                span,
+            } => {
+                if cur_optional {
+                    if let Some(v) = val {
+                        collected.insert(cur_key, v);
+                    }
+                } else {
+                    let v = require_val(val, "a method argument", &cur_val_span)?;
+                    collected.insert(cur_key, v);
+                }
+                let code = Rc::clone(&self.frame().code);
+                let CompiledExpr::Throw {
+                    keywords: Some(kws),
+                    ..
+                } = &code.exprs[expr_id.0 as usize]
+                else {
+                    unreachable!("Cont::ThrowKeywords points to braced CompiledExpr::Throw");
+                };
+                if next_kw < kws.len() {
+                    let kw = &kws[next_kw];
+                    let val_span = self.stamp(&kw.value_span);
+                    self.cont_stack.push(Cont::ThrowKeywords {
+                        expr_id,
+                        problem,
+                        next_kw: next_kw + 1,
+                        cur_key: kw.key.clone(),
+                        cur_optional: kw.optional,
+                        cur_val_span: val_span,
+                        collected,
+                        span,
+                    });
+                    return Ok(VmAction::Eval(kw.value));
+                }
+                let mut cause: Option<Arc<ErrorObject>> = None;
+                let mut stack: Option<ErrorStack> = None;
+                for (key, kw_val) in &collected {
+                    match key.as_str() {
+                        Some("cause") => {
+                            let RuntimeValue::Error(e) = kw_val else {
+                                return Err(EvalError::Runtime(
+                                    problem_err(Problem::ThrowCauseNotError {
+                                        class_name: Wtf8String::from(kw_val.class_name().as_ref()),
+                                    })
+                                    .with_span(span),
+                                ));
+                            };
+                            cause = Some(Arc::clone(e));
+                        }
+                        Some("stack") => {
+                            if !matches!(
+                                kw_val,
+                                RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_)
+                            ) {
+                                return Err(EvalError::Runtime(
+                                    problem_err(Problem::ThrowStackNotArray {
+                                        class_name: Wtf8String::from(kw_val.class_name().as_ref()),
+                                    })
+                                    .with_span(span),
+                                ));
+                            }
+                            match validate_stack_array(kw_val) {
+                                Ok(arr) => stack = Some(ErrorStack::Value(arr)),
+                                Err(why) => {
+                                    return Err(EvalError::Runtime(
+                                        problem_err(Problem::ThrowStackNotWellFormed {
+                                            why: Wtf8String::from(why),
+                                        })
+                                        .with_span(span),
+                                    ));
+                                }
+                            }
+                        }
+                        _ => {
+                            let keys: Vec<Wtf8String> = collected
+                                .keys()
+                                .filter(|k| !matches!(k.as_str(), Some("cause" | "stack")))
+                                .cloned()
+                                .collect();
+                            return Err(EvalError::Runtime(
+                                problem_err(Problem::ThrowKeywordUnknown { keys }).with_span(span),
+                            ));
+                        }
+                    }
+                }
+                let final_stack =
+                    stack.unwrap_or_else(|| ErrorStack::Raw(self.capture_stack(Some(span))));
+                let err_obj = self.make_error_object(problem, cause, final_stack);
+                self.unwind(UnwindReason::Error(err_obj))
+            }
+            Cont::LocalBreak {
+                target_block,
+                optional,
+                expr_span,
+            } => {
+                if val.is_none() && !optional {
+                    return Err(EvalError::Runtime(
+                        problem_err(Problem::VoidUsed {
+                            use_desc: Wtf8String::from("the value of a `break` or `return`"),
+                        })
+                        .with_span(expr_span),
+                    ));
+                }
+                self.unwind(UnwindReason::LocalBreak { target_block, val })
             }
             Cont::BlockResult {
                 optional,
@@ -1727,12 +2320,16 @@ impl<'a> Vm<'a> {
             Cont::CallTarget {
                 expr_id,
                 method_name,
+                is_escape_call,
                 span,
             } => {
                 let use_desc = receiver_use_desc(method_name.as_ref());
                 let recv = require_val(val, use_desc, &span)?;
                 let kind = match method_name {
-                    Some(name) => CallKind::Method(name),
+                    Some(name) => CallKind::Method {
+                        name,
+                        is_escape_call,
+                    },
                     None => CallKind::Direct,
                 };
                 self.start_call_args(expr_id, Some(recv), kind, span)
@@ -1768,7 +2365,14 @@ impl<'a> Vm<'a> {
                 } else {
                     match &kind {
                         CallKind::Direct => "a call argument",
-                        CallKind::Method(m) => arg_use_desc(Some(m)),
+                        CallKind::Method {
+                            is_escape_call: true,
+                            ..
+                        } => "the value of a `break` or `return`",
+                        CallKind::Method {
+                            name: m,
+                            is_escape_call: false,
+                        } => arg_use_desc(Some(m)),
                         CallKind::MessageLiteral { .. }
                         | CallKind::MessageLiteralComputed { .. } => "a message argument",
                     }
@@ -2197,7 +2801,7 @@ impl<'a> Vm<'a> {
                         .with_span(expr_span),
                     ));
                 }
-                self.unwind_to_fn_return(val)
+                self.unwind(UnwindReason::Return(val))
             }
             Cont::FnReturn {
                 func_id,
@@ -2584,7 +3188,7 @@ impl<'a> Vm<'a> {
                         .map_err(|e| EvalError::Runtime(e.with_span(span)))?;
                 Ok(VmAction::Value(Some(msg)))
             }
-            CallKind::Direct | CallKind::Method(_) => {
+            CallKind::Direct | CallKind::Method { .. } => {
                 let pos_args = if single_pos_spread {
                     let (arr, expr_span) = pos_spread.expect("single positional spread evaluated");
                     let elems = extract_dense_array_args(&arr)
@@ -2609,7 +3213,7 @@ impl<'a> Vm<'a> {
                 };
                 let method_name = match kind {
                     CallKind::Direct => None,
-                    CallKind::Method(m) => Some(m),
+                    CallKind::Method { name, .. } => Some(name),
                     _ => unreachable!(),
                 };
                 self.dispatch_call(
@@ -2661,27 +3265,56 @@ impl<'a> Vm<'a> {
                     .with_span(span),
                 ));
             }
-            return self.unwind_to_breaker(bh.id, pos_args.into_iter().next());
+            if entry.is_exit {
+                let code: u8 = if let Some(arg) = pos_args.first() {
+                    let caller_code = Rc::clone(&self.frame().code);
+                    let arg_span =
+                        resolve_call_arg_span(&caller_code, span_expr_id, pos_origins, 1)
+                            .unwrap_or_else(|| span.clone());
+                    match arg {
+                        RuntimeValue::Data(Value::Int(n)) => {
+                            let v = n.as_bigint();
+                            if v.sign() == Sign::Minus || v > &BigInt::from(255u8) {
+                                return Err(EvalError::Runtime(
+                                    problem_err(Problem::ArgOutOfRange {
+                                        callee: Wtf8String::from("method"),
+                                        name: break_name,
+                                        index: BigInt::from(1),
+                                        min: BigInt::from(0),
+                                        max: BigInt::from(255),
+                                        value: v.clone(),
+                                    })
+                                    .with_span(arg_span),
+                                ));
+                            }
+                            u8::try_from(v).expect("exit status 0..=255 fits in u8")
+                        }
+                        other => {
+                            return Err(EvalError::Runtime(
+                                problem_err(Problem::ArgWrongClass {
+                                    callee: Wtf8String::from("method"),
+                                    name: break_name,
+                                    index: BigInt::from(1),
+                                    expected: vec![Wtf8String::from("Int")],
+                                    class_name: Wtf8String::from(other.class_name().as_ref()),
+                                })
+                                .with_span(arg_span),
+                            ));
+                        }
+                    }
+                } else {
+                    0
+                };
+                return self.unwind(UnwindReason::Exit(code));
+            }
+            let val = pos_args.into_iter().next();
+            return self.unwind(UnwindReason::Breaker { id: bh.id, val });
         }
 
         if let Some(name) = method_name {
             let caller_code = Rc::clone(&self.frame().code);
             let resolve_arg_span = |idx_1based: usize| -> Option<Span> {
-                let eid = span_expr_id?;
-                let args = call_args_of(&caller_code, eid);
-                let pos_idx = idx_1based.checked_sub(1)?;
-                let arg_idx = match pos_origins {
-                    Some(origins) => *origins.get(pos_idx)? as usize,
-                    None => pos_idx,
-                };
-                let raw = match args.get(arg_idx)? {
-                    CompiledCallArg::Positional { span, .. }
-                    | CompiledCallArg::OptionalPositional { span, .. }
-                    | CompiledCallArg::Keyword { span, .. } => span,
-                    CompiledCallArg::Spread { expr_span, .. }
-                    | CompiledCallArg::KeywordSpread { expr_span, .. } => expr_span,
-                };
-                Some(stamp_span(raw, &caller_code.source))
+                resolve_call_arg_span(&caller_code, span_expr_id, pos_origins, idx_1based)
             };
             let out = eval_method_call(
                 &recv,
@@ -2862,6 +3495,7 @@ impl<'a> Vm<'a> {
         self.call_stack.push(CallFrame {
             code: callee_code,
             func_id: Some(func_id),
+            call_site: Some(call_span),
             locals,
         });
         Ok(VmAction::Eval(body))
@@ -3227,6 +3861,29 @@ fn call_args_span_of(code: &CodeUnit, expr_id: ExprId) -> &Span {
         | CompiledExpr::MessageLiteral { args_span, .. } => args_span,
         _ => unreachable!("expected call/message expr"),
     }
+}
+
+fn resolve_call_arg_span(
+    caller_code: &CodeUnit,
+    span_expr_id: Option<ExprId>,
+    pos_origins: Option<&[u32]>,
+    idx_1based: usize,
+) -> Option<Span> {
+    let eid = span_expr_id?;
+    let args = call_args_of(caller_code, eid);
+    let pos_idx = idx_1based.checked_sub(1)?;
+    let arg_idx = match pos_origins {
+        Some(origins) => *origins.get(pos_idx)? as usize,
+        None => pos_idx,
+    };
+    let raw = match args.get(arg_idx)? {
+        CompiledCallArg::Positional { span, .. }
+        | CompiledCallArg::OptionalPositional { span, .. }
+        | CompiledCallArg::Keyword { span, .. } => span,
+        CompiledCallArg::Spread { expr_span, .. }
+        | CompiledCallArg::KeywordSpread { expr_span, .. } => expr_span,
+    };
+    Some(stamp_span(raw, &caller_code.source))
 }
 
 fn receiver_use_desc(method_name: Option<&Wtf8String>) -> &'static str {
