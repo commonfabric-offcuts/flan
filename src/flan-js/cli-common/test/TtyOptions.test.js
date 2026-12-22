@@ -7,7 +7,6 @@ import { PrintFormat } from '@this/std-print';
 import { AnsiRenderer, Color, DefaultPalette, Palette } from '@this/std-tty';
 
 import { TtyOptions } from '#x/TtyOptions';
-import { WriteFormat } from '#x/WriteFormat';
 
 /**
  * Makes the facts about an output.
@@ -37,13 +36,12 @@ const fromText = (text) => TtyOptions.fromValue(Fval1Parser.parseOne(text));
  * Resolves options to the text of the `printValue()` options record.
  *
  * @param {TtyOptions} options The options.
- * @param {string} writeFormat The `--write-format` value.
  * @param {object} theFacts The facts.
  * @returns {string} The record, as compact FVAL1.
  */
-function resolved(options, writeFormat, theFacts) {
+function resolved(options, theFacts) {
   return Fval1Stringifier.stringify(
-    options.printOptions(WriteFormat.parse(writeFormat), theFacts),
+    options.printOptions(theFacts),
     Fval1Stringifier.COMPACT);
 }
 
@@ -167,65 +165,26 @@ describe('TtyOptions', () => {
     });
   });
 
-  describe('incrementalWritesFor()', () => {
-    test.each`
-      mode      | isTTY    | notTerminal | incremental
-      ${'on'}   | ${true}  | ${false}    | ${true}
-      ${'on'}   | ${false} | ${false}    | ${true}
-      ${'on'}   | ${true}  | ${true}     | ${true}
-      ${'off'}  | ${true}  | ${false}    | ${false}
-      ${'off'}  | ${false} | ${false}    | ${false}
-      ${'auto'} | ${true}  | ${false}    | ${true}
-      ${'auto'} | ${false} | ${false}    | ${false}
-      ${'auto'} | ${true}  | ${true}     | ${false}
-    `('decides `$mode` on a terminal $isTTY, `notTerminal` $notTerminal: $incremental', ({ mode, isTTY, notTerminal, incremental }) => {
-      const options = notTerminal ? TtyOptions.NONE : TtyOptions.DEFAULT;
-
-      expect(options.incrementalWritesFor(mode, { isTTY })).toBe(incremental);
-    });
-
-    test('checks the mode', () => {
-      const options = TtyOptions.DEFAULT;
-
-      expect(() => options.incrementalWritesFor('always', { isTTY: true }))
-        .toThrow(FlanArgError);
-    });
-  });
-
   describe('printOptions()', () => {
-    test('gives the format, the layout, the prefix, and the width', () => {
-      const options = TtyOptions.DEFAULT;
-
-      expect(resolved(options, 'fval1', facts(false))).toBe(
-        '{format:@fval1,layout:@indented,width:@none}');
-      expect(resolved(options, 'fval1:compact,prefixed', facts(false))).toBe(
-        '{format:@fval1,layout:@compact,prefixed:true,width:@none}');
-      expect(resolved(options, 'jsonc:prefixed', facts(false))).toBe(
-        '{format:@jsonc,layout:@indented,prefixed:true,width:@none}');
-      expect(resolved(options, 'debug:compact', facts(false))).toBe(
-        '{format:@debug,layout:@compact,width:@none}');
-    });
-
-    test('gives no layout for `fvj1`', () => {
-      expect(resolved(TtyOptions.DEFAULT, 'fvj1', facts(false)))
-        .toBe('{format:@fvj1,width:@none}');
+    test('gives the format and the width', () => {
+      expect(resolved(TtyOptions.DEFAULT, facts(false)))
+        .toBe('{format:@fval1,width:@none}');
     });
 
     test('gives a terminal\'s width with or without color', () => {
       const plain = fromText('{ color: @none }');
 
-      expect(resolved(plain, 'fval1:compact', facts(true, {}, 72))).toBe(
-        '{format:@fval1,layout:@compact,width:72}');
-      expect(resolved(TtyOptions.DEFAULT, 'fval1:compact',
-        facts(true, { NO_COLOR: '1' }, 72))).toBe(
-        '{format:@fval1,layout:@compact,width:72}');
+      expect(resolved(plain, facts(true, {}, 72)))
+        .toBe('{format:@fval1,width:72}');
+      expect(resolved(TtyOptions.DEFAULT, facts(true, { NO_COLOR: '1' }, 72)))
+        .toBe('{format:@fval1,width:72}');
     });
 
     test('gives, for color, the whole palette of the mode, resolved for the depth', () => {
       const light = fromText('{ color: @rgb, colorMode: @light }')
-        .printOptions(WriteFormat.DEFAULT, facts(false));
+        .printOptions(facts(false));
       const dark  = fromText('{ color: @ansi16, colorMode: @dark }')
-        .printOptions(WriteFormat.DEFAULT, facts(false));
+        .printOptions(facts(false));
 
       expect(member(light, 'color')).toBeNull();
       expect(member(dark, 'color')).toBeNull();
@@ -241,7 +200,7 @@ describe('TtyOptions', () => {
       const record  = fromText(
         `{ color: @${depth}, colorMode: @dark, paletteOverrides: { `
         + 'string: { color: { ansi16: "red", rgb: "#ee4444" } }, '
-        + 'rightMargin: { background: "xterm28" } } }').printOptions(WriteFormat.DEFAULT, facts(false));
+        + 'rightMargin: { background: "xterm28" } } }').printOptions(facts(false));
       const palette = member(record, 'palette');
       const colors  = [];
 
@@ -269,7 +228,7 @@ describe('TtyOptions', () => {
         + 'paletteOverrides: { light: { string: null, key: { color: "blue" } '
         + '}, dark: { int: { bold: true } } } }');
       const palette = member(
-        options.printOptions(WriteFormat.DEFAULT, facts(false)), 'palette');
+        options.printOptions(facts(false)), 'palette');
       const base    = defaultPaletteFor('light', 'ansi16');
       const want    = base.withOverrides(Palette.fromValue(
         Fval1Parser.parseOne('{ string: null, key: { color: "blue" } }')));
@@ -290,7 +249,7 @@ describe('TtyOptions', () => {
       });
       const paletteOf = (theFacts) => {
         return member(
-          options.printOptions(WriteFormat.DEFAULT, theFacts), 'palette');
+          options.printOptions(theFacts), 'palette');
       };
 
       expect(paletteOf(asking(true, { r: 0, g: 0, b: 0 }))
@@ -312,10 +271,10 @@ describe('TtyOptions', () => {
       expect(paletteOf(asking(false, { r: 0, g: 0, b: 0 }))
         .equals(defaultPaletteFor('light', 'ansi16').toValue())).toBe(true);
       fromText('{ color: @none }')
-        .printOptions(WriteFormat.DEFAULT, asking(true, null));
+        .printOptions(asking(true, null));
       fromText('{ color: @ansi16, colorMode: @dark }')
-        .printOptions(WriteFormat.DEFAULT, asking(true, null));
-      TtyOptions.NONE.printOptions(WriteFormat.DEFAULT, asking(true, null));
+        .printOptions(asking(true, null));
+      TtyOptions.NONE.printOptions(asking(true, null));
       expect(asked).toBe(5);
     });
 
@@ -323,27 +282,21 @@ describe('TtyOptions', () => {
       const options = fromText(
         '{ color: @ansi16, paletteOverrides: { border: {} } }');
 
-      expect(() => options.printOptions(WriteFormat.DEFAULT, facts(false)))
+      expect(() => options.printOptions(facts(false)))
         .toThrow(new FlanRuntimeError(
           'Cannot use a `border` palette entry without a tty option '
           + '`width` of a number of columns when the output is not a '
           + 'terminal.'));
       expect(member(
-        options.printOptions(WriteFormat.DEFAULT, facts(true, {}, 80)),
+        options.printOptions(facts(true, {}, 80)),
         'width').value).toBe(80n);
 
       // Without color the palette is not used, so neither is its border.
       const plain = fromText(
         '{ color: @none, paletteOverrides: { border: {} } }');
 
-      expect(resolved(plain, 'fvj1', facts(false)))
-        .toBe('{format:@fvj1,width:@none}');
-    });
-
-    test('checks its argument', () => {
-      // @ts-expect-error: a string for a `WriteFormat`, on purpose
-      expect(() => TtyOptions.DEFAULT.printOptions('fval1', facts(false)))
-        .toThrow(FlanArgError);
+      expect(resolved(plain, facts(false)))
+        .toBe('{format:@fval1,width:@none}');
     });
   });
 

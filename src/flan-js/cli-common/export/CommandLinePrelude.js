@@ -2,8 +2,9 @@ import { Import } from '@this/flan-ast';
 
 /**
  * The command-line prelude: the imports a program given on a command line
- * (`fvi '<program>'`, `flan --eval '<program>'`) has without writing them,
- * so that a one-liner stays short. They are imports of the program's like
+ * (`flan --eval '<program>'`) has without writing them, so that a one-liner
+ * stays short. (`fvi`'s program has the same ones, which system Flan's
+ * `fviMain` has as text.) They are imports of the program's like
  * any it writes, the first of its imports: the namespace imports `base`,
  * `dataFormats`, `errors`, `implementation`, and `tty`, of `core:base`,
  * `core:dataFormats`, `core:errors`, `core:implementation`, and `core:tty`.
@@ -34,14 +35,6 @@ export class CommandLinePrelude {
     ['implementation', 'core:implementation'],
     ['tty',            'core:tty']
   ]);
-
-  /**
-   * @type {string} The prelude as text: its import statements, one to a
-   * line, as `core:dataFormats`' `flanCode.parse()` takes a `prelude`.
-   */
-  static TEXT = CommandLinePrelude.NAMESPACES
-    .map(([name, source]) => `import ${name} from ${source}\n`)
-    .join('');
 
   /**
    * @type {ReadonlyArray<Import>} The prelude's imports, in order: the

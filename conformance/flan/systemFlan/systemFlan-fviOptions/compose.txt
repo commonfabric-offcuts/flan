@@ -1,0 +1,29 @@
+# Prints the program of the module `flan-system/fviOptions.flan` and the
+# driver named by the argument, as the file's header describes.
+modules='moduleErrors ttyPolicy ttyOptions fviFormats fviOptions'
+
+# The names a file imports from the sources of a scheme, each with its source,
+# one to a line. (Each import is on one line.)
+importsOf() {
+  sed -nE "s/^import \{ (.*) \} from ($2:.*)\$/\1|\2/p" "$1" \
+    | awk -F'|' '{ n = split($1, names, ", ")
+        for (i = 1; i <= n; i++) { print names[i], $2 } }'
+}
+
+{
+  for m in $modules; do importsOf "flan-system/$m.flan" core; done
+  importsOf "$1" core
+} | sort -u | awk '{ print "import { " $1 " } from " $2 }'
+
+for m in $modules; do
+  file="flan-system/$m.flan"
+  echo "fn $m() {"
+  importsOf "$file" sys \
+    | awk '{ sub("sys:", "", $2); print "const " $1 " = " $2 "()[@" $1 "]" }'
+  sed '/^---$/,/^---$/d' "$file" | grep -v '^import ' | sed 's/^export //'
+  names="$(grep -oE '^export (const|fn) [A-Za-z0-9_]+' "$file" \
+    | awk '{ print ":" $NF }' | paste -sd, -)"
+  echo "=> { $names }"
+  echo '}'
+done
+grep -v '^import ' "$1"

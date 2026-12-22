@@ -1,0 +1,98 @@
+#
+# The system Flan module `fviFormats` (`src/flan-system/fviFormats.flan`): the
+# values of `fvi`'s format options, read into what `fvi` does with them, as pure
+# functions, run directly through `flan`.
+# As with `ttyOptions` (see `systemFlan-ttyOptions`, whose header says how),
+# each command runs, with `flan --eval`, the program `compose.txt` makes of the
+# module, the modules which it imports, and a driver. These commands run only
+# through the shell.
+#
+# Each driver prints one line per row, in the order of its comments.
+#
+
+$ flan --eval "$(sh compose.txt exports.flan)"
+[@argFormatOf,@readFormatOf,@writeFormatOf]
+--
+
+$ flan --eval "$(sh compose.txt read.flan)"
+{formatName:@fval1,hasVariants:false,toEnd:false}
+{formatName:@fvj1,hasVariants:false,toEnd:false}
+{formatName:@json,hasVariants:false,toEnd:false}
+{formatName:@jsonc,hasVariants:false,toEnd:false}
+{formatName:@string,hasVariants:false,split:@newlineSeparated,toEnd:false}
+{formatName:@flanCode,hasVariants:false,toEnd:true}
+{formatName:@fval1,hasVariants:true,toEnd:false}
+{formatName:@json,hasVariants:true,toEnd:true}
+{formatName:@flanCode,hasVariants:true,toEnd:true}
+{formatName:@string,hasVariants:true,toEnd:true}
+{formatName:@string,hasVariants:true,split:@newlineSeparated,toEnd:false}
+{formatName:@string,hasVariants:true,split:@newlineTerminated,toEnd:false}
+{formatName:@string,hasVariants:true,split:@nullSeparated,toEnd:false}
+{formatName:@string,hasVariants:true,split:@nullTerminated,toEnd:false}
+#sys.problem.BadUsage@1{why:"Unknown read format: ``."}
+#sys.problem.BadUsage@1{why:"Unknown read format: `nope`."}
+#sys.problem.BadUsage@1{why:"Unknown read format: `nope`."}
+#sys.problem.BadUsage@1{why:"Unknown read format: ``."}
+#sys.problem.BadUsage@1{why:"Unknown read format: `a`\\e\\u{7}`."}
+#sys.problem.BadUsage@1{why:"`whole-file` is a variant, not a format: write `fval1:whole-file`."}
+#sys.problem.BadUsage@1{why:"`null-separated` is a variant, not a format: write `fval1:null-separated`."}
+#sys.problem.BadUsage@1{why:"`--read-format` takes a colon between a format and its variants: write `json:whole-file`."}
+#sys.problem.BadUsage@1{why:"`--read-format` has an empty variant: `json:`."}
+#sys.problem.BadUsage@1{why:"`--read-format` has an empty variant: `json:multi,`."}
+#sys.problem.BadUsage@1{why:"Unknown read-format variant: `nope`."}
+#sys.problem.BadUsage@1{why:"`--read-format` variant `multi` takes no value: `multi=1`."}
+#sys.problem.BadUsage@1{why:"Unknown read-format variant: `multi:multi`."}
+#sys.problem.BadUsage@1{why:"`--read-format` repeats `multi`."}
+#sys.problem.BadUsage@1{why:"`--read-format` cannot combine `multi` with `whole-file`."}
+#sys.problem.BadUsage@1{why:"`--read-format` cannot combine `null-separated` with `newline-terminated`."}
+#sys.problem.BadUsage@1{why:"`json` does not take the `null-separated` variant (`string` does)."}
+#sys.problem.BadUsage@1{why:"`--read-format` cannot combine `whole-file` with `null-separated`."}
+#sys.problem.BadUsage@1{why:"`flan-code` does not take the `multi` variant (it reads a whole program)."}
+--
+
+$ flan --eval "$(sh compose.txt write.flan)"
+{formatName:@fval1,print:{layout:@indented}}
+{formatName:@fvj1,print:{}}
+{formatName:@json,print:{layout:@indented}}
+{formatName:@jsonc,print:{layout:@indented}}
+{formatName:@debug,print:{layout:@indented}}
+{formatName:@json,print:{layout:@compact}}
+{formatName:@jsonc,print:{layout:@indented,prefixed:true}}
+{formatName:@debug,print:{indent:4,layout:@indented}}
+{formatName:@fval1,print:{layout:@compact,prefixed:true}}
+{formatName:@fval1,print:{indent:16,layout:@indented}}
+{formatName:@json,print:{indent:7,layout:@indented}}
+#sys.problem.BadUsage@1{why:"Unknown write format: ``."}
+#sys.problem.BadUsage@1{why:"Unknown write format: `nope`."}
+#sys.problem.BadUsage@1{why:"Unknown write format: `nope`."}
+#sys.problem.BadUsage@1{why:"Unknown write format: `string`."}
+#sys.problem.BadUsage@1{why:"`--write-format` takes a colon between a format and its variants: write `fvj1:indented`."}
+#sys.problem.BadUsage@1{why:"`--write-format` has an empty variant: `fval1:`."}
+#sys.problem.BadUsage@1{why:"Unknown write-format variant: `nope`."}
+#sys.problem.BadUsage@1{why:"`--write-format` variant `compact` takes no value: `compact=1`."}
+#sys.problem.BadUsage@1{why:"`--write-format` variant `indent` takes a value: write `indent=<value>`."}
+#sys.problem.BadUsage@1{why:"`--write-format` repeats `indent`."}
+#sys.problem.BadUsage@1{why:"`--write-format` variant `indent` must be an integer from 1 through 16; got ``."}
+#sys.problem.BadUsage@1{why:"`--write-format` variant `indent` must be an integer from 1 through 16; got `0`."}
+#sys.problem.BadUsage@1{why:"`--write-format` variant `indent` must be an integer from 1 through 16; got `17`."}
+#sys.problem.BadUsage@1{why:"`--write-format` variant `indent` must be an integer from 1 through 16; got `0x4`."}
+#sys.problem.BadUsage@1{why:"`--write-format` variant `indent` must be an integer from 1 through 16; got `-1`."}
+#sys.problem.BadUsage@1{why:"`--write-format` variant `indent` must be an integer from 1 through 16; got `0004`."}
+#sys.problem.BadUsage@1{why:"`--write-format` cannot combine `indented` with `compact`."}
+#sys.problem.BadUsage@1{why:"`--write-format` cannot combine `indent` with `compact`."}
+#sys.problem.BadUsage@1{why:"`fvj1` takes no `--write-format` variants."}
+#sys.problem.BadUsage@1{why:"`json` does not take the `prefixed` variant (`jsonc` does)."}
+#sys.problem.BadUsage@1{why:"`debug` does not take the `prefixed` variant."}
+--
+
+$ flan --eval "$(sh compose.txt arg.flan)"
+@string
+@fval1
+@flanCode
+#sys.problem.BadUsage@1{why:"`--arg-format` takes no variants: `fval1:`."}
+#sys.problem.BadUsage@1{why:"`--arg-format` takes no variants: `fval1:multi`."}
+#sys.problem.BadUsage@1{why:"`--arg-format` takes no variants: `a:\\e[31m`."}
+#sys.problem.BadUsage@1{why:"Unknown arg format: `multi`."}
+#sys.problem.BadUsage@1{why:"Unknown arg format: `nope`."}
+#sys.problem.BadUsage@1{why:"Unknown arg format: ``."}
+--

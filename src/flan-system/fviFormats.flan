@@ -1,0 +1,316 @@
+---
+The values of `fvi`'s `--read-format`, `--write-format`, and `--arg-format`,
+each <code><i>format</i>&#91;:<i>variants</i>&#93;</code>, read into what `fvi`
+does with them. What they may be is in the manual's page on
+[`fvi`](../../docs/tools/fvi.md).
+
+What is wrong with a value is thrown as the problem `sys.problem.BadUsage@1`,
+whose `why` is the message about it, a sentence. The data formats which the
+results name are the members of `core:dataFormats`, by name.
+---
+
+import { shownContentOf } from sys:moduleErrors
+
+---
+The formats which are read, the default first.
+---
+const READ_FORMATS = ["fval1", "fvj1", "json", "jsonc", "string", "flan-code"]
+
+---
+The formats which are written, the default first.
+---
+const WRITE_FORMATS = ["fval1", "fvj1", "json", "jsonc", "debug"]
+
+---
+The name of each format's data format.
+---
+const DATA_FORMATS = {
+  debug:       @debug,
+  "flan-code": @flanCode,
+  fval1:       @fval1,
+  fvj1:        @fvj1,
+  json:        @json,
+  jsonc:       @jsonc,
+  string:      @string
+}
+
+---
+The variants which say how `string` input is split, and for each, what the data
+format's reader takes as `split`. The first is the default.
+---
+const SPLITS = {
+  "newline-separated":  @newlineSeparated,
+  "newline-terminated": @newlineTerminated,
+  "null-separated":     @nullSeparated,
+  "null-terminated":    @nullTerminated
+}
+
+---
+The least and the greatest value of the variant `indent`.
+---
+const MIN_INDENT = 1
+const MAX_INDENT = 16
+
+---
+Throws the problem of a value.
+
+* args:
+  * why: The message.
+---
+fn bad(why :: String) :: void {
+  throw #sys.problem.BadUsage@1 { :why }
+}
+
+---
+A part of a value, as a message quotes it.
+
+* args:
+  * text: The text.
+* returns: It in backquotes.
+---
+fn code(text :: String) :: String => `$`${shownContentOf(text)}$``
+
+---
+The name of a variant, which is what is before its `=`, if it has one.
+
+* args:
+  * variant: The variant, as written.
+* returns: Its name.
+---
+fn nameOf(variant :: String) :: String => (
+  variant[0..!(variant.locate("=") ?? variant.length)])
+
+---
+Splits a value into its format and the text of its variants.
+
+* args:
+  * text: The value.
+  * spec: What the option takes, as [`partsOf()`](#partsof) has it.
+* returns: A record of the `format`, and the `variants`, if any are written.
+---
+fn splitValue(text :: String, spec :: Record) :: Record {
+  const formats  = spec[@formats]
+  const ?colonAt = text.locate(":")
+  const ?commaAt = text.locate(",")
+  const format   = text[0..!(colonAt ?? text.length)]
+
+  if (formats.locate(format)?) {
+    return {
+      :format,
+      variants: ?(colonAt? ? text[(colonAt + 1)..] : void)
+    }
+  } else if (colonAt? || (text == "")) {
+    bad(`Unknown ${spec[@kind]} format: ${code(format)}.`)
+  } else if (commaAt? && formats.locate(text[0..!commaAt])?) {
+    // The likeliest intent is a format and its variants.
+    const fixed = `${text[0..!commaAt]}:${text[(commaAt + 1)..]}`
+
+    bad(`$`--${spec[@kind]}-format$` takes a colon between a format and its variants: write ${code(fixed)}.`)
+  } else if (spec[@variantsAlone]) {
+    return { format: formats[0], variants: text }
+  } else if (spec[@variants].locate(text)?) {
+    bad(`${code(text)} is a variant, not a format: write ${code(`${formats[0]}:${text}`)}.`)
+  }
+
+  bad(`Unknown ${spec[@kind]} format: ${code(text)}.`)
+  return {}
+}
+
+---
+Splits a value into its format and its variants, checking that the option has
+each of them, and that no variant is empty or repeated.
+
+* args:
+  * text: The value.
+  * spec: What the option takes: `kind`, the option's name without its
+    `-format`; `formats`, the names of the formats; `variants`, those of the
+    variants; `valued`, those of the variants which take a value; and
+    `variantsAlone`, whether variants with no format are of the first format.
+* returns: A record of the `format`, and `variants`, a record from each
+  variant's name to its value, which is `true` for one which takes none.
+---
+fn partsOf(text :: String, spec :: Record) :: Record {
+  const parts    = splitValue(text, spec)
+  const option   = `$`--${spec[@kind]}-format$``
+  const ?written = parts[@variants]
+  let   variants = {}
+
+  if (written?) {
+    written.split(",").forEach(fn (-, variant) {
+      const name     = nameOf(variant)
+      const hasValue = (name != variant)
+
+      if (variant == "") {
+        bad(`${option} has an empty variant: ${code(text)}.`)
+      } else if (spec[@variants].locate(name)?) {
+        if (hasValue) {
+          bad(`${option} variant $`${name}$` takes no value: ${code(variant)}.`)
+        }
+      } else if (spec[@valued].locate(name)?) {
+        if (!hasValue) {
+          bad(`${option} variant $`${name}$` takes a value: write $`${name}=<value>$`.`)
+        }
+      } else if (text.locate(":")?) {
+        bad(`Unknown ${spec[@kind]}-format variant: ${code(name)}.`)
+      } else {
+        bad(`Unknown ${spec[@kind]} format: ${code(variant)}.`)
+      }
+
+      if (variants[name]?) {
+        bad(`${option} repeats $`${name}$`.`)
+      }
+
+      variants = {
+        ...variants,
+        (name): hasValue ? variant[(name.length + 1)..] : true
+      }
+    })
+  }
+
+  return { format: parts[@format], :variants }
+}
+
+---
+Reads the value of `--arg-format`.
+
+* args:
+  * text: The value.
+* returns: The name of the data format.
+---
+export fn argFormatOf(text :: String) :: Symbol {
+  if (text.locate(":")?) {
+    bad(`$`--arg-format$` takes no variants: ${code(text)}.`)
+  }
+
+  const parts = partsOf(text, {
+    formats:       READ_FORMATS,
+    kind:          "arg",
+    valued:        [],
+    variants:      [],
+    variantsAlone: false
+  })
+
+  return DATA_FORMATS[parts[@format]]
+}
+
+---
+Reads the value of `--read-format`.
+
+* args:
+  * text: The value.
+* returns: A record of the `formatName`, the name of the data format;
+  `hasVariants`, whether any variant is written; `split`, only for a series of
+  strings, what the data format's reader takes as that; and `toEnd`, whether a
+  whole source is one value.
+---
+export fn readFormatOf(text :: String) :: Record {
+  const splitNames = SPLITS.keys().map(fn (-, name) => name.string)
+  const parts      = partsOf(text, {
+    formats:       READ_FORMATS,
+    kind:          "read",
+    valued:        [],
+    variants:      ["multi", "whole-file", ...splitNames],
+    variantsAlone: false
+  })
+  const format     = parts[@format]
+  const variants   = parts[@variants]
+  const isMulti    = variants[@multi]?
+  const isWhole    = variants[@"whole-file"]?
+
+  // The splitting variants, in the order written.
+  const splits = (text[((text.locate(":") ?? -1) + 1)..].split(",")
+    .filter(fn (-, name) => variants[name]? && SPLITS[name]?))
+  const ?split = splits[0]
+
+  if (isMulti && isWhole) {
+    bad("`--read-format` cannot combine `multi` with `whole-file`.")
+  } else if (splits.length > 1) {
+    bad(`$`--read-format$` cannot combine $`${split}$` with $`${splits[1]}$`.`)
+  } else if (split? && (format != "string")) {
+    bad(`$`${format}$` does not take the $`${split}$` variant ($`string$` does).`)
+  } else if (split? && isWhole) {
+    bad(`$`--read-format$` cannot combine $`whole-file$` with $`${split}$`.`)
+  } else if (isMulti && (format == "flan-code")) {
+    bad("`flan-code` does not take the `multi` variant (it reads a whole program).")
+  }
+
+  const toEnd    = isWhole || (format == "flan-code")
+  const isSeries = (format == "string") && !toEnd
+
+  return {
+    formatName:  DATA_FORMATS[format],
+    hasVariants: variants.size != 0,
+    split:       ?(isSeries ? SPLITS[split ?? splitNames[0]] : void),
+    :toEnd
+  }
+}
+
+---
+Reads the number which the variant `indent` gives: one to three decimal digits.
+
+* args:
+  * text: Its value, as written.
+* returns: The number.
+---
+fn indentOf(text :: String) :: Int {
+  const digits = (text as Array).map(fn (-, char) => (
+    "0123456789".locate(char) ?? -1))
+  let   number = ((digits.length == 0) || (digits.length > 3)) ? -1 : 0
+
+  digits.forEach(fn (-, digit) {
+    number = (((number < 0) || (digit < 0)) ? -1 : ((number * 10) + digit))
+  })
+
+  if ((number < MIN_INDENT) || (number > MAX_INDENT)) {
+    bad(`$`--write-format$` variant $`indent$` must be an integer from ${MIN_INDENT} through ${MAX_INDENT}; got ${code(text)}.`)
+  }
+
+  return number
+}
+
+---
+Reads the value of `--write-format`.
+
+* args:
+  * text: The value.
+* returns: A record of the `formatName`, the name of the data format, and
+  `print`, a record of the keyword arguments of its `write()` which the value
+  gives.
+---
+export fn writeFormatOf(text :: String) :: Record {
+  const parts      = partsOf(text, {
+    formats:       WRITE_FORMATS,
+    kind:          "write",
+    valued:        ["indent"],
+    variants:      ["indented", "compact", "prefixed"],
+    variantsAlone: true
+  })
+  const format     = parts[@format]
+  const variants   = parts[@variants]
+  const isCompact  = variants[@compact]?
+  const isPrefixed = variants[@prefixed]?
+  const ?indent    = variants[@indent]
+
+  if (isCompact && variants[@indented]?) {
+    bad("`--write-format` cannot combine `indented` with `compact`.")
+  } else if (isCompact && indent?) {
+    bad("`--write-format` cannot combine `indent` with `compact`.")
+  } else if ((format == "fvj1") && (variants.size != 0)) {
+    bad("`fvj1` takes no `--write-format` variants.")
+  } else if (isPrefixed && (format == "json")) {
+    bad("`json` does not take the `prefixed` variant (`jsonc` does).")
+  } else if (isPrefixed && (format == "debug")) {
+    bad("`debug` does not take the `prefixed` variant.")
+  }
+
+  const layout = isCompact ? @compact : @indented
+
+  return {
+    formatName: DATA_FORMATS[format],
+    print:      {
+      indent:   ?(indent? ? indentOf(indent) : void),
+      layout:   ?((format == "fvj1") ? void : layout),
+      prefixed: ?(isPrefixed ? true : void)
+    }
+  }
+}

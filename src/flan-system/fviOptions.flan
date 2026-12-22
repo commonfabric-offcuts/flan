@@ -1,21 +1,26 @@
 ---
-The command line of `fvi`, as data: the description of its options, which it
-parses its arguments by. What each option means is in the manual's page on
-[`fvi`](../../docs/tools/fvi.md).
+The command line of `fvi`: the reading of its arguments, all but what needs a
+file, and the text which `--help` prints. What each option means is in the
+manual's page on [`fvi`](../../docs/tools/fvi.md).
 
-The parse checks each option's syntax: its name, whether it takes a value,
-and whether it may be given again. What a value must be (a format, a
-record, a path `fvi` can open), and what depends on more than one value,
-`fvi` checks after it.
+What is wrong with the command line is thrown as the problem
+`sys.problem.BadUsage@1`, whose `why` is the message about it, a sentence.
 ---
 
+import { messageOf } from core:errors
+import { parse } from core:options
+import { argFormatOf, readFormatOf, writeFormatOf } from sys:fviFormats
+import { HELP_KEYS } from sys:ttyOptions
+
 ---
-The description of `fvi`'s options, by key: each as `core:options` takes
-it, with `takes` naming what the option takes, as its "needs" message
-words it. The formats, `--incremental-writes`, and `--no-read` may be
-given again, the last one counting; `--read-from` and `--read-value` may be
-given any number of times; the others only once. The conflicts are in the
-order `fvi` reports them.
+The description of `fvi`'s options, by key, as `core:options`'
+[`parse()`](./core/options.flan#parse) takes it, the key of each being its long
+name in lowerCamel. `parse()` checks each option's syntax: its name, whether it
+takes a value, and whether it may be given again. Each option's `takes` names
+what it takes, as its "needs" message words it. The formats,
+`--incremental-writes`, and `--no-read` may be given again, the last one
+counting; `--read-from` and `--read-value` may be given any number of times; the
+others only once. The conflicts are in the order `fvi` reports them.
 ---
 const DESCRIPTION = {
   conflicts: [
@@ -60,10 +65,223 @@ const DESCRIPTION = {
 }
 
 ---
-The description of `fvi`'s options, as `core:options`'
-[`parse()`](./core/options.flan#parse) takes one.
-
-* returns: The description. The key of each option is its long name in
-  lowerCamel, such as `readFormat` for `--read-format`.
+The modes of `--incremental-writes`, by the name the option takes.
 ---
-export fn description() :: Record => DESCRIPTION
+const MODES = { auto: @auto, off: @off, on: @on }
+
+---
+The usage summary, but for the keys of `--tty`: what is before them, and what is
+after.
+---
+const USAGE_HEAD = """
+  fvi: Fabric Value Inspector
+
+  Usage: fvi [<option> ...] [--] [<statements> [<arg> ...]]
+         fvi [<option> ...] --load-from=<path> [<option> ...] [--] [<arg> ...]
+         fvi --help
+         fvi --version
+
+  Reads FabricValue text, runs a program of statements (default: `it`, the
+  value itself) against each value, and writes each expression's result. The
+  arguments after the statements (with `--load-from`, all the non-option
+  arguments) are `args` (granted).
+
+  Input:
+    --read-format=<format>[:<variants>]
+                              Formats: `fval1` (default), `fvj1`, `json`,
+                              `jsonc`, `string`, or `flan-code`. Variants,
+                              comma-separated: `multi` (default) or
+                              `whole-file` (always, for `flan-code`); for
+                              `string:multi` also `newline-separated` (default),
+                              `newline-terminated`, `null-separated`, or
+                              `null-terminated`.
+    --read-from=<path>        Read this file instead of stdin (`-`). Repeatable
+                              with `multi`.
+    --read-value=<value>      Take this value instead of reading. Repeatable.
+    --no-read                 Read no input; evaluate the statements once.
+    --arg-format=<format>     How each <arg> becomes a value: `string` (default),
+                              `fval1`, `fvj1`, `json`, `jsonc`, or
+                              `flan-code`.
+
+  Evaluation:
+    --load-from=<path>        Load the statements from this file instead of
+                              taking them from the arguments.
+
+  Output:
+    --write-format=<format>[:<variants>]
+                              Formats: `fval1` (default), `fvj1`, `json`,
+                              `jsonc`, or `debug`. Variants, comma-separated:
+                              `indented` (default), `compact`, `prefixed`,
+                              and `indent=<n>` (spaces per level, 1 to 16;
+                              default 2); variants alone mean `fval1:` and them.
+    --write-to=<path>         Write the results to this file instead of stdout
+                              (`-`), emptying it first.
+    --append-to=<path>        Append the results to this file instead.
+    --incremental-writes=<mode>
+                              `on` (write each result as it is made), `off`
+                              (make it whole, then write it), or `auto`
+                              (default: `on` when the output is treated as a
+                              terminal).
+
+  Terminal output:
+    --tty=<record>            The tty options, as a record in FVAL, or
+                              `@<path>` to read the record from a file, or
+                              `none` to treat the output as not a terminal
+                              (no color and no layout). Keys, all optional:
+  -"""
+const USAGE_TAIL = """
+
+  Exit status: 0 on success; 1 if a value could not be read, parsed, or
+  evaluated; 2 for a usage error; 141 if the reader of stdout or stderr went
+  away.
+  -"""
+
+---
+Throws the problem of the command line.
+
+* args:
+  * why: The message.
+---
+fn bad(why :: String) :: void {
+  throw #sys.problem.BadUsage@1 { :why }
+}
+
+---
+Parses the arguments by the description.
+
+* args:
+  * args: The arguments, an array of strings.
+* returns: What `core:options`' `parse()` gives.
+---
+fn parsed(args :: Array) :: Record {
+  try {
+    return parse(DESCRIPTION, args)
+  } catch (e) {
+    if (!e.problem.tag.string.startsWithSeq("core.problem.CommandOption")) {
+      throw e
+    }
+
+    bad(messageOf(e))
+  }
+}
+
+---
+The sources which the values are read from.
+
+* args:
+  * given: The options given, by key.
+* returns: An array of records, each of the source's `name`, as messages have
+  it, and its `path` (`-` for stdin) or its `text`. It is empty with
+  `--no-read`.
+---
+fn sourcesOf(given :: Record) :: Array {
+  const ?values = given[@readValue]
+
+  if (given[@noRead]?) {
+    return []
+  } else if (values?) {
+    return values.map(fn (index, text) => {
+      name: `--read-value #${index + 1}`,
+      :text
+    })
+  }
+
+  return (given[@readFrom] ?? ["-"]).map(fn (-, path) => {
+    name: (path == "-") ? "stdin" : path,
+    :path
+  })
+}
+
+---
+Reads the command line: checks each option by itself, but for the value of
+`--tty`. The options which do not go together are for
+[`checkTogether()`](#checktogether) to find.
+
+* args:
+  * args: The arguments, an array of strings, without the program's name.
+* returns: The options. For `--help`, it is a record of `help` alone, which is
+  `true`, and for `--version`, likewise of `version`. Otherwise, it has:
+  * `argFormat`: The name of the data format each of `args` is read in.
+  * `args`: The arguments after the program, as strings.
+  * `incrementalWrites`: The mode, `@on`, `@off`, or `@auto`.
+  * `loadFrom`: The path of the program, if it is in a file.
+  * `noRead`: Whether there is no input.
+  * `output`: A record of the `path` which the results go to (`-` for stdout),
+    whether to `append` to it, and the name of the `option` which gives it.
+  * `program`: The text of the program, if the command line has it.
+  * `readFormat`: How the input is read, as `sys:fviFormats`' `readFormatOf()`
+    gives it.
+  * `sources`: The sources of the input, each a record of its `name` and its
+    `path` (`-` for stdin), or its `text` for a `--read-value`.
+  * `tty`: The value of `--tty`, if it is given.
+  * `writeFormat`: How the results are written, as `writeFormatOf()` gives it.
+---
+export fn optionsOf(args :: Array) :: Record {
+  const result = parsed(args)
+  const given  = result[@options]
+  const rest   = result[@args]
+
+  // Either one ends the parsing, so nothing after it is read.
+  if (given[@help]?) {
+    return { help: true }
+  } else if (given[@version]?) {
+    return { version: true }
+  }
+
+  const readFormat  = readFormatOf(given[@readFormat] ?? "fval1")
+  const writeFormat = writeFormatOf(given[@writeFormat] ?? "fval1")
+  const argFormat   = argFormatOf(given[@argFormat] ?? "string")
+  const ?loadFrom   = given[@loadFrom]
+  const ?program    = loadFrom? ? void : rest[0]
+
+  if (loadFrom? && (loadFrom == "-")) {
+    bad("Cannot read `--load-from` from stdin.")
+  }
+
+  return {
+    :argFormat,
+    args:              program? ? rest[1..] : rest,
+    incrementalWrites: MODES[given[@incrementalWrites] ?? "auto"],
+    :?loadFrom,
+    noRead:            given[@noRead]?,
+    output:            {
+      append: given[@appendTo]?,
+      option: given[@appendTo]? ? "append-to" : "write-to",
+      path:   given[@writeTo] ?? given[@appendTo] ?? "-"
+    },
+    :?program,
+    :readFormat,
+    sources:           sourcesOf(given),
+    tty:               ?given[@tty],
+    :writeFormat
+  }
+}
+
+---
+Checks what depends on more than one option's value. (That two options may not
+both be given is in the description of them.)
+
+* args:
+  * options: The options, as [`optionsOf()`](#optionsof) gives them.
+---
+export fn checkTogether(options :: Record) :: void {
+  const format  = options[@readFormat]
+  const sources = options[@sources]
+  const inline  = sources.filter(fn (-, source) => source[@text]?)
+
+  if (options[@noRead] && !options[@program]? && !options[@loadFrom]?) {
+    bad("`--no-read` needs an expression.")
+  } else if ((inline.length != 0) && format[@hasVariants]) {
+    // The variants describe input, and `--read-value` reads none.
+    bad("Cannot combine `--read-value` with `--read-format` variants.")
+  } else if (format[@toEnd] && ((sources.length - inline.length) > 1)) {
+    bad("Cannot repeat `--read-from` without the `multi` variant.")
+  }
+}
+
+---
+The usage summary, which `--help` prints.
+
+* returns: The text, with no newline at its end.
+---
+export fn usage() :: String => `${USAGE_HEAD}\n${HELP_KEYS}\n${USAGE_TAIL}`

@@ -77,7 +77,6 @@ function runOver(args, bytes) {
   let output = 0;
 
   const status = Fvi.run(args, {
-    version:         'bench',
     argv:            ['fvi', ...args],
     isTTY:           false,
     columns:         null,

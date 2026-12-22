@@ -1,0 +1,36 @@
+import { fval1 } from core:dataFormats
+const module = fviOptions()
+// Prints what is different from the options of an empty command line.
+const empty = module[@optionsOf]([])
+fn show(...args) :: void {
+  const options = module[@optionsOf](args)
+  const changed = options.filter(fn (key, value) => (
+    !empty[key]? || (value :!=: empty[key])))
+
+  fval1.write(stdout, changed, layout: @compact)
+}
+// The options of an empty command line.
+fval1.write(stdout, empty, layout: @compact)
+// `--help` and `--version`, each of which ends the options.
+show("--help", "--nope")
+show("--version", "--help")
+show("it", "--help")
+// The program and its arguments, or a file and the arguments.
+show("it", "a", "--b")
+show("--", "-1", "--")
+show("")
+show("--load-from=p.flan", "it", "a")
+show("--arg-format=json", "it", "1")
+// The input.
+show("--read-format=json")
+show("--read-from=a", "--read-from=-")
+show("--read-value=", "--read-value=2")
+show("--no-read", "1")
+// The output.
+show("--write-to=out")
+show("--append-to=out")
+show("--write-to=-")
+show("--write-format=json:compact", "--incremental-writes=on")
+show("--tty={ color: @rgb }")
+// The last of an option counts, where it may be repeated.
+show("--read-format=json", "--read-format=fvj1", "--no-read", "--no-read")
