@@ -1,4 +1,4 @@
 const v = vats.make(dataFormats.flanCode.parse("it; exit.break(3); 5",
   form: @topLevel, itemName: @it))
-const f = v.init({ resultFile: stdout, format: dataFormats.fval1 })
+const f = v.init(format: dataFormats.fval1, resultFile: stdout)
 => [try { => f.run(1) } catch (e) { => e.problem }, v.endReason]

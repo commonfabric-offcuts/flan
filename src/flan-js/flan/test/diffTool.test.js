@@ -5,18 +5,22 @@
  * as one value of that type, and one meant to be an error does not read),
  * and compares the library's `fvi` with itself, and with an altered copy
  * (one message text changed, as by a wrapper of `Fvi.run()`), over part of
- * the conformance suite's values and generated items.
+ * the conformance suite's values and generated items; and does the like with
+ * `flan`, over generated programs.
  */
 
 import * as library from '@this/flan';
+import { FlanCmd } from '@this/flan-cmd';
 import { Fvi } from '@this/fvi';
 import { CaseFile } from 'flan-tester/conformance/CaseFile.js';
 import { ValuesDecoder } from 'flan-tester/conformance/ValuesDecoder.js';
 import { CONFORMANCE_FILES } from 'flan-tester/conformance/generated/files.js';
 import { Differ } from 'flan-tester/diff/Differ.js';
 import { Expectations } from 'flan-tester/diff/Expectations.js';
+import { FlanMode } from 'flan-tester/diff/FlanMode.js';
 import { Generators } from 'flan-tester/diff/Generators.js';
 import { InProcessBuild } from 'flan-tester/diff/InProcessBuild.js';
+import { Minimizer } from 'flan-tester/diff/Minimizer.js';
 import { Mode } from 'flan-tester/diff/Mode.js';
 import { SuiteCorpus } from 'flan-tester/diff/SuiteCorpus.js';
 
@@ -72,7 +76,7 @@ beforeAll(async () => {
 });
 
 describe('the generators, against the library', () => {
-  const generators = Generators.ALL.filter(
+  const generators = Generators.VALUES.filter(
     (g) => !['documents', 'malformed'].includes(g.name));
 
   describe.each(generators.map((g) => g.name))('%s', (name) => {
@@ -103,6 +107,80 @@ describe('the generators, against the library', () => {
       (item) => readsAs(Utf8.decode(item.bytes)) === 'error');
 
     expect(errors.length).toBeGreaterThan(50);
+  });
+});
+
+describe.each(Generators.PROGRAMS.map((g) => g.name))(
+  'the programs of `%s`, run by `flan`', (name) => {
+    const flan = new InProcessBuild('flan', FlanCmd, 'flan');
+    const mode = FlanMode.named('eval');
+
+    test('do many different things, and are not stopped by one mistake', async () => {
+      const count    = 200;
+      const outcomes = new Map();
+      let   ran      = 0;
+
+      for (const item of Generators.named(name).items(1, count).slice(-count)) {
+        const { args, stdin, files } = mode.invocationOf(item);
+        const { status, stderr }     = await flan.run(args, stdin, files);
+
+        if (status === 0) {
+          ran++;
+        } else {
+          const message = stderr.split('\n')[0]
+            .replace(/^\S+: /, '').replace(/`[^`]*`/g, '`_`');
+          outcomes.set(message, (outcomes.get(message) ?? 0) + 1);
+        }
+      }
+
+      // Well under what each generator does (from 7% running to 38%, and at
+      // most 29% with one message), and well over what one does whose programs
+      // share a mistake.
+      expect(ran).toBeGreaterThan(count * 0.03);
+      expect(outcomes.size).toBeGreaterThan(10);
+      expect(Math.max(...outcomes.values())).toBeLessThan(count * 0.5);
+    });
+  });
+
+describe('comparing builds of `flan`', () => {
+  /** @type {{ run: Function }} An altered `flan`, as {@link ALTERED_FVI}. */
+  const ALTERED_FLAN = {
+    run: (args, io) => FlanCmd.run(args, {
+      ...io,
+      write: (fd, text) => io.write(fd, text.replaceAll('zero', 'nought'))
+    })
+  };
+
+  const items = [
+    ...Generators.named('calls').items(1, 30),
+    ...Generators.named('control').items(1, 30),
+    ...Generators.named('ints').items(1, 0).slice(0, 10)
+  ];
+
+  test('finds the library\'s `flan` identical to itself, in each mode', async () => {
+    const report = await new Differ({
+      baseline: new InProcessBuild('baseline', FlanCmd, 'flan'),
+      tree:     new InProcessBuild('tree', FlanCmd, 'flan'),
+      modes:    FlanMode.ALL
+    }).run(items);
+
+    // A program is run in three modes, and a value's text in one.
+    expect(report.runCount).toBe(((items.length - 10) * 3) + 10);
+    expect(report.unexplainedCount).toBe(0);
+  });
+
+  test('finds the difference of an altered copy, and a small input for it', async () => {
+    const differ = new Differ({
+      baseline: new InProcessBuild('baseline', FlanCmd, 'flan'),
+      tree:     new InProcessBuild('altered', ALTERED_FLAN, 'flan'),
+      modes:    [FlanMode.named('eval')]
+    });
+    const [difference] = (await differ.run(items)).differences;
+    const smallest     = await new Minimizer(difference,
+      (item, mode) => differ.compareOne(item, mode)).run();
+
+    expect(Utf8.decode(smallest.item.bytes)).toMatch(/^\(?\w+\/0\)?$/);
+    expect(smallest.kind).toBe(difference.kind);
   });
 });
 

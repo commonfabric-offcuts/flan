@@ -156,3 +156,45 @@ describe('itemsOf()', () => {
     expect(items.length).toBe(6);
   });
 });
+
+describe('programsOf()', () => {
+  test('gets the `.flan` files, and the arguments which could be programs', () => {
+    const [file] = CaseFile.parseAll([{
+      path: 'flan/a/a-programs.case.txt',
+      text: `
+p.flan:
+=> 1
+--
+
+v.fval:
+1
+--
+
+$ flan p.flan
+1
+--
+
+$ flan --eval '=> 2'
+2
+--
+
+$ fvi --write-format=compact '[it, "x y"]' < v.fval
+[1,"x y"]
+--
+
+$ flan - < p.flan
+1
+--
+
+$ flan --eval 3 | cat
+3
+--
+`
+    }], values);
+
+    expect(SuiteCorpus.programsOf([file])
+      .map((i) => [i.format, decoder.decode(i.bytes)])).toStrictEqual([
+      ['flan', '=> 1\n'], ['flan', '=> 2'], ['flan', '[it, "x y"]']
+    ]);
+  });
+});

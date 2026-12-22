@@ -291,7 +291,7 @@ flan/debugger/debugger-basics/main.case.txt: flan --eval 'debugger.format.read(s
 flan/debugger/debugger-basics/main.case.txt: flan --eval "$(cat crossing.flan)" | fvi --no-read --write-f... [e60b57d6] needs grant `vats`
 flan/debugger/debugger-basics/main.case.txt: flan --eval "$(cat formatCrossing.flan)" | fvi --no-read --w... [b4082c33] needs grant `vats`
 flan/debugger/debugger-basics/main.case.txt: flan --eval "$(cat formatOnly.flan)" | fvi --no-read --write... [78a219f9] needs grant `vats`
-flan/debugger/debugger-basics/main.case.txt: flan --eval 'vats.make(dataFormats.flanCode.parse("=> debugg... [c43f8db2] needs grant `vats`
+flan/debugger/debugger-basics/main.case.txt: flan --eval 'vats.make(dataFormats.flanCode.parse("=> debugg... [4966b097] Grant `vats` is not supported yet
 flan/declarations/declarations-constGuards/main.case.txt: flan --debug-ast --eval 'const x :: Int = 1; => x' [7f45e42a] needs --debug-ast
 flan/declarations/declarations-constGuards/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [4586a149] needs serialized fval1: AST input
 flan/declarations/declarations-constGuards/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [95a856fc] needs serialized fval1: AST input
@@ -894,6 +894,8 @@ flan/vats/vats-calls/main.case.txt: flan --eval "$(cat counter.flan)" [0ed76a52]
 flan/vats/vats-calls/main.case.txt: flan --eval "$(cat init.flan)" [517356d4] needs grant `fileSystem`
 flan/vats/vats-calls/main.case.txt: flan --eval "$(cat keywords.flan)" [71948be6] needs grant `vats`
 flan/vats/vats-calls/main.case.txt: flan --eval 'vats.make(dataFormats.flanCode.parse("=> 1")).i... [436dc3d3] needs grant `vats`
+flan/vats/vats-calls/main.case.txt: flan --eval 'vats.make(dataFormats.flanCode.parse("=> 1")).i... [4c9360a2] Grant `vats` is not supported yet
+flan/vats/vats-calls/main.case.txt: flan --eval "$(cat misfit.flan)" [76c0f4b0] Grant `vats` is not supported yet
 flan/vats/vats-calls/main.case.txt: flan --eval "$(cat classes.flan)" [cb53ff3a] needs grant `vats`
 flan/vats/vats-calls/main.case.txt: flan --eval "$(cat nested.flan)" [d59224c7] needs grant `fileSystem`
 flan/vats/vats-calls/main.case.txt: flan --eval "$(cat forms.flan)" [e37a84c7] needs grant `vats`
@@ -902,6 +904,8 @@ flan/vats/vats-calls/main.case.txt: flan --eval 'vats.make(dataFormats.flanCode.
 flan/vats/vats-calls/main.case.txt: flan --eval 'const v = vats.make(dataFormats.flanCode.parse(... [5379c465] needs grant `vats`
 flan/vats/vats-calls/main.case.txt: flan --eval 'const v = vats.make(dataFormats.flanCode.parse(... [1ced6725] needs grant `vats`
 flan/vats/vats-calls/main.case.txt: flan --eval 'const v = vats.make(dataFormats.flanCode.parse(... [0ae73222] needs grant `vats`
+flan/vats/vats-calls/main.case.txt: flan --eval 'const v = vats.make(dataFormats.flanCode.parse(... [3f966da6] Grant `vats` is not supported yet
+flan/vats/vats-calls/main.case.txt: flan --eval 'vats.make(dataFormats.flanCode.parse("fn main(g... [95d58700] Grant `vats` is not supported yet
 flan/vats/vats-calls/main.case.txt: flan --eval "$(cat initFails.flan)" [b1fcc127] needs grant `vats`
 flan/vats/vats-children/main.case.txt: flan --eval "$(cat tree.flan listed.flan)" [b7c71f4e] needs grant `vats`
 flan/vats/vats-children/main.case.txt: flan --eval "$(cat tree.flan ended.flan)" [2c49d3bf] needs grant `vats`
@@ -965,17 +969,16 @@ flan/vats/vats-errors/main.case.txt: flan --eval 'try { vats.make(dataFormats.fl
 flan/vats/vats-errors/main.case.txt: flan --eval 'try { vats.make(dataFormats.flanCode.parse("fn... [a3c6bc7b] needs grant `vats`
 flan/vats/vats-grants/main.case.txt: flan --eval "$(cat data.flan)" [1bb1afd2] needs grant `vats`
 flan/vats/vats-grants/main.case.txt: flan --eval "$(cat main.flan)" [964ee7e9] needs grant `vats`
+flan/vats/vats-grants/main.case.txt: flan --eval "$(cat hidden.flan)" [fd3d706a] Grant `vats` is not supported yet
 flan/vats/vats-grants/main.case.txt: flan --eval "$(cat extra.flan)" [45ece9b4] needs grant `vats`
-flan/vats/vats-grants/main.case.txt: flan --eval "$(cat missing.flan)" [072a822e] needs grant `vats`
-flan/vats/vats-grants/main.case.txt: flan --eval 'vats.make(dataFormats.flanCode.parse("b + a")).... [3b44d074] needs grant `vats`
-flan/vats/vats-grants/main.case.txt: flan --eval 'vats.make(dataFormats.flanCode.parse("a + 1")).... [9b50d856] needs grant `vats`
-flan/vats/vats-grants/main.case.txt: flan --eval "$(cat misfit.flan)" [76c0f4b0] needs grant `vats`
-flan/vats/vats-grants/main.case.txt: flan --eval 'vats.make(dataFormats.flanCode.parse("fn f(k: k... [91e74273] needs grant `vats`
-flan/vats/vats-grants/main.case.txt: flan --eval 'vats.make(dataFormats.flanCode.parse("fn main(g... [95d58700] needs grant `vats`
-flan/vats/vats-grants/main.case.txt: flan --eval "$(cat checked.flan)" [6b6d06f1] needs grant `vats`
+flan/vats/vats-grants/main.case.txt: flan --eval "$(cat noCode.flan)" [242ee80c] Classes are not supported yet
+flan/vats/vats-grants/main.case.txt: flan --eval 'vats.make(dataFormats.flanCode.parse("b + a"))' [81cd843d] Grant `vats` is not supported yet
+flan/vats/vats-grants/main.case.txt: flan --eval 'vats.make(dataFormats.flanCode.parse("it + a",... [c0f7cd60] Grant `vats` is not supported yet
+flan/vats/vats-grants/main.case.txt: flan --eval "$(cat unbound.flan)" [16f6220d] Grant `vats` is not supported yet
 flan/vats/vats-grants/main.case.txt: flan --eval "$(cat kinds.flan)" [15cf3b1f] needs grant `vats`
-flan/vats/vats-grants/main.case.txt: flan --eval 'vats.make(dataFormats.flanCode.parse("1"), gran... [0b49ecf5] needs grant `vats`
-flan/vats/vats-grants/main.case.txt: flan --eval 'vats.make(dataFormats.flanCode.parse("1"), gran... [95269e7a] needs grant `vats`
+flan/vats/vats-grants/main.case.txt: flan --eval 'vats.make(dataFormats.flanCode.parse("1"), gran... [88b26b6f] Grant `vats` is not supported yet
+flan/vats/vats-grants/main.case.txt: flan --eval '=> vats.make(dataFormats.flanCode.parse("=> 1")... [1add9174] Grant `vats` is not supported yet
+flan/vats/vats-grants/main.case.txt: flan --eval 'vats.make(dataFormats.flanCode.parse("fn f(k: k... [e0f0efe7] Grant `vats` is not supported yet
 flan/vats/vats-grants/main.case.txt: flan --eval "$(cat objects.flan)" [20c3e346] needs grant `vats`
 flan/vats/vats-grants/main.case.txt: flan --eval "$(cat files.flan)" [474ee277] needs grant `vats`
 flan/vats/vats-iotas/main.case.txt: flan --eval "$(cat ids.flan)" | fvi --no-read --write-format... [f9b8590f] needs grant `fileSystem`
@@ -989,9 +992,12 @@ flan/vats/vats-topLevel/main.case.txt: flan --eval "$(cat face.flan extraItem.fl
 flan/vats/vats-topLevel/main.case.txt: flan --eval "$(cat face.flan missingItem.flan)" [d09e70bf] needs grant `vats`
 flan/vats/vats-topLevel/main.case.txt: flan --eval "$(cat face.flan errors.flan)" [101a1c37] needs grant `vats`
 flan/vats/vats-topLevel/main.case.txt: flan --eval "$(cat exit.flan)" [1deab4ca] needs grant `vats`
-flan/vats/vats-topLevel/main.case.txt: flan --eval 'const v = vats.make(dataFormats.flanCode.parse(... [71db7239] needs grant `vats`
-flan/vats/vats-topLevel/main.case.txt: flan --eval 'vats.make(dataFormats.flanCode.parse("[\"a\", t... [741567e3] needs grant `vats`
-flan/vats/vats-topLevel/main.case.txt: flan --eval "$(cat taken.flan)" [9e4e86c7] needs grant `vats`
+flan/vats/vats-topLevel/main.case.txt: flan --eval 'const v = vats.make(dataFormats.flanCode.parse(... [fecdd88d] Grant `vats` is not supported yet
+flan/vats/vats-topLevel/main.case.txt: flan --eval 'vats.make(dataFormats.flanCode.parse("1", form:... [12326ad8] Grant `vats` is not supported yet
+flan/vats/vats-topLevel/main.case.txt: flan --eval 'vats.make(dataFormats.flanCode.parse("1", form:... [f2ed03b6] Grant `vats` is not supported yet
+flan/vats/vats-topLevel/main.case.txt: flan --eval 'vats.make(dataFormats.flanCode.parse("1", form:... [b680f59a] Grant `vats` is not supported yet
+flan/vats/vats-topLevel/main.case.txt: flan --eval 'vats.make(dataFormats.flanCode.parse("[\"a\", t... [5f533b37] Grant `vats` is not supported yet
+flan/vats/vats-topLevel/main.case.txt: flan --eval "$(cat named.flan)" [1e55bba5] Grant `vats` is not supported yet
 flan/vats/vats-topLevel/main.case.txt: flan --eval "$(cat state.flan)" | fvi --no-read --write-form... [801f80c2] needs grant `vats`
 flan/vats/vats-topLevel/main.case.txt: flan --eval "$(cat face.flan defs.flan)" [44a35e1e] needs grant `vats`
 flan/vats/vats-topLevel/main.case.txt: flan --eval "$(cat placeholderItem.flan)" [5ba849dc] needs grant `vats`

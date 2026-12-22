@@ -19,12 +19,13 @@ import { MethodCaller } from '#p/MethodCaller';
 import { VatSides } from '#p/VatSides';
 
 /**
- * Makes a vat of a program's text, as `vats.make()` does, and initializes
- * it with the given grant, as `vat.init()` does (unless asked not to).
+ * Makes a vat of a program's text with the given grant, as `vats.make()` does,
+ * and initializes it with no arguments, as `vat.init()` does (unless asked not
+ * to).
  *
  * @param {string} text The program's text.
  * @param {?FabricRecord} [grant] What the vat is granted, or `null` for
- *   nothing (an `init` with no argument).
+ *   nothing.
  * @param {boolean} [init] Whether to initialize it.
  * @returns {{ handle: *, caller: IotaFactory, face: * }} The vat's host
  *   side, the factory of the making vat's identities, and the vat's face,
@@ -32,11 +33,9 @@ import { VatSides } from '#p/VatSides';
  */
 const make = (text, grant = null, init = true) => {
   const caller = new IotaFactory();
-  const handle =
-    VatMaker.STANDARD.make(FlanParser.parseProgram(text), caller);
-  const face   = init
-    ? handle.init((grant === null) ? [] : [grant], null)
-    : null;
+  const handle = VatMaker.STANDARD.make(
+    FlanParser.parseProgram(text), caller, false, grant);
+  const face   = init ? handle.init([], null) : null;
 
   return { handle, caller, face };
 };
@@ -52,15 +51,15 @@ const make = (text, grant = null, init = true) => {
 const call = (face, ...args) => face.forward('op ()', args, new Map());
 
 /**
- * Makes a grant for a top-level program: an output stream as `resultFile`,
- * collecting the text of each value written to it, FVAL1 as `format`, and
- * `print`.
+ * Makes the keyword arguments of a top-level program's initialization: an
+ * output stream as `resultFile`, collecting the text of each value written to
+ * it, FVAL1 as `format`, and `print`.
  *
  * @param {Array<string>} [printed] Where the values written go, each as
  *   its `value`'s text.
- * @returns {FabricRecord} The grant.
+ * @returns {Map<string, *>} The keyword arguments.
  */
-const writingGrant = (printed = []) => {
+const writingKeywords = (printed = []) => {
   const stream = new FabricOutputStream(new IotaFactory().makeIota(),
     Object.freeze({
       printStr:   () => null,
@@ -69,7 +68,7 @@ const writingGrant = (printed = []) => {
       }
     }));
 
-  return new FabricRecord([
+  return new Map([
     ['resultFile', stream],
     ['format', /** @type {*} */ (FabricDataFormats.forNameElseNull('fval1'))],
     ['print', new FabricRecord([])]
@@ -116,11 +115,22 @@ const errorOf = (fn) => {
   throw new Error('Nothing was thrown.');
 };
 
+/**
+ * Makes the keyword arguments of a call of `vats.make()` with a grant.
+ *
+ * @param {Array<[string, *]>} entries The grant's entries.
+ * @returns {Map<string, *>} The keyword arguments.
+ */
+const granting = (entries) => new Map([['grant', new FabricRecord(entries)]]);
+
 describe('VatMaker', () => {
-  test('with `grantNames`, makes a free name not among them an unbound variable, located by a fact', () => {
+  test('makes a free name which the grant lacks an unbound variable, located by a fact', () => {
     const program = FlanParser.parseTopLevelProgram('a + b\nc', 'kid', 'it');
     const made    = (/** @type {?Array<string>} */ names) =>
-      VatMaker.STANDARD.make(program, new IotaFactory(), false, names);
+      VatMaker.STANDARD.make(program, new IotaFactory(), false,
+        (names === null)
+          ? null
+          : new FabricRecord(names.map((n) => [n, new FabricInt(1n)])));
     /** @type {*} */
     let error = null;
 
@@ -136,7 +146,8 @@ describe('VatMaker', () => {
     expect(error.problem.facts.span).toStrictEqual(
       { path: 'kid', start: 4, length: 1 });
     expect(() => made(['a', 'b', 'c'])).not.toThrow();
-    expect(() => made(null)).not.toThrow();
+    expect(() => made(['a', 'b', 'c', 'd'])).not.toThrow();
+    expect(() => made(null)).toThrow('Unbound variable: `a`.');
   });
 
   test('makes a vat whose `init` runs a program without `main`', () => {
@@ -424,16 +435,16 @@ describe('VatMaker', () => {
       + '  stream: fn () :: Object => held\n'
       + '}');
     const kidB = FlanParser.parseProgram(
-      'fn main(g :: Record) :: void { g[@take](g[@stdin]) }');
+      'fn main() :: void { take(stdin) }');
 
-    const vatB  = /** @type {FabricVat} */ (vatsA._model_make(kidB));
     const vatC  = /** @type {FabricVat} */ (vatsA._model_make(kidC));
     const faceC = /** @type {FabricRecord} */ (vatC._model_init());
-
-    // B receives `stdinA` (remade as `stdinB`) and passes it directly into C.
-    vatB._model_init(new FabricRecord([
+    const vatB  = /** @type {FabricVat} */ (vatsA._model_make(kidB, granting([
       ['stdin', stdinA], ['take', faceC.getElseNull('take')]
-    ]));
+    ])));
+
+    // B has `stdinA` (remade as `stdinB`) and passes it directly into C.
+    vatB._model_init();
 
     expect(stdinA._model_readBytes(new FabricInt(3n)))
       .toStrictEqual(new FabricBlob(Utf8.encode('10 ')));
@@ -745,7 +756,7 @@ describe('VatMaker', () => {
     const handle = VatMaker.STANDARD.make(FlanParser.parseTopLevelProgram(
       '(fn f(n) => f(n + 1))(0)'), new IotaFactory(), true);
     const face   = /** @type {FabricForwarder} */
-      (handle.init([writingGrant()], null));
+      (handle.init([], writingKeywords()));
     const error  = /** @type {*} */
       (errorOf(() => face.forward('run', [], new Map())));
 
@@ -789,21 +800,35 @@ describe('VatMaker', () => {
     expect(face).toStrictEqual(new FabricString('hi'));
   });
 
-  test('gives `main` the grant', () => {
-    const { face } = make('fn main(g) => g',
-      new FabricRecord([['n', new FabricString('hi')]]));
+  test('binds a program\'s names to its grant, with `main` or without', () => {
+    const grant = new FabricRecord([['n', new FabricString('hi')]]);
 
-    expect(face).toStrictEqual(
-      new FabricRecord([['n', new FabricString('hi')]]));
+    expect(make('fn main() => n', grant).face)
+      .toStrictEqual(new FabricString('hi'));
+    expect(make('const m = n\nfn main() => m', grant).face)
+      .toStrictEqual(new FabricString('hi'));
   });
 
-  test('refuses an unbound variable at the making, in a program with `main`', () => {
-    expect(problemOf(() => make('fn main() => x'))).toBe('UnboundVariable');
+  test('crosses the whole grant into the vat as it is made, the program running none', () => {
+    const calls  = [];
+    const caller = new IotaFactory();
+    const object = new FabricFunction(caller.makeIota('f'), 0, () => {
+      calls.push('f');
+      return null;
+    });
+    const handle = VatMaker.STANDARD.make(
+      FlanParser.parseProgram('f()\n=> f.iota.sequence < intrinsics.iota().sequence'),
+      caller, false, new FabricRecord([['f', object], ['g', object]]));
 
-    // Any other program takes its free names from its grant, and fails at
-    // its initialization for one the grant lacks.
-    expect(problemOf(() => make('=> x', null, false))).toBeNull();
-    expect(problemOf(() => make('=> x'))).toBe('GrantNameMissing');
+    expect(calls).toStrictEqual([]);
+    expect(handle.init([], null)).toBe(FabricBoolean.TRUE);
+    expect(calls).toStrictEqual(['f']);
+  });
+
+  test('refuses an unbound variable at the making, with `main` or without', () => {
+    expect(problemOf(() => make('fn main() => x', null, false)))
+      .toBe('UnboundVariable');
+    expect(problemOf(() => make('=> x', null, false))).toBe('UnboundVariable');
   });
 
   test.each([
@@ -840,11 +865,31 @@ describe('`vats`, as a vat has it', () => {
   test('`make` gives a `Vat`, whose `init` gives its face', () => {
     const vat  = new Vat(StandardImports.of({ vats: VatMaker.STANDARD }));
     const vats = /** @type {FabricVats} */ (vat.capabilityElseNull('vats'));
-    const made = vats._model_make(FlanParser.parseProgram('=> 7 + n'));
+    const made = vats._model_make(FlanParser.parseProgram('=> 7 + n'),
+      granting([['n', new FabricInt(1n)]]));
 
     expect(made).toBeInstanceOf(FabricVat);
-    expect(made._model_init(new FabricRecord([['n', new FabricInt(1n)]])))
-      .toStrictEqual(new FabricInt(8n));
+    expect(made._model_init()).toStrictEqual(new FabricInt(8n));
+  });
+
+  test('`make` takes a grant which is a record, and nothing else', () => {
+    const vat  = new Vat(StandardImports.of({ vats: VatMaker.STANDARD }));
+    const vats = /** @type {FabricVats} */ (vat.capabilityElseNull('vats'));
+
+    expect(() => vats._model_make(FlanParser.parseProgram('=> 7'),
+      new Map([['grant', new FabricInt(1n)]]))).toThrow(
+      'Keyword argument `grant` must be a `Record`; got a value of class `Int`.');
+  });
+
+  test('`init` passes its positional and keyword arguments on', () => {
+    const vat  = new Vat(StandardImports.of({ vats: VatMaker.STANDARD }));
+    const vats = /** @type {FabricVats} */ (vat.capabilityElseNull('vats'));
+    const made = /** @type {FabricVat} */ (vats._model_make(
+      FlanParser.parseProgram('fn main(x, k: k) => [x, k]')));
+
+    expect(made._model_init(new FabricInt(1n),
+      new Map([['k', new FabricInt(2n)]]))).toStrictEqual(
+      new FabricArray([new FabricInt(1n), new FabricInt(2n)]));
   });
 });
 
@@ -868,18 +913,14 @@ describe('initializing a vat', () => {
   });
 
   test.each([
-    ['a missing name', '=> a + b', new FabricRecord([['a', new FabricInt(1n)]]),
-      'GrantNameMissing', 'The vat\'s grant must have an entry named `b`.'],
-    ['no grant', '=> a + b', null,
-      'GrantNameMissing', 'The vat\'s grant must have an entry named `a`.'],
-    ['a grant which is not a record', '=> 1', new FabricInt(1n),
-      'PartWrongClass',
-      'The vat\'s grant must be a `Record`; got a value of class `Int`.']
-  ])('a grant which does not fit is an error for the call to locate, and ends the vat: %s',
-    (label_unused, text, grant, name, message) => {
-      const { handle } = make(text, null, false);
-      const error      = errorOf(
-        () => handle.init((grant === null) ? [] : [grant], null));
+    ['a positional argument', [new FabricInt(1n)], null,
+      'ArgCount', 'Method `.init()` takes 0 arguments; got 1.'],
+    ['a keyword argument', [], new Map([['k', new FabricInt(1n)]]),
+      'KeywordUnknown', 'Method `.init()` takes no keyword argument `k`.']
+  ])('an argument which the program does not take is an error for the call to locate, and ends the vat: %s',
+    (label_unused, args, keywords, name, message) => {
+      const { handle } = make('=> 1', null, false);
+      const error      = errorOf(() => handle.init(args, keywords));
 
       // A problem which is no `Error` yet, with no span, as a built-in
       // method's own error is.
@@ -992,12 +1033,12 @@ describe('ending a vat', () => {
       fileSystem: opener, vats: VatMaker.STANDARD
     }));
     const vats   = /** @type {FabricVats} */ (parent.capabilityElseNull('vats'));
-    const made   = vats._model_make(FlanParser.parseProgram(
-      'unused const out = fileSystem.openWrite("x")\n=> 1'));
+    const made   = vats._model_make(
+      FlanParser.parseProgram(
+        'unused const out = fileSystem.openWrite("x")\n=> 1'),
+      granting([['fileSystem', parent.capabilityElseNull('fileSystem')]]));
 
-    made._model_init(new FabricRecord([
-      ['fileSystem', parent.capabilityElseNull('fileSystem')]
-    ]));
+    made._model_init();
     expect(closed).toBe(0);
     made._model_end();
     expect(closed).toBe(1);
@@ -1007,8 +1048,8 @@ describe('ending a vat', () => {
     /** @type {Array<*>} */
     const handles = [];
     const maker   = {
-      make: (program, iotas) => {
-        const handle = VatMaker.STANDARD.make(program, iotas);
+      make: (program, iotas, forHost, grant) => {
+        const handle = VatMaker.STANDARD.make(program, iotas, forHost, grant);
         handles.push(handle);
         return handle;
       }
@@ -1021,11 +1062,11 @@ describe('ending a vat', () => {
       FlanParser.parseProgram(
         'import dataFormats from core:dataFormats\n'
         + 'const c = vats.make(dataFormats.flanCode.parse('
-        + `${JSON.stringify(grandchild)}))\n`
-        + '=> c.init({ :vats })'));
+        + `${JSON.stringify(grandchild)}), grant: { :vats })\n`
+        + '=> c.init()'),
+      granting([['vats', vats]]));
 
-    expect(made._model_init(new FabricRecord([['vats', vats]])))
-      .toStrictEqual(new FabricInt(1n));
+    expect(made._model_init()).toStrictEqual(new FabricInt(1n));
     expect(handles.length).toBe(3);
     expect(handles.map((h) => h.ended)).toStrictEqual([false, false, false]);
 
@@ -1069,8 +1110,8 @@ describe('a vat\'s children', () => {
       + 'const b = make("fn main() => fn (s) => intrinsics.exit.break(s)")\n'
       + '=> fn (which, x) => (which == @a) ? a(x) : b(x)';
     const made = /** @type {FabricVat} */ (vats._model_make(
-      FlanParser.parseProgram(text)));
-    const face = made._model_init(new FabricRecord([['vats', vats]]));
+      FlanParser.parseProgram(text), granting([['vats', vats]])));
+    const face = made._model_init();
 
     return { vats, made, face };
   };
@@ -1170,7 +1211,7 @@ describe('a top-level program\'s face', () => {
       FlanParser.parseTopLevelProgram('it + 1; void; it * 10', null, 'it'));
     const init    = /** @type {*} */ (
       vat.prepareProgram(program).evaluateElseNull(vat.globalEnvironment));
-    const face    = init.call([writingGrant(printed)]);
+    const face    = init.call([], writingKeywords(printed));
     const run     = (/** @type {*} */ item) =>
       new MethodCaller('run').invoke(face, [item], new Map());
 
@@ -1180,13 +1221,11 @@ describe('a top-level program\'s face', () => {
     expect(printed).toStrictEqual(['6', '50', '8', '70']);
   });
 
-  test('needs `resultFile` and `format` in its grant', () => {
-    const vat     = new Vat(ImportSources.CORE);
-    const program = VatMains.programOf(FlanParser.parseTopLevelProgram('1'));
-    const init    = /** @type {*} */ (
-      vat.prepareProgram(program).evaluateElseNull(vat.globalEnvironment));
+  test('needs `resultFile` and `format`', () => {
+    const handle = VatMaker.STANDARD.make(
+      FlanParser.parseTopLevelProgram('1'), new IotaFactory());
 
-    expect(() => init.call([new FabricRecord([])])).toThrow(
-      'Function requires the keyword argument `resultFile`.');
+    expect(() => handle.init([], null)).toThrow(
+      'Method `.init()` requires the keyword argument `resultFile`.');
   });
 });

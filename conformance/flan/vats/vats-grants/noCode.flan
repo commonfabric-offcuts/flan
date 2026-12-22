@@ -1,0 +1,8 @@
+const program = dataFormats.flanCode.parse(
+  "out.printStr(\"top\")\nfn main() { out.printStr(\"main\") }")
+class Out {
+  public printStr(text) { stdout.printStr(`from the program: ${text}\n`) }
+}
+const v = vats.make(program, grant: { out: new Out() })
+stdout.printStr("made\n")
+v.init()

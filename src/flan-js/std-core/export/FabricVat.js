@@ -24,7 +24,7 @@ import { FlanArgError, FlanRuntimeError } from '@this/error';
  * }} VatHandle
  * The host side of a vat made by a `vats` object (see `FabricVats`). `init`
  * is what `vat.init(...)` does, once, which is to run the vat's
- * initialization with the arguments (the grant), which cross into the vat,
+ * initialization with the arguments, which cross into the vat,
  * and give back the vat's face, which crosses out of it, or `null` for
  * `void`; it throws what the initialization raises, as an error of the
  * calling vat, whose `iota`s `callerIotas` makes (by default, the making
@@ -40,8 +40,8 @@ import { FlanArgError, FlanRuntimeError } from '@this/error';
 /**
  * A vat, as a value of the vat which made it (see the manual's page on
  * `vats`): a handle on another vat, made by `vats.make(...)`, which runs
- * none of the vat's program. `vat.init(grant)` runs its initialization,
- * once, the grant crossing into the vat, and gives the vat's face, which
+ * none of the vat's program. `vat.init(...)` runs its initialization,
+ * once, its arguments crossing into the vat, and gives the vat's face, which
  * crosses out of it (an object as a forwarder, which the outside then
  * calls). What the vat holds (its program, its state, its capabilities) is
  * reachable only through such calls. Besides,
@@ -177,18 +177,22 @@ export class FabricVat extends FabricObject {
   }
 
   /**
-   * Applies the model method `init`, `vat.init(grant?)`: runs the vat's
-   * initialization, once, with the grant if one is given, and gives the
-   * vat's face.
+   * Applies the model method `init`: runs the vat's initialization, once, with
+   * the arguments given, and gives the vat's face. It takes any number of
+   * arguments (see `BaseFabricValue._prot_variadic()`) and any keyword
+   * arguments (see `BaseFabricValue._prot_keywordArgs()`), since which it
+   * takes is a matter of the vat's program.
    *
-   * @param {?BaseFabricValue} [grant] The grant, or `null` (the default,
-   *   which is also what no argument is) for none. An optional argument
-   *   (see `_prot_optArgs()`).
+   * @param {...*} args The positional arguments, then the keyword arguments
+   *   if the call gives any.
    * @returns {?BaseFabricValue} The face, or `null` for `void`.
    */
-  ['_model_init'](grant = null) {
-    return this.#handle.init(
-      (grant === null) ? [] : [grant], null, this.#iotaFactory);
+  _model_init(...args) {
+    // The keyword arguments, if any, are last, and are a `Map`, which no
+    // positional argument (a value) is.
+    const keywords = (args.at(-1) instanceof Map) ? args.pop() : null;
+
+    return this.#handle.init(args, keywords, this.#iotaFactory);
   }
 
   //
@@ -202,7 +206,8 @@ export class FabricVat extends FabricObject {
   static CLASS = FabricClass.define('Vat');
 
   static {
-    this._prot_optArgs('init', 1);
+    this._prot_variadic('init');
+    this._prot_keywordArgs('init', null);
     Object.freeze(this);
   }
 }

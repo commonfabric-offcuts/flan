@@ -1026,6 +1026,19 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
+   * A method called without a keyword argument it requires.
+   *
+   * @param {string} name The method's bare name, without the dot (the
+   *   message quotes it if it is not an identifier).
+   * @param {string} key The keyword.
+   * @returns {FlanRuntimeError} The error.
+   */
+  static methodMissingKeyword(name, key) {
+    return FlanRuntimeError.ofProblem('KeywordMissing',
+      { callee: 'method', name, key });
+  }
+
+  /**
    * A method called with keyword arguments which it does not take.
    *
    * @param {string} name The method's bare name (without the dot, and not

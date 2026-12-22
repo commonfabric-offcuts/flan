@@ -1,0 +1,95 @@
+#!/bin/bash
+#
+# Checks the native Rust `flan` against the JS `flan`. See
+# `docs/development/building.md`.
+#
+#     scripts/dev-check-rust [--build] [--seed=<n>] [--count=<n>] [--jobs=<n>]
+#
+# Runs the programs and the values' texts of the conformance suite, and those
+# which every generator of `scripts/dev-diff` makes, through both, and compares
+# each run's exit status, stdout, and stderr, locations and all. Fails on any
+# difference which `src/flan-rust/diff-expect.txt` does not allow, and shows a
+# small input for each kind of difference.
+#
+# `--seed` is what the generated items are made from, and by default is today's
+# date, so that each day tries others; `--count` is how many each generator makes
+# (default 1000). The run says at its start, and again if it fails, how to repeat
+# it with the same items. `--jobs` is as for `scripts/dev-diff`. `--build` runs
+# `scripts/dev-build --js --rust-native` first.
+#
+# Reaches no network. Checks first that both builds are there, and the `npm`
+# packages of `out/flan-js`.
+#
+# Runs with networking denied; `--unrestricted` opts out (see "No networking"
+# in `docs/development/building.md`).
+
+. "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
+
+
+#
+# Argument parsing
+#
+
+doBuild=0
+seed="$(date -u +%Y%m%d)"
+count=1000
+diffArgs=()
+
+for arg in "$@"; do
+    case "${arg}" in
+        --build)   doBuild=1 ;;
+        --seed=*)  seed="${arg#--seed=}" ;;
+        --count=*) count="${arg#--count=}" ;;
+        --jobs=*)  diffArgs+=("${arg}") ;;
+        --help|-h)
+            sed -n '3,/^$/p' "$0" | sed 's/^# \{0,1\}//'
+            exit 0
+            ;;
+        *)
+            echo "Unknown option: ${arg}" 1>&2
+            exit 2
+            ;;
+    esac
+done
+
+
+#
+# Main script
+#
+
+if (( doBuild )); then
+    "${projectDir}/scripts/dev-build" --js --rust-native || exit "$?"
+fi
+
+jsTree="${outDir}/flan-js"
+rustFlan="${outDir}/flan-rust/flan"
+
+if ! js-is-built || [[ ! -x ${rustFlan} ]]; then
+    note-not-built 'scripts/dev-build --js --rust-native' 'or pass `--build`'
+fi
+
+require-npm-tree flan-js
+exit-if-missing-deps
+exit-if-not-built
+
+repeat="scripts/dev-check-rust --seed=${seed} --count=${count}"
+echo "To repeat this run: ${repeat}"
+echo ''
+
+"${projectDir}/scripts/dev-diff" --tool=flan \
+    --baseline="${jsTree}" --tree="${rustFlan}" \
+    --expect="${srcDir}/flan-rust/diff-expect.txt" \
+    --generate=all --seed="${seed}" --count="${count}" \
+    --show=0 --minimize=20 "${diffArgs[@]}"
+status="$?"
+
+echo ''
+case "${status}" in
+    0) echo 'The Rust `flan` agrees with the JS. Yay!' ;;
+    1)
+        echo 'The Rust `flan` differs from the JS. Alas.'
+        echo "To repeat this run: ${repeat}"
+        ;;
+esac
+
+exit "${status}"
