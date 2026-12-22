@@ -2,7 +2,7 @@
 #
 # Builds everything into `out/`. See `docs/development/building.md`.
 #
-#     scripts/dev-build [--clean] [--js] [--rust] [--sea]
+#     scripts/dev-build [--clean] [--js] [--rust | --rust-native] [--sea]
 #
 # JavaScript: assembles `src/flan-js`'s packages under
 # `out/flan-js/node_modules/@this/` (beside a generated top-level
@@ -25,24 +25,25 @@
 # `out/rust-target`), natively and for `wasm32-wasip2`, and collects the
 # results in `out/flan-rust`: `flan` (native CLI), `fvi` (native CLI),
 # `fvi.wasm` (CLI for `wasmtime`), and `flan.wasm` with its extracted
-# `flan.wit`.
+# `flan.wit`. `--rust-native` builds the two native CLIs alone.
 #
 # Standalone binaries (`--sea`, which implies `--js`): bundles each CLI with
 # esbuild and builds a Node single-executable application from each,
 # `out/node-sea/fvi` and `out/node-sea/flan`, which run without a Node
 # installation. Opt-in, since it copies the whole Node binary.
 #
-# `--js` or `--rust` builds just that side. `--clean` first removes everything
-# in `out/` except what `scripts/dev-install-deps` installed there.
+# `--js`, `--rust`, or `--rust-native` builds just that side. `--clean` first
+# removes everything in `out/` except what `scripts/dev-install-deps` installed
+# there.
 #
 # Reaches no network. Before building, checks that what the requested sides
 # need is in place: for the JavaScript, Node and `npm`, and the `npm`
 # packages of `out/tester` and `out/flan-js` (as their manifests and lockfiles
 # stand); for the standalone binary, also its Node; for
-# the Rust, the `rustup`-managed toolchain, the `wasm32-wasip2` target,
-# `wasm-tools`, and the Rust crates. If anything is missing, lists it, at
-# both layers, with the command that installs it, and exits nonzero (see "No
-# networking" in `docs/development/building.md`).
+# the Rust, the `rustup`-managed toolchain and the Rust crates, and but for
+# `--rust-native`, the `wasm32-wasip2` target and `wasm-tools`. If anything is
+# missing, lists it, at both layers, with the command that installs it, and
+# exits nonzero (see "No networking" in `docs/development/building.md`).
 #
 # Runs with networking denied; `--unrestricted` opts out (see "No networking"
 # in `docs/development/building.md`).
@@ -57,14 +58,16 @@
 doClean=0
 doJs=0
 doRust=0
+doRustWasm=0
 doSea=0
 
 for arg in "$@"; do
     case "${arg}" in
-        --clean) doClean=1 ;;
-        --js)    doJs=1 ;;
-        --rust)  doRust=1 ;;
-        --sea)   doSea=1; doJs=1 ;;
+        --clean)       doClean=1 ;;
+        --js)          doJs=1 ;;
+        --rust)        doRust=1; doRustWasm=1 ;;
+        --rust-native) doRust=1 ;;
+        --sea)         doSea=1; doJs=1 ;;
         --help|-h)
             sed -n '3,/^$/p' "$0" | sed 's/^# \{0,1\}//'
             exit 0
@@ -84,6 +87,7 @@ done
 if (( !doJs && !doRust && !doSea )); then
     doJs=1
     doRust=1
+    doRustWasm=1
 fi
 
 if (( doClean )); then
@@ -106,6 +110,9 @@ fi
 
 if (( doRust )); then
     require-cargo-crates
+fi
+
+if (( doRustWasm )); then
     require-tool wasm-target
     require-tool wasm-tools
 fi
@@ -187,15 +194,20 @@ fi
 if (( doRust )); then
     echo '=== Rust'
     cargo-in-workspace build || exit "$?"
-    cargo-in-workspace build --target wasm32-wasip2 -p fvi -p flan-wasm \
-    || exit "$?"
 
     rustOut="${outDir}/flan-rust"
-    wasmBuilt="${rustTargetDir}/wasm32-wasip2/debug"
     mkdir -p "${rustOut}" \
     && cp "${rustTargetDir}/debug/flan" "${rustOut}/flan" \
     && cp "${rustTargetDir}/debug/fvi" "${rustOut}/fvi" \
-    && cp "${wasmBuilt}/fvi.wasm" "${rustOut}/fvi.wasm" \
+    || exit "$?"
+fi
+
+if (( doRustWasm )); then
+    cargo-in-workspace build --target wasm32-wasip2 -p fvi -p flan-wasm \
+    || exit "$?"
+
+    wasmBuilt="${rustTargetDir}/wasm32-wasip2/debug"
+    cp "${wasmBuilt}/fvi.wasm" "${rustOut}/fvi.wasm" \
     && cp "${wasmBuilt}/flan_wasm.wasm" "${rustOut}/flan.wasm" \
     && wasm-tools component wit "${rustOut}/flan.wasm" \
         > "${rustOut}/flan.wit" \
