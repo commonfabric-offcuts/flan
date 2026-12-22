@@ -373,7 +373,7 @@ export class VatSides {
    * ended during the call), that is a {@link VatUnwind}, which its code cannot
    * catch. So the first code to observe an ending is that of the nearest caller
    * which has not itself ended, as `VatEnded`; and for a vat which a host made
-   * itself, that is the host, which gets the failure as it is.
+   * itself, that is the host, which gets what was thrown as it is.
    *
    * @param {*} thrown What was thrown, which `Frames.state.unsettled` has too.
    * @param {VatSide} originSide The called vat.
@@ -442,30 +442,30 @@ export class VatSides {
 
   /**
    * Settles what calls into vats threw: ends each vat which its throw ends.
-   * There is more than one such throw only where the engine ran out of stack in
-   * settling one, deep in calls, and threw in its turn, which the next call out,
-   * or the host, then settles with it. So each is noted, by means which take no
-   * stack, before anything is done about it, and is noted until all is done.
+   * There is more than one such throw only where the engine ran out of stack
+   * in settling one, deep in calls, and threw in its turn, which the next call
+   * out, or the host, then settles with it. So each is noted, by means which
+   * take no stack, before anything is done about it, until all is done.
    *
-   * @returns {*} The failure among them of a vat which a host made itself, or
-   *   `null` for none.
+   * @returns {*} The one among them which ends a vat which a host made itself,
+   *   or `null` for none.
    */
   static settle() {
-    let failure = null;
+    let result = null;
 
     for (let at = Frames.state.unsettled; at !== null; at = at.outer) {
       const { side: { handle }, thrown } = at;
-      const failed = (thrown instanceof VatUnwind) ? thrown.passing : thrown;
+      const ending = (thrown instanceof VatUnwind) ? thrown.passing : thrown;
 
       handle?.endFor(thrown);
 
-      if ((failed !== null) && ErrorValues.endsVat(failed)
-          && ((handle === null) || (failed !== thrown))) {
-        failure = failed;
+      if ((ending !== null) && ErrorValues.endsVat(ending)
+          && ((handle === null) || (ending !== thrown))) {
+        result = ending;
       }
     }
 
-    return failure;
+    return result;
   }
 
   /**
@@ -656,7 +656,7 @@ export class VatSides {
     let   passing    = VatSides.settle();
 
     if (passing !== null) {
-      // A failure on its way to the host, which nothing takes the place of.
+      // It is on its way to the host, and nothing takes the place of it.
     } else if (thrown instanceof VatUnwind) {
       passing = thrown.passing;
     } else if (FabricBreaker.escapeBreakerElseNull(thrown) !== null) {
@@ -666,8 +666,8 @@ export class VatSides {
     const breaker = FabricBreaker.escapeBreakerElseNull(passing);
 
     if ((passing !== null) && (breaker === null)) {
-      // A failure of a vat which a host made itself, on its way to the host.
-      // Every vat is beneath that one, so each on the way ends.
+      // What ends a vat which a host made itself, on its way to the host. Every
+      // vat is beneath that one, so each on the way ends.
       callerSide.handle?.end();
     }
 

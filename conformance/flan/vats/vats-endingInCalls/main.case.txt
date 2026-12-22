@@ -132,6 +132,55 @@ T: T1 M2 G3 M4 T1:caught[@core.problem.EndedByController@1] T1:finally
 @M: @core.problem.EndedByController@1
 --
 
+# A vat's `exit` ends it in the same way: no `finally` runs, and for the top vat
+# the run ends with the status.
+
+$ flan --eval "$(cat name.flan vat.flan arrange.flan)" '@exit' '[@M]'
+T: T1 M2 T1:caught[@core.problem.Exited@1] T1:finally
+@G: @core.problem.EndedByController@1
+@M: @core.problem.Exited@1
+--
+
+$ flan --eval "$(cat name.flan vat.flan arrange.flan)" '@exit' '[@A, @M]'
+T: T1 A2 M3 A2:caught[@core.problem.Exited@1] A2:finally T1:returned T1:finally
+@G: @core.problem.EndedByController@1
+@M: @core.problem.Exited@1
+--
+
+$ flan --eval "$(cat name.flan vat.flan arrange.flan)" '@exit' '[@M, @G, @M]'
+T: T1 M2 G3 M4 T1:caught[@core.problem.Exited@1] T1:finally
+@G: @core.problem.EndedByController@1
+@M: @core.problem.Exited@1
+--
+
+$ flan --eval "$(cat name.flan vat.flan arrange.flan)" '@exit' '[@M, @A, @G, @M]'
+T: T1 M2 A3 G4 M5 A3:caught[@core.problem.EndedByController@1] A3:finally T1:caught[@core.problem.Exited@1] T1:finally
+@G: @core.problem.EndedByController@1
+@M: @core.problem.Exited@1
+--
+
+$ flan --eval "$(cat name.flan vat.flan arrange.flan)" '@exit' '[@M, @T, @M]'
+T: T1 M2 T3 M4 T3:caught[@core.problem.Exited@1] T3:finally T1:caught[@core.problem.Exited@1] T1:finally
+@G: @core.problem.EndedByController@1
+@M: @core.problem.Exited@1
+--
+
+$ flan --eval "$(cat name.flan vat.flan arrange.flan)" '@exit' '[@M, @A, @M]'
+T: T1 M2 A3 M4 A3:caught[@core.problem.Exited@1] A3:finally T1:caught[@core.problem.Exited@1] T1:finally
+@G: @core.problem.EndedByController@1
+@M: @core.problem.Exited@1
+--
+
+$ flan --eval "$(cat name.flan vat.flan arrange.flan)" '@exit' '[@M, @T]'
+T: T1 M2 T3
+-- no-newline
+exit 3
+
+$ flan --eval "$(cat name.flan vat.flan arrange.flan)" '@exit' '[@M, @G, @T]'
+T: T1 M2 G3 T4
+-- no-newline
+exit 3
+
 # An uncaught error ends no vat.
 
 $ flan --eval "$(cat name.flan vat.flan arrange.flan)" '@throw' '[@M, @G, @M]'

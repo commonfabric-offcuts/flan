@@ -54,8 +54,8 @@ export class RunEnvironment {
   }
 
   /**
-   * Gets the exit status a thrown value gives, if it is an escape by the
-   * vat's exit breaker (a call of `exit.break(...)`), which ends the run.
+   * Gets the exit status a thrown value gives, if it is what a call of the
+   * vat's exit breaker threw (`exit.break(...)`), which ends the run.
    *
    * @param {*} thrown A value which was thrown.
    * @returns {?number} The status, or `null` if `thrown` is not such an

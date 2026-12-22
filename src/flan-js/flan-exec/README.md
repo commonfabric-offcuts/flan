@@ -48,9 +48,9 @@ its own built-in grant objects from the resolution's facilities (via
 the vat's `IotaFactory`, before any program runs. It has the `IotaFactory` that
 gives the `iota`s made in it their sequence numbers, and its global environment,
 which binds no names. A program takes the grant through the names it uses free (see
-`Vat#environmentFor()` and `VatMains`). A host catches the vat's exit's
-escape at the program's top: `Vat#exitStatusOf()` gives
-the status an escape by it carries, and `Vat#finish()` finishes it when the
+`Vat#environmentFor()` and `VatMains`). A host catches what the vat's `exit`
+throws at the program's top: `Vat#exitStatusOf()` gives
+the status it carries, and `Vat#finish()` finishes the exit breaker when the
 program ends. `Vat.problemOf()` gives the problem of an error a host met
 outside any program's evaluation (its own reading of input, say), as a
 program would be given it.

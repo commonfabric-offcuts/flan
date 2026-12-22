@@ -148,11 +148,11 @@ is one (`terminal.isPresent`), and its background color
 The program ends early with `intrinsics.exit`, its vat's [exit
 breaker](../../src/flan-system/skeletons/core/base/Breaker.flan#the-exit-breaker):
 <code>intrinsics.exit.break(<i>status</i>)</code> ends the program at once,
-wherever it is called (inside functions, loops, and blocks), and `flan`
-exits with that status, an `int` from 0 to 255; `intrinsics.exit.break()`
-is status 0. What the program wrote before stays written, its open files
-are closed, and with `--eval` no value is printed. (A `flan` program is a
-plain program, so the bare name `exit` is not bound in it.)
+wherever it is called (inside functions, loops, and blocks), running no
+`finally`, and `flan` exits with that status, an `int` from 0 to 255;
+`intrinsics.exit.break()` is status 0. What the program wrote before stays
+written, its open files are closed, and with `--eval` no value is printed. (A
+`flan` program is a plain program, so the bare name `exit` is not bound in it.)
 
 ```console
 $ flan --eval 'stdout.printStr("partial\n"); intrinsics.exit.break(3); stdout.printStr("never\n")'; echo "status $?"

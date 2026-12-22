@@ -8,8 +8,8 @@
 export class VatUnwind {
   /**
    * @type {*} What is on its way past the ended vat, to something further out:
-   * a breaker's escape, or a failure of a vat which a host made itself; or
-   * `null` for nothing.
+   * a breaker's escape, or what ends a vat which a host made itself; or `null`
+   * for nothing.
    */
   passing;
 
