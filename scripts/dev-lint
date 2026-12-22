@@ -16,8 +16,10 @@
 # dependencies, cross-package imports only through package entry points,
 # declared dependencies that match the imports, and `import` statements in
 # their sections) and its import-section check alone over the test tooling
-# and the lint configuration; and `src/tester/lint/package-graph.js --check`,
-# that `docs/development/packages.dot` is what the package manifests make.
+# and the lint configuration; `src/tester/lint/package-graph.js --check`,
+# that `docs/development/packages.dot` is what the package manifests make; and
+# `src/tester/lint/check-unicode-data.js`, that the files of `src/unicode-data/`
+# are as its list has them, and of the version of Unicode which it states.
 #
 # Docs: the checks in `src/tester/lint/` over the project's Markdown files,
 # the example files beside them, the doc comments of the system Flan modules
@@ -325,6 +327,7 @@ if (( doDocs )); then
     || (( errors++ ))
     # The manual must restate the code exactly where it quotes it.
     node "${srcDir}/tester/lint/check-docs.js" "${projectDir}" \
+        "${unicodeDataDir}" \
     || (( errors++ ))
     # The changelog has a section for released versions only.
     node "${srcDir}/tester/lint/check-changelog.js" "${projectDir}" \
@@ -393,6 +396,10 @@ done
 # The package dependency diagram's source matches the manifests.
 node "${srcDir}/tester/lint/package-graph.js" --check \
     "${srcDir}/flan-js" "${projectDir}/docs/development/packages.dot" \
+|| (( errors++ ))
+
+# Unicode's data files are the listed ones, all of the stated version.
+node "${srcDir}/tester/lint/check-unicode-data.js" "${unicodeDataDir}" \
 || (( errors++ ))
 
 # Import sections of the test tooling and the lint configuration.

@@ -17,6 +17,10 @@ umbrellaName='@this'
 rustDir="${srcDir}/flan-rust"
 rustTargetDir="${outDir}/rust-target"
 
+# Unicode's data files, which the build and the checks take their Unicode data
+# from. See the directory's `README.md`.
+unicodeDataDir="${srcDir}/unicode-data"
+
 # Where the standalone build keeps the official Node it builds with. See
 # `src/tester/build/sea-node.js`.
 seaNodeDistDir="${outDir}/node-sea/node-dist"

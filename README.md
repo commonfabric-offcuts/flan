@@ -109,6 +109,8 @@ To build it and try it yourself, see the
   [reference](https://commonfabric-offcuts.github.io/flan/reference/) to the
   namespaces which a Flan program imports from, and the page of each type of the
   data model, its class's.
+* [`src/unicode-data`](./src/unicode-data): Unicode's own data files, of the
+  version of Unicode which a release provides, under Unicode's license.
 * [`docs/development`](./docs/development): a quick start, building, testing,
   coding guidelines, and implementation notes.
 * [`conformance`](./conformance): the implementation-independent conformance
