@@ -1,5 +1,6 @@
 import { FormatSpec } from '@this/cli-common';
 import { FlanArgError } from '@this/error';
+import { MessageText } from '@this/text-syntax';
 
 import { ReadFormat } from '#p/ReadFormat';
 
@@ -41,7 +42,7 @@ export class ArgFormat {
       throw FlanArgError.mustBe('text', 'string');
     } else if (text.includes(':')) {
       throw FlanArgError.badFormatOption(
-        `\`--arg-format\` takes no variants: \`${text}\`.`);
+        `\`--arg-format\` takes no variants: \`${MessageText.contentOf(text)}\`.`);
     }
 
     // No variants at all, so none stands alone either.
