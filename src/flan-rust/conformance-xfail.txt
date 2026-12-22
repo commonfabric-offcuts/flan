@@ -257,6 +257,19 @@ flan/docComments/docComments-sections/main.case.txt:113 # needs doc comments
 flan/docComments/docComments-sections/main.case.txt:120 # needs doc comments
 flan/docComments/docComments-sections/main.case.txt:127 # needs doc comments
 flan/equality/equality-limit/main.case.txt # needs classes / `new`
+flan/errors/errors-firstOfTwoInClass.case.txt:10 # needs classes / `new`
+flan/errors/errors-firstOfTwoInClass.case.txt:17 # needs classes / `new`
+flan/errors/errors-firstOfTwoInClass.case.txt:28 # needs classes
+flan/errors/errors-firstOfTwoInClass.case.txt:35 # needs classes
+flan/errors/errors-firstOfTwoInClass.case.txt:53 # needs classes
+flan/errors/errors-firstOfTwoInClass.case.txt:60 # needs classes
+flan/errors/errors-firstOfTwoInClass.case.txt:67 # needs classes
+flan/errors/errors-firstOfTwoInClass.case.txt:74 # needs classes
+flan/errors/errors-firstOfTwoInClass.case.txt:81 # needs classes
+flan/errors/errors-firstOfTwoInClass.case.txt:88 # needs classes
+flan/errors/errors-firstOfTwoInClass.case.txt:95 # needs classes
+flan/errors/errors-firstOfTwoInClass.case.txt:106 # needs classes
+flan/errors/errors-firstOfTwoInClass.case.txt:113 # needs classes
 flan/errors/errors-problems/main.case.txt # needs classes / `new`
 flan/errors/errors-throw/main.case.txt:150 # needs serialized fval1: AST input
 flan/errors/errors-throw/main.case.txt:157 # needs serialized fval1: AST input

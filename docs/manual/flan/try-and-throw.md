@@ -186,5 +186,6 @@ The syntax errors of `try` and `throw`, each with where it is located. See
   argument of the `throw`, each once, as written and in the order written,
   so that `throw { #a@1(1), foo: 1, ...: {}, bar: 2 }` is ``Cannot use
   `foo`, `...:`, and `bar` in a `throw`: ...`` Located at the first of
-  them. (One given twice is the general ``Cannot give the keyword argument
+  them. Where another syntax error comes after the first of them, the
+  message names those before it. (One given twice is the general ``Cannot give the keyword argument
   `<key>` twice.``)

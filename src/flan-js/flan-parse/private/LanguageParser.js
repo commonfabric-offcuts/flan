@@ -12,13 +12,17 @@ import {
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/text-syntax';
 
+import { ArgRules } from '#p/ArgRules';
 import { DocSection } from '#p/DocSection';
+import { HoleArgRules } from '#p/HoleArgRules';
+import { IndexedItem } from '#p/IndexedItem';
 import { KeywordItem } from '#p/KeywordItem';
 import { LanguageValueParser } from '#p/LanguageValueParser';
 import { NodeBox } from '#p/NodeBox';
 import { OptItem } from '#p/OptItem';
 import { SpreadItem } from '#p/SpreadItem';
 import { TemplateTokenizer } from '#p/TemplateTokenizer';
+import { ThrowArgRules } from '#p/ThrowArgRules';
 
 /** @typedef {import('@this/lexer').Token} Token */
 /** @typedef {import('#p/SourceText').TextSpan} TextSpan */
@@ -32,11 +36,14 @@ import { TemplateTokenizer } from '#p/TemplateTokenizer';
  *   to `void`.
  */
 /**
- * @typedef {{ used: boolean, resultKind: ?ResultGuard['kind'] }} ReturnUses
+ * @typedef {{ used: boolean, resultKind: ?ResultGuard['kind'],
+ *   refusal: ?(() => FlanSyntaxError) }} ReturnUses
  *   Whether a function's body uses `return`, and the kind of the function's
  *   result guard (`null` for none), which says what a `return` in it may be:
  *   with a `varRef` (`:: Name`), not one without a value; and with a
- *   `voidGuard` (`:: void`), not one with a value.
+ *   `voidGuard` (`:: void`), not one with a value. Where the body is of code
+ *   in which there may be no `return` at all, `refusal` makes the error for one
+ *   (`null` for any other).
  */
 
 /**
@@ -100,6 +107,18 @@ export class LanguageParser extends LanguageValueParser {
    * own body), or `argument`.
    */
   #declared = new Map();
+
+  /**
+   * @type {?number} The position of the latest expression statement begun (see
+   * {@link #checkStatementName}), or `null` for none.
+   */
+  #statementStart = null;
+
+  /**
+   * @type {?number} The position of the latest helper function or member class
+   * begun in a class's body, likewise, or `null` for none.
+   */
+  #memberStart = null;
 
   /**
    * @type {Array<Map<string, string>>} The names declared by the scopes
@@ -679,13 +698,15 @@ export class LanguageParser extends LanguageValueParser {
    *   which case what follows it is read from the next token.
    * @param {?number} [givenStart] The position of the given `primary`'s
    *   first token, if there is one.
+   * @param {boolean} [isPart] Whether the expression is part of another, so
+   *   that a form which stands bare (see {@link #bareForms}) may not begin it.
    * @returns {ParsedExpression} The expression's node, and where its text
    *   starts and ends; see {@link #expressionOf}.
    */
   parseExpression(inList, closer = null, commaEnds = false,
-      givenPrimary = null, givenStart = null) {
+      givenPrimary = null, givenStart = null, isPart = false) {
     const operand = this.#parseOperand(
-      inList, closer, commaEnds, givenPrimary, givenStart);
+      inList, closer, commaEnds, givenPrimary, givenStart, isPart);
     const test    = (operand.operator === null)
       ? operand
       : this.#parseOperatorChain(operand, inList, closer, commaEnds);
@@ -902,6 +923,41 @@ export class LanguageParser extends LanguageValueParser {
       this.#nesting--;
       this.#declared = /** @type {Map<string, string>} */ (
         this.#outerScopes.pop());
+    }
+  }
+
+  /**
+   * Checks that nothing but another indexed entry follows an indexed entry. An
+   * item which begins with a parenthesis may be one, its index in the
+   * parentheses, which {@link #_impl_checkItemEnd} settles.
+   *
+   * @override
+   */
+  _impl_checkItemStart(items, token) {
+    if (!(items.at(-1) instanceof IndexedItem) || token.isPunctuation('(')) {
+      return;
+    }
+
+    let what = 'an element';
+
+    if (token.isPunctuation('...') || token.isPunctuation('?')) {
+      what = 'a spread';
+    } else if (!LanguageParser.#startsOperand(token)
+        || this._prot_peek().isPunctuation(':')) {
+      // Text which begins no item, or another indexed entry's index.
+      return;
+    } else if ((token.kind === 'word') && (token.text === 'hole')) {
+      what = 'a run of holes';
+    }
+
+    throw FlanSyntaxError.afterIndexedEntry(what, token.location);
+  }
+
+  /** @override */
+  _impl_checkItemEnd(items, token) {
+    if (token.isPunctuation('(') && (items.at(-1) instanceof IndexedItem)
+        && !this._prot_peek().isPunctuation(':')) {
+      throw FlanSyntaxError.afterIndexedEntry('an element', token.location);
     }
   }
 
@@ -1305,6 +1361,26 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
+   * Checks the name of a function or a class, just read, if it is that of a
+   * statement, or of a member of a class: the list, or the class's body, must
+   * not have declared it already.
+   *
+   * @param {Token} first The first word of the function or class.
+   * @param {string} name The name.
+   * @param {Token} nameToken The name's token.
+   * @throws {FlanSyntaxError} Thrown if the list has declared it.
+   */
+  #checkStatementName(first, name, nameToken) {
+    const isMember = (first.position === this.#memberStart);
+
+    if ((isMember || (first.position === this.#statementStart))
+        && this.#declared.has(name)) {
+      throw FlanSyntaxError.redeclaration(VarRef.referenceTextOf(name),
+        (isMember ? first : nameToken).location);
+    }
+  }
+
+  /**
    * Gets the statement an expression parsed as one is: a function or class
    * statement, if the expression is a named `fn` or class and nothing else
    * (not in parentheses), which defines its name in the list or block (so
@@ -1327,12 +1403,9 @@ export class LanguageParser extends LanguageValueParser {
       return node;
     }
 
+    // That the name is not declared already was checked when it was read (see
+    // `#checkStatementName()`).
     const name = /** @type {string} */ (node.name);
-
-    if (this.#declared.has(name)) {
-      throw FlanSyntaxError.redeclaration(
-        VarRef.referenceTextOf(name), named.nameToken.location);
-    }
 
     this.#declared.set(name, (node.kind === 'class')
       ? LanguageParser.#CLASS_DECLARATION
@@ -1751,6 +1824,7 @@ export class LanguageParser extends LanguageValueParser {
    */
   #parseExpressionStatement(first, closer, docToken = null) {
     this.#noteSigned(first);
+    this.#statementStart = first.position;
 
     const primary = this.#isClassStart(first)
       ? this.#parseClassRest(first, this.#docTextOf(docToken))
@@ -1928,10 +2002,13 @@ export class LanguageParser extends LanguageValueParser {
    * @param {boolean} inList Whether the expression is one of a list.
    * @param {?string} closer What closing delimiter ends the expression.
    * @param {boolean} commaEnds Whether a `,` ends the expression too.
-   * @param {?FlanExpression} givenPrimary The `primary`, if it has been
+   * @param {?FlanExpression} [givenPrimary] The `primary`, if it has been
    *   read already.
-   * @param {?number} givenStart The position of the given `primary`'s first
+   * @param {?number} [givenStart] The position of the given `primary`'s first
    *   token, if there is one.
+   * @param {boolean} [isPart] Whether the operand is part of a larger
+   *   expression, as the default has it, so that a form which stands bare (see
+   *   {@link #bareForms}) may not begin it.
    * @returns {ParsedExpression & { operator: ?string }} The operand's node,
    *   where its text starts and ends, and the binary operator the operand
    *   ended at, or `null` if it ended with the expression. (An operand whose
@@ -1940,7 +2017,8 @@ export class LanguageParser extends LanguageValueParser {
    *   returning it keeps this method's frame, which recurs for each level of
    *   nested parentheses, as small as it was.)
    */
-  #parseOperand(inList, closer, commaEnds, givenPrimary, givenStart) {
+  #parseOperand(inList, closer, commaEnds, givenPrimary = null,
+      givenStart = null, isPart = true) {
     if (inList) {
       this._prot_endAtLineBreaks();
     }
@@ -1950,6 +2028,10 @@ export class LanguageParser extends LanguageValueParser {
 
     if (node === null) {
       const token = this._prot_next();
+
+      if (isPart) {
+        this.#checkNotBareForm(token);
+      }
 
       start = token.position;
       this.#noteSigned(token);
@@ -2190,8 +2272,7 @@ export class LanguageParser extends LanguageValueParser {
 
       this.#skipToOperand(inList);
 
-      operand = this.#parseOperand(inList, closer, commaEnds, null, null);
-      this.#checkNotBare(operand.node);
+      operand = this.#parseOperand(inList, closer, commaEnds);
 
       operands.push(this.expressionOf(operand));
       end = operand.end;
@@ -2291,8 +2372,7 @@ export class LanguageParser extends LanguageValueParser {
       ops.push(operand.operator);
       this.#skipToOperand(inList);
 
-      operand = this.#parseOperand(inList, closer, commaEnds, null, null);
-      this.#checkNotBare(operand.node);
+      operand = this.#parseOperand(inList, closer, commaEnds);
 
       operands.push(
         { node: this.expressionOf(operand), start: operand.start,
@@ -2396,7 +2476,6 @@ export class LanguageParser extends LanguageValueParser {
     /** @type {Array<string>} */
     const ops       = [];
     /** @type {Array<Token>} */
-    const opTokens  = [];
 
     for (let operand = first; operand.operator !== null; /*empty*/) {
       const token = this._prot_next();
@@ -2412,12 +2491,15 @@ export class LanguageParser extends LanguageValueParser {
         this.#checkNoPrefixLeft(operand, token.location);
       }
 
+      if ((operand.operator === LanguageParser.#POWER_OPERATOR)
+          && /** @type {*} */ (operands.at(-1)).signed) {
+        throw FlanSyntaxError.signedPowerBase(token.location);
+      }
+
       ops.push(operand.operator);
-      opTokens.push(token);
       this.#skipToOperand(inList);
 
-      operand = this.#parseOperand(inList, closer, commaEnds, null, null);
-      this.#checkNotBare(operand.node);
+      operand = this.#parseOperand(inList, closer, commaEnds);
 
       operands.push({
         node:   this.expressionOf(operand),
@@ -2426,14 +2508,6 @@ export class LanguageParser extends LanguageValueParser {
         signed: (operand.start !== null)
           && signedStarts.has(operand.start)
       });
-    }
-
-    // A signed base of `**` is checked before anything is joined, so that
-    // it is found by its own text, whatever is around it.
-    for (let i = 0; i < ops.length; i++) {
-      if ((ops[i] === LanguageParser.#POWER_OPERATOR) && operands[i].signed) {
-        throw FlanSyntaxError.signedPowerBase(opTokens[i].location);
-      }
     }
 
     // Joins the operands around the operators of one level, from the left,
@@ -2575,9 +2649,8 @@ export class LanguageParser extends LanguageValueParser {
       throw FlanSyntaxError.afterPresenceTest(first.text, first.location);
     }
 
-    const thenPart = this.parseExpression(inList, ':', commaEnds);
-
-    this.#checkNotBare(thenPart.node);
+    const thenPart =
+      this.parseExpression(inList, ':', commaEnds, null, null, true);
 
     if (inList) {
       this._prot_endAtLineBreaks();
@@ -2591,9 +2664,8 @@ export class LanguageParser extends LanguageValueParser {
 
     this.#skipToOperand(inList);
 
-    const elsePart = this.parseExpression(inList, closer, commaEnds);
-
-    this.#checkNotBare(elsePart.node);
+    const elsePart =
+      this.parseExpression(inList, closer, commaEnds, null, null, true);
 
     const { start } = test;
     const { end }   = elsePart;
@@ -2618,6 +2690,23 @@ export class LanguageParser extends LanguageValueParser {
       this._prot_endAtLineBreaks();
     }
     this._prot_tokenizer.atEnd();
+  }
+
+  /**
+   * Throws if a token begins a form which stands bare (see {@link #bareForms}),
+   * as an operand of another expression: such a form is an operand only in
+   * parentheses.
+   *
+   * @param {Token} token The operand's first token, just read.
+   */
+  #checkNotBareForm(token) {
+    if ((token.kind !== 'word')
+        || !LanguageParser.#BARE_FORM_WORDS.has(token.text)
+        || ((token.text === Class.KEYWORD) && !this.#isClassStart(token))) {
+      return;
+    }
+
+    throw FlanSyntaxError.formNotOperand(token.text, token.location);
   }
 
   /**
@@ -2799,10 +2888,13 @@ export class LanguageParser extends LanguageValueParser {
    *   break ends it.
    * @param {?string} closer What closing delimiter ends the expression.
    * @param {boolean} commaEnds Whether a `,` ends the expression too.
+   * @param {?Token} [voidReturn] The word of a `return` in a function whose
+   *   result guard is `void`, where a value is an error; or `null` (the
+   *   default) for any other form.
    * @returns {?(FlanExpression|OptItem)} The value's expression, the
    *   marked one as an optional item, or `null` for none.
    */
-  #breakValueAfter(form, inList, closer, commaEnds) {
+  #breakValueAfter(form, inList, closer, commaEnds, voidReturn = null) {
     if (inList) {
       this._prot_endAtLineBreaks();
     }
@@ -2815,6 +2907,8 @@ export class LanguageParser extends LanguageValueParser {
       throw FlanSyntaxError.escapeValueArrow(form, next.location);
     } else if (!marked && LanguageParser.#endsEscapeForm(next)) {
       return null;
+    } else if (voidReturn !== null) {
+      throw FlanSyntaxError.returnValueInVoidFunction(voidReturn.location);
     }
 
     this.#nesting++;
@@ -2932,6 +3026,7 @@ export class LanguageParser extends LanguageValueParser {
     } else if (this.#nameAheadElseNull() !== null) {
       funcNameToken = this._prot_next();
       name          = this.#bindingNameOf(funcNameToken);
+      this.#checkStatementName(keyword, name, funcNameToken);
     }
 
     this._prot_expectPunctuation('(');
@@ -2979,17 +3074,11 @@ export class LanguageParser extends LanguageValueParser {
 
         const nameToken = this._prot_next();
         const restName  = this.#argNameOf(nameToken, mark);
+
+        LanguageParser.#declareArg(restName, nameToken, names);
+
         const { guard } = this.#parseArgGuard(null, true);
         const restSpan  = this.#spanOf(token.position);
-
-        if (restName !== null) {
-          if (names.has(restName)) {
-            throw FlanSyntaxError.redeclaration(
-              VarRef.referenceTextOf(restName), nameToken.location);
-          }
-
-          names.add(restName);
-        }
 
         argDecls.push(Arg.of(restName, 'keywordRest',
           { ...markOf, guard, span: restSpan }));
@@ -3010,28 +3099,13 @@ export class LanguageParser extends LanguageValueParser {
         continue;
       }
 
-      const keywordArgDecl = this.#keywordArgDeclFrom(token);
+      const keywordArgDecl =
+        this.#keywordArgDeclFrom(token, mark, keys, names);
 
       if (keywordArgDecl !== null) {
-        const { key, name: binding, nameMark, namePosition } = keywordArgDecl;
+        const { key, name: binding, nameMark } = keywordArgDecl;
         const { guard, opt } = this.#parseArgGuard(nameMark, false);
         const argSpan        = this.#spanOf(token.position);
-
-        if ((binding === null) && (mark !== null)) {
-          throw FlanSyntaxError.placeholderArgMarked(mark.location);
-        } else if (keys.has(key)) {
-          throw FlanSyntaxError.keywordArgDeclTwice(key,
-            this._prot_stream.locationAt(token.position));
-        } else if ((binding !== null) && names.has(binding)) {
-          throw FlanSyntaxError.redeclaration(VarRef.referenceTextOf(binding),
-            this._prot_stream.locationAt(namePosition));
-        }
-
-        keys.add(key);
-
-        if (binding !== null) {
-          names.add(binding);
-        }
 
         argDecls.push(Arg.of(binding, opt ? 'optKeyword' : 'keyword',
           { ...markOf, key, guard, span: argSpan }));
@@ -3064,25 +3138,19 @@ export class LanguageParser extends LanguageValueParser {
         token = this._prot_next();
       }
 
-      const argName        = this.#argNameOf(token, mark);
-      const { guard, opt } = this.#parseArgGuard(nameMark, isRest);
-      const argSpan        = this.#spanOf(argStart);
+      const argName = this.#argNameOf(token, mark);
 
       if (keys.size !== 0) {
         throw FlanSyntaxError.positionalArgAfterKeyword(
           LanguageParser.#argTextOf(argName), token.location);
-      } else if ((argName !== null) && names.has(argName)) {
-        throw FlanSyntaxError.redeclaration(
-          VarRef.referenceTextOf(argName), token.location);
       }
 
-      if (argName !== null) {
-        names.add(argName);
-      }
+      LanguageParser.#declareArg(argName, token, names);
 
-      const after = this._prot_next();
+      const { guard, opt } = this.#parseArgGuard(nameMark, isRest);
+      const argSpan        = this.#spanOf(argStart);
       /** @type {'required'|'opt'|'rest'} */
-      let   kind  = 'required';
+      let   kind = 'required';
 
       if (isRest) {
         kind    = 'rest';
@@ -3097,6 +3165,8 @@ export class LanguageParser extends LanguageValueParser {
 
       argDecls.push(Arg.of(argName, kind,
         { ...markOf, guard, span: argSpan }));
+
+      const after = this._prot_next();
 
       if (after.isPunctuation(')')) {
         break;
@@ -3148,7 +3218,13 @@ export class LanguageParser extends LanguageValueParser {
 
     let usesReturn;
 
-    this.#returnUses.push({ used: false, resultKind });
+    this.#returnUses.push({
+      used:    false,
+      resultKind,
+      refusal: isConstructor
+        ? () => FlanSyntaxError.returnInConstructor(keyword.location)
+        : null
+    });
 
     // The declared arguments (but for a placeholder, which binds nothing),
     // and the function's own name (`(anonymous)` for an anonymous one), are
@@ -3347,6 +3423,7 @@ export class LanguageParser extends LanguageValueParser {
 
       name          = this.#bindingNameOf(nameToken);
       nameTokenSeen = nameToken;
+      this.#checkStatementName(first, name, nameToken);
     }
 
     this._prot_endAtLineBreaks();
@@ -3818,13 +3895,12 @@ export class LanguageParser extends LanguageValueParser {
     this._prot_next();
     this._prot_endAtLineBreaks();
 
-    const operand = this.#parseOperand(false, '{', false, null, null);
+    const operand = this.#parseOperand(false, '{', false);
 
     if (operand.operator !== null) {
       throw this._prot_mismatch(this._prot_next(), '`{`');
     }
 
-    this.#checkNotBare(operand.node);
     this._prot_endAtLineBreaks();
 
     return this.expressionOf(operand);
@@ -4233,6 +4309,7 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     this.#thisAllowed = true;
+    this.#memberStart = keyword.position;
 
     let func;
 
@@ -4245,19 +4322,7 @@ export class LanguageParser extends LanguageValueParser {
 
     const name = func.name;
 
-    if (isConstructor) {
-      if ((func.expr.kind === 'block')
-          && (func.expr.breakerName
-            === Block.breakerNameOf(FunctionNode.RETURN_KEYWORD))) {
-        throw FlanSyntaxError.returnInConstructor(keyword.location);
-      }
-    } else if (isHelper) {
-      if (this.#declared.has(/** @type {string} */ (name))) {
-        throw FlanSyntaxError.redeclaration(
-          VarRef.referenceTextOf(/** @type {string} */ (name)),
-          keyword.location);
-      }
-
+    if (isHelper) {
       this.#declared.set(/** @type {string} */ (name),
         LanguageParser.#FUNCTION_DECLARATION);
     }
@@ -4286,6 +4351,7 @@ export class LanguageParser extends LanguageValueParser {
     // or the static code's, for a static member class), where `this` may be
     // used.
     this.#thisAllowed = true;
+    this.#memberStart = keyword.position;
 
     let node;
 
@@ -4300,9 +4366,6 @@ export class LanguageParser extends LanguageValueParser {
     if (name === null) {
       throw FlanSyntaxError.classRule(
         'Cannot declare a member class without a name.', keyword.location);
-    } else if (this.#declared.has(name)) {
-      throw FlanSyntaxError.redeclaration(VarRef.referenceTextOf(name),
-        keyword.location);
     }
 
     this.#declared.set(name, LanguageParser.#CLASS_DECLARATION);
@@ -4359,25 +4422,19 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {FlanExpression} The block.
    */
   #parseStaticBlockRest(keyword, open) {
-    this.#returnUses.push({ used: false, resultKind: null });
+    this.#returnUses.push({
+      used:       false,
+      resultKind: null,
+      refusal:    () => FlanSyntaxError.returnInStaticBlock(keyword.location)
+    });
     this.#thisAllowed = true;
 
-    let block;
-    let usesReturn;
-
     try {
-      block = this._impl_parseBlockRest(open);
+      return this._impl_parseBlockRest(open);
     } finally {
       this.#thisAllowed = false;
-      usesReturn        =
-        /** @type {ReturnUses} */ (this.#returnUses.pop()).used;
+      this.#returnUses.pop();
     }
-
-    if (usesReturn) {
-      throw FlanSyntaxError.returnInStaticBlock(keyword.location);
-    }
-
-    return block;
   }
 
   /**
@@ -4465,14 +4522,26 @@ export class LanguageParser extends LanguageValueParser {
    * unread. If the token begins none, nothing more is read.
    *
    * @param {Token} token The argument declaration's first token, just read.
-   * @returns {?{ key: string, name: ?string, nameMark: ?Token,
-   *   namePosition: number }} The keyword argument declaration up to its
-   *   guard, if it has one (with the `?` before its name, or `null` for none,
-   *   and where its name is; its name `null` for a placeholder), or `null` if
-   *   the token begins none.
+   * @param {?Token} mark The argument declaration's mark of being unused, or
+   *   `null` for none.
+   * @param {Set<string>} keys The keywords declared so far, to which this one
+   *   is added.
+   * @param {Set<string>} names The names declared so far, to which this one is
+   *   added.
+   * @returns {?{ key: string, name: ?string, nameMark: ?Token }} The keyword
+   *   argument declaration up to its guard, if it has one (with the `?` before
+   *   its name, or `null` for none; its name `null` for a placeholder), or
+   *   `null` if the token begins none.
+   * @throws {FlanSyntaxError} Thrown if the keyword or the name is declared
+   *   already.
    */
-  #keywordArgDeclFrom(token) {
-    let key = null;
+  #keywordArgDeclFrom(token, mark, keys, names) {
+    const checkKey = (k) => {
+      if (keys.has(k)) {
+        throw FlanSyntaxError.keywordArgDeclTwice(k, token.location);
+      }
+    };
+    let   key      = null;
 
     if (!token.isPunctuation(':')) {
       if ((token.kind !== 'word') && (token.kind !== 'string')) {
@@ -4487,6 +4556,7 @@ export class LanguageParser extends LanguageValueParser {
       }
 
       key = this.#memberNameFrom(token);
+      checkKey(key);
     }
 
     const nameMark  = this._prot_consumePunctuation('?');
@@ -4494,14 +4564,17 @@ export class LanguageParser extends LanguageValueParser {
     // A shorthand's name is its key, so it has no placeholder.
     const name      = (key === null)
       ? this.#bindingNameOf(nameToken)
-      : this.#argNameOf(nameToken, null);
+      : this.#argNameOf(nameToken, mark);
 
-    return {
-      key:  key ?? /** @type {string} */ (name),
-      name,
-      nameMark,
-      namePosition: nameToken.position
-    };
+    if (key === null) {
+      key = /** @type {string} */ (name);
+      checkKey(key);
+    }
+
+    keys.add(key);
+    LanguageParser.#declareArg(name, nameToken, names);
+
+    return { key, name, nameMark };
   }
 
   /**
@@ -4598,19 +4671,25 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     const isDecl = (binder === 'declaration');
-    const mark   = this.#parseGuardMark(isDecl);
-    const next   = this._prot_peek();
 
-    if ((mark !== null) && (binder === 'restArgument')) {
-      throw FlanSyntaxError.optRestArgGuard(mark.location);
-    } else if (LanguageParser.#isVoidWord(next)) {
-      throw isDecl
-        ? FlanSyntaxError.voidDeclGuard(mark !== null, next.location)
-        : FlanSyntaxError.voidArgGuard(mark !== null, next.location);
-    } else if (nameMark !== null) {
+    if (nameMark !== null) {
       throw isDecl
         ? FlanSyntaxError.optNameInGuardedDecl(nameMark.location)
         : FlanSyntaxError.optNameInGuardedArg(nameMark.location);
+    }
+
+    const mark = this.#parseGuardMark(isDecl);
+
+    if ((mark !== null) && (binder === 'restArgument')) {
+      throw FlanSyntaxError.optRestArgGuard(mark.location);
+    }
+
+    const next = this._prot_peek();
+
+    if (LanguageParser.#isVoidWord(next)) {
+      throw isDecl
+        ? FlanSyntaxError.voidDeclGuard(mark !== null, next.location)
+        : FlanSyntaxError.voidArgGuard(mark !== null, next.location);
     }
 
     return { guard: this.#parseGuardName(), opt: (mark !== null) };
@@ -4876,14 +4955,17 @@ export class LanguageParser extends LanguageValueParser {
 
     const entry = uses[uses.length - 1];
 
+    if (entry.refusal !== null) {
+      throw entry.refusal();
+    }
+
     entry.used = true;
 
-    const value = this.#breakValueAfter(word, inList, closer, commaEnds);
+    const value = this.#breakValueAfter(word, inList, closer, commaEnds,
+      (entry.resultKind === 'voidGuard') ? keyword : null);
 
     if ((value === null) && (entry.resultKind === 'varRef')) {
       throw FlanSyntaxError.bareReturnWithResultGuard(keyword.location);
-    } else if ((value !== null) && (entry.resultKind === 'voidGuard')) {
-      throw FlanSyntaxError.returnValueInVoidFunction(keyword.location);
     }
 
     const node  = this.#breakerInvocation(
@@ -4973,37 +5055,13 @@ export class LanguageParser extends LanguageValueParser {
       this._prot_next();
 
       const lineMode = this._prot_suspendLineMode();
-      const { args } = this.#parseArgs('}');
+      const args     = this.#parseThrowArgs(keyword);
 
       this._prot_unsuspendLineMode(lineMode);
 
-      const problem = args[0];
-
-      if ((problem === undefined) || (problem instanceof KeywordItem)
-          || (problem instanceof SpreadItem) || (problem instanceof OptItem)) {
-        throw FlanSyntaxError.throwNoProblem(keyword.location);
-      }
-
-      const keywords = [];
-      const seen     = new Set();
-
-      for (let i = 1; i < args.length; i++) {
-        const arg = args[i];
-
-        if (!(arg instanceof KeywordItem)) {
-          throw FlanSyntaxError.throwOneProblem(keyword.location);
-        }
-
-        const key = arg.key;
-
-        if ((key === null) || !Throw.KEYWORD_NAMES.includes(key)
-            || seen.has(key)) {
-          throw this.#throwKeywordError(args.slice(i), seen);
-        }
-
-        seen.add(key);
-        keywords.push(arg);
-      }
+      // The rules hold the arguments to the problem, and then keyword ones.
+      const problem  = args[0];
+      const keywords = /** @type {Array<KeywordItem>} */ (args.slice(1));
 
       const span = this.#spanOf(keyword.position);
 
@@ -5033,46 +5091,25 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Makes the error for a braced `throw` with a keyword argument it does not
-   * take (a keyword other than `cause` and `stack`, one given twice, a
-   * keyword spread, or a computed keyword): the error names every such one,
-   * each once and as it is written (`...:` for a spread, `(...):` for a
-   * computed keyword), in the order written, and is located at the first.
+   * Parses the arguments of a braced `throw`, after its `{`, through its `}`.
    *
-   * @param {Array<FlanExpression|SpreadItem|OptItem|KeywordItem>} rest The
-   *   arguments from the first such one on.
-   * @param {Set<string>} seen The keywords taken before it.
-   * @returns {FlanSyntaxError} The error.
+   * @param {Token} keyword The word `throw`.
+   * @returns {Array<*>} The arguments: the problem's expression, and then
+   *   {@link KeywordItem}s.
+   * @throws {FlanSyntaxError} Thrown for an argument which a `throw` does not
+   *   take, even if there is another error after it (see `ThrowArgRules`).
    */
-  #throwKeywordError(rest, seen) {
-    const first = /** @type {KeywordItem} */ (rest[0]);
-    const taken = new Set(seen);
-    /** @type {Array<string>} */
-    const named = [];
+  #parseThrowArgs(keyword) {
+    const rules = new ThrowArgRules(keyword);
 
-    for (const arg of rest) {
-      if (!(arg instanceof KeywordItem)) {
-        continue;
-      }
+    try {
+      const { args } = this.#parseArgs('}', rules);
 
-      const key = arg.key;
-
-      if ((key !== null) && Throw.KEYWORD_NAMES.includes(key)
-          && !taken.has(key)) {
-        taken.add(key);
-        continue;
-      }
-
-      const written =
-        key ?? ((arg.computedKey === null) ? '...:' : '(...):');
-
-      if (!named.includes(written)) {
-        named.push(written);
-      }
+      rules.end();
+      return args;
+    } catch (e) {
+      throw (e instanceof FlanSyntaxError) ? (rules.keywordError ?? e) : e;
     }
-
-    return FlanSyntaxError.throwKeyword(named,
-      this._prot_stream.locationAt(first.positions.keyStart));
   }
 
   /**
@@ -5310,11 +5347,9 @@ export class LanguageParser extends LanguageValueParser {
   #parsePrefixRest(operator, inList, closer, commaEnds) {
     this.#nesting++;
 
-    const operand = this.#parseOperand(inList, closer, commaEnds, null, null);
+    const operand = this.#parseOperand(inList, closer, commaEnds);
 
     this.#nesting--;
-
-    this.#checkNotBare(operand.node);
 
     const methodName =
       /** @type {string} */
@@ -5666,34 +5701,17 @@ export class LanguageParser extends LanguageValueParser {
    */
   #parseTemplateHole(hole) {
     const lineMode = this._prot_suspendLineMode();
-    const { args } = this.#parseArgs('}');
+    const rules    =
+      new HoleArgRules(() => this._prot_stream.locationAt(hole.start));
+    const { args } = this.#parseArgs('}', rules);
 
     this._prot_unsuspendLineMode(lineMode);
+    rules.end();
 
-    const span  = this.#spanOf(hole.start);
-    const value = args[0];
-
-    if ((value === undefined) || (value instanceof KeywordItem)) {
-      throw FlanSyntaxError.templateHoleNoValue(
-        this._prot_stream.locationAt(hole.start));
-    } else if (value instanceof SpreadItem) {
-      throw FlanSyntaxError.templateHoleSpread(
-        this.locationOfSpan(/** @type {TextSpan} */ (value.span)));
-    }
-
-    const keywords = [];
-
-    for (let i = 1; i < args.length; i++) {
-      const arg = args[i];
-
-      if (!(arg instanceof KeywordItem)) {
-        throw FlanSyntaxError.templateHoleOneValue(
-          this._prot_stream.locationAt(hole.start));
-      }
-
-      keywords.push(arg);
-    }
-
+    // The rules hold the arguments to one value, and then keyword arguments.
+    const span     = this.#spanOf(hole.start);
+    const value    = /** @type {FlanExpression|OptItem} */ (args[0]);
+    const keywords = /** @type {Array<KeywordItem>} */ (args.slice(1));
     const end = this._prot_stream.position;
 
     /** @type {Array<[string, *]>} */
@@ -5733,21 +5751,20 @@ export class LanguageParser extends LanguageValueParser {
    *   one's is added.
    * @param {string} closer The closing delimiter of the argument list or
    *   the bracket form: `)` or `]`.
-   * @param {boolean} commaEnds Whether a `,` ends the argument too.
+   * @param {ArgRules} rules What the argument list allows, which is told of the
+   *   argument as soon as it is known what kind it is.
    * @returns {boolean} Whether the closing delimiter ended it (rather than
    *   a `,`).
    */
-  #parseArgInto(args, spans, closer, commaEnds) {
+  #parseArgInto(args, spans, closer, rules) {
     this._prot_skipWhitespace();
 
     const token = this._prot_next();
 
     if (token.isPunctuation('...')) {
-      if (!commaEnds) {
-        // A bracket form holds one expression.
-        throw FlanSyntaxError.spreadInBracketForm(token.location);
-      } else if (this._prot_peek().isPunctuation(':')) {
+      if (this._prot_peek().isPunctuation(':')) {
         // A keyword spread, `...: <expression>`.
+        rules.keywordAt(null, token);
         this._prot_next();
 
         const valueStart = this._prot_stream.position;
@@ -5764,8 +5781,9 @@ export class LanguageParser extends LanguageValueParser {
         return this.#argEnded(closer);
       }
 
-      const parsed = this.parseExpression(false, closer, true);
+      rules.positionalAt('spread', token);
 
+      const parsed     = this.parseExpression(false, closer, true);
       const spreadSpan = this.#spanOf(token.position);
 
       args.push(new SpreadItem(
@@ -5775,11 +5793,13 @@ export class LanguageParser extends LanguageValueParser {
 
       // The expression ended at a `,` or the closing delimiter.
       return this.#argEnded(closer);
-    } else if (commaEnds && token.isPunctuation('*')) {
+    } else if (token.isPunctuation('*')) {
       // An applied message is a call's only argument, which the call's own
       // parse takes before its arguments are parsed.
       throw FlanSyntaxError.appliedNotAlone(token.location);
-    } else if (commaEnds && token.isPunctuation('?')) {
+    } else if (token.isPunctuation('?')) {
+      rules.positionalAt('optional', token);
+
       const item = this.#parseOptItem(token, closer);
 
       args.push(item);
@@ -5787,10 +5807,36 @@ export class LanguageParser extends LanguageValueParser {
 
       // The operand ended at a `,` or the closing delimiter.
       return this.#argEnded(closer);
-    } else if (commaEnds) {
-      const item = this.#keywordArgFrom(token, closer);
+    }
 
-      if (item !== null) {
+    const keyword = this.#keywordArgFrom(token, closer, rules);
+
+    if (keyword !== null) {
+      const { keyStart, valueEnd } = keyword.positions;
+
+      args.push(keyword);
+      spans.push(this.#spanOf(keyStart, valueEnd));
+
+      // The value ended at a `,` or the closing delimiter.
+      return this.#argEnded(closer);
+    } else if (!token.isPunctuation('(')
+        && LanguageParser.#startsOperand(token)) {
+      rules.positionalAt('value', token);
+    }
+
+    const primary = this.#primaryFrom(token, closer, false, true);
+
+    if (token.isPunctuation('(')) {
+      // What is in the parentheses is a computed keyword if a `:` follows,
+      // `(<expression>): ...`: no expression goes on from a parenthesized one
+      // with a `:`.
+      if (!this._prot_peek().isPunctuation(':')) {
+        rules.positionalAt('value', token);
+      } else {
+        rules.keywordAt(null, token);
+
+        const item = this.#keywordArgRest(
+          null, token.position, this._prot_stream.position, closer, primary);
         const { keyStart, valueEnd } = item.positions;
 
         args.push(item);
@@ -5799,23 +5845,6 @@ export class LanguageParser extends LanguageValueParser {
         // The value ended at a `,` or the closing delimiter.
         return this.#argEnded(closer);
       }
-    }
-
-    const primary = this.#primaryFrom(token, closer, false, commaEnds);
-
-    if (commaEnds && token.isPunctuation('(')
-        && this._prot_peek().isPunctuation(':')) {
-      // A computed keyword, `(<expression>): ...`: no expression goes on
-      // from a parenthesized one with a `:`.
-      const item = this.#keywordArgRest(
-        null, token.position, this._prot_stream.position, closer, primary);
-      const { keyStart, valueEnd } = item.positions;
-
-      args.push(item);
-      spans.push(this.#spanOf(keyStart, valueEnd));
-
-      // The value ended at a `,` or the closing delimiter.
-      return this.#argEnded(closer);
     }
 
     if (primary.kind === 'literal') {
@@ -5827,7 +5856,7 @@ export class LanguageParser extends LanguageValueParser {
         args.push(primary);
         spans.push(this.#spanOf(token.position, next.position));
         return true;
-      } else if (commaEnds && next.isPunctuation(',')) {
+      } else if (next.isPunctuation(',')) {
         args.push(primary);
         spans.push(this.#spanOf(token.position, next.position));
         // Whitespace skipped first, so that a long run of it is not held.
@@ -5844,7 +5873,7 @@ export class LanguageParser extends LanguageValueParser {
     this.#noteSigned(token);
 
     const parsed = this.parseExpression(
-      false, closer, commaEnds, primary, token.position);
+      false, closer, true, primary, token.position);
 
     args.push(this.expressionOf(parsed));
     spans.push(this.#spanOf(token.position));
@@ -5890,12 +5919,14 @@ export class LanguageParser extends LanguageValueParser {
    *
    * @param {Token} token The argument's first token, just read.
    * @param {string} closer The closing delimiter of the argument list.
+   * @param {ArgRules} rules What the argument list allows, which is told of the
+   *   keyword once it is read.
    * @returns {?KeywordItem} The keyword argument, or `null` if the token
    *   begins none.
-   * @throws {FlanSyntaxError} Thrown if anything but a `,` or the closing
-   *   delimiter follows a shorthand's name.
+   * @throws {FlanSyntaxError} Thrown if the list does not allow it, or if
+   *   anything but a `,` or the closing delimiter follows a shorthand's name.
    */
-  #keywordArgFrom(token, closer) {
+  #keywordArgFrom(token, closer, rules) {
     const keyStart = token.position;
 
     if (token.isPunctuation(':')) {
@@ -5903,6 +5934,9 @@ export class LanguageParser extends LanguageValueParser {
       const opt       = this._prot_consumePunctuation('?') !== null;
       const nameToken = this._prot_next();
       const name      = this.#nameFrom(nameToken, false);
+
+      rules.keywordAt(name, token);
+
       const keyEnd    = this._prot_stream.position;
       const varRef    =
         this.#referenceOf(name, nameToken.position, nameToken);
@@ -5932,7 +5966,11 @@ export class LanguageParser extends LanguageValueParser {
       this._prot_next();
     }
 
-    return this.#keywordArgRest(this.#memberNameFrom(token), keyStart,
+    const key = this.#memberNameFrom(token);
+
+    rules.keywordAt(key, token);
+
+    return this.#keywordArgRest(key, keyStart,
       token.position + token.text.length, closer);
   }
 
@@ -6137,44 +6175,19 @@ export class LanguageParser extends LanguageValueParser {
    * which a `,` or the closing delimiter ends.
    *
    * @param {string} [closer] The closing delimiter: `)` (the default), or
-   *   `}` for a template hole.
+   *   `}` for a template hole or a braced `throw`.
+   * @param {ArgRules} [rules] What the list allows; by default, what a call's
+   *   does.
    * @returns {{ args: Array<FlanExpression|SpreadItem|OptItem|KeywordItem>,
    *   spans: Array<?TextSpan> }} The arguments, and their spans as written.
    */
-  #parseArgs(closer = ')') {
-    const args       = [];
-    const spans      = [];
-    const keys       = new Set();
-    let   hadKeyword = false;
+  #parseArgs(closer = ')', rules = new ArgRules()) {
+    const args  = [];
+    const spans = [];
 
     if (this._prot_consumePunctuation(closer) === null) {
-      for (;;) {
-        const ended = this.#parseArgInto(args, spans, closer, true);
-        const arg   = args[args.length - 1];
-
-        if (arg instanceof KeywordItem) {
-          // A keyword spread (with no key of its own) may give a keyword
-          // that an explicit one also gives; the later one wins.
-          if (arg.key !== null) {
-            if (keys.has(arg.key)) {
-              throw FlanSyntaxError.keywordArgTwice(arg.key,
-                this._prot_stream.locationAt(arg.positions.keyStart));
-            }
-
-            keys.add(arg.key);
-          }
-
-          hadKeyword = true;
-        } else if (hadKeyword) {
-          // The location is made only for the error: making one costs a scan
-          // of the text before it.
-          throw FlanSyntaxError.positionalAfterKeyword(this.locationOfSpan(
-            /** @type {TextSpan} */ (spans[spans.length - 1])));
-        }
-
-        if (ended) {
-          break;
-        }
+      while (!this.#parseArgInto(args, spans, closer, rules)) {
+        // @emptyBlock
       }
     }
 
@@ -6197,9 +6210,7 @@ export class LanguageParser extends LanguageValueParser {
   #parseMarkedResult(inList, closer, commaEnds) {
     this.#skipToOperand(inList);
 
-    const operand = this.#parseOperand(inList, closer, commaEnds, null, null);
-
-    this.#checkNotBare(operand.node);
+    const operand = this.#parseOperand(inList, closer, commaEnds);
 
     if (inList) {
       this._prot_endAtLineBreaks();
@@ -6230,9 +6241,7 @@ export class LanguageParser extends LanguageValueParser {
   #parseMarkedOperand(closer, commaEnds) {
     this._prot_skipWhitespace();
 
-    const operand = this.#parseOperand(false, closer, commaEnds, null, null);
-
-    this.#checkNotBare(operand.node);
+    const operand = this.#parseOperand(false, closer, commaEnds);
 
     const next = this._prot_peek();
 
@@ -6568,6 +6577,16 @@ export class LanguageParser extends LanguageValueParser {
     [LanguageParser.#CATCH_DECLARATION,       'catch name'],
     [null,                                    'undeclared']
   ]);
+
+  /**
+   * @type {Set<string>} The first words of the forms which stand bare
+   * (see {@link #bareForms}).
+   */
+  static #BARE_FORM_WORDS = Object.freeze(new Set([
+    Block.KEYWORD, Class.FINAL_KEYWORD, Class.KEYWORD, FunctionNode.KEYWORD,
+    FunctionNode.RETURN_KEYWORD, If.KEYWORD, Loop.BREAK_KEYWORD,
+    Loop.CONTINUE_KEYWORD, Loop.WHILE_KEYWORD, Throw.KEYWORD, Try.KEYWORD
+  ]));
 
   /**
    * @type {ReadonlyMap<string, string>} The prefix operators: for each, the
@@ -7093,6 +7112,26 @@ export class LanguageParser extends LanguageValueParser {
     return commaEnds ? `\`,\` or \`${closer}\`` : `\`${closer}\``;
   }
 
+
+  /**
+   * Adds the name of an argument declaration, just read, to those of the
+   * argument list.
+   *
+   * @param {?string} name The name, or `null` for a placeholder.
+   * @param {Token} token The name's token.
+   * @param {Set<string>} names The names so far.
+   * @throws {FlanSyntaxError} Thrown if the name is among them.
+   */
+  static #declareArg(name, token, names) {
+    if (name === null) {
+      return;
+    } else if (names.has(name)) {
+      throw FlanSyntaxError.redeclaration(
+        VarRef.referenceTextOf(name), token.location);
+    }
+
+    names.add(name);
+  }
 
   /**
    * Gets a declared argument as its errors write it: a reference to the name

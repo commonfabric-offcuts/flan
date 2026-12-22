@@ -672,7 +672,7 @@ mod tests {
         let e_kw = crate::parse_value("#.m(\"a\\eb\": 1, \"a\\eb\": 2)", None).unwrap_err();
         assert_eq!(
             e_kw.to_string(),
-            "1:1: Cannot give the keyword argument `a\\eb` twice."
+            "1:16: Cannot give the keyword argument `a\\eb` twice."
         );
         let e_path = crate::parse_value(")", Some("a\u{9b}b")).unwrap_err();
         assert_eq!(e_path.to_string(), "a\\u{9b}b:1:1: Unmatched `)`.");

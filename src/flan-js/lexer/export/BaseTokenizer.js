@@ -110,7 +110,10 @@ export class BaseTokenizer {
 
   /**
    * Peeks at the next token without consuming it (or the whitespace and
-   * comments before it).
+   * comments before it). Where the text there is no well-formed token, the
+   * result is a token of the kind `malformed`, whose value is the syntax error,
+   * which {@link #next} throws: so a parser which looks ahead first reports
+   * what is wrong with what it has read, if anything is.
    *
    * @returns {Token} The token.
    */
@@ -120,6 +123,12 @@ export class BaseTokenizer {
 
     try {
       return this.next();
+    } catch (e) {
+      if (e instanceof FlanSyntaxError) {
+        return new Token('malformed', '', e, stream.tokenStart, stream);
+      }
+
+      throw e;
     } finally {
       mark.reset();
     }

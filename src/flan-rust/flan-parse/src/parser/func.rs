@@ -27,6 +27,12 @@ impl<'a> Parser<'a> {
             let tok = self.lexer.next_token()?;
             let n = self.name_from(&tok, true)?;
             self.check_not_block_name(&n, tok.pos)?;
+            if self.statement_start == Some(kw_pos) && self.declared.contains_key(&n) {
+                return Err(self.syn_msg(
+                    tok.pos,
+                    format!("Cannot declare `{}` twice.", reference_text_of(&n)),
+                ));
+            }
             (Some(n), Some(self.span_of(tok.pos, tok.end)))
         } else {
             (None, None)
@@ -65,21 +71,13 @@ impl<'a> Parser<'a> {
             };
 
             // Keyword rest `...: <name>` or `...: -`.
-            if tok.is_punct("...") && self.lexer.peek_token()?.is_punct(":") {
+            if tok.is_punct("...") && self.lexer.peek_token().is_punct(":") {
                 self.lexer.next_token()?; // consume `:`
                 let name_tok = self.lexer.next_token()?;
                 let rest_name = self.arg_name_of(&name_tok, unused_mark.as_ref())?;
+                self.declare_arg(rest_name.as_ref(), name_tok.pos, &mut names)?;
                 let (guard, _) = self.parse_binding_guard(None, BinderKind::RestArgument)?;
                 let param_span = self.span_from(tok.pos);
-                if let Some(ref rn) = rest_name {
-                    self.check_not_block_name(rn, name_tok.pos)?;
-                    if !names.insert(rn.clone()) {
-                        return Err(self.syn_msg(
-                            name_tok.pos,
-                            format!("Cannot declare `{}` twice.", reference_text_of(rn)),
-                        ));
-                    }
-                }
                 params.push(ParamDecl {
                     name: rest_name,
                     kind: ParamKind::KeywordRest,
@@ -96,36 +94,12 @@ impl<'a> Parser<'a> {
 
             // Keyword argument declaration: `:name`, `:?name`, `key: name`,
             // `key: ?name`, `key: -`, `key: ?-`.
-            if let Some((key, binding, name_mark, name_pos)) = self.try_keyword_param_decl(&tok)? {
+            if let Some((key, binding, name_mark)) =
+                self.try_keyword_param_decl(&tok, unused_mark.as_ref(), &mut keys, &mut names)?
+            {
                 let (guard, opt) =
                     self.parse_binding_guard(name_mark.as_ref(), BinderKind::Argument)?;
                 let param_span = self.span_from(tok.pos);
-                if binding.is_none()
-                    && let Some(ref m) = unused_mark
-                {
-                    return Err(self.syn_msg(
-                        m.pos,
-                        "Cannot mark the placeholder argument `-` `unused`: it binds nothing.",
-                    ));
-                }
-                if !keys.insert(key.clone()) {
-                    return Err(self.syn_msg(
-                        tok.pos,
-                        format!(
-                            "Cannot declare the keyword argument `{}` twice.",
-                            content_of_wtf8(&key)
-                        ),
-                    ));
-                }
-                if let Some(ref b) = binding {
-                    self.check_not_block_name(b, name_pos)?;
-                    if !names.insert(b.clone()) {
-                        return Err(self.syn_msg(
-                            name_pos,
-                            format!("Cannot declare `{}` twice.", reference_text_of(b)),
-                        ));
-                    }
-                }
                 let kind = if opt {
                     ParamKind::OptionalKeyword { key }
                 } else {
@@ -167,9 +141,6 @@ impl<'a> Parser<'a> {
             } else {
                 BinderKind::Argument
             };
-            let (guard, opt) = self.parse_binding_guard(name_mark.as_ref(), binder)?;
-            let param_span = self.span_from(arg_start);
-
             let arg_shown = match &arg_name {
                 Some(n) => reference_text_of(n),
                 None => "-".to_string(),
@@ -182,15 +153,9 @@ impl<'a> Parser<'a> {
                     ),
                 ));
             }
-            if let Some(ref n) = arg_name {
-                self.check_not_block_name(n, tok.pos)?;
-                if !names.insert(n.clone()) {
-                    return Err(self.syn_msg(
-                        tok.pos,
-                        format!("Cannot declare `{}` twice.", reference_text_of(n)),
-                    ));
-                }
-            }
+            self.declare_arg(arg_name.as_ref(), tok.pos, &mut names)?;
+            let (guard, opt) = self.parse_binding_guard(name_mark.as_ref(), binder)?;
+            let param_span = self.span_from(arg_start);
 
             let kind = if is_rest {
                 had_rest = true;
@@ -422,7 +387,7 @@ impl<'a> Parser<'a> {
         if mark.is_some() && in_list {
             self.lexer.end_at_line_breaks();
         }
-        let next = self.lexer.peek_token()?;
+        let next = self.lexer.peek_token();
         if next.is_word(self.src(), "void") {
             if mark.is_some() {
                 return Err(self.syn_msg(
@@ -481,6 +446,9 @@ impl<'a> Parser<'a> {
     fn try_keyword_param_decl(
         &mut self,
         tok: &FlanToken,
+        unused_mark: Option<&FlanToken>,
+        keys: &mut HashSet<Wtf8String>,
+        names: &mut HashSet<Wtf8String>,
     ) -> Result<Option<KeywordParamDecl>, ParseError> {
         let key = if tok.is_punct(":") {
             None
@@ -499,7 +467,9 @@ impl<'a> Parser<'a> {
             if !is_kw {
                 return Ok(None);
             }
-            Some(self.member_name_from_token(tok)?)
+            let key = self.member_name_from_token(tok)?;
+            self.declare_arg_key(&key, tok.pos, keys)?;
+            Some(key)
         };
 
         let name_mark = self.consume_punct("?")?;
@@ -507,10 +477,59 @@ impl<'a> Parser<'a> {
         let binding = if key.is_none() {
             Some(self.name_from(&name_tok, true)?)
         } else {
-            self.arg_name_of(&name_tok, None)?
+            self.arg_name_of(&name_tok, unused_mark)?
         };
-        let key = key.unwrap_or_else(|| binding.clone().expect("shorthand has binding name"));
-        Ok(Some((key, binding, name_mark, name_tok.pos)))
+        let key = match key {
+            Some(key) => key,
+            None => {
+                let key = binding.clone().expect("shorthand has binding name");
+                self.declare_arg_key(&key, tok.pos, keys)?;
+                key
+            }
+        };
+        self.declare_arg(binding.as_ref(), name_tok.pos, names)?;
+        Ok(Some((key, binding, name_mark)))
+    }
+
+    /// Adds the name of an argument declaration, just read, to those of the
+    /// argument list, which must not have it already (`None` for a placeholder).
+    fn declare_arg(
+        &self,
+        name: Option<&Wtf8String>,
+        pos: usize,
+        names: &mut HashSet<Wtf8String>,
+    ) -> Result<(), ParseError> {
+        let Some(name) = name else {
+            return Ok(());
+        };
+        self.check_not_block_name(name, pos)?;
+        if !names.insert(name.clone()) {
+            return Err(self.syn_msg(
+                pos,
+                format!("Cannot declare `{}` twice.", reference_text_of(name)),
+            ));
+        }
+        Ok(())
+    }
+
+    /// Adds the keyword of an argument declaration, just read, to those of the
+    /// argument list, which must not have it already.
+    fn declare_arg_key(
+        &self,
+        key: &Wtf8String,
+        pos: usize,
+        keys: &mut HashSet<Wtf8String>,
+    ) -> Result<(), ParseError> {
+        if !keys.insert(key.clone()) {
+            return Err(self.syn_msg(
+                pos,
+                format!(
+                    "Cannot declare the keyword argument `{}` twice.",
+                    content_of_wtf8(key)
+                ),
+            ));
+        }
+        Ok(())
     }
 
     fn param_list_ended(&mut self) -> Result<bool, ParseError> {
@@ -522,7 +541,7 @@ impl<'a> Parser<'a> {
             return Err(self.mismatch(&after, "`,` or `)`"));
         }
         self.lexer.skip_whitespace()?;
-        let peek = self.lexer.peek_token()?;
+        let peek = self.lexer.peek_token();
         let _ = self.after_comma(&after, peek, ")")?;
         Ok(false)
     }

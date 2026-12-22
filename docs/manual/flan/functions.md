@@ -665,10 +665,9 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
   of the function -- are not exempt.) Located at the block's `{`.
 * ``Cannot give the keyword argument `<keyword>` twice.`` -- A call with two
   [keyword arguments](#keyword-arguments) of the same keyword, each written
-  as a name (a computed keyword is no error). Located at the second one; in
-  FVAL1's
+  as a name (a computed keyword is no error), or such an FVAL1
   [message](../../../src/flan-system/skeletons/core/base/Message.flan#fval1-syntax),
-  whose arguments are a call's, at the message's `#`.
+  whose arguments are a call's. Located at the second one.
 * ``Cannot mark the placeholder argument `-` `unused`: it binds nothing.``
   -- A [placeholder argument](#placeholder-arguments) with the word `unused`
   before it. Located at the word.
