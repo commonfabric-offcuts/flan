@@ -27,13 +27,16 @@ Contents:
   program finds them.
 * [Functions](../../../src/flan-system/skeletons/core/base/Function.flan): the
   objects that can be called.
-* [Streams](./streams.md): the objects `stdout` and `stderr`, which a program
-  prints to, and `stdin`, which it reads from.
+* [Streams](../../../src/flan-system/skeletons/core/base/OutputStream.flan): the
+  objects `stdout` and `stderr`, which a program prints to, and
+  [`stdin`](../../../src/flan-system/skeletons/core/base/InputStream.flan),
+  which it reads from.
 * [`debugger`](../../../src/flan-system/skeletons/core/base/Debugger.flan): the
   object which renders a value in the `debug` form showing objects' state, a
   capability a host may grant.
-* [Data formats](./data-formats.md): `core:dataFormats`, the formats a
-  program reads values from a stream in, and prints them to one in.
+* [Data formats](../../../src/flan-system/skeletons/core/dataFormats.flan):
+  `core:dataFormats`, the formats a program reads values from a stream in, and
+  prints them to one in.
 * [Terminal palettes](./tty.md): `core:tty`, the default palettes, and what a
   program needs to choose a palette for a terminal.
 * [Breakers](../../../src/flan-system/skeletons/core/base/Breaker.flan): the
@@ -167,11 +170,11 @@ These are gaps in the specification, which it has yet to close:
 
 * After a read fails, how much of the input it took is not specified, and so
   neither is what a later read of the stream gives (see [mixing
-  reads](./streams.md#mixing-reads)).
+  reads](../../../src/flan-system/skeletons/core/base/RewindableInputStream.flan#mixing-reads)).
 * `flan` and `fvi` write the standard output in batches, and how large a batch
   grows before it is written out is not specified, and so neither is which call
   finds a failure in writing it, which code can catch (see [writes which
-  fail](./streams.md#writes-which-fail)).
+  fail](../../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail)).
 * Past one of an implementation's [FVJ1
   guarantees](../../formats/fvj1.md#implementation-guarantees), nothing is
   promised of what becomes of a value.
@@ -214,9 +217,9 @@ are:
 
 | Name         | What it is |
 |:-------------|:-----------|
-| `stdout`     | An output stream: [the standard output](./streams.md), where the context has one |
-| `stderr`     | An output stream: [the standard error](./streams.md), where the context has one |
-| `stdin`      | An input stream: [the standard input](./streams.md#input-streams), where the context has one |
+| `stdout`     | An output stream: [the standard output](../../../src/flan-system/skeletons/core/base/OutputStream.flan), where the context has one |
+| `stderr`     | An output stream: [the standard error](../../../src/flan-system/skeletons/core/base/OutputStream.flan), where the context has one |
+| `stdin`      | An input stream: [the standard input](../../../src/flan-system/skeletons/core/base/InputStream.flan), where the context has one |
 | `fileSystem` | An object: [the file system](../../../src/flan-system/skeletons/core/base/FileSystem.flan), where the context gives one |
 | `terminal`   | An object: [the terminal](../../../src/flan-system/skeletons/core/base/Terminal.flan), always (answering as "no terminal" where the context gives none) |
 | `vats`       | An object: [the capability to make vats](./vats.md), where the context grants it |
@@ -238,9 +241,10 @@ opposed to the intrinsics object, which is for the calls that parsing
 generates), are the [`core:` import sources](./imports.md#core): `core:base`
 holds the built-in
 [classes](../../../src/flan-system/skeletons/core/base/Class.flan), each by
-name; `core:dataFormats` the [data formats](./data-formats.md); `core:errors`
-the functions which [render errors](./errors.md); `core:guards` the built-in
-[guard constructors](./guards.md); `core:implementation` what [the
+name; `core:dataFormats` the [data
+formats](../../../src/flan-system/skeletons/core/dataFormats.flan);
+`core:errors` the functions which [render errors](./errors.md); `core:guards`
+the built-in [guard constructors](./guards.md); `core:implementation` what [the
 implementation](./implementation.md) says of itself; and `core:tty` the
 [terminal palettes](./tty.md). Each is a record, the same in every vat.
 
@@ -266,8 +270,10 @@ of them:
   `iota` of its own, which `.iota` yields, and the object's sequence number is
   that `iota`'s. A
   [function](../../../src/flan-system/skeletons/core/base/Function.flan) is an
-  object, and so are a [stream](./streams.md), a [data
-  format](./data-formats.md), the [intrinsics object](./intrinsics.md), and a
+  object, and so are a
+  [stream](../../../src/flan-system/skeletons/core/base/OutputStream.flan), a
+  [data format](../../../src/flan-system/skeletons/core/dataFormats.flan), the
+  [intrinsics object](./intrinsics.md), and a
   [class](../../../src/flan-system/skeletons/core/base/Class.flan); which of
   them an object is, is its class, which `.class` yields.
 

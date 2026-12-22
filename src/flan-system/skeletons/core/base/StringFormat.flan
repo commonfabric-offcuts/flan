@@ -15,9 +15,7 @@ const StringOrBlob        = union(String, Blob)
 
 ---
 The class of the data format [`string`](../dataFormats.flan#string), which reads
-text as [strings](./String.flan). The manual's
-page on [data formats](../../../../../docs/manual/runtime/data-formats.md)
-specifies it.
+text as [strings](./String.flan).
 
 A program imports the one object of this class: `import { string } from
 core:dataFormats`.
@@ -59,9 +57,8 @@ export final class StringFormat extends DataFormat {
   ---
   Makes a reader of the text of a stream as a series of strings, divided at
   newlines or at nulls. A newline is `\n`, `\r`, or `\r\n`, and a null is the
-  byte `0x00`. The manual's section on
-  [`FormatReader`](../../../../../docs/manual/runtime/data-formats.md#formatreader)
-  has the details.
+  byte `0x00`. See [what a
+  reader reads](./FormatReader.flan#what-a-reader-reads).
 
   ```console
   $ printf 'a\nb\n' | flan --eval '

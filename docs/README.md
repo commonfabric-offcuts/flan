@@ -107,7 +107,6 @@ manual. They are in [`development`](./development/README.md).
       * [`Intrinsics`](../src/flan-system/skeletons/core/base/Intrinsics.flan)
     * Streams and files
       * [`OutputStream`](../src/flan-system/skeletons/core/base/OutputStream.flan)
-        * [Streams](./manual/runtime/streams.md)
       * [`InputStream`](../src/flan-system/skeletons/core/base/InputStream.flan)
       * [`RewindableInputStream`](../src/flan-system/skeletons/core/base/RewindableInputStream.flan)
       * [`StreamMark`](../src/flan-system/skeletons/core/base/StreamMark.flan)
@@ -127,7 +126,6 @@ manual. They are in [`development`](./development/README.md).
       * [`Forwarder`](../src/flan-system/skeletons/core/base/Forwarder.flan)
       * [`Debugger`](../src/flan-system/skeletons/core/base/Debugger.flan)
   * [`core:dataFormats`](../src/flan-system/skeletons/core/dataFormats.flan)
-    * [Data formats](./manual/runtime/data-formats.md)
   * [`core:errors`](../src/flan-system/skeletons/core/errors.flan)
     * [Rendering errors](./manual/runtime/errors.md)
   * [`core:guards`](../src/flan-system/skeletons/core/guards.flan)

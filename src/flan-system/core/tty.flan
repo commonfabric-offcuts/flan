@@ -6,7 +6,7 @@ A program takes one of `defaultPalettes`, by the mode which `modeOf()` gives for
 the terminal's background. It lays any changes over that with
 `overlayPalette()`. Then `resolvePalette()` fits the palette's colors to the
 terminal's color depth, which makes it one that a data format's
-[`write`](../../../docs/manual/runtime/data-formats.md#the-style-keyword-arguments)
+[`write`](../skeletons/core/dataFormats.flan#the-style-keyword-arguments)
 takes.
 
 A **palette record** maps each span kind (or `default`) to a **style

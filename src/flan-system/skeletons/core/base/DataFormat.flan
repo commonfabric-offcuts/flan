@@ -3,22 +3,82 @@
 
 ---
 The class which every data format's class is under: a way of reading values from
-text, or of writing them as text. The manual's page on [data
-formats](../../../../../docs/manual/runtime/data-formats.md) specifies it.
+text, or of writing them as text.
 
 No object is of this class itself. A program imports the formats from
 [`core:dataFormats`](../dataFormats.flan), and has one more, its
 [`debugger.format`](./Debugger.flan#format), where it is granted a `debugger`.
-Each is of a class which has the methods for what that format does:
 
-* [`ValueFormat`](./ValueFormat.flan), for `fval1`, `fvj1`, `json`, and `jsonc`.
-* [`FlanCodeFormat`](./FlanCodeFormat.flan), for `flanCode`.
-* [`StringFormat`](./StringFormat.flan), for `string`.
-* [`DebugFormat`](./DebugFormat.flan), for `debug`.
-* [`DebuggerFormat`](./DebuggerFormat.flan), for `debugger.format`.
+## Overview and semantics
 
-So this is the guard of what may be any data format, and `x instanceof
-DataFormat` tells whether a value is one.
+A **data format** is a way of writing values as text (or of taking text as
+values), which a program reads values from an [input
+stream](./InputStream.flan) in, or
+prints them to an [output stream](./OutputStream.flan)
+in, or parses a value from a `string` or `blob` in. The streams themselves know
+no format: a stream reads and writes bytes and text, and a data format reads a
+value from a stream, or writes one to it, taking the stream as an argument.
+
+A data format is an [object](./Object.flan), whose `iota` is named as the format
+is. So it is [equal](../../../../../docs/manual/data-model/README.md#equality)
+only to itself, and the [`debug` form](../../../../../docs/formats/debug.md)
+alone writes it, as `#ValueFormat(json)`.
+
+The class of each is under this one, so <code><i>x</i> instanceof
+DataFormat</code> holds of every data format, and `:: DataFormat` is the guard
+for one. Those classes differ in their methods:
+
+* [`ValueFormat`](./ValueFormat.flan) -- The formats which values are both read
+  and written in: `fval1`, `fvj1`, `json`, and `jsonc`.
+* [`FlanCodeFormat`](./FlanCodeFormat.flan) -- `flanCode`.
+* [`StringFormat`](./StringFormat.flan) -- `string`.
+* [`DebugFormat`](./DebugFormat.flan) -- `debug`.
+* [`DebuggerFormat`](./DebuggerFormat.flan) -- `debugger.format`, which writes
+  the `debug` form showing objects' state.
+
+```console
+$ flan
+> import { DataFormat } from core:base
+> import { fval1, json } from core:dataFormats
+> json
+#ValueFormat(json)
+> json.name
+@json
+> json instanceof DataFormat
+true
+> json == fval1
+false
+> json == dataFormats.json
+true
+> fn show(format :: DataFormat, value) {
+|   format.write(stdout, value, layout: @compact)
+| }
+> show(json, [true])
+[true]
+> show(@json, [true])
+entry10:1:1-19: The value must be accepted by `DataFormat`; got a value of class `Symbol`.
+```
+
+## What the methods share
+
+Each format has some of these methods, which the page of its class specifies.
+What they share, whatever the format, is on the page of `core:dataFormats`:
+
+* `.parse()` parses a value from a `string` or a `blob`: see [parsing
+  text](../dataFormats.flan#parsing-text).
+* `.readToEnd()` reads the whole rest of a stream as one value: see [reading to
+  the end](../dataFormats.flan#reading-to-the-end).
+* `.reader()` makes a [`FormatReader`](./FormatReader.flan), which reads a
+  series of values from a stream, one at a time.
+* `.write()` prints a value to a stream, with [keyword
+  arguments](../dataFormats.flan#the-print-keyword-arguments) for the text, and
+  [others](../dataFormats.flan#the-style-keyword-arguments) for its style.
+
+A read starts where the stream's last read stopped, whichever method made it,
+and takes only the bytes of what it consumed, so that a program can mix reads of
+bytes and of values, or interleave two readers of different formats on one
+stream (see [mixing
+reads](./RewindableInputStream.flan#mixing-reads)).
 ---
 export class DataFormat extends Object {
   ---

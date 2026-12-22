@@ -13,9 +13,9 @@ of the [data model](../manual/data-model/README.md), and Flan is a strict
 superset of [FVAL1](../formats/fval1/README.md), in both its values and its
 syntax: every FVAL1 value is an expression of Flan, which evaluates to that
 value. Flan text is evaluated as a program, or else read as data: the [data
-format](../manual/runtime/data-formats.md#reading-flan-code) `flanCode` reads a
-program's text as its [AST](./ast/README.md), a value, as `fvi`'s
-`--read-format=flan-code` does.
+format](../../src/flan-system/skeletons/core/base/FlanCodeFormat.flan#reading-flan-code)
+`flanCode` reads a program's text as its [AST](./ast/README.md), a value, as
+`fvi`'s `--read-format=flan-code` does.
 
 The part of an implementation that evaluates programs is the **language
 runtime**. The runtime evaluates a program in an **environment**, a set of

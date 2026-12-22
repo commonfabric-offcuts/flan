@@ -130,7 +130,7 @@ available to a program as data, apart from the message.
 
 A syntax error which a data format raises as a program runs (its `parse` or
 `readToEnd`, or its reader's `read`, see [data
-formats](../manual/runtime/data-formats.md)) is an
+formats](../../src/flan-system/skeletons/core/dataFormats.flan)) is an
 [`Error`](./try-and-throw.md#errors-as-values-try-and-throw) a `catch` catches.
 Its problem is `core.problem.NotWellFormed@1 { formatName?, message, path?,
 line?, column? }`: `formatName` the format's name (`@fval1`, `@flanCode`,
@@ -1038,32 +1038,30 @@ the message.
 
 Some objects' methods raise several of these, as follows:
 
-* The messages of a [stream](../manual/runtime/streams.md)'s methods and a
-  [data format](../manual/runtime/data-formats.md)'s `write`:
-  `Cannot print a string with an unpaired surrogate.` (`printStr`);
-  for a print or write which fails where the output goes,
-  `` Cannot write to `<stream>`: <problem>. `` (or <code>Cannot write to an
-  output stream: <i>problem</i>.</code> for a stream with no name), where
-  _problem_ is the host's error code alone, such as `ENOSPC` (see [writes which
-  fail](../manual/runtime/streams.md#writes-which-fail));
-  for their [keyword arguments](./functions.md#keyword-arguments), besides
-  the runtime's `` Method `.write()` takes no keyword argument `<key>`. ``
-  for one they do not take (`format` included, since the format is the one
-  whose `write` is called, and an unknown format is no getter of
-  `core:dataFormats`),
-  `` Keyword argument `<key>` must be <expected>; got a value of class
-  `<class>`. `` (_expected_ is a class with its article, ``a `Boolean` ``,
-  or two joined by "or"),
-  `` Unknown print layout: `<name>`. ``,
-  `` Cannot use the keyword argument `<key>` with the format `<format>`. ``
-  (`layout` or `indent` with `fvj1`, which has no layout; `prefixed` with a
-  format which has no prefix),
-  `` Keyword argument `indent` must be an integer from 1 through 16; got
-  <n>. ``, and
-  `` Cannot use the keyword argument `indent` with `layout: @compact`. `` (the
-  compact layout has no indentation); and for the [style keyword
-  arguments](../manual/runtime/data-formats.md#the-style-keyword-arguments), ``
-  Unknown width: `<name>`. ``; and, checked as the value is printed (and so
+* The messages of a
+  [stream](../../src/flan-system/skeletons/core/base/OutputStream.flan)'s
+  methods and a [data
+  format](../../src/flan-system/skeletons/core/dataFormats.flan)'s `write`:
+  `Cannot print a string with an unpaired surrogate.` (`printStr`); for a print
+  or write which fails where the output goes, `` Cannot write to `<stream>`:
+  <problem>. `` (or <code>Cannot write to an output stream:
+  <i>problem</i>.</code> for a stream with no name), where _problem_ is the
+  host's error code alone, such as `ENOSPC` (see [writes which
+  fail](../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail));
+  for their [keyword arguments](./functions.md#keyword-arguments), besides the
+  runtime's `` Method `.write()` takes no keyword argument `<key>`. `` for one
+  they do not take (`format` included, since the format is the one whose `write`
+  is called, and an unknown format is no getter of `core:dataFormats`), ``
+  Keyword argument `<key>` must be <expected>; got a value of class `<class>`.
+  `` (_expected_ is a class with its article, ``a `Boolean` ``, or two joined by
+  "or"), `` Unknown print layout: `<name>`. ``, `` Cannot use the keyword
+  argument `<key>` with the format `<format>`. `` (`layout` or `indent` with
+  `fvj1`, which has no layout; `prefixed` with a format which has no prefix), ``
+  Keyword argument `indent` must be an integer from 1 through 16; got <n>. ``,
+  and `` Cannot use the keyword argument `indent` with `layout: @compact`. ``
+  (the compact layout has no indentation); and for the [style keyword
+  arguments](../../src/flan-system/skeletons/core/dataFormats.flan#the-style-keyword-arguments),
+  `` Unknown width: `<name>`. ``; and, checked as the value is printed (and so
   worded as the print options they are, which is also how they read for `fvi`'s
   own results), `` Print option `width` must be an integer from 50 through
   10000, or `@none`; got <width>. ``, `` Print option `palette` must be a
@@ -1078,13 +1076,14 @@ Some objects' methods raise several of these, as follows:
   encoding error, below, located at the method call. Each of these has a
   problem, listed under [the problems of options and
   I/O](#the-problems-of-options-and-io).
-* The messages of a [data format](../manual/runtime/data-formats.md)'s `reader`
-  and `readToEnd` and an [input
-  stream](../manual/runtime/streams.md#input-streams)'s methods: for a first
-  argument of `readToEnd` which is not an `InputStream`, `` Argument 1 of
-  `.readToEnd()` must be an `InputStream`; got a value of class `<class>`. ``;
-  for a first argument of `reader` which is not a `RewindableInputStream`, ``
-  Argument 1 of `.reader()` must be a `RewindableInputStream`; got a value of
+* The messages of a [data
+  format](../../src/flan-system/skeletons/core/dataFormats.flan)'s `reader` and
+  `readToEnd` and an [input
+  stream](../../src/flan-system/skeletons/core/base/InputStream.flan)'s methods:
+  for a first argument of `readToEnd` which is not an `InputStream`, `` Argument
+  1 of `.readToEnd()` must be an `InputStream`; got a value of class `<class>`.
+  ``; for a first argument of `reader` which is not a `RewindableInputStream`,
+  `` Argument 1 of `.reader()` must be a `RewindableInputStream`; got a value of
   class `<class>`. ``, or [`StreamNotRewindable`](#streamnotrewindable) for a
   plain `InputStream`; for the keyword argument `split` of
   [`string.reader`](../../src/flan-system/skeletons/core/base/StringFormat.flan#reader),
@@ -1102,22 +1101,22 @@ Some objects' methods raise several of these, as follows:
   `.readToEnd()` or a reader's `.read()` cannot read in its format is the
   format's syntax error, located in the input as a whole and named by the
   stream's name, as `stdin:2:5:` (see [mixing
-  reads](../manual/runtime/streams.md#mixing-reads)). Each runtime error here
-  has a problem, listed under [the problems of options and
-  I/O](#the-problems-of-options-and-io); a syntax error does not yet.
-* The messages of a [data format](../manual/runtime/data-formats.md)'s `parse`:
-  for a first argument which is neither a `string` nor a `blob`,
-  `` Argument 1 of `.parse()` must be a `String` or a `Blob`; got a value of
-  class `<class>`. ``; for a keyword argument `path` which is not a
-  `string`, `` Keyword argument `path` must be a `String`; got a value of
-  class `<class>`. ``; and besides the runtime's `` Method `.parse()` takes no
-  keyword argument `<key>`. `` for any other keyword. Each is located at
-  the method call, or at the argument. Text which `parse` cannot parse in
-  its format, a `blob` which is not well-formed UTF-8, and text holding no
-  value or more than one, are the format's syntax errors, located in the
-  text and named by the `path` keyword argument (`text` without it), as
-  `text:1:3:` (see
-  [parsing text](../manual/runtime/data-formats.md#parsing-text)).
+  reads](../../src/flan-system/skeletons/core/base/RewindableInputStream.flan#mixing-reads)).
+  Each runtime error here has a problem, listed under [the problems of options
+  and I/O](#the-problems-of-options-and-io); a syntax error does not yet.
+* The messages of a [data
+  format](../../src/flan-system/skeletons/core/dataFormats.flan)'s `parse`: for
+  a first argument which is neither a `string` nor a `blob`, `` Argument 1 of
+  `.parse()` must be a `String` or a `Blob`; got a value of class `<class>`. ``;
+  for a keyword argument `path` which is not a `string`, `` Keyword argument
+  `path` must be a `String`; got a value of class `<class>`. ``; and besides the
+  runtime's `` Method `.parse()` takes no keyword argument `<key>`. `` for any
+  other keyword. Each is located at the method call, or at the argument. Text
+  which `parse` cannot parse in its format, a `blob` which is not well-formed
+  UTF-8, and text holding no value or more than one, are the format's syntax
+  errors, located in the text and named by the `path` keyword argument (`text`
+  without it), as `text:1:3:` (see [parsing
+  text](../../src/flan-system/skeletons/core/dataFormats.flan#parsing-text)).
 * The messages of the [file
   system](../../src/flan-system/skeletons/core/base/FileSystem.flan)'s methods:
   <code>Cannot open file: <i>code</i>.</code> for a file which cannot be opened,
