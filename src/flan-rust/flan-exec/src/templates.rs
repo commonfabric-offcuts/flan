@@ -12,6 +12,7 @@ use flan_data_model::{ArrayItem, Problem, Value};
 use flan_text_width::{display_width_wtf8, truncate_wtf8_to_width};
 use flan_util::{
     EscapeError, EscapeErrorKind, Span, Wtf8Buf, Wtf8String, content_of_wtf8, cook_string_escapes,
+    list_of,
 };
 use num_bigint::{BigInt, Sign};
 
@@ -210,16 +211,23 @@ pub(crate) fn parse_hole(
 
     for key in entries.keys() {
         if !matches!(key.as_str(), Some("value" | "name" | "keywords")) {
-            let mut actual = Wtf8Buf::from("a record with the key `");
-            actual.push_str(&content_of_wtf8(key));
-            actual.push_str("`");
+            let keys: Vec<&Wtf8String> = entries
+                .keys()
+                .filter(|k| !matches!(k.as_str(), Some("value" | "name" | "keywords")))
+                .collect();
+            let list = list_of(&keys, "and");
+            let actual = if keys.len() == 1 {
+                format!("a record with the key {list}")
+            } else {
+                format!("a record with the keys {list}")
+            };
             return Err(EvalError::Runtime(
                 problem_err(Problem::ArgWrongValue {
                     callee: Wtf8String::from("method"),
                     name: Wtf8String::from("interpolate"),
                     index: BigInt::from(arg_index),
                     expected: Wtf8String::from(HOLE_EXPECTED),
-                    actual: actual.into_string(),
+                    actual: Wtf8String::from(actual),
                 })
                 .with_span(hole_span.clone()),
             ));
@@ -285,22 +293,20 @@ pub(crate) fn validate_hole_parts(
     let mut array_spec: Option<ArraySpec> = None;
     let mut format_options: BTreeMap<Wtf8String, RuntimeValue> = BTreeMap::new();
 
-    for (key, kw_val) in keywords {
+    let has_format = directive.as_ref().and_then(directive_format).is_some();
+    for (key, kw_val) in &keywords {
         match key.as_str() {
             Some("minWidth") => {
-                min_width = Some(parse_width_keyword(&key, &kw_val, hole_span)?);
+                min_width = Some(parse_width_keyword(key, kw_val, hole_span)?);
             }
             Some("maxWidth") => {
-                max_width = Some(parse_width_keyword(&key, &kw_val, hole_span)?);
+                max_width = Some(parse_width_keyword(key, kw_val, hole_span)?);
             }
             Some("array") => {
-                array_spec = Some(parse_array_spec(&kw_val, hole_span)?);
+                array_spec = Some(parse_array_spec(kw_val, hole_span)?);
             }
-            Some(ks)
-                if is_format_keyword(ks)
-                    && directive.as_ref().and_then(directive_format).is_some() =>
-            {
-                format_options.insert(key, kw_val);
+            Some(ks) if is_format_keyword(ks) && has_format => {
+                format_options.insert(key.clone(), kw_val.clone());
             }
             _ => {
                 if !is_known_directive(directive.as_ref()) {
@@ -311,12 +317,17 @@ pub(crate) fn validate_hole_parts(
                         .with_span(hole_span.clone()),
                     ));
                 }
-                return Err(EvalError::Runtime(
-                    problem_err(Problem::TemplateKeywordUnknown {
-                        directive: directive.clone(),
-                        key,
+                let keys: Vec<Wtf8String> = keywords
+                    .keys()
+                    .filter(|k| {
+                        !matches!(k.as_str(), Some("minWidth" | "maxWidth" | "array"))
+                            && !(has_format && k.as_str().is_some_and(is_format_keyword))
                     })
-                    .with_span(hole_span.clone()),
+                    .cloned()
+                    .collect();
+                return Err(EvalError::Runtime(
+                    problem_err(Problem::TemplateKeywordUnknown { directive, keys })
+                        .with_span(hole_span.clone()),
                 ));
             }
         }
@@ -419,10 +430,10 @@ fn parse_array_spec(value: &RuntimeValue, hole_span: &Span) -> Result<ArraySpec,
     let mut empty: Option<Wtf8String> = None;
     let mut map: Option<RuntimeValue> = None;
 
-    for (k, v) in entries {
+    for (k, v) in &entries {
         match k.as_str() {
             Some(ks @ ("sep" | "lastSep" | "pairSep" | "open" | "close" | "empty")) => {
-                let RuntimeValue::Data(Value::String(ref s)) = v else {
+                let RuntimeValue::Data(Value::String(s)) = v else {
                     return Err(bad(format!(
                         "Its `{ks}` must be a `String`; got a value of class `{}`.",
                         content_of_wtf8(&Wtf8String::from(v.class_name().as_ref()))
@@ -445,13 +456,26 @@ fn parse_array_spec(value: &RuntimeValue, hole_span: &Span) -> Result<ArraySpec,
                         content_of_wtf8(&Wtf8String::from(v.class_name().as_ref()))
                     )));
                 }
-                map = Some(v);
+                map = Some(v.clone());
             }
             _ => {
-                return Err(bad(format!(
-                    "It has an unknown key, `{}`.",
-                    content_of_wtf8(&k)
-                )));
+                let keys: Vec<&Wtf8String> = entries
+                    .keys()
+                    .filter(|ak| {
+                        !matches!(
+                            ak.as_str(),
+                            Some(
+                                "sep" | "lastSep" | "pairSep" | "open" | "close" | "empty" | "map",
+                            )
+                        )
+                    })
+                    .collect();
+                let list = list_of(&keys, "and");
+                return Err(bad(if keys.len() == 1 {
+                    format!("It has an unknown key, {list}.")
+                } else {
+                    format!("It has unknown keys, {list}.")
+                }));
             }
         }
     }

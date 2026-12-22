@@ -673,11 +673,15 @@ impl<'a> Parser<'a> {
                     if self.lexer.peek_token()?.is_punct("]") {
                         self.lexer.next_token()?;
                         let span = self.span_from(start);
+                        let arg_span = key_pe.expr.span().clone();
                         let new_node = Expr::MethodCall {
                             target: Box::new(node),
                             name: Wtf8String::from(method),
                             name_span: span.clone(),
-                            args: vec![CallArg::Positional(Box::new(key_pe.expr))],
+                            args: vec![CallArg::Positional {
+                                expr: Box::new(key_pe.expr),
+                                span: arg_span,
+                            }],
                             args_span: span.clone(),
                             span,
                         };
@@ -713,13 +717,21 @@ impl<'a> Parser<'a> {
                 };
                 self.expect_punct("]", None)?;
                 let span = self.span_from(start);
+                let start_span = start_expr.span().clone();
+                let end_span = end_pe.expr.span().clone();
                 let new_node = Expr::MethodCall {
                     target: Box::new(node),
                     name: Wtf8String::from(method),
                     name_span: span.clone(),
                     args: vec![
-                        CallArg::Positional(start_expr),
-                        CallArg::Positional(Box::new(end_pe.expr)),
+                        CallArg::Positional {
+                            expr: start_expr,
+                            span: start_span,
+                        },
+                        CallArg::Positional {
+                            expr: Box::new(end_pe.expr),
+                            span: end_span,
+                        },
                     ],
                     args_span: span.clone(),
                     span,
@@ -1855,9 +1867,9 @@ impl<'a> Parser<'a> {
                     None => self.syn_msg(current_hole.start, msg),
                 });
             }
-            Some(CallArg::Positional(e)) => {
-                let sp = e.span().clone();
-                (e, false, sp)
+            Some(CallArg::Positional { expr, .. }) => {
+                let sp = expr.span().clone();
+                (expr, false, sp)
             }
             Some(CallArg::OptionalPositional { expr, span }) => (expr, true, span),
         };
@@ -1866,7 +1878,7 @@ impl<'a> Parser<'a> {
         for arg in iter {
             match arg {
                 CallArg::Keyword(_) | CallArg::KeywordSpread { .. } => keywords.push(arg),
-                CallArg::Positional(_)
+                CallArg::Positional { .. }
                 | CallArg::OptionalPositional { .. }
                 | CallArg::Spread { .. } => {
                     return Err(self.syn_msg(

@@ -2361,10 +2361,15 @@ fn parse_search_from(
         if k.as_str() == Some("from") {
             from_val = Some(v);
         } else {
+            let keys: Vec<Wtf8String> = keywords
+                .keys()
+                .filter(|key| key.as_str() != Some("from"))
+                .cloned()
+                .collect();
             return Err(problem_err(Problem::KeywordUnknown {
                 callee: Wtf8String::from("method"),
                 name: Some(method_name.clone()),
-                key: k.clone(),
+                keys,
             }));
         }
     }

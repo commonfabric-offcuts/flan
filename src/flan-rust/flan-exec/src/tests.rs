@@ -3739,6 +3739,45 @@ fn review_verify_10_pr208_spread_holes_message_identity_and_source_pruning() {
         ),
         r#"e:1:14-58: Function `f` takes no keyword arguments `a b`, `b\tc`, `\u{ffff}`, and `😀`."#
     );
+    assert_eq!(
+        eval_err_msg(
+            r#""abc".locate("b", zz: 1, from: 0, aa: 2)"#,
+            ParseMode::Eval
+        ),
+        "e:1:1-40: Method `.locate()` takes no keyword arguments `aa` and `zz`."
+    );
+    assert_eq!(
+        eval_err_msg(r#"`${1, zz: 1, minWidth: 2, aa: 3}`"#, ParseMode::Eval),
+        "e:1:2-32: A template hole without a directive takes no keyword arguments `aa` and `zz`."
+    );
+    assert_eq!(
+        eval_err_msg(
+            r#"`$quote{1, zz: 1, layout: @compact, aa: 2}`"#,
+            ParseMode::Eval
+        ),
+        "e:1:2-42: Template directive `quote` takes no keyword arguments `aa`, `layout`, and `zz`."
+    );
+    assert_eq!(
+        eval_err_msg(
+            r#"`$json{1, zz: 1, layout: @compact, aa: 2}`"#,
+            ParseMode::Eval
+        ),
+        "e:1:2-41: Template directive `json` takes no keyword arguments `aa` and `zz`."
+    );
+    assert_eq!(
+        eval_err_msg(
+            r#"`${[1, 2], array: {sep: ",", zz: 1, aa: 2}}`"#,
+            ParseMode::Eval,
+        ),
+        "e:1:2-43: Keyword argument `array` must be a record of how to render an array: It has unknown keys, `aa` and `zz`."
+    );
+    assert_eq!(
+        eval_err_msg(
+            r#"intrinsics.interpolate(["", ""], {value: 1, zz: 2, aa: 3})"#,
+            ParseMode::Eval,
+        ),
+        "e:1:34-57: Argument 2 of `.interpolate()` must be a record of a hole's `value`, `name`, and `keywords`; got a record with the keys `aa` and `zz`."
+    );
 
     // review-verify-11 item 1: many keyword arguments build in O(N log N)
     // without quadratic record rebuilds.
