@@ -171,18 +171,20 @@ describe('FabricIntrinsics', () => {
 
   test('a vat\'s own copy makes the vat\'s `iota`s with `iota()`', () => {
     const factory = new IotaFactory();
-    const exit    = FabricBreaker.makeExit(
-      factory.makeIota(FabricBreaker.EXIT_NAME));
-    const own     = FabricIntrinsics.STANDARD.forVat(factory, exit);
+    const own     = FabricIntrinsics.STANDARD.forVat(factory);
+    const exit    = /** @type {FabricBreaker} */ (own.vatExit);
 
     expect(own).not.toBe(FabricIntrinsics.STANDARD);
     expect(own).toBeInstanceOf(FabricIntrinsics);
     expect(own.isStandard).toBe(true);
     expect(own.vatIotas).toBe(factory);
-    expect(own.vatExit).toBe(exit);
+    expect(exit).toBeInstanceOf(FabricBreaker);
+    expect(exit.isExit).toBe(true);
     expect(own['_model_get exit']()).toBe(exit);
     expect(own.iota.name).toBe(FabricIntrinsics.NAME);
-    expect(own.iota.sequence >= 0n).toBe(true);
+    expect(own.iota.sequence).toBe(0n);
+    expect(exit.iota.sequence).toBe(1n);
+    expect(exit.iota.name).toBe(FabricBreaker.EXIT_NAME);
     expect(FabricIntrinsics.STANDARD.iota.sequence).toBeLessThan(0n);
     expect(FabricIntrinsics.STANDARD.compare(own)).toBe(-1);
     expect(own.compare(FabricIntrinsics.STANDARD)).toBe(1);
@@ -192,12 +194,8 @@ describe('FabricIntrinsics', () => {
     expect(own.iota.sequence).toBeLessThan(first);
     expect(factory.makeIota().sequence).toBe(first + 1n);
     expect(own._model_iota().sequence).toBe(first + 2n);
-    expect(() => FabricIntrinsics.STANDARD.forVat(
-      /** @type {*} */ (null), exit)).toThrow(FlanArgError);
-    expect(() => FabricIntrinsics.STANDARD.forVat(
-      factory, /** @type {*} */ (null))).toThrow(FlanArgError);
-    expect(() => FabricIntrinsics.STANDARD.forVat(
-      factory, new FabricBreaker(factory.makeIota()))).toThrow(FlanArgError);
+    expect(() => FabricIntrinsics.STANDARD.forVat(/** @type {*} */ (null)))
+      .toThrow(FlanArgError);
   });
 
   test('a copy of a derived set keeps its replacements', () => {
@@ -205,12 +203,11 @@ describe('FabricIntrinsics', () => {
       'infix +': () => new FabricInt(0n)
     });
     const factory = new IotaFactory();
-    const own     = derived.forVat(factory, FabricBreaker.makeExit(
-      factory.makeIota(FabricBreaker.EXIT_NAME)));
+    const own     = derived.forVat(factory);
 
-    expect(derived.iota.sequence).toBeLessThan(0n);
+    // It stands in the standard set's place.
     expect(derived.iota.sequence)
-      .not.toBe(FabricIntrinsics.STANDARD.iota.sequence);
+      .toBe(FabricIntrinsics.STANDARD.iota.sequence);
     expect(derived.iota.name).toBe('intrinsics');
     expect(own).toBeInstanceOf(derived.constructor);
     expect(own.isStandard).toBe(false);
@@ -703,9 +700,9 @@ describe('FabricIntrinsics', () => {
     ['#0x[g: 02]', '#0x[h: 01]', true, true, false, false],
     ['#0x[h: 01]', '#0x[h: 01 00]', true, true, false, false],
     ['intrinsics.iota()', 'intrinsics.iota()', true, true, false, false],
-    ['stdout', 'stderr', true, true, false, false],
-    ['stdout.iota', 'stderr.iota', true, true, false, false],
-    ['stderr', 'stdout', false, false, true, true]
+    ['stderr', 'stdout', true, true, false, false],
+    ['stderr.iota', 'stdout.iota', true, true, false, false],
+    ['stdout', 'stderr', false, false, true, true]
   ])('the intra-type ordering methods of %s and %s are %p, %p, %p, %p', (a, b, ...expected) => {
     const vat = newVat();
 

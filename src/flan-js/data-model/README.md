@@ -7,7 +7,8 @@ identity-bearing object, which are values and are not data: `FabricIota` and
 `FabricFunction`; `FabricClass`, the class of classes (an object's class is
 its JS class's static `CLASS`, made by `FabricClass.define()`; `Any`, the
 root, and `Class` are `FabricClass`'s own statics); `IotaFactory`, the
-maker of the `iota`s a program makes, of which a vat has one; and
+maker of the `iota`s a program makes, of which a vat has one; `SystemIotas`,
+the `iota`s of the system's own things, numbered by their unique names; and
 `JsValueUtil`, the conversions between plain JS values and Fabric values
 which the implementation's JS code uses to hand data to Flan code and take
 it back.

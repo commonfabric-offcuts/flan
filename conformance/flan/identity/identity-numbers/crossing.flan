@@ -1,0 +1,37 @@
+import { flanCode, fval1 } from core:dataFormats
+
+const child = flanCode.parse("""
+  fn main(...args, ...: keywords) => [
+    [
+      intrinsics,
+      intrinsics.exit,
+      a[0],
+      b,
+      b.format,
+      c[@x],
+      c[@y][0]
+    ].map(fn (-, x) => x.iota.sequence),
+    i.sequence,
+    args.map(fn (-, x) => x.iota.sequence),
+    keywords.map(fn (-, x) => x.iota.sequence),
+    intrinsics.iota().sequence
+  ]
+  """)
+
+// The grant is written out of order, as the keyword arguments are. What is in
+// it twice crosses once.
+const v = vats.make(
+  child,
+  grant: {
+    i: intrinsics.iota(),
+    c: { y: [stdin], x: fn () => 1 },
+    b: debugger,
+    a: [stdout, stdout],
+    unused: fn () => 2
+  }
+)
+fval1.write(
+  stdout,
+  v.init(fn () => 3, stdout, z: fn () => 4, k: fn () => 5),
+  layout: @compact
+)

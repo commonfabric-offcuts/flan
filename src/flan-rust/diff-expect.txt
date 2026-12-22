@@ -10,10 +10,3 @@
 expect not-supported-yet
   status: any
   tree stderr: / (is|are) not supported yet\b/
-
-# The number of an `iota` or of an object, which the manual leaves to the
-# implementation: see "Iota sequence numbers" in
-# `docs/development/determinism-shortfalls.md`. (Only an object is written so: a
-# pickle's tag of this form is quoted.)
-expect sequence-numbers
-  rewrite both: s/(#[A-Z]\w*\()-?\d+(?=[,)])/$1_/g

@@ -22,8 +22,8 @@
 # corpus also has the Flan programs of the suite, those under `--corpus`
 # (`.flan`), those given (`--program`, `--programs`), and those which the
 # generators of programs make; and each program is run in the modes `eval`,
-# `stdin`, and `file`, and each value's text in the mode `data-formats`. It takes
-# no `--via`.
+# `stdin`, and `file`, and each value's text in the mode `data-formats`. It
+# takes no `--via`.
 #
 # The corpus: the values of the conformance suite (every file of
 # every case that holds values, read in its format), from this tree's

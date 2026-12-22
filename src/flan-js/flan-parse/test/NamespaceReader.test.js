@@ -4,7 +4,7 @@
  * `NamespaceReader`, over this package's parser and its AST.
  */
 
-import { FabricFunction, IotaFactory } from '@this/data-model';
+import { FabricFunction, FabricIota } from '@this/data-model';
 import { FlanSyntaxError } from '@this/error';
 import { TopLevelBlocks } from '@this/flan-ast';
 import { FlanParser } from '@this/flan-parse';
@@ -16,7 +16,7 @@ import { ReferenceProblems } from 'flan-tester/reference/ReferenceProblems.js';
 const DOC = '---\nA module.\n---\n\n';
 
 /** A built-in function, with no arguments. */
-const FUNCTION = new FabricFunction(IotaFactory.makeShared('f'), 0, () => null);
+const FUNCTION = new FabricFunction(new FabricIota(-1n, 'f'), 0, () => null);
 
 /**
  * Writes the export of a function.

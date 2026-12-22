@@ -971,37 +971,6 @@ export class LanguageParser extends LanguageValueParser {
     throw FlanSyntaxError.afterIndexedEntry(what, token.location);
   }
 
-  /**
-   * Indicates whether a `:` follows a token which is a whole value, as one does
-   * an indexed entry's index.
-   *
-   * @param {Token} token The token, which was just read, and which is the
-   *   stream's latest again after this.
-   * @returns {boolean} `true` iff so.
-   */
-  #isBeforeColon(token) {
-    if ((token.kind === 'punctuation') || (token.kind === 'templateOpen')) {
-      return false;
-    }
-
-    // Looking ahead makes the token after this one the stream's latest, where
-    // reading an expression which begins with this one starts from it again.
-    const stream = this._prot_stream;
-
-    stream.resetToken();
-
-    const mark = stream.mark();
-
-    this._prot_next();
-
-    const result = this._prot_peek().isPunctuation(':');
-
-    mark.reset();
-    this._prot_next();
-
-    return result;
-  }
-
   /** @override */
   _impl_checkItemEnd(items, token) {
     if (token.isPunctuation('(') && (items.at(-1) instanceof IndexedItem)
@@ -2757,6 +2726,37 @@ export class LanguageParser extends LanguageValueParser {
       this._prot_endAtLineBreaks();
     }
     this._prot_tokenizer.atEnd();
+  }
+
+  /**
+   * Indicates whether a `:` follows a token which is a whole value, as one does
+   * an indexed entry's index.
+   *
+   * @param {Token} token The token, which was just read, and which is the
+   *   stream's latest again after this.
+   * @returns {boolean} `true` iff so.
+   */
+  #isBeforeColon(token) {
+    if ((token.kind === 'punctuation') || (token.kind === 'templateOpen')) {
+      return false;
+    }
+
+    // Looking ahead makes the token after this one the stream's latest, where
+    // reading an expression which begins with this one starts from it again.
+    const stream = this._prot_stream;
+
+    stream.resetToken();
+
+    const mark = stream.mark();
+
+    this._prot_next();
+
+    const result = this._prot_peek().isPunctuation(':');
+
+    mark.reset();
+    this._prot_next();
+
+    return result;
   }
 
   /**
