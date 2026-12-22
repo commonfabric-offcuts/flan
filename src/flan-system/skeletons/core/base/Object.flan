@@ -13,7 +13,7 @@ class is `Object`, and `new Object()` makes none.
 ## Overview and semantics
 
 An `object` is a thing which has an
-[`iota`](../../../../../docs/manual/runtime/iota.md): the `iota` is its
+[`iota`](./Iota.flan): the `iota` is its
 identity, and the object is whatever else it is besides. Some objects are built
 in, which a program is granted or imports: in its vat's
 [grant](../../../../../docs/manual/runtime/imports.md#the-grant), where that has
@@ -21,12 +21,12 @@ them, the streams `stdout`, `stderr`, and `stdin`, the [file
 system](./FileSystem.flan), and the [terminal object](./Terminal.flan); from the
 [`core:` sources](../../../../../docs/manual/runtime/imports.md#core), the
 [intrinsics object](../../../../../docs/manual/runtime/intrinsics.md), the
-[classes](../../../../../docs/manual/runtime/class.md), the [data
+[classes](./Class.flan), the [data
 formats](../../../../../docs/manual/runtime/data-formats.md), and the functions
 of [`core:tty`](../../../../../docs/manual/runtime/tty.md),
 [`core:errors`](../../../../../docs/manual/runtime/errors.md), and
 [`core:guards`](../../../../../docs/manual/runtime/guards.md). Others a program
-makes as it runs: a [function](../../../../../docs/manual/runtime/function.md)
+makes as it runs: a [function](./Function.flan)
 for each evaluation of an `fn`, a [breaker](./Breaker.flan) for each `block`
 (and for each `while`, and each call of a function that uses `return`), and a
 [stream](../../../../../docs/manual/runtime/streams.md) for each file the file
@@ -48,14 +48,14 @@ compare two objects the same way, whatever their classes: an object is of type
 `object` whatever its class.
 
 Every object is of a **class**, as every value is: a
-[function](../../../../../docs/manual/runtime/function.md) and a
+[function](./Function.flan) and a
 [stream](../../../../../docs/manual/runtime/streams.md) are both objects, and
 [`.class`](./Any.flan#class) tells them apart. A class is itself an object (see
-[classes](../../../../../docs/manual/runtime/class.md)). The classes of objects,
+[classes](./Class.flan)). The classes of objects,
 and only they, are under `Object`, so <code><i>x</i> instanceof Object</code>
 holds of every object and of nothing else (not of an `iota`: `Iota` is beside
 `Object`; see [the class
-tree](../../../../../docs/manual/runtime/class.md#the-class-tree)).
+tree](../base.flan#the-class-tree)).
 
 What an object does is a matter of its class, which is to say its methods. Those
 which every object has are on this page, and any others are on the page of its

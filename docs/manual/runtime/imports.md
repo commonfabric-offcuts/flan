@@ -35,7 +35,7 @@ The `core:` sources, each a namespace:
 
 | Source             | What it binds |
 |:-------------------|:--------------|
-| `core:base`        | The built-in [classes](./class.md), each by name: `Any`, `Value`, `Object`; the data types' classes (`Array`, `Blob`, `Boolean`, `Float`, `Hash`, `Int`, `Message`, `Null`, `Pickle`, `Quant`, `Record`, `String`, `Symbol`, `Undefined`); and `Breaker`, `Class`, `DataFormat`, `DebugFormat`, `Debugger`, `DebuggerFormat`, `Error`, `FileSystem`, `FlanCodeFormat`, `FormatReader`, `Forwarder`, `Function`, `Guard`, `InputStream`, `Intrinsics`, `Iota`, `OutputStream`, `RewindableInputStream`, `StreamMark`, `StringFormat`, `Terminal`, `ValueFormat`, `Vat`, and `Vats` |
+| `core:base`        | The built-in [classes](../../../src/flan-system/skeletons/core/base/Class.flan), each by name: `Any`, `Value`, `Object`; the data types' classes (`Array`, `Blob`, `Boolean`, `Float`, `Hash`, `Int`, `Message`, `Null`, `Pickle`, `Quant`, `Record`, `String`, `Symbol`, `Undefined`); and `Breaker`, `Class`, `DataFormat`, `DebugFormat`, `Debugger`, `DebuggerFormat`, `Error`, `FileSystem`, `FlanCodeFormat`, `FormatReader`, `Forwarder`, `Function`, `Guard`, `InputStream`, `Intrinsics`, `Iota`, `OutputStream`, `RewindableInputStream`, `StreamMark`, `StringFormat`, `Terminal`, `ValueFormat`, `Vat`, and `Vats` |
 | `core:dataFormats` | The [data formats](./data-formats.md), each by name: `debug`, `flanCode`, `fval1`, `fvj1`, `json`, `jsonc`, and `string` |
 | `core:errors`      | [Rendering errors](./errors.md): the functions `locationOf` and `messageOf` |
 | `core:guards`      | [Guards](./guards.md): the guard constructors `arrayOf`, `exact`, `from`, `oneOf`, and `union` |
@@ -116,7 +116,7 @@ naked `core:` (`import { options } from core:`, or a namespace import of
 which imports what it exports is made (see [Modules](#modules)), so that
 the module's functions are objects of the vat which calls them, and a vat
 which never imports them never makes them. Their [sequence
-numbers](./iota.md#the-systems-own) are as a built-in member's are, though, and
+numbers](../../../src/flan-system/skeletons/core/base/Iota.flan#the-systems-own) are as a built-in member's are, though, and
 making them changes no others. They are pure all the same, as every
 `core:` member is: a module imports only from the `core:` sources and the
 implementation's internal modules ([`sys:`](#sys)), and is granted nothing,

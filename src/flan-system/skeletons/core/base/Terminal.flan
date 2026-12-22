@@ -14,7 +14,7 @@ makes has one only if its maker grants it one.
 ## Overview and semantics
 
 The terminal object is an
-[object](../../../../../docs/manual/runtime/object.md), and a capability, as the
+[object](./Object.flan), and a capability, as the
 [streams](../../../../../docs/manual/runtime/streams.md) and the [file
 system](./FileSystem.flan) are. Unlike those, a context grants it always: where
 it gives the program no terminal to reach, or there is none to give, the

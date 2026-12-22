@@ -619,7 +619,7 @@ The metaclasses of the built-in classes stay plain `FabricClass`es.
 ## Sequence numbers
 
 The manual specifies every `iota`'s [sequence
-number](../manual/runtime/iota.md#sequence-numbers). In JS:
+number](../../src/flan-system/skeletons/core/base/Iota.flan#sequence-numbers). In JS:
 
 * **The vat's sequence** is its `IotaFactory`'s. `Vat`'s constructor makes its
   intrinsics and exit breaker (`FabricIntrinsics#forVat()`) and then its grant's

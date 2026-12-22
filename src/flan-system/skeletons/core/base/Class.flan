@@ -12,8 +12,8 @@ of them](../base.flan#the-class-tree).
 ## Overview and semantics
 
 Every value is of a **class**, which says what the value does, as its methods. A
-class is itself an [object](../../../../../docs/manual/runtime/object.md), so it
-has an [`iota`](../../../../../docs/manual/runtime/iota.md), is
+class is itself an [object](./Object.flan), so it
+has an [`iota`](./Iota.flan), is
 [equal](../../../../../docs/manual/data-model/README.md#equality) only to
 itself, and is of a class: its [metaclass](#metaclasses), a class of its own
 whose one instance it is, and which is of the class `Class`, the class of
@@ -21,7 +21,7 @@ classes.
 
 Each data type's values are of one class, `Int` for `int`s and so on, and an
 `iota` is of the class `Iota`; an
-[object](../../../../../docs/manual/runtime/object.md) is of one of many
+[object](./Object.flan) is of one of many
 classes, and has the type `object`, whatever its class. The
 [order](../../../../../docs/manual/data-model/README.md#order) of all values
 goes by class, objects' included.
@@ -36,7 +36,7 @@ class each time. Its objects' `iota`s are named after it too.
 The built-in classes are built-in objects shared by every
 [vat](../../../../../docs/manual/runtime/README.md#vats): each has a name, and
 its `iota` has the same
-[number](../../../../../docs/manual/runtime/iota.md#the-systems-own) in every
+[number](./Iota.flan#the-systems-own) in every
 vat.
 
 The methods on this page are those of every class. A class may have others, its
@@ -44,7 +44,7 @@ The methods on this page are those of every class. A class may have others, its
 statement defines.
 
 Classes are compared as objects are (see
-[objects](../../../../../docs/manual/runtime/object.md)): equal only when they
+[objects](./Object.flan)): equal only when they
 are the same class, and ordered by their own classes (their metaclasses) first.
 So `Any` is before `Class` (`metaclass Any` being before `metaclass Class`), and
 `Alpha` is before `Zebra` even when `Zebra` was made first:

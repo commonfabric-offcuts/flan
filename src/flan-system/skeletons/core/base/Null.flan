@@ -37,7 +37,7 @@ Flan adds nothing to the FVAL1 syntax of `null`.
 
 ## What the methods share
 
-`null` is of the [class](../../../../../docs/manual/runtime/class.md) `Null`,
+`null` is of the [class](./Class.flan) `Null`,
 which is under `Value`; this page lists what it inherits. `null` has only the
 [universal
 methods](../../../../../docs/manual/data-model/README.md#universal-methods).

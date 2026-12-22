@@ -295,7 +295,7 @@ expression operator is what may follow an expression to go on with it.
   spread (see [expressions](#expressions)), whose result may be any value (the
   method decides what it accepts): `it.hash(@fid1)`, `it.hash(it[@algorithm])`,
   `it.hash(...it[@args])`. Which methods a value has is a matter of its
-  [class](../manual/runtime/class.md), whose page in the
+  [class](../../src/flan-system/skeletons/core/base/Class.flan), whose page in the
   [reference](../../src/flan-system/skeletons/core/base.flan) specifies them,
   and a method the receiver's class does not have is a runtime error. A trailing
   comma in the argument list is a syntax error.
@@ -366,9 +366,9 @@ expression operator is what may follow an expression to go on with it.
   ```
 * `(arguments)` is a **call**: it calls the receiver. The arguments are a
   method's: zero or more, each an expression, an argument spread, or an optional
-  argument, with no trailing comma. An [`object`](../manual/runtime/object.md)
+  argument, with no trailing comma. An [`object`](../../src/flan-system/skeletons/core/base/Object.flan)
   can be called exactly when it has the method `op ()`, and a
-  [function](../manual/runtime/function.md) is such an object; calling anything
+  [function](../../src/flan-system/skeletons/core/base/Function.flan) is such an object; calling anything
   else is a runtime error. A call may follow any expression, and any of the four
   forms may follow it: `(f)(1)`, `it[@f](1)`, `f(1)(2)`, `f(1).length`. In a
   [top-level program](./programs.md#top-level-programs) or a block, a `(` at the
@@ -394,7 +394,7 @@ expression operator is what may follow an expression to go on with it.
 ## Construction: `new`
 
 <code>new <i>class</i>(<i>arguments</i>)</code> makes an instance of a
-[class](../manual/runtime/class.md), with the arguments (see
+[class](../../src/flan-system/skeletons/core/base/Class.flan), with the arguments (see
 [desugaring](./desugaring.md#access-forms) for the call it is).
 
 * **The class** is a name, a variable's or a namespace's binding
@@ -413,7 +413,7 @@ expression operator is what may follow an expression to go on with it.
 * `new` is a [reserved word](./grammar.md#reserved-words).
 
 Which classes make instances, and of what arguments, is a matter of the class
-(see [construction](../manual/runtime/class.md#construction)): of the built-in
+(see [construction](../../src/flan-system/skeletons/core/base/Class.flan#construction)): of the built-in
 classes, today the two are
 [`Error`](../../src/flan-system/skeletons/core/base/Error.flan) and
 [`RewindableInputStream`](../manual/runtime/streams.md#rewindable-input-streams);

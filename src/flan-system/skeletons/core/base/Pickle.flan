@@ -18,7 +18,7 @@ beyond the built-in ones, in a way which can't be mistaken for any other type.
 
 The name says what a pickle is for: pickled, that is preserved, state. A
 pickle is inert data, the counterpart to a live
-[object](../../../../../docs/manual/runtime/object.md) or a component of one. In
+[object](./Object.flan) or a component of one. In
 [errors as
 values](../../../../../docs/flan/try-and-throw.md#errors-as-values-try-and-throw),
 for example, an error is a live object, and the problem it carries, its data
@@ -272,7 +272,7 @@ entry6:1:2: The pickle tag `widget` must be quoted: write `#"widget"`.
 ## What the methods share
 
 Every pickle, whatever its tag, is of the
-[class](../../../../../docs/manual/runtime/class.md) `Pickle`, which is under
+[class](./Class.flan) `Pickle`, which is under
 `Value`. Besides the [universal
 methods](../../../../../docs/manual/data-model/README.md#universal-methods), a
 pickle has the getters `.tag` and `.payload`, which this page specifies. A

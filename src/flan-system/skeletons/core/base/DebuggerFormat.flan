@@ -23,7 +23,7 @@ method to read or parse.
 
 ## Overview and semantics
 
-It is an [object](../../../../../docs/manual/runtime/object.md), as every data
+It is an [object](./Object.flan), as every data
 format is. Its name, which its `iota` has too, is `debuggerFormat`. Since what
 it shows is a capability, no program can import it, and it is not one object
 which every vat shares, as the formats of `core:dataFormats` are: each

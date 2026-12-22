@@ -12,7 +12,7 @@ of [`core:tty`](../tty.flan), [`core:errors`](../errors.flan), and
 
 ## Overview and semantics
 
-A function is an [object](../../../../../docs/manual/runtime/object.md), and
+A function is an [object](./Object.flan), and
 `f(1, 2)` calls the function `f` with two arguments (see
 [calls](../../../../../docs/flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)).
 It is a function by having the method `op ()`, which is what a call calls: an

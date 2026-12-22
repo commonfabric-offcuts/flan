@@ -206,7 +206,7 @@ entry2:1:20: Unexpected token `(`; expected a number.
 ## What the methods share
 
 Every value of type `quant` is of the
-[class](../../../../../docs/manual/runtime/class.md) `Quant`, which is under
+[class](./Class.flan) `Quant`, which is under
 `Value`. Besides the [universal
 methods](../../../../../docs/manual/data-model/README.md#universal-methods), a
 `quant` has the getters `.unit` and `.value`, which this page specifies. A

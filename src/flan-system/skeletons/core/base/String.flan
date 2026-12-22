@@ -494,7 +494,7 @@ $ flan
 ## What the methods share
 
 Every value of type `string` is of the
-[class](../../../../../docs/manual/runtime/class.md) `String`, which is under
+[class](./Class.flan) `String`, which is under
 `Value`. Besides the [universal
 methods](../../../../../docs/manual/data-model/README.md#universal-methods), a
 string has the ones on this page.
@@ -618,7 +618,7 @@ export final class String extends Value {
 
   * args:
     * function: The function, or any other
-      [callable](../../../../../docs/manual/runtime/function.md#callables). It
+      [callable](./Function.flan#callables). It
       is called with two arguments, the index and the code point, and its result
       is not used.
   ---
@@ -763,7 +763,7 @@ export final class String extends Value {
 
   * args:
     * function: The function, or any other
-      [callable](../../../../../docs/manual/runtime/function.md#callables). It
+      [callable](./Function.flan#callables). It
       is called as [`.forEach()`](#foreach) calls it, and each result must be a
       string of one code point. Anything else is an error, `void` included.
   * returns: The string, with each result in its code point's place, a lone lead

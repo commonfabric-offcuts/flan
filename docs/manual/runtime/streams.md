@@ -1,7 +1,7 @@
 Runtime library: streams
 ========================
 
-A stream is an [`object`](./object.md) which a program prints to or reads from.
+A stream is an [`object`](../../../src/flan-system/skeletons/core/base/Object.flan) which a program prints to or reads from.
 An **output stream** is one it prints to; there are two, which an evaluating
 context, where it has them, puts in the [grant](./imports.md#the-grant) of the
 vat which it makes: `stdout`, the standard output, and `stderr`, the standard
@@ -19,7 +19,7 @@ Hello!
 
 ## The value
 
-An output stream is an [object](./object.md) of the [class](./class.md)
+An output stream is an [object](../../../src/flan-system/skeletons/core/base/Object.flan) of the [class](../../../src/flan-system/skeletons/core/base/Class.flan)
 `OutputStream`, which `.class` yields, and has what every object has. What it
 prints goes where the evaluating context says its stream is. In `fvi`, `stdout`
 and `stderr` are the standard output and standard error of the process, whatever
@@ -154,7 +154,7 @@ status 141
 
 ## Input streams
 
-An input stream is an [object](./object.md) of the [class](./class.md)
+An input stream is an [object](../../../src/flan-system/skeletons/core/base/Object.flan) of the [class](../../../src/flan-system/skeletons/core/base/Class.flan)
 `InputStream`, and has what every object has. It reads bytes from where the
 evaluating context says its input is, each read waiting until the bytes are
 there or the input has ended. In `flan` and `fvi`, `stdin` is the standard input

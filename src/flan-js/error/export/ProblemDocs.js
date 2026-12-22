@@ -119,7 +119,7 @@ export class ProblemDocs {
     const entries = [
       ['ArgCount', {
         doc:
-          'A call of a [function](../manual/runtime/function.md) with the wrong '
+          'A call of a [function](../../src/flan-system/skeletons/core/base/Function.flan) with the wrong '
           + 'number of arguments. _name_ is the function\'s name, and the rest '
           + 'is as for a method: `` Function `f` takes 0 arguments; got 1. '
           + '`` For a function with no name (one a function expression made '
@@ -635,7 +635,7 @@ export class ProblemDocs {
         doc:
           'A call with [keyword arguments](./functions.md#keyword-arguments) '
           + 'which its callee does not take: a '
-          + '[function](../manual/runtime/function.md) a program makes, which does '
+          + '[function](../../src/flan-system/skeletons/core/base/Function.flan) a program makes, which does '
           + 'not declare them and has no keyword rest argument, or a built-in '
           + 'function or method (`op new` among them) which does not take '
           + 'them (`Function takes ...` for a function with no name). _keys_ '
@@ -712,7 +712,7 @@ export class ProblemDocs {
       ['NotAClass', {
         doc:
           'A [`new`](./expressions.md#construction-new) of a value which is '
-          + 'not a [class](../manual/runtime/class.md), so has no method `op new`; an '
+          + 'not a [class](../../src/flan-system/skeletons/core/base/Class.flan), so has no method `op new`; an '
           + '[`instanceof`](./operators.md#the-instance-test-operator-instanceof) '
           + 'whose right-hand side is not one, so does not answer `op '
           + 'instanceof from` (located there); or a class statement\'s '
@@ -726,7 +726,7 @@ export class ProblemDocs {
       ['NotAccepted', {
         doc:
           'A guard\'s `assertAccepts()` given an item it does not accept (see '
-          + '[classes](../manual/runtime/class.md#methods) and '
+          + '[classes](../../src/flan-system/skeletons/core/base/Class.flan#the-guard-protocol) and '
           + '[guards](../manual/runtime/guards.md)): _guardName_ is the guard\'s name '
           + '(for a class, the class\'s name; for an unnamed built-in guard '
           + 'with no `span:`, its neutral kind name); _span_, used when a '
@@ -762,14 +762,14 @@ export class ProblemDocs {
           + '[`ClassLacksMethod`](#classlacksmethod) instead.) An argument '
           + 'which a built-in method calls, as `forEach` calls its function, '
           + 'is reported so too if it cannot be called, located at the '
-          + 'argument (see [callables](../manual/runtime/function.md#callables)): '
+          + 'argument (see [callables](../../src/flan-system/skeletons/core/base/Function.flan#callables)): '
           + '`[1].forEach(5)` is `` Cannot call a value of class `Int`. ``'
       }],
 
       ['NotConstructable', {
         doc:
           'A `new` of a class which makes no instances that way (see '
-          + '[construction](../manual/runtime/class.md#construction)): an abstract '
+          + '[construction](../../src/flan-system/skeletons/core/base/Class.flan#construction)): an abstract '
           + 'class (`Any`, `Value`, `Object`), a data type\'s class, a class '
           + 'of objects only the system makes, or a metaclass.'
       }],
@@ -847,7 +847,7 @@ export class ProblemDocs {
 
       ['ObjectLacksMethod', {
         doc:
-          'When the receiver is an [`object`](../manual/runtime/object.md), a '
+          'When the receiver is an [`object`](../../src/flan-system/skeletons/core/base/Object.flan), a '
           + 'method it lacks is reported of the object, by its name (where '
           + 'any other value\'s is reported of its class): `` Cannot get '
           + '`.<name>` of `<objectName>`: it has no such getter. ``, `` '

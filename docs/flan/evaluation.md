@@ -39,7 +39,7 @@ Evaluation
   `it.tag.string` on a pickle yields a `string`, and `it.blob.length`
   on a hash yields the payload length in bytes. (A method may instead produce
   [`void`](#producing-void).)
-* Which methods a value has depends on its [class](../manual/runtime/class.md).
+* Which methods a value has depends on its [class](../../src/flan-system/skeletons/core/base/Class.flan).
   For example, `.length` applies to every array, string, and `blob`, and to
   nothing else, and `.displayWidth` applies only to strings; `()` applies to
   the objects which are functions.
@@ -105,7 +105,7 @@ at all: it is applied for what it does, as a
 prints. An expression whose last getter call, method call, bracket form, or call
 produces `void` produces `void` itself, and so does that expression in
 parentheses. A getter may produce `void` too, where what it gets is not there,
-as the `.name` of an [`iota`](../manual/runtime/iota.md) which has no name does,
+as the `.name` of an [`iota`](../../src/flan-system/skeletons/core/base/Iota.flan) which has no name does,
 and so may a method which looks something up, where what it looks for is not
 there: a bracket form for a key or index that does not exist, and a `.locate()`
 (or one of its kin) for an element it does not find. The expression `void`

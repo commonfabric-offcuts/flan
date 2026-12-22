@@ -4,7 +4,7 @@ The built-in classes, each by its name.
 Every value is of one of them, or of a class which a program defines with a
 [class statement](../../../../docs/flan/classes.md), but for a class itself,
 which is of its
-[metaclass](../../../../docs/manual/runtime/class.md#metaclasses). What a value
+[metaclass](./base/Class.flan#metaclasses). What a value
 does is its class's methods, with those of the classes over it.
 
 Every program has some of the classes without importing them, from the
@@ -34,10 +34,10 @@ Any
   type, capitalized, and is closed: what its values do is fixed by the [data
   model](../../../../docs/manual/data-model/README.md), so no class is under it,
   and none can be.
-* `Iota` -- [`iota`s](../../../../docs/manual/runtime/iota.md), the
+* `Iota` -- [`iota`s](./base/Iota.flan), the
   [identity-bearing](../../../../docs/manual/runtime/README.md#identity-bearing-objects)
   values which are identities and nothing more.
-* `Object` -- [Objects](../../../../docs/manual/runtime/object.md), the
+* `Object` -- [Objects](./base/Object.flan), the
   identity-bearing values which have an `iota` of their own: the classes of
   objects are under it, those which a program defines among them.
 

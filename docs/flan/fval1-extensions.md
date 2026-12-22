@@ -39,7 +39,7 @@ chapter specifies them. The additions:
   and `f(x, y)` is another way to write `f."op ()"(x, y)`, each a call of
   the method so named (see
   [desugaring](./desugaring.md#access-forms)). A
-  [function](../manual/runtime/function.md) is an object which has the method
+  [function](../../src/flan-system/skeletons/core/base/Function.flan) is an object which has the method
   `op ()`.
 * **Tags beyond the tag rule.** A pickle or hash tag, or a `quant` unit,
   in a literal may be outside its FVAL1

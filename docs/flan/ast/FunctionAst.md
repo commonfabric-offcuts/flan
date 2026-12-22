@@ -11,7 +11,7 @@ type FunctionAst = #core.flan.ast.Function@1 {
 
 `core.flan.ast.Function@1`: a [function](../functions.md#functions) expression,
 whose value is a new function (an [identity-bearing
-object](../../manual/runtime/function.md), so it takes the next `iota` sequence
+object](../../../src/flan-system/skeletons/core/base/Function.flan), so it takes the next `iota` sequence
 number, named after `name` if there is one) closing over the environment the
 node is evaluated in. A call of the function evaluates `expr` in a scope inside
 that environment, in which each declared argument is bound (a `required` one to

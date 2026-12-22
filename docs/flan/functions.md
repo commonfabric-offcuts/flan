@@ -51,7 +51,7 @@ guard](#optional-result-guards). A function with a block produces what its block
 does.
 
 Evaluating a function expression makes a new
-[function](../manual/runtime/function.md), an object with an `iota` of its own
+[function](../../src/flan-system/skeletons/core/base/Function.flan), an object with an `iota` of its own
 (taking the next sequence number), whose name is the function's name, if it
 has one. The function closes over the environment the expression is
 evaluated in: a call of it evaluates the block, or the expression after
@@ -612,7 +612,7 @@ x)` is a function, bound to no name outside its own body. So `flan --eval
 prints the function.
 
 A function with no name is named `(anonymous)`: that is its `.name` (see
-[functions](../manual/runtime/function.md)). Its body binds `(anonymous)` to the
+[functions](../../src/flan-system/skeletons/core/base/Function.flan)). Its body binds `(anonymous)` to the
 function, as a named function's body binds its name, so an anonymous
 function can call itself as `#ident("(anonymous)")`, as an anonymous [class
 expression](./classes.md#class-expressions)'s code reaches the class. Its

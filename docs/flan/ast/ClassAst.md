@@ -29,9 +29,9 @@ and helper functions) bind no name of their own in their `expr`: a method's name
 is no variable, a helper function's is bound around the class's code with the
 other members' names, and a constructor binds no `(anonymous)`. For a class
 statement, evaluation makes a new class (an [identity-bearing
-object](../../manual/runtime/class.md), so it takes the next `iota` sequence
+object](../../../src/flan-system/skeletons/core/base/Class.flan), so it takes the next `iota` sequence
 number, named `name`), under the class `superclass` gives, and its
-[metaclass](../../manual/runtime/class.md#metaclasses) (taking the number after
+[metaclass](../../../src/flan-system/skeletons/core/base/Class.flan#metaclasses) (taking the number after
 it, named `metaclass ` and then `name`), bound under `name` in the block. Once
 every definition of the block's `funcs` is bound, the class's parts are made,
 one of each class from the topmost one made by a class statement or expression

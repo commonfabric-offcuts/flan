@@ -35,11 +35,11 @@ specifies them, with how each one uses these methods.
 ---
 export class Any {
   ---
-  The value's [class](../../../../../docs/manual/runtime/class.md), whose
+  The value's [class](./Class.flan), whose
   methods are what the value does. That of a value of a data type is the type's,
   such as `Int` for an `int`, and `Pickle` for every pickle, whatever its tag.
   That of an `iota` is `Iota`, and that of a class is its
-  [metaclass](../../../../../docs/manual/runtime/class.md#metaclasses).
+  [metaclass](./Class.flan#metaclasses).
 
   ```console
   $ flan

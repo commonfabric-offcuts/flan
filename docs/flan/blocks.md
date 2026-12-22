@@ -235,7 +235,7 @@ which made a breaker has finished, a call of its `break` is a runtime error
 (worded for a `return`, `break`, or `continue` by that keyword; see
 [errors](./errors.md)). A breaker is an identity-bearing object, so each
 evaluation of a `block` whose breaker the program refers to so takes the next
-`iota` [sequence number](../manual/runtime/iota.md#as-a-program-runs).
+`iota` [sequence number](../../src/flan-system/skeletons/core/base/Iota.flan#as-a-program-runs).
 
 A `block` and a `break` are [keyword forms](#keyword-forms). _name_ is a
 [`name`](./grammar.md#productions), after `block`, `break`, and `breaker`

@@ -310,7 +310,7 @@ named, with no attribution of its own.
     long union, legible: `type Ordering = @"<" | @"==" | @">"`. A `type`
     declaration is documentation's notation, not Flan syntax.
   * `Callable` is a type named by a description rather than a declaration:
-    any [callable](../manual/runtime/function.md#callables), a value which
+    any [callable](../../src/flan-system/skeletons/core/base/Function.flan#callables), a value which
     has the method `op ()`, which no class or union states. It is the type
     of an argument which a method calls: `.map(function :: Callable)`.
   * The type of an AST node is named for its tag's name with `Ast` after it,

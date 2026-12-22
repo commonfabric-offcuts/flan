@@ -263,7 +263,7 @@ $ flan
 ## What the methods share
 
 Every value of type `record` is of the
-[class](../../../../../docs/manual/runtime/class.md) `Record`, which is under
+[class](./Class.flan) `Record`, which is under
 `Value`. Besides the [universal
 methods](../../../../../docs/manual/data-model/README.md#universal-methods), a
 record has the ones on this page.
@@ -313,7 +313,7 @@ export final class Record extends Value {
 
   * args:
     * function: The function, or any other
-      [callable](../../../../../docs/manual/runtime/function.md#callables). It
+      [callable](./Function.flan#callables). It
       is called as [`.forEach()`](#foreach) calls it, and each result must be a
       `boolean`. Anything else is an error, `void` included.
   * returns: The properties, each with its key. Where nothing is left out, it is
@@ -342,7 +342,7 @@ export final class Record extends Value {
 
   * args:
     * function: The function, or any other
-      [callable](../../../../../docs/manual/runtime/function.md#callables). It
+      [callable](./Function.flan#callables). It
       is called with two arguments, the key, a `symbol`, and the value, and its
       result is not used.
   ---
@@ -388,7 +388,7 @@ export final class Record extends Value {
 
   * args:
     * function: The function, or any other
-      [callable](../../../../../docs/manual/runtime/function.md#callables). It
+      [callable](./Function.flan#callables). It
       is called as [`.forEach()`](#foreach) calls it. A result of `void` leaves
       the key out, and a function gives `void` only by an explicit `?`, as in
       `=> ?keep[k]` (see [producing

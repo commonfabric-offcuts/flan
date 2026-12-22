@@ -30,7 +30,7 @@ for code the vat trusts.
 own. A program embedding the library grants it to a vat by asking for it when it
 makes the vat's grant.
 
-A `debugger` is an [object](../../../../../docs/manual/runtime/object.md), whose
+A `debugger` is an [object](./Object.flan), whose
 `iota` is named `debugger`. It is not a function: it has no method `op ()`, so
 calling it is an error. It crosses into another
 [vat](../../../../../docs/manual/runtime/vats.md#what-crosses) by being made

@@ -44,7 +44,7 @@ Flan adds nothing to the FVAL1 syntax of a `boolean`.
 ## What the methods share
 
 Every value of type `boolean` is of the
-[class](../../../../../docs/manual/runtime/class.md) `Boolean`, which is under
+[class](./Class.flan) `Boolean`, which is under
 `Value`. Besides the [universal
 methods](../../../../../docs/manual/data-model/README.md#universal-methods), a
 `boolean` has the one on this page, the logical "not" (`!x`).

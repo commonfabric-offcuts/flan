@@ -57,7 +57,7 @@ is data: it is its content, equal to every value with the same content, and
 never changed in place. A literal such as `{ ...r, x: v }`, or a method such as
 [`.with()`](../../src/flan-system/skeletons/core/base/Record.flan#with), makes a
 new value; there is no `a[i] = v` and no `r.x = v`. What has identity, and may
-have changing state, is an [`object`](../manual/runtime/object.md) (a function,
+have changing state, is an [`object`](../../src/flan-system/skeletons/core/base/Object.flan) (a function,
 a stream, an object of a class a program defines), which is equal only to
 itself.
 
@@ -555,7 +555,7 @@ Defined in: [The coercion operator
 
 In JavaScript, a primitive is an instance of no class (`1 instanceof
 Number` is `false`), and reaches methods through a wrapper object. In
-Flan, every value has a [class](../manual/runtime/class.md), which `.class`
+Flan, every value has a [class](../../src/flan-system/skeletons/core/base/Class.flan), which `.class`
 gives: `1 instanceof Int` and `1 instanceof Value` are `true`. The classes
 of the data types are closed: no program adds a method to `Int` or
 `Record`, or extends either.
@@ -565,7 +565,7 @@ Smalltalk and Python, where every value has a class.
 The meaning of the data types is fixed by the data model, and shared by
 every implementation, so no program changes it.
 
-Defined in: [Classes](../manual/runtime/class.md), [the instance-test operator
+Defined in: [Classes](../../src/flan-system/skeletons/core/base/Class.flan), [the instance-test operator
 `instanceof`](./operators.md#the-instance-test-operator-instanceof).
 
 ## Functions and calls
@@ -615,15 +615,15 @@ calls](./expressions.md#getter-calls-method-calls-bracket-forms-and-calls).
 ### A function is an object
 
 JavaScript's functions are objects of a kind of their own. In Flan, a
-[function](../manual/runtime/function.md) is an object which has the method
+[function](../../src/flan-system/skeletons/core/base/Function.flan) is an object which has the method
 `op ()`, and anything with that method can be called, an object of a
 class included.
 
 Why: everything is a method call, and calling is the method `op ()`, no
 more and no less.
 
-Defined in: [Functions](../manual/runtime/function.md),
-[`object`](../manual/runtime/object.md).
+Defined in: [Functions](../../src/flan-system/skeletons/core/base/Function.flan),
+[`object`](../../src/flan-system/skeletons/core/base/Object.flan).
 
 ### `fn` makes every function
 

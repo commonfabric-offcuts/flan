@@ -18,12 +18,12 @@ Contents:
 * [`args`, `argv`, and `env`](./args.md): the arguments handed to the
   evaluation, the raw arguments of the invocation, and the environment
   variables.
-* [`iota`](./iota.md): the least thing that has identity, and
+* [`iota`](../../../src/flan-system/skeletons/core/base/Iota.flan): the least thing that has identity, and
   `intrinsics.iota()`, which makes one.
-* [`object`](./object.md): a thing which has an `iota`.
-* [Classes](./class.md): the objects `.class` yields, which say what a
+* [`object`](../../../src/flan-system/skeletons/core/base/Object.flan): a thing which has an `iota`.
+* [Classes](../../../src/flan-system/skeletons/core/base/Class.flan): the objects `.class` yields, which say what a
   value does; and `core:base`, where a program finds them.
-* [Functions](./function.md): the objects that can be called.
+* [Functions](../../../src/flan-system/skeletons/core/base/Function.flan): the objects that can be called.
 * [Streams](./streams.md): the objects `stdout` and `stderr`, which a program
   prints to, and `stdin`, which it reads from.
 * [`debugger`](../../../src/flan-system/skeletons/core/base/Debugger.flan): the
@@ -70,7 +70,7 @@ A **vat** is where a program runs: one thread of control, and the
 in a vat is deterministic, and the same in every implementation of a release:
 nothing in a vat varies but its input (see [determinism](#determinism)). So the
 objects which a program makes, and their [sequence
-numbers](./iota.md#sequence-numbers), are the same in every run and in every
+numbers](../../../src/flan-system/skeletons/core/base/Iota.flan#sequence-numbers), are the same in every run and in every
 implementation.
 
 One run of `fvi` is one vat, however many values it reads. A program
@@ -233,7 +233,7 @@ breaker](../../../src/flan-system/skeletons/core/base/Breaker.flan#the-exit-brea
 The system's namespaces, for general use (what a program reaches for by
 name, as opposed to the intrinsics object, which is for the calls that
 parsing generates), are the [`core:` import sources](./imports.md#core):
-`core:base` holds the built-in [classes](./class.md), each by name;
+`core:base` holds the built-in [classes](../../../src/flan-system/skeletons/core/base/Class.flan), each by name;
 `core:dataFormats` the [data formats](./data-formats.md); `core:errors` the
 functions which [render errors](./errors.md); `core:guards` the built-in
 [guard constructors](./guards.md); `core:implementation` what [the
@@ -254,19 +254,19 @@ and there is nothing else to tell them apart. An **identity-bearing object**
 is a value that is not data: it is equal only to itself. There are two kinds
 of them:
 
-* An [`iota`](./iota.md) is an identity and nothing more. It has a **sequence
+* An [`iota`](../../../src/flan-system/skeletons/core/base/Iota.flan) is an identity and nothing more. It has a **sequence
   number**, an [`int`](../../../src/flan-system/skeletons/core/base/Int.flan),
   which `.sequence` yields, and it may have a name, which `.name` yields.
-* An [`object`](./object.md) has an `iota` of its own, which `.iota` yields, and
-  the object's sequence number is that `iota`'s. A [function](./function.md) is
+* An [`object`](../../../src/flan-system/skeletons/core/base/Object.flan) has an `iota` of its own, which `.iota` yields, and
+  the object's sequence number is that `iota`'s. A [function](../../../src/flan-system/skeletons/core/base/Function.flan) is
   an object, and so are a [stream](./streams.md), a [data
   format](./data-formats.md), the [intrinsics object](./intrinsics.md), and a
-  [class](./class.md); which of them an object is, is its class, which `.class`
+  [class](../../../src/flan-system/skeletons/core/base/Class.flan); which of them an object is, is its class, which `.class`
   yields.
 
 Sequence numbers are given out by the vat, in the order in which its `iota`s are
 made, those of its built-in objects before any which a program makes (see
-[sequence numbers](./iota.md#sequence-numbers));
+[sequence numbers](../../../src/flan-system/skeletons/core/base/Iota.flan#sequence-numbers));
 [`intrinsics.iota()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#iota)
 is the one method that makes an `iota` alone.
 

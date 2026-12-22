@@ -29,7 +29,7 @@ Contents:
 ## Values
 
 * Every value has exactly one type, one of those listed below, and is of
-  its type's [class](../runtime/class.md) (`Int` for an `int`), which the
+  its type's [class](../../../src/flan-system/skeletons/core/base/Class.flan) (`Int` for an `int`), which the
   getter call `.class` yields.
 * A value is a tree. An `array`, a `record`, a `pickle`, or a `message`
   contains other values, which may contain values in turn; nothing contains
@@ -102,7 +102,7 @@ limit](../../limits.md#comparisons-past-the-limit) for which comparisons get
 that far.
 
 The types of the [runtime library](../runtime/README.md) which are not data,
-[`iota`](../runtime/iota.md) and [`object`](../runtime/object.md), are
+[`iota`](../../../src/flan-system/skeletons/core/base/Iota.flan) and [`object`](../../../src/flan-system/skeletons/core/base/Object.flan), are
 [identity-bearing](../runtime/README.md#identity-bearing-objects): a value of
 either is equal only to itself.
 
@@ -120,10 +120,10 @@ the first is before the third; and two values are equal exactly when neither
 is before the other.
 
 Two values of different types are in the order of the names of their
-[classes](../runtime/class.md), whatever the values: `Array`, `Blob`,
+[classes](../../../src/flan-system/skeletons/core/base/Class.flan), whatever the values: `Array`, `Blob`,
 `Boolean`, `Float`, `Hash`, `Int`, `Iota`, `Message`, `Null`, `Pickle`,
 `Quant`, `Record`, `String`, `Symbol`, `Undefined`; and every
-[object](../runtime/object.md) is after all of them. So every `float` is
+[object](../../../src/flan-system/skeletons/core/base/Object.flan) is after all of them. So every `float` is
 before every `int`, every string before every symbol, and every object
 after `undefined`.
 
@@ -177,8 +177,8 @@ one's own method
 given the second.
 
 The types of the [runtime library](../runtime/README.md) which are not data
-are ordered by identity. Two [`iota`](../runtime/iota.md)s are in the order
-of their sequence numbers. Two [objects](../runtime/object.md), whatever
+are ordered by identity. Two [`iota`](../../../src/flan-system/skeletons/core/base/Iota.flan)s are in the order
+of their sequence numbers. Two [objects](../../../src/flan-system/skeletons/core/base/Object.flan), whatever
 their classes, are in the order of the names of their classes; two of
 classes of one name, in the order of their classes' sequence numbers (a
 class's name is not unique: two classes of one name may be made in
@@ -225,7 +225,7 @@ compared as [equality](#equality) and the [order](#order) compare them, a
 `float` among them included, so that two arrays of different lengths, two
 records of different keys, and two pickles of different tags are compared, not
 an error: `[1, 2]` is not equal to `[1, 2, 3]`, and is before it. Two
-[`object`](../runtime/object.md)s are of one type whatever their classes, and
+[`object`](../../../src/flan-system/skeletons/core/base/Object.flan)s are of one type whatever their classes, and
 are compared by identity, and ordered by class and sequence number, as [the
 order](#order) has them.
 
@@ -506,7 +506,7 @@ alone, and treats a tag that departs from a convention like any other.
 ## Methods
 
 [Flan](../../flan/README.md) works with a value by calling a **method** of the
-value's [class](../runtime/class.md), written after an expression and applying to its value: a
+value's [class](../../../src/flan-system/skeletons/core/base/Class.flan), written after an expression and applying to its value: a
 method call (`.name(arguments)`), or one of the forms that stand for one, a
 getter call (`.name`), the bracket form (`[key]`), or a call
 (`(arguments)`); written before it, a prefix operator (`!a`, `~a`, `+a`,
@@ -576,7 +576,7 @@ and arrays' only. They share these rules:
 * **The arguments.** The function is called with two, first the key or index,
   and then the value there, which is what `[key]` gives for it.
 * **The call.** The function may be any
-  [callable](../runtime/function.md#callables), and its call is like any other.
+  [callable](../../../src/flan-system/skeletons/core/base/Function.flan#callables), and its call is like any other.
   So it must take two arguments, and an escape from it passes through the
   method, as a [`break` of a named
   `block`](../../flan/blocks.md#named-blocks-and-break) around the method call
@@ -680,7 +680,7 @@ itself included by `op [..]` and not by `op [..!]`.
 
 ### Universal methods
 
-Every value has the methods of the [class](../runtime/class.md) `Any`, which
+Every value has the methods of the [class](../../../src/flan-system/skeletons/core/base/Class.flan) `Any`, which
 every other class is under. The class's [reference
 page](../../../src/flan-system/skeletons/core/base/Any.flan) specifies them:
 

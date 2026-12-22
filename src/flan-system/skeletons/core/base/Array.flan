@@ -253,7 +253,7 @@ $ flan
 ## What the methods share
 
 Every value of type `array` is of the
-[class](../../../../../docs/manual/runtime/class.md) `Array`, which is under
+[class](./Class.flan) `Array`, which is under
 `Value`. Besides the [universal
 methods](../../../../../docs/manual/data-model/README.md#universal-methods), an
 array has the ones on this page.
@@ -394,7 +394,7 @@ export final class Array extends Value {
 
   * args:
     * function: The function, or any other
-      [callable](../../../../../docs/manual/runtime/function.md#callables). It
+      [callable](./Function.flan#callables). It
       is called as [`.forEach()`](#foreach) calls it, and each result must be a
       `boolean`. Anything else is an error, `void` included.
   * returns: The elements, in order and with no holes, so that they may have
@@ -421,7 +421,7 @@ export final class Array extends Value {
 
   * args:
     * function: The function, or any other
-      [callable](../../../../../docs/manual/runtime/function.md#callables). It
+      [callable](./Function.flan#callables). It
       is called with two arguments, the index and the element, and its result is
       not used.
   ---
@@ -577,7 +577,7 @@ export final class Array extends Value {
 
   * args:
     * function: The function, or any other
-      [callable](../../../../../docs/manual/runtime/function.md#callables). It
+      [callable](./Function.flan#callables). It
       is called as [`.forEach()`](#foreach) calls it. A result of `void` makes a
       hole, and a function gives `void` only by an explicit `?`, as in `=>
       ?names[k]` (see [producing
