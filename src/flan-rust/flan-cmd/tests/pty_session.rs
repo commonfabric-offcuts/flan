@@ -36,23 +36,34 @@ mod unix_tests {
     /// then where two threads, as of two tests, call it at once.
     static OPENING_PTY: Mutex<()> = Mutex::new(());
 
-    fn open_pty() -> (libc::c_int, libc::c_int) {
+    fn open_pty_size(cols: u16, rows: u16) -> (libc::c_int, libc::c_int) {
         let _opening = OPENING_PTY.lock().unwrap_or_else(PoisonError::into_inner);
         let mut master: libc::c_int = -1;
         let mut slave: libc::c_int = -1;
+        let mut ws: libc::winsize = unsafe { std::mem::zeroed() };
+        ws.ws_col = cols;
+        ws.ws_row = rows;
         // SAFETY: `openpty` writes valid file descriptors on success.
+        // Pass `&raw mut ws` because `winp` is `*mut winsize` on macOS and
+        // `*const winsize` on Linux.
         let rc = unsafe {
             libc::openpty(
                 &mut master,
                 &mut slave,
                 std::ptr::null_mut(),
                 std::ptr::null_mut(),
-                std::ptr::null_mut(),
+                &raw mut ws,
             )
         };
         assert_eq!(rc, 0, "openpty failed");
         (master, slave)
     }
+
+    fn open_pty() -> (libc::c_int, libc::c_int) {
+        open_pty_size(80, 24)
+    }
+
+    const PROMPT_READY: &str = "\x1b[?2004h\x1b[>4;1m\r> \x1b[K";
 
     /// Reads from `master_fd` into `transcript` until `transcript[from..]`
     /// contains `needle` or `timeout` elapses.
@@ -192,8 +203,13 @@ mod unix_tests {
         let mut master_file = unsafe { std::fs::File::from_raw_fd(master) };
         let mut log = Vec::new();
         assert!(
-            read_until(master, &mut log, 0, "> ", Duration::from_secs(5)),
+            read_until(master, &mut log, 0, PROMPT_READY, Duration::from_secs(5)),
             "missing initial prompt: {:?}",
+            String::from_utf8_lossy(&log)
+        );
+        assert!(
+            String::from_utf8_lossy(&log).contains("(Opt-Enter for a new line, /exit to exit)"),
+            "expected Opt-Enter banner: {:?}",
             String::from_utf8_lossy(&log)
         );
 
@@ -205,7 +221,7 @@ mod unix_tests {
                 master,
                 &mut log,
                 mark1,
-                "\n123\r\n> ",
+                &format!("m123\r\n{PROMPT_READY}"),
                 Duration::from_secs(5)
             ),
             "arrow key edit failed: {:?}",
@@ -220,7 +236,7 @@ mod unix_tests {
                 master,
                 &mut log,
                 mark2,
-                "\n12\r\n> ",
+                &format!("m12\r\n{PROMPT_READY}"),
                 Duration::from_secs(5)
             ),
             "mid-line Ctrl-D failed: {:?}",
@@ -235,7 +251,7 @@ mod unix_tests {
                 master,
                 &mut log,
                 mark3,
-                "\n20\r\n> ",
+                &format!("m20\r\n{PROMPT_READY}"),
                 Duration::from_secs(5)
             ),
             "CRLF paste failed: {:?}",
@@ -243,11 +259,11 @@ mod unix_tests {
         );
         let seg3 = String::from_utf8_lossy(&log[mark3..]).into_owned();
         assert!(
-            seg3.contains("\n10\r\n> "),
+            seg3.contains("m10\r\n"),
             "missing 10 in CRLF paste: {seg3:?}"
         );
         assert!(
-            !seg3.contains("\n> \r\n> "),
+            !seg3.contains(&format!("{PROMPT_READY}\r\r\n\x1b[?2004l")),
             "CRLF paste ran a spurious empty entry: {seg3:?}"
         );
 
@@ -255,7 +271,13 @@ mod unix_tests {
         let mark4 = log.len();
         master_file.write_all(b"abc\x03").unwrap();
         assert!(
-            read_until(master, &mut log, mark4, "abc\r\n> ", Duration::from_secs(5)),
+            read_until(
+                master,
+                &mut log,
+                mark4,
+                "abc\r\r\n\r> \x1b[K",
+                Duration::from_secs(5)
+            ),
             "Ctrl-C screen check failed: {:?}",
             String::from_utf8_lossy(&log[mark4..])
         );
@@ -273,7 +295,7 @@ mod unix_tests {
                 master,
                 &mut log,
                 mark5,
-                "\n42\r\n> ",
+                &format!("m42\r\n{PROMPT_READY}"),
                 Duration::from_secs(5)
             ),
             "back-to-back evaluation failed: {:?}",
@@ -308,6 +330,271 @@ mod unix_tests {
             libc::close(slave);
         }
         drop(master_file);
+    }
+
+    #[test]
+    fn pty_session_supports_multiline_paste_clusters_words_tab_tall_viewport_and_resize() {
+        let (master, slave) = open_pty_size(20, 6);
+        let slave_in = unsafe { std::fs::File::from_raw_fd(libc::dup(slave)) };
+        let slave_out = unsafe { std::fs::File::from_raw_fd(libc::dup(slave)) };
+        let slave_err = unsafe { std::fs::File::from_raw_fd(libc::dup(slave)) };
+
+        let mut child = ChildGuard(
+            flan_cmd()
+                .arg("--tty=none")
+                .stdin(Stdio::from(slave_in))
+                .stdout(Stdio::from(slave_out))
+                .stderr(Stdio::from(slave_err))
+                .spawn()
+                .expect("spawn flan in pty"),
+        );
+
+        let mut master_file = unsafe { std::fs::File::from_raw_fd(master) };
+        let mut log = Vec::new();
+        assert!(
+            read_until(master, &mut log, 0, PROMPT_READY, Duration::from_secs(5)),
+            "missing initial prompt: {:?}",
+            String::from_utf8_lossy(&log)
+        );
+
+        // 1. Multi-line Opt-Enter + CSI u Shift-Enter + modifyOtherKeys Opt-Enter.
+        let m1 = log.len();
+        master_file
+            .write_all(b"const a = 10\x1b\rconst b = 20\x1b[13;2ua + b\r")
+            .unwrap();
+        assert!(
+            read_until(
+                master,
+                &mut log,
+                m1,
+                &format!("m30\r\n{PROMPT_READY}"),
+                Duration::from_secs(5)
+            ),
+            "Opt-Enter multi-line failed: {:?}",
+            String::from_utf8_lossy(&log[m1..])
+        );
+
+        // 2. Multi-line history edit: recall 3-line entry, move up to line 2, edit `20` -> `25`.
+        let m2 = log.len();
+        master_file
+            .write_all(b"[\x1b\r  1,\x1b[27;3;13~  2\x1b\r]\r")
+            .unwrap();
+        assert!(
+            read_until(
+                master,
+                &mut log,
+                m2,
+                &format!("  2\r\n]\r\n{PROMPT_READY}"),
+                Duration::from_secs(5)
+            ),
+            "4-line array entry failed: {:?}",
+            String::from_utf8_lossy(&log[m2..])
+        );
+        let m2b = log.len();
+        master_file
+            .write_all(b"\x1b[A\x1b[A\x1b[C\x1b[C0\r")
+            .unwrap();
+        assert!(
+            read_until(
+                master,
+                &mut log,
+                m2b,
+                &format!("  20\r\n]\r\n{PROMPT_READY}"),
+                Duration::from_secs(5)
+            ),
+            "multi-line history edit failed: {:?}",
+            String::from_utf8_lossy(&log[m2b..])
+        );
+
+        // 3. Bracketed paste with CRLF, tabs, and non-BMP grapheme clusters.
+        let m3 = log.len();
+        master_file
+            .write_all("\x1b[200~\"🍮a\"\r\n\x1b[201~\x7f\x7f\x7fb\"\r".as_bytes())
+            .unwrap();
+        assert!(
+            read_until(
+                master,
+                &mut log,
+                m3,
+                &format!("\"🍮b\"\r\n{PROMPT_READY}"),
+                Duration::from_secs(5)
+            ),
+            "bracketed paste + cluster edit failed: {:?}",
+            String::from_utf8_lossy(&log[m3..])
+        );
+
+        // 4. Whole grapheme cluster delete (`👩‍🚀` deleted in one Backspace),
+        //    manual word deletion with Opt-Backspace (`\x1b\x7f`), and Tab ignored.
+        let m4 = log.len();
+        master_file
+            .write_all("\"a\t👩‍🚀\"\x1b[D\x7f\r".as_bytes())
+            .unwrap();
+        assert!(
+            read_until(
+                master,
+                &mut log,
+                m4,
+                &format!("m\"a\"\r\n{PROMPT_READY}"),
+                Duration::from_secs(5)
+            ),
+            "Tab ignore + cluster backspace failed: {:?}",
+            String::from_utf8_lossy(&log[m4..])
+        );
+        let m4b = log.len();
+        master_file.write_all(b"1 + foo\x1b\x7f2\r").unwrap();
+        assert!(
+            read_until(
+                master,
+                &mut log,
+                m4b,
+                &format!("m3\r\n{PROMPT_READY}"),
+                Duration::from_secs(5)
+            ),
+            "Opt-Backspace failed: {:?}",
+            String::from_utf8_lossy(&log[m4b..])
+        );
+
+        // 5. Entry taller than 6-row screen: paste 8 lines, verify viewport caps
+        //    at 6 rows while editing and shows all 8 lines when submitted.
+        let m5 = log.len();
+        master_file
+            .write_all(b"\x1b[200~[\n1,\n2,\n3,\n4,\n5,\n6\n]\x1b[201~")
+            .unwrap();
+        assert!(
+            read_until(master, &mut log, m5, "| ]", Duration::from_secs(5)),
+            "tall entry viewport draw failed: {:?}",
+            String::from_utf8_lossy(&log[m5..])
+        );
+        let m5b = log.len();
+        master_file.write_all(b"\r").unwrap();
+        assert!(
+            read_until(
+                master,
+                &mut log,
+                m5b,
+                &format!("  6\r\n]\r\n{PROMPT_READY}"),
+                Duration::from_secs(5)
+            ),
+            "tall entry submit failed: {:?}",
+            String::from_utf8_lossy(&log[m5b..])
+        );
+        // Full entry was drawn upon submit (including first line `> [`).
+        assert!(
+            String::from_utf8_lossy(&log[m5b..]).contains("> ["),
+            "tall entry did not draw full entry on submit: {:?}",
+            String::from_utf8_lossy(&log[m5b..])
+        );
+
+        // 6. Window resize (`TIOCSWINSZ` -> `SIGWINCH`) while editing a wrapped
+        //    entry redraws immediately for the new width.
+        let m6 = log.len();
+        master_file.write_all(b"100000 + 200000 + 300000").unwrap();
+        assert!(
+            read_until(master, &mut log, m6, "300000", Duration::from_secs(5)),
+            "pre-resize typing failed: {:?}",
+            String::from_utf8_lossy(&log[m6..])
+        );
+        let m6_resize = log.len();
+        let mut ws: libc::winsize = unsafe { std::mem::zeroed() };
+        ws.ws_col = 40;
+        ws.ws_row = 12;
+        assert_eq!(unsafe { libc::ioctl(master, libc::TIOCSWINSZ, &ws) }, 0);
+        // Send SIGWINCH explicitly too (some PTY harnesses do not have a foreground
+        // process group set up via TIOCSCTTY).
+        let pid = child.0.id() as libc::pid_t;
+        assert_eq!(unsafe { libc::kill(pid, libc::SIGWINCH) }, 0);
+        assert!(
+            read_until(
+                master,
+                &mut log,
+                m6_resize,
+                "> 100000 + 200000 + 300000\x1b[K",
+                Duration::from_secs(5)
+            ),
+            "SIGWINCH resize redraw failed: {:?}",
+            String::from_utf8_lossy(&log[m6_resize..])
+        );
+        let m6_eval = log.len();
+        master_file.write_all(b"\r").unwrap();
+        assert!(
+            read_until(
+                master,
+                &mut log,
+                m6_eval,
+                &format!("m600000\r\n{PROMPT_READY}"),
+                Duration::from_secs(5)
+            ),
+            "post-resize eval failed: {:?}",
+            String::from_utf8_lossy(&log[m6_eval..])
+        );
+
+        // 7. Trailing input after Ctrl-D in the same write is never evaluated.
+        master_file.write_all(b"\x04999 + 1\r").unwrap();
+        let status = wait_draining(&mut child.0, master, &mut log, Duration::from_secs(5))
+            .expect("flan did not exit on Ctrl-D");
+        assert_eq!(status.code(), Some(0));
+        assert!(
+            !String::from_utf8_lossy(&log).contains("1000\r\n"),
+            "trailing input after Ctrl-D was evaluated"
+        );
+        assert!(
+            String::from_utf8_lossy(&log).contains("\x1b[?2004l\x1b[>4;0m"),
+            "missing disable terminal modes on exit"
+        );
+
+        unsafe {
+            libc::close(slave);
+        }
+        drop(master_file);
+    }
+
+    #[test]
+    fn pty_session_disables_terminal_modes_on_sigterm() {
+        use std::os::unix::process::ExitStatusExt;
+
+        let (master, slave) = open_pty_size(80, 24);
+        let slave_in = unsafe { std::fs::File::from_raw_fd(libc::dup(slave)) };
+        let slave_out = unsafe { std::fs::File::from_raw_fd(libc::dup(slave)) };
+        let slave_err = unsafe { std::fs::File::from_raw_fd(libc::dup(slave)) };
+
+        let mut child = ChildGuard(
+            flan_cmd()
+                .arg("--tty=none")
+                .stdin(Stdio::from(slave_in))
+                .stdout(Stdio::from(slave_out))
+                .stderr(Stdio::from(slave_err))
+                .spawn()
+                .expect("spawn flan in pty"),
+        );
+
+        let mut log = Vec::new();
+        assert!(
+            read_until(master, &mut log, 0, PROMPT_READY, Duration::from_secs(5)),
+            "missing initial prompt: {:?}",
+            String::from_utf8_lossy(&log)
+        );
+
+        let mark = log.len();
+        let pid = child.0.id() as libc::pid_t;
+        assert_eq!(unsafe { libc::kill(pid, libc::SIGTERM) }, 0);
+        let status = wait_draining(&mut child.0, master, &mut log, Duration::from_secs(5))
+            .expect("flan did not exit on SIGTERM");
+        assert_eq!(status.signal(), Some(libc::SIGTERM));
+        assert!(
+            String::from_utf8_lossy(&log[mark..]).contains("\x1b[?2004l\x1b[>4;0m"),
+            "SIGTERM did not disable terminal modes: {:?}",
+            String::from_utf8_lossy(&log[mark..])
+        );
+
+        let mut after: libc::termios = unsafe { std::mem::zeroed() };
+        assert_eq!(unsafe { libc::tcgetattr(slave, &mut after) }, 0);
+        assert_ne!(after.c_lflag & libc::ICANON, 0);
+        assert_ne!(after.c_lflag & libc::ECHO, 0);
+
+        unsafe {
+            libc::close(slave);
+            libc::close(master);
+        }
     }
 
     #[test]
