@@ -31,6 +31,10 @@ $ flan check.flan '{ options: {}, extra: 1 }'
 "Argument 1 of `parse()` must be an options description: The description has an unknown key, `extra`."
 --
 
+$ flan check.flan '{ zz: 1, options: {}, extra: 1 }'
+"Argument 1 of `parse()` must be an options description: The description has unknown keys, `extra` and `zz`."
+--
+
 $ flan check.flan '{ options: [] }'
 "Argument 1 of `parse()` must be an options description: The description's `options` must be a `Record`."
 --
@@ -49,6 +53,10 @@ $ flan check.flan '{ options: { a: {} } }'
 
 $ flan check.flan '{ options: { a: { long: "a", size: 1 } } }'
 "Argument 1 of `parse()` must be an options description: Option `a` has an unknown key, `size`."
+--
+
+$ flan check.flan '{ options: { a: { size: 1, long: "a", color: 2, bulk: 3 } } }'
+"Argument 1 of `parse()` must be an options description: Option `a` has unknown keys, `bulk`, `color`, and `size`."
 --
 
 $ flan check.flan '{ options: { a: { long: @a } } }'

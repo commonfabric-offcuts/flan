@@ -1,7 +1,6 @@
-import { FabricUserClass } from '@this/data-model';
+import { BaseFabricValue, FabricUserClass } from '@this/data-model';
 import { FlanInternalError, FlanRuntimeError } from '@this/error';
 
-/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricClass} FabricClass */
 /** @typedef {import('@this/data-model').FabricUserObject} FabricUserObject */
 /**
@@ -74,7 +73,7 @@ export class SuperConstruction {
     if (!(superclass instanceof FabricUserClass)) {
       if (keywords.size !== 0) {
         throw FlanRuntimeError.methodNoKeyword(SuperConstruction.NEW_METHOD,
-          /** @type {string} */ (keywords.keys().next().value));
+          BaseFabricValue.keysNotTaken(keywords.keys()));
       } else if (args.length !== 0) {
         throw FlanRuntimeError.methodArgCount(SuperConstruction.NEW_METHOD, 0,
           args.length);

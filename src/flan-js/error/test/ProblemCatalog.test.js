@@ -64,8 +64,25 @@ describe('ProblemCatalog', () => {
     })).toBe('Argument 1 of `."op +"()` must be an `Int`; got a value of'
       + ' class `String`.');
     expect(ProblemCatalog.messageOf('KeywordUnknown',
-      { callee: 'function', name: 'a b', key: 'k' }))
+      { callee: 'function', name: 'a b', keys: ['k'] }))
       .toBe('Function `a b` takes no keyword argument `k`.');
+  });
+
+  test('lists every keyword of a keyword problem, in the order given', () => {
+    expect(ProblemCatalog.messageOf('KeywordUnknown',
+      { callee: 'method', name: 'map', keys: ['j', 'k'] }))
+      .toBe('Method `.map()` takes no keyword arguments `j` and `k`.');
+    expect(ProblemCatalog.messageOf('KeywordUnknown',
+      { callee: 'function', name: null, keys: ['a', 'j', 'k'] }))
+      .toBe('Function takes no keyword arguments `a`, `j`, and `k`.');
+    expect(ProblemCatalog.messageOf('TemplateKeywordUnknown',
+      { directive: 'quote', keys: ['k', 'j'] }))
+      .toBe('Template directive `quote` takes no keyword arguments `k` and'
+        + ' `j`.');
+    expect(ProblemCatalog.messageOf('ThrowKeywordUnknown',
+      { keys: ['j', 'k'] }))
+      .toBe('Cannot use keywords `j` and `k` in a `throw`: it takes only'
+        + ' `cause` and `stack`.');
   });
 
   test('marks the fields which may be absent', () => {
@@ -89,7 +106,7 @@ describe('ProblemCatalog', () => {
     expect(ProblemCatalog.messageOf('ArgCount',
       { callee: 'method', min: 1, max: 1, actual: 2 })).toBeNull();
     expect(ProblemCatalog.messageOf('KeywordUnknown',
-      { callee: 'method', key: 'k' })).toBeNull();
+      { callee: 'method', keys: ['k'] })).toBeNull();
     expect(ProblemCatalog.messageOf('ObjectLacksMethod',
       { form: 'getter', objectName: 'stdout' })).toBeNull();
     expect(ProblemCatalog.messageOf('ArgCount',
@@ -162,8 +179,8 @@ const VALUES_AND_CALLS = [
   [() => FlanRuntimeError.functionArgCountRange('f', 1, 4, 5), 'ArgCount'],
   [() => FlanRuntimeError.methodArgCount('m', 1, 0), 'ArgCount'],
   [() => FlanRuntimeError.methodArgCountRange('m', 0, 1, 2), 'ArgCount'],
-  [() => FlanRuntimeError.functionNoKeyword(null, 'k'), 'KeywordUnknown'],
-  [() => FlanRuntimeError.methodNoKeyword('m', 'k'), 'KeywordUnknown'],
+  [() => FlanRuntimeError.functionNoKeyword(null, ['k']), 'KeywordUnknown'],
+  [() => FlanRuntimeError.methodNoKeyword('m', ['j', 'k']), 'KeywordUnknown'],
   [() => FlanRuntimeError.functionMissingKeyword('f', 'k'),
     'KeywordMissing'],
   [() => FlanRuntimeError.methodArgsUnpaired('with', 3, true),
@@ -262,12 +279,12 @@ const ARITHMETIC_AND_CONVERSION = [
   ],
   [() => FlanRuntimeError.templateHoleCount(1, 1), 'TemplateHoleCount',
     'Method `.interpolate()` needs one more piece than holes; got 1 and 1.'],
-  [() => FlanRuntimeError.templateKeyword(null, 'k', 2),
+  [() => FlanRuntimeError.templateKeyword(null, ['k'], 2),
     'TemplateKeywordUnknown',
     'A template hole without a directive takes no keyword argument `k`.'],
-  [() => FlanRuntimeError.templateKeyword('quote', 'k', 2),
+  [() => FlanRuntimeError.templateKeyword('quote', ['j', 'k'], 2),
     'TemplateKeywordUnknown',
-    'Template directive `quote` takes no keyword argument `k`.'],
+    'Template directive `quote` takes no keyword arguments `j` and `k`.'],
   [() => FlanRuntimeError.templateMaxBelowMin(2n, 5n, 2),
     'TemplateMaxBelowMin',
     'Keyword argument `maxWidth` must not be less than `minWidth` (`5`);'
@@ -400,10 +417,12 @@ const IO_FORMATS_AND_OPTIONS = [
     'Unknown print format: `nope`.'],
   [() => FlanRuntimeError.unknownPrintLayout('nope'), 'PrintLayoutUnknown',
     'Unknown print layout: `nope`.'],
-  [() => FlanRuntimeError.unknownOption('nope', 'print'), 'OptionUnknown',
+  [() => FlanRuntimeError.unknownOption(['nope'], 'print'), 'OptionUnknown',
     'Unknown print option: `nope`.'],
-  [() => FlanRuntimeError.unknownOption('nope', 'keyword'), 'OptionUnknown',
+  [() => FlanRuntimeError.unknownOption(['nope'], 'keyword'), 'OptionUnknown',
     'Unknown keyword argument: `nope`.'],
+  [() => FlanRuntimeError.unknownOption(['j', 'k'], 'tty'), 'OptionUnknown',
+    'Unknown tty options: `j` and `k`.'],
   [() => FlanRuntimeError.unknownReadSplit('nope'), 'ReadSplitUnknown',
     'Unknown read split: `nope`.']
 ];
@@ -521,7 +540,7 @@ describe('the errors past the limits', () => {
       'ThrowStackNotWellFormed',
       'The `stack` of a `throw` must be an `array` of stack frames: It has a'
         + ' hole.'],
-    [() => FlanRuntimeError.throwKeyword('extra'), 'ThrowKeywordUnknown',
+    [() => FlanRuntimeError.throwKeyword(['extra']), 'ThrowKeywordUnknown',
       'Cannot use keyword `extra` in a `throw`: it takes only `cause` and'
         + ' `stack`.']
   ])('a `throw` of what it does not take is the problem %#, which ends the run',
@@ -728,8 +747,9 @@ describe('quoting in messages', () => {
   // are not graphic.
   test.each`
     name                     | facts                                                          | expected
-    ${'KeywordUnknown'}      | ${{ callee: 'method', name: 'map', key: 'k\x1b\x9b\u2028\ufeff\t\ud800' }} | ${'Method `.map()` takes no keyword argument `k\\e\\u{9b,2028,feff}\\t\\u{d800}`.'}
-    ${'KeywordUnknown'}      | ${{ callee: 'function', name: 'f\x1b', key: 'k' }}           | ${'Function `f\\e` takes no keyword argument `k`.'}
+    ${'KeywordUnknown'}      | ${{ callee: 'method', name: 'map', keys: ['k\x1b\x9b\u2028\ufeff\t\ud800'] }} | ${'Method `.map()` takes no keyword argument `k\\e\\u{9b,2028,feff}\\t\\u{d800}`.'}
+    ${'KeywordUnknown'}      | ${{ callee: 'method', name: 'map', keys: ['a b', 'b\tc'] }}   | ${'Method `.map()` takes no keyword arguments `a b` and `b\\tc`.'}
+    ${'KeywordUnknown'}      | ${{ callee: 'function', name: 'f\x1b', keys: ['k'] }}         | ${'Function `f\\e` takes no keyword argument `k`.'}
     ${'ClassLacksMethod'}    | ${{ name: 'a\x1bb', className: 'C"\\' }}                       | ${'Cannot call `."a\\eb"()` on a value of class `C\\"\\\\`.'}
     ${'ClassLacksGetter'}    | ${{ name: 'x\u2028', className: 'Int' }}                       | ${'Cannot get `."x\\u{2028}"` of a value of class `Int`.'}
     ${'TagNotWritable'}      | ${{ formatName: 'fval1', kind: 'pickle', tag: 'a\x9bb' }}      | ${'Cannot write the pickle tag `a\\u{9b}b` as FVAL1.'}
@@ -739,7 +759,7 @@ describe('quoting in messages', () => {
     ${'ArgWrongValue'}       | ${{ callee: 'method', name: 'm', index: 1, expected: 'a `"x"`', actual: '`"\ufeff"`' }} | ${'Argument 1 of `.m()` must be a `"x"`; got `"\\u{feff}"`.'}
     ${'VatEnded'}            | ${{ reason: 'Oops\ud800' }}                                   | ${'The vat has ended: Oops\\u{d800}'}
     ${'CommandOptionUnknown'} | ${{ arg: '--a\x1b' }}                                        | ${'Unknown option: --a\\e'}
-    ${'OptionUnknown'}       | ${{ subject: 't\x1b', key: 'k' }}                              | ${'Unknown t\\e option: `k`.'}
+    ${'OptionUnknown'}       | ${{ subject: 't\x1b', keys: ['k'] }}                           | ${'Unknown t\\e option: `k`.'}
   `('renders $name from $facts as $expected', ({ name, facts, expected }) => {
     expect(ProblemCatalog.messageOf(name, facts)).toBe(expected);
   });

@@ -157,9 +157,15 @@ export class FabricGuards {
 
         result[key] = Number(fieldValue.value);
       } else {
+        const keys = BaseFabricValue.keysNotTaken(value.keys(),
+          (k) => ((k === 'path') || (k === 'start') || (k === 'length')));
+        const list = MessageText.listOf(keys, 'and');
+
         throw FlanRuntimeError.optionNotWellFormed(
           'span', 'a span record',
-          `It has an unknown key, \`${MessageText.contentOf(key)}\`.`,
+          (keys.length === 1)
+            ? `It has an unknown key, ${list}.`
+            : `It has unknown keys, ${list}.`,
           'keyword');
       }
     }
