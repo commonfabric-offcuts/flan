@@ -140,9 +140,8 @@ fn unsupported_builtin_method(target: &RuntimeValue, name: &Wtf8String) -> Optio
         RuntimeValue::Class(_) => s == "op new",
         RuntimeValue::Intrinsics { .. } => matches!(
             s,
-            "get FileSystem" | "get InputStream" | "get Terminal" | "interpolate" | "template"
+            "get FileSystem" | "get InputStream" | "get Terminal" | "interpolate"
         ),
-        RuntimeValue::OutputStream(_) => matches!(s, "print" | "printValue"),
         _ => false,
     };
     if is_known {
