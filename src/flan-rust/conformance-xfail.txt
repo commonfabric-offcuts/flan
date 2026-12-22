@@ -258,9 +258,11 @@ flan/docComments/docComments-sections/main.case.txt:120 # needs doc comments
 flan/docComments/docComments-sections/main.case.txt:127 # needs doc comments
 flan/equality/equality-limit/main.case.txt # needs classes / `new`
 flan/errors/errors-problems/main.case.txt # needs classes / `new`
-flan/errors/errors-throw/main.case.txt:159 # needs grant `vats`
-flan/errors/errors-throw/main.case.txt:225 # needs --debug-ast
-flan/errors/errors-throw/main.case.txt:248 # needs --debug-ast
+flan/errors/errors-throw/main.case.txt:150 # needs serialized fval1: AST input
+flan/errors/errors-throw/main.case.txt:157 # needs serialized fval1: AST input
+flan/errors/errors-throw/main.case.txt:176 # needs grant `vats`
+flan/errors/errors-throw/main.case.txt:251 # needs --debug-ast
+flan/errors/errors-throw/main.case.txt:274 # needs --debug-ast
 flan/errors/errors-try.case.txt # needs --debug-ast
 flan/functions/functions-argGuards/main.case.txt:154 # needs grant `vats`
 flan/functions/functions-argGuards/main.case.txt:189 # needs --debug-ast
@@ -346,28 +348,29 @@ flan/streams/streams-rewindable/main.case.txt:61 # needs classes
 flan/streams/streams-rewindable/main.case.txt:68 # needs classes
 flan/streams/streams-rewindable/main.case.txt:75 # needs classes / `new`
 flan/streams/streams-rewindable/main.case.txt:82 # needs classes / `new`
-flan/streams/streams-rewindable/main.case.txt:93 # needs classes / `new`
-flan/streams/streams-rewindable/main.case.txt:113 # needs classes / `new`
-flan/streams/streams-rewindable/main.case.txt:132 # needs classes / `new`
-flan/streams/streams-rewindable/main.case.txt:189 # needs classes / `new`
-flan/streams/streams-rewindable/main.case.txt:203 # needs classes / `new`
-flan/streams/streams-rewindable/main.case.txt:214 # needs classes / `new`
+flan/streams/streams-rewindable/main.case.txt:89 # needs classes / `new`
+flan/streams/streams-rewindable/main.case.txt:100 # needs classes / `new`
+flan/streams/streams-rewindable/main.case.txt:120 # needs classes / `new`
+flan/streams/streams-rewindable/main.case.txt:139 # needs classes / `new`
+flan/streams/streams-rewindable/main.case.txt:196 # needs classes / `new`
+flan/streams/streams-rewindable/main.case.txt:210 # needs classes / `new`
 flan/streams/streams-rewindable/main.case.txt:221 # needs classes / `new`
-flan/streams/streams-rewindable/main.case.txt:233 # needs classes / `new`
-flan/streams/streams-rewindable/main.case.txt:251 # needs classes / `new`
-flan/streams/streams-rewindable/main.case.txt:272 # needs classes / `new`
-flan/streams/streams-rewindable/main.case.txt:291 # needs grant `stdin`
+flan/streams/streams-rewindable/main.case.txt:228 # needs classes / `new`
+flan/streams/streams-rewindable/main.case.txt:240 # needs classes / `new`
+flan/streams/streams-rewindable/main.case.txt:258 # needs classes / `new`
+flan/streams/streams-rewindable/main.case.txt:279 # needs classes / `new`
 flan/streams/streams-rewindable/main.case.txt:298 # needs grant `stdin`
 flan/streams/streams-rewindable/main.case.txt:305 # needs grant `stdin`
 flan/streams/streams-rewindable/main.case.txt:312 # needs grant `stdin`
-flan/streams/streams-rewindable/main.case.txt:320 # needs classes / `new`
-flan/streams/streams-rewindable/main.case.txt:337 # needs classes / `new`
-flan/streams/streams-rewindable/main.case.txt:363 # needs grant `vats`
-flan/streams/streams-rewindable/main.case.txt:384 # needs classes / `new`
-flan/streams/streams-rewindable/main.case.txt:400 # needs classes / `new`
-flan/streams/streams-rewindable/main.case.txt:414 # needs grant `stdin`
+flan/streams/streams-rewindable/main.case.txt:319 # needs grant `stdin`
+flan/streams/streams-rewindable/main.case.txt:327 # needs classes / `new`
+flan/streams/streams-rewindable/main.case.txt:344 # needs classes / `new`
+flan/streams/streams-rewindable/main.case.txt:370 # needs grant `vats`
+flan/streams/streams-rewindable/main.case.txt:391 # needs classes / `new`
+flan/streams/streams-rewindable/main.case.txt:407 # needs classes / `new`
 flan/streams/streams-rewindable/main.case.txt:421 # needs grant `stdin`
-flan/streams/streams-rewindable/main.case.txt:428 # needs classes
+flan/streams/streams-rewindable/main.case.txt:428 # needs grant `stdin`
+flan/streams/streams-rewindable/main.case.txt:435 # needs classes
 flan/systemFlan/systemFlan-ttyPolicy/main.case.txt # needs import `core:guards`
 flan/templates/templates-ast.case.txt # needs --debug-ast
 flan/templates/templates-escapes/main.case.txt:152 # needs --debug-ast
