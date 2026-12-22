@@ -158,6 +158,7 @@ manual. They are in [`development`](./development/README.md).
   * [Void contagion](./future-directions/void-contagion.md)
   * [Stack traces and vats](./future-directions/stack-traces-and-vats.md)
   * [Eliding large things](./future-directions/eliding-large-things.md)
+  * [A test for pure data](./future-directions/pure-data.md)
   * [Cheap equality](./future-directions/cheap-equality.md)
   * [Cheaper loops over
     values](./future-directions/cheaper-loops-over-values.md)
