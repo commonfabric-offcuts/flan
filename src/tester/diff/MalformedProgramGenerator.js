@@ -1,5 +1,6 @@
 import { BaseGenerator } from './BaseGenerator.js';
 import { CallGenerator } from './CallGenerator.js';
+import { ClassGenerator } from './ClassGenerator.js';
 import { CollectionGenerator } from './CollectionGenerator.js';
 import { ControlGenerator } from './ControlGenerator.js';
 import { CorpusItem } from './CorpusItem.js';
@@ -49,8 +50,8 @@ export class MalformedProgramGenerator extends BaseGenerator {
 
   /** @type {ReadonlyArray<BaseGenerator>} The generators of the programs. */
   static #GENERATORS = Object.freeze([
-    new CallGenerator(), new CollectionGenerator(), new ControlGenerator(),
-    new FunctionGenerator()
+    new CallGenerator(), new ClassGenerator(), new CollectionGenerator(),
+    new ControlGenerator(), new FunctionGenerator()
   ]);
 
   /** @type {RegExp} Matcher for a token, or for a run of whitespace. */

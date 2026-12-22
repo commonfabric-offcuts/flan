@@ -293,6 +293,13 @@ fn check_loop_breaks(
             }
             LoopBreakWork::ClassDef(cls) => {
                 stack.push(LoopBreakWork::PopScope);
+                for f in cls.static_funcs.iter().rev() {
+                    stack.push(LoopBreakWork::FnDef(f));
+                }
+                for m in cls.static_methods.iter().rev() {
+                    stack.push(LoopBreakWork::FnDef(m));
+                }
+                stack.push(LoopBreakWork::FnDef(&cls.static_constructor));
                 for f in cls.instance_funcs.iter().rev() {
                     stack.push(LoopBreakWork::FnDef(f));
                 }
@@ -300,6 +307,14 @@ fn check_loop_breaks(
                     stack.push(LoopBreakWork::FnDef(m));
                 }
                 stack.push(LoopBreakWork::FnDef(&cls.instance_constructor));
+                for f in &cls.static_funcs {
+                    if let Some(ref n) = f.name {
+                        stack.push(LoopBreakWork::Declare(n.clone()));
+                    }
+                }
+                for v in &cls.static_vars {
+                    stack.push(LoopBreakWork::Declare(v.name.clone()));
+                }
                 for f in &cls.instance_funcs {
                     if let Some(ref n) = f.name {
                         stack.push(LoopBreakWork::Declare(n.clone()));
@@ -591,6 +606,13 @@ fn check_ignored_results(
             }
             IgnoredWork::ClassDef(cls) => {
                 stack.push(IgnoredWork::PopScope);
+                for f in cls.static_funcs.iter().rev() {
+                    stack.push(IgnoredWork::FnDef(f));
+                }
+                for m in cls.static_methods.iter().rev() {
+                    stack.push(IgnoredWork::FnDef(m));
+                }
+                stack.push(IgnoredWork::FnDef(&cls.static_constructor));
                 for f in cls.instance_funcs.iter().rev() {
                     stack.push(IgnoredWork::FnDef(f));
                 }
@@ -598,6 +620,14 @@ fn check_ignored_results(
                     stack.push(IgnoredWork::FnDef(m));
                 }
                 stack.push(IgnoredWork::FnDef(&cls.instance_constructor));
+                for f in &cls.static_funcs {
+                    if let Some(ref n) = f.name {
+                        stack.push(IgnoredWork::BindBreaker(n.clone(), None));
+                    }
+                }
+                for v in &cls.static_vars {
+                    stack.push(IgnoredWork::BindBreaker(v.name.clone(), None));
+                }
                 for f in &cls.instance_funcs {
                     if let Some(ref n) = f.name {
                         stack.push(IgnoredWork::BindBreaker(n.clone(), None));
@@ -914,6 +944,13 @@ fn check_own_declaration_uses(
             }
             OwnUseWork::ClassDef(cls) => {
                 stack.push(OwnUseWork::PopScope);
+                for f in cls.static_funcs.iter().rev() {
+                    stack.push(OwnUseWork::FnDef(f));
+                }
+                for m in cls.static_methods.iter().rev() {
+                    stack.push(OwnUseWork::FnDef(m));
+                }
+                stack.push(OwnUseWork::FnDef(&cls.static_constructor));
                 for f in cls.instance_funcs.iter().rev() {
                     stack.push(OwnUseWork::FnDef(f));
                 }
@@ -921,10 +958,23 @@ fn check_own_declaration_uses(
                     stack.push(OwnUseWork::FnDef(m));
                 }
                 stack.push(OwnUseWork::FnDef(&cls.instance_constructor));
+                for v in cls.static_vars.iter().rev() {
+                    if let Some(ref g) = v.guard {
+                        stack.push(OwnUseWork::GuardRef(g));
+                    }
+                }
                 for v in cls.instance_vars.iter().rev() {
                     if let Some(ref g) = v.guard {
                         stack.push(OwnUseWork::GuardRef(g));
                     }
+                }
+                for f in &cls.static_funcs {
+                    if let Some(ref n) = f.name {
+                        stack.push(OwnUseWork::AddShadow(n.clone()));
+                    }
+                }
+                for v in &cls.static_vars {
+                    stack.push(OwnUseWork::AddShadow(v.name.clone()));
                 }
                 for f in &cls.instance_funcs {
                     if let Some(ref n) = f.name {
@@ -1089,6 +1139,14 @@ enum UnusedWork<'a> {
         unused: bool,
         pre_used: bool,
     },
+    DeclareStatic {
+        name: Wtf8String,
+        what: &'static str,
+        span: Span,
+        unused: bool,
+    },
+    PushClass(Wtf8String),
+    PopClass,
     PushScope,
     PopScope,
 }
@@ -1101,6 +1159,7 @@ fn check_unused_bindings(
 ) -> Result<(), ParseError> {
     let mut tracked: Vec<TrackedBinding> = Vec::new();
     let mut scopes: Vec<HashMap<Wtf8String, Option<usize>>> = vec![HashMap::new()];
+    let mut class_stack: Vec<(Wtf8String, HashMap<Wtf8String, usize>)> = Vec::new();
     let mut stack: Vec<UnusedWork<'_>> = Vec::new();
 
     for imp in &program.imports {
@@ -1152,9 +1211,36 @@ fn check_unused_bindings(
 
     while let Some(item) = stack.pop() {
         match item {
+            UnusedWork::PushClass(own_name) => {
+                class_stack.push((own_name, HashMap::new()));
+            }
+            UnusedWork::PopClass => {
+                class_stack.pop();
+            }
             UnusedWork::PushScope => scopes.push(HashMap::new()),
             UnusedWork::PopScope => {
                 scopes.pop();
+            }
+            UnusedWork::DeclareStatic {
+                name,
+                what,
+                span,
+                unused,
+            } => {
+                let idx = tracked.len();
+                tracked.push(TrackedBinding {
+                    name: name.clone(),
+                    what,
+                    span,
+                    marked_unused: unused,
+                    used: false,
+                });
+                if let Some((_, statics)) = class_stack.last_mut() {
+                    statics.insert(name.clone(), idx);
+                }
+                if let Some(top) = scopes.last_mut() {
+                    top.insert(name, Some(idx));
+                }
             }
             UnusedWork::Declare {
                 name,
@@ -1233,17 +1319,52 @@ fn check_unused_bindings(
             }
             UnusedWork::ClassDef(cls) => {
                 stack.push(UnusedWork::PopScope);
+                stack.push(UnusedWork::PopClass);
+                for f in cls.static_funcs.iter().rev() {
+                    stack.push(UnusedWork::FnDef(f));
+                }
+                for m in cls.static_methods.iter().rev() {
+                    stack.push(UnusedWork::FnDef(m));
+                }
                 for f in cls.instance_funcs.iter().rev() {
                     stack.push(UnusedWork::FnDef(f));
                 }
                 for m in cls.instance_methods.iter().rev() {
                     stack.push(UnusedWork::FnDef(m));
                 }
+                stack.push(UnusedWork::FnDef(&cls.static_constructor));
                 stack.push(UnusedWork::FnDef(&cls.instance_constructor));
+                for v in cls.static_vars.iter().rev() {
+                    if let Some(ref g) = v.guard {
+                        stack.push(UnusedWork::GuardRef(g));
+                    }
+                }
                 for v in cls.instance_vars.iter().rev() {
                     if let Some(ref g) = v.guard {
                         stack.push(UnusedWork::GuardRef(g));
                     }
+                }
+                for f in cls.static_funcs.iter().rev() {
+                    if let Some(ref n) = f.name {
+                        stack.push(UnusedWork::DeclareStatic {
+                            name: n.clone(),
+                            what: "static helper function",
+                            span: f.span.clone(),
+                            unused: f.unused,
+                        });
+                    }
+                }
+                for v in cls.static_vars.iter().rev() {
+                    stack.push(UnusedWork::DeclareStatic {
+                        name: v.name.clone(),
+                        what: if v.member_class {
+                            "static member class"
+                        } else {
+                            "static variable"
+                        },
+                        span: v.span.clone(),
+                        unused: v.unused,
+                    });
                 }
                 for f in cls.instance_funcs.iter().rev() {
                     if let Some(ref n) = f.name {
@@ -1259,7 +1380,11 @@ fn check_unused_bindings(
                 for v in cls.instance_vars.iter().rev() {
                     stack.push(UnusedWork::Declare {
                         name: v.name.clone(),
-                        what: Some("instance variable"),
+                        what: Some(if v.member_class {
+                            "member class"
+                        } else {
+                            "instance variable"
+                        }),
                         span: v.span.clone(),
                         unused: v.unused,
                         pre_used: false,
@@ -1279,6 +1404,7 @@ fn check_unused_bindings(
                         pre_used: false,
                     });
                 }
+                stack.push(UnusedWork::PushClass(cls.own_name()));
                 stack.push(UnusedWork::PushScope);
                 stack.push(UnusedWork::Expr(&cls.superclass));
             }
@@ -1420,6 +1546,19 @@ fn check_unused_bindings(
                 }
                 Expr::Fn(fn_def) => stack.push(UnusedWork::FnDef(fn_def)),
                 Expr::Class(cls) => stack.push(UnusedWork::ClassDef(cls)),
+                Expr::StaticRef { target, name, .. } => {
+                    if let Expr::Var { name: tname, .. } = target.as_ref() {
+                        for (cls_own, statics) in class_stack.iter().rev() {
+                            if tname.as_str() == Some("class") || tname == cls_own {
+                                if let Some(&idx) = statics.get(name) {
+                                    tracked[idx].used = true;
+                                }
+                                break;
+                            }
+                        }
+                    }
+                    stack.push(UnusedWork::Expr(target));
+                }
                 other => push_expr_children(other, &mut stack, UnusedWork::Expr),
             },
         }
@@ -1588,27 +1727,53 @@ fn check_unbound_variables(
                 }
             }
             UnboundWork::ClassDef(cls) => {
-                // Pop instance scope, then pop class scope.
+                // Pop member scope, then pop class scope.
                 stack.push(UnboundWork::PopScope);
                 stack.push(UnboundWork::PopScope);
                 // Push in reverse of JS `FreeVariables` order:
-                // instance_vars guards -> instance_constructor -> instance_methods -> instance_funcs.
-                // Param/result guards of constructor, methods, and helpers resolve
-                // in `classScope` (skipping `instanceScope`).
+                // instance_vars guards -> static_vars guards ->
+                // instance_constructor -> static_constructor ->
+                // instance_methods -> instance_funcs ->
+                // static_methods -> static_funcs.
+                for f in cls.static_funcs.iter().rev() {
+                    stack.push(UnboundWork::FnDef(f, false));
+                }
+                for m in cls.static_methods.iter().rev() {
+                    stack.push(UnboundWork::FnDef(m, false));
+                }
                 for f in cls.instance_funcs.iter().rev() {
                     stack.push(UnboundWork::FnDef(f, true));
                 }
                 for m in cls.instance_methods.iter().rev() {
                     stack.push(UnboundWork::FnDef(m, true));
                 }
+                stack.push(UnboundWork::FnDef(&cls.static_constructor, false));
                 stack.push(UnboundWork::FnDef(&cls.instance_constructor, true));
-                // Instance variable guards resolve in `instanceScope`.
+                for v in cls.static_vars.iter().rev() {
+                    if let Some(ref g) = v.guard {
+                        stack.push(UnboundWork::GuardRef(g, false));
+                    }
+                }
                 for v in cls.instance_vars.iter().rev() {
                     if let Some(ref g) = v.guard {
                         stack.push(UnboundWork::GuardRef(g, false));
                     }
                 }
-                // Bind instance scope members.
+                // Bind class member scope (instance + static members).
+                for f in &cls.static_funcs {
+                    if let Some(ref n) = f.name {
+                        stack.push(UnboundWork::Declare {
+                            name: n.clone(),
+                            is_mutable: false,
+                        });
+                    }
+                }
+                for v in &cls.static_vars {
+                    stack.push(UnboundWork::Declare {
+                        name: v.name.clone(),
+                        is_mutable: v.mutable,
+                    });
+                }
                 for f in &cls.instance_funcs {
                     if let Some(ref n) = f.name {
                         stack.push(UnboundWork::Declare {
@@ -1869,7 +2034,7 @@ pub(crate) fn push_expr_children<'a, T>(
                 stack.push(wrap(op));
             }
         }
-        Expr::Get { target, .. } => stack.push(wrap(target)),
+        Expr::Get { target, .. } | Expr::StaticRef { target, .. } => stack.push(wrap(target)),
         Expr::MethodCall { target, args, .. } | Expr::Call { target, args, .. } => {
             push_call_args_children(args, stack, &mut wrap);
             stack.push(wrap(target));
@@ -2665,6 +2830,83 @@ mod tests {
             assert!(
                 err.contains(&format!("Unbound variable: `{expected_name}`.")),
                 "for `{src}` expected unbound `{expected_name}`, got `{err}`"
+            );
+        }
+    }
+
+    #[test]
+    fn parses_and_checks_statics_class_refs_and_member_classes() {
+        for ok in [
+            "class C { static const K = 1; static let n = 0; static { n += K }; static fn h() => n; static public get() => h(); public read() => [class.K, class.n, class.get(), class.h(), class(*#.get())] }; => C.get()",
+            "class Base { static const K = 1; static final public id() => K; static public m() => K }; class Sub extends Base { static public m() => super.m() + 1 }; => Sub.m()",
+            "class Outer { const x = 1; static const S = 2; class Inner { public f() => [x, Outer.S] }; static class SInner { static public g() => Outer.S }; public make() => new Inner().f(); static public smake() => SInner.g() }; => [new Outer().make(), Outer.smake()]",
+            "class Outer { final class A {}; static final class B {}; public f() => [A, class.B] }; => new Outer().f()",
+        ] {
+            check_eval(ok).unwrap_or_else(|e| panic!("expected ok for `{ok}`, got `{e}`"));
+        }
+
+        for (src, expected) in [
+            (
+                "class A { static {}; static { \"",
+                "t:1:22: Cannot define a class's static block twice.",
+            ),
+            (
+                "class A { static { return \"",
+                "t:1:11: Cannot use `return` in a static block.",
+            ),
+            (
+                "class A { class I {}; class I { \"",
+                "t:1:23: Cannot declare `I` twice.",
+            ),
+            (
+                "class A { class {} }",
+                "Cannot declare a member class without a name.",
+            ),
+            (
+                "class A { public static m() => 1 }",
+                "Cannot use `static` after `public`: it comes first, as in `static public`.",
+            ),
+            (
+                "class A { fn static h() => 1 }",
+                "Cannot use `static` after `fn`: it comes first, as in `static fn`.",
+            ),
+            (
+                "class A { class static I {} }",
+                "Cannot use `static` after `class`: it comes first, as in `static class`.",
+            ),
+            (
+                "class A { final static public m() => 1 }",
+                "Cannot use `static` after `final`: it comes first, as in `static final`.",
+            ),
+            (
+                "class A { let x = 1; static public m() => x }",
+                "Cannot use instance variable `x` in the class's static code.",
+            ),
+            (
+                "class A { static let k = 1; public m() => k }",
+                "Cannot use static variable `k` outside the class's static code.",
+            ),
+            (
+                "class A { static let n = 0; public m() { class.n = 1 } }",
+                "Cannot assign to `class.n`.",
+            ),
+            (
+                "=> class.x",
+                "Cannot use `class.<name>` outside a class's body.",
+            ),
+            (
+                "class A { static const K = J; static const J = 1 }",
+                "Cannot use static variable `J` before it is assigned.",
+            ),
+            (
+                "class A { static const K = 1; static fn h() => K; static const J = h() }",
+                "Cannot use static helper function `h` before every static variable is assigned.",
+            ),
+        ] {
+            let err = check_eval(src).unwrap_err().to_string();
+            assert!(
+                err.contains(expected),
+                "for `{src}` expected `{expected}`, got `{err}`"
             );
         }
     }

@@ -257,6 +257,7 @@ impl<'a> Parser<'a> {
             used: false,
             result_kind,
             constructor_pos: is_constructor.then_some(kw_pos),
+            static_block_pos: None,
         });
         let prev_declared = std::mem::take(&mut self.declared);
         self.outer_scopes.push(prev_declared);

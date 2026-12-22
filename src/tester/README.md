@@ -333,9 +333,9 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
     seeded source, over `bench/documents.js`'s) and `TextForm.js` (hex and
     base64 digits). Those which make programs are `CallGenerator.js`,
     `FunctionGenerator.js`, `ControlGenerator.js` (over `ControlProgram.js`,
-    which writes one program), `CollectionGenerator.js`, and
-    `MalformedProgramGenerator.js`, with `ProgramValues.js` (the values which
-    programs have in them). A new generator is a subclass added to
+    which writes one program), `CollectionGenerator.js`, `ClassGenerator.js`,
+    and `MalformedProgramGenerator.js`, with `ProgramValues.js` (the values
+    which programs have in them). A new generator is a subclass added to
     `Generators.VALUES` or `Generators.PROGRAMS`.
   * The comparison: `BaseMode.js` (one of the ways each item is run), with
     `Mode.js` (those of `fvi`) and `FlanMode.js` (those of `flan`), `Differ.js`

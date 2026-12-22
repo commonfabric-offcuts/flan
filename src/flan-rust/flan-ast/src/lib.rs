@@ -204,6 +204,18 @@ pub struct ClassDef {
     pub final_method_names: Vec<Wtf8String>,
     /// Private instance helper functions (`fn name(...) ...`).
     pub instance_funcs: Vec<FnDef>,
+    /// Static variable declarations in source order (including static member
+    /// classes).
+    pub static_vars: Vec<ClassVarDecl>,
+    /// Synthesized static constructor (`FnDef` with no name, no parameters,
+    /// and no result guard).
+    pub static_constructor: Box<FnDef>,
+    /// Public static methods (`static [final] public name(...) ...`).
+    pub static_methods: Vec<FnDef>,
+    /// Names of static methods declared `final`.
+    pub static_final_method_names: Vec<Wtf8String>,
+    /// Private static helper functions (`static fn name(...) ...`).
+    pub static_funcs: Vec<FnDef>,
     /// Whole class span.
     pub span: Span,
 }
@@ -215,6 +227,30 @@ impl ClassDef {
         self.name
             .clone()
             .unwrap_or_else(|| Wtf8String::from("(anonymous)"))
+    }
+
+    /// Returns `true` if `func`'s body is an empty unnamed block with no
+    /// statements or result, matching JS `Class.isEmptyFunction`.
+    pub fn is_empty_fn(func: &FnDef) -> bool {
+        matches!(
+            func.body.as_ref(),
+            Expr::Block {
+                breaker: None,
+                statements,
+                result: None,
+                ..
+            } if statements.is_empty()
+        )
+    }
+
+    /// Returns `true` if this class declares any static members (static
+    /// variables, non-empty static constructor, static methods, or static
+    /// helper functions), matching JS `Class.hasStatics`.
+    pub fn has_statics(&self) -> bool {
+        !self.static_vars.is_empty()
+            || !Self::is_empty_fn(&self.static_constructor)
+            || !self.static_methods.is_empty()
+            || !self.static_funcs.is_empty()
     }
 }
 
@@ -948,6 +984,19 @@ pub enum Expr {
         /// Span of the `super` keyword.
         span: Span,
     },
+    /// A class's reference to its own private static state (`class.<name>` or
+    /// `<C>.<name>` rewritten once the class body is parsed), mirroring JS
+    /// `StaticRef`.
+    StaticRef {
+        /// Target expression evaluating to the referenced class (`class` or
+        /// the class's own name).
+        target: Box<Expr>,
+        /// Static variable, static member class, or static helper function
+        /// name.
+        name: Wtf8String,
+        /// Span of the reference.
+        span: Span,
+    },
     /// A template literal (`` `...` `` or `` ```...``` ``).
     Template(Box<TemplateExpr>),
 }
@@ -976,7 +1025,8 @@ impl Expr {
             | Self::If { span, .. }
             | Self::Loop { span, .. }
             | Self::SuperConstruct { span, .. }
-            | Self::Super { span } => span,
+            | Self::Super { span }
+            | Self::StaticRef { span, .. } => span,
             Self::Try(t) => &t.span,
             Self::Throw(t) => &t.span,
             Self::Fn(def) => &def.span,
@@ -1008,7 +1058,8 @@ impl Expr {
             | Self::If { span, .. }
             | Self::Loop { span, .. }
             | Self::SuperConstruct { span, .. }
-            | Self::Super { span } => *span = new_span,
+            | Self::Super { span }
+            | Self::StaticRef { span, .. } => *span = new_span,
             Self::Try(t) => t.span = new_span,
             Self::Throw(t) => t.span = new_span,
             Self::Fn(def) => def.span = new_span,
@@ -1053,6 +1104,16 @@ fn take_class_children(def: &mut ClassDef, stack: &mut Vec<Expr>) {
         stack.push(mem::replace(m.body.as_mut(), dummy_expr()));
     }
     for mut f in mem::take(&mut def.instance_funcs) {
+        stack.push(mem::replace(f.body.as_mut(), dummy_expr()));
+    }
+    stack.push(mem::replace(
+        def.static_constructor.body.as_mut(),
+        dummy_expr(),
+    ));
+    for mut m in mem::take(&mut def.static_methods) {
+        stack.push(mem::replace(m.body.as_mut(), dummy_expr()));
+    }
+    for mut f in mem::take(&mut def.static_funcs) {
         stack.push(mem::replace(f.body.as_mut(), dummy_expr()));
     }
 }
@@ -1162,7 +1223,7 @@ fn take_expr_children(expr: &mut Expr, stack: &mut Vec<Expr>) {
         Expr::IsPresent { expr: inner, .. } => {
             stack.push(mem::replace(inner.as_mut(), dummy_expr()));
         }
-        Expr::Get { target, .. } => {
+        Expr::Get { target, .. } | Expr::StaticRef { target, .. } => {
             stack.push(mem::replace(target.as_mut(), dummy_expr()));
         }
         Expr::MethodCall { target, args, .. } | Expr::Call { target, args, .. } => {

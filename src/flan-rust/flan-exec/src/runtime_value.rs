@@ -24,7 +24,8 @@ use flan_util::{Span, Wtf8String, content_of_wtf8};
 use num_bigint::BigInt;
 
 use crate::heap::{
-    BreakerHandle, FuncHandle, SessionHeap, UserClassHandle, UserObjectHandle, UserObjectId,
+    BreakerHandle, FuncHandle, SessionHeap, UserClassHandle, UserClassId, UserObjectHandle,
+    UserObjectId,
 };
 use crate::problem_err;
 use crate::session::EvalError;
@@ -3298,6 +3299,7 @@ enum WriteTask<'a> {
     },
     Emit(SpanKind, Cow<'static, str>),
     LeaveUserObject(UserObjectId),
+    LeaveUserClass(UserClassId),
 }
 
 /// Iteratively writes `value` in `debug` format to `sink`.
@@ -3358,6 +3360,7 @@ pub(crate) fn write_runtime_value_with_indent_step_and_state(
         }
     }
     let mut active_objects: HashSet<UserObjectId> = HashSet::new();
+    let mut active_classes: HashSet<UserClassId> = HashSet::new();
     let mut stack: Vec<WriteTask<'_>> = vec![WriteTask::Value {
         val: value,
         indent_level: 0,
@@ -3372,6 +3375,9 @@ pub(crate) fn write_runtime_value_with_indent_step_and_state(
             WriteTask::Emit(kind, text) => sink.emit(kind, &text),
             WriteTask::LeaveUserObject(oid) => {
                 active_objects.remove(&oid);
+            }
+            WriteTask::LeaveUserClass(cid) => {
+                active_classes.remove(&cid);
             }
             WriteTask::DataValue {
                 val,
@@ -3430,6 +3436,114 @@ pub(crate) fn write_runtime_value_with_indent_step_and_state(
                         indented,
                         sink,
                     )?;
+                    if let Some(heap) = state_heap
+                        && let ClassObject::UserClass(uh) = cls
+                    {
+                        let cls_entry = heap.user_class(uh.id);
+                        let has_static_vars = cls_entry
+                            .static_levels
+                            .iter()
+                            .any(|lvl| !lvl.var_cells.is_empty());
+                        if has_static_vars {
+                            if !active_classes.insert(uh.id) || depth >= MAX_COMPARE_DEPTH {
+                                return Err(problem_err(Problem::EngineFailure {
+                                    kind: Wtf8String::from("stackOverflow"),
+                                    message: None,
+                                }));
+                            }
+                            let mut entries: BTreeMap<Wtf8String, &RuntimeValue> = BTreeMap::new();
+                            for (i, lvl) in cls_entry.static_levels.iter().enumerate() {
+                                let lvl_cls_name = &heap.user_class(lvl.class_id).handle.name;
+                                for (vname, cid) in &lvl.var_cells {
+                                    if let Some(ref v) = heap.cell(*cid).value {
+                                        let repeated_below =
+                                            cls_entry.static_levels[i + 1..].iter().any(|below| {
+                                                below.var_cells.iter().any(|(n, _)| n == vname)
+                                            });
+                                        let key = if repeated_below {
+                                            let mut kb = flan_util::Wtf8Buf::new();
+                                            kb.push_wtf8(lvl_cls_name);
+                                            kb.push_str(".");
+                                            kb.push_wtf8(vname);
+                                            kb.into_string()
+                                        } else {
+                                            vname.clone()
+                                        };
+                                        entries.insert(key, v);
+                                    }
+                                }
+                            }
+                            sink.emit(SpanKind::Whitespace, " ");
+                            if entries.is_empty() {
+                                sink.emit(SpanKind::Delimiter, "{}");
+                                active_classes.remove(&uh.id);
+                                continue;
+                            }
+                            sink.emit(SpanKind::Delimiter, "{");
+                            if indented {
+                                sink.emit(SpanKind::Whitespace, "\n");
+                            }
+                            let child_indent = if indented {
+                                indent_unit.repeat(indent_level + 1)
+                            } else {
+                                String::new()
+                            };
+                            let close_indent = if indented {
+                                indent_unit.repeat(indent_level)
+                            } else {
+                                String::new()
+                            };
+                            stack.push(WriteTask::LeaveUserClass(uh.id));
+                            stack.push(WriteTask::Emit(SpanKind::Delimiter, Cow::Borrowed("}")));
+                            if indented {
+                                stack.push(WriteTask::Emit(
+                                    SpanKind::Indent,
+                                    Cow::Owned(close_indent),
+                                ));
+                            }
+                            let total = entries.len();
+                            let next_depth = depth + 1;
+                            for (idx, (k, v)) in entries.into_iter().enumerate().rev() {
+                                if indented {
+                                    stack.push(WriteTask::Emit(
+                                        SpanKind::Whitespace,
+                                        Cow::Borrowed("\n"),
+                                    ));
+                                }
+                                if idx + 1 < total {
+                                    stack.push(WriteTask::Emit(
+                                        SpanKind::Punctuation,
+                                        Cow::Borrowed(","),
+                                    ));
+                                }
+                                stack.push(WriteTask::Value {
+                                    val: v,
+                                    indent_level: indent_level + 1,
+                                    depth: next_depth,
+                                });
+                                if indented {
+                                    stack.push(WriteTask::Emit(
+                                        SpanKind::Whitespace,
+                                        Cow::Borrowed(" "),
+                                    ));
+                                }
+                                stack.push(WriteTask::Emit(
+                                    SpanKind::Punctuation,
+                                    Cow::Borrowed(":"),
+                                ));
+                                stack.push(WriteTask::Emit(
+                                    SpanKind::Key,
+                                    Cow::Owned(format_key(&k, indented)),
+                                ));
+                                if indented {
+                                    stack.push(WriteTask::Emit(
+                                        SpanKind::Indent,
+                                        Cow::Owned(child_indent.clone()),
+                                    ));
+                                }
+                            }
+                        }
+                    }
                 }
                 RuntimeValue::Intrinsics { id, .. } => {
                     let name = Wtf8String::from("intrinsics");

@@ -309,6 +309,16 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
                 stack.push(AstDebugTask::Str(" }"));
                 stack.push(AstDebugTask::Span(&def.span));
                 stack.push(AstDebugTask::Str("], span: "));
+                stack.push(AstDebugTask::FnDefSlice(def.static_funcs.iter(), true));
+                stack.push(AstDebugTask::Str(", static_funcs: ["));
+                stack.push(AstDebugTask::Wtf8Slice(&def.static_final_method_names));
+                stack.push(AstDebugTask::Str("], static_final_method_names: "));
+                stack.push(AstDebugTask::FnDefSlice(def.static_methods.iter(), true));
+                stack.push(AstDebugTask::Str(", static_methods: ["));
+                stack.push(AstDebugTask::FnDef(&def.static_constructor));
+                stack.push(AstDebugTask::Str(", static_constructor: "));
+                stack.push(AstDebugTask::ClassVarSlice(&def.static_vars));
+                stack.push(AstDebugTask::Str("], static_vars: "));
                 stack.push(AstDebugTask::FnDefSlice(def.instance_funcs.iter(), true));
                 stack.push(AstDebugTask::Str(", instance_funcs: ["));
                 stack.push(AstDebugTask::Wtf8Slice(&def.final_method_names));
@@ -834,6 +844,15 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
                     f.write_str("Super { span: ")?;
                     stack.push(AstDebugTask::Str(" }"));
                     stack.push(AstDebugTask::Span(span));
+                }
+                Expr::StaticRef { target, name, span } => {
+                    f.write_str("StaticRef { target: ")?;
+                    stack.push(AstDebugTask::Str(" }"));
+                    stack.push(AstDebugTask::Span(span));
+                    stack.push(AstDebugTask::Str(", span: "));
+                    stack.push(AstDebugTask::Wtf8(name));
+                    stack.push(AstDebugTask::Str(", name: "));
+                    stack.push(AstDebugTask::Expr(target));
                 }
                 Expr::Template(tmpl) => {
                     f.write_str("Template(")?;

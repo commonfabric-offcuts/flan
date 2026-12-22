@@ -1630,22 +1630,7 @@ impl<'a> Parser<'a> {
                     "class" => {
                         let peek = self.lexer.peek_token();
                         if peek.is_punct(".") || peek.is_punct("(") {
-                            if !self.in_class {
-                                return Err(self.syn_msg(
-                                    token.pos,
-                                    "Cannot use `class.<name>` outside a class's body.",
-                                ));
-                            }
-                            if peek.is_punct("(") {
-                                self.lexer.next_token()?;
-                                let star = self.lexer.peek_token();
-                                if !star.is_punct("*") {
-                                    return Err(self.mismatch(&star, "`*`"));
-                                }
-                            }
-                            return Err(ParseError::Unsupported(
-                                "Class-side references (`class.`) are not supported yet.".into(),
-                            ));
+                            return self.start_class_side_ref(&token, stack);
                         }
                         return self.start_class(&token, stack);
                     }
@@ -1991,6 +1976,145 @@ impl<'a> Parser<'a> {
         Ok(Step::Done(Ret::Primary(PrimaryResult::plain(
             Expr::MethodCall {
                 target: Box::new(Expr::Super { span: super_span }),
+                name,
+                name_span,
+                args,
+                args_span,
+                span,
+            },
+        ))))
+    }
+
+    // -----------------------------------------------------------------------
+    // `class.<name>`, `class.<name>(...)`, `class(*<message>)` (`#parseSideRefRest`)
+    // -----------------------------------------------------------------------
+
+    fn start_class_side_ref(
+        &mut self,
+        keyword: &FlanToken,
+        stack: &mut Vec<ParseFrame>,
+    ) -> Result<Step, ParseError> {
+        if !self.in_class {
+            return Err(self.syn_msg(
+                keyword.pos,
+                "Cannot use `class.<name>` outside a class's body.",
+            ));
+        }
+
+        let next = self.lexer.next_token()?;
+        if next.is_punct("(") {
+            let star = self.lexer.peek_token();
+            if !star.is_punct("*") {
+                return Err(self.mismatch(&star, "`*`"));
+            }
+            let star_tok = self.lexer.next_token()?;
+            stack.push(ParseFrame::ClassSideApplyMessage {
+                kw_pos: keyword.pos,
+                kw_end: keyword.end,
+                star_pos: star_tok.pos,
+            });
+            return Ok(Step::Call(Task::Expr {
+                in_list: false,
+                closer: Some(")"),
+                comma_ends: true,
+                given: None,
+            }));
+        }
+
+        let (name, name_span) = self.parse_member_name()?;
+        if let Some(open) = self.consume_punct("(")? {
+            let peek_arg = self.lexer.peek_token();
+            if peek_arg.is_punct("*") {
+                return Err(self.syn_msg(
+                    peek_arg.pos,
+                    "Cannot apply a message in a method call: to apply one to the value of a getter, write `(<target>.<name>)(*<message>)`.",
+                ));
+            }
+            stack.push(ParseFrame::ClassSideMethodArgs {
+                kw_pos: keyword.pos,
+                kw_end: keyword.end,
+                name,
+                name_span,
+                open_pos: open.pos,
+            });
+            return Ok(Step::Call(Task::ArgList { closer: ")" }));
+        }
+
+        if is_assignment_operator(&self.lexer.peek_token()) {
+            return Err(self.syn_msg(
+                keyword.pos,
+                format!(
+                    "Cannot assign to `class.{}`.",
+                    flan_util::name_text_of_wtf8(&name)
+                ),
+            ));
+        }
+
+        let class_span = self.span_of(keyword.pos, keyword.end);
+        let span = self.span_from(keyword.pos);
+        Ok(Step::Done(Ret::Primary(PrimaryResult::plain(Expr::Get {
+            target: Box::new(Expr::Var {
+                name: Wtf8String::from("class"),
+                span: class_span,
+            }),
+            name,
+            name_span,
+            span,
+        }))))
+    }
+
+    pub(super) fn resume_class_side_apply(
+        &mut self,
+        kw_pos: usize,
+        kw_end: usize,
+        star_pos: usize,
+        ret: Ret,
+    ) -> Result<Step, ParseError> {
+        let Ret::Expr(msg_pe) = ret else {
+            unreachable!();
+        };
+        let after = self.lexer.next_token()?;
+        if !after.is_punct(")") {
+            return Err(self.syn_msg(
+                star_pos,
+                "Cannot use `*` except as the only argument of a call, as `<target>(*<message>)`.",
+            ));
+        }
+        let class_span = self.span_of(kw_pos, kw_end);
+        let span = self.span_from(kw_pos);
+        Ok(Step::Done(Ret::Primary(PrimaryResult::plain(
+            Expr::ApplyMessage {
+                target: Box::new(Expr::Var {
+                    name: Wtf8String::from("class"),
+                    span: class_span,
+                }),
+                message: Box::new(msg_pe.expr),
+                span,
+            },
+        ))))
+    }
+
+    pub(super) fn resume_class_side_method(
+        &mut self,
+        kw_pos: usize,
+        kw_end: usize,
+        name: Wtf8String,
+        name_span: Span,
+        open_pos: usize,
+        ret: Ret,
+    ) -> Result<Step, ParseError> {
+        let Ret::ArgList(args) = ret else {
+            unreachable!();
+        };
+        let class_span = self.span_of(kw_pos, kw_end);
+        let args_span = self.span_from(open_pos);
+        let span = self.span_from(kw_pos);
+        Ok(Step::Done(Ret::Primary(PrimaryResult::plain(
+            Expr::MethodCall {
+                target: Box::new(Expr::Var {
+                    name: Wtf8String::from("class"),
+                    span: class_span,
+                }),
                 name,
                 name_span,
                 args,

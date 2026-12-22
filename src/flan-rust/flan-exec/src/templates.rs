@@ -482,6 +482,28 @@ fn parse_array_spec(
                             )));
                         }
                     }
+                    RuntimeValue::Class(crate::runtime_value::ClassObject::UserClass(uh)) => {
+                        let cls = heap.user_class(uh.id);
+                        if !cls.ready {
+                            return Err(EvalError::Runtime(
+                                problem_err(Problem::ObjectNotReady {
+                                    class_name: uh.name.clone(),
+                                    is_static: Some(true),
+                                })
+                                .ending_run()
+                                .with_span(hole_span.clone()),
+                            ));
+                        }
+                        if !cls
+                            .static_method_table
+                            .contains_key(&Wtf8String::from("op ()"))
+                        {
+                            return Err(bad(format!(
+                                "Its `map` must be callable; got a value of class `{}`.",
+                                content_of_wtf8(&v.class_name_wtf8())
+                            )));
+                        }
+                    }
                     _ => {
                         return Err(bad(format!(
                             "Its `map` must be callable; got a value of class `{}`.",
