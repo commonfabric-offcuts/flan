@@ -360,19 +360,11 @@ export class ProblemCatalog {
 
     // A list of words in backticks, joined as a sentence lists them, with
     // the given word before the last (`a`, `b`, or `c`).
-    const wordList = (words, last) => {
-      const quoted = words.map((w) => `\`${text(w)}\``);
+    const wordList = (words, last) => MessageText.listOf(words, last);
 
-      return (quoted.length <= 2)
-        ? quoted.join(` ${last} `)
-        : `${quoted.slice(0, -1).join(', ')}, ${last} ${quoted.at(-1)}`;
-    };
-
-    // A list of keywords, after the word for one of them, made plural for
-    // more than one: ``keyword argument `k` `` for one, ``keyword arguments
-    // `j` and `k` `` for two.
-    const keywords = (keys, word) => `${word}${(keys.length === 1) ? '' : 's'}`
-      + ` ${wordList(keys, 'and')}`;
+    // The word for one of a list's items, made plural for a list of more
+    // than one: `keyword argument` for one, `keyword arguments` for two.
+    const plural = (word, items) => `${word}${(items.length === 1) ? '' : 's'}`;
 
     // What an option message says of its option: its start (`Print
     // option`), its noun (`print option`), and the word for what the options
@@ -663,8 +655,8 @@ export class ProblemCatalog {
       ['KeywordUnknown', 'callee:symbol name?:symbol keys:symbols+',
         (f) => (subject(f) === null)
           ? null
-          : `${subject(f)} takes no`
-            + ` ${keywords(f.keys, 'keyword argument')}.`],
+          : `${subject(f)} takes no ${plural('keyword argument', f.keys)}`
+            + ` ${wordList(f.keys, 'and')}.`],
 
       ['MarkLimitExceeded', 'limit:int',
         (f) => `Cannot read past a mark's limit of ${f.limit} `
@@ -827,8 +819,9 @@ export class ProblemCatalog {
         (f) => `${optStart(f)} \`${text(f.key)}\` must be`
           + ` ${shown(f.expected)}: ${shown(f.why)}`],
 
-      ['OptionUnknown', 'subject:symbol+ key:symbol',
-        (f) => `Unknown ${optNoun(f)}: \`${text(f.key)}\`.`],
+      ['OptionUnknown', 'subject:symbol+ keys:symbols+',
+        (f) => `Unknown ${plural(optNoun(f), f.keys)}:`
+          + ` ${wordList(f.keys, 'and')}.`],
 
       ['OptionWrongClass',
         'subject:symbol+ key:symbol expected:symbols+ className:symbol',
@@ -966,7 +959,8 @@ export class ProblemCatalog {
             ? 'A template hole without a directive'
             : `Template directive \`${text(f.directive)}\``;
 
-          return `${what} takes no ${keywords(f.keys, 'keyword argument')}.`;
+          return `${what} takes no ${plural('keyword argument', f.keys)}`
+            + ` ${wordList(f.keys, 'and')}.`;
         }],
 
       ['TemplateMaxBelowMin', 'min:int max:int',
@@ -988,8 +982,9 @@ export class ProblemCatalog {
           + ` ${value(f)}.`],
 
       ['ThrowKeywordUnknown', 'keys:symbols+',
-        (f) => `Cannot use ${keywords(f.keys, 'keyword')} in a \`throw\`:`
-          + ' it takes only `cause` and `stack`.'],
+        (f) => `Cannot use ${plural('keyword', f.keys)}`
+          + ` ${wordList(f.keys, 'and')} in a \`throw\`: it takes only`
+          + ' `cause` and `stack`.'],
 
       ['ThrowStackNotArray', 'className:symbol',
         (f) => `The \`stack\` of a \`throw\` must be an \`Array\`; got`

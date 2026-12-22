@@ -123,7 +123,7 @@ export class ThrowExec {
           stack = kwValue;
         } else {
           throw FlanRuntimeError.throwKeyword(
-            BaseFabricValue.keywordsNotTaken(record.keys(),
+            BaseFabricValue.keysNotTaken(record.keys(),
               (k) => ((k === 'cause') || (k === 'stack'))));
         }
       }

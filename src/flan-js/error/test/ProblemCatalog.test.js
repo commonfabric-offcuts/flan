@@ -417,10 +417,12 @@ const IO_FORMATS_AND_OPTIONS = [
     'Unknown print format: `nope`.'],
   [() => FlanRuntimeError.unknownPrintLayout('nope'), 'PrintLayoutUnknown',
     'Unknown print layout: `nope`.'],
-  [() => FlanRuntimeError.unknownOption('nope', 'print'), 'OptionUnknown',
+  [() => FlanRuntimeError.unknownOption(['nope'], 'print'), 'OptionUnknown',
     'Unknown print option: `nope`.'],
-  [() => FlanRuntimeError.unknownOption('nope', 'keyword'), 'OptionUnknown',
+  [() => FlanRuntimeError.unknownOption(['nope'], 'keyword'), 'OptionUnknown',
     'Unknown keyword argument: `nope`.'],
+  [() => FlanRuntimeError.unknownOption(['j', 'k'], 'tty'), 'OptionUnknown',
+    'Unknown tty options: `j` and `k`.'],
   [() => FlanRuntimeError.unknownReadSplit('nope'), 'ReadSplitUnknown',
     'Unknown read split: `nope`.']
 ];
@@ -757,7 +759,7 @@ describe('quoting in messages', () => {
     ${'ArgWrongValue'}       | ${{ callee: 'method', name: 'm', index: 1, expected: 'a `"x"`', actual: '`"\ufeff"`' }} | ${'Argument 1 of `.m()` must be a `"x"`; got `"\\u{feff}"`.'}
     ${'VatEnded'}            | ${{ reason: 'Oops\ud800' }}                                   | ${'The vat has ended: Oops\\u{d800}'}
     ${'CommandOptionUnknown'} | ${{ arg: '--a\x1b' }}                                        | ${'Unknown option: --a\\e'}
-    ${'OptionUnknown'}       | ${{ subject: 't\x1b', key: 'k' }}                              | ${'Unknown t\\e option: `k`.'}
+    ${'OptionUnknown'}       | ${{ subject: 't\x1b', keys: ['k'] }}                           | ${'Unknown t\\e option: `k`.'}
   `('renders $name from $facts as $expected', ({ name, facts, expected }) => {
     expect(ProblemCatalog.messageOf(name, facts)).toBe(expected);
   });

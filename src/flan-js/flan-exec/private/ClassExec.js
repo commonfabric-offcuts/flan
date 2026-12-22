@@ -935,7 +935,7 @@ export class ClassExec {
     // It takes no arguments, as `super()` gives none.
     if (keywords.size !== 0) {
       throw FlanRuntimeError.methodNoKeyword(SuperConstruction.NEW_METHOD,
-        BaseFabricValue.keywordsNotTaken(keywords.keys()));
+        BaseFabricValue.keysNotTaken(keywords.keys()));
     } else if (args.length !== 0) {
       throw FlanRuntimeError.methodArgCount(SuperConstruction.NEW_METHOD, 0,
         args.length);

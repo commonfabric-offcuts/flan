@@ -53,7 +53,7 @@ export class RewindableInputStreamConstructor {
 
     if (keywords.size !== 0) {
       throw FlanRuntimeError.methodNoKeyword(method,
-        BaseFabricValue.keywordsNotTaken(keywords.keys()));
+        BaseFabricValue.keysNotTaken(keywords.keys()));
     }
 
     const stream = args[0];

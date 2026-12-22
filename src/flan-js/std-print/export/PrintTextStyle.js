@@ -85,7 +85,10 @@ export class PrintTextStyle {
         }
 
         default: {
-          throw FlanRuntimeError.unknownOption(key, subject);
+          throw FlanRuntimeError.unknownOption(
+            BaseFabricValue.keysNotTaken(/** @type {*} */ (options).keys(),
+              (k) => (k === PrintTextStyle.KEY_STYLE)),
+            subject);
         }
       }
     }

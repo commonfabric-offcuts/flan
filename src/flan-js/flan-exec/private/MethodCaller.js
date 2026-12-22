@@ -181,11 +181,11 @@ export class MethodCaller {
 
     if (accepted === undefined) {
       throw this.#noKeyword(receiver,
-        BaseFabricValue.keywordsNotTaken(keywords.keys()));
+        BaseFabricValue.keysNotTaken(keywords.keys()));
     } else if (accepted !== null) {
       for (const key of keywords.keys()) {
         if (!accepted.includes(key)) {
-          throw this.#noKeyword(receiver, BaseFabricValue.keywordsNotTaken(
+          throw this.#noKeyword(receiver, BaseFabricValue.keysNotTaken(
             keywords.keys(), (k) => accepted.includes(k)));
         }
       }

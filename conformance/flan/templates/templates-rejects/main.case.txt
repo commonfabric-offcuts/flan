@@ -256,6 +256,13 @@ program:1:36-57: Argument 2 of `.interpolate()` must be a record of a hole's `va
 --
 exit 1
 
+$ fvi --no-read 'intrinsics.interpolate(["a", "b"], { other: 2, value: 1, aa: 3 })'
+--
+stderr:
+program:1:36-64: Argument 2 of `.interpolate()` must be a record of a hole's `value`, `name`, and `keywords`; got a record with the keys `aa` and `other`.
+--
+exit 1
+
 $ fvi --no-read 'intrinsics.interpolate(["a", "b"], { name: "q", value: 1 })'
 --
 stderr:

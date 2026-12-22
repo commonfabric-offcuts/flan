@@ -623,18 +623,18 @@ describe('methods', () => {
       .toBe(false);
   });
 
-  test('the keywords a callee does not take are every one, in key order', () => {
+  test('the keys not taken are every one, in key order', () => {
     // `\u{ffff}` before `😀`, by code point (UTF-16 would put `😀` first).
     const given = ['k', '\u{1f600}', 'a', 'j', '\u{ffff}', 'from'];
 
-    expect(BaseFabricValue.keywordsNotTaken(given))
+    expect(BaseFabricValue.keysNotTaken(given))
       .toStrictEqual(['a', 'from', 'j', 'k', '\u{ffff}', '\u{1f600}']);
-    expect(BaseFabricValue.keywordsNotTaken(new Map([['k', 1], ['j', 2]]).keys()))
+    expect(BaseFabricValue.keysNotTaken(new Map([['k', 1], ['j', 2]]).keys()))
       .toStrictEqual(['j', 'k']);
-    expect(BaseFabricValue.keywordsNotTaken(given,
+    expect(BaseFabricValue.keysNotTaken(given,
       (key) => ((key === 'from') || (key === 'a'))))
       .toStrictEqual(['j', 'k', '\u{ffff}', '\u{1f600}']);
-    expect(Object.isFrozen(BaseFabricValue.keywordsNotTaken(given))).toBe(true);
+    expect(Object.isFrozen(BaseFabricValue.keysNotTaken(given))).toBe(true);
   });
 
   test('declaring a variadic method checks that the class has it', () => {

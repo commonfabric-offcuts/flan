@@ -246,7 +246,7 @@ export class FlanRuntimeError extends FlanError {
    *
    * @param {ReadonlyArray<string>} keys The keywords it does not take, every
    *   one it is given, in key order (see
-   *   `BaseFabricValue.keywordsNotTaken()`).
+   *   `BaseFabricValue.keysNotTaken()`).
    * @returns {FlanRuntimeError} The error.
    */
   static throwKeyword(keys) {
@@ -524,7 +524,7 @@ export class FlanRuntimeError extends FlanError {
    * @param {?string} directive The hole's directive name, or `null` for none.
    * @param {ReadonlyArray<string>} keys The keywords it does not take, every
    *   one the hole gives, in key order (see
-   *   `BaseFabricValue.keywordsNotTaken()`).
+   *   `BaseFabricValue.keysNotTaken()`).
    * @param {number} index Which argument of `interpolate` the hole is.
    * @returns {FlanRuntimeError} The error, about that argument.
    */
@@ -976,7 +976,7 @@ export class FlanRuntimeError extends FlanError {
    * @param {?string} name The function's name, or `null` if it has none.
    * @param {ReadonlyArray<string>} keys The keywords it does not declare,
    *   every one the call gives, in key order (see
-   *   `BaseFabricValue.keywordsNotTaken()`).
+   *   `BaseFabricValue.keysNotTaken()`).
    * @returns {FlanRuntimeError} The error.
    */
   static functionNoKeyword(name, keys) {
@@ -1032,7 +1032,7 @@ export class FlanRuntimeError extends FlanError {
    *   quoted; the message quotes it if it is not an identifier).
    * @param {ReadonlyArray<string>} keys The keywords it does not take, every
    *   one the call gives, in key order (see
-   *   `BaseFabricValue.keywordsNotTaken()`).
+   *   `BaseFabricValue.keysNotTaken()`).
    * @returns {FlanRuntimeError} The error.
    */
   static methodNoKeyword(name, keys) {
@@ -1420,16 +1420,17 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * An option (print, `--tty`, or a keyword argument) which is not one there
-   * is.
+   * Options (print, `--tty`, or keyword arguments) which are not ones there
+   * are.
    *
-   * @param {string} key The key given.
+   * @param {ReadonlyArray<string>} keys The keys given which are not options,
+   *   every one, in key order (see `BaseFabricValue.keysNotTaken()`).
    * @param {string} subject What the options are of (see
    *   {@link FlanRuntimeError.optionClass}).
    * @returns {FlanRuntimeError} The error.
    */
-  static unknownOption(key, subject) {
-    return FlanRuntimeError.ofProblem('OptionUnknown', { subject, key });
+  static unknownOption(keys, subject) {
+    return FlanRuntimeError.ofProblem('OptionUnknown', { subject, keys });
   }
 
   /**

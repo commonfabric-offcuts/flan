@@ -965,20 +965,20 @@ export class BaseFabricValue {
   }
 
   /**
-   * Gets the keywords of a call which its callee does not take, for the
-   * error which reports them: every one of them, not only the first which a
-   * check of the call finds, in key order (that of a record's keys), so that
-   * the error is the same whatever the order of the keywords given, and
-   * however the call was written. Only the code which makes that error calls
-   * this, once a check has found a keyword which the callee does not take.
+   * Gets the keys of a set which what is given it does not take (the keywords
+   * of a call which its callee does not take, or the keys of a record which
+   * are none of those it may have), for the error which reports them: every
+   * one of them, not only the first which a check finds, in key order (that
+   * of a record's keys), so that the error is the same whatever the order of
+   * the keys given, and however a call gives them. Only the code which makes
+   * that error calls this, once a check has found a key which is not taken.
    *
-   * @param {Iterable<string>} keys The keywords the call gives, each once.
-   * @param {?(key: string) => boolean} [takes] Whether the callee takes a
-   *   keyword, or `null` (the default) for a callee which takes none.
-   * @returns {ReadonlyArray<string>} The keywords it does not take, in key
-   *   order.
+   * @param {Iterable<string>} keys The keys given, each once.
+   * @param {?(key: string) => boolean} [takes] Whether a key is taken, or
+   *   `null` (the default) for a set of which none is.
+   * @returns {ReadonlyArray<string>} The keys not taken, in key order.
    */
-  static keywordsNotTaken(keys, takes = null) {
+  static keysNotTaken(keys, takes = null) {
     const notTaken = (takes === null)
       ? [...keys]
       : [...keys].filter((key) => !takes(key));

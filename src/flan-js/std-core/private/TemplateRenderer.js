@@ -316,7 +316,14 @@ export class TemplateRenderer {
             + ` \`${MessageText.contentOf(v.className)}\`.`);
         }
       } else {
-        throw bad(`It has an unknown key, \`${MessageText.contentOf(k)}\`.`);
+        const keys = BaseFabricValue.keysNotTaken(value.keys(),
+          (arrayKey) => (TemplateRenderer.#ARRAY_TEXT_KEYS.includes(arrayKey)
+            || (arrayKey === 'map')));
+        const list = MessageText.listOf(keys, 'and');
+
+        throw bad((keys.length === 1)
+          ? `It has an unknown key, ${list}.`
+          : `It has unknown keys, ${list}.`);
       }
     }
 
@@ -478,7 +485,7 @@ export class TemplateRenderer {
         || (format && TemplateRenderer.#FORMAT_KEYWORDS.has(key));
 
     return FlanRuntimeError.templateKeyword(name,
-      BaseFabricValue.keywordsNotTaken(keywords.map(([key]) => key), takes),
+      BaseFabricValue.keysNotTaken(keywords.map(([key]) => key), takes),
       index);
   }
 
@@ -504,9 +511,15 @@ export class TemplateRenderer {
 
     for (const key of hole.keys()) {
       if (!TemplateRenderer.#HOLE_KEYS.has(key)) {
+        const keys = BaseFabricValue.keysNotTaken(hole.keys(),
+          (k) => TemplateRenderer.#HOLE_KEYS.has(k));
+        const list = MessageText.listOf(keys, 'and');
+
         throw FlanRuntimeError.methodArgValue(TemplateRenderer.#METHOD,
           index, expected,
-          `a record with the key \`${MessageText.contentOf(key)}\``);
+          (keys.length === 1)
+            ? `a record with the key ${list}`
+            : `a record with the keys ${list}`);
       }
     }
 

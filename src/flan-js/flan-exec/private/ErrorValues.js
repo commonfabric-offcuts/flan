@@ -352,7 +352,7 @@ export class ErrorValues {
         stack = value;
       } else {
         throw FlanRuntimeError.methodNoKeyword(method,
-          BaseFabricValue.keywordsNotTaken(keywords.keys(),
+          BaseFabricValue.keysNotTaken(keywords.keys(),
             (k) => ((k === 'cause') || (k === 'stack'))));
       }
     }

@@ -26,6 +26,18 @@ describe('contentOf()', () => {
   });
 });
 
+describe('listOf()', () => {
+  test.each`
+    strings                   | last     | expected
+    ${['a']}                  | ${'and'} | ${'`a`'}
+    ${['a', 'b']}             | ${'and'} | ${'`a` and `b`'}
+    ${['a', 'b', 'c']}        | ${'or'}  | ${'`a`, `b`, or `c`'}
+    ${['a b', '\t', '']}      | ${'and'} | ${'`a b`, `\\t`, and ``'}
+  `('lists $strings with $last as $expected', ({ strings, last, expected }) => {
+    expect(MessageText.listOf(strings, last)).toBe(expected);
+  });
+});
+
 describe('visibleOf()', () => {
   test.each`
     text                      | expected
