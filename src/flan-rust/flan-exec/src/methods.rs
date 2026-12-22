@@ -138,8 +138,7 @@ fn unsupported_builtin_method(target: &RuntimeValue, name: &Wtf8String) -> Optio
             matches!(s, "filter" | "forEach" | "map")
         }
         RuntimeValue::Class(_) => s == "op new",
-        RuntimeValue::Intrinsics { .. } => matches!(s, "interpolate" | "template"),
-        RuntimeValue::OutputStream(_) => matches!(s, "print" | "printValue"),
+        RuntimeValue::Intrinsics { .. } => s == "interpolate",
         _ => false,
     };
     if is_known {

@@ -2967,3 +2967,19 @@ fn review_verify_10_pr208_spread_holes_message_identity_and_source_pruning() {
         s2.source_map_len()
     );
 }
+
+#[test]
+fn nonexistent_methods_report_method_missing() {
+    assert_eq!(
+        eval_err_msg(r#"stdout.print("a")"#, ParseMode::Eval),
+        "e:1:1-17: Cannot call `.print()` on `stdout`: it has no such method."
+    );
+    assert_eq!(
+        eval_err_msg("stdout.printValue(1)", ParseMode::Eval),
+        "e:1:1-20: Cannot call `.printValue()` on `stdout`: it has no such method."
+    );
+    assert_eq!(
+        eval_err_msg(r#"intrinsics.template("a")"#, ParseMode::Eval),
+        "e:1:1-24: Cannot call `.template()` on `intrinsics`: it has no such method."
+    );
+}
