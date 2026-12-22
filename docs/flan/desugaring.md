@@ -131,7 +131,7 @@ A [comparison](./operators.md#comparison-operators),
 [coercion](./operators.md#the-coercion-operator-as), or
 [instance-test](./operators.md#the-instance-test-operator-instanceof) operator
 is a call of a method of the [intrinsics
-object](../manual/runtime/intrinsics.md), not of an operand, named `infix`, one
+object](../../src/flan-system/skeletons/core/base/Intrinsics.flan), not of an operand, named `infix`, one
 space, and the operator, with the two operands as its arguments. The object is
 written `intrinsics` here, though the call reaches it without looking up any
 variable, so what a program binds has no bearing on what an operator does (see

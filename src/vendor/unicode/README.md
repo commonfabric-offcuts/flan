@@ -4,7 +4,7 @@ Unicode Data
 The files of Unicode's data which this project is built from, exactly as Unicode
 publishes them. They are what decides everything in the manual which depends on
 the properties that Unicode gives characters (see [the Unicode
-version](../../../docs/manual/runtime/implementation.md#the-unicode-version)).
+version](../../flan-system/skeletons/core/implementation.flan#the-unicode-version)).
 
 The version of Unicode is:
 

@@ -42,7 +42,7 @@ throw { <i>problem</i>, cause: <i>error</i>, stack: <i>frames</i> }
   no `catch` catches it, and no `finally` runs on its way out, since once
   the run is ending, as little of the program as possible runs. The limits
   themselves are values a program can read:
-  `core:implementation`'s [`limits`](../manual/runtime/implementation.md).
+  `core:implementation`'s [`limits`](../../src/flan-system/skeletons/core/implementation.flan).
 * **A use of an object before it is ready ends the run** the same way: a
   call of a method of an object of a user-defined class before `new` has
   returned it, or of a static method of a user-defined class before its
@@ -127,7 +127,7 @@ $ flan
 [Errors](./evaluation.md#errors)): at the span of the first frame of its stack
 (without a location if the stack is empty), with its problem's message, which is
 the errors catalog's for a system problem and the compact `debug` form of any
-other pickle. [`core:errors`](../manual/runtime/errors.md) has the functions
+other pickle. [`core:errors`](../../src/flan-system/skeletons/core/errors.flan) has the functions
 which render these, `messageOf()` and `locationOf()`.
 
 ```console

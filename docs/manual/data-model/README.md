@@ -258,7 +258,7 @@ down.
 In Flan, the [comparison
 operators](../../flan/operators.md#comparison-operators)
 `==`, `!=`, `<`, `<=`, `>`, `>=`, and `<=>` (the quaternary compare), which call
-the [intrinsics object](../runtime/intrinsics.md)'s [comparison
+the [intrinsics object](../../../src/flan-system/skeletons/core/base/Intrinsics.flan)'s [comparison
 methods](../runtime/comparison.md), are the intra-type comparisons, and so are
 the universal methods
 [`op ==`](../../../src/flan-system/skeletons/core/base/Any.flan#intra-type-equality-operators-x--y-and-x--y)

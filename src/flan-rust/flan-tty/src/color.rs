@@ -431,7 +431,7 @@ impl DepthColor {
 /// distance to `target` (lowest index wins ties).
 ///
 /// Follows `DepthColor.#nearest` in `src/flan-js/std-tty/export/DepthColor.js`
-/// and `docs/manual/runtime/tty.md`; the brute-force Euclidean RGB search over
+/// and `src/flan-system/core/tty.flan`; the brute-force Euclidean RGB search over
 /// the xterm table is also used by substack's `node-x256` and Martin Garcia's
 /// `python-x256` (both MIT), which differ only in tie-breaking.
 fn nearest_index(target: Rgb, first: u8, last: u8) -> u8 {

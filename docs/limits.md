@@ -144,7 +144,7 @@ within a symbol's limit of 1024 code points (below).
 These are the limits on depth and on the sizes of values which Flan, its
 formats, and `fvi` hold every implementation to, beyond the rules above. A
 program can read them as values: `core:implementation`'s
-[`limits`](./manual/runtime/implementation.md) holds each limit an
+[`limits`](../src/flan-system/skeletons/core/implementation.flan) holds each limit an
 implementation checks (the very figure it checks against), and the guarantees
 for source nesting and recursion.
 
@@ -450,7 +450,7 @@ Safari; see the [references](#references)), so a value within it can be held in
 any of the three. The measured figures (time, memory, and stack depth) are
 V8's, as above.
 
-`core:implementation`'s [`limits`](./manual/runtime/implementation.md) holds
+`core:implementation`'s [`limits`](../src/flan-system/skeletons/core/implementation.flan) holds
 this implementation's figures too: its bound on strings, which it checks, and as
 `fvj1`, its FVJ1 guarantees.
 
@@ -473,7 +473,7 @@ observing where these bounds fall (see
 This implementation states exactly the FVJ1 floors as its guarantees: see
 [implementation guarantees](./formats/fvj1.md#implementation-guarantees). A
 program can read them as `core:implementation`'s
-[`limits[@fvj1]`](./manual/runtime/implementation.md).
+[`limits[@fvj1]`](../src/flan-system/skeletons/core/implementation.flan).
 On the host above, each is met with room to spare: a string of 2^24 code
 points outside the Basic Multilingual Plane reads from FVJ1 and writes back
 as FVJ1 in under a second and about 340 MiB; a byte sequence of 2^24 bytes,

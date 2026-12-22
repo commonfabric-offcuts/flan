@@ -38,7 +38,7 @@ const NO_INPUT_HINT = " (there is no input with `--no-read`)"
 The location of a span, as a message writes it. A span of the program, as one
 with no path is, is located by the lines and columns of the program's text,
 and a span of another source by code points: the two forms which `core:errors`'
-[`locationOf()`](../../docs/manual/runtime/errors.md) has.
+[`locationOf()`](./skeletons/core/errors.flan) has.
 
 * args:
   * span: The span: a record of a `string` `path` and `int`s `start` and

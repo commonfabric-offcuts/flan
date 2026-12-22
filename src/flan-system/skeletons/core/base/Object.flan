@@ -20,12 +20,12 @@ in, which a program is granted or imports: in its vat's
 them, the streams `stdout`, `stderr`, and `stdin`, the [file
 system](./FileSystem.flan), and the [terminal object](./Terminal.flan); from the
 [`core:` sources](../../../../../docs/manual/runtime/imports.md#core), the
-[intrinsics object](../../../../../docs/manual/runtime/intrinsics.md), the
+[intrinsics object](./Intrinsics.flan), the
 [classes](./Class.flan), the [data
 formats](../dataFormats.flan), and the functions
-of [`core:tty`](../../../../../docs/manual/runtime/tty.md),
-[`core:errors`](../../../../../docs/manual/runtime/errors.md), and
-[`core:guards`](../../../../../docs/manual/runtime/guards.md). Others a program
+of [`core:tty`](../../../core/tty.flan),
+[`core:errors`](../errors.flan), and
+[`core:guards`](../guards.flan). Others a program
 makes as it runs: a [function](./Function.flan)
 for each evaluation of an `fn`, a [breaker](./Breaker.flan) for each `block`
 (and for each `while`, and each call of a function that uses `return`), and a

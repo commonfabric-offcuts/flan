@@ -37,20 +37,20 @@ Contents:
 * [Data formats](../../../src/flan-system/skeletons/core/dataFormats.flan):
   `core:dataFormats`, the formats a program reads values from a stream in, and
   prints them to one in.
-* [Terminal palettes](./tty.md): `core:tty`, the default palettes, and what a
+* [Terminal palettes](../../../src/flan-system/core/tty.flan): `core:tty`, the default palettes, and what a
   program needs to choose a palette for a terminal.
 * [Breakers](../../../src/flan-system/skeletons/core/base/Breaker.flan): the
   objects a `block` makes, whose `break` ends it early.
 * [Errors](../../../src/flan-system/skeletons/core/base/Error.flan): the objects
   a `throw` throws and a `catch` catches, of the class `Error`.
-* [Rendering errors](./errors.md): `core:errors`, the functions which render
+* [Rendering errors](../../../src/flan-system/skeletons/core/errors.flan): `core:errors`, the functions which render
   an error's problem and location as text.
-* [Guards](./guards.md): `core:guards`, the built-in guard constructors, and
+* [Guards](../../../src/flan-system/skeletons/core/guards.flan): `core:guards`, the built-in guard constructors, and
   the `Guard` class.
-* [The implementation](./implementation.md): `core:implementation`, the
+* [The implementation](../../../src/flan-system/skeletons/core/implementation.flan): `core:implementation`, the
   build (its name and version) and the limits of the implementation running
   a program; and the version of Unicode which the release provides.
-* [Command-line options](./options.md): `core:options`, which parses a
+* [Command-line options](../../../src/flan-system/core/options.flan): `core:options`, which parses a
   command's arguments against a description of its options.
 * [The file
   system](../../../src/flan-system/skeletons/core/base/FileSystem.flan): the
@@ -60,7 +60,7 @@ Contents:
   there is one, and its background color.
 * [Making vats](./vats.md): `vats`, the object through which a program runs
   another program in a vat of its own, and calls it.
-* [`intrinsics`](./intrinsics.md): the object whose methods the
+* [`intrinsics`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan): the object whose methods the
   comparison, arithmetic, and bitwise operators, messages, and the pickle,
   array, and record literals with expressions in them call.
 * [Comparisons](./comparison.md): the intrinsics object's comparison
@@ -94,7 +94,7 @@ one durably, is the business of whatever runs them.
 The code running in a vat never observes a divergence from the behavior which
 this manual and the [reference](../../../src/flan-system/) specify. What they
 specify is the behavior of one **release** of the runtime, as code in the vat
-observes it: the release which [`core:implementation`](./implementation.md)
+observes it: the release which [`core:implementation`](../../../src/flan-system/skeletons/core/implementation.flan)
 names, as its `build`'s `version`. Given the same input, every implementation of
 a release which complies behaves as they specify, and nothing which the code can
 see differs from one such implementation to another, or from one run to
@@ -106,7 +106,7 @@ claim that a network of vats is replayable together.
 
 New releases come over time, and a release may change the behavior which is
 specified, as by providing a newer [version of
-Unicode](./implementation.md#the-unicode-version), so that one program, given
+Unicode](../../../src/flan-system/skeletons/core/implementation.flan#the-unicode-version), so that one program, given
 the same input, can behave differently under two releases, as each specifies.
 So evaluation in step and replay both rest on giving what is in effect the same
 vat the same release: in parallel, every implementation which evaluates the vat
@@ -127,7 +127,7 @@ replay gives a vat its input again, from a log. The input is:
   answers a query, if it does in the time allowed.
 * The program's text, and the names which its host gives the program and its
   streams, as spans' `path`s hold them (`program`, a file's path, `stdin`).
-* What [`core:implementation`](./implementation.md) holds: the build's name and
+* What [`core:implementation`](../../../src/flan-system/skeletons/core/implementation.flan) holds: the build's name and
   version, and the figures of the implementation's own limits.
 * In an [interactive session](../../tools/flan.md#interactive-session), each
   entry, as it is typed.
@@ -225,7 +225,7 @@ are:
 | `vats`       | An object: [the capability to make vats](./vats.md), where the context grants it |
 | `debugger`   | An object: [the capability which shows objects' state](../../../src/flan-system/skeletons/core/base/Debugger.flan), where the context grants it |
 
-The [intrinsics object](./intrinsics.md), which each vat has its own of, is what
+The [intrinsics object](../../../src/flan-system/skeletons/core/base/Intrinsics.flan), which each vat has its own of, is what
 every program has as `intrinsics`. (`core:intrinsics` holds the standard set,
 the same in every vat.) The comparison, arithmetic, and bitwise operators,
 messages, and the pickle, array, and record literals with expressions in them
@@ -243,10 +243,10 @@ holds the built-in
 [classes](../../../src/flan-system/skeletons/core/base/Class.flan), each by
 name; `core:dataFormats` the [data
 formats](../../../src/flan-system/skeletons/core/dataFormats.flan);
-`core:errors` the functions which [render errors](./errors.md); `core:guards`
-the built-in [guard constructors](./guards.md); `core:implementation` what [the
-implementation](./implementation.md) says of itself; and `core:tty` the
-[terminal palettes](./tty.md). Each is a record, the same in every vat.
+`core:errors` the functions which [render errors](../../../src/flan-system/skeletons/core/errors.flan); `core:guards`
+the built-in [guard constructors](../../../src/flan-system/skeletons/core/guards.flan); `core:implementation` what [the
+implementation](../../../src/flan-system/skeletons/core/implementation.flan) says of itself; and `core:tty` the
+[terminal palettes](../../../src/flan-system/core/tty.flan). Each is a record, the same in every vat.
 
 ```console
 $ flan
@@ -273,7 +273,7 @@ of them:
   object, and so are a
   [stream](../../../src/flan-system/skeletons/core/base/OutputStream.flan), a
   [data format](../../../src/flan-system/skeletons/core/dataFormats.flan), the
-  [intrinsics object](./intrinsics.md), and a
+  [intrinsics object](../../../src/flan-system/skeletons/core/base/Intrinsics.flan), and a
   [class](../../../src/flan-system/skeletons/core/base/Class.flan); which of
   them an object is, is its class, which `.class` yields.
 

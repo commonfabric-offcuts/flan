@@ -52,11 +52,11 @@ one:
 
 * `core/options.flan` -- `core:options`, the parsing of a command's
   arguments against a description of its options
-  ([`docs/manual/runtime/options.md`](../../docs/manual/runtime/options.md)).
+  ([`src/flan-system/core/options.flan`](./core/options.flan)).
 * `core/tty.flan` -- `core:tty`'s `resolvePalette` and `overlayPalette`,
   the resolving of a palette record's colors for a depth and the laying of
   one palette record over another
-  ([`docs/manual/runtime/tty.md`](../../docs/manual/runtime/tty.md)),
+  ([`src/flan-system/core/tty.flan`](./core/tty.flan)),
   beside the source's built-in members, `defaultPalettes` and `modeOf`.
 
 Beside the modules are the system **programs**, in `programs/`, each
@@ -126,17 +126,17 @@ guidelines](../../docs/development/coding-guidelines/flan.md#skeletons).
   whose classes are in `core:base`.
 * `skeletons/core/errors.flan` -- `core:errors`, the rendering of the parts of
   an error as text
-  ([`docs/manual/runtime/errors.md`](../../docs/manual/runtime/errors.md)).
+  ([`src/flan-system/skeletons/core/errors.flan`](./skeletons/core/errors.flan)).
 * `skeletons/core/base.flan` -- `core:base`, the built-in classes. Each class
   has a file of its own, <code>skeletons/core/base/<i>Name</i>.flan</code>.
 * `skeletons/core/guards.flan` -- `core:guards`, the constructors of guards
-  ([`docs/manual/runtime/guards.md`](../../docs/manual/runtime/guards.md)).
+  ([`src/flan-system/skeletons/core/guards.flan`](./skeletons/core/guards.flan)).
 * `skeletons/core/implementation.flan` -- `core:implementation`, the
   implementation's build and its limits
-  ([`docs/manual/runtime/implementation.md`](../../docs/manual/runtime/implementation.md)).
+  ([`src/flan-system/skeletons/core/implementation.flan`](./skeletons/core/implementation.flan)).
 * `skeletons/core/intrinsics.flan` -- `core:intrinsics`, the standard set of
   intrinsics
-  ([`docs/manual/runtime/intrinsics.md`](../../docs/manual/runtime/intrinsics.md)).
+  ([`src/flan-system/skeletons/core/base/Intrinsics.flan`](./skeletons/core/base/Intrinsics.flan)).
 * `skeletons/core/tty.flan` -- `core:tty`'s built-in members, `defaultPalettes`
   and `modeOf`, beside the module `core/tty.flan`, which has the rest.
 

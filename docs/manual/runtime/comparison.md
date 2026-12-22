@@ -2,7 +2,7 @@ Runtime library: comparisons
 ============================
 
 The comparisons say whether two values are equal, and how two values are
-ordered. Each is a method of the [intrinsics object](./intrinsics.md), and
+ordered. Each is a method of the [intrinsics object](../../../src/flan-system/skeletons/core/base/Intrinsics.flan), and
 each is what a [comparison
 operator](../../flan/operators.md#comparison-operators) of Flan calls: the method of each is named `infix ` and then its operator,
 so <code><i>a</i> :==: <i>b</i></code> is <code>intrinsics."infix

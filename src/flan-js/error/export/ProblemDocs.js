@@ -163,7 +163,7 @@ export class ProblemDocs {
           'A method argument of the right class which is not well-formed as '
           + 'what the method takes, where what is wrong with it is a sentence '
           + 'of its own, _why_. The palettes and colors of '
-          + '[`core:tty`](../manual/runtime/tty.md) are such arguments: '
+          + '[`core:tty`](../../src/flan-system/core/tty.flan) are such arguments: '
           + '`modeOf("nope")` is `` Argument 1 of `modeOf()` must be a color: '
           + 'Invalid color: `"nope"` is not a standard color name, an '
           + '`xterm<N>` index, or an RGB value (`#` and three or six hex '
@@ -327,7 +327,7 @@ export class ProblemDocs {
         doc:
           'A command-line option which takes a value, given none, or given '
           + 'an empty one which it does not take (see '
-          + '[`core:options`](../manual/runtime/options.md#problems)). _option_ is '
+          + '[`core:options`](../../src/flan-system/core/options.flan#problems)). _option_ is '
           + 'the option as the argument spells it; _needs_ is what it '
           + 'takes, as its description words it (`a path`).'
       }],
@@ -335,7 +335,7 @@ export class ProblemDocs {
       ['CommandOptionNotAChoice', {
         doc:
           'A command-line option given a value which is not one of its '
-          + '_choices_ (see [`core:options`](../manual/runtime/options.md#problems)). '
+          + '_choices_ (see [`core:options`](../../src/flan-system/core/options.flan#problems)). '
           + '_value_ is the value given.',
         forms: [
           { choices: ['ZQchoiceQZ'] },
@@ -348,14 +348,14 @@ export class ProblemDocs {
         doc:
           'A command-line option given more than once, which its '
           + 'description does not allow (see '
-          + '[`core:options`](../manual/runtime/options.md#problems)).'
+          + '[`core:options`](../../src/flan-system/core/options.flan#problems)).'
       }],
 
       ['CommandOptionTakesNoValue', {
         doc:
           'A command-line option which takes no value, given one; or one '
           + 'whose value is optional, given a value which is not one of its '
-          + '_choices_ (see [`core:options`](../manual/runtime/options.md#problems)).',
+          + '_choices_ (see [`core:options`](../../src/flan-system/core/options.flan#problems)).',
         forms: [
           { choices: null },
           { choices: ['ZQchoiceQZ'] },
@@ -366,7 +366,7 @@ export class ProblemDocs {
       ['CommandOptionUnknown', {
         doc:
           'A command-line option word which names no option (see '
-          + '[`core:options`](../manual/runtime/options.md#problems)). _arg_ is the '
+          + '[`core:options`](../../src/flan-system/core/options.flan#problems)). _arg_ is the '
           + 'word, value and all (`--bogus=1`), or, in a cluster of short '
           + 'options, the one unknown (`-x`).'
       }],
@@ -375,7 +375,7 @@ export class ProblemDocs {
         doc:
           'Two command-line options given together which the description '
           + 'says conflict (see '
-          + '[`core:options`](../manual/runtime/options.md#problems)), each named '
+          + '[`core:options`](../../src/flan-system/core/options.flan#problems)), each named '
           + 'by its long name (`--write-to`), or its short name if it has '
           + 'no long one.'
       }],
@@ -686,7 +686,7 @@ export class ProblemDocs {
         doc:
           'A result of a protocol method (such as a custom guard\'s '
           + '`.accepts()` called by a built-in guard from '
-          + '[`core:guards`](../manual/runtime/guards.md)), which is not what the '
+          + '[`core:guards`](../../src/flan-system/skeletons/core/guards.flan)), which is not what the '
           + 'protocol requires. _actual_ is `` `void` `` or ``a value of class '
           + '`<class>` ``. Located where the guard is used (at `.accepts()`, '
           + '`.assertAccepts()`, or the guarded call, result guard, '
@@ -732,12 +732,12 @@ export class ProblemDocs {
         doc:
           'A guard\'s `assertAccepts()` given an item it does not accept (see '
           + '[classes](../../src/flan-system/skeletons/core/base/Class.flan#the-guard-protocol) '
-          + 'and [guards](../manual/runtime/guards.md)): _guardName_ is the '
+          + 'and [guards](../../src/flan-system/skeletons/core/guards.flan)): _guardName_ is the '
           + 'guard\'s name (for a class, the class\'s name; for an unnamed '
           + 'built-in guard with no `span:`, its neutral kind name); _span_, '
           + 'used when a built-in guard was given a `span:` and no `name:`, '
           + 'is rendered in its without-text [location '
-          + 'form](../manual/runtime/errors.md) (`<path>@<start>+<length>`).',
+          + 'form](../../src/flan-system/skeletons/core/errors.flan) (`<path>@<start>+<length>`).',
         forms: [
           { span: null },
           { guardName: null, span: { path: META('span') } },
@@ -1385,7 +1385,7 @@ export class ProblemDocs {
           + 'literal\'s elements, spreads\' operands, and hole counts, and a '
           + 'record literal\'s computed keys and values and spreads\' operands '
           + 'are method arguments: see '
-          + '[`intrinsics`](../manual/runtime/intrinsics.md), '
+          + '[`intrinsics`](../../src/flan-system/skeletons/core/base/Intrinsics.flan), '
           + '[arrays](./ast/from-text.md#arrays), and [records](./ast/from-text.md#records).) '
           + 'The form named is the one whose method the call calls, by the '
           + 'method\'s name (see [access '

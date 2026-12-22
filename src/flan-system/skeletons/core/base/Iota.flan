@@ -48,7 +48,7 @@ true
 [`intrinsics.iota()`](./Intrinsics.flan#iota) makes an `iota`, with the next
 sequence number of the [vat](../../../../../docs/manual/runtime/README.md#vats)
 it is evaluated in, as making an object there takes one. Each vat has an
-[intrinsics object](../../../../../docs/manual/runtime/intrinsics.md) of its
+[intrinsics object](./Intrinsics.flan) of its
 own, which makes the vat's `iota`s, and which every program has as `intrinsics`
 without importing it.
 
@@ -79,7 +79,7 @@ on its own or as that of an object, takes the next one as it is made. So of two,
 the one made first has the smaller number:
 
 * First the vat's [intrinsics
-  object](../../../../../docs/manual/runtime/intrinsics.md), `intrinsics`, which
+  object](./Intrinsics.flan), `intrinsics`, which
   is `0`, and its [exit breaker](./Breaker.flan#the-exit-breaker),
   `intrinsics.exit`, which is `1`, in every vat.
 * Then what the vat is

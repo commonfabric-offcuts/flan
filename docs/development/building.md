@@ -986,7 +986,7 @@ made from, each a script in `src/tester/lint/`:
   byte for byte; and the reserved words of
   `src/flan-js/flan-ast/export/ReservedWords.js` must be those of the table in
   `docs/flan/grammar.md`, in the same order; and the version of Unicode
-  which [the manual](../manual/runtime/implementation.md#the-unicode-version)
+  which [the manual](../../src/flan-system/skeletons/core/implementation.flan#the-unicode-version)
   states must be that of the data files in `src/vendor/unicode/`.
 * `check-changelog.js`: every section of `CHANGELOG.md` is a release's,
   <code>## <i>version</i> (<i>date</i>)</code>: it has no section for
@@ -1594,7 +1594,7 @@ command to run. It takes a few seconds, and the same input makes the same files.
   links to them on the site, by its URL; the repository has no copy of them
   either. A paragraph which is nothing but a link to a value (`.fval`) or a
   program (`.flan`) beside a page of the manual is a style demo, as on the page
-  of [terminal palettes](../manual/runtime/tty.md#the-demo-renderings): the site
+  of [terminal palettes](../formats/styled-output.md#the-demo-renderings): the site
   shows it in each default palette, as colored text, which the built `fvi`
   writes (a value as FVAL1, with its prefix, and a program's value in `debug`
   form) at the depth `rgb` and the width 80, with the palette's `default` given

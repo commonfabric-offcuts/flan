@@ -25,7 +25,7 @@ With no palette, and an unlimited width, the text is the format's own, as the
 format's page has it. Both settings are used just as they are given: nothing
 here looks at where the text goes, and no color is changed to suit a terminal.
 Choosing a palette which suits one is for whoever gives it, and
-[`core:tty`](../manual/runtime/tty.md) has what that takes.
+[`core:tty`](../../src/flan-system/core/tty.flan) has what that takes.
 
 ## Palettes
 
@@ -70,7 +70,7 @@ A `color` or a `background` is exactly one color. Its form decides how it is
 
 Colors of different forms may be in one palette, and in one style. A palette for
 a terminal, as `core:tty` has them, may give a color [per
-depth](../manual/runtime/tty.md#colors-per-depth), as a record. That is not a
+depth](../../src/flan-system/core/tty.flan#colors-per-depth), as a record. That is not a
 color here: `resolvePalette()` makes of such a palette one which this page is
 about.
 

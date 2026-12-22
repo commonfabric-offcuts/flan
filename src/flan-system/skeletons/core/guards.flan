@@ -32,7 +32,7 @@ in order:
 1. `name:`, if given (`iota` takes that name; `NotAccepted` carries
    `{ guardName, className }`).
 2. `span:`, if given and it has a location (`path` or `start`), formatted in the
-   without-text [location form](../../../../docs/manual/runtime/errors.md)
+   without-text [location form](./errors.flan)
    (`<path>@<start>+<length>`, `<path>@<start>`, `@<start>+<length>`, or
    `<path>`): `.name` and `iota.name` take that location, and `NotAccepted`
    carries `{ span, className }` and reports ``The value must be accepted by the

@@ -318,7 +318,7 @@ specifies what each does to the text.
 Each is used as given. No color is worked out from another, so it is for the
 program to give colors which the terminal it writes to can show. There is no
 keyword argument for a color depth, and a color given per depth is not a color
-here: [`core:tty`](../../../../docs/manual/runtime/tty.md) has what a program
+here: [`core:tty`](../../core/tty.flan) has what a program
 needs to make a palette for a terminal, and for its depth.
 
 What a program leaves out, the host decides, for `stdout` and `stderr`, and for

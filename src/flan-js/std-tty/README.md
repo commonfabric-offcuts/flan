@@ -26,7 +26,7 @@ which `@this/cli-common` calls for `fvi`'s and `flan`'s own palettes.
 
 * The manual's `docs/formats/styled-output.md`: the span kinds, the SGR
   byte rules, the palette record form, and the layout rules this package
-  implements; and `docs/manual/runtime/tty.md`: the default palettes, and colors
+  implements; and `src/flan-system/core/tty.flan`: the default palettes, and colors
   per depth.
 * [ECMA-48](https://ecma-international.org/publications-and-standards/standards/ecma-48/)
   (5th edition, 1991; ISO/IEC 6429), section 8.3.117: the SGR control sequence,

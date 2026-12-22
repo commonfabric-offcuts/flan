@@ -141,7 +141,7 @@ Gives the message of a problem, or of the problem an `Error` has.
   made from the problem's facts.
 * For any other pickle, and for a system problem whose facts the catalog cannot
   make its message from (see [a problem's
-  facts](../../../../docs/manual/runtime/errors.md#a-problems-facts)), it is the
+  facts](#a-problems-facts)), it is the
   pickle in the compact [`debug`](../../../../docs/formats/debug.md)
   form, but for the characters which are not graphic (see [quoting in
   messages](../../../../docs/flan/errors.md#quoting-in-messages)).
