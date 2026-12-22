@@ -417,6 +417,23 @@ describe('NodeRepl (real PTY end-to-end)', () => {
     }
   });
 
+  test('edits with keys which come together, and goes on with the entry after `Ctrl-Z`', () => {
+    const res = runFlanPty(['--tty=none'], [
+      { send: '13\x1b[D2\r' },
+      // No shell stops the process here, so the session goes on by itself. What
+      // is typed in the meantime waits.
+      { send: '45\x1a6\r', until: 'm456\r\n' },
+      { send: '\x04' }
+    ]);
+
+    expect(res.status).toBe(0);
+    expect(res.ttyRestored).toBe(true);
+    expect(res.output).toContain('> 123');
+    expect(res.output).toContain('m123\r\n');
+    expect(res.output).toContain('> 45');
+    expect(res.output).toContain('m456\r\n');
+  });
+
   test('handles slash commands, dot lines, multi-line `/exit`, history, and Ctrl-C hint', () => {
     const res = runFlanPty(['--tty=none'], [
       { send: '([1, 2, 3]\x1b\r.length)\r' },
