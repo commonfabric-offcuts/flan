@@ -165,6 +165,9 @@ async function main() {
       writes++;
       written += text.length;
     },
+    openOutput: () => {
+      throw new Error('Unexpected output to a file.');
+    },
     openSource: () => {
       const fd = openSync(input, 'r');
 

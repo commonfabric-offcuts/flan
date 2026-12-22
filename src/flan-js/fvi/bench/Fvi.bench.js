@@ -87,6 +87,9 @@ function runOver(args, bytes) {
       }
       output += encodeAll(text);
     },
+    openOutput: () => {
+      throw new Error('Unexpected output to a file.');
+    },
     openSource: () => ({
       read: (buffer) => {
         const count = Math.min(buffer.length, bytes.length - at);
