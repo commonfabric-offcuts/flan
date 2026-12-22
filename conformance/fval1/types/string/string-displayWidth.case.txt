@@ -5,11 +5,11 @@
 # joins the letter after it to the letter before, one cluster and not two.
 #
 
-$ fvi --no-read '"\u{1ade}".displayWidth'
+$ flan --eval '"\u{1ade}".displayWidth'
 0
 --
 
-$ fvi --no-read '"a\u{94d,924}".displayWidth'
+$ flan --eval '"a\u{94d,924}".displayWidth'
 1
 --
 
@@ -18,10 +18,10 @@ $ fvi --no-read '"a\u{94d,924}".displayWidth'
 # as vowel jamo do, but are not jamo.
 #
 
-$ fvi --no-read '"\u{16d63,16d67}".displayWidth'
+$ flan --eval '"\u{16d63,16d67}".displayWidth'
 1
 --
 
-$ fvi --no-read '"\u{1161,1162}".displayWidth'
+$ flan --eval '"\u{1161,1162}".displayWidth'
 2
 --

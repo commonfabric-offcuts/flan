@@ -235,5 +235,12 @@ but by starting a new session.
   message's among them (see [quoting in
   messages](../manual/flan/errors.md#quoting-in-messages)), and nothing
   compares or formats by locale.
+* **Unicode data.** Which characters a message shows as escapes, and a string's
+  display width, go by the release's [version of
+  Unicode](../manual/runtime/implementation.md#the-unicode-version), and by
+  nothing of the host's. The JS has the data in `@this/unicode`, made from
+  Unicode's files in `src/vendor/unicode/`. The Rust takes it from crates, which
+  a test checks against the same files. The escapes of FVAL1 and JSON are of the
+  general categories `Cc` and `Cs`, which no version of Unicode changes.
 * **Order.** A record's keys are in code point order, `env`'s included, and no
   value is unordered.

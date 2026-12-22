@@ -625,7 +625,9 @@ fn is_keycap_base(ch: char) -> bool {
 
 /// Matches Unicode `RGI_Emoji` (fully qualified single emoji, emoji
 /// presentation sequences, keycaps, flags, skin-tone modifier sequences, tag
-/// sequences, and ZWJ sequences) via the `emojis` crate.
+/// sequences, and ZWJ sequences) via the `emojis` crate, which leaves out the
+/// skin tones and the kinds of hair on their own. Those are East Asian Wide, so
+/// they measure `2` without this.
 #[inline]
 fn is_rgi_emoji(cluster: &str) -> bool {
     emojis::get(cluster).is_some_and(|e| e.as_str() == cluster)
