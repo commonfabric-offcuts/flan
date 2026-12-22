@@ -3508,10 +3508,23 @@ pub(crate) fn write_runtime_value_with_indent_step_and_state(
                         }
                         let obj = heap.user_object(oh.id);
                         let mut entries: BTreeMap<Wtf8String, &RuntimeValue> = BTreeMap::new();
-                        for lvl in &obj.levels {
+                        for (i, lvl) in obj.levels.iter().enumerate() {
+                            let cls_name = &heap.user_class(lvl.class_id).handle.name;
                             for (vname, cid) in &lvl.var_cells {
                                 if let Some(ref v) = heap.cell(*cid).value {
-                                    entries.insert(vname.clone(), v);
+                                    let repeated_below = obj.levels[i + 1..].iter().any(|below| {
+                                        below.var_cells.iter().any(|(n, _)| n == vname)
+                                    });
+                                    let key = if repeated_below {
+                                        let mut kb = flan_util::Wtf8Buf::new();
+                                        kb.push_wtf8(cls_name);
+                                        kb.push_str(".");
+                                        kb.push_wtf8(vname);
+                                        kb.into_string()
+                                    } else {
+                                        vname.clone()
+                                    };
+                                    entries.insert(key, v);
                                 }
                             }
                         }

@@ -943,6 +943,11 @@ pub enum Expr {
         /// Whole `super(...)` span (empty when synthesized by the parser).
         span: Span,
     },
+    /// The `super` target of `super.<name>` or `super.<name>(...)`.
+    Super {
+        /// Span of the `super` keyword.
+        span: Span,
+    },
     /// A template literal (`` `...` `` or `` ```...``` ``).
     Template(Box<TemplateExpr>),
 }
@@ -970,7 +975,8 @@ impl Expr {
             | Self::Block { span, .. }
             | Self::If { span, .. }
             | Self::Loop { span, .. }
-            | Self::SuperConstruct { span, .. } => span,
+            | Self::SuperConstruct { span, .. }
+            | Self::Super { span } => span,
             Self::Try(t) => &t.span,
             Self::Throw(t) => &t.span,
             Self::Fn(def) => &def.span,
@@ -1001,7 +1007,8 @@ impl Expr {
             | Self::Block { span, .. }
             | Self::If { span, .. }
             | Self::Loop { span, .. }
-            | Self::SuperConstruct { span, .. } => *span = new_span,
+            | Self::SuperConstruct { span, .. }
+            | Self::Super { span } => *span = new_span,
             Self::Try(t) => t.span = new_span,
             Self::Throw(t) => t.span = new_span,
             Self::Fn(def) => def.span = new_span,
@@ -1077,7 +1084,7 @@ fn take_stmt_children(stmt: &mut Statement, stack: &mut Vec<Expr>) {
 
 fn take_expr_children(expr: &mut Expr, stack: &mut Vec<Expr>) {
     match expr {
-        Expr::Literal { .. } | Expr::Void { .. } | Expr::Var { .. } => {}
+        Expr::Literal { .. } | Expr::Void { .. } | Expr::Var { .. } | Expr::Super { .. } => {}
         Expr::Array { items, .. } => {
             for item in mem::take(items) {
                 match item {

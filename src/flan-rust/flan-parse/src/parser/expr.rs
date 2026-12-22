@@ -1625,14 +1625,7 @@ impl<'a> Parser<'a> {
                         }))));
                     }
                     "super" => {
-                        if self.in_class {
-                            return Err(ParseError::Unsupported(
-                                "Class `super` is not supported yet.".into(),
-                            ));
-                        }
-                        return Err(
-                            self.syn_msg(token.pos, "Cannot use `super` outside a class's body.")
-                        );
+                        return self.start_super(&token, stack);
                     }
                     "class" => {
                         let peek = self.lexer.peek_token();
@@ -1880,6 +1873,125 @@ impl<'a> Parser<'a> {
             Expr::MethodCall {
                 target,
                 name: Wtf8String::from("op new"),
+                name_span,
+                args,
+                args_span,
+                span,
+            },
+        ))))
+    }
+
+    // -----------------------------------------------------------------------
+    // `super(...)`, `super.<name>`, `super.<name>(...)` (`#parseSuperRest`)
+    // -----------------------------------------------------------------------
+
+    fn start_super(
+        &mut self,
+        keyword: &FlanToken,
+        stack: &mut Vec<ParseFrame>,
+    ) -> Result<Step, ParseError> {
+        if !self.in_class {
+            return Err(self.syn_msg(keyword.pos, "Cannot use `super` outside a class's body."));
+        }
+        if !self.this_allowed {
+            return Err(self.syn_msg(
+                keyword.pos,
+                "Cannot use `super` except in a class's constructor, methods, helper functions, and static members.",
+            ));
+        }
+
+        if self.consume_punct("(")?.is_some() {
+            if self.lexer.peek_token().is_punct("*") {
+                return Err(self.syn_msg(
+                    keyword.pos,
+                    "Cannot apply a message to `super`: name its method, as `super.<name>(...)`.",
+                ));
+            }
+            stack.push(ParseFrame::SuperConstructArgs {
+                kw_pos: keyword.pos,
+            });
+            return Ok(Step::Call(Task::ArgList { closer: ")" }));
+        }
+
+        if self.consume_punct(".")?.is_none() {
+            return Err(self.syn_msg(
+                keyword.pos,
+                "Cannot use `super` except as `super(...)` or `super.<name>`.",
+            ));
+        }
+
+        let (name, name_span) = self.parse_member_name()?;
+        if let Some(open) = self.consume_punct("(")? {
+            let peek_arg = self.lexer.peek_token();
+            if peek_arg.is_punct("*") {
+                return Err(self.syn_msg(
+                    peek_arg.pos,
+                    "Cannot apply a message in a method call: to apply one to the value of a getter, write `(<target>.<name>)(*<message>)`.",
+                ));
+            }
+            stack.push(ParseFrame::SuperMethodArgs {
+                kw_pos: keyword.pos,
+                kw_end: keyword.end,
+                name,
+                name_span,
+                open_pos: open.pos,
+            });
+            return Ok(Step::Call(Task::ArgList { closer: ")" }));
+        }
+
+        if is_assignment_operator(&self.lexer.peek_token()) {
+            return Err(self.syn_msg(
+                keyword.pos,
+                format!(
+                    "Cannot assign to `super.{}`.",
+                    flan_util::name_text_of_wtf8(&name)
+                ),
+            ));
+        }
+
+        let super_span = self.span_of(keyword.pos, keyword.end);
+        let span = self.span_from(keyword.pos);
+        Ok(Step::Done(Ret::Primary(PrimaryResult::plain(Expr::Get {
+            target: Box::new(Expr::Super { span: super_span }),
+            name,
+            name_span,
+            span,
+        }))))
+    }
+
+    pub(super) fn resume_super_construct(
+        &mut self,
+        kw_pos: usize,
+        ret: Ret,
+    ) -> Result<Step, ParseError> {
+        let Ret::ArgList(args) = ret else {
+            unreachable!();
+        };
+        let span = self.span_from(kw_pos);
+        Ok(Step::Done(Ret::Primary(PrimaryResult::plain(
+            Expr::SuperConstruct { args, span },
+        ))))
+    }
+
+    pub(super) fn resume_super_method(
+        &mut self,
+        kw_pos: usize,
+        kw_end: usize,
+        name: Wtf8String,
+        name_span: Span,
+        open_pos: usize,
+        ret: Ret,
+    ) -> Result<Step, ParseError> {
+        let Ret::ArgList(args) = ret else {
+            unreachable!();
+        };
+        let super_span = self.span_of(kw_pos, kw_end);
+        let args_span = self.span_from(open_pos);
+        let span = self.span_from(kw_pos);
+        Ok(Step::Done(Ret::Primary(PrimaryResult::plain(
+            Expr::MethodCall {
+                target: Box::new(Expr::Super { span: super_span }),
+                name,
                 name_span,
                 args,
                 args_span,
