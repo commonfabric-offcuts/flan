@@ -141,12 +141,17 @@ export class Fvj1Parser {
    */
   #parseValue() {
     const stream = this.#stream;
+    const prefix = Fvj1Util.PREFIX;
 
-    if (!stream.startsWith(Fvj1Util.PREFIX)) {
-      throw FlanSyntaxError.fvj1PrefixMissing(stream.location);
+    // One character at a time, so as to read nothing past the first which
+    // differs: what is there may be an error of its own, or not there yet.
+    for (let i = 0; i < prefix.length; i++) {
+      if (stream.peek(i) !== prefix[i]) {
+        throw FlanSyntaxError.fvj1PrefixMissing(stream.location);
+      }
     }
 
-    stream.advance(Fvj1Util.PREFIX.length);
+    stream.advance(prefix.length);
 
     return Fvj1Decoder.decode(this.#reader.readValue());
   }

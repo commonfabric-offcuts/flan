@@ -242,6 +242,14 @@ describe('Fvj1Parser.parseNext()', () => {
     expect(Fvj1Parser.parseNext('  ')).toStrictEqual({ value: null, length: 2 });
   });
 
+  test('reads no further than the first character which is not the prefix', () => {
+    const source = lineSource(['f', 'v', '1', ':', '1']);
+    const error  = thrownBy(() => Fvj1Parser.parseNext(source.chunks));
+
+    expect(error.message).toBe('1:1: Expected the `fvj1:` prefix.');
+    expect(source.pulled()).toBe(3);
+  });
+
   test('reads no further into a chunk source than the value needs', () => {
     const source = lineSource(['fvj1:[1,\n', '2]\n', 'fvj1:3\n']);
 

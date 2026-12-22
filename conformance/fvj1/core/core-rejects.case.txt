@@ -613,3 +613,12 @@ stderr:
 stdin:1:40: Bad state for `Hash@1`: unexpected property `a\e\u{9b,2028,feff}\t\u{d800}`.
 --
 exit 1
+
+# The first of two errors: the prefix is wrong before the byte which is not
+# UTF-8.
+$ printf '42\377' | fvi --read-format=fvj1:whole-file
+--
+stderr:
+stdin:1:1: Expected the `fvj1:` prefix.
+--
+exit 1
