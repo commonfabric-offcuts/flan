@@ -1,14 +1,14 @@
 Runtime library
 ===============
 
-The [data model](../data-model) defines values, [Flan](../../flan), built on the
-[FVAL1](../../formats/fval1) value syntax, defines the programs that compute
-with them, and the **language runtime** is what evaluates those. A context that
-invokes the runtime, such as the `fvi` or `flan` tool or a program embedding the
-`flan` library, provides more than Flan: the bindings a program starts from, and
-values which exist only at run time and describe the context itself. This
-section covers that **runtime library**: what a context provides beyond Flan,
-and how such values behave.
+The [data model](../../flan/values.md) defines values, [Flan](../../flan), built
+on the [FVAL1](../../formats/fval1) value syntax, defines the programs that
+compute with them, and the **language runtime** is what evaluates those. A
+context that invokes the runtime, such as the `fvi` or `flan` tool or a program
+embedding the `flan` library, provides more than Flan: the bindings a program
+starts from, and values which exist only at run time and describe the context
+itself. This section covers that **runtime library**: what a context provides
+beyond Flan, and how such values behave.
 
 Contents:
 
@@ -27,28 +27,35 @@ Contents:
   program finds them.
 * [Functions](../../../src/flan-system/skeletons/core/base/Function.flan): the
   objects that can be called.
-* [Streams](./streams.md): the objects `stdout` and `stderr`, which a program
-  prints to, and `stdin`, which it reads from.
+* [Streams](../../../src/flan-system/skeletons/core/base/OutputStream.flan): the
+  objects `stdout` and `stderr`, which a program prints to, and
+  [`stdin`](../../../src/flan-system/skeletons/core/base/InputStream.flan),
+  which it reads from.
 * [`debugger`](../../../src/flan-system/skeletons/core/base/Debugger.flan): the
   object which renders a value in the `debug` form showing objects' state, a
   capability a host may grant.
-* [Data formats](./data-formats.md): `core:dataFormats`, the formats a
-  program reads values from a stream in, and prints them to one in.
-* [Terminal palettes](./tty.md): `core:tty`, the default palettes, and what a
-  program needs to choose a palette for a terminal.
+* [Data formats](../../../src/flan-system/skeletons/core/dataFormats.flan):
+  `core:dataFormats`, the formats a program reads values from a stream in, and
+  prints them to one in.
+* [Terminal palettes](../../../src/flan-system/core/tty.flan): `core:tty`, the
+  default palettes, and what a program needs to choose a palette for a terminal.
 * [Breakers](../../../src/flan-system/skeletons/core/base/Breaker.flan): the
   objects a `block` makes, whose `break` ends it early.
 * [Errors](../../../src/flan-system/skeletons/core/base/Error.flan): the objects
   a `throw` throws and a `catch` catches, of the class `Error`.
-* [Rendering errors](./errors.md): `core:errors`, the functions which render
-  an error's problem and location as text.
-* [Guards](./guards.md): `core:guards`, the built-in guard constructors, and
-  the `Guard` class.
-* [The implementation](./implementation.md): `core:implementation`, the
-  build (its name and version) and the limits of the implementation running
-  a program; and the version of Unicode which the release provides.
-* [Command-line options](./options.md): `core:options`, which parses a
-  command's arguments against a description of its options.
+* [Rendering errors](../../../src/flan-system/skeletons/core/errors.flan):
+  `core:errors`, the functions which render an error's problem and location as
+  text.
+* [Guards](../../../src/flan-system/skeletons/core/guards.flan): `core:guards`,
+  the built-in guard constructors, and the `Guard` class.
+* [The
+  implementation](../../../src/flan-system/skeletons/core/implementation.flan):
+  `core:implementation`, the build (its name and version) and the limits of the
+  implementation running a program; and the version of Unicode which the release
+  provides.
+* [Command-line options](../../../src/flan-system/core/options.flan):
+  `core:options`, which parses a command's arguments against a description of
+  its options.
 * [The file
   system](../../../src/flan-system/skeletons/core/base/FileSystem.flan): the
   object through which a program opens files, as streams.
@@ -57,22 +64,19 @@ Contents:
   there is one, and its background color.
 * [Making vats](./vats.md): `vats`, the object through which a program runs
   another program in a vat of its own, and calls it.
-* [`intrinsics`](./intrinsics.md): the object whose methods the
-  comparison, arithmetic, and bitwise operators, messages, and the pickle,
-  array, and record literals with expressions in them call.
-* [Comparisons](./comparison.md): the intrinsics object's comparison
-  methods, which the comparison operators call: `:==:` and `:!=:`, which say
-  whether two values are equal; `:<=>:`, `:<:`, `:<=:`, `:>:`, and `:>=:`,
-  which say how two values are ordered; and `==`, `!=`, `<`, `<=`, `>`,
-  `>=`, and `<=>`, which compare two values of one type.
+* [`intrinsics`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan):
+  the object whose methods the comparison, arithmetic, and bitwise operators,
+  messages, and the pickle, array, and record literals with expressions in them
+  call.
 
 ## Vats
 
 A **vat** is where a program runs: one thread of control, and the
-[identity-bearing objects](#identity-bearing-objects) made in it. Evaluation in
-a vat is deterministic, and the same in every implementation of a release:
-nothing in a vat varies but its input (see [determinism](#determinism)). So the
-objects which a program makes, and their [sequence
+[identity-bearing objects](../../flan/values.md#identity-bearing-objects) made
+in it. Evaluation in a vat is deterministic, and the same in every
+implementation of a release: nothing in a vat varies but its input (see
+[determinism](#determinism)). So the objects which a program makes, and their
+[sequence
 numbers](../../../src/flan-system/skeletons/core/base/Iota.flan#sequence-numbers),
 are the same in every run and in every implementation.
 
@@ -91,24 +95,25 @@ one durably, is the business of whatever runs them.
 The code running in a vat never observes a divergence from the behavior which
 this manual and the [reference](../../../src/flan-system/) specify. What they
 specify is the behavior of one **release** of the runtime, as code in the vat
-observes it: the release which [`core:implementation`](./implementation.md)
+observes it: the release which
+[`core:implementation`](../../../src/flan-system/skeletons/core/implementation.flan)
 names, as its `build`'s `version`. Given the same input, every implementation of
 a release which complies behaves as they specify, and nothing which the code can
-see differs from one such implementation to another, or from one run to
-another. So two implementations of a release can evaluate a vat in step, and a
-vat can be [replayed](../../future-directions/replaying-a-vat.md) on any
-implementation which complies, of the release which the vat ran on. This is
-about a single vat: what can happen in it, and what it can observe. It makes no
-claim that a network of vats is replayable together.
+see differs from one such implementation to another, or from one run to another.
+So two implementations of a release can evaluate a vat in step, and a vat can be
+[replayed](../../future-directions/replaying-a-vat.md) on any implementation
+which complies, of the release which the vat ran on. This is about a single vat:
+what can happen in it, and what it can observe. It makes no claim that a network
+of vats is replayable together.
 
 New releases come over time, and a release may change the behavior which is
 specified, as by providing a newer [version of
-Unicode](./implementation.md#the-unicode-version), so that one program, given
-the same input, can behave differently under two releases, as each specifies.
-So evaluation in step and replay both rest on giving what is in effect the same
-vat the same release: in parallel, every implementation which evaluates the vat
-in step is of the one release, and in series, a replay is of the release of the
-run which it replays.
+Unicode](../../../src/flan-system/skeletons/core/implementation.flan#the-unicode-version),
+so that one program, given the same input, can behave differently under two
+releases, as each specifies. So evaluation in step and replay both rest on
+giving what is in effect the same vat the same release: in parallel, every
+implementation which evaluates the vat in step is of the one release, and in
+series, a replay is of the release of the run which it replays.
 
 What comes into a vat from outside it is its **input**, which may differ from
 one run, and from one implementation, to another. That is no divergence, and a
@@ -124,8 +129,10 @@ replay gives a vat its input again, from a log. The input is:
   answers a query, if it does in the time allowed.
 * The program's text, and the names which its host gives the program and its
   streams, as spans' `path`s hold them (`program`, a file's path, `stdin`).
-* What [`core:implementation`](./implementation.md) holds: the build's name and
-  version, and the figures of the implementation's own limits.
+* What
+  [`core:implementation`](../../../src/flan-system/skeletons/core/implementation.flan)
+  holds: the build's name and version, and the figures of the implementation's
+  own limits.
 * In an [interactive session](../../tools/flan.md#interactive-session), each
   entry, as it is typed.
 
@@ -167,22 +174,22 @@ These are gaps in the specification, which it has yet to close:
 
 * After a read fails, how much of the input it took is not specified, and so
   neither is what a later read of the stream gives (see [mixing
-  reads](./streams.md#mixing-reads)).
+  reads](../../../src/flan-system/skeletons/core/base/RewindableInputStream.flan#mixing-reads)).
 * `flan` and `fvi` write the standard output in batches, and how large a batch
   grows before it is written out is not specified, and so neither is which call
   finds a failure in writing it, which code can catch (see [writes which
-  fail](./streams.md#writes-which-fail)).
+  fail](../../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail)).
 * Past one of an implementation's [FVJ1
   guarantees](../../formats/fvj1.md#implementation-guarantees), nothing is
   promised of what becomes of a value.
 * Of a few kinds of value, it is not specified whether two are the [same
-  value](../../limits.md#the-same-value): what one literal gives each time it is
-  evaluated, the keyword arguments of messages which have none, the records
-  which `intrinsics.record()` makes of no arguments, and a value which crosses
-  into another vat, and what it is there. A [comparison past the
-  limit](../../limits.md#comparisons-past-the-limit) on depth of such values is
-  an error, which ends the run, or not, as they are the same value or not, and
-  so whether the code after it runs is not specified either.
+  value](../../flan/comparing.md#the-same-value): what one literal gives each
+  time it is evaluated, the keyword arguments of messages which have none, the
+  records which `intrinsics.record()` makes of no arguments, and a value which
+  crosses into another vat, and what it is there. A [comparison past the
+  limit](../../flan/comparing.md#comparisons-past-the-limit) on depth of such
+  values is an error, which ends the run, or not, as they are the same value or
+  not, and so whether the code after it runs is not specified either.
 
 An interactive session departs from all of this on purpose: after a failure
 which ends the run, it goes on in the same vat, which may keep traces of the
@@ -214,22 +221,23 @@ are:
 
 | Name         | What it is |
 |:-------------|:-----------|
-| `stdout`     | An output stream: [the standard output](./streams.md), where the context has one |
-| `stderr`     | An output stream: [the standard error](./streams.md), where the context has one |
-| `stdin`      | An input stream: [the standard input](./streams.md#input-streams), where the context has one |
+| `stdout`     | An output stream: [the standard output](../../../src/flan-system/skeletons/core/base/OutputStream.flan), where the context has one |
+| `stderr`     | An output stream: [the standard error](../../../src/flan-system/skeletons/core/base/OutputStream.flan), where the context has one |
+| `stdin`      | An input stream: [the standard input](../../../src/flan-system/skeletons/core/base/InputStream.flan), where the context has one |
 | `fileSystem` | An object: [the file system](../../../src/flan-system/skeletons/core/base/FileSystem.flan), where the context gives one |
 | `terminal`   | An object: [the terminal](../../../src/flan-system/skeletons/core/base/Terminal.flan), always (answering as "no terminal" where the context gives none) |
 | `vats`       | An object: [the capability to make vats](./vats.md), where the context grants it |
 | `debugger`   | An object: [the capability which shows objects' state](../../../src/flan-system/skeletons/core/base/Debugger.flan), where the context grants it |
 
-The [intrinsics object](./intrinsics.md), which each vat has its own of, is what
-every program has as `intrinsics`. (`core:intrinsics` holds the standard set,
-the same in every vat.) The comparison, arithmetic, and bitwise operators,
-messages, and the pickle, array, and record literals with expressions in them
-call its methods without any name being looked up (see [Flan AST
-types](../../flan/ast/intrinsics-object.md)), so a program's binding of the name
-`intrinsics` does not change what they do. The vat's own intrinsics hold the
-vat's [exit
+The [intrinsics
+object](../../../src/flan-system/skeletons/core/base/Intrinsics.flan), which
+each vat has its own of, is what every program has as `intrinsics`.
+(`core:intrinsics` holds the standard set, the same in every vat.) The
+comparison, arithmetic, and bitwise operators, messages, and the pickle, array,
+and record literals with expressions in them call its methods without any name
+being looked up (see [Flan AST types](../../flan/ast/intrinsics-object.md)), so
+a program's binding of the name `intrinsics` does not change what they do. The
+vat's own intrinsics hold the vat's [exit
 breaker](../../../src/flan-system/skeletons/core/base/Breaker.flan#the-exit-breaker),
 `intrinsics.exit`, too, which is not in its grant.
 
@@ -238,70 +246,23 @@ opposed to the intrinsics object, which is for the calls that parsing
 generates), are the [`core:` import sources](./imports.md#core): `core:base`
 holds the built-in
 [classes](../../../src/flan-system/skeletons/core/base/Class.flan), each by
-name; `core:dataFormats` the [data formats](./data-formats.md); `core:errors`
-the functions which [render errors](./errors.md); `core:guards` the built-in
-[guard constructors](./guards.md); `core:implementation` what [the
-implementation](./implementation.md) says of itself; and `core:tty` the
-[terminal palettes](./tty.md). Each is a record, the same in every vat.
+name; `core:dataFormats` the [data
+formats](../../../src/flan-system/skeletons/core/dataFormats.flan);
+`core:errors` the functions which [render
+errors](../../../src/flan-system/skeletons/core/errors.flan); `core:guards` the
+built-in [guard
+constructors](../../../src/flan-system/skeletons/core/guards.flan);
+`core:implementation` what [the
+implementation](../../../src/flan-system/skeletons/core/implementation.flan)
+says of itself; and `core:tty` the [terminal
+palettes](../../../src/flan-system/core/tty.flan). Each is a record, the same in
+every vat.
 
 ```console
 $ flan
 > stdout.class == base.OutputStream
 true
 ```
-
-## Identity-bearing objects
-
-A value of the [data model](../data-model) is data: it is what it holds, two
-of them with the same content are [equal](../data-model/README.md#equality),
-and there is nothing else to tell them apart. An **identity-bearing object**
-is a value that is not data: it is equal only to itself. There are two kinds
-of them:
-
-* An [`iota`](../../../src/flan-system/skeletons/core/base/Iota.flan) is an
-  identity and nothing more. It has a **sequence number**, an
-  [`int`](../../../src/flan-system/skeletons/core/base/Int.flan), which
-  `.sequence` yields, and it may have a name, which `.name` yields.
-* An [`object`](../../../src/flan-system/skeletons/core/base/Object.flan) has an
-  `iota` of its own, which `.iota` yields, and the object's sequence number is
-  that `iota`'s. A
-  [function](../../../src/flan-system/skeletons/core/base/Function.flan) is an
-  object, and so are a [stream](./streams.md), a [data
-  format](./data-formats.md), the [intrinsics object](./intrinsics.md), and a
-  [class](../../../src/flan-system/skeletons/core/base/Class.flan); which of
-  them an object is, is its class, which `.class` yields.
-
-Sequence numbers are given out by the vat, in the order in which its `iota`s are
-made, those of its built-in objects before any which a program makes (see
-[sequence
-numbers](../../../src/flan-system/skeletons/core/base/Iota.flan#sequence-numbers));
-[`intrinsics.iota()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#iota)
-is the one method that makes an `iota` alone.
-
-```console
-$ flan
-> intrinsics.iota().sequence < intrinsics.iota().sequence
-true
-> stdout.iota :<: intrinsics.iota()
-true
-```
-
-An identity-bearing object is a value like any other in most respects: it
-can be an array element, a record value, a pickle's payload, or an
-argument, `.class` yields its class, and it takes `.hash()`. It
-differs where data is required:
-
-* It cannot be written as [FVAL1](../../formats/fval1/README.md),
-  [FVJ1](../../formats/fvj1.md), or [JSON](../../formats/json.md), alone or
-  inside another value: each is a [runtime
-  error](../../flan/errors.md#fval1-encoding-errors). The [`debug`
-  form](../../formats/debug.md) writes it.
-* It has no syntax: a program gets one from the environment or from a call.
-* The [`fid1`](../../formats/hashing.md#the-fid1-algorithm) hash algorithm
-  hashes data, so hashing an identity-bearing object with it, or a value
-  with one inside, is a runtime error. The
-  [`flan`](../../formats/hashing.md#the-flan-algorithm) algorithm hashes
-  one, by its sequence number.
 
 ## References
 

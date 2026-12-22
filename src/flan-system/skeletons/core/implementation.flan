@@ -1,11 +1,81 @@
 ---
 What the implementation running a program states of itself, as values which the
-program can read. The manual's page on [the
-implementation](../../../../docs/manual/runtime/implementation.md) specifies
-them.
+program can read.
 
 They are the same in every vat. They can differ between implementations, and
-between versions of one.
+between versions of one. A program given on a command line has the source as the
+namespace `implementation` (see [the command-line
+prelude](../../../../docs/manual/runtime/imports.md#the-command-line-prelude)),
+so a one-liner writes `implementation.limits[@intBits]`.
+
+```console
+$ flan
+> import { build, limits } from core:implementation
+> build[@name]
+"flan-js"
+> limits[@intBits]
+524288
+> limits[@nestingDepth]
+512
+```
+
+## What the limits are
+
+Each limit but `recursionDepth`, `sourceNestingDepth`, and those in `fvj1` is
+one the implementation checks, and the figure here is the very one it checks
+against. Past it, the value or text is an error which ends the run (see [errors
+past the limits](../../../../docs/flan/errors.md#errors-which-end-the-run)), but
+for `symbolLength`, past which it is an error that a `catch` can catch.
+`recursionDepth` and `sourceNestingDepth` are what is guaranteed, which the
+conformance suite tests: deeper may work, unchecked, until the engine's own
+bound ends the run. The figures in `fvj1` are guarantees too: past one, the
+implementation may still handle a value, except for `fvj1[@nestingDepth]` and
+`fvj1[@symbolLength]`, which are the very limits that `nestingDepth` and
+`symbolLength` name.
+
+Of these figures, `stringLength` and the FVJ1 guarantees are this
+implementation's own, but for `fvj1[@nestingDepth]` and `fvj1[@symbolLength]`;
+the others are the same in every implementation, being the limits of the
+language and of the data model (see [limits](../../../../docs/limits.md)).
+
+```console
+$ flan
+> implementation.limits[@fvj1]
+{
+  arrayLength: 16777216,
+  blobLength: 16777216,
+  intBits: 524288,
+  nestingDepth: 512,
+  recordProperties: 16384,
+  stringLength: 16777216,
+  symbolLength: 1024
+}
+```
+
+## The Unicode version
+
+A release of the runtime provides one version of Unicode, whose data every
+implementation of the release follows wherever this manual specifies behavior by
+the properties which Unicode gives characters (see
+[determinism](../../../../docs/manual/runtime/README.md#determinism)). This
+release provides Unicode 18.0, whose data decides:
+
+* Which characters a message [quotes as
+  escapes](../../../../docs/flan/errors.md#quoting-in-messages), by their
+  general categories.
+* A string's [display width](./base/String.flan#display-width): how the string
+  divides into grapheme clusters, and how many columns each one counts, by the
+  properties which [the width of a grapheme
+  cluster](./base/String.flan#the-width-of-a-grapheme-cluster) names. So it
+  decides what counts columns by display width too: a
+  [template](../../../../docs/flan/templates.md) hole's `minWidth` and
+  `maxWidth`, and the [layout](../../../../docs/formats/styled-output.md#layout)
+  of styled output.
+
+Nothing else which this manual specifies depends on the version: the escapes of
+FVAL1 and JSON, for one, are of fixed sets of code points, and a message
+[changes the case](../../../../docs/flan/errors.md#quoting-in-messages) of ASCII
+letters alone.
 ---
 
 // This is a skeleton, not code which runs: it declares the built-in constants
@@ -30,17 +100,15 @@ $ flan
 export const build :: Record = throw #core.DocSkeleton@1 {}
 
 ---
-The implementation's limits. The manual's page on
-[limits](../../../../docs/limits.md) covers them all.
+The implementation's limits. The page on [limits](../../../../docs/limits.md)
+covers them all, and [what the limits are](#what-the-limits-are) has which of
+them are checked.
 
-Most are checked, each against the very figure here, and to go past one is an
-error. The others are guarantees, and the implementation may handle more:
-`recursionDepth`, `sourceNestingDepth`, and the fields of `fvj1`, but for its
-`nestingDepth` and `symbolLength`, which are checked.
-
-* `arrayLength :: Int`: The most elements an array holds, with holes counted.
+* `arrayLength :: Int`: The most elements an array holds, with holes counted
+  (see [arrays and integers](../../../../docs/limits.md#arrays-and-integers)).
 * `comparisonDepth :: Int`: The most levels of nesting a comparison of two
-  values goes through.
+  values goes through (see [nesting
+  depth](../../../../docs/limits.md#nesting-depth)).
 * `fvj1 :: Record`: How large a value is guaranteed to be written and read as
   [FVJ1](../../../../docs/formats/fvj1.md#implementation-guarantees), by
   each measure.
@@ -54,17 +122,22 @@ error. The others are guarantees, and the implementation may handle more:
     state of a value of another type.
   * `stringLength :: Int`: The length of a string, in code points.
   * `symbolLength :: Int`: The length of a symbol, in code points.
-* `intBits :: Int`: The most bits in the magnitude of an `int`.
+* `intBits :: Int`: The most bits in the magnitude of an `int` (see [arrays and
+  integers](../../../../docs/limits.md#arrays-and-integers)).
 * `nestingDepth :: Int`: The most levels of nesting in FVAL1, FVJ1, JSON, or
-  JSONC text, both as it is read and as it is written.
-* `recursionDepth :: Int`: How deep the calls of Flan functions may go, counted
-  from a program's top level.
-* `sourceNestingDepth :: Int`: How deep the expressions of a program's text may
-  nest.
-* `stringLength :: Int`: The most UTF-16 code units a string holds.
+  JSONC text, both as it is read and as it is written, and in a program's
+  literals (see [nesting depth](../../../../docs/limits.md#nesting-depth)).
+* `recursionDepth :: Int`: How deep the calls of Flan functions are guaranteed
+  to go, counted from a program's top level (see [recursion
+  depth](../../../../docs/limits.md#recursion-depth)).
+* `sourceNestingDepth :: Int`: How deep the expressions of a program's text are
+  guaranteed to nest (see [nesting
+  depth](../../../../docs/limits.md#nesting-depth)).
+* `stringLength :: Int`: The most UTF-16 code units a string holds (see
+  [sizes](../../../../docs/limits.md#sizes)).
 * `symbolLength :: Int`: The most code points a symbol holds, or a record's key,
-  which is one. It is a rule of the data model, and so is the same in every
-  implementation.
+  which is one. It is a rule of the data model (see
+  [`symbol`](./base/Symbol.flan#overview-and-semantics)).
 
 ```console
 $ flan

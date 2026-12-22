@@ -3,16 +3,53 @@
 
 ---
 A guard which a function of [`core:guards`](../guards.flan) made, such as
-`union()`. The manual's section on [the `Guard`
-class](../../../../../docs/manual/runtime/guards.md#the-guard-class) specifies
-it, and its page on [guards](../../../../../docs/flan/guards.md) covers
-what a guard is for, and where a program writes one.
+`union()`. The page on [guards](../../../../../docs/flan/guards.md) covers what
+a guard is for, and where a program writes one.
 
 Not every guard is a `Guard`. Every class is a guard too, and so is an object of
 a class which a program defines, if it has the methods `.accepts()` and
 `.assertAccepts()`, and a [`Forwarder`](./Forwarder.flan) for any guard.
 
+## Overview and semantics
+
+Every guard made by `core:guards` (other than a single non-`Guard` member
+unwrapped by `union()`) is an instance of `Guard`. Each call to a constructor
+allocates a fresh object with the vat's next `iota` sequence number, except
+`union()` when it has neither `name:` nor a locatable `span:` and returns a
+single remaining member or an argument union guard whose members already match
+the flattened, deduplicated result in order (so `union(u1)`, `union(u1, u1)`,
+`union(u1, Int, String)`, and `union(Int, u1)` all return `u1`, whereas two
+separate calls to `guards.union(Int, String)` produce two distinct objects).
+
 Two guards which accept the same values are not equal, as no two objects are.
+The [name](#name) of each is chosen as `core:guards` [has
+it](../guards.flan#naming).
+
+```console
+$ flan
+> import { exact, union } from core:guards
+> const IntOrNone = union(Int, exact(@none), name: @IntOrNone)
+> IntOrNone instanceof base.Guard
+true
+> IntOrNone instanceof Object
+true
+> try { => IntOrNone.assertAccepts("x") } catch (e) { => e.problem }
+#core.problem.NotAccepted@1 {
+  className: @String,
+  guardName: @IntOrNone
+}
+> const span = { path: "app.flan", start: 4, length: 9 }
+> const Sited = union(Int, exact(@none), :span)
+> try { => Sited.assertAccepts("x") } catch (e) { => e.problem }
+#core.problem.NotAccepted@1 {
+  className: @String,
+  span: {
+    length: 9,
+    path: "app.flan",
+    start: 4
+  }
+}
+```
 ---
 export final class Guard extends Object {
   ---

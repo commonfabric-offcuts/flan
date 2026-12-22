@@ -69,14 +69,14 @@ Evaluation
   written, and together make a record, as the record literal of the same entries
   would (an optional keyword argument being an optional entry, and a keyword
   spread a spread), whose entries are the keyword arguments the method gets.
-* A method call applies the method to the receiver with its arguments and
-  yields a value, and so does each of the other forms, being a method call.
-  The [reference](../../src/flan-system/skeletons/core/base.flan) specifies
-  the methods of each built-in class, and what each accepts. The ones every
-  value has, such as `.class` and `.hash()`, are the [universal
-  methods](../manual/data-model/README.md#universal-methods). A method may take
-  optional arguments after its required ones, as a breaker's `break` does, and
-  keyword arguments, as a stream's `printStr` does; its entry says so.
+* A method call applies the method to the receiver with its arguments and yields
+  a value, and so does each of the other forms, being a method call. The
+  [reference](../../src/flan-system/skeletons/core/base.flan) specifies the
+  methods of each built-in class, and what each accepts. The ones every value
+  has, such as `.class` and `.hash()`, are the [universal
+  methods](../../src/flan-system/skeletons/core/base/Any.flan). A method may
+  take optional arguments after its required ones, as a breaker's `break` does,
+  and keyword arguments, as a stream's `printStr` does; its entry says so.
 * In a top-level program, the statements are evaluated in order, each once,
   as in a block. An expression is evaluated in the program's environment as
   it then stands, and emits its own result, or nothing if it produces
@@ -102,11 +102,11 @@ JavaScript](./differences-from-javascript.md#void-is-not-a-value)).
 
 A method, and so a call of a function, may **produce `void`**, that is, no value
 at all: it is applied for what it does, as a
-[stream](../manual/runtime/streams.md)'s `printStr` is applied for what it
-prints. An expression whose last getter call, method call, bracket form, or call
-produces `void` produces `void` itself, and so does that expression in
-parentheses. A getter may produce `void` too, where what it gets is not there,
-as the `.name` of an
+[stream](../../src/flan-system/skeletons/core/base/OutputStream.flan)'s
+`printStr` is applied for what it prints. An expression whose last getter call,
+method call, bracket form, or call produces `void` produces `void` itself, and
+so does that expression in parentheses. A getter may produce `void` too, where
+what it gets is not there, as the `.name` of an
 [`iota`](../../src/flan-system/skeletons/core/base/Iota.flan) which has no name
 does, and so may a method which looks something up, where what it looks for is
 not there: a bracket form for a key or index that does not exist, and a

@@ -4,7 +4,7 @@ Flan AST types
 Parsing a Flan program or expression produces an **abstract syntax tree**
 (AST): a tree of nodes, each of which says what one piece of the text is, and
 holds the nodes of the pieces inside it. Every node is a value of the
-[data model](../../manual/data-model/README.md): a
+[data model](../values.md): a
 [`pickle`](../../../src/flan-system/skeletons/core/base/Pickle.flan) whose
 tag names the node's type and whose payload is a `record` of the node's fields,
 each field's name a key (a `symbol`, as every record key is). A node does
@@ -25,8 +25,8 @@ they are, in their [spans](./spans.md).
 Being values, nodes are equal by the data model's rules, can be written in any
 format that carries their tags, and read back as the same values. A program gets
 the AST of Flan text as a value by reading the text with the [data
-format](../../manual/runtime/data-formats.md#reading-flan-code) `flanCode`, as
-`fvi` does with `--read-format=flan-code`.
+format](../../../src/flan-system/skeletons/core/base/FlanCodeFormat.flan#reading-flan-code)
+`flanCode`, as `fvi` does with `--read-format=flan-code`.
 
 ## Tags
 

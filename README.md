@@ -96,7 +96,7 @@ To build it and try it yourself, see the
 
 * [`docs`](./docs/README.md): the manual, covering
   [Flan](./docs/flan/README.md) (the language) and the [data
-  model](./docs/manual/data-model/README.md) of its values, the
+  model](./docs/flan/values.md) of its values, the
   [formats](./docs/formats/README.md) (FVAL1, FVJ1, JSON, and the `debug` form),
   the [tools](./docs/tools/README.md) (the `flan` and `fvi` commands, and the
   `flan` library), and the [limits](./docs/limits.md) of the formats, of the

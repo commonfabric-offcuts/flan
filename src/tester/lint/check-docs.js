@@ -8,15 +8,15 @@
  * * The two default palettes: the record texts `LIGHT_TEXT` and `DARK_TEXT`
  *   in `src/flan-js/std-tty/export/DefaultPalette.js` must appear verbatim
  *   as the fenced blocks following "The `light` palette:" and "The `dark`
- *   palette:" in `docs/manual/runtime/tty.md`.
+ *   palette:" in `src/flan-system/core/tty.flan`.
  * * Flan's reserved words: the words of `WORDS` in
  *   `src/flan-js/flan-ast/export/ReservedWords.js` must be exactly the
  *   words in the table of the "Reserved words" section of
  *   `docs/flan/grammar.md`, in the same order.
  * * The version of Unicode: the one which the `README.md` of the directory of
  *   Unicode's data files states must be the one in "This release provides
- *   Unicode <version>" in `docs/manual/runtime/implementation.md`, which
- *   leaves out an update of `0`.
+ *   Unicode <version>" in `src/flan-system/skeletons/core/implementation.flan`,
+ *   which leaves out an update of `0`.
  *
  * The code, or the data, is the single source; this check keeps the manual
  * honest when it changes.
@@ -151,7 +151,8 @@ function main() {
 
   const paletteSource = readFileSync(
     `${projectDir}/src/flan-js/std-tty/export/DefaultPalette.js`, 'utf-8');
-  const manual = readFileSync(`${projectDir}/docs/manual/runtime/tty.md`, 'utf-8');
+  const manual = readFileSync(
+    `${projectDir}/src/flan-system/core/tty.flan`, 'utf-8');
   const checks = [
     ['LIGHT_TEXT', 'The `light` palette:'],
     ['DARK_TEXT',  'The `dark` palette:']
@@ -164,7 +165,7 @@ function main() {
 
     if (code !== docs) {
       problems++;
-      console.error(`docs/manual/runtime/tty.md: the block after "${leadIn}" differs from \`${name}\`.`);
+      console.error(`src/flan-system/core/tty.flan: the block after "${leadIn}" differs from \`${name}\`.`);
     }
   }
 
@@ -184,11 +185,11 @@ function main() {
   const unicodeInData = UnicodeDataDir.versionIn(
     readFileSync(`${unicodeDataDir}/README.md`, 'utf-8')).replace(/\.0$/, '');
   const unicodeInDocs = unicodeVersionInDocs(readFileSync(
-    `${projectDir}/docs/manual/runtime/implementation.md`, 'utf-8'));
+    `${projectDir}/src/flan-system/skeletons/core/implementation.flan`, 'utf-8'));
 
   if (unicodeInData !== unicodeInDocs) {
     problems++;
-    console.error('docs/manual/runtime/implementation.md: the release\'s version '
+    console.error('src/flan-system/skeletons/core/implementation.flan: the release\'s version '
       + `of Unicode is ${unicodeInDocs}, but that of its data is ${unicodeInData}.`);
   }
 

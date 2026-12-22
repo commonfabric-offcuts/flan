@@ -35,17 +35,17 @@ calls the method it names with its arguments.
 
 A message is data, like any value of the data model: it is its content, and
 has no identity. Two messages are
-[equal](../../../../../docs/manual/data-model/README.md#equality) when their
+[equal](../../../../../docs/flan/comparing.md#equality) when their
 names are equal, their positional arguments are equal, and their keyword
 arguments are equal. Two messages are
-[ordered](../../../../../docs/manual/data-model/README.md#order) by name, then
+[ordered](../../../../../docs/flan/comparing.md#order) by name, then
 by positional arguments, and then by keyword arguments. The [intra-type
-comparisons](../../../../../docs/manual/data-model/README.md#the-intra-type-comparisons)
+comparisons](../../../../../docs/flan/comparing.md#the-intra-type-comparisons)
 compare two messages as equality and the order do, arguments and all.
 
 An argument may be any value, an
 [identity-bearing
-object](../../../../../docs/manual/runtime/README.md#identity-bearing-objects)
+object](../../../../../docs/flan/values.md#identity-bearing-objects)
 included, as an array's element may: a message holding one is a value like any
 other, but it is not data, and no interchange format writes it.
 
@@ -89,7 +89,7 @@ method call's are: `#.round(2, mode: @half)`.
   whitespace or comment between, as a pickle's tag follows its `#`. A `#`
   followed by `..` begins no message.
 * The name and each keyword are an
-  [identifier](../../../../../docs/manual/data-model/README.md#identifiers), a
+  [identifier](../../../../../docs/flan/values.md#identifiers), a
   word which is a value or a reserved word included (`#.if(null: true)`), or a
   [`string`](./String.flan) literal, whose content is the name, for any other
   (`#."op +"(1)`, `#."get size"()`, `#.""()`).
@@ -174,7 +174,7 @@ message ::= "#." (memberName | part) "(" args? ")"
   core: the AST's [`Message`](../../../../../docs/flan/ast/MessageAst.md)
   node, which makes the message of its name and its arguments' values, the
   arguments evaluated in order. Any other is the call of the [intrinsics
-  object](../../../../../docs/manual/runtime/intrinsics.md)'s method
+  object](./Intrinsics.flan)'s method
   [`.message()`](./Intrinsics.flan#message) with its name, its positional
   arguments as an array, and its keyword arguments, if it has any, as a record,
   each of the last two the [array or record
@@ -288,7 +288,7 @@ entry9:1:12: Cannot apply a message in a method call: to apply one to the value 
 
 Every message is of the [class](./Class.flan)
 `Message`, which is under `Value`. Besides the [universal
-methods](../../../../../docs/manual/data-model/README.md#universal-methods), a
+methods](./Any.flan), a
 message has the getters `.name`, `.args`, and `.keywords`, which this page
 specifies. A message has no `.length`, `.size`, or bracket form of its own; use
 `.args` or `.keywords` and then access the resulting value.

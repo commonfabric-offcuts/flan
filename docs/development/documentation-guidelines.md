@@ -25,14 +25,13 @@ govern documentation as much as code.
   modules, and of the [skeletons](./coding-guidelines/flan.md#skeletons) which
   declare what is built in. Its pages are made from them when the site is built,
   and are not in the repository. So it is read on the
-  [site](https://commonfabric-offcuts.github.io/flan/core/), in a local
-  build of it with `scripts/dev-build-site` (see
+  [site](https://commonfabric-offcuts.github.io/flan/core/), in a local build of
+  it with `scripts/dev-build-site` (see
   [building](./building.md#building-the-manual-as-a-site)), or in the `.flan`
   files themselves, which have the same text. It is the authority on each
-  built-in class, its methods and its constructor included. The manual is the
-  authority on the rest of what the reference covers. [What goes
-  where](#what-goes-where) has the rule for each kind of statement, and which
-  classes' pages are not yet so.
+  `core:` namespace, with what it exports, and on each built-in class. [What
+  goes where](#what-goes-where) has the rule for each kind of statement, and
+  which classes' pages are not yet so.
 * The manual's [`README.md`](../README.md) is the one list of its pages, those
   of the reference included, in the order to read them in, which the site's
   navigation is made from (see
@@ -66,8 +65,9 @@ A built-in class has one page, its page in the reference, which is made from the
 doc comments of its
 [skeleton](./coding-guidelines/flan.md#skeletons-of-classes). They are the one
 source of what is true of the class, and, for one of the [data
-model](../manual/data-model/README.md)'s, of the type. Each statement is in one
-place there, or in the manual:
+model](../flan/values.md)'s, of the type. A `core:` namespace has
+one page likewise, made from its skeleton, its module, or both. Each statement
+is in one place there, or in the manual:
 
 * **The entry for a method** has all that is about that method alone: which form
   calls it, its arguments and their limits, its result, when it is an error, and
@@ -84,6 +84,10 @@ place there, or in the manual:
   named for the topic. The entry has the gist, and links to it, as that of
   `.displayWidth` does to [display
   width](../../src/flan-system/skeletons/core/base/String.flan#display-width).
+* **The sections of a namespace's doc comment** have what is about the namespace
+  as a whole, or about several of the classes of what it exports, as those of
+  `core:dataFormats` do. "What the functions share" has the rules which its
+  functions do, and "References" is the last.
 * **The manual** has a rule which several classes share, and a topic which is
   not one class's. An entry which relies on one does not repeat it but for its
   gist.
@@ -92,11 +96,10 @@ place there, or in the manual:
 * **A link** about a method is to its entry, and one about the class is to its
   page, or to a section there.
 
-The pages of the [runtime library](../manual/runtime/README.md) which are about
-a class, or about a namespace, are to be merged into its page so. Until one is,
-it is the authority on what is about the class as a whole, and the class's doc
-comment is a summary, which links to it. The page's "Methods" section names the
-class, states the rules its methods share, and links to the class's page.
+The page on [making vats](../manual/runtime/vats.md) is to be divided so,
+between a page on vats as a topic and those of `Vats`, `Vat`, and `Forwarder`.
+Until then, it is the authority on those three, and the doc comment of each is a
+summary, which links to it.
 
 A link to the reference, in any of the docs, is to the `.flan` file which the
 page is made from, the module or the skeleton, with the entry's anchor:
@@ -187,9 +190,9 @@ named, with no attribution of its own.
   document of it by its file name, as a link to the copy, and links each section
   which it cites to its heading there, so that the link check verifies both. A
   source file gives the copy's path from the top of the project.
-* A documentation file which names something in code is named for it, in
-  that name's case and style (`IfAst.md`, `debugger.md`), as the coding
-  guidelines' [naming](./coding-guidelines/README.md#naming) rule states.
+* A documentation file which names something in code is named for it, in that
+  name's case and style (`IfAst.md`), as the coding guidelines'
+  [naming](./coding-guidelines/README.md#naming) rule states.
 * Flan, the language, is a proper noun, written plainly rather than in
   backticks (`flan` where a directory name is wanted). `fvi` is one tool that
   evaluates Flan. What evaluates Flan is the language runtime, or just the

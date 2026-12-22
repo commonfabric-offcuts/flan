@@ -31,15 +31,15 @@ Strings are measured and indexed by code point, not by UTF-8 byte or UTF-16
 code unit.
 
 Two strings are
-[equal](../../../../../docs/manual/data-model/README.md#equality) when they have
+[equal](../../../../../docs/flan/comparing.md#equality) when they have
 the same code points in the same order, with nothing normalized.
 
-Two strings are [ordered](../../../../../docs/manual/data-model/README.md#order)
+Two strings are [ordered](../../../../../docs/flan/comparing.md#order)
 by the first code point at which they differ, and a string which is the
 beginning of another is before it.
 
 The [intra-type
-comparisons](../../../../../docs/manual/data-model/README.md#the-intra-type-comparisons)
+comparisons](../../../../../docs/flan/comparing.md#the-intra-type-comparisons)
 compare any two strings, as they are equal and ordered.
 
 ### Lone surrogates
@@ -333,7 +333,7 @@ After an expression, `[start..end]` and `[start..!end]` are the
 [slice
 forms](../../../../../docs/flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls),
 which slice a string by code points (see
-[slices](../../../../../docs/manual/data-model/README.md#slices)).
+[slices](../../../../../docs/flan/shared-methods.md#slices)).
 
 ```console
 $ flan
@@ -460,7 +460,7 @@ counts by its other characters: `"\u{d4e, d800, e33}"` counts two, since
 only visible character, which has no visible one to attach to.
 
 Each property is Unicode's, of the [version of
-Unicode](../../../../../docs/manual/runtime/implementation.md#the-unicode-version)
+Unicode](../implementation.flan#the-unicode-version)
 which the release provides.
 
 ```console
@@ -496,15 +496,15 @@ $ flan
 Every value of type `string` is of the
 [class](./Class.flan) `String`, which is under
 `Value`. Besides the [universal
-methods](../../../../../docs/manual/data-model/README.md#universal-methods), a
+methods](./Any.flan), a
 string has the ones on this page.
 
 A string's elements are its code points, each given as a one-code-point string
 (a lone surrogate counting as one), and indexed from zero counting code points,
 so that a method never splits a surrogate pair. The [search
-methods](../../../../../docs/manual/data-model/README.md#the-search-methods)
+methods](../../../../../docs/flan/shared-methods.md#the-search-methods)
 (`locate` and the rest) and the
-[slices](../../../../../docs/manual/data-model/README.md#slices) are those of
+[slices](../../../../../docs/flan/shared-methods.md#slices) are those of
 the array-like types, whose overview gives `from:`, the clamping of a slice's
 ends, and the edge cases. The search methods compare code points, so a search
 never matches part of a surrogate pair: half of a pair is not found in a string
@@ -605,7 +605,7 @@ export final class String extends Value {
   ---
   Calls a function once for each code point, in order. The manual's section on
   [the visiting
-  methods](../../../../../docs/manual/data-model/README.md#the-visiting-methods)
+  methods](../../../../../docs/flan/shared-methods.md#the-visiting-methods)
   has the rules for the calls, such as how to stop early.
 
   ```console

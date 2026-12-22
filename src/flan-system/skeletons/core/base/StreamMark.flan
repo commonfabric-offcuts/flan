@@ -2,20 +2,117 @@
 // the reference. See "Skeletons" in `src/flan-system/README.md`.
 
 ---
-A place in a rewindable input stream, which the stream can be rewound to. The
-manual's section on
-[`StreamMark`](../../../../../docs/manual/runtime/streams.md#streammark)
-specifies it.
+A place in a rewindable input stream, which the stream can be rewound to.
 
-A program places one with the
-[`.mark()`](./RewindableInputStream.flan#mark) of a `RewindableInputStream`,
-which may give it a limit on how far past it reads may look.
+A program places one with the [`.mark()`](./RewindableInputStream.flan#mark) of
+a `RewindableInputStream`, which may give it a limit on how far past it reads
+may look.
+
+## Overview and semantics
 
 A mark is live from then on, until it is released, or the stream is rewound to
 an earlier place, or the stream is closed. The stream keeps the bytes read since
 its earliest live mark, so a program releases each one when it is done with it.
-Several marks may be live at once, and the tightest of their limits is the one
-which holds.
+
+Within the limit a mark is given, `maxBytes: n`, byte reads (`readByte()`,
+`readBytes()`) are exact: all _n_ bytes may be read, and reading past _n_ when
+input remains fails with
+[`MarkLimitExceeded`](../../../../../docs/flan/errors.md#marklimitexceeded)
+(`{ limit }`). `readSome()` obeys marks and their limits the same way.
+`maxBytes: 0` is allowed: 0-byte and end-of-input reads succeed, and any byte
+read when input remains fails with `MarkLimitExceeded { limit: 0 }`. Multiple
+marks may be live at once, each with its own limit or none; the tightest active
+limit governs reads, and releasing a tighter mark restores a looser mark's
+remaining budget.
+
+When a read hits `MarkLimitExceeded`, every live mark stays intact and
+rewindable: a program can catch the error, rewind, and try another format, or
+release the mark to keep reading (the peeked byte past the limit is not lost).
+As with `NotWellFormed`, how much input a failed value or string read took is
+unspecified until you rewind or release.
+
+## Trying one format and then another
+
+A program which tries one format and then another rewinds between them, and
+releases the mark however the trying ends:
+
+```console
+$ printf 'header\n{"a": 1}\n{ b: 2 }\nrest' | flan --eval '
+import { RewindableInputStream } from core:base
+import { fval1, json, string } from core:dataFormats
+
+fn readOne(stream :: RewindableInputStream) {
+  const m = stream.mark(maxBytes: 1024)
+
+  try {
+    return ?json.reader(stream).read()
+  } catch (e) {
+    if ((e.problem.tag != @core.problem.NotWellFormed@1)
+        && (e.problem.tag != @core.problem.MarkLimitExceeded@1)) {
+      throw e
+    }
+
+    m.rewind()
+    return ?fval1.reader(stream).read()
+  } finally {
+    m.release()
+  }
+}
+
+const r      = new RewindableInputStream(stdin)
+const lines  = string.reader(r)
+const header = lines.read()
+const first  = readOne(r)
+const second = readOne(r)
+const nl     = r.readByte()
+const tail   = lines.read()
+=> [header, first, second, nl, tail]'
+[
+  "header",
+  {
+    a: 1.0
+  },
+  {
+    b: 2
+  },
+  10,
+  "rest"
+]
+
+$ printf '1\n\xff' | flan --eval '
+import { RewindableInputStream } from core:base
+import { fval1, json } from core:dataFormats
+import { messageOf } from core:errors
+
+const prefix = stdin.readBytes(2)
+const r      = new RewindableInputStream(stdin)
+const start  = r.location
+const m      = r.mark(maxBytes: 2)
+const err1   = try { => fval1.reader(r).read() } catch (e) { => messageOf(e) }
+m.rewind()
+const err2   = try { => json.reader(r).read() } catch (e) { => messageOf(e) }
+m.rewind()
+const raw    = r.readAll()
+const end    = r.location
+m.release()
+=> [prefix, start, err1, err2, raw, end]'
+[
+  #0x[310a],
+  {
+    byte: 0,
+    column: 1,
+    line: 1
+  },
+  "stdin:1:1: Invalid UTF-8 byte sequence at byte 0.",
+  "stdin:1:1: Invalid UTF-8 byte sequence at byte 0.",
+  #0x[ff],
+  {
+    byte: 1,
+    column: 2,
+    line: 1
+  }
+]
+```
 ---
 export final class StreamMark extends Object {
   ---

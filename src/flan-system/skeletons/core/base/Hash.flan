@@ -27,17 +27,17 @@ tag with no prefix is reserved for the data model and for
 implementation-specific use: the algorithms the data model's specifications
 define (`fid1`, `sha256`) and the one Flan defines (`flan`). So any other
 algorithm's tag has a prefix, and with it a version (see [tags in
-interchange](../../../../../docs/manual/data-model/README.md#tags-in-interchange)).
+interchange](../../../../../docs/flan/values.md#tags-in-interchange)).
 
-Two hashes are [equal](../../../../../docs/manual/data-model/README.md#equality)
+Two hashes are [equal](../../../../../docs/flan/comparing.md#equality)
 when their algorithm tags are equal and their payloads are equal.
 
 The [intra-type
-comparisons](../../../../../docs/manual/data-model/README.md#the-intra-type-comparisons)
+comparisons](../../../../../docs/flan/comparing.md#the-intra-type-comparisons)
 compare any two hashes, as they are equal and ordered. So two hashes of
 different algorithm tags are not equal, and comparing them is no error.
 
-Two hashes are [ordered](../../../../../docs/manual/data-model/README.md#order)
+Two hashes are [ordered](../../../../../docs/flan/comparing.md#order)
 by algorithm tag, and two of one tag by payload.
 
 ## FVAL1 syntax
@@ -53,7 +53,7 @@ and the digits follow the rules of a [`blob`](./Blob.flan#fval1-syntax), and the
 payload may be empty: `#base64[fid1:]` is a hash of no bytes.
 
 * The algorithm tag is in the [tag
-  syntax](../../../../../docs/manual/data-model/README.md#tags), written
+  syntax](../../../../../docs/flan/values.md#tags), written
   unquoted (`fid1`, `sha256`, `com.example.digest@2`). FVAL1 reads a hash only
   if its tag is in the tag syntax: any other tag, quoted or not, is a syntax
   error (``Cannot use the hash tag `<tag>` in FVAL1: it is not a valid tag.``),
@@ -160,7 +160,7 @@ entry2:1:5: Unexpected token `(`; expected hex digits, a tag, or `]`.
 Every value of type `hash` is of the
 [class](./Class.flan) `Hash`, which is under
 `Value`. Besides the [universal
-methods](../../../../../docs/manual/data-model/README.md#universal-methods), a
+methods](./Any.flan), a
 hash has the getters `.tag` and `.blob`, which this page specifies. A hash has
 no `.length`, `.size`, `.payload`, or bracket form; use `.blob` and then access
 the resulting `blob`.

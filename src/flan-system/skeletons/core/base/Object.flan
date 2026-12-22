@@ -20,36 +20,36 @@ in, which a program is granted or imports: in its vat's
 them, the streams `stdout`, `stderr`, and `stdin`, the [file
 system](./FileSystem.flan), and the [terminal object](./Terminal.flan); from the
 [`core:` sources](../../../../../docs/manual/runtime/imports.md#core), the
-[intrinsics object](../../../../../docs/manual/runtime/intrinsics.md), the
+[intrinsics object](./Intrinsics.flan), the
 [classes](./Class.flan), the [data
-formats](../../../../../docs/manual/runtime/data-formats.md), and the functions
-of [`core:tty`](../../../../../docs/manual/runtime/tty.md),
-[`core:errors`](../../../../../docs/manual/runtime/errors.md), and
-[`core:guards`](../../../../../docs/manual/runtime/guards.md). Others a program
+formats](../dataFormats.flan), and the functions
+of [`core:tty`](../../../core/tty.flan),
+[`core:errors`](../errors.flan), and
+[`core:guards`](../guards.flan). Others a program
 makes as it runs: a [function](./Function.flan)
 for each evaluation of an `fn`, a [breaker](./Breaker.flan) for each `block`
 (and for each `while`, and each call of a function that uses `return`), and a
-[stream](../../../../../docs/manual/runtime/streams.md) for each file the file
+[stream](./OutputStream.flan) for each file the file
 system opens.
 
 An object is an [identity-bearing
-object](../../../../../docs/manual/runtime/README.md#identity-bearing-objects):
-it is [equal](../../../../../docs/manual/data-model/README.md#equality) only to
+object](../../../../../docs/flan/values.md#identity-bearing-objects):
+it is [equal](../../../../../docs/flan/comparing.md#equality) only to
 itself, and in particular not to its `iota`.
 
-Objects are [ordered](../../../../../docs/manual/data-model/README.md#order)
+Objects are [ordered](../../../../../docs/flan/comparing.md#order)
 after every other value, and among themselves by class: in the order of their
 classes' names, then, for classes of one name, of their classes' sequence
 numbers, and then, for two of one class, of their own (their `iota`s').
 
 The [intra-type
-comparisons](../../../../../docs/manual/data-model/README.md#the-intra-type-comparisons)
+comparisons](../../../../../docs/flan/comparing.md#the-intra-type-comparisons)
 compare two objects the same way, whatever their classes: an object is of type
 `object` whatever its class.
 
 Every object is of a **class**, as every value is: a
 [function](./Function.flan) and a
-[stream](../../../../../docs/manual/runtime/streams.md) are both objects, and
+[stream](./OutputStream.flan) are both objects, and
 [`.class`](./Any.flan#class) tells them apart. A class is itself an object (see
 [classes](./Class.flan)). The classes of objects,
 and only they, are under `Object`, so <code><i>x</i> instanceof Object</code>
@@ -91,7 +91,7 @@ The [`debug`
 form](../../../../../docs/formats/debug.md#identity-bearing-objects) writes an
 object as <code>#<i>class</i>(<i>name</i>)</code>, with its class's name and its
 `iota`'s name. The interchange formats do not write one (see [identity-bearing
-objects](../../../../../docs/manual/runtime/README.md#identity-bearing-objects)).
+objects](../../../../../docs/flan/values.md#identity-bearing-objects)).
 
 ```console
 $ flan

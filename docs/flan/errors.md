@@ -42,8 +42,8 @@ escape character, `U+009B` (a C1 control), `U+00A0`, `U+2028`, `U+E000`,
 escape has the code point in minimal lower case hex, one escape holding each run
 of such characters, their code points separated by `,` (`\u{9b,2028}`), as a
 string literal may write it. The categories are those of the [version of
-Unicode](../manual/runtime/implementation.md#the-unicode-version) which the
-release provides.
+Unicode](../../src/flan-system/skeletons/core/implementation.flan#the-unicode-version)
+which the release provides.
 
 The two forms:
 
@@ -130,7 +130,7 @@ available to a program as data, apart from the message.
 
 A syntax error which a data format raises as a program runs (its `parse` or
 `readToEnd`, or its reader's `read`, see [data
-formats](../manual/runtime/data-formats.md)) is an
+formats](../../src/flan-system/skeletons/core/dataFormats.flan)) is an
 [`Error`](./try-and-throw.md#errors-as-values-try-and-throw) a `catch` catches.
 Its problem is `core.problem.NotWellFormed@1 { formatName?, message, path?,
 line?, column? }`: `formatName` the format's name (`@fval1`, `@flanCode`,
@@ -590,7 +590,7 @@ Each of these is located at the start of the offending token.
   leading zero, such as `Abc@0`, `Abc@01`, or `Abc@`.
 * ``Cannot use the pickle tag `<tag>` in FVAL1: it is not a valid type tag.`` --
   In FVAL1, a pickle tag outside the [type tag
-  syntax](../manual/data-model/README.md#tags): any quoted tag (`"Odd Tag"`, and
+  syntax](./values.md#tags): any quoted tag (`"Odd Tag"`, and
   `"Abc@1"` too), which Flan reads; or an unquoted one with no version, such as
   `com.example.Draft`, which Flan reads too, or `widget`, which Flan reports as
   the next entry states. _tag_ is as written, quotes included. A tag malformed
@@ -609,7 +609,7 @@ Each of these is located at the start of the offending token.
   _word_ is as written.
 * ``Cannot use the hash tag `<tag>` in FVAL1: it is not a valid tag.`` -- The
   same, for a hash's algorithm tag outside the
-  [tag syntax](../manual/data-model/README.md#tags), such as `"x-y"` or `a.b`.
+  [tag syntax](./values.md#tags), such as `"x-y"` or `a.b`.
 * ``Cannot use the quant unit `<unit>` in FVAL1: it is not a valid tag.`` -- The
   same, for a
   [`quant`](../../src/flan-system/skeletons/core/base/Quant.flan#fval1-syntax)'s
@@ -1038,32 +1038,30 @@ the message.
 
 Some objects' methods raise several of these, as follows:
 
-* The messages of a [stream](../manual/runtime/streams.md)'s methods and a
-  [data format](../manual/runtime/data-formats.md)'s `write`:
-  `Cannot print a string with an unpaired surrogate.` (`printStr`);
-  for a print or write which fails where the output goes,
-  `` Cannot write to `<stream>`: <problem>. `` (or <code>Cannot write to an
-  output stream: <i>problem</i>.</code> for a stream with no name), where
-  _problem_ is the host's error code alone, such as `ENOSPC` (see [writes which
-  fail](../manual/runtime/streams.md#writes-which-fail));
-  for their [keyword arguments](./functions.md#keyword-arguments), besides
-  the runtime's `` Method `.write()` takes no keyword argument `<key>`. ``
-  for one they do not take (`format` included, since the format is the one
-  whose `write` is called, and an unknown format is no getter of
-  `core:dataFormats`),
-  `` Keyword argument `<key>` must be <expected>; got a value of class
-  `<class>`. `` (_expected_ is a class with its article, ``a `Boolean` ``,
-  or two joined by "or"),
-  `` Unknown print layout: `<name>`. ``,
-  `` Cannot use the keyword argument `<key>` with the format `<format>`. ``
-  (`layout` or `indent` with `fvj1`, which has no layout; `prefixed` with a
-  format which has no prefix),
-  `` Keyword argument `indent` must be an integer from 1 through 16; got
-  <n>. ``, and
-  `` Cannot use the keyword argument `indent` with `layout: @compact`. `` (the
-  compact layout has no indentation); and for the [style keyword
-  arguments](../manual/runtime/data-formats.md#the-style-keyword-arguments), ``
-  Unknown width: `<name>`. ``; and, checked as the value is printed (and so
+* The messages of a
+  [stream](../../src/flan-system/skeletons/core/base/OutputStream.flan)'s
+  methods and a [data
+  format](../../src/flan-system/skeletons/core/dataFormats.flan)'s `write`:
+  `Cannot print a string with an unpaired surrogate.` (`printStr`); for a print
+  or write which fails where the output goes, `` Cannot write to `<stream>`:
+  <problem>. `` (or <code>Cannot write to an output stream:
+  <i>problem</i>.</code> for a stream with no name), where _problem_ is the
+  host's error code alone, such as `ENOSPC` (see [writes which
+  fail](../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail));
+  for their [keyword arguments](./functions.md#keyword-arguments), besides the
+  runtime's `` Method `.write()` takes no keyword argument `<key>`. `` for one
+  they do not take (`format` included, since the format is the one whose `write`
+  is called, and an unknown format is no getter of `core:dataFormats`), ``
+  Keyword argument `<key>` must be <expected>; got a value of class `<class>`.
+  `` (_expected_ is a class with its article, ``a `Boolean` ``, or two joined by
+  "or"), `` Unknown print layout: `<name>`. ``, `` Cannot use the keyword
+  argument `<key>` with the format `<format>`. `` (`layout` or `indent` with
+  `fvj1`, which has no layout; `prefixed` with a format which has no prefix), ``
+  Keyword argument `indent` must be an integer from 1 through 16; got <n>. ``,
+  and `` Cannot use the keyword argument `indent` with `layout: @compact`. ``
+  (the compact layout has no indentation); and for the [style keyword
+  arguments](../../src/flan-system/skeletons/core/dataFormats.flan#the-style-keyword-arguments),
+  `` Unknown width: `<name>`. ``; and, checked as the value is printed (and so
   worded as the print options they are, which is also how they read for `fvi`'s
   own results), `` Print option `width` must be an integer from 50 through
   10000, or `@none`; got <width>. ``, `` Print option `palette` must be a
@@ -1078,13 +1076,14 @@ Some objects' methods raise several of these, as follows:
   encoding error, below, located at the method call. Each of these has a
   problem, listed under [the problems of options and
   I/O](#the-problems-of-options-and-io).
-* The messages of a [data format](../manual/runtime/data-formats.md)'s `reader`
-  and `readToEnd` and an [input
-  stream](../manual/runtime/streams.md#input-streams)'s methods: for a first
-  argument of `readToEnd` which is not an `InputStream`, `` Argument 1 of
-  `.readToEnd()` must be an `InputStream`; got a value of class `<class>`. ``;
-  for a first argument of `reader` which is not a `RewindableInputStream`, ``
-  Argument 1 of `.reader()` must be a `RewindableInputStream`; got a value of
+* The messages of a [data
+  format](../../src/flan-system/skeletons/core/dataFormats.flan)'s `reader` and
+  `readToEnd` and an [input
+  stream](../../src/flan-system/skeletons/core/base/InputStream.flan)'s methods:
+  for a first argument of `readToEnd` which is not an `InputStream`, `` Argument
+  1 of `.readToEnd()` must be an `InputStream`; got a value of class `<class>`.
+  ``; for a first argument of `reader` which is not a `RewindableInputStream`,
+  `` Argument 1 of `.reader()` must be a `RewindableInputStream`; got a value of
   class `<class>`. ``, or [`StreamNotRewindable`](#streamnotrewindable) for a
   plain `InputStream`; for the keyword argument `split` of
   [`string.reader`](../../src/flan-system/skeletons/core/base/StringFormat.flan#reader),
@@ -1102,22 +1101,22 @@ Some objects' methods raise several of these, as follows:
   `.readToEnd()` or a reader's `.read()` cannot read in its format is the
   format's syntax error, located in the input as a whole and named by the
   stream's name, as `stdin:2:5:` (see [mixing
-  reads](../manual/runtime/streams.md#mixing-reads)). Each runtime error here
-  has a problem, listed under [the problems of options and
-  I/O](#the-problems-of-options-and-io); a syntax error does not yet.
-* The messages of a [data format](../manual/runtime/data-formats.md)'s `parse`:
-  for a first argument which is neither a `string` nor a `blob`,
-  `` Argument 1 of `.parse()` must be a `String` or a `Blob`; got a value of
-  class `<class>`. ``; for a keyword argument `path` which is not a
-  `string`, `` Keyword argument `path` must be a `String`; got a value of
-  class `<class>`. ``; and besides the runtime's `` Method `.parse()` takes no
-  keyword argument `<key>`. `` for any other keyword. Each is located at
-  the method call, or at the argument. Text which `parse` cannot parse in
-  its format, a `blob` which is not well-formed UTF-8, and text holding no
-  value or more than one, are the format's syntax errors, located in the
-  text and named by the `path` keyword argument (`text` without it), as
-  `text:1:3:` (see
-  [parsing text](../manual/runtime/data-formats.md#parsing-text)).
+  reads](../../src/flan-system/skeletons/core/base/RewindableInputStream.flan#mixing-reads)).
+  Each runtime error here has a problem, listed under [the problems of options
+  and I/O](#the-problems-of-options-and-io); a syntax error does not yet.
+* The messages of a [data
+  format](../../src/flan-system/skeletons/core/dataFormats.flan)'s `parse`: for
+  a first argument which is neither a `string` nor a `blob`, `` Argument 1 of
+  `.parse()` must be a `String` or a `Blob`; got a value of class `<class>`. ``;
+  for a keyword argument `path` which is not a `string`, `` Keyword argument
+  `path` must be a `String`; got a value of class `<class>`. ``; and besides the
+  runtime's `` Method `.parse()` takes no keyword argument `<key>`. `` for any
+  other keyword. Each is located at the method call, or at the argument. Text
+  which `parse` cannot parse in its format, a `blob` which is not well-formed
+  UTF-8, and text holding no value or more than one, are the format's syntax
+  errors, located in the text and named by the `path` keyword argument (`text`
+  without it), as `text:1:3:` (see [parsing
+  text](../../src/flan-system/skeletons/core/dataFormats.flan#parsing-text)).
 * The messages of the [file
   system](../../src/flan-system/skeletons/core/base/FileSystem.flan)'s methods:
   <code>Cannot open file: <i>code</i>.</code> for a file which cannot be opened,
@@ -1163,7 +1162,7 @@ its problem's message: the catalog's for a system problem (an entry above
 which names its problem) and the compact `debug` form of any other pickle
 (`#my.Oops@1{x:1}`), and of a system problem whose facts the catalog cannot
 make its message from (see [a problem's
-facts](../manual/runtime/errors.md#a-problems-facts)).
+facts](../../src/flan-system/skeletons/core/errors.flan#a-problems-facts)).
 
 **What can be caught**: every `Error` a `throw` throws, and the
 system's errors converted to problems, which are the entries above that
@@ -1275,7 +1274,8 @@ engine, such as running out of stack: the problem
 [`EngineFailure`](#enginefailure).
 
 The limits themselves are values a program can read, in
-[`core:implementation`](../manual/runtime/implementation.md)'s `limits`.
+[`core:implementation`](../../src/flan-system/skeletons/core/implementation.flan)'s
+`limits`.
 
 ### The problems of options and I/O
 
@@ -1304,11 +1304,11 @@ and [`ReadFailed`](#readfailed).
 ### FVAL1 encoding errors
 
 Writing a value as FVAL1 is a runtime error for a value with a pickle tag
-outside the [type tag syntax](../manual/data-model/README.md#tags)
+outside the [type tag syntax](./values.md#tags)
 (<code>(<i>prefix</i>.)&#42;<i>name</i>@<i>version</i></code>): one with no
 version, such as `widget` or `com.example.Draft`, or one which only the quoted
 syntax can write; and for one with a hash tag outside the [tag
-syntax](../manual/data-model/README.md#tags)
+syntax](./values.md#tags)
 (<code>(<i>prefix</i>.)&#42;<i>name</i>(@<i>version</i>)?</code>, the version
 required when there is a prefix), or with a `quant` unit outside the tag syntax.
 The [`debug` form](../formats/debug.md) writes all of them. The message has a
@@ -1325,7 +1325,7 @@ location only when it comes from a method call, such as a data format's `write`:
   unit :: Symbol }`, with `formatName: @fval1`.
 * `` Cannot write a value of class `<class>` as FVAL1. `` -- An
   [identity-bearing
-  object](../manual/runtime/README.md#identity-bearing-objects), which is not
+  object](./values.md#identity-bearing-objects), which is not
   data: _class_ is `Iota` or the class of an object. Its problem is
   `core.problem.ClassNotWritable@1 { formatName :: Symbol, className :: Symbol
   }`, with `formatName: @fval1`.
@@ -1337,13 +1337,13 @@ with a tag the format cannot carry, and for a `quant` it has no form for. The
 message has a location only when it comes from a method call:
 
 * `` Cannot write the pickle tag `<tag>` as FVJ1. `` -- The tag is outside the
-  [type tag syntax](../manual/data-model/README.md#tags), as for FVAL1 above.
+  [type tag syntax](./values.md#tags), as for FVAL1 above.
   The names of FVJ1's own forms (`hole`, `object`, `quote`), having no version,
   are errors this way. Its problem is `core.problem.TagNotWritable@1 {
   formatName :: Symbol, kind :: Symbol, tag :: Symbol }`, with `formatName:
   @fvj1` and `kind: @pickle`.
 * `` Cannot write a value of class `<class>` as FVJ1. `` -- An [identity-bearing
-  object](../manual/runtime/README.md#identity-bearing-objects), as for FVAL1
+  object](./values.md#identity-bearing-objects), as for FVAL1
   above. Its problem is `core.problem.ClassNotWritable@1 { formatName :: Symbol,
   className :: Symbol }`, with `formatName: @fvj1`.
 * ``Cannot write a pickle tagged `<tag>` as FVJ1: the tag conflicts with
@@ -1368,7 +1368,7 @@ message has a location only when it comes from a method call:
   it is. Its problem is `core.problem.Fvj1TagIsQuantForm@1 { tag :: Symbol, unit
   :: Symbol }`.
 * `` Cannot write the hash tag `<tag>` as FVJ1. `` -- A hash's algorithm tag
-  outside the [tag syntax](../manual/data-model/README.md#tags), as for FVAL1
+  outside the [tag syntax](./values.md#tags), as for FVAL1
   above. Its problem is `core.problem.TagNotWritable@1 { formatName :: Symbol,
   kind :: Symbol, tag :: Symbol }`, with `formatName: @fvj1` and `kind: @hash`.
 * `` Cannot write a `quant` with the unit `<unit>` as FVJ1: FVJ1 has a form only

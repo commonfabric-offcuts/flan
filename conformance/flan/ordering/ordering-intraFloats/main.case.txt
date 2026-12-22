@@ -44,6 +44,25 @@ $ fvi --no-read --write-format=compact --load-from=quants.flan
 --
 
 #
+# Two `quant`s of one unit whose values are a `float` and an `int` are the error
+# of two types, though the `float` is `nan`: they are not unordered.
+#
+
+$ fvi --no-read '#quant[m: nan] <=> #quant[m: 1]'
+--
+stderr:
+program:1:1-31: Cannot compare a value of class `Float` with one of class `Int`.
+--
+exit 1
+
+$ fvi --no-read '#quant[m: 1] < #quant[m: nan]'
+--
+stderr:
+program:1:1-29: Cannot compare a value of class `Int` with one of class `Float`.
+--
+exit 1
+
+#
 # The inter-type intrinsics put every `float` in one order, for comparison.
 #
 

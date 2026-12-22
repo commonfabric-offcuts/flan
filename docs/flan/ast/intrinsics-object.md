@@ -4,22 +4,22 @@ Flan AST types: the intrinsics object
 The comparison, arithmetic, bitwise, coercion, and instance-test operators,
 templates, spreads, messages, and the pickle, array, and record literals with an
 expression in them, parse to calls of the methods of the [intrinsics
-object](../../manual/runtime/intrinsics.md), whose `target` is an `Intrinsics`
-node. That node stands for the intrinsics object itself: it is evaluated to it
-without any lookup, so what an environment binds, the name `intrinsics`
-included, has no bearing on what those forms do. Which intrinsics object it is
-is an option of evaluation, which whatever prepares the program gives (the
-standard set, for `fvi` and `flan`), bound once when the program is prepared.
-The methods the forms call are the AST's **intrinsics**:
+object](../../../src/flan-system/skeletons/core/base/Intrinsics.flan), whose
+`target` is an `Intrinsics` node. That node stands for the intrinsics object
+itself: it is evaluated to it without any lookup, so what an environment binds,
+the name `intrinsics` included, has no bearing on what those forms do. Which
+intrinsics object it is is an option of evaluation, which whatever prepares the
+program gives (the standard set, for `fvi` and `flan`), bound once when the
+program is prepared. The methods the forms call are the AST's **intrinsics**:
 
 * `infix :==:`, `infix :!=:`: the [inter-type equality
-  comparisons](../../manual/runtime/comparison.md#the-inter-type-equality-comparisons).
+  comparisons](../comparing.md#equality).
 * `infix :<:`, `infix :<=:`, `infix :>:`, `infix :>=:`, `infix :<=>:`: the
   [inter-type ordering
-  comparisons](../../manual/runtime/comparison.md#the-inter-type-ordering-comparisons).
+  comparisons](../comparing.md#order).
 * `infix ==`, `infix !=`, `infix <`, `infix <=`, `infix >`, `infix >=`,
   `infix <=>`: the [intra-type
-  comparisons](../../manual/runtime/comparison.md#the-intra-type-comparisons).
+  comparisons](../comparing.md#the-intra-type-comparisons).
 * `infix +`, `infix -`, `infix *`, `infix /`, `infix %`, `infix **`: the
   [arithmetic operators](../operators.md#arithmetic-operators)' methods.
 * `infix <<`, `infix >>`, `infix &`, `infix ^`, `infix |`: the

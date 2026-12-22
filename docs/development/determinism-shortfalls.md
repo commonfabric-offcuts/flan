@@ -62,31 +62,31 @@ replay to give the vat the logged record in place of its own.
 
 After a read fails with a syntax error (`NotWellFormed`, which a `catch`
 catches) or with `MarkLimitExceeded`, how much of the input it took is not
-specified, and so neither is what a later read of the stream gives (see
-[mixing reads](../manual/runtime/streams.md#mixing-reads)). Code observes it
-by catching the error and reading again. Nor is it specified which error a
-read gives where the input has a syntax error and the stream's source then
-fails. Closing it takes the manual to state what a failed read takes, and
-which error comes first.
+specified, and so neither is what a later read of the stream gives (see [mixing
+reads](../../src/flan-system/skeletons/core/base/RewindableInputStream.flan#mixing-reads)).
+Code observes it by catching the error and reading again. Nor is it specified
+which error a read gives where the input has a syntax error and the stream's
+source then fails. Closing it takes the manual to state what a failed read
+takes, and which error comes first.
 
 ## Writes in batches
 
 `flan` and `fvi` hold back the text written to `stdout` and write it out in
 batches: before each read, before anything else is written to either standard
 stream, and at the end of the run, as [writes which
-fail](../manual/runtime/streams.md#writes-which-fail) states; and otherwise, as
-the manual leaves to the implementation, once it reaches 65,536 UTF-16 code
-units, the limit of the `OutputBuffer` which each tool makes with its
-`OUTPUT_BUFFER_SIZE` (`FlanCmd`'s and `Fvi`'s). A write which fails, other than
-by finding the reader gone, is `StreamWriteFailed`, which a `catch` catches, at
-the call which wrote out what was held, so code observes when that is: with
-`stdout` open only to read, a loop of one-character prints catches the failure
-at the 65,536th print, after 65,535 have returned (or at the 32,768th, of a
-character outside the Basic Multilingual Plane, which is two code units), where
-an implementation which wrote out each print at once would catch it at the
-first. And where the prints come to less than that, and no read or write to
-`stderr` follows them, the program catches nothing: the failure is found as the
-run ends, and reported with no location, with status 1.
+fail](../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail)
+states; and otherwise, as the manual leaves to the implementation, once it
+reaches 65,536 UTF-16 code units, the limit of the `OutputBuffer` which each
+tool makes with its `OUTPUT_BUFFER_SIZE` (`FlanCmd`'s and `Fvi`'s). A write
+which fails, other than by finding the reader gone, is `StreamWriteFailed`,
+which a `catch` catches, at the call which wrote out what was held, so code
+observes when that is: with `stdout` open only to read, a loop of one-character
+prints catches the failure at the 65,536th print, after 65,535 have returned (or
+at the 32,768th, of a character outside the Basic Multilingual Plane, which is
+two code units), where an implementation which wrote out each print at once
+would catch it at the first. And where the prints come to less than that, and no
+read or write to `stderr` follows them, the program catches nothing: the failure
+is found as the run ends, and reported with no location, with status 1.
 
 A write which finds the reader gone (the host's `EPIPE`) is no shortfall: it
 ends the run at once, quietly, with status 141, so no code sees which call
@@ -100,7 +100,7 @@ as a reader's going away does.
 ## The same value
 
 The manual leaves it open whether some values are the [same
-value](../limits.md#the-same-value), and the JS makes each the same:
+value](../flan/comparing.md#the-same-value), and the JS makes each the same:
 
 * What one literal gives each time it is evaluated, and one message whose
   arguments are all literals: the parser reads a literal with no expression in
@@ -120,7 +120,7 @@ value](../limits.md#the-same-value), and the JS makes each the same:
   it: it crosses as itself.
 
 Code observes this by a [comparison past the
-limit](../limits.md#comparisons-past-the-limit) on depth, which is
+limit](../flan/comparing.md#comparisons-past-the-limit) on depth, which is
 equal for the same value without looking into it: with `f` a function which
 returns a literal of 512 levels, `[f()] :==: [f()]` is `true` in the JS,
 where an implementation which made the value again for each evaluation would
@@ -185,10 +185,10 @@ but by starting a new session.
   compares or formats by locale.
 * **Unicode data.** Which characters a message shows as escapes, and a string's
   display width, go by the release's [version of
-  Unicode](../manual/runtime/implementation.md#the-unicode-version), and by
-  nothing of the host's. The JS has the data in `@this/unicode`, made from
-  Unicode's files in `src/vendor/unicode/`. The Rust takes it from crates, which
-  a test checks against the same files. The escapes of FVAL1 and JSON are of the
-  general categories `Cc` and `Cs`, which no version of Unicode changes.
+  Unicode](../../src/flan-system/skeletons/core/implementation.flan#the-unicode-version),
+  and by nothing of the host's. The JS has the data in `@this/unicode`, made
+  from Unicode's files in `src/vendor/unicode/`. The Rust takes it from crates,
+  which a test checks against the same files. The escapes of FVAL1 and JSON are
+  of the general categories `Cc` and `Cs`, which no version of Unicode changes.
 * **Order.** A record's keys are in code point order, `env`'s included, and no
   value is unordered.

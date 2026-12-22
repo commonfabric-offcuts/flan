@@ -11,15 +11,15 @@ needs something which is equal to itself and to nothing else.
 ## Overview and semantics
 
 An `iota` is an [identity-bearing
-object](../../../../../docs/manual/runtime/README.md#identity-bearing-objects),
+object](../../../../../docs/flan/values.md#identity-bearing-objects),
 but not an [`Object`](./Object.flan): its class is directly under `Any`, beside
 `Value` and `Object`. Every object has an `iota`, its `.iota`, and an `iota` has
 none: it is an identity, rather than having one.
 
-An `iota` is [equal](../../../../../docs/manual/data-model/README.md#equality)
+An `iota` is [equal](../../../../../docs/flan/comparing.md#equality)
 only to itself: two `iota`s are never equal, whatever their numbers and names.
 
-Two `iota`s are [ordered](../../../../../docs/manual/data-model/README.md#order)
+Two `iota`s are [ordered](../../../../../docs/flan/comparing.md#order)
 by sequence number. Among the values of other types, an `iota` is in the place
 of its class's name, `Iota`, between `Int` and `Message`, and so before every
 object.
@@ -47,10 +47,10 @@ true
 
 [`intrinsics.iota()`](./Intrinsics.flan#iota) makes an `iota`, with the next
 sequence number of the [vat](../../../../../docs/manual/runtime/README.md#vats)
-it is evaluated in, as making an object there takes one. Each vat has an
-[intrinsics object](../../../../../docs/manual/runtime/intrinsics.md) of its
-own, which makes the vat's `iota`s, and which every program has as `intrinsics`
-without importing it.
+it is evaluated in, as making an object there takes one, and is the one method
+which makes an `iota` alone. Each vat has an [intrinsics
+object](./Intrinsics.flan) of its own, which makes the vat's `iota`s, and which
+every program has as `intrinsics` without importing it.
 
 ```console
 $ flan
@@ -68,7 +68,7 @@ entry5:1:1-4: Unbound variable: `iota`; make an `iota` with `intrinsics.iota()`.
 
 A program can observe the sequence numbers: by `.sequence`, in the [`debug`
 form](../../../../../docs/formats/debug.md#identity-bearing-objects), in the
-[order](../../../../../docs/manual/runtime/comparison.md) of `iota`s and
+[order](../../../../../docs/flan/comparing.md) of `iota`s and
 objects, and in a [`flan`
 hash](../../../../../docs/formats/hashing.md#the-flan-algorithm). So each number
 which a program can observe is specified here, and is the same in every
@@ -79,7 +79,7 @@ on its own or as that of an object, takes the next one as it is made. So of two,
 the one made first has the smaller number:
 
 * First the vat's [intrinsics
-  object](../../../../../docs/manual/runtime/intrinsics.md), `intrinsics`, which
+  object](./Intrinsics.flan), `intrinsics`, which
   is `0`, and its [exit breaker](./Breaker.flan#the-exit-breaker),
   `intrinsics.exit`, which is `1`, in every vat.
 * Then what the vat is
@@ -242,7 +242,7 @@ form](../../../../../docs/formats/debug.md#identity-bearing-objects) writes an
 `iota` as <code>#Iota(<i>name</i>)</code>, or as
 <code>#Iota(<i>sequence</i>)</code> if it has no name. The interchange formats
 do not write one (see [identity-bearing
-objects](../../../../../docs/manual/runtime/README.md#identity-bearing-objects)).
+objects](../../../../../docs/flan/values.md#identity-bearing-objects)).
 
 ```console
 $ flan

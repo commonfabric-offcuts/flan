@@ -9,13 +9,13 @@ assignments, and function and class statements, with blocks, `if`, named blocks,
 `while`, and functions directing what is evaluated. An **expression** starts
 from variables and literals and applies methods to their values: every getter
 call, bracket form, call, and operator is a method call. Flan's values are those
-of the [data model](../manual/data-model/README.md), and Flan is a strict
+of the [data model](./values.md), and Flan is a strict
 superset of [FVAL1](../formats/fval1/README.md), in both its values and its
 syntax: every FVAL1 value is an expression of Flan, which evaluates to that
 value. Flan text is evaluated as a program, or else read as data: the [data
-format](../manual/runtime/data-formats.md#reading-flan-code) `flanCode` reads a
-program's text as its [AST](./ast/README.md), a value, as `fvi`'s
-`--read-format=flan-code` does.
+format](../../src/flan-system/skeletons/core/base/FlanCodeFormat.flan#reading-flan-code)
+`flanCode` reads a program's text as its [AST](./ast/README.md), a value, as
+`fvi`'s `--read-format=flan-code` does.
 
 The part of an implementation that evaluates programs is the **language
 runtime**. The runtime evaluates a program in an **environment**, a set of
@@ -30,16 +30,15 @@ AST types](./ast/README.md) page, and what each form is made of, the methods it
 calls included, on the [desugaring](./desugaring.md) page. What it adds to the
 syntax of each type is on that type's page, under "Flan syntax", with the
 methods of its class: the page of the class in the
-[reference](../../src/flan-system/skeletons/core/base.flan). The [data
-model](../manual/data-model/README.md) chapter's overview gives the meaning of
-each method that more than one class has and the [universal
-methods](../manual/data-model/README.md#universal-methods). The
-[runtime](../manual/runtime/README.md) chapter describes the objects a program
-works with, and the import sources it gets them from. How `fvi` evaluates a
-program against each value read is described in the [`fvi`
-manual](../tools/fvi.md#expressions), and how `flan` runs one in the [`flan`
-manual](../tools/flan.md). How to write Flan code, its layout and naming, is on
-the [code style](./style.md) page.
+[reference](../../src/flan-system/skeletons/core/base.flan). What a value is,
+and the types, are on the page on [values](./values.md), and the rules of the
+methods which several types have are on the page on
+[those](./shared-methods.md). The [runtime](../manual/runtime/README.md) chapter
+describes the objects a program works with, and the import sources it gets them
+from. How `fvi` evaluates a program against each value read is described in the
+[`fvi` manual](../tools/fvi.md#expressions), and how `flan` runs one in the
+[`flan` manual](../tools/flan.md). How to write Flan code, its layout and
+naming, is on the [code style](./style.md) page.
 
 ## The motto
 
@@ -53,8 +52,18 @@ vat. Carrying on confused can quietly corrupt everything it touches afterward.
 
 The specification is in these pages, in this order:
 
-* [Data model](../manual/data-model/README.md)
-* [Comparisons](../manual/runtime/comparison.md)
+* [Values](./values.md)
+  * [Identity-bearing objects](./values.md#identity-bearing-objects)
+  * [Types](./values.md#types)
+  * [Common definitions](./values.md#common-definitions)
+* [Comparing values](./comparing.md)
+  * [The two ways to compare](./comparing.md#the-two-ways-to-compare)
+  * [Equality](./comparing.md#equality)
+  * [Order](./comparing.md#order)
+  * [The intra-type comparisons](./comparing.md#the-intra-type-comparisons)
+  * [What an operator does](./comparing.md#what-an-operator-does)
+  * [Comparisons past the limit](./comparing.md#comparisons-past-the-limit)
+* [Methods which types share](./shared-methods.md)
 * [Standard pickle tags](./standard-pickle-tags.md)
 * [Programs](./programs.md)
   * [Top-level programs](./programs.md#top-level-programs)

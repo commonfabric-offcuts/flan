@@ -1,11 +1,90 @@
 ---
-Rendering the parts of an error as text, as a host reports an uncaught one. The
-manual's page on [rendering errors](../../../../docs/manual/runtime/errors.md)
-specifies the functions.
+Rendering the parts of an [error](./base/Error.flan) as text, as a host reports
+an uncaught one.
 
 `fvi` and `flan` report an uncaught error as <code><i>location</i>:
 <i>message</i></code>: the location of the first frame of its stack, and the
 message of its problem.
+
+```console
+$ flan
+> import { locationOf, messageOf } from core:errors
+> const e = try { => [1][@x] } catch (e) { => e }
+> messageOf(e)
+"Index must be an `Int`; got a value of class `Symbol`."
+> locationOf(e.stack[0][@span])
+"entry2@19+7"
+> locationOf({ start: 3, length: 3 }, "ab\ncdef")
+"2:1-3"
+```
+
+## The errors catalog
+
+The errors catalog, the one place each system problem's message is worded, is
+the [errors page](../../../../docs/flan/errors.md#runtime-errors): each
+converted entry there names its problem,
+<code>core.problem.<i>Name</i>@1</code>, and its payload's fields. Those are the
+errors of values and calls; those of arithmetic, comparison, conversion and
+coercion, and templates; those of options, streams and files, the data formats'
+writing, and hashing; a syntax error a call raises as the program runs,
+`NotWellFormed`, whose message is the syntax error's own, location and all (see
+[syntax errors](../../../../docs/flan/errors.md#syntax-errors)); and the errors
+past the implementation's limits, which no `catch` catches, but whose problems
+`messageOf()` renders all the same (see [errors past the
+limits](../../../../docs/flan/errors.md#errors-which-end-the-run)).
+
+## A problem's facts
+
+`messageOf()` makes a system problem's message from its facts: the fields of its
+payload which the catalog's entry for the problem names, each of the type the
+entry gives it. It gives the problem's compact `debug` form instead when:
+
+* the payload is not a `record`, or lacks a field which the entry does not mark
+  as one which may be absent;
+* a field is not of its type;
+* a field is an `array` with nothing in it, which the message would join into a
+  phrase, or is an empty `string` or `symbol` which the message shows as it is,
+  outside backticks (a phrase, such as what an argument must be, or a word the
+  message reads as it is), so that the message would have a gap there; or
+* the payload lacks a field which may be absent but which the form of the
+  message that the other fields choose shows: a method's `name`, which only a
+  function may lack, and a syntax error's `column`, given its `line`.
+
+An empty `string` or `symbol` which the message quotes in backticks is shown as
+``` `` ```, as a message quotes the empty string. A field which the entry does
+not name is passed over. A span, the type of such a field as `UnboundVariable`'s
+`span`, is a `record` read as a [`Span`](../../../../docs/flan/ast/spans.md) is,
+field by field: a `path` which is not a `string`, and a `start` or a `length`
+which is not an `int` in its range, is left out (where a check of a span gives
+an error), and the rest is kept.
+
+```console
+$ flan
+> import { messageOf } from core:errors
+> messageOf(#core.problem.HashAlgorithmUnknown@1 { algorithm: @"" })
+"Unknown hash algorithm: ``."
+> messageOf(#core.problem.ReadFailed@1 { why: "" })
+"#core.problem.ReadFailed@1{why:\"\"}"
+> messageOf(#core.problem.ArgCount@1 { callee: @method, min: 1, actual: 2 })
+"#core.problem.ArgCount@1{actual:2,callee:@method,min:1}"
+> messageOf(#core.problem.NotAccepted@1 { className: @A, span: { path: "p", start: -1 } })
+"The value must be accepted by the guard made at `p`; got a value of class `A`."
+```
+
+## What the functions share
+
+Each function is a built-in object, the same in every vat.
+
+A wrong argument is a runtime error, located at the call, as a built-in
+function's error is (see [runtime
+errors](../../../../docs/flan/errors.md#runtime-errors)):
+
+```console
+$ flan
+> import { messageOf } from core:errors
+> messageOf(1)
+entry2:1:1-12: Argument 1 of `messageOf()` must be a `Pickle`; got a value of class `Int`.
+```
 ---
 
 // This is a skeleton, not code which runs: it declares the built-in functions
@@ -62,7 +141,7 @@ Gives the message of a problem, or of the problem an `Error` has.
   made from the problem's facts.
 * For any other pickle, and for a system problem whose facts the catalog cannot
   make its message from (see [a problem's
-  facts](../../../../docs/manual/runtime/errors.md#a-problems-facts)), it is the
+  facts](#a-problems-facts)), it is the
   pickle in the compact [`debug`](../../../../docs/formats/debug.md)
   form, but for the characters which are not graphic (see [quoting in
   messages](../../../../docs/flan/errors.md#quoting-in-messages)).

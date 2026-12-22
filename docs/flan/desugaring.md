@@ -131,11 +131,12 @@ A [comparison](./operators.md#comparison-operators),
 [coercion](./operators.md#the-coercion-operator-as), or
 [instance-test](./operators.md#the-instance-test-operator-instanceof) operator
 is a call of a method of the [intrinsics
-object](../manual/runtime/intrinsics.md), not of an operand, named `infix`, one
-space, and the operator, with the two operands as its arguments. The object is
-written `intrinsics` here, though the call reaches it without looking up any
-variable, so what a program binds has no bearing on what an operator does (see
-[the intrinsics object](./ast/intrinsics-object.md) on the AST page).
+object](../../src/flan-system/skeletons/core/base/Intrinsics.flan), not of an
+operand, named `infix`, one space, and the operator, with the two operands as
+its arguments. The object is written `intrinsics` here, though the call reaches
+it without looking up any variable, so what a program binds has no bearing on
+what an operator does (see [the intrinsics object](./ast/intrinsics-object.md)
+on the AST page).
 
 | Form | Is the call | Which then |
 |:-----|:------------|:-----------|
@@ -150,9 +151,9 @@ variable, so what a program binds has no bearing on what an operator does (see
   of the same operator with the second, and that method is its class's (see
   [`Int`](../../src/flan-system/skeletons/core/base/Int.flan#operators) and
   [`Float`](../../src/flan-system/skeletons/core/base/Float.flan#operators)).
-* A comparison's method compares the two values itself, as [the comparisons'
-  page](../manual/runtime/comparison.md) describes; the values' methods it uses
-  are `op :==:`, `op :<=>:`, `op ==`, and `op <=>`, which every value has.
+* A comparison's method answers from one of the first value's methods
+  `op :==:`, `op :<=>:`, `op ==`, and `op <=>`, which every value has (see [what
+  an operator does](./comparing.md#what-an-operator-does)).
 * `as` asks the value's side first and the class's side second, by
   [the coercion protocol](./operators.md#the-coercion-operator-as).
 * `instanceof` is answered by `C`'s method `op instanceof from`, a class's

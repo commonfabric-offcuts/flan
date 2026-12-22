@@ -96,10 +96,12 @@ classes, doc comments, and serialized AST input are outside this slice.
   `operators.md`: evaluation, functions, guards, operators, and `void` rules.
 * `docs/development/implementation-notes.md`: lexical addressing, flat closures,
   `FuncsExec` runs, and guard evaluation order.
-* `docs/limits.md`: comparison depth, call depth, and same-value rules.
-* `docs/manual/runtime/`: built-in classes, functions, comparisons, `iota`,
-  `intrinsics`, `imports.md`, `implementation.md`, `data-formats.md`, `tty.md`,
-  and streams.
+* `docs/limits.md`: comparison depth, and call depth.
+* `docs/flan/comparing.md`: comparisons, and same-value rules; and
+  `docs/manual/runtime/imports.md`.
+* `src/flan-system/skeletons/core/`: the built-in classes, `iota`, the streams,
+  and `intrinsics` among them; the data formats; and `core:implementation`.
+* `src/flan-system/core/tty.flan`: `core:tty`.
 * `docs/formats/`: `debug.md`, `json.md`, and `fvj1.md` (and
   `docs/flan/standard-pickle-tags.md`).
 * JS reference sources: `src/flan-js/codec-json/`, `src/flan-js/codec-fvj1/`,

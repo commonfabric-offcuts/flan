@@ -28,27 +28,27 @@ The limits are of two kinds:
 
 * An identifier is 1 to 100 characters: an ASCII letter or `_`, then ASCII
   letters, digits, and `_`. Defined in:
-  [Identifiers](./manual/data-model/README.md#identifiers).
+  [Identifiers](./flan/values.md#identifiers).
 * A tag has at most 10 components, the prefixes and the name counted together.
-  Defined in: [Tags](./manual/data-model/README.md#tags).
+  Defined in: [Tags](./flan/values.md#tags).
 * Each component of a tag is at most 100 characters, the identifier limit.
-  Defined in: [Tags](./manual/data-model/README.md#tags).
+  Defined in: [Tags](./flan/values.md#tags).
 * A version is a whole number of at least 1, in minimal form, of at most 10
   digits. Defined in: [Minimal whole
-  numbers](./manual/data-model/README.md#minimal-whole-numbers),
-  [Tags](./manual/data-model/README.md#tags).
+  numbers](./flan/values.md#minimal-whole-numbers),
+  [Tags](./flan/values.md#tags).
 * A tag with a prefix has a version; a pickle's tag (a type tag) always does.
-  Defined in: [Tags](./manual/data-model/README.md#tags).
+  Defined in: [Tags](./flan/values.md#tags).
 * An unquoted symbol is at most 10 identifiers and a version, under the tag
   limits. Defined in:
   [`symbol`](../src/flan-system/skeletons/core/base/Symbol.flan#fval1-syntax),
-  [Tags](./manual/data-model/README.md#tags).
+  [Tags](./flan/values.md#tags).
 * An unquoted record key is in the tag syntax, under its limits, or is a minimal
   whole number of up to 1024 digits, a symbol's limit. Defined in:
   [`record`](../src/flan-system/skeletons/core/base/Record.flan#fval1-syntax).
 * FVAL1 and FVJ1 carry a pickle only with a type tag, and a hash only with a
   tag in the tag syntax. Defined in: [Tags in
-  interchange](./manual/data-model/README.md#tags-in-interchange).
+  interchange](./flan/values.md#tags-in-interchange).
 
 A symbol or record key past these limits is still a value, written quoted,
 within a symbol's limit of 1024 code points (below).
@@ -125,7 +125,7 @@ within a symbol's limit of 1024 code points (below).
 ### Structures
 
 * A value is a tree: nothing contains itself. Defined in:
-  [Values](./manual/data-model/README.md#values).
+  [Values](./flan/values.md#values).
 * A record has at most one property per key, and a record literal, JSON object,
   or FVJ1 object naming a key twice is a syntax error. Defined in:
   [`record`](../src/flan-system/skeletons/core/base/Record.flan#fval1-syntax).
@@ -144,9 +144,9 @@ within a symbol's limit of 1024 code points (below).
 These are the limits on depth and on the sizes of values which Flan, its
 formats, and `fvi` hold every implementation to, beyond the rules above. A
 program can read them as values: `core:implementation`'s
-[`limits`](./manual/runtime/implementation.md) holds each limit an
-implementation checks (the very figure it checks against), and the guarantees
-for source nesting and recursion.
+[`limits`](../src/flan-system/skeletons/core/implementation.flan) holds each
+limit an implementation checks (the very figure it checks against), and the
+guarantees for source nesting and recursion.
 
 Past a limit on depth or on size, the value or text is an error of its own, as
 each entry below states, and each such error ends the run: no `try` catches it
@@ -221,165 +221,23 @@ vat cannot observe where an implementation's limits fall (see
   is past what is guaranteed. So a value nested deeper than 64 levels through
   pickles' parenthesized payloads is read from input or built, not written as
   one literal.
-* **Comparing values.** Equality (the comparisons `:==:` and `:!=:`, the
-  method `op :==:`, the library's `equals()`, and the methods which compare
-  values by equality, such as `.locate()` and `.with()`, which are one
-  implementation) and the order (the comparisons `:<=>:`, `:<:`, `:<=:`,
-  `:>:`, and `:>=:`, the method `op :<=>:`, and the
-  library's `compare()`, likewise one) each go through 512 levels of nesting, counted
-  as the readers count them, so that values which can be read and written can be compared.
-  Comparing values nested deeper is a runtime error, thrown when the
-  comparison reaches the level past the limit: `Cannot compare the values:
-  nesting too deep: more than 512 levels.` (and `fvi` ends with status `1`,
-  after the results before it). A comparison that is settled above that level
-  is not an error, however deep the values: one that finds a difference
-  first, or that compares a value with the same value, as [comparisons past
-  the limit](#comparisons-past-the-limit) states. The intra-type comparisons
-  (`==`, `!=`, `<`, `<=`, `>`, `>=`, and `<=>`, and the methods `op ==` and
-  `op <=>`) have the same limit, in the same count: a comparison settled above
-  the limit is not an error, by the same rules.
-
-### Comparisons past the limit
-
-A comparison of values nested past the limit on comparing (see [comparing
-values](#nesting-depth)) goes only as deep as it must. It takes the two values'
-parts in a fixed order, a pair at a time, compares each pair before it takes
-the next, and stops as soon as the answer is settled; it is an error only where
-it must look into a pair at the level past the limit. So whether such a
-comparison is an error depends on that order, and on which parts are the [same
-value](#the-same-value).
-
-At each pair of values which a comparison reaches, the two it is given and then
-each pair of their parts which it takes, it first settles what it can without
-looking into them:
-
-* Two values of different types are not equal, and are in the order of their
-  types (see [the order](./manual/data-model/README.md#order)).
-* Two arrays, records, pickles, or messages which are the same value are equal.
-* Two arrays, records, pickles, or messages at the level past the limit are the
-  error.
-
-Otherwise it looks into them. Equality (`:==:`, `:!=:`, the method `op :==:`,
-`equals()`, and the methods which compare by equality) takes their parts in
-this order, the first value being the left operand or the method's receiver,
-and the first difference settles the answer:
-
-* **Arrays.** The lengths, and then the sizes. Then each element of the first
-  array, in order of index, its holes passed over: where the second array has a
-  hole at that index, the two differ, and otherwise its element there is
-  compared with the first's.
-* **Records.** The sizes. Then the properties of the two, in step, in key
-  order: each pair's keys, and then, where those are the same, their values.
-* **Pickles.** The tags, and then the payloads.
-* **Messages.** The names, then the positional arguments, an array each, and
-  then the keyword arguments, a record each.
-
-The order (`:<=>:`, `:<:`, `:<=:`, `:>:`, `:>=:`, the method `op :<=>:`, and
-`compare()`) takes them in this order, and the first difference settles the
-answer:
-
-* **Arrays.** Index by index, from `0`, as far as the shorter one goes: where
-  both have holes, nothing; where one has a hole, it is before; and where both
-  have elements, the two are compared. Then the lengths.
-* **Records.** The properties of the two, in step, in key order, each pair's
-  keys and then, where those are the same, their values, until one record has
-  no more. Then the sizes.
-* **Pickles** and **messages.** As for equality.
-
-The intra-type comparisons (`==`, `!=`, `<=>`, `<`, `<=`, `>`, `>=`, and the
-methods `op ==` and `op <=>`) are an error for two values of different types,
-and for two `quant`s of different units, before they compare anything. Two
-arrays, records, pickles, or messages are compared as equality compares them,
-by `==` and `!=`, or as the order does, by the others: in the same order, and
-each pair of their parts by that comparison (see [the intra-type
-comparisons](./manual/data-model/README.md#the-intra-type-comparisons)).
-
-The methods which compare values by equality compare one pair after another,
-each as `:==:` does with the value's own element, or its value at a key, first,
-and stop where the answer is settled:
-
-* **The search methods of an array.** `.locate()` compares the elements from
-  `from` on, in order of index, until one is equal to the item, and
-  `.locateLast()` compares every element from `0` up to `from`, in order.
-  `.locateSeq()` and `.locateLastSeq()` do the same with each index where the
-  run could start, comparing the run's elements with those from there, in
-  order, until one differs. `.startsWith()` and `.endsWith()` compare one
-  element, and `.startsWithSeq()` and `.endsWithSeq()` the run's elements, in
-  order, until one differs.
-* **[Changed copies](./manual/data-model/README.md#changed-copies).** `.with()`,
-  and arrays' `.overlay()`, compare each value which they set with the one
-  there, in the order in which the arguments first set its key or index, until
-  one differs or has nothing there to compare with. They compare nothing where
-  an array's length changes, nor does `.overlay()` where only one of the arrays
-  has elements.
-
-So equality and the order can differ in where they stop, and equality can stop
-in another place where the two arrays are the other way round. Here `x` and
-`y` are equal, and each is nested 512 levels, so that inside another array,
-comparing them reaches the level past the limit:
-
-```console
-$ flan
-> fn nest(n) { let v = 1; let i = 0; while (i < n) { v = [v]; i += 1 }; => v }
-> const x = nest(512)
-> const y = nest(512)
-> [1, y, hole] :==: [hole, x, 1]
-false
-> [hole, x, 1] :<=>: [1, y, hole]
-@"<"
-> [x] :==: [x]
-true
-> [hole, x, 1] :==: [1, y, hole]
-entry7:1:1-30: Cannot compare the values: nesting too deep: more than 512 levels.
-Note: Checkpoint restored from before this entry.
-```
-
-### The same value
-
-Values have no identity in the data model, and nothing else a program does
-tells two equal values apart. But a comparison takes a value compared with the
-same value as equal without looking into it, so which values are the same
-value decides whether some comparisons past the limit are errors. A value is
-the same value as another where it is the one value passed on, and not one made
-again:
-
-* What a variable, a constant, or an argument holds, each time it is read, and
-  a value as it is passed on: as an argument, as the result of a function or a
-  block, or by an operator such as `??`, whose result is one of its operands.
-* A part of an array, a record, a pickle, or a message (an element, the value
-  of a property, a payload, a message's positional and keyword arguments), as
-  the index operator or a getter gives it, which is the value that was put
-  there.
-* An error's
-  [`.problem`](../src/flan-system/skeletons/core/base/Error.flan#problem),
-  [`.stack`](../src/flan-system/skeletons/core/base/Error.flan#stack), and
-  [`.cause`](../src/flan-system/skeletons/core/base/Error.flan#cause), each
-  time it is read, which is the one the error was made with, where a program
-  gave it one (to `new`, or in a `throw`).
-* What a literal or a method puts into an array, a record, a pickle, or a
-  message which it makes, which is held as it is: `[x]` holds `x` itself, and
-  `a.append(x)` holds `a`'s elements and `x`.
-* The result of a method or an operator whose entry in the reference says that
-  it is the value itself, or one of its arguments, as a slice of a whole array
-  is, and `x as Array` of an array `x`.
-
-Otherwise, an array, a record, a pickle, or a message which a literal, a
-method of a type of the data model or of the intrinsics object, or a data
-format's reader makes is a new value, not the same as any other, but for these,
-of which it is not promised whether they are the same value or not:
-
-* What one literal gives each time it is evaluated, and likewise one message
-  whose arguments are all literals.
-* The keyword arguments of messages which have none.
-* The records which `intrinsics.record()` makes of no arguments.
-* A value which crosses into another vat, and what it is there.
-
-A comparison of such values past the limit may be an error or not. Of the
-other types, whose values a comparison never looks into, nothing is promised
-but what the first list states: which values are the same matters there only
-to `.map()`, whose result is the value itself where each result is the element
-it was called with (see [the visiting
-methods](./manual/data-model/README.md#the-visiting-methods)).
+* **Comparing values.** Equality (the comparisons `:==:` and `:!=:`, the method
+  `op :==:`, the library's `equals()`, and the methods which compare values by
+  equality, such as `.locate()` and `.with()`, which are one implementation) and
+  the order (the comparisons `:<=>:`, `:<:`, `:<=:`, `:>:`, and `:>=:`, the
+  method `op :<=>:`, and the library's `compare()`, likewise one) each go
+  through 512 levels of nesting, counted as the readers count them, so that
+  values which can be read and written can be compared. Comparing values nested
+  deeper is a runtime error, thrown when the comparison reaches the level past
+  the limit: `Cannot compare the values: nesting too deep: more than 512
+  levels.` (and `fvi` ends with status `1`, after the results before it). A
+  comparison that is settled above that level is not an error, however deep the
+  values: one that finds a difference first, or that compares a value with the
+  same value, as [comparisons past the
+  limit](./flan/comparing.md#comparisons-past-the-limit) states. The intra-type
+  comparisons (`==`, `!=`, `<`, `<=`, `>`, `>=`, and `<=>`, and the methods `op
+  ==` and `op <=>`) have the same limit, in the same count: a comparison settled
+  above the limit is not an error, by the same rules.
 
 ### Recursion depth
 
@@ -450,8 +308,9 @@ Safari; see the [references](#references)), so a value within it can be held in
 any of the three. The measured figures (time, memory, and stack depth) are
 V8's, as above.
 
-`core:implementation`'s [`limits`](./manual/runtime/implementation.md) holds
-this implementation's figures too: its bound on strings, which it checks, and as
+`core:implementation`'s
+[`limits`](../src/flan-system/skeletons/core/implementation.flan) holds this
+implementation's figures too: its bound on strings, which it checks, and as
 `fvj1`, its FVJ1 guarantees.
 
 What is guaranteed is that input and output within these bounds are handled.
@@ -473,7 +332,7 @@ observing where these bounds fall (see
 This implementation states exactly the FVJ1 floors as its guarantees: see
 [implementation guarantees](./formats/fvj1.md#implementation-guarantees). A
 program can read them as `core:implementation`'s
-[`limits[@fvj1]`](./manual/runtime/implementation.md).
+[`limits[@fvj1]`](../src/flan-system/skeletons/core/implementation.flan).
 On the host above, each is met with room to spare: a string of 2^24 code
 points outside the Basic Multilingual Plane reads from FVJ1 and writes back
 as FVJ1 in under a second and about 340 MiB; a byte sequence of 2^24 bytes,
@@ -625,12 +484,12 @@ carry its state from one time round to the next.
   about a quarter of the 540 MiB the run takes. The value and the input text it
   keeps take about half, and most of the rest is memory the engine has taken and
   not yet reclaimed or used. A value which a program prints with a [data
-  format](./manual/runtime/data-formats.md)'s `write` is held the same way,
-  whole, until it is written, unless the call's option `incrementalWrites` is
-  `true`. With `--incremental-writes=on`, the text is written as it is made, in
-  batches of about 64 Ki characters, and is never held whole: reading and
-  writing back the same value then takes about twice its text less than with
-  `off`.
+  format](../src/flan-system/skeletons/core/dataFormats.flan)'s `write` is held
+  the same way, whole, until it is written, unless the call's option
+  `incrementalWrites` is `true`. With `--incremental-writes=on`, the text is
+  written as it is made, in batches of about 64 Ki characters, and is never held
+  whole: reading and writing back the same value then takes about twice its text
+  less than with `off`.
 * **A single long token.** A string literal, a run of hex or base64 digits in a
   `blob` or `hash` value or an FVJ1 state, or an `int` literal is read in
   time and memory in proportion to its length: the heap grows by at most a few
@@ -748,10 +607,10 @@ carry its state from one time round to the next.
   output is not a terminal), and in about 2 seconds and 0.9 GiB at a width of
   80; one of 8 million characters outside ASCII, at a width of 80, in about 2
   seconds and 0.3 GiB. A value printed with a
-  [style](./manual/runtime/data-formats.md#the-style-keyword-arguments) costs
-  the same. And an error message that quotes a token in full cannot be made for
-  a token within a few dozen code units of the bound on strings, and ends with
-  `RangeError: Invalid string length`.
+  [style](../src/flan-system/skeletons/core/dataFormats.flan#the-style-keyword-arguments)
+  costs the same. And an error message that quotes a token in full cannot be
+  made for a token within a few dozen code units of the bound on strings, and
+  ends with `RangeError: Invalid string length`.
 
 ### The terminal query
 
@@ -776,7 +635,7 @@ carry its state from one time round to the next.
 * [IEEE 754-2019](https://standards.ieee.org/ieee/754/6210/) binary64: the
   range of a `float`.
 * This manual's pages that define the limits collected here: the [data
-  model](./manual/data-model/README.md) and its type pages,
+  model](./flan/values.md) and its type pages,
   [FVAL1](./formats/fval1/README.md), [FVJ1](./formats/fvj1.md), [JSON and
   JSONC](./formats/json.md), the [`fvi` CLI tool](./tools/fvi.md), and
   [terminal output](./tools/terminal-output.md).

@@ -15,7 +15,7 @@ makes has one only if its maker grants it one.
 
 The terminal object is an
 [object](./Object.flan), and a capability, as the
-[streams](../../../../../docs/manual/runtime/streams.md) and the [file
+[streams](./OutputStream.flan) and the [file
 system](./FileSystem.flan) are. Unlike those, a context grants it always: where
 it gives the program no terminal to reach, or there is none to give, the
 terminal object is there and answers as "no terminal," so the program has one

@@ -8,7 +8,7 @@ JSONC](./json.md), and [`debug`](./debug.md). This page specifies what the text
 is then, whoever has it written:
 
 * a Flan program, by the `palette` and the `width` of a data format's
-  [`write`](../manual/runtime/data-formats.md#the-style-keyword-arguments);
+  [`write`](../../src/flan-system/skeletons/core/dataFormats.flan#the-style-keyword-arguments);
 * `flan` and `fvi`, where the program or the command line does not say, by what
   they work out for [a terminal](../tools/terminal-output.md);
 * a program which embeds the library, by the classes under "Printing" in [its
@@ -25,7 +25,7 @@ With no palette, and an unlimited width, the text is the format's own, as the
 format's page has it. Both settings are used just as they are given: nothing
 here looks at where the text goes, and no color is changed to suit a terminal.
 Choosing a palette which suits one is for whoever gives it, and
-[`core:tty`](../manual/runtime/tty.md) has what that takes.
+[`core:tty`](../../src/flan-system/core/tty.flan) has what that takes.
 
 ## Palettes
 
@@ -70,9 +70,9 @@ A `color` or a `background` is exactly one color. Its form decides how it is
 
 Colors of different forms may be in one palette, and in one style. A palette for
 a terminal, as `core:tty` has them, may give a color [per
-depth](../manual/runtime/tty.md#colors-per-depth), as a record. That is not a
-color here: `resolvePalette()` makes of such a palette one which this page is
-about.
+depth](../../src/flan-system/core/tty.flan#colors-per-depth), as a record. That
+is not a color here: `resolvePalette()` makes of such a palette one which this
+page is about.
 
 ## The kinds of span
 
@@ -229,6 +229,30 @@ $ flan
   digits: "0123456789 0123456789 0123456789 01234\
   56789 0123456789 01234567"
 }
+```
+
+## The demo renderings
+
+[`style-demo.fval`](./style-demo.fval) holds a value with every kind in it, for
+trying a palette. Its renderings in the two [default
+palettes](../../src/flan-system/core/tty.flan#the-default-palettes), as FVAL1
+with its prefix, with a `default` background added, are made from it when the
+site is built:
+
+[`style-demo.fval`, in each default palette](./style-demo.fval)
+
+A smaller companion, [`style-demo-debug.flan`](./style-demo-debug.flan), is a
+Flan program whose value holds forms that FVAL1 cannot write: hashes and pickles
+whose tags are outside the FVAL1 tag syntaxes. Its renderings are in
+[`debug`](./debug.md) form:
+
+[`style-demo-debug.flan`, in each default palette](./style-demo-debug.flan)
+
+To see the two in a terminal, in the directory which has them:
+
+```
+flan --eval 'dataFormats.fval1.write(stdout, dataFormats.fval1.readToEnd(stdin), prefixed: true)' < style-demo.fval
+flan --eval "$(cat style-demo-debug.flan)"
 ```
 
 ## References

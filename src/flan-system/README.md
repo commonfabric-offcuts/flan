@@ -43,21 +43,18 @@ itself); no user program can (see "`sys:`" in
 Those in `core/` are public: each,
 <code>core/<i>name</i>.flan</code>, gives the import source
 <code>core:<i>name</i></code> what it exports, which every vat's programs
-may import, an API which user code can rely on, specified by the manual
-(see "`core:`" in
+may import, an API which user code can rely on (see "`core:`" in
 [`docs/manual/runtime/imports.md`](../../docs/manual/runtime/imports.md#core)).
 A source may also have built-in members, which the implementation provides
 natively; its module's exports join them, and may not share a name with
 one:
 
-* `core/options.flan` -- `core:options`, the parsing of a command's
-  arguments against a description of its options
-  ([`docs/manual/runtime/options.md`](../../docs/manual/runtime/options.md)).
-* `core/tty.flan` -- `core:tty`'s `resolvePalette` and `overlayPalette`,
-  the resolving of a palette record's colors for a depth and the laying of
-  one palette record over another
-  ([`docs/manual/runtime/tty.md`](../../docs/manual/runtime/tty.md)),
-  beside the source's built-in members, `defaultPalettes` and `modeOf`.
+* `core/options.flan` -- `core:options`, the parsing of a command's arguments
+  against a description of its options.
+* `core/tty.flan` -- `core:tty`'s `resolvePalette` and `overlayPalette`, the
+  resolving of a palette record's colors for a depth and the laying of one
+  palette record over another, beside the source's built-in members,
+  `defaultPalettes` and `modeOf`.
 
 Beside the modules are the system **programs**, in `programs/`, each
 <code>programs/<i>name</i>.flan</code>: the implementation's own programs,
@@ -122,22 +119,17 @@ which stands in for what the implementation has. The docs lint checks it against
 the JavaScript implementation. Its form is in the [Flan coding
 guidelines](../../docs/development/coding-guidelines/flan.md#skeletons).
 
-* `skeletons/core/dataFormats.flan` -- `core:dataFormats`, the data formats, whose
-  classes are in `core:base`
-  ([`docs/manual/runtime/data-formats.md`](../../docs/manual/runtime/data-formats.md)).
+* `skeletons/core/dataFormats.flan` -- `core:dataFormats`, the data formats,
+  whose classes are in `core:base`.
 * `skeletons/core/errors.flan` -- `core:errors`, the rendering of the parts of
-  an error as text
-  ([`docs/manual/runtime/errors.md`](../../docs/manual/runtime/errors.md)).
+  an error as text.
 * `skeletons/core/base.flan` -- `core:base`, the built-in classes. Each class
   has a file of its own, <code>skeletons/core/base/<i>Name</i>.flan</code>.
-* `skeletons/core/guards.flan` -- `core:guards`, the constructors of guards
-  ([`docs/manual/runtime/guards.md`](../../docs/manual/runtime/guards.md)).
+* `skeletons/core/guards.flan` -- `core:guards`, the constructors of guards.
 * `skeletons/core/implementation.flan` -- `core:implementation`, the
-  implementation's build and its limits
-  ([`docs/manual/runtime/implementation.md`](../../docs/manual/runtime/implementation.md)).
+  implementation's build and its limits.
 * `skeletons/core/intrinsics.flan` -- `core:intrinsics`, the standard set of
-  intrinsics
-  ([`docs/manual/runtime/intrinsics.md`](../../docs/manual/runtime/intrinsics.md)).
+  intrinsics.
 * `skeletons/core/tty.flan` -- `core:tty`'s built-in members, `defaultPalettes`
   and `modeOf`, beside the module `core/tty.flan`, which has the rest.
 

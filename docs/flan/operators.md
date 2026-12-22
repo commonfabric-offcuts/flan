@@ -136,62 +136,18 @@ true
 There are fourteen **comparison operators**, in two groups of seven, each
 written between two expressions, its operands (see
 [desugaring](./desugaring.md#binary-operators-and-the-intrinsics-object) for the
-call each is). The seven **inter-type** operators, each written between two
-colons, compare any two values, of one type or of two, and are never an error
-for the types of their operands; the seven **intra-type** operators, written
-without colons, compare two values of one type, and two values of different
-types (or two `quant`s of different units) are an error. Past that check at the
-top, the two groups compare alike, but for `float`s and `quant`s, as [the data
-model](../manual/data-model/README.md#the-intra-type-comparisons) and [the
-comparisons' page](../manual/runtime/comparison.md) say.
+call each is):
 
-The inter-type operators:
+* The **inter-type** operators, `:==:`, `:!=:`, `:<:`, `:<=:`, `:>:`, `:>=:`,
+  and `:<=>:` (the trinary compare), each written between two colons, compare
+  any two values.
+* The **intra-type** operators, `==`, `!=`, `<`, `<=`, `>`, `>=`, and `<=>` (the
+  quaternary compare), compare two values of one type. Two of different types
+  are an error.
 
-* `a :==: b`: `true` if the two values are
-  [equal](../manual/data-model/README.md#equality), and `false` if not.
-* `a :!=: b`: the opposite.
-* `a :<: b`: `true` if `a` is before `b` in the
-  [order](../manual/data-model/README.md#order) of all values, and `false` if
-  not.
-* `a :<=: b`: `true` if `a` is before `b` or equal to it.
-* `a :>: b`: `true` if `a` is after `b`.
-* `a :>=: b`: `true` if `a` is after `b` or equal to it.
-* `a :<=>: b` is the **trinary compare operator**, which says which of the three
-  holds, as a symbol: `@"<"` if `a` is before `b`, `@"=="` if the two are equal,
-  and `@">"` if `a` is after `b`.
-
-The two operands may be any two values, of one type or of two. Values of
-different types are not equal, and are ordered by the names of their
-classes, with objects after all the rest: `1 :==: 1.0` is `false`, and
-`1.0 :<: 1` is `true`, `Float` being before `Int`. The comparisons' page
-says the rest of what they do.
-
-The intra-type operators:
-
-* `a == b`: `true` if the two values, which must be of one type, are [equal by
-  the intra-type
-  comparison](../manual/data-model/README.md#the-intra-type-comparisons), and
-  `false` if not.
-* `a != b`: the opposite.
-* `a < b`: `true` if `a` is before `b` in the [intra-type
-  order](../manual/data-model/README.md#the-intra-type-comparisons), and `false`
-  if not.
-* `a <= b`: `true` if `a` is before `b` or equal to it.
-* `a > b`: `true` if `a` is after `b`.
-* `a >= b`: `true` if `a` is after `b` or equal to it.
-* `a <=> b` is the **quaternary compare operator**, which says which of four
-  holds: `@"<"` if `a` is before `b`, `@"=="` if the two are equal, `@">"` if
-  `a` is after `b`, and, if the two are unordered,
-  [`void`](./evaluation.md#producing-void).
-
-So `1 == 1` is `true`, `1 == 1.0` is a runtime error, `[1] < [1, 2]` is `true`,
-and `nan == nan` is `false`, where `nan :==: nan` is `true` (as is
-`[nan] == [nan]`: inside an array, a `nan` compares as the inter-type
-operators compare it). Two values of one type may be unordered, which only a
-`nan`, alone or as a `quant`'s value, brings about: each of `<`, `<=`, `>`,
-and `>=` is then `false`, and `<=>` produces `void`. Since a
-comparison and a `??` together need parentheses (below), a default for the
-unordered case is written `(a <=> b) ?? @unordered`.
+So `1 :==: 1.0` is `false`, and `1 == 1.0` is a runtime error. The page on
+[comparing values](./comparing.md) has what each operator says of two values.
+The rest of this section is on how they are written.
 
 The [instance-test operator](#the-instance-test-operator-instanceof)
 `instanceof` is a comparison operator too, for the syntax: a fifteenth,
@@ -231,110 +187,22 @@ of neither group. What follows holds for all fifteen:
 
 ```console
 $ flan
-> 1 :==: 1
-true
-> 1 :==: 1.0
-false
-> 1 :!=: 1.0
-true
-> [1, "a"] :==: [1, "a"]
-true
-> nan :==: nan
+> 1:==:1
 true
 > const a = { b: [1, 2] }
 > a[@b].length :==: 2
 true
 > (a[@b][0] :==: 1) :!=: false
 true
-> 2:!=:2
-false
-> 1 :==: 2 :==: false
-entry10:1:10: Cannot chain comparison operators.
-> intrinsics.iota().name ?? 1 :==: 1
-entry11:1:29: Cannot mix `??` with `:==:` without parentheses.
-> 1 :==: [1][@x]
-entry12:1:8-14: Index must be an `Int`; got a value of class `Symbol`.
-
-$ flan
-> 1 :<: 2
-true
-> 2 :<=: 2
-true
-> 1 :>: 2
-false
-> 1 :>=: 2
-false
-> 1 :<=>: 2
-@"<"
-> 2 :<=>: 2
-@"=="
-> 3 :<=>: 2
-@">"
-> "a" :<: "b"
-true
-> [1] :<: [1, 0]
-true
-> 1.0 :<: 1
-true
-> nan :<=>: nan
-@"=="
-> -0.0 :<=>: 0.0
-@"<"
-
-$ flan
-> 1 == 1
-true
-> 1 != 1
-false
-> "a" == "b"
-false
-> [1, 2] == []
-false
-> nan == nan
-false
-> nan != nan
-true
-> [nan] == [nan]
-true
-> -0.0 == 0.0
-true
 > const yes = 1 == 1
 > yes
 true
-> 1 == 1.0
-entry11:1:1-8: Cannot compare a value of class `Int` with one of class `Float`.
-
-$ flan
-> 1 < 2
-true
-> 2 <= 2
-true
-> 1 > 2
-false
-> 1 >= 2
-false
-> 1 <=> 2
-@"<"
-> 2 <=> 2
-@"=="
-> 3 <=> 2
-@">"
-> "a" < "b"
-true
-> [1, 2] < [1, 3]
-true
-> [1] < [1, 2]
-true
-> nan < 1.0
-false
-> nan >= 1.0
-false
-> (nan <=> 1.0) ?? @unordered
-@unordered
-> (1.0 <=> 2.0) ?? @unordered
-@"<"
-> #quant[m: 1] < #quant[s: 2]
-entry15:1:1-27: Cannot compare quants of different units: `m`, `s`.
+> 1 :==: 2 :==: false
+entry7:1:10: Cannot chain comparison operators.
+> intrinsics.iota().name ?? 1 :==: 1
+entry8:1:29: Cannot mix `??` with `:==:` without parentheses.
+> 1 :==: [1][@x]
+entry9:1:8-14: Index must be an `Int`; got a value of class `Symbol`.
 ```
 
 An error from the function, or from the second operand, names the call by
@@ -595,8 +463,8 @@ call it is):
    (``Cannot convert a value of class `String` to class `Int`.``).
 
 Every value has the method `op as` (see [universal
-methods](../manual/data-model/README.md#universal-methods)), and every class the
-method `op as from` (see
+methods](../../src/flan-system/skeletons/core/base/Any.flan)), and every class
+the method `op as from` (see
 [classes](../../src/flan-system/skeletons/core/base/Class.flan)), each giving no
 answer unless a data type's class, or a [class a program
 defines](./classes.md#getters-and-operators), has its own. So both are always

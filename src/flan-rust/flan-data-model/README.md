@@ -22,8 +22,9 @@ and canonical ECMA-262 `float` formatting.
 
 ## References
 
-* `docs/manual/data-model/`: the authoritative specification of the 14 types,
-  equality, order, and intra-type comparisons.
+* `docs/flan/values.md` and `docs/flan/comparing.md`, and the pages of the
+  types' classes, in `src/flan-system/skeletons/core/base/`: the authoritative
+  specification of the 14 types, equality, order, and intra-type comparisons.
 * `src/flan-js/error/export/ProblemCatalog.js` and `ProblemDocs.js`: the
   JavaScript reference's problem names, payload schemas, message templates, and
   `ends_run` / `self_located` flags.

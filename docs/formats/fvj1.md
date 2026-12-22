@@ -47,11 +47,11 @@ The JSON value becomes a `FabricValue` by this mapping:
 * <code>{"/<i>Tag</i>":<i>state</i>}</code>, any other type tag: `pickle` with
   that tag and the state, read normally, as its payload.
 
-The key of a tagged form is a [type tag](../manual/data-model/README.md#tags)
+The key of a tagged form is a [type tag](../flan/values.md#tags)
 with `/` in front, in the syntax every interchange format shares: zero or more
 prefixes, each followed by `.`, then a name, and then `@` and a version, with
 nothing before or after. Each prefix and the name is an
-[identifier](../manual/data-model/README.md#identifiers), an ASCII letter or `_`
+[identifier](../flan/values.md#identifiers), an ASCII letter or `_`
 followed by ASCII letters, digits, and `_`, in any case, and a version is a
 decimal integer of at least 1 with no leading zero; a type tag always has a
 version. So `Bytes@1`, `bytes@1`, `Abc123@1234`, `core.Thing@1`, `Sys.Boop@1`,
@@ -103,7 +103,7 @@ tag, its payload made from the state:
 * `Bytes@1`: The state is base64url, possibly empty. Read as `blob`.
 * `Hash@1`: The state is
   <code>{"tag":<i>string</i>,"hash":<i>base64url</i>}</code>, the tag in the
-  [tag syntax](../manual/data-model/README.md#tags) and the hash possibly empty.
+  [tag syntax](../flan/values.md#tags) and the hash possibly empty.
   Read as `hash`.
 * `Message@1`: The state is
   <code>{"args":<i>array</i>,"keywords":<i>object</i>,"name":<i>string</i>}</code>,
@@ -211,10 +211,10 @@ implementation guarantees exactly the floors:
 | Size of an integer's minimal two's-complement state, in bytes | 2^16 (65,536) bytes (2^19 bits) |
 
 A program can read these figures as values: `core:implementation`'s
-[`limits[@fvj1]`](../manual/runtime/implementation.md) holds each, by the names
-`arrayLength`, `recordProperties`, `stringLength`, `blobLength`,
-`symbolLength` (for both kinds of key), `nestingDepth`, and `intBits` (in bits),
-in the order of the table.
+[`limits[@fvj1]`](../../src/flan-system/skeletons/core/implementation.flan)
+holds each, by the names `arrayLength`, `recordProperties`, `stringLength`,
+`blobLength`, `symbolLength` (for both kinds of key), `nestingDepth`, and
+`intBits` (in bits), in the order of the table.
 
 Past a guarantee the implementation may still handle the value, and the manual
 promises nothing either way, except for depth: a value nested deeper is a syntax

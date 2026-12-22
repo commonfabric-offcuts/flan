@@ -41,7 +41,7 @@ false
 ```
 
 An error is an [identity-bearing
-object](../../../../../docs/manual/runtime/README.md#identity-bearing-objects):
+object](../../../../../docs/flan/values.md#identity-bearing-objects):
 equal only to itself, and not writable in FVAL1 or the other data formats,
 though its problem and its stack are plain data, which are. Throwing an error
 again (`throw e`) throws the same object, its stack unchanged. Its `iota` is
@@ -89,7 +89,7 @@ export final class Error extends Object {
   ---
   The error which this one wraps, or `void` if it was made with none. Each read
   of it gives the [same
-  value](../../../../../docs/limits.md#the-same-value), the error which
+  value](../../../../../docs/flan/comparing.md#the-same-value), the error which
   it was made with as its cause.
 
   ```console
@@ -141,7 +141,7 @@ export final class Error extends Object {
   <code>core.problem.<i>Name</i>@1</code>, and the [errors
   catalog](../../../../../docs/flan/errors.md#runtime-errors) has each
   one. A program's own may have any tag. Each read of it gives the [same
-  value](../../../../../docs/limits.md#the-same-value), which, for an
+  value](../../../../../docs/flan/comparing.md#the-same-value), which, for an
   error which a program made, is the pickle which it gave `new` or threw.
 
   ```console
@@ -173,7 +173,7 @@ export final class Error extends Object {
 
   An error made with a stack, given to `new` or in a braced `throw`, has that
   array, so an empty one if it was made with `stack: []`. Each read of it gives
-  the [same value](../../../../../docs/limits.md#the-same-value).
+  the [same value](../../../../../docs/flan/comparing.md#the-same-value).
 
   ```console
   $ flan

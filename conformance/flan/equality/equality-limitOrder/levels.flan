@@ -1,0 +1,19 @@
+fn nest(value, n) {
+  let result = value
+  let i = 0
+  while (i < n) {
+    result = [result]
+    i += 1
+  }
+  => result
+}
+
+const comparisons = {
+  emptyIn: fn () => nest([], 511) :==: nest([], 511),
+  emptyPast: fn () => nest([], 512) :==: nest([], 512),
+  messageIn: fn () => nest(#.m(1, k: 1), 510) :==: nest(#.m(1, k: 1), 510),
+  messagePast: fn () => nest(#.m(1, k: 1), 511) :==: nest(#.m(1, k: 1), 511),
+  messagePastOrder: fn () => nest(#.m(1, k: 1), 511) :<=>: nest(#.m(1, k: 1), 511),
+  quantIn: fn () => nest(#quant[u: 1], 512) :==: nest(#quant[u: 1], 512)
+}
+comparisons[args[0]]()

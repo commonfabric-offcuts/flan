@@ -100,3 +100,42 @@ stderr:
 errors.flan:22:18-42: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
+
+#
+# What is a level: an array, though it is empty; a message, and its arguments
+# another, so that a message may be nested in 510 arrays and not in 511; and not
+# a `quant`.
+#
+
+$ fvi --no-read --load-from=levels.flan emptyIn
+true
+--
+
+$ fvi --no-read --load-from=levels.flan messageIn
+true
+--
+
+$ fvi --no-read --load-from=levels.flan quantIn
+true
+--
+
+$ fvi --no-read --load-from=levels.flan emptyPast
+--
+stderr:
+levels.flan:13:23-54: Cannot compare the values: nesting too deep: more than 512 levels.
+--
+exit 1
+
+$ fvi --no-read --load-from=levels.flan messagePast
+--
+stderr:
+levels.flan:15:25-76: Cannot compare the values: nesting too deep: more than 512 levels.
+--
+exit 1
+
+$ fvi --no-read --load-from=levels.flan messagePastOrder
+--
+stderr:
+levels.flan:16:30-82: Cannot compare the values: nesting too deep: more than 512 levels.
+--
+exit 1
