@@ -1235,9 +1235,8 @@ and a `throw` of what cannot be thrown. Once one is raised, the run ends at
 once, running as little of the program as possible: no `Error` is made of it, no
 `catch` catches it, and no `finally` runs on its way out. Uncaught, each is
 reported as before. In a vat a program made, such an error ends the vat, and the
-controller which made it can catch that, as a
-[`VatEnded`](./vats.md#errors) error whose cause is an `Error`
-of the problem.
+vat which called it can catch that, as a [`VatEnded`](./vats.md#errors) error
+whose cause is an `Error` of the problem.
 
 What is past a stated limit is outside what is promised, and so is a failure of
 the engine (below). A program which could catch either could make its behavior

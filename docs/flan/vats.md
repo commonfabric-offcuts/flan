@@ -292,8 +292,29 @@ Once there is a vat:
   [`.end()`](../../src/flan-system/skeletons/core/base/Vat.flan#end) (the
   problem `EndedByController`).
 
-What is uncatchable in a vat is catchable in the vat which made it: the
-erroring vat ends, and whatever has it observes that.
+What is uncatchable in a vat is catchable in the vat which called it: the
+erroring vat ends, and its caller observes that.
+
+A vat may end in the middle of calls: its code may have called another vat,
+which called back into it, or which had its controller end it. Once a vat has
+ended, none of its code runs again, nor any code of the vats which it made, at
+any depth, which end with it: no `catch`, no `finally`, and nothing which would
+follow the call that the code was in the middle of. So what observes the ending
+is the nearest caller which has not itself ended, whose call raises `VatEnded`.
+The code which called `.end()` goes on, if its own vat has not ended, though what
+it gives then goes nowhere, if its caller has.
+
+A vat which no program made (the one in which `flan` runs its program) has its
+host as its caller. So a failure in a function of such a program's ends the
+program, even where a vat which it made had called the function.
+
+```console
+$ flan --eval 'const child = vats.make(
+  dataFormats.flanCode.parse("fn main() => fn (f) => f()"))
+const call = child.init()
+=> try { => call(fn () => 1 << 600000) } catch { => @caught }'
+program:4:27-37: `int` too large: more than 524288 bits.
+```
 
 The page of [`Vat`](../../src/flan-system/skeletons/core/base/Vat.flan#ending)
 has what becomes of a vat which has ended.
