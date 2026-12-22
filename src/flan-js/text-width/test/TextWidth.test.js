@@ -1,7 +1,8 @@
-import stringWidth from 'string-width';
-
 import { FlanArgError } from '@this/error';
 import { TextCell, TextWidth } from '@this/text-width';
+import { GraphemeCluster } from '@this/unicode';
+
+import { ClusterWidth } from '#p/ClusterWidth';
 
 describe('TextWidth', () => {
   test.each`
@@ -237,20 +238,6 @@ describe('escape sequences', () => {
     expect(TextWidth.cells(text)).toHaveLength(60_000);
   });
 
-  test('measures the same clusters the same, past the widths kept', () => {
-    // Cluster widths are kept, up to a few thousand, starting over when full:
-    // measuring more distinct clusters than that gives the same widths.
-    const wide   = Array.from({ length: 6000 },
-      (_unused, i) => String.fromCodePoint(0x4e00 + i)).join('');
-    const narrow = Array.from({ length: 6000 },
-      (_unused, i) => String.fromCodePoint(0x100 + (i % 0x100))).join('');
-
-    expect(TextWidth.of(wide)).toBe(12_000);
-    expect(TextWidth.of(narrow)).toBe(6000);
-    expect(TextWidth.of(wide)).toBe(12_000);
-    expect(TextWidth.cells(wide).every((c) => c.width === 2)).toBe(true);
-  });
-
   test('takes printable ASCII as a one-column cell per character', () => {
     const ascii = ' !09AZaz~'.repeat(3);
 
@@ -310,28 +297,19 @@ describe('escape sequences, against a direct reading of the forms', () => {
       + '|[\\x30-\\x5a\\x5c-\\x7e])',
     'y');
 
-  // The width of a grapheme cluster: `string-width`'s, clamped to the widths
-  // a cell may have, except that `SUB` takes one column.
-  const clusterWidth = (cluster) => {
-    if (cluster === '\x1a') {
-      return 1;
-    }
-
-    const width = stringWidth(cluster, { countAnsiEscapeCodes: true });
-    return Math.min(Math.max(width, 0), 2);
-  };
-
   // The cells of a text, by `SEQUENCE`: each escape sequence a zero-width
-  // cell, and each grapheme cluster between them by `clusterWidth()` (a
-  // cluster holding an `ESC` is that `ESC` alone).
-  const segmenter =
-    new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+  // cell, and each grapheme cluster between them by `ClusterWidth` (a cluster
+  // holding an `ESC` is that `ESC` alone).
   const directCells = (text) => {
     /** @type {Array<[string, number]>} */
     const result  = [];
     const pushRun = (run) => {
-      for (const { segment } of segmenter.segment(run)) {
-        result.push([segment, clusterWidth(segment)]);
+      for (let at = 0; at < run.length; /*at*/) {
+        const end     = GraphemeCluster.endAt(run, at);
+        const cluster = run.slice(at, end);
+
+        result.push([cluster, ClusterWidth.of(cluster)]);
+        at = end;
       }
     };
     let runStart = 0;

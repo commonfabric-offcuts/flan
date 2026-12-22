@@ -1130,7 +1130,7 @@ literally, so a distribution that renames it is a mechanical rewrite.
 
 ### Dependencies
 
-The library has two external runtime dependencies. One is `@noble/hashes`,
+The library has one external runtime dependency, `@noble/hashes`,
 which `@this/sha256` falls back on for SHA-256 where the host has no
 implementation of its own (under Node it uses `node:crypto`). It is allowed
 because cryptographic code should come from a well-tested, widely trusted
@@ -1139,10 +1139,10 @@ the same shape, which is that of `base/content-hash` in the Common Fabric
 [`labs`](https://github.com/commonfabric/labs) project: a module that picks
 the best implementation available as it loads (the host's, such as
 `node:crypto` under Node) and otherwise falls back on the matching Noble
-package (`@noble/hashes`, `@noble/ed25519`, and so on). The other is
-`string-width`, which `@this/text-width` takes a grapheme cluster's display
-width from, as a terminal lays it out (that package's `README.md` states
-why that module). The project otherwise keeps to the ECMAScript built-ins.
+package (`@noble/hashes`, `@noble/ed25519`, and so on). The project otherwise
+keeps to the ECMAScript built-ins, and to data of its own for what those would
+take from the host's version of Unicode (see "Runtime neutrality" in the
+[JavaScript guidelines](./coding-guidelines/javascript.md#runtime-neutrality)).
 
 Each package's `package.json` declares its own external dependencies, the tree
 manifest collects them, and the typechecker's install in `out/typecheck/` has
@@ -1220,9 +1220,7 @@ host platform and architecture. So the binary is the same whatever Node the
 dev scripts run on; one build of Node both prepares the application (with its
 code cache) and holds it, as Node requires; and it is a build compiled with
 SEA support, which the Homebrew build of Node is not. The running Node only
-bundles the CLI and starts that `node`. The binary's Unicode data is that
-`node`'s, then, which can differ from the running Node's (see [determinism
-shortfalls](./determinism-shortfalls.md#unicode-data)).
+bundles the CLI and starts that `node`.
 
 `src/tester/build/SeaNodeRelease.js` names the version and holds the SHA-256
 of its archive for each platform the standalone build supports: macOS and
