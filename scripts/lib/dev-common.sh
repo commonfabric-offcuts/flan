@@ -1664,6 +1664,7 @@ function sync-tree {
     rsync -a --delete --exclude='/node_modules/' \
         --exclude='/package-lock.json' \
         --exclude='/conformance/generated/' \
+        --exclude='/unicode/generated/' \
         "${srcDir}/${name}/" "${outDir}/${name}/"
 }
 

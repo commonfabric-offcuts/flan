@@ -940,8 +940,8 @@ also checks that each `TODO` in the shell scripts under `scripts/` names its
 person, as ESLint does in the JavaScript (see "`TODO` comments" in the coding
 guidelines), and that the package diagram's source,
 `docs/development/packages.dot`, is what the package manifests make (see
-"Rendering the package diagram" below), and that Unicode's data files are the
-listed ones, all of one version (see "Checks" in the
+"Rendering the package diagram" below). And it checks that Unicode's data files
+are the listed ones, all of one version (see "Checks" in the
 [README](../../src/vendor/unicode/README.md#checks) of `src/vendor/unicode`).
 
 Rust: `cargo fmt --check` and `cargo clippy` with warnings as errors, and the
@@ -1167,7 +1167,11 @@ way it writes the build's name (`flan-js`) and version (the umbrella
 package's, `src/flan-js/flan/package.json`) into the built
 `@this/std-builtins` package, as `generated/build.js`
 (`src/tester/build/generate-build-info.js`), which `core:implementation`'s
-`build` record holds.
+`build` record holds. And it makes the library's Unicode data from Unicode's own
+files, in [`src/vendor/unicode/`](../../src/vendor/unicode/README.md), into the
+built `@this/unicode` package, as `generated/data.js`
+(`src/tester/build/generate-unicode.js`), so that no build takes that data from
+what runs it.
 
 Rust: builds the workspace in `src/flan-rust` natively and for
 `wasm32-wasip2`. Cargo's own output goes to `out/rust-target`, as the

@@ -141,6 +141,12 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
 * `unicode/`: what reads Unicode's data files, in `src/vendor/unicode/`.
   * `UnicodeDataDir.js`: loads the directory, and checks that its files are the
     listed ones, all of the version which its `README.md` states (Node).
+  * `UnicodeDataFile.js`: reads the text of one of the files. Runtime-neutral.
+  * `PropertyTable.js`: the properties of every code point, in the compact form
+    in which the library carries them. Runtime-neutral.
+* `build/generate-unicode.js`: writes the library's Unicode data, and Unicode's
+  test of grapheme clusters for the unit tests, as modules in the built trees;
+  `scripts/dev-build` runs it.
 * `lint/check-unicode-data.js`: makes that check; `scripts/dev-lint` runs it.
 * The documentation checks in `lint/`, which `scripts/dev-lint --docs` runs
   (`docs/development/building.md`, "Linting", states what each checks):
