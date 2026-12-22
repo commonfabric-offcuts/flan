@@ -555,10 +555,9 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   `vat.init(...)`](../manual/runtime/vats.md#initialization-and-the-face), and
   not of the function.
 
-  The names it adds (such as `vat args`, `vat keywords`, and, for a top-level
-  program, `vatResultFile` and `VatFace`) are none the program uses: a number is
-  added to one which is. What the desugaring adds is ordinary code of the
-  program: each function it makes (such as the init function and the emit
-  function), the face's class, and the face take
-  [`iota`s](../manual/runtime/iota.md#sequence-numbers) of the vat's sequence,
-  as anything the program makes does.
+  The names it adds (such as `vat args`, `vat keywords`, and, for a
+  top-level program, `vatResultFile` and `VatFace`) are none the program
+  uses: a number is added to one which is. What the desugaring adds
+  is code like the program's own, but for the numbers of the `iota`s of what it
+  makes, which are none of the vat's sequence (see [sequence
+  numbers](../manual/runtime/iota.md#the-systems-own)).

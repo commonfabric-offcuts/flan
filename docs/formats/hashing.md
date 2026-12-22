@@ -314,14 +314,11 @@ What follows from the definition:
 * **The algorithm has no version, and no promise across versions.** The stream
   may change from one release to the next: the bytes `80` and `81` are ones the
   hash byte format leaves unassigned, and they change if it assigns them. Every
-  implementation of one release computes the same hash of data, which the
-  conformance suite checks. The hash of an identity-bearing object, or of a
-  value with one inside it, follows the object's [sequence
-  number](../manual/runtime/iota.md#sequence-numbers), which the specification
-  does not fix, and so is not fixed by it either: the exact sequence numbers are
-  one of the gaps which [determinism](../manual/runtime/README.md#determinism)
-  lists. A hash meant to be kept, or compared with one made elsewhere, is a
-  `fid1` hash.
+  implementation of one release computes the same hash of data, and of an
+  identity-bearing object, or a value with one inside it, since the object's
+  [sequence number](../manual/runtime/iota.md#sequence-numbers) is specified;
+  which the conformance suite checks. A hash meant to be kept, or compared with
+  one made elsewhere, is a `fid1` hash.
 
 ## The `sha256` algorithm
 

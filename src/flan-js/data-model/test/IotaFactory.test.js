@@ -1,5 +1,4 @@
-import { FabricIota, IotaFactory } from '@this/data-model';
-import { FlanArgError } from '@this/error';
+import { FabricIota, IotaFactory, SystemIotas } from '@this/data-model';
 
 describe('IotaFactory', () => {
   test('`makeIota()` counts up from 0, making `iota`s with no name', () => {
@@ -32,22 +31,35 @@ describe('IotaFactory', () => {
     expect(factory.makeIota().sequence).toBe(named.sequence + 1n);
   });
 
-  describe('makeShared()', () => {
-    test('allocates distinct negative `iota`s downward with the given name', () => {
-      const first  = IotaFactory.makeShared('testOne');
-      const second = IotaFactory.makeShared('testTwo');
+  test('`internally()` makes internal `iota`s, taking no number', () => {
+    const factory = new IotaFactory();
 
-      expect(first).toBeInstanceOf(FabricIota);
-      expect(second).toBeInstanceOf(FabricIota);
-      expect(first.name).toBe('testOne');
-      expect(second.name).toBe('testTwo');
-      expect(first.sequence).toBeLessThan(0n);
-      expect(second.sequence).toBe(first.sequence - 1n);
+    expect(factory.isInternal).toBe(false);
+
+    const got = factory.internally(() => {
+      expect(factory.isInternal).toBe(true);
+
+      return factory.makeIota('x');
     });
 
-    test.each([null, undefined, 1, {}])('refuses non-string name %p', (name) => {
-      expect(() => IotaFactory.makeShared(/** @type {*} */ (name)))
-        .toThrow(FlanArgError);
-    });
+    expect(SystemIotas.isInternal(got)).toBe(true);
+    expect(got.name).toBe('x');
+    expect(factory.isInternal).toBe(false);
+    expect(factory.makeIota().sequence).toBe(0n);
+  });
+
+  test('`internally()` is over when its function throws', () => {
+    const factory = new IotaFactory();
+
+    expect(() => factory.internally(() => { throw new Error('Florp.'); }))
+      .toThrow('Florp.');
+    expect(factory.isInternal).toBe(false);
+  });
+
+  test('one made for the system\'s own code makes only internal `iota`s', () => {
+    const factory = new IotaFactory(true);
+
+    expect(factory.isInternal).toBe(true);
+    expect(SystemIotas.isInternal(factory.makeIota())).toBe(true);
   });
 });

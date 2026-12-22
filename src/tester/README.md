@@ -357,6 +357,14 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   `flan/test/diffTool.test.js`, in the library tree, runs it over the
   library: the generators' texts against the parser, their programs in `flan`,
   and `fvi` and `flan` each against itself and against an altered copy.
+* `growth/`: the checks of how the time and the memory of a `flan` grow, which
+  `scripts/dev-check-rust --growth` runs over the Rust one
+  (`docs/development/building.md`, "Checking the Rust `flan` at length").
+  `check-time-growth.js` (Node) times the programs of `TimeCase.js` at two
+  sizes, and `check-memory-growth.js` (Node) measures interactive sessions over
+  the entries of `SessionCase.js`, which `run-long-session.py` runs in a
+  pseudo-terminal. `GrowthLimits.js` has the limits, and why they are what they
+  are. A new case is added to `TimeCase.ALL` or `SessionCase.ALL`.
 * `test/`: this tooling's own unit tests (for `CaseFile`, `CommandLine`,
   `MarkdownDoc`, `CommandExampleBlock`, and others), run the same way as a
   product tree's. Those in `test/node/` are of tooling which uses Node's own

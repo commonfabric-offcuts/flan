@@ -49,6 +49,12 @@ export class BreakPaths {
   #needsBreaker;
 
   /**
+   * @type {boolean} Whether the breaker is referred to other than to call its
+   * `break`.
+   */
+  #isReachable;
+
+  /**
    * Constructs an instance.
    *
    * @param {Readonly<Set<Call>>} calls The breaker's calls which can end the
@@ -56,11 +62,14 @@ export class BreakPaths {
    * @param {Readonly<Set<FlanNode>>} onPath The nodes on their paths.
    * @param {boolean} needsBreaker Whether the breaker is referred to
    *   otherwise.
+   * @param {boolean} isReachable Whether it is referred to other than to call
+   *   its `break`.
    */
-  constructor(calls, onPath, needsBreaker) {
+  constructor(calls, onPath, needsBreaker, isReachable) {
     this.#calls        = calls;
     this.#onPath       = onPath;
     this.#needsBreaker = needsBreaker;
+    this.#isReachable  = isReachable;
     Object.freeze(this);
   }
 
@@ -94,6 +103,16 @@ export class BreakPaths {
     return this.#needsBreaker;
   }
 
+  /**
+   * @returns {boolean} Whether the breaker is referred to other than to call
+   * its method `break`, as `breaker k` does and `break k` does not: if not, no
+   * program can reach the breaker, though one may be made (see
+   * {@link #needsBreaker}).
+   */
+  get isReachable() {
+    return this.#isReachable;
+  }
+
   //
   // Static members
   //
@@ -120,6 +139,9 @@ export class BreakPaths {
     // hides is to this block's breaker.
     /** @type {Set<FlanNode>} */
     const refs     = new Set();
+    // The references which are the targets of calls of `break`.
+    /** @type {Set<FlanNode>} */
+    const breaking = new Set();
     const contents = Block.of([...block.statements], block.result,
       block.span, null, [...block.vars], [...block.funcs]);
 
@@ -128,6 +150,9 @@ export class BreakPaths {
         if ((node.kind === 'varRef') && (node.name === name)
             && !(/** @type {Set<string>} */ (shadow).has(name))) {
           refs.add(node);
+        } else if ((node.kind === 'call') && (node.staticMessage !== null)
+            && (node.name === 'break')) {
+          breaking.add(node.target);
         }
 
         return null;
@@ -171,8 +196,9 @@ export class BreakPaths {
     /** @type {Set<FlanNode>} */
     const targets      = new Set([...calls, ...tailCalls].map((c) => c.target));
     const needsBreaker = [...refs].some((r) => !targets.has(r));
+    const isReachable  = [...refs].some((r) => !breaking.has(r));
 
-    return new BreakPaths(calls, onPath, needsBreaker);
+    return new BreakPaths(calls, onPath, needsBreaker, isReachable);
   }
 
   /**

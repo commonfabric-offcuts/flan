@@ -14,59 +14,6 @@ The entries are of the JS implementation, `src/flan-js`, unless they say
 otherwise. A statement about another implementation is about any which takes
 the same approach.
 
-## Iota sequence numbers
-
-Code observes an `iota`'s number through `.sequence`, the `debug` form
-(`#Iota(10)`, `#Function(12)`, `#Point(7)`), a template's hole, which renders a
-value in that form, `debugger.inspect()`, the order of `iota`s and objects, and
-a `flan` hash, which hashes an identity-bearing object by its number. The
-manual leaves the numbers to the implementation (see [sequence
-numbers](../manual/runtime/iota.md#sequence-numbers)), and the JS's follow from
-how it is built:
-
-* The shared built-ins (classes, metaclasses, the `core:` functions, the data
-  formats, `core:intrinsics`, and the shared guards) take numbers from `-1`
-  down in the order the JS modules load: `Any` is `-1`, `Float` `-15`, `Int`
-  `-19`, `dataFormats.fval1` `-94`.
-* A vat which a host makes, as `flan` and its interactive session do, numbers
-  its built-in objects from `0`, those granted in the order of
-  `BuiltIns.NAMES`, then its exit breaker, then its intrinsics object: in
-  `flan`, `stdout` is `0`, `debugger.format` `7`, `intrinsics.exit` `8`, and
-  `intrinsics` `9`, so a program's first `iota` is `10`.
-* `fvi` runs its program in a vat which its system program, `fviMain`, makes
-  with `vats.make()`. There the exit breaker is `0` and `intrinsics` `1`; the
-  grant crosses in, in the order of its keys, as `2` (`debugger`) through `8`
-  (`terminal`), `stdout` being `7`; the init function is `9`, and the result
-  file, which crosses in as the vat is initialized, `10`; the top-level
-  program's desugaring makes two functions (`11` and `12`), the class `VatFace`
-  and its metaclass (`13`, `14`), the face (`15`), and the face's `run` (`16`).
-  So the program's first `iota` is `17`.
-* A `core:` source written in Flan is evaluated in the vat when a program first
-  imports it, and what it makes takes the vat's next numbers: importing
-  `core:options` takes fourteen, so that in `flan` the program's first `iota`
-  is `24` rather than `10`.
-* Objects which no program can reach take numbers too: an object of a class
-  takes one more for each of the class's methods and helper functions, a
-  function made for the object, and a class one more for each static method.
-* A breaker takes a number only where its block uses `breaker k`, as the
-  manual allows.
-* The Rust implementation (`src/flan-rust`) numbers its built-ins differently
-  from the JS: `intrinsics` is `0`, `stdout` `1`, `stderr` `2`, and
-  `intrinsics.exit` `3`, so a program's first `iota` is `4` (where the JS's is
-  `10`); its shared built-in classes agree with the JS on 14 of 16 checked,
-  differing on `Message` (`-35` in Rust vs `-37` in JS) and `Function` (`-41`
-  vs `-39`).
-
-Closing it takes a rule in the manual for every number which code can see,
-which each implementation then follows: the objects a vat has before its
-program runs, in order (as `flan`'s are now, whatever the host); the order in
-which what crosses into a vat is numbered; which objects take numbers, so that
-none which no program reaches does; and numbers for the shared built-ins and
-for what a `core:` source makes, by a stated rule or outside the vat's own
-sequence, so that they depend neither on the order in which an implementation
-loads its code nor on which sources a program imports. Conformance cases then
-pin the numbers.
-
 ## A child's stack overflow
 
 The JS's vats, which `vats.make()` makes, run in their maker's thread, on the

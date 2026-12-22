@@ -11,6 +11,7 @@ import { LiteralExec } from '#p/LiteralExec';
 import { MethodCaller } from '#p/MethodCaller';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+/** @typedef {import('@this/data-model').IotaMaker} IotaMaker */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 /** @typedef {import('#p/ExecFrame').CaptureSpec} CaptureSpec */
@@ -201,6 +202,12 @@ export class FunctionExec {
   #staticGuards;
 
   /**
+   * @type {?IotaMaker} The maker of the function's `iota`, or `null` for that
+   * of the vat it is made in.
+   */
+  #iotaMaker;
+
+  /**
    * Constructs an instance.
    *
    * @param {?string} name The function's name, or `null` for none.
@@ -224,10 +231,13 @@ export class FunctionExec {
    * @param {boolean} [resultGuardOpt] Whether a call of a function with a
    *   result guard may produce `void`, as one with an `OptionalGuard` may
    *   (default `false`).
+   * @param {?IotaMaker} [iotaMaker] The maker of the function's `iota`, or
+   *   `null` (the default) for that of the vat it is made in.
    */
   constructor(name, argLayout, frameSize, captureSpecs, expr, span,
       selfCaptureSlot = -1, resultOpt = true, argChecks = null,
-      resultGuard = null, resultDeferStatic = false, resultGuardOpt = false) {
+      resultGuard = null, resultDeferStatic = false, resultGuardOpt = false,
+      iotaMaker = null) {
     this.#name              = name;
     this.#requiredCount     = argLayout.requiredCount;
     this.#requiredSlots     = (argLayout.requiredSlots === null)
@@ -262,6 +272,7 @@ export class FunctionExec {
     this.#resultGuard       = resultGuard;
     this.#resultGuardOpt    = resultGuardOpt;
     this.#resultDeferStatic = resultDeferStatic;
+    this.#iotaMaker         = iotaMaker;
     this.#resultSpan        = (resultGuard === null)
       ? null
       : (resultGuard.span ?? expr.span);
@@ -737,7 +748,8 @@ export class FunctionExec {
       };
     }
 
-    const self = new FabricFunction(iotaFactory.makeIota(this.#name),
+    const self = new FabricFunction(
+      (this.#iotaMaker ?? iotaFactory).makeIota(this.#name),
       this.#requiredCount, body, this.#hasRest, this.#optCount,
       this.#keywordSpecs, this.#hasKeywordRest);
 

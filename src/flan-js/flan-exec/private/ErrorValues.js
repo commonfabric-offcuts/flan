@@ -1,6 +1,6 @@
 import {
   BaseFabricValue, FabricArray, FabricBoolean, FabricClass, FabricInt,
-  FabricPickle, FabricRecord, FabricString, FabricSymbol
+  FabricPickle, FabricRecord, FabricString, FabricSymbol, SystemIotas
 } from '@this/data-model';
 import {
   FlanArgError, FlanRuntimeError, FlanSyntaxError, ProblemCatalog
@@ -11,6 +11,7 @@ import { MessageText } from '@this/text-syntax';
 
 import { Frames } from '#p/Frames';
 
+/** @typedef {import('@this/data-model').FabricIota} FabricIota */
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 /** @typedef {import('#p/Frames').RawFrame} RawFrame */
@@ -69,9 +70,13 @@ export class ErrorValues {
    * Gets the error to throw on, for an error caught on its way out of a
    * function or into a `try`: for a runtime error which is a catalogued
    * problem and carries no `Error` yet, the carrier of a new `Error` (its
-   * stack captured now, its first frame with the error's span); and for any
-   * other, the error itself. An error which ends the run has its stack
-   * captured the first time (see {@link #endingStackOf}).
+   * stack captured now, its first frame with the error's span); for one which
+   * carries an `Error` with an internal `iota`, which the system's own code
+   * made (that of a `core:` source written in Flan, say), the carrier of the
+   * same with an `iota` of the vat's, now that the program can reach it, just
+   * as if a built-in had raised it; and for any other, the error itself. An
+   * error which ends the run has its stack captured the first time (see
+   * {@link #endingStackOf}).
    *
    * @param {*} error The error.
    * @param {?IotaFactory} iotaFactory The factory of the vat's identities,
@@ -103,8 +108,15 @@ export class ErrorValues {
       return error;
     } else if (error instanceof FlanSyntaxError) {
       return ErrorValues.#syntaxCarrierOf(error, iotaFactory);
-    } else if (!(error instanceof FlanRuntimeError) || (error.value !== null)
-        || (error.problem === null)) {
+    } else if (!(error instanceof FlanRuntimeError)) {
+      return error;
+    } else if (error.value !== null) {
+      const value = /** @type {FabricError} */ (error.value);
+
+      return (SystemIotas.isInternal(value.iota) && !iotaFactory.isInternal)
+        ? ErrorValues.#numbered(value, iotaFactory).carrier
+        : error;
+    } else if (error.problem === null) {
       return error;
     }
 
@@ -224,6 +236,33 @@ export class ErrorValues {
 
     return new FabricPickle(new FabricSymbol(ProblemCatalog.tagOf(name)),
       new FabricRecord(/** @type {*} */ (fields)));
+  }
+
+  /**
+   * Makes an `Error` which has an internal `iota` again, with the vat's next
+   * one, and then its cause, likewise, and so on.
+   *
+   * @param {FabricError} error The error.
+   * @param {IotaFactory} iotaFactory The factory of the vat's identities.
+   * @returns {FabricError} The error made again, or `error` itself if its
+   *   `iota` is not internal.
+   */
+  static #numbered(error, iotaFactory) {
+    /** @type {Array<{ iota: FabricIota, error: FabricError }>} */
+    const again  = [];
+    /** @type {?FabricError} */
+    let   result = error;
+
+    while ((result !== null) && SystemIotas.isInternal(result.iota)) {
+      again.push({ iota: iotaFactory.makeIota(), error: result });
+      result = result.cause;
+    }
+
+    for (const { iota, error: { problem, stack } } of again.reverse()) {
+      result = new FabricError(iota, problem, result, stack);
+    }
+
+    return /** @type {FabricError} */ (result);
   }
 
   /**

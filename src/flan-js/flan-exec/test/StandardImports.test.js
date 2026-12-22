@@ -224,8 +224,8 @@ describe('StandardImports.of()', () => {
     expect(out1).not.toBe(out2);
     expect(out1.sink).toBe(QUIET_SINK);
     expect(out2.sink).toBe(QUIET_SINK);
-    expect(out1.iota.sequence).toBe(0n);
-    expect(out2.iota.sequence).toBe(0n);
+    expect(out1.iota.sequence).toBe(2n);
+    expect(out2.iota.sequence).toBe(2n);
     expect(Object.isFrozen(sources)).toBe(true);
     expect(Object.isFrozen(StandardImports)).toBe(true);
   });

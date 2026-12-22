@@ -9,6 +9,7 @@ import {
 
 import { FlanParser } from '#x/FlanParser';
 
+/** @typedef {import('@this/flan-ast').Class} Class */
 /** @typedef {import('#x/FlanParser').FlanExpression} FlanExpression */
 
 /**
@@ -18,6 +19,19 @@ import { FlanParser } from '#x/FlanParser';
  *   FaceNames
  * The names the face of a top-level program binds (see
  * `VatMains.#faceOf()`).
+ */
+
+/**
+ * @typedef {{
+ *   program: Program,
+ *   init: FunctionNode,
+ *   topLevel: ?{ body: FunctionNode, emit: FunctionNode, face: Class }
+ * }} VatProgram
+ * A program in the form a vat is made from: the desugared program, whose body
+ * is the init function; and the nodes in it which are the desugaring's own
+ * making of objects, `init` (the init function), and, for a top-level program,
+ * `body` (the function which is the program), `emit` (the emit function), and
+ * `face` (the class of the face).
  */
 
 /**
@@ -162,28 +176,61 @@ export class VatMains {
   }
 
   /**
+   * Tells whether a program is a top-level program, as `fvi` runs one.
+   *
+   * @param {Program} program The program.
+   * @returns {boolean} Whether it is.
+   */
+  static isTopLevel(program) {
+    return VatMains.#isTopLevel(program.body);
+  }
+
+  /**
+   * Desugars a program into the form a vat is made from (see
+   * {@link #vatProgramOf}), giving the desugared program alone.
+   *
+   * @param {Program} program The program.
+   * @returns {Program} The desugared program.
+   * @throws {FlanAstError} Thrown as `vatProgramOf()` does.
+   */
+  static programOf(program) {
+    return VatMains.vatProgramOf(program).program;
+  }
+
+  /**
    * Desugars a program into the form a vat is made from: one whose body
    * evaluates to the vat's init function.
    *
    * @param {Program} program The program.
-   * @returns {Program} The desugared program.
+   * @returns {VatProgram} The desugared program, and what was added.
    * @throws {FlanAstError} Thrown if the program declares `main` and also
    *   has a result of its own (`=>` at its top level), which nothing would
    *   use.
    */
-  static programOf(program) {
+  static vatProgramOf(program) {
     const body  = program.body;
     const used  = VatMains.#namesOf(program);
     const fresh = (/** @type {string} */ base) =>
       VatMains.#freshName(base, used);
 
-    /** @type {FlanExpression} */
+    /** @type {FunctionNode} */
     let init;
+    /** @type {VatProgram['topLevel']} */
+    let topLevel  = null;
     const imports = [...program.imports];
 
     if (VatMains.#isTopLevel(body)) {
       init = VatMains.#topLevelInitOf(
         /** @type {FunctionNode} */ (body), fresh);
+
+      // See `#faceTextOf()`.
+      const face = /** @type {Block} */ (init.expr);
+
+      topLevel = Object.freeze({
+        body: /** @type {FunctionNode} */ (face.vars[0].expr),
+        emit: /** @type {FunctionNode} */ (face.vars[1].expr),
+        face: /** @type {Class} */ (face.funcs[0])
+      });
 
       // The face's class extends `Object`, which the universal prelude
       // imports, so the program has it, though it may not use it.
@@ -197,7 +244,10 @@ export class VatMains {
         : VatMains.#fnOf([], body);
     }
 
-    return Program.of(imports, init, program.span, program.doc);
+    return Object.freeze({
+      program: Program.of(imports, init, program.span, program.doc),
+      init, topLevel
+    });
   }
 
   /**
@@ -207,7 +257,7 @@ export class VatMains {
    *
    * @param {Block} body The program's body.
    * @param {(base: string) => string} fresh Gives a fresh name for a base.
-   * @returns {FlanExpression} The init function.
+   * @returns {FunctionNode} The init function.
    */
   static #mainInitOf(body, fresh) {
     const innermost =
@@ -244,7 +294,7 @@ export class VatMains {
    * @param {FunctionNode} topLevel The program's body: a function of the
    *   emit function and, optionally, of the value it runs against.
    * @param {(base: string) => string} fresh Gives a fresh name for a base.
-   * @returns {FlanExpression} The init function.
+   * @returns {FunctionNode} The init function.
    */
   static #topLevelInitOf(topLevel, fresh) {
     const n = /** @type {FaceNames} */ (Object.fromEntries(

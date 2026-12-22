@@ -25,14 +25,14 @@
 # which must change nothing (so every case passes, and the updater has nothing
 # to update), and regenerates the cases made from the `labs` fixtures at the
 # `labs` commit that `conformance/labs/provenance.json` records
-# (`dev-sync-labs-fixtures --recorded`), which must change nothing either.
-# That step reads the sibling `labs` checkout (`../labs` beside this project's
-# top-level repository), and is skipped, with a note saying so, if the
-# checkout is not there or lacks that commit. Then it compares the Rust `flan`
-# with the JS one, over the suite's programs and generated ones
-# (`dev-check-rust`, a minute or two). Last, it runs every in-process
-# bench case for a moment (`dev-bench --time=1`), so that a case which can no
-# longer run fails the check.
+# (`dev-sync-labs-fixtures --recorded`), which must change nothing either. That
+# step reads the sibling `labs` checkout (`../labs` beside this project's
+# top-level repository), and is skipped, with a note saying so, if the checkout
+# is not there or lacks that commit. Then it checks the Rust `flan` against the
+# JS one, over the suite's programs and generated ones, and over long runs
+# (`dev-check-rust`, about four minutes). Last, it runs every in-process bench
+# case for a moment (`dev-bench --time=1`), so that a case which can no longer
+# run fails the check.
 #
 # Before the first step, checks that what all the steps need is in place,
 # at both layers (for the everyday set, the `sea`, `browser`, `rust`, and
@@ -191,7 +191,7 @@ if (( doFull )); then
         echo ''
     fi
 
-    # The Rust `flan` against the JS, over the suite and generated programs.
+    # The Rust `flan` against the JS, and over long runs.
     run-step dev-check-rust
 
     # Every bench case, each run for a moment: the figures mean nothing, but

@@ -1,12 +1,13 @@
 import {
   BaseFabricValue, FabricFunction, FabricInt, FabricObject, FabricRecord,
-  FabricString, FabricSymbol, IotaFactory
+  FabricString, FabricSymbol, SystemIotas
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { MessageText } from '@this/text-syntax';
 
 import { FabricGuard } from '#x/FabricGuard';
 
+/** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
 /** @typedef {{ path?: string, start?: number, length?: number }} ErrorSpan */
 /** @typedef {{ key: string, opt: boolean }} KeywordArg */
 
@@ -273,7 +274,8 @@ export class FabricGuards {
    * @returns {FabricFunction} The function.
    */
   static #functionOf(name, arity, hasRest, keywords, impl) {
-    return new FabricFunction(IotaFactory.makeShared(name), arity,
+    return new FabricFunction(
+      SystemIotas.sharedExport('core:guards', name), arity,
       (/** @type {Array<*>} */ ...args) => {
         try {
           return impl(...args);

@@ -1,0 +1,161 @@
+/**
+ * A case of the check of how `flan`'s time grows with its input: a program made
+ * to any size, which takes time in proportion to its size where nothing is
+ * wrong. The size it is first run at takes some tens of msec, well over what
+ * starting `flan` does. Runtime-neutral.
+ */
+export class TimeCase {
+  /** @type {string} The name. */
+  #name;
+
+  /** @type {number} The size to run it at first. */
+  #size;
+
+  /** @type {(size: number) => string} Function that makes the program. */
+  #textOf;
+
+  /**
+   * Constructs an instance.
+   *
+   * @param {string} name The name.
+   * @param {number} size The size to run it at first.
+   * @param {(size: number) => string} textOf Function that makes the program of
+   *   a size.
+   */
+  constructor(name, size, textOf) {
+    this.#name   = name;
+    this.#size   = size;
+    this.#textOf = textOf;
+    Object.freeze(this);
+  }
+
+  //
+  // Instance members
+  //
+
+  /** @returns {string} The name. */
+  get name() {
+    return this.#name;
+  }
+
+  /** @returns {number} The size to run it at first. */
+  get size() {
+    return this.#size;
+  }
+
+  /**
+   * Makes the program of a size.
+   *
+   * @param {number} size The size.
+   * @returns {string} The program.
+   */
+  textOf(size) {
+    return this.#textOf(size);
+  }
+
+  //
+  // Static members
+  //
+
+  /** @type {ReadonlyArray<TimeCase>} The cases. */
+  static ALL = Object.freeze([
+    // Text to read.
+    new TimeCase('comments', 400000, (n) => `${'// c\n'.repeat(n)}1`),
+    new TimeCase('a long string', 1000000,
+      (n) => `"${'a'.repeat(n)}".length`),
+    new TimeCase('escapes', 200000, (n) => `"${'\\n'.repeat(n)}".length`),
+    new TimeCase('statements', 4000,
+      (n) => TimeCase.#list(n, () => 'stdout.printStr("")', '\n')),
+    new TimeCase('variables', 3000, (n) =>
+      `${TimeCase.#list(n, (i) => `const x${i} = ${i}`, '\n')}\n=> [${TimeCase.#list(n, (i) => `x${i}`)}].length`),
+    new TimeCase('functions', 2000, (n) =>
+      `${TimeCase.#list(n, (i) => `fn f${i}() => ${i}`, '\n')}\n=> [${TimeCase.#list(n, (i) => `f${i}`)}].length`),
+    new TimeCase('operators', 6000, (n) => TimeCase.#list(n, () => '1', ' + ')),
+    new TimeCase('a chain of calls', 4000,
+      (n) => `[1]${'.concat([])'.repeat(n)}.length`),
+
+    // Literals.
+    new TimeCase('array elements', 20000,
+      (n) => `[${TimeCase.#list(n, String)}].length`),
+    new TimeCase('array elements, evaluated', 8000,
+      (n) => `const x = 5; => [${TimeCase.#list(n, () => 'x')}].length`),
+    new TimeCase('array spreads', 8000,
+      (n) => `const a = [1]; => [${TimeCase.#list(n, () => '...a')}].length`),
+    new TimeCase('record fields', 8000,
+      (n) => `{${TimeCase.#list(n, (i) => `k${i}: ${i}`)}}.size`),
+    new TimeCase('record fields, evaluated', 4000, (n) =>
+      `const x = 5; => {${TimeCase.#list(n, (i) => `k${n - i}: x`)}}.size`),
+    new TimeCase('record spreads', 4000,
+      (n) => `{${TimeCase.#list(n, (i) => `...{ k${i}: 1 }`)}}.size`),
+    new TimeCase('template holes', 4000,
+      (n) => `\`${'${1} '.repeat(n)}\`.length`),
+
+    // Arguments.
+    new TimeCase('positional arguments', 6000,
+      (n) => `(fn (...a) => a.length)(${TimeCase.#list(n, String)})`),
+    new TimeCase('keyword arguments', 4000, (n) =>
+      `(fn (...: k) => k.size)(${TimeCase.#list(n, (i) => `k${i}: 0`)})`),
+    new TimeCase('keyword arguments, evaluated, after a spread', 4000, (n) =>
+      `const x = 5; => (fn (...: k) => k.size)(...[], ${TimeCase.#list(n, (i) => `k${i}: x`)})`),
+    new TimeCase('computed keyword arguments', 4000, (n) =>
+      `#.m(...[], ${TimeCase.#list(n, (i) => `(@k${i}): 0`)}).keywords.size`),
+    new TimeCase('keyword spreads', 4000, (n) =>
+      `#.m(${TimeCase.#list(n, (i) => `...: { k${i}: 0 }`)}).keywords.size`),
+    new TimeCase('a message\'s keyword arguments', 4000, (n) =>
+      `#.m(${TimeCase.#list(n, (i) => `k${i}: 0`)}).keywords.size`),
+
+    // Evaluation.
+    new TimeCase('a loop', 30000,
+      (n) => `let i = 0; while (i < ${n}) { i += 1 }; => i`),
+    new TimeCase('calls in a loop', 10000, (n) =>
+      `fn f(x) => x + 1; let i = 0; while (i < ${n}) { i = f(i) }; => i`),
+    new TimeCase('garbage made in a loop', 10000, (n) =>
+      `let i = 0; let a = []; while (i < ${n}) { a = [i, { k: i }]; i += 1 }; => a.length`),
+    new TimeCase('errors caught in a loop', 10000, (n) =>
+      `let i = 0; while (i < ${n}) { try { throw #a@1 {} } catch { void }; i += 1 }; => i`),
+    new TimeCase('writes in a loop', 10000, (n) =>
+      `let i = 0; while (i < ${n}) { stdout.printStr("x\\n"); i += 1 }`),
+    new TimeCase('closures', 15000, (n) =>
+      `const a = [${TimeCase.#list(n, () => '0')}].map(fn (i, -) => fn () => i); => a.length`),
+
+    // Methods.
+    new TimeCase('`map` and `filter`', 8000, (n) =>
+      `const a = [${TimeCase.#list(n, String)}]; => a.map(fn (-, x) => x + 1).filter(fn (-, x) => x > 5).length`),
+    new TimeCase('`==`', 15000, (n) =>
+      `const a = [${TimeCase.#list(n, String)}]; const b = [${TimeCase.#list(n, String)}]; => a == b`),
+    new TimeCase('`split`', 150000,
+      (n) => `"${'a,'.repeat(n)}".split(",").length`),
+    new TimeCase('`locate`', 800000,
+      (n) => `"${'a'.repeat(n)}b".locate("b")`),
+    new TimeCase('`locateSeq`', 400000,
+      (n) => `"${'a'.repeat(n)}b".locateSeq("aaaaaaaab")`),
+    new TimeCase('a string as an array', 60000,
+      (n) => `("${'a\u{1f600}'.repeat(n)}" as Array).length`),
+
+    // Data formats.
+    new TimeCase('FVAL1, read', 15000, (n) =>
+      `import { fval1 } from core:dataFormats\n=> fval1.parse("[${TimeCase.#list(n, (i) => `{a: ${i}}`)}]").length`),
+    new TimeCase('FVAL1, written', 8000, (n) =>
+      `import { fval1 } from core:dataFormats\nfval1.write(stdout, [${TimeCase.#list(n, (i) => `{ a: ${i} }`)}])`),
+    new TimeCase('JSON, read', 40000, (n) =>
+      `import { json } from core:dataFormats\n=> json.parse("[${TimeCase.#list(n, String)}]").length`)
+  ]);
+
+  /**
+   * Makes a list of items.
+   *
+   * @param {number} count How many.
+   * @param {(i: number) => string} itemOf Function that makes one, from its
+   *   index.
+   * @param {string} [separator] What goes between them.
+   * @returns {string} The list.
+   */
+  static #list(count, itemOf, separator = ', ') {
+    return Array.from({ length: count }, (_unused, i) => itemOf(i))
+      .join(separator);
+  }
+
+  static {
+    Object.freeze(this);
+  }
+}

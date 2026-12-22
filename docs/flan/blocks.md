@@ -233,8 +233,9 @@ for an `int`, which has no such method. To have a breaker itself as a value, to
 pass it along, say, write <code>breaker <i>name</i></code>. Once the `block`
 which made a breaker has finished, a call of its `break` is a runtime error
 (worded for a `return`, `break`, or `continue` by that keyword; see
-[errors](./errors.md)). A breaker is an identity-bearing object, so each `block`
-evaluated takes the next `iota` sequence number.
+[errors](./errors.md)). A breaker is an identity-bearing object, so each
+evaluation of a `block` whose breaker the program refers to so takes the next
+`iota` [sequence number](../manual/runtime/iota.md#as-a-program-runs).
 
 A `block` and a `break` are [keyword forms](#keyword-forms). _name_ is a
 [`name`](./grammar.md#productions), after `block`, `break`, and `breaker`
@@ -296,10 +297,9 @@ A `while` and these words are [keyword forms](#keyword-forms).
 A `while` is made of a [loop](./ast/LoopAst.md), which repeats forever, inside a
 [`block`](#named-blocks-and-break) which `break` ends, and around one which
 `continue` ends (see [desugaring](./desugaring.md#escapes-and-loops)). Since
-each time round evaluates the inner `block`, each may make a new breaker (see
-[breakers](../manual/runtime/breaker.md) on which are made, and their `iota`
-sequence numbers). To end an outer `while` from an inner one, name a `block`
-around it: there is no other syntax for it.
+each time round evaluates the inner `block`, each has a new breaker (see
+[breakers](../manual/runtime/breaker.md)). To end an outer `while` from an inner
+one, name a `block` around it: there is no other syntax for it.
 
 ```console
 $ flan

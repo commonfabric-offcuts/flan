@@ -1058,11 +1058,8 @@ name being its class's): `#Point(7)`. Its state is the object's own, and no
 program sees it. A host's own rendering of the results it is given, as
 tooling, shows the state too, as a record of the instance variables (those
 holding `void` left out): the value [`flan --eval`](../tools/flan.md)
-prints, and what [`fvi`](../tools/fvi.md) writes in the `debug` format. (The
-sequence numbers shown in parentheses below are illustrative; exact numbers
-are not specified.)
+prints, and what [`fvi`](../tools/fvi.md) writes in the `debug` format.
 
-<!-- examples: skip: exact sequence numbers are not specified -->
 ```console
 $ flan
 > class P { unused const x; unused const y = 2; constructor(x) {} }
@@ -1077,7 +1074,6 @@ An object of a subclass shows the instance variables of each of its
 classes, from the topmost down. A name which a class declares again under
 another is shown with its class's name before it in the other's part:
 
-<!-- examples: skip: exact sequence numbers are not specified -->
 ```console
 $ flan
 > class A { unused const x; constructor(x) {} }
