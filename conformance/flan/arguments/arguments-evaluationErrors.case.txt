@@ -244,6 +244,13 @@ stdin: program:1:23-43: Arguments must not have holes; index 3 is a hole.
 --
 exit 1
 
+$ fvi '{a: 1}.with(@b, ...[hole])' < value.fval
+--
+stderr:
+stdin: program:1:12-26: Arguments must not have holes; index 1 is a hole.
+--
+exit 1
+
 $ fvi 'it[@items]."op []"(...[])' < value.fval
 --
 stderr:
@@ -310,5 +317,82 @@ $ fvi 'it.f(...it[@items])' < value.fval
 --
 stderr:
 stdin: program:1:1-19: Cannot call `.f()` on a value of class `Record`.
+--
+exit 1
+
+#
+# An argument the method rejects is located at the argument, or, for an
+# element of a spread, at the spread's operand, wherever it is among the
+# arguments: beside an optional argument (which may give none), after a
+# spread, or with keyword arguments made as the call runs.
+#
+
+$ fvi '{a: 1}.with(?void, it[@n], 2)' < value.fval
+--
+stderr:
+stdin: program:1:20-25: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
+--
+exit 1
+
+$ fvi '{a: 1}.with(?void, 42)' < value.fval
+--
+stderr:
+stdin: program:1:20-21: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
+--
+exit 1
+
+$ fvi '{a: 1}.with(...it[@items][3..], it[@n], 2)' < value.fval
+--
+stderr:
+stdin: program:1:33-38: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
+--
+exit 1
+
+$ fvi '{a: 1}.with(@b, 2, ...it[@items], 2)' < value.fval
+--
+stderr:
+stdin: program:1:23-32: Argument 3 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
+--
+exit 1
+
+$ fvi '{a: 1}.with(?it[@nope], ...it[@items], 2)' < value.fval
+--
+stderr:
+stdin: program:1:28-37: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
+--
+exit 1
+
+$ fvi '{a: 1}.with(@b, 2, it[@n], 2, ...: {})' < value.fval
+--
+stderr:
+stdin: program:1:20-25: Argument 3 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
+--
+exit 1
+
+#
+# Literal arguments written next to each other are one literal of the
+# arguments' expression, so one of them which is rejected is located at all
+# of them: at the argument list, where every positional argument is a
+# literal. An optional argument is located with its `?`.
+#
+
+$ fvi '{a: 1}.with(?void, 42, 2)' < value.fval
+--
+stderr:
+stdin: program:1:20-24: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
+--
+exit 1
+
+$ fvi '{a: 1}.with(42, 2, ...: {})' < value.fval
+--
+stderr:
+stdin: program:1:12-27: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
+--
+exit 1
+
+$ fvi '{a: 1}.with(?it[@n], 2)' < value.fval
+--
+stderr:
+stdin: program:1:13-19: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
