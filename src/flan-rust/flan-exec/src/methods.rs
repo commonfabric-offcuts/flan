@@ -78,17 +78,6 @@ pub(crate) fn missing_method_error(target: &RuntimeValue, name: &Wtf8String) -> 
     }
 }
 
-/// Returns `Some(msg)` if `(target, name)` is a real built-in Flan method or
-/// getter that is not implemented yet in this core slice.
-fn unsupported_builtin_method(_target: &RuntimeValue, name: &Wtf8String) -> Option<String> {
-    let s = name.as_str()?;
-    // Universal built-in methods outside this core slice.
-    if s == "hash" {
-        return Some(format!("Method `{s}` is not supported yet."));
-    }
-    None
-}
-
 /// Evaluates a unary prefix operator (`!`, `~`, `-`, `+`), matching
 /// `LanguageParser.#parsePrefixRest` (`(operand)."op <op>"()`).
 pub(crate) fn eval_unary(op: UnaryOp, val: &RuntimeValue) -> Result<RuntimeValue, RuntimeError> {
@@ -1147,9 +1136,6 @@ pub(crate) fn eval_getter(
             let mut full = Wtf8Buf::from("get ");
             full.push_wtf8(name);
             let full_name = full.into_string();
-            if let Some(msg) = unsupported_builtin_method(target, &full_name) {
-                return Err(EvalError::Unsupported(msg));
-            }
             Err(EvalError::Runtime(missing_method_error(target, &full_name)))
         }
     }
@@ -1262,6 +1248,23 @@ pub(crate) fn eval_method_call(
             };
             return eval_op_as(target, cls).map_err(EvalError::Runtime);
         }
+        Some("hash") => {
+            check_arg_count(name, 1, Some(1), args.len())?;
+            let RuntimeValue::Data(Value::Symbol(alg)) = &args[0] else {
+                return Err(at_arg(
+                    problem_err(Problem::ArgWrongClass {
+                        callee: Wtf8String::from("method"),
+                        name: name.clone(),
+                        index: BigInt::from(1),
+                        expected: vec![Wtf8String::from("Symbol")],
+                        class_name: args[0].class_name_wtf8(),
+                    }),
+                    1,
+                ));
+            };
+            let hashed = crate::hash::hash_runtime_value(target, alg.as_wtf8(), interrupt)?;
+            return Ok(Some(RuntimeValue::Data(hashed)));
+        }
         _ => {}
     }
 
@@ -1334,9 +1337,6 @@ pub(crate) fn eval_method_call(
                 at_arg,
             ) {
                 return res;
-            }
-            if let Some(msg) = unsupported_builtin_method(target, name) {
-                return Err(EvalError::Unsupported(msg));
             }
             Err(EvalError::Runtime(missing_method_error(target, name)))
         }
@@ -1472,8 +1472,6 @@ pub(crate) fn eval_method_call(
             if let Some(op) = bin {
                 check_arg_count(name, 2, Some(2), args.len())?;
                 eval_binary(op, &args[0], &args[1]).map_err(|e| at_arg(e, 2))
-            } else if let Some(msg) = unsupported_builtin_method(target, name) {
-                Err(EvalError::Unsupported(msg))
             } else {
                 Err(EvalError::Runtime(missing_method_error(target, name)))
             }
@@ -2307,12 +2305,7 @@ pub(crate) fn eval_method_call(
             Ok(Some(record_overlay(target, args)?))
         }
 
-        _ => {
-            if let Some(msg) = unsupported_builtin_method(target, name) {
-                return Err(EvalError::Unsupported(msg));
-            }
-            Err(EvalError::Runtime(missing_method_error(target, name)))
-        }
+        _ => Err(EvalError::Runtime(missing_method_error(target, name))),
     }
 }
 

@@ -29,6 +29,19 @@ use crate::session::{EvalError, InterruptSource};
 
 use self::fvj1::{parse_fvj1_value, write_fvj1_value};
 use self::json::{parse_json_value, write_json_value};
+
+#[cfg(test)]
+pub(crate) fn parse_fvj1_for_test(text: &Wtf8String) -> Result<Value, SyntaxError> {
+    parse_fvj1_value(text)
+}
+
+#[cfg(test)]
+pub(crate) fn parse_json_for_test(
+    text: &Wtf8String,
+    allow_comments: bool,
+) -> Result<Value, SyntaxError> {
+    parse_json_value(text, allow_comments)
+}
 use self::reader::{AnyInputStream, FormatReaderHandle, read_whole_text, read_whole_value};
 
 /// Default indentation step in spaces (`PrintFormat.DEFAULT_INDENT`).

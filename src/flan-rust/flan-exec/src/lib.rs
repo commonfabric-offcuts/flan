@@ -9,6 +9,7 @@ mod builtins;
 mod compile;
 mod formats;
 mod guards;
+mod hash;
 mod heap;
 mod higher_order;
 mod methods;
