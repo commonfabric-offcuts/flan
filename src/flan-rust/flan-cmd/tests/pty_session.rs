@@ -16,9 +16,9 @@ mod unix_tests {
     fn flan_cmd() -> Command {
         let mut cmd = Command::new(flan_bin());
         cmd.env_remove("COLORTERM")
-            .env_remove("NO_COLOR")
             .env_remove("FLAN_TTY")
-            .env("TERM", "dumb");
+            .env("TERM", "xterm-256color")
+            .env("NO_COLOR", "1");
         cmd
     }
 

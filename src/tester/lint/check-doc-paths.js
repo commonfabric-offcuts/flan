@@ -22,7 +22,7 @@
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { argv, exit } from 'node:process';
 
 import { DocPathMention } from './DocPathMention.js';
@@ -93,9 +93,10 @@ function main() {
     for (const mention of DocPathMention.allIn(text)) {
       checked++;
 
+      // As a `README.md` may write it, a path is from the file's directory.
       if (!LABS_PATHS.has(mention.path)
-          && !mention.targetsFrom(file)
-            .some((path) => existsSync(join(projectDir, path)))) {
+          && !existsSync(join(projectDir, mention.path))
+          && !existsSync(join(projectDir, dirname(file), mention.path))) {
         problems++;
         console.log(`FAIL ${file}:${mention.line}: \`${mention.path}\`: no such file or directory`);
       }

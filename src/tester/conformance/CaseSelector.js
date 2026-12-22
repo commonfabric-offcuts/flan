@@ -1,29 +1,21 @@
 /**
- * Selection and expected-failure lists for `run-cli.js` (`--only-file` and
- * `--xfail-file`). Each non-blank, non-comment line selects either a whole
- * case file (`<path>`) or a single command within it (`<path>:<line>`, using
- * the 1-based line number of the command's `$` line). An `--xfail-file` entry
- * must also carry a non-empty `# <reason>` comment so unsupported cases are
- * always documented with why they fail.
+ * A list of the cases for `run-cli.js` to run (`--only-file`). Each line, but
+ * for blank ones and what follows a `#`, selects either a whole case file
+ * (`<path>`) or a single command within it (`<path>:<line>`, using the 1-based
+ * line number of the command's `$` line).
  */
 export class CaseSelector {
   /** @type {Set<string>} Whole case-file paths selected. */
   #wholeFiles;
 
   /**
-   * @type {Map<string, Map<number, string>>} Command-level entries:
-   * `path -> (line -> reason)`.
+   * @type {Map<string, Set<number>>} Command-level entries: the lines selected,
+   * by path.
    */
   #commands;
 
   /**
-   * @type {Map<string, string>} Whole-file reasons: `path -> reason`.
-   */
-  #fileReasons;
-
-  /**
-   * @type {ReadonlyArray<{ raw: string, path: string, line: ?number,
-   *   reason: string }>}
+   * @type {ReadonlyArray<{ raw: string, path: string, line: ?number }>}
    * Entries in source order, for validation against the loaded case files.
    */
   #entries;
@@ -31,26 +23,24 @@ export class CaseSelector {
   /**
    * Constructs an instance.
    *
-   * @param {Array<{ raw: string, path: string, line: ?number,
-   *   reason: string }>} entries Parsed entries.
+   * @param {Array<{ raw: string, path: string, line: ?number }>} entries Parsed
+   *   entries.
    */
   constructor(entries) {
-    this.#entries     = Object.freeze([...entries]);
-    this.#wholeFiles  = new Set();
-    this.#fileReasons = new Map();
-    this.#commands    = new Map();
+    this.#entries    = Object.freeze([...entries]);
+    this.#wholeFiles = new Set();
+    this.#commands   = new Map();
 
     for (const entry of entries) {
       if (entry.line === null) {
         this.#wholeFiles.add(entry.path);
-        this.#fileReasons.set(entry.path, entry.reason);
       } else {
         let lines = this.#commands.get(entry.path);
         if (!lines) {
-          lines = new Map();
+          lines = new Set();
           this.#commands.set(entry.path, lines);
         }
-        lines.set(entry.line, entry.reason);
+        lines.add(entry.line);
       }
     }
 
@@ -87,36 +77,12 @@ export class CaseSelector {
   }
 
   /**
-   * Gets the recorded reason for a selected command, or `null` if not matched.
-   * A command-specific reason overrides a whole-file reason.
-   *
-   * @param {string} path Case file path.
-   * @param {number} line 1-based line number of the command's `$` line.
-   * @returns {?string} The reason string (may be empty for `--only-file`), or
-   *   `null` if not selected.
-   */
-  reasonFor(path, line) {
-    const cmdReason = this.#commands.get(path)?.get(line);
-
-    if (cmdReason !== undefined) {
-      return cmdReason;
-    }
-
-    if (this.#wholeFiles.has(path)) {
-      return this.#fileReasons.get(path) ?? '';
-    }
-
-    return null;
-  }
-
-  /**
    * Validates every entry against the parsed conformance case files, returning
    * the first error message if any entry names an unknown file or line.
    *
    * @param {ReadonlyArray<{ path: string,
    *   commands: ReadonlyArray<{ line: number }> }>} allFiles Loaded case files.
-   * @param {string} flagName Flag name for diagnostics (`--only-file` or
-   *   `--xfail-file`).
+   * @param {string} flagName Flag name for diagnostics (`--only-file`).
    * @returns {?string} Error message, or `null` if all entries exist.
    */
   validateAgainst(allFiles, flagName) {
@@ -149,17 +115,13 @@ export class CaseSelector {
   static #LINE_SPEC_REGEX = /^(.+):([1-9][0-9]*)$/;
 
   /**
-   * Parses a selection or expected-failure list file.
+   * Parses a selection file.
    *
    * @param {string} text File contents.
-   * @param {object} [options] Parsing options.
-   * @param {boolean} [options.requireReason] Whether every entry must carry a
-   *   non-empty `# <reason>` comment.
    * @returns {{ selector: ?CaseSelector, error: ?string }} Parsed selector or
    *   an error message.
    */
-  static parse(text, options = {}) {
-    const { requireReason = false } = options;
+  static parse(text) {
     const entries = [];
     const lines   = text.split(/\r?\n/);
 
@@ -174,19 +136,9 @@ export class CaseSelector {
       const spec   = (hashAt === -1)
         ? rawLine
         : rawLine.slice(0, hashAt).trim();
-      const reason = (hashAt === -1)
-        ? ''
-        : rawLine.slice(hashAt + 1).trim();
 
       if (spec === '') {
         continue;
-      }
-
-      if (requireReason && (reason === '')) {
-        return {
-          selector: null,
-          error:    `Line ${i + 1}: expected \`# <reason>\` after \`${spec}\`.`
-        };
       }
 
       const lineMatch = CaseSelector.#LINE_SPEC_REGEX.exec(spec);
@@ -200,7 +152,7 @@ export class CaseSelector {
         };
       }
 
-      entries.push({ raw: spec, path, line, reason });
+      entries.push({ raw: spec, path, line });
     }
 
     return { selector: new CaseSelector(entries), error: null };

@@ -265,6 +265,15 @@ was typed:
 
 What a session keeps ends with it.
 
+Where the environment variable `TERM` is exactly `dumb`, which says that the
+terminal can only print, the session writes no escape sequences for editing, and
+leaves the terminal in line mode: the terminal echoes and edits what is typed,
+and `Enter` sends the line. There, an entry is one line, with `Opt-Enter` the
+same as `Enter`; there is no history; and of the keys above, only `Enter`,
+`Ctrl-C`, and `Ctrl-D` are the session's. It does not see a line before it is
+sent, so `Ctrl-C` at the prompt always counts as one on an empty line. Values are
+still colored if [`--tty`](#terminal-output) says so outright.
+
 ### Printing, errors, and leaving
 
 Each entry whose value is not `void` prints that value to `stdout` as

@@ -5,7 +5,7 @@
 #
 #     scripts/dev-conformance [--build] [--js] [--rust] [--wasm] [--sea] \
 #         [--only=<text>] [--only-file=<path>] [--xfail-file=<path>] \
-#         [--flan-only] [--shell-only] [--jobs=<n>] [--timeout=<seconds>] \
+#         [--xfail-update] [--flan-only] [--shell-only] [--jobs=<n>] [--timeout=<seconds>] \
 #         [--fvi=<path>] [--flan=<path>] [--update]
 #
 # With none of `--js`, `--rust`, `--wasm`, `--sea`, or `--fvi`, runs against
@@ -22,7 +22,12 @@
 # `flan`. A `--flan-only` run of the native Rust build takes
 # `src/flan-rust/conformance-xfail.txt` as its `--xfail-file`, unless another is
 # given, so it fails on a command which fails and is not listed there, and on
-# one which is listed there and passes.
+# one which is listed there and passes. `--xfail-update` writes that file again
+# from what such a run observed, instead of failing on it: a command which passes
+# leaves the list, and one which now reports something as not supported yet joins
+# it; any other failure is reported still. It takes a file with conflicts in it,
+# as `git merge` leaves one, and so resolves them. Review the result with `git
+# diff`.
 # `--build` runs `scripts/dev-build` first, building what the selected
 # implementations need: always `--js` (the runner is part of it), `--rust`
 # for the Rust CLIs, and `--sea` for the standalone binary.
@@ -59,6 +64,7 @@ doSea=0
 doUpdate=0
 doFlanOnly=0
 hasXfailFile=0
+doXfailUpdate=0
 fviPath=''
 flanPath=''
 runnerArgs=()
@@ -80,6 +86,7 @@ for arg in "$@"; do
             doUpdate=1
             runnerArgs+=("${arg}")
             ;;
+        --xfail-update) doXfailUpdate=1 ;;
         --xfail-file=*)
             hasXfailFile=1
             runnerArgs+=("${arg}")
@@ -97,6 +104,11 @@ for arg in "$@"; do
             ;;
     esac
 done
+
+if (( doXfailUpdate && (!doRust || !doFlanOnly || doUpdate) )); then
+    echo '`--xfail-update` is for use with `--rust --flan-only`.' 1>&2
+    exit 2
+fi
 
 if (( doFlanOnly )); then
     if (( doWasm )); then
@@ -214,6 +226,9 @@ if (( doRust )); then
 
         if (( !hasXfailFile && !doUpdate )); then
             implArgs=(--xfail-file="${srcDir}/flan-rust/conformance-xfail.txt")
+        fi
+        if (( doXfailUpdate )); then
+            implArgs+=(--xfail-update)
         fi
     fi
     run-against 'Rust (native)' "${rustFlan}" "${outDir}/flan-rust/fvi" \
