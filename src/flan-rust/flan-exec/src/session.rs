@@ -25,6 +25,9 @@ use crate::runtime_value::{
     write_runtime_value_with_indent_step_and_state,
 };
 use crate::source::SourceStore;
+use crate::streams::{ByteSource, FileOpener, FileSystemHandle, InputStreamHandle};
+#[cfg(test)]
+use crate::streams::{EmptyByteSource, NoFileOpener};
 use crate::system_modules::SystemModules;
 use crate::vm::{LocalSlot, Vm};
 
@@ -104,6 +107,14 @@ impl From<RuntimeError> for EvalError {
 
 /// Host grants supplied to a [`Session`].
 pub struct HostGrants {
+    /// Byte source backing the `stdin` grant.
+    pub stdin_source: Box<dyn ByteSource>,
+    /// Whether `stdin` reads from a terminal.
+    pub stdin_is_tty: bool,
+    /// Whether `stdin` starts already closed (e.g. `flan -`).
+    pub stdin_closed: bool,
+    /// Host file-opening capability backing the `fileSystem` grant.
+    pub file_opener: Arc<dyn FileOpener>,
     /// Writer backing the `stdout` grant.
     pub stdout_writer: Box<dyn StreamWriter>,
     /// Whether `stdout` targets a terminal.
@@ -171,6 +182,7 @@ pub struct Session {
     last_value: Option<RuntimeValue>,
     next_iota_id: i64,
     exit_breaker_id: BreakerId,
+    file_system: FileSystemHandle,
     system_modules: SystemModules,
     heap: SessionHeap,
     sources: SourceStore,
@@ -197,8 +209,10 @@ impl Session {
         // breaker, and goes on with what it is granted.
         let intrinsics_id = 0;
         let exit_id = 1;
-        let stdout_id = granted_id("stdout");
+        let file_system_id = granted_id("fileSystem");
         let stderr_id = granted_id("stderr");
+        let stdin_id = granted_id("stdin");
+        let stdout_id = granted_id("stdout");
 
         let mut heap = SessionHeap::new();
         let exit_breaker = heap.alloc_exit_breaker(exit_id);
@@ -232,6 +246,12 @@ impl Session {
                 .insert(Wtf8String::from(ns), Wtf8String::from(format!("core:{ns}")));
         }
 
+        let file_system = FileSystemHandle::new(file_system_id, host.file_opener);
+        let stdin = if host.stdin_closed {
+            InputStreamHandle::new_closed(stdin_id, "stdin", host.stdin_is_tty)
+        } else {
+            InputStreamHandle::new(stdin_id, "stdin", host.stdin_source, host.stdin_is_tty)
+        };
         let stdout = OutputStreamHandle::with_stream_writer(
             stdout_id,
             "stdout",
@@ -269,6 +289,8 @@ impl Session {
         let mut grants = HashMap::new();
         let mut grants_scope = HashMap::new();
         for (name, val) in [
+            ("fileSystem", RuntimeValue::FileSystem(file_system.clone())),
+            ("stdin", RuntimeValue::InputStream(stdin)),
             ("stdout", RuntimeValue::OutputStream(stdout)),
             ("stderr", RuntimeValue::OutputStream(stderr)),
             ("args", RuntimeValue::Data(args_val)),
@@ -299,10 +321,16 @@ impl Session {
             last_value: None,
             next_iota_id: FIRST_GRANTED_ID + GRANTED_NAMES.len() as i64,
             exit_breaker_id,
+            file_system,
             system_modules: SystemModules::new(),
             heap,
             sources: SourceStore::new(),
         }
+    }
+
+    /// Closes every stream opened through this session's `fileSystem` grant.
+    pub fn close_opened_files(&self) {
+        self.file_system.close_all();
     }
 
     #[cfg(test)]
@@ -382,6 +410,10 @@ impl Session {
         stderr_cols: Option<usize>,
     ) -> Self {
         Self::with_grants(HostGrants {
+            stdin_source: Box::new(EmptyByteSource),
+            stdin_is_tty: false,
+            stdin_closed: false,
+            file_opener: Arc::new(NoFileOpener),
             stdout_writer: IoStreamWriter::boxed(stdout_writer),
             stdout_is_tty,
             stdout_cols,
@@ -692,6 +724,7 @@ impl Session {
         };
         let code = compile_program(&program, source_entry, &compile_env);
 
+        let fs_watermark = is_repl.then(|| self.file_system.watermark());
         let mut checkpoint = if is_repl {
             let epoch = self.heap.advance_epoch();
             Some(CheckpointLog::new(epoch))
@@ -796,6 +829,9 @@ impl Session {
                 }
                 drop(code);
                 if is_repl && err.ends_run() {
+                    if let Some(wm) = fs_watermark {
+                        self.file_system.close_since(wm);
+                    }
                     if let Some(cp) = checkpoint.take() {
                         self.heap.rollback(cp);
                     }
@@ -841,5 +877,11 @@ impl Session {
             }
         });
         self.sources.prune();
+    }
+}
+
+impl Drop for Session {
+    fn drop(&mut self) {
+        self.file_system.close_all();
     }
 }

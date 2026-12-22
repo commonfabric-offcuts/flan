@@ -1,0 +1,1429 @@
+//! Host input streams, rewindable input streams, stream marks, and the
+//! `FileSystem` grant, based on the JS reference's `InputStreamState`,
+//! `FabricInputStream`, `ByteTally`, `RewindableState`,
+//! `FabricRewindableInputStream`, `FabricStreamMark`, and `FabricFileSystem`.
+
+use std::collections::VecDeque;
+use std::fmt;
+use std::io::{self, Read};
+use std::sync::{Arc, Mutex};
+
+use flan_data_model::{MAX_SYMBOL_LENGTH, Problem, RuntimeError};
+use flan_fval1::{ByteChunkSource, StreamOrigin};
+use flan_util::Wtf8String;
+use num_bigint::BigInt;
+
+use crate::problem_err;
+use crate::runtime_value::{OutputStreamHandle, StreamWriter};
+
+/// Block size for `RewindableState` history ring (64 KiB).
+const REWIND_BLOCK_SIZE: usize = 65_536;
+
+/// Converts a stream name to an optional `Symbol`-sized `objectName` field for
+/// stream problems (`StreamClosed`, `StreamReadFailed`, `StreamReadStopped`).
+pub(crate) fn stream_object_name(name: &Wtf8String) -> Option<Wtf8String> {
+    if name.code_point_len() <= MAX_SYMBOL_LENGTH {
+        Some(name.clone())
+    } else {
+        None
+    }
+}
+
+/// Maps a standard POSIX errno number to its symbolic code name when known.
+pub fn posix_errno_name(code: i32) -> Option<&'static str> {
+    match code {
+        1 => Some("EPERM"),
+        2 => Some("ENOENT"),
+        5 => Some("EIO"),
+        6 => Some("ENXIO"),
+        9 => Some("EBADF"),
+        11 => Some("EAGAIN"),
+        12 => Some("ENOMEM"),
+        13 => Some("EACCES"),
+        17 => Some("EEXIST"),
+        20 => Some("ENOTDIR"),
+        21 => Some("EISDIR"),
+        22 => Some("EINVAL"),
+        23 => Some("ENFILE"),
+        24 => Some("EMFILE"),
+        27 => Some("EFBIG"),
+        28 => Some("ENOSPC"),
+        30 => Some("EROFS"),
+        32 => Some("EPIPE"),
+        #[cfg(target_os = "macos")]
+        35 => Some("EAGAIN"),
+        #[cfg(target_os = "macos")]
+        63 => Some("ENAMETOOLONG"),
+        #[cfg(target_os = "macos")]
+        69 => Some("EDQUOT"),
+        #[cfg(not(target_os = "macos"))]
+        36 => Some("ENAMETOOLONG"),
+        #[cfg(not(target_os = "macos"))]
+        122 => Some("EDQUOT"),
+        _ => None,
+    }
+}
+
+/// Converts a [`std::io::Error`] into a host errno string such as `"ENOENT"`
+/// or `"EIO"`.
+pub fn io_error_code(err: &io::Error) -> String {
+    if let Some(code) = err.raw_os_error() {
+        if let Some(name) = posix_errno_name(code) {
+            return name.to_string();
+        }
+        return format!("ERRNO_{code}");
+    }
+    match err.kind() {
+        io::ErrorKind::NotFound => "ENOENT".to_string(),
+        io::ErrorKind::PermissionDenied => "EACCES".to_string(),
+        io::ErrorKind::IsADirectory => "EISDIR".to_string(),
+        io::ErrorKind::NotADirectory => "ENOTDIR".to_string(),
+        io::ErrorKind::AlreadyExists => "EEXIST".to_string(),
+        io::ErrorKind::InvalidInput => "EINVAL".to_string(),
+        io::ErrorKind::BrokenPipe => "EPIPE".to_string(),
+        _ => {
+            let msg = err.to_string();
+            if msg.is_empty() {
+                "read failed".to_string()
+            } else {
+                msg
+            }
+        }
+    }
+}
+
+/// Error returned by a host [`ByteSource`] when reading fails.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct StreamReadError {
+    /// Non-empty host error code or reason string (e.g., `"EIO"`, `"EBADF"`).
+    pub why: String,
+}
+
+impl StreamReadError {
+    /// Creates a read failure with the given reason string.
+    pub fn failed(why: impl Into<String>) -> Self {
+        let why = why.into();
+        Self {
+            why: if why.is_empty() {
+                "read failed".to_string()
+            } else {
+                why
+            },
+        }
+    }
+
+    /// Converts an [`io::Error`] into a [`StreamReadError`].
+    pub fn from_io(err: io::Error) -> Self {
+        Self::failed(io_error_code(&err))
+    }
+}
+
+/// Error returned by a host [`FileOpener`] when opening a file fails.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct FileOpenError {
+    /// Optional host error code (e.g., `"ENOENT"`, `"EISDIR"`).
+    pub code: Option<String>,
+}
+
+impl FileOpenError {
+    /// Creates a file-open failure with an optional error code.
+    pub fn new(code: Option<String>) -> Self {
+        Self {
+            code: code.filter(|s| !s.is_empty()),
+        }
+    }
+
+    /// Converts an [`io::Error`] into a [`FileOpenError`].
+    pub fn from_io(err: io::Error) -> Self {
+        Self::new(Some(io_error_code(&err)))
+    }
+}
+
+/// Host byte source backing an [`InputStreamHandle`].
+pub trait ByteSource: Send {
+    /// Reads some bytes into `buf` (blocking only until at least one byte or
+    /// EOF arrives). Returns `Ok(0)` at EOF.
+    fn read(&mut self, buf: &mut [u8]) -> Result<usize, StreamReadError>;
+
+    /// Closes the underlying descriptor/resource if owned. Idempotent.
+    fn close(&mut self) {}
+}
+
+/// Empty byte source immediately returning EOF (used for default test sessions).
+pub struct EmptyByteSource;
+
+impl ByteSource for EmptyByteSource {
+    fn read(&mut self, _buf: &mut [u8]) -> Result<usize, StreamReadError> {
+        Ok(0)
+    }
+}
+
+/// Adapts any [`Read`] + [`Send`] source into a [`ByteSource`].
+pub struct IoByteSource<R: Read + Send>(pub R);
+
+impl<R: Read + Send + 'static> IoByteSource<R> {
+    /// Boxes `reader` as a `Box<dyn ByteSource>`.
+    pub fn boxed(reader: R) -> Box<dyn ByteSource> {
+        Box::new(Self(reader))
+    }
+}
+
+impl<R: Read + Send> ByteSource for IoByteSource<R> {
+    fn read(&mut self, buf: &mut [u8]) -> Result<usize, StreamReadError> {
+        loop {
+            match self.0.read(buf) {
+                Ok(n) => return Ok(n),
+                Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+                Err(e) => return Err(StreamReadError::from_io(e)),
+            }
+        }
+    }
+}
+
+/// Host file-opening capability backing the `fileSystem` grant.
+pub trait FileOpener: Send + Sync {
+    /// Opens the file at `path` for reading.
+    fn open_read(&self, path: &Wtf8String) -> Result<Box<dyn ByteSource>, FileOpenError>;
+
+    /// Opens the file at `path` for writing (truncating unless `append` is
+    /// `true`, creating the file if it does not exist).
+    fn open_write(
+        &self,
+        path: &Wtf8String,
+        append: bool,
+    ) -> Result<Box<dyn StreamWriter>, FileOpenError>;
+}
+
+/// Default [`FileOpener`] used when a session is constructed without host file
+/// system access (always fails with `EACCES`).
+pub struct NoFileOpener;
+
+impl FileOpener for NoFileOpener {
+    fn open_read(&self, _path: &Wtf8String) -> Result<Box<dyn ByteSource>, FileOpenError> {
+        Err(FileOpenError::new(Some("EACCES".to_string())))
+    }
+
+    fn open_write(
+        &self,
+        _path: &Wtf8String,
+        _append: bool,
+    ) -> Result<Box<dyn StreamWriter>, FileOpenError> {
+        Err(FileOpenError::new(Some("EACCES".to_string())))
+    }
+}
+
+// ---------------------------------------------------------------------------
+// InputStreamState & InputStreamHandle
+// ---------------------------------------------------------------------------
+
+pub(crate) struct InputStreamState {
+    source: Box<dyn ByteSource>,
+    is_terminal: bool,
+    closed: bool,
+    eof: bool,
+}
+
+impl InputStreamState {
+    pub(crate) fn new(source: Box<dyn ByteSource>, is_terminal: bool, closed: bool) -> Self {
+        Self {
+            source,
+            is_terminal,
+            closed,
+            eof: false,
+        }
+    }
+
+    pub(crate) fn is_closed(&self) -> bool {
+        self.closed
+    }
+
+    pub(crate) fn is_terminal(&self) -> bool {
+        self.is_terminal
+    }
+
+    pub(crate) fn close(&mut self) {
+        if !self.closed {
+            self.closed = true;
+            self.source.close();
+        }
+    }
+
+    pub(crate) fn check_open(&self, path: &Wtf8String) -> Result<(), RuntimeError> {
+        if self.closed {
+            return Err(problem_err(Problem::StreamClosed {
+                object_name: stream_object_name(path),
+                kind: Wtf8String::from("input"),
+            }));
+        }
+        Ok(())
+    }
+
+    fn map_read_error(path: &Wtf8String, err: StreamReadError) -> RuntimeError {
+        problem_err(Problem::StreamReadFailed {
+            object_name: stream_object_name(path),
+            why: Wtf8String::from(err.why),
+        })
+    }
+
+    pub(crate) fn read_byte(&mut self, path: &Wtf8String) -> Result<Option<u8>, RuntimeError> {
+        self.check_open(path)?;
+        if self.eof {
+            return Ok(None);
+        }
+        let mut buf = [0u8; 1];
+        let n = self
+            .source
+            .read(&mut buf)
+            .map_err(|e| Self::map_read_error(path, e))?;
+        if n == 0 {
+            self.eof = true;
+            Ok(None)
+        } else {
+            Ok(Some(buf[0]))
+        }
+    }
+
+    /// Reads up to `count` bytes (caller has checked open and `count > 0`).
+    pub(crate) fn read_bytes(
+        &mut self,
+        count: usize,
+        path: &Wtf8String,
+    ) -> Result<Option<Vec<u8>>, RuntimeError> {
+        self.check_open(path)?;
+        if self.eof {
+            return Ok(None);
+        }
+        let mut out = Vec::with_capacity(count.min(REWIND_BLOCK_SIZE));
+        let mut chunk = [0u8; REWIND_BLOCK_SIZE];
+        while out.len() < count {
+            let want = (count - out.len()).min(REWIND_BLOCK_SIZE);
+            let n = self
+                .source
+                .read(&mut chunk[..want])
+                .map_err(|e| Self::map_read_error(path, e))?;
+            if n == 0 {
+                self.eof = true;
+                break;
+            }
+            out.extend_from_slice(&chunk[..n]);
+        }
+        if out.is_empty() {
+            Ok(None)
+        } else {
+            Ok(Some(out))
+        }
+    }
+
+    /// Performs at most one underlying read of up to `max_bytes` bytes (caller
+    /// has checked open and `max_bytes > 0`).
+    pub(crate) fn read_some(
+        &mut self,
+        max_bytes: usize,
+        path: &Wtf8String,
+    ) -> Result<Option<Vec<u8>>, RuntimeError> {
+        self.check_open(path)?;
+        if self.eof {
+            return Ok(None);
+        }
+        let want = max_bytes.min(REWIND_BLOCK_SIZE);
+        let mut buf = vec![0u8; want];
+        let n = self
+            .source
+            .read(&mut buf)
+            .map_err(|e| Self::map_read_error(path, e))?;
+        if n == 0 {
+            self.eof = true;
+            Ok(None)
+        } else {
+            buf.truncate(n);
+            Ok(Some(buf))
+        }
+    }
+
+    /// Reads all remaining bytes until EOF, returning an empty `Vec` at EOF.
+    pub(crate) fn read_all(&mut self, path: &Wtf8String) -> Result<Vec<u8>, RuntimeError> {
+        self.check_open(path)?;
+        let mut out = Vec::new();
+        if self.eof {
+            return Ok(out);
+        }
+        let mut chunk = [0u8; REWIND_BLOCK_SIZE];
+        loop {
+            let n = self
+                .source
+                .read(&mut chunk)
+                .map_err(|e| Self::map_read_error(path, e))?;
+            if n == 0 {
+                self.eof = true;
+                break;
+            }
+            out.extend_from_slice(&chunk[..n]);
+        }
+        Ok(out)
+    }
+}
+
+/// Handle to a Flan `InputStream` (`stdin` or an opened read file).
+#[derive(Clone)]
+pub struct InputStreamHandle {
+    id: i64,
+    name: Wtf8String,
+    state: Arc<Mutex<InputStreamState>>,
+}
+
+impl fmt::Debug for InputStreamHandle {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("InputStreamHandle")
+            .field("id", &self.id)
+            .field("name", &self.name)
+            .finish()
+    }
+}
+
+impl InputStreamHandle {
+    /// Creates an open input stream backed by `source`.
+    pub fn new(
+        id: i64,
+        name: impl Into<Wtf8String>,
+        source: Box<dyn ByteSource>,
+        is_terminal: bool,
+    ) -> Self {
+        Self {
+            id,
+            name: name.into(),
+            state: Arc::new(Mutex::new(InputStreamState::new(
+                source,
+                is_terminal,
+                false,
+            ))),
+        }
+    }
+
+    /// Creates an initially-closed input stream (used for `stdin` when `flan -`
+    /// has already read the program from standard input).
+    pub fn new_closed(id: i64, name: impl Into<Wtf8String>, is_terminal: bool) -> Self {
+        Self {
+            id,
+            name: name.into(),
+            state: Arc::new(Mutex::new(InputStreamState::new(
+                Box::new(EmptyByteSource),
+                is_terminal,
+                true,
+            ))),
+        }
+    }
+
+    /// Returns this stream's unique sequence number.
+    pub const fn id(&self) -> i64 {
+        self.id
+    }
+
+    /// Returns this stream's name (`stdin`, a file path, etc.).
+    pub fn name(&self) -> &Wtf8String {
+        &self.name
+    }
+
+    /// Returns whether this stream reads from a terminal.
+    pub fn is_terminal(&self) -> bool {
+        self.state
+            .lock()
+            .expect("input stream mutex not poisoned")
+            .is_terminal()
+    }
+
+    /// Closes this stream (idempotent).
+    pub fn close(&self) {
+        self.state
+            .lock()
+            .expect("input stream mutex not poisoned")
+            .close();
+    }
+
+    /// Fails with `StreamClosed` if this stream is closed.
+    pub fn check_open(&self) -> Result<(), RuntimeError> {
+        self.state
+            .lock()
+            .expect("input stream mutex not poisoned")
+            .check_open(&self.name)
+    }
+
+    /// Reads the next byte, or `None` at EOF.
+    pub fn read_byte(&self) -> Result<Option<u8>, RuntimeError> {
+        self.state
+            .lock()
+            .expect("input stream mutex not poisoned")
+            .read_byte(&self.name)
+    }
+
+    /// Reads up to `count` bytes (caller validated `count > 0`), or `None` at EOF.
+    pub fn read_bytes(&self, count: usize) -> Result<Option<Vec<u8>>, RuntimeError> {
+        self.state
+            .lock()
+            .expect("input stream mutex not poisoned")
+            .read_bytes(count, &self.name)
+    }
+
+    /// Reads some arrived bytes (1..=`max_bytes`, caller validated `max_bytes > 0`),
+    /// or `None` at EOF.
+    pub fn read_some(&self, max_bytes: usize) -> Result<Option<Vec<u8>>, RuntimeError> {
+        self.state
+            .lock()
+            .expect("input stream mutex not poisoned")
+            .read_some(max_bytes, &self.name)
+    }
+
+    /// Reads all remaining bytes until EOF.
+    pub fn read_all(&self) -> Result<Vec<u8>, RuntimeError> {
+        self.state
+            .lock()
+            .expect("input stream mutex not poisoned")
+            .read_all(&self.name)
+    }
+
+    pub(crate) fn shared_state(&self) -> Arc<Mutex<InputStreamState>> {
+        Arc::clone(&self.state)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// ByteTally, RewindableState, RewindableInputStreamHandle, StreamMarkHandle
+// ---------------------------------------------------------------------------
+
+/// Byte-level 1-based line and column counter matching JS `ByteTally`:
+/// counts `\r`, `\n`, and `\r\n` (even across chunk boundaries) as one line
+/// break, and increments column on every non-UTF-8-continuation byte
+/// `(b & 0xc0) != 0x80`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct ByteTally {
+    pub(crate) line: usize,
+    pub(crate) column: usize,
+    pub(crate) after_cr: bool,
+}
+
+impl ByteTally {
+    pub(crate) const fn new() -> Self {
+        Self {
+            line: 1,
+            column: 1,
+            after_cr: false,
+        }
+    }
+
+    pub(crate) fn add_bytes(&mut self, bytes: &[u8]) {
+        for &b in bytes {
+            if self.after_cr && b == b'\n' {
+                self.after_cr = false;
+                continue;
+            }
+            if b == b'\r' {
+                self.line += 1;
+                self.column = 1;
+                self.after_cr = true;
+            } else if b == b'\n' {
+                self.line += 1;
+                self.column = 1;
+                self.after_cr = false;
+            } else {
+                self.after_cr = false;
+                if (b & 0xc0) != 0x80 {
+                    self.column += 1;
+                }
+            }
+        }
+    }
+}
+
+/// Snapshot of `{ byte, line, column }` reported by `RewindableInputStream.location`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct StreamLocation {
+    /// 0-based byte offset from wrapper start.
+    pub byte: usize,
+    /// 1-based line number.
+    pub line: usize,
+    /// 1-based column number.
+    pub column: usize,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct MarkRecord {
+    id: u64,
+    position: usize,
+    tally: ByteTally,
+    max_bytes: Option<usize>,
+}
+
+pub(crate) struct RewindableState {
+    wrapped: Arc<Mutex<InputStreamState>>,
+    blocks: VecDeque<Vec<u8>>,
+    history_start: usize,
+    history_end: usize,
+    cursor: usize,
+    tallied: usize,
+    tally: ByteTally,
+    marks: Vec<MarkRecord>,
+    next_mark_id: u64,
+    revision: u64,
+    closed: bool,
+    aborted: bool,
+    closed_location: Option<StreamLocation>,
+    ended: bool,
+}
+
+impl RewindableState {
+    pub(crate) fn new(wrapped: Arc<Mutex<InputStreamState>>) -> Self {
+        let already_closed = wrapped
+            .lock()
+            .expect("input stream mutex not poisoned")
+            .is_closed();
+        let mut state = Self {
+            wrapped,
+            blocks: VecDeque::new(),
+            history_start: 0,
+            history_end: 0,
+            cursor: 0,
+            tallied: 0,
+            tally: ByteTally::new(),
+            marks: Vec::new(),
+            next_mark_id: 1,
+            revision: 0,
+            closed: false,
+            aborted: false,
+            closed_location: None,
+            ended: false,
+        };
+        if already_closed {
+            state.clear_on_close(false);
+        }
+        state
+    }
+
+    fn wrapped_is_closed(&self) -> bool {
+        self.wrapped
+            .lock()
+            .expect("input stream mutex not poisoned")
+            .is_closed()
+    }
+
+    pub(crate) fn is_closed(&self) -> bool {
+        self.closed || self.wrapped_is_closed()
+    }
+
+    pub(crate) fn is_terminal(&self) -> bool {
+        self.wrapped
+            .lock()
+            .expect("input stream mutex not poisoned")
+            .is_terminal()
+    }
+
+    pub(crate) fn check_open(&mut self, path: &Wtf8String) -> Result<(), RuntimeError> {
+        if self.is_closed() {
+            if !self.closed {
+                self.clear_on_close(false);
+            }
+            if self.aborted && !self.wrapped_is_closed() {
+                return Err(problem_err(Problem::StreamReadStopped {
+                    object_name: stream_object_name(path),
+                    kind: Wtf8String::from("rewindable"),
+                }));
+            }
+            return Err(problem_err(Problem::StreamClosed {
+                object_name: stream_object_name(path),
+                kind: Wtf8String::from("input"),
+            }));
+        }
+        Ok(())
+    }
+
+    fn clear_on_close(&mut self, from_interrupt: bool) {
+        if !from_interrupt {
+            self.settle_tally();
+        }
+        self.closed_location = Some(StreamLocation {
+            byte: self.cursor,
+            line: self.tally.line,
+            column: self.tally.column,
+        });
+        self.closed = true;
+        if from_interrupt {
+            self.aborted = true;
+        }
+        self.marks.clear();
+        self.blocks.clear();
+        self.history_start = self.cursor;
+        self.history_end = self.cursor;
+        self.revision = self.revision.wrapping_add(1);
+    }
+
+    pub(crate) fn close(&mut self) {
+        if !self.closed {
+            self.clear_on_close(false);
+            self.wrapped
+                .lock()
+                .expect("input stream mutex not poisoned")
+                .close();
+        }
+    }
+
+    #[allow(dead_code)]
+    pub(crate) fn abort_from_interrupt(&mut self) {
+        if !self.closed {
+            self.clear_on_close(true);
+        }
+    }
+
+    fn settle_tally(&mut self) {
+        while self.tallied < self.cursor {
+            let slice = self.history_slice_at(self.tallied, self.cursor - self.tallied);
+            debug_assert!(!slice.is_empty(), "untallied bytes must remain in history");
+            let len = slice.len();
+            let mut tally = self.tally;
+            tally.add_bytes(slice);
+            self.tally = tally;
+            self.tallied += len;
+        }
+    }
+
+    pub(crate) fn location(&mut self) -> StreamLocation {
+        if self.wrapped_is_closed() && !self.closed {
+            self.clear_on_close(false);
+        }
+        if let Some(loc) = self.closed_location {
+            return loc;
+        }
+        self.settle_tally();
+        StreamLocation {
+            byte: self.cursor,
+            line: self.tally.line,
+            column: self.tally.column,
+        }
+    }
+
+    pub(crate) fn origin(&mut self) -> StreamOrigin {
+        self.settle_tally();
+        StreamOrigin {
+            byte: self.cursor,
+            line: self.tally.line,
+            column: self.tally.column,
+            after_cr: self.tally.after_cr,
+        }
+    }
+
+    fn history_slice_at(&self, abs: usize, max_len: usize) -> &[u8] {
+        debug_assert!(abs >= self.history_start && abs < self.history_end);
+        let rel = abs - self.history_start;
+        let block_idx = rel / REWIND_BLOCK_SIZE;
+        let in_block = rel % REWIND_BLOCK_SIZE;
+        let block = &self.blocks[block_idx];
+        let avail = block.len() - in_block;
+        let take = avail.min(max_len);
+        &block[in_block..in_block + take]
+    }
+
+    fn append_history(&mut self, mut data: &[u8]) {
+        while !data.is_empty() {
+            if self
+                .blocks
+                .back()
+                .is_none_or(|b| b.len() == REWIND_BLOCK_SIZE)
+            {
+                self.blocks
+                    .push_back(Vec::with_capacity(data.len().min(REWIND_BLOCK_SIZE)));
+            }
+            let tail = self.blocks.back_mut().expect("tail block exists");
+            let space = REWIND_BLOCK_SIZE - tail.len();
+            let take = space.min(data.len());
+            tail.extend_from_slice(&data[..take]);
+            self.history_end += take;
+            data = &data[take..];
+        }
+    }
+
+    fn trim_history(&mut self) {
+        self.settle_tally();
+        let mut floor = self.cursor;
+        for m in &self.marks {
+            if m.position < floor {
+                floor = m.position;
+            }
+        }
+        while let Some(front) = self.blocks.front() {
+            if self.history_start + front.len() <= floor {
+                let len = front.len();
+                self.blocks.pop_front();
+                self.history_start += len;
+            } else {
+                break;
+            }
+        }
+    }
+
+    fn effective_limit(&self) -> Option<(usize, usize)> {
+        let mut best: Option<(usize, usize)> = None;
+        for m in &self.marks {
+            let Some(max_bytes) = m.max_bytes else {
+                continue;
+            };
+            let ceil = m.position.saturating_add(max_bytes);
+            best = match best {
+                None => Some((ceil, max_bytes)),
+                Some((bc, bm)) if ceil < bc || (ceil == bc && max_bytes < bm) => {
+                    Some((ceil, max_bytes))
+                }
+                other => other,
+            };
+        }
+        best
+    }
+
+    fn ensure_one_byte_at(&mut self, abs: usize, path: &Wtf8String) -> Result<bool, RuntimeError> {
+        if abs < self.history_end {
+            return Ok(true);
+        }
+        if self.ended {
+            return Ok(false);
+        }
+        let byte = self
+            .wrapped
+            .lock()
+            .expect("input stream mutex not poisoned")
+            .read_byte(path)?;
+        match byte {
+            None => {
+                self.ended = true;
+                Ok(false)
+            }
+            Some(b) => {
+                self.append_history(&[b]);
+                Ok(true)
+            }
+        }
+    }
+
+    /// Peeks a non-empty chunk starting at absolute offset `abs` (at most
+    /// `max_bytes` bytes), respecting active `maxBytes` limits, returning
+    /// `Ok(None)` at EOF.
+    fn view_at(
+        &mut self,
+        abs: usize,
+        max_bytes: usize,
+        path: &Wtf8String,
+    ) -> Result<Option<Vec<u8>>, RuntimeError> {
+        let effective_max = if let Some((ceil, limit_max)) = self.effective_limit() {
+            if abs >= ceil {
+                if self.ensure_one_byte_at(abs, path)? {
+                    return Err(problem_err(Problem::MarkLimitExceeded {
+                        limit: BigInt::from(limit_max),
+                    }));
+                }
+                return Ok(None);
+            }
+            max_bytes.min(ceil - abs)
+        } else {
+            max_bytes
+        };
+
+        if abs < self.history_end {
+            return Ok(Some(self.history_slice_at(abs, effective_max).to_vec()));
+        }
+        if self.ended {
+            return Ok(None);
+        }
+        let want = effective_max.min(REWIND_BLOCK_SIZE);
+        let read_opt = self
+            .wrapped
+            .lock()
+            .expect("input stream mutex not poisoned")
+            .read_some(want, path)?;
+        match read_opt {
+            None => {
+                self.ended = true;
+                Ok(None)
+            }
+            Some(bytes) => {
+                self.append_history(&bytes);
+                Ok(Some(bytes))
+            }
+        }
+    }
+
+    pub(crate) fn peek_at(
+        &mut self,
+        offset: usize,
+        max_bytes: usize,
+        path: &Wtf8String,
+    ) -> Result<Option<Vec<u8>>, RuntimeError> {
+        self.check_open(path)?;
+        let abs = self.cursor.saturating_add(offset);
+        self.view_at(abs, max_bytes, path)
+    }
+
+    pub(crate) fn consume(&mut self, count: usize) {
+        if count == 0 {
+            return;
+        }
+        self.cursor += count;
+        if self.marks.is_empty() {
+            self.trim_history();
+        }
+    }
+
+    fn tally_direct(&mut self, bytes: &[u8]) {
+        self.settle_tally();
+        self.tally.add_bytes(bytes);
+        self.cursor += bytes.len();
+        self.tallied = self.cursor;
+        self.history_start = self.cursor;
+        self.history_end = self.cursor;
+    }
+
+    pub(crate) fn read_byte(&mut self, path: &Wtf8String) -> Result<Option<u8>, RuntimeError> {
+        self.check_open(path)?;
+        if self.marks.is_empty() && self.cursor == self.history_end {
+            let opt = self
+                .wrapped
+                .lock()
+                .expect("input stream mutex not poisoned")
+                .read_byte(path)?;
+            return match opt {
+                None => {
+                    self.ended = true;
+                    Ok(None)
+                }
+                Some(b) => {
+                    self.tally_direct(&[b]);
+                    Ok(Some(b))
+                }
+            };
+        }
+        let Some(chunk) = self.view_at(self.cursor, 1, path)? else {
+            return Ok(None);
+        };
+        let b = chunk[0];
+        self.consume(1);
+        Ok(Some(b))
+    }
+
+    pub(crate) fn read_bytes(
+        &mut self,
+        limit: usize,
+        path: &Wtf8String,
+    ) -> Result<Option<Vec<u8>>, RuntimeError> {
+        self.check_open(path)?;
+        if self.marks.is_empty() && self.cursor == self.history_end {
+            let opt = self
+                .wrapped
+                .lock()
+                .expect("input stream mutex not poisoned")
+                .read_bytes(limit, path)?;
+            return match opt {
+                None => {
+                    self.ended = true;
+                    Ok(None)
+                }
+                Some(bytes) => {
+                    self.tally_direct(&bytes);
+                    Ok(Some(bytes))
+                }
+            };
+        }
+        let Some(first) = self.view_at(self.cursor, limit, path)? else {
+            return Ok(None);
+        };
+        if first.len() == limit {
+            self.consume(limit);
+            return Ok(Some(first));
+        }
+        let mut out = first;
+        while out.len() < limit {
+            let Some(chunk) = self.view_at(self.cursor + out.len(), limit - out.len(), path)?
+            else {
+                break;
+            };
+            out.extend_from_slice(&chunk);
+        }
+        self.consume(out.len());
+        Ok(Some(out))
+    }
+
+    pub(crate) fn read_some(
+        &mut self,
+        limit: usize,
+        path: &Wtf8String,
+    ) -> Result<Option<Vec<u8>>, RuntimeError> {
+        self.check_open(path)?;
+        if self.marks.is_empty() && self.cursor == self.history_end {
+            let opt = self
+                .wrapped
+                .lock()
+                .expect("input stream mutex not poisoned")
+                .read_some(limit, path)?;
+            return match opt {
+                None => {
+                    self.ended = true;
+                    Ok(None)
+                }
+                Some(bytes) => {
+                    self.tally_direct(&bytes);
+                    Ok(Some(bytes))
+                }
+            };
+        }
+        let Some(chunk) = self.view_at(self.cursor, limit, path)? else {
+            return Ok(None);
+        };
+        self.consume(chunk.len());
+        Ok(Some(chunk))
+    }
+
+    pub(crate) fn read_all(&mut self, path: &Wtf8String) -> Result<Vec<u8>, RuntimeError> {
+        self.check_open(path)?;
+        if self.marks.is_empty() && self.cursor == self.history_end {
+            let bytes = self
+                .wrapped
+                .lock()
+                .expect("input stream mutex not poisoned")
+                .read_all(path)?;
+            self.ended = true;
+            self.tally_direct(&bytes);
+            return Ok(bytes);
+        }
+        let mut out = Vec::new();
+        loop {
+            let Some(chunk) = self.view_at(self.cursor + out.len(), REWIND_BLOCK_SIZE, path)?
+            else {
+                break;
+            };
+            out.extend_from_slice(&chunk);
+        }
+        self.consume(out.len());
+        Ok(out)
+    }
+
+    pub(crate) fn mark(
+        &mut self,
+        max_bytes: Option<usize>,
+        path: &Wtf8String,
+    ) -> Result<u64, RuntimeError> {
+        self.check_open(path)?;
+        self.settle_tally();
+        let id = self.next_mark_id;
+        self.next_mark_id += 1;
+        self.marks.push(MarkRecord {
+            id,
+            position: self.cursor,
+            tally: self.tally,
+            max_bytes,
+        });
+        Ok(id)
+    }
+
+    pub(crate) fn is_mark_live(&mut self, mark_id: u64) -> bool {
+        if self.wrapped_is_closed() && !self.closed {
+            self.clear_on_close(false);
+        }
+        if self.closed {
+            return false;
+        }
+        self.marks.iter().any(|m| m.id == mark_id)
+    }
+
+    pub(crate) fn rewind(&mut self, mark_id: u64, path: &Wtf8String) -> Result<(), RuntimeError> {
+        self.check_open(path)?;
+        let Some(&mark) = self.marks.iter().find(|m| m.id == mark_id) else {
+            return Err(problem_err(Problem::MarkReleased {}));
+        };
+        self.cursor = mark.position;
+        self.tally = mark.tally;
+        self.tallied = mark.position;
+        self.marks.retain(|m| m.position <= mark.position);
+        self.revision = self.revision.wrapping_add(1);
+        Ok(())
+    }
+
+    pub(crate) fn release(&mut self, mark_id: u64) {
+        if self.wrapped_is_closed() && !self.closed {
+            self.clear_on_close(false);
+        }
+        if self.closed {
+            return;
+        }
+        let before = self.marks.len();
+        self.marks.retain(|m| m.id != mark_id);
+        if self.marks.len() != before {
+            self.trim_history();
+        }
+    }
+}
+
+/// Handle to a Flan `RewindableInputStream`.
+#[derive(Clone)]
+pub struct RewindableInputStreamHandle {
+    id: i64,
+    name: Wtf8String,
+    state: Arc<Mutex<RewindableState>>,
+}
+
+impl fmt::Debug for RewindableInputStreamHandle {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("RewindableInputStreamHandle")
+            .field("id", &self.id)
+            .field("name", &self.name)
+            .finish()
+    }
+}
+
+impl RewindableInputStreamHandle {
+    /// Wraps a plain [`InputStreamHandle`] with a new `RewindableState` and
+    /// vat `iota` `id` named after the wrapped stream.
+    pub fn wrap_input(id: i64, stream: &InputStreamHandle) -> Self {
+        Self {
+            id,
+            name: stream.name().clone(),
+            state: Arc::new(Mutex::new(RewindableState::new(stream.shared_state()))),
+        }
+    }
+
+    /// Wraps an existing [`RewindableInputStreamHandle`], sharing its
+    /// `RewindableState` under a new vat `iota` `id`.
+    pub fn wrap_rewindable(id: i64, stream: &Self) -> Self {
+        Self {
+            id,
+            name: stream.name.clone(),
+            state: Arc::clone(&stream.state),
+        }
+    }
+
+    /// Returns this stream's unique sequence number.
+    pub const fn id(&self) -> i64 {
+        self.id
+    }
+
+    /// Returns this stream's name (inherited from the wrapped stream).
+    pub fn name(&self) -> &Wtf8String {
+        &self.name
+    }
+
+    /// Returns whether this stream reads from a terminal.
+    pub fn is_terminal(&self) -> bool {
+        self.state
+            .lock()
+            .expect("rewindable mutex not poisoned")
+            .is_terminal()
+    }
+
+    /// Returns `{ byte, line, column }` at the current cursor (or at close).
+    pub fn location(&self) -> StreamLocation {
+        self.state
+            .lock()
+            .expect("rewindable mutex not poisoned")
+            .location()
+    }
+
+    /// Returns the current [`StreamOrigin`] (checks open first).
+    pub(crate) fn checked_origin(&self) -> Result<StreamOrigin, RuntimeError> {
+        let mut st = self.state.lock().expect("rewindable mutex not poisoned");
+        st.check_open(&self.name)?;
+        Ok(st.origin())
+    }
+
+    /// Closes this wrapper and its wrapped stream (idempotent).
+    pub fn close(&self) {
+        self.state
+            .lock()
+            .expect("rewindable mutex not poisoned")
+            .close();
+    }
+
+    /// Fails with `StreamClosed` / `StreamReadStopped` if closed.
+    pub fn check_open(&self) -> Result<(), RuntimeError> {
+        self.state
+            .lock()
+            .expect("rewindable mutex not poisoned")
+            .check_open(&self.name)
+    }
+
+    /// Reads the next byte, or `None` at EOF.
+    pub fn read_byte(&self) -> Result<Option<u8>, RuntimeError> {
+        self.state
+            .lock()
+            .expect("rewindable mutex not poisoned")
+            .read_byte(&self.name)
+    }
+
+    /// Reads up to `count` bytes (caller validated `count > 0`), or `None` at EOF.
+    pub fn read_bytes(&self, count: usize) -> Result<Option<Vec<u8>>, RuntimeError> {
+        self.state
+            .lock()
+            .expect("rewindable mutex not poisoned")
+            .read_bytes(count, &self.name)
+    }
+
+    /// Reads some arrived bytes (1..=`max_bytes`, caller validated `max_bytes > 0`),
+    /// or `None` at EOF.
+    pub fn read_some(&self, max_bytes: usize) -> Result<Option<Vec<u8>>, RuntimeError> {
+        self.state
+            .lock()
+            .expect("rewindable mutex not poisoned")
+            .read_some(max_bytes, &self.name)
+    }
+
+    /// Reads all remaining bytes until EOF.
+    pub fn read_all(&self) -> Result<Vec<u8>, RuntimeError> {
+        self.state
+            .lock()
+            .expect("rewindable mutex not poisoned")
+            .read_all(&self.name)
+    }
+
+    /// Places a mark at the current cursor with optional `max_bytes` limit.
+    pub fn mark(
+        &self,
+        mark_iota_id: i64,
+        max_bytes: Option<usize>,
+    ) -> Result<StreamMarkHandle, RuntimeError> {
+        let mark_id = self
+            .state
+            .lock()
+            .expect("rewindable mutex not poisoned")
+            .mark(max_bytes, &self.name)?;
+        Ok(StreamMarkHandle {
+            id: mark_iota_id,
+            mark_id,
+            stream_name: self.name.clone(),
+            state: Arc::clone(&self.state),
+        })
+    }
+
+    pub(crate) fn peek_at(
+        &self,
+        offset: usize,
+        max_bytes: usize,
+    ) -> Result<Option<Vec<u8>>, RuntimeError> {
+        self.state
+            .lock()
+            .expect("rewindable mutex not poisoned")
+            .peek_at(offset, max_bytes, &self.name)
+    }
+
+    pub(crate) fn consume(&self, count: usize) {
+        self.state
+            .lock()
+            .expect("rewindable mutex not poisoned")
+            .consume(count);
+    }
+}
+
+/// [`ByteChunkSource`] adapter pulling bytes from a [`RewindableInputStreamHandle`]
+/// via `peek_at(offset, max_bytes)` without advancing its cursor until the
+/// caller calls `consume(n)`.
+pub(crate) struct RewindableChunkSource<'a> {
+    stream: &'a RewindableInputStreamHandle,
+}
+
+impl<'a> RewindableChunkSource<'a> {
+    pub(crate) fn new(stream: &'a RewindableInputStreamHandle) -> Self {
+        Self { stream }
+    }
+}
+
+impl ByteChunkSource for RewindableChunkSource<'_> {
+    fn next_chunk(
+        &mut self,
+        offset: usize,
+        max_bytes: usize,
+    ) -> Result<Option<Vec<u8>>, RuntimeError> {
+        self.stream.peek_at(offset, max_bytes)
+    }
+}
+
+/// [`ByteChunkSource`] adapter consuming chunks directly from a plain
+/// [`InputStreamHandle`] or [`RewindableInputStreamHandle`] for `.readToEnd()`.
+pub(crate) enum WholeChunkSource<'a> {
+    Plain(&'a InputStreamHandle),
+    Rewindable(&'a RewindableInputStreamHandle),
+}
+
+impl ByteChunkSource for WholeChunkSource<'_> {
+    fn next_chunk(
+        &mut self,
+        _offset: usize,
+        max_bytes: usize,
+    ) -> Result<Option<Vec<u8>>, RuntimeError> {
+        match self {
+            Self::Plain(s) => s.read_some(max_bytes),
+            Self::Rewindable(s) => s.read_some(max_bytes),
+        }
+    }
+}
+
+/// Handle to a Flan `StreamMark`.
+#[derive(Clone)]
+pub struct StreamMarkHandle {
+    id: i64,
+    mark_id: u64,
+    stream_name: Wtf8String,
+    state: Arc<Mutex<RewindableState>>,
+}
+
+impl fmt::Debug for StreamMarkHandle {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("StreamMarkHandle")
+            .field("id", &self.id)
+            .field("mark_id", &self.mark_id)
+            .finish()
+    }
+}
+
+impl StreamMarkHandle {
+    /// Returns this mark's unique sequence number.
+    pub const fn id(&self) -> i64 {
+        self.id
+    }
+
+    /// Returns whether this mark is still live (`isLive` getter).
+    pub fn is_live(&self) -> bool {
+        self.state
+            .lock()
+            .expect("rewindable mutex not poisoned")
+            .is_mark_live(self.mark_id)
+    }
+
+    /// Rewinds the stream to this mark (keeping this mark live and invalidating
+    /// marks strictly past its position).
+    pub fn rewind(&self) -> Result<(), RuntimeError> {
+        self.state
+            .lock()
+            .expect("rewindable mutex not poisoned")
+            .rewind(self.mark_id, &self.stream_name)
+    }
+
+    /// Releases this mark (idempotent).
+    pub fn release(&self) {
+        self.state
+            .lock()
+            .expect("rewindable mutex not poisoned")
+            .release(self.mark_id);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// FileSystemHandle
+// ---------------------------------------------------------------------------
+
+enum OpenedFile {
+    Input(InputStreamHandle),
+    Output(OutputStreamHandle),
+}
+
+impl OpenedFile {
+    fn close(&self) {
+        match self {
+            Self::Input(s) => s.close(),
+            Self::Output(s) => s.close(),
+        }
+    }
+}
+
+/// Handle to a Flan `FileSystem` grant (`fileSystem`), tracking opened streams
+/// so the host can close them at end-of-run or roll back streams opened during
+/// an interrupted REPL entry.
+#[derive(Clone)]
+pub struct FileSystemHandle {
+    id: i64,
+    opener: Arc<dyn FileOpener>,
+    opened: Arc<Mutex<Vec<OpenedFile>>>,
+}
+
+impl fmt::Debug for FileSystemHandle {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("FileSystemHandle")
+            .field("id", &self.id)
+            .finish()
+    }
+}
+
+impl FileSystemHandle {
+    /// Creates a `FileSystem` handle with the given vat `iota` `id` and host
+    /// [`FileOpener`].
+    pub fn new(id: i64, opener: Arc<dyn FileOpener>) -> Self {
+        Self {
+            id,
+            opener,
+            opened: Arc::new(Mutex::new(Vec::new())),
+        }
+    }
+
+    /// Returns this grant's unique sequence number.
+    pub const fn id(&self) -> i64 {
+        self.id
+    }
+
+    /// Opens `path` for reading, allocating a new [`InputStreamHandle`] with
+    /// iota `stream_id` named `path`.
+    pub fn open_read(
+        &self,
+        path: &Wtf8String,
+        stream_id: i64,
+    ) -> Result<InputStreamHandle, RuntimeError> {
+        let source = self.opener.open_read(path).map_err(|e| {
+            problem_err(Problem::FileOpenFailed {
+                why: e.code.map(Wtf8String::from),
+            })
+        })?;
+        let handle = InputStreamHandle::new(stream_id, path.clone(), source, false);
+        self.opened
+            .lock()
+            .expect("opened files mutex not poisoned")
+            .push(OpenedFile::Input(handle.clone()));
+        Ok(handle)
+    }
+
+    /// Opens `path` for writing (truncating unless `append`), allocating a new
+    /// [`OutputStreamHandle`] with iota `stream_id` named `path`.
+    pub fn open_write(
+        &self,
+        path: &Wtf8String,
+        append: bool,
+        stream_id: i64,
+    ) -> Result<OutputStreamHandle, RuntimeError> {
+        let writer = self.opener.open_write(path, append).map_err(|e| {
+            problem_err(Problem::FileOpenFailed {
+                why: e.code.map(Wtf8String::from),
+            })
+        })?;
+        let handle =
+            OutputStreamHandle::with_stream_writer(stream_id, path.clone(), writer, false, None);
+        self.opened
+            .lock()
+            .expect("opened files mutex not poisoned")
+            .push(OpenedFile::Output(handle.clone()));
+        Ok(handle)
+    }
+
+    /// Returns a watermark of currently tracked opened files (for REPL rollback).
+    pub fn watermark(&self) -> usize {
+        self.opened
+            .lock()
+            .expect("opened files mutex not poisoned")
+            .len()
+    }
+
+    /// Closes and drops all files opened since `watermark`.
+    pub fn close_since(&self, watermark: usize) {
+        let to_close: Vec<OpenedFile> = {
+            let mut list = self.opened.lock().expect("opened files mutex not poisoned");
+            if watermark >= list.len() {
+                return;
+            }
+            list.drain(watermark..).collect()
+        };
+        for f in to_close {
+            f.close();
+        }
+    }
+
+    /// Closes all tracked open files (called when a program ends).
+    pub fn close_all(&self) {
+        self.close_since(0);
+    }
+}

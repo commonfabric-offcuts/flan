@@ -13,11 +13,17 @@
 //!   an unlocated error message on `stderr` with exit status `1` if found at
 //!   end-of-run flush.
 
+use std::fs::{File, OpenOptions};
+use std::io;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use flan::exec::{StreamWriteError, StreamWriter, io_error_to_stream_error};
+use flan::exec::{
+    ByteSource, FileOpenError, FileOpener, StreamReadError, StreamWriteError, StreamWriter,
+    io_error_to_stream_error,
+};
 use flan::tty::{Palette, RenderWidth, Rgb, StreamStyles};
+use flan::util::Wtf8String;
 
 /// Shared per-stream default style provider backed by a [`StreamStyles`] mutex.
 pub trait StyleProvider: Send + Sync {
@@ -366,6 +372,15 @@ impl StandardStreams {
         }
     }
 
+    /// Flushes any held-back `stdout` text before an input read (best-effort).
+    pub fn flush_stdout_before_read(&self) {
+        let _ = self
+            .inner
+            .lock()
+            .expect("streams mutex not poisoned")
+            .flush();
+    }
+
     /// Flushes any held-back `stdout` at the end of a run, mapping `EPIPE` to
     /// `141` and any other write failure to an unlocated message on `stderr`
     /// with exit status `1`.
@@ -440,6 +455,225 @@ impl StreamWriter for GrantStreamWriter {
         } else {
             (None, explicit_width.unwrap_or(RenderWidth::Unlimited))
         }
+    }
+}
+
+/// Host `stdin` [`ByteSource`] reading from process fd 0, flushing held-back
+/// `stdout` before each read and delivering any pending terminal query input
+/// first.
+pub struct ProcessStdinSource<P: FnMut() -> Vec<u8> + Send> {
+    streams: StandardStreams,
+    pending: std::collections::VecDeque<u8>,
+    take_pending: P,
+}
+
+impl<P: FnMut() -> Vec<u8> + Send> ProcessStdinSource<P> {
+    pub fn new(streams: StandardStreams, take_pending: P) -> Self {
+        Self {
+            streams,
+            pending: std::collections::VecDeque::new(),
+            take_pending,
+        }
+    }
+}
+
+impl<P: FnMut() -> Vec<u8> + Send> ByteSource for ProcessStdinSource<P> {
+    fn read(&mut self, buf: &mut [u8]) -> Result<usize, StreamReadError> {
+        self.streams.flush_stdout_before_read();
+        if buf.is_empty() {
+            return Ok(0);
+        }
+        let extra = (self.take_pending)();
+        if !extra.is_empty() {
+            self.pending.extend(extra);
+        }
+        if !self.pending.is_empty() {
+            let take = buf.len().min(self.pending.len());
+            for slot in &mut buf[..take] {
+                *slot = self.pending.pop_front().expect("pending byte");
+            }
+            return Ok(take);
+        }
+        #[cfg(unix)]
+        {
+            read_some_unix_fd(libc::STDIN_FILENO, buf)
+        }
+        #[cfg(not(unix))]
+        {
+            use std::io::Read;
+            loop {
+                match io::stdin().read(buf) {
+                    Ok(n) => return Ok(n),
+                    Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+                    Err(e) => return Err(StreamReadError::failed(crate::errno_code_of(&e))),
+                }
+            }
+        }
+    }
+}
+
+#[cfg(unix)]
+fn read_some_unix_fd(fd: i32, buf: &mut [u8]) -> Result<usize, StreamReadError> {
+    loop {
+        // SAFETY: `buf` is valid for `buf.len()` writable bytes.
+        let n = unsafe { libc::read(fd, buf.as_mut_ptr().cast(), buf.len()) };
+        if n >= 0 {
+            return Ok(n as usize);
+        }
+        let err = io::Error::last_os_error();
+        if err.kind() == io::ErrorKind::Interrupted {
+            continue;
+        }
+        if err.kind() == io::ErrorKind::WouldBlock {
+            std::thread::sleep(std::time::Duration::from_millis(1));
+            continue;
+        }
+        return Err(StreamReadError::failed(crate::errno_code_of(&err)));
+    }
+}
+
+#[cfg(unix)]
+fn write_all_file_fd(fd: i32, mut bytes: &[u8]) -> Result<(), StreamWriteError> {
+    while !bytes.is_empty() {
+        // SAFETY: `bytes.as_ptr()` is valid for `bytes.len()` bytes.
+        let n = unsafe { libc::write(fd, bytes.as_ptr().cast(), bytes.len()) };
+        if n > 0 {
+            bytes = &bytes[n as usize..];
+            continue;
+        }
+        if n == 0 {
+            return Err(StreamWriteError::failed("EIO"));
+        }
+        let err = io::Error::last_os_error();
+        if err.kind() == io::ErrorKind::Interrupted {
+            continue;
+        }
+        if err.kind() == io::ErrorKind::WouldBlock {
+            std::thread::sleep(std::time::Duration::from_millis(1));
+            continue;
+        }
+        return Err(StreamWriteError::failed(crate::errno_code_of(&err)));
+    }
+    Ok(())
+}
+
+/// Host [`FileOpener`] opening real OS files for the `fileSystem` grant.
+pub struct OsFileOpener {
+    streams: StandardStreams,
+}
+
+impl OsFileOpener {
+    pub fn new(streams: StandardStreams) -> Self {
+        Self { streams }
+    }
+}
+
+fn path_to_os(path: &Wtf8String) -> std::ffi::OsString {
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        std::ffi::OsStr::from_bytes(path.as_bytes()).to_os_string()
+    }
+    #[cfg(not(unix))]
+    {
+        std::ffi::OsString::from(path.to_string_lossy().into_owned())
+    }
+}
+
+impl FileOpener for OsFileOpener {
+    fn open_read(&self, path: &Wtf8String) -> Result<Box<dyn ByteSource>, FileOpenError> {
+        let os_path = path_to_os(path);
+        let file =
+            File::open(os_path).map_err(|e| FileOpenError::new(Some(crate::errno_code_of(&e))))?;
+        Ok(Box::new(OsFileReader {
+            file: Some(file),
+            streams: self.streams.clone(),
+        }))
+    }
+
+    fn open_write(
+        &self,
+        path: &Wtf8String,
+        append: bool,
+    ) -> Result<Box<dyn StreamWriter>, FileOpenError> {
+        let os_path = path_to_os(path);
+        let file = OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(!append)
+            .append(append)
+            .open(os_path)
+            .map_err(|e| FileOpenError::new(Some(crate::errno_code_of(&e))))?;
+        Ok(Box::new(OsFileWriter { file: Some(file) }))
+    }
+}
+
+struct OsFileReader {
+    file: Option<File>,
+    streams: StandardStreams,
+}
+
+impl ByteSource for OsFileReader {
+    fn read(&mut self, buf: &mut [u8]) -> Result<usize, StreamReadError> {
+        self.streams.flush_stdout_before_read();
+        let Some(ref mut file) = self.file else {
+            return Err(StreamReadError::failed("EBADF"));
+        };
+        #[cfg(unix)]
+        {
+            use std::os::unix::io::AsRawFd;
+            read_some_unix_fd(file.as_raw_fd(), buf)
+        }
+        #[cfg(not(unix))]
+        {
+            use std::io::Read;
+            loop {
+                match file.read(buf) {
+                    Ok(n) => return Ok(n),
+                    Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+                    Err(e) => return Err(StreamReadError::failed(crate::errno_code_of(&e))),
+                }
+            }
+        }
+    }
+
+    fn close(&mut self) {
+        self.file = None;
+    }
+}
+
+struct OsFileWriter {
+    file: Option<File>,
+}
+
+impl StreamWriter for OsFileWriter {
+    fn write_text(&mut self, bytes: &[u8]) -> Result<(), StreamWriteError> {
+        self.write_bytes(bytes)
+    }
+
+    fn write_bytes(&mut self, bytes: &[u8]) -> Result<(), StreamWriteError> {
+        let Some(ref mut file) = self.file else {
+            return Err(StreamWriteError::failed("EBADF"));
+        };
+        #[cfg(unix)]
+        {
+            use std::os::unix::io::AsRawFd;
+            write_all_file_fd(file.as_raw_fd(), bytes)
+        }
+        #[cfg(not(unix))]
+        {
+            use std::io::Write;
+            file.write_all(bytes)
+                .map_err(|e| StreamWriteError::failed(crate::errno_code_of(&e)))
+        }
+    }
+
+    fn flush(&mut self) -> Result<(), StreamWriteError> {
+        Ok(())
+    }
+
+    fn close(&mut self) {
+        self.file = None;
     }
 }
 

@@ -20,7 +20,7 @@ use std::process::ExitCode;
 use std::sync::{Arc, Mutex};
 
 use flan::data_model::MAX_STRING_LENGTH;
-use flan::exec::StreamWriteError;
+use flan::exec::{EmptyByteSource, StreamWriteError};
 use flan::tty::{AnsiRenderer, Palette, RenderWidth, StreamFacts, StreamStyles, TtyOptions};
 use flan::{
     EvalError, HostGrants, Layout, ParseMode, RuntimeError, RuntimeValue, Session, SyntaxLocation,
@@ -29,8 +29,8 @@ use flan::{
 
 use crate::editor::{LineEditor, PromptInput, PromptRead, TimedRead};
 use crate::streams::{
-    PartialLineFlag, READER_GONE_STATUS, RunStatus, StandardStreams, StyleProvider,
-    WRITE_FAILED_STATUS,
+    OsFileOpener, PartialLineFlag, ProcessStdinSource, READER_GONE_STATUS, RunStatus,
+    StandardStreams, StyleProvider, WRITE_FAILED_STATUS,
 };
 use crate::usage::{SESSION_HELP, SIGINT_HINT, VERSION, usage_text};
 
@@ -467,6 +467,7 @@ fn run_batch(
             }
         }
     };
+    session.close_opened_files();
     streams.finish_run(status)
 }
 
@@ -828,6 +829,7 @@ fn run_session<R: Read, F: FnMut() -> bool, P: FnMut() -> Vec<u8>>(
         }
     };
 
+    session.close_opened_files();
     drop(raw_guard);
     if use_termios && both_tty {
         terminal::finalize_session_termios();
@@ -885,7 +887,10 @@ fn eval_session_entry(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn stdio_session(
+    stdin_is_tty: bool,
+    stdin_closed: bool,
     stdout_facts: StreamFacts,
     stderr_facts: StreamFacts,
     streams: &StandardStreams,
@@ -894,7 +899,21 @@ fn stdio_session(
     argv: Vec<String>,
     env: BTreeMap<String, String>,
 ) -> Session {
+    let stdin_source: Box<dyn flan::exec::ByteSource> = if stdin_closed {
+        Box::new(EmptyByteSource)
+    } else if stdin_is_tty {
+        Box::new(ProcessStdinSource::new(
+            streams.clone(),
+            terminal::take_terminal_input,
+        ))
+    } else {
+        Box::new(ProcessStdinSource::new(streams.clone(), Vec::new))
+    };
     Session::with_grants(HostGrants {
+        stdin_source,
+        stdin_is_tty,
+        stdin_closed,
+        file_opener: Arc::new(OsFileOpener::new(streams.clone())),
         stdout_writer: streams.stdout_grant_styled(Arc::clone(&styles)),
         stdout_is_tty: stdout_facts.is_terminal,
         stdout_cols: stdout_facts.columns,
@@ -993,6 +1012,8 @@ fn main() -> ExitCode {
                 terminal::query_background,
             )));
             let mut session = stdio_session(
+                stdin_is_tty,
+                false,
                 stdout_facts,
                 stderr_facts,
                 &streams,
@@ -1013,6 +1034,7 @@ fn main() -> ExitCode {
         }
         CliAction::File { path, args, tty } => {
             let streams = StandardStreams::process(true, None);
+            let stdin_closed = path == "-";
             match read_program_file(&path) {
                 Ok((text, source_path)) => {
                     let styles: Arc<dyn StyleProvider> = Arc::new(Mutex::new(StreamStyles::new(
@@ -1023,6 +1045,8 @@ fn main() -> ExitCode {
                         terminal::query_background,
                     )));
                     let mut session = stdio_session(
+                        stdin_is_tty,
+                        stdin_closed,
                         stdout_facts,
                         stderr_facts,
                         &streams,
@@ -1066,6 +1090,8 @@ fn main() -> ExitCode {
             let partial = PartialLineFlag::default();
             let streams = StandardStreams::process(false, Some(partial.clone()));
             let mut session = stdio_session(
+                stdin_is_tty,
+                false,
                 stdout_facts,
                 stderr_facts,
                 &streams,
@@ -1104,7 +1130,7 @@ mod tests {
     use std::io::{self, Cursor, Read};
     use std::sync::{Arc, Mutex};
 
-    use flan::exec::StreamWriteError;
+    use flan::exec::{EmptyByteSource, NoFileOpener, StreamWriteError};
     use flan::tty::{StreamFacts, StreamStyles, TtyOptions};
     use flan::{HostGrants, ParseMode, Session};
 
@@ -1158,6 +1184,10 @@ mod tests {
         let streams =
             StandardStreams::with_io(Box::new(SharedIo(state.clone())), hold_stdout, partial);
         let session = Session::with_grants(HostGrants {
+            stdin_source: Box::new(EmptyByteSource),
+            stdin_is_tty: false,
+            stdin_closed: false,
+            file_opener: Arc::new(NoFileOpener),
             stdout_writer: streams.stdout_grant_styled(Arc::clone(&styles)),
             stdout_is_tty: false,
             stdout_cols: None,
@@ -1179,6 +1209,10 @@ mod tests {
         let streams =
             StandardStreams::with_io(Box::new(SharedIo(state.clone())), hold_stdout, partial);
         let session = Session::with_grants(HostGrants {
+            stdin_source: Box::new(EmptyByteSource),
+            stdin_is_tty: false,
+            stdin_closed: false,
+            file_opener: Arc::new(NoFileOpener),
             stdout_writer: streams.stdout_grant(),
             stdout_is_tty: false,
             stdout_cols: None,

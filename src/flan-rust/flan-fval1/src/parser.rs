@@ -19,6 +19,10 @@ use flan_util::{
 use num_bigint::BigInt;
 
 use crate::lexer::{Lexer, NumberValue, TagFlaw, Token, TokenKind, is_word_byte, unquoted_flaw};
+use crate::stream::{
+    ByteChunkSource, FIRST_PIECE_SIZE, STREAM_BLOCK_SIZE, StreamOrigin, StreamParseError,
+    StreamUtf8Buf,
+};
 use crate::syntax_error::{MAX_DEPTH, SyntaxError, SyntaxLocation};
 
 /// Parses a single FVAL1 value from UTF-8 text.
@@ -50,6 +54,44 @@ pub fn parse_value_bytes(bytes: &[u8], path: Option<&str>) -> Result<Value, Synt
 pub fn parse_series(text: &str, path: Option<&str>) -> Result<Vec<Value>, SyntaxError> {
     let mut lexer = Lexer::new(text, path);
     Parser::new(&mut lexer, true).parse_all()
+}
+
+/// Parses the next FVAL1 value in a series from an incremental
+/// [`ByteChunkSource`], returning `(Some(value), bytes_consumed)` or
+/// `(None, bytes_consumed)` at EOF.
+///
+/// Consumes only the bytes belonging to the parsed value (plus any leading
+/// whitespace/comments), leaving the stream positioned immediately after the
+/// value.
+pub fn parse_next_from_stream(
+    source: &mut dyn ByteChunkSource,
+    path: Option<&str>,
+    origin: StreamOrigin,
+) -> Result<(Option<Value>, usize), StreamParseError> {
+    let stream = StreamUtf8Buf::new(source, path, origin, FIRST_PIECE_SIZE);
+    let mut lexer = Lexer::new_streaming(stream, path);
+    let res = Parser::new(&mut lexer, true).parse_next_in_series();
+    if let Some(err) = lexer.take_stream_error() {
+        return Err(err);
+    }
+    let val = res?;
+    Ok((val, lexer.pos()))
+}
+
+/// Parses exactly one FVAL1 value from an incremental [`ByteChunkSource`]
+/// (consuming through EOF for `.readToEnd()`).
+pub fn parse_one_from_stream(
+    source: &mut dyn ByteChunkSource,
+    path: Option<&str>,
+    origin: StreamOrigin,
+) -> Result<Value, StreamParseError> {
+    let stream = StreamUtf8Buf::new(source, path, origin, STREAM_BLOCK_SIZE);
+    let mut lexer = Lexer::new_streaming(stream, path);
+    let res = Parser::new(&mut lexer, true).parse_exactly_one();
+    if let Some(err) = lexer.take_stream_error() {
+        return Err(err);
+    }
+    Ok(res?)
 }
 
 /// Parses a series of zero or more FVAL1 values from raw UTF-8 bytes.
@@ -190,7 +232,7 @@ impl<'b, 'a> Parser<'b, 'a> {
     }
 
     #[inline]
-    fn token_str(&self, token: &Token) -> &'a str {
+    fn token_str(&self, token: &Token) -> &str {
         self.lexer.slice_utf8(token.pos, token.end).unwrap_or("")
     }
 
@@ -266,18 +308,23 @@ impl<'b, 'a> Parser<'b, 'a> {
         Ok(value)
     }
 
+    fn parse_next_in_series(&mut self) -> Result<Option<Value>, SyntaxError> {
+        let (first, prefixed) = self.top_level_token()?;
+        if first.kind == TokenKind::End {
+            if prefixed {
+                return Err(SyntaxError::no_value(self.location_at(first.pos)));
+            }
+            return Ok(None);
+        }
+        Ok(Some(self.value_from(first)?))
+    }
+
     fn parse_all(&mut self) -> Result<Vec<Value>, SyntaxError> {
         let mut values = Vec::new();
-        loop {
-            let (first, prefixed) = self.top_level_token()?;
-            if first.kind == TokenKind::End {
-                if prefixed {
-                    return Err(SyntaxError::no_value(self.location_at(first.pos)));
-                }
-                return Ok(values);
-            }
-            values.push(self.value_from(first)?);
+        while let Some(v) = self.parse_next_in_series()? {
+            values.push(v);
         }
+        Ok(values)
     }
 
     fn top_level_token(&mut self) -> Result<(Token, bool), SyntaxError> {
@@ -287,7 +334,7 @@ impl<'b, 'a> Parser<'b, 'a> {
         }
 
         // Format prefix: word immediately followed by `:` with no whitespace.
-        if self.lexer.peek_byte() == Some(b':') && self.lexer.pos() == tok.end {
+        if self.lexer.peek_byte_mut() == Some(b':') && self.lexer.pos() == tok.end {
             assert!(self.lexer.try_advance(1), "expected `:` after format word");
             let word = self.token_str(&tok);
             if word != "fval1" {
@@ -664,11 +711,16 @@ impl<'b, 'a> Parser<'b, 'a> {
         hash: Token,
         stack: &mut Vec<ValueFrame>,
     ) -> Result<StepResult, SyntaxError> {
-        if self.lexer.peek_byte().is_some_and(|b| b.is_ascii_digit()) {
+        if self
+            .lexer
+            .peek_byte_mut()
+            .is_some_and(|b| b.is_ascii_digit())
+        {
             return self.parse_hex_form_rest().map(StepResult::Done);
         }
 
-        if self.lexer.peek_byte() == Some(b'.') && self.lexer.peek_byte_at(1) != Some(b'.') {
+        if self.lexer.peek_byte_mut() == Some(b'.') && self.lexer.peek_byte_at_mut(1) != Some(b'.')
+        {
             return self.begin_message(hash, stack);
         }
 
@@ -685,8 +737,23 @@ impl<'b, 'a> Parser<'b, 'a> {
         self.begin_pickle(hash, stack)
     }
 
-    fn word_form_ahead(&self, word: &str) -> bool {
-        word_form_ahead(self.lexer, word)
+    fn word_form_ahead(&mut self, word: &str) -> bool {
+        if !self.lexer.starts_with_mut(word) {
+            return false;
+        }
+        let after = self.lexer.peek_byte_at_mut(word.len());
+        if after.is_some_and(is_word_byte) || after == Some(b'@') {
+            return false;
+        }
+        if after == Some(b'.')
+            && self
+                .lexer
+                .peek_byte_at_mut(word.len() + 1)
+                .is_some_and(is_word_byte)
+        {
+            return false;
+        }
+        true
     }
 
     fn expect_adjacent(&mut self, expected_pos: usize, what: &str) -> Result<(), SyntaxError> {
@@ -709,10 +776,12 @@ impl<'b, 'a> Parser<'b, 'a> {
         &mut self,
         fallback: &mut dyn FnMut(&mut Lexer<'_>, usize, bool) -> Result<Token, SyntaxError>,
     ) -> Result<Value, SyntaxError> {
-        if !self.lexer.starts_with("0x") || self.lexer.peek_byte_at(2).is_some_and(is_word_byte) {
+        if !self.lexer.starts_with_mut("0x")
+            || self.lexer.peek_byte_at_mut(2).is_some_and(is_word_byte)
+        {
             let pos = self.lexer.pos();
-            let run = self.lexer.scan_word_chars_slice();
-            return Err(SyntaxError::invalid_tag(run, self.location_at(pos)));
+            let run = self.lexer.scan_word_chars_slice().to_string();
+            return Err(SyntaxError::invalid_tag(&run, self.location_at(pos)));
         }
         assert!(self.lexer.try_advance(2), "expected `0x` prefix");
         self.parse_digits_form_rest_with(true, fallback)
@@ -738,7 +807,7 @@ impl<'b, 'a> Parser<'b, 'a> {
         match lead.kind {
             TokenKind::HexRun | TokenKind::Base64Run | TokenKind::TagRun => {
                 self.lexer.skip_whitespace()?;
-                if self.lexer.peek_byte() == Some(b':') {
+                if self.lexer.peek_byte_mut() == Some(b':') {
                     assert!(self.lexer.try_advance(1), "expected `:` after hash tag");
                     tag = Some(self.tag_from(&lead, TagKind::Hash)?);
                 }

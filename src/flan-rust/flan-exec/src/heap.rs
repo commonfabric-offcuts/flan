@@ -1333,6 +1333,11 @@ fn trace_runtime_value<'a>(
         RuntimeValue::Data(_)
         | RuntimeValue::Iota(_)
         | RuntimeValue::OutputStream(_)
+        | RuntimeValue::InputStream(_)
+        | RuntimeValue::RewindableInputStream(_)
+        | RuntimeValue::StreamMark(_)
+        | RuntimeValue::FileSystem(_)
+        | RuntimeValue::FormatReader(_)
         | RuntimeValue::DataFormat(_)
         | RuntimeValue::BuiltinFn(_) => {}
     }

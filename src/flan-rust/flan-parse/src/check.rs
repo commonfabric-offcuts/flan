@@ -58,7 +58,7 @@ pub type ScopeBindings = HashMap<Wtf8String, BindingInfo>;
 
 /// Grants that `flan` provides in JS but are not implemented in this core
 /// slice yet.
-const UNSUPPORTED_GRANTS: &[&str] = &["stdin", "fileSystem", "vats", "terminal", "debugger"];
+const UNSUPPORTED_GRANTS: &[&str] = &["vats", "terminal", "debugger"];
 
 /// Runs Flan's post-parse static checks on `program` in the JS reference's
 /// order:

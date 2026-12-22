@@ -16,6 +16,7 @@ use flan_util::{
 };
 use num_bigint::{BigInt, Sign};
 
+use crate::stream::{StreamOrigin, StreamParseError, StreamUtf8Buf};
 use crate::syntax_error::{SyntaxError, SyntaxLocation};
 
 /// Kind of token produced by the FVAL1 tokenizers.
@@ -132,12 +133,19 @@ pub struct LexerMark {
     tag_expected: bool,
 }
 
-/// Streaming cursor and tokenizers over an FVAL1 source `&str` or WTF-8
-/// [`Wtf8String`].
+enum LexerBuf<'a> {
+    Borrowed {
+        src: Option<&'a str>,
+        bytes: &'a [u8],
+    },
+    Streaming(Box<StreamUtf8Buf<'a>>),
+}
+
+/// Streaming cursor and tokenizers over an FVAL1 source `&str`, WTF-8
+/// [`Wtf8String`], or incremental [`StreamUtf8Buf`].
 pub struct Lexer<'a> {
     id: u64,
-    src: Option<&'a str>,
-    bytes: &'a [u8],
+    buf: LexerBuf<'a>,
     path: Option<&'a str>,
     pos: usize,
     tag_position: Option<usize>,
@@ -149,8 +157,10 @@ impl<'a> Lexer<'a> {
     pub fn new(src: &'a str, path: Option<&'a str>) -> Self {
         Self {
             id: NEXT_LEXER_ID.fetch_add(1, Ordering::Relaxed),
-            src: Some(src),
-            bytes: src.as_bytes(),
+            buf: LexerBuf::Borrowed {
+                src: Some(src),
+                bytes: src.as_bytes(),
+            },
             path,
             pos: 0,
             tag_position: None,
@@ -163,13 +173,84 @@ impl<'a> Lexer<'a> {
     pub(crate) fn new_wtf8(src: &'a Wtf8String, path: Option<&'a str>) -> Self {
         Self {
             id: NEXT_LEXER_ID.fetch_add(1, Ordering::Relaxed),
-            src: src.as_str(),
-            bytes: src.as_bytes(),
+            buf: LexerBuf::Borrowed {
+                src: src.as_str(),
+                bytes: src.as_bytes(),
+            },
             path,
             pos: 0,
             tag_position: None,
             tag_expected: false,
         }
+    }
+
+    /// Creates a new lexer pulling chunks lazily from a [`StreamUtf8Buf`].
+    pub(crate) fn new_streaming(stream: StreamUtf8Buf<'a>, path: Option<&'a str>) -> Self {
+        Self {
+            id: NEXT_LEXER_ID.fetch_add(1, Ordering::Relaxed),
+            buf: LexerBuf::Streaming(Box::new(stream)),
+            path,
+            pos: 0,
+            tag_position: None,
+            tag_expected: false,
+        }
+    }
+
+    /// Takes any stream or UTF-8 decoding error latched while scanning a
+    /// streaming source.
+    pub(crate) fn take_stream_error(&mut self) -> Option<StreamParseError> {
+        match &mut self.buf {
+            LexerBuf::Borrowed { .. } => None,
+            LexerBuf::Streaming(s) => s.take_error(),
+        }
+    }
+
+    #[inline]
+    fn bytes(&self) -> &[u8] {
+        match &self.buf {
+            LexerBuf::Borrowed { bytes, .. } => bytes,
+            LexerBuf::Streaming(s) => s.bytes(),
+        }
+    }
+
+    #[inline]
+    fn ensure_at(&mut self, idx: usize) -> bool {
+        match &mut self.buf {
+            LexerBuf::Borrowed { bytes, .. } => idx < bytes.len(),
+            LexerBuf::Streaming(s) => s.ensure_at(idx),
+        }
+    }
+
+    #[inline]
+    pub(crate) fn peek_byte_mut(&mut self) -> Option<u8> {
+        let pos = self.pos;
+        if self.ensure_at(pos) {
+            Some(self.bytes()[pos])
+        } else {
+            None
+        }
+    }
+
+    #[inline]
+    pub(crate) fn peek_byte_at_mut(&mut self, offset: usize) -> Option<u8> {
+        let idx = self.pos.checked_add(offset)?;
+        if self.ensure_at(idx) {
+            Some(self.bytes()[idx])
+        } else {
+            None
+        }
+    }
+
+    #[inline]
+    pub(crate) fn starts_with_mut(&mut self, s: &str) -> bool {
+        let needle = s.as_bytes();
+        let pos = self.pos;
+        for (i, &expected) in needle.iter().enumerate() {
+            if !self.ensure_at(pos + i) || self.bytes()[pos + i] != expected {
+                return false;
+            }
+        }
+        true
     }
 
     /// Saves the lexer's current position and tag-place state.
@@ -188,7 +269,7 @@ impl<'a> Lexer<'a> {
     /// Returns `false` without changing the cursor otherwise.
     #[inline]
     pub fn reset(&mut self, mark: LexerMark) -> bool {
-        if mark.lexer_id == self.id && is_wtf8_boundary(self.bytes, mark.pos) {
+        if mark.lexer_id == self.id && is_wtf8_boundary(self.bytes(), mark.pos) {
             self.pos = mark.pos;
             self.tag_position = mark.tag_position;
             self.tag_expected = mark.tag_expected;
@@ -203,7 +284,7 @@ impl<'a> Lexer<'a> {
     /// changing the cursor otherwise.
     #[inline]
     pub fn try_set_pos(&mut self, pos: usize) -> bool {
-        if is_wtf8_boundary(self.bytes, pos) {
+        if is_wtf8_boundary(self.bytes(), pos) {
             self.pos = pos;
             true
         } else {
@@ -213,24 +294,27 @@ impl<'a> Lexer<'a> {
 
     /// Returns the full UTF-8 source text.
     ///
-    /// Panics if this lexer was constructed over non-UTF-8 WTF-8 input.
+    /// Panics if this lexer was constructed over non-UTF-8 WTF-8 or streaming input.
     #[inline]
     pub fn src(&self) -> &'a str {
-        self.src.expect("Lexer::src requires UTF-8 input")
+        match &self.buf {
+            LexerBuf::Borrowed { src, .. } => src.expect("Lexer::src requires UTF-8 input"),
+            LexerBuf::Streaming(_) => panic!("Lexer::src is not available on streaming lexers"),
+        }
     }
 
     /// Returns a UTF-8 slice for `start..end`, or `None` if out of bounds or
     /// containing unpaired surrogates.
     #[inline]
-    pub(crate) fn slice_utf8(&self, start: usize, end: usize) -> Option<&'a str> {
-        let slice = self.bytes.get(start..end)?;
+    pub(crate) fn slice_utf8(&self, start: usize, end: usize) -> Option<&str> {
+        let slice = self.bytes().get(start..end)?;
         std::str::from_utf8(slice).ok()
     }
 
     /// Returns the raw WTF-8 byte slice for `start..end`.
     #[inline]
-    pub(crate) fn slice_bytes(&self, start: usize, end: usize) -> &'a [u8] {
-        self.bytes.get(start..end).unwrap_or(&[])
+    pub(crate) fn slice_bytes(&self, start: usize, end: usize) -> &[u8] {
+        self.bytes().get(start..end).unwrap_or(&[])
     }
 
     /// Returns the optional source path.
@@ -253,7 +337,10 @@ impl<'a> Lexer<'a> {
         let Some(next) = self.pos.checked_add(n) else {
             return false;
         };
-        if is_wtf8_boundary(self.bytes, next) {
+        if n > 0 && !self.ensure_at(next - 1) {
+            return false;
+        }
+        if is_wtf8_boundary(self.bytes(), next) {
             self.pos = next;
             true
         } else {
@@ -265,7 +352,10 @@ impl<'a> Lexer<'a> {
     /// the cursor on a character boundary.
     #[inline]
     pub fn advance_char(&mut self) -> Option<char> {
-        let (cp, next) = decode_wtf8_next(self.bytes, self.pos)?;
+        if !self.ensure_at(self.pos) {
+            return None;
+        }
+        let (cp, next) = decode_wtf8_next(self.bytes(), self.pos)?;
         let ch = char::from_u32(cp)?;
         self.pos = next;
         Some(ch)
@@ -274,7 +364,7 @@ impl<'a> Lexer<'a> {
     /// Returns the byte at the current offset, if any.
     #[inline]
     pub fn peek_byte(&self) -> Option<u8> {
-        self.bytes.get(self.pos).copied()
+        self.bytes().get(self.pos).copied()
     }
 
     /// Returns the byte at `self.pos + offset`, if any.
@@ -282,21 +372,35 @@ impl<'a> Lexer<'a> {
     pub fn peek_byte_at(&self, offset: usize) -> Option<u8> {
         self.pos
             .checked_add(offset)
-            .and_then(|idx| self.bytes.get(idx).copied())
+            .and_then(|idx| self.bytes().get(idx).copied())
     }
 
     /// Returns `true` if the remaining text starts with `s`.
     #[inline]
     pub fn starts_with(&self, s: &str) -> bool {
-        self.bytes[self.pos..].starts_with(s.as_bytes())
+        self.bytes()[self.pos..].starts_with(s.as_bytes())
     }
 
     /// Computes a [`SyntaxLocation`] for `byte_offset` in the source text.
     #[cold]
     pub fn location_at(&self, byte_offset: usize) -> SyntaxLocation {
-        match self.src {
-            Some(utf8) => SyntaxLocation::from_offset(utf8, self.path, byte_offset),
-            None => SyntaxLocation::from_wtf8_offset(self.bytes, self.path, byte_offset),
+        match &self.buf {
+            LexerBuf::Borrowed {
+                src: Some(utf8), ..
+            } => SyntaxLocation::from_offset(utf8, self.path, byte_offset),
+            LexerBuf::Borrowed { src: None, bytes } => {
+                SyntaxLocation::from_wtf8_offset(bytes, self.path, byte_offset)
+            }
+            LexerBuf::Streaming(s) => s.location_at(byte_offset),
+        }
+    }
+
+    /// Returns the starting [`StreamOrigin`] if streaming, or default origin.
+    #[allow(dead_code)]
+    pub(crate) fn origin(&self) -> StreamOrigin {
+        match &self.buf {
+            LexerBuf::Borrowed { .. } => StreamOrigin::default(),
+            LexerBuf::Streaming(s) => s.origin(),
         }
     }
 
@@ -332,35 +436,37 @@ impl<'a> Lexer<'a> {
     /// the byte stopped at (or `None` at EOF). Mirrors
     /// `StatementTokenizer.#skipWithinLine`.
     pub fn skip_within_line(&mut self) -> Result<Option<u8>, SyntaxError> {
-        while self.pos < self.bytes.len() {
-            match self.bytes[self.pos] {
+        while let Some(b) = self.peek_byte_mut() {
+            match b {
                 b' ' | b'\t' => {
                     self.pos += 1;
                 }
-                b'/' if self.peek_byte_at(1) == Some(b'/') => {
+                b'/' if self.peek_byte_at_mut(1) == Some(b'/') => {
                     self.pos += 2;
-                    while self.pos < self.bytes.len()
-                        && self.bytes[self.pos] != b'\n'
-                        && self.bytes[self.pos] != b'\r'
-                    {
+                    while let Some(c) = self.peek_byte_mut() {
+                        if c == b'\n' || c == b'\r' {
+                            break;
+                        }
                         self.pos += 1;
                     }
                 }
-                b'/' if self.peek_byte_at(1) == Some(b'*') => {
+                b'/' if self.peek_byte_at_mut(1) == Some(b'*') => {
                     let start = self.pos;
                     self.pos += 2;
                     loop {
-                        while self.pos < self.bytes.len() && self.bytes[self.pos] != b'*' {
+                        while let Some(c) = self.peek_byte_mut() {
+                            if c == b'*' {
+                                break;
+                            }
                             self.pos += 1;
                         }
-                        if self.pos + 1 < self.bytes.len()
-                            && self.bytes[self.pos] == b'*'
-                            && self.bytes[self.pos + 1] == b'/'
+                        if self.peek_byte_mut() == Some(b'*')
+                            && self.peek_byte_at_mut(1) == Some(b'/')
                         {
                             self.pos += 2;
                             break;
                         }
-                        if self.pos >= self.bytes.len() {
+                        if self.peek_byte_mut().is_none() {
                             return Err(SyntaxError::unterminated_block_comment(
                                 self.location_at(start),
                             ));
@@ -371,41 +477,43 @@ impl<'a> Lexer<'a> {
                 _ => break,
             }
         }
-        Ok(self.peek_byte())
+        Ok(self.peek_byte_mut())
     }
 
     /// Skips whitespace (` `, `\t`, `\n`, `\r`), line comments (`//...`), and
     /// block comments (`/*...*/`).
     pub fn skip_whitespace(&mut self) -> Result<(), SyntaxError> {
-        while self.pos < self.bytes.len() {
-            match self.bytes[self.pos] {
+        while let Some(b) = self.peek_byte_mut() {
+            match b {
                 b' ' | b'\t' | b'\n' | b'\r' => {
                     self.pos += 1;
                 }
-                b'/' if self.peek_byte_at(1) == Some(b'/') => {
+                b'/' if self.peek_byte_at_mut(1) == Some(b'/') => {
                     self.pos += 2;
-                    while self.pos < self.bytes.len()
-                        && self.bytes[self.pos] != b'\n'
-                        && self.bytes[self.pos] != b'\r'
-                    {
+                    while let Some(c) = self.peek_byte_mut() {
+                        if c == b'\n' || c == b'\r' {
+                            break;
+                        }
                         self.pos += 1;
                     }
                 }
-                b'/' if self.peek_byte_at(1) == Some(b'*') => {
+                b'/' if self.peek_byte_at_mut(1) == Some(b'*') => {
                     let start = self.pos;
                     self.pos += 2;
                     loop {
-                        while self.pos < self.bytes.len() && self.bytes[self.pos] != b'*' {
+                        while let Some(c) = self.peek_byte_mut() {
+                            if c == b'*' {
+                                break;
+                            }
                             self.pos += 1;
                         }
-                        if self.pos + 1 < self.bytes.len()
-                            && self.bytes[self.pos] == b'*'
-                            && self.bytes[self.pos + 1] == b'/'
+                        if self.peek_byte_mut() == Some(b'*')
+                            && self.peek_byte_at_mut(1) == Some(b'/')
                         {
                             self.pos += 2;
                             break;
                         }
-                        if self.pos >= self.bytes.len() {
+                        if self.peek_byte_mut().is_none() {
                             return Err(SyntaxError::unterminated_block_comment(
                                 self.location_at(start),
                             ));
@@ -436,7 +544,7 @@ impl<'a> Lexer<'a> {
     pub fn next_value_token(&mut self) -> Result<Token, SyntaxError> {
         self.skip_whitespace()?;
         let start = self.pos;
-        if start >= self.bytes.len() {
+        if self.peek_byte_mut().is_none() {
             self.tag_expected = false;
             return Ok(Token {
                 kind: TokenKind::End,
@@ -462,12 +570,12 @@ impl<'a> Lexer<'a> {
 
     /// Consumes a run of word characters (`[0-9A-Za-z_]*`) at the current
     /// position and returns the slice (used for `#<digit>...` bad-base errors).
-    pub fn scan_word_chars_slice(&mut self) -> &'a str {
+    pub fn scan_word_chars_slice(&mut self) -> &str {
         let start = self.pos;
-        while self.pos < self.bytes.len() && is_word_byte(self.bytes[self.pos]) {
+        while self.peek_byte_mut().is_some_and(is_word_byte) {
             self.pos += 1;
         }
-        std::str::from_utf8(&self.bytes[start..self.pos]).expect("word bytes are ASCII")
+        std::str::from_utf8(&self.bytes()[start..self.pos]).expect("word bytes are ASCII")
     }
 
     /// Scans one ordinary value token at the current cursor position (without
@@ -475,7 +583,7 @@ impl<'a> Lexer<'a> {
     /// checking Flan-only tokens and multi-character punctuation.
     pub fn scan_value_token(&mut self, is_tag: bool) -> Result<Token, SyntaxError> {
         let start = self.pos;
-        let Some(&b) = self.bytes.get(start) else {
+        let Some(b) = self.peek_byte_mut() else {
             return Ok(Token {
                 kind: TokenKind::End,
                 pos: start,
@@ -512,7 +620,7 @@ impl<'a> Lexer<'a> {
             }
             _ => {
                 let (cp, _) =
-                    decode_wtf8_next(self.bytes, start).expect("non-empty valid WTF-8 slice");
+                    decode_wtf8_next(self.bytes(), start).expect("non-empty valid WTF-8 slice");
                 Err(SyntaxError::unexpected_code_point(
                     cp,
                     self.location_at(start),
@@ -532,8 +640,8 @@ impl<'a> Lexer<'a> {
         fallback: &mut dyn FnMut(&mut Self, usize, bool) -> Result<Token, SyntaxError>,
     ) -> Result<Token, SyntaxError> {
         let token = self.next_hex_token_with(fallback)?;
-        if token.kind == TokenKind::HexRun && matches!(self.peek_byte(), Some(b'.' | b'@')) {
-            while self.pos < self.bytes.len() && is_hex_tag_run_byte(self.bytes[self.pos]) {
+        if token.kind == TokenKind::HexRun && matches!(self.peek_byte_mut(), Some(b'.' | b'@')) {
+            while self.peek_byte_mut().is_some_and(is_hex_tag_run_byte) {
                 self.pos += 1;
             }
             return Ok(Token {
@@ -553,7 +661,7 @@ impl<'a> Lexer<'a> {
     ) -> Result<Token, SyntaxError> {
         self.skip_whitespace()?;
         let start = self.pos;
-        if start >= self.bytes.len() {
+        if self.peek_byte_mut().is_none() {
             return Ok(Token {
                 kind: TokenKind::End,
                 pos: start,
@@ -561,7 +669,7 @@ impl<'a> Lexer<'a> {
             });
         }
 
-        while self.pos < self.bytes.len() && is_word_byte(self.bytes[self.pos]) {
+        while self.peek_byte_mut().is_some_and(is_word_byte) {
             self.pos += 1;
         }
         if self.pos > start {
@@ -589,8 +697,8 @@ impl<'a> Lexer<'a> {
         fallback: &mut dyn FnMut(&mut Self, usize, bool) -> Result<Token, SyntaxError>,
     ) -> Result<Token, SyntaxError> {
         let token = self.next_base64_token_with(fallback)?;
-        if token.kind == TokenKind::Base64Run && matches!(self.peek_byte(), Some(b'.' | b'@')) {
-            while self.pos < self.bytes.len() && is_base64_tag_run_byte(self.bytes[self.pos]) {
+        if token.kind == TokenKind::Base64Run && matches!(self.peek_byte_mut(), Some(b'.' | b'@')) {
+            while self.peek_byte_mut().is_some_and(is_base64_tag_run_byte) {
                 self.pos += 1;
             }
             return Ok(Token {
@@ -611,7 +719,7 @@ impl<'a> Lexer<'a> {
     ) -> Result<Token, SyntaxError> {
         self.skip_whitespace()?;
         let start = self.pos;
-        if start >= self.bytes.len() {
+        if self.peek_byte_mut().is_none() {
             return Ok(Token {
                 kind: TokenKind::End,
                 pos: start,
@@ -620,11 +728,12 @@ impl<'a> Lexer<'a> {
         }
 
         loop {
-            while self.pos < self.bytes.len() && is_base64_run_byte(self.bytes[self.pos]) {
+            while self.peek_byte_mut().is_some_and(is_base64_run_byte) {
                 self.pos += 1;
             }
             // A `/` goes into the run unless it begins a `//` or `/*` comment.
-            if self.peek_byte() == Some(b'/') && !matches!(self.peek_byte_at(1), Some(b'/' | b'*'))
+            if self.peek_byte_mut() == Some(b'/')
+                && !matches!(self.peek_byte_at_mut(1), Some(b'/' | b'*'))
             {
                 self.pos += 1;
                 continue;
@@ -649,7 +758,7 @@ impl<'a> Lexer<'a> {
     }
 
     fn scan_punctuation(&mut self, start: usize) -> Option<Token> {
-        let b = self.bytes[start];
+        let b = self.bytes()[start];
         if matches!(
             b,
             b'[' | b']' | b'{' | b'}' | b'(' | b')' | b',' | b':' | b'*' | b'.' | b';' | b'#'
@@ -671,23 +780,23 @@ impl<'a> Lexer<'a> {
 
     fn scan_word_rest(&mut self, is_tag: bool) -> bool {
         let mut is_run = true;
-        while self.pos < self.bytes.len() && is_word_byte(self.bytes[self.pos]) {
+        while self.peek_byte_mut().is_some_and(is_word_byte) {
             self.pos += 1;
         }
         while is_tag
-            && self.peek_byte() == Some(b'.')
-            && self.peek_byte_at(1).is_some_and(is_word_byte)
+            && self.peek_byte_mut() == Some(b'.')
+            && self.peek_byte_at_mut(1).is_some_and(is_word_byte)
         {
             is_run = false;
             self.pos += 1;
-            while self.pos < self.bytes.len() && is_word_byte(self.bytes[self.pos]) {
+            while self.peek_byte_mut().is_some_and(is_word_byte) {
                 self.pos += 1;
             }
         }
-        if self.peek_byte() == Some(b'@') {
+        if self.peek_byte_mut() == Some(b'@') {
             is_run = false;
             self.pos += 1;
-            while self.pos < self.bytes.len() && is_word_byte(self.bytes[self.pos]) {
+            while self.peek_byte_mut().is_some_and(is_word_byte) {
                 self.pos += 1;
             }
         }
@@ -696,7 +805,7 @@ impl<'a> Lexer<'a> {
 
     fn scan_symbol(&mut self, start: usize) -> Result<Token, SyntaxError> {
         self.pos += 1; // `@`
-        if self.peek_byte() == Some(b'"') {
+        if self.peek_byte_mut() == Some(b'"') {
             let name = self.read_string()?;
             if name.code_point_len() > MAX_SYMBOL_LENGTH {
                 return Err(SyntaxError::symbol_too_long(
@@ -712,7 +821,7 @@ impl<'a> Lexer<'a> {
         }
 
         let name_pos = self.pos;
-        let Some(first) = self.peek_byte() else {
+        let Some(first) = self.peek_byte_mut() else {
             return Err(SyntaxError::expected(
                 "an identifier",
                 self.location_at(name_pos),
@@ -727,7 +836,7 @@ impl<'a> Lexer<'a> {
 
         let is_run = self.scan_word_rest(true);
         let name =
-            std::str::from_utf8(&self.bytes[name_pos..self.pos]).expect("symbol name is ASCII");
+            std::str::from_utf8(&self.bytes()[name_pos..self.pos]).expect("symbol name is ASCII");
         if is_run && is_ident_start_byte(first) && name.len() <= MAX_IDENTIFIER_LENGTH {
             return Ok(Token {
                 kind: TokenKind::Symbol(Wtf8String::from(name)),
@@ -754,17 +863,18 @@ impl<'a> Lexer<'a> {
     }
 
     fn scan_number(&mut self, start: usize, is_tag: bool) -> Result<Token, SyntaxError> {
-        if matches!(self.peek_byte(), Some(b'+' | b'-')) {
+        if matches!(self.peek_byte_mut(), Some(b'+' | b'-')) {
             self.pos += 1;
         }
         self.scan_number_run();
 
-        let text_so_far =
-            std::str::from_utf8(&self.bytes[start..self.pos]).expect("number run is ASCII");
-        if matches!(text_so_far.as_bytes().last(), Some(b'e' | b'E'))
-            && matches!(self.peek_byte(), Some(b'+' | b'-'))
-            && matches_to_exponent(text_so_far)
-        {
+        let has_exp_sign = {
+            let text_so_far =
+                std::str::from_utf8(&self.bytes()[start..self.pos]).expect("number run is ASCII");
+            matches!(text_so_far.as_bytes().last(), Some(b'e' | b'E'))
+                && matches_to_exponent(text_so_far)
+        };
+        if has_exp_sign && matches!(self.peek_byte_mut(), Some(b'+' | b'-')) {
             self.pos += 1;
             self.scan_number_run();
         }
@@ -774,7 +884,7 @@ impl<'a> Lexer<'a> {
             NumberValue::Deferred
         } else {
             let num_text =
-                std::str::from_utf8(&self.bytes[start..end]).expect("number token is ASCII");
+                std::str::from_utf8(&self.bytes()[start..end]).expect("number token is ASCII");
             self.classify_number(num_text, start)?
         };
         Ok(Token {
@@ -785,14 +895,14 @@ impl<'a> Lexer<'a> {
     }
 
     fn scan_number_run(&mut self) {
-        while self.pos < self.bytes.len() && is_word_byte(self.bytes[self.pos]) {
+        while self.peek_byte_mut().is_some_and(is_word_byte) {
             self.pos += 1;
         }
-        while self.peek_byte() == Some(b'.')
-            && self.peek_byte_at(1).is_some_and(|b| b.is_ascii_digit())
+        while self.peek_byte_mut() == Some(b'.')
+            && self.peek_byte_at_mut(1).is_some_and(|b| b.is_ascii_digit())
         {
             self.pos += 1;
-            while self.pos < self.bytes.len() && is_word_byte(self.bytes[self.pos]) {
+            while self.peek_byte_mut().is_some_and(is_word_byte) {
                 self.pos += 1;
             }
         }
@@ -942,30 +1052,30 @@ impl<'a> Lexer<'a> {
         let token_start = self.pos;
         self.pos += 1;
 
-        if self.peek_byte() == Some(b'"') && self.peek_byte_at(1) == Some(b'"') {
+        if self.peek_byte_mut() == Some(b'"') && self.peek_byte_at_mut(1) == Some(b'"') {
             return self.read_multiline_string(token_start);
         }
 
         let mut buf = Wtf8Buf::new();
         loop {
             let run_start = self.pos;
-            while self.pos < self.bytes.len() && is_single_line_string_byte(self.bytes[self.pos]) {
+            while self.peek_byte_mut().is_some_and(is_single_line_string_byte) {
                 self.pos += 1;
             }
-            if exceeds_utf16_len(&self.bytes[token_start..self.pos], MAX_STRING_LENGTH) {
+            if exceeds_utf16_len(&self.bytes()[token_start..self.pos], MAX_STRING_LENGTH) {
                 return Err(SyntaxError::token_too_long(
                     MAX_STRING_LENGTH,
                     self.location_at(token_start),
                 ));
             }
             if self.pos > run_start {
-                push_wtf8_run(&mut buf, &self.bytes[run_start..self.pos]);
+                push_wtf8_run(&mut buf, &self.bytes()[run_start..self.pos]);
             }
 
-            match self.peek_byte() {
+            match self.peek_byte_mut() {
                 Some(b'"') => {
                     self.pos += 1;
-                    if exceeds_utf16_len(&self.bytes[token_start..self.pos], MAX_STRING_LENGTH) {
+                    if exceeds_utf16_len(&self.bytes()[token_start..self.pos], MAX_STRING_LENGTH) {
                         return Err(SyntaxError::token_too_long(
                             MAX_STRING_LENGTH,
                             self.location_at(token_start),
@@ -975,7 +1085,7 @@ impl<'a> Lexer<'a> {
                 }
                 Some(b'\\') => {
                     self.scan_escape(&mut buf)?;
-                    if exceeds_utf16_len(&self.bytes[token_start..self.pos], MAX_STRING_LENGTH) {
+                    if exceeds_utf16_len(&self.bytes()[token_start..self.pos], MAX_STRING_LENGTH) {
                         return Err(SyntaxError::token_too_long(
                             MAX_STRING_LENGTH,
                             self.location_at(token_start),
@@ -997,13 +1107,13 @@ impl<'a> Lexer<'a> {
 
     fn read_multiline_string(&mut self, token_start: usize) -> Result<Wtf8String, SyntaxError> {
         let mut count = 1usize;
-        while self.peek_byte() == Some(b'"') {
+        while self.peek_byte_mut() == Some(b'"') {
             self.pos += 1;
             count += 1;
         }
 
         if !self.consume_line_break() {
-            return if self.pos >= self.bytes.len() {
+            return if self.peek_byte_mut().is_none() {
                 Err(SyntaxError::unterminated_string(self.location_at(self.pos)))
             } else {
                 Err(SyntaxError::expected(
@@ -1015,7 +1125,7 @@ impl<'a> Lexer<'a> {
 
         let content_start = self.pos;
         let indentation = self.scan_to_closing_run(count);
-        if exceeds_utf16_len(&self.bytes[token_start..self.pos], MAX_STRING_LENGTH) {
+        if exceeds_utf16_len(&self.bytes()[token_start..self.pos], MAX_STRING_LENGTH) {
             return Err(SyntaxError::token_too_long(
                 MAX_STRING_LENGTH,
                 self.location_at(token_start),
@@ -1029,19 +1139,20 @@ impl<'a> Lexer<'a> {
 
         loop {
             let line_pos = self.pos;
-            let leading = self.scan_indent_slice();
+            let leading_range = self.scan_indent_range();
             let lead_at = self.pos;
-            let has_dash = self.peek_byte() == Some(b'-') && self.peek_byte_at(1) == Some(b'"');
+            let has_dash =
+                self.peek_byte_mut() == Some(b'-') && self.peek_byte_at_mut(1) == Some(b'"');
 
             let mut lead_quotes_start = lead_at;
             let mut has_lead_quotes = false;
 
-            if has_dash || self.peek_byte() == Some(b'"') {
+            if has_dash || self.peek_byte_mut() == Some(b'"') {
                 if has_dash {
                     self.pos += 1;
                 }
                 let q_start = self.pos;
-                while self.peek_byte() == Some(b'"') {
+                while self.peek_byte_mut() == Some(b'"') {
                     self.pos += 1;
                 }
                 let q_len = self.pos - q_start;
@@ -1071,38 +1182,40 @@ impl<'a> Lexer<'a> {
                 lead_quotes_start = lead_at;
                 has_lead_quotes = true;
             }
-            let lead_text = if has_lead_quotes {
-                std::str::from_utf8(&self.bytes[lead_quotes_start..self.pos])
-                    .expect("leading quotes are ASCII")
-            } else {
-                ""
-            };
+            let lead_quotes_end = self.pos;
+            let next_is_break = matches!(self.peek_byte_mut(), Some(b'\n' | b'\r'));
 
-            let extra_indent = if let Some(ind) = indentation {
-                if let Some(rest) = leading.strip_prefix(ind) {
-                    rest
+            let extra_indent_range = if let Some(ref ind_range) = indentation {
+                let bytes = self.bytes();
+                let leading = &bytes[leading_range.clone()];
+                let ind = &bytes[ind_range.clone()];
+                if leading.starts_with(ind) {
+                    (leading_range.start + ind.len())..leading_range.end
                 } else {
-                    let is_blank_line =
-                        lead_text.is_empty() && matches!(self.peek_byte(), Some(b'\n' | b'\r'));
+                    let is_blank_line = !has_lead_quotes && next_is_break;
                     if !is_blank_line {
                         return Err(SyntaxError::multi_line_string_indentation(
                             self.location_at(line_pos),
                         ));
                     }
-                    ""
+                    0..0
                 }
             } else {
-                ""
+                0..0
             };
 
             if owes_newline {
                 buf.push_char('\n');
             }
-            if !extra_indent.is_empty() {
-                buf.push_str(extra_indent);
+            if !extra_indent_range.is_empty() {
+                let s = std::str::from_utf8(&self.bytes()[extra_indent_range])
+                    .expect("indent bytes are ASCII");
+                buf.push_str(s);
             }
-            if !lead_text.is_empty() {
-                buf.push_str(lead_text);
+            if has_lead_quotes && lead_quotes_end > lead_quotes_start {
+                let s = std::str::from_utf8(&self.bytes()[lead_quotes_start..lead_quotes_end])
+                    .expect("leading quotes are ASCII");
+                buf.push_str(s);
             }
 
             has_lines = true;
@@ -1110,16 +1223,17 @@ impl<'a> Lexer<'a> {
         }
     }
 
-    fn scan_to_closing_run(&mut self, count: usize) -> Option<&'a str> {
+    fn scan_to_closing_run(&mut self, count: usize) -> Option<std::ops::Range<usize>> {
         loop {
-            let indentation = self.scan_indent_slice();
-            let has_dash = self.peek_byte() == Some(b'-') && self.peek_byte_at(1) == Some(b'"');
-            if has_dash || self.peek_byte() == Some(b'"') {
+            let indentation = self.scan_indent_range();
+            let has_dash =
+                self.peek_byte_mut() == Some(b'-') && self.peek_byte_at_mut(1) == Some(b'"');
+            if has_dash || self.peek_byte_mut() == Some(b'"') {
                 if has_dash {
                     self.pos += 1;
                 }
                 let q_start = self.pos;
-                while self.peek_byte() == Some(b'"') {
+                while self.peek_byte_mut() == Some(b'"') {
                     self.pos += 1;
                 }
                 let q_len = self.pos - q_start;
@@ -1127,10 +1241,10 @@ impl<'a> Lexer<'a> {
                     return (q_len == count).then_some(indentation);
                 }
             }
-            while self.pos < self.bytes.len()
-                && self.bytes[self.pos] != b'\n'
-                && self.bytes[self.pos] != b'\r'
-            {
+            while let Some(b) = self.peek_byte_mut() {
+                if b == b'\n' || b == b'\r' {
+                    break;
+                }
                 self.pos += 1;
             }
             if !self.consume_line_break() {
@@ -1142,16 +1256,16 @@ impl<'a> Lexer<'a> {
     fn scan_multiline_line_rest(&mut self, buf: &mut Wtf8Buf) -> Result<bool, SyntaxError> {
         loop {
             let run_start = self.pos;
-            while self.pos < self.bytes.len() && is_multiline_line_byte(self.bytes[self.pos]) {
+            while self.peek_byte_mut().is_some_and(is_multiline_line_byte) {
                 self.pos += 1;
             }
             if self.pos > run_start {
-                push_wtf8_run(buf, &self.bytes[run_start..self.pos]);
+                push_wtf8_run(buf, &self.bytes()[run_start..self.pos]);
             }
 
-            match self.peek_byte() {
+            match self.peek_byte_mut() {
                 Some(b'\\') => {
-                    if matches!(self.peek_byte_at(1), Some(b'\n' | b'\r')) {
+                    if matches!(self.peek_byte_at_mut(1), Some(b'\n' | b'\r')) {
                         self.pos += 1;
                         self.consume_line_break();
                         return Ok(false);
@@ -1175,22 +1289,22 @@ impl<'a> Lexer<'a> {
         }
     }
 
-    fn scan_indent_slice(&mut self) -> &'a str {
+    fn scan_indent_range(&mut self) -> std::ops::Range<usize> {
         let start = self.pos;
-        while self.pos < self.bytes.len() && matches!(self.bytes[self.pos], b' ' | b'\t') {
+        while matches!(self.peek_byte_mut(), Some(b' ' | b'\t')) {
             self.pos += 1;
         }
-        std::str::from_utf8(&self.bytes[start..self.pos]).expect("indent bytes are ASCII")
+        start..self.pos
     }
 
     fn consume_line_break(&mut self) -> bool {
-        match self.peek_byte() {
+        match self.peek_byte_mut() {
             Some(b'\n') => {
                 self.pos += 1;
                 true
             }
             Some(b'\r') => {
-                self.pos += if self.peek_byte_at(1) == Some(b'\n') {
+                self.pos += if self.peek_byte_at_mut(1) == Some(b'\n') {
                     2
                 } else {
                     1
@@ -1204,7 +1318,7 @@ impl<'a> Lexer<'a> {
     fn scan_escape(&mut self, buf: &mut Wtf8Buf) -> Result<(), SyntaxError> {
         let esc_pos = self.pos;
         self.pos += 1; // `\`
-        match self.peek_byte() {
+        match self.peek_byte_mut() {
             Some(b'\\') => {
                 self.pos += 1;
                 buf.push_char('\\');
@@ -1237,54 +1351,54 @@ impl<'a> Lexer<'a> {
             }
             Some(b'u') => {
                 self.pos += 1;
-                if self.peek_byte() != Some(b'{') {
+                if self.peek_byte_mut() != Some(b'{') {
                     return Err(SyntaxError::expected(
                         "`{` after `\\u`",
                         self.location_at(esc_pos),
                     ));
                 }
                 self.pos += 1; // `{`
-                let first = self.scan_hex_digits_slice();
+                let first = self.scan_hex_digits_range();
                 if first.is_empty() {
                     return Err(SyntaxError::invalid_unicode_escape(
                         self.location_at(esc_pos),
                     ));
                 }
-                if self.peek_byte() == Some(b'}') {
+                if self.peek_byte_mut() == Some(b'}') {
                     self.pos += 1;
-                    return self.push_unicode_hex(first, esc_pos, buf);
+                    return self.push_unicode_hex_range(first, esc_pos, buf);
                 }
 
                 // Multiple code points separated by ` *, *`. Validate full
                 // syntax before checking individual code point ranges.
                 let mut hexes = vec![first];
                 loop {
-                    while self.peek_byte() == Some(b' ') {
+                    while self.peek_byte_mut() == Some(b' ') {
                         self.pos += 1;
                     }
-                    if self.peek_byte() != Some(b',') {
+                    if self.peek_byte_mut() != Some(b',') {
                         return Err(SyntaxError::invalid_unicode_escape(
                             self.location_at(esc_pos),
                         ));
                     }
                     self.pos += 1;
-                    while self.peek_byte() == Some(b' ') {
+                    while self.peek_byte_mut() == Some(b' ') {
                         self.pos += 1;
                     }
-                    let hex = self.scan_hex_digits_slice();
+                    let hex = self.scan_hex_digits_range();
                     if hex.is_empty() {
                         return Err(SyntaxError::invalid_unicode_escape(
                             self.location_at(esc_pos),
                         ));
                     }
                     hexes.push(hex);
-                    if self.peek_byte() == Some(b'}') {
+                    if self.peek_byte_mut() == Some(b'}') {
                         self.pos += 1;
                         break;
                     }
                 }
                 for hex in hexes {
-                    self.push_unicode_hex(hex, esc_pos, buf)?;
+                    self.push_unicode_hex_range(hex, esc_pos, buf)?;
                 }
                 Ok(())
             }
@@ -1293,7 +1407,7 @@ impl<'a> Lexer<'a> {
             }
             Some(_) => {
                 let (cp, _) =
-                    decode_wtf8_next(self.bytes, self.pos).expect("non-empty valid WTF-8 slice");
+                    decode_wtf8_next(self.bytes(), self.pos).expect("non-empty valid WTF-8 slice");
                 Err(SyntaxError::invalid_escape_code_point(
                     cp,
                     self.location_at(esc_pos),
@@ -1302,20 +1416,21 @@ impl<'a> Lexer<'a> {
         }
     }
 
-    fn scan_hex_digits_slice(&mut self) -> &'a str {
+    fn scan_hex_digits_range(&mut self) -> std::ops::Range<usize> {
         let start = self.pos;
-        while self.pos < self.bytes.len() && self.bytes[self.pos].is_ascii_hexdigit() {
+        while self.peek_byte_mut().is_some_and(|b| b.is_ascii_hexdigit()) {
             self.pos += 1;
         }
-        std::str::from_utf8(&self.bytes[start..self.pos]).expect("hex digits are ASCII")
+        start..self.pos
     }
 
-    fn push_unicode_hex(
+    fn push_unicode_hex_range(
         &self,
-        hex: &str,
+        range: std::ops::Range<usize>,
         esc_pos: usize,
         buf: &mut Wtf8Buf,
     ) -> Result<(), SyntaxError> {
+        let hex = std::str::from_utf8(&self.bytes()[range]).expect("hex digits are ASCII");
         let trimmed = hex.trim_start_matches('0');
         let cp = if trimmed.is_empty() {
             0u32

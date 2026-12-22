@@ -15,6 +15,7 @@ mod methods;
 mod runtime_value;
 mod session;
 mod source;
+mod streams;
 mod system_iotas;
 mod system_modules;
 mod templates;
@@ -22,6 +23,7 @@ mod templates;
 mod tests;
 mod vm;
 
+pub use formats::reader::FormatReaderHandle;
 pub use heap::{BreakerHandle, FuncHandle};
 pub use runtime_value::{
     BuiltinClass, BuiltinFn, ClassObject, DataFormatKind, IoStreamWriter, IotaObject,
@@ -30,6 +32,11 @@ pub use runtime_value::{
     write_runtime_debug,
 };
 pub use session::{EvalError, HostGrants, Session};
+pub use streams::{
+    ByteSource, EmptyByteSource, FileOpenError, FileOpener, FileSystemHandle, InputStreamHandle,
+    IoByteSource, NoFileOpener, RewindableInputStreamHandle, StreamLocation, StreamMarkHandle,
+    StreamReadError, io_error_code,
+};
 
 /// Constructs a [`RuntimeError`] from a catalog [`Problem`] without panicking.
 pub(crate) fn problem_err(problem: Problem) -> RuntimeError {
