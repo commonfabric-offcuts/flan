@@ -98,9 +98,8 @@ each later one, the call of the frame inside it) and the name of the
 function the frame is a call of, as a symbol (absent at the top of the
 program, for an anonymous function, and for a class's own code, below). What
 runs once the error has arisen, such as a `finally` on its way out, changes
-none of it. Making an error, with its stack,
-takes time in proportion to the depth of the calls; throwing an error
-already made does not.
+none of it. Making an error, with its stack, takes time in proportion to the
+depth of the calls; throwing an error already made does not.
 
 ```console
 $ flan
