@@ -17,6 +17,7 @@ describe('of()', () => {
     ${'a Hangul filler'}                      | ${'\u3164'}         | ${0}
     ${'an unpaired surrogate'}                | ${'\ud800'}         | ${0}
     ${'a mark on an unpaired surrogate'}      | ${'\ud800\u0301'}   | ${0}
+    ${'two Hangul fillers'}                   | ${'\u115f\u1160'}   | ${0}
     ${'a mark which is new in Unicode 18.0'}  | ${'\u1ade'}         | ${0}
   `('gets $width for $label (nothing visible)', ({ cluster, width }) => {
     expect(ClusterWidth.of(cluster)).toBe(width);
@@ -38,8 +39,9 @@ describe('of()', () => {
     ${'a joined emoji'}                       | ${'\u{1f468}\u200d\u{1f469}\u200d\u{1f467}'} | ${2}
     ${'a joined one which isn\'t recommended'} | ${'\u2764\u200d\u2764'}                     | ${2}
     ${'a joiner after just one pictograph'}   | ${'\u2764\u200d'}                            | ${1}
-    ${'joined ones 50 units long'}            | ${`\u2764${'\u0301'.repeat(47)}\u200d\u2764`} | ${2}
-    ${'joined ones 51 units long'}            | ${`\u2764${'\u0301'.repeat(48)}\u200d\u2764`} | ${1}
+    ${'joined ones of any length'}            | ${`\u2764${'\u0301'.repeat(100)}\u200d\u2764`} | ${2}
+    ${'a modified one with a selector'}       | ${'\u270c\ufe0f\u{1f3fd}'}                  | ${2}
+    ${'a skin tone alone'}                    | ${'\u{1f3fd}'}                               | ${2}
   `('gets $width for $label (emoji)', ({ cluster, width }) => {
     expect(ClusterWidth.of(cluster)).toBe(width);
   });
@@ -53,6 +55,8 @@ describe('of()', () => {
     ${'two vowel jamo'}                       | ${'\u1161\u1161'}   | ${2}
     ${'a vowel jamo and a trailing one'}      | ${'\ud7b0\ud7cb'}   | ${2}
     ${'a leading jamo and a vowel jamo'}      | ${'\u1100\u1161'}   | ${2}
+    ${'a filler and a vowel jamo'}            | ${'\u115f\u1161'}   | ${2}
+    ${'a filler and a trailing jamo'}         | ${'\u1160\u11a8'}   | ${2}
     ${'a syllable'}                           | ${'\ud55c'}         | ${2}
     ${'two Kirat Rai vowel signs'}            | ${'\u{16d63}\u{16d67}'} | ${1}
   `('gets $width for $label (Hangul)', ({ cluster, width }) => {
@@ -73,7 +77,13 @@ describe('of()', () => {
     ${'a spacing mark after a letter'}        | ${'\u0915\u093f'}   | ${2}
     ${'a spacing mark alone'}                 | ${'\u093f'}         | ${1}
     ${'one on an unpaired surrogate'}         | ${'\ud800\u093f'}   | ${1}
-    ${'a letter which attaches'}              | ${'\u0e01\u0e33'}   | ${1}
+    ${'two spacing marks after a letter'}     | ${'\u0d15\u0d46\u0d3e'} | ${2}
+    ${'a letter which attaches'}              | ${'\u0e01\u0e33'}   | ${2}
+    ${'a letter which attaches, alone'}       | ${'\u0e33'}         | ${1}
+    ${'two letters joined by a virama'}       | ${'\u0915\u094d\u0937'} | ${1}
+    ${'a prepended mark'}                     | ${'\u0600'}         | ${1}
+    ${'a prepended mark and a digit'}         | ${'\u0600\u0661'}   | ${1}
+    ${'one and a wide character'}             | ${'\u0600\u6f22'}   | ${2}
   `('gets $width for $label (any other)', ({ cluster, width }) => {
     expect(ClusterWidth.of(cluster)).toBe(width);
   });

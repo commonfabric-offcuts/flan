@@ -41,21 +41,26 @@ describe('of()', () => {
   });
 
   test.each`
-    codePoint    | ignorable | emoji    | pictographic
-    ${0x23}      | ${false}  | ${true}  | ${false}
-    ${0x41}      | ${false}  | ${false} | ${false}
-    ${0xa9}      | ${false}  | ${true}  | ${true}
-    ${0xad}      | ${true}   | ${false} | ${false}
-    ${0x3164}    | ${true}   | ${false} | ${false}
-    ${0x1f1e6}   | ${false}  | ${true}  | ${false}
-    ${0x1f3fb}   | ${false}  | ${true}  | ${false}
-    ${0x1f600}   | ${false}  | ${true}  | ${true}
-    ${0x1faff}   | ${false}  | ${false} | ${true}
-  `('gets what $codePoint is', ({ codePoint, ignorable, emoji, pictographic }) => {
+    codePoint    | ignorable | prepended | emoji    | modifier | base     | pictographic
+    ${0x23}      | ${false}  | ${false}  | ${true}  | ${false} | ${false} | ${false}
+    ${0x41}      | ${false}  | ${false}  | ${false} | ${false} | ${false} | ${false}
+    ${0xa9}      | ${false}  | ${false}  | ${true}  | ${false} | ${false} | ${true}
+    ${0xad}      | ${true}   | ${false}  | ${false} | ${false} | ${false} | ${false}
+    ${0x600}     | ${false}  | ${true}   | ${false} | ${false} | ${false} | ${false}
+    ${0x3164}    | ${true}   | ${false}  | ${false} | ${false} | ${false} | ${false}
+    ${0x1f1e6}   | ${false}  | ${false}  | ${true}  | ${false} | ${false} | ${false}
+    ${0x1f3fb}   | ${false}  | ${false}  | ${true}  | ${true}  | ${false} | ${false}
+    ${0x1f44d}   | ${false}  | ${false}  | ${true}  | ${false} | ${true}  | ${true}
+    ${0x1f600}   | ${false}  | ${false}  | ${true}  | ${false} | ${false} | ${true}
+    ${0x1faff}   | ${false}  | ${false}  | ${false} | ${false} | ${false} | ${true}
+  `('gets what $codePoint is', ({ codePoint, ignorable, prepended, emoji, modifier, base, pictographic }) => {
     const props = UnicodeProperties.of(codePoint);
 
     expect(props.isDefaultIgnorable).toBe(ignorable);
+    expect(props.isPrependedConcatenationMark).toBe(prepended);
     expect(props.isEmoji).toBe(emoji);
+    expect(props.isEmojiModifier).toBe(modifier);
+    expect(props.isEmojiModifierBase).toBe(base);
     expect(props.isExtendedPictographic).toBe(pictographic);
   });
 

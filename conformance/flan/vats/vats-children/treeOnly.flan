@@ -1,3 +1,5 @@
-const parent = vats.make(dataFormats.flanCode.readToEnd(
-  fileSystem.openRead("parent.flan")))
-parent.init({ :vats })
+const parent = vats.make(
+  dataFormats.flanCode.readToEnd(fileSystem.openRead("parent.flan")),
+  grant: { :vats }
+)
+parent.init()

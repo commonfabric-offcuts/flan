@@ -1,7 +1,7 @@
 /**
- * Compares the behavior of two builds of `fvi` over a corpus, and reports
- * where they differ; `scripts/dev-diff` wraps it, and its `--help` states
- * the options. Node-only; the tool is `DiffTool`.
+ * Compares the behavior of two builds of `fvi`, or of `flan`, over a corpus,
+ * and reports where they differ; `scripts/dev-diff` wraps it, and its
+ * `--help` states the options. Node-only; the tool is `DiffTool`.
  *
  * Usage: `node run-diff.js <tree-dir> --baseline=<build> [<option>...]`,
  * where `<tree-dir>` is a built tree (`out/flan-js`) whose library
@@ -13,23 +13,28 @@
 import { argv, exit } from 'node:process';
 
 import { DiffTool } from './DiffTool.js';
+import { FlanMode } from './FlanMode.js';
 import { Generators } from './Generators.js';
 import { Mode } from './Mode.js';
 
 if (argv[2] === '--list') {
-  const width = Math.max(...[...Mode.ALL, ...Generators.ALL]
-    .map((x) => x.name.length));
+  const lists = [
+    { title: 'Modes (`--only`):', list: Mode.ALL },
+    { title: 'Modes, with `--tool=flan`:', list: FlanMode.ALL },
+    { title: 'Generators (`--generate`):', list: Generators.VALUES },
+    { title: 'Generators, with `--tool=flan`, beside those:',
+      list:  Generators.PROGRAMS }
+  ];
+  const width = Math.max(...[
+    ...Mode.ALL, ...FlanMode.ALL, ...Generators.ALL
+  ].map((x) => x.name.length));
 
-  console.log('Modes (`--only`):');
+  for (const { title, list } of lists) {
+    console.log(title);
 
-  for (const mode of Mode.ALL) {
-    console.log(`  ${mode.name.padEnd(width)}  ${mode.description}`);
-  }
-
-  console.log('Generators (`--generate`):');
-
-  for (const generator of Generators.ALL) {
-    console.log(`  ${generator.name.padEnd(width)}  ${generator.description}`);
+    for (const { name, description } of list) {
+      console.log(`  ${name.padEnd(width)}  ${description}`);
+    }
   }
 
   exit(0);

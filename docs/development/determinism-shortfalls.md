@@ -34,12 +34,13 @@ how it is built:
   `flan`, `stdout` is `0`, `debugger.format` `7`, `intrinsics.exit` `8`, and
   `intrinsics` `9`, so a program's first `iota` is `10`.
 * `fvi` runs its program in a vat which its system program, `fviMain`, makes
-  with `vats.make()`. There the exit breaker is `0`, `intrinsics` `1`, and the
-  init function `2`; the grant crosses in, in the order of its keys, as `3`
-  (`debugger`) through `10` (`terminal`), `stdout` being `9`; the top-level
-  program's desugaring makes four functions (`11` through `14`), the class
-  `VatFace` and its metaclass (`15`, `16`), the face (`17`), and the face's
-  `run` (`18`). So the program's first `iota` is `19`.
+  with `vats.make()`. There the exit breaker is `0` and `intrinsics` `1`; the
+  grant crosses in, in the order of its keys, as `2` (`debugger`) through `8`
+  (`terminal`), `stdout` being `7`; the init function is `9`, and the result
+  file, which crosses in as the vat is initialized, `10`; the top-level
+  program's desugaring makes two functions (`11` and `12`), the class `VatFace`
+  and its metaclass (`13`, `14`), the face (`15`), and the face's `run` (`16`).
+  So the program's first `iota` is `17`.
 * A `core:` source written in Flan is evaluated in the vat when a program first
   imports it, and what it makes takes the vat's next numbers: importing
   `core:options` takes fourteen, so that in `flan` the program's first `iota`
@@ -235,5 +236,12 @@ but by starting a new session.
   message's among them (see [quoting in
   messages](../manual/flan/errors.md#quoting-in-messages)), and nothing
   compares or formats by locale.
+* **Unicode data.** Which characters a message shows as escapes, and a string's
+  display width, go by the release's [version of
+  Unicode](../manual/runtime/implementation.md#the-unicode-version), and by
+  nothing of the host's. The JS has the data in `@this/unicode`, made from
+  Unicode's files in `src/vendor/unicode/`. The Rust takes it from crates, which
+  a test checks against the same files. The escapes of FVAL1 and JSON are of the
+  general categories `Cc` and `Cs`, which no version of Unicode changes.
 * **Order.** A record's keys are in code point order, `env`'s included, and no
   value is unordered.

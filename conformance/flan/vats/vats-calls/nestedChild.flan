@@ -1,9 +1,9 @@
 import dataFormats from core:dataFormats
-fn main(grant) :: Array {
+fn main() :: Array {
   const src = dataFormats.flanCode.parse(
     "const a = intrinsics.iota().sequence; => [a, intrinsics.iota().sequence]")
-  const v1 = grant[@vats].make(src)
-  const v2 = grant[@vats].make(src)
+  const v1 = vats.make(src)
+  const v2 = vats.make(src)
   const first = intrinsics.iota().sequence
   const second = intrinsics.iota().sequence
   const r1 = v1.init()

@@ -1,3 +1,6 @@
+import { BaseMode } from './BaseMode.js';
+import { Invocation } from './Invocation.js';
+
 /**
  * One of the ways the diff tool runs each corpus item through `fvi`: the
  * options and, for a mode that evaluates something other than `it`, the
@@ -5,18 +8,12 @@
  * {@link Mode.ALL}; a program given to the tool makes a mode of its own
  * ({@link Mode.program}).
  */
-export class Mode {
-  /** @type {string} The name. */
-  #name;
-
+export class Mode extends BaseMode {
   /** @type {ReadonlyArray<string>} The options. */
   #options;
 
   /** @type {?string} The program, or `null` for the default (`it`). */
   #program;
-
-  /** @type {string} What it does, for `--help`. */
-  #description;
 
   /**
    * Constructs an instance.
@@ -27,26 +24,15 @@ export class Mode {
    * @param {string} description What it does.
    */
   constructor(name, options, program, description) {
-    this.#name        = name;
-    this.#options     = Object.freeze([...options]);
-    this.#program     = program;
-    this.#description = description;
+    super(name, description);
+    this.#options = Object.freeze([...options]);
+    this.#program = program;
     Object.freeze(this);
   }
 
   //
   // Instance members
   //
-
-  /** @returns {string} What it does. */
-  get description() {
-    return this.#description;
-  }
-
-  /** @returns {string} The name. */
-  get name() {
-    return this.#name;
-  }
 
   /** @returns {ReadonlyArray<string>} The options. */
   get options() {
@@ -72,6 +58,15 @@ export class Mode {
       `--read-format=${format}`, ...this.#options, ...inputArgs,
       ...((this.#program === null) ? [] : ['--', this.#program])
     ];
+  }
+
+  /**
+   * Makes the invocation which reads one item, on stdin.
+   *
+   * @override
+   */
+  _impl_invocationOf(input) {
+    return new Invocation(this.argsFor(input.format), input.bytes);
   }
 
   //

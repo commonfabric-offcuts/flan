@@ -137,25 +137,25 @@ it[@b]
 
 A program
 [`vats.make`](../../../src/flan-system/skeletons/core/base/Vats.flan#make) makes
-a vat of is initialized once, by `vat.init(grant)`, which gives the vat's
+a vat of takes its vat's [grant](../runtime/vats.md#the-grant) through the names
+it uses free, and is initialized once, by `vat.init(...)`, which gives the vat's
 **face**, what the outside then calls. A program which declares a function
 `main` at its top level has its other top-level code run by `init`, and then
-`main` called with the grant, its result the face. A program which declares
-`main` has no `=>` result of its own. Any other program takes its grant through
-the names it uses free, and its result is the face. A [top-level
-program](#top-level-programs) takes its grant so too, and its face runs it,
-[writing its results](../runtime/vats.md#top-level-programs) itself to a stream
-its grant has.
+`main` called with the arguments of `init`, its result the face. A program which
+declares `main` has no `=>` result of its own. The face of a [top-level
+program](#top-level-programs) runs it, [writing its
+results](../runtime/vats.md#top-level-programs) itself to a stream which `init`
+is given. Any other program is run by `init`, and its result is the face.
 
 ```console
 $ flan
 > const program = dataFormats.flanCode.parse(
-|   "let calls = 0; fn main() => fn (x) { calls += 1; return `${x} ${calls}` }"
+|   "let calls = 0; fn main(s) => fn (x) { calls += n; return `${x}${s}${calls}` }"
 | )
-> const v = vats.make(program)
-> const f = v.init()
+> const v = vats.make(program, grant: { n: 10 })
+> const f = v.init(": ")
 > f(@a)
-"@a 1"
+"@a: 10"
 > f(@b)
-"@b 2"
+"@b: 20"
 ```

@@ -13,7 +13,7 @@ const childCode = flanCode.parse("""
   => [v1, v2, m.isLive, r.location]
 """, form: @program)
 
-const v   = vats.make(childCode)
-const res = v.init({ s: stdin })
+const v   = vats.make(childCode, grant: { s: stdin })
+const res = v.init()
 v.end()
 fval1.write(stdout, [res, stdin.readByte() ?? @end])

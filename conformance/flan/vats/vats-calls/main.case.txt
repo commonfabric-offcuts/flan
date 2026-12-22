@@ -1,13 +1,13 @@
 #
-# `vats.make(program)` makes a vat from a program's AST (as
-# `dataFormats.flanCode.parse` gives one), and runs none of it.
-# `vat.init(grant)` initializes the vat, once: the grant crosses into the
-# vat, and `init` gives back the vat's face, which crosses out of it (an
-# object, a function included, as a forwarder, which the outside then
-# calls). A program which declares `fn main` has its other top-level code
-# run by `init`, and then `main(grant)` called, whose result is the face;
-# any other program takes the grant through the names it uses free, and its
-# result is the face.
+# `vats.make(program, grant: { ... })` makes a vat from a program's AST (as
+# `dataFormats.flanCode.parse` gives one), with the program's free names bound
+# to the grant's entries, and runs none of it. `vat.init(...)` initializes the
+# vat, once: its arguments cross into the vat, and it gives back the vat's
+# face, which crosses out of it (an object, a function included, as a
+# forwarder, which the outside then calls). A program which declares `fn main`
+# has its other top-level code run by `init`, and then `main(...)` called with
+# what `init` was given, whose result is the face; any other program takes no
+# arguments, and its result is the face.
 #
 
 $ flan --eval "$(cat default.flan)"
@@ -25,11 +25,12 @@ $ flan --eval "$(cat counter.flan)"
 --
 
 # The top-level code of a program which declares `main` runs once, when the
-# vat is initialized, not when it is made; then `main` is called with the
-# grant.
+# vat is initialized, not when it is made; then `main` is called with what
+# `init` was given. Both use the names of the vat's grant.
 
 $ flan --eval "$(cat init.flan)"
 made
+top
 init
 initialized
 [
@@ -53,15 +54,27 @@ $ flan --eval "$(cat keywords.flan)"
 ]
 --
 
-# A program which takes its grant through its free names takes a record,
-# or none at all.
+# A program which does not declare `main` takes no arguments from `init`. One
+# given any is an error of the call of `init`, located there, before any of
+# the program runs, and ends the vat, as an initialization which fails does.
 
 $ flan --eval 'vats.make(dataFormats.flanCode.parse("=> 1")).init(1)'
 --
 stderr:
-program:1:1-53: The vat's grant must be a `Record`; got a value of class `Int`.
+program:1:1-53: Method `.init()` takes 0 arguments; got 1.
 --
 exit 1
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("=> 1")).init(b: 1, a: 2)'
+--
+stderr:
+program:1:1-62: Method `.init()` takes no keyword arguments `a` and `b`.
+--
+exit 1
+
+$ flan --eval "$(cat misfit.flan)"
+[#core.problem.ArgCount@1{actual:2,callee:@method,max:0,min:0,name:@init},["program@270+12"],#core.problem.VatInitFailed@1{},"The vat has ended: The vat's initialization did not complete."]
+--
 
 # A vat is an object of class `Vat`, and `vats` one of class `Vats`.
 
@@ -115,7 +128,8 @@ $ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("=> 1")); v.init()
 #core.problem.VatAlreadyInitialized@1 {}
 --
 
-# `main` is called with what `init` is given: the grant, or nothing.
+# `main` is called with what `init` is given, positional and keyword
+# arguments alike.
 
 $ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main() => 1")); => try { v.init({}) } catch (e) { => e.problem }'
 #core.problem.ArgCount@1 {
@@ -130,6 +144,17 @@ $ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main() => 1"))
 $ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main(g) => g[@n] + 1")); => v.init({ n: 41 })'
 42
 --
+
+$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main(x, k: y, ...: rest) => [x, y, rest]")); dataFormats.fval1.write(stdout, v.init(1, k: 2, z: 3), layout: @compact)'
+[1,2,{z:3}]
+--
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("fn main(g) => g", path: "kid")).init()'
+--
+stderr:
+kid@0+15: Function `main` takes 1 argument; got 0.
+--
+exit 1
 
 # An initialization which raises an error ends the vat (it is in no state to
 # run): the error reaches `init`'s caller, and the vat's end reason is

@@ -1,25 +1,18 @@
 import { RgiEmoji, UnicodeProperties } from '@this/unicode';
 
 /**
- * The width of one grapheme cluster, by the rules which the skeleton of
- * `String` states, in "The width of a grapheme cluster"
- * (`src/flan-system/skeletons/core/base/String.flan`). The first of the rules
- * which applies decides, and {@link #of} has them in the same order. A class of
- * static methods only.
+ * The width of one grapheme cluster, as `ClusterWalker` divides a text into
+ * them, by the rules which the skeleton of `String` states, in "The width of a
+ * grapheme cluster" (`src/flan-system/skeletons/core/base/String.flan`). A
+ * class of static methods only.
  *
- * The rules are those of the `string-width` package (Sindre Sorhus, MIT), in
- * version 8.3.0, applied to one cluster and with a result of at most `2`.
+ * The rules are based on those of the `string-width` package (Sindre Sorhus,
+ * MIT).
  */
 export class ClusterWidth {
   //
   // Static members
   //
-
-  /**
-   * @type {number} The most code units of a cluster which may be an emoji
-   *   without being a recommended one.
-   */
-  static #MAX_OTHER_EMOJI_LENGTH = 50;
 
   /** @type {RegExp} Matches a keycap which lacks its variation selector. */
   static #BARE_KEYCAP = /^[0-9#*]\u20e3$/;
@@ -42,88 +35,67 @@ export class ClusterWidth {
       return 1;
     }
 
-    // 1. Nothing visible.
-    const firstAt = ClusterWidth.#visibleFrom(cluster, 0);
+    // The width by the visible characters alone: none, if there are none; two,
+    // if one is wide, or attaches to one before it; and otherwise one.
+    let width       = 0;
+    let jamo        = 0;
+    let pictographs = 0;
 
-    if (firstAt === cluster.length) {
-      return 0;
-    }
-
-    // 2. Emoji.
-    if (RgiEmoji.has(cluster) || ClusterWidth.#isOtherEmoji(cluster)) {
-      return 2;
-    }
-
-    const codePoint = /** @type {number} */ (cluster.codePointAt(firstAt));
-    const first     = UnicodeProperties.of(codePoint);
-    const restAt    = firstAt + ((codePoint > 0xffff) ? 2 : 1);
-
-    // 3. Hangul jamo.
-    if ((first.hangulSyllableType === 'V')
-        || (first.hangulSyllableType === 'T')) {
-      return (ClusterWidth.#visibleFrom(cluster, restAt) === cluster.length)
-        ? 1
-        : 2;
-    }
-
-    // 4. Any other cluster.
-    const isWide =
-      (first.eastAsianWidth === 'W') || (first.eastAsianWidth === 'F');
-
-    return (isWide || ClusterWidth.#hasSpacingFrom(cluster, restAt)) ? 2 : 1;
-  }
-
-  /**
-   * Indicates whether a cluster has, from an index on, a character which takes
-   * a column of its own after another: a spacing mark, or one of the Halfwidth
-   * and Fullwidth Forms (such as a halfwidth voiced sound mark).
-   *
-   * @param {string} cluster The cluster.
-   * @param {number} start The index.
-   * @returns {boolean} `true` iff it does.
-   */
-  static #hasSpacingFrom(cluster, start) {
-    for (let at = start; at < cluster.length; /*at*/) {
+    for (let at = 0; at < cluster.length; /*at*/) {
       const codePoint = /** @type {number} */ (cluster.codePointAt(at));
+      const props     = UnicodeProperties.of(codePoint);
 
-      if (((codePoint >= 0xff00) && (codePoint <= 0xffef))
-          || (UnicodeProperties.of(codePoint).generalCategory === 'Mc')) {
-        return true;
+      if (ClusterWidth.#isVisible(props)) {
+        const isDouble = ClusterWidth.#isWide(props)
+          || ((width !== 0) && ClusterWidth.#isAttached(props));
+
+        width = isDouble ? 2 : Math.max(width, 1);
+      }
+
+      if (ClusterWidth.#isJamo(props)) {
+        jamo++;
+      }
+
+      if (props.isExtendedPictographic) {
+        pictographs++;
       }
 
       at += (codePoint > 0xffff) ? 2 : 1;
     }
 
-    return false;
+    if (width !== 1) {
+      return width;
+    }
+
+    // A narrow cluster is still double if it is a syllable or an emoji.
+    const isDouble = (jamo >= 2) || (pictographs >= 2)
+      || RgiEmoji.has(cluster) || ClusterWidth.#BARE_KEYCAP.test(cluster);
+
+    return isDouble ? 2 : 1;
   }
 
   /**
-   * Indicates whether a cluster which is not a recommended emoji is one all the
-   * same: a keycap without its variation selector, or two or more pictographs
-   * with a zero-width joiner.
+   * Indicates whether a character attaches to the one before it.
    *
-   * @param {string} cluster The cluster.
+   * @param {UnicodeProperties} props The character's properties.
+   * @returns {boolean} `true` iff it does.
+   */
+  static #isAttached(props) {
+    const value = props.graphemeClusterBreak;
+
+    return (value === 'Extend') || (value === 'SpacingMark');
+  }
+
+  /**
+   * Indicates whether a character is a Hangul jamo, a filler included.
+   *
+   * @param {UnicodeProperties} props The character's properties.
    * @returns {boolean} `true` iff it is.
    */
-  static #isOtherEmoji(cluster) {
-    if ((cluster.length === 1)
-        || (cluster.length > ClusterWidth.#MAX_OTHER_EMOJI_LENGTH)) {
-      return false;
-    } else if (!cluster.includes('\u200d')) {
-      return ClusterWidth.#BARE_KEYCAP.test(cluster);
-    }
+  static #isJamo(props) {
+    const value = props.hangulSyllableType;
 
-    let pictographs = 0;
-
-    for (const char of cluster) {
-      const codePoint = /** @type {number} */ (char.codePointAt(0));
-
-      if (UnicodeProperties.of(codePoint).isExtendedPictographic) {
-        pictographs++;
-      }
-    }
-
-    return (pictographs >= 2);
+    return (value === 'L') || (value === 'V') || (value === 'T');
   }
 
   /**
@@ -139,11 +111,14 @@ export class ClusterWidth {
 
     switch (props.generalCategory) {
       case 'Cc':
-      case 'Cf':
       case 'Cs':
       case 'Me':
       case 'Mn': {
         return false;
+      }
+
+      case 'Cf': {
+        return props.isPrependedConcatenationMark;
       }
 
       default: {
@@ -153,27 +128,13 @@ export class ClusterWidth {
   }
 
   /**
-   * Finds the first visible character of a cluster, from an index on.
+   * Indicates whether a character is East Asian wide or fullwidth.
    *
-   * @param {string} cluster The cluster.
-   * @param {number} start The index.
-   * @returns {number} The character's index, or the cluster's length if there
-   *   is none.
+   * @param {UnicodeProperties} props The character's properties.
+   * @returns {boolean} `true` iff it is.
    */
-  static #visibleFrom(cluster, start) {
-    let at = start;
-
-    while (at < cluster.length) {
-      const codePoint = /** @type {number} */ (cluster.codePointAt(at));
-
-      if (ClusterWidth.#isVisible(UnicodeProperties.of(codePoint))) {
-        break;
-      }
-
-      at += (codePoint > 0xffff) ? 2 : 1;
-    }
-
-    return at;
+  static #isWide(props) {
+    return (props.eastAsianWidth === 'W') || (props.eastAsianWidth === 'F');
   }
 
   static {

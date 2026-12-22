@@ -403,8 +403,8 @@ name-to-binding maps and the vat's `IotaFactory`.
   retaining the host `Environment`.
 * **Programs in vats.** A program prepared through `VatMaker` (`fviMain`,
   user programs under `fvi`, and `vats.make`) has all imports resolved as
-  constants and its grant bound as arguments by `VatMains`, leaving zero
-  external names in its root frame.
+  constants, and the names it takes from its grant as the external names of its
+  root frame, as a program which `flan` runs has.
 * **Top-level programs.** `PreparedTopLevelProgram` binds its imports as root
   constants and assigns fixed local slots to its `emit` function and optional
   item (`it`), so running against each value writes directly into a small
@@ -517,27 +517,28 @@ an error (``Missing `imports`: a vat needs an import resolution.``), so every
 maker of a vat states what it grants; `ImportSources.CORE`, the `core:`
 sources alone, is the least, an empty grant with no facilities.
 
-A program takes its vat's grant through the names it uses free. A host
-which runs a program directly (`flan`) evaluates it in its vat's global
-environment with each of those names the grant has bound to its member
-(`Vat#environmentFor()`). A vat a program makes (`VatMaker`) is made with
-no grant: its program is desugared (`VatMains`) into an init function,
-which `vat.init(grant)` calls with the grant, crossing into the vat as
-values cross (see below), and which gives the vat's face, crossing back.
-For a program which declares `main`, the init function runs the top level
-and calls `main` with its arguments; for any other, it is a function of the
-grant, optionally, calling a function whose keyword arguments are the
-program's free names (and whose keyword rest takes the rest) with the
-grant's entries as its keyword arguments, so a name the grant lacks fails
-the initialization. Both are ordinary functions, taking the program's
-sequence numbers as anything the program makes does. `fvi` runs its
-program in a vat made this way, by Flan: its top level is the system
-program `fviMain` (see [System Flan](#system-flan)), which makes the vat
-with `vats.make(program, grantNames:)`, checking the program's free names
-against the grant first, so that a name it lacks is still a usage error
-before any input is read; initializes it, which gives the face as a
-forwarder in `fviMain`'s vat; and runs each value read through the face's
-`run`, the value crossing in as values cross. An error the program raises
+A program takes its vat's grant through the names it uses free: it is
+evaluated in its vat's global environment with each of those names the grant
+has bound to its member (`Vat#environmentFor()`). For a program which a host
+runs directly (`flan`), the grant is the vat's own, made from what its host
+hands it. For one which a vat is made of (`VatMaker`), it is what
+`vats.make(program, grant:)` is given, which crosses into the new vat as values
+cross (see below), all of it, before the program's desugaring (`VatMains`) is
+evaluated; that gives the init function, which `vat.init(...)` calls with its
+arguments, crossing likewise, and which gives the vat's face, crossing back.
+For a program which declares `main`, the init function runs the top level and
+calls `main` with its arguments; for a top-level program, it takes the keyword
+arguments of the writing of results; and for any other, it takes none.
+`VatMains.initErrorElseNull()` checks the arguments of the last two before the
+call, so that an error of them is one of `init`'s, for its caller to locate.
+Each is an ordinary function, taking the program's sequence numbers as anything
+the program makes does. `fvi` runs its program in a vat made this way, by Flan:
+its top level is the system program `fviMain` (see [System
+Flan](#system-flan)), which makes the vat with `vats.make(program, grant:)`, so
+that a name the grant lacks is a usage error before any input is read;
+initializes it, which gives the face as a forwarder in `fviMain`'s vat; and runs
+each value read through the face's `run`, the value crossing in as values cross.
+An error the program raises
 comes back an `Error` of `fviMain`'s vat, made again from the program's,
 and the vat's ending `VatEnded`, whose cause is an `Error` of the problem
 it ended with; `fviMain` reports either by its problem and its stack's
@@ -807,8 +808,8 @@ In JS:
   written into the built `@this/flan-system` as `generated/programs.js`
   (the same generator, which takes a directory that is not there as one of
   no programs). A program is no new kind: an ordinary program declaring
-  `main(grant)`, as `vats.make` takes one. `SystemFlan.program(name)`
-  parses it once per process and checks that it declares `main`
+  `main(grant)`, as `vats.make` takes one, whose argument is what the host
+  hands it, a record. `SystemFlan.program(name)` parses it once per process and checks that it declares `main`
   (`VatMains.declaresMain()`); `SystemFlan.makeProgram(name)` makes a vat
   of it with `VatMaker.SYSTEM`, which makes vats of system Flan (so the
   program may import the `sys:` sources), for a host (`forHost`), as a
@@ -842,7 +843,7 @@ In JS:
   `fviMain` opens the input files with the grant's `fileSystem`.
 
   `fviMain` parses the user's program (`flanCode.parse`), makes its vat
-  with `vats.make(program, grantNames:)` (so a name the grant lacks is an
+  with `vats.make(program, grant:)` (so a name the grant lacks is an
   unbound variable, located, before anything runs), initializes it, reads
   and runs, and reports with `sys:fviErrors`' lines. It exits through its
   own vat's `exit`, whose status `FviRunner` takes. The one error

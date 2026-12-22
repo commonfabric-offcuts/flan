@@ -233,9 +233,9 @@ true
 # A vat granted no `debugger` has none.
 #
 
-$ flan --eval 'vats.make(dataFormats.flanCode.parse("=> debugger")).init({})'
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("=> debugger"))'
 --
 stderr:
-program:1:1-61: The vat's grant must have an entry named `debugger`.
+program:1:1-52: Unbound variable: `debugger`.
 --
 exit 1

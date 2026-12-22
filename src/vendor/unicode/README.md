@@ -24,12 +24,14 @@ here, checks them.
 * `ucd/extracted/DerivedGeneralCategory.txt`: `General_Category`.
 * `ucd/DerivedCoreProperties.txt`: `Default_Ignorable_Code_Point` and
   `Indic_Conjunct_Break`, among others.
+* `ucd/PropList.txt`: `Prepended_Concatenation_Mark`, among others.
 * `ucd/EastAsianWidth.txt`: `East_Asian_Width`.
 * `ucd/HangulSyllableType.txt`: `Hangul_Syllable_Type`.
 * `ucd/auxiliary/GraphemeBreakProperty.txt`: `Grapheme_Cluster_Break`.
 * `ucd/auxiliary/GraphemeBreakTest.txt`: Unicode's test of an implementation of
   grapheme clusters.
-* `ucd/emoji/emoji-data.txt`: `Emoji` and `Extended_Pictographic`, among others.
+* `ucd/emoji/emoji-data.txt`: `Emoji`, `Emoji_Modifier`, `Emoji_Modifier_Base`,
+  and `Extended_Pictographic`, among others.
 * `emoji/emoji-sequences.txt` and `emoji/emoji-zwj-sequences.txt`: together,
   `RGI_Emoji`, the emoji which are recommended for general interchange.
 
@@ -48,6 +50,10 @@ lists, and that the version in the heading of each is the one above
 (`src/tester/lint/check-unicode-data.js`). `scripts/dev-lint --docs` checks that
 the manual states the same version (`src/tester/lint/check-docs.js`).
 
+The JS is built from the files, and the Rust takes its data from crates.
+`src/flan-rust/flan-text-width/tests/unicode_data.rs`, which `scripts/dev-test
+--rust` runs, checks that those agree with the files.
+
 ## Changing the version
 
 * Fetch each file from under the new version's directory into its place here,
@@ -63,5 +69,7 @@ the manual states the same version (`src/tester/lint/check-docs.js`).
   [UAX #29](https://www.unicode.org/reports/tr29/) and
   [UTS #51](https://www.unicode.org/reports/tr51/), since the rules can change
   along with the data.
+* Move the Rust's crates (`emojis`, `icu_properties`, and
+  `unicode-segmentation`) to their releases of that version.
 * Change the version in the manual, and wherever else `scripts/dev-lint` or a
   test reports it.

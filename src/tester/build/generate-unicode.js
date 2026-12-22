@@ -57,7 +57,10 @@ function dataModuleOf(data) {
     fileAt('ucd/auxiliary/GraphemeBreakProperty.txt').valuesOf(),
     derived.valuesOf('InCB'),
     derived.flagsOf('Default_Ignorable_Code_Point'),
+    fileAt('ucd/PropList.txt').flagsOf('Prepended_Concatenation_Mark'),
     emoji.flagsOf('Emoji'),
+    emoji.flagsOf('Emoji_Modifier'),
+    emoji.flagsOf('Emoji_Modifier_Base'),
     emoji.flagsOf('Extended_Pictographic')
   ]);
 
@@ -69,8 +72,8 @@ function dataModuleOf(data) {
   return moduleOf(data, [
     '/**',
     ' * @type {ReadonlyArray<[string, string, string, string, string, boolean,',
-    ' *   boolean, boolean]>} Each combination of properties which a character',
-    ' *   has, as arguments of `UnicodeProperties`.',
+    ' *   boolean, boolean, boolean, boolean, boolean]>} Each combination of',
+    ' *   properties which a character has, as arguments of `UnicodeProperties`.',
     ' */',
     'export const PROPERTY_ROWS = Object.freeze([',
     table.rows.map((row) => `  ${JSON.stringify(row)}`).join(',\n'),

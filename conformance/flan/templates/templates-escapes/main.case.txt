@@ -103,6 +103,13 @@ program:1:3: Invalid escape: `\$`.
 --
 exit 1
 
+$ flan --eval '`a\😀b`'
+--
+stderr:
+program:1:3: Invalid escape: `\😀`.
+--
+exit 1
+
 $ flan --eval '`\u41`'
 --
 stderr:

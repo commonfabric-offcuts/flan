@@ -1,3 +1,5 @@
 const v = vats.make(
-  dataFormats.flanCode.readToEnd(fileSystem.openRead("childFormatOnly.flan")))
-v.init({ f: debugger.format, o: stdout })
+  dataFormats.flanCode.readToEnd(fileSystem.openRead("childFormatOnly.flan")),
+  grant: { f: debugger.format, o: stdout }
+)
+v.init()

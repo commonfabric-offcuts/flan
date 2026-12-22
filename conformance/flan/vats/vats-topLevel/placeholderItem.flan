@@ -19,7 +19,10 @@ const program = #core.flan.ast.Program@1 {
     }
   }
 }
-const f = vats.make(program).init({ resultFile: stdout,
-  format: dataFormats.fval1, print: { layout: @compact } })
+const f = vats.make(program).init(
+  format:     dataFormats.fval1,
+  print:      { layout: @compact },
+  resultFile: stdout
+)
 f.run(1)
 => try { f.run(); => @ran } catch (e) { => errors.messageOf(e) }

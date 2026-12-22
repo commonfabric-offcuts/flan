@@ -1,7 +1,7 @@
 import { FlanArgError } from '@this/error';
 import { TextCell, TextWidth } from '@this/text-width';
-import { GraphemeCluster } from '@this/unicode';
 
+import { ClusterWalker } from '#p/ClusterWalker';
 import { ClusterWidth } from '#p/ClusterWidth';
 
 describe('TextWidth', () => {
@@ -304,12 +304,10 @@ describe('escape sequences, against a direct reading of the forms', () => {
     /** @type {Array<[string, number]>} */
     const result  = [];
     const pushRun = (run) => {
-      for (let at = 0; at < run.length; /*at*/) {
-        const end     = GraphemeCluster.endAt(run, at);
-        const cluster = run.slice(at, end);
+      const walker = new ClusterWalker(run);
 
-        result.push([cluster, ClusterWidth.of(cluster)]);
-        at = end;
+      for (let c = walker.next(); c !== null; c = walker.next()) {
+        result.push([c, ClusterWidth.of(c)]);
       }
     };
     let runStart = 0;
