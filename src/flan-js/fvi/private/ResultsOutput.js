@@ -1,3 +1,4 @@
+import { PartialLine } from '@this/cli-common';
 import { ValueFormatter } from '@this/std-print';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
@@ -19,10 +20,10 @@ export class ResultsOutput {
   #io;
 
   /**
-   * @type {boolean} Whether the output is treated as a terminal, by the one
-   * determination of that (`TtyOptions#isTerminal()`).
+   * @type {ReadonlyArray<boolean>} Whether each place to print to is a
+   * terminal, by its number (see {@link #isResults}).
    */
-  #isTerminal;
+  #ttys;
 
   /**
    * @type {boolean} Whether the results go to standard output (and not to a
@@ -38,40 +39,41 @@ export class ResultsOutput {
   #streamStyles;
 
   /**
-   * @type {boolean} Whether what has been written to the output of the
-   * value being printed there ends a line (as it does when nothing has
-   * been).
+   * @type {PartialLine} Whether what has been written to a terminal leaves
+   * off partway through a line.
    */
-  #lineEnded = true;
+  #partialLine;
 
   /**
-   * @type {(text: string) => void} Passes on a piece of the text of a value
-   * printed to where the results go: writes it to the output, and notes
-   * whether it ends a line. One function for the whole run, so that the
-   * results' printer keeps one sink for it.
+   * @type {ReadonlyArray<(text: string) => void>} Functions which write text
+   * to each place to print to, by its number (see {@link #print}). One for
+   * the whole run, so that the results' printer keeps one sink for it.
    */
-  #passOn = (text) => {
-    this.#io.write(1, text);
-    this.#lineEnded = text.endsWith('\n');
-  };
+  #writers;
 
   /**
    * Constructs an instance.
    *
    * @param {object} io The I/O environment, with `write(1, ...)` writing to
    *   the output, and `writeOutside()` writing to stdout or stderr themselves.
-   * @param {boolean} isTerminal Whether the output is treated as a
-   *   terminal.
+   * @param {{ results: boolean, stdout: boolean, stderr: boolean }} ttys
+   *   Whether the output, stdout, and stderr are each a terminal.
+   * @param {PartialLine} partialLine Where what is written to a terminal is
+   *   noted.
    * @param {boolean} resultsToStdout Whether the results go to standard
    *   output.
    * @param {StreamStyles} streamStyles The settings a program's `stdout` and
    *   `stderr` are printed with where it gives none.
    */
-  constructor(io, isTerminal, resultsToStdout, streamStyles) {
+  constructor(io, ttys, partialLine, resultsToStdout, streamStyles) {
     this.#io              = io;
-    this.#isTerminal      = isTerminal;
+    this.#ttys            =
+      Object.freeze([ttys.results, ttys.stdout, ttys.stderr]);
+    this.#partialLine     = partialLine;
     this.#resultsToStdout = resultsToStdout;
     this.#streamStyles    = streamStyles;
+    this.#writers         = Object.freeze([ResultsOutput.RESULTS, 1, 2].map(
+      (target) => (/** @type {string} */ text) => this.#print(target, text)));
   }
 
   //
@@ -118,33 +120,14 @@ export class ResultsOutput {
    * written, so that a value which cannot be written in the format writes
    * nothing; or written as it is made, in which case the text made before a
    * value was found not to be writable is written. The place has no say in
-   * it. The one thing done for where the results go is this: if the value
-   * cannot be written and the output is treated as a terminal, a newline is
-   * written if the text written of the value did not end with one, so that
-   * whatever is written there next, the error message included, starts on a
-   * fresh line. The error goes on to the caller as it was thrown.
+   * it.
    *
    * @param {number} target The place (see {@link #isResults}).
    * @param {ValuePrinter} printer The printer.
    * @param {BaseFabricValue} value The value.
    */
   printValue(target, printer, value) {
-    if (!this.#isResults(target)) {
-      printer.print(value, (text) => this.#print(target, text));
-      return;
-    }
-
-    this.#lineEnded = true;
-
-    try {
-      printer.print(value, this.#passOn);
-    } catch (e) {
-      if (!this.#lineEnded && this.#isTerminal) {
-        this.#io.write(1, '\n');
-      }
-
-      throw e;
-    }
+    printer.print(value, this.#writers[target]);
   }
 
   /**
@@ -165,6 +148,8 @@ export class ResultsOutput {
     } else {
       this.#io.writeBytesOutside(target, bytes);
     }
+
+    this.#partialLine.note(this.#ttys[target], bytes, this.#writers[target]);
   }
 
   /**
@@ -200,6 +185,8 @@ export class ResultsOutput {
     } else {
       this.#io.writeOutside(target, text);
     }
+
+    this.#partialLine.note(this.#ttys[target], text, this.#writers[target]);
   }
 
   //

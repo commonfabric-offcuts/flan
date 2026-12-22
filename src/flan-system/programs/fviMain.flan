@@ -28,6 +28,10 @@ passes on, and, for itself alone:
   every check of the program has passed, and gives `{ resultFile, format,
   print }`, the keyword arguments the program's vat is initialized with; or,
   having reported an output it cannot open as a usage error, nothing.
+* `endPartialLine`, the host's function which is called before an error message
+  is written, and which has it start on a line of its own at a terminal: if the
+  last text written to a terminal leaves off partway through a line, it ends
+  that line.
 * `noteCurrentSourceFile`, the host's function which is given the name of
   each source before it is read, so that the host can name the source in
   reporting an error which ends this vat itself (one past a limit of the
@@ -48,7 +52,7 @@ The keys of this program's grant which are its own, not passed on to the
 user's program.
 ---
 const OWN_KEYS = [
-  @options, @openResultFile, @noteCurrentSourceFile, @vats
+  @options, @openResultFile, @noteCurrentSourceFile, @endPartialLine, @vats
 ]
 
 ---
@@ -92,14 +96,16 @@ fn main(grant :: Record) :: Object {
   const program   = { path: source[@path], text: source[@text] }
 
   ---
-  Writes a line to `stderr`, and exits with a status. If the user's program has
-  closed `stderr`, which is this program's too, the line has nowhere to go.
+  Writes an error message to `stderr`, and exits with a status. If the user's program has
+  closed `stderr`, which is this program's too, the message has nowhere to go.
 
   * args:
-    * line: The line, without its newline.
+    * line: The message's line, without its newline.
     * status: The status.
   ---
   fn fail(line :: String, status :: Int) :: void {
+    grant[@endPartialLine]()
+
     try {
       stderr.printStr(`${line}\n`)
     } catch (e) {

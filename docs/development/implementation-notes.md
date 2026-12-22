@@ -819,7 +819,10 @@ In JS:
     has been checked (reporting an output it cannot open as a usage error
     itself) and gives `{ resultFile, format, print }`;
   - `noteCurrentSourceFile(name)`, which `fviMain` calls with each source's
-    name before reading it, and which remembers it.
+    name before reading it, and which remembers it;
+  - `endPartialLine()`, which `fviMain` calls before it writes an error
+    message, and which ends the line which the last text written to a terminal
+    leaves off partway through (`PartialLine`, which `flan` uses too).
 
   `fviMain` opens the input files with the grant's `fileSystem`.
 
@@ -831,7 +834,7 @@ In JS:
   `FviRunner` reports itself is one that ends `fviMain`'s vat, such as one
   past a limit met in reading: it is reported after the name of the source
   last noted, by `fviErrors`' `inputErrorLine()`, with status 1 (2 before
-  any source, as in parsing the user's program).
+  the result file is open, as in parsing the user's program).
 
 The conformance suite runs the internal modules' functions directly through
 each implementation's `flan` (`conformance/flan/systemFlan/`): the harness

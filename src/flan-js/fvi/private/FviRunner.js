@@ -37,9 +37,10 @@ import { Source } from '#p/Source';
  * tty and the rendering of the results (`ResultFileSink`), and the grant:
  * what the user's program is granted, which the system program passes on,
  * and the system program's own capabilities, `openResultFile` (which opens
- * the result file, once the program has checked the user's program) and
+ * the result file, once the program has checked the user's program),
  * `noteCurrentSourceFile` (which it gives each source's name before reading
- * it). An error which ends the system program's vat itself (one past a
+ * it), and `endPartialLine` (which it calls before it writes an error
+ * message). An error which ends the system program's vat itself (one past a
  * limit of the implementation, met in reading) is reported here, by `fvi`'s
  * message rules, after the name of the source being read.
  */
@@ -148,6 +149,7 @@ export class FviRunner {
       : SystemFlan.call(FviRunner.#ERRORS_MODULE, 'inputErrorLine',
         [problem, name]);
 
+    this.#resultFile.endPartialLine();
     this.#io.write(2, `${line}\n`);
     throw new Exit(this.#resultFile.isOpen ? 1 : 2);
   }
@@ -239,9 +241,10 @@ export class FviRunner {
     // grant, which it passes on: `openResultFile`, which opens the result
     // file (once, when the user's program has been checked) and gives
     // what the user's program's vat is initialized with besides;
-    // and `noteCurrentSourceFile`, which is given each source's name before
-    // it is read, and remembers it. It opens the input files with the
-    // grant's `fileSystem`.
+    // `noteCurrentSourceFile`, which is given each source's name before
+    // it is read, and remembers it; and `endPartialLine`, which has an error
+    // message start on a line of its own at a terminal. It opens the input
+    // files with the grant's `fileSystem`.
     const openResultFile = new FabricFunction(
       iotas.makeIota('openResultFile'), 0,
       () => FviRunner.#openResultFile(runResultFile, grant, iotas));
@@ -251,6 +254,12 @@ export class FviRunner {
         current.name = /** @type {FabricString} */ (name).value;
         return null;
       });
+    const endPartialLine = new FabricFunction(
+      iotas.makeIota('endPartialLine'), 0,
+      () => {
+        runResultFile.endPartialLine();
+        return null;
+      });
 
     const system = SystemFlan.makeProgram(FviRunner.#MAIN_PROGRAM, iotas);
     const face   = /** @type {FabricForwarder} */ (system.init([
@@ -258,7 +267,8 @@ export class FviRunner {
         ...grant.entries(),
         ['options', FviRunner.#optionsOf(options)],
         ['openResultFile', openResultFile],
-        ['noteCurrentSourceFile', noteCurrentSourceFile]
+        ['noteCurrentSourceFile', noteCurrentSourceFile],
+        ['endPartialLine', endPartialLine]
       ])
     ], null));
 

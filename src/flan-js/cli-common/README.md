@@ -30,6 +30,8 @@ its I/O as arguments, so the tools run in the browser tests too.
 * The writes to stdout and stderr, each after the output the tool holds, and
   what a write which fails means (`StandardStreams`): the end of the run, for
   a reader gone, or else a runtime error.
+* Whether what was written to a terminal leaves off partway through a line,
+  which is ended before an error message (`PartialLine`).
 * The terminal background query's replies (`TerminalReply`, which says what
   to send and parses what comes back) and `ColorMode`, which parses the
   reply and judges a background light or dark (by `@this/std-tty`'s

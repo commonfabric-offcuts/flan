@@ -140,8 +140,8 @@ it: not the keys of a `--tty` record, and not the environment. An option given a
 value other than `@auto` is not detected, and the output is a terminal or not
 all the same. Below, "the output is a terminal" means that it is treated as one.
 So does what `@auto` stands for in each option, and, in `fvi`, what
-[`--incremental-writes=auto`](./fvi.md#incremental-writing) comes to, and
-the newline which ends a result's partial text before an error message.
+[`--incremental-writes=auto`](./fvi.md#incremental-writing) comes to. So does
+[an error message's line](#an-error-messages-line).
 
 What a program finds for itself is of the stream as it is: a stream's
 `.isTerminal` and `.columns` are the same whatever `--tty` says.
@@ -220,6 +220,25 @@ follows:
   session](./flan.md#interactive-session), it appears at the prompt.
 
 To avoid the exchange altogether, give a `colorMode` of `@light` or `@dark`.
+
+## An error message's line
+
+The message of an error which ends a program, or its reading or writing, starts
+on a line of its own at a terminal. If the last text which the run has written
+to a terminal, on any of its outputs, doesn't end with a newline, the tool
+writes one there first. That text may be a string which the program printed, or
+the start of a value which could not be written. With `--tty=none`, no output is
+a terminal, and nothing is added. An [interactive
+session](./flan.md#printing-errors-and-leaving) has a rule of its own.
+
+At a terminal:
+
+<!-- examples: skip: run at a terminal -->
+```console
+$ flan --eval 'stdout.printStr("partial"); [1][@x]'
+partial
+program:1:29-35: Index must be an `Int`; got a value of class `Symbol`.
+```
 
 ## Palette overrides
 

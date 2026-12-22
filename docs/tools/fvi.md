@@ -926,14 +926,13 @@ text made before the point of failure is written. Where the text is styled or
 laid out, that is the lines completed before the failure, since it is made a
 line at a time: the line in progress is not written, so a compact result, which
 is one line, writes none of its text. Nothing else marks the text as partial:
-`fvi` writes that text, then, when the output is treated as a terminal, a
-newline if the text does not end with one, so that the error message that
-follows on the terminal starts on a line of its own, and then the error message
-on stderr, and exits with status `1`. All of that text and its newline is
-written to the output before anything is written to stderr. To an output that is
-not treated as a terminal, the partial text ends where it ends. So with `on`, a
-value nested one level too deep is written as the openers of its first 512
-levels, and a JSON array with an `int` in it as its text before the `int`:
+`fvi` writes that text, and then the error message on stderr, which starts on [a
+line of its own](./terminal-output.md#an-error-messages-line) at a terminal, and
+exits with status `1`. All of that text is written to the output before anything
+is written to stderr. To an output that is not treated as a terminal, the
+partial text ends where it ends. So with `on`, a value nested one level too deep
+is written as the openers of its first 512 levels, and a JSON array with an
+`int` in it as its text before the `int`:
 
 ```console
 $ fvi --incremental-writes=on --write-format=json:compact --read-value='[1.5, 2]' 2>&1
@@ -1014,9 +1013,6 @@ What is `fvi`'s alone:
   written as it is made, and a palette or none. So a program which calls that
   format's `write` with the same keyword arguments writes exactly what `fvi`
   writes for a result.
-* **A result which cannot be written** is ended with a newline when the output
-  is a terminal, and the text before it is written or not as [incremental
-  writing](#incremental-writing) says.
 
 ## Help and version
 
