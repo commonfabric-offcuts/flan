@@ -16,13 +16,13 @@ import { DocNode } from './DocNode.js';
  * page links to, in each default palette, as `fvi` writes it, colored and laid
  * out. Node-only: it runs the built `fvi`, `out/flan-js/bin/fvi.js`.
  *
- * A page shows a demo where it has a paragraph which is nothing but a link to
- * a file beside it in `docs/manual/`, a value (`.fval`) or a program
- * (`.flan`). A value is written as FVAL1, with its prefix, so that the style
- * of the prefix shows; a program is run with no input, and its value written
- * in `debug` form, which writes any value. Each is written at the depth `rgb`
- * and the width 80, with the palette's `default` given the background of a
- * terminal which suits the palette, as a terminal would have it.
+ * A page shows a demo where it has a paragraph which is nothing but a link to a
+ * file beside it in `docs/`, a value (`.fval`) or a program (`.flan`). A value
+ * is written as FVAL1, with its prefix, so that the style of the prefix shows;
+ * a program is run with no input, and its value written in `debug` form, which
+ * writes any value. Each is written at the depth `rgb` and the width 80, with
+ * the palette's `default` given the background of a terminal which suits the
+ * palette, as a terminal would have it.
  */
 export class StyleDemo {
   // @defaultConstructor
@@ -44,7 +44,7 @@ export class StyleDemo {
   ]);
 
   /** @type {RegExp} Matcher for the path of a file which may be a demo. */
-  static #PATH_REGEX = /^docs\/manual\/.*\.(?:fval|flan)$/;
+  static #PATH_REGEX = /^docs\/(?!development\/).*\.(?:fval|flan)$/;
 
   /**
    * Gets the path of the demo which a block shows, if it shows one: a

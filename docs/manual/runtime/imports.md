@@ -1,7 +1,7 @@
 Runtime library: import sources
 ===============================
 
-A program [imports](../flan/imports.md#imports) names from **sources**, each
+A program [imports](../../flan/imports.md#imports) names from **sources**, each
 written <code><i>scheme</i>:<i>path</i></code>: `import { json } from
 core:dataFormats` binds `json` to what the source `core:dataFormats` binds under
 that name, and the namespace import `import formats from core:dataFormats` makes
@@ -11,8 +11,8 @@ each binds, is up to the context which prepares the program for evaluation;
 each source is a `record` of its bindings, by name, and an import is
 <code>const <i>name</i> = <i>source</i>&#91;@<i>key</i>&#93;</code> for each
 name it imports, bound around the program's body (in the AST, the imports are
-the [`Program`](../flan/ast/ProgramAst.md) node's). A source, or a name, which the
-context does not have is an error when the program is prepared, before
+the [`Program`](../../flan/ast/ProgramAst.md) node's). A source, or a name,
+which the context does not have is an error when the program is prepared, before
 anything is evaluated (see [Errors](#errors)).
 
 There are two schemes:
@@ -269,8 +269,8 @@ entries in the resolution's grant, so the same resolution can serve any number
 of vats, each with its own objects and `iota`s.
 
 Authority this way, only from what a program is handed, is the
-object-capability model's (see the manual's
-[references](../README.md#references)).
+object-capability model's (see the Flan chapter's
+[references](../../flan/README.md#references)).
 
 ## Which context offers which sources
 
@@ -366,7 +366,7 @@ entry1:1:7: Cannot declare `String` twice.
 
 A program given on a command line, <code>fvi '<i>program</i>'</code> or
 <code>flan --eval '<i>program</i>'</code>, or entered in an
-[interactive `flan` session](../flan-cmd/README.md#interactive-session), has
+[interactive `flan` session](../../tools/flan.md#interactive-session), has
 the **command-line prelude** too,
 after the universal prelude's: imports it has without writing them, so that a
 one-liner stays short. They are the namespace imports `base`, `dataFormats`,

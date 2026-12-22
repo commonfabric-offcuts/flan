@@ -7,17 +7,11 @@ import { NavNode } from './NavNode.js';
 
 /**
  * The site's navigation, and the order of its pages, made from the one list of
- * them, `docs/contents.md`. Runtime-neutral.
+ * them, `docs/README.md`. Runtime-neutral.
  *
  * Each item of the list is a place, with those of the lists in it under it. It
- * is one of these:
- *
- * * A link, and nothing else: the page's own place, labeled with the link's
- *   text. Every page has exactly one.
- * * "See" and a link: a link to a page whose own place is elsewhere, with
- *   nothing under it.
- * * Text with no link: a group of pages, which has no page of its own.
- *
+ * is a link, and nothing else, for a page, whose label is the link's text; or
+ * it is text with no link, for a group of pages which has no page of its own.
  * Anything else in the list is a problem, and so is a page with no place, or
  * with two.
  */
@@ -77,9 +71,10 @@ export class SiteNav {
   }
 
   /**
-   * Renders the navigation for a page. It has the places at the top and those
-   * under them, those on the way to the page and those under it, and the
-   * page's sections.
+   * Renders the navigation for a page. It has the places at the top, those on
+   * the way to the page, with the ones beside them, and those under it; what is
+   * in each group which is shown, since a group has no page to find that on;
+   * and the page's sections.
    *
    * @param {SiteDoc} doc The document of the page.
    * @param {(page: string) => string} hrefOf Function which gets the link from
@@ -89,25 +84,24 @@ export class SiteNav {
   htmlFor(doc, hrefOf) {
     const trail = new Set(this.trailTo(doc.page));
 
-    const listOf = (nodes, depth) => {
+    const listOf = (nodes) => {
       const items = nodes.map((node) => {
-        const isCurrent = (node.doc === doc) && !node.isElsewhere;
-        const isOpen    =
-          (depth === 0) || (node.doc === null) || trail.has(node);
+        const isCurrent = (node.doc === doc);
+        const isOpen    = (node.doc === null) || trail.has(node);
 
         return `<li>${node.doc
           ? `<a href="${HtmlUtil.escape(hrefOf(node.doc.page))}"${isCurrent ? ' aria-current="page"' : ''}>${node.label}</a>`
           : `<span>${node.label}</span>`
         }${isCurrent ? SiteNav.#sectionsOf(doc) : ''
         }${(isOpen && (node.children.length !== 0))
-          ? `\n${listOf(node.children, depth + 1)}`
+          ? `\n${listOf(node.children)}`
           : ''}</li>\n`;
       });
 
       return `<ul>\n${items.join('')}</ul>\n`;
     };
 
-    return listOf(this.#roots, 0);
+    return listOf(this.#roots);
   }
 
   /**
@@ -150,36 +144,24 @@ export class SiteNav {
   #nodeOf(item) {
     const [first, ...rest] = item.children;
     const inlines          = first?.children ?? [];
-    const link             = inlines.at(-1);
-    const before           = inlines.slice(0, -1)
-      .map((node) => node.plainText).join('');
-
-    const groupOf = () =>
-      new NavNode(null, HtmlRenderer.labelOf(inlines), this.#nodesIn(rest));
+    const under            = this.#nodesIn(rest);
 
     if (!inlines.some((node) => node.type === 'link')) {
-      return groupOf();
-    } else if ((link?.type !== 'link') || !/^(?:See\s)?$/.test(before)) {
+      return new NavNode(null, HtmlRenderer.labelOf(inlines), under);
+    }
+
+    const [link] = inlines;
+    const doc    = ((inlines.length === 1) && link.has('page')
+        && (link.get('anchor') === null))
+      ? (this.#docs.get(link.get('page')) ?? null)
+      : null;
+
+    if (doc === null) {
       this.#noteProblem(`\`${first.plainText}\``,
-        'Expected a link alone, "See" and a link, or text with no link.');
-      return groupOf();
+        'Expected a link to a page of the site, and nothing else, or text with no link.');
     }
 
-    const doc = (link.has('page') && (link.get('anchor') === null))
-      ? this.#docs.get(link.get('page'))
-      : undefined;
-
-    if (!doc) {
-      this.#noteProblem(
-        `\`${first.plainText}\``, 'Expected a link to a page of the site.');
-      return groupOf();
-    }
-
-    const label = HtmlRenderer.labelOf(link.children);
-
-    return (before === '')
-      ? new NavNode(doc, label, this.#nodesIn(rest))
-      : new NavNode(doc, label, [], true);
+    return new NavNode(doc, HtmlRenderer.labelOf(inlines), under);
   }
 
   /**
@@ -210,7 +192,7 @@ export class SiteNav {
   //
 
   /** @type {string} The path of the file which has the list. */
-  static CONTENTS_PATH = 'docs/contents.md';
+  static CONTENTS_PATH = 'docs/README.md';
 
   /**
    * Renders the list of a page's sections.

@@ -60,7 +60,7 @@ AST, however it was made.
 
 ## References
 
-* The manual's `docs/manual/flan/README.md`: the evaluation rules this
+* The manual's `docs/flan/README.md`: the evaluation rules this
   package implements.
 * The manual's `docs/manual/runtime/README.md`: vats, the global
   environment, and identity-bearing objects, which `Vat` implements.

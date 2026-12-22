@@ -2,14 +2,14 @@ Runtime library: guards
 =======================
 
 `core:guards` holds the built-in constructors that make
-[guards](../flan/guards.md) -- objects of the class `Guard` (in `core:base`,
+[guards](../../flan/guards.md) -- objects of the class `Guard` (in `core:base`,
 under `Object`, final, and not constructable with `new`) that implement the
 guard protocol (`.accepts()` and `.assertAccepts()`) alongside classes and
 user-defined guard objects. A guard after `::` is a bare name, so a constructed
 guard is bound with `const` and then named in an
-[argument guard](../flan/functions.md#argument-guards),
-[result guard](../flan/functions.md#result-guards), or
-[declaration guard](../flan/guards.md#where-a-guard-is-written).
+[argument guard](../../flan/functions.md#argument-guards),
+[result guard](../../flan/functions.md#result-guards), or
+[declaration guard](../../flan/guards.md#where-a-guard-is-written).
 
 ## Constructors
 
@@ -47,7 +47,7 @@ below):
   ?Span) :: Guard`: a guard that wraps a [callable](./function.md#callables)
   returning a `Boolean`. `.accepts(item)` calls `predicate(item)` and requires a
   `Boolean` result (a non-`Boolean` or `void` result is a runtime error,
-  [`GivenFunctionResult`](../flan/errors.md#givenfunctionresult)); any error
+  [`GivenFunctionResult`](../../flan/errors.md#givenfunctionresult)); any error
   `predicate` throws propagates unchanged.
 
 The constructors are built in, and have a [reference
@@ -59,15 +59,15 @@ Built-in guards are named by where they are made or by a name the program
 gives, never synthesized from values or member guards. Every constructor takes:
 
 * `name: name :: ?Symbol | String` -- an explicit name for the guard.
-* `span: span :: ?Span` -- a [`Span`](../flan/ast/spans.md) record
+* `span: span :: ?Span` -- a [`Span`](../../flan/ast/spans.md) record
   (`{ path :: ?String, start :: ?Int, length :: ?Int }`, with `start` and
   `length` in their range and no other keys) naming where the guard was
   made. `span:` exists for code that constructs guards and for guard syntax,
   whose parser will pass each annotation's span to the constructors it desugars
   to.
 
-A guard's `.name` (and its `iota`'s name and [`NotAccepted`](../flan/errors.md#notaccepted)
-errors) are chosen in order:
+A guard's `.name` (and its `iota`'s name and
+[`NotAccepted`](../../flan/errors.md#notaccepted) errors) are chosen in order:
 
 1. `name:`, if given (`iota` takes that name; `NotAccepted` carries
    `{ guardName, className }`).

@@ -20,10 +20,10 @@ abstraction for Flan's 14 interchange data types:
 
 ## References
 
-* `docs/manual/formats/fval1/` and `docs/manual/formats/debug.md`: FVAL1
+* `docs/formats/fval1/` and `docs/formats/debug.md`: FVAL1
   grammar, multi-line strings, canonical indentation, and `debug` output form.
-* `docs/manual/formats/styled-output.md`: `SpanKind` categories.
-* `docs/manual/flan/errors.md` and `docs/manual/limits.md`: syntax error
+* `docs/formats/styled-output.md`: `SpanKind` categories.
+* `docs/flan/errors.md` and `docs/limits.md`: syntax error
   wording, token model, error locations, and reader/writer limits.
 * JavaScript reference implementation in `src/flan-js/`: `WhitespaceTokenizer`,
   `StringTokenizer`, `ValueTokenizer`, `HexTokenizer`, `Base64UrlTokenizer`,

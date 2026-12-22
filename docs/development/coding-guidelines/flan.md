@@ -5,9 +5,9 @@ These apply to the Flan in this project: the system Flan modules under
 `src/flan-system/`, the examples in the manual, and the Flan of the tests (the
 unit tests', and the conformance suite's `.flan` files, inline or not, and
 command lines), as far as the style guide's rule for tests, in [guards and their
-docs](../../manual/flan/style.md#guards-and-their-docs), has it.
+docs](../../flan/style.md#guards-and-their-docs), has it.
 
-* **The manual's [style guide](../../manual/flan/style.md) is the
+* **The manual's [style guide](../../flan/style.md) is the
   authority** on how Flan is written here, as it is for anyone writing Flan.
 * **A deliberate departure says why.** A case or an example which shows a
   form the guide otherwise avoids keeps that form, with a comment saying so:
@@ -84,7 +84,7 @@ module which declares what the source has, for the docs alone, and never runs.
   manual describes it. It cannot be asked what it accepts, so it is not for a
   constant.
 * A record of a documented shape, such as a
-  [`Span`](../../manual/flan/ast/spans.md), has the guard `Record`, and its
+  [`Span`](../../flan/ast/spans.md), has the guard `Record`, and its
   doc links to where the shape is documented.
 
 The docs lint checks all of that form, and checks the skeleton against the built

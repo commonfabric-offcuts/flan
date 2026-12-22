@@ -72,7 +72,7 @@ Besides the [methods every object has](#methods), an object has those which its
 class's page in the
 [reference](../../../src/flan-system/skeletons/core/base.flan) has entries for.
 A method an object does not have is a [runtime
-error](../flan/errors.md#runtime-error-catalog), as it is for any value.
+error](../../flan/errors.md#runtime-error-catalog), as it is for any value.
 
 An object's name is its `iota`'s: `.iota.name`. A built-in object's `iota`
 has one, the name the import source binds the object under.
@@ -108,7 +108,7 @@ object's identity.
 
 ## Output forms
 
-The [`debug` form](../formats/debug.md#identity-bearing-objects) writes an
+The [`debug` form](../../formats/debug.md#identity-bearing-objects) writes an
 object as <code>#<i>class</i>(<i>name</i>)</code>, with its class's name
 and its `iota`'s name. The interchange formats do not write one (see
 [identity-bearing objects](./README.md#identity-bearing-objects)).

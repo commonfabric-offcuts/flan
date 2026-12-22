@@ -23,7 +23,7 @@ writes it, without the quotes, with `\"`, `\\`, `\n`, `\r`, `\t`, and `\e` for
 the characters which have those escapes. Each other character which is not
 graphic is left as it is, for the message which shows the problem's text (its
 `why`, say) to put in a `\u{...}` escape (see [quoting in
-messages](../../docs/manual/flan/errors.md#quoting-in-messages)), so that the
+messages](../../docs/flan/errors.md#quoting-in-messages)), so that the
 string is in the message as a message quotes a string.
 
 * args:

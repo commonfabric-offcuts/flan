@@ -1,7 +1,7 @@
 ---
 The built-in classes, each by its name. Every value is of one of them, or of a
 class which a program defines with a [class
-statement](../../../../docs/manual/flan/classes.md), but for a class itself,
+statement](../../../../docs/flan/classes.md), but for a class itself,
 which is of its
 [metaclass](../../../../docs/manual/runtime/class.md#metaclasses). What a value
 does is its class's methods, with those of the classes over it. The manual's

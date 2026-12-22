@@ -1,7 +1,7 @@
 /**
  * Tree-sitter grammar for Flan.
  *
- * Follows `docs/manual/flan/grammar.md` and `docs/manual/formats/fval1/` as
+ * Follows `docs/flan/grammar.md` and `docs/formats/fval1/` as
  * closely as practical for editor syntax highlighting, bracket matching,
  * indentation, and outlining. Where Flan's static grammar enforces semantic
  * restrictions (such as non-mixing operator clusters, argument ordering, or

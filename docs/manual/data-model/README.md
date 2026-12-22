@@ -11,20 +11,20 @@ follows the data model of the Common Fabric
 ([`1-fabric-values.md`](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md)),
 and each type's page names the part of that model it corresponds to.
 
-[FVAL1](../formats/fval1/README.md) is the model's native textual
+[FVAL1](../../formats/fval1/README.md) is the model's native textual
 representation, and each type's page states its syntax and output in its terms.
-The other formats, [FVJ1](../formats/fvj1.md), [JSON and
-JSONC](../formats/json.md), and the [`debug` form](../formats/debug.md), map
-values onto syntaxes of their own. [Flan](../flan/README.md), the language,
-extends FVAL1's syntax so that a program can compute values, and reaches into
-values through the [methods](#methods) of their classes.
+The other formats, [FVJ1](../../formats/fvj1.md), [JSON and
+JSONC](../../formats/json.md), and the [`debug` form](../../formats/debug.md),
+map values onto syntaxes of their own. [Flan](../../flan/README.md), the
+language, extends FVAL1's syntax so that a program can compute values, and
+reaches into values through the [methods](#methods) of their classes.
 
 Contents:
 
 * The type pages, listed under [Types](#types).
-* [Standard pickle tags](./standard-pickle-tags.md): the two tags of the
-  `labs` data model whose pickles FVJ1 gives forms of its own.
-* [Hashing](./hashing.md): `.hash()` and the hash algorithms.
+* [Standard pickle tags](../../flan/standard-pickle-tags.md): the two tags of
+  the `labs` data model whose pickles FVJ1 gives forms of its own.
+* [Hashing](../../formats/hashing.md): `.hash()` and the hash algorithms.
 
 ## Values
 
@@ -37,7 +37,7 @@ Contents:
 * A value is its content, and nothing else. Two texts with the same content,
   such as `0xff` and `255`, or `{ a: 1, b: 2 }` and `{ b: 2, a: 1 }`, denote the
   same value, and the value keeps no trace of which text it came from. Values
-  that are [equal](#equality) have the same [hash](./hashing.md).
+  that are [equal](#equality) have the same [hash](../../formats/hashing.md).
 * Values of different types are never equal: the integer `1` is not the float
   `1.0`, the symbol `@abc` is not the string `"abc"`, and a pickle tagged
   `Bytes@1` is not a `blob`, whatever its payload.
@@ -95,11 +95,11 @@ position, those are not equal, and neither are the values that contain them.
 
 A comparison goes through values nested up to 512 levels, each array, record,
 pickle, and message a level, and a message's arguments another. Past that, a
-comparison which gets that far down is a runtime error:
-`Cannot compare the values: nesting too deep: more than 512 levels.` See
-[limits](../limits.md#nesting-depth), and [comparisons past the
-limit](../limits.md#comparisons-past-the-limit) for which comparisons get that
-far.
+comparison which gets that far down is a runtime error: `Cannot compare the
+values: nesting too deep: more than 512 levels.` See
+[limits](../../limits.md#nesting-depth), and [comparisons past the
+limit](../../limits.md#comparisons-past-the-limit) for which comparisons get
+that far.
 
 The types of the [runtime library](../runtime/README.md) which are not data,
 [`iota`](../runtime/iota.md) and [`object`](../runtime/object.md), are
@@ -253,7 +253,8 @@ intra-type comparisons too, in the same way: values nested more than 512
 levels are a runtime error to compare, if the comparison gets that far
 down.
 
-In Flan, the [comparison operators](../flan/operators.md#comparison-operators)
+In Flan, the [comparison
+operators](../../flan/operators.md#comparison-operators)
 `==`, `!=`, `<`, `<=`, `>`, `>=`, and `<=>` (the quaternary compare), which call
 the [intrinsics object](../runtime/intrinsics.md)'s [comparison
 methods](../runtime/comparison.md), are the intra-type comparisons, and so are
@@ -308,7 +309,8 @@ Taken together, these cover:
   units](../../../src/flan-system/skeletons/core/base/Quant.flan#overview-and-semantics)
   (`#quant[epochDay: 20000]`), and key pairs and markers of unavailable data,
   each as a pickle under one of the [standard pickle
-  tags](standard-pickle-tags.md) (`#Unavailable@1 { reason: "pending" }`).
+  tags](../../flan/standard-pickle-tags.md) (`#Unavailable@1 { reason: "pending"
+  }`).
 
 Other sensible basic types may be added over time. See
 [Future types](#future-types) below.
@@ -318,13 +320,13 @@ Each type's page has these sections, in this order, after a list of them:
 * **Overview and semantics**: what a value of the type is, and the part of the
   `labs` data model it corresponds to.
 * **FVAL1 syntax**: how a value of the type is written in FVAL1, as productions
-  in the FVAL1 chapter's [notation](../formats/fval1/README.md#notation) and the
-  rules that go with them. The FVAL1 chapter collects every type's productions
-  into one [grammar](../formats/fval1/README.md#grammar).
+  in the FVAL1 chapter's [notation](../../formats/fval1/README.md#notation) and
+  the rules that go with them. The FVAL1 chapter collects every type's
+  productions into one [grammar](../../formats/fval1/README.md#grammar).
 * **Canonical output syntax**: the one text that FVAL1 writes for a value of
   the type, in each of the
-  [output forms](../formats/fval1/README.md#output-forms).
-* **Flan syntax**: what [Flan](../flan/README.md) adds to the type's FVAL1
+  [output forms](../../formats/fval1/README.md#output-forms).
+* **Flan syntax**: what [Flan](../../flan/README.md) adds to the type's FVAL1
   syntax.
 * A topic of the type's own, if it has one, such as the display width of a
   [`string`](../../../src/flan-system/skeletons/core/base/String.flan#display-width).
@@ -432,7 +434,7 @@ component ::= identifier
   write a pickle, hash, or `quant` whose tag is past a limit.
 * A tag is never quoted in FVAL1, which reads and writes a pickle only if
   its tag is a type tag, and a hash or a `quant` only if its tag is in the
-  tag syntax. [Flan](../flan/README.md) reads broader tags in a program's
+  tag syntax. [Flan](../../flan/README.md) reads broader tags in a program's
   literals, as the
   [`pickle`](../../../src/flan-system/skeletons/core/base/Pickle.flan#flan-syntax),
   [`hash`](../../../src/flan-system/skeletons/core/base/Hash.flan#flan-syntax),
@@ -441,7 +443,7 @@ component ::= identifier
   pages describe: any quoted tag, and an unquoted tag with prefixes and no
   version, though not an unquoted pickle tag that is a single identifier with no
   version. FVAL1 cannot write a value with such a tag, and the [`debug`
-  form](../formats/debug.md) can.
+  form](../../formats/debug.md) can.
 
 A tag's text is the string of the
 [`symbol`](../../../src/flan-system/skeletons/core/base/Symbol.flan) that the
@@ -452,8 +454,8 @@ The tag syntax is also the unquoted syntax of a [record
 key](../../../src/flan-system/skeletons/core/base/Record.flan), along with
 minimal whole numbers: `{ Tag@1: 1, com.example.Thing@2: 2, a: 3 }`. The key is
 the tag's text, as a string, and its place is a [tag's
-place](../flan/errors.md#tokens), so an unquoted key is one token like any other
-tag.
+place](../../flan/errors.md#tokens), so an unquoted key is one token like any
+other tag.
 
 ### Tags in interchange
 
@@ -461,7 +463,7 @@ The Common Fabric `labs` project's data model defines both syntaxes above,
 and sets conventions for the tags that travel between implementations. The conventions are not syntax: a reader sorts tags by syntax
 alone, and treats a tag that departs from a convention like any other.
 
-* Its interchange formats, FVAL1 and [FVJ1](../formats/fvj1.md), carry a
+* Its interchange formats, FVAL1 and [FVJ1](../../formats/fvj1.md), carry a
   pickle's tag only if it is a type tag, and a hash's algorithm tag only if
   it is in the tag syntax. Writing a value with any other tag in such a format
   is an error, and so is reading one.
@@ -494,16 +496,16 @@ alone, and treats a tag that departs from a convention like any other.
   [the `core.`
   namespace](../../../src/flan-system/skeletons/core/base/Pickle.flan#the-core-namespace).
 * Two of the data model's type tags, the [standard pickle
-  tags](standard-pickle-tags.md) (`KeyPair@1` and `Unavailable@1`), name
-  kinds of value that are pickles here, which FVJ1 gives a form of its own.
-  Four more, `EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, and
-  `DurationDay@1`, are FVJ1's forms of the [standard quant
+  tags](../../flan/standard-pickle-tags.md) (`KeyPair@1` and `Unavailable@1`),
+  name kinds of value that are pickles here, which FVJ1 gives a form of its own.
+  Four more, `EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, and `DurationDay@1`,
+  are FVJ1's forms of the [standard quant
   units](../../../src/flan-system/skeletons/core/base/Quant.flan#overview-and-semantics).
   To every other format, and to Flan, all six are tags like any other.
 
 ## Methods
 
-[Flan](../flan/README.md) works with a value by calling a **method** of the
+[Flan](../../flan/README.md) works with a value by calling a **method** of the
 value's [class](../runtime/class.md), written after an expression and applying to its value: a
 method call (`.name(arguments)`), or one of the forms that stand for one, a
 getter call (`.name`), the bracket form (`[key]`), or a call
@@ -517,7 +519,7 @@ calls the method `get name`, the bracket form the method `op []`, a call
 the method `op ()`, a prefix operator the method `op`, one space, and the
 operator (`!a` calls `op !`), and an arithmetic or bitwise operator the
 first operand's method of the same name (`a + b` calls `op +`), as Flan's
-[desugaring](../flan/desugaring.md) states.
+[desugaring](../../flan/desugaring.md) states.
 
 The class of each type has a page in the
 [reference](../../../src/flan-system/skeletons/core/base.flan), with an entry
@@ -534,7 +536,7 @@ does for one type, and this section has the rules which the types share.
 
 Most of these methods yield a value, so that one can be followed by another. A
 lookup, which is `op []` or one of the `locate` methods, may [produce
-`void`](../flan/evaluation.md#producing-void), and takes `??` or `?` first.
+`void`](../../flan/evaluation.md#producing-void), and takes `??` or `?` first.
 `.forEach()` always produces `void`.
 
 The **array-like types** are arrays, strings, and `blob`s, each indexed by
@@ -577,9 +579,9 @@ and arrays' only. They share these rules:
   [callable](../runtime/function.md#callables), and its call is like any other.
   So it must take two arguments, and an escape from it passes through the
   method, as a [`break` of a named
-  `block`](../flan/blocks.md#named-blocks-and-break) around the method call
+  `block`](../../flan/blocks.md#named-blocks-and-break) around the method call
   does, which is how to stop early. The calls are made one after another, so
-  they do not deepen the [recursion](../limits.md#recursion-depth) as nested
+  they do not deepen the [recursion](../../limits.md#recursion-depth) as nested
   calls do.
 * **The result.** `.forEach()` does not use the function's results, and produces
   `void`. `.map()` makes a value of the same type of them, each in its key's or
@@ -589,9 +591,10 @@ and arrays' only. They share these rules:
   leaves the key out, an array has a hole there, and for a string or a `blob` it
   is an error. For `.filter()`, it is an error.
 * **No change.** Where every result of `.map()` is the element it was called
-  with (for an array or a record, the [same value](../limits.md#the-same-value),
-  and for a string or a `blob`, an equal one), or `.filter()` leaves nothing out
-  (and there are no holes), the result is the value itself.
+  with (for an array or a record, the [same
+  value](../../limits.md#the-same-value), and for a string or a `blob`, an equal
+  one), or `.filter()` leaves nothing out (and there are no holes), the result
+  is the value itself.
 
 ### Changed copies
 
@@ -617,8 +620,9 @@ value's own. They share these rules:
   find whether a call changes anything by comparing each element or value which
   it sets with the one there, by the data model's [equality](#equality), so that
   on values nested past the limit on nesting, such a call may be a comparison's
-  error ([comparisons past the limit](../limits.md#comparisons-past-the-limit)
-  has the order in which it compares them).
+  error ([comparisons past the
+  limit](../../limits.md#comparisons-past-the-limit) has the order in which it
+  compares them).
 
 ### The search methods
 
@@ -658,7 +662,7 @@ They share these rules:
 ### Slices
 
 The [slice
-forms](../flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls),
+forms](../../flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls),
 on the array-like types, `[start..end]` and `[start..!end]`, call the methods
 `op [..]` and `op [..!]`. Each makes a value of the receiver's type, of its
 elements (code points, bytes) from index `start` through `end`, with `end`
@@ -682,7 +686,7 @@ page](../../../src/flan-system/skeletons/core/base/Any.flan) specifies them:
 
 * [`.class`](../../../src/flan-system/skeletons/core/base/Any.flan#class) and
   [`.hash()`](../../../src/flan-system/skeletons/core/base/Any.flan#hash), which
-  give the value's class and its [hash](./hashing.md).
+  give the value's class and its [hash](../../formats/hashing.md).
 * Four which compare it with another value:
   [`op :==:`](../../../src/flan-system/skeletons/core/base/Any.flan#data-model-equality-operators-x--y-and-x--y)
   and
@@ -694,7 +698,7 @@ page](../../../src/flan-system/skeletons/core/base/Any.flan) specifies them:
   by the [intra-type comparisons](#the-intra-type-comparisons).
 * [`op as`](../../../src/flan-system/skeletons/core/base/Any.flan#coercion-operator-x-as-c),
   the value's side of the [coercion
-  operator](../flan/operators.md#the-coercion-operator-as) `as`.
+  operator](../../flan/operators.md#the-coercion-operator-as) `as`.
 
 A class's own page has an entry for one of these only if the class defines it
 anew, as some do `op as`.
