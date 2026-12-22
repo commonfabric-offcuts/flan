@@ -457,31 +457,39 @@ export class VatMains {
   /**
    * Gets every name a program's AST holds anywhere: every symbol in it, as
    * its node values' payloads hold names as symbols (and some symbols which
-   * are not names, which is no harm here).
+   * are not names, which is no harm here). What is still to visit is kept in
+   * memory, not on the engine's stack, so that an AST nested however deep (as
+   * a long chain of calls is) is walked.
    *
-   * @param {BaseFabricValue} value The program, or a part of it.
-   * @param {Set<string>} [names] The names so far.
+   * @param {BaseFabricValue} program The program.
    * @returns {Set<string>} The names.
    */
-  static #namesOf(value, names = new Set()) {
-    if (value instanceof FabricSymbol) {
-      names.add(value.string);
-    } else if (value instanceof FabricPickle) {
-      VatMains.#namesOf(value.payload, names);
-    } else if (value instanceof FabricRecord) {
-      for (const [key, v] of value.entries()) {
-        names.add(key);
-        VatMains.#namesOf(v, names);
-      }
-    } else if (value instanceof FabricArray) {
-      // By item, so that a long run of holes (in a literal) is one step.
-      const items = value.items();
+  static #namesOf(program) {
+    const names = new Set();
+    const todo  = [program];
 
-      while (items.next()) {
-        const element = items.element;
+    while (todo.length !== 0) {
+      const value = /** @type {BaseFabricValue} */ (todo.pop());
 
-        if (element !== null) {
-          VatMains.#namesOf(element, names);
+      if (value instanceof FabricSymbol) {
+        names.add(value.string);
+      } else if (value instanceof FabricPickle) {
+        todo.push(value.payload);
+      } else if (value instanceof FabricRecord) {
+        for (const [key, v] of value.entries()) {
+          names.add(key);
+          todo.push(v);
+        }
+      } else if (value instanceof FabricArray) {
+        // By item, so that a long run of holes (in a literal) is one step.
+        const items = value.items();
+
+        while (items.next()) {
+          const element = items.element;
+
+          if (element !== null) {
+            todo.push(element);
+          }
         }
       }
     }
