@@ -219,7 +219,7 @@ flan/docComments/docComments-rejects/main.case.txt:136
 flan/errors/errors-ignoredResults.case.txt
 flan/errors/errors-stack/main.case.txt
 flan/errors/errors-throw/main.case.txt:63
-flan/errors/errors-throw/main.case.txt:149
+flan/errors/errors-throw/main.case.txt:166
 flan/exit/exit-status.case.txt
 flan/functions/functions-argGuards/main.case.txt:515
 flan/functions/functions-constructionGuards/main.case.txt:20
@@ -352,9 +352,9 @@ flan/userClasses/userClasses-classReady/main.case.txt:146
 flan/userClasses/userClasses-expressions/main.case.txt:67
 flan/userClasses/userClasses-expressions/main.case.txt:74
 flan/userClasses/userClasses-expressions/main.case.txt:131
-flan/userClasses/userClasses-extends/main.case.txt:247
-flan/userClasses/userClasses-extends/main.case.txt:361
-flan/userClasses/userClasses-extends/main.case.txt:368
+flan/userClasses/userClasses-extends/main.case.txt:277
+flan/userClasses/userClasses-extends/main.case.txt:391
+flan/userClasses/userClasses-extends/main.case.txt:398
 flan/userClasses/userClasses-rejects.case.txt:15
 flan/userClasses/userClasses-rejects.case.txt:22
 flan/userClasses/userClasses-rejects.case.txt:29

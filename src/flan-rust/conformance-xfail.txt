@@ -467,29 +467,33 @@ flan/userClasses/userClasses-extends/main.case.txt:215 # needs classes
 flan/userClasses/userClasses-extends/main.case.txt:222 # needs classes
 flan/userClasses/userClasses-extends/main.case.txt:229 # needs classes
 flan/userClasses/userClasses-extends/main.case.txt:236 # needs classes
-flan/userClasses/userClasses-extends/main.case.txt:254 # needs classes
-flan/userClasses/userClasses-extends/main.case.txt:261 # needs classes
-flan/userClasses/userClasses-extends/main.case.txt:268 # needs classes
-flan/userClasses/userClasses-extends/main.case.txt:271 # needs classes
-flan/userClasses/userClasses-extends/main.case.txt:278 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:245 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:252 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:259 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:266 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:284 # needs classes
 flan/userClasses/userClasses-extends/main.case.txt:291 # needs classes
-flan/userClasses/userClasses-extends/main.case.txt:295 # needs classes
-flan/userClasses/userClasses-extends/main.case.txt:302 # needs classes
-flan/userClasses/userClasses-extends/main.case.txt:309 # needs classes
-flan/userClasses/userClasses-extends/main.case.txt:322 # needs classes
-flan/userClasses/userClasses-extends/main.case.txt:329 # needs classes
-flan/userClasses/userClasses-extends/main.case.txt:336 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:298 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:301 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:308 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:321 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:325 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:332 # needs classes
 flan/userClasses/userClasses-extends/main.case.txt:339 # needs classes
-flan/userClasses/userClasses-extends/main.case.txt:342 # needs classes
-flan/userClasses/userClasses-extends/main.case.txt:351 # needs classes
-flan/userClasses/userClasses-extends/main.case.txt:354 # needs classes
-flan/userClasses/userClasses-extends/main.case.txt:380 # needs --debug-ast
-flan/userClasses/userClasses-extends/main.case.txt:553 # needs serialized fval1: AST input
-flan/userClasses/userClasses-extends/main.case.txt:557 # needs serialized fval1: AST input
-flan/userClasses/userClasses-extends/main.case.txt:564 # needs serialized fval1: AST input
-flan/userClasses/userClasses-extends/main.case.txt:571 # needs serialized fval1: AST input
+flan/userClasses/userClasses-extends/main.case.txt:352 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:359 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:366 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:369 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:372 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:381 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:384 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:410 # needs --debug-ast
 flan/userClasses/userClasses-extends/main.case.txt:583 # needs serialized fval1: AST input
-flan/userClasses/userClasses-extends/main.case.txt:590 # needs serialized fval1: AST input
+flan/userClasses/userClasses-extends/main.case.txt:587 # needs serialized fval1: AST input
+flan/userClasses/userClasses-extends/main.case.txt:594 # needs serialized fval1: AST input
+flan/userClasses/userClasses-extends/main.case.txt:601 # needs serialized fval1: AST input
+flan/userClasses/userClasses-extends/main.case.txt:613 # needs serialized fval1: AST input
+flan/userClasses/userClasses-extends/main.case.txt:620 # needs serialized fval1: AST input
 flan/userClasses/userClasses-final/main.case.txt:7 # needs classes
 flan/userClasses/userClasses-final/main.case.txt:14 # needs classes
 flan/userClasses/userClasses-final/main.case.txt:18 # needs classes
