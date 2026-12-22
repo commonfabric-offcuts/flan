@@ -3179,52 +3179,62 @@ impl<'a> Vm<'a> {
                         self.maybe_collect_gc(None);
                         return Ok(VmAction::Value(None));
                     }
-                    let err = EvalError::Runtime(
+                    // Keep the callee frame on `call_stack` until `unwind()`
+                    // pops it via `GuardCheckAfter { FnReturnDone }` so the
+                    // captured error stack includes this activation.
+                    self.cont_stack.push(Cont::GuardCheckAfter {
+                        after: GuardAfter::FnReturnDone { val: None },
+                    });
+                    return Err(EvalError::Runtime(
                         problem_err(Problem::VoidResult {}).with_span(guard_span),
-                    );
-                    return self.handle_fn_return_error(err);
+                    ));
                 }
                 Some(v) => {
-                    return match self.begin_guard_check(
+                    if let RuntimeValue::Class(ref cls) = guard_val {
+                        if !cls.is_instance(&v) {
+                            self.cont_stack.push(Cont::GuardCheckAfter {
+                                after: GuardAfter::FnReturnDone { val: None },
+                            });
+                            return Err(EvalError::Runtime(
+                                problem_err(Problem::NotAccepted {
+                                    guard_name: Some(cls.name_wtf8()),
+                                    class_name: v.class_name_wtf8(),
+                                    span: None,
+                                })
+                                .with_span(guard_span),
+                            ));
+                        }
+                        let _ = self.call_stack.pop().expect("callee call frame present");
+                        self.maybe_collect_gc(Some(&v));
+                        return Ok(VmAction::Value(Some(v)));
+                    }
+                    // `begin_guard_check` pushes `Cont::GuardCheckAfter { after: FnReturnDone }`
+                    // before invoking `.assertAccepts()`, so whether the call
+                    // succeeds, fails synchronously, or throws later, `unwind()`
+                    // pops the callee frame exactly once.
+                    return self.begin_guard_check(
                         guard_val,
                         v.clone(),
                         guard_span,
                         GuardAfter::FnReturnDone { val: Some(v) },
-                    ) {
-                        Ok(action) => Ok(action),
-                        Err(e) => self.handle_fn_return_error(e),
-                    };
+                    );
                 }
             }
         } else if val.is_none() && !result_opt {
-            let err = EvalError::Runtime(
+            self.cont_stack.push(Cont::GuardCheckAfter {
+                after: GuardAfter::FnReturnDone { val: None },
+            });
+            return Err(EvalError::Runtime(
                 problem_err(Problem::VoidUsed {
                     use_desc: Wtf8String::from("the result of this function"),
                 })
                 .with_span(body_span),
-            );
-            return self.handle_fn_return_error(err);
+            ));
         }
 
         let _ = self.call_stack.pop().expect("callee call frame present");
         self.maybe_collect_gc(val.as_ref());
         Ok(VmAction::Value(val))
-    }
-
-    fn handle_fn_return_error(&mut self, err: EvalError) -> Result<VmAction, EvalError> {
-        match err {
-            EvalError::Runtime(re) if !re.ends_run() && self.has_try_handler() => {
-                let stack = ErrorStack::Raw(self.capture_stack(re.span().cloned()));
-                let problem = RuntimeValue::Data(Value::Pickle(re.problem().clone()));
-                let err_obj = self.make_error_object(problem, None, stack);
-                let _ = self.call_stack.pop().expect("callee call frame present");
-                self.unwind(UnwindReason::Error(err_obj))
-            }
-            other => {
-                let _ = self.call_stack.pop().expect("callee call frame present");
-                Err(other)
-            }
-        }
     }
 
     fn step_cont(&mut self, cont: Cont, val: Option<RuntimeValue>) -> Result<VmAction, EvalError> {

@@ -5829,3 +5829,126 @@ fn debugger_terminal_and_print_str_style_behavior_and_error_order() {
         "expected shared leaf state at all 5 occurrences, got: {dag_str}"
     );
 }
+
+#[test]
+fn result_guard_and_frame_exit_errors_unwind_cleanly_across_catch_and_finally() {
+    let (mut s, _) = new_session();
+
+    // Exact reproducer: non-guard result guard caught across call frames must
+    // not double-pop `call_stack`, and works across `catch`, `finally`, `return`,
+    // `return_breaker`, `void` results, throwing guards, and nested depths.
+    let val = s
+        .eval(
+            r#"
+            const FnG = fn (x) => x
+            const IntG = 42
+            class NoAssert {}
+            const ObjG = new NoAssert()
+            class ThrowG { public assertAccepts(v) { throw #test.GuardBoom@1(v) } }
+            const BoomG = new ThrowG()
+
+            let log = []
+            fn runDepth(depth, f) {
+              => try {
+                => if (depth <= 0) {
+                  => f()
+                } else {
+                  => runDepth(depth - 1, f)
+                }
+              } finally {
+                log = [...log, depth]
+              }
+            }
+            fn show(depth, f) {
+              log = []
+              => try {
+                => [@ok, runDepth(depth, f), log]
+              } catch (e) {
+                => [@err, e.problem, e.stack.length, log]
+              }
+            }
+
+            fn retVoid(?x) :: Int => ?x
+            fn retVoidNoGuard(?x) => ?x
+            fn retByReturn(x) :: FnG { return x }
+            fn retByBreaker(x) :: FnG {
+              if (false) { return x }
+              const b = #ident("break return")
+              b.break(x)
+              => x
+            }
+            fn retWithFinally(x) :: FnG {
+              try { return x } finally { log = [...log, @calleeFin] }
+            }
+
+            => [
+              show(0, fn () => (fn (x) :: FnG => x)(2)),
+              show(2, fn () => (fn (x) :: IntG => x)(2)),
+              show(2, fn () => (fn (x) :: ObjG => x)(2)),
+              show(2, fn () => (fn (x) :: BoomG => x)(9)),
+              show(2, fn () => (fn (x) :: Int => x)("bad")),
+              show(2, fn () => retVoid()),
+              show(2, fn () => retVoidNoGuard()),
+              show(1, fn () => retByReturn(2)),
+              show(1, fn () => retByBreaker(2)),
+              show(1, fn () => retWithFinally(2))
+            ]
+            "#,
+            Some("result-guard-unwind.flan"),
+            ParseMode::Program,
+        )
+        .expect("all caught result-guard unwind cases succeed")
+        .unwrap();
+    assert_eq!(
+        stringify_runtime_debug(&val, Layout::Compact).unwrap(),
+        concat!(
+            "[",
+            "[@err,#core.problem.ObjectLacksMethod@1{form:@method,name:@assertAccepts},5,[0]],",
+            "[@err,#core.problem.ClassLacksMethod@1{className:@Int,name:@assertAccepts},7,[0,1,2]],",
+            "[@err,#core.problem.ObjectLacksMethod@1{form:@method,name:@assertAccepts,objectName:@NoAssert},7,[0,1,2]],",
+            "[@err,#test.GuardBoom@1(9),8,[0,1,2]],",
+            "[@err,#core.problem.NotAccepted@1{className:@String,guardName:@Int},7,[0,1,2]],",
+            "[@err,#core.problem.VoidResult@1{},7,[0,1,2]],",
+            "[@err,#core.problem.VoidUsed@1{use:\"the result of this function\"},6,[0,1,2]],",
+            "[@err,#core.problem.ObjectLacksMethod@1{form:@method,name:@assertAccepts},6,[0,1]],",
+            "[@err,#core.problem.ObjectLacksMethod@1{form:@method,name:@assertAccepts},6,[0,1]],",
+            "[@err,#core.problem.ObjectLacksMethod@1{form:@method,name:@assertAccepts},6,[@calleeFin,0,1]]",
+            "]"
+        )
+    );
+
+    // Stack overflow inside a result guard ends the run without catching or
+    // running `finally`, and without panicking.
+    let ovf_err = s
+        .eval(
+            r#"
+            class InfG { public assertAccepts(v) => this.assertAccepts(v) }
+            const G = new InfG()
+            fn f(x) :: G => x
+            => try {
+              => try {
+                => f(1)
+              } finally {
+                throw #test.ShouldNotRun@1 {}
+              }
+            } catch (unused e) {
+              => @caught
+            }
+            "#,
+            Some("result-guard-overflow.flan"),
+            ParseMode::Program,
+        )
+        .unwrap_err();
+    let EvalError::Runtime(re) = ovf_err else {
+        panic!("expected Runtime EngineFailure, got {ovf_err:?}");
+    };
+    assert!(re.ends_run(), "stack overflow must end the run: {re:?}");
+    assert!(
+        re.span().is_none(),
+        "stack overflow must be unlocated: {re:?}"
+    );
+    assert_eq!(
+        re.problem().tag().as_str(),
+        Some("core.problem.EngineFailure@1")
+    );
+}
