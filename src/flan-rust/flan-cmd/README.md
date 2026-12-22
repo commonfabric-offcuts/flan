@@ -33,6 +33,9 @@ the reply ends is never echoed before the banner; fatal signals during the query
 still restore the original cooked terminal settings, and any typed-ahead bytes
 read alongside the reply are preserved for the prompt.
 
+Where `TERM` is `dumb`, or `stdout` is not a terminal, the session leaves the
+terminal in line mode and reads whole lines.
+
 The interactive session does not yet implement:
 
 * Multi-line editing with `Opt-Enter` or bracketed paste.

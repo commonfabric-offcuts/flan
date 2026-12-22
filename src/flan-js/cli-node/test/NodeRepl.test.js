@@ -34,7 +34,7 @@ const PTY_DRIVER = [
   'mask = termios.ECHO | termios.ICANON',
   'before_flags = termios.tcgetattr(master)[3] & mask',
   'env = os.environ.copy()',
-  'env["TERM"] = "xterm-256color"',
+  'env["TERM"] = spec["term"]',
   'def setup_ctty():',
   '  os.setsid()',
   '  fcntl.ioctl(slave, termios.TIOCSCTTY, 0)',
@@ -132,11 +132,16 @@ function ptySkipReason() {
  * @param {Array<string>} cmd Command and arguments.
  * @param {Array<{ send: string, wait?: number, until?: string, sleep?: number,
  *   repeat?: number, interval?: number }>} steps Keystroke steps.
- * @param {{ signal?: string }} [opts] Optional signal to deliver after steps.
+ * @param {{ signal?: string, term?: string }} [opts] Optional signal to deliver
+ *   after steps, and value of `TERM` (`xterm-256color` by default).
  * @returns {{ status: number, output: string, ttyRestored: boolean }} Outcome.
  */
 function runCmdPty(cmd, steps, opts = {}) {
-  const spec = JSON.stringify({ cmd, steps, signal: opts.signal ?? null });
+  const spec = JSON.stringify({
+    cmd, steps,
+    signal: opts.signal ?? null,
+    term:   opts.term ?? 'xterm-256color'
+  });
   const res  = childProcess.spawnSync('python3', ['-c', PTY_DRIVER, spec], {
     encoding: 'utf-8',
     timeout:  30_000
@@ -155,7 +160,8 @@ function runCmdPty(cmd, steps, opts = {}) {
  * @param {Array<string>} args CLI arguments for `flan`.
  * @param {Array<{ send: string, wait?: number, until?: string, sleep?: number,
  *   repeat?: number, interval?: number }>} steps Keystroke steps.
- * @param {{ signal?: string }} [opts] Optional signal to deliver after steps.
+ * @param {{ signal?: string, term?: string }} [opts] The options of
+ *   {@link runCmdPty}.
  * @returns {{ status: number, output: string, ttyRestored: boolean }} Outcome.
  */
 function runFlanPty(args, steps, opts = {}) {
@@ -504,6 +510,29 @@ describe('NodeRepl (real PTY end-to-end)', () => {
     expect(res.status).toBe(0);
     expect(res.ttyRestored).toBe(true);
     expect(res.output).toContain('\x1b[34m123\x1b[0m');
+  });
+
+  test('writes no escape sequences, and leaves editing to the terminal, where `TERM` is `dumb`', () => {
+    const res = runFlanPty([], [
+      // The terminal's line mode does the backspacing.
+      { send: '1 + 9\x7f2\r' },
+      { send: '20\x1b\r' },
+      { send: 'typed\x03', until: '/exit)\r\n> ' },
+      { send: 'while (true) {}\r' },
+      { send: '\x03', until: 'this entry.\r\n> ' },
+      { send: '30 + 4\r' },
+      { send: '\x03' },
+      { send: '\x03' }
+    ], { term: 'dumb' });
+
+    expect(res.status).toBe(0);
+    expect(res.ttyRestored).toBe(true);
+    expect(res.output).not.toContain('\x1b');
+    expect(res.output).toContain('\r\n3\r\n> ');
+    expect(res.output).toContain('\r\n20\r\n> ');
+    expect(res.output).toContain('Interrupted.\r\n');
+    expect(res.output).toContain('\r\n34\r\n> ');
+    expect(res.output).not.toContain('Unbound');
   });
 
   test('interrupts huge result printing without killing the session and survives a second Ctrl-C', () => {
