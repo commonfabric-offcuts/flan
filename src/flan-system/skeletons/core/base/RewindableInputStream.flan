@@ -4,23 +4,120 @@
 import { InputStream, StreamMark } from core:base
 
 ---
-An input stream which a program can rewind, made by wrapping another. It is for
-trying to read in one format and then in another, or for looking ahead. The
-manual's section on [rewindable input
-streams](../../../../../docs/manual/runtime/streams.md#rewindable-input-streams)
-specifies it.
+An input stream which a program can rewind, made by wrapping another.
 
-It has the methods of an [`InputStream`](./InputStream.flan), and works wherever
-one does within its vat. To go back, a program places a mark with
-[`.mark()`](#mark), reads, and then calls the mark's
+It has the methods of an [`InputStream`](./InputStream.flan). To go back, a
+program places a mark with [`.mark()`](#mark), reads, and then calls the mark's
 [`.rewind()`](./StreamMark.flan#rewind).
 
-* Read through the wrapper alone, once there is one. It reads ahead from the
-  wrapped stream, so that a direct read of that one misses bytes.
-* Closing either stream closes both, and ends every mark.
-* It [crosses between
-  vats](../../../../../docs/manual/runtime/streams.md#crossing-between-vats) as
-  a `Forwarder`, as a plain `InputStream` does not.
+## Overview and semantics
+
+Plain `InputStream` does not rewind. To try reading in one format and fall back
+to another, or to peek ahead with a bounded buffer, wrap an input stream with
+`new RewindableInputStream(stream)`.
+
+Within its own vat, a rewindable wrapper works wherever an `InputStream` does:
+every [data format](../../../../../docs/manual/runtime/data-formats.md)'s
+`.reader()` and `.readToEnd()`, `instanceof InputStream`, and `:: InputStream`
+guards accept it. Wrapping an existing `RewindableInputStream` produces a fresh
+object sharing the same rewindable state, without adding another buffer layer;
+wrapping a closed stream produces a closed wrapper.
+
+A wrapper pulls bytes lazily from the wrapped stream (at most one underlying
+read at a time, so interactive inputs and pipes do not block waiting for a full
+block). It counts bytes, lines, and columns from its own start (`byte: 0`,
+`line: 1`, `column: 1`), whatever was read from the wrapped stream before
+wrapping, unless that is itself a `RewindableInputStream`, whose position and
+count it shares. Its syntax error locations agree with that: a program that
+wants locations in the whole input wraps the stream before reading anything.
+
+Three things to keep in mind when wrapping a stream:
+
+* **Keep reading through the wrapper.** The wrapper reads ahead from the wrapped
+  stream (and keeps bytes read past a mark), so direct reads on the wrapped
+  stream compete with the wrapper for bytes, rewinding the wrapper never moves
+  the wrapped stream, and any bytes the wrapper read ahead are lost if the
+  wrapper is dropped.
+* **Closing either stream closes both.** Calling `.close()` on the wrapper frees
+  any recorded bytes, invalidates all live marks, and closes the wrapped stream;
+  closing the wrapped stream (or the host closing it) closes the wrapper and
+  invalidates its marks as well. `.isTerminal` stays readable when closed.
+* **A value read's lookahead counts toward `maxBytes`.** As [mixing
+  reads](#mixing-reads) notes, a value format may have to look at the character
+  after a value to know it has ended, and that byte counts against any active
+  mark's `maxBytes` limit (for example, reading `12345` from `"12345 67890"`
+  needs `maxBytes: 6`, not `5`, whereas `"12345"` at the end of input needs `5`
+  and self-delimited `"[1]xyz"` needs `3`).
+
+## Mixing reads
+
+Reading a series through a [data
+format](../../../../../docs/manual/runtime/data-formats.md)'s `.reader()` needs
+a `RewindableInputStream` (or a forwarder to one), and each successful `.read()`
+takes only the bytes of the text it consumed: for a value format, the whitespace
+and comments before the value, and the value, and nothing after it; for
+`string`, the string's text and its separator or terminator. The bytes after
+those are left for the next read of any kind, and need not be text. To see where
+a value ends, a value format may look at the character after it (as at the `\n`
+after a number), which must then be there to look at, or the input must end; it
+is not taken. A newline after a value is left for the next read: a value read
+skips it as whitespace, and a byte read gives it.
+
+When a value read fails with a [syntax
+error](../../../../../docs/flan/errors.md#syntax-errors) (an invalid UTF-8 byte
+sequence included), how much of the input it took is unspecified, so what a
+later read of the stream gives is unspecified as well until the stream is
+rewound.
+
+A plain `InputStream` does not count lines and columns: `.readToEnd()` on a
+plain stream locates its syntax errors from where that read began. A
+`RewindableInputStream` counts lines and columns over all the bytes taken from
+where it started, by reads of either kind, as the [errors
+page](../../../../../docs/flan/errors.md#location) counts them over text: a line
+break is the byte `\n` or `\r`, or the two together (even when two reads split
+them), and every byte but a UTF-8 continuation byte (`0x80` through `0xbf`) is a
+column, so a character is one. In `@newlineTerminated` string reads a bare `\r`
+waits for the next byte (or end of input) to see whether a `\n` follows (whereas
+a `@newlineSeparated` reader remembers its own `\r` separator and skips a
+following `\n` on its next `.read()`).
+
+```console
+$ printf '[1, 2] "x"\nrest' | flan --eval 'import { RewindableInputStream } from core:base; import { fval1 } from core:dataFormats; const s = new RewindableInputStream(stdin); const r = fval1.reader(s); => [r.read(), r.read(), s.readByte(), s.readAll()]'
+[
+  [
+    1,
+    2
+  ],
+  "x",
+  10,
+  #0x[72657374]
+]
+
+$ printf '42\n#0x[ff]' | flan --eval 'import { RewindableInputStream } from core:base; import { fval1 } from core:dataFormats; const s = new RewindableInputStream(stdin); const r = fval1.reader(s); => [r.read(), s.readByte(), r.read()]'
+[
+  42,
+  10,
+  #0x[ff]
+]
+```
+
+## Crossing between vats
+
+Unlike a plain `InputStream`, a `RewindableInputStream` crosses between vats as
+a [`Forwarder`](../../../../../docs/manual/runtime/vats.md#what-crosses),
+keeping its rewindable state private to the vat that created it:
+
+* In the receiving vat, its class is `Forwarder`, so `instanceof InputStream`,
+  `instanceof RewindableInputStream`, and `:: InputStream` or
+  `:: RewindableInputStream` guards fail on it.
+* A [data format](../../../../../docs/manual/runtime/data-formats.md)'s
+  `.reader()` and `.readToEnd()` use only the stream's public methods, so they
+  work on a forwarder to a `RewindableInputStream` as well as on the stream
+  itself.
+* A `StreamMark` made through the forwarder lives on the original stream in its
+  own vat; if the other vat forgets to release it (or ends without releasing
+  it), that mark stays live on the stream. A program that minds that passes the
+  plain `InputStream` instead, for the other vat to wrap on its own.
 ---
 export final class RewindableInputStream extends InputStream {
   ---

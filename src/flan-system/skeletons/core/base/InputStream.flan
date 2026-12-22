@@ -3,27 +3,47 @@
 
 ---
 A place which a program reads bytes from, such as `stdin`, the standard input.
-The manual's page on
-[streams](../../../../../docs/manual/runtime/streams.md#input-streams) specifies
-it.
 
 A program gets one from its
 [grant](../../../../../docs/manual/runtime/imports.md#the-grant), as `stdin`,
 where the evaluating context has it, or by opening a file with a
 [`FileSystem`](./FileSystem.flan).
 
-* Each read starts where the one before it stopped, whichever method made it.
-* A read waits until its bytes are there or the input has ended. At the end of
-  the input, a read produces `void`, but for `.readAll()`, whose result is
-  empty.
-* A read of a closed stream is the error
-  [`StreamClosed`](../../../../../docs/flan/errors.md#streamclosed),
-  located at the call, and not the end of the input. The evaluating context may
-  close a stream, as well as the program.
+## Overview and semantics
 
-The stream knows no format. A program reads values from it with a [data
-format](../dataFormats.flan). One which is to read in one format and then go back
-wraps the stream in a [`RewindableInputStream`](./RewindableInputStream.flan).
+An input stream is an [object](./Object.flan). It reads bytes from where the
+evaluating context says its input is, each read waiting until the bytes are
+there or the input has ended. In `flan` and `fvi`, `stdin` is the standard input
+of the process, which the tool shares with the program where it reads stdin
+itself: see [`flan`](../../../../../docs/tools/flan.md#running) and
+[`fvi`](../../../../../docs/tools/fvi.md#expressions). A program embedding the
+library gives a vat its `stdin`, if any, as a source of bytes when it makes the
+vat. A stream a [file system](./FileSystem.flan) opens to read reads from its
+file.
+
+The stream knows no format: a program reads a value from it with a [data
+format](../../../../../docs/manual/runtime/data-formats.md)'s `readToEnd`, which
+takes the stream as an argument, or a series of them with a reader which the
+format's `reader` makes. The reads share one position in the input: each starts
+where the last one stopped, whichever method or format made it, so that a
+program can mix reads of bytes and of values (see [mixing
+reads](./RewindableInputStream.flan#mixing-reads)).
+
+A program which is to read in one format and then go back wraps the stream in a
+[`RewindableInputStream`](./RewindableInputStream.flan).
+
+## What the methods share
+
+* **The end of the input.** At the end of the input, a read produces `void`, but
+  for `.readAll()`, whose result is empty. So
+  [`??`](../../../../../docs/flan/operators.md#the-void-wrangler) gives what to
+  use instead.
+* **A closed stream.** A stream may be closed by the evaluating context as well
+  as by the program: a tool which reads stdin itself, as `flan` reads a program
+  given as `-` and `fvi` reads its input values, closes it once that reading is
+  done, for the program too. Reading a closed stream is the error
+  [`StreamClosed`](../../../../../docs/flan/errors.md#streamclosed), located at
+  the call, and not the end of the input (see [`.close()`](#close)).
 ---
 export class InputStream extends Object {
   ---

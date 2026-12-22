@@ -14,9 +14,7 @@ const StringOrBlob        = union(String, Blob)
 const WidthOrNone         = union(Int, exact(@none))
 
 ---
-The class of the data formats which values are both read and written in. The
-manual's page on [data
-formats](../../../../../docs/manual/runtime/data-formats.md) specifies it.
+The class of the data formats which values are both read and written in.
 
 There are four objects of it, which a program imports from
 [`core:dataFormats`](../dataFormats.flan):
@@ -90,8 +88,8 @@ export final class ValueFormat extends DataFormat {
 
   ---
   Reads all the rest of a stream as exactly one value. Text with none, or with
-  more than one, is not well-formed. The manual has [the
-  details](../../../../../docs/manual/runtime/data-formats.md#reading-to-the-end).
+  more than one, is not well-formed. See
+  [reading to the end](../dataFormats.flan#reading-to-the-end).
 
   ```console
   $ printf '{"port": 8080}\n' | flan --eval '
@@ -113,11 +111,10 @@ export final class ValueFormat extends DataFormat {
   ---
   Writes a value to a stream in the format, and then a newline. A value which
   the format has no text for is an error. Nothing is written then, except with
-  `incrementalWrites`, the text which was made before the error. The manual has
-  the details of the keyword arguments, for [the
-  text](../../../../../docs/manual/runtime/data-formats.md#the-print-keyword-arguments)
-  and for [its
-  style](../../../../../docs/manual/runtime/data-formats.md#the-style-keyword-arguments).
+  `incrementalWrites`, the text which was made before the error. The
+  [print keyword arguments](../dataFormats.flan#the-print-keyword-arguments) are
+  for the text, and the [style keyword
+  arguments](../dataFormats.flan#the-style-keyword-arguments) for its style.
 
   ```console
   $ flan

@@ -9,9 +9,7 @@ const WidthOrNone = union(Int, exact(@none))
 
 ---
 The class of the data format [`debug`](../dataFormats.flan#debug), which writes
-the [`debug` form](../../../../../docs/formats/debug.md). The manual's
-page on [data formats](../../../../../docs/manual/runtime/data-formats.md)
-specifies it.
+the [`debug` form](../../../../../docs/formats/debug.md).
 
 A program imports the one object of this class: `import { debug } from
 core:dataFormats`. It is only written with, so it has nothing which reads or
