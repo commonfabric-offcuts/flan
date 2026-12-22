@@ -235,9 +235,9 @@ flan/producesVoid/producesVoid-escapes.case.txt:44
 flan/userClasses/userClasses-expressions/main.case.txt:67
 flan/userClasses/userClasses-expressions/main.case.txt:74
 flan/userClasses/userClasses-expressions/main.case.txt:131
-flan/userClasses/userClasses-extends/main.case.txt:247
-flan/userClasses/userClasses-extends/main.case.txt:361
-flan/userClasses/userClasses-extends/main.case.txt:368
+flan/userClasses/userClasses-extends/main.case.txt:277
+flan/userClasses/userClasses-extends/main.case.txt:391
+flan/userClasses/userClasses-extends/main.case.txt:398
 flan/userClasses/userClasses-rejects.case.txt:15
 flan/userClasses/userClasses-rejects.case.txt:22
 flan/userClasses/userClasses-rejects.case.txt:29
