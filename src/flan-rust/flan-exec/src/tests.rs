@@ -2822,6 +2822,72 @@ fn review_verify_10_pr208_spread_holes_message_identity_and_source_pruning() {
         "e:1:36-41: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
     );
 
+    // review-verify-12 item 1: parenthesized literal positional arguments in
+    // dynamic calls keep their outer parentheses in the literal piece span,
+    // while static calls and non-literal arguments locate inside parentheses.
+    assert_eq!(
+        eval_err_msg("{a: 1}.with(?void, (42), 2)", ParseMode::Eval),
+        "e:1:20-26: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+    );
+    assert_eq!(
+        eval_err_msg("{a: 1}.with((1), 2, ?void)", ParseMode::Eval),
+        "e:1:13-18: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+    );
+    assert_eq!(
+        eval_err_msg("{a: 1}.with(?void, 42, (2))", ParseMode::Eval),
+        "e:1:20-26: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+    );
+    assert_eq!(
+        eval_err_msg("[1].concat((1), ?void)", ParseMode::Eval),
+        "e:1:12-14: Argument 1 of `.concat()` must be an `Array`; got a value of class `Int`."
+    );
+    assert_eq!(
+        eval_err_msg("{a: 1}.with(((42)), 2, ?void)", ParseMode::Eval),
+        "e:1:13-21: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+    );
+    assert_eq!(
+        eval_err_msg("{a: 1}.with(( 1 ), 2, ?void)", ParseMode::Eval),
+        "e:1:13-20: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+    );
+    assert_eq!(
+        eval_err_msg("intrinsics.record((1), 2, ...[])", ParseMode::Eval),
+        "e:1:19-24: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`."
+    );
+    assert_eq!(
+        eval_err_msg("{a: 1}.with((42), 2)", ParseMode::Eval),
+        "e:1:14-15: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+    );
+
+    // js-rulings-7 (#218): every unknown keyword is reported, in code-point
+    // key order, joined with `list_of`.
+    assert_eq!(
+        eval_err_msg("fn f() => 1; f(k: 1, j: 2)", ParseMode::Eval),
+        "e:1:14-26: Function `f` takes no keyword arguments `j` and `k`."
+    );
+    assert_eq!(
+        eval_err_msg("fn f() => 1; f(z: 1, k: 2, a: 3)", ParseMode::Eval),
+        "e:1:14-32: Function `f` takes no keyword arguments `a`, `k`, and `z`."
+    );
+    assert_eq!(
+        eval_err_msg("fn f(a: x) => x; f(k: 1, a: 1, j: 2)", ParseMode::Eval),
+        "e:1:18-36: Function `f` takes no keyword arguments `j` and `k`."
+    );
+    assert_eq!(
+        eval_err_msg("(fn () => 1)(k: 1, j: 2)", ParseMode::Eval),
+        "e:1:1-24: Function takes no keyword arguments `j` and `k`."
+    );
+    assert_eq!(
+        eval_err_msg("[1].concat(k: 1, j: 2)", ParseMode::Eval),
+        "e:1:1-22: Method `.concat()` takes no keyword arguments `j` and `k`."
+    );
+    assert_eq!(
+        eval_err_msg(
+            r#"fn f() => 1; f("b\tc": 1, "a b": 2, "😀": 3, "\u{ffff}": 4)"#,
+            ParseMode::Eval,
+        ),
+        r#"e:1:14-58: Function `f` takes no keyword arguments `a b`, `b\tc`, `\u{ffff}`, and `😀`."#
+    );
+
     // review-verify-11 item 1: many keyword arguments build in O(N log N)
     // without quadratic record rebuilds.
     let many_kws: String = (0..1_000)

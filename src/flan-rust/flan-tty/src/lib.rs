@@ -305,6 +305,10 @@ mod tests {
             err,
             "The tty option `paletteOverrides` must be a palette record or a per-mode record: A per-mode palette record may only have the keys `light` and `dark`; got `bad\\e\\u{9b}`."
         );
+
+        let rec = parse_value("{ palette: {}, width: 80, colour: @ansi16 }", None).unwrap();
+        let err = TtyOptions::from_value(&rec).unwrap_err();
+        assert_eq!(err, "Unknown tty options: `colour` and `palette`.");
     }
 
     #[test]

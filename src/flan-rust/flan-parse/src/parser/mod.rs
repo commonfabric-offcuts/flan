@@ -680,7 +680,7 @@ enum ParseFrame {
     ArgList {
         closer: &'static str,
         args: Vec<CallArg>,
-        seen_keys: HashSet<Wtf8String>,
+        seen_keys: Option<HashSet<Wtf8String>>,
         had_keyword: bool,
         pending: ArgPending,
     },
@@ -1344,7 +1344,12 @@ impl<'a> Parser<'a> {
                 if self.consume_punct(closer)?.is_some() {
                     return Ok(Step::Done(Ret::ArgList(Vec::new())));
                 }
-                self.start_next_arg(closer, Vec::new(), HashSet::new(), false, stack)
+                let seen_keys = if matches!(stack.last(), Some(ParseFrame::ThrowBraced { .. })) {
+                    None
+                } else {
+                    Some(HashSet::new())
+                };
+                self.start_next_arg(closer, Vec::new(), seen_keys, false, stack)
             }
         }
     }
@@ -2282,7 +2287,7 @@ mod tests {
             panic!("expected Expr::Call");
         };
         assert_eq!(args.len(), 9);
-        assert!(matches!(args[0], CallArg::Positional(_)));
+        assert!(matches!(args[0], CallArg::Positional { .. }));
         assert!(matches!(args[1], CallArg::OptionalPositional { .. }));
         assert!(matches!(args[2], CallArg::Spread { .. }));
         assert!(matches!(args[3], CallArg::Keyword(_)));

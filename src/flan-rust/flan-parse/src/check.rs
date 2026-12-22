@@ -222,7 +222,7 @@ fn check_loop_breaks(
         }
         let block_hint = if word == "break"
             && args.len() == 1
-            && let CallArg::Positional(val) = &args[0]
+            && let CallArg::Positional { expr: val, .. } = &args[0]
             && let Expr::Var { name: vn, .. } = val.as_ref()
             && let Some(vs) = vn.as_str()
             && is_identifier(vs)
@@ -1509,7 +1509,7 @@ fn push_call_args_children<'a, T>(
 ) {
     for arg in args.iter().rev() {
         match arg {
-            CallArg::Positional(e)
+            CallArg::Positional { expr: e, .. }
             | CallArg::OptionalPositional { expr: e, .. }
             | CallArg::Spread { expr: e, .. }
             | CallArg::KeywordSpread { expr: e, .. } => stack.push(wrap(e)),

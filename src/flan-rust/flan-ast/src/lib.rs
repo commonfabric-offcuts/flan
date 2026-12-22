@@ -496,7 +496,12 @@ pub struct KeywordArg {
 /// One argument in a method call, function call, or message literal.
 pub enum CallArg {
     /// Positional required argument.
-    Positional(Box<Expr>),
+    Positional {
+        /// Argument expression.
+        expr: Box<Expr>,
+        /// Written argument span (including any surrounding parentheses).
+        span: Span,
+    },
     /// Optional positional argument `?operand`.
     OptionalPositional {
         /// Optional operand expression.
@@ -526,8 +531,8 @@ impl CallArg {
     /// Returns the source span of this call argument.
     pub fn span(&self) -> &Span {
         match self {
-            Self::Positional(e) => e.span(),
-            Self::OptionalPositional { span, .. }
+            Self::Positional { span, .. }
+            | Self::OptionalPositional { span, .. }
             | Self::Spread { span, .. }
             | Self::KeywordSpread { span, .. } => span,
             Self::Keyword(kw) => &kw.span,
@@ -843,7 +848,7 @@ fn dummy_expr() -> Expr {
 
 fn take_call_arg_children(arg: CallArg, stack: &mut Vec<Expr>) {
     match arg {
-        CallArg::Positional(e)
+        CallArg::Positional { expr: e, .. }
         | CallArg::OptionalPositional { expr: e, .. }
         | CallArg::Spread { expr: e, .. }
         | CallArg::KeywordSpread { expr: e, .. } => stack.push(*e),
