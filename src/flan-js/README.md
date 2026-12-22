@@ -28,7 +28,7 @@ order, each depending only on those before it:
   division of a text into grapheme clusters), and `RgiEmoji` (the emoji
   recommended for general interchange).
 * `text-syntax/` (`@this/text-syntax`): the basics of Flan's text syntax
-  which the error classes need, with no dependencies of its own:
+  which the error classes need, with no dependency but `@this/unicode`:
   `IdentifierUtil` (the identifier syntax) and `StringEscapes` (a string's
   escapes).
 * `error/` (`@this/error`): the error classes, `FlanError` and its
