@@ -46,12 +46,11 @@ sets), and `scripts/dev-build` collects the deliverables into
 `flan.wit`. The one file a build may write here is `Cargo.lock`, which is
 checked in.
 
-The passing conformance case list for `out/flan-rust/flan` is tracked in
-`conformance-cases.txt` and run with `scripts/dev-conformance --flan-only
---only-file=src/flan-rust/conformance-cases.txt --flan=out/flan-rust/flan`.
-Because `--only-file` selects whole case files, the list covers files where
-every `flan` command passes; passing `flan` commands in mixed files that also
-contain a still-failing command are not yet guarded by this list.
+`conformance-xfail.txt` lists the `flan` commands of the conformance suite which
+`out/flan-rust/flan` cannot run yet, each with the first thing it needs that is
+missing. `scripts/dev-conformance --rust --flan-only` checks that every other
+one passes, and that none of these does (see "The Rust `flan`" in
+[building](../../docs/development/building.md#the-rust-flan)).
 
 Unit tests live beside the code in `#[cfg(test)]` modules. See
 `docs/development/building.md` for the build, lint, and test commands.

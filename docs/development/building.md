@@ -70,7 +70,7 @@ script states exactly what it needs of them:
 * `scripts/dev-build`: for `--js` and `--sea`, what those scopes have,
   except Python and the linter's and the typechecker's trees; for `--rust`,
   the Rust toolchain, the crates, the `wasm32-wasip2` target, and
-  `wasm-tools`.
+  `wasm-tools`; for `--rust-native`, the first two of those.
 * `scripts/dev-test`: Node, `npm`, the tested trees' `npm` packages (and
   Playwright's Chromium, for the browser runs); for `--rust`, the Rust
   toolchain and the crates.
@@ -691,7 +691,8 @@ calls for a local run before the merge:
   binary: the suite against the JS build, `scripts/dev-conformance --js`.
 * The importers of the `labs` fixtures, or the fixtures:
   `scripts/dev-sync-labs-fixtures --recorded`.
-* The Rust tree: `scripts/dev-build --rust`, since CI only lints and tests it.
+* What of the Rust tree could behave differently in its WASM builds:
+  `scripts/dev-build --rust`, since that CI builds only the native ones.
 * The bench cases, or a limit that their inputs could exceed:
   `scripts/dev-bench --time=1`.
 * What runs only on macOS (listed under "Continuous integration"): the script
@@ -710,19 +711,20 @@ change. The first check, in either set, is `scripts/dev-check-network` (see
 "No networking" above). Before the first, it checks that what all of them need
 is in place (see "Scopes"), so that one message lists anything missing.
 
-* Without `--full`, it runs the everyday set, which takes about two and a
-  half minutes on an otherwise idle machine: it builds the JS trees and the
-  standalone binary, lints, typechecks, runs the unit tests, checks the
-  editor tooling's grammars (see "Checking the editor grammars" below), builds
-  the manual and the reference as a site (see "Building the manual as a site"
-  below), and runs part of the conformance suite against the standalone binary:
-  the `cli/` area, and the command lines that only a shell can run
-  (`--shell-only`; see "Conformance" below). The unit tests run the rest of
-  the suite in-process, in Node and in the browser, through the library's
-  `Fvi.run()`, in a few seconds; through a binary, the suite starts a
+* Without `--full`, it runs the everyday set, which takes about two and a half
+  minutes on an otherwise idle machine: it builds the JS trees, the standalone
+  binary, and the native Rust CLIs, lints, typechecks, runs the unit tests,
+  checks the editor tooling's grammars (see "Checking the editor grammars"
+  below), builds the manual and the reference as a site (see "Building the
+  manual as a site" below), and runs part of the conformance suite against the
+  standalone binary: the `cli/` area, and the command lines that only a shell
+  can run (`--shell-only`; see "Conformance" below); and its `flan` commands
+  against the Rust `flan` (`--rust --flan-only`; likewise). The unit tests run
+  the rest of the suite in-process, in Node and in the browser, through the
+  library's `Fvi.run()`, in a few seconds; through a binary, the suite starts a
   process for each of its commands, and takes about three minutes.
 * With `--full`, it runs the whole set, which takes about twenty minutes: it
-  builds everything, the Rust tree included, and besides the steps of the
+  builds everything, the Rust WASM builds included, and besides the steps of the
   everyday set it runs the whole conformance suite against the standalone binary
   and against the JS build, each as an update (`scripts/dev-conformance --update
   --sea` and `--update --js`), and regenerates the cases made from the `labs`
@@ -802,9 +804,10 @@ steps, with networking denied as it is locally:
 * Lint: `scripts/dev-lint --js --docs`, with the runner's own Python.
 * Typecheck: `scripts/dev-typecheck`.
 * Unit tests (JS): `scripts/dev-test --node --browser`.
-* Rust: `scripts/dev-lint --rust` and `scripts/dev-test --rust`, and
-  outside the everyday set `scripts/dev-build --rust` first; the three share
-  one Cargo build.
+* Rust: `scripts/dev-lint --rust`, `scripts/dev-test --rust`, and
+  `scripts/dev-conformance --rust --flan-only` (see "The Rust `flan`" below),
+  after `scripts/dev-build --js` with `--rust-native`, or outside the
+  everyday set with `--rust`; they share one Cargo build.
 * Editor grammars: `scripts/dev-check-editors`, with the runner's own C
   compiler.
 * Site: `scripts/dev-build-site`, with the runner's own C compiler. The job
@@ -1096,7 +1099,7 @@ line of the first entry whose output differs.
 ## Building
 
 ```
-scripts/dev-build [--clean] [--js] [--rust] [--sea]
+scripts/dev-build [--clean] [--js] [--rust | --rust-native] [--sea]
 ```
 
 JavaScript: assembles `src/flan-js` as a Node-resolvable tree under
@@ -1170,17 +1173,18 @@ directory it is run from and in each directory above it, not beside the
 manifest it is given: so `cargo` run by hand from anywhere in the project
 (from the top with `--manifest-path`, in the workspace, or in a crate) writes
 there too, and makes no `target/` in the source tree. The build collects the
-deliverables in `out/flan-rust/`: `fvi` (native CLI), `fvi.wasm` (the CLI
-for `wasmtime`), and `flan.wasm` with its extracted `flan.wit`. Debug
-builds for now.
+deliverables in `out/flan-rust/`: `flan` and `fvi` (native CLIs), `fvi.wasm`
+(the CLI for `wasmtime`), and `flan.wasm` with its extracted `flan.wit`.
+`--rust-native` builds the two native CLIs alone, which needs no WASM tools.
+Debug builds for now.
 Cargo runs offline and with the workspace's checked-in `Cargo.lock` as it
 stands, using the crates that `scripts/dev-install-deps` fetched into its
 cache; the build checks for them first.
 
-`--js` or `--rust` builds just that side. `--clean` first removes everything
-in `out/` except what `scripts/dev-install-deps` installed there, so a clean
-build needs no network either. `scripts/dev-clean` removes all of `out/`,
-installed dependencies included; run the install step again after it.
+`--js`, `--rust`, or `--rust-native` builds just that side. `--clean` first
+removes everything in `out/` except what `scripts/dev-install-deps` installed
+there, so a clean build needs no network either. `scripts/dev-clean` removes all
+of `out/`, installed dependencies included; run the install step again after it.
 
 ### Standalone binary
 
@@ -1386,6 +1390,20 @@ generated module `out/tester/conformance/generated/files.js` and the parser
 them in-process, without going through its CLI: the in-process run
 recognizes the one shape of command line `conformance/README.md` documents
 for it, runs it through the library's `Fvi.run()`, and skips any other.
+
+### The Rust `flan`
+
+The Rust `flan` does not support all of Flan yet, and
+`src/flan-rust/conformance-xfail.txt` lists each `flan` command of the suite
+which it fails on for that reason, with the first thing the command needs that
+is missing. `scripts/dev-conformance --rust --flan-only` takes that file as its
+`--xfail-file` unless it is given another, and so fails on a command which
+fails and is not listed, on a listed one which fails in any other way than by
+reporting something as not supported yet, and on a listed one which passes. A
+change to the Rust which makes commands pass removes them from the list, and a
+change to the suite which moves a listed command, or adds one which the Rust
+cannot run yet, updates it. The run takes a few seconds, and is part of both
+sets of `scripts/dev-check`.
 
 ### Tidying the cases' files
 

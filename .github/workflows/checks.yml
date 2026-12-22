@@ -18,9 +18,13 @@
 # * `typecheck` (everyday, main, full): `scripts/dev-typecheck`.
 # * `test` (everyday, main, full): `scripts/dev-test --node --browser`, after
 #   the JS build.
-# * `rust` (everyday, main, full): `scripts/dev-lint --rust` and
-#   `scripts/dev-test --rust`, and outside the everyday set first
-#   `scripts/dev-build --rust`, together so that they share one Cargo build.
+# * `rust` (everyday, main, full): `scripts/dev-lint --rust`,
+#   `scripts/dev-test --rust`, and `scripts/dev-conformance --rust
+#   --flan-only`, which fails if what the Rust `flan` fails on is not exactly
+#   what `src/flan-rust/conformance-xfail.txt` lists; after `scripts/dev-build
+#   --js` with `--rust-native` in the everyday set, and otherwise with
+#   `--rust`, which builds for WASM too. They are together so that they share
+#   one Cargo build.
 # * `editors` (everyday, main, full): `scripts/dev-check-editors`, the editor
 #   tooling's grammars checked against the repository, so that a change to
 #   the syntax which leaves them behind fails.
@@ -169,15 +173,19 @@ jobs:
       - name: Set up
         uses: ./.github/actions/setup
         with:
-          scopes: rust
+          # `js` for the conformance runner, which is part of the JS build.
+          scopes: js rust
           wasm-build: ${{ inputs.set != 'everyday' }}
       - name: Build
-        if: inputs.set != 'everyday'
-        run: scripts/dev-build --rust
+        run: >-
+          scripts/dev-build --js
+          ${{ inputs.set == 'everyday' && '--rust-native' || '--rust' }}
       - name: Lint
         run: scripts/dev-lint --rust
       - name: Test
         run: scripts/dev-test --rust
+      - name: Conformance (the Rust `flan`)
+        run: scripts/dev-conformance --rust --flan-only
 
   editors:
     name: Editor grammars
