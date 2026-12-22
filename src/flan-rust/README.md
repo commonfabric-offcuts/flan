@@ -49,7 +49,8 @@ checked in.
 `conformance-xfail.txt` lists the `flan` commands of the conformance suite which
 `out/flan-rust/flan` cannot run yet, each with the first thing it needs that is
 missing. `scripts/dev-conformance --rust --flan-only` checks that every other
-one passes, and that none of these does (see "The Rust `flan`" in
+one passes, and that none of these does, and with `--xfail-update` too, writes
+the list again (see "The Rust `flan`" in
 [building](../../docs/development/building.md#the-rust-flan)).
 
 Unit tests live beside the code in `#[cfg(test)]` modules. See

@@ -27,6 +27,11 @@ import { ReplInputFilter } from '#p/ReplInputFilter';
  * reads and `SIGINT` interruption (`node:vm` `breakOnSigint`) both work, and
  * resolves to the process exit status.
  *
+ * On a terminal which can only print (one whose `TERM` is `dumb`), it does none
+ * of the above but the reading and the interruption: it leaves the terminal in
+ * cooked mode, so that the terminal echoes and edits each line, and `Enter`
+ * sends it.
+ *
  * What the user typed ahead of a prompt reaches it, as in a shell, even where
  * a question to the terminal read it from the terminal in the meantime (the
  * session's own, as it starts, or a program's, in an entry): each time the
@@ -69,6 +74,12 @@ export class NodeRepl {
   /** @type {string} Disable bracketed paste and xterm `modifyOtherKeys`. */
   static #DISABLE_TERMINAL_MODES = '\x1b[?2004l\x1b[>4;0m';
 
+  /**
+   * @type {string} The type of a terminal which can only print, whose `TERM` it
+   * is.
+   */
+  static #DUMB_TERMINAL = 'dumb';
+
   /** @type {string} Primary prompt. */
   static #PROMPT = '> ';
 
@@ -91,6 +102,7 @@ export class NodeRepl {
    * @param {ReplSessionDriver} session The runtime-neutral session to drive.
    * @param {{
    *   version?: string,
+   *   terminalType?: string,
    *   takeTerminalInput?: () => Uint8Array,
    *   input?: import('node:stream').Readable & {
    *     isTTY?: boolean, setRawMode?: (mode: boolean) => void
@@ -98,10 +110,11 @@ export class NodeRepl {
    *   output?: import('node:stream').Writable & {
    *     isTTY?: boolean, columns?: number
    *   }
-   * }} [options] Optional version banner string; a function which takes
-   *   the input which was read from the terminal that `input` reads, and
-   *   which nothing has delivered yet (`NodeIo#takeTerminalInput`), for the
-   *   session to read before anything else; and streams (for testing).
+   * }} [options] Optional version banner string; the terminal's type, as
+   *   `TERM` gives it; a function which takes the input which was read from the
+   *   terminal that `input` reads, and which nothing has delivered yet
+   *   (`NodeIo#takeTerminalInput`), for the session to read before anything
+   *   else; and streams (for testing).
    * @returns {Promise<number>} The exit status.
    */
   static run(session, options = {}) {
@@ -109,6 +122,8 @@ export class NodeRepl {
     const output  = options.output ?? process.stdout;
     const version = options.version ?? null;
     const isTTY   = Boolean(input.isTTY && output.isTTY);
+    const isDumb  = isTTY && (options.terminalType === NodeRepl.#DUMB_TERMINAL);
+    const canEdit = isTTY && !isDumb;
     const takeTerminalInput =
       options.takeTerminalInput ?? (() => new Uint8Array(0));
 
@@ -118,15 +133,16 @@ export class NodeRepl {
     // line discipline, but waits for the line editor, which shows it once,
     // at the prompt. The question's own switch to raw mode and back leaves
     // the terminal as it finds it.
-    if (isTTY) {
+    if (canEdit) {
       input.setRawMode?.(true);
     }
 
     session.warmStyles();
 
     if (version !== null) {
-      output.write(
-        `flan ${version} (Opt-Enter for a new line, /exit to exit)\n`);
+      const newLineHint = canEdit ? 'Opt-Enter for a new line, ' : '';
+
+      output.write(`flan ${version} (${newLineHint}/exit to exit)\n`);
     }
 
     const proxy       = new PassThrough();
@@ -172,6 +188,10 @@ export class NodeRepl {
 
       inPromptMode = false;
 
+      if (!canEdit) {
+        return;
+      }
+
       try {
         if (realStdio) {
           fs.writeSync(1, NodeRepl.#DISABLE_TERMINAL_MODES);
@@ -190,13 +210,17 @@ export class NodeRepl {
     };
 
     /**
-     * Enables raw mode and terminal escape modes while waiting at the prompt.
+     * Enables raw mode and terminal escape modes, where we edit, while waiting
+     * at the prompt.
      */
     const enterPromptMode = () => {
       if (isTTY && !closed && !inPromptMode) {
-        input.setRawMode?.(true);
+        if (canEdit) {
+          input.setRawMode?.(true);
+          output.write(NodeRepl.#ENABLE_TERMINAL_MODES);
+        }
+
         input.resume();
-        output.write(NodeRepl.#ENABLE_TERMINAL_MODES);
         inPromptMode = true;
       }
     };
@@ -233,7 +257,7 @@ export class NodeRepl {
     const filter = new ReplInputFilter(
       writeToRepl,
       () => {
-        wantNewline = true;
+        wantNewline = !isDumb;
         writeToRepl('\r');
       });
 
@@ -292,13 +316,16 @@ export class NodeRepl {
     };
 
     /**
-     * Ignores POSIX `SIGINT` arriving outside `vm.Script`'s `breakOnSigint`
-     * boundary (e.g. rapid bursts of Ctrl-C or signals arriving while switching
-     * between raw and cooked mode), so Ctrl-C never kills the session.
+     * Handles POSIX `SIGINT` arriving outside `vm.Script`'s `breakOnSigint`
+     * boundary, so Ctrl-C never kills the session. At the prompt of a terminal
+     * in cooked mode, it is a Ctrl-C, which `node:repl` sees only in raw mode.
+     * Any other we ignore, such as one of a rapid burst of Ctrl-C, or one which
+     * arrives while we switch between raw and cooked mode.
      */
     const onSigint = () => {
-      // Handled by `vm.Script` during evaluation/printing, or by `node:repl`
-      // in raw mode.
+      if (isDumb && inPromptMode && !closed) {
+        server.emit('SIGINT');
+      }
     };
 
     /**
@@ -408,7 +435,7 @@ export class NodeRepl {
       input:           proxy,
       output,
       prompt:          NodeRepl.#PROMPT,
-      terminal:        isTTY,
+      terminal:        canEdit,
       useColors:       false,
       preview:         false,
       ignoreUndefined: true,
