@@ -39,6 +39,7 @@ digraph packages {
   "std-tty";
   "text-syntax";
   "text-width";
+  "unicode";
   "util";
 
   "cli-common" -> "flan-system";

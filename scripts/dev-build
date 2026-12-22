@@ -14,8 +14,11 @@
 # `@this/flan-exec` (its `generated/sys-sources.js` and
 # `generated/core-sources.js`), writes the build's name and version
 # into the built `@this/std-builtins` (its `generated/build.js`), generates the
+# library's Unicode data from Unicode's files (`src/vendor/unicode/`) in the built
+# `@this/unicode` (its `generated/data.js`), generates the
 # `out/flan-js/bin/fvi.js` and `flan.js` runners, copies `src/tester` to
-# `out/tester`, and generates the module of conformance cases
+# `out/tester`, and generates the modules of Unicode's test of grapheme clusters
+# (`out/tester/unicode/generated/breakTests.js`) and of conformance cases
 # (`out/tester/conformance/generated/files.js`).
 #
 # Rust: builds the workspace in `src/flan-rust` (Cargo's own output goes to
@@ -141,6 +144,14 @@ if (( doJs )); then
     node "${outDir}/tester/build/generate-build-info.js" \
         flan-js "${srcDir}/flan-js/flan/package.json" \
         "${outDir}/flan-js/node_modules/${umbrellaName}/std-builtins/generated/build.js" \
+    || exit "$?"
+
+    # The library's Unicode data, in the package which gives it, and Unicode's
+    # test of grapheme clusters, for that package's tests.
+    node "${outDir}/tester/build/generate-unicode.js" \
+        "${unicodeDataDir}" \
+        "${outDir}/flan-js/node_modules/${umbrellaName}/unicode/generated/data.js" \
+        "${outDir}/tester/unicode/generated/breakTests.js" \
     || exit "$?"
 
     # The `fvi` and `flan` runners: each CLI lives in its package (`fvi` in
