@@ -7,6 +7,7 @@ import { Class } from '@this/flan-ast';
 
 import { Cell } from '#p/Cell';
 import { ExecFrame } from '#p/ExecFrame';
+import { Frames } from '#p/Frames';
 import { FuncsExec } from '#p/FuncsExec';
 import { GuardedCell } from '#p/GuardedCell';
 import { SuperConstruction } from '#p/SuperConstruction';
@@ -617,6 +618,9 @@ export class ClassExec {
 
     return () => {
       for (const run of runs) {
+        // The definition is what calls each static constructor, so is its
+        // call site (see `Frames`).
+        Frames.state.callSite = this.#span;
         /** @type {() => void} */ (run)();
       }
 
@@ -937,11 +941,18 @@ export class ClassExec {
 
     const superclass = /** @type {FabricClass} */ (cls.superclass);
 
+    // This class's constructor has no activation, so the call site of the
+    // superclass's is this one's own, which the initializers' calls replace
+    // (see `Frames`).
+    const state    = Frames.state;
+    const callSite = state.callSite;
+
     if (simple.pass) {
       for (const init of simple.inits) {
         init.execute(frame);
       }
 
+      state.callSite = callSite;
       SuperConstruction.superConstruct(obj, superclass, args, keywords);
       return;
     }
@@ -960,6 +971,7 @@ export class ClassExec {
     }
 
     try {
+      state.callSite = callSite;
       SuperConstruction.superConstruct(obj, superclass, [],
         ClassExec.#NO_KEYWORDS);
     } catch (e) {

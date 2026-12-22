@@ -278,7 +278,8 @@ follows it as a `break`'s does (see [`while`](./blocks.md#while)), so a `return`
 followed by a line break returns `void`, as in JS. A `return` refers to the
 innermost function written around it, never to one which only calls the function
 it is in; with no function around it, it is a syntax error. A function whose
-body uses `return` makes the [breaker](../manual/runtime/breaker.md) `return`
+body uses `return` makes the
+[breaker](../../src/flan-system/skeletons/core/base/Breaker.flan) `return`
 invokes on each call; one whose body does not makes none.
 
 ```console

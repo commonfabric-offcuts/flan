@@ -535,7 +535,8 @@ has without writing them, of the namespaces `base`, `dataFormats`, `errors`,
 first of the program's, and their names are declared as any import's are, so the
 program may not declare them again. A program loaded with `--load-from` has only
 the universal prelude. Either way, as a top-level program, it has `exit`, its
-vat's [exit breaker](../manual/runtime/breaker.md#exit-in-a-top-level-program),
+vat's [exit
+breaker](../../src/flan-system/skeletons/core/base/Breaker.flan#exit-in-a-top-level-program),
 if it uses the name without binding it.
 
 The program [imports](../flan/imports.md#imports), before its other statements,
@@ -543,15 +544,16 @@ what else it uses, from every [import source](../manual/runtime/imports.md)
 `fvi` offers, the `core:` ones; and it uses by name what its vat
 [grants](../manual/runtime/imports.md#the-grant) it, the vat's capabilities (the
 streams `stdin`, `stdout`, and `stderr`, the [file
-system](../manual/runtime/file-system.md) `fileSystem`, the [terminal
-object](../manual/runtime/terminal.md) `terminal`, which reaches the controlling
-terminal, and [`debugger`](../manual/runtime/debugger.md)) and the run's
-[`args`, `argv`, and `env`](../manual/runtime/args.md): `env` is a record of the
-environment variables, `argv` an array of the raw command-line arguments (the
-program as the host names it, then every argument exactly as given), and `args`
-the arguments after the expression, translated per `--arg-format`. An import of
-a source or a name which is not there is a usage error, located at the import
-and found before any input is read, as an unbound variable is.
+system](../../src/flan-system/skeletons/core/base/FileSystem.flan) `fileSystem`,
+the [terminal object](../../src/flan-system/skeletons/core/base/Terminal.flan)
+`terminal`, which reaches the controlling terminal, and
+[`debugger`](../../src/flan-system/skeletons/core/base/Debugger.flan)) and the
+run's [`args`, `argv`, and `env`](../manual/runtime/args.md): `env` is a record
+of the environment variables, `argv` an array of the raw command-line arguments
+(the program as the host names it, then every argument exactly as given), and
+`args` the arguments after the expression, translated per `--arg-format`. An
+import of a source or a name which is not there is a usage error, located at the
+import and found before any input is read, as an unbound variable is.
 
 The program reads stdin through `stdin`, an [input
 stream](../manual/runtime/streams.md#input-streams), as a program run by
@@ -567,9 +569,10 @@ read, is the error ``Cannot read from `stdin`: it is closed.``, and so is a read
 by `fvi` of a `stdin` which the program has closed. Before each read of `stdin`,
 `fvi` writes out what output it has held back, so that a prompt the program
 writes comes out before the program waits for input. The program opens files
-through `fileSystem`, the [file system](../manual/runtime/file-system.md), as a
-program run by `flan` does, and `fvi` closes the files still open when the
-program ends, however it ends.
+through `fileSystem`, the [file
+system](../../src/flan-system/skeletons/core/base/FileSystem.flan), as a program
+run by `flan` does, and `fvi` closes the files still open when the program ends,
+however it ends.
 
 A variable in the program which is not `it`, and which no declaration before
 it in the list declares (nor import binds, the prelude's included, if the
@@ -784,8 +787,8 @@ form](../formats/debug.md), which can write any value: FVAL1 for every value
 FVAL1 can write, and otherwise the same layout with the tags FVAL1 cannot carry
 written anyway. It takes `indented` (the default) and `compact`, but not
 `prefixed`. It writes with
-[`debugger.format`](../manual/runtime/debugger.md#debuggerformat), in the
-program's own vat, so that an object of a [class a program
+[`debugger.format`](../../src/flan-system/skeletons/core/base/DebuggerFormat.flan),
+in the program's own vat, so that an object of a [class a program
 defines](../flan/classes.md#output-forms) is written with its instance
 variables, `#P(12) {x:1}`; what a program writes with `core:dataFormats`'
 `debug` never shows them.
@@ -1051,13 +1054,13 @@ it was:
   which ends the run at once, quietly, whatever status it was to end with
   (see [writes which fail](../manual/runtime/streams.md#writes-which-fail)).
 
-The program itself may end the run early, with any status from 0 to 255,
-by calling <code>exit.break(<i>status</i>)</code> (or `exit.break()`, for 0;
-`exit` is `intrinsics.exit`, the
-[exit breaker](../manual/runtime/breaker.md#the-exit-breaker)). The run ends at
-once: the results written before stay written, and nothing more is read.
-Since the program chooses the status, `1` and `2` from it mean whatever the
-program means by them, as the program likes; no message is written for it.
+The program itself may end the run early, with any status from 0 to 255, by
+calling <code>exit.break(<i>status</i>)</code> (or `exit.break()`, for 0; `exit`
+is `intrinsics.exit`, the [exit
+breaker](../../src/flan-system/skeletons/core/base/Breaker.flan#the-exit-breaker)).
+The run ends at once: the results written before stay written, and nothing more
+is read. Since the program chooses the status, `1` and `2` from it mean whatever
+the program means by them, as the program likes; no message is written for it.
 
 ```console
 $ printf '1 2 3 4' | fvi 'it == 3 ? exit.break(5) : it'; echo "status $?"

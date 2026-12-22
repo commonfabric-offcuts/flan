@@ -30,7 +30,8 @@ $ flan
 ```
 
 Two things about the terminal itself are for the program to find. Its background
-color, which `modeOf` judges, is what the [terminal object](./terminal.md)'s
+color, which `modeOf` judges, is what the [terminal
+object](../../../src/flan-system/skeletons/core/base/Terminal.flan)'s
 `queryBackground()` gives:
 
 ```console

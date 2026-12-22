@@ -2,8 +2,9 @@ Errors as values: `try` and `throw`
 ===================================
 
 A program may catch an error and carry on, and raise one of its own. An error is
-an object of the class `Error` (in [`core:base`](../manual/runtime/error.md)),
-carrying three things: its **problem**, a
+an object of the class `Error` (in
+[`core:base`](../../src/flan-system/skeletons/core/base/Error.flan)), carrying
+three things: its **problem**, a
 [pickle](../../src/flan-system/skeletons/core/base/Pickle.flan) saying what went
 wrong (the error's data: the system's problems are tagged
 <code>core.problem.<i>Name</i>@1</code>, and a program's own may be tagged
@@ -95,7 +96,9 @@ from the innermost out, each a record `{ span, name? }`, the span of what
 was being evaluated in the frame (in the first, where the error arose; in
 each later one, the call of the frame inside it) and the name of the
 function the frame is a call of, as a symbol (absent at the top of the
-program and for an anonymous function). Making an error, with its stack,
+program and for an anonymous function). A static block is called by its
+class's definition. What runs once the error has arisen, such as a `finally`
+on its way out, changes none of it. Making an error, with its stack,
 takes time in proportion to the depth of the calls; throwing an error
 already made does not.
 

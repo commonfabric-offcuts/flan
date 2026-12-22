@@ -2,7 +2,8 @@ Runtime library: rendering errors
 =================================
 
 `core:errors` holds the functions which render the parts of an
-[error](./error.md) as text, as a host reports an uncaught one:
+[error](../../../src/flan-system/skeletons/core/base/Error.flan) as text, as a
+host reports an uncaught one:
 
 * `messageOf(problem :: Pickle | Error) :: String`: a problem's message. For a
   system problem (tagged <code>core.problem.<i>Name</i>@1</code>, one the errors
