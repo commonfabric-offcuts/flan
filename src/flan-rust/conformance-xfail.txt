@@ -373,7 +373,7 @@ flan/streams/streams-rewindable/main.case.txt:428 # needs grant `stdin`
 flan/streams/streams-rewindable/main.case.txt:435 # needs classes
 flan/systemFlan/systemFlan-ttyPolicy/main.case.txt # needs import `core:guards`
 flan/templates/templates-ast.case.txt # needs --debug-ast
-flan/templates/templates-escapes/main.case.txt:152 # needs --debug-ast
+flan/templates/templates-escapes/main.case.txt:159 # needs --debug-ast
 flan/terminal/terminal-object.case.txt # needs grant `terminal`
 flan/userClasses/userClasses-ast/main.case.txt:8 # needs --debug-ast
 flan/userClasses/userClasses-ast/main.case.txt:178 # needs serialized fval1: AST input
