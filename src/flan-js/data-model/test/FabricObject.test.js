@@ -89,25 +89,25 @@ describe('callerForArg()', () => {
     expect(obj.calls).toStrictEqual([[ONE, ONE]]);
   });
 
-  test('throws the error of a call of a value which is not an object', () => {
+  test('throws an error for a value which is not an object', () => {
     const error = errorOf(
       () => FabricObject.callerForArg('map', 1, new FabricString('f')));
 
     expect(error).toBeInstanceOf(FlanRuntimeError);
-    expect(error.message).toBe('Cannot call a value of class `String`.');
-    expect(error.problem.name).toBe('NotCallable');
-    expect(error.arg).toStrictEqual({ method: 'map', index: 1 });
+    expect(error.message).toBe('Argument 1 of `.map()` must be a value which'
+      + ' can be called; got a value of class `String`.');
+    expect(error.problem.name).toBe('ArgWrongValue');
   });
 
-  test('throws the error of a call of an object which cannot be called',
+  test('throws an error for an object which cannot be called',
     () => {
       const error = errorOf(() => FabricObject.callerForArg('forEach', 2,
         new Inert(new FabricIota(-5n, 'thing'))));
 
       expect(error).toBeInstanceOf(FlanRuntimeError);
       expect(error.message)
-        .toBe('Cannot call `thing`: it has no method `op ()`.');
-      expect(error.arg).toStrictEqual({ method: 'forEach', index: 2 });
+        .toBe('Argument 2 of `.forEach()` must be a value which can be called;'
+          + ' got a value of class `Inert`.');
     });
 
   test('lets a built-in method call any object which can be called', () => {

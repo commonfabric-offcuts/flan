@@ -607,10 +607,7 @@ export class FabricIntrinsics extends FabricObject {
       return method.call(cls, value);
     }
 
-    throw FlanRuntimeError.forArg(
-      FlanRuntimeError.notAClass(cls.className,
-        'instanceof'),
-      'infix instanceof', 2);
+    throw FlanRuntimeError.notAClass(cls.className, 'instanceof');
   }
 
   /**

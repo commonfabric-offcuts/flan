@@ -54,7 +54,8 @@ Chain { base: VarRef @a, calls: [
   `Previous`, that call in place of the next one's, and so on. So the order of
   evaluation, what a `void` in the middle does, and where an error is located
   need no rules of their own, but for one: an error located at an argument which
-  is a `Previous` is located at the call before it, or at `base`.
+  is a `Previous`, since it produces `void`, is located at the call before it, or
+  at `base`.
 * **Where the value so far goes.** For a binary operator, which is a call of the
   [intrinsics object](../flan/ast/intrinsics-object.md), it is the first
   argument, and for any other call, the target. So one chain goes through both,

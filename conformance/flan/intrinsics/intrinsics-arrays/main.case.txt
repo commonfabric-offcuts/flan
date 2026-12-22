@@ -45,14 +45,14 @@ $ fvi --no-read --write-format=compact --load-from=empty.flan
 $ fvi --no-read 'intrinsics.emptyArray("3")'
 --
 stderr:
-program:1:23-25: Argument 1 of `.emptyArray()` must be an `Int`; got a value of class `String`.
+program:1:1-26: Argument 1 of `.emptyArray()` must be an `Int`; got a value of class `String`.
 --
 exit 1
 
 $ fvi --no-read 'intrinsics.emptyArray(-1)'
 --
 stderr:
-program:1:23-24: Argument 1 of `.emptyArray()` must not be negative; got `-1`.
+program:1:1-25: Argument 1 of `.emptyArray()` must not be negative; got `-1`.
 --
 exit 1
 

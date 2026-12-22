@@ -2,8 +2,8 @@
 # What `forEach`, `map`, and `filter` take: any callable, which each calls
 # as a call does, by its method `op ()`. A function is one, and so is an
 # object of a class which defines `op ()`, or a class with a static `op ()`.
-# A value which cannot be called is the error a call of it raises, located
-# at the argument, before anything is called, so even on an empty value.
+# A value which cannot be called is an error about the argument, before
+# anything is called, so even on an empty value.
 #
 
 $ fvi --no-read --write-format=compact --load-from=callables.flan
@@ -13,20 +13,20 @@ $ fvi --no-read --write-format=compact --load-from=callables.flan
 $ fvi --no-read '[].map(5)'
 --
 stderr:
-program:1:8: Cannot call a value of class `Int`.
+program:1:1-9: Argument 1 of `.map()` must be a value which can be called; got a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read 'class Inert {}; [].forEach(new Inert())'
 --
 stderr:
-program:1:28-38: Cannot call `Inert`: it has no method `op ()`.
+program:1:17-39: Argument 1 of `.forEach()` must be a value which can be called; got a value of class `Inert`.
 --
 exit 1
 
 $ fvi --no-read 'class Inert {}; [1].filter(Inert)'
 --
 stderr:
-program:1:28-32: Cannot call `Inert`: it has no method `op ()`.
+program:1:17-33: Argument 1 of `.filter()` must be a value which can be called; got a value of class `metaclass Inert`.
 --
 exit 1

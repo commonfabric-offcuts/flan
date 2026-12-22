@@ -189,7 +189,7 @@ exit 1
 $ fvi --no-read 'import { from } from core:guards; from(42)'
 --
 stderr:
-program:1:35-42: Cannot call a value of class `Int`.
+program:1:35-42: Argument 1 of `from()` must be a value which can be called; got a value of class `Int`.
 --
 exit 1
 

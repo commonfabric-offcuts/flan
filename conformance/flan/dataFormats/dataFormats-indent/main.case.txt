@@ -113,7 +113,7 @@ exit 1
 $ flan --eval '`$fval1{1, indent: 4, layout: @compact}`'
 --
 stderr:
-program:1:2-39: Cannot use the keyword argument `indent` with `layout: @compact`.
+program:1:1-40: Cannot use the keyword argument `indent` with `layout: @compact`.
 --
 exit 1
 

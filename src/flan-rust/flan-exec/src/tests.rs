@@ -1032,7 +1032,7 @@ fn operators_as_instanceof_bitwise_wrangler_presence_and_messages() {
     );
     assert_eq!(
         eval_err_msg("1 instanceof 5", ParseMode::Eval),
-        "e:1:14: Cannot use `instanceof` with a value of class `Int`: it is not a class."
+        "e:1:1-14: Cannot use `instanceof` with a value of class `Int`: it is not a class."
     );
     assert_eq!(
         eval_err_msg("Int.assertAccepts(\"a\")", ParseMode::Eval),
@@ -1595,15 +1595,15 @@ fn reports_void_used_descriptions_error_extents_and_styled_print_str() {
         ),
         (
             "5 as 7",
-            "program:1:6: The target of an `as` must be a class; got a value of class `Int`.",
+            "program:1:1-6: The target of an `as` must be a class; got a value of class `Int`.",
         ),
         (
             "=> intrinsics.\"infix instanceof\"(1, 2)",
-            "program:1:37: Cannot use `instanceof` with a value of class `Int`: it is not a class.",
+            "program:1:4-38: Cannot use `instanceof` with a value of class `Int`: it is not a class.",
         ),
         (
             "=> intrinsics.\"infix as\"(1, 2)",
-            "program:1:29: The target of an `as` must be a class; got a value of class `Int`.",
+            "program:1:4-30: The target of an `as` must be a class; got a value of class `Int`.",
         ),
         (
             "\"a\" as Int",
@@ -2238,19 +2238,19 @@ fn array_string_and_blob_slices_and_bound_errors() {
     let e1 = s.eval(s1, Some("program"), ParseMode::Eval).unwrap_err();
     assert_eq!(
         s.format_error(&e1, Some(s1), Some("program")),
-        "program:1:8-10: Slice start must be an `Int`; got a value of class `String`."
+        "program:1:1-14: Slice start must be an `Int`; got a value of class `String`."
     );
     let s2 = "[1, 2][-1..1]";
     let e2 = s.eval(s2, Some("program"), ParseMode::Eval).unwrap_err();
     assert_eq!(
         s.format_error(&e2, Some(s2), Some("program")),
-        "program:1:8-9: Slice start must not be negative; got `-1`."
+        "program:1:1-13: Slice start must not be negative; got `-1`."
     );
     let s3 = "[1, 2][2..1]";
     let e3 = s.eval(s3, Some("program"), ParseMode::Eval).unwrap_err();
     assert_eq!(
         s.format_error(&e3, Some(s3), Some("program")),
-        "program:1:11: Slice end must not be less than its start (`2`); got `1`."
+        "program:1:1-12: Slice end must not be less than its start (`2`); got `1`."
     );
 }
 
@@ -2521,7 +2521,7 @@ fn collection_callback_validation_errors() {
     let e1 = s.eval(s1, Some("program"), ParseMode::Eval).unwrap_err();
     assert_eq!(
         s.format_error(&e1, Some(s1), Some("program")),
-        "program:1:9: Cannot call a value of class `Int`."
+        "program:1:1-10: Argument 1 of `.map()` must be a value which can be called; got a value of class `Int`."
     );
 
     let s2 = "[1].filter(fn (-, -) => 1)";
@@ -2722,35 +2722,35 @@ fn template_directive_and_print_option_errors() {
     let e1 = s.eval(s1, Some("program"), ParseMode::Eval).unwrap_err();
     assert_eq!(
         s.format_error(&e1, Some(s1), Some("program")),
-        "program:1:2-33: Keyword argument `maxWidth` must not be less than `minWidth` (`5`); got `2`."
+        "program:1:1-34: Template hole 1: keyword argument `maxWidth` must not be less than `minWidth` (`5`); got `2`."
     );
 
     let s2 = "`$bogus{1}`";
     let e2 = s.eval(s2, Some("program"), ParseMode::Eval).unwrap_err();
     assert_eq!(
         s.format_error(&e2, Some(s2), Some("program")),
-        "program:1:2-10: Unknown template directive: `bogus`."
+        "program:1:1-11: Template hole 1: unknown directive `bogus`."
     );
 
     let s3 = "`${1, nope: 2}`";
     let e3 = s.eval(s3, Some("program"), ParseMode::Eval).unwrap_err();
     assert_eq!(
         s.format_error(&e3, Some(s3), Some("program")),
-        "program:1:2-14: A template hole without a directive takes no keyword argument `nope`."
+        "program:1:1-15: Template hole 1: a hole without a directive takes no keyword argument `nope`."
     );
 
     let s4 = "`$quote{1}`";
     let e4 = s.eval(s4, Some("program"), ParseMode::Eval).unwrap_err();
     assert_eq!(
         s.format_error(&e4, Some(s4), Some("program")),
-        "program:1:2-10: Template directive `quote` needs a `String`; got a value of class `Int`."
+        "program:1:1-11: Template hole 1: directive `quote` needs a `String`; got a value of class `Int`."
     );
 
     let s5 = "`a $fval1{1, width: 4} b`";
     let e5 = s.eval(s5, Some("program"), ParseMode::Eval).unwrap_err();
     assert_eq!(
         s.format_error(&e5, Some(s5), Some("program")),
-        "program:1:4-22: Print option `width` must be an integer from 50 through 10000, or `@none`; got 4."
+        "program:1:1-25: Print option `width` must be an integer from 50 through 10000, or `@none`; got 4."
     );
 }
 
@@ -2800,13 +2800,75 @@ fn runs_nested_higher_order_and_template_map_callbacks_iteratively_on_1mib_stack
 }
 
 #[test]
-fn call_spread_arg_errors_locate_operand_span() {
+fn call_spread_arg_errors_locate_at_call_span() {
     let (mut s, _) = new_session();
     let src = "intrinsics.\"infix instanceof\"(...[1, 2])";
     let err = s.eval(src, Some("program"), ParseMode::Eval).unwrap_err();
     assert_eq!(
         s.format_error(&err, Some(src), Some("program")),
-        "program:1:34-39: Cannot use `instanceof` with a value of class `Int`: it is not a class."
+        "program:1:1-40: Cannot use `instanceof` with a value of class `Int`: it is not a class."
+    );
+
+    // Built-in error locations on literal stretches, template hole keywords,
+    // non-callable callbacks/guards, and missing `templateHole` in `messageOf`.
+    for (src, expected) in [
+        (
+            "const r = {}; => { ...r, a: 1, (1): 2, ...r }",
+            "program:1:26-37: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.",
+        ),
+        (
+            "const r = {}; => { ...r, (1): ?2, ...r }",
+            "program:1:26-32: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.",
+        ),
+        (
+            "const r = {}; => { ...r, (1): delete, ...r }",
+            "program:1:20-36: Argument 1 of `.without()` must be a `Symbol` or a `String`; got a value of class `Int`.",
+        ),
+        (
+            "const r = []; => [...r, hole * \"a\", ...r]",
+            "program:1:25-34: Argument 1 of `.emptyArray()` must be an `Int`; got a value of class `String`.",
+        ),
+        (
+            "const r = []; => [...r, 0: 1, (@x): 1, 2: hole]",
+            "program:1:19-37: Argument 3 of `.with()` must be an `Int`; got a value of class `Symbol`.",
+        ),
+        (
+            "`${1, a: 2, (3): 4}`",
+            "program:1:2-19: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.",
+        ),
+        (
+            "`${1, ...: {}, (3): 4}`",
+            "program:1:16-21: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.",
+        ),
+        (
+            "`${1, (3): ?4}`",
+            "program:1:2-14: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.",
+        ),
+        (
+            "class Inert {}; => [].map(Inert)",
+            "program:1:20-32: Argument 1 of `.map()` must be a value which can be called; got a value of class `metaclass Inert`.",
+        ),
+        (
+            "import { from } from core:guards; class Inert {}; => from(Inert)",
+            "program:1:54-64: Argument 1 of `from()` must be a value which can be called; got a value of class `metaclass Inert`.",
+        ),
+    ] {
+        let err = s.eval(src, Some("program"), ParseMode::Eval).unwrap_err();
+        assert_eq!(
+            s.format_error(&err, Some(src), Some("program")),
+            expected,
+            "for source {src:?}"
+        );
+    }
+
+    assert_eq!(
+        eval_debug(
+            "import { messageOf } from core:errors; => messageOf(#core.problem.TemplateQuoteNotString@1 { className: @Int })",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("\"#core.problem.TemplateQuoteNotString@1{className:@Int}\"")
     );
 }
 
@@ -3522,7 +3584,7 @@ fn codex_review_2_pr212_regressions() {
     );
     assert_eq!(
         sparse_err,
-        "e:1:24-56: Argument 1 of `.interpolate()` must be an array of `string`s; got a hole at index 0."
+        "e:1:1-61: Argument 1 of `.interpolate()` must be an array of `string`s; got a hole at index 0."
     );
 
     // Item 4 (`js-rulings-4.md` item 3): unknown hole keys use `content_of_wtf8`
@@ -3610,11 +3672,11 @@ fn review_verify_10_pr208_spread_holes_message_identity_and_source_pruning() {
     // 1,025-code-point computed key spans, and `?void` omitting length check).
     assert_eq!(
         eval_err_msg("#.m((@j): 3, (1): 3)", ParseMode::Eval),
-        "e:1:15: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`."
+        "e:1:4-20: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`."
     );
     assert_eq!(
         eval_err_msg("#.m(k: 1, (1): 1)", ParseMode::Eval),
-        "e:1:12: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`."
+        "e:1:4-17: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`."
     );
     assert_eq!(
         eval_err_msg("#.m((1): 3, j: (1/0))", ParseMode::Eval),
@@ -3644,68 +3706,62 @@ fn review_verify_10_pr208_spread_holes_message_identity_and_source_pruning() {
         Some("#.m()")
     );
 
-    // review-verify-11 item 5 (#215 rulings): rejected optional arguments
-    // include their `?`, and adjacent literal positional arguments in dynamic
-    // calls share one literal piece span (or `args_span` when all positional
-    // arguments are literals).
+    // Built-in method argument errors locate at the whole call, including with
+    // optional arguments, spreads, keyword spreads, and parenthesized args.
     assert_eq!(
         eval_err_msg("{a: 1}.with(?1)", ParseMode::Eval),
-        "e:1:13-14: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+        "e:1:1-15: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
     );
     assert_eq!(
         eval_err_msg("{a: 1}.with(?void, 42, 2)", ParseMode::Eval),
-        "e:1:20-24: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+        "e:1:1-25: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
     );
     assert_eq!(
         eval_err_msg("{a: 1}.with(?void, 42)", ParseMode::Eval),
-        "e:1:20-21: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+        "e:1:1-22: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
     );
     assert_eq!(
         eval_err_msg("{a: 1}.with(42, 2, ...: {})", ParseMode::Eval),
-        "e:1:12-27: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+        "e:1:1-27: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
     );
     assert_eq!(
         eval_err_msg(
             "const r = { n: 1 }; => {a: 1}.with(?r[@n], 2)",
             ParseMode::Eval
         ),
-        "e:1:36-41: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+        "e:1:24-45: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
     );
-
-    // review-verify-12 item 1: parenthesized literal positional arguments in
-    // dynamic calls keep their outer parentheses in the literal piece span,
-    // while static calls and non-literal arguments locate inside parentheses.
     assert_eq!(
         eval_err_msg("{a: 1}.with(?void, (42), 2)", ParseMode::Eval),
-        "e:1:20-26: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+        "e:1:1-27: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
     );
     assert_eq!(
         eval_err_msg("{a: 1}.with((1), 2, ?void)", ParseMode::Eval),
-        "e:1:13-18: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+        "e:1:1-26: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
     );
     assert_eq!(
         eval_err_msg("{a: 1}.with(?void, 42, (2))", ParseMode::Eval),
-        "e:1:20-26: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+        "e:1:1-27: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
     );
     assert_eq!(
         eval_err_msg("[1].concat((1), ?void)", ParseMode::Eval),
-        "e:1:12-14: Argument 1 of `.concat()` must be an `Array`; got a value of class `Int`."
+        "e:1:1-22: Argument 1 of `.concat()` must be an `Array`; got a value of class `Int`."
     );
     assert_eq!(
         eval_err_msg("{a: 1}.with(((42)), 2, ?void)", ParseMode::Eval),
-        "e:1:13-21: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+        "e:1:1-29: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
     );
     assert_eq!(
         eval_err_msg("{a: 1}.with(( 1 ), 2, ?void)", ParseMode::Eval),
-        "e:1:13-20: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+        "e:1:1-28: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
     );
     assert_eq!(
         eval_err_msg("intrinsics.record((1), 2, ...[])", ParseMode::Eval),
-        "e:1:19-24: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`."
+        "e:1:1-32: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`."
     );
     assert_eq!(
         eval_err_msg("{a: 1}.with((42), 2)", ParseMode::Eval),
-        "e:1:14-15: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+        "e:1:1-20: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
     );
 
     // js-rulings-7 (#218): every unknown keyword is reported, in code-point
@@ -3746,35 +3802,35 @@ fn review_verify_10_pr208_spread_holes_message_identity_and_source_pruning() {
     );
     assert_eq!(
         eval_err_msg(r#"`${1, zz: 1, minWidth: 2, aa: 3}`"#, ParseMode::Eval),
-        "e:1:2-32: A template hole without a directive takes no keyword arguments `aa` and `zz`."
+        "e:1:1-33: Template hole 1: a hole without a directive takes no keyword arguments `aa` and `zz`."
     );
     assert_eq!(
         eval_err_msg(
             r#"`$quote{1, zz: 1, layout: @compact, aa: 2}`"#,
             ParseMode::Eval
         ),
-        "e:1:2-42: Template directive `quote` takes no keyword arguments `aa`, `layout`, and `zz`."
+        "e:1:1-43: Template hole 1: directive `quote` takes no keyword arguments `aa`, `layout`, and `zz`."
     );
     assert_eq!(
         eval_err_msg(
             r#"`$json{1, zz: 1, layout: @compact, aa: 2}`"#,
             ParseMode::Eval
         ),
-        "e:1:2-41: Template directive `json` takes no keyword arguments `aa` and `zz`."
+        "e:1:1-42: Template hole 1: directive `json` takes no keyword arguments `aa` and `zz`."
     );
     assert_eq!(
         eval_err_msg(
             r#"`${[1, 2], array: {sep: ",", zz: 1, aa: 2}}`"#,
             ParseMode::Eval,
         ),
-        "e:1:2-43: Keyword argument `array` must be a record of how to render an array: It has unknown keys, `aa` and `zz`."
+        "e:1:1-44: Keyword argument `array` must be a record of how to render an array: It has unknown keys, `aa` and `zz`."
     );
     assert_eq!(
         eval_err_msg(
             r#"intrinsics.interpolate(["", ""], {value: 1, zz: 2, aa: 3})"#,
             ParseMode::Eval,
         ),
-        "e:1:34-57: Argument 2 of `.interpolate()` must be a record of a hole's `value`, `name`, and `keywords`; got a record with the keys `aa` and `zz`."
+        "e:1:1-58: Argument 2 of `.interpolate()` must be a record of a hole's `value`, `name`, and `keywords`; got a record with the keys `aa` and `zz`."
     );
 
     // review-verify-11 item 1: many keyword arguments build in O(N log N)
@@ -3920,7 +3976,7 @@ fn arity_is_checked_before_unknown_keywords_and_arg_class() {
     );
     assert_eq!(
         eval_err_msg(r#""abc".locate(1, from: "bad")"#, ParseMode::Eval),
-        "e:1:14: Argument 1 of `.locate()` must be a `String`; got a value of class `Int`."
+        "e:1:1-28: Argument 1 of `.locate()` must be a `String`; got a value of class `Int`."
     );
     assert_eq!(
         eval_err_msg("intrinsics.interpolate(zz: 1, aa: 2)", ParseMode::Eval),
@@ -3978,7 +4034,7 @@ fn new_expression_and_error_construction() {
     );
     assert_eq!(
         eval_err_msg("new Error(1)", ParseMode::Eval),
-        "e:1:11: Argument 1 of `.\"op new\"()` must be a `Pickle`; got a value of class `Int`."
+        "e:1:1-12: Argument 1 of `.\"op new\"()` must be a `Pickle`; got a value of class `Int`."
     );
     assert_eq!(
         eval_err_msg("new Error(#a@1(1), cause: 1)", ParseMode::Eval),

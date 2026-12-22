@@ -63,11 +63,9 @@ A built-in method which takes something to call (an array's
 [`map`](./Array.flan#map), say) takes any callable, and calls it as a call does,
 by its method `op ()`: so a forwarder for a function of another vat serves as
 well as the function itself. Its argument's type is written `Callable`, which
-names this description, not a class. An argument which is not a callable is the
-error a call of it raises,
-[`NotCallable`](../../../../../docs/flan/errors.md#notcallable), or
-[`ObjectLacksMethod`](../../../../../docs/flan/errors.md#objectlacksmethod) for
-an object, located at the argument, before anything is called.
+names this description, not a class. An argument which is not a callable is an
+error ([`ArgWrongValue`](../../../../../docs/flan/errors.md#argwrongvalue))
+before anything is called.
 
 ```console
 $ flan
@@ -82,7 +80,7 @@ $ flan
   20
 ]
 > [].forEach(5)
-entry3:1:12: Cannot call a value of class `Int`.
+entry3:1:1-13: Argument 1 of `.forEach()` must be a value which can be called; got a value of class `Int`.
 ```
 ---
 export final class Function extends Object {

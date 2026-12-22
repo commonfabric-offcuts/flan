@@ -76,9 +76,9 @@ describe('ProblemCatalog', () => {
       { callee: 'function', name: null, keys: ['a', 'j', 'k'] }))
       .toBe('Function takes no keyword arguments `a`, `j`, and `k`.');
     expect(ProblemCatalog.messageOf('TemplateKeywordUnknown',
-      { directive: 'quote', keys: ['k', 'j'] }))
-      .toBe('Template directive `quote` takes no keyword arguments `k` and'
-        + ' `j`.');
+      { templateHole: 1, directive: 'quote', keys: ['k', 'j'] }))
+      .toBe('Template hole 1: directive `quote` takes no keyword arguments `k`'
+        + ' and `j`.');
     expect(ProblemCatalog.messageOf('ThrowKeywordUnknown',
       { keys: ['j', 'k'] }))
       .toBe('Cannot use keywords `j` and `k` in a `throw`: it takes only'
@@ -163,12 +163,9 @@ const VALUES_AND_CALLS = [
   [() => FlanRuntimeError.notIndexable('Int'), 'NotIndexable'],
   [() => FlanRuntimeError.recordKeyWrongClass('Int'), 'RecordKeyWrongClass'],
   [() => FlanRuntimeError.notSliceable('Int'), 'NotSliceable'],
-  [() => FlanRuntimeError.sliceNotInt('op [..]', 2, 'Symbol'),
-    'SliceBoundNotInt'],
-  [() => FlanRuntimeError.sliceStartNegative('op [..]', -1n),
-    'SliceStartNegative'],
-  [() => FlanRuntimeError.sliceEndBeforeStart('op [..]', 2n, 1n),
-    'SliceEndBeforeStart'],
+  [() => FlanRuntimeError.sliceNotInt(2, 'Symbol'), 'SliceBoundNotInt'],
+  [() => FlanRuntimeError.sliceStartNegative(-1n), 'SliceStartNegative'],
+  [() => FlanRuntimeError.sliceEndBeforeStart(2n, 1n), 'SliceEndBeforeStart'],
   [() => FlanRuntimeError.argsHaveHole(3), 'ArgsHaveHole'],
   [() => FlanRuntimeError.partWrongClass('arguments', 'Array', 'Int'),
     'PartWrongClass'],
@@ -281,19 +278,22 @@ const ARITHMETIC_AND_CONVERSION = [
     'Method `.interpolate()` needs one more piece than holes; got 1 and 1.'],
   [() => FlanRuntimeError.templateKeyword(null, ['k'], 2),
     'TemplateKeywordUnknown',
-    'A template hole without a directive takes no keyword argument `k`.'],
+    'Template hole 2: a hole without a directive takes no keyword argument'
+      + ' `k`.'],
   [() => FlanRuntimeError.templateKeyword('quote', ['j', 'k'], 2),
     'TemplateKeywordUnknown',
-    'Template directive `quote` takes no keyword arguments `j` and `k`.'],
+    'Template hole 2: directive `quote` takes no keyword arguments `j` and'
+      + ' `k`.'],
   [() => FlanRuntimeError.templateMaxBelowMin(2n, 5n, 2),
     'TemplateMaxBelowMin',
-    'Keyword argument `maxWidth` must not be less than `minWidth` (`5`);'
-      + ' got `2`.'],
+    'Template hole 2: keyword argument `maxWidth` must not be less than'
+      + ' `minWidth` (`5`); got `2`.'],
   [() => FlanRuntimeError.templateQuoteNotString('C', 2),
     'TemplateQuoteNotString',
-    'Template directive `quote` needs a `String`; got a value of class `C`.'],
+    'Template hole 2: directive `quote` needs a `String`; got a value of class'
+      + ' `C`.'],
   [() => FlanRuntimeError.templateUnknownDirective('nope', 2),
-    'TemplateUnknownDirective', 'Unknown template directive: `nope`.']
+    'TemplateUnknownDirective', 'Template hole 2: unknown directive `nope`.']
 ];
 
 // The factories of the errors of the data formats' writing, hashing,
@@ -438,11 +438,11 @@ describe('the errors of arithmetic, conversion, and templates', () => {
       expect(ProblemCatalog.messageOf(name, problem.facts)).toBe(message);
     });
 
-  test('a template\'s problem keeps the argument it is about', () => {
-    expect(FlanRuntimeError.templateUnknownDirective('nope', 3).arg)
-      .toEqual({ method: 'interpolate', index: 3 });
-    expect(FlanRuntimeError.coercionTargetNotClass('Symbol').arg)
-      .toEqual({ method: 'infix as', index: 2 });
+  test('a template\'s problem has the number of the hole it is about', () => {
+    const error = FlanRuntimeError.templateUnknownDirective('nope', 3);
+
+    expect(error.problem?.facts).toEqual(
+      { templateHole: 3, directive: 'nope' });
   });
 
   test('a problem may have no fields', () => {
@@ -626,14 +626,6 @@ describe('the errors of values and calls', () => {
         .toBe(error.catalogMessage);
     });
 
-  test('`forArg()` keeps the problem', () => {
-    const error = FlanRuntimeError.forArg(
-      FlanRuntimeError.divisionByZero(), 'm', 2);
-
-    expect(error.arg).toEqual({ method: 'm', index: 2 });
-    expect(error.problem?.name).toBe('DivisionByZero');
-  });
-
   test('`forFunction()` makes the problem a function\'s', () => {
     const error = FlanRuntimeError.forFunction(
       FlanRuntimeError.methodArgClass('modeOf', 1, 'String', 'Int'), 'modeOf');
@@ -651,13 +643,10 @@ describe('the errors of values and calls', () => {
     expect(FlanRuntimeError.forFunction(error, 'other')).toBe(error);
   });
 
-  test('`forFunction()` keeps the problem of an error about its argument which does not word the call', () => {
-    const error = FlanRuntimeError.forArg(
-      FlanRuntimeError.ofProblem('DivisionByZero', {}), 'modeOf', 1);
-    const result = FlanRuntimeError.forFunction(error, 'modeOf');
+  test('`forFunction()` leaves an error which does not word the call as is', () => {
+    const error = FlanRuntimeError.divisionByZero();
 
-    expect(result).toBe(error);
-    expect(result.problem?.name).toBe('DivisionByZero');
+    expect(FlanRuntimeError.forFunction(error, 'modeOf')).toBe(error);
   });
 
   test('`unboundHintOf()` is the catalog\'s', () => {
@@ -672,7 +661,7 @@ describe('the errors of values and calls', () => {
 
 describe('FlanRuntimeError, as problems', () => {
   test('`sliceEndBeforeStart()` is the catalogued problem', () => {
-    const error = FlanRuntimeError.sliceEndBeforeStart('op [..]', 3n, 1n);
+    const error = FlanRuntimeError.sliceEndBeforeStart(3n, 1n);
 
     expect(error.catalogMessage).toBe('Slice end must not be less than its start (`3`); got `1`.');
     expect(error.problem).toEqual(

@@ -129,7 +129,7 @@ exit 1
 $ fvi --no-read '{ a: 1 }.map(5)'
 --
 stderr:
-program:1:14: Cannot call a value of class `Int`.
+program:1:1-15: Argument 1 of `.map()` must be a value which can be called; got a value of class `Int`.
 --
 exit 1
 

@@ -850,10 +850,6 @@ impl RuntimeArrayBuilder {
         }
     }
 
-    pub(crate) fn len(&self) -> usize {
-        self.len
-    }
-
     pub(crate) fn values_iter(&self) -> impl Iterator<Item = &RuntimeValue> {
         self.passthrough
             .iter()

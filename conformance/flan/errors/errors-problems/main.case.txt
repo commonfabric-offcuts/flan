@@ -19,7 +19,7 @@ $ fvi --no-read --write-format=compact --load-from=values.flan
 [#core.problem.SliceStartNegative@1{start:-1},"Slice start must not be negative; got `-1`."]
 [#core.problem.SliceEndBeforeStart@1{end:0,start:1},"Slice end must not be less than its start (`1`); got `0`."]
 [#core.problem.ArgWrongClass@1{callee:@method,className:@String,expected:[@Symbol],index:1,name:@hash},"Argument 1 of `.hash()` must be a `Symbol`; got a value of class `String`."]
-[#core.problem.NotCallable@1{className:@Int},"Cannot call a value of class `Int`."]
+[#core.problem.ArgWrongValue@1{actual:"a value of class `Int`",callee:@method,expected:"a value which can be called",index:1,name:@forEach},"Argument 1 of `.forEach()` must be a value which can be called; got a value of class `Int`."]
 [#core.problem.ArgNegative@1{callee:@method,index:1,name:@emptyArray,value:-1},"Argument 1 of `.emptyArray()` must not be negative; got `-1`."]
 [#core.problem.ArgOutOfRange@1{callee:@method,index:1,max:255,min:0,name:@locate,value:256},"Argument 1 of `.locate()` must be from 0 to 255; got `256`."]
 [#core.problem.ArgWrongValue@1{actual:"a `string` of 2 code points",callee:@method,expected:"a one-code-point `string`",index:1,name:@startsWith},"Argument 1 of `.startsWith()` must be a one-code-point `string`; got a `string` of 2 code points."]
@@ -70,10 +70,10 @@ $ fvi --no-read --write-format=compact --load-from=arith.flan
 [#core.problem.NotConvertibleExactly@1{className:@Float,toClassName:@Int,why:"it is not integral"},"Cannot convert a value of class `Float` to class `Int`: it is not integral."]
 [#core.problem.NotConvertibleExactly@1{className:@Array,toClassName:@String,why:"element 0 is not a one-code-point `string`"},"Cannot convert a value of class `Array` to class `String`: element 0 is not a one-code-point `string`."]
 [#core.problem.AsTargetNotClass@1{className:@Int},"The target of an `as` must be a class; got a value of class `Int`."]
-[#core.problem.TemplateKeywordUnknown@1{keys:[@florp]},"A template hole without a directive takes no keyword argument `florp`."]
-[#core.problem.TemplateUnknownDirective@1{directive:@nope},"Unknown template directive: `nope`."]
-[#core.problem.TemplateMaxBelowMin@1{max:2,min:5},"Keyword argument `maxWidth` must not be less than `minWidth` (`5`); got `2`."]
-[#core.problem.TemplateQuoteNotString@1{className:@Int},"Template directive `quote` needs a `String`; got a value of class `Int`."]
+[#core.problem.TemplateKeywordUnknown@1{keys:[@florp],templateHole:1},"Template hole 1: a hole without a directive takes no keyword argument `florp`."]
+[#core.problem.TemplateUnknownDirective@1{directive:@nope,templateHole:1},"Template hole 1: unknown directive `nope`."]
+[#core.problem.TemplateMaxBelowMin@1{max:2,min:5,templateHole:1},"Template hole 1: keyword argument `maxWidth` must not be less than `minWidth` (`5`); got `2`."]
+[#core.problem.TemplateQuoteNotString@1{className:@Int,templateHole:1},"Template hole 1: directive `quote` needs a `String`; got a value of class `Int`."]
 [#core.problem.TemplateHoleCount@1{holes:1,pieces:1},"Method `.interpolate()` needs one more piece than holes; got 1 and 1."]
 --
 
@@ -82,11 +82,11 @@ $ fvi --no-read --write-format=compact 'try { => 1 + "a" } catch (e) { => [e.pro
 --
 
 $ fvi --no-read --write-format=compact 'try { => 1 as @nope } catch (e) { => [e.problem, errors.locationOf(e.stack[0][@span])] }'
-[#core.problem.AsTargetNotClass@1{className:@Symbol},"program@14+5"]
+[#core.problem.AsTargetNotClass@1{className:@Symbol},"program@9+10"]
 --
 
 $ fvi --no-read --write-format=compact 'try { => `$nope{1}` } catch (e) { => [e.problem, errors.locationOf(e.stack[0][@span])] }'
-[#core.problem.TemplateUnknownDirective@1{directive:@nope},"program@10+8"]
+[#core.problem.TemplateUnknownDirective@1{directive:@nope,templateHole:1},"program@9+10"]
 --
 
 #
@@ -187,7 +187,7 @@ program:1:1-5: Record key must be a `Symbol` or a `String`; got a value of class
 exit 1
 
 $ fvi --no-read --write-format=compact 'try { => "x".hash("fid1") } catch (e) { => [e.problem, errors.locationOf(e.stack[0][@span])] }'
-[#core.problem.ArgWrongClass@1{callee:@method,className:@String,expected:[@Symbol],index:1,name:@hash},"program@18+6"]
+[#core.problem.ArgWrongClass@1{callee:@method,className:@String,expected:[@Symbol],index:1,name:@hash},"program@9+16"]
 --
 
 #

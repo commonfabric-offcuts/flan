@@ -2758,11 +2758,15 @@ define_problems! {
     /// Template `array` directive received an array with a hole.
     TemplateArrayHasHole {
         fields: {
+            /// 1-based template hole number.
+            template_hole: Int = "templateHole",
             /// Index of the first hole.
             hole: Int = "hole",
         },
         render: |f, out| {
-            out.push_str("Template keyword `array` needs an `array` with no holes; index ");
+            out.push_str("Template hole ");
+            out.push_str(&f.template_hole.to_string());
+            out.push_str(": keyword `array` needs an `array` with no holes; index ");
             out.push_str(&f.hole.to_string());
             out.push_str(" is a hole.");
         },
@@ -2771,11 +2775,15 @@ define_problems! {
     /// Template `array` directive's `map` returned `void`.
     TemplateArrayMapVoid {
         fields: {
+            /// 1-based template hole number.
+            template_hole: Int = "templateHole",
             /// Element index.
             index: Int = "index",
         },
         render: |f, out| {
-            out.push_str("Template keyword `array`'s `map` must give a value; got `void` for index ");
+            out.push_str("Template hole ");
+            out.push_str(&f.template_hole.to_string());
+            out.push_str(": keyword `array`'s `map` must give a value; got `void` for index ");
             out.push_str(&f.index.to_string());
             out.push_char('.');
         },
@@ -2784,11 +2792,15 @@ define_problems! {
     /// Template `array` directive received a non-Array value.
     TemplateArrayNotArray {
         fields: {
+            /// 1-based template hole number.
+            template_hole: Int = "templateHole",
             /// Actual value's class name.
             class_name: Symbol = "className",
         },
         render: |f, out| {
-            out.push_str("Template keyword `array` needs an `Array`; got a value of class `");
+            out.push_str("Template hole ");
+            out.push_str(&f.template_hole.to_string());
+            out.push_str(": keyword `array` needs an `Array`; got a value of class `");
             out.push_str(&content_of_wtf8(f.class_name));
             out.push_str("`.");
         },
@@ -2813,16 +2825,21 @@ define_problems! {
     /// Unknown keyword arguments on a template hole or directive.
     TemplateKeywordUnknown {
         fields: {
+            /// 1-based template hole number.
+            template_hole: Int = "templateHole",
             /// Optional directive name.
             directive: Opt(Symbol) = "directive",
             /// Unknown keyword names, in key order.
             keys: Symbols = "keys",
         },
         render: |f, out| {
+            out.push_str("Template hole ");
+            out.push_str(&f.template_hole.to_string());
+            out.push_str(": ");
             match f.directive {
-                None => out.push_str("A template hole without a directive"),
+                None => out.push_str("a hole without a directive"),
                 Some(d) => {
-                    out.push_str("Template directive `");
+                    out.push_str("directive `");
                     out.push_str(&content_of_wtf8(d));
                     out.push_char('`');
                 }
@@ -2840,13 +2857,17 @@ define_problems! {
     /// Template `maxWidth` is less than `minWidth`.
     TemplateMaxBelowMin {
         fields: {
+            /// 1-based template hole number.
+            template_hole: Int = "templateHole",
             /// Minimum width.
             min: Int = "min",
             /// Maximum width.
             max: Int = "max",
         },
         render: |f, out| {
-            out.push_str("Keyword argument `maxWidth` must not be less than `minWidth` (`");
+            out.push_str("Template hole ");
+            out.push_str(&f.template_hole.to_string());
+            out.push_str(": keyword argument `maxWidth` must not be less than `minWidth` (`");
             out.push_str(&f.min.to_string());
             out.push_str("`); got `");
             out.push_str(&f.max.to_string());
@@ -2857,11 +2878,15 @@ define_problems! {
     /// Template `quote` directive received a non-String value.
     TemplateQuoteNotString {
         fields: {
+            /// 1-based template hole number.
+            template_hole: Int = "templateHole",
             /// Actual value's class name.
             class_name: Symbol = "className",
         },
         render: |f, out| {
-            out.push_str("Template directive `quote` needs a `String`; got a value of class `");
+            out.push_str("Template hole ");
+            out.push_str(&f.template_hole.to_string());
+            out.push_str(": directive `quote` needs a `String`; got a value of class `");
             out.push_str(&content_of_wtf8(f.class_name));
             out.push_str("`.");
         },
@@ -2870,11 +2895,15 @@ define_problems! {
     /// Unknown template directive name.
     TemplateUnknownDirective {
         fields: {
+            /// 1-based template hole number.
+            template_hole: Int = "templateHole",
             /// Directive name.
             directive: Symbol = "directive",
         },
         render: |f, out| {
-            out.push_str("Unknown template directive: `");
+            out.push_str("Template hole ");
+            out.push_str(&f.template_hole.to_string());
+            out.push_str(": unknown directive `");
             out.push_str(&content_of_wtf8(f.directive));
             out.push_str("`.");
         },

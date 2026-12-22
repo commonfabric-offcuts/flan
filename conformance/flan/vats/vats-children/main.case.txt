@@ -82,7 +82,7 @@ $ flan --eval "$(cat treeOnly.flan reap.flan)"
 $ flan --eval 'vats.make(dataFormats.flanCode.parse("fn main() => 1")).reap(5)'
 --
 stderr:
-program:1:62: Argument 1 of `.reap()` must be a `Vat`; got a value of class `Int`.
+program:1:1-63: Argument 1 of `.reap()` must be a `Vat`; got a value of class `Int`.
 --
 exit 1
 

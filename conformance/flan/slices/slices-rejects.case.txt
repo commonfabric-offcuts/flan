@@ -8,49 +8,49 @@
 $ fvi --no-read '[1, 2, 3][-1..2]'
 --
 stderr:
-program:1:11-12: Slice start must not be negative; got `-1`.
+program:1:1-16: Slice start must not be negative; got `-1`.
 --
 exit 1
 
 $ fvi --no-read '"abc"[-1..]'
 --
 stderr:
-program:1:7-8: Slice start must not be negative; got `-1`.
+program:1:1-11: Slice start must not be negative; got `-1`.
 --
 exit 1
 
 $ fvi --no-read '[1, 2, 3][2..1]'
 --
 stderr:
-program:1:14: Slice end must not be less than its start (`2`); got `1`.
+program:1:1-15: Slice end must not be less than its start (`2`); got `1`.
 --
 exit 1
 
 $ fvi --no-read '#0x[0102][1..!0]'
 --
 stderr:
-program:1:15: Slice end must not be less than its start (`1`); got `0`.
+program:1:1-16: Slice end must not be less than its start (`1`); got `0`.
 --
 exit 1
 
 $ fvi --no-read '[1, 2, 3]["a"..2]'
 --
 stderr:
-program:1:11-13: Slice start must be an `Int`; got a value of class `String`.
+program:1:1-17: Slice start must be an `Int`; got a value of class `String`.
 --
 exit 1
 
 $ fvi --no-read '[1, 2, 3][0..1.5]'
 --
 stderr:
-program:1:14-16: Slice end must be an `Int`; got a value of class `Float`.
+program:1:1-17: Slice end must be an `Int`; got a value of class `Float`.
 --
 exit 1
 
 $ fvi --no-read '[1, 2, 3][0..(!true)]'
 --
 stderr:
-program:1:15-19: Slice end must be an `Int`; got a value of class `Boolean`.
+program:1:1-21: Slice end must be an `Int`; got a value of class `Boolean`.
 --
 exit 1
 

@@ -304,7 +304,8 @@ describe('`core:guards` in Flan', () => {
     expect(() => run(`
       import { from } from core:guards
       => from(123)
-    `)).toThrow('Cannot call a value of class `Int`.');
+    `)).toThrow('Argument 1 of `from()` must be a value which can be called;'
+      + ' got a value of class `Int`.');
 
     expect(() => run(`
       import { from } from core:guards
