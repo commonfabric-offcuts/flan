@@ -3156,10 +3156,10 @@ impl<'a> Vm<'a> {
                         });
                         let op_name = binary_op_method_name(compound.to_binary_op())
                             .expect("compound op is user-definable binary op");
-                        return self.dispatch_user_object_op(
+                        return self.dispatch_user_object_binary_op(
                             oh.clone(),
                             op_name,
-                            vec![rhs],
+                            rhs,
                             stmt_span,
                         );
                     }
@@ -3294,7 +3294,7 @@ impl<'a> Vm<'a> {
                 if let RuntimeValue::UserObject(ref oh) = left_val
                     && let Some(op_name) = binary_op_method_name(op)
                 {
-                    return self.dispatch_user_object_op(oh.clone(), op_name, vec![rv], span);
+                    return self.dispatch_user_object_binary_op(oh.clone(), op_name, rv, span);
                 }
                 let err_span = if op == BinaryOp::InstanceOf {
                     right_span
@@ -4723,6 +4723,50 @@ impl<'a> Vm<'a> {
                     .construct_error(pos_args, &keywords, &resolve_arg_span, &span)
                     .map_err(|e| attach_span_stamped(e, &span))?;
                 return Ok(VmAction::Value(Some(RuntimeValue::Error(err_obj))));
+            }
+
+            // Built-in `intrinsics."infix ..."(a, b)` for user objects:
+            // binary operators dispatch to the receiver's `op <sym>` method
+            // (and report `ClassLacksMethod` if missing); `infix as` runs
+            // user `op as` coercion.
+            if matches!(recv, RuntimeValue::Intrinsics { .. })
+                && let Some(op_str) = name.as_str()
+                && let Some(rest) = op_str.strip_prefix("infix ")
+                && pos_args.len() == 2
+                && keywords.is_empty()
+            {
+                if rest == "as"
+                    && let RuntimeValue::Class(ref target_cls) = pos_args[1]
+                {
+                    return self.start_coercion(
+                        pos_args[0].clone(),
+                        target_cls.clone(),
+                        span,
+                        CoercionAfter::Return,
+                    );
+                }
+                if let Some(op_name) = match rest {
+                    "+" => Some("op +"),
+                    "-" => Some("op -"),
+                    "*" => Some("op *"),
+                    "/" => Some("op /"),
+                    "%" => Some("op %"),
+                    "**" => Some("op **"),
+                    "&" => Some("op &"),
+                    "|" => Some("op |"),
+                    "^" => Some("op ^"),
+                    "<<" => Some("op <<"),
+                    ">>" => Some("op >>"),
+                    _ => None,
+                } && let RuntimeValue::UserObject(ref oh) = pos_args[0]
+                {
+                    return self.dispatch_user_object_binary_op(
+                        oh.clone(),
+                        op_name,
+                        pos_args[1].clone(),
+                        span,
+                    );
+                }
             }
 
             // Built-in `intrinsics.interpolate(pieces, ...holes)` (iterative
@@ -6276,6 +6320,46 @@ impl<'a> Vm<'a> {
             }
             _ => unreachable!("validated superclass is Object or UserClass"),
         }
+    }
+
+    /// Dispatches a binary operator (`+`, `-`, `*`, `/`, `%`, `**`, `<<`, `>>`,
+    /// `&`, `^`, `|`) on a user-defined object, matching JS
+    /// `FabricIntrinsics.#callBinary`: checks readiness, invokes the class's
+    /// `op <sym>` method if defined, and otherwise reports `ClassLacksMethod`.
+    fn dispatch_user_object_binary_op(
+        &mut self,
+        oh: UserObjectHandle,
+        op_name: &str,
+        rhs: RuntimeValue,
+        span: Span,
+    ) -> Result<VmAction, EvalError> {
+        let obj = self.heap.user_object(oh.id);
+        if !obj.ready {
+            return Err(EvalError::Runtime(
+                problem_err(Problem::ObjectNotReady {
+                    class_name: oh.class.name.clone(),
+                    is_static: None,
+                })
+                .ending_run()
+                .with_span(span),
+            ));
+        }
+        let method_name = Wtf8String::from(op_name);
+        if !self
+            .heap
+            .user_class(oh.class.id)
+            .method_table
+            .contains_key(&method_name)
+        {
+            return Err(EvalError::Runtime(
+                problem_err(Problem::ClassLacksMethod {
+                    name: method_name,
+                    class_name: oh.class.name.clone(),
+                })
+                .with_span(span),
+            ));
+        }
+        self.dispatch_user_object_method(oh, method_name, vec![rhs], BTreeMap::new(), span)
     }
 
     fn dispatch_user_object_op(
