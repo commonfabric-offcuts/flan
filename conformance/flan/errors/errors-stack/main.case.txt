@@ -97,6 +97,53 @@ $ flan viaMethod.flan
 --
 
 #
+# The first frame is where the error arose, whatever the program has called
+# since: in a `finally` (a built-in function, a function, another `try`, or a
+# `finally` around that one), or in a `catch` which throws the error again.
+# Each is the `fval1.parse("")` of its function (15 characters), and the last
+# the `[1].nope()`.
+#
+
+$ flan afterError.flan
+@finallyBuiltIn: afterError.flan@140+15
+@finallyFunction: afterError.flan@224+15
+@finallyError: afterError.flan@300+15
+@nested: afterError.flan@422+15
+@rethrow: afterError.flan@526+15
+@runtime: afterError.flan@615+10
+--
+
+#
+# A `finally` which ends some other way does so in place of the error: by a
+# `return`, by a `break`, or by an error of its own, whose stack says where in
+# the `finally` it arose.
+#
+
+$ flan finallyEnds.flan
+@returned
+@broke
+@breaksThenFails: finallyEnds.flan@358+16: text:1:2: Expected a value.
+@throws: finallyEnds.flan@428+13: #a@1(1)
+@fails: finallyEnds.flan@496+16: text:1:2: Expected a value.
+--
+
+#
+# So with the code a class's use calls, here with the first two frames of each
+# stack: a guard's `assertAccepts` (the call whose argument it checks, and the
+# guard of a `const`), a getter, a superclass's constructor (whose call site is
+# the `new`, not the call in the initializer before it), and a static block
+# (whose call site is the class statement).
+#
+
+$ flan inClasses.flan
+@argGuard: inClasses.flan@162+15, inClasses.flan@496+8
+@varGuard: inClasses.flan@162+15, inClasses.flan@534+5
+@getter: inClasses.flan@398+15, inClasses.flan@568+18
+@constructed: inClasses.flan@273+14, inClasses.flan@608+15
+@defined: inClasses.flan@692+15, inClasses.flan@664+75
+--
+
+#
 # An uncaught index error inside functions is reported where it arose, as
 # before.
 #

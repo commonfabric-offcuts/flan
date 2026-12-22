@@ -32,9 +32,10 @@ import { FabricGuards } from '@this/std-core';
  * as an engine's own stack is: each call of a Flan function pushes a
  * {@link Frame} on entry and pops it on exit (`FunctionExec`), and each call
  * site records itself just before it calls (`CallExec`, `ApplyExec`), for
- * the callee to find. Constructing an error captures the chain at that
- * point ({@link #capture}). A host's entry into an evaluation starts from an
- * empty chain and restores the state it found after.
+ * the callee to find. Only the callee may read it, as it is called, since any
+ * call made after records its own. Constructing an error captures the chain at
+ * that point ({@link #capture}). A host's entry into an evaluation starts from
+ * an empty chain and restores the state it found after.
  */
 export class Frames {
   // @defaultConstructor

@@ -363,6 +363,7 @@ flan/equality/equality-limit/main.case.txt: flan picklesMethod.flan < picklesMet
 flan/equality/equality-limit/main.case.txt: flan picklesInside.flan < picklesInside.fval [007a2384] needs classes / `new`
 flan/errors/errors-problems/main.case.txt: flan read.flan < empty.txt [09dd380c] needs classes / `new`
 flan/errors/errors-problems/main.case.txt: flan readSyntax.flan < bad.txt [26ad35df] needs classes / `new`
+flan/errors/errors-stack/main.case.txt: flan inClasses.flan [95fa20d4] needs classes
 flan/errors/errors-throw/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [668de34f] needs serialized fval1: AST input
 flan/errors/errors-throw/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [c0ff60eb] needs serialized fval1: AST input
 flan/errors/errors-throw/main.case.txt: flan --eval "$(cat ended.flan)" [a6518206] needs grant `vats`
@@ -855,6 +856,7 @@ flan/vats/vats-errors/main.case.txt: flan --eval "$(cat stack.flan)" [bc6fff42] 
 flan/vats/vats-errors/main.case.txt: flan --eval "$(cat givenStack.flan)" [b121d413] needs grant `fileSystem`
 flan/vats/vats-errors/main.case.txt: flan --eval "$(cat child.flan ended.flan)" [eb7ef7b1] needs grant `vats`
 flan/vats/vats-errors/main.case.txt: flan --eval "$(cat ended-stack.flan)" [1b83be81] needs grant `vats`
+flan/vats/vats-errors/main.case.txt: flan --eval "$(cat afterError.flan)" [43a8f80e] needs grant `vats`
 flan/vats/vats-errors/main.case.txt: flan --eval "$(cat child.flan engine.flan)" [945bf6b9] needs grant `vats`
 flan/vats/vats-errors/main.case.txt: flan --eval "$(cat child.flan exit.flan)" [a2a908ff] needs grant `vats`
 flan/vats/vats-errors/main.case.txt: flan --eval 'vats.make(1)' [c8544a38] needs grant `vats`

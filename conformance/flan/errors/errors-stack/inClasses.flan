@@ -1,0 +1,53 @@
+import { locationOf } from core:errors
+import { fval1 } from core:dataFormats
+
+fn log(x) => x
+
+class Guard {
+  public assertAccepts(unused x) :: void {
+    try { fval1.parse("") } finally { log("checked") }
+  }
+}
+
+const Picky = new Guard()
+
+class Base {
+  constructor(x) { fval1.parse(x) }
+}
+
+class Derived extends Base {
+  const a = log(1)
+
+  public "get a"() => a
+
+  public "get b"() {
+    try { fval1.parse("") } finally { log(a) }
+  }
+}
+
+fn takes(unused x :: Picky) { void }
+
+fn argGuard() { takes(1) }
+fn varGuard() { const x :: Picky = 1; log(x) }
+fn getter() { new Derived("1").b }
+fn constructed() { new Derived("") }
+
+fn defined() {
+  const x = log(1)
+
+  class Static {
+    static { fval1.parse("") }
+    public "get x"() => x
+  }
+
+  return new Static()
+}
+
+const all = [argGuard, varGuard, getter, constructed, defined]
+
+all.forEach(fn (-, f) {
+  try { f() } catch (e) {
+    const sites = e.stack.map(fn (-, at) => locationOf(at[@span]))
+    stdout.printStr(`${f.name}: ${sites[0]}, ${sites[1]}\n`)
+  }
+})
