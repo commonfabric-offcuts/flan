@@ -2,9 +2,9 @@ import { posix } from 'node:path';
 
 /**
  * One mention, in the text of a file of the project, of the path of something
- * in `docs/`, written from the top of the project, as a comment names a page of
- * the docs. A path which begins elsewhere, such as a relative link's or a URL's,
- * is not one.
+ * in `docs/`, written from the top of the project, as a comment names a page
+ * of the docs. A path which begins elsewhere, such as a relative link's or a
+ * URL's, is not one.
  */
 export class DocPathMention {
   /** @type {number} The 1-based line it is on. */
@@ -24,6 +24,10 @@ export class DocPathMention {
     this.#path = path;
     Object.freeze(this);
   }
+
+  //
+  // Instance members
+  //
 
   /** @returns {number} The 1-based line it is on. */
   get line() {

@@ -1,6 +1,6 @@
 /**
- * Checks the paths of docs which the project's files name in plain text, such as
- * a comment's `docs/development/building.md`. Usage:
+ * Checks the paths of docs which the project's files name in plain text, such
+ * as a comment's `docs/development/building.md`. Usage:
  *
  *     node check-doc-paths.js <project-dir>
  *
