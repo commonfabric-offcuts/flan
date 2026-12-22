@@ -69,7 +69,9 @@ export class MalformedProgramGenerator extends BaseGenerator {
     '', '', '', 'const a = 1; ', 'let a = 1; const b = ', 'x = ', 'f(', 'f(1, k: ',
     '#.m(', '(', '[', '[0: ', '{ k: ', '`${', 'throw ', 'throw { ',
     'throw { #a@1(1), b: 1, cause: ', 'fn (a) { ', 'fn (a) => ',
-    'if (c) { ', 'while (c) { ', '1 + ', 'c ? ', 'c ? 1 : '
+    'if (c) { ', 'while (c) { ', '1 + ', 'c ? ', 'c ? 1 : ', 'new F(',
+    'class C { const x = ', 'class C { constructor(a) { ',
+    'class C { public m() => ', 'class C { fn h() { '
   ]);
 
   /**
@@ -102,6 +104,16 @@ export class MalformedProgramGenerator extends BaseGenerator {
     'const a = 1; const a', 'const a = 1; fn a(', 'const a = 1; a = 2',
     'const ?a :: Int', 'let a :: Int', 'undeclared = 1',
     'import { json, json', 'const if',
+
+    // Classes, and `new`.
+    'new F(k: 1, k: 2', 'new F(k: 1, x', 'new F', 'new F.x',
+    'const a = 1; class a {', 'const a = 1; final class a {', '1 + class {',
+    'class A { const x = 1; const x', 'class A { const x = 1; fn x(',
+    'class A { fn f() => 1; fn f(', 'class A { const ?x :: Int',
+    'class A { constructor() {}; constructor(', 'class A { constructor(a, a',
+    'class A { constructor(k: a, b', 'class A { constructor() :: Int',
+    'class A { constructor() { return', 'class A { public final m',
+    'class A { unused public m',
 
     // Forms used as operands, and operators.
     '1 + if (c) { => 1 }', '!fn () => 1', '1 ?? block b { break b }',

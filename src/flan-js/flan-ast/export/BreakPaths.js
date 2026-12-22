@@ -1,3 +1,5 @@
+import { FabricSymbol } from '@this/data-model';
+
 import { AstWalk } from '#p/AstWalk';
 import { Block } from '#x/Block';
 
@@ -150,8 +152,8 @@ export class BreakPaths {
         if ((node.kind === 'varRef') && (node.name === name)
             && !(/** @type {Set<string>} */ (shadow).has(name))) {
           refs.add(node);
-        } else if ((node.kind === 'call') && (node.staticMessage !== null)
-            && (node.name === 'break')) {
+        } else if ((node.kind === 'call')
+            && (BreakPaths.#methodNameElseNull(node) === 'break')) {
           breaking.add(node.target);
         }
 
@@ -263,6 +265,34 @@ export class BreakPaths {
       && (/** @type {ReadonlyArray<*>} */ (node.args).length <= 1)
       && (node.target.kind === 'varRef')
       && (node.target.name === name);
+  }
+
+  /**
+   * Gets the name of the method which a call names. A call with an optional
+   * argument, as `break k ?v` is, or with a spread, has no message in the tree,
+   * but one made as it runs, by a call of the intrinsic `message`, whose first
+   * argument is the name.
+   *
+   * @param {Call} node The call.
+   * @returns {?string} The name, or `null` if the tree does not have it.
+   */
+  static #methodNameElseNull(node) {
+    if (node.staticMessage !== null) {
+      return node.name;
+    }
+
+    const message = /** @type {*} */ (node.message);
+
+    if ((message.kind !== 'call') || (message.target.kind !== 'intrinsics')
+        || (message.staticMessage === null) || (message.name !== 'message')) {
+      return null;
+    }
+
+    const [name] = message.args;
+
+    return ((name?.kind === 'literal') && (name.value instanceof FabricSymbol))
+      ? name.value.string
+      : null;
   }
 
   static {

@@ -10,6 +10,7 @@
 //! [`flan_fval1::MAX_DEPTH`] (512) per the manual.
 
 mod args;
+mod class;
 mod control;
 mod expr;
 mod func;
@@ -244,6 +245,9 @@ enum DeclKind {
     Let,
     LetOpt,
     Function,
+    Class,
+    InstanceVar,
+    InstanceVarOpt,
     Argument,
     Catch,
     Import,
@@ -259,6 +263,7 @@ impl DeclKind {
             BindingKind::Let { optional: false } => Some(Self::Let),
             BindingKind::Let { optional: true } => Some(Self::LetOpt),
             BindingKind::Function => Some(Self::Function),
+            BindingKind::Class => Some(Self::Class),
             BindingKind::Grant => None,
         }
     }
@@ -282,6 +287,9 @@ enum ResultGuardKind {
 struct ReturnContext {
     used: bool,
     result_kind: Option<ResultGuardKind>,
+    /// Where a class's constructor starts, if this is one's, in which there may
+    /// be no `return` at all.
+    constructor_pos: Option<usize>,
 }
 
 struct ParsedBody {
@@ -345,7 +353,7 @@ impl ValuePosition {
     }
 }
 
-type KeywordParamDecl = (Wtf8String, Option<Wtf8String>, Option<FlanToken>);
+type KeywordParamDecl = (Wtf8String, Option<Wtf8String>, Option<FlanToken>, usize);
 
 enum ArrayEntry {
     LitValue(Value, Span),
@@ -689,6 +697,17 @@ enum ParseFrame {
     ThrowValue {
         kw_pos: usize,
     },
+    NewTarget {
+        kw_pos: usize,
+        kw_end: usize,
+        open_paren_pos: usize,
+    },
+    NewArgs {
+        kw_pos: usize,
+        kw_end: usize,
+        open_pos: usize,
+        target: Box<Expr>,
+    },
     EscapeValue {
         kw_pos: usize,
         kw_word: &'static str,
@@ -704,8 +723,10 @@ enum ParseFrame {
         name_span: Option<Span>,
         params: Vec<ParamDecl>,
         result_guard: Option<ResultGuard>,
+        binds_own_name: bool,
         state: FnBodyState,
     },
+    ClassBody(Box<class::ClassBodyState>),
     MessageLiteral {
         hash_pos: usize,
         state: MessageLitState,
@@ -851,9 +872,14 @@ struct Parser<'a> {
     statement_nesting: Option<usize>,
     /// Where the latest expression statement begun starts.
     statement_start: Option<usize>,
+    /// Where the latest helper function begun in a class's body starts.
+    member_start: Option<usize>,
     /// For each braced `throw` whose arguments are being read, outermost first,
     /// the keywords which it does not take.
     wrong_keywords: Vec<WrongKeywords>,
+    this_allowed: bool,
+    in_class: bool,
+    ident_names: HashSet<Wtf8String>,
 }
 
 impl<'a> Parser<'a> {
@@ -914,7 +940,11 @@ impl<'a> Parser<'a> {
             nesting: 0,
             statement_nesting: None,
             statement_start: None,
+            member_start: None,
             wrong_keywords: Vec::new(),
+            this_allowed: false,
+            in_class: false,
+            ident_names: HashSet::new(),
         }
     }
 
@@ -960,6 +990,18 @@ impl<'a> Parser<'a> {
     #[cold]
     fn syn_msg(&self, offset: usize, msg: impl Into<String>) -> ParseError {
         self.syn(SyntaxError::new(msg, self.loc(offset)))
+    }
+
+    #[cold]
+    fn syn_msg_cp(&self, cp_offset: usize, msg: impl Into<String>) -> ParseError {
+        let byte_offset = match &self.cp_offsets {
+            None => cp_offset.min(self.src().len()),
+            Some(tbl) => tbl
+                .iter()
+                .position(|&cp| cp >= cp_offset)
+                .unwrap_or(self.src().len()),
+        };
+        self.syn_msg(byte_offset, msg)
     }
 
     #[cold]
@@ -1197,6 +1239,7 @@ impl<'a> Parser<'a> {
                 self.loc(name_tok.pos),
             )));
         }
+        self.ident_names.insert(s.clone());
         Ok(s)
     }
 
@@ -1471,6 +1514,19 @@ impl<'a> Parser<'a> {
 
             ParseFrame::ThrowValue { kw_pos } => self.resume_throw_value(kw_pos, ret),
 
+            ParseFrame::NewTarget {
+                kw_pos,
+                kw_end,
+                open_paren_pos,
+            } => self.resume_new_target(kw_pos, kw_end, open_paren_pos, ret, stack),
+
+            ParseFrame::NewArgs {
+                kw_pos,
+                kw_end,
+                open_pos,
+                target,
+            } => self.resume_new_args(kw_pos, kw_end, open_pos, target, ret),
+
             ParseFrame::EscapeValue {
                 kw_pos,
                 kw_word,
@@ -1495,6 +1551,7 @@ impl<'a> Parser<'a> {
                 name_span,
                 params,
                 result_guard,
+                binds_own_name,
                 state,
             } => self.resume_fn_body(
                 in_list,
@@ -1503,9 +1560,12 @@ impl<'a> Parser<'a> {
                 name_span,
                 params,
                 result_guard,
+                binds_own_name,
                 state,
                 ret,
             ),
+
+            ParseFrame::ClassBody(state) => self.resume_class_body(*state, ret, stack),
 
             ParseFrame::MessageLiteral { hash_pos, state } => {
                 self.resume_message_literal(hash_pos, state, ret, stack)
@@ -2464,9 +2524,13 @@ mod tests {
             "got: {ns_as_val}"
         );
 
-        // Class features remain cleanly unsupported.
+        // Class inheritance and statics remain cleanly unsupported until PR 2.
         assert!(matches!(
-            parse_eval("class C {}"),
+            parse_eval("class C extends Object {}"),
+            Err(ParseError::Unsupported(_))
+        ));
+        assert!(matches!(
+            parse_eval("class C { static const x = 1 }"),
             Err(ParseError::Unsupported(_))
         ));
     }

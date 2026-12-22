@@ -633,7 +633,8 @@ impl Session {
             last_value: self.last_value.as_ref(),
             is_repl,
         };
-        let code = compile_program(&program, source_entry, &compile_env);
+        let code = compile_program(&program, source_entry, &compile_env)
+            .map_err(EvalError::Unsupported)?;
 
         let mut checkpoint = if is_repl {
             let epoch = self.heap.advance_epoch();

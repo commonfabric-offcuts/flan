@@ -1606,9 +1606,7 @@ impl<'a> Parser<'a> {
                         return self.start_throw(token.pos, in_list, closer, comma_ends, stack);
                     }
                     "new" => {
-                        return Err(ParseError::Unsupported(
-                            "`new` expressions are not supported yet.".into(),
-                        ));
+                        return self.start_new(token.pos, token.end, stack);
                     }
                     "import" => {
                         return Err(self.syn_msg(
@@ -1617,19 +1615,49 @@ impl<'a> Parser<'a> {
                         ));
                     }
                     "this" => {
-                        return Err(
-                            self.syn_msg(token.pos, "Cannot use `this` outside a class's code.")
-                        );
+                        if !self.this_allowed {
+                            return Err(self
+                                .syn_msg(token.pos, "Cannot use `this` outside a class's code."));
+                        }
+                        return Ok(Step::Done(Ret::Primary(PrimaryResult::plain(Expr::Var {
+                            name: Wtf8String::from("this"),
+                            span: self.span_of(token.pos, token.end),
+                        }))));
                     }
                     "super" => {
+                        if self.in_class {
+                            return Err(ParseError::Unsupported(
+                                "Class `super` is not supported yet.".into(),
+                            ));
+                        }
                         return Err(
                             self.syn_msg(token.pos, "Cannot use `super` outside a class's body.")
                         );
                     }
-                    "class" | "final" => {
-                        return Err(ParseError::Unsupported(
-                            "Classes are not supported yet.".into(),
-                        ));
+                    "class" => {
+                        let peek = self.lexer.peek_token();
+                        if peek.is_punct(".") || peek.is_punct("(") {
+                            if !self.in_class {
+                                return Err(self.syn_msg(
+                                    token.pos,
+                                    "Cannot use `class.<name>` outside a class's body.",
+                                ));
+                            }
+                            if peek.is_punct("(") {
+                                self.lexer.next_token()?;
+                                let star = self.lexer.peek_token();
+                                if !star.is_punct("*") {
+                                    return Err(self.mismatch(&star, "`*`"));
+                                }
+                            }
+                            return Err(ParseError::Unsupported(
+                                "Class-side references (`class.`) are not supported yet.".into(),
+                            ));
+                        }
+                        return self.start_class(&token, stack);
+                    }
+                    "final" => {
+                        return self.start_class(&token, stack);
                     }
                     "public" => {
                         return Err(self.syn_msg(
@@ -1741,6 +1769,123 @@ impl<'a> Parser<'a> {
             position: None,
             parent_depth: 0,
         }))
+    }
+
+    // -----------------------------------------------------------------------
+    // Construction (`new <class>(<args>)`, `LanguageParser.#parseNewRest`)
+    // -----------------------------------------------------------------------
+
+    fn start_new(
+        &mut self,
+        kw_pos: usize,
+        kw_end: usize,
+        stack: &mut Vec<ParseFrame>,
+    ) -> Result<Step, ParseError> {
+        let token = self.lexer.next_token()?;
+        let target = if matches!(token.kind, FlanTokenKind::Word { .. }) {
+            let word = token.text(self.src());
+            if flan_util::is_identifier(word)
+                && !super::is_reserved_word(word)
+                && self.consume_format_prefix(&token)?.is_none()
+            {
+                let name = self.name_from(&token, false)?;
+                self.reference_of(name, token.pos)?.expr
+            } else {
+                return Err(self.syn_msg(
+                    kw_pos,
+                    "A `new` must be followed by a class, as a name or in parentheses, and its arguments: `new <class>(<args>)`.",
+                ));
+            }
+        } else if token.is_punct("#") && word_form_ahead(self.lexer.inner(), "ident") {
+            let name = self.parse_ident_form_rest()?;
+            self.reference_of(name, token.pos)?.expr
+        } else if token.is_punct("(") {
+            stack.push(ParseFrame::NewTarget {
+                kw_pos,
+                kw_end,
+                open_paren_pos: token.pos,
+            });
+            return Ok(Step::Call(Task::Expr {
+                in_list: false,
+                closer: Some(")"),
+                comma_ends: false,
+                given: None,
+            }));
+        } else {
+            return Err(self.syn_msg(
+                kw_pos,
+                "A `new` must be followed by a class, as a name or in parentheses, and its arguments: `new <class>(<args>)`.",
+            ));
+        };
+
+        self.start_new_args(kw_pos, kw_end, target, stack)
+    }
+
+    pub(super) fn resume_new_target(
+        &mut self,
+        kw_pos: usize,
+        kw_end: usize,
+        open_paren_pos: usize,
+        ret: Ret,
+        stack: &mut Vec<ParseFrame>,
+    ) -> Result<Step, ParseError> {
+        let Ret::Expr(inner) = ret else {
+            unreachable!();
+        };
+        self.expect_punct(")", None)?;
+        self.lexer.resume_at_line_breaks(open_paren_pos);
+        self.start_new_args(kw_pos, kw_end, inner.expr, stack)
+    }
+
+    fn start_new_args(
+        &mut self,
+        kw_pos: usize,
+        kw_end: usize,
+        target: Expr,
+        stack: &mut Vec<ParseFrame>,
+    ) -> Result<Step, ParseError> {
+        let Some(open) = self.consume_punct("(")? else {
+            let next = self.lexer.peek_token();
+            let msg = if next.is_punct(".") || next.is_punct("[") {
+                "A `new`'s class must be a name or be in parentheses: write `new (<class>)(<args>)`."
+            } else {
+                "A `new` must give its class's arguments in parentheses, even none: `new <class>(<args>)`."
+            };
+            return Err(self.syn_msg(kw_pos, msg));
+        };
+        stack.push(ParseFrame::NewArgs {
+            kw_pos,
+            kw_end,
+            open_pos: open.pos,
+            target: Box::new(target),
+        });
+        Ok(Step::Call(Task::ArgList { closer: ")" }))
+    }
+
+    pub(super) fn resume_new_args(
+        &mut self,
+        kw_pos: usize,
+        kw_end: usize,
+        open_pos: usize,
+        target: Box<Expr>,
+        ret: Ret,
+    ) -> Result<Step, ParseError> {
+        let Ret::ArgList(args) = ret else {
+            unreachable!();
+        };
+        let args_span = self.span_from(open_pos);
+        let span = self.span_from(kw_pos);
+        let name_span = self.span_of(kw_pos, kw_end);
+        Ok(Step::Done(Ret::Primary(PrimaryResult::plain(
+            Expr::MethodCall {
+                target,
+                name: Wtf8String::from("op new"),
+                name_span,
+                args,
+                args_span,
+                span,
+            },
+        ))))
     }
 
     // -----------------------------------------------------------------------
