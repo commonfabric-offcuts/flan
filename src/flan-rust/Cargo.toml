@@ -8,6 +8,9 @@ members = [
     "flan-util",
     "flan-data-model",
     "flan-fval1",
+    "flan-ast",
+    "flan-parse",
+    "flan-exec",
     "flan",
     "fvi",
     "flan-wasm",
@@ -20,6 +23,9 @@ default-members = [
     "flan-util",
     "flan-data-model",
     "flan-fval1",
+    "flan-ast",
+    "flan-parse",
+    "flan-exec",
     "flan",
     "fvi",
 ]
@@ -31,8 +37,11 @@ publish = false
 
 [workspace.dependencies]
 flan = { path = "flan" }
+flan-ast = { path = "flan-ast" }
 flan-data-model = { path = "flan-data-model" }
+flan-exec = { path = "flan-exec" }
 flan-fval1 = { path = "flan-fval1" }
+flan-parse = { path = "flan-parse" }
 flan-util = { path = "flan-util" }
 icu_properties = "2"
 num-bigint = "0.4"

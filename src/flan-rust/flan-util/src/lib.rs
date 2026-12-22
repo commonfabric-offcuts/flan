@@ -7,7 +7,8 @@
 //!   surrogates included.
 //! * [`identifier`]: Predicates and limits for identifiers, tags, type tags,
 //!   whole numbers, and unquoted record keys.
-//! * [`location`]: Source spans and 1-based line/column tracking.
+//! * [`location`]: Source spans, 1-based line/column tracking, and formatted
+//!   error locations.
 //! * [`byte_codec`]: Strict hex and unpadded base64url encoding and decoding.
 //! * [`mod@float_pow`]: Correctly rounded binary64 power (`x ** y`) with
 //!   ECMA-262 special cases.
@@ -30,7 +31,7 @@ pub use identifier::{
     is_minimal_whole_number, is_tag, is_type_tag, is_unquoted_key, is_unquoted_pickle_tag,
     is_unquoted_tag,
 };
-pub use location::{LineCol, LineTally, Span, position_of};
+pub use location::{LineCol, LineTally, Span, format_span_location, position_of};
 pub use message_text::{
     content_of, content_of_wtf8, is_non_graphic, name_text_of_wtf8, visible_of, visible_of_wtf8,
 };

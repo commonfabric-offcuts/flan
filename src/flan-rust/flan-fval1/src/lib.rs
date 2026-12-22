@@ -3,15 +3,29 @@
 
 mod escape;
 mod lexer;
-pub mod output;
-pub mod parser;
-pub mod syntax_error;
-pub mod writer;
+mod output;
+mod parser;
+mod syntax_error;
+mod writer;
 
 pub use output::{OutputSink, OutputSpan, SpanKind, SpanSink, TextSink};
 pub use parser::{parse_series, parse_series_bytes, parse_value, parse_value_bytes};
 pub use syntax_error::{MAX_DEPTH, SyntaxError, SyntaxLocation};
 pub use writer::{
-    FormatMode, Layout, message_of, spans_debug, spans_fval1, stringify_debug, stringify_fval1,
-    write_value,
+    FormatMode, Layout, format_runtime_error, message_of, spans_debug, spans_fval1,
+    stringify_debug, stringify_fval1, write_value,
 };
+
+/// Cross-crate helpers shared with `flan-parse` and `flan-exec`.
+///
+/// Not part of the public `flan` API.
+#[doc(hidden)]
+pub mod internal {
+    pub use crate::escape::escape_string_content;
+    pub use crate::lexer::{Lexer, LexerMark, NumberValue, Token, TokenKind, is_word_byte};
+    pub use crate::parser::{
+        TagKind, parse_base64_form_broad_with, parse_broad_tag, parse_hex_form_broad_with,
+        value_from_number_token, word_form_ahead,
+    };
+    pub use crate::writer::{format_debug_tag, format_key, format_name, write_value_at_indent};
+}

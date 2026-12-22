@@ -41,8 +41,19 @@ checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
 name = "flan"
 version = "0.0.1"
 dependencies = [
+ "flan-ast",
  "flan-data-model",
+ "flan-exec",
  "flan-fval1",
+ "flan-parse",
+ "flan-util",
+]
+
+[[package]]
+name = "flan-ast"
+version = "0.0.1"
+dependencies = [
+ "flan-data-model",
  "flan-util",
 ]
 
@@ -56,10 +67,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "flan-exec"
+version = "0.0.1"
+dependencies = [
+ "flan-ast",
+ "flan-data-model",
+ "flan-fval1",
+ "flan-parse",
+ "flan-util",
+ "num-bigint",
+]
+
+[[package]]
 name = "flan-fval1"
 version = "0.0.1"
 dependencies = [
  "flan-data-model",
+ "flan-util",
+ "num-bigint",
+]
+
+[[package]]
+name = "flan-parse"
+version = "0.0.1"
+dependencies = [
+ "flan-ast",
+ "flan-data-model",
+ "flan-fval1",
  "flan-util",
  "num-bigint",
 ]

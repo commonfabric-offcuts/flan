@@ -366,7 +366,13 @@ impl Value {
     /// shared values as equal at any depth, and enforces the 512-level nesting
     /// limit iteratively without overflowing the call stack.
     pub fn data_equals(&self, other: &Self) -> Result<bool, RuntimeError> {
-        data_equals_iter(self, other)
+        data_equals_iter(self, other, 0)
+    }
+
+    /// Data-model equality starting at an existing nesting `depth` (used when
+    /// comparing pure data subtrees nested inside runtime containers).
+    pub fn data_equals_from_depth(&self, other: &Self, depth: usize) -> Result<bool, RuntimeError> {
+        data_equals_iter(self, other, depth)
     }
 
     /// Data-model total order (`:<=>:`).
@@ -376,7 +382,17 @@ impl Value {
     /// equal at any depth, and enforces the 512-level nesting limit iteratively
     /// without overflowing the call stack.
     pub fn data_compare(&self, other: &Self) -> Result<Ordering, RuntimeError> {
-        data_compare_iter(self, other)
+        data_compare_iter(self, other, 0)
+    }
+
+    /// Data-model total order starting at an existing nesting `depth` (used
+    /// when comparing pure data subtrees nested inside runtime containers).
+    pub fn data_compare_from_depth(
+        &self,
+        other: &Self,
+        depth: usize,
+    ) -> Result<Ordering, RuntimeError> {
+        data_compare_iter(self, other, depth)
     }
 
     /// Intra-type equality (`==`).
@@ -861,11 +877,15 @@ enum EqFrame<'a> {
     },
 }
 
-fn data_equals_iter(root_a: &Value, root_b: &Value) -> Result<bool, RuntimeError> {
+fn data_equals_iter(
+    root_a: &Value,
+    root_b: &Value,
+    initial_depth: usize,
+) -> Result<bool, RuntimeError> {
     let mut frames: Vec<EqFrame<'_>> = Vec::new();
     let mut a = root_a;
     let mut b = root_b;
-    let mut depth = 0usize;
+    let mut depth = initial_depth;
 
     loop {
         if !std::ptr::eq(a, b) {
@@ -1097,11 +1117,15 @@ enum CmpFrame<'a> {
     },
 }
 
-fn data_compare_iter(root_a: &Value, root_b: &Value) -> Result<Ordering, RuntimeError> {
+fn data_compare_iter(
+    root_a: &Value,
+    root_b: &Value,
+    initial_depth: usize,
+) -> Result<Ordering, RuntimeError> {
     let mut frames: Vec<CmpFrame<'_>> = Vec::new();
     let mut a = root_a;
     let mut b = root_b;
-    let mut depth = 0usize;
+    let mut depth = initial_depth;
 
     loop {
         if !std::ptr::eq(a, b) {

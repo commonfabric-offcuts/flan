@@ -179,7 +179,7 @@ impl FabricArray {
 
     /// Returns the `entry_pos`-th present `(index, &Value)` pair in index
     /// order, or `None` if `entry_pos >= self.size()`.
-    pub(crate) fn present_at(&self, entry_pos: usize) -> Option<(usize, &Value)> {
+    pub fn present_at(&self, entry_pos: usize) -> Option<(usize, &Value)> {
         match self.storage_ref()? {
             ArrayStorage::Dense(values) => values.get(entry_pos).map(|v| (entry_pos, v)),
             ArrayStorage::Sparse { entries, .. } => entries.get(entry_pos).map(|(i, v)| (*i, v)),

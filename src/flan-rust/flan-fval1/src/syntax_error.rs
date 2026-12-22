@@ -24,7 +24,7 @@ impl SyntaxLocation {
     /// Computes the 1-based line and column of `byte_offset` in `src`.
     /// Clamps out-of-bounds offsets to `src.len()` and aligns mid-character
     /// offsets down to the containing UTF-8 character boundary.
-    pub(crate) fn from_offset(src: &str, path: Option<&str>, byte_offset: usize) -> Self {
+    pub fn from_offset(src: &str, path: Option<&str>, byte_offset: usize) -> Self {
         let mut end = byte_offset.min(src.len());
         while end > 0 && !src.is_char_boundary(end) {
             end -= 1;
@@ -64,7 +64,7 @@ pub struct SyntaxError {
 
 impl SyntaxError {
     /// Creates a syntax error at `location`.
-    pub(crate) fn new(message: impl Into<String>, location: SyntaxLocation) -> Self {
+    pub fn new(message: impl Into<String>, location: SyntaxLocation) -> Self {
         Self {
             message: message.into(),
             location,
@@ -74,7 +74,7 @@ impl SyntaxError {
 
     /// Creates a syntax error past an implementation limit (which ends the
     /// run).
-    pub(crate) fn past_limit(message: impl Into<String>, location: SyntaxLocation) -> Self {
+    pub fn past_limit(message: impl Into<String>, location: SyntaxLocation) -> Self {
         Self {
             message: message.into(),
             location,
@@ -113,7 +113,9 @@ impl SyntaxError {
         )
     }
 
-    pub(crate) fn expected(what: &str, location: SyntaxLocation) -> Self {
+    /// Expected `what` at `location`.
+    #[doc(hidden)]
+    pub fn expected(what: &str, location: SyntaxLocation) -> Self {
         Self::new(format!("Expected {what}."), location)
     }
 
@@ -121,7 +123,9 @@ impl SyntaxError {
         Self::new("Expected a value; found none.", location)
     }
 
-    pub(crate) fn unexpected_token(token_text: &str, what: &str, location: SyntaxLocation) -> Self {
+    /// Unexpected token where `what` was expected.
+    #[doc(hidden)]
+    pub fn unexpected_token(token_text: &str, what: &str, location: SyntaxLocation) -> Self {
         Self::new(
             format!(
                 "Unexpected token `{}`; expected {what}.",
@@ -131,11 +135,9 @@ impl SyntaxError {
         )
     }
 
-    pub(crate) fn unexpected_token_after(
-        token_text: &str,
-        what: &str,
-        location: SyntaxLocation,
-    ) -> Self {
+    /// Unexpected token after `what`.
+    #[doc(hidden)]
+    pub fn unexpected_token_after(token_text: &str, what: &str, location: SyntaxLocation) -> Self {
         Self::new(
             format!(
                 "Unexpected token `{}` after {what}.",
@@ -145,11 +147,15 @@ impl SyntaxError {
         )
     }
 
-    pub(crate) fn unmatched_closer(closer: &str, location: SyntaxLocation) -> Self {
+    /// Unmatched closing delimiter.
+    #[doc(hidden)]
+    pub fn unmatched_closer(closer: &str, location: SyntaxLocation) -> Self {
         Self::new(format!("Unmatched `{}`.", visible_of(closer)), location)
     }
 
-    pub(crate) fn unexpected_word(word: &str, location: SyntaxLocation) -> Self {
+    /// Unexpected reserved word.
+    #[doc(hidden)]
+    pub fn unexpected_word(word: &str, location: SyntaxLocation) -> Self {
         Self::new(
             format!("Unexpected word: `{}`.", visible_of(word)),
             location,
@@ -162,7 +168,9 @@ impl SyntaxError {
         Self::new(format!("Unexpected character: `{shown}`."), location)
     }
 
-    pub(crate) fn trailing_comma(location: SyntaxLocation) -> Self {
+    /// Trailing comma not allowed.
+    #[doc(hidden)]
+    pub fn trailing_comma(location: SyntaxLocation) -> Self {
         Self::new("Trailing comma not allowed.", location)
     }
 
@@ -263,14 +271,18 @@ impl SyntaxError {
         )
     }
 
-    pub(crate) fn invalid_record_key(word: &str, location: SyntaxLocation) -> Self {
+    /// Invalid record key.
+    #[doc(hidden)]
+    pub fn invalid_record_key(word: &str, location: SyntaxLocation) -> Self {
         Self::new(
             format!("Invalid record key: `{}`.", visible_of(word)),
             location,
         )
     }
 
-    pub(crate) fn duplicate_key(key: &Wtf8String, location: SyntaxLocation) -> Self {
+    /// Duplicate record key.
+    #[doc(hidden)]
+    pub fn duplicate_key(key: &Wtf8String, location: SyntaxLocation) -> Self {
         Self::new(
             format!("Duplicate key: `{}`.", content_of_wtf8(key)),
             location,
@@ -284,6 +296,13 @@ impl SyntaxError {
     pub(crate) fn invalid_tag_version(word: &str, location: SyntaxLocation) -> Self {
         Self::new(
             format!("Invalid tag version: `{}`.", visible_of(word)),
+            location,
+        )
+    }
+
+    pub(crate) fn identifier_pickle_tag(text: &str, location: SyntaxLocation) -> Self {
+        Self::new(
+            format!("The pickle tag `{text}` must be quoted: write `#\"{text}\"`."),
             location,
         )
     }
@@ -318,7 +337,9 @@ impl SyntaxError {
         )
     }
 
-    pub(crate) fn not_identifier(word: &str, location: SyntaxLocation) -> Self {
+    /// Not an identifier.
+    #[doc(hidden)]
+    pub fn not_identifier(word: &str, location: SyntaxLocation) -> Self {
         Self::new(
             format!("Not an identifier: `{}`.", visible_of(word)),
             location,
@@ -342,7 +363,9 @@ impl SyntaxError {
         )
     }
 
-    pub(crate) fn hole_count_not_positive(location: SyntaxLocation) -> Self {
+    /// Non-positive hole count.
+    #[doc(hidden)]
+    pub fn hole_count_not_positive(location: SyntaxLocation) -> Self {
         Self::new("Hole count must be a positive integer.", location)
     }
 
@@ -394,14 +417,18 @@ impl SyntaxError {
         )
     }
 
-    pub(crate) fn symbol_too_long(max: usize, location: SyntaxLocation) -> Self {
+    /// Symbol too long.
+    #[doc(hidden)]
+    pub fn symbol_too_long(max: usize, location: SyntaxLocation) -> Self {
         Self::new(
             format!("`symbol` too long: more than {max} code points."),
             location,
         )
     }
 
-    pub(crate) fn array_too_long(max: usize, location: SyntaxLocation) -> Self {
+    /// Array too long (past limit).
+    #[doc(hidden)]
+    pub fn array_too_long(max: usize, location: SyntaxLocation) -> Self {
         Self::past_limit(
             format!("Array too long: more than {max} elements."),
             location,
@@ -412,7 +439,9 @@ impl SyntaxError {
         Self::past_limit(format!("`int` too large: more than {max} bits."), location)
     }
 
-    pub(crate) fn nesting_too_deep(max: usize, location: SyntaxLocation) -> Self {
+    /// Nesting too deep (past limit).
+    #[doc(hidden)]
+    pub fn nesting_too_deep(max: usize, location: SyntaxLocation) -> Self {
         Self::past_limit(
             format!("Nesting too deep: more than {max} levels."),
             location,

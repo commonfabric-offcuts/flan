@@ -5,6 +5,8 @@
 
 use std::fmt;
 
+use crate::message_text::visible_of;
+
 /// A 1-based line and column position within a text.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct LineCol {
@@ -125,9 +127,68 @@ pub fn position_of(text: &str, index: usize) -> LineCol {
     tally.position()
 }
 
+/// Formats a [`Span`] as an error location string.
+///
+/// * With `text`: `<path>:<line>:<column>` (or `<line>:<column>` if there is
+///   no path), plus `-<end_column>` on the same line or
+///   `-<end_line>:<end_column>` across lines when `span.length` is `Some(n)`
+///   with `n > 1`. Returns `None` if `span.path` and `default_path` are both
+///   present and differ.
+/// * Without `text`: `<path>@<start>+<length>` (omitting `+<length>` when
+///   `length` is `None` or `Some(0)`).
+pub fn format_span_location(
+    text: Option<&str>,
+    default_path: Option<&str>,
+    span: &Span,
+) -> Option<String> {
+    let where_path = span.path.as_deref().or(default_path).map(visible_of);
+    let length = span.length.unwrap_or(0);
+
+    let Some(text) = text else {
+        return match span.start {
+            None => where_path,
+            Some(start) => {
+                let prefix = where_path.as_deref().unwrap_or("");
+                if length > 0 {
+                    Some(format!("{prefix}@{start}+{length}"))
+                } else {
+                    Some(format!("{prefix}@{start}"))
+                }
+            }
+        };
+    };
+
+    if let (Some(sp), Some(dp)) = (span.path.as_deref(), default_path)
+        && sp != dp
+    {
+        return None;
+    }
+
+    let Some(start_index) = span.start else {
+        return where_path;
+    };
+
+    let start = position_of(text, start_index);
+    let head = match where_path.as_deref() {
+        Some(p) => format!("{p}:{}:{}", start.line, start.column),
+        None => format!("{}:{}", start.line, start.column),
+    };
+
+    if length <= 1 {
+        return Some(head);
+    }
+
+    let end = position_of(text, start_index + length - 1);
+    if end.line == start.line {
+        Some(format!("{head}-{}", end.column))
+    } else {
+        Some(format!("{head}-{}:{}", end.line, end.column))
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{LineCol, LineTally, position_of};
+    use super::{LineCol, LineTally, Span, format_span_location, position_of};
 
     #[test]
     fn line_tally_handles_all_line_break_forms() {
@@ -157,5 +218,53 @@ mod tests {
         assert_eq!(position_of(text, 2), LineCol::new(1, 3));
         assert_eq!(position_of(text, 3), LineCol::new(1, 4));
         assert_eq!(position_of(text, 5), LineCol::new(2, 1));
+    }
+
+    #[test]
+    fn formats_span_locations_with_and_without_source() {
+        let text = "first\nsecond line";
+        let mk = |start, length| Span {
+            path: None,
+            start: Some(start),
+            length: Some(length),
+        };
+        assert_eq!(
+            format_span_location(Some(text), Some("prog.flan"), &mk(0, 1)),
+            Some("prog.flan:1:1".to_string())
+        );
+        assert_eq!(
+            format_span_location(Some(text), Some("prog.flan"), &mk(6, 6)),
+            Some("prog.flan:2:1-6".to_string())
+        );
+        assert_eq!(
+            format_span_location(Some(text), Some("prog.flan"), &mk(2, 6)),
+            Some("prog.flan:1:3-2:2".to_string())
+        );
+        assert_eq!(
+            format_span_location(None, Some("stdin"), &mk(3, 7)),
+            Some("stdin@3+7".to_string())
+        );
+        let start_only = Span {
+            path: None,
+            start: Some(3),
+            length: None,
+        };
+        assert_eq!(
+            format_span_location(None, Some("stdin"), &start_only),
+            Some("stdin@3".to_string())
+        );
+        assert_eq!(
+            format_span_location(Some(text), Some("prog.flan"), &start_only),
+            Some("prog.flan:1:4".to_string())
+        );
+        let other = Span {
+            path: Some("b.flan".to_string()),
+            start: Some(0),
+            length: Some(1),
+        };
+        assert_eq!(
+            format_span_location(Some(text), Some("a.flan"), &other),
+            None
+        );
     }
 }

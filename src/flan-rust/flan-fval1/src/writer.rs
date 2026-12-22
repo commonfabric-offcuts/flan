@@ -112,11 +112,40 @@ pub fn message_of(problem: &FabricPickle) -> Wtf8String {
     Wtf8String::from(visible_of(&text))
 }
 
+/// Formats a [`RuntimeError`] with its span resolved against `text` (or
+/// `<path>@<start>+<length>` when `text` is `None`), using [`message_of`] so
+/// arbitrary problem pickles render in compact `debug` form and leaving out
+/// the outer span for self-located problems.
+pub fn format_runtime_error(
+    err: &RuntimeError,
+    text: Option<&str>,
+    default_path: Option<&str>,
+) -> String {
+    let msg = message_of(err.problem()).to_string_lossy().into_owned();
+    match err.format_location(text, default_path) {
+        Some(loc) => format!("{loc}: {msg}"),
+        None => msg,
+    }
+}
+
 /// Writes `value` into `sink` in the chosen `layout` and `mode`.
 pub fn write_value(
     value: &Value,
     layout: Layout,
     mode: FormatMode,
+    sink: &mut dyn OutputSink,
+) -> Result<(), RuntimeError> {
+    write_value_at_indent(value, layout, mode, 0, sink)
+}
+
+/// Writes `value` into `sink` in the chosen `layout` and `mode`, starting at
+/// `indent_level` (for embedding pure data values inside runtime containers
+/// without losing indentation).
+pub fn write_value_at_indent(
+    value: &Value,
+    layout: Layout,
+    mode: FormatMode,
+    indent_level: usize,
     sink: &mut dyn OutputSink,
 ) -> Result<(), RuntimeError> {
     let indented = layout == Layout::Indented;
@@ -134,7 +163,7 @@ pub fn write_value(
 
     let mut stack = vec![WriteStep::Value {
         value,
-        indent_level: 0,
+        indent_level,
         depth: 0,
     }];
 
@@ -355,9 +384,15 @@ fn write_one<'a>(
         Value::Float(x) => sink.emit(SpanKind::Float, &format_float(*x)),
         Value::String(s) => {
             if indented && s.as_bytes().contains(&b'\n') {
-                // A multi-line string that is the whole value has no extra
-                // indentation; one inside a container is indented one level.
-                let content_indent = if depth == 0 { 0 } else { indent_level + 1 };
+                // A multi-line string that is the whole value (depth 0 and
+                // indent level 0) has no extra indentation; one inside any
+                // container (including a runtime container that starts data
+                // writing at indent level 1+) is indented one level further.
+                let content_indent = if depth == 0 && indent_level == 0 {
+                    0
+                } else {
+                    indent_level + 1
+                };
                 write_multiline_string(s, content_indent, sink);
             } else {
                 sink.emit(SpanKind::String, &format_quoted_string(s, indented));
@@ -447,7 +482,8 @@ fn format_symbol(s: &Wtf8String, spaced: bool) -> String {
     format!("@{}", format_quoted_string(s, spaced))
 }
 
-fn format_key(k: &Wtf8String, spaced: bool) -> String {
+/// Formats a record key or object name (`Fval1Writer.#keyText`).
+pub fn format_key(k: &Wtf8String, spaced: bool) -> String {
     if let Some(utf8) = k.as_str()
         && is_unquoted_key(utf8)
     {
@@ -456,13 +492,29 @@ fn format_key(k: &Wtf8String, spaced: bool) -> String {
     format_quoted_string(k, spaced)
 }
 
-fn format_name(name: &Wtf8String, spaced: bool) -> String {
+/// Formats an identifier or quoted name (`Fval1Writer.#nameText`).
+pub fn format_name(name: &Wtf8String, spaced: bool) -> String {
     if let Some(utf8) = name.as_str()
         && is_identifier(utf8)
     {
         return utf8.to_string();
     }
     format_quoted_string(name, spaced)
+}
+
+/// Formats a pickle or hash/quant tag in `debug` form (`DebugStringifier.#tagText`).
+pub fn format_debug_tag(tag: &Wtf8String, is_pickle: bool, spaced: bool) -> String {
+    if let Some(utf8) = tag.as_str() {
+        let unquoted = if is_pickle {
+            is_unquoted_pickle_tag(utf8)
+        } else {
+            is_unquoted_tag(utf8)
+        };
+        if unquoted {
+            return utf8.to_string();
+        }
+    }
+    format_quoted_string(tag, spaced)
 }
 
 fn format_tag(

@@ -1,7 +1,7 @@
 Rust implementation of `flan` / `fvi`
 =====================================
 
-A Cargo workspace (`Cargo.toml` here) of six crates:
+A Cargo workspace (`Cargo.toml` here) of nine crates:
 
 * `flan-util/`: pure-Rust shared utilities with no OS I/O (WTF-8 strings,
   identifier and tag syntax predicates, source spans and line/column tracking,
@@ -12,17 +12,21 @@ A Cargo workspace (`Cargo.toml` here) of six crates:
 * `flan-fval1/`: FVAL1 reader (single-value and series, 512-level nesting
   limit), span-based output abstraction, iterative canonical FVAL1 writer, and
   `debug` writer for data values.
+* `flan-ast/`: typed AST definitions for Flan programs, statements, and
+  expressions with code-point source spans and iterative drop.
+* `flan-parse/`: streaming Flan lexer, iterative parser, and iterative static
+  lexical-scope checker.
+* `flan-exec/`: runtime values (data values, `iota`, built-in classes and
+  metaclasses, `intrinsics`, `stdout`/`stderr`), universal prelude, built-in
+  operators and core methods, and iterative evaluator with persistent `Session`.
 * `flan/`: the umbrella library crate, which re-exports `flan-util`,
-  `flan-data-model`, and `flan-fval1`.
+  `flan-data-model`, `flan-fval1`, `flan-ast`, `flan-parse`, and `flan-exec`.
 * `fvi/`: a placeholder CLI binary, built both natively and for
   `wasm32-wasip2`. It is intended to run the system Flan program
   `src/flan-system/programs/fviMain.flan`.
 * `flan-wasm/`: a placeholder WASM Component Model build (`wit/flan.wit` bound
   with `wit-bindgen`). It only builds for `wasm32-wasip2`, so it is not a
   default workspace member: plain `cargo build` and `cargo test` skip it.
-
-The Flan parser and evaluator, terminal display width and styling, and the
-`flan` binary are intended work, not yet implemented.
 
 ## Layout and build output
 
