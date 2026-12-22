@@ -343,6 +343,39 @@ describe('NodeRepl (in-process)', () => {
     expect(result.status).toBe(42);
     expect(result.entries).toEqual(['exit']);
   });
+
+  test('goes back through every entry kept, single-line and multi-line', async () => {
+    // Each round goes further back, and runs what it finds there, which is then
+    // the latest entry.
+    const result = await driveRepl([
+      '1\r', '2\x1b\r3\r', '1\r', '1\x1b\r5\r', '\x1b[200~\n4\x1b[201~\r',
+      '\x10\r', '\x10\x10\r', '\x10\x10\x10\x10\r',
+      '\x10\x10\x10\x10\x10\x10\r', '\x04'
+    ]);
+
+    expect(result.entries).toEqual([
+      '1', '2\n3', '1', '1\n5', '\n4', '\n4', '1\n5', '1', '2\n3'
+    ]);
+  });
+
+  test('keeps nothing of an entry which `Ctrl-C` cleared', async () => {
+    const result = await driveRepl([
+      '1\r', '2\x1b\r3', '\x03', '\r', '\x10\r', '\x04'
+    ]);
+
+    expect(result.entries).toEqual(['1', '', '1']);
+  });
+
+  test('keeps the latest 1,000 entries', async () => {
+    const entries = Array.from({ length: 1001 }, (_unused, i) => `${i}`);
+    const result  = await driveRepl([
+      ...entries.map((e) => `${e}\r`),
+      `${'\x10'.repeat(1000)}\r`,
+      '\x04'
+    ]);
+
+    expect(result.entries).toEqual([...entries, '1']);
+  });
 });
 
 describe('NodeRepl (real PTY end-to-end)', () => {

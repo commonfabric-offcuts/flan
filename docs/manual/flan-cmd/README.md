@@ -256,6 +256,18 @@ carriage return, space, `U+00A0`, `U+1680`, `U+2000` through `U+200A`,
 not use up an `entry` number; one whose trimmed text is a command, as above, is
 that command; and any other is passed to Flan as it was typed, untrimmed.
 
+The session keeps the entries sent with `Enter`, for `Up` and `Down`, each as it
+was typed:
+
+* It does not keep an entry which trimming leaves empty, or one the same as the
+  entry kept just before it.
+* It keeps the latest 1,000 at most, and at most 1 MiB (1,048,576 bytes) of them
+  in all, counting the text of each in UTF-8. Past either bound, the oldest go
+  first.
+* An entry longer than 1 MiB by itself is not kept, and none is dropped for it.
+
+What a session keeps ends with it.
+
 ### Printing, errors, and leaving
 
 Each entry whose value is not `void` prints that value to `stdout` as
