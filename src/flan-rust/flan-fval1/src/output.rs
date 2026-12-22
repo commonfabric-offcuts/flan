@@ -42,6 +42,57 @@ pub enum SpanKind {
     Border,
 }
 
+impl SpanKind {
+    /// Returns the camelCase span kind name used in palette records.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Punctuation => "punctuation",
+            Self::Delimiter => "delimiter",
+            Self::Key => "key",
+            Self::String => "string",
+            Self::Int => "int",
+            Self::Float => "float",
+            Self::Boolean => "boolean",
+            Self::Null => "null",
+            Self::Type => "type",
+            Self::Keyword => "keyword",
+            Self::Blob => "blob",
+            Self::Symbol => "symbol",
+            Self::Prefix => "prefix",
+            Self::Indent => "indent",
+            Self::Whitespace => "whitespace",
+            Self::Continuation => "continuation",
+            Self::RightMargin => "rightMargin",
+            Self::Border => "border",
+        }
+    }
+
+    /// Parses a camelCase span kind name as used in palette records.
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "punctuation" => Some(Self::Punctuation),
+            "delimiter" => Some(Self::Delimiter),
+            "key" => Some(Self::Key),
+            "string" => Some(Self::String),
+            "int" => Some(Self::Int),
+            "float" => Some(Self::Float),
+            "boolean" => Some(Self::Boolean),
+            "null" => Some(Self::Null),
+            "type" => Some(Self::Type),
+            "keyword" => Some(Self::Keyword),
+            "blob" => Some(Self::Blob),
+            "symbol" => Some(Self::Symbol),
+            "prefix" => Some(Self::Prefix),
+            "indent" => Some(Self::Indent),
+            "whitespace" => Some(Self::Whitespace),
+            "continuation" => Some(Self::Continuation),
+            "rightMargin" => Some(Self::RightMargin),
+            "border" => Some(Self::Border),
+            _ => None,
+        }
+    }
+}
+
 /// A single styled output span.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct OutputSpan {

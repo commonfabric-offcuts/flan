@@ -1,9 +1,11 @@
 flan-cmd
 ========
 
-Native `flan` CLI binary (`out/flan-rust/flan`), implementing `--eval`, file
-and stdin (`-`) execution, `--help`, `--version`, exit codes `0`/`1`/`2`/`141`,
-and an interactive session.
+Native `flan` CLI binary (`out/flan-rust/flan`), implementing `--eval`,
+`--tty`, file and stdin (`-`) execution, `--help`, `--version`, exit codes
+`0`/`1`/`2`/`141`, Unix terminal width (`TIOCGWINSZ`) and `select()`-based OSC
+11 / DA1 background-color queries (with a 1-second deadline), and an
+interactive session.
 
 * `main`: CLI option parsing, batch execution, and interactive session loop.
 * `streams`: unified host `StandardStreams` policy matching
@@ -16,16 +18,22 @@ and an interactive session.
   `Up`/`Down` entry history, CRLF deduplication, full-line redraw for wide
   characters and combining marks, and safe dropping of unrecognized escape
   sequences.
-* `terminal`: `TIOCGWINSZ` column width, raw-mode termios management (restoring
-  exact `c_lflag` without leaving `PENDIN` set), and async-signal-safe terminal
-  restoration.
+* `terminal`: `TIOCGWINSZ` column width, OSC 11 / DA1 background-color query,
+  raw-mode termios management (restoring exact `c_lflag` without leaving
+  `PENDIN` set), and async-signal-safe terminal restoration.
 * `usage`: CLI `--help`, version, and interactive `/help` text.
 
-## Interactive session limitations
+## Interactive session behavior and limitations
+
+When an interactive session starts on a terminal, it switches `stdin` into raw
+mode before resolving stream styles (including any OSC 11 background-color query
+against `/dev/tty`) and printing the banner, so typed-ahead input arriving as
+the reply ends is never echoed before the banner; fatal signals during the query
+still restore the original cooked terminal settings, and any typed-ahead bytes
+read alongside the reply are preserved for the prompt.
 
 The interactive session does not yet implement:
 
-* Colored or width-wrapped terminal output (`--tty`).
 * Multi-line editing with `Opt-Enter` or bracketed paste.
 * Interrupting a running evaluation or printing with `Ctrl-C`.
 
@@ -37,5 +45,5 @@ The interactive session does not yet implement:
   `FlanRunner.js`, `FlanRepl.js`).
 * `src/flan-js/cli-common/export/StandardStreams.js`: standard stream error
   policy.
-* `src/flan-js/cli-node/`: Node host I/O and interactive session driver
-  (`NodeIo.js`, `NodeRepl.js`).
+* `src/flan-js/cli-node/`: Node host I/O, terminal query, and interactive
+  session driver (`NodeIo.js`, `TerminalQuery.js`, `NodeRepl.js`).

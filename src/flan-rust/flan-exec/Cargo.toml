@@ -10,5 +10,6 @@ flan-ast.workspace = true
 flan-data-model.workspace = true
 flan-fval1.workspace = true
 flan-parse.workspace = true
+flan-text-width.workspace = true
 flan-util.workspace = true
 num-bigint.workspace = true

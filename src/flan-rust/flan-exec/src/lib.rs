@@ -12,7 +12,7 @@ pub use eval::{EvalError, HostGrants, Session};
 pub use runtime_value::{
     BuiltinClass, ClassObject, IoStreamWriter, IotaObject, OutputStreamHandle, RuntimeValue,
     StreamWriteError, StreamWriter, io_error_to_stream_error, stringify_runtime_debug,
-    stringify_runtime_fval1,
+    stringify_runtime_fval1, write_runtime_debug,
 };
 
 /// Constructs a [`RuntimeError`] from a catalog [`Problem`] without panicking.

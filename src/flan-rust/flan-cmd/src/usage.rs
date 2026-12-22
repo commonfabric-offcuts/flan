@@ -1,8 +1,12 @@
 //! Static CLI usage text, version string, and interactive session help text.
 
+use flan::tty::TTY_HELP_KEYS;
+
 pub const VERSION: &str = env!("FLAN_VERSION");
 
-pub const USAGE: &str = "\
+pub fn usage_text() -> String {
+    format!(
+        "\
 flan: Run a Flan program
 
 Usage: flan [<option> ...]
@@ -27,15 +31,8 @@ Options:
   --tty=<record>            The tty options: a record in FVAL, `@<path>` to
                             read the record from a file, or `none` to treat
                             stdout and stderr as not terminals (no color and
-                            no layout). Keys, all optional: (not supported yet)
-                              color: `@auto` (default), `@none`, or a depth
-                                (`@ansi16`, `@xterm256`, `@rgb`).
-                              colorMode: `@auto` (default), `@light`, or
-                                `@dark`: which default palette.
-                              paletteOverrides: a palette record, laid
-                                over the default palette.
-                              width: `@auto` (default: the terminal's),
-                                `@none`, or 50 through 10000 columns.
+                            no layout). Keys, all optional:
+{TTY_HELP_KEYS}
                             They apply to what the program prints to `stdout`
                             and `stderr` without saying how, and to what
                             `flan` writes itself: the value `--eval` prints,
@@ -44,7 +41,9 @@ Options:
 
 Exit status: 0 on success; 1 if the program could not be read or parsed, or
 failed as it ran; 2 for a usage error; 141 if the reader of stdout or stderr
-went away.";
+went away."
+    )
+}
 
 pub const SESSION_HELP: &str = "\
 /exit   Exit the session
@@ -63,6 +62,6 @@ Keys:
                   (does not yet interrupt evaluation)
   Ctrl-D          Delete character at cursor, or exit on an empty line
 
-Not yet supported: color, Opt-Enter multi-line editing, and bracketed paste.";
+Not yet supported: Opt-Enter multi-line editing and bracketed paste.";
 
 pub const SIGINT_HINT: &str = "(To exit, press Ctrl+C again or Ctrl+D or type /exit)\n";

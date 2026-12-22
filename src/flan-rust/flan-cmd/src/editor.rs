@@ -7,7 +7,52 @@
 //! and combining marks, and clean consumption of unrecognized escape sequences
 //! and control bytes so raw terminal escapes never leak into an entry.
 
-use std::io::{self, Read, Write};
+use std::collections::VecDeque;
+#[cfg(test)]
+use std::io::Read;
+use std::io::{self, Write};
+use std::time::Duration;
+
+/// Maximum length (in Unicode characters, inclusive of `ESC` and terminator)
+/// of a late OSC 11 or DA1 terminal reply dropped at the prompt.
+const LATE_REPLY_MAX_CHARS: usize = 64;
+
+/// Maximum inter-byte gap allowed while assembling a late OSC 11 or DA1
+/// terminal reply at the prompt.
+const LATE_REPLY_GAP_TIMEOUT: Duration = Duration::from_millis(25);
+
+/// Result of a timed single-byte read from [`PromptInput`].
+pub enum TimedRead {
+    Byte(u8),
+    Timeout,
+    Eof,
+}
+
+/// Input source for [`LineEditor::read_raw_line`], supporting both blocking
+/// reads and short timed reads for the 25 ms late-reply gap limit.
+pub trait PromptInput {
+    fn read_byte(&mut self) -> io::Result<Option<u8>>;
+    fn read_byte_timeout(&mut self, timeout: Duration) -> io::Result<TimedRead>;
+}
+
+/// Adapter wrapping any [`Read`] as a [`PromptInput`] without timed waits
+/// (used by in-memory tests).
+#[cfg(test)]
+pub struct BlockingInput<'a, R: Read>(pub &'a mut R);
+
+#[cfg(test)]
+impl<R: Read> PromptInput for BlockingInput<'_, R> {
+    fn read_byte(&mut self) -> io::Result<Option<u8>> {
+        read_one_byte(self.0)
+    }
+
+    fn read_byte_timeout(&mut self, _timeout: Duration) -> io::Result<TimedRead> {
+        match read_one_byte(self.0)? {
+            Some(b) => Ok(TimedRead::Byte(b)),
+            None => Ok(TimedRead::Eof),
+        }
+    }
+}
 
 /// Outcome of reading one entry from the interactive prompt.
 pub enum PromptRead {
@@ -18,14 +63,28 @@ pub enum PromptRead {
     IoError(io::Error),
 }
 
+/// Maximum number of entries kept in interactive session history.
+const MAX_HISTORY_ENTRIES: usize = 1000;
+
+/// Maximum total byte length of entries kept in interactive session history.
+const MAX_HISTORY_BYTES: usize = 1024 * 1024;
+
 /// Persistent editor state across entries in one interactive session.
 #[derive(Default)]
 pub struct LineEditor {
-    history: Vec<String>,
+    history: VecDeque<String>,
+    history_bytes: usize,
     /// Whether the previous raw-mode entry ended on `\r`, so an immediately
     /// following `\n` (from pasted CRLF) is consumed without submitting a
     /// spurious empty entry.
     last_was_cr: bool,
+    /// Whether the editor is currently inside a bracketed paste (`ESC [ 200 ~`
+    /// through `ESC [ 201 ~`), during which late OSC 11 / DA1 replies are read
+    /// as typed rather than dropped.
+    in_bracketed_paste: bool,
+    /// Bytes pushed back for literal typed processing (e.g., an overlong,
+    /// slow, or non-OSC-11 escape sequence that must be read as typed).
+    replay: VecDeque<u8>,
 }
 
 impl LineEditor {
@@ -33,19 +92,32 @@ impl LineEditor {
         Self::default()
     }
 
-    /// Records a non-empty entry in session history (deduplicating immediate
-    /// repeats).
+    /// Records a non-empty entry in bounded session history (deduplicating
+    /// immediate repeats).
     pub fn push_history(&mut self, entry: &str) {
-        if !entry.is_empty() && self.history.last().map(String::as_str) != Some(entry) {
-            self.history.push(entry.to_string());
+        if entry.is_empty()
+            || entry.len() > MAX_HISTORY_BYTES
+            || self.history.back().map(String::as_str) == Some(entry)
+        {
+            return;
+        }
+        self.history_bytes += entry.len();
+        self.history.push_back(entry.to_string());
+        while self.history.len() > MAX_HISTORY_ENTRIES || self.history_bytes > MAX_HISTORY_BYTES {
+            if let Some(old) = self.history.pop_front() {
+                self.history_bytes -= old.len();
+            } else {
+                break;
+            }
         }
     }
 
     /// Reads one entry in non-canonical raw mode, handling editing keys,
-    /// history, escape sequences, and display-width-aware wrapped redraws.
-    pub fn read_raw_line<R: Read>(
+    /// history, late-reply filtering (OSC 11 / DA1 within 64 chars and 25 ms),
+    /// escape sequences, and display-width-aware wrapped redraws.
+    pub fn read_raw_line<I: PromptInput>(
         &mut self,
-        reader: &mut R,
+        reader: &mut I,
         echo_out: &mut dyn Write,
         prompt: &str,
         cols: usize,
@@ -59,16 +131,21 @@ impl LineEditor {
         let mut render = RenderState::for_prompt(prompt, cols);
 
         loop {
-            let b = match read_one_byte(reader) {
-                Ok(Some(b)) => b,
-                Ok(None) => {
-                    if chars.is_empty() {
-                        return PromptRead::Eof;
+            let (b, from_replay) = if let Some(b) = self.replay.pop_front() {
+                (b, true)
+            } else {
+                match reader.read_byte() {
+                    Ok(Some(b)) => (b, false),
+                    Ok(None) => {
+                        if chars.is_empty() {
+                            return PromptRead::Eof;
+                        }
+                        let line: String = chars.into_iter().collect();
+                        return PromptRead::Line(line.into_bytes());
                     }
-                    let line: String = chars.into_iter().collect();
-                    return PromptRead::Line(line.into_bytes());
+                    Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+                    Err(e) => return PromptRead::IoError(e),
                 }
-                Err(e) => return PromptRead::IoError(e),
             };
 
             // Swallow `\n` immediately following a `\r` that ended the
@@ -92,7 +169,10 @@ impl LineEditor {
                             && let Some(ch) = s.chars().next()
                         {
                             let ch_w = char_display_width(ch);
-                            if cursor == chars.len() && ch_w > 0 {
+                            if cursor == chars.len()
+                                && ch_w > 0
+                                && append_stays_separate_cluster(&chars, ch, ch_w)
+                            {
                                 chars.push(ch);
                                 cursor += 1;
                                 let _ = echo_out.write_all(&utf8_pending);
@@ -239,9 +319,10 @@ impl LineEditor {
                         redraw_line(echo_out, prompt, &chars, cursor, &mut render);
                     }
                 }
-                0x1b => {
-                    // Escape sequence (CSI, SS3, OSC, or Alt+<key>).
-                    match read_escape_key(reader) {
+                0x1b if !from_replay => {
+                    // Escape sequence (late OSC 11 / DA1 reply, bracketed
+                    // paste marker, CSI/SS3 editing key, or Alt+<key>).
+                    match read_escape_key(reader, self.in_bracketed_paste) {
                         Ok(EscapeKey::Left) => {
                             if cursor > 0 {
                                 cursor -= 1;
@@ -306,6 +387,17 @@ impl LineEditor {
                             if new_cur != cursor {
                                 cursor = new_cur;
                                 redraw_line(echo_out, prompt, &chars, cursor, &mut render);
+                            }
+                        }
+                        Ok(EscapeKey::PasteStart) => {
+                            self.in_bracketed_paste = true;
+                        }
+                        Ok(EscapeKey::PasteEnd) => {
+                            self.in_bracketed_paste = false;
+                        }
+                        Ok(EscapeKey::Replay(bytes)) => {
+                            for byte in bytes.into_iter().rev() {
+                                self.replay.push_front(byte);
                             }
                         }
                         Ok(EscapeKey::Ignored) => {}
@@ -387,43 +479,87 @@ impl LineEditor {
         *cursor = chars.len();
         redraw_line(echo_out, prompt, chars, *cursor, render);
     }
-}
-
-/// Reads raw bytes up to and including `\n` (or EOF) when raw terminal mode is
-/// not active.
-pub fn read_cooked_prompt_line<R: Read, F: FnMut() -> bool>(
-    reader: &mut R,
-    buf: &mut Vec<u8>,
-    mut check_sigint: F,
-) -> PromptRead {
-    buf.clear();
-    let mut byte = [0u8; 1];
-    loop {
-        match reader.read(&mut byte) {
-            Ok(0) => {
-                if buf.is_empty() {
-                    return PromptRead::Eof;
+    /// Reads raw bytes up to and including `\n` (or EOF) when raw terminal mode
+    /// is not active, optionally dropping late OSC 11 and DA1 terminal replies
+    /// within the shared 64-character / 25 ms prompt rule when `stdin` is a
+    /// terminal.
+    pub fn read_cooked_line<I: PromptInput, F: FnMut() -> bool>(
+        &mut self,
+        reader: &mut I,
+        buf: &mut Vec<u8>,
+        filter_late_replies: bool,
+        mut check_sigint: F,
+    ) -> PromptRead {
+        buf.clear();
+        loop {
+            let (b, from_replay) = if let Some(b) = self.replay.pop_front() {
+                (b, true)
+            } else {
+                match reader.read_byte() {
+                    Ok(Some(b)) => (b, false),
+                    Ok(None) => {
+                        if buf.is_empty() {
+                            return PromptRead::Eof;
+                        }
+                        return PromptRead::Line(std::mem::take(buf));
+                    }
+                    Err(e) if e.kind() == io::ErrorKind::Interrupted => {
+                        if check_sigint() {
+                            let was_empty = buf.is_empty();
+                            buf.clear();
+                            self.replay.clear();
+                            return if was_empty {
+                                PromptRead::EmptyCtrlC
+                            } else {
+                                PromptRead::ClearLine
+                            };
+                        }
+                        continue;
+                    }
+                    Err(e) => return PromptRead::IoError(e),
                 }
+            };
+
+            if filter_late_replies && b == 0x1b && !from_replay {
+                match scan_cooked_escape(reader, self.in_bracketed_paste) {
+                    Ok(EscapeKey::Ignored) => continue,
+                    Ok(EscapeKey::PasteStart) => {
+                        self.in_bracketed_paste = true;
+                        continue;
+                    }
+                    Ok(EscapeKey::PasteEnd) => {
+                        self.in_bracketed_paste = false;
+                        continue;
+                    }
+                    Ok(EscapeKey::Replay(bytes)) => {
+                        for byte in bytes.into_iter().rev() {
+                            self.replay.push_front(byte);
+                        }
+                        continue;
+                    }
+                    Ok(_) => continue,
+                    Err(e) if e.kind() == io::ErrorKind::Interrupted => {
+                        if check_sigint() {
+                            let was_empty = buf.is_empty();
+                            buf.clear();
+                            self.replay.clear();
+                            return if was_empty {
+                                PromptRead::EmptyCtrlC
+                            } else {
+                                PromptRead::ClearLine
+                            };
+                        }
+                        buf.push(b);
+                        continue;
+                    }
+                    Err(e) => return PromptRead::IoError(e),
+                }
+            }
+
+            buf.push(b);
+            if b == b'\n' {
                 return PromptRead::Line(std::mem::take(buf));
             }
-            Ok(_) => {
-                buf.push(byte[0]);
-                if byte[0] == b'\n' {
-                    return PromptRead::Line(std::mem::take(buf));
-                }
-            }
-            Err(e) if e.kind() == io::ErrorKind::Interrupted => {
-                if check_sigint() {
-                    let was_empty = buf.is_empty();
-                    buf.clear();
-                    return if was_empty {
-                        PromptRead::EmptyCtrlC
-                    } else {
-                        PromptRead::ClearLine
-                    };
-                }
-            }
-            Err(e) => return PromptRead::IoError(e),
         }
     }
 }
@@ -438,9 +574,15 @@ enum EscapeKey {
     Delete,
     WordLeft,
     WordRight,
+    PasteStart,
+    PasteEnd,
+    /// Bytes to replay as ordinary typed input (without re-entering escape
+    /// parsing on the replayed bytes).
+    Replay(Vec<u8>),
     Ignored,
 }
 
+#[cfg(test)]
 fn read_one_byte<R: Read>(reader: &mut R) -> io::Result<Option<u8>> {
     let mut b = [0u8; 1];
     loop {
@@ -453,31 +595,225 @@ fn read_one_byte<R: Read>(reader: &mut R) -> io::Result<Option<u8>> {
     }
 }
 
-/// Consumes a complete terminal escape sequence after `0x1b` (`ESC`) so
-/// unhandled sequences never leak raw bytes into the entry.
-fn read_escape_key<R: Read>(reader: &mut R) -> io::Result<EscapeKey> {
-    let Some(second) = read_one_byte(reader)? else {
-        return Ok(EscapeKey::Ignored);
+/// Counts how many UTF-8 characters (leading/ASCII bytes) are represented by
+/// `buf`.
+fn utf8_char_count(buf: &[u8]) -> usize {
+    buf.iter().filter(|&&b| (b & 0xc0) != 0x80).count()
+}
+
+/// Scans a DA1 reply candidate (`ESC [ ? [0-9;]* c`, <= 64 chars, <= 25 ms
+/// gap) starting after `ESC [ ?`. Returns `Ok(None)` when a complete reply was
+/// consumed and should be dropped, or `Ok(Some(bytes))` with the prefix to
+/// replay as typed input.
+fn scan_da1_reply<I: PromptInput>(reader: &mut I) -> io::Result<Option<Vec<u8>>> {
+    let mut buf = vec![0x1b, b'[', b'?'];
+    loop {
+        if buf.len() >= LATE_REPLY_MAX_CHARS {
+            return Ok(Some(buf));
+        }
+        match reader.read_byte_timeout(LATE_REPLY_GAP_TIMEOUT)? {
+            TimedRead::Byte(b'c') => return Ok(None),
+            TimedRead::Byte(b) if b.is_ascii_digit() || b == b';' => buf.push(b),
+            TimedRead::Byte(b) => {
+                buf.push(b);
+                return Ok(Some(buf));
+            }
+            TimedRead::Timeout | TimedRead::Eof => return Ok(Some(buf)),
+        }
+    }
+}
+
+/// Scans an OSC 11 reply candidate (`ESC ] 1 1 ; ... (BEL | ESC \)`, <= 64
+/// characters, <= 25 ms gap) starting after `ESC ]`. Returns `Ok(None)` when a
+/// complete reply was consumed and should be dropped, or `Ok(Some(bytes))` with
+/// the prefix to replay as typed input.
+fn scan_osc11_reply<I: PromptInput>(reader: &mut I) -> io::Result<Option<Vec<u8>>> {
+    let mut buf = vec![0x1b, b']'];
+    for &expected in b"11;" {
+        match reader.read_byte_timeout(LATE_REPLY_GAP_TIMEOUT)? {
+            TimedRead::Byte(b) if b == expected => buf.push(b),
+            TimedRead::Byte(b) => {
+                buf.push(b);
+                return Ok(Some(buf));
+            }
+            TimedRead::Timeout | TimedRead::Eof => return Ok(Some(buf)),
+        }
+    }
+    let mut prev_esc = false;
+    loop {
+        match reader.read_byte_timeout(LATE_REPLY_GAP_TIMEOUT)? {
+            TimedRead::Byte(b) => {
+                buf.push(b);
+                let chars = utf8_char_count(&buf);
+                if chars > LATE_REPLY_MAX_CHARS || buf.len() > LATE_REPLY_MAX_CHARS * 4 {
+                    return Ok(Some(buf));
+                }
+                if b == 0x07 {
+                    return Ok(None);
+                }
+                if prev_esc {
+                    if b == b'\\' {
+                        return Ok(None);
+                    }
+                    return Ok(Some(buf));
+                }
+                prev_esc = b == 0x1b;
+                if chars == LATE_REPLY_MAX_CHARS {
+                    // Still unterminated at 64 chars; any terminator would push
+                    // the reply past 64 characters.
+                    return Ok(Some(buf));
+                }
+            }
+            TimedRead::Timeout | TimedRead::Eof => return Ok(Some(buf)),
+        }
+    }
+}
+
+/// Scans `ESC` in cooked mode, dropping only late OSC 11 / DA1 replies (outside
+/// bracketed paste) and replaying every other byte sequence verbatim.
+fn scan_cooked_escape<I: PromptInput>(
+    reader: &mut I,
+    in_bracketed_paste: bool,
+) -> io::Result<EscapeKey> {
+    let second = match reader.read_byte_timeout(LATE_REPLY_GAP_TIMEOUT)? {
+        TimedRead::Byte(b) => b,
+        TimedRead::Timeout | TimedRead::Eof => return Ok(EscapeKey::Replay(vec![0x1b])),
     };
+
+    if in_bracketed_paste {
+        if second == b'[' {
+            let mut buf = vec![0x1b, b'['];
+            for &expected in b"201~" {
+                match reader.read_byte_timeout(LATE_REPLY_GAP_TIMEOUT)? {
+                    TimedRead::Byte(b) if b == expected => buf.push(b),
+                    TimedRead::Byte(b) => {
+                        buf.push(b);
+                        return Ok(EscapeKey::Replay(buf));
+                    }
+                    TimedRead::Timeout | TimedRead::Eof => return Ok(EscapeKey::Replay(buf)),
+                }
+            }
+            return Ok(EscapeKey::PasteEnd);
+        }
+        return Ok(EscapeKey::Replay(vec![0x1b, second]));
+    }
+
     match second {
         b'[' => {
-            // CSI sequence: `ESC [` followed by parameter bytes `0x30..=0x3f`,
-            // intermediate bytes `0x20..=0x2f`, and one final byte `0x40..=0x7e`.
+            let third = match reader.read_byte_timeout(LATE_REPLY_GAP_TIMEOUT)? {
+                TimedRead::Byte(b) => b,
+                TimedRead::Timeout | TimedRead::Eof => {
+                    return Ok(EscapeKey::Replay(vec![0x1b, b'[']));
+                }
+            };
+            if third == b'?' {
+                return Ok(match scan_da1_reply(reader)? {
+                    None => EscapeKey::Ignored,
+                    Some(buf) => EscapeKey::Replay(buf),
+                });
+            }
+            if third == b'2' {
+                let mut buf = vec![0x1b, b'[', b'2'];
+                for &expected in b"00~" {
+                    match reader.read_byte_timeout(LATE_REPLY_GAP_TIMEOUT)? {
+                        TimedRead::Byte(b) if b == expected => buf.push(b),
+                        TimedRead::Byte(b) => {
+                            buf.push(b);
+                            return Ok(EscapeKey::Replay(buf));
+                        }
+                        TimedRead::Timeout | TimedRead::Eof => return Ok(EscapeKey::Replay(buf)),
+                    }
+                }
+                return Ok(EscapeKey::PasteStart);
+            }
+            Ok(EscapeKey::Replay(vec![0x1b, b'[', third]))
+        }
+        b']' => Ok(match scan_osc11_reply(reader)? {
+            None => EscapeKey::Ignored,
+            Some(buf) => EscapeKey::Replay(buf),
+        }),
+        _ => Ok(EscapeKey::Replay(vec![0x1b, second])),
+    }
+}
+
+/// Parses an escape sequence starting after `0x1b` (`ESC`).
+///
+/// Late terminal replies follow the shared Flan prompt rule:
+/// * Outside bracketed paste, an OSC 11 reply (`ESC ] 1 1 ; ... BEL` or
+///   `ESC ] 1 1 ; ... ESC \`) or a DA1 reply (`ESC [ ? [0-9;]* c`) of at most
+///   64 characters with at most 25 ms between pieces is dropped whole.
+/// * Any reply inside a bracketed paste, longer than 64 characters, with a gap
+///   over 25 ms between pieces, or any other OSC sequence is replayed so its
+///   characters are read as typed.
+fn read_escape_key<I: PromptInput>(
+    reader: &mut I,
+    in_bracketed_paste: bool,
+) -> io::Result<EscapeKey> {
+    let second = match reader.read_byte_timeout(LATE_REPLY_GAP_TIMEOUT)? {
+        TimedRead::Byte(b) => b,
+        TimedRead::Timeout | TimedRead::Eof => return Ok(EscapeKey::Ignored),
+    };
+
+    if in_bracketed_paste {
+        // Inside a bracketed paste, only recognize the paste-end marker
+        // `ESC [ 2 0 1 ~`; replay everything else (including OSC 11 and DA1
+        // replies) as typed text.
+        if second == b'[' {
+            let mut buf = vec![0x1b, b'['];
+            const END_REST: &[u8] = b"201~";
+            for &expected in END_REST {
+                match reader.read_byte_timeout(LATE_REPLY_GAP_TIMEOUT)? {
+                    TimedRead::Byte(b) if b == expected => buf.push(b),
+                    TimedRead::Byte(b) => {
+                        buf.push(b);
+                        return Ok(EscapeKey::Replay(buf));
+                    }
+                    TimedRead::Timeout | TimedRead::Eof => return Ok(EscapeKey::Replay(buf)),
+                }
+            }
+            return Ok(EscapeKey::PasteEnd);
+        }
+        return Ok(EscapeKey::Replay(vec![0x1b, second]));
+    }
+
+    match second {
+        b'[' => {
+            let third = match reader.read_byte_timeout(LATE_REPLY_GAP_TIMEOUT)? {
+                TimedRead::Byte(b) => b,
+                TimedRead::Timeout | TimedRead::Eof => {
+                    return Ok(EscapeKey::Replay(vec![0x1b, b'[']));
+                }
+            };
+            if third == b'?' {
+                // DA1 reply candidate: `ESC [ ? [0-9;]* c`, <= 64 chars, <= 25 ms gap.
+                return Ok(match scan_da1_reply(reader)? {
+                    None => EscapeKey::Ignored,
+                    Some(buf) => EscapeKey::Replay(buf),
+                });
+            }
+
+            // Ordinary CSI key sequence: `ESC [` + params/intermediates + final.
             let mut params = Vec::new();
-            let final_byte = loop {
-                let Some(b) = read_one_byte(reader)? else {
-                    return Ok(EscapeKey::Ignored);
-                };
-                if (0x40..=0x7e).contains(&b) {
-                    break b;
+            let final_byte = if (0x40..=0x7e).contains(&third) {
+                third
+            } else if (0x20..=0x3f).contains(&third) {
+                params.push(third);
+                loop {
+                    let Some(b) = reader.read_byte()? else {
+                        return Ok(EscapeKey::Ignored);
+                    };
+                    if (0x40..=0x7e).contains(&b) {
+                        break b;
+                    }
+                    if params.len() < 32 {
+                        params.push(b);
+                    }
+                    if !(0x20..=0x3f).contains(&b) {
+                        return Ok(EscapeKey::Ignored);
+                    }
                 }
-                if params.len() < 32 {
-                    params.push(b);
-                }
-                // Guard against malformed sequences without a final byte.
-                if !(0x20..=0x3f).contains(&b) {
-                    return Ok(EscapeKey::Ignored);
-                }
+            } else {
+                return Ok(EscapeKey::Ignored);
             };
             let key = match (params.as_slice(), final_byte) {
                 (b"", b'A') => EscapeKey::Up,
@@ -487,6 +823,8 @@ fn read_escape_key<R: Read>(reader: &mut R) -> io::Result<EscapeKey> {
                 (b"", b'H') | (b"1", b'~') | (b"7", b'~') => EscapeKey::Home,
                 (b"", b'F') | (b"4", b'~') | (b"8", b'~') => EscapeKey::End,
                 (b"3", b'~') => EscapeKey::Delete,
+                (b"200", b'~') => EscapeKey::PasteStart,
+                (b"201", b'~') => EscapeKey::PasteEnd,
                 // Ctrl-Left / Alt-Left (`ESC[1;5D`, `ESC[1;3D`)
                 (b"1;3", b'D') | (b"1;5", b'D') => EscapeKey::WordLeft,
                 // Ctrl-Right / Alt-Right (`ESC[1;5C`, `ESC[1;3C`)
@@ -497,7 +835,7 @@ fn read_escape_key<R: Read>(reader: &mut R) -> io::Result<EscapeKey> {
         }
         b'O' => {
             // SS3 sequence: `ESC O <final>`
-            let Some(third) = read_one_byte(reader)? else {
+            let Some(third) = reader.read_byte()? else {
                 return Ok(EscapeKey::Ignored);
             };
             Ok(match third {
@@ -511,18 +849,13 @@ fn read_escape_key<R: Read>(reader: &mut R) -> io::Result<EscapeKey> {
             })
         }
         b']' => {
-            // OSC sequence: terminated by BEL (`0x07`) or ST (`ESC \`).
-            let mut prev_esc = false;
-            for _ in 0..4096 {
-                let Some(b) = read_one_byte(reader)? else {
-                    break;
-                };
-                if b == 0x07 || (prev_esc && b == b'\\') {
-                    break;
-                }
-                prev_esc = b == 0x1b;
-            }
-            Ok(EscapeKey::Ignored)
+            // Only OSC 11 replies (`ESC ] 1 1 ; ... (BEL | ESC \)`) of at most
+            // 64 characters with <= 25 ms gaps are dropped; any other OSC
+            // sequence is replayed as typed.
+            Ok(match scan_osc11_reply(reader)? {
+                None => EscapeKey::Ignored,
+                Some(buf) => EscapeKey::Replay(buf),
+            })
         }
         b'b' | b'B' => Ok(EscapeKey::WordLeft),
         b'f' | b'F' => Ok(EscapeKey::WordRight),
@@ -561,60 +894,6 @@ fn next_word_end(chars: &[char], mut cur: usize) -> usize {
     cur
 }
 
-/// Approximate terminal column width of a character for cursor positioning
-/// during single-line redraws.
-///
-/// Temporary pre-`flan-text-width` table (replaced by the exact Unicode 18
-/// grapheme-cluster port in `#198`). Ranges were chosen from the standard
-/// Unicode block boundaries for combining diacritical marks, zero-width format
-/// controls, variation selectors (width 0), and East Asian Wide/Fullwidth
-/// Hangul/CJK/Emoji blocks (width 2).
-///
-/// POSSIBLY-RECALLED: The compact range-matching pattern resembles Markus
-/// Kuhn's classic `wcwidth` block table (MIT-style / public domain); no source
-/// file was consulted directly while writing it.
-fn char_display_width(ch: char) -> usize {
-    let cp = ch as u32;
-    if ch.is_control()
-        || matches!(
-            cp,
-            0x0300..=0x036f
-                | 0x1ab0..=0x1aff
-                | 0x1dc0..=0x1dff
-                | 0x200b..=0x200f
-                | 0x202a..=0x202e
-                | 0x2060..=0x206f
-                | 0x20d0..=0x20ff
-                | 0xfe00..=0xfe0f
-                | 0xfe20..=0xfe2f
-                | 0xfeff
-                | 0xe0100..=0xe01ef
-        )
-    {
-        return 0;
-    }
-    if matches!(
-        cp,
-        0x1100..=0x115f
-            | 0x2329..=0x232a
-            | 0x2e80..=0x303e
-            | 0x3041..=0x33ff
-            | 0x3400..=0x4dbf
-            | 0x4e00..=0xa4cf
-            | 0xac00..=0xd7a3
-            | 0xf900..=0xfaff
-            | 0xfe10..=0xfe19
-            | 0xfe30..=0xfe6f
-            | 0xff01..=0xff60
-            | 0xffe0..=0xffe6
-            | 0x1f300..=0x1faff
-            | 0x20000..=0x3fffd
-    ) {
-        return 2;
-    }
-    1
-}
-
 /// Tracks the wrapped screen geometry of the currently rendered entry so
 /// redraws move back to the entry's starting row before clearing and
 /// repainting.
@@ -629,8 +908,10 @@ impl RenderState {
     fn for_prompt(prompt: &str, cols: usize) -> Self {
         let mut row = 0usize;
         let mut col = 0usize;
+        let mut buf = [0u8; 4];
         for ch in prompt.chars() {
-            advance_cell(&mut row, &mut col, char_display_width(ch), cols);
+            let w = flan::text_width::display_width(ch.encode_utf8(&mut buf));
+            advance_cell(&mut row, &mut col, w, cols);
         }
         Self {
             cols,
@@ -652,6 +933,48 @@ impl RenderState {
     }
 }
 
+/// Returns the display width of a single Unicode scalar using
+/// `flan::text_width::display_width`.
+fn char_display_width(ch: char) -> usize {
+    let mut buf = [0u8; 4];
+    flan::text_width::display_width(ch.encode_utf8(&mut buf))
+}
+
+/// Returns `true` when appending `ch` (with standalone width `ch_w > 0`) to
+/// `chars` adds exactly `ch_w` columns without joining the preceding cluster
+/// (such as ZWJ emoji `👩‍💻`, skin-tone modifiers, keycap sequences, Hangul
+/// Jamo, or regional indicator pairs).
+fn append_stays_separate_cluster(chars: &[char], ch: char, ch_w: usize) -> bool {
+    if chars.is_empty() {
+        return true;
+    }
+    // Regional indicator pairs depend on run parity; redraw them cleanly.
+    if ('\u{1f1e6}'..='\u{1f1ff}').contains(&ch) {
+        return false;
+    }
+    // Measure a bounded trailing window (at most 52 scalars, stopping at an
+    // ASCII scalar that cannot start a keycap sequence) so ordinary long pastes
+    // stay O(N) while every ZWJ / modifier / keycap join is detected.
+    const MAX_TAIL_CHARS: usize = 52;
+    let min_start = chars.len().saturating_sub(MAX_TAIL_CHARS);
+    let mut start = chars.len();
+    while start > min_start {
+        let prev = chars[start - 1];
+        if prev.is_ascii() && !matches!(prev, '#' | '*' | '0'..='9') {
+            break;
+        }
+        start -= 1;
+    }
+    if start == chars.len() {
+        return true;
+    }
+    let mut tail: String = chars[start..].iter().collect();
+    let before_w = flan::text_width::display_width(&tail);
+    tail.push(ch);
+    let after_w = flan::text_width::display_width(&tail);
+    after_w == before_w + ch_w
+}
+
 /// Advances `(row, col)` by a glyph of display width `w` in a terminal with
 /// `cols` columns and VT100/xterm deferred auto-wrap.
 fn advance_cell(row: &mut usize, col: &mut usize, w: usize, cols: usize) {
@@ -670,7 +993,9 @@ fn advance_cell(row: &mut usize, col: &mut usize, w: usize, cols: usize) {
 }
 
 /// Computes `(end_row, end_col, cur_row, cur_col)` for `prompt + chars` with
-/// the logical cursor at `cursor` in a terminal of width `cols`.
+/// the logical cursor at `cursor` in a terminal of width `cols` in a single
+/// linear pass over `flan::text_width::cells`, matching Unicode grapheme
+/// cluster widths (including ZWJ emoji sequences and combining marks).
 fn layout_cells(
     prompt: &str,
     chars: &[char],
@@ -679,14 +1004,17 @@ fn layout_cells(
 ) -> (usize, usize, usize, usize) {
     let mut row = 0usize;
     let mut col = 0usize;
-    for ch in prompt.chars() {
-        advance_cell(&mut row, &mut col, char_display_width(ch), cols);
+    for cell in flan::text_width::cells(prompt) {
+        advance_cell(&mut row, &mut col, cell.width, cols);
     }
     let mut cur_row = row;
     let mut cur_col = col;
-    for (idx, &ch) in chars.iter().enumerate() {
-        let w = char_display_width(ch);
-        if idx == cursor {
+    let line: String = chars.iter().collect();
+    let mut char_idx = 0usize;
+    for cell in flan::text_width::cells(&line) {
+        let cell_chars = cell.text.chars().count();
+        let w = cell.width;
+        if cursor == char_idx {
             if (w > 0 && col >= cols) || (w > 1 && col + w > cols && col > 0) {
                 cur_row = row + 1;
                 cur_col = 0;
@@ -696,6 +1024,11 @@ fn layout_cells(
             }
         }
         advance_cell(&mut row, &mut col, w, cols);
+        if cursor > char_idx && cursor < char_idx + cell_chars {
+            cur_row = row;
+            cur_col = col;
+        }
+        char_idx += cell_chars;
     }
     if cursor >= chars.len() {
         cur_row = row;
@@ -769,8 +1102,9 @@ fn redraw_line(
 #[cfg(test)]
 mod tests {
     use std::io::Cursor;
+    use std::time::Duration;
 
-    use super::{LineEditor, PromptRead};
+    use super::{BlockingInput, LineEditor, PromptInput, PromptRead, TimedRead};
 
     fn read_str(editor: &mut LineEditor, input: &[u8]) -> (PromptRead, String) {
         read_str_cols(editor, input, 80)
@@ -778,8 +1112,9 @@ mod tests {
 
     fn read_str_cols(editor: &mut LineEditor, input: &[u8], cols: usize) -> (PromptRead, String) {
         let mut cur = Cursor::new(input);
+        let mut inp = BlockingInput(&mut cur);
         let mut echo = Vec::new();
-        let res = editor.read_raw_line(&mut cur, &mut echo, "> ", cols);
+        let res = editor.read_raw_line(&mut inp, &mut echo, "> ", cols);
         (res, String::from_utf8_lossy(&echo).into_owned())
     }
 
@@ -819,14 +1154,15 @@ mod tests {
     fn deduplicates_pasted_crlf_into_single_entry() {
         let mut ed = LineEditor::new();
         let mut cur = Cursor::new(b"1\r\n2\r\n");
+        let mut inp = BlockingInput(&mut cur);
         let mut echo = Vec::new();
-        let PromptRead::Line(first) = ed.read_raw_line(&mut cur, &mut echo, "> ", 80) else {
+        let PromptRead::Line(first) = ed.read_raw_line(&mut inp, &mut echo, "> ", 80) else {
             panic!("expected first line");
         };
-        let PromptRead::Line(second) = ed.read_raw_line(&mut cur, &mut echo, "> ", 80) else {
+        let PromptRead::Line(second) = ed.read_raw_line(&mut inp, &mut echo, "> ", 80) else {
             panic!("expected second line");
         };
-        let PromptRead::Eof = ed.read_raw_line(&mut cur, &mut echo, "> ", 80) else {
+        let PromptRead::Eof = ed.read_raw_line(&mut inp, &mut echo, "> ", 80) else {
             panic!("expected Eof after two CRLF lines");
         };
         assert_eq!(first, b"1");
@@ -843,6 +1179,30 @@ mod tests {
         };
         assert_eq!(bytes, b"e");
         assert!(echo.contains("\r> e\x1b[K"));
+
+        // Moving to Home before a ZWJ emoji cluster ("\u{1f469}\u{200d}\u{1f680}")
+        // positions the cursor right after `"> "` (column 2), and moving 1 Left
+        // before `x` after the cluster positions at column 4 (2 for `"> "` + 2
+        // for the ZWJ cluster, not 4).
+        let (res, echo) = read_str(&mut ed, "👩‍🚀\x01\r".as_bytes());
+        let PromptRead::Line(bytes) = res else {
+            panic!("expected Line");
+        };
+        assert_eq!(bytes, "👩‍🚀".as_bytes());
+        assert!(
+            echo.contains("\r> 👩‍🚀\x1b[K\r\x1b[2C"),
+            "expected column-2 Home positioning for ZWJ emoji, got: {echo:?}"
+        );
+
+        let (res, echo) = read_str(&mut ed, "👩‍🚀x\x1b[D\r".as_bytes());
+        let PromptRead::Line(bytes) = res else {
+            panic!("expected Line");
+        };
+        assert_eq!(bytes, "👩‍🚀x".as_bytes());
+        assert!(
+            echo.contains("\r> 👩‍🚀x\x1b[K\r\x1b[4C"),
+            "expected column-4 positioning after 2-cell ZWJ emoji, got: {echo:?}"
+        );
     }
 
     #[test]
@@ -994,5 +1354,185 @@ mod tests {
             "mid-line edit duplicated rows: {screen3:?}"
         );
         assert_eq!(screen3.concat(), format!("> {expected3}"));
+    }
+
+    #[test]
+    fn late_reply_rule_drops_valid_osc11_da1_and_keeps_overlong_slow_other_and_pasted() {
+        // 1. Late OSC 11 and DA1 replies (<= 64 chars) are dropped whole, keeping
+        //    typed text before and after intact.
+        let mut ed = LineEditor::new();
+        let (res, _) = read_str(
+            &mut ed,
+            b"10 * \x1b]11;rgb:1010/1010/1010\x1b\\\x1b[?62;c1 + 1\r",
+        );
+        let PromptRead::Line(bytes) = res else {
+            panic!("expected Line");
+        };
+        assert_eq!(bytes, b"10 * 1 + 1");
+
+        // 2. Exactly 64-char OSC 11 reply (BEL) is dropped; 65-char is read as typed.
+        let payload_58 = "a".repeat(58);
+        let osc_64 = format!("x\x1b]11;{payload_58}\x07y\r");
+        let (res, _) = read_str(&mut ed, osc_64.as_bytes());
+        let PromptRead::Line(bytes) = res else {
+            panic!("expected Line");
+        };
+        assert_eq!(bytes, b"xy");
+
+        let payload_59 = "a".repeat(59);
+        let osc_65 = format!("x\x1b]11;{payload_59}\x07y\r");
+        let (res, _) = read_str(&mut ed, osc_65.as_bytes());
+        let PromptRead::Line(bytes) = res else {
+            panic!("expected Line");
+        };
+        assert_eq!(bytes, format!("x]11;{payload_59}y").into_bytes());
+
+        // 3. Exactly 64-char DA1 reply is dropped; 65-char DA1 is read as typed.
+        let digits_60 = "1".repeat(60);
+        let da1_64 = format!("x\x1b[?{digits_60}cy\r");
+        let (res, _) = read_str(&mut ed, da1_64.as_bytes());
+        let PromptRead::Line(bytes) = res else {
+            panic!("expected Line");
+        };
+        assert_eq!(bytes, b"xy");
+
+        let digits_61 = "1".repeat(61);
+        let da1_65 = format!("x\x1b[?{digits_61}cy\r");
+        let (res, _) = read_str(&mut ed, da1_65.as_bytes());
+        let PromptRead::Line(bytes) = res else {
+            panic!("expected Line");
+        };
+        assert_eq!(bytes, format!("x[?{digits_61}cy").into_bytes());
+
+        // 4. Other OSC sequences (not OSC 11) are read as typed.
+        let (res, _) = read_str(&mut ed, b"x\x1b]0;title\x07y\r");
+        let PromptRead::Line(bytes) = res else {
+            panic!("expected Line");
+        };
+        assert_eq!(bytes, b"x]0;titley");
+
+        // 5. Replies inside a bracketed paste are read as typed.
+        let (res, _) = read_str(
+            &mut ed,
+            b"\x1b[200~\x1b]11;rgb:1010/1010/1010\x07\x1b[?62;c\x1b[201~\r",
+        );
+        let PromptRead::Line(bytes) = res else {
+            panic!("expected Line");
+        };
+        assert_eq!(bytes, b"]11;rgb:1010/1010/1010[?62;c");
+
+        // 6. Gap > 25 ms between pieces causes the reply to be read as typed.
+        struct GappedInput {
+            events: std::collections::VecDeque<Option<u8>>, // None => simulated >25 ms timeout
+        }
+        impl PromptInput for GappedInput {
+            fn read_byte(&mut self) -> std::io::Result<Option<u8>> {
+                while let Some(ev) = self.events.pop_front() {
+                    if let Some(b) = ev {
+                        return Ok(Some(b));
+                    }
+                }
+                Ok(None)
+            }
+            fn read_byte_timeout(&mut self, _timeout: Duration) -> std::io::Result<TimedRead> {
+                match self.events.pop_front() {
+                    Some(Some(b)) => Ok(TimedRead::Byte(b)),
+                    Some(None) => Ok(TimedRead::Timeout),
+                    None => Ok(TimedRead::Eof),
+                }
+            }
+        }
+        let mut events = std::collections::VecDeque::new();
+        for &b in b"x\x1b]11;rgb:" {
+            events.push_back(Some(b));
+        }
+        events.push_back(None); // > 25 ms gap
+        for &b in b"1010/1010/1010\x07y\r" {
+            events.push_back(Some(b));
+        }
+        let mut gapped = GappedInput { events };
+        let mut echo = Vec::new();
+        let res = ed.read_raw_line(&mut gapped, &mut echo, "> ", 80);
+        let PromptRead::Line(bytes) = res else {
+            panic!("expected Line");
+        };
+        assert_eq!(bytes, b"x]11;rgb:1010/1010/1010y");
+    }
+
+    #[test]
+    fn zwj_emoji_append_and_backspace_at_wrap_boundary_stay_single_row() {
+        // In 10 columns, prompt `"> "` (2) + 6 ASCII `'a'` (6) + `"👩‍💻"` (2)
+        // fills row 0 cleanly (total 10 columns, 0 wraps). Appending `"👩‍💻"`
+        // must NOT charge 4 columns (2 + 2) and falsely wrap to row 1, so a
+        // following Backspace must stay on row 0 without emitting `\x1b[1A`.
+        let mut ed = LineEditor::new();
+        let mut input = Vec::new();
+        input.extend_from_slice(b"aaaaaa");
+        input.extend_from_slice("👩‍💻".as_bytes());
+        input.push(0x7f); // Backspace drops `💻`
+        input.push(b'\r');
+        let (res, echo) = read_str_cols(&mut ed, &input, 10);
+        let PromptRead::Line(bytes) = res else {
+            panic!("expected Line");
+        };
+        assert_eq!(bytes, "aaaaaa👩\u{200d}".as_bytes());
+        assert!(
+            !echo.contains("\x1b[1A"),
+            "ZWJ emoji at exact wrap boundary falsely wrapped to row 1: {echo:?}"
+        );
+
+        // Long line redraw is linear and finishes cleanly.
+        let long_chars: Vec<char> = "é".repeat(5_000).chars().collect();
+        let (end_row, end_col, cur_row, cur_col) =
+            super::layout_cells("> ", &long_chars, 2_500, 80);
+        assert_eq!((end_row, end_col), (62, 42));
+        assert_eq!((cur_row, cur_col), (31, 22));
+    }
+
+    #[test]
+    fn cooked_prompt_filters_late_replies_and_keeps_other_escapes() {
+        let mut ed = LineEditor::new();
+        let mut cur = Cursor::new(b"1\x1b[?1;2c+2\n");
+        let mut inp = BlockingInput(&mut cur);
+        let mut buf = Vec::new();
+        let PromptRead::Line(bytes) = ed.read_cooked_line(&mut inp, &mut buf, true, || false)
+        else {
+            panic!("expected Line");
+        };
+        assert_eq!(bytes, b"1+2\n");
+
+        // Unrelated escape sequence in cooked mode is preserved verbatim.
+        let mut cur = Cursor::new(b"1\x1b]0;title\x07+2\n");
+        let mut inp = BlockingInput(&mut cur);
+        let PromptRead::Line(bytes) = ed.read_cooked_line(&mut inp, &mut buf, true, || false)
+        else {
+            panic!("expected Line");
+        };
+        assert_eq!(bytes, b"1\x1b]0;title\x07+2\n");
+    }
+
+    #[test]
+    fn history_is_bounded_by_entry_count_and_byte_size() {
+        let mut ed = LineEditor::new();
+        for i in 0..2_500 {
+            ed.push_history(&format!("fn f(x) => x + {i}"));
+        }
+        assert_eq!(ed.history.len(), super::MAX_HISTORY_ENTRIES);
+        assert_eq!(
+            ed.history.front().map(String::as_str),
+            Some("fn f(x) => x + 1500")
+        );
+        assert_eq!(
+            ed.history.back().map(String::as_str),
+            Some("fn f(x) => x + 2499")
+        );
+
+        let mut ed_bytes = LineEditor::new();
+        let big = "x".repeat(200_000);
+        for i in 0..10 {
+            ed_bytes.push_history(&format!("{i}:{big}"));
+        }
+        assert!(ed_bytes.history_bytes <= super::MAX_HISTORY_BYTES);
+        assert!(ed_bytes.history.len() <= 5);
     }
 }

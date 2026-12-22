@@ -92,8 +92,7 @@ fn unsupported_builtin_method(target: &RuntimeValue, name: &Wtf8String) -> Optio
         }
         RuntimeValue::Data(Value::String(_)) => matches!(
             s,
-            "get displayWidth"
-                | "forEach"
+            "forEach"
                 | "map"
                 | "endsWith"
                 | "endsWithSeq"
@@ -570,6 +569,9 @@ pub(crate) fn eval_getter(
         (RuntimeValue::Data(Value::String(s)), Some("length" | "size")) => {
             Ok(Some(RuntimeValue::Data(Value::int(s.code_point_len()))))
         }
+        (RuntimeValue::Data(Value::String(s)), Some("displayWidth")) => Ok(Some(
+            RuntimeValue::Data(Value::int(flan_text_width::display_width_wtf8(s))),
+        )),
         (RuntimeValue::Data(Value::Blob(b)), Some("length" | "size")) => {
             Ok(Some(RuntimeValue::Data(Value::int(b.len()))))
         }

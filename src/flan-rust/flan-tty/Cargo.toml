@@ -1,0 +1,13 @@
+[package]
+name = "flan-tty"
+description = "Terminal colors, palettes, ANSI SGR renderer, and `--tty` policy"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+flan-data-model.workspace = true
+flan-fval1.workspace = true
+flan-text-width.workspace = true
+flan-util.workspace = true
+num-bigint.workspace = true

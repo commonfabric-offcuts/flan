@@ -1,0 +1,12 @@
+[package]
+name = "flan-text-width"
+description = "Grapheme-aware terminal display width and cell iteration"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+emojis.workspace = true
+flan-util.workspace = true
+icu_properties.workspace = true
+unicode-segmentation.workspace = true

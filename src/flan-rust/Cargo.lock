@@ -32,6 +32,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "emojis"
+version = "0.9.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "589871e639330783bc20ad89d32ac1b049e02c273d96c907ca27478c8bc674a2"
+dependencies = [
+ "phf",
+]
+
+[[package]]
 name = "equivalent"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -46,6 +55,8 @@ dependencies = [
  "flan-exec",
  "flan-fval1",
  "flan-parse",
+ "flan-text-width",
+ "flan-tty",
  "flan-util",
 ]
 
@@ -82,6 +93,7 @@ dependencies = [
  "flan-data-model",
  "flan-fval1",
  "flan-parse",
+ "flan-text-width",
  "flan-util",
  "num-bigint",
 ]
@@ -102,6 +114,27 @@ dependencies = [
  "flan-ast",
  "flan-data-model",
  "flan-fval1",
+ "flan-util",
+ "num-bigint",
+]
+
+[[package]]
+name = "flan-text-width"
+version = "0.0.1"
+dependencies = [
+ "emojis",
+ "flan-util",
+ "icu_properties",
+ "unicode-segmentation",
+]
+
+[[package]]
+name = "flan-tty"
+version = "0.0.1"
+dependencies = [
+ "flan-data-model",
+ "flan-fval1",
+ "flan-text-width",
  "flan-util",
  "num-bigint",
 ]
@@ -305,6 +338,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "phf"
+version = "0.13.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c1562dc717473dbaa4c1f85a36410e03c047b2e7df7f45ee938fbef64ae7fadf"
+dependencies = [
+ "phf_shared",
+]
+
+[[package]]
+name = "phf_shared"
+version = "0.13.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e57fef6bc5981e38c2ce2d63bfa546861309f875b8a75f092d1d54ae2d64f266"
+dependencies = [
+ "siphasher",
+]
+
+[[package]]
 name = "potential_utf"
 version = "0.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -396,6 +447,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "siphasher"
+version = "1.0.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "54b968a05db2b6e4775083dace666558c5ebb5fce602385006c48dfe8d68454e"
+
+[[package]]
 name = "stable_deref_trait"
 version = "1.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -438,6 +495,12 @@ name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
+
+[[package]]
+name = "unicode-segmentation"
+version = "1.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8d309bcbf7a8c8c9b320728bfe9b8c49c0f177e26fd5bff47528db4cb7df8ddc"
 
 [[package]]
 name = "utf8_iter"

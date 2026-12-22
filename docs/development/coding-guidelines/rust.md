@@ -26,11 +26,12 @@ bottom of the module. Integration tests, when there are any, go in a crate's
 
 ## Crate design
 
-* Library crates (`flan-util`, `flan-data-model`, `flan-fval1`, `flan-ast`,
-  `flan-parse`, `flan-exec`, and `flan`) are pure Rust with no direct OS calls
-  outside caller-supplied `std::io::Write` streams, so they compile cleanly for
-  both native hosts and `wasm32-wasip2`. Record storage uses `BTreeMap` so
-  properties stay in canonical code-point key order.
+* Library crates (`flan-util`, `flan-text-width`, `flan-data-model`,
+  `flan-fval1`, `flan-tty`, `flan-ast`, `flan-parse`, `flan-exec`, and `flan`)
+  are pure Rust with no direct OS calls outside caller-supplied `std::io::Write`
+  streams, so they compile cleanly for both native hosts and `wasm32-wasip2`.
+  Record storage uses `BTreeMap` so properties stay in canonical code-point key
+  order.
 * Traversals of values, interchange-format readers, the Flan parser, static
   checker, evaluator, writers, and recursive AST/value drops use explicit
   stacks rather than call-stack recursion, so deeply nested values and inputs
@@ -38,7 +39,8 @@ bottom of the module. Integration tests, when there are any, go in a crate's
 
 ## Current scope
 
-The workspace currently provides `flan-util`, `flan-data-model`, `flan-fval1`,
-`flan-ast`, `flan-parse`, and `flan-exec`, re-exported through `flan`, plus the
-native `flan-cmd` (`flan`) binary. The `fvi` CLI and `flan-wasm` component
-remain placeholders. More guidelines will follow as the implementation grows.
+The workspace currently provides `flan-util`, `flan-text-width`,
+`flan-data-model`, `flan-fval1`, `flan-tty`, `flan-ast`, `flan-parse`, and
+`flan-exec`, re-exported through `flan`, plus the native `flan-cmd` (`flan`)
+binary. The `fvi` CLI and `flan-wasm` component remain placeholders. More
+guidelines will follow as the implementation grows.

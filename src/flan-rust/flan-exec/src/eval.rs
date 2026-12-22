@@ -2593,6 +2593,55 @@ mod tests {
     }
 
     #[test]
+    fn evaluates_string_display_width() {
+        assert_eq!(
+            eval_debug("\"\".displayWidth", ParseMode::Eval)
+                .0
+                .as_deref(),
+            Some("0")
+        );
+        assert_eq!(
+            eval_debug("\"hello\".displayWidth", ParseMode::Eval)
+                .0
+                .as_deref(),
+            Some("5")
+        );
+        assert_eq!(
+            eval_debug("\"世界\".displayWidth", ParseMode::Eval)
+                .0
+                .as_deref(),
+            Some("4")
+        );
+        assert_eq!(
+            eval_debug("\"e\\u{0301}\".displayWidth", ParseMode::Eval)
+                .0
+                .as_deref(),
+            Some("1")
+        );
+        assert_eq!(
+            eval_debug(
+                "\"\\u{1f600}\\u{1f1fa}\\u{1f1f8}\".displayWidth",
+                ParseMode::Eval
+            )
+            .0
+            .as_deref(),
+            Some("4")
+        );
+        assert_eq!(
+            eval_debug("\"\\u{d800}\".displayWidth", ParseMode::Eval)
+                .0
+                .as_deref(),
+            Some("0")
+        );
+        assert_eq!(
+            eval_debug("\"\\u{1b}[31mhi\\u{1b}[0m\".displayWidth", ParseMode::Eval)
+                .0
+                .as_deref(),
+            Some("2")
+        );
+    }
+
+    #[test]
     fn void_form_names_multiline_debug_and_float_pow() {
         let eval_err = |src: &str| {
             let out = SharedBuf::default();
