@@ -7,6 +7,7 @@ use std::io::Write;
 use std::sync::Arc;
 
 use flan_data_model::{FabricArray, FabricRecord, Problem, RuntimeError, Value};
+use flan_fval1::{FormatMode, Layout, OutputSink, TextSink};
 use flan_parse::{
     BindingInfo, BindingKind, ParseError, ParseMode, ScopeBindings, check_program, parse_program,
     reference_text_of,
@@ -21,6 +22,7 @@ use crate::problem_err;
 use crate::runtime_value::IoStreamWriter;
 use crate::runtime_value::{
     BuiltinClass, ClassObject, ErrorObject, OutputStreamHandle, RuntimeValue, StreamWriter,
+    write_runtime_value_with_indent_step_and_state,
 };
 use crate::source::SourceStore;
 use crate::vm::{LocalSlot, Vm};
@@ -318,6 +320,13 @@ impl Session {
         self.heap.live_counts()
     }
 
+    /// Returns `(live_user_classes, live_user_objects)` currently allocated in
+    /// this session's arena heap.
+    #[cfg(test)]
+    pub(crate) fn live_user_counts(&self) -> (usize, usize) {
+        self.heap.live_user_counts()
+    }
+
     /// Returns the number of retained named session source entries.
     #[cfg(test)]
     pub(crate) fn retained_source_count(&self) -> usize {
@@ -341,6 +350,36 @@ impl Session {
     #[cfg(test)]
     pub(crate) fn last_gc_trace_steps(&self) -> usize {
         self.heap.last_gc_trace_steps()
+    }
+
+    /// Formats a [`RuntimeValue`] as canonical `debug` text, including
+    /// user-object state records (for host result rendering in `flan`).
+    pub fn stringify_debug_with_state(
+        &self,
+        value: &RuntimeValue,
+        layout: Layout,
+    ) -> Result<String, RuntimeError> {
+        let mut sink = TextSink::new();
+        self.write_debug_with_state(value, layout, &mut sink)?;
+        Ok(sink.into_string())
+    }
+
+    /// Writes a [`RuntimeValue`] as canonical `debug` spans to `sink`,
+    /// including user-object state records (for host result rendering).
+    pub fn write_debug_with_state(
+        &self,
+        value: &RuntimeValue,
+        layout: Layout,
+        sink: &mut dyn OutputSink,
+    ) -> Result<(), RuntimeError> {
+        write_runtime_value_with_indent_step_and_state(
+            value,
+            layout,
+            FormatMode::Debug,
+            2,
+            Some(&self.heap),
+            sink,
+        )
     }
 
     /// Formats a [`RuntimeError`] using recorded source text when its span
@@ -609,8 +648,7 @@ impl Session {
             last_value: self.last_value.as_ref(),
             is_repl,
         };
-        let code = compile_program(&program, source_entry, &compile_env)
-            .map_err(EvalError::Unsupported)?;
+        let code = compile_program(&program, source_entry, &compile_env);
 
         let mut checkpoint = if is_repl {
             let epoch = self.heap.advance_epoch();
@@ -676,7 +714,10 @@ impl Session {
                         self.top_level_scope
                             .insert(spec.name.clone(), BindingInfo { kind: spec.kind });
                         let slot = match (&root_res.root_locals[spec.slot as usize], spec.is_cell) {
-                            (LocalSlot::Cell(cid), _) => TopLevelSlot::Cell(*cid),
+                            (LocalSlot::Cell(cid), true) => TopLevelSlot::Cell(*cid),
+                            (LocalSlot::Cell(cid), false) => {
+                                TopLevelSlot::Val(self.heap.cell(*cid).value.clone())
+                            }
                             (LocalSlot::Val(v), false) => TopLevelSlot::Val(v.clone()),
                             _ => unreachable!("top-level binding slot matches spec"),
                         };

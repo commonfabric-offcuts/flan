@@ -314,25 +314,25 @@ pub(crate) fn eval_as(
 ) -> Result<RuntimeValue, RuntimeError> {
     let RuntimeValue::Class(target) = cls else {
         return Err(problem_err(Problem::AsTargetNotClass {
-            class_name: Wtf8String::from(cls.class_name().as_ref()),
+            class_name: cls.class_name_wtf8(),
         }));
     };
     if target.is_instance(val) {
         return Ok(val.clone());
     }
-    if let Some(converted) = eval_op_as(val, *target)? {
+    if let Some(converted) = eval_op_as(val, target)? {
         if !target.is_instance(&converted) {
             return Err(problem_err(Problem::AsWrongResult {
                 method_name: Wtf8String::from("op as"),
-                to_class_name: Wtf8String::from(target.name().as_ref()),
-                class_name: Wtf8String::from(converted.class_name().as_ref()),
+                to_class_name: target.name_wtf8(),
+                class_name: converted.class_name_wtf8(),
             }));
         }
         return Ok(converted);
     }
     Err(problem_err(Problem::NotConvertible {
-        class_name: Wtf8String::from(val.class_name().as_ref()),
-        to_class_name: Wtf8String::from(target.name().as_ref()),
+        class_name: val.class_name_wtf8(),
+        to_class_name: target.name_wtf8(),
     }))
 }
 
@@ -340,9 +340,9 @@ pub(crate) fn eval_as(
 /// for `void` / no conversion).
 pub(crate) fn eval_op_as(
     val: &RuntimeValue,
-    target: ClassObject,
+    target: &ClassObject,
 ) -> Result<Option<RuntimeValue>, RuntimeError> {
-    let ClassObject::Class(to_cls) = target else {
+    let ClassObject::Class(to_cls) = *target else {
         return Ok(None);
     };
     match (val, to_cls) {
@@ -985,10 +985,9 @@ pub(crate) fn eval_getter(
         (RuntimeValue::Iota(iota), Some("sequence")) => {
             Ok(Some(RuntimeValue::Data(Value::int(iota.id))))
         }
-        (RuntimeValue::Class(cls), Some("name")) => Ok(Some(RuntimeValue::Data(
-            Value::symbol(cls.name().as_ref())
-                .expect("builtin class name fits within MAX_SYMBOL_LENGTH"),
-        ))),
+        (RuntimeValue::Class(cls), Some("name")) => {
+            Ok(Some(RuntimeValue::Data(Value::symbol(cls.name_wtf8())?)))
+        }
         (RuntimeValue::Class(cls), Some("superclass")) => {
             Ok(cls.superclass().map(RuntimeValue::Class))
         }
@@ -1241,7 +1240,7 @@ pub(crate) fn eval_method_call(
         }
         Some("op as") => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            let RuntimeValue::Class(cls) = args[0] else {
+            let RuntimeValue::Class(ref cls) = args[0] else {
                 return Ok(None);
             };
             return eval_op_as(target, cls).map_err(EvalError::Runtime);
@@ -1261,8 +1260,8 @@ pub(crate) fn eval_method_call(
             check_arg_count(name, 1, Some(1), args.len())?;
             if !cls.is_instance(&args[0]) {
                 return Err(EvalError::Runtime(problem_err(Problem::NotAccepted {
-                    guard_name: Some(Wtf8String::from(cls.name().as_ref())),
-                    class_name: Wtf8String::from(args[0].class_name().as_ref()),
+                    guard_name: Some(cls.name_wtf8()),
+                    class_name: args[0].class_name_wtf8(),
                     span: None,
                 })));
             }
@@ -1285,7 +1284,7 @@ pub(crate) fn eval_method_call(
                 ));
             }
             Err(EvalError::Runtime(problem_err(Problem::NotConstructable {
-                class_name: Wtf8String::from(cls.name().as_ref()),
+                class_name: cls.name_wtf8(),
             })))
         }
 

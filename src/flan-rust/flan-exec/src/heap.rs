@@ -13,8 +13,8 @@ use std::sync::Arc;
 
 use flan_util::{Span, Wtf8String};
 
-use crate::compile::{CodeUnit, FuncCodeId};
-use crate::runtime_value::RuntimeValue;
+use crate::compile::{ClassCodeId, CodeUnit, FuncCodeId};
+use crate::runtime_value::{ClassObject, RuntimeValue};
 
 /// Floor for allocations between automatic GC cycles.
 const GC_MIN_THRESHOLD: usize = 1024;
@@ -30,6 +30,70 @@ pub(crate) struct FuncId(pub(crate) u32);
 /// Arena handle for a heap-allocated breaker.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub(crate) struct BreakerId(pub(crate) u32);
+
+/// Arena handle for a heap-allocated user-defined class.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+pub(crate) struct UserClassId(pub(crate) u32);
+
+/// Arena handle for a heap-allocated user-defined object.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+pub(crate) struct UserObjectId(pub(crate) u32);
+
+/// Lightweight value-level handle to a user-defined `Class` (and its metaclass)
+/// stored in the session heap.
+///
+/// Carries identity, class/metaclass names, finality, and superclass chain
+/// inline so equality, ordering, `instanceof`, `.name`, `.superclass`, and
+/// non-stateful `debug` formatting work without needing a reference to the heap.
+#[derive(Clone, Debug)]
+pub struct UserClassHandle {
+    /// Arena slot in the session heap.
+    pub(crate) id: UserClassId,
+    /// Unique monotonic `iota` sequence number for this class.
+    pub iota: i64,
+    /// Unique monotonic `iota` sequence number for this class's metaclass.
+    pub meta_iota: i64,
+    /// Display name (`"Point"`, or `"(anonymous)"` for an anonymous class).
+    pub name: Wtf8String,
+    /// `iota` name (`Some("Point")` for a named class, `None` for anonymous).
+    pub iota_name: Option<Wtf8String>,
+    /// Metaclass display name (`"metaclass Point"` or `"metaclass (anonymous)"`).
+    pub meta_name: Wtf8String,
+    /// Metaclass `iota` name (`Some("metaclass Point")` or `None` for anonymous).
+    pub meta_iota_name: Option<Wtf8String>,
+    /// Whether declared `final`.
+    pub is_final: bool,
+    /// Direct superclass (`Object` or another user-defined class).
+    pub superclass: Arc<ClassObject>,
+}
+
+impl PartialEq for UserClassHandle {
+    fn eq(&self, other: &Self) -> bool {
+        self.id == other.id && self.iota == other.iota
+    }
+}
+
+impl Eq for UserClassHandle {}
+
+/// Lightweight value-level handle to an instance of a user-defined class
+/// stored in the session heap.
+#[derive(Clone, Debug)]
+pub struct UserObjectHandle {
+    /// Arena slot in the session heap.
+    pub(crate) id: UserObjectId,
+    /// The object's class handle.
+    pub class: UserClassHandle,
+    /// Unique monotonic `iota` sequence number.
+    pub iota: i64,
+}
+
+impl PartialEq for UserObjectHandle {
+    fn eq(&self, other: &Self) -> bool {
+        self.id == other.id && self.iota == other.iota
+    }
+}
+
+impl Eq for UserObjectHandle {}
 
 /// Lightweight value-level handle to a user-defined `Function` stored in the
 /// session heap.
@@ -69,11 +133,62 @@ pub(crate) enum CaptureSlot {
     Cell(CellId),
 }
 
-/// Heap-allocated mutable `let` cell (guarded or captured/top-level unguarded).
+/// Heap-allocated mutable `let` cell (guarded or captured/top-level unguarded),
+/// or a pending definition cell during `fn`/`class` run initialization.
 pub(crate) struct CellEntry {
     pub(crate) value: Option<RuntimeValue>,
     pub(crate) guard: Option<(RuntimeValue, Span)>,
+    pub(crate) pending_name: Option<Wtf8String>,
     pub(crate) created_epoch: u64,
+}
+
+/// Resolved dynamic argument and result guards for one class constructor,
+/// method, or helper function.
+#[derive(Clone, Default)]
+pub(crate) struct ResolvedFnGuards {
+    pub(crate) arg_guards: Vec<Option<(RuntimeValue, Span)>>,
+    pub(crate) result_guard: Option<(RuntimeValue, Span, bool)>,
+}
+
+/// Per-class resolved guard holders for outer/run-scoped guards on the class's
+/// constructor, methods, and helper functions.
+#[derive(Default)]
+pub(crate) struct ClassResolvedGuards {
+    pub(crate) resolved: bool,
+    pub(crate) ctor: ResolvedFnGuards,
+    pub(crate) methods: Vec<ResolvedFnGuards>,
+    pub(crate) helpers: Vec<ResolvedFnGuards>,
+}
+
+/// Heap-allocated user-defined class metadata, flat outer captures, resolved
+/// class-level guards, and flattened method dispatch table.
+pub(crate) struct UserClassEntry {
+    pub(crate) code: Rc<CodeUnit>,
+    pub(crate) class_idx: ClassCodeId,
+    pub(crate) handle: UserClassHandle,
+    pub(crate) captures: Vec<CaptureSlot>,
+    pub(crate) guards: ClassResolvedGuards,
+    /// Flattened method table: method name -> `(defining_class_id, method_idx)`.
+    pub(crate) method_table: HashMap<Wtf8String, (UserClassId, u32)>,
+    pub(crate) ready: bool,
+}
+
+/// One class level's slots inside a [`UserObjectEntry`].
+pub(crate) struct ObjectLevel {
+    pub(crate) class_id: UserClassId,
+    /// Level slots holding `this`, optional `class`, instance-variable `CellId`s,
+    /// and helper `FuncHandle`s.
+    pub(crate) slots: Vec<CaptureSlot>,
+    /// Instance variable `(name, cell_id)` pairs in declaration order for
+    /// host `debug` state rendering.
+    pub(crate) var_cells: Vec<(Wtf8String, CellId)>,
+}
+
+/// Heap-allocated user-defined object instance.
+pub(crate) struct UserObjectEntry {
+    pub(crate) class_id: UserClassId,
+    pub(crate) ready: bool,
+    pub(crate) levels: Vec<ObjectLevel>,
 }
 
 /// Heap-allocated function closure referencing its shared immutable
@@ -131,6 +246,16 @@ pub(crate) struct SessionHeap {
     free_breakers: Vec<u32>,
     live_breakers: usize,
 
+    user_classes: Vec<Option<UserClassEntry>>,
+    user_class_marks: Vec<u32>,
+    free_user_classes: Vec<u32>,
+    live_user_classes: usize,
+
+    user_objects: Vec<Option<UserObjectEntry>>,
+    user_object_marks: Vec<u32>,
+    free_user_objects: Vec<u32>,
+    live_user_objects: usize,
+
     current_epoch: u64,
     mark_gen: u32,
     allocs_since_gc: usize,
@@ -161,6 +286,14 @@ impl SessionHeap {
             breaker_marks: Vec::new(),
             free_breakers: Vec::new(),
             live_breakers: 0,
+            user_classes: Vec::new(),
+            user_class_marks: Vec::new(),
+            free_user_classes: Vec::new(),
+            live_user_classes: 0,
+            user_objects: Vec::new(),
+            user_object_marks: Vec::new(),
+            free_user_objects: Vec::new(),
+            live_user_objects: 0,
             current_epoch: 0,
             mark_gen: 0,
             allocs_since_gc: 0,
@@ -181,6 +314,12 @@ impl SessionHeap {
     #[cfg(test)]
     pub(crate) fn live_counts(&self) -> (usize, usize) {
         (self.live_funcs, self.live_cells)
+    }
+
+    /// Returns `(live_user_classes, live_user_objects)`.
+    #[cfg(test)]
+    pub(crate) fn live_user_counts(&self) -> (usize, usize) {
+        (self.live_user_classes, self.live_user_objects)
     }
 
     /// Returns the number of `RuntimeValue` tracing steps taken by the most
@@ -207,9 +346,25 @@ impl SessionHeap {
         value: Option<RuntimeValue>,
         guard: Option<(RuntimeValue, Span)>,
     ) -> CellId {
+        self.alloc_cell_inner(value, guard, None)
+    }
+
+    /// Allocates a pending definition cell for a `fn`/`class` run whose reads
+    /// fail with `DefinitionNotEvaluated` until settled.
+    pub(crate) fn alloc_pending_cell(&mut self, name: Wtf8String) -> CellId {
+        self.alloc_cell_inner(None, None, Some(name))
+    }
+
+    fn alloc_cell_inner(
+        &mut self,
+        value: Option<RuntimeValue>,
+        guard: Option<(RuntimeValue, Span)>,
+        pending_name: Option<Wtf8String>,
+    ) -> CellId {
         let entry = CellEntry {
             value,
             guard,
+            pending_name,
             created_epoch: self.current_epoch,
         };
         self.live_cells += 1;
@@ -224,6 +379,21 @@ impl SessionHeap {
             self.cell_marks.push(0);
             CellId(idx)
         }
+    }
+
+    /// Marks a pending definition cell as settled.
+    pub(crate) fn settle_cell(&mut self, id: CellId) {
+        if let Some(Some(cell)) = self.cells.get_mut(id.0 as usize) {
+            cell.pending_name = None;
+        }
+    }
+
+    /// Installs the guard on a deferred guarded `let` member cell.
+    pub(crate) fn init_cell_guard(&mut self, id: CellId, guard: RuntimeValue, span: Span) {
+        let cell = self.cells[id.0 as usize]
+            .as_mut()
+            .expect("live CellId points to occupied slot");
+        cell.guard = Some((guard, span));
     }
 
     /// Reads a cell's entry immutably.
@@ -362,6 +532,90 @@ impl SessionHeap {
         }
     }
 
+    /// Allocates a new user-defined class in the arena and sets its `id` on
+    /// the returned [`UserClassHandle`].
+    pub(crate) fn alloc_user_class(&mut self, mut entry: UserClassEntry) -> UserClassHandle {
+        self.live_user_classes += 1;
+        self.allocs_since_gc += 1;
+        let id = if let Some(idx) = self.free_user_classes.pop() {
+            let id = UserClassId(idx);
+            entry.handle.id = id;
+            let handle = entry.handle.clone();
+            self.user_classes[idx as usize] = Some(entry);
+            self.user_class_marks[idx as usize] = 0;
+            return handle;
+        } else {
+            let idx =
+                u32::try_from(self.user_classes.len()).expect("heap user_class arena fits in u32");
+            UserClassId(idx)
+        };
+        entry.handle.id = id;
+        let handle = entry.handle.clone();
+        self.user_classes.push(Some(entry));
+        self.user_class_marks.push(0);
+        handle
+    }
+
+    /// Reads a user-defined class entry immutably.
+    #[inline]
+    pub(crate) fn user_class(&self, id: UserClassId) -> &UserClassEntry {
+        self.user_classes[id.0 as usize]
+            .as_ref()
+            .expect("live UserClassId points to occupied slot")
+    }
+
+    /// Reads a user-defined class entry mutably.
+    #[inline]
+    pub(crate) fn user_class_mut(&mut self, id: UserClassId) -> &mut UserClassEntry {
+        self.user_classes[id.0 as usize]
+            .as_mut()
+            .expect("live UserClassId points to occupied slot")
+    }
+
+    /// Allocates a new user-defined object in the arena.
+    pub(crate) fn alloc_user_object(
+        &mut self,
+        class: UserClassHandle,
+        iota: i64,
+        levels: Vec<ObjectLevel>,
+    ) -> UserObjectHandle {
+        let entry = UserObjectEntry {
+            class_id: class.id,
+            ready: false,
+            levels,
+        };
+        self.live_user_objects += 1;
+        self.allocs_since_gc += 1;
+        let id = if let Some(idx) = self.free_user_objects.pop() {
+            self.user_objects[idx as usize] = Some(entry);
+            self.user_object_marks[idx as usize] = 0;
+            UserObjectId(idx)
+        } else {
+            let idx =
+                u32::try_from(self.user_objects.len()).expect("heap user_object arena fits in u32");
+            self.user_objects.push(Some(entry));
+            self.user_object_marks.push(0);
+            UserObjectId(idx)
+        };
+        UserObjectHandle { id, class, iota }
+    }
+
+    /// Reads a user-defined object entry immutably.
+    #[inline]
+    pub(crate) fn user_object(&self, id: UserObjectId) -> &UserObjectEntry {
+        self.user_objects[id.0 as usize]
+            .as_ref()
+            .expect("live UserObjectId points to occupied slot")
+    }
+
+    /// Reads a user-defined object entry mutably.
+    #[inline]
+    pub(crate) fn user_object_mut(&mut self, id: UserObjectId) -> &mut UserObjectEntry {
+        self.user_objects[id.0 as usize]
+            .as_mut()
+            .expect("live UserObjectId points to occupied slot")
+    }
+
     /// Runs a full iterative mark-and-sweep cycle collection starting from the
     /// roots visited by `seed_roots`.
     ///
@@ -373,6 +627,8 @@ impl SessionHeap {
             self.cell_marks.fill(0);
             self.func_marks.fill(0);
             self.breaker_marks.fill(0);
+            self.user_class_marks.fill(0);
+            self.user_object_marks.fill(0);
             self.mark_gen = 1;
         }
         let mark_gen = self.mark_gen;
@@ -387,6 +643,8 @@ impl SessionHeap {
                 cell_marks: &mut self.cell_marks,
                 func_marks: &mut self.func_marks,
                 breaker_marks: &mut self.breaker_marks,
+                user_class_marks: &mut self.user_class_marks,
+                user_object_marks: &mut self.user_object_marks,
                 id_worklist: &mut id_worklist,
                 seen_codes: &mut seen_codes,
                 seen_containers: &mut seen_containers,
@@ -439,6 +697,95 @@ impl SessionHeap {
                         }
                     }
                 }
+                GcId::UserClass(cid) => {
+                    if let Some(cls) = &self.user_classes[cid.0 as usize] {
+                        let code_ptr = Rc::as_ptr(&cls.code);
+                        if seen_codes.insert(code_ptr) {
+                            for &idx in &cls.code.gc_const_indices {
+                                val_stack.push(&cls.code.const_pool[idx as usize]);
+                            }
+                        }
+                        for cap in &cls.captures {
+                            match cap {
+                                CaptureSlot::Value(Some(v)) => val_stack.push(v),
+                                CaptureSlot::Value(None) => {}
+                                CaptureSlot::Cell(cell_id) => {
+                                    mark_cell_id(
+                                        *cell_id,
+                                        mark_gen,
+                                        &mut self.cell_marks,
+                                        &mut id_worklist,
+                                    );
+                                }
+                            }
+                        }
+                        for rg in std::iter::once(&cls.guards.ctor)
+                            .chain(cls.guards.methods.iter())
+                            .chain(cls.guards.helpers.iter())
+                        {
+                            for (gv, _) in rg.arg_guards.iter().flatten() {
+                                val_stack.push(gv);
+                            }
+                            if let Some((ref gv, _, _)) = rg.result_guard {
+                                val_stack.push(gv);
+                            }
+                        }
+                        for &(def_id, _) in cls.method_table.values() {
+                            mark_user_class_id(
+                                def_id,
+                                mark_gen,
+                                &mut self.user_class_marks,
+                                &mut id_worklist,
+                            );
+                        }
+                        mark_class_chain(
+                            &cls.handle.superclass,
+                            mark_gen,
+                            &mut self.user_class_marks,
+                            &mut id_worklist,
+                        );
+                    }
+                }
+                GcId::UserObject(oid) => {
+                    if let Some(obj) = &self.user_objects[oid.0 as usize] {
+                        mark_user_class_id(
+                            obj.class_id,
+                            mark_gen,
+                            &mut self.user_class_marks,
+                            &mut id_worklist,
+                        );
+                        for lvl in &obj.levels {
+                            mark_user_class_id(
+                                lvl.class_id,
+                                mark_gen,
+                                &mut self.user_class_marks,
+                                &mut id_worklist,
+                            );
+                            for slot in &lvl.slots {
+                                match slot {
+                                    CaptureSlot::Value(Some(v)) => val_stack.push(v),
+                                    CaptureSlot::Value(None) => {}
+                                    CaptureSlot::Cell(cell_id) => {
+                                        mark_cell_id(
+                                            *cell_id,
+                                            mark_gen,
+                                            &mut self.cell_marks,
+                                            &mut id_worklist,
+                                        );
+                                    }
+                                }
+                            }
+                            for (_, cell_id) in &lvl.var_cells {
+                                mark_cell_id(
+                                    *cell_id,
+                                    mark_gen,
+                                    &mut self.cell_marks,
+                                    &mut id_worklist,
+                                );
+                            }
+                        }
+                    }
+                }
             }
 
             while let Some(val) = val_stack.pop() {
@@ -448,6 +795,8 @@ impl SessionHeap {
                     mark_gen,
                     &mut self.func_marks,
                     &mut self.breaker_marks,
+                    &mut self.user_class_marks,
+                    &mut self.user_object_marks,
                     &mut id_worklist,
                     &mut seen_containers,
                     &mut val_stack,
@@ -484,10 +833,28 @@ impl SessionHeap {
                 self.live_breakers -= 1;
             }
         }
+        for i in 0..self.user_classes.len() {
+            if self.user_classes[i].is_some() && self.user_class_marks[i] != mark_gen {
+                self.user_classes[i] = None;
+                self.free_user_classes.push(i as u32);
+                self.live_user_classes -= 1;
+            }
+        }
+        for i in 0..self.user_objects.len() {
+            if self.user_objects[i].is_some() && self.user_object_marks[i] != mark_gen {
+                self.user_objects[i] = None;
+                self.free_user_objects.push(i as u32);
+                self.live_user_objects -= 1;
+            }
+        }
 
         self.allocs_since_gc = 0;
         self.gc_count = self.gc_count.wrapping_add(1);
-        let total_live = self.live_cells + self.live_funcs + self.live_breakers;
+        let total_live = self.live_cells
+            + self.live_funcs
+            + self.live_breakers
+            + self.live_user_classes
+            + self.live_user_objects;
         self.gc_threshold = (total_live.saturating_mul(2)).max(GC_MIN_THRESHOLD);
     }
 }
@@ -496,6 +863,8 @@ impl SessionHeap {
 enum GcId {
     Cell(CellId),
     Func(FuncId),
+    UserClass(UserClassId),
+    UserObject(UserObjectId),
 }
 
 /// Root-marking handle passed to callers during [`SessionHeap::collect_garbage`].
@@ -504,6 +873,8 @@ pub(crate) struct GcMarker<'a> {
     cell_marks: &'a mut [u32],
     func_marks: &'a mut [u32],
     breaker_marks: &'a mut [u32],
+    user_class_marks: &'a mut [u32],
+    user_object_marks: &'a mut [u32],
     id_worklist: &'a mut Vec<GcId>,
     seen_codes: &'a mut HashSet<*const CodeUnit>,
     seen_containers: &'a mut HashSet<usize>,
@@ -523,6 +894,14 @@ impl GcMarker<'_> {
         mark_breaker_id(id, self.mark_gen, self.breaker_marks);
     }
 
+    pub(crate) fn mark_user_class(&mut self, id: UserClassId) {
+        mark_user_class_id(id, self.mark_gen, self.user_class_marks, self.id_worklist);
+    }
+
+    pub(crate) fn mark_user_object(&mut self, id: UserObjectId) {
+        mark_user_object_id(id, self.mark_gen, self.user_object_marks, self.id_worklist);
+    }
+
     pub(crate) fn mark_value(&mut self, val: &RuntimeValue) {
         let mut stack = vec![val];
         while let Some(v) = stack.pop() {
@@ -532,6 +911,8 @@ impl GcMarker<'_> {
                 self.mark_gen,
                 self.func_marks,
                 self.breaker_marks,
+                self.user_class_marks,
+                self.user_object_marks,
                 self.id_worklist,
                 self.seen_containers,
                 &mut stack,
@@ -588,11 +969,50 @@ fn mark_breaker_id(id: BreakerId, mark_gen: u32, marks: &mut [u32]) {
     }
 }
 
+#[inline]
+fn mark_user_class_id(id: UserClassId, mark_gen: u32, marks: &mut [u32], worklist: &mut Vec<GcId>) {
+    let idx = id.0 as usize;
+    if idx < marks.len() && marks[idx] != mark_gen {
+        marks[idx] = mark_gen;
+        worklist.push(GcId::UserClass(id));
+    }
+}
+
+#[inline]
+fn mark_user_object_id(
+    id: UserObjectId,
+    mark_gen: u32,
+    marks: &mut [u32],
+    worklist: &mut Vec<GcId>,
+) {
+    let idx = id.0 as usize;
+    if idx < marks.len() && marks[idx] != mark_gen {
+        marks[idx] = mark_gen;
+        worklist.push(GcId::UserObject(id));
+    }
+}
+
+fn mark_class_chain(
+    cls: &ClassObject,
+    mark_gen: u32,
+    user_class_marks: &mut [u32],
+    worklist: &mut Vec<GcId>,
+) {
+    let mut cur = cls;
+    while let ClassObject::UserClass(h) | ClassObject::UserMetaclass(h) = cur {
+        mark_user_class_id(h.id, mark_gen, user_class_marks, worklist);
+        cur = &h.superclass;
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
 fn trace_runtime_value<'a>(
     val: &'a RuntimeValue,
     mark_gen: u32,
     func_marks: &mut [u32],
     breaker_marks: &mut [u32],
+    user_class_marks: &mut [u32],
+    user_object_marks: &mut [u32],
     worklist: &mut Vec<GcId>,
     seen_containers: &mut HashSet<usize>,
     val_stack: &mut Vec<&'a RuntimeValue>,
@@ -603,6 +1023,14 @@ fn trace_runtime_value<'a>(
         }
         RuntimeValue::Breaker(bh) => {
             mark_breaker_id(bh.id, mark_gen, breaker_marks);
+        }
+        RuntimeValue::Class(cls) => {
+            mark_class_chain(cls, mark_gen, user_class_marks, worklist);
+        }
+        RuntimeValue::UserObject(oh) => {
+            mark_user_object_id(oh.id, mark_gen, user_object_marks, worklist);
+            mark_user_class_id(oh.class.id, mark_gen, user_class_marks, worklist);
+            mark_class_chain(&oh.class.superclass, mark_gen, user_class_marks, worklist);
         }
         RuntimeValue::Error(err) => {
             let mut cur: Option<&Arc<crate::runtime_value::ErrorObject>> = Some(err);
@@ -649,7 +1077,6 @@ fn trace_runtime_value<'a>(
         }
         RuntimeValue::Data(_)
         | RuntimeValue::Iota(_)
-        | RuntimeValue::Class(_)
         | RuntimeValue::OutputStream(_)
         | RuntimeValue::DataFormat(_)
         | RuntimeValue::BuiltinFn(_) => {}

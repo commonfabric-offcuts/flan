@@ -4,7 +4,7 @@
 
 use std::borrow::Cow;
 use std::cmp::Ordering;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::fmt;
 use std::io::{self, Write};
 use std::mem;
@@ -23,7 +23,9 @@ use flan_tty::{Palette, RenderWidth};
 use flan_util::{Span, Wtf8String, content_of_wtf8};
 use num_bigint::BigInt;
 
-use crate::heap::{BreakerHandle, FuncHandle};
+use crate::heap::{
+    BreakerHandle, FuncHandle, SessionHeap, UserClassHandle, UserObjectHandle, UserObjectId,
+};
 use crate::problem_err;
 use crate::session::EvalError;
 
@@ -317,74 +319,118 @@ impl BuiltinClass {
     }
 }
 
-/// A built-in class or its Smalltalk-style metaclass (`FabricClass`).
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+/// A built-in or user-defined class or its Smalltalk-style metaclass
+/// (`FabricClass` / `FabricUserClass`).
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ClassObject {
     /// A built-in class (`Any`, `Int`, `OutputStream`, `Class`, etc.).
     Class(BuiltinClass),
     /// The metaclass of a built-in class (`metaclass Int`, `metaclass Any`, ...).
     Metaclass(BuiltinClass),
+    /// A user-defined class created by a `class` statement or expression.
+    UserClass(UserClassHandle),
+    /// The metaclass of a user-defined class (`metaclass Point`, ...).
+    UserMetaclass(UserClassHandle),
+}
+
+impl Drop for ClassObject {
+    fn drop(&mut self) {
+        let mut cur = match self {
+            Self::UserClass(h) | Self::UserMetaclass(h) => Arc::get_mut(&mut h.superclass)
+                .map(|s| mem::replace(s, Self::Class(BuiltinClass::Any))),
+            Self::Class(_) | Self::Metaclass(_) => None,
+        };
+        while let Some(mut next) = cur {
+            cur = match &mut next {
+                Self::UserClass(h) | Self::UserMetaclass(h) => Arc::get_mut(&mut h.superclass)
+                    .map(|s| mem::replace(s, Self::Class(BuiltinClass::Any))),
+                Self::Class(_) | Self::Metaclass(_) => None,
+            };
+        }
+    }
 }
 
 impl ClassObject {
-    /// Returns this class's own name (`"Int"` or `"metaclass Int"`).
-    pub fn name(self) -> Cow<'static, str> {
+    /// Returns this class's own name (`"Int"`, `"Point"`, `"metaclass Int"`,
+    /// etc.) as UTF-8 (lossy only for unpaired-surrogate user class names).
+    pub fn name(&self) -> Cow<'static, str> {
         match self {
             Self::Class(c) => Cow::Borrowed(c.name()),
             Self::Metaclass(c) => Cow::Owned(format!("metaclass {}", c.name())),
+            Self::UserClass(h) => Cow::Owned(h.name.to_string_lossy().into_owned()),
+            Self::UserMetaclass(h) => Cow::Owned(h.meta_name.to_string_lossy().into_owned()),
+        }
+    }
+
+    /// Returns this class's own name preserving exact WTF-8.
+    pub fn name_wtf8(&self) -> Wtf8String {
+        match self {
+            Self::Class(c) => Wtf8String::from(c.name()),
+            Self::Metaclass(c) => Wtf8String::from(format!("metaclass {}", c.name())),
+            Self::UserClass(h) => h.name.clone(),
+            Self::UserMetaclass(h) => h.meta_name.clone(),
+        }
+    }
+
+    /// Returns the name of this class's `iota`, or `None` for an anonymous
+    /// user class or metaclass.
+    pub fn iota_name(&self) -> Option<Wtf8String> {
+        match self {
+            Self::Class(c) => Some(Wtf8String::from(c.name())),
+            Self::Metaclass(c) => Some(Wtf8String::from(format!("metaclass {}", c.name()))),
+            Self::UserClass(h) => h.iota_name.clone(),
+            Self::UserMetaclass(h) => h.meta_iota_name.clone(),
         }
     }
 
     /// Returns this class's class (`C.class` = `metaclass C`;
     /// `(metaclass C).class` = `Class`).
-    pub const fn class_of(self) -> Self {
+    pub fn class_of(&self) -> Self {
         match self {
-            Self::Class(c) => Self::Metaclass(c),
-            Self::Metaclass(_) => Self::Class(BuiltinClass::Class),
+            Self::Class(c) => Self::Metaclass(*c),
+            Self::Metaclass(_) | Self::UserMetaclass(_) => Self::Class(BuiltinClass::Class),
+            Self::UserClass(h) => Self::UserMetaclass(h.clone()),
         }
     }
 
     /// Returns the name of this class's class (`"metaclass Int"` for `Int`;
     /// `"Class"` for `metaclass Int`).
-    pub fn class_name(self) -> Cow<'static, str> {
+    pub fn class_name(&self) -> Cow<'static, str> {
         self.class_of().name()
+    }
+
+    /// Returns the name of this class's class preserving exact WTF-8.
+    pub fn class_name_wtf8(&self) -> Wtf8String {
+        self.class_of().name_wtf8()
     }
 
     /// Returns this class's superclass (`None` only for `Any`;
     /// `(metaclass Any).superclass` = `Class`).
-    pub const fn superclass(self) -> Option<Self> {
+    pub fn superclass(&self) -> Option<Self> {
         match self {
-            Self::Class(c) => match c.superclass() {
-                Some(sup) => Some(Self::Class(sup)),
-                None => None,
-            },
+            Self::Class(c) => c.superclass().map(Self::Class),
             Self::Metaclass(BuiltinClass::Any) => Some(Self::Class(BuiltinClass::Class)),
-            Self::Metaclass(c) => match c.superclass() {
-                Some(sup) => Some(Self::Metaclass(sup)),
-                None => None,
-            },
+            Self::Metaclass(c) => c.superclass().map(Self::Metaclass),
+            Self::UserClass(h) => Some((*h.superclass).clone()),
+            Self::UserMetaclass(h) => Some(h.superclass.class_of()),
         }
     }
 
-    /// Returns this class's shared sequence number.
-    pub const fn iota_id(self) -> i64 {
+    /// Returns this class's sequence number.
+    pub fn iota_id(&self) -> i64 {
         match self {
             Self::Class(c) => c.id(),
             Self::Metaclass(c) => c.metaclass_id(),
+            Self::UserClass(h) => h.iota,
+            Self::UserMetaclass(h) => h.meta_iota,
         }
     }
 
     /// Returns whether `val` is an instance of `self` (`val instanceof self`).
-    pub const fn is_instance(self, val: &RuntimeValue) -> bool {
+    pub fn is_instance(&self, val: &RuntimeValue) -> bool {
         let mut cur = Some(val.class_object());
         while let Some(c) = cur {
-            if matches!(
-                (self, c),
-                (Self::Class(a), Self::Class(b)) if a as u8 == b as u8
-            ) || matches!(
-                (self, c),
-                (Self::Metaclass(a), Self::Metaclass(b)) if a as u8 == b as u8
-            ) {
+            if self == &c {
                 return true;
             }
             cur = c.superclass();
@@ -393,10 +439,10 @@ impl ClassObject {
     }
 
     /// Returns this class's [`IotaObject`].
-    pub fn iota(self) -> IotaObject {
+    pub fn iota(&self) -> IotaObject {
         IotaObject {
             id: self.iota_id(),
-            name: Some(Wtf8String::from(self.name().as_ref())),
+            name: self.iota_name(),
         }
     }
 }
@@ -1684,6 +1730,8 @@ pub enum RuntimeValue {
     Breaker(BreakerHandle),
     /// An `Error` object.
     Error(Arc<ErrorObject>),
+    /// An instance of a user-defined class stored in the session heap.
+    UserObject(UserObjectHandle),
     /// An array containing at least one identity-bearing object.
     RuntimeArray(Arc<SparseRuntimeArray>),
     /// A record containing at least one identity-bearing object.
@@ -1742,6 +1790,7 @@ impl RuntimeValue {
             Self::Function(x) => matches!(other, Self::Function(y) if x.id == y.id),
             Self::Breaker(x) => matches!(other, Self::Breaker(y) if x.id == y.id),
             Self::Error(x) => matches!(other, Self::Error(y) if Arc::ptr_eq(x, y)),
+            Self::UserObject(x) => matches!(other, Self::UserObject(y) if x == y),
             Self::RuntimeArray(x) => {
                 matches!(other, Self::RuntimeArray(y) if Arc::ptr_eq(x, y))
             }
@@ -1809,6 +1858,7 @@ fn drive_runtime_debug_stack(
                 RuntimeValue::Breaker(bh) => write!(f, "Breaker({bh:?})")?,
                 RuntimeValue::DataFormat(df) => write!(f, "DataFormat({df:?})")?,
                 RuntimeValue::BuiltinFn(bf) => write!(f, "BuiltinFn({bf:?})")?,
+                RuntimeValue::UserObject(oh) => write!(f, "UserObject({oh:?})")?,
                 RuntimeValue::Error(err) => {
                     stack.push(RuntimeDebugStep::Str(")"));
                     stack.push(RuntimeDebugStep::Error(err));
@@ -2061,6 +2111,8 @@ impl RuntimeValue {
             Self::Function(_)
                 | Self::Breaker(_)
                 | Self::Error(_)
+                | Self::UserObject(_)
+                | Self::Class(ClassObject::UserClass(_) | ClassObject::UserMetaclass(_))
                 | Self::Intrinsics { exit: Some(_), .. }
                 | Self::RuntimeArray(_)
                 | Self::RuntimeRecord(_)
@@ -2070,7 +2122,7 @@ impl RuntimeValue {
     }
 
     /// Returns this value's class object (`get class`).
-    pub const fn class_object(&self) -> ClassObject {
+    pub fn class_object(&self) -> ClassObject {
         match self {
             Self::Data(v) => ClassObject::Class(BuiltinClass::from_value_type(v.value_type())),
             Self::Iota(_) => ClassObject::Class(BuiltinClass::Iota),
@@ -2082,6 +2134,7 @@ impl RuntimeValue {
             Self::Function(_) => ClassObject::Class(BuiltinClass::Function),
             Self::Breaker(_) => ClassObject::Class(BuiltinClass::Breaker),
             Self::Error(_) => ClassObject::Class(BuiltinClass::Error),
+            Self::UserObject(oh) => ClassObject::UserClass(oh.class.clone()),
             Self::RuntimeArray(_) => ClassObject::Class(BuiltinClass::Array),
             Self::RuntimeRecord(_) => ClassObject::Class(BuiltinClass::Record),
             Self::RuntimePickle(_) => ClassObject::Class(BuiltinClass::Pickle),
@@ -2093,6 +2146,11 @@ impl RuntimeValue {
     /// `"metaclass <Name>"`; for metaclasses, `"Class"`).
     pub fn class_name(&self) -> Cow<'static, str> {
         self.class_object().name()
+    }
+
+    /// Returns this value's Flan class name preserving exact WTF-8.
+    pub fn class_name_wtf8(&self) -> Wtf8String {
+        self.class_object().name_wtf8()
     }
 
     /// Returns the runtime type tag used by `BaseFabricValue.typeName`
@@ -2109,7 +2167,8 @@ impl RuntimeValue {
             | Self::OutputStream(_)
             | Self::Function(_)
             | Self::Breaker(_)
-            | Self::Error(_) => "Object",
+            | Self::Error(_)
+            | Self::UserObject(_) => "Object",
             Self::RuntimeArray(_) => "Array",
             Self::RuntimeRecord(_) => "Record",
             Self::RuntimePickle(_) => "Pickle",
@@ -2130,6 +2189,7 @@ impl RuntimeValue {
                 | Self::Function(_)
                 | Self::Breaker(_)
                 | Self::Error(_)
+                | Self::UserObject(_)
         )
     }
 
@@ -2137,13 +2197,14 @@ impl RuntimeValue {
     /// `None` if not a named object.
     pub fn object_name(&self) -> Option<Wtf8String> {
         match self {
-            Self::Class(cls) => Some(Wtf8String::from(cls.name().as_ref())),
+            Self::Class(cls) => cls.iota_name(),
             Self::Intrinsics { .. } => Some(Wtf8String::from("intrinsics")),
             Self::DataFormat(df) => Some(Wtf8String::from(df.name())),
             Self::BuiltinFn(bf) => Some(Wtf8String::from(bf.name())),
             Self::OutputStream(s) => Some(s.name().clone()),
             Self::Function(f) => f.name.clone(),
             Self::Breaker(b) => b.iota_name.clone(),
+            Self::UserObject(oh) => oh.class.iota_name.clone(),
             _ => None,
         }
     }
@@ -2180,44 +2241,55 @@ impl RuntimeValue {
                 id: e.iota,
                 name: None,
             }),
+            Self::UserObject(oh) => Some(IotaObject {
+                id: oh.iota,
+                name: oh.class.iota_name.clone(),
+            }),
             _ => None,
         }
     }
 
     /// Returns the object ordering key `(class_name, class_iota_id, self_iota_id)`
     /// matching `FabricObject._impl_compare`.
-    fn object_order_key(&self) -> Option<(Cow<'static, str>, i64, i64)> {
+    fn object_order_key(&self) -> Option<(Wtf8String, i64, i64)> {
         match self {
-            Self::Class(cls) => Some((cls.class_name(), cls.class_of().iota_id(), cls.iota_id())),
+            Self::Class(cls) => Some((
+                cls.class_name_wtf8(),
+                cls.class_of().iota_id(),
+                cls.iota_id(),
+            )),
             Self::Intrinsics { id, .. } => Some((
-                Cow::Borrowed("Intrinsics"),
+                Wtf8String::from("Intrinsics"),
                 BuiltinClass::Intrinsics.id(),
                 *id,
             )),
             Self::DataFormat(df) => Some((
-                Cow::Borrowed(df.class().name()),
+                Wtf8String::from(df.class().name()),
                 df.class().id(),
                 df.iota_id(),
             )),
             Self::BuiltinFn(bf) => Some((
-                Cow::Borrowed("Function"),
+                Wtf8String::from("Function"),
                 BuiltinClass::Function.id(),
                 bf.iota_id(),
             )),
             Self::OutputStream(s) => Some((
-                Cow::Borrowed("OutputStream"),
+                Wtf8String::from("OutputStream"),
                 BuiltinClass::OutputStream.id(),
                 s.id(),
             )),
             Self::Function(f) => Some((
-                Cow::Borrowed("Function"),
+                Wtf8String::from("Function"),
                 BuiltinClass::Function.id(),
                 f.iota,
             )),
-            Self::Breaker(b) => {
-                Some((Cow::Borrowed("Breaker"), BuiltinClass::Breaker.id(), b.iota))
-            }
-            Self::Error(e) => Some((Cow::Borrowed("Error"), BuiltinClass::Error.id(), e.iota)),
+            Self::Breaker(b) => Some((
+                Wtf8String::from("Breaker"),
+                BuiltinClass::Breaker.id(),
+                b.iota,
+            )),
+            Self::Error(e) => Some((Wtf8String::from("Error"), BuiltinClass::Error.id(), e.iota)),
+            Self::UserObject(oh) => Some((oh.class.name.clone(), oh.class.iota, oh.iota)),
             _ => None,
         }
     }
@@ -2283,7 +2355,7 @@ impl<'a> CmpVal<'a> {
         }
     }
 
-    fn object_order_key(self) -> Option<(Cow<'static, str>, i64, i64)> {
+    fn object_order_key(self) -> Option<(Wtf8String, i64, i64)> {
         match self {
             Self::Data(_) => None,
             Self::Runtime(r) => r.object_order_key(),
@@ -2429,6 +2501,14 @@ fn data_equals_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<bool, Runt
                 }
             }
             (CmpVal::Runtime(RuntimeValue::Error(x)), CmpVal::Runtime(RuntimeValue::Error(y))) => {
+                if x.iota != y.iota {
+                    return Ok(false);
+                }
+            }
+            (
+                CmpVal::Runtime(RuntimeValue::UserObject(x)),
+                CmpVal::Runtime(RuntimeValue::UserObject(y)),
+            ) => {
                 if x.iota != y.iota {
                     return Ok(false);
                 }
@@ -3226,6 +3306,7 @@ enum WriteTask<'a> {
         depth: usize,
     },
     Emit(SpanKind, Cow<'static, str>),
+    LeaveUserObject(UserObjectId),
 }
 
 /// Iteratively writes `value` in `debug` format to `sink`.
@@ -3245,7 +3326,7 @@ pub(crate) fn write_runtime_value(
     mode: FormatMode,
     sink: &mut dyn OutputSink,
 ) -> Result<(), RuntimeError> {
-    write_runtime_value_with_indent_step(value, layout, mode, 2, sink)
+    write_runtime_value_with_indent_step_and_state(value, layout, mode, 2, None, sink)
 }
 
 /// Iteratively writes `value` to `sink` in FVAL1 or `debug` format with the
@@ -3256,6 +3337,20 @@ pub(crate) fn write_runtime_value_with_indent_step(
     layout: Layout,
     mode: FormatMode,
     indent_step: usize,
+    sink: &mut dyn OutputSink,
+) -> Result<(), RuntimeError> {
+    write_runtime_value_with_indent_step_and_state(value, layout, mode, indent_step, None, sink)
+}
+
+/// Iteratively writes `value` to `sink` in FVAL1 or `debug` format, optionally
+/// including user-object state records when `state_heap` is `Some` (for host
+/// result rendering in `flan` / `debugger.inspect`).
+pub(crate) fn write_runtime_value_with_indent_step_and_state(
+    value: &RuntimeValue,
+    layout: Layout,
+    mode: FormatMode,
+    indent_step: usize,
+    state_heap: Option<&SessionHeap>,
     sink: &mut dyn OutputSink,
 ) -> Result<(), RuntimeError> {
     let indented = layout == Layout::Indented;
@@ -3271,6 +3366,7 @@ pub(crate) fn write_runtime_value_with_indent_step(
             sink.emit(SpanKind::Whitespace, " ");
         }
     }
+    let mut active_objects: HashSet<UserObjectId> = HashSet::new();
     let mut stack: Vec<WriteTask<'_>> = vec![WriteTask::Value {
         val: value,
         indent_level: 0,
@@ -3283,6 +3379,9 @@ pub(crate) fn write_runtime_value_with_indent_step(
         }
         match task {
             WriteTask::Emit(kind, text) => sink.emit(kind, &text),
+            WriteTask::LeaveUserObject(oid) => {
+                active_objects.remove(&oid);
+            }
             WriteTask::DataValue {
                 val,
                 indent_level,
@@ -3328,13 +3427,13 @@ pub(crate) fn write_runtime_value_with_indent_step(
                     if matches!(mode, FormatMode::Fval1 { .. }) {
                         return Err(problem_err(Problem::ClassNotWritable {
                             format_name: Wtf8String::from("fval1"),
-                            class_name: Wtf8String::from(cls.class_name().as_ref()),
+                            class_name: cls.class_name_wtf8(),
                         }));
                     }
-                    let name = Wtf8String::from(cls.name().as_ref());
-                    write_identity_object(
-                        "Class",
-                        Some(&name),
+                    let iota_name = cls.iota_name();
+                    write_identity_object_wtf8(
+                        &Wtf8String::from("Class"),
+                        iota_name.as_ref(),
                         cls.iota_id(),
                         mode,
                         indented,
@@ -3399,6 +3498,96 @@ pub(crate) fn write_runtime_value_with_indent_step(
                 }
                 RuntimeValue::Error(e) => {
                     write_identity_object("Error", None, e.iota, mode, indented, sink)?;
+                }
+                RuntimeValue::UserObject(oh) => {
+                    write_identity_object_wtf8(
+                        &oh.class.name,
+                        None,
+                        oh.iota,
+                        mode,
+                        indented,
+                        sink,
+                    )?;
+                    if let Some(heap) = state_heap {
+                        if !active_objects.insert(oh.id) || depth >= MAX_COMPARE_DEPTH {
+                            return Err(problem_err(Problem::EngineFailure {
+                                kind: Wtf8String::from("stackOverflow"),
+                                message: None,
+                            }));
+                        }
+                        let obj = heap.user_object(oh.id);
+                        let mut entries: BTreeMap<Wtf8String, &RuntimeValue> = BTreeMap::new();
+                        for lvl in &obj.levels {
+                            for (vname, cid) in &lvl.var_cells {
+                                if let Some(ref v) = heap.cell(*cid).value {
+                                    entries.insert(vname.clone(), v);
+                                }
+                            }
+                        }
+                        sink.emit(SpanKind::Whitespace, " ");
+                        if entries.is_empty() {
+                            sink.emit(SpanKind::Delimiter, "{}");
+                            active_objects.remove(&oh.id);
+                            continue;
+                        }
+                        sink.emit(SpanKind::Delimiter, "{");
+                        if indented {
+                            sink.emit(SpanKind::Whitespace, "\n");
+                        }
+                        let child_indent = if indented {
+                            indent_unit.repeat(indent_level + 1)
+                        } else {
+                            String::new()
+                        };
+                        let close_indent = if indented {
+                            indent_unit.repeat(indent_level)
+                        } else {
+                            String::new()
+                        };
+                        stack.push(WriteTask::LeaveUserObject(oh.id));
+                        stack.push(WriteTask::Emit(SpanKind::Delimiter, Cow::Borrowed("}")));
+                        if indented {
+                            stack.push(WriteTask::Emit(SpanKind::Indent, Cow::Owned(close_indent)));
+                        }
+                        let total = entries.len();
+                        let next_depth = depth + 1;
+                        for (idx, (k, v)) in entries.into_iter().enumerate().rev() {
+                            if indented {
+                                stack.push(WriteTask::Emit(
+                                    SpanKind::Whitespace,
+                                    Cow::Borrowed("\n"),
+                                ));
+                            }
+                            if idx + 1 < total {
+                                stack.push(WriteTask::Emit(
+                                    SpanKind::Punctuation,
+                                    Cow::Borrowed(","),
+                                ));
+                            }
+                            stack.push(WriteTask::Value {
+                                val: v,
+                                indent_level: indent_level + 1,
+                                depth: next_depth,
+                            });
+                            if indented {
+                                stack.push(WriteTask::Emit(
+                                    SpanKind::Whitespace,
+                                    Cow::Borrowed(" "),
+                                ));
+                            }
+                            stack.push(WriteTask::Emit(SpanKind::Punctuation, Cow::Borrowed(":")));
+                            stack.push(WriteTask::Emit(
+                                SpanKind::Key,
+                                Cow::Owned(format_key(&k, indented)),
+                            ));
+                            if indented {
+                                stack.push(WriteTask::Emit(
+                                    SpanKind::Indent,
+                                    Cow::Owned(child_indent.clone()),
+                                ));
+                            }
+                        }
+                    }
                 }
                 RuntimeValue::RuntimeMessage(msg) => {
                     let msg_depth = depth + 1;
@@ -3757,16 +3946,27 @@ fn write_identity_object(
     indented: bool,
     sink: &mut dyn OutputSink,
 ) -> Result<(), RuntimeError> {
+    let class_wtf8 = Wtf8String::from(class_name);
+    write_identity_object_wtf8(&class_wtf8, iota_name, id, mode, indented, sink)
+}
+
+fn write_identity_object_wtf8(
+    class_name: &Wtf8String,
+    iota_name: Option<&Wtf8String>,
+    id: i64,
+    mode: FormatMode,
+    indented: bool,
+    sink: &mut dyn OutputSink,
+) -> Result<(), RuntimeError> {
     if matches!(mode, FormatMode::Fval1 { .. }) {
         return Err(problem_err(Problem::ClassNotWritable {
             format_name: Wtf8String::from("fval1"),
-            class_name: Wtf8String::from(class_name),
+            class_name: class_name.clone(),
         }));
     }
-    let class_wtf8 = Wtf8String::from(class_name);
     sink.emit(
         SpanKind::Type,
-        &format!("#{}", format_name(&class_wtf8, indented)),
+        &format!("#{}", format_name(class_name, indented)),
     );
     sink.emit(SpanKind::Delimiter, "(");
     match iota_name {
