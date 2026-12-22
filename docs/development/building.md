@@ -82,6 +82,7 @@ script states exactly what it needs of them:
 * `scripts/dev-check`: everything of `--sea`, `--browser`, `--rust`, and
   `--editors`, checked before its first step; `--full` adds the
   `wasm32-wasip2` target and `wasm-tools`.
+* `scripts/dev-check-rust`: Node, and the library tree.
 * `scripts/dev-build-site`: Node, `npm`, and the `npm` trees of the tester and
   of the library, and everything of `--editors`.
 * The others (`scripts/dev-typecheck`, `scripts/dev-bench`,
@@ -693,6 +694,8 @@ calls for a local run before the merge:
   `scripts/dev-sync-labs-fixtures --recorded`.
 * What of the Rust tree could behave differently in its WASM builds:
   `scripts/dev-build --rust`, since that CI builds only the native ones.
+* What the Rust `flan` does, beyond what the conformance suite has: the
+  comparison with the JS, `scripts/dev-check-rust`.
 * The bench cases, or a limit that their inputs could exceed:
   `scripts/dev-bench --time=1`.
 * What runs only on macOS (listed under "Continuous integration"): the script
@@ -730,13 +733,15 @@ is in place (see "Scopes"), so that one message lists anything missing.
   --sea` and `--update --js`), and regenerates the cases made from the `labs`
   fixtures at the `labs` commit the last import recorded
   (`scripts/dev-sync-labs-fixtures --recorded`, as CI runs it; see "Syncing the
-  labs fixtures" below), and runs every in-process bench case for a moment
-  (`scripts/dev-bench --time=1`; see "Benchmarks in CI" below). An update must
-  change nothing under `conformance/`: one which exits 0 and changes nothing is
-  a run in which every case passed and the updater has nothing to update, so it
-  says all that a plain run does, and more. The fixture sync reads the sibling
-  `labs` checkout, and is skipped, with a note saying so, where that checkout is
-  absent or lacks the recorded commit.
+  labs fixtures" below), compares the Rust `flan` with the JS
+  (`scripts/dev-check-rust`; see "Comparing the Rust `flan` with the JS" below),
+  and runs every in-process bench case for a moment (`scripts/dev-bench
+  --time=1`; see "Benchmarks in CI" below). An update must change nothing under
+  `conformance/`: one which exits 0 and changes nothing is a run in which every
+  case passed and the updater has nothing to update, so it says all that a plain
+  run does, and more. The fixture sync reads the sibling `labs` checkout, and is
+  skipped, with a note saying so, where that checkout is absent or lacks the
+  recorded commit.
 
 ### Checking the editor grammars
 
@@ -826,6 +831,11 @@ steps, with networking denied as it is locally:
 * Conformance update (JS build), daily: the whole suite as an update,
   `scripts/dev-conformance --update --js`. The job fails if the update
   changes a file.
+* Rust against JS, daily: `scripts/dev-check-rust` (see "Comparing the Rust
+  `flan` with the JS" below), after `scripts/dev-build --js --rust-native`.
+  Its seed is the number of the workflow's run, so that each day's run tries
+  other programs, and running a failed job again tries the same ones. The job's
+  log has the command which repeats the run.
 * Bench smoke run, daily: every in-process bench case, each run for a
   moment, `scripts/dev-bench --time=1` (see "Benchmarks in CI" below).
 
@@ -1913,14 +1923,16 @@ for short inputs, which the backend table shows. The runner is
 
 <pre>
 scripts/dev-diff --baseline=<i>build</i> [--tree=<i>build</i>] [--build] \
+    [--tool=fvi|flan] \
     [--corpus-from=<i>dir</i>|none] [--corpus=<i>dir</i>] [--read-format=<i>format</i>] \
     [--generate=<i>kind</i>[,<i>kind</i>...]|all] [--seed=<i>n</i>] [--count=<i>n</i>] \
     [--only=<i>mode</i>[,<i>mode</i>...]] [--program=<i>text</i>]... [--programs=<i>file</i>] \
     [--expect=<i>file</i>] [--via=fvj1|fval1 | --map=<i>side</i>:<i>file</i>...] \
-    [--show=<i>n</i>|all] [--out=<i>dir</i>] [--jobs=<i>n</i>]
+    [--show=<i>n</i>|all] [--minimize=<i>n</i>] [--out=<i>dir</i>] [--jobs=<i>n</i>]
 </pre>
 
-Runs a corpus through two builds of `fvi`, compares what they do, and
+Runs a corpus through two builds of `fvi` (or of `flan`: see "Comparing two
+builds of `flan`" below), compares what they do, and
 reports where they differ. A change to syntax, to types, or to output is
 checked this way, against a build made before the change: save a copy of
 `out/flan-js` first (<code>cp -R out/flan-js <i>dir</i>/</code>), make the
@@ -2029,6 +2041,9 @@ The keys:
 * `rewrite`: a substitution,
   <code>s/<i>pattern</i>/<i>replacement</i>/<i>flags</i></code>, as in a rewrite
   rule; there may be several.
+* `rewrite both`: a substitution which rewrites the tree's output as well as the
+  baseline's, for a part of it which each build chooses for itself (a number,
+  say), so that the rest is still compared; there may be several.
 
 A pattern is written <code>/<i>pattern</i>/<i>flags</i></code>, with `/` inside
 it written as `\/`, and is matched anywhere in the text unless it is anchored
@@ -2037,12 +2052,12 @@ mode is one of the block's `modes` and its item matches the block's `input` and
 `source` patterns, each that the block has; the block applies to a run in its
 scope whose outcomes meet its `status` and its output patterns.
 
-A block with `rewrite` lines is a rewrite block, a rewrite rule with a scope
-and conditions: its status is `same`. A block without them is a condition
-block: it states that the outputs of the runs it applies to may differ in any
-way its patterns allow. So these state, in turn, that an error became a
-success, that a hash changed while staying a hash, and that both builds fail
-with the tree giving a message of its own:
+A block with `rewrite` or `rewrite both` lines is a rewrite block, a rewrite
+rule with a scope and conditions: its status is `same`. A block without them is
+a condition block: it states that the outputs of the runs it applies to may
+differ in any way its patterns allow. So these state, in turn, that an error
+became a success, that a hash changed while staying a hash, and that both builds
+fail with the tree giving a message of its own:
 
 ```
 expect state-in-the-new-form-now-reads
@@ -2084,6 +2099,62 @@ anyway, which shows a scope that is wider than it needs to be. An entry that
 explained nothing is marked `unused`, and the unused entries are listed
 together: a file that has gone stale, or whose scopes reach none of the
 inputs it was written for, shows there.
+
+### Comparing two builds of `flan`
+
+With `--tool=flan`, the builds compared are of `flan`: a built JS tree, whose
+`FlanCmd.run()` is run in process, or a `flan` executable (the Rust CLI, or
+`out/node-sea/flan`). It differs in these ways from the comparison of `fvi`:
+
+* The corpus has Flan programs too: those of the conformance suite (every
+  `.flan` file, and every argument of its recognized commands which could be a
+  program), the `.flan` files under `--corpus`, those which `--program` and
+  `--programs` give, and those which these generators make, which `--generate`
+  names, or takes with the others as `all`: `calls` (calls and messages, with
+  arguments of every form), `functions` (functions of every form, and calls of
+  them), `control` (nested blocks, loops, `try`s, `throw`s, and imports),
+  `collections` (templates, spreads, slices, and the collections' methods), and
+  `malformed-programs` (programs of the others with one token changed).
+* A program is run in three modes, `eval` (as the argument of `--eval`),
+  `stdin`, and `file`. A value's text is run in one, `data-formats`: a program
+  which holds the text reads it, and writes the value with each data format.
+* A run of an executable has a time limit of 10 seconds. Two which both reach
+  it count as identical.
+* Where the baseline is a JS tree, a difference which nothing explains is
+  confirmed by running the program again with the tree's own runner,
+  `bin/flan.js`, and is reported only if it is there too, since a run in process
+  has no files of its own.
+* `--via` does not apply.
+
+### Small inputs
+
+<code>--minimize=<i>n</i></code> (default 0) finds a small input for each of the
+first _n_ kinds of unexplained difference, and shows each as `--show` does.
+Differences are of one kind when they are of one class, and the first lines in
+which the outputs differ are the same but for numbers, locations, and what is
+quoted. The search leaves out lines, stretches of tokens, and bracketed groups,
+and cuts strings, for as long as the difference is still of that kind, and takes
+at most about half a minute for each.
+
+### Comparing the Rust `flan` with the JS
+
+<pre>
+scripts/dev-check-rust [--build] [--seed=<i>n</i>] [--count=<i>n</i>] [--jobs=<i>n</i>]
+</pre>
+
+Runs `scripts/dev-diff --tool=flan` with the JS `flan` as the baseline and the
+native Rust `flan` as the tree, over the conformance suite and every generator,
+`--count` items from each (default 1000). `--seed` is by default today's date.
+The run states the command which repeats it.
+
+`src/flan-rust/diff-expect.txt` is its file of expected differences: what the
+Rust does not support yet, the numbers of `iota`s, and any known defect of
+either which is still to be fixed. The check fails on any other difference. A
+difference which it finds is settled by what the manual says: whichever `flan`
+departs from it is fixed, or, if that is to come later, the difference gets an
+entry in the file, as narrow as can be, which states which one is wrong. If the
+manual does not say, the answer goes into the manual, with a conformance case.
+An entry which the report marks `unused` is removed once its reason is gone.
 
 ### Example expectation files
 

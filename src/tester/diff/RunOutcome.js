@@ -1,6 +1,6 @@
 /**
- * What one run of `fvi` produced: its exit status, and its stdout and stderr
- * as text. The text is the well-formed form of what was written (a lone
+ * What one run of `fvi` or `flan` produced: its exit status, and its stdout and
+ * stderr as text. The text is the well-formed form of what was written (a lone
  * surrogate stands as `U+FFFD`), which is what a run as a process puts on its
  * descriptors as UTF-8, so that a run in process and a run of an executable
  * compare alike.
@@ -68,6 +68,9 @@ export class RunOutcome {
   /** @type {RegExp} Matcher for a lone surrogate. */
   static #LONE_SURROGATE_REGEX =
     /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+
+  /** @type {RunOutcome} The outcome of a run killed at its time limit. */
+  static TIMED_OUT = new RunOutcome(-1, '', '(timed out)\n');
 
   /**
    * Gets the well-formed form of a text, each lone surrogate replaced by
