@@ -9,8 +9,8 @@ import { StringEscapes } from '#x/StringEscapes';
  * graphic if its Unicode general category is one of the other characters (`C`:
  * a control, format, surrogate, private-use, or unassigned code point), a line
  * or paragraph separator (`Zl`, `Zp`), or a space separator (`Zs`) other than
- * the space, `U+0020`; such a character is shown in a `\u{...}` escape, in minimal
- * lower case hex, with one escape for each run of them, its code points
+ * the space, `U+0020`; such a character is shown in a `\u{...}` escape, in
+ * minimal lower case hex, with one escape for each run of them, its code points
  * separated by `,`.
  *
  * Two forms use that one test: {@link MessageText.contentOf} for a string a
