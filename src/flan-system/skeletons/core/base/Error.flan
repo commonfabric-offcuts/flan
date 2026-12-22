@@ -41,7 +41,7 @@ false
 ```
 
 An error is an [identity-bearing
-object](../../../../../docs/manual/runtime/README.md#identity-bearing-objects):
+object](../../../../../docs/flan/values.md#identity-bearing-objects):
 equal only to itself, and not writable in FVAL1 or the other data formats,
 though its problem and its stack are plain data, which are. Throwing an error
 again (`throw e`) throws the same object, its stack unchanged. Its `iota` is

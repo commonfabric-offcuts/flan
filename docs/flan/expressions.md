@@ -16,7 +16,7 @@ operators between each and the next, as the
 in
 backticks below are those of the [grammar](./grammar.md#grammar).
 
-* A `variable` is an [identifier](../manual/data-model/README.md#identifiers) (a
+* A `variable` is an [identifier](./values.md#identifiers) (a
   letter or `_` followed by letters, digits, and `_`, such as `it`, `x_1`,
   or `_`), which names a binding in the environment the expression is
   evaluated in. Which names are bound is the program's and the evaluating
@@ -335,7 +335,7 @@ expression operator is what may follow an expression to go on with it.
   are each one token, and not operators, so an inclusive end which is a negation
   is written in parentheses (`it[0..(!x)]`). The start must be a non-negative
   `int`, and the end an `int` not less than the start; both ends are clamped to
-  the length, as the [data model](../manual/data-model/README.md#slices) defines
+  the length, as the [data model](./shared-methods.md#slices) defines
   them. A slice form is never in a position which [accepts
   `void`](./evaluation.md#producing-void) on its own account: it has no form
   which produces `void`.

@@ -33,12 +33,12 @@ refer to them by name:
   truthiness, `undefined` for what is missing) are the kind of thing it rules
   out.
 * **Values are data.** Flan's values are those of the
-  [data model](../manual/data-model/README.md), which it shares with the Common
+  [data model](./values.md), which it shares with the Common
   Fabric [`labs`](https://github.com/commonfabric/labs) project: a value is
   its content, which every format writes and reads back, and two values
   with the same content are equal and have the same hash. What has identity
   is apart from data, as an [identity-bearing
-  object](../manual/runtime/README.md#identity-bearing-objects).
+  object](./values.md#identity-bearing-objects).
 * **Object capabilities.** Flan and its runtime are founded on the E language
   and the object-capability model (see the [references](./README.md#references)
   of the Flan chapter): a program has the authority it is handed, and no other.
@@ -70,9 +70,9 @@ has to check whether it is frozen, or make a private copy of it just in
 case. In JavaScript, such defensive copies are common, and cost both time
 and clarity about what the code does.
 
-Defined in: [Values](../manual/data-model/README.md#values),
-[Equality](../manual/data-model/README.md#equality), [identity-bearing
-objects](../manual/runtime/README.md#identity-bearing-objects).
+Defined in: [Values](./values.md#values),
+[Equality](./comparing.md#equality), [identity-bearing
+objects](./values.md#identity-bearing-objects).
 
 ### `int` and `float` are distinct types
 
@@ -162,7 +162,7 @@ JavaScript writes with those values, is not a value at all in Flan.
 Defined in:
 [`undefined`](../../src/flan-system/skeletons/core/base/Undefined.flan),
 [`null`](../../src/flan-system/skeletons/core/base/Null.flan),
-[Types](../manual/data-model/README.md#types).
+[Types](./values.md#types).
 
 ### Holes in arrays are written `hole`
 
@@ -197,7 +197,7 @@ exchange it to agree on, and the version is how that agreement evolves.
 
 Defined in:
 [`pickle`](../../src/flan-system/skeletons/core/base/Pickle.flan),
-[Tags](../manual/data-model/README.md#tags).
+[Tags](./values.md#tags).
 
 ## Absence: `void`
 
@@ -251,7 +251,7 @@ Why: so that `??` gives a default and `?` makes a test, as for any other
 absence: `s.locateSeq(t)?` is whether `s` holds `t`.
 
 Defined in: [The search
-methods](../manual/data-model/README.md#the-search-methods).
+methods](./shared-methods.md#the-search-methods).
 
 ## Literal syntax
 
@@ -509,9 +509,9 @@ inter-type ones serve where any two values are to be compared: sorting,
 and equality as data, by which `[nan] == [nan]` too.
 
 Defined in: [Comparison operators](./operators.md#comparison-operators),
-[Equality](../manual/data-model/README.md#equality),
-[Order](../manual/data-model/README.md#order), [the intra-type
-comparisons](../manual/data-model/README.md#the-intra-type-comparisons).
+[Equality](./comparing.md#equality),
+[Order](./comparing.md#order), [the intra-type
+comparisons](./comparing.md#the-intra-type-comparisons).
 
 ### Comparisons do not chain
 
@@ -649,7 +649,7 @@ elements. These methods are used a great deal, and an order which differed
 from one type to another would make for friction and mistakes.
 
 Defined in: [The visiting
-methods](../manual/data-model/README.md#the-visiting-methods).
+methods](./shared-methods.md#the-visiting-methods).
 
 ### Slices are written with brackets
 
@@ -662,7 +662,7 @@ and the operations that make one are written to be compact and readable.
 
 Defined in: [Getter calls, method calls, bracket forms, and
 calls](./expressions.md#getter-calls-method-calls-bracket-forms-and-calls),
-[Slices](../manual/data-model/README.md#slices).
+[Slices](./shared-methods.md#slices).
 
 ### A method call can be held as a value
 

@@ -4,7 +4,7 @@
 ---
 The class of the values which have no identity, and are compared by their
 contents. The classes of the types of the [data
-model](../../../../../docs/manual/data-model/README.md) are under it, and no
+model](../../../../../docs/flan/values.md) are under it, and no
 others. No value's own class is `Value`. See [the class
 tree](../base.flan#the-class-tree).
 

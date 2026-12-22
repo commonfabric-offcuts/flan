@@ -4,11 +4,11 @@ Hashing
 Every value has a hash: a
 [`hash`](../../src/flan-system/skeletons/core/base/Hash.flan) value which
 identifies it by content. Two values that are
-[equal](../manual/data-model/README.md#equality) have the same hash, whatever
+[equal](../flan/comparing.md#equality) have the same hash, whatever
 their source text looked like, and a hash depends on nothing but the value. Flan
 defines three hash algorithms: `fid1`, which hashes every value of the data
 model; `flan`, which hashes those and the [identity-bearing
-objects](../manual/runtime/README.md#identity-bearing-objects) of the runtime
+objects](../flan/values.md#identity-bearing-objects) of the runtime
 library as well; and `sha256`, which hashes a
 [`blob`](../../src/flan-system/skeletons/core/base/Blob.flan) value's content
 alone.
@@ -24,12 +24,12 @@ $ flan
 One method exposes hashing,
 [`.hash()`](../../src/flan-system/skeletons/core/base/Any.flan#hash), and every
 value has it: it is one of the [universal
-methods](../manual/data-model/README.md#universal-methods). There is no default
-algorithm: the method call always names one, as in `.hash(@fid1)`, so a hash
-written down with it means the same thing wherever it is read. An algorithm's
-name is the string of the symbol that names it and of the tag of the hashes it
-makes. The names are case-sensitive: `@fid1` names `fid1`, and `@FID1` names
-nothing.
+methods](../../src/flan-system/skeletons/core/base/Any.flan). There is no
+default algorithm: the method call always names one, as in `.hash(@fid1)`, so a
+hash written down with it means the same thing wherever it is read. An
+algorithm's name is the string of the symbol that names it and of the tag of the
+hashes it makes. The names are case-sensitive: `@fid1` names `fid1`, and `@FID1`
+names nothing.
 
 The result is an ordinary `hash` value, so `.hash(@fid1).tag` is the algorithm's
 symbol (`@fid1`), `.hash(@fid1).tag.string` its name, `.hash(@fid1).blob` the
@@ -137,7 +137,7 @@ do not arise: a value in this language is a tree. Every value of the data model
 has a `fid1` hash.
 
 `fid1` hashes data. An [identity-bearing
-object](../manual/runtime/README.md#identity-bearing-objects) is not data and
+object](../flan/values.md#identity-bearing-objects) is not data and
 has no row above, so hashing one with `fid1`, or a value with one anywhere
 inside it, is a runtime error naming the object's class; [the `flan`
 algorithm](#the-flan-algorithm) hashes those.

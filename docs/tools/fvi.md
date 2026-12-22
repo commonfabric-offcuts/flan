@@ -14,8 +14,8 @@ In a single run, `fvi`:
 3. Writes each result to stdout (or to a file) in one of the defined
    [output forms](../formats/fval1/README.md#output-forms).
 
-Values and their syntax are covered by the [data model](../manual/data-model)
-and [FVAL1](../formats/fval1) chapters and programs by the [Flan](../flan) page;
+Values and their syntax are covered by the pages on [values](../flan/values.md)
+and [FVAL1](../formats/fval1), and programs by the [Flan](../flan) chapter;
 this page covers how the tool is driven from a shell. To run a Flan program
 once, as a script, rather than against values, see the [`flan`
 command](./flan.md).
@@ -693,10 +693,10 @@ message gives the form with the colon: `--write-format=fvj1,indented` is
 refused with a suggestion of `fvj1:indented`.
 
 A result FVAL1 cannot write, a value with a pickle tag outside the [type tag
-syntax](../manual/data-model/README.md#tags) (such as `com.example.Draft`, which
+syntax](../flan/values.md#tags) (such as `com.example.Draft`, which
 has no version) or a hash tag outside the [tag
-syntax](../manual/data-model/README.md#tags), or an [identity-bearing
-object](../manual/runtime/README.md#identity-bearing-objects), is a runtime
+syntax](../flan/values.md#tags), or an [identity-bearing
+object](../flan/values.md#identity-bearing-objects), is a runtime
 error, reported like an access error and stopping the run;
 `--write-format=debug` writes it.
 

@@ -41,17 +41,17 @@ Properties have no inherent order. (On output they are sorted by key name, so
 that the text of a record is fully determined.)
 
 Two records are
-[equal](../../../../../docs/manual/data-model/README.md#equality) when they have
+[equal](../../../../../docs/flan/comparing.md#equality) when they have
 the same keys, and equal values under each key.
 
-Two records are [ordered](../../../../../docs/manual/data-model/README.md#order)
+Two records are [ordered](../../../../../docs/flan/comparing.md#order)
 by the first property at which they differ, taking each one's properties in the
 order of their keys' names: by the two keys' names if those differ, and
 otherwise by the two values. A record whose properties are the first ones of
 another is before it.
 
 The [intra-type
-comparisons](../../../../../docs/manual/data-model/README.md#the-intra-type-comparisons)
+comparisons](../../../../../docs/flan/comparing.md#the-intra-type-comparisons)
 compare two records as equality and the order do, values and all: two records of
 different keys are not equal, and are ordered as above.
 
@@ -66,11 +66,11 @@ recordKey ::= tag | wholeNumber | string
 * Curly brace-surrounded, with comma-separated properties. A trailing comma is
   a syntax error, as is a property with no value (`{a}` or `{a:}`).
 * A key may be unquoted if it is in the [tag
-  syntax](../../../../../docs/manual/data-model/README.md#tags) _or_ is a whole
+  syntax](../../../../../docs/flan/values.md#tags) _or_ is a whole
   number in [minimal
-  form](../../../../../docs/manual/data-model/README.md#minimal-whole-numbers)
+  form](../../../../../docs/flan/values.md#minimal-whole-numbers)
   (so `{01: 1}` is a syntax error). The tag syntax covers an
-  [identifier](../../../../../docs/manual/data-model/README.md#identifiers)
+  [identifier](../../../../../docs/flan/values.md#identifiers)
   (`a`, `florp`, `a_b`, `_`), a name with a version (`Tag@1`), and a prefixed
   name with a version (`com.example.Thing@2`); a prefixed name with no version
   is not a tag, so `{ a.b: 1 }` is a syntax error. An unquoted key is one token,
@@ -265,7 +265,7 @@ $ flan
 Every value of type `record` is of the
 [class](./Class.flan) `Record`, which is under
 `Value`. Besides the [universal
-methods](../../../../../docs/manual/data-model/README.md#universal-methods), a
+methods](./Any.flan), a
 record has the ones on this page.
 
 Properties are always accessed with bracket syntax (`["key"]`), not dot
@@ -277,11 +277,11 @@ property. Nothing else names a key, so `it[10]` is an error, and not the same as
 `it["10"]`. A record has no `.length`, since its properties are unordered.
 
 The [visiting
-methods](../../../../../docs/manual/data-model/README.md#the-visiting-methods)
+methods](../../../../../docs/flan/shared-methods.md#the-visiting-methods)
 (`forEach`, `map`, and `filter`) and `.keys()` have the properties in the order
 of the keys' names (Unicode code point order, the order in which records are
 written). The methods which make [changed
-copies](../../../../../docs/manual/data-model/README.md#changed-copies) are
+copies](../../../../../docs/flan/shared-methods.md#changed-copies) are
 `with`, `without`, and `overlay`. The intrinsics object's
 [`record()`](./Intrinsics.flan#record-1) makes a record from pairs as `.with()`
 does, starting from an empty record.
@@ -326,7 +326,7 @@ export final class Record extends Value {
   ---
   Calls a function once for each property, in key order. The manual's section on
   [the visiting
-  methods](../../../../../docs/manual/data-model/README.md#the-visiting-methods)
+  methods](../../../../../docs/flan/shared-methods.md#the-visiting-methods)
   has the rules for the calls, such as how to stop early.
 
   ```console
@@ -519,7 +519,7 @@ export final class Record extends Value {
   * returns: The record, with this one's other properties as they are. With a
     key alone, or where each value it sets is equal to the one its key has, it
     is this record itself. The manual's section on [changed
-    copies](../../../../../docs/manual/data-model/README.md#changed-copies) has
+    copies](../../../../../docs/flan/shared-methods.md#changed-copies) has
     how it compares them.
   ---
   public with(unused ...pairs :: Anys) :: Record {

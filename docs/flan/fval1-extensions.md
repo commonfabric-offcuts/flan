@@ -42,7 +42,7 @@ chapter specifies them. The additions:
   object which has the method `op ()`.
 * **Tags beyond the tag rule.** A pickle or hash tag, or a `quant` unit,
   in a literal may be outside its FVAL1
-  [tag syntax](../manual/data-model/README.md#tags), unquoted or quoted
+  [tag syntax](./values.md#tags), unquoted or quoted
   (`#com.example.Draft {}`, `#"widget"(1)`, `#"Odd Tag"(1)`,
   `#quant["a b": 1]`),
   as the

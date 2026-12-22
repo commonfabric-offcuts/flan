@@ -28,27 +28,27 @@ The limits are of two kinds:
 
 * An identifier is 1 to 100 characters: an ASCII letter or `_`, then ASCII
   letters, digits, and `_`. Defined in:
-  [Identifiers](./manual/data-model/README.md#identifiers).
+  [Identifiers](./flan/values.md#identifiers).
 * A tag has at most 10 components, the prefixes and the name counted together.
-  Defined in: [Tags](./manual/data-model/README.md#tags).
+  Defined in: [Tags](./flan/values.md#tags).
 * Each component of a tag is at most 100 characters, the identifier limit.
-  Defined in: [Tags](./manual/data-model/README.md#tags).
+  Defined in: [Tags](./flan/values.md#tags).
 * A version is a whole number of at least 1, in minimal form, of at most 10
   digits. Defined in: [Minimal whole
-  numbers](./manual/data-model/README.md#minimal-whole-numbers),
-  [Tags](./manual/data-model/README.md#tags).
+  numbers](./flan/values.md#minimal-whole-numbers),
+  [Tags](./flan/values.md#tags).
 * A tag with a prefix has a version; a pickle's tag (a type tag) always does.
-  Defined in: [Tags](./manual/data-model/README.md#tags).
+  Defined in: [Tags](./flan/values.md#tags).
 * An unquoted symbol is at most 10 identifiers and a version, under the tag
   limits. Defined in:
   [`symbol`](../src/flan-system/skeletons/core/base/Symbol.flan#fval1-syntax),
-  [Tags](./manual/data-model/README.md#tags).
+  [Tags](./flan/values.md#tags).
 * An unquoted record key is in the tag syntax, under its limits, or is a minimal
   whole number of up to 1024 digits, a symbol's limit. Defined in:
   [`record`](../src/flan-system/skeletons/core/base/Record.flan#fval1-syntax).
 * FVAL1 and FVJ1 carry a pickle only with a type tag, and a hash only with a
   tag in the tag syntax. Defined in: [Tags in
-  interchange](./manual/data-model/README.md#tags-in-interchange).
+  interchange](./flan/values.md#tags-in-interchange).
 
 A symbol or record key past these limits is still a value, written quoted,
 within a symbol's limit of 1024 code points (below).
@@ -125,7 +125,7 @@ within a symbol's limit of 1024 code points (below).
 ### Structures
 
 * A value is a tree: nothing contains itself. Defined in:
-  [Values](./manual/data-model/README.md#values).
+  [Values](./flan/values.md#values).
 * A record has at most one property per key, and a record literal, JSON object,
   or FVJ1 object naming a key twice is a syntax error. Defined in:
   [`record`](../src/flan-system/skeletons/core/base/Record.flan#fval1-syntax).
@@ -254,7 +254,7 @@ each pair of their parts which it takes, it first settles what it can without
 looking into them:
 
 * Two values of different types are not equal, and are in the order of their
-  types (see [the order](./manual/data-model/README.md#order)).
+  types (see [the order](./flan/comparing.md#order)).
 * Two arrays, records, pickles, or messages which are the same value are equal.
 * Two arrays, records, pickles, or messages at the level past the limit are the
   error.
@@ -292,7 +292,7 @@ and for two `quant`s of different units, before they compare anything. Two
 arrays, records, pickles, or messages are compared as equality compares them,
 by `==` and `!=`, or as the order does, by the others: in the same order, and
 each pair of their parts by that comparison (see [the intra-type
-comparisons](./manual/data-model/README.md#the-intra-type-comparisons)).
+comparisons](./flan/comparing.md#the-intra-type-comparisons)).
 
 The methods which compare values by equality compare one pair after another,
 each as `:==:` does with the value's own element, or its value at a key, first,
@@ -306,7 +306,7 @@ and stop where the answer is settled:
   order, until one differs. `.startsWith()` and `.endsWith()` compare one
   element, and `.startsWithSeq()` and `.endsWithSeq()` the run's elements, in
   order, until one differs.
-* **[Changed copies](./manual/data-model/README.md#changed-copies).** `.with()`,
+* **[Changed copies](./flan/shared-methods.md#changed-copies).** `.with()`,
   and arrays' `.overlay()`, compare each value which they set with the one
   there, in the order in which the arguments first set its key or index, until
   one differs or has nothing there to compare with. They compare nothing where
@@ -379,7 +379,7 @@ other types, whose values a comparison never looks into, nothing is promised
 but what the first list states: which values are the same matters there only
 to `.map()`, whose result is the value itself where each result is the element
 it was called with (see [the visiting
-methods](./manual/data-model/README.md#the-visiting-methods)).
+methods](./flan/shared-methods.md#the-visiting-methods)).
 
 ### Recursion depth
 
@@ -777,7 +777,7 @@ carry its state from one time round to the next.
 * [IEEE 754-2019](https://standards.ieee.org/ieee/754/6210/) binary64: the
   range of a `float`.
 * This manual's pages that define the limits collected here: the [data
-  model](./manual/data-model/README.md) and its type pages,
+  model](./flan/values.md) and its type pages,
   [FVAL1](./formats/fval1/README.md), [FVJ1](./formats/fvj1.md), [JSON and
   JSONC](./formats/json.md), the [`fvi` CLI tool](./tools/fvi.md), and
   [terminal output](./tools/terminal-output.md).

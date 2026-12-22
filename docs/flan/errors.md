@@ -590,7 +590,7 @@ Each of these is located at the start of the offending token.
   leading zero, such as `Abc@0`, `Abc@01`, or `Abc@`.
 * ``Cannot use the pickle tag `<tag>` in FVAL1: it is not a valid type tag.`` --
   In FVAL1, a pickle tag outside the [type tag
-  syntax](../manual/data-model/README.md#tags): any quoted tag (`"Odd Tag"`, and
+  syntax](./values.md#tags): any quoted tag (`"Odd Tag"`, and
   `"Abc@1"` too), which Flan reads; or an unquoted one with no version, such as
   `com.example.Draft`, which Flan reads too, or `widget`, which Flan reports as
   the next entry states. _tag_ is as written, quotes included. A tag malformed
@@ -609,7 +609,7 @@ Each of these is located at the start of the offending token.
   _word_ is as written.
 * ``Cannot use the hash tag `<tag>` in FVAL1: it is not a valid tag.`` -- The
   same, for a hash's algorithm tag outside the
-  [tag syntax](../manual/data-model/README.md#tags), such as `"x-y"` or `a.b`.
+  [tag syntax](./values.md#tags), such as `"x-y"` or `a.b`.
 * ``Cannot use the quant unit `<unit>` in FVAL1: it is not a valid tag.`` -- The
   same, for a
   [`quant`](../../src/flan-system/skeletons/core/base/Quant.flan#fval1-syntax)'s
@@ -1304,11 +1304,11 @@ and [`ReadFailed`](#readfailed).
 ### FVAL1 encoding errors
 
 Writing a value as FVAL1 is a runtime error for a value with a pickle tag
-outside the [type tag syntax](../manual/data-model/README.md#tags)
+outside the [type tag syntax](./values.md#tags)
 (<code>(<i>prefix</i>.)&#42;<i>name</i>@<i>version</i></code>): one with no
 version, such as `widget` or `com.example.Draft`, or one which only the quoted
 syntax can write; and for one with a hash tag outside the [tag
-syntax](../manual/data-model/README.md#tags)
+syntax](./values.md#tags)
 (<code>(<i>prefix</i>.)&#42;<i>name</i>(@<i>version</i>)?</code>, the version
 required when there is a prefix), or with a `quant` unit outside the tag syntax.
 The [`debug` form](../formats/debug.md) writes all of them. The message has a
@@ -1325,7 +1325,7 @@ location only when it comes from a method call, such as a data format's `write`:
   unit :: Symbol }`, with `formatName: @fval1`.
 * `` Cannot write a value of class `<class>` as FVAL1. `` -- An
   [identity-bearing
-  object](../manual/runtime/README.md#identity-bearing-objects), which is not
+  object](./values.md#identity-bearing-objects), which is not
   data: _class_ is `Iota` or the class of an object. Its problem is
   `core.problem.ClassNotWritable@1 { formatName :: Symbol, className :: Symbol
   }`, with `formatName: @fval1`.
@@ -1337,13 +1337,13 @@ with a tag the format cannot carry, and for a `quant` it has no form for. The
 message has a location only when it comes from a method call:
 
 * `` Cannot write the pickle tag `<tag>` as FVJ1. `` -- The tag is outside the
-  [type tag syntax](../manual/data-model/README.md#tags), as for FVAL1 above.
+  [type tag syntax](./values.md#tags), as for FVAL1 above.
   The names of FVJ1's own forms (`hole`, `object`, `quote`), having no version,
   are errors this way. Its problem is `core.problem.TagNotWritable@1 {
   formatName :: Symbol, kind :: Symbol, tag :: Symbol }`, with `formatName:
   @fvj1` and `kind: @pickle`.
 * `` Cannot write a value of class `<class>` as FVJ1. `` -- An [identity-bearing
-  object](../manual/runtime/README.md#identity-bearing-objects), as for FVAL1
+  object](./values.md#identity-bearing-objects), as for FVAL1
   above. Its problem is `core.problem.ClassNotWritable@1 { formatName :: Symbol,
   className :: Symbol }`, with `formatName: @fvj1`.
 * ``Cannot write a pickle tagged `<tag>` as FVJ1: the tag conflicts with
@@ -1368,7 +1368,7 @@ message has a location only when it comes from a method call:
   it is. Its problem is `core.problem.Fvj1TagIsQuantForm@1 { tag :: Symbol, unit
   :: Symbol }`.
 * `` Cannot write the hash tag `<tag>` as FVJ1. `` -- A hash's algorithm tag
-  outside the [tag syntax](../manual/data-model/README.md#tags), as for FVAL1
+  outside the [tag syntax](./values.md#tags), as for FVAL1
   above. Its problem is `core.problem.TagNotWritable@1 { formatName :: Symbol,
   kind :: Symbol, tag :: Symbol }`, with `formatName: @fvj1` and `kind: @hash`.
 * `` Cannot write a `quant` with the unit `<unit>` as FVJ1: FVJ1 has a form only
