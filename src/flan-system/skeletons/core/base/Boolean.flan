@@ -19,10 +19,10 @@ corresponds to the JavaScript `boolean` of the Common Fabric
 [`labs`](https://github.com/commonfabric/labs) project's data model.
 
 Two `boolean`s are
-[equal](../../../../../docs/manual/data-model/README.md#equality) when they are
+[equal](../../../../../docs/flan/values.md#equality) when they are
 the same truth value.
 
-In the [order](../../../../../docs/manual/data-model/README.md#order) of values,
+In the [order](../../../../../docs/flan/values.md#order) of values,
 `false` is before `true`.
 
 ## FVAL1 syntax
@@ -46,7 +46,7 @@ Flan adds nothing to the FVAL1 syntax of a `boolean`.
 Every value of type `boolean` is of the
 [class](./Class.flan) `Boolean`, which is under
 `Value`. Besides the [universal
-methods](../../../../../docs/manual/data-model/README.md#universal-methods), a
+methods](../../../../../docs/flan/values.md#universal-methods), a
 `boolean` has the one on this page, the logical "not" (`!x`).
 
 The [boolean

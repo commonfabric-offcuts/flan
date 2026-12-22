@@ -12,7 +12,7 @@ of it. No value's own class is `Any`. [The class
 tree](../base.flan#the-class-tree) has the place of every built-in class.
 
 Its methods are the [universal
-methods](../../../../../docs/manual/data-model/README.md#universal-methods),
+methods](../../../../../docs/flan/values.md#universal-methods),
 which every value has. They give a value's class and its hash, and compare it
 with another value. An object of a class which a program defines has them too,
 and the class can define just one of them anew, `op as`.
@@ -21,11 +21,11 @@ and the class can define just one of them anew, `op as`.
 each:
 
 * By the data model's
-  [equality](../../../../../docs/manual/data-model/README.md#equality) and
-  [order](../../../../../docs/manual/data-model/README.md#order), which are
+  [equality](../../../../../docs/flan/values.md#equality) and
+  [order](../../../../../docs/flan/values.md#order), which are
   defined for any two values: `op :==:` and `op :<=>:`.
 * By the [intra-type
-  comparisons](../../../../../docs/manual/data-model/README.md#the-intra-type-comparisons),
+  comparisons](../../../../../docs/flan/values.md#the-intra-type-comparisons),
   which are defined only for two values of one type, and which compare `float`s
   as IEEE 754 does: `op ==` and `op <=>`.
 
@@ -57,7 +57,7 @@ export class Any {
 
   ---
   Makes the value's hash, with an algorithm which the call names. Values which
-  are [equal](../../../../../docs/manual/data-model/README.md#equality) have the
+  are [equal](../../../../../docs/flan/values.md#equality) have the
   same hash. The manual's page on
   [hashing](../../../../../docs/formats/hashing.md) specifies the
   algorithms, and which values each one can hash.
@@ -84,7 +84,7 @@ export class Any {
 
   ---
   Tells whether the value is
-  [equal](../../../../../docs/manual/data-model/README.md#equality) to another.
+  [equal](../../../../../docs/flan/values.md#equality) to another.
   The operators `:==:` and `:!=:` call this when their two operands are of one
   type. Where the value has parts, each is compared with the other value's as
   `:==:` compares them.
@@ -110,7 +110,7 @@ export class Any {
 
   ---
   Tells how the value and another of its type stand in the
-  [order](../../../../../docs/manual/data-model/README.md#order) of all values.
+  [order](../../../../../docs/flan/values.md#order) of all values.
   The operators `:<=>:`, `:<:`, `:<=:`, `:>:`, and `:>=:` call this when their
   two operands are of one type, and order two of different types themselves.
   Where the value has parts, each is ordered with the other value's as those
@@ -137,7 +137,7 @@ export class Any {
 
   ---
   Tells how the value and another of its type stand in the [intra-type
-  order](../../../../../docs/manual/data-model/README.md#the-intra-type-comparisons).
+  order](../../../../../docs/flan/values.md#the-intra-type-comparisons).
   The operators `<=>`, `<`, `<=`, `>`, and `>=` call this, and there is no
   method for any of the last four.
 
@@ -162,7 +162,7 @@ export class Any {
 
   ---
   Tells whether the value is equal to another of its type by the [intra-type
-  comparison](../../../../../docs/manual/data-model/README.md#the-intra-type-comparisons).
+  comparison](../../../../../docs/flan/values.md#the-intra-type-comparisons).
   The operator `==` calls this, and so does `!=`, for the opposite of the
   result. There is no method `op !=`.
 

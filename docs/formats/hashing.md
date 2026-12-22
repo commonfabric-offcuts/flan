@@ -4,7 +4,7 @@ Hashing
 Every value has a hash: a
 [`hash`](../../src/flan-system/skeletons/core/base/Hash.flan) value which
 identifies it by content. Two values that are
-[equal](../manual/data-model/README.md#equality) have the same hash, whatever
+[equal](../flan/values.md#equality) have the same hash, whatever
 their source text looked like, and a hash depends on nothing but the value. Flan
 defines three hash algorithms: `fid1`, which hashes every value of the data
 model; `flan`, which hashes those and the [identity-bearing
@@ -24,7 +24,7 @@ $ flan
 One method exposes hashing,
 [`.hash()`](../../src/flan-system/skeletons/core/base/Any.flan#hash), and every
 value has it: it is one of the [universal
-methods](../manual/data-model/README.md#universal-methods). There is no default
+methods](../flan/values.md#universal-methods). There is no default
 algorithm: the method call always names one, as in `.hash(@fid1)`, so a hash
 written down with it means the same thing wherever it is read. An algorithm's
 name is the string of the symbol that names it and of the tag of the hashes it

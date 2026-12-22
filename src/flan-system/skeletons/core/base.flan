@@ -32,7 +32,7 @@ Any
   [compared](../../../../docs/manual/runtime/comparison.md) by their contents:
   the classes of the data types are under it. Each of those is named for its
   type, capitalized, and is closed: what its values do is fixed by the [data
-  model](../../../../docs/manual/data-model/README.md), so no class is under it,
+  model](../../../../docs/flan/values.md), so no class is under it,
   and none can be.
 * `Iota` -- [`iota`s](./base/Iota.flan), the
   [identity-bearing](../../../../docs/manual/runtime/README.md#identity-bearing-objects)

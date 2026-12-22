@@ -2,7 +2,7 @@
  * Tree-sitter grammar for FVAL1 (Fabric Value syntax, version 1).
  *
  * Follows `docs/formats/fval1/README.md` and the FVAL1 syntax sections
- * of `docs/manual/data-model/`. Handles value streams with optional `fval1:`
+ * of `docs/flan/values.md`. Handles value streams with optional `fval1:`
  * prefixes, signed number tokens (so `1-1` and `1+1` are two adjacent values),
  * adjacent structured values (`[1][2]`), and all FVAL1 literal types.
  */

@@ -74,7 +74,7 @@ Evaluation
   The [reference](../../src/flan-system/skeletons/core/base.flan) specifies
   the methods of each built-in class, and what each accepts. The ones every
   value has, such as `.class` and `.hash()`, are the [universal
-  methods](../manual/data-model/README.md#universal-methods). A method may take
+  methods](./values.md#universal-methods). A method may take
   optional arguments after its required ones, as a breaker's `break` does, and
   keyword arguments, as a stream's `printStr` does; its entry says so.
 * In a top-level program, the statements are evaluated in order, each once,

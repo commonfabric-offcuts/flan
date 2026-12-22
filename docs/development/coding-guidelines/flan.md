@@ -154,7 +154,7 @@ manual.
   "Overview and semantics" is the first. Then come the topics of the class's
   own, "What the methods share", if there is anything to say there, and
   "References", which the class's page has at its end. A class of one of the
-  [data model](../../manual/data-model/README.md)'s types has the sections of a
+  [data model](../../flan/values.md)'s types has the sections of a
   type's page, with the syntaxes after the overview. The page puts the others
   before the summary of the methods, and lists all of its sections after the
   introduction. A heading's anchor may not be one which the page has already,

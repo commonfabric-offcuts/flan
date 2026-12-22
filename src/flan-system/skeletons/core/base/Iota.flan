@@ -16,10 +16,10 @@ but not an [`Object`](./Object.flan): its class is directly under `Any`, beside
 `Value` and `Object`. Every object has an `iota`, its `.iota`, and an `iota` has
 none: it is an identity, rather than having one.
 
-An `iota` is [equal](../../../../../docs/manual/data-model/README.md#equality)
+An `iota` is [equal](../../../../../docs/flan/values.md#equality)
 only to itself: two `iota`s are never equal, whatever their numbers and names.
 
-Two `iota`s are [ordered](../../../../../docs/manual/data-model/README.md#order)
+Two `iota`s are [ordered](../../../../../docs/flan/values.md#order)
 by sequence number. Among the values of other types, an `iota` is in the place
 of its class's name, `Iota`, between `Int` and `Message`, and so before every
 object.

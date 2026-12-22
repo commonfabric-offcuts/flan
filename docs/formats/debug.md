@@ -16,8 +16,8 @@ Where writing a value as FVAL1 is an error, `debug` writes it anyway, in the
 same layout:
 
 * A tag outside its FVAL1 syntax (the [type tag
-  syntax](../manual/data-model/README.md#tags) for a pickle, the [tag
-  syntax](../manual/data-model/README.md#tags) for a hash and for a `quant`'s
+  syntax](../flan/values.md#tags) for a pickle, the [tag
+  syntax](../flan/values.md#tags) for a hash and for a `quant`'s
   unit) is written as it is when it fits the unquoted syntax Flan reads in its
   place (a `.`-joined sequence of identifiers with an optional version of at
   least 1, such as `com.example.Draft` or `a.b`, and for a hash or a unit also a

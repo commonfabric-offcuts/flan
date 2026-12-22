@@ -9,7 +9,7 @@ assignments, and function and class statements, with blocks, `if`, named blocks,
 `while`, and functions directing what is evaluated. An **expression** starts
 from variables and literals and applies methods to their values: every getter
 call, bracket form, call, and operator is a method call. Flan's values are those
-of the [data model](../manual/data-model/README.md), and Flan is a strict
+of the [data model](./values.md), and Flan is a strict
 superset of [FVAL1](../formats/fval1/README.md), in both its values and its
 syntax: every FVAL1 value is an expression of Flan, which evaluates to that
 value. Flan text is evaluated as a program, or else read as data: the [data
@@ -31,9 +31,9 @@ calls included, on the [desugaring](./desugaring.md) page. What it adds to the
 syntax of each type is on that type's page, under "Flan syntax", with the
 methods of its class: the page of the class in the
 [reference](../../src/flan-system/skeletons/core/base.flan). The [data
-model](../manual/data-model/README.md) chapter's overview gives the meaning of
+model](./values.md) chapter's overview gives the meaning of
 each method that more than one class has and the [universal
-methods](../manual/data-model/README.md#universal-methods). The
+methods](./values.md#universal-methods). The
 [runtime](../manual/runtime/README.md) chapter describes the objects a program
 works with, and the import sources it gets them from. How `fvi` evaluates a
 program against each value read is described in the [`fvi`
@@ -53,7 +53,7 @@ vat. Carrying on confused can quietly corrupt everything it touches afterward.
 
 The specification is in these pages, in this order:
 
-* [Data model](../manual/data-model/README.md)
+* [Data model](./values.md)
 * [Comparisons](../manual/runtime/comparison.md)
 * [Standard pickle tags](./standard-pickle-tags.md)
 * [Programs](./programs.md)

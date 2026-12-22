@@ -34,16 +34,16 @@ system opens.
 
 An object is an [identity-bearing
 object](../../../../../docs/manual/runtime/README.md#identity-bearing-objects):
-it is [equal](../../../../../docs/manual/data-model/README.md#equality) only to
+it is [equal](../../../../../docs/flan/values.md#equality) only to
 itself, and in particular not to its `iota`.
 
-Objects are [ordered](../../../../../docs/manual/data-model/README.md#order)
+Objects are [ordered](../../../../../docs/flan/values.md#order)
 after every other value, and among themselves by class: in the order of their
 classes' names, then, for classes of one name, of their classes' sequence
 numbers, and then, for two of one class, of their own (their `iota`s').
 
 The [intra-type
-comparisons](../../../../../docs/manual/data-model/README.md#the-intra-type-comparisons)
+comparisons](../../../../../docs/flan/values.md#the-intra-type-comparisons)
 compare two objects the same way, whatever their classes: an object is of type
 `object` whatever its class.
 

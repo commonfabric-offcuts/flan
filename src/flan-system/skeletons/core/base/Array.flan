@@ -33,17 +33,17 @@ like the holes in a sparse JavaScript array. A hole is not a value (there is no
 "hole" type), and reading one is an error. Holes count toward an array's
 `.length` but not toward its `.size`.
 
-Two arrays are [equal](../../../../../docs/manual/data-model/README.md#equality)
+Two arrays are [equal](../../../../../docs/flan/values.md#equality)
 when they have the same length, with holes at the same indices and equal
 elements at the others. A hole is equal to no element.
 
-Two arrays are [ordered](../../../../../docs/manual/data-model/README.md#order)
+Two arrays are [ordered](../../../../../docs/flan/values.md#order)
 by the first index at which they differ: a hole is before any element, two
 elements are in their own order, and an array which is the beginning of another
 is before it.
 
 The [intra-type
-comparisons](../../../../../docs/manual/data-model/README.md#the-intra-type-comparisons)
+comparisons](../../../../../docs/flan/values.md#the-intra-type-comparisons)
 compare two arrays as equality and the order do, elements and all: two arrays of
 different lengths are not equal, and the shorter of two of which one is the
 beginning of the other is before it.
@@ -220,7 +220,7 @@ After an expression, `[start..end]` and `[start..!end]` are the
 [slice
 forms](../../../../../docs/flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
 which call the methods `op [..]` and `op [..!]` (see
-[slices](../../../../../docs/manual/data-model/README.md#slices)). At the start
+[slices](../../../../../docs/flan/values.md#slices)). At the start
 of an expression, `[` always begins an array literal.
 
 ```console
@@ -255,18 +255,18 @@ $ flan
 Every value of type `array` is of the
 [class](./Class.flan) `Array`, which is under
 `Value`. Besides the [universal
-methods](../../../../../docs/manual/data-model/README.md#universal-methods), an
+methods](../../../../../docs/flan/values.md#universal-methods), an
 array has the ones on this page.
 
 An array's elements are indexed from zero, and may have holes, which the methods
 that visit elements skip. An array has the [visiting
-methods](../../../../../docs/manual/data-model/README.md#the-visiting-methods)
+methods](../../../../../docs/flan/values.md#the-visiting-methods)
 (`forEach`, `map`, and `filter`), those which make [changed
-copies](../../../../../docs/manual/data-model/README.md#changed-copies) (`with`,
+copies](../../../../../docs/flan/values.md#changed-copies) (`with`,
 `without`, and `overlay`), the [search
-methods](../../../../../docs/manual/data-model/README.md#the-search-methods)
+methods](../../../../../docs/flan/values.md#the-search-methods)
 (`locate` and the rest), and the
-[slices](../../../../../docs/manual/data-model/README.md#slices), whose rules
+[slices](../../../../../docs/flan/values.md#slices), whose rules
 are in the overview of the data model. A search compares elements by the data
 model's equality, so a value of another type is simply unequal (the `int` `1` is
 not found looking for the string `"1"`); a hole matches nothing, and a sequence
@@ -408,7 +408,7 @@ export final class Array extends Value {
   ---
   Calls a function once for each element, in order of index. Holes are skipped.
   The manual's section on [the visiting
-  methods](../../../../../docs/manual/data-model/README.md#the-visiting-methods)
+  methods](../../../../../docs/flan/values.md#the-visiting-methods)
   has the rules for the calls, such as how to stop early.
 
   ```console
@@ -732,7 +732,7 @@ export final class Array extends Value {
     others. Where it is equal to this one, it is this array itself, and where
     just one of the arrays, this one among them, has elements and the result is
     equal to it, it is that array itself. The manual's section on [changed
-    copies](../../../../../docs/manual/data-model/README.md#changed-copies) has
+    copies](../../../../../docs/flan/values.md#changed-copies) has
     how it compares the elements.
   ---
   public overlay(unused ...arrays :: Arrays) :: Array {
@@ -818,7 +818,7 @@ export final class Array extends Value {
     this one, with holes before that index. With an index alone, or where each
     element it sets is equal to the one at its index, it is this array itself.
     The manual's section on [changed
-    copies](../../../../../docs/manual/data-model/README.md#changed-copies) has
+    copies](../../../../../docs/flan/values.md#changed-copies) has
     how it compares them.
   ---
   public with(unused ...pairs :: Anys) :: Array {

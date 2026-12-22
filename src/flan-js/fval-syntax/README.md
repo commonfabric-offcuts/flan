@@ -26,7 +26,7 @@ changing the grammar.
 ## References
 
 * The manual's `docs/formats/fval1/README.md` and the type pages in
-  `docs/manual/data-model/`: the value syntax this package parses, type by
+  `docs/flan/values.md`: the value syntax this package parses, type by
   type; `docs/flan/README.md` and the type pages' "Flan syntax"
   sections for Flan's tag rule and computed values; and
   `docs/flan/errors.md` for every syntax error's text and location

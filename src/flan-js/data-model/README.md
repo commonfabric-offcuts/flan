@@ -88,7 +88,7 @@ immutable value. The linter allows
   (V8 `main`), `((1 << 30) - 1) / 64 * 64` on a 64-bit host.
   `FabricInt.MAX_BITS` is 2^19, half the least of these, as a margin under
   all of them.
-* The manual's `docs/manual/data-model/`: the authority on each type's
+* The manual's `docs/flan/values.md`: the authority on each type's
   methods; and `docs/manual/runtime/`, on those of `iota` and `object`
   (`FabricObject`, with a subclass for each kind of object: `FabricFunction`
   here, and `@this/std-core`'s `FabricOutputStream` and

@@ -65,7 +65,7 @@ A built-in class has one page, its page in the reference, which is made from the
 doc comments of its
 [skeleton](./coding-guidelines/flan.md#skeletons-of-classes). They are the one
 source of what is true of the class, and, for one of the [data
-model](../manual/data-model/README.md)'s, of the type. A `core:` namespace has
+model](../flan/values.md)'s, of the type. A `core:` namespace has
 one page likewise, made from its skeleton, its module, or both. Each statement
 is in one place there, or in the manual:
 

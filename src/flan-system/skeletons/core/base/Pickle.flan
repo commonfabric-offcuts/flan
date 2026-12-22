@@ -39,20 +39,20 @@ The data model attaches no meaning to any particular tag or to the shape of
 the payload. It is up to the producer and consumer of a value to agree on
 those. The version that every type tag carries is a convention for evolving
 such agreements over time: the [tag
-syntax](../../../../../docs/manual/data-model/README.md#tags) requires it, but
+syntax](../../../../../docs/flan/values.md#tags) requires it, but
 gives no version a meaning. A pickle tagged `Bytes@1` is a pickle, not a
 [`blob`](./Blob.flan) value, whatever its payload, and its class is `Pickle`,
 never one named for its tag.
 
 Two pickles are
-[equal](../../../../../docs/manual/data-model/README.md#equality) when their
+[equal](../../../../../docs/flan/values.md#equality) when their
 tags are equal and their payloads are equal.
 
-Two pickles are [ordered](../../../../../docs/manual/data-model/README.md#order)
+Two pickles are [ordered](../../../../../docs/flan/values.md#order)
 by tag, and two of one tag by payload.
 
 The [intra-type
-comparisons](../../../../../docs/manual/data-model/README.md#the-intra-type-comparisons)
+comparisons](../../../../../docs/flan/values.md#the-intra-type-comparisons)
 compare two pickles as equality and the order do, payloads and all: two pickles
 of different tags are not equal, and are ordered by tag.
 
@@ -70,7 +70,7 @@ any other, which FVJ1 has no form for.
 By convention, a tag whose first component is `core` is reserved for the
 system: the language, its runtimes, and the types they define, as opposed to
 anything an application defines (see [tags in
-interchange](../../../../../docs/manual/data-model/README.md#tags-in-interchange)).
+interchange](../../../../../docs/flan/values.md#tags-in-interchange)).
 The system makes pickles of two kinds under such tags, each with a record as its
 payload:
 
@@ -103,7 +103,7 @@ itself, written right after the tag with its own brackets: `#Tag@1 [1, 2]` and
 `#Tag@1 { x: 1 }` are the same values as `#Tag@1([1, 2])` and
 `#Tag@1({ x: 1 })`.
 
-* The tag is a [type tag](../../../../../docs/manual/data-model/README.md#tags),
+* The tag is a [type tag](../../../../../docs/flan/values.md#tags),
   <code>(<i>prefix</i>.)&#42;<i>name</i>@<i>version</i></code>, written
   unquoted: `Donut@2`, `widget@1`, and `com.example.Widget@2`. FVAL1 reads a
   pickle only if its tag is a type tag: any other tag, quoted or not, is a
@@ -206,7 +206,7 @@ tag         ::= (component ".")+ component ("@" version)?
   string, and a string whose content is a type tag, which is then just that
   tag). Such a pickle is a value like any other, but FVAL1 cannot write it. The
   rules of the unquoted [tag
-  syntax](../../../../../docs/manual/data-model/README.md#tags) still apply:
+  syntax](../../../../../docs/flan/values.md#tags) still apply:
   `a..b` and `Abc@0` are syntax errors in Flan too.
 * An unquoted tag of a single component needs a version, as in FVAL1: a `#`
   followed by an identifier other than `base64` and `quant` (which begin
@@ -274,7 +274,7 @@ entry6:1:2: The pickle tag `widget` must be quoted: write `#"widget"`.
 Every pickle, whatever its tag, is of the
 [class](./Class.flan) `Pickle`, which is under
 `Value`. Besides the [universal
-methods](../../../../../docs/manual/data-model/README.md#universal-methods), a
+methods](../../../../../docs/flan/values.md#universal-methods), a
 pickle has the getters `.tag` and `.payload`, which this page specifies. A
 pickle has no `.length`, `.size`, or bracket form of its own; use `.payload` and
 then access the resulting value.
@@ -294,7 +294,7 @@ then access the resulting value.
   [2.5.3](../../../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#253-interchange-and-implementation-latitude):
   the type tag syntax of the data model's interchange formats, which FVAL1 uses
   as it is, and the conventions for tags described under [tags in
-  interchange](../../../../../docs/manual/data-model/README.md#tags-in-interchange).
+  interchange](../../../../../docs/flan/values.md#tags-in-interchange).
 ---
 export final class Pickle extends Value {
   ---

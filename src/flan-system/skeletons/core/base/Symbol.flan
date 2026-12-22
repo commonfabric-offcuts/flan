@@ -19,11 +19,11 @@ the `symbol` of the Common Fabric
 [`labs`](https://github.com/commonfabric/labs) project's data model.
 
 A symbol's identity is its string: two symbols with the same string are the same
-symbol, and [equal](../../../../../docs/manual/data-model/README.md#equality).
+symbol, and [equal](../../../../../docs/flan/values.md#equality).
 Symbols and strings are nonetheless distinct types: `@abc` and `"abc"` are
 different values.
 
-Two symbols are [ordered](../../../../../docs/manual/data-model/README.md#order)
+Two symbols are [ordered](../../../../../docs/flan/values.md#order)
 as their strings are.
 
 A symbol's string is at most 1024 code points, counted as a string's length
@@ -55,11 +55,11 @@ symbolName ::= identifier ("." identifier)* ("@" version)?
 
 * The unquoted syntax, `@` immediately followed by a `symbolName`, is allowed
   when the symbol's string is a `symbolName`: one or more
-  [identifiers](../../../../../docs/manual/data-model/README.md#identifiers)
+  [identifiers](../../../../../docs/flan/values.md#identifiers)
   joined by `.`, optionally followed by `@` and a
-  [version](../../../../../docs/manual/data-model/README.md#minimal-whole-numbers),
+  [version](../../../../../docs/flan/values.md#minimal-whole-numbers),
   a whole number of at least 1 with no leading zero. This is the unquoted form
-  of a [tag](../../../../../docs/manual/data-model/README.md#tags) in Flan, so a
+  of a [tag](../../../../../docs/flan/values.md#tags) in Flan, so a
   symbol whose string is a tag written unquoted is written unquoted too:
   `@Tag@1`, `@com.example.Draft`, `@fid1`, `@a.b.c@2`.
 * The whole unquoted symbol is one token, with nothing between its parts. A
@@ -136,7 +136,7 @@ and its string is the tag: `#(@Tag@1)(1)` is `#Tag@1(1)`.
 Every value of type `symbol` is of the
 [class](./Class.flan) `Symbol`, which is under
 `Value`. Besides the [universal
-methods](../../../../../docs/manual/data-model/README.md#universal-methods), a
+methods](../../../../../docs/flan/values.md#universal-methods), a
 symbol has the getter `.string`, which this page specifies. A symbol has no
 `.length`, `.size`, or bracket form; use `.string` and then access the resulting
 string.

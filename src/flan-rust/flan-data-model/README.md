@@ -22,7 +22,7 @@ and canonical ECMA-262 `float` formatting.
 
 ## References
 
-* `docs/manual/data-model/`: the authoritative specification of the 14 types,
+* `docs/flan/values.md`: the authoritative specification of the 14 types,
   equality, order, and intra-type comparisons.
 * `src/flan-js/error/export/ProblemCatalog.js` and `ProblemDocs.js`: the
   JavaScript reference's problem names, payload schemas, message templates, and

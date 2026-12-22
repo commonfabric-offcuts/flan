@@ -1,7 +1,7 @@
 Runtime library
 ===============
 
-The [data model](../data-model) defines values, [Flan](../../flan), built on the
+The [data model](../../flan/values.md) defines values, [Flan](../../flan), built on the
 [FVAL1](../../formats/fval1) value syntax, defines the programs that compute
 with them, and the **language runtime** is what evaluates those. A context that
 invokes the runtime, such as the `fvi` or `flan` tool or a program embedding the
@@ -270,8 +270,8 @@ true
 
 ## Identity-bearing objects
 
-A value of the [data model](../data-model) is data: it is what it holds, two
-of them with the same content are [equal](../data-model/README.md#equality),
+A value of the [data model](../../flan/values.md) is data: it is what it holds, two
+of them with the same content are [equal](../../flan/values.md#equality),
 and there is nothing else to tell them apart. An **identity-bearing object**
 is a value that is not data: it is equal only to itself. There are two kinds
 of them:

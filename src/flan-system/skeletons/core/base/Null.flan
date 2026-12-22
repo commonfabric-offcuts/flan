@@ -16,7 +16,7 @@ written `null`. It is the same `null` as in JSON and JavaScript, and is distinct
 from [`undefined`](./Undefined.flan). It corresponds to the `null` of the Common
 Fabric [`labs`](https://github.com/commonfabric/labs) project's data model.
 
-`null` is [equal](../../../../../docs/manual/data-model/README.md#equality) to
+`null` is [equal](../../../../../docs/flan/values.md#equality) to
 itself and to no other value.
 
 ## FVAL1 syntax
@@ -40,7 +40,7 @@ Flan adds nothing to the FVAL1 syntax of `null`.
 `null` is of the [class](./Class.flan) `Null`,
 which is under `Value`; this page lists what it inherits. `null` has only the
 [universal
-methods](../../../../../docs/manual/data-model/README.md#universal-methods).
+methods](../../../../../docs/flan/values.md#universal-methods).
 
 ## References
 

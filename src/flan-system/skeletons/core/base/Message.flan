@@ -35,12 +35,12 @@ calls the method it names with its arguments.
 
 A message is data, like any value of the data model: it is its content, and
 has no identity. Two messages are
-[equal](../../../../../docs/manual/data-model/README.md#equality) when their
+[equal](../../../../../docs/flan/values.md#equality) when their
 names are equal, their positional arguments are equal, and their keyword
 arguments are equal. Two messages are
-[ordered](../../../../../docs/manual/data-model/README.md#order) by name, then
+[ordered](../../../../../docs/flan/values.md#order) by name, then
 by positional arguments, and then by keyword arguments. The [intra-type
-comparisons](../../../../../docs/manual/data-model/README.md#the-intra-type-comparisons)
+comparisons](../../../../../docs/flan/values.md#the-intra-type-comparisons)
 compare two messages as equality and the order do, arguments and all.
 
 An argument may be any value, an
@@ -89,7 +89,7 @@ method call's are: `#.round(2, mode: @half)`.
   whitespace or comment between, as a pickle's tag follows its `#`. A `#`
   followed by `..` begins no message.
 * The name and each keyword are an
-  [identifier](../../../../../docs/manual/data-model/README.md#identifiers), a
+  [identifier](../../../../../docs/flan/values.md#identifiers), a
   word which is a value or a reserved word included (`#.if(null: true)`), or a
   [`string`](./String.flan) literal, whose content is the name, for any other
   (`#."op +"(1)`, `#."get size"()`, `#.""()`).
@@ -288,7 +288,7 @@ entry9:1:12: Cannot apply a message in a method call: to apply one to the value 
 
 Every message is of the [class](./Class.flan)
 `Message`, which is under `Value`. Besides the [universal
-methods](../../../../../docs/manual/data-model/README.md#universal-methods), a
+methods](../../../../../docs/flan/values.md#universal-methods), a
 message has the getters `.name`, `.args`, and `.keywords`, which this page
 specifies. A message has no `.length`, `.size`, or bracket form of its own; use
 `.args` or `.keywords` and then access the resulting value.

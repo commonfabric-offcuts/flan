@@ -347,7 +347,7 @@ class, a method is called on `this`, `this.plus(q)`, or on another object.
 No two methods have the same name, and no method is named like an instance
 variable, or like a method every object has (`class`, `iota`, `hash`, and
 the rest of the [universal
-methods](../manual/data-model/README.md#universal-methods)). Those are found
+methods](./values.md#universal-methods)). Those are found
 first, so a class cannot replace them. A call of a method no object of the
 class has is the runtime error any such call is.
 
@@ -379,7 +379,7 @@ defines the methods the other forms call, under the names those forms use:
 
 The comparisons and the other methods every object has are fixed (they are found
 first), but for `op as`, which every value has with no answer by default (see
-[universal methods](../manual/data-model/README.md#universal-methods)), and
+[universal methods](./values.md#universal-methods)), and
 which an object's own replaces. A class's own methods (`op new`, `op instanceof
 from`, `op as from`) are not an object's, so a class defines none of those for
 its objects (`op as from`, which every class has with no answer by default, it

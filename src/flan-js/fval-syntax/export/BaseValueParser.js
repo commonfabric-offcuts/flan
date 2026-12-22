@@ -29,7 +29,7 @@ import { ValueTokenizer } from '#x/ValueTokenizer';
  * Base class for the parsers of `FabricValue` literal text: the productions the
  * value grammars share, per the manual's FVAL1 chapter
  * (`docs/formats/fval1/`), data model chapter
- * (`docs/manual/data-model/`), and Flan page (`docs/flan/`). There are
+ * (`docs/flan/values.md`), and Flan page (`docs/flan/`). There are
  * two grammars. FVAL1, the strict interchange syntax, is `@this/codec-fval1`'s
  * `Fval1Parser`, which adds the document level (a series of values, or exactly
  * one, each optionally prefixed `fval1:`); Flan's value grammar, a superset of
