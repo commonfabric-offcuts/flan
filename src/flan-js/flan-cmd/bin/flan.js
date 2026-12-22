@@ -44,6 +44,7 @@ async function main() {
       const session = new FlanRepl(envIo, { tty: replOpts.tty ?? undefined });
       const status  = await NodeRepl.run(session, {
         version,
+        terminalType:      envIo.env.TERM,
         takeTerminalInput: () => io.takeTerminalInput()
       });
 

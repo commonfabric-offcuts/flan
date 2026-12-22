@@ -21,6 +21,10 @@ struct PtySession {
 
 impl PtySession {
     fn spawn(args: &[&str]) -> Self {
+        Self::spawn_with_term(args, "xterm-256color")
+    }
+
+    fn spawn_with_term(args: &[&str], term: &str) -> Self {
         let mut master: libc::c_int = -1;
         let mut slave: libc::c_int = -1;
         let mut ws: libc::winsize = unsafe { std::mem::zeroed() };
@@ -67,7 +71,7 @@ impl PtySession {
 
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_flan"));
         cmd.args(args)
-            .env("TERM", "xterm-256color")
+            .env("TERM", term)
             .env_remove("COLORTERM")
             .env_remove("NO_COLOR")
             .env_remove("FLAN_TTY")
@@ -619,6 +623,32 @@ fn eval_query_restores_exact_termios_without_pendin() {
         "eval OSC 11 query left termios c_lflag changed (e.g. PENDIN): before={:#x} after={after:#x}",
         pty.orig_lflag
     );
+}
+
+#[test]
+fn interactive_session_leaves_a_dumb_terminal_in_line_mode() {
+    let mut pty = PtySession::spawn_with_term(&[], "dumb");
+    pty.read_until(b"\r\n> ", Duration::from_secs(5));
+    assert_eq!(pty.tty_lflag() & libc::ICANON, libc::ICANON);
+
+    // The terminal's line mode does the backspacing, and `Opt-Enter` is
+    // `Enter`. `Ctrl-C` drops what was typed, and gives the hint each time.
+    for (typed, answer) in [
+        (&b"1 + 9\x7f2\r"[..], &b"\r\n3\r\n> "[..]),
+        (b"20\x1b\r", b"\r\n20\r\n> "),
+        (b"typed\x03", b"/exit)\r\n> "),
+        (b"30 + 4\r", b"\r\n34\r\n> "),
+        (b"\x03", b"/exit)\r\n> "),
+    ] {
+        let mark = pty.buf.len();
+        pty.write_all(typed);
+        pty.read_until_from(mark, answer, Duration::from_secs(5));
+    }
+
+    pty.write_all(b"\x03");
+    let (status, out) = pty.wait_exit(Duration::from_secs(5));
+    assert!(status.success(), "expected exit 0: {status:?}, out={out:?}");
+    assert!(!out.contains('\x1b'), "expected no escapes: {out:?}");
 }
 
 #[test]

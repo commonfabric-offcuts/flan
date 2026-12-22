@@ -1349,43 +1349,41 @@ cannot hide in a suppressed category. A deliberate increase is recorded with
 <pre>
 scripts/dev-conformance [--build] [--js] [--rust] [--wasm] [--sea] \
     [--only=<i>text</i>] [--only-file=<i>path</i>] [--xfail-file=<i>path</i>] \
-    [--flan-only] [--shell-only] [--jobs=<i>n</i>] [--timeout=<i>seconds</i>] \
-    [--fvi=<i>path</i>] [--flan=<i>path</i>] [--update]
+    [--xfail-update] [--flan-only] [--shell-only] [--jobs=<i>n</i>] \
+    [--timeout=<i>seconds</i>] [--fvi=<i>path</i>] [--flan=<i>path</i>] [--update]
 </pre>
 
 Runs the conformance cases in `conformance/` against the built `fvi`
-implementations, by default all three: the JS CLI, the native Rust CLI, and
-the Rust `wasip2` CLI under `wasmtime`. <code>--fvi=<i>path</i></code> runs
-against any other executable instead, with <code>--flan=<i>path</i></code>
-naming its `flan` binary. <code>--only=<i>text</i></code> restricts
-the run to cases whose case file's path contains the text (an area path such as
-`fval1/types/float/` or a group such as `fvj1/` is the usual choice);
+implementations, by default all three: the JS CLI, the native Rust CLI, and the
+Rust `wasip2` CLI under `wasmtime`. <code>--fvi=<i>path</i></code> runs against
+any other executable instead, with <code>--flan=<i>path</i></code> naming its
+`flan` binary. <code>--only=<i>text</i></code> restricts the run to cases whose
+case file's path contains the text (an area path such as `fval1/types/float/` or
+a group such as `fvj1/` is the usual choice);
 <code>--only-file=<i>path</i></code> restricts the run to the case files or
 single commands listed one per line in _path_ (either an exact case file path,
 or <code><i>path</i>:<i>line</i></code> selecting the command whose `$` begins
 on that 1-based line; `#` comments and blank lines are ignored);
-<code>--xfail-file=<i>path</i></code> marks the case files or
-<code><i>path</i>:<i>line</i></code> commands listed in _path_ as expected to
-fail (an expected failure counts as `expected-fail` only when the command exits
-normally with an unsupported-feature diagnostic — `not supported yet` or `not
-yet implemented` on stderr, or on stdout when the command has `2>&1`, or a
-non-zero exit with empty stderr when the command has `2>/dev/null`; abnormal
-failures such as timeouts, signal kills, or panics, non-unsupported failures
-such as wrong answers, and listed commands that pass as `unexpected-pass` all
-fail the run);
-`--flan-only` runs only `flan` commands (by default against the JS and native
-Rust implementations, or the chosen `--js`, `--rust`, `--sea`, or `--flan`
-implementations); `--shell-only` restricts the run to the command lines
+<code>--xfail-file=<i>path</i></code> marks the commands listed in _path_ as
+expected to fail, in the form which "The Rust `flan`" below describes (an
+expected failure counts as `expected-fail` only when the command exits normally
+with an unsupported-feature diagnostic — `not supported yet` or `not yet
+implemented` on stderr, or on stdout when the command has `2>&1`, or a non-zero
+exit with empty stderr when the command has `2>/dev/null`; abnormal failures
+such as timeouts, signal kills, or panics, non-unsupported failures such as
+wrong answers, and listed commands that pass as `unexpected-pass` all fail the
+run); `--flan-only` runs only `flan` commands (by default against the JS and
+native Rust implementations, or the chosen `--js`, `--rust`, `--sea`, or
+`--flan` implementations); `--shell-only` restricts the run to the command lines
 that the in-process run (see below) skips, which only a real shell checks;
-<code>--jobs=<i>n</i></code> sets how many processes run at once (by default,
-as many as Node's `os.availableParallelism()` reports); and
+<code>--jobs=<i>n</i></code> sets how many processes run at once (by default, as
+many as Node's `os.availableParallelism()` reports); and
 <code>--timeout=<i>seconds</i></code> sets the per-command timeout before the
 command's process group is killed and reported as timed out (default `60`; `0`
-disables the timeout; positive values must round to at least `1` ms and fit in
-a 32-bit signed millisecond timer, i.e., `0.0005` to `2147483.647` seconds).
-`--build` runs `scripts/dev-build` first, with `--js`
-(the runner is part of the JS build), and `--rust` and `--sea` as the chosen
-implementations need.
+disables the timeout; positive values must round to at least `1` ms and fit in a
+32-bit signed millisecond timer, i.e., `0.0005` to `2147483.647` seconds).
+`--build` runs `scripts/dev-build` first, with `--js` (the runner is part of the
+JS build), and `--rust` and `--sea` as the chosen implementations need.
 
 The runner is `src/tester/conformance/run-cli.js`; it runs each case's
 command line through a real shell under the harness contract that
@@ -1422,11 +1420,37 @@ which it fails on for that reason, with the first thing the command needs that
 is missing. `scripts/dev-conformance --rust --flan-only` takes that file as its
 `--xfail-file` unless it is given another, and so fails on a command which
 fails and is not listed, on a listed one which fails in any other way than by
-reporting something as not supported yet, and on a listed one which passes. A
-change to the Rust which makes commands pass removes them from the list, and a
-change to the suite which moves a listed command, or adds one which the Rust
-cannot run yet, updates it. The run takes a few seconds, and is part of both
-sets of `scripts/dev-check`.
+reporting something as not supported yet, and on a listed one which passes. The
+run takes a few seconds, and is part of both sets of `scripts/dev-check`.
+
+Each entry is a line:
+
+<pre>
+<i>case file</i>: <i>start of the command</i> &#91;<i>id</i>&#93; <i>reason</i>
+</pre>
+
+The id is made from the whole text of the command (with `.2` and so on after it
+where the file has the same command again), so an entry stays as it is when the
+case file changes around the command. The start of the command is for a reader.
+
+Entries are not written by hand. After a change to the Rust which makes commands
+pass, or one to the suite which adds or changes commands that the Rust cannot
+run yet, this writes the list again from a run:
+
+```
+scripts/dev-conformance --rust --flan-only --xfail-update
+```
+
+A command which passes leaves the list, and so does one which the suite no
+longer has. One which fails by reporting something as not supported yet joins
+it, with that as its reason, and one already there keeps the reason it has. Any
+other failure is reported as ever, and is not added. With
+<code>--only=<i>text</i></code>, the entries of what the run leaves out stay as
+they are. The review is `git diff`.
+
+A merge conflict in the list is resolved by the same command, run with the
+conflict in place, once the Rust is built from the merged source: it takes the
+entries of both sides, and keeps those which still hold.
 
 ### Tidying the cases' files
 
