@@ -3989,9 +3989,11 @@ export class LanguageParser extends LanguageValueParser {
    * from its `#` through its `)`.
    *
    * @param {Token} hash The `#`, just read.
+   * @param {boolean} inList Whether the message is in an expression of a list,
+   *   which a line break ends, before the message's arguments too.
    * @returns {Call|Message} The node.
    */
-  #parseMessageRest(hash) {
+  #parseMessageRest(hash, inList) {
     const start = hash.position;
 
     this._prot_stream.advance(1); // The `.`.
@@ -4006,6 +4008,10 @@ export class LanguageParser extends LanguageValueParser {
     } else if (first.isPunctuation('(')) {
       name = this._impl_parseExpression();
       this._prot_expectPunctuation(')');
+
+      if (inList) {
+        this._prot_endAtLineBreaks();
+      }
     } else {
       written = this.#memberNameFrom(first);
       name    = Literal.of(new FabricSymbol(written),
@@ -5582,7 +5588,7 @@ export class LanguageParser extends LanguageValueParser {
             this.#nameFrom(token, false), token.position, token);
         } else if (token.isPunctuation('#')
             && LanguageValueParser.messageAhead(this._prot_stream)) {
-          return this.#parseMessageRest(token);
+          return this.#parseMessageRest(token, inList);
         } else if (LanguageParser.#PREFIX_OPERATORS.has(token.text)) {
           return this.#parsePrefixRest(token, inList, closer, commaEnds);
         } else if (token.isPunctuation('{') && this._impl_blockAhead()) {
