@@ -187,12 +187,14 @@ describe('the `?` of what may be `void`', () => {
     ['fn f(- :: ?void) {}', `1:12: ${ARG_OPT_VOID}`],
     ['fn f(k: v :: ?void) {}', `1:15: ${ARG_OPT_VOID}`],
     ['fn f(:k :: ?void) {}', `1:13: ${ARG_OPT_VOID}`],
-    ['fn f(?x :: void) {}', `1:12: ${ARG_VOID}`],
+    ['fn f(?x :: void) {}', `1:6: ${ARG_NAME}`],
+    ['fn f(x :: void) {}', `1:11: ${ARG_VOID}`],
     ['const x :: ?void = void', `1:13: ${DECL_OPT_VOID}`],
     ['let x :: ?void', `1:11: ${DECL_OPT_VOID}`],
     ['class C { const x :: ?void }', `1:23: ${DECL_OPT_VOID}`],
     ['class C { static let x :: ?void }', `1:28: ${DECL_OPT_VOID}`],
-    ['const ?x :: void = void', `1:13: ${DECL_VOID}`],
+    ['const ?x :: void = void', `1:7: ${DECL_NAME}`],
+    ['const x :: void = void', `1:12: ${DECL_VOID}`],
 
     // What is after the `?`.
     ['fn f(x :: ??Int) {}', '1:11: Unexpected token `??`; expected an identifier.'],

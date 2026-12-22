@@ -1,8 +1,6 @@
 //! Expression, operator precedence, ternary, postfix, call-argument, and
 //! primary-expression parsing for [`Parser`].
 
-use std::collections::HashSet;
-
 use flan_ast::{
     BinaryOp, CallArg, Expr, KeywordArg, KeywordArgValue, RecordKey, TemplateExpr, TemplateHole,
     UnaryOp,
@@ -10,10 +8,11 @@ use flan_ast::{
 use flan_data_model::{FabricInt, Value};
 use flan_fval1::SyntaxError;
 use flan_fval1::internal::word_form_ahead;
-use flan_util::{Span, Wtf8String, content_of_wtf8, visible_of};
+use flan_util::{Span, Wtf8String, visible_of};
 
 use crate::lexer::{FlanToken, FlanTokenKind, LineModeState, TemplateHoleStart, TemplateState};
 
+use super::args::{ArgRules, KeywordForm, PositionalKind};
 use super::{
     ArgPending, BinaryOpInfo, CallKind, GivenPrimary, IfState, OpCluster, ParseError, ParseFrame,
     ParsedExpr, ParsedOperand, Parser, PostfixPending, PrimaryResult, Ret, Step, Task,
@@ -30,7 +29,6 @@ impl<'a> Parser<'a> {
             unreachable!();
         };
         self.nesting -= 1;
-        self.check_not_bare(operand.bare_form)?;
         let end = operand.end;
         let mut expr = operand.expr;
         let mut outer_op: &'static str = "!";
@@ -119,7 +117,7 @@ impl<'a> Parser<'a> {
                 if in_list {
                     self.lexer.end_at_line_breaks();
                 }
-                let next = self.lexer.peek_token()?;
+                let next = self.lexer.peek_token();
                 if !next.is_word(self.src(), "else") {
                     return Ok(Step::Done(Ret::Primary(
                         self.finish_if(first_pos, branches, None),
@@ -225,7 +223,6 @@ impl<'a> Parser<'a> {
         let Ret::Expr(then_pe) = ret else {
             unreachable!();
         };
-        self.check_not_bare(then_pe.bare_form)?;
         if in_list {
             self.lexer.end_at_line_breaks();
         }
@@ -257,7 +254,6 @@ impl<'a> Parser<'a> {
         let Ret::Expr(else_pe) = ret else {
             unreachable!();
         };
-        self.check_not_bare(else_pe.bare_form)?;
         let span = self.span_from(test_start);
         Ok(Step::Done(Ret::Expr(ParsedExpr {
             expr: Expr::If {
@@ -323,7 +319,6 @@ impl<'a> Parser<'a> {
                 info.cluster,
                 vec![(first.expr, first.start, first.end, first.signed)],
                 Vec::new(),
-                Vec::new(),
                 Some(op),
                 first.prefix_op,
                 stack,
@@ -350,7 +345,7 @@ impl<'a> Parser<'a> {
         }
         self.check_not_bare(bare_form)?;
         self.skip_to_operand(in_list)?;
-        let first = self.lexer.peek_token()?;
+        let first = self.lexer.peek_token();
         if (first.is_punct("[") || first.is_punct("(")) && !self.colon_ahead(comma_ends)? {
             return Err(self.syn_msg(
                 first.pos,
@@ -425,7 +420,7 @@ impl<'a> Parser<'a> {
                 self.lexer.end_at_line_breaks();
             }
 
-            let next = self.lexer.peek_token()?;
+            let next = self.lexer.peek_token();
             if (in_list && next.is_punct(";"))
                 || closer.is_some_and(|c| next.is_punct(c))
                 || (closer == Some("]") && is_slice_token(&next))
@@ -468,7 +463,7 @@ impl<'a> Parser<'a> {
                     signed,
                 })));
             } else if token.is_punct("[") {
-                let first = self.lexer.peek_token()?;
+                let first = self.lexer.peek_token();
                 if first.is_punct("...") {
                     return Err(self.syn_msg(
                         first.pos,
@@ -478,7 +473,7 @@ impl<'a> Parser<'a> {
                 if is_slice_token(&first) {
                     let sep = self.lexer.next_token()?;
                     let method = slice_method_of(&sep);
-                    if self.lexer.peek_token()?.is_punct("]") {
+                    if self.lexer.peek_token().is_punct("]") {
                         let s = sep.text(self.src());
                         return Err(self.syn_msg(
                             sep.pos,
@@ -528,7 +523,7 @@ impl<'a> Parser<'a> {
             } else if token.is_punct(".") {
                 let (name, name_span) = self.parse_member_name()?;
                 if let Some(open) = self.consume_punct("(")? {
-                    let peek_arg = self.lexer.peek_token()?;
+                    let peek_arg = self.lexer.peek_token();
                     if peek_arg.is_punct("*") {
                         return Err(self.syn_msg(
                             peek_arg.pos,
@@ -558,7 +553,7 @@ impl<'a> Parser<'a> {
                     };
                 }
             } else if token.is_punct("(") {
-                if self.lexer.peek_token()?.is_punct("*") {
+                if self.lexer.peek_token().is_punct("*") {
                     let star = self.lexer.next_token()?;
                     stack.push(ParseFrame::OperandPostfix {
                         in_list,
@@ -613,7 +608,7 @@ impl<'a> Parser<'a> {
                 if in_list {
                     self.lexer.end_at_line_breaks();
                 }
-                let after = self.lexer.peek_token()?;
+                let after = self.lexer.peek_token();
                 if after.is_punct(".") || after.is_punct("[") || after.is_punct("(") {
                     return Err(self.syn_msg(
                         after.pos,
@@ -670,7 +665,7 @@ impl<'a> Parser<'a> {
                     )
                 } else if is_slice_token(&after) {
                     let method = slice_method_of(&after);
-                    if self.lexer.peek_token()?.is_punct("]") {
+                    if self.lexer.peek_token().is_punct("]") {
                         self.lexer.next_token()?;
                         let span = self.span_from(start);
                         let arg_span = key_pe.expr.span().clone();
@@ -801,8 +796,7 @@ impl<'a> Parser<'a> {
         &mut self,
         closer: &'static str,
         mut args: Vec<CallArg>,
-        mut seen_keys: Option<HashSet<Wtf8String>>,
-        mut had_keyword: bool,
+        mut rules: ArgRules,
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
         self.lexer.skip_whitespace()?;
@@ -811,11 +805,11 @@ impl<'a> Parser<'a> {
 
         if tok.is_punct("...") {
             if self.consume_punct(":")?.is_some() {
+                self.keyword_arg_at(&mut rules, KeywordForm::Spread, arg_start)?;
                 stack.push(ParseFrame::ArgList {
                     closer,
                     args,
-                    seen_keys,
-                    had_keyword,
+                    rules,
                     pending: ArgPending::KeywordSpread {
                         spread_pos: arg_start,
                     },
@@ -827,11 +821,11 @@ impl<'a> Parser<'a> {
                     given: None,
                 }));
             }
+            self.positional_arg_at(&mut rules, PositionalKind::Spread, arg_start)?;
             stack.push(ParseFrame::ArgList {
                 closer,
                 args,
-                seen_keys,
-                had_keyword,
+                rules,
                 pending: ArgPending::Spread {
                     spread_pos: arg_start,
                 },
@@ -852,11 +846,11 @@ impl<'a> Parser<'a> {
         }
 
         if tok.is_punct("?") {
+            self.positional_arg_at(&mut rules, PositionalKind::Optional, arg_start)?;
             stack.push(ParseFrame::ArgList {
                 closer,
                 args,
-                seen_keys,
-                had_keyword,
+                rules,
                 pending: ArgPending::OptionalPositional {
                     mark_pos: arg_start,
                 },
@@ -880,19 +874,8 @@ impl<'a> Parser<'a> {
             let name_tok = self.lexer.next_token()?;
             let name = self.name_from(&name_tok, false)?;
             let key_span = self.span_from(arg_start);
+            self.keyword_arg_at(&mut rules, KeywordForm::Named(&name), arg_start)?;
             let var_ref = self.reference_of(name.clone(), name_tok.pos)?.expr;
-            if let Some(ref mut seen) = seen_keys
-                && !seen.insert(name.clone())
-            {
-                return Err(self.syn_msg(
-                    arg_start,
-                    format!(
-                        "Cannot give the keyword argument `{}` twice.",
-                        content_of_wtf8(&name)
-                    ),
-                ));
-            }
-            had_keyword = true;
             let value = if let Some(q) = opt_mark {
                 KeywordArgValue::Optional {
                     expr: Box::new(var_ref),
@@ -908,7 +891,7 @@ impl<'a> Parser<'a> {
                 value,
                 span: arg_span,
             })));
-            return self.after_arg(closer, args, seen_keys, had_keyword, stack);
+            return self.after_arg(closer, args, rules, stack);
         }
 
         // Static keyword `<name>:` or `"<name>":` (with or without space before `:`).
@@ -929,12 +912,12 @@ impl<'a> Parser<'a> {
             };
             if is_kw {
                 let key_name = self.member_name_from_token(&tok)?;
+                self.keyword_arg_at(&mut rules, KeywordForm::Named(&key_name), arg_start)?;
                 let key_span = self.span_of(tok.pos, tok.end);
                 return self.start_keyword_arg_val(
                     closer,
                     args,
-                    seen_keys,
-                    had_keyword,
+                    rules,
                     RecordKey::Static(key_name),
                     key_span,
                     arg_start,
@@ -948,8 +931,7 @@ impl<'a> Parser<'a> {
             stack.push(ParseFrame::ArgList {
                 closer,
                 args,
-                seen_keys,
-                had_keyword,
+                rules,
                 pending: ArgPending::ParenOrComputedKey {
                     open_pos: tok.pos,
                     arg_start,
@@ -964,12 +946,14 @@ impl<'a> Parser<'a> {
         }
 
         // General positional expression.
+        if starts_operand(&tok, self.src()) {
+            self.positional_arg_at(&mut rules, PositionalKind::Value, arg_start)?;
+        }
         self.lexer.set_pos(tok.pos);
         stack.push(ParseFrame::ArgList {
             closer,
             args,
-            seen_keys,
-            had_keyword,
+            rules,
             pending: ArgPending::Positional { arg_start },
         });
         Ok(Step::Call(Task::Expr {
@@ -985,8 +969,7 @@ impl<'a> Parser<'a> {
         &mut self,
         closer: &'static str,
         args: Vec<CallArg>,
-        seen_keys: Option<HashSet<Wtf8String>>,
-        had_keyword: bool,
+        rules: ArgRules,
         key: RecordKey,
         key_span: Span,
         key_start: usize,
@@ -997,8 +980,7 @@ impl<'a> Parser<'a> {
             stack.push(ParseFrame::ArgList {
                 closer,
                 args,
-                seen_keys,
-                had_keyword,
+                rules,
                 pending: ArgPending::KeywordVal {
                     key,
                     key_span,
@@ -1022,8 +1004,7 @@ impl<'a> Parser<'a> {
         stack.push(ParseFrame::ArgList {
             closer,
             args,
-            seen_keys,
-            had_keyword,
+            rules,
             pending: ArgPending::KeywordVal {
                 key,
                 key_span,
@@ -1045,8 +1026,7 @@ impl<'a> Parser<'a> {
         &mut self,
         closer: &'static str,
         mut args: Vec<CallArg>,
-        mut seen_keys: Option<HashSet<Wtf8String>>,
-        mut had_keyword: bool,
+        mut rules: ArgRules,
         pending: ArgPending,
         ret: Ret,
         stack: &mut Vec<ParseFrame>,
@@ -1056,12 +1036,6 @@ impl<'a> Parser<'a> {
                 let Ret::Expr(arg_pe) = ret else {
                     unreachable!();
                 };
-                if had_keyword {
-                    return Err(self.syn_msg(
-                        arg_start,
-                        "Cannot put a positional argument after a keyword argument.",
-                    ));
-                }
                 let span = self.span_from(arg_start);
                 args.push(CallArg::Positional {
                     expr: Box::new(arg_pe.expr),
@@ -1072,12 +1046,6 @@ impl<'a> Parser<'a> {
                 let Ret::Expr(arg_pe) = ret else {
                     unreachable!();
                 };
-                if had_keyword {
-                    return Err(self.syn_msg(
-                        mark_pos,
-                        "Cannot put a positional argument after a keyword argument.",
-                    ));
-                }
                 let span = self.span_from(mark_pos);
                 args.push(CallArg::OptionalPositional {
                     expr: Box::new(arg_pe.expr),
@@ -1088,12 +1056,6 @@ impl<'a> Parser<'a> {
                 let Ret::Expr(arg_pe) = ret else {
                     unreachable!();
                 };
-                if had_keyword {
-                    return Err(self.syn_msg(
-                        spread_pos,
-                        "Cannot put a positional argument after a keyword argument.",
-                    ));
-                }
                 let span = self.span_from(spread_pos);
                 args.push(CallArg::Spread {
                     expr: Box::new(arg_pe.expr),
@@ -1104,7 +1066,6 @@ impl<'a> Parser<'a> {
                 let Ret::Expr(arg_pe) = ret else {
                     unreachable!();
                 };
-                had_keyword = true;
                 let span = self.span_from(spread_pos);
                 args.push(CallArg::KeywordSpread {
                     expr: Box::new(arg_pe.expr),
@@ -1121,19 +1082,6 @@ impl<'a> Parser<'a> {
                 let Ret::Expr(val_pe) = ret else {
                     unreachable!();
                 };
-                if let RecordKey::Static(ref k) = key
-                    && let Some(ref mut seen) = seen_keys
-                    && !seen.insert(k.clone())
-                {
-                    return Err(self.syn_msg(
-                        key_start,
-                        format!(
-                            "Cannot give the keyword argument `{}` twice.",
-                            content_of_wtf8(k)
-                        ),
-                    ));
-                }
-                had_keyword = true;
                 let arg_span = self.span_from(key_start);
                 let value = if is_opt {
                     KeywordArgValue::Optional {
@@ -1160,25 +1108,25 @@ impl<'a> Parser<'a> {
                 self.expect_punct(")", None)?;
                 let paren_end = self.lexer.last_token_end();
                 self.lexer.resume_at_line_breaks(open_pos);
-                if self.lexer.peek_token()?.is_punct(":") {
+                if self.lexer.peek_token().is_punct(":") {
+                    self.keyword_arg_at(&mut rules, KeywordForm::Computed, arg_start)?;
                     self.lexer.next_token()?; // consume `:`
                     let key_span = self.span_of(arg_start, paren_end);
                     return self.start_keyword_arg_val(
                         closer,
                         args,
-                        seen_keys,
-                        had_keyword,
+                        rules,
                         RecordKey::Computed(Box::new(inner_pe.expr)),
                         key_span,
                         arg_start,
                         stack,
                     );
                 }
+                self.positional_arg_at(&mut rules, PositionalKind::Value, arg_start)?;
                 stack.push(ParseFrame::ArgList {
                     closer,
                     args,
-                    seen_keys,
-                    had_keyword,
+                    rules,
                     pending: ArgPending::Positional { arg_start },
                 });
                 return Ok(Step::Call(Task::Expr {
@@ -1195,15 +1143,14 @@ impl<'a> Parser<'a> {
                 }));
             }
         }
-        self.after_arg(closer, args, seen_keys, had_keyword, stack)
+        self.after_arg(closer, args, rules, stack)
     }
 
     fn after_arg(
         &mut self,
         closer: &'static str,
         args: Vec<CallArg>,
-        seen_keys: Option<HashSet<Wtf8String>>,
-        had_keyword: bool,
+        rules: ArgRules,
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
         let sep = self.lexer.next_token()?;
@@ -1213,9 +1160,9 @@ impl<'a> Parser<'a> {
         if !sep.is_punct(",") {
             return Err(self.mismatch(&sep, &format!("`,` or `{closer}`")));
         }
-        let after = self.lexer.peek_token()?;
+        let after = self.lexer.peek_token();
         let _ = self.after_comma(&sep, after, closer)?;
-        self.start_next_arg(closer, args, seen_keys, had_keyword, stack)
+        self.start_next_arg(closer, args, rules, stack)
     }
 
     fn presence_test_ahead(&mut self) -> Result<bool, ParseError> {
@@ -1227,6 +1174,13 @@ impl<'a> Parser<'a> {
         })();
         self.lexer.reset(mark);
         res
+    }
+
+    /// Returns whether a `.` or a `(` is next, after the word `class`: it is then
+    /// the class of the code around it, and begins no class.
+    fn class_side_ahead(&mut self) -> bool {
+        let next = self.lexer.peek_token();
+        next.is_punct(".") || next.is_punct("(")
     }
 
     fn check_no_prefix_left(
@@ -1406,7 +1360,6 @@ impl<'a> Parser<'a> {
         cluster: OpCluster,
         mut operands: Vec<(Expr, usize, usize, bool)>,
         mut ops: Vec<String>,
-        mut op_positions: Vec<usize>,
         cur_op: Option<String>,
         cur_prefix: Option<&'static str>,
         stack: &mut Vec<ParseFrame>,
@@ -1421,8 +1374,14 @@ impl<'a> Parser<'a> {
                 self.check_no_prefix_left(cur_prefix, &op, tok.pos)?;
             }
 
+            if op == "**" && operands.last().is_some_and(|(_, _, _, signed)| *signed) {
+                return Err(self.syn_msg(
+                    tok.pos,
+                    "Cannot use a signed operand as the base of `**` without parentheses.",
+                ));
+            }
+
             ops.push(op);
-            op_positions.push(tok.pos);
             self.skip_to_operand(in_list)?;
             stack.push(ParseFrame::ExprLeveled {
                 in_list,
@@ -1432,7 +1391,6 @@ impl<'a> Parser<'a> {
                 cluster,
                 operands,
                 ops,
-                op_positions,
             });
             return Ok(Step::Call(Task::Operand {
                 in_list,
@@ -1440,16 +1398,6 @@ impl<'a> Parser<'a> {
                 comma_ends,
                 given: None,
             }));
-        }
-
-        // Check signed base of `**` before joining.
-        for (i, op) in ops.iter().enumerate() {
-            if op == "**" && operands[i].3 {
-                return Err(self.syn_msg(
-                    op_positions[i],
-                    "Cannot use a signed operand as the base of `**` without parentheses.",
-                ));
-            }
         }
 
         // Fold levels 4..=1 in O(N) time; only `**` (arithmetic level 3) is
@@ -1547,7 +1495,9 @@ impl<'a> Parser<'a> {
         let what = "an expression";
 
         match &token.kind {
-            FlanTokenKind::End => return Err(self.mismatch(&token, what)),
+            FlanTokenKind::End | FlanTokenKind::Malformed(_) => {
+                return Err(self.mismatch(&token, what));
+            }
             FlanTokenKind::TemplateOpen(opener) => {
                 if opener.empty {
                     self.lexer.mark_operand_end();
@@ -1569,6 +1519,13 @@ impl<'a> Parser<'a> {
                 ));
             }
             FlanTokenKind::Word { .. } => {
+                let word = token.text(self.src());
+                if is_bare_form_word(word)
+                    && is_operand_part(stack)
+                    && !(word == "class" && self.class_side_ahead())
+                {
+                    return Err(self.form_not_operand(word, token.pos));
+                }
                 if let Some(prefix) = self.consume_format_prefix(&token)? {
                     if closer == Some("]") && comma_ends {
                         return Err(self.syn_msg(
@@ -1585,7 +1542,6 @@ impl<'a> Parser<'a> {
                     ));
                 }
 
-                let word = token.text(self.src());
                 match word {
                     "const" | "let" => {
                         return Err(self.syn_msg(
@@ -1679,7 +1635,7 @@ impl<'a> Parser<'a> {
                         );
                     }
                     "class" => {
-                        let peek = self.lexer.peek_token()?;
+                        let peek = self.lexer.peek_token();
                         if peek.is_punct(".") || peek.is_punct("(") {
                             if !self.in_class {
                                 return Err(self.syn_msg(
@@ -1689,7 +1645,7 @@ impl<'a> Parser<'a> {
                             }
                             if peek.is_punct("(") {
                                 self.lexer.next_token()?;
-                                let star = self.lexer.peek_token()?;
+                                let star = self.lexer.peek_token();
                                 if !star.is_punct("*") {
                                     return Err(self.mismatch(&star, "`*`"));
                                 }
@@ -1765,7 +1721,7 @@ impl<'a> Parser<'a> {
                         if in_list {
                             self.lexer.end_at_line_breaks();
                         }
-                        let peek = self.lexer.peek_token()?;
+                        let peek = self.lexer.peek_token();
                         if matches!(peek.kind, FlanTokenKind::Punct("!" | "~" | "+" | "-")) {
                             ops.push(self.lexer.next_token()?);
                         } else {
@@ -1889,7 +1845,7 @@ impl<'a> Parser<'a> {
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
         let Some(open) = self.consume_punct("(")? else {
-            let next = self.lexer.peek_token()?;
+            let next = self.lexer.peek_token();
             let msg = if next.is_punct(".") || next.is_punct("[") {
                 "A `new`'s class must be a name or be in parentheses: write `new (<class>)(<args>)`."
             } else {
@@ -1998,41 +1954,16 @@ impl<'a> Parser<'a> {
 
         let hole_span = self.span_from(current_hole.start);
         let mut iter = args.into_iter();
+        // The rules hold the arguments to one value, and then keyword arguments.
         let (value, optional, value_span) = match iter.next() {
-            None | Some(CallArg::Keyword(_) | CallArg::KeywordSpread { .. }) => {
-                return Err(self.syn_msg(
-                    current_hole.start,
-                    "A template hole must begin with its value.",
-                ));
-            }
-            Some(CallArg::Spread { span, .. }) => {
-                let msg = "Cannot use a spread as a template hole's value.";
-                return Err(match span.start {
-                    Some(cp) => self.syn_msg_cp(cp, msg),
-                    None => self.syn_msg(current_hole.start, msg),
-                });
-            }
             Some(CallArg::Positional { expr, .. }) => {
                 let sp = expr.span().clone();
                 (expr, false, sp)
             }
             Some(CallArg::OptionalPositional { expr, span }) => (expr, true, span),
+            _ => unreachable!("a template hole begins with its value"),
         };
-
-        let mut keywords = Vec::new();
-        for arg in iter {
-            match arg {
-                CallArg::Keyword(_) | CallArg::KeywordSpread { .. } => keywords.push(arg),
-                CallArg::Positional { .. }
-                | CallArg::OptionalPositional { .. }
-                | CallArg::Spread { .. } => {
-                    return Err(self.syn_msg(
-                        current_hole.start,
-                        "A template hole holds one value, then any keyword arguments.",
-                    ));
-                }
-            }
-        }
+        let keywords = iter.collect();
 
         holes.push(TemplateHole {
             name: current_hole.name.map(Wtf8String::from),
@@ -2055,6 +1986,9 @@ impl<'a> Parser<'a> {
         comma_ends: bool,
         statement_top: bool,
     ) -> ParseError {
+        if let FlanTokenKind::Malformed(error) = &token.kind {
+            return self.syn((**error).clone());
+        }
         let text = token.text(self.src());
         if token.kind == FlanTokenKind::DocComment {
             return ParseError::Unsupported("Doc comments (`---`) are not supported yet.".into());
@@ -2108,6 +2042,53 @@ impl<'a> Parser<'a> {
             self.loc(token.pos),
         ))
     }
+}
+
+/// Returns whether `word` begins a form which stands bare: one which is an
+/// operand only in parentheses.
+fn is_bare_form_word(word: &str) -> bool {
+    matches!(
+        word,
+        "block"
+            | "break"
+            | "class"
+            | "continue"
+            | "final"
+            | "fn"
+            | "if"
+            | "return"
+            | "throw"
+            | "try"
+            | "while"
+    )
+}
+
+/// Returns whether the primary about to be parsed is part of a larger
+/// expression, given what is being parsed around it: the operand of an operator
+/// or of a `?` mark, or the beginning of a part of a conditional.
+fn is_operand_part(stack: &[ParseFrame]) -> bool {
+    let mut frames = stack.iter().rev().peekable();
+    if matches!(frames.peek(), Some(ParseFrame::OperandFromPrimary { .. })) {
+        frames.next();
+    }
+    if matches!(frames.peek(), Some(ParseFrame::ExprFirst { .. })) {
+        frames.next();
+        return matches!(
+            frames.next(),
+            Some(ParseFrame::ConditionalThen { .. } | ParseFrame::ConditionalElse { .. })
+        );
+    }
+    matches!(
+        frames.next(),
+        Some(
+            ParseFrame::Prefix { .. }
+                | ParseFrame::ExprVoidWrangler { .. }
+                | ParseFrame::ExprLogical { .. }
+                | ParseFrame::ExprLeveled { .. }
+                | ParseFrame::MarkedResult { .. }
+                | ParseFrame::MarkedOperand { .. }
+        )
+    )
 }
 
 pub(super) fn binary_op_info(op: &str) -> Option<BinaryOpInfo> {
@@ -2247,7 +2228,7 @@ pub(super) fn is_signed_start(token: &FlanToken, src: &str) -> bool {
 
 pub(super) fn starts_operand(token: &FlanToken, src: &str) -> bool {
     match token.kind {
-        FlanTokenKind::End => false,
+        FlanTokenKind::End | FlanTokenKind::DocComment => false,
         FlanTokenKind::Punct(p) => matches!(p, "(" | "[" | "{" | "#" | "!" | "~" | "+" | "-"),
         FlanTokenKind::Word { .. } => !matches!(token.text(src), "as" | "instanceof"),
         _ => true,

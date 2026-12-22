@@ -361,6 +361,9 @@ flan/equality/equality-limit/main.case.txt: flan pickles.flan < pickles.fval [f3
 flan/equality/equality-limit/main.case.txt: flan picklesNe.flan < picklesNe.fval [81210c16] needs classes / `new`
 flan/equality/equality-limit/main.case.txt: flan picklesMethod.flan < picklesMethod.fval [2feb254e] needs classes / `new`
 flan/equality/equality-limit/main.case.txt: flan picklesInside.flan < picklesInside.fval [007a2384] needs classes / `new`
+flan/errors/errors-firstOfTwoInClass.case.txt: flan --eval 'class A { class I {}; class I { "' [95ed1de8] Classes are not supported yet
+flan/errors/errors-firstOfTwoInClass.case.txt: flan --eval 'class A { static {}; static { "' [edda65ce] Classes are not supported yet
+flan/errors/errors-firstOfTwoInClass.case.txt: flan --eval 'class A { static { return "' [246af62d] Classes are not supported yet
 flan/errors/errors-problems/main.case.txt: flan read.flan < empty.txt [09dd380c] needs classes / `new`
 flan/errors/errors-problems/main.case.txt: flan readSyntax.flan < bad.txt [26ad35df] needs classes / `new`
 flan/errors/errors-stack/main.case.txt: flan inClasses.flan [95fa20d4] needs classes

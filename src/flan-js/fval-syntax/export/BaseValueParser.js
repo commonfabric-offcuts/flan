@@ -218,6 +218,32 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
+   * Checks that an array which holds a part may go on with an item, given the
+   * item's first token, just read: for a grammar in which some items may not
+   * follow others. This default does nothing.
+   *
+   * @param {ReadonlyArray<*>} items_unused The items before it.
+   * @param {Token} token_unused The item's first token.
+   * @throws {FlanSyntaxError} Thrown if it may not.
+   */
+  _impl_checkItemStart(items_unused, token_unused) {
+    // @emptyBlock
+  }
+
+  /**
+   * Checks the same as {@link #_impl_checkItemStart}, once the item has been
+   * read and before anything after it is, for an item which its first token
+   * does not settle. This default does nothing.
+   *
+   * @param {ReadonlyArray<*>} items_unused The items before it.
+   * @param {Token} token_unused The item's first token.
+   * @throws {FlanSyntaxError} Thrown if it may not.
+   */
+  _impl_checkItemEnd(items_unused, token_unused) {
+    // @emptyBlock
+  }
+
+  /**
    * Continues a value at an array element or a record value, given the
    * token that follows it, if the grammar admits more there than FVAL1
    * does: the token is neither the `,` nor the closing bracket that FVAL1
@@ -1047,6 +1073,10 @@ export class BaseValueParser extends BaseParser {
       this.#noteItem(frame, item, /** @type {Token} */ (frame.token).position);
     }
 
+    if (frame.items !== null) {
+      this._impl_checkItemEnd(frame.items, /** @type {Token} */ (frame.token));
+    }
+
     const end       = this._prot_stream.position;
     let   separator = this._prot_next();
 
@@ -1085,6 +1115,10 @@ export class BaseValueParser extends BaseParser {
       if (frame.length === FabricArray.MAX_LENGTH) {
         throw FlanSyntaxError.arrayTooLong(
           FabricArray.MAX_LENGTH, token.location);
+      }
+
+      if (frame.items !== null) {
+        this._impl_checkItemStart(frame.items, token);
       }
 
       let item;
@@ -1615,10 +1649,10 @@ export class BaseValueParser extends BaseParser {
     const token = this._prot_next();
     const frame = this.#newFrame('message', depth + 1, hash);
 
-    frame.name    = name;
-    frame.builder = new FabricArray.Builder();
-    frame.entries = [];
-    frame.open    = hash;
+    frame.name     = name;
+    frame.builder  = new FabricArray.Builder();
+    frame.entries  = [];
+    frame.keywords = new Set();
 
     if (token.isPunctuation(')')) {
       return this.#messageEnd(frame, stack, false);
@@ -1644,6 +1678,7 @@ export class BaseValueParser extends BaseParser {
    */
   #messageArgAt(frame, token, stack) {
     const entries = /** @type {Array<*>} */ (frame.entries);
+    const keys    = /** @type {Set<string>} */ (frame.keywords);
 
     for (;;) {
       let first = token;
@@ -1652,6 +1687,12 @@ export class BaseValueParser extends BaseParser {
       if (((token.kind === 'word') || (token.kind === 'string'))
           && this._prot_peek().isPunctuation(':')) {
         key = this.#messageNameFrom(token);
+
+        if (keys.has(key)) {
+          throw FlanSyntaxError.keywordArgTwice(key, token.location);
+        }
+
+        keys.add(key);
         this._prot_next(); // The `:`.
         first = this._prot_next();
       } else if (entries.length !== 0) {
@@ -1699,21 +1740,6 @@ export class BaseValueParser extends BaseParser {
     const keywords = (entries.length === 0)
       ? BaseValueParser.#NO_KEYWORDS
       : new FabricRecord(entries);
-
-    if (keywords.size !== entries.length) {
-      // A keyword given twice: the record kept fewer properties than were
-      // written. We find which only now, and locate it at the message.
-      const seen = new Set();
-      let   at   = 0;
-
-      while (!seen.has(entries[at][0])) {
-        seen.add(entries[at][0]);
-        at++;
-      }
-
-      throw FlanSyntaxError.keywordArgTwice(entries[at][0],
-        /** @type {Token} */ (frame.open).location);
-    }
 
     return new FabricMessage(
       new FabricSymbol(/** @type {string} */ (frame.name)),

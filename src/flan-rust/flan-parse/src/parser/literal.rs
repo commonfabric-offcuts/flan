@@ -20,7 +20,7 @@ use num_bigint::{BigInt, Sign};
 
 use crate::lexer::{FlanToken, FlanTokenKind, StatementLexer};
 
-use super::expr::begins_expression_at;
+use super::expr::{begins_expression_at, starts_operand};
 use super::{
     ArrayEntry, ArrayState, GivenPrimary, MessageLitState, ParseError, ParseFrame, Parser,
     PickleState, PrimaryResult, RecEntry, RecEntryVal, RecordState, Ret, Step, Task, ValueItem,
@@ -41,13 +41,13 @@ impl<'a> Parser<'a> {
             self.lexer.inner_mut().try_advance(1),
             "expected `.` after `#`"
         );
-        let first = self.lexer.next_token()?;
-        if first.pos != hash_pos + 2 {
+        if self.lexer.peek_token().pos != hash_pos + 2 {
             return Err(self.syn(SyntaxError::expected(
                 "a message name",
                 self.loc(hash_pos + 2),
             )));
         }
+        let first = self.lexer.next_token()?;
         if first.is_punct("(") {
             stack.push(ParseFrame::MessageLiteral {
                 hash_pos,
@@ -326,7 +326,7 @@ impl<'a> Parser<'a> {
                 self.lexer.inner_mut().try_advance(2),
                 "expected `0x` prefix"
             );
-            let peek = self.lexer.peek_token()?;
+            let peek = self.lexer.peek_token();
             if !peek.is_punct("[") {
                 return Err(self.mismatch(&peek, "`[`"));
             }
@@ -342,7 +342,7 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_base64_form_with_line_mode(&mut self) -> Result<Value, ParseError> {
-        let peek = self.lexer.peek_token()?;
+        let peek = self.lexer.peek_token();
         if !peek.is_punct("[") {
             return Err(self.mismatch(&peek, "`[`"));
         }
@@ -446,6 +446,13 @@ impl<'a> Parser<'a> {
                     unreachable!();
                 };
                 let val_end = self.lexer.last_token_end();
+                // An item in parentheses may be another indexed entry's index,
+                // which what follows it tells.
+                if matches!(items.last(), Some(ArrayEntry::Expr(ArrayItem::Indexed(_))))
+                    && !self.lexer.peek_token().is_punct(":")
+                {
+                    return Err(self.after_indexed("an element", item_start));
+                }
                 let sep = self.lexer.next_token()?;
                 if !sep.is_punct(",") && !sep.is_punct("]") {
                     return self.begin_continue_value_for_array(
@@ -572,6 +579,10 @@ impl<'a> Parser<'a> {
                     MAX_ARRAY_LENGTH,
                     self.loc(token.pos),
                 )));
+            }
+
+            if matches!(items.last(), Some(ArrayEntry::Expr(ArrayItem::Indexed(_)))) {
+                self.check_after_indexed(&token)?;
             }
 
             let entry_start = token.pos;
@@ -736,7 +747,7 @@ impl<'a> Parser<'a> {
             };
 
             // Indexed entry value: `?operand`, bare `hole`, or expression.
-            let peek = self.lexer.peek_token()?;
+            let peek = self.lexer.peek_token();
             if peek.is_punct("?") {
                 let q = self.lexer.next_token()?;
                 self.lexer.skip_whitespace()?;
@@ -880,6 +891,38 @@ impl<'a> Parser<'a> {
         Ok(usize::try_from(n.as_bigint()).expect("fits in MAX_ARRAY_LENGTH"))
     }
 
+    /// Checks that nothing but another indexed entry follows an indexed entry,
+    /// given the first token of what does. (An item which begins with a
+    /// parenthesis may be one, which is settled once the parentheses are read.)
+    fn check_after_indexed(&mut self, token: &FlanToken) -> Result<(), ParseError> {
+        let what = if token.is_punct("...") || token.is_punct("?") {
+            "a spread"
+        } else if token.is_punct("(")
+            || !starts_operand(token, self.src())
+            || (!matches!(
+                token.kind,
+                FlanTokenKind::Punct(_) | FlanTokenKind::TemplateOpen(_)
+            ) && self.lexer.peek_token().is_punct(":"))
+        {
+            return Ok(());
+        } else if token.is_word(self.src(), "hole") {
+            "a run of holes"
+        } else {
+            "an element"
+        };
+        Err(self.after_indexed(what, token.pos))
+    }
+
+    #[cold]
+    fn after_indexed(&self, what: &str, pos: usize) -> ParseError {
+        self.syn_msg(
+            pos,
+            format!(
+                "Cannot use {what} after an indexed entry; indexed entries come last in an array literal."
+            ),
+        )
+    }
+
     fn finish_array(
         &self,
         open_pos: usize,
@@ -907,7 +950,6 @@ impl<'a> Parser<'a> {
             Ok(ValueItem::Lit(Value::Array(builder.build())))
         } else {
             let mut ast_items = Vec::with_capacity(items.len());
-            let mut seen_indexed = false;
             for entry in items {
                 let item = match entry {
                     ArrayEntry::LitValue(v, item_span) => {
@@ -922,22 +964,6 @@ impl<'a> Parser<'a> {
                     },
                     ArrayEntry::Expr(it) => it,
                 };
-                if matches!(item, ArrayItem::Indexed(_)) {
-                    seen_indexed = true;
-                } else if seen_indexed {
-                    let what = match item {
-                        ArrayItem::Spread { .. } | ArrayItem::OptionalElement { .. } => "a spread",
-                        ArrayItem::LitHoles { .. } | ArrayItem::HoleRun { .. } => "a run of holes",
-                        _ => "an element",
-                    };
-                    let msg = format!(
-                        "Cannot use {what} after an indexed entry; indexed entries come last in an array literal."
-                    );
-                    return Err(match item.span().start {
-                        Some(cp) => self.syn_msg_cp(cp, msg),
-                        None => self.syn_msg(open_pos, msg),
-                    });
-                }
                 ast_items.push(item);
             }
             Ok(ValueItem::Expr {
@@ -1511,7 +1537,7 @@ impl<'a> Parser<'a> {
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
         let depth = self.next_depth(&hash, parent_depth)?;
-        let peek = self.lexer.peek_token()?;
+        let peek = self.lexer.peek_token();
         if peek.pos != hash.end {
             return Err(self.syn(SyntaxError::expected("a tag", self.loc(hash.end))));
         }

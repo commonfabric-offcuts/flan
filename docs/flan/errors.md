@@ -274,6 +274,35 @@ So `[1,\n  2,\n  3` fails at `3:4` (line 3, just past the `3`), `#Abc@1(1 ]`
 fails at `1:10` (the start of the `]` token), and `1.0_` fails at `1:1` (the
 start of the bad number).
 
+### Which error is reported
+
+A text with several syntax errors in it is reported with one, the first: an
+error is reported as soon as the text up to and including some token can't be
+the beginning of any well-formed text, whatever is wrong with what follows.
+Where one token shows two errors at once, the one reported is the one located
+first.
+
+```console
+$ flan --eval 'f(k: 1, k: 2 blorp)'
+program:1:9: Cannot give the keyword argument `k` twice.
+
+$ flan --eval 'f(k: 1, x blorp)'
+program:1:9: Cannot put a positional argument after a keyword argument.
+```
+
+In the first, the second `k:` can't be right, whatever comes after it. In the
+second, `x` alone could have begun a keyword argument, `x: 2`; the `blorp` shows
+that it is a positional argument, and is itself unexpected, and `x` comes first.
+
+Two kinds of errors come later than that:
+
+* A record literal's repeated keys, which are looked for once its `}` is read
+  (see `Duplicate key`, [below](#something-present-but-wrong)).
+* What is checked of a whole program: for instance, that each name used is
+  bound, that each name declared is used, that a `break` has a loop around it,
+  and most of the rules of a [class](./classes.md#errors)'s members and
+  variables. These are looked for once the program has no other syntax error.
+
 ### `Expected` and `Unexpected token`
 
 When the parser requires something and does not find it, which of two messages

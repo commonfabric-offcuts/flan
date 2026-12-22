@@ -323,8 +323,6 @@ export class LanguageValueParser extends BaseValueParser {
 
     switch (type) {
       case 'array': {
-        this.#checkIndexedLast(parts, items);
-
         // Every item of an array has a position.
         const spans = parts.map(() => nextSpan());
 
@@ -1229,39 +1227,6 @@ export class LanguageValueParser extends BaseValueParser {
     }
 
     return chain;
-  }
-
-  /**
-   * Checks that an array literal's indexed entries, if any, come last, after
-   * every element, spread, and run of holes, throwing a syntax error located
-   * at the first item which follows one if not.
-   *
-   * @param {Array<*>} parts The items, as the base class hands them.
-   * @param {Array<number>} positions The items' positions, as the base class
-   *   hands them, a start and an end for each.
-   */
-  #checkIndexedLast(parts, positions) {
-    let indexed = false;
-
-    for (let i = 0; i < parts.length; i++) {
-      const part = parts[i];
-
-      if (part instanceof IndexedItem) {
-        indexed = true;
-      } else if (indexed) {
-        let what = 'an element';
-
-        if (part instanceof SpreadItem) {
-          what = 'a spread';
-        } else if ((typeof part === 'number')
-            || this.#holeRuns.has(part?.node)) {
-          what = 'a run of holes';
-        }
-
-        throw FlanSyntaxError.afterIndexedEntry(what,
-          this._prot_stream.locationAt(positions[i * 2]));
-      }
-    }
   }
 
   /**

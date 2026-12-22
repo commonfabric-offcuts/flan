@@ -42,7 +42,7 @@ reject-4.fval:
 $ fvi --read-format=fval1:whole-file < reject-4.fval
 --
 stderr:
-stdin:1:1: Cannot give the keyword argument `k` twice.
+stdin:1:11: Cannot give the keyword argument `k` twice.
 --
 exit 1
 
@@ -190,7 +190,7 @@ reject-17.fval:
 $ fvi --read-format=fval1:whole-file < reject-17.fval
 --
 stderr:
-stdin:1:1: Cannot give the keyword argument `a\eb` twice.
+stdin:1:16: Cannot give the keyword argument `a\eb` twice.
 --
 exit 1
 
@@ -206,6 +206,6 @@ reject-18.fval:
 $ fvi --read-format=fval1:whole-file < reject-18.fval
 --
 stderr:
-stdin:1:1: Cannot give the keyword argument `k\e\u{9b,2028,feff}\t\u{d800}` twice.
+stdin:1:43: Cannot give the keyword argument `k\e\u{9b,2028,feff}\t\u{d800}` twice.
 --
 exit 1
