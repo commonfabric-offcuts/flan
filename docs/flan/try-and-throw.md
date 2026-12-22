@@ -96,11 +96,10 @@ from the innermost out, each a record `{ span, name? }`, the span of what
 was being evaluated in the frame (in the first, where the error arose; in
 each later one, the call of the frame inside it) and the name of the
 function the frame is a call of, as a symbol (absent at the top of the
-program and for an anonymous function). A static block is called by its
-class's definition. What runs once the error has arisen, such as a `finally`
-on its way out, changes none of it. Making an error, with its stack,
-takes time in proportion to the depth of the calls; throwing an error
-already made does not.
+program, for an anonymous function, and for a class's own code, below). What
+runs once the error has arisen, such as a `finally` on its way out, changes
+none of it. Making an error, with its stack, takes time in proportion to the
+depth of the calls; throwing an error already made does not.
 
 ```console
 $ flan
@@ -122,6 +121,40 @@ $ flan
       start: 9
     }
   }
+]
+```
+
+**What has a frame**: each call of a function or method written in Flan, and
+these parts of a class, whatever code is in them (none of which has a name):
+
+* A constructor, in which the initializers of its class's instance variables
+  run too. Its call is the `new`; for a superclass's constructor, it is the
+  `super(...)` which runs it, or, if the constructor which runs it has none
+  written, the whole of that constructor.
+* The initializers of a class with no `constructor`, as though they were one's
+  whole body. The passing on of the arguments to the superclass has no frame,
+  there being no code for it: the superclass's constructor is called where this
+  class's would have been, by the `new`, say.
+* The initializers of a class's static variables, with its static block. Their
+  call is the class's definition (for the ones of a superclass, run on the
+  class's part, too).
+
+The outermost frame is the top of the program, and nothing else has one: not a
+call of a built-in function or method, nor a block. An error in a call itself,
+such as a wrong count of arguments or an argument which its guard does not
+accept, arises in the caller's frame.
+
+```console
+$ flan
+> class Base { constructor(x) { throw #a@1(x) } }
+> class Derived extends Base { constructor() { super(1) } }
+> const e = try { => new Derived() } catch (e) { => e }
+> import { locationOf } from core:errors
+> e.stack.map(fn (-, frame) => locationOf(frame[@span]))
+[
+  "entry1@30+13",
+  "entry2@45+8",
+  "entry3@19+13"
 ]
 ```
 

@@ -363,6 +363,7 @@ flan/errors/errors-firstOfTwoInClass.case.txt: flan --eval 'class A { static { r
 flan/errors/errors-problems/main.case.txt: flan read.flan < empty.txt [09dd380c] needs classes / `new`
 flan/errors/errors-problems/main.case.txt: flan readSyntax.flan < bad.txt [26ad35df] needs classes / `new`
 flan/errors/errors-stack/main.case.txt: flan inClasses.flan [95fa20d4] needs classes
+flan/errors/errors-stack/main.case.txt: flan --eval "$(cat constructors.flan)" [eb220649] needs classes
 flan/errors/errors-throw/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [668de34f] needs serialized fval1: AST input
 flan/errors/errors-throw/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [c0ff60eb] needs serialized fval1: AST input
 flan/errors/errors-throw/main.case.txt: flan --eval "$(cat ended.flan)" [a6518206] needs grant `vats`
