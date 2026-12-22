@@ -307,10 +307,11 @@ export class VatHandle {
 
   /**
    * Ends the vat with `VatInitFailed` if an earlier {@link #init} call was
-   * interrupted mid-flight by `Ctrl-C` (skipping its `catch`).
+   * interrupted mid-flight by `Ctrl-C` (skipping its `catch`), rather than
+   * being still in progress, as when what it calls calls back into the vat.
    */
   #checkInterruptedInit() {
-    if (this.#initializing) {
+    if (this.#initializing && !Frames.isInCall(this.#side)) {
       this.#initializing = false;
 
       if (this.#ending === null) {
@@ -367,10 +368,12 @@ export class VatHandle {
     const top         = state.top;
     const callSite    = state.callSite;
     const iotaFactory = state.iotaFactory;
+    const vatCall     = state.vatCall;
 
     state.top         = null;
     state.callSite    = null;
     state.iotaFactory = null;
+    state.vatCall     = { side, outer: vatCall };
 
     let result;
 
@@ -380,12 +383,14 @@ export class VatHandle {
       state.top         = top;
       state.callSite    = callSite;
       state.iotaFactory = iotaFactory;
+      state.vatCall     = vatCall;
 
       throw this.#errorFor(e, callerIotas);
     } finally {
       state.top         = top;
       state.callSite    = callSite;
       state.iotaFactory = iotaFactory;
+      state.vatCall     = vatCall;
     }
 
     return (result === null)

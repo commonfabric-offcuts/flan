@@ -191,6 +191,7 @@ export class ReplSession {
     const top         = state.top;
     const callSite    = state.callSite;
     const iotaFactory = state.iotaFactory;
+    const vatCall     = state.vatCall;
 
     state.top         = null;
     state.callSite    = null;
@@ -229,6 +230,7 @@ export class ReplSession {
       state.top         = top;
       state.callSite    = callSite;
       state.iotaFactory = iotaFactory;
+      state.vatCall     = vatCall;
     }
 
     this.#undoLog.commit();

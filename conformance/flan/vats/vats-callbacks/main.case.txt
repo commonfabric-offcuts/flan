@@ -69,3 +69,16 @@ $ flan --eval "$(cat child.flan read.flan notCallable.flan)"
   @core.problem.ObjectLacksMethod@1
 ]
 --
+
+# A vat may be called back while it initializes, by a vat which its
+# initialization calls.
+
+$ flan --eval "$(cat read.flan whileInitializing.flan)"
+[
+  [
+    11,
+    12
+  ],
+  false
+]
+--

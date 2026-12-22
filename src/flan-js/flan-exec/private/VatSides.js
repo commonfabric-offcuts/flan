@@ -279,10 +279,12 @@ export class VatSides {
     const top         = state.top;
     const callSite    = state.callSite;
     const iotaFactory = state.iotaFactory;
+    const vatCall     = state.vatCall;
 
     state.top         = null;
     state.callSite    = null;
     state.iotaFactory = originSide.iotaFactory;
+    state.vatCall     = { side: originSide, outer: vatCall };
 
     let result;
 
@@ -293,11 +295,13 @@ export class VatSides {
       state.top         = top;
       state.callSite    = callSite;
       state.iotaFactory = iotaFactory;
+      state.vatCall     = vatCall;
       throw VatSides.#errorFor(e, originSide, callerSide);
     } finally {
       state.top         = top;
       state.callSite    = callSite;
       state.iotaFactory = iotaFactory;
+      state.vatCall     = vatCall;
     }
 
     return (result === null)

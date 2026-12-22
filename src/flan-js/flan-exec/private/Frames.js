@@ -3,6 +3,7 @@ import { FabricGuards } from '@this/std-core';
 
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
+/** @typedef {import('#p/VatSides').VatSide} VatSide */
 
 /**
  * @typedef {{
@@ -17,6 +18,13 @@ import { FabricGuards } from '@this/std-core';
  * the `caller`'s activation, or `null` at the top of the program; and the
  * factory of the identities of the vat the function belongs to, for what is
  * constructed in it (see {@link Frames.iotaFactoryElseNull}).
+ */
+
+/**
+ * @typedef {{ side: VatSide, outer: ?VatCall }} VatCall
+ * A call into a vat, from another or from the host, which is being evaluated:
+ * the called vat's `side`, and the `outer` such call which this one is inside,
+ * or `null` for none.
  */
 
 /**
@@ -45,13 +53,16 @@ export class Frames {
   //
 
   /**
-   * @type {{ top: ?Frame, callSite: ?FlanSpan, iotaFactory: ?IotaFactory }}
+   * @type {{ top: ?Frame, callSite: ?FlanSpan, iotaFactory: ?IotaFactory,
+   *   vatCall: ?VatCall }}
    * The state: the innermost activation, or `null` at the top of the
    * program; the span of the call being made, which the callee takes as its
    * call site; and the factory of the identities of the vat whose program
-   * the host is evaluating, set by the host's entry, or `null` outside one.
+   * the host is evaluating, set by the host's entry, or `null` outside one;
+   * and the innermost call into a vat, or `null` outside one.
    */
-  static state = Object.seal({ top: null, callSite: null, iotaFactory: null });
+  static state = Object.seal(
+    { top: null, callSite: null, iotaFactory: null, vatCall: null });
 
   /**
    * Gets the factory of the identities of the vat being evaluated in: the
@@ -89,6 +100,23 @@ export class Frames {
     }
 
     return result;
+  }
+
+  /**
+   * Indicates whether a vat is in the middle of a call: whether one into it is
+   * being evaluated.
+   *
+   * @param {VatSide} side The vat.
+   * @returns {boolean} `true` if it is.
+   */
+  static isInCall(side) {
+    for (let call = Frames.state.vatCall; call !== null; call = call.outer) {
+      if (call.side === side) {
+        return true;
+      }
+    }
+
+    return false;
   }
 
   static {
