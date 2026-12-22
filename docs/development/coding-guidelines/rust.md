@@ -39,6 +39,6 @@ bottom of the module. Integration tests, when there are any, go in a crate's
 ## Current scope
 
 The workspace currently provides `flan-util`, `flan-data-model`, `flan-fval1`,
-`flan-ast`, `flan-parse`, and `flan-exec`, re-exported through `flan`. The `fvi`
-CLI and `flan-wasm` component remain placeholders. More guidelines will follow
-as the implementation grows.
+`flan-ast`, `flan-parse`, and `flan-exec`, re-exported through `flan`, plus the
+native `flan-cmd` (`flan`) binary. The `fvi` CLI and `flan-wasm` component
+remain placeholders. More guidelines will follow as the implementation grows.

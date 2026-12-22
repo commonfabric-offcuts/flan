@@ -4,9 +4,10 @@
  * build, and the harness contract it implements is specified in
  * `conformance/README.md` ("The harness").
  *
- *     node run-cli.js [--jobs=<n>] [--only=<text>] [--shell-only] \
+ *     node run-cli.js [--jobs=<n>] [--timeout=<seconds>] [--only=<text>] \
+ *         [--only-file=<path>] [--flan-only] [--shell-only] \
  *         [--library=<index.js>] [--flan=<path>] [--flan-system=<dir>] \
- *         [--update] <conformance-dir> <command> [<arg>...]
+ *         [--update] <conformance-dir> [<command> [<arg>...]]
  *
  * `<command>` plus `<arg>`s is how to run `fvi`: the runner puts a wrapper
  * named `fvi` which runs exactly that, and a `quote` wrapper, first on the
@@ -16,22 +17,26 @@
  * as `bash -c` with `set -o pipefail`, in an environment of just `PATH` (the
  * wrappers' directory, then this process's `PATH`) and `HOME` (the working
  * directory); its stdout and stderr are compared bytewise with the case's
- * expectations (stdout as a string value when the command line ends in
- * `| quote` and the expectation is written out) and its status with the case's
- * `exit`. `--only` restricts the run to cases whose case file's path contains
- * the given text; `--shell-only` restricts it to the command lines outside the
- * shape `CommandLine` recognizes, the ones the in-process run (the unit test
- * `flan/test/conformance.test.js`) skips; `--jobs` sets how many commands run
- * at once (default: `os.availableParallelism()`). As commands finish, it writes
- * a progress line every ten case files done (see `RunProgress`). `--library`
- * names the library's entry point, used to decode `values` sections and to read
- * `| quote` outputs (default: the built JS tree beside this tooling). `--flan`
- * names the implementation's `flan` (a `.js` file runs under Node), for which
- * the runner puts a `flan` wrapper beside the others; without it, a command
- * that runs `flan` is skipped, and counted as skipped. `--flan-system` names
- * the directory of system Flan modules, of which the working directory of each
- * case in {@link SYSTEM_FLAN_AREA} gets a copy, as `flan-system/` (default:
- * `src/flan-system`, beside the conformance directory's parent's `src/`).
+ * expectations. `--only` restricts the run to cases whose case file's path
+ * contains the given text; `--only-file` reads case file paths from a file
+ * (one path per line, ignoring blank lines and `#` comments); `--flan-only`
+ * runs only commands that invoke `flan` (requiring `--flan`, and making
+ * `<command>` optional); `--shell-only` restricts it to the command lines
+ * outside the shape `CommandLine` recognizes, the ones the in-process run (the
+ * unit test `flan/test/conformance.test.js`) skips; `--jobs` sets how many
+ * commands run at once (default: `os.availableParallelism()`); `--timeout`
+ * sets the per-command timeout in seconds (default: `60`), after which the
+ * command's process group is killed and the case fails as timed out. As
+ * commands finish, it writes a progress line every ten case files done (see
+ * `RunProgress`). `--library` names the library's entry point, used to decode
+ * `values` sections and to read `| quote` outputs (default: the built JS tree
+ * beside this tooling). `--flan` names the implementation's `flan` (a `.js`
+ * file runs under Node), for which the runner puts a `flan` wrapper beside the
+ * others; without it, a command that runs `flan` is skipped, and counted as
+ * skipped. `--flan-system` names the directory of system Flan modules, of which
+ * the working directory of each case in {@link SYSTEM_FLAN_AREA} gets a copy,
+ * as `flan-system/` (default: `src/flan-system`, beside the conformance
+ * directory's parent's `src/`).
  *
  * With `--update`, instead of judging, the runner rewrites each case file's
  * expectations to what the commands produced, as `conformance/README.md`
@@ -44,7 +49,7 @@
  * is not a case's (by its path) or is malformed, 2 on usage problems.
  */
 
-import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { availableParallelism, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { argv, exit, hrtime } from 'node:process';
@@ -145,12 +150,17 @@ function stdoutProblemOf(command, stdout, quoted) {
  * Checks one command's outcome against its expectations.
  *
  * @param {object} command The `CommandSection`.
- * @param {{ status: ?number, stdout: Buffer, stderr: Buffer }} result The
- *   outcome.
+ * @param {{ status: ?number, stdout: Buffer, stderr: Buffer,
+ *   timedOut?: boolean }} result The outcome.
  * @param {{ compare: Function }} quoted The comparer for `| quote` outputs.
+ * @param {number} timeoutSeconds Timeout limit in seconds, for reporting.
  * @returns {?string} A problem description, or `null` if it passed.
  */
-function problemOf(command, result, quoted) {
+function problemOf(command, result, quoted, timeoutSeconds) {
+  if (result.timedOut) {
+    return `timed out after ${timeoutSeconds}s`;
+  }
+
   const problems = [];
 
   if (result.status !== command.status) {
@@ -260,7 +270,11 @@ async function updateFiles(dir, sources, results, quoted) {
 
 async function main() {
   let   jobs       = availableParallelism();
+  /** @type {?number} */
+  let   timeoutMs  = ShellHarness.DEFAULT_TIMEOUT_MS;
   let   only       = null;
+  let   onlyFile   = null;
+  let   flanOnly   = false;
   let   shellOnly  = false;
   let   library    = DEFAULT_LIBRARY;
   let   update     = false;
@@ -273,8 +287,14 @@ async function main() {
       rest.push(arg);
     } else if (arg.startsWith('--jobs=')) {
       jobs = Number(arg.slice('--jobs='.length));
+    } else if (arg.startsWith('--timeout=')) {
+      timeoutMs = ShellHarness.parseTimeoutMs(arg.slice('--timeout='.length));
     } else if (arg.startsWith('--only=')) {
       only = arg.slice('--only='.length);
+    } else if (arg.startsWith('--only-file=')) {
+      onlyFile = arg.slice('--only-file='.length);
+    } else if (arg === '--flan-only') {
+      flanOnly = true;
     } else if (arg === '--shell-only') {
       shellOnly = true;
     } else if (arg.startsWith('--library=')) {
@@ -290,17 +310,45 @@ async function main() {
     }
   }
 
-  const [dir, ...command] = rest;
+  const [dir, ...rawCommand] = rest;
+  const command              = (flanOnly && (rawCommand.length === 0))
+    ? ['false']
+    : rawCommand;
 
-  if (!(dir && (command.length > 0)
-      && Number.isInteger(jobs) && (jobs > 0))) {
-    console.error('Usage: run-cli.js [--jobs=<n>] [--only=<text>] '
-      + '[--shell-only] '
+  if (flanOnly && (flan === null)) {
+    console.error('`--flan-only` requires `--flan=<path>`.');
+  }
+
+  if (!(dir && (command.length > 0) && (!flanOnly || (flan !== null))
+      && Number.isInteger(jobs) && (jobs > 0)
+      && (timeoutMs !== null))) {
+    console.error('Usage: run-cli.js [--jobs=<n>] [--timeout=<seconds>] '
+      + '[--only=<text>] [--only-file=<path>] [--flan-only] [--shell-only] '
       + '[--library=<index.js>] [--flan=<path>] [--flan-system=<dir>] '
       + '[--update] <conformance-dir> '
-      + '<command> '
-      + '[<arg>...]');
+      + '[<command> [<arg>...]]');
     return 2;
+  }
+
+  /** @type {?Set<string>} */
+  let onlySet = null;
+
+  if (onlyFile !== null) {
+    let text;
+
+    try {
+      text = await readFile(onlyFile, 'utf8');
+    } catch (e) {
+      const message = /** @type {Error} */ (e).message;
+
+      console.error(`Cannot read \`--only-file\` ${onlyFile}: ${message}`);
+      return 2;
+    }
+
+    onlySet = new Set(
+      text.split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter((line) => (line !== '') && !line.startsWith('#')));
   }
 
   const { Fval1Parser, Utf8 } =
@@ -322,10 +370,23 @@ async function main() {
     return 1;
   }
 
+  if (onlySet !== null) {
+    const known = new Set(allFiles.map((f) => f.path));
+
+    for (const entry of onlySet) {
+      if (!known.has(entry)) {
+        console.error(`Unknown conformance case in \`--only-file\`: ${entry}`);
+        return 2;
+      }
+    }
+  }
+
   const selects = (cmd) =>
-    !shellOnly || (CommandLine.recognize(cmd.text) === null);
+    (!shellOnly || (CommandLine.recognize(cmd.text) === null))
+    && (!flanOnly || FLAN_COMMAND_REGEX.test(cmd.text));
   const files   = allFiles
     .filter((f) => (only === null) || f.path.includes(only))
+    .filter((f) => (onlySet === null) || onlySet.has(f.path))
     .filter((f) => f.commands.some(selects));
 
   if (files.length === 0) {
@@ -369,12 +430,16 @@ async function main() {
         total++;
         left++;
         tasks.push(async () => {
-          const result  = await harness.run(cmd.text, workDir);
+          const result  = await harness.run(cmd.text, workDir, timeoutMs);
 
           // An update does not judge: the expectation as written is about
           // to be replaced, and need not even be readable (a new case's is
-          // typically empty).
-          const problem = update ? null : problemOf(cmd, result, quoted);
+          // typically empty). A timed-out command keeps its expectation and is
+          // reported by `CaseUpdater`, like any command that did not exit
+          // normally.
+          const problem = update
+            ? null
+            : problemOf(cmd, result, quoted, timeoutMs / 1000);
 
           left--;
           if (left === 0) {
@@ -414,7 +479,7 @@ async function main() {
 
     // A command kept for review is a case which does not pass, and whose
     // expectation the update left as it was.
-    return (kept === 0) ? 0 : 1;
+    return ((failed === 0) && (kept === 0)) ? 0 : 1;
   }
 
   console.log(`Conformance: ${total} case(s) in ${files.length} file(s); ${passed} passed, ${failed} failed. (${seconds.toFixed(1)}s)`);

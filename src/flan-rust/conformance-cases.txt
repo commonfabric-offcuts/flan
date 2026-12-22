@@ -1,0 +1,20 @@
+# Conformance case files whose `flan` commands pass with `out/flan-rust/flan`.
+# Run with:
+#   scripts/dev-conformance --flan-only \
+#     --only-file=src/flan-rust/conformance-cases.txt \
+#     --flan=out/flan-rust/flan
+#
+# Note: `--only-file` selects whole case files, so this list includes only
+# files where every `flan` command passes; passing `flan` commands in mixed
+# files that also contain a failing command are not yet guarded here.
+#
+# Note: `flan/coreImplementation/coreImplementation-values` pins the JS build's
+# own `core:implementation` record (`build.name` `"flan-js"` and JS limits), so
+# non-JS implementations intentionally omit it.
+
+flan/arithmetic/arithmetic-results.case.txt
+flan/blocks/blocks-void.case.txt
+flan/conditional/conditional-rejects/main.case.txt
+flan/if/if-results/main.case.txt
+flan/voidBracket/voidBracket-results.case.txt
+fval1/types/record/record-methods/main.case.txt

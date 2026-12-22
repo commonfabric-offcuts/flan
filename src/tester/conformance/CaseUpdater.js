@@ -96,8 +96,8 @@ export class CaseUpdater {
    * or gives the reason the expectation is kept as written.
    *
    * @param {object} command The `CommandSection`.
-   * @param {{ status: ?number, stdout: Uint8Array, stderr: Uint8Array }}
-   *   observed The outcome.
+   * @param {{ status: ?number, stdout: Uint8Array, stderr: Uint8Array,
+   *   timedOut?: boolean }} observed The outcome.
    * @param {object} file The `CaseFile`, for a referenced file.
    * @param {{ contentOf: Function }} quoted The `QuotedOutput` comparer.
    * @returns {{ lines: ?Array<string>, note: ?string }} The new lines, or
@@ -106,7 +106,9 @@ export class CaseUpdater {
   static expectationOf(command, observed, file, quoted) {
     const kept = (why) => ({ lines: null, note: `kept: ${why}` });
 
-    if (observed.status === null) {
+    if (observed.timedOut) {
+      return kept('the command timed out');
+    } else if (observed.status === null) {
       return kept('the command did not exit normally');
     }
 
@@ -167,8 +169,9 @@ export class CaseUpdater {
    * commands.
    *
    * @param {object} file The `CaseFile`.
-   * @param {Array<{ status: ?number, stdout: Uint8Array, stderr: Uint8Array
-   *   }>} observations The outcomes, one per command, in order.
+   * @param {Array<{ status: ?number, stdout: Uint8Array, stderr: Uint8Array,
+   *   timedOut?: boolean }>} observations The outcomes, one per command, in
+   *   order.
    * @param {{ contentOf: Function }} quoted The `QuotedOutput` comparer.
    * @returns {{ text: string, changed: number, kept: Array<{ command:
    *   object, note: string }> }} The new text (the same as the old when

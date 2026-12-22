@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { chmod, mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { env, execPath } from 'node:process';
+import { env, execPath, kill } from 'node:process';
 
 /**
  * The shell side of the conformance harness, as `conformance/README.md`
@@ -47,27 +47,64 @@ export class ShellHarness {
    *
    * @param {string} commandText The command line.
    * @param {string} cwd The working directory, which is also `HOME`.
-   * @returns {Promise<{ status: ?number, stdout: Buffer, stderr: Buffer }>}
-   *   The outcome.
+   * @param {number} [timeoutMs] Milliseconds before the command's process group
+   *   is killed with `SIGKILL` (default:
+   *   {@link ShellHarness.DEFAULT_TIMEOUT_MS}; `0` disables the timeout).
+   * @returns {Promise<{ status: ?number, stdout: Buffer, stderr: Buffer,
+   *   timedOut: boolean }>} The outcome.
    */
-  run(commandText, cwd) {
+  run(commandText, cwd, timeoutMs = ShellHarness.DEFAULT_TIMEOUT_MS) {
     return new Promise((resolvePromise, reject) => {
       const child = spawn('bash', ['-c', `set -o pipefail\n${commandText}`], {
         cwd,
         env:      { PATH: `${this.#binDir}:${env.PATH ?? ''}`, HOME: cwd },
         stdio:    ['ignore', 'pipe', 'pipe'],
-        // A new session (`setsid()`), which has no controlling terminal.
+        // A new session (`setsid()`), which has no controlling terminal and
+        // puts the command and all its descendants in their own process group.
         detached: true
       });
-      const out = [];
-      const err = [];
+      const out      = [];
+      const err      = [];
+      let   timedOut = false;
+      let   timer    = null;
+
+      if (timeoutMs > 0) {
+        timer = setTimeout(() => {
+          timedOut = true;
+          if (child.pid !== undefined) {
+            try {
+              kill(-child.pid, 'SIGKILL');
+            } catch {
+              try {
+                child.kill('SIGKILL');
+              } catch {
+                // Process already exited.
+              }
+            }
+          }
+        }, timeoutMs);
+      }
+
+      const clear = () => {
+        if (timer !== null) {
+          clearTimeout(timer);
+          timer = null;
+        }
+      };
 
       child.stdout.on('data', (chunk) => out.push(chunk));
       child.stderr.on('data', (chunk) => err.push(chunk));
-      child.on('error', reject);
+      child.on('error', (e) => {
+        clear();
+        reject(e);
+      });
       child.on('close', (status) => {
+        clear();
         resolvePromise({
-          status, stdout: Buffer.concat(out), stderr: Buffer.concat(err)
+          status,
+          stdout:   Buffer.concat(out),
+          stderr:   Buffer.concat(err),
+          timedOut
         });
       });
     });
@@ -76,6 +113,59 @@ export class ShellHarness {
   //
   // Static members
   //
+
+  /**
+   * @type {number} Default per-command timeout in milliseconds (60 seconds).
+   */
+  static DEFAULT_TIMEOUT_MS = 60_000;
+
+  /**
+   * @type {number} Largest timeout in milliseconds that Node's `setTimeout()`
+   * accepts without overflowing a signed 32-bit integer (`2^31 - 1` ms).
+   */
+  static MAX_TIMEOUT_MS = 2_147_483_647;
+
+  /**
+   * Parses a `--timeout=<seconds>` value into milliseconds for {@link #run}.
+   * `0` disables the timeout; positive values must round to an integer in
+   * `1..=MAX_TIMEOUT_MS` (rejecting sub-millisecond positives that would round
+   * to `0`, and values above Node's 32-bit timer limit that would overflow to
+   * `1` ms).
+   *
+   * @param {string} raw The raw seconds string after `--timeout=`.
+   * @returns {?number} Milliseconds (`0` to disable), or `null` if invalid.
+   */
+  static parseTimeoutMs(raw) {
+    if (typeof raw !== 'string') {
+      return null;
+    }
+
+    const trimmed = raw.trim();
+
+    if (trimmed === '') {
+      return null;
+    }
+
+    const sec = Number(trimmed);
+
+    if (!Number.isFinite(sec) || (sec < 0)) {
+      return null;
+    } else if (sec === 0) {
+      // Reject positive values that underflow to 0 (e.g. `1e-400`); only an
+      // explicit zero (no non-zero mantissa digit) disables the timeout.
+      const mantissa = trimmed.split(/[eE]/)[0];
+
+      return /[1-9]/.test(mantissa) ? null : 0;
+    }
+
+    const ms = Math.round(sec * 1000);
+
+    if ((ms < 1) || (ms > ShellHarness.MAX_TIMEOUT_MS)) {
+      return null;
+    }
+
+    return ms;
+  }
 
   /**
    * Gets how to run a tool given by its path: under this process's Node for a

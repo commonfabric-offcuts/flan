@@ -4,8 +4,9 @@
 # implementations. See `docs/development/building.md`.
 #
 #     scripts/dev-conformance [--build] [--js] [--rust] [--wasm] [--sea] \
-#         [--only=<text>] [--shell-only] [--jobs=<n>] [--fvi=<path>] \
-#         [--flan=<path>] [--update]
+#         [--only=<text>] [--only-file=<path>] [--flan-only] [--shell-only] \
+#         [--jobs=<n>] [--timeout=<seconds>] [--fvi=<path>] [--flan=<path>] \
+#         [--update]
 #
 # With none of `--js`, `--rust`, `--wasm`, `--sea`, or `--fvi`, runs against
 # the three implementations a default build makes: the JS CLI
@@ -15,18 +16,21 @@
 # `scripts/dev-build --sea` makes), and `--fvi` against the given executable,
 # with `--flan` naming that implementation's `flan`, if it has one. The JS and
 # standalone builds have a `flan` (`out/flan-js/bin/flan.js`,
-# `out/node-sea/flan`); the Rust builds do not, so their runs skip the cases'
-# `flan` commands.
+# `out/node-sea/flan`); the native Rust build has a partial `flan`
+# (`out/flan-rust/flan`, run under `--flan-only` against
+# `src/flan-rust/conformance-cases.txt` while full-suite `--rust` runs skip
+# `flan` commands), and the Rust WASM build has no `flan`.
 # `--build` runs `scripts/dev-build` first, building what the selected
 # implementations need: always `--js` (the runner is part of it), `--rust`
 # for the Rust CLIs, and `--sea` for the standalone binary.
-# `--only`, `--shell-only`, and `--jobs` pass through to the runner,
-# `src/tester/conformance/run-cli.js`, which runs each case's command line
-# through a real shell with the chosen implementation as `fvi`; see
-# `conformance/README.md` for the harness contract. `--update` rewrites the
-# case files' expectations to what one implementation produced (so exactly
-# one of the implementation options must be given); see "Updating
-# expectations" there. Review the result with `git diff`.
+# `--only`, `--only-file`, `--flan-only`, `--shell-only`, `--jobs`, and
+# `--timeout` pass through to the runner, `src/tester/conformance/run-cli.js`,
+# which runs each case's command line through a real shell with the chosen
+# implementation as `fvi` (or `flan` alone under `--flan-only`); see
+# `conformance/README.md` for the harness contract. `--update` rewrites the case
+# files' expectations to what one implementation produced (so exactly one of the
+# implementation options must be given); see "Updating expectations" there.
+# Review the result with `git diff`.
 #
 # Reaches no network. Checks first that what the run needs is in place:
 # Node, for the runner; with `--js`, the `npm` packages of `out/flan-js`;
@@ -50,6 +54,7 @@ doRust=0
 doWasm=0
 doSea=0
 doUpdate=0
+doFlanOnly=0
 fviPath=''
 flanPath=''
 runnerArgs=()
@@ -63,11 +68,15 @@ for arg in "$@"; do
         --sea)    doSea=1 ;;
         --fvi=*)  fviPath="${arg#--fvi=}" ;;
         --flan=*) flanPath="${arg#--flan=}" ;;
+        --flan-only)
+            doFlanOnly=1
+            runnerArgs+=("${arg}")
+            ;;
         --update)
             doUpdate=1
             runnerArgs+=("${arg}")
             ;;
-        --only=*|--shell-only|--jobs=*)
+        --only=*|--only-file=*|--shell-only|--jobs=*|--timeout=*)
             runnerArgs+=("${arg}")
             ;;
         --help|-h)
@@ -81,19 +90,34 @@ for arg in "$@"; do
     esac
 done
 
-if (( !doJs && !doRust && !doWasm && !doSea )) && [[ ${fviPath} == '' ]]; then
+if (( doFlanOnly )); then
+    if (( doWasm )); then
+        echo '`--wasm` has no `flan` binary; cannot use with `--flan-only`.' 1>&2
+        exit 2
+    fi
+    if [[ ${fviPath} != '' && ${flanPath} == '' ]]; then
+        echo '`--flan-only` with `--fvi` requires `--flan=<path>`.' 1>&2
+        exit 2
+    fi
+fi
+
+if (( !doJs && !doRust && !doWasm && !doSea )) \
+    && [[ ${fviPath} == '' ]] \
+    && ! (( doFlanOnly && ${#flanPath} > 0 )); then
     if (( doUpdate )); then
         echo '`--update` needs exactly one implementation option.' 1>&2
         exit 2
     fi
     doJs=1
     doRust=1
-    doWasm=1
+    if (( !doFlanOnly )); then
+        doWasm=1
+    fi
 fi
 
 if (( doUpdate )); then
     implCount=$(( doJs + doRust + doWasm + doSea ))
-    if [[ ${fviPath} != '' ]]; then
+    if [[ ${fviPath} != '' ]] || (( doFlanOnly && ${#flanPath} > 0 )); then
         (( implCount++ ))
     fi
     if (( implCount != 1 )); then
@@ -162,6 +186,8 @@ errors=0
 
 if [[ ${fviPath} != '' ]]; then
     run-against "${fviPath}" "${flanPath}" "${fviPath}" || (( errors++ ))
+elif (( doFlanOnly )) && [[ ${flanPath} != '' ]]; then
+    run-against "${flanPath}" "${flanPath}" || (( errors++ ))
 fi
 
 if (( doJs )); then
@@ -171,7 +197,11 @@ if (( doJs )); then
 fi
 
 if (( doRust )); then
-    run-against 'Rust (native)' '' "${outDir}/flan-rust/fvi" \
+    rustFlan=''
+    if (( doFlanOnly )); then
+        rustFlan="${outDir}/flan-rust/flan"
+    fi
+    run-against 'Rust (native)' "${rustFlan}" "${outDir}/flan-rust/fvi" \
     || (( errors++ ))
 fi
 

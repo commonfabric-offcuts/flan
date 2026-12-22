@@ -479,8 +479,16 @@ implementations (see `docs/development/building.md`), through the runner
 above; <code>--only=<i>text</i></code> restricts it to the cases whose case
 file's path contains the text (so <code>/<i>area</i>-<i>what</i>.</code> selects
 one case which is a single file, and <code>/<i>area</i>-<i>what</i>/</code> one
-which is a directory), and `--shell-only` to the command lines that the
-in-process run skips.
+which is a directory), <code>--only-file=<i>path</i></code> selects the exact
+case file paths listed one per line in _path_, `--flan-only` runs only `flan`
+commands (by default against the JS and native Rust implementations, or the
+chosen `--js`, `--rust`, `--sea`, or `--flan` implementations), `--shell-only`
+restricts the run to the command lines that the in-process run skips, and
+<code>--timeout=<i>seconds</i></code> sets the per-command timeout before the
+command's process group is killed and the case fails as timed out (default
+`60`; `0` disables the timeout; positive values must round to at least `1` ms
+and fit in a 32-bit signed millisecond timer, i.e., `0.0005` to `2147483.647`
+seconds).
 
 ### Updating expectations
 
@@ -496,11 +504,11 @@ rewritten: one taken from one of the case's files
 still matches that file, and is kept as written and reported when it does not,
 since a reference states intent; and one that cannot be written in this format
 (output that is not UTF-8 text, or a line that would read as a terminator) is
-kept and reported. So is the expectation of a command which did not exit
-normally. An update which keeps any expectation exits with status 1, as a run
-with a failing case does, so that an update which exits 0 and changes nothing
-is a run in which every case passed. A `| quote` command's expectation is
-written from the string the command printed: as a single-line string if the
+kept and reported. So is the expectation of a command which timed out or did
+not exit normally. An update which keeps any expectation exits with status 1,
+as a run with a failing case does, so that an update which exits 0 and changes
+nothing is a run in which every case passed. A `| quote` command's expectation
+is written from the string the command printed: as a single-line string if the
 string has no newline and fits in 80 columns, and otherwise as a multi-line
 string with its closing run unindented, one line of the string per line,
 and a `-` before the closing run if the string does not end with a newline.

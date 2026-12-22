@@ -1,0 +1,41 @@
+flan-cmd
+========
+
+Native `flan` CLI binary (`out/flan-rust/flan`), implementing `--eval`, file
+and stdin (`-`) execution, `--help`, `--version`, exit codes `0`/`1`/`2`/`141`,
+and an interactive session.
+
+* `main`: CLI option parsing, batch execution, and interactive session loop.
+* `streams`: unified host `StandardStreams` policy matching
+  `src/flan-js/cli-common/export/StandardStreams.js` (held-back `stdout` in
+  batch mode, quiet exit `141` on `EPIPE` after delivering any waiting write to
+  the other healthy stream, and catchable `StreamWriteFailed` or unlocated exit
+  `1` on other write/flush failures).
+* `editor`: raw-mode single-line terminal editor supporting cursor movement,
+  `Home`/`End`, `Ctrl-A`/`E`/`K`/`U`/`W`/`L`, `Backspace`/`Delete`, `Ctrl-D`,
+  `Up`/`Down` entry history, CRLF deduplication, full-line redraw for wide
+  characters and combining marks, and safe dropping of unrecognized escape
+  sequences.
+* `terminal`: `TIOCGWINSZ` column width, raw-mode termios management (restoring
+  exact `c_lflag` without leaving `PENDIN` set), and async-signal-safe terminal
+  restoration.
+* `usage`: CLI `--help`, version, and interactive `/help` text.
+
+## Interactive session limitations
+
+The interactive session does not yet implement:
+
+* Colored or width-wrapped terminal output (`--tty`).
+* Multi-line editing with `Opt-Enter` or bracketed paste.
+* Interrupting a running evaluation or printing with `Ctrl-C`.
+
+## References
+
+* `docs/manual/flan-cmd/README.md`: `flan` CLI specification.
+* `docs/manual/runtime/streams.md`: "Writes which fail" specification.
+* `src/flan-js/flan-cmd/`: JavaScript reference implementation (`FlanCmd.js`,
+  `FlanRunner.js`, `FlanRepl.js`).
+* `src/flan-js/cli-common/export/StandardStreams.js`: standard stream error
+  policy.
+* `src/flan-js/cli-node/`: Node host I/O and interactive session driver
+  (`NodeIo.js`, `NodeRepl.js`).
