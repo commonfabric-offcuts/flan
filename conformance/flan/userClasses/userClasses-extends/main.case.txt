@@ -240,6 +240,36 @@ program:1:31-38: Method `."op new"()` takes 0 arguments; got 1.
 --
 exit 1
 
+# Every keyword which a construction does not take is named, in key order.
+
+$ flan --eval 'class A {}; class B extends A {}; => new B(k: 1, j: 2)'
+--
+stderr:
+program:1:38-54: Method `."op new"()` takes no keyword arguments `j` and `k`.
+--
+exit 1
+
+$ flan --eval 'class B extends Object {}; => new B(k: 1, j: 2)'
+--
+stderr:
+program:1:31-47: Method `."op new"()` takes no keyword arguments `j` and `k`.
+--
+exit 1
+
+$ flan --eval 'class A {}; class B extends A { constructor() { super(k: 1, j: 2) } }; => new B()'
+--
+stderr:
+program:1:49-65: Method `."op new"()` takes no keyword arguments `j` and `k`.
+--
+exit 1
+
+$ flan --eval 'class A { constructor(k: -) {} }; => new A(z: 1, k: 2, a: 3)'
+--
+stderr:
+program:1:38-60: Function takes no keyword arguments `a` and `z`.
+--
+exit 1
+
 #
 # Where `super` may be written, and the constructor's `super(...)`.
 #

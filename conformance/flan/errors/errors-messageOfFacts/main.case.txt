@@ -13,7 +13,7 @@ $ fvi --no-read --write-format=compact --load-from=missing.flan
 "#core.problem.SliceEndBeforeStart@1{start:5}"
 "#core.problem.ArgCount@1{actual:2,callee:@method,min:1}"
 "Function takes at least 1 argument; got 2."
-"#core.problem.KeywordUnknown@1{callee:@method,key:@k}"
+"#core.problem.KeywordUnknown@1{callee:@method,keys:[@k]}"
 "#core.problem.ObjectLacksMethod@1{form:@getter,objectName:@o}"
 "Cannot call `o`: it has no method `op ()`."
 "#core.problem.NotWellFormed@1{line:1,message:\"Oops.\"}"

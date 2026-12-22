@@ -180,7 +180,7 @@ exit 2
 #
 
 $ fvi --no-read --write-format=compact --load-from=messageOf.flan
-["Method `.map()` takes no keyword argument `\\e\\u{9b,2028,feff}\\t\\u{d800}`.","#my.Oops@1{why:\"\\e\\u{9b,2028,feff}\\t\\u{d800}\"}"]
+["Method `.map()` takes no keyword arguments `\\e\\u{9b,2028,feff}\\t\\u{d800}` and `a b`.","#my.Oops@1{why:\"\\e\\u{9b,2028,feff}\\t\\u{d800}\"}"]
 --
 
 $ fvi --no-read 'throw #my.Oops@1 { why: "\e\u{9b,2028,feff}\t\u{d800}" }'

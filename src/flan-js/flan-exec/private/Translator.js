@@ -1,7 +1,7 @@
 import { FlanInternalError, FlanRuntimeError } from '@this/error';
 import {
   BreakPaths, Call, Class, ClassRefs, FreeVariables, Function as FunctionNode,
-  TailBreaks, UniversalPrelude, VarRef
+  Intrinsics, TailBreaks, UniversalPrelude, VarRef
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/text-syntax';
 
@@ -73,7 +73,6 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
  *   FlanExpression
  * An expression node.
  */
-/** @typedef {import('@this/flan-ast').Intrinsics} Intrinsics */
 /** @typedef {import('@this/flan-ast').Literal} Literal */
 /** @typedef {import('@this/flan-ast').Loop} Loop */
 /** @typedef {FlanExpression|VarSet} FlanStatement */
@@ -809,8 +808,7 @@ export class Translator {
     /** @type {Array<ArgPiece>} */
     const pieces = [];
 
-    if (!this.#standard || !this.#addArgPieces(node, path, scope, pieces)
-        || !pieces.some((p) => p.opt)) {
+    if (!this.#standard || !this.#addArgPieces(node, path, scope, pieces)) {
       return null;
     }
 
@@ -818,8 +816,8 @@ export class Translator {
   }
 
   /**
-   * Adds the arguments an expression of the shape {@link #argListOf} takes
-   * makes, in evaluation order, to a list.
+   * Adds the pieces of the arguments an expression of the shape
+   * {@link #argListOf} takes makes, in evaluation order, to a list.
    *
    * @param {FlanExpression} node The expression.
    * @param {?string} path The path its span inherits, or `null` for none.
@@ -842,7 +840,16 @@ export class Translator {
         const array = /** @type {FabricArray} */ (value);
 
         if (array.size !== array.length) {
-          return false;
+          // With a hole, as the spread of a literal array is.
+          pieces.push({
+            exec:   new LiteralExec(array, span),
+            kind:   'spread',
+            method: null,
+            span,
+            step:   null
+          });
+
+          return true;
         }
 
         const items = array.items();
@@ -851,9 +858,10 @@ export class Translator {
           pieces.push({
             exec:   new LiteralExec(
               /** @type {BaseFabricValue} */ (items.element), span),
-            opt:    false,
+            kind:   'one',
             method: null,
-            span
+            span,
+            step:   null
           });
         }
 
@@ -869,15 +877,28 @@ export class Translator {
 
         pieces.push({
           exec:   this.#translateExpression(operand, inner, scope),
-          opt:    true,
+          kind:   'opt',
           method: null,
-          span
+          span,
+          step:   null
         });
 
         return true;
       }
 
       case 'call': {
+        if (Translator.#isArrayConversion(node)) {
+          pieces.push({
+            exec:   this.#translateExpression(node, path, scope),
+            kind:   'spread',
+            method: null,
+            span,
+            step:   null
+          });
+
+          return true;
+        }
+
         const { target, name } = node;
         const args              = node.args;
 
@@ -891,18 +912,30 @@ export class Translator {
           return false;
         }
 
-        if (name === 'concat') {
-          return args.every((arg) =>
-            this.#addArgPieces(arg, inner, scope, pieces));
+        const count = pieces.length;
+
+        if (name !== 'concat') {
+          for (const arg of args) {
+            pieces.push({
+              exec:   this.#translateExpression(arg, inner, scope),
+              kind:   'one',
+              method: name,
+              span,
+              step:   null
+            });
+          }
+        } else if (!args.every((arg) =>
+          // Each an array of its own: a literal, an optional argument's
+          // block, or a spread's conversion.
+          ((arg.kind !== 'call') || Translator.#isArrayConversion(arg))
+            && this.#addArgPieces(arg, inner, scope, pieces))) {
+          return false;
         }
 
-        for (const arg of args) {
-          pieces.push({
-            exec:   this.#translateExpression(arg, inner, scope),
-            opt:    false,
-            method: name,
-            span
-          });
+        if ((name !== 'array') && (pieces.length !== count)) {
+          // The arguments so far are checked against the length an array may
+          // have once the call's own arguments are evaluated.
+          pieces[pieces.length - 1].step = span;
         }
 
         return true;
@@ -1025,7 +1058,8 @@ export class Translator {
     const args = [];
 
     if (!this.#addArgPieces(parts.args, path, scope, args)
-        || (args.length !== 2) || args[0].opt || !args[1].opt
+        || (args.length !== 2) || (args[0].kind !== 'one')
+        || (args[1].kind !== 'opt')
         || !(args[0].exec instanceof LiteralExec)
         || (args[0].exec.value.typeName !== 'symbol')) {
       return false;
@@ -1788,22 +1822,22 @@ export class Translator {
     const { args, keywords } = node;
     const thisRef            = scope.resolve(Class.THIS_NAME);
     const superRef           = scope.resolve(Class.SUPER_NAME);
+    /** @type {Array<ArgPiece>} */
+    const pieces             = [];
+    const listed             =
+      this.#standard && this.#addArgPieces(args, path, scope, pieces);
 
-    if ((keywords === null) && this.#standard) {
-      /** @type {Array<ArgPiece>} */
-      const pieces = [];
-
-      if (this.#addArgPieces(args, path, scope, pieces)
-          && !pieces.some((p) => p.opt)) {
-        return new SuperConstructExec(pieces.map((p) => p.exec), thisRef,
-          superRef, span);
-      }
+    if (listed && (keywords === null)
+        && pieces.every((p) => p.kind === 'one')) {
+      return new SuperConstructExec(pieces.map((p) => p.exec), thisRef,
+        superRef, span);
     }
 
     return new ApplyExec(new SuperTargetExec(thisRef, superRef, span),
       Class.SUPER_CONSTRUCT_METHOD,
-      this.#argListOf(args, path, scope)
-        ?? this.#translateExpression(args, path, scope),
+      listed
+        ? new ArgListExec(pieces, Translator.#spanOf(args, path))
+        : this.#translateExpression(args, path, scope),
       span,
       (keywords === null)
         ? null
@@ -2402,6 +2436,29 @@ export class Translator {
     }
 
     return { inits, post, pass, call };
+  }
+
+  /**
+   * Indicates whether a node is the conversion of a value to an array, as
+   * the parser desugars a spread's operand: a call of the intrinsics
+   * object's `infix as` with the operand and the intrinsics object's class
+   * `Array`, which gives an array, whatever the operand, or fails.
+   *
+   * @param {FlanExpression} node The node.
+   * @returns {boolean} Whether it is one.
+   */
+  static #isArrayConversion(node) {
+    if ((node.kind !== 'call') || (node.target.kind !== 'intrinsics')
+        || (node.name !== Intrinsics.AS_METHOD) || (node.keywords !== null)
+        || (node.args?.length !== 2)) {
+      return false;
+    }
+
+    const type = node.args[1];
+
+    return (type.kind === 'call') && (type.target.kind === 'intrinsics')
+      && (type.name === `${Call.GETTER_PREFIX}Array`)
+      && (type.keywords === null) && (type.args?.length === 0);
   }
 
   /**

@@ -453,8 +453,10 @@ export class FabricError extends FabricObject {
           const cls = FabricError.#SPAN_FIELD_CLASSES.get(field);
 
           if (cls === undefined) {
-            return `The \`span\` of ${where} has an unknown key,`
-              + ` \`${MessageText.contentOf(field)}\`.`;
+            const unknown = FabricError.#unknownKeysOf(value,
+              (k) => FabricError.#SPAN_FIELD_CLASSES.has(k));
+
+            return `The \`span\` of ${where} has ${unknown}.`;
           } else if (fieldValue.className !== cls) {
             const article = (cls === 'Int') ? 'an' : 'a';
 
@@ -466,7 +468,10 @@ export class FabricError extends FabricObject {
 
         hasSpan = true;
       } else {
-        return `${Where} has an unknown key, \`${MessageText.contentOf(key)}\`.`;
+        const unknown = FabricError.#unknownKeysOf(frame,
+          (k) => ((k === 'name') || (k === 'span')));
+
+        return `${Where} has ${unknown}.`;
       }
     }
 
@@ -514,6 +519,25 @@ export class FabricError extends FabricObject {
     const result = FabricError.spanOfValue(span);
 
     return (Object.keys(result).length === 0) ? null : result;
+  }
+
+  /**
+   * Words the keys of a record which it may not have, as what is wrong with
+   * a stack's frame says it has them: every one, in key order (see
+   * `BaseFabricValue.keysNotTaken()`), ``an unknown key, `k` `` for one, and
+   * ``unknown keys, `j` and `k` `` for more.
+   *
+   * @param {FabricRecord} record The record.
+   * @param {(key: string) => boolean} takes Whether the record may have a key.
+   * @returns {string} The words.
+   */
+  static #unknownKeysOf(record, takes) {
+    const keys = BaseFabricValue.keysNotTaken(record.keys(), takes);
+    const list = MessageText.listOf(keys, 'and');
+
+    return (keys.length === 1)
+      ? `an unknown key, ${list}`
+      : `unknown keys, ${list}`;
   }
 
   static {

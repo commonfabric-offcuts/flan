@@ -618,7 +618,16 @@ export class TtyOptions {
         }
 
         default: {
-          throw FlanRuntimeError.unknownOption(key, subject);
+          // Every key the record has which is not an option.
+          const known = [
+            TtyOptions.KEY_COLOR, TtyOptions.KEY_COLOR_MODE,
+            TtyOptions.KEY_PALETTE_OVERRIDES, TtyOptions.KEY_WIDTH
+          ];
+
+          throw FlanRuntimeError.unknownOption(
+            BaseFabricValue.keysNotTaken(/** @type {*} */ (value).keys(),
+              (k) => known.includes(k)),
+            subject);
         }
       }
     }

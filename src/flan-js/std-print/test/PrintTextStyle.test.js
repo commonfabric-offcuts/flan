@@ -61,6 +61,7 @@ describe('PrintTextStyle', () => {
     ${'{ width: 80 }'}                    | ${'Unknown print option: `width`.'}
     ${'{ style: {}, palette: {} }'}       | ${'Unknown print option: `palette`.'}
     ${'{ format: @json }'}                | ${'Unknown print option: `format`.'}
+    ${'{ width: 1, style: {}, color: 2 }'} | ${'Unknown print options: `color` and `width`.'}
   `('refuses the options $text', ({ text, message }) => {
     expect(() => from(text)).toThrow(FlanRuntimeError);
     expect(() => from(text)).toThrow(message);

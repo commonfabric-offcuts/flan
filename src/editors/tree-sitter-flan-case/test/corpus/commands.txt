@@ -379,6 +379,71 @@ $ cmp <(fvi 'it' < a.fval) <(fvi 'it' < b.fval) | (read -r line; echo $line)
       (terminator))))
 
 ==================
+Brace groups, and redirects of a subshell or a group
+==================
+
+$ mkfifo f && { (trap 'kill $(jobs -p)' EXIT; cat p & wait $!) >f & p=$!; flan x.flan <f; exit $?; } 2>/dev/null
+--
+
+---
+
+(source_file
+  (command
+    (command_line
+      (simple_command
+        (command_name
+          (unquoted))
+        (word
+          (unquoted)))
+      (brace_group
+        (subshell
+          (simple_command
+            (command_name
+              (unquoted))
+            (word
+              (raw_string
+                (string_content)))
+            (word
+              (unquoted)))
+          (simple_command
+            (command_name
+              (unquoted))
+            (word
+              (unquoted)))
+          (simple_command
+            (command_name
+              (unquoted))
+            (word
+              (variable)))
+          (redirect
+            (redirect_operator)
+            (word
+              (unquoted))))
+        (assignment
+          (variable_name)
+          (word
+            (variable)))
+        (flan_command
+          (command_name)
+          (word
+            (unquoted))
+          (redirect
+            (redirect_operator)
+            (word
+              (unquoted))))
+        (simple_command
+          (command_name
+            (unquoted))
+          (word
+            (variable)))
+        (redirect
+          (redirect_operator)
+          (word
+            (unquoted)))))
+    (output
+      (terminator))))
+
+==================
 A for loop
 ==================
 
