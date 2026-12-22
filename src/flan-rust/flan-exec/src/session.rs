@@ -450,6 +450,7 @@ impl Session {
             None
         };
 
+        let gc_before = self.heap.gc_count();
         let run_res = Vm::run_root(
             std::rc::Rc::clone(&code),
             &mut self.heap,
@@ -488,8 +489,13 @@ impl Session {
                 drop(checkpoint);
                 if self.heap.should_gc() {
                     self.collect_session_roots(root_res.value.as_ref());
-                } else if let Some(p) = path {
-                    self.sources.prune_if_dead(p);
+                } else {
+                    if self.heap.gc_count() != gc_before {
+                        self.sources.prune();
+                    }
+                    if let Some(p) = path {
+                        self.sources.prune_if_dead(p);
+                    }
                 }
                 Ok(root_res.value)
             }
@@ -509,8 +515,13 @@ impl Session {
                 }
                 if self.heap.should_gc() {
                     self.collect_session_roots(None);
-                } else if let Some(p) = path {
-                    self.sources.prune_if_dead(p);
+                } else {
+                    if self.heap.gc_count() != gc_before {
+                        self.sources.prune();
+                    }
+                    if let Some(p) = path {
+                        self.sources.prune_if_dead(p);
+                    }
                 }
                 Err(err)
             }

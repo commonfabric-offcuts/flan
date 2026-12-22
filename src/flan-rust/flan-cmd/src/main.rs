@@ -753,7 +753,9 @@ fn run_session<R: Read, Q: FnMut() -> Option<Rgb>, F: FnMut() -> bool, P: FnMut(
         if trimmed.is_empty() {
             continue;
         }
-        editor.push_history(entry);
+        if raw_input {
+            editor.push_history(entry);
+        }
         if let Some(cmd) = parse_slash_command(trimmed) {
             match cmd {
                 "exit" => break 0,

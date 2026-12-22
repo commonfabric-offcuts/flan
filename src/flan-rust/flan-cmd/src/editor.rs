@@ -63,10 +63,17 @@ pub enum PromptRead {
     IoError(io::Error),
 }
 
+/// Maximum number of entries kept in interactive session history.
+const MAX_HISTORY_ENTRIES: usize = 1000;
+
+/// Maximum total byte length of entries kept in interactive session history.
+const MAX_HISTORY_BYTES: usize = 1024 * 1024;
+
 /// Persistent editor state across entries in one interactive session.
 #[derive(Default)]
 pub struct LineEditor {
-    history: Vec<String>,
+    history: VecDeque<String>,
+    history_bytes: usize,
     /// Whether the previous raw-mode entry ended on `\r`, so an immediately
     /// following `\n` (from pasted CRLF) is consumed without submitting a
     /// spurious empty entry.
@@ -85,11 +92,23 @@ impl LineEditor {
         Self::default()
     }
 
-    /// Records a non-empty entry in session history (deduplicating immediate
-    /// repeats).
+    /// Records a non-empty entry in bounded session history (deduplicating
+    /// immediate repeats).
     pub fn push_history(&mut self, entry: &str) {
-        if !entry.is_empty() && self.history.last().map(String::as_str) != Some(entry) {
-            self.history.push(entry.to_string());
+        if entry.is_empty()
+            || entry.len() > MAX_HISTORY_BYTES
+            || self.history.back().map(String::as_str) == Some(entry)
+        {
+            return;
+        }
+        self.history_bytes += entry.len();
+        self.history.push_back(entry.to_string());
+        while self.history.len() > MAX_HISTORY_ENTRIES || self.history_bytes > MAX_HISTORY_BYTES {
+            if let Some(old) = self.history.pop_front() {
+                self.history_bytes -= old.len();
+            } else {
+                break;
+            }
         }
     }
 
@@ -1490,5 +1509,30 @@ mod tests {
             panic!("expected Line");
         };
         assert_eq!(bytes, b"1\x1b]0;title\x07+2\n");
+    }
+
+    #[test]
+    fn history_is_bounded_by_entry_count_and_byte_size() {
+        let mut ed = LineEditor::new();
+        for i in 0..2_500 {
+            ed.push_history(&format!("fn f(x) => x + {i}"));
+        }
+        assert_eq!(ed.history.len(), super::MAX_HISTORY_ENTRIES);
+        assert_eq!(
+            ed.history.front().map(String::as_str),
+            Some("fn f(x) => x + 1500")
+        );
+        assert_eq!(
+            ed.history.back().map(String::as_str),
+            Some("fn f(x) => x + 2499")
+        );
+
+        let mut ed_bytes = LineEditor::new();
+        let big = "x".repeat(200_000);
+        for i in 0..10 {
+            ed_bytes.push_history(&format!("{i}:{big}"));
+        }
+        assert!(ed_bytes.history_bytes <= super::MAX_HISTORY_BYTES);
+        assert!(ed_bytes.history.len() <= 5);
     }
 }

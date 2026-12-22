@@ -2065,11 +2065,11 @@ impl<K: Eq + Hash + Clone, V> OrderedChanges<K, V> {
         }
     }
 
-    fn entries(&self) -> &[(K, V)] {
+    pub(crate) fn entries(&self) -> &[(K, V)] {
         &self.entries
     }
 
-    fn into_entries(self) -> Vec<(K, V)> {
+    pub(crate) fn into_entries(self) -> Vec<(K, V)> {
         self.entries
     }
 }
