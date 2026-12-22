@@ -10,7 +10,7 @@ const StringOrBlob     = union(String, Blob)
 
 ---
 The class of the data format [`flanCode`](../dataFormats.flan#flancode), which
-reads [Flan](../../../../../docs/manual/flan/README.md) code. The manual's
+reads [Flan](../../../../../docs/flan/README.md) code. The manual's
 section on [reading Flan
 code](../../../../../docs/manual/runtime/data-formats.md#reading-flan-code)
 specifies it.
@@ -19,11 +19,11 @@ A program imports the one object of this class: `import { flanCode } from
 core:dataFormats`.
 
 Either method gives the AST of a whole program, a
-[`ProgramAst`](../../../../../docs/manual/flan/ast/ProgramAst.md), which is what
+[`ProgramAst`](../../../../../docs/flan/ast/ProgramAst.md), which is what
 [`vats.make()`](./Vats.flan#make) takes. There is no `.reader()`, since a program
 is never one of a series, and no `.write()`. Text which is not a well-formed
 program is the error
-[`NotWellFormed`](../../../../../docs/manual/flan/errors.md#notwellformed).
+[`NotWellFormed`](../../../../../docs/flan/errors.md#notwellformed).
 ---
 export final class FlanCodeFormat extends DataFormat {
   ---

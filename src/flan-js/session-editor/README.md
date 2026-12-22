@@ -6,7 +6,7 @@ entries before, and how an entry is drawn on the terminal. Runtime-neutral, like
 the rest of the library: it reads and writes nothing itself. `@this/cli-node`'s
 `NodeRepl` does that for it.
 
-The manual's `docs/manual/flan-cmd/README.md`, "Keys and editing", specifies
+The manual's `docs/tools/flan.md`, "Keys and editing", specifies
 what it does.
 
 * `KeyReader` reads what a terminal sends as keys, by what each does.

@@ -14,6 +14,6 @@ this form's existence. There is no prefixed variant.
 
 ## References
 
-* The manual's `docs/manual/formats/debug.md`: the form, which this package
-  implements; and `docs/manual/data-model/README.md` and `pickle.md`
-  there, the tag syntax and the unquoted syntax Flan reads beyond it.
+* The manual's `docs/formats/debug.md`: the form, which this package
+  implements; and `docs/manual/data-model/README.md` and the page of the class
+  `Pickle`, the tag syntax and the unquoted syntax Flan reads beyond it.

@@ -543,7 +543,7 @@ subclasses of `FlanError`, each with a `static NAME`:
   the library itself.
 
 The first three are the language-level errors whose texts the manual specifies
-(`docs/manual/flan/errors.md`); the other two are about the JavaScript
+(`docs/flan/errors.md`); the other two are about the JavaScript
 API, and their texts are not specified. The linter forbids `new Error()`,
 `new TypeError()`, and `new RangeError()` in library code (each package's
 `export/`, `private/`, and `index.js`).
@@ -569,7 +569,7 @@ log line, or anywhere else a value is shown) never uses `JSON.stringify()`.
 The project's own output forms can differ from JSON's, and even where they
 agree, the project is consistent with itself, not with JSON: render with the
 project's own writer, or quote a literal plainly in backticks, as the manual's
-[errors page](../../manual/flan/errors.md#general-and-token-errors) states.
+[errors page](../../flan/errors.md#general-and-token-errors) states.
 Reading and writing actual JSON, such as a `package.json` or a report passed
 between tools, is a different matter, and so is reproducing another tool's own
 output format, which is not rendering a value in this project's manner: the

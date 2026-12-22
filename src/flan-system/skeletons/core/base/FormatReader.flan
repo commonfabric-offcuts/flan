@@ -21,7 +21,7 @@ export final class FormatReader extends Object {
   string, as the reader's `split` divides the text.
 
   Text which is not well-formed in the format is the error
-  [`NotWellFormed`](../../../../../docs/manual/flan/errors.md#notwellformed).
+  [`NotWellFormed`](../../../../../docs/flan/errors.md#notwellformed).
   After a read which fails, what the stream and the reader give is not
   specified, until the stream is rewound.
 

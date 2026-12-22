@@ -36,7 +36,7 @@ export final class Vats extends Object {
 
   * args:
     * program: The program, as its AST, a
-      [`ProgramAst`](../../../../../docs/manual/flan/ast/ProgramAst.md). That is
+      [`ProgramAst`](../../../../../docs/flan/ast/ProgramAst.md). That is
       what the [`.parse()`](./FlanCodeFormat.flan#parse) and
       [`.readToEnd()`](./FlanCodeFormat.flan#readtoend) of
       `dataFormats.flanCode` give. One made from data is checked as text is.

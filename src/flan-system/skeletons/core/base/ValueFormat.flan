@@ -26,7 +26,7 @@ They differ in which text is well-formed, which values can be written, and which
 of the keyword arguments `.write()` takes.
 
 Text which is not well-formed in the format is the error
-[`NotWellFormed`](../../../../../docs/manual/flan/errors.md#notwellformed),
+[`NotWellFormed`](../../../../../docs/flan/errors.md#notwellformed),
 whether it is parsed or read.
 ---
 export final class ValueFormat extends DataFormat {
@@ -80,7 +80,7 @@ export final class ValueFormat extends DataFormat {
   * args:
     * stream: The stream, or a [forwarder](./Forwarder.flan) to one. A
       plain `InputStream` is the error
-      [`StreamNotRewindable`](../../../../../docs/manual/flan/errors.md#streamnotrewindable).
+      [`StreamNotRewindable`](../../../../../docs/flan/errors.md#streamnotrewindable).
   * returns: The reader, whose
     [`.read()`](./FormatReader.flan#read) gives the next value.
   ---

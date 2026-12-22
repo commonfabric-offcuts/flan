@@ -10,7 +10,7 @@ rather than in either. Each file is one **module**,
 The doc comments of these files are also the **reference** to the namespaces
 which a Flan program imports from, which has a page for each source with a
 module, a [skeleton](#skeletons), or both. It is read on the
-[site](https://commonfabric-offcuts.github.io/flan/reference/), in a local build
+[site](https://commonfabric-offcuts.github.io/flan/core/), in a local build
 of the site with `scripts/dev-build-site` (see
 [building](../../docs/development/building.md#building-the-manual-as-a-site)),
 or here, since the files have the same text. The [Flan coding

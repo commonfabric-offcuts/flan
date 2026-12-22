@@ -126,7 +126,7 @@ $ flan
 ```
 
 A symbol is what a
-[part](../../../../../docs/manual/flan/expressions.md#expressions) at the tag
+[part](../../../../../docs/flan/expressions.md#expressions) at the tag
 position of a
 [pickle](./Pickle.flan#flan-syntax) or a [hash](./Hash.flan#flan-syntax) takes,
 and its string is the tag: `#(@Tag@1)(1)` is `#Tag@1(1)`.

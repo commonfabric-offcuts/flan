@@ -142,7 +142,7 @@ An option's description is a record:
 It has a `long`, a `short`, or both, and no other keys, and no two options
 have the same `long` or the same `short`. A description which is not as
 described here, or arguments which are not an array of strings, are a
-[wrong argument](../flan/errors.md#argnotwellformed) to `parse()`, an error
+[wrong argument](../../flan/errors.md#argnotwellformed) to `parse()`, an error
 of the program rather than of its user:
 
 ```console
@@ -198,7 +198,7 @@ $ flan
 
 Arguments which are not as described are an error of the command's user,
 thrown as an [`Error`](./error.md) with one of these problems, of the
-system's (in the [errors catalog](../flan/errors.md#runtime-error-catalog)),
+system's (in the [errors catalog](../../flan/errors.md#runtime-error-catalog)),
 whose messages are the ones `fvi` and `flan` print for the same mistakes. The
 first is thrown as the arguments are read, in order; once every argument has
 been read (unless an option [stopped the

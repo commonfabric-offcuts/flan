@@ -2,7 +2,7 @@ Tree-sitter Grammar for FVAL1
 =============================
 
 Tree-sitter grammar, external scanner, corpus and highlight tests, and editor
-queries for [FVAL1](../../../docs/manual/formats/fval1/README.md) (`.fval`
+queries for [FVAL1](../../../docs/formats/fval1/README.md) (`.fval`
 files, and `.fval1` files, which hold a Flan AST).
 
 ## Layout

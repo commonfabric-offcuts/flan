@@ -12,7 +12,7 @@ expect not-supported-yet
   tree stderr: / (is|are) not supported yet\b/
 
 # A defect of the Rust's: the manual has the JS's message for this (the entry
-# for a braced `throw`'s keyword arguments in `docs/manual/flan/try-and-throw.md`,
+# for a braced `throw`'s keyword arguments in `docs/flan/try-and-throw.md`,
 # at its end).
 expect throw-with-a-repeated-keyword-argument
   baseline stderr: /: Cannot give the keyword argument `(cause|stack)` twice\.\n$/

@@ -47,9 +47,9 @@ other nodes inherit it.
 
 ## References
 
-* The manual's `docs/manual/flan/README.md`: the syntax of the programs and
+* The manual's `docs/flan/README.md`: the syntax of the programs and
   expressions this package parses.
 * Smalltalk-80's binary and keyword messages, which make operators and access
   message sends to an object: the precedent for the transformations into
   method calls that this package's parser makes (see the manual's
-  `docs/manual/flan/README.md`, "References", for the sources).
+  `docs/flan/README.md`, "References", for the sources).
