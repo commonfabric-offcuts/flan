@@ -1,11 +1,71 @@
 Comparing values
 ================
 
+Two values can be compared for equality, and for which of the two is before the
+other. This page has what the answers are, for every type of value, and which
+operator and which method gives each. How the operators are written, and how
+they go together with others, is on the page on
+[operators](./operators.md#comparison-operators).
+
+## The two ways to compare
+
+* **The inter-type comparisons** compare any two values, of one type or of two,
+  and each pair has an answer: no two types are an error to compare. They are by
+  [equality](#equality) and by [the order](#order) of all values. Their
+  operators are written between two colons.
+* **The intra-type comparisons** compare like with like: two values of different
+  types are an error, and not an answer. For two values of one type they are the
+  inter-type comparisons, but for two types: `float`s are compared as IEEE 754
+  compares them, and `quant`s must be of one unit, and are compared as their
+  values are. [The intra-type comparisons](#the-intra-type-comparisons), below,
+  has the rules.
+
+Each question has an operator of either kind, and each operator calls one method
+of its first operand, where the two are of one type:
+
+| Question | Inter-type | Its method | Intra-type | Its method |
+|----------|------------|------------|------------|------------|
+| Are `a` and `b` equal? | `a :==: b` | `op :==:` | `a == b` | `op ==` |
+| Are they not equal? | `a :!=: b` | `op :==:` | `a != b` | `op ==` |
+| Is `a` before `b`? | `a :<: b` | `op :<=>:` | `a < b` | `op <=>` |
+| Is `a` before `b`, or equal to it? | `a :<=: b` | `op :<=>:` | `a <= b` | `op <=>` |
+| Is `a` after `b`? | `a :>: b` | `op :<=>:` | `a > b` | `op <=>` |
+| Is `a` after `b`, or equal to it? | `a :>=: b` | `op :<=>:` | `a >= b` | `op <=>` |
+| How do the two stand? | `a :<=>: b` | `op :<=>:` | `a <=> b` | `op <=>` |
+
+The last two, `:<=>:` and `<=>`, are the **trinary compare** and the
+**quaternary compare**, for how many answers each has (see [what an operator
+does](#what-an-operator-does)).
+
+The two kinds differ only at the top, in how the two values themselves are
+compared. **The parts of a value are compared by the inter-type comparisons,
+whichever kind is asked:** an array's elements, a record's values, a pickle's
+payload, and a message's arguments. So `nan` is not equal to itself by `==`, and
+`[nan]` is, and two arrays with elements of different types are not an error. (A
+`quant`'s value is the one exception: [the intra-type
+comparisons](#the-intra-type-comparisons) compare it their own way.)
+
+```console
+$ flan
+> 1 :==: 1.0
+false
+> 1 == 1.0
+entry2:1:1-8: Cannot compare a value of class `Int` with one of class `Float`.
+> nan :==: nan
+true
+> nan == nan
+false
+> [nan] == [nan]
+true
+> [1] == [1.0]
+false
+```
+
 ## Equality
 
 Two values are **equal** when they are of the same type and have the same
-content. Any two values can be compared, and the answer is never an error.
-What "the same content" means for each type:
+content. So an `int` is never equal to a `float`, nor a string to a symbol. What
+"the same content" means for each type:
 
 * [`array`](../../src/flan-system/skeletons/core/base/Array.flan) -- The same
   length, and at each index either both have a hole, or both have an element and
@@ -43,41 +103,50 @@ What "the same content" means for each type:
 * [`symbol`](../../src/flan-system/skeletons/core/base/Symbol.flan) -- The
   same string.
 
-A value's parts (an array's elements, a record's values, a pickle's tag and
+The parts of a value (an array's elements, a record's values, a pickle's tag and
 payload, a message's name and arguments, a `quant`'s unit and value, a `hash`'s
 tag and payload) are compared by this same definition, each with the part at its
-position in the other value: two parts of different types are not equal, and for
-two of one type, the answer is that of the first one's own method [`op
-:==:`](../../src/flan-system/skeletons/core/base/Any.flan#data-model-equality-operators-x--y-and-x--y),
-given the second. So where two values have parts of different types at a
-position, those are not equal, and neither are the values that contain them.
+position in the other value. So where two values have parts of different types
+at a position, the two are not equal.
 
-A comparison goes through values nested up to 512 levels, each array, record,
-pickle, and message a level, and a message's arguments another. Past that, a
-comparison which gets that far down is a runtime error: `Cannot compare the
-values: nesting too deep: more than 512 levels.` See
-[limits](../limits.md#nesting-depth), and [comparisons past the
-limit](#comparisons-past-the-limit) for which comparisons get
-that far.
+An [identity-bearing object](./values.md#identity-bearing-objects), an
+[`iota`](../../src/flan-system/skeletons/core/base/Iota.flan) or an
+[`object`](../../src/flan-system/skeletons/core/base/Object.flan), is equal only
+to itself. An object is not equal to its own `iota`, which is of another type.
 
-The types of the [runtime library](../manual/runtime/README.md) which are not
-data, [`iota`](../../src/flan-system/skeletons/core/base/Iota.flan) and
-[`object`](../../src/flan-system/skeletons/core/base/Object.flan), are
-[identity-bearing](./values.md#identity-bearing-objects): a value of either is
-equal only to itself.
-
-In Flan, the [comparisons](../manual/runtime/comparison.md) `:==:` and `:!=:`
-say whether two values are equal, and so does the universal method [`op
-:==:`](../../src/flan-system/skeletons/core/base/Any.flan#data-model-equality-operators-x--y-and-x--y).
+```console
+$ flan
+> { a: [1, 2.0], b: nan } :==: { b: nan, a: [1, 2.0] }
+true
+> { a: [1, 2.0] } :==: { a: [1, 2] }
+false
+> [hole] :==: [undefined]
+false
+> -0.0 :==: 0.0
+false
+> const mine = intrinsics.iota()
+> mine :==: mine
+true
+> mine :==: intrinsics.iota()
+false
+> stdout :==: stdout.iota
+false
+```
 
 ## Order
 
 All values are in one **order**: of any two values, either they are
-[equal](#equality), or one is **before** the other, which is then **after**
-it. Any two values can be compared, and the answer is never an error. The
-order is total: if one value is before a second and that is before a third,
-the first is before the third; and two values are equal exactly when neither
-is before the other.
+[equal](#equality), or one is **before** the other, which is then **after** it.
+The order is total: if one value is before a second and that is before a third,
+the first is before the third; and two values are equal exactly when neither is
+before the other.
+
+A comparison which says where one value stands against another returns one of
+three symbols, `@"<"` (before), `@"=="` (equal), or `@">"` (after):
+
+```ts
+type Ordering = @"<" | @"==" | @">"
+```
 
 Two values of different types are in the order of the names of their
 [classes](../../src/flan-system/skeletons/core/base/Class.flan), whatever the
@@ -87,7 +156,7 @@ values: `Array`, `Blob`, `Boolean`, `Float`, `Hash`, `Int`, `Iota`, `Message`,
 of them. So every `float` is before every `int`, every string before every
 symbol, and every object after `undefined`.
 
-Two values of one type are in the order the type defines:
+Two values of one type are in the order which the type defines:
 
 * [`array`](../../src/flan-system/skeletons/core/base/Array.flan) -- By the
   first index at which the two differ: a hole is before any element, and two
@@ -129,105 +198,229 @@ Two values of one type are in the order the type defines:
 * [`symbol`](../../src/flan-system/skeletons/core/base/Symbol.flan) -- As the
   two symbols' strings are. This is the order a record's keys are in.
 
-A value's parts are compared by this same definition, each with the part at its
-position in the other value: two parts of different types are in the order of
-their types, as above, and for two of one type, the answer is that of the first
-one's own method [`op
-:<=>:`](../../src/flan-system/skeletons/core/base/Any.flan#trinary-compare-operators-x--y-x--y-and-the-like),
-given the second.
+The parts of a value are ordered by this same definition, each with the part at
+its position in the other value: two of different types are in the order of
+their types, as above.
 
-The types of the [runtime library](../manual/runtime/README.md) which are not
-data are ordered by identity. Two
-[`iota`](../../src/flan-system/skeletons/core/base/Iota.flan)s are in the order
-of their sequence numbers. Two
-[objects](../../src/flan-system/skeletons/core/base/Object.flan), whatever their
-classes, are in the order of the names of their classes; two of classes of one
-name, in the order of their classes' sequence numbers (a class's name is not
-unique: two classes of one name may be made in different scopes, or by one class
-statement evaluated twice); and two of one class, in the order of their own
-sequence numbers, their `iota`s'.
+```console
+$ flan
+> 2.0 :<=>: 1
+@"<"
+> null :<=>: undefined
+@"<"
+> -0.0 :<=>: 0.0
+@"<"
+> +infinity :<=>: nan
+@"<"
+> [1] :<: [1, 0]
+true
+> [hole, 5] :<: [0, 5]
+true
+> [1, "a"] :<: [1, 2]
+false
+> { a: 9 } :<: { b: 0 }
+true
+> { a: 1 } :<: { a: 1, b: 0 }
+true
+> #quant[m: 2.0] :<: #quant[m: 1]
+true
+```
 
-The limit on nesting which [equality](#equality) has applies to the order
-too: values nested more than 512 levels are a runtime error to compare, if
-the comparison gets that far down.
+[Identity-bearing objects](./values.md#identity-bearing-objects) are ordered by
+identity. Two [`iota`](../../src/flan-system/skeletons/core/base/Iota.flan)s are
+in the order of their [sequence
+numbers](../../src/flan-system/skeletons/core/base/Iota.flan#sequence-numbers),
+so that of two which a program makes, the one made first is before the other,
+and those of the built-in objects are before both. Two
+[objects](../../src/flan-system/skeletons/core/base/Object.flan) are ordered by
+these, each deciding where the ones before it do not:
 
-In Flan, the [comparisons](../manual/runtime/comparison.md) `:<=>:` (the trinary
-compare), `:<:`, `:<=:`, `:>:`, and `:>=:` say how two values are ordered, and
-so does the universal method [`op
-:<=>:`](../../src/flan-system/skeletons/core/base/Any.flan#trinary-compare-operators-x--y-x--y-and-the-like)
-for two values of one type.
+* The names of their classes. So a function which a program makes is before
+  `stdout`, of the class `OutputStream`, though `stdout` is made first.
+* The sequence numbers of their classes. A class's name is not unique: two
+  classes of one name may be made in different scopes, or by one class statement
+  evaluated twice.
+* Their own sequence numbers, which are their `iota`s'.
 
-A method or comparison which says where one value stands against another,
-in this order or in the [intra-type](#the-intra-type-comparisons) one,
-returns one of three symbols, `@"<"` (before), `@"=="` (equal), or `@">"`
-(after):
-
-```ts
-type Ordering = @"<" | @"==" | @">"
+```console
+$ flan
+> const one = intrinsics.iota()
+> const two = intrinsics.iota()
+> one :<: two
+true
+> const f = fn () => 1
+> f :<: stdout
+true
+> stdout.iota :<: f.iota
+true
 ```
 
 ## The intra-type comparisons
 
-There is a second way to compare two values, for equality and for order,
-which is defined only for two values of one type: the **intra-type
-comparisons**. They compare like with like, and comparing two values of
-different types is an error and not an answer. ([Equality](#equality) and
-the [order](#order) above are the comparisons for any two values.)
+The intra-type comparisons are first of all a check: the two values must be of
+one type, and two `quant`s of one unit. Any others are an error.
 
-For two values of one type, the intra-type comparisons are the comparisons for
-any two values, parts and all, but for two types, `float` and `quant`. So they
-differ from those comparisons only at the top: what is compared must be of one
-type, and two `float`s or two `quant`s are compared their own way. The parts of
-an [`array`](../../src/flan-system/skeletons/core/base/Array.flan), a
-[`record`](../../src/flan-system/skeletons/core/base/Record.flan), a
-[`pickle`](../../src/flan-system/skeletons/core/base/Pickle.flan), or a
-[`message`](../../src/flan-system/skeletons/core/base/Message.flan) are
-compared as [equality](#equality) and the [order](#order) compare them, a
-`float` among them included, so that two arrays of different lengths, two
-records of different keys, and two pickles of different tags are compared, not
-an error: `[1, 2]` is not equal to `[1, 2, 3]`, and is before it. Two
-[`object`](../../src/flan-system/skeletons/core/base/Object.flan)s are of one
-type whatever their classes, and are compared by identity, and ordered by class
-and sequence number, as [the order](#order) has them.
+Past the check, two values are compared by [equality](#equality) and [the
+order](#order), parts and all, but for these two types:
 
-The two types compared their own way:
+* [`float`](../../src/flan-system/skeletons/core/base/Float.flan) -- As IEEE 754
+  compares them: by number, where `-0.0` is equal to `0.0`, and `nan` is
+  **unordered** with every `float`, itself included: neither before it, nor
+  equal to it, nor after it.
+* [`quant`](../../src/flan-system/skeletons/core/base/Quant.flan) -- As their
+  values are by the intra-type comparisons: two with `float` values as those
+  `float`s are, and two whose values are an `int` and a `float` are the error of
+  two types.
 
-* [`float`](../../src/flan-system/skeletons/core/base/Float.flan) -- As IEEE
-  754 compares them: `nan` is equal to no `float`, itself included, and `-0.0`
-  is equal to `0.0`; and by number, with `nan` **unordered** with every `float`,
-  itself included: neither before, equal to, nor after it.
-* [`quant`](../../src/flan-system/skeletons/core/base/Quant.flan) -- The two
-  must be of one unit: two of different units are an error to compare. Two of
-  one unit are compared as their values are by the intra-type comparisons: so
-  two with `float` values as those `float`s are, and two whose values are an
-  `int` and a `float` are an error, of two types.
+So two arrays of different lengths, two records of different keys, and two
+pickles of different tags are compared, and are not an error. Two
+[objects](../../src/flan-system/skeletons/core/base/Object.flan) are of one type
+whatever their classes, and are compared too. And a `float` which is a part of
+an array, a record, a pickle, or a message is compared as equality and the order
+have it.
 
-So the intra-type order is partial only because of `float`s and `quant`s with
-`float` values: a `nan` or a `quant` whose value is `nan` is not equal to
-itself, and "not before" does not mean "equal or after" for them. Inside an
-array, a record, a pickle, or a message, a `nan` is compared as equality and the
-order compare it: `[nan]` is equal to `[nan]`, and `[-0.0]` is before `[0.0]`,
-by these comparisons as by those.
+The only unordered pairs are those of two `float`s, and of two `quant`s of one
+unit whose values are both `float`s, where at least one of the two `float`s is
+`nan`. All four of `<`, `<=`, `>`, and `>=` are `false` for one, so for `float`s
+"not before" does not mean "equal or after".
 
-The limit on nesting which [equality](#equality) has applies to the
-intra-type comparisons too, in the same way: values nested more than 512
-levels are a runtime error to compare, if the comparison gets that far
-down.
+```console
+$ flan
+> -0.0 == 0.0
+true
+> nan < 1.0
+false
+> nan >= 1.0
+false
+> #quant[m: nan] == #quant[m: nan]
+false
+> #quant[m: nan] <=> #quant[m: 1]
+entry5:1:1-31: Cannot compare a value of class `Float` with one of class `Int`.
+> [-0.0] == [0.0]
+false
+> [-0.0] < [0.0]
+true
+> [1, 2] == [1, 2, 3]
+false
+> #T@1(9) < #U@1(0)
+true
+> stdin < stdout
+true
+```
 
-In Flan, the [comparison
-operators](./operators.md#comparison-operators) `==`, `!=`, `<`, `<=`,
-`>`, `>=`, and `<=>` (the quaternary compare), which call the [intrinsics
-object](../../src/flan-system/skeletons/core/base/Intrinsics.flan)'s
-[comparison methods](../manual/runtime/comparison.md), are the intra-type comparisons,
-and so are the universal methods
-[`op ==`](../../src/flan-system/skeletons/core/base/Any.flan#intra-type-equality-operators-x--y-and-x--y)
+## What an operator does
+
+Each operator calls the method of the [intrinsics
+object](../../src/flan-system/skeletons/core/base/Intrinsics.flan) which is
+named `infix ` and then the operator: `a :==: b` is
+`intrinsics."infix :==:"(a, b)`, as
+[desugaring](./desugaring.md#binary-operators-and-the-intrinsics-object) states,
+whatever a program binds the name `intrinsics` to. That method calls one of the
+first value's own, the one in the [table above](#the-two-ways-to-compare), with
+the second value, and answers from what that returns:
+
+| Operator | Its answer |
+|----------|------------|
+| `:==:`, `==` | What the method returns, a `boolean`. |
+| `:!=:`, `!=` | The opposite of what the method returns. |
+| `:<=>:` | What the method returns: `@"<"`, `@"=="`, or `@">"`. |
+| `<=>` | What the method returns: one of the same three, or `void` if the two are unordered. |
+| `:<:`, `<` | Whether the method returns `@"<"`. |
+| `:<=:`, `<=` | Whether it returns `@"<"` or `@"=="`. |
+| `:>:`, `>` | Whether it returns `@">"`. |
+| `:>=:`, `>=` | Whether it returns `@">"` or `@"=="`. |
+
+An inter-type operator looks at the types of the two values first, and calls no
+method if they differ. It has its answer then from [equality](#equality), that
+the two are not equal, or from [the order](#order) of the types.
+
+An intra-type operator has no such step. The method is the error for two values
+which cannot be compared, and an error from the method is the operator's.
+
+So for an unordered pair, `<=>` [produces
+`void`](./evaluation.md#producing-void), and a default for one is written
+`(a <=> b) ?? @unordered`, with the parentheses.
+
+```console
+$ flan
+> 1 <=> 2
+@"<"
+> 2 :<=>: 2
+@"=="
+> (nan <=> 1.0) ?? @unordered
+@unordered
+> 1 :<=: 2
+true
+> nan != nan
+true
+```
+
+### The methods
+
+Every value has the four methods,
+[`op :==:`](../../src/flan-system/skeletons/core/base/Any.flan#data-model-equality-operators-x--y-and-x--y),
+[`op :<=>:`](../../src/flan-system/skeletons/core/base/Any.flan#trinary-compare-operators-x--y-x--y-and-the-like),
+[`op ==`](../../src/flan-system/skeletons/core/base/Any.flan#intra-type-equality-operators-x--y-and-x--y),
 and
-[`op <=>`](../../src/flan-system/skeletons/core/base/Any.flan#quaternary-compare-operators-x--y-x--y-and-the-like).
+[`op <=>`](../../src/flan-system/skeletons/core/base/Any.flan#quaternary-compare-operators-x--y-x--y-and-the-like),
+and no class which a program defines can define one of its own. There is no
+method for any other of the operators.
+
+A program may call one itself. Given a value of another type, `op :==:` returns
+`false`, and the other three are an error. So a call differs from the operator
+of the same name only for `op :<=>:`: to order two values of different types is
+what the operator does by itself.
+
+```console
+$ flan
+> "a"."op :==:"(1)
+false
+> "a" :<=>: 1
+@">"
+> "a"."op :<=>:"(1)
+entry3:1:1-17: Cannot compare a value of class `String` with one of class `Int`.
+> (1)."op !="(2)
+entry4:1:1-14: Cannot call `."op !="()` on a value of class `Int`.
+```
+
+## Errors
+
+A comparison is a [runtime error](./errors.md#runtime-error-catalog) in these
+cases:
+
+* Two values of different types, by an intra-type operator or by the method
+  `op ==`, `op <=>`, or `op :<=>:`: ``Cannot compare a value of class `<class>`
+  with one of class `<class>`.`` The first value's class is named first. Two
+  `quant`s of one unit, one of whose values is an `int` and the other's a
+  `float`, are this error too, for those values, by an intra-type comparison.
+* Two `quant`s of different units, by an intra-type operator or its method:
+  ``Cannot compare quants of different units: `<unit>`, `<unit>`.``
+* An operand which [produces `void`](./evaluation.md#producing-void), by any
+  operator: ``Cannot use an expression which produces `void` as a method
+  argument.``
+* Two values nested more than 512 levels, by any operator or method, where the
+  comparison gets that far down: `Cannot compare the values: nesting too deep:
+  more than 512 levels.` See [comparisons past the
+  limit](#comparisons-past-the-limit).
+
+```console
+$ flan
+> "abc" != @abc
+entry1:1:1-13: Cannot compare a value of class `String` with one of class `Symbol`.
+> #quant[m: 1.0] == #quant[s: 1.0]
+entry2:1:1-32: Cannot compare quants of different units: `m`, `s`.
+> #quant[m: 1] == #quant[m: 1.0]
+entry3:1:1-30: Cannot compare a value of class `Int` with one of class `Float`.
+> 1 :!=: intrinsics.iota().name
+entry4:1:8-29: Cannot use an expression which produces `void` as a method argument.
+```
 
 ## Comparisons past the limit
 
-A comparison of values nested past the limit on comparing (see [comparing
-values](../limits.md#nesting-depth)) goes only as deep as it must. It takes the two values'
+The [limit on nesting](../limits.md#nesting-depth) for a comparison is 512
+levels, each array, record, pickle, and message being one, and a message's
+arguments another. A comparison of values nested deeper goes only as deep as it
+must. It takes the two values'
 parts in a fixed order, a pair at a time, compares each pair before it takes
 the next, and stops as soon as the answer is settled; it is an error only where
 it must look into a pair at the level past the limit. So whether such a
@@ -365,3 +558,12 @@ but what the first list states: which values are the same matters there only
 to `.map()`, whose result is the value itself where each result is the element
 it was called with (see [the visiting
 methods](./shared-methods.md#the-visiting-methods)).
+
+## References
+
+* [IEEE 754-2019](https://standards.ieee.org/ieee/754/6210/), IEEE Standard for
+  Floating-Point Arithmetic: how the intra-type comparisons compare `float`s,
+  under which a pair may be unordered.
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project's
+  data model, whose equality this one agrees with (see [the references for
+  values](./values.md#references)).

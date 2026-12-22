@@ -68,11 +68,6 @@ Contents:
   the object whose methods the comparison, arithmetic, and bitwise operators,
   messages, and the pickle, array, and record literals with expressions in them
   call.
-* [Comparisons](./comparison.md): the intrinsics object's comparison
-  methods, which the comparison operators call: `:==:` and `:!=:`, which say
-  whether two values are equal; `:<=>:`, `:<:`, `:<=:`, `:>:`, and `:>=:`,
-  which say how two values are ordered; and `==`, `!=`, `<`, `<=`, `>`,
-  `>=`, and `<=>`, which compare two values of one type.
 
 ## Vats
 

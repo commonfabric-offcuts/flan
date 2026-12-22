@@ -102,9 +102,9 @@ $ flan
 The methods are of these kinds:
 
 * One for each binary operator of these sorts: comparison, arithmetic, bitwise,
-  coercion, and instance-test. The [comparisons'
-  page](../../../../../docs/manual/runtime/comparison.md) has what the
-  comparison methods do.
+  coercion, and instance-test. The page on [comparing
+  values](../../../../../docs/flan/comparing.md#what-an-operator-does) has what
+  the comparison methods do.
 * What the other forms call: [`.interpolate()`](#interpolate),
   [`.pickle()`](#pickle), [`.message()`](#message), [`.array()`](#array-1),
   [`.emptyArray()`](#emptyarray), and [`.record()`](#record-1).
