@@ -962,54 +962,31 @@ fn analyze_expr_iter<'a>(
                         break;
                     }
                     match &statements[idx] {
-                        Statement::Const(c) => {
-                            if ctx.ivars.contains_key(&c.name) {
-                                return Err(syn_err(
-                                    ctx.source,
-                                    ctx.path,
-                                    block_here,
-                                    format!(
-                                        "Cannot declare `{}` in the constructor: it is an instance variable's name.",
-                                        reference_text_of(&c.name)
-                                    ),
-                                ));
-                            }
-                            if let Some(ref g) = c.guard {
-                                let gspan = span_or(&g.span, span_or(&c.span, block_here));
-                                check_guard_uses(g, gspan, state, ctx, shadow)?;
-                            }
-                            check_uses(&c.value, state, ctx, shadow, block_here)?;
-                            shadow.push(c.name.clone());
-                            idx += 1;
-                        }
-                        Statement::Let(l) => {
-                            if ctx.ivars.contains_key(&l.name) {
-                                return Err(syn_err(
-                                    ctx.source,
-                                    ctx.path,
-                                    block_here,
-                                    format!(
-                                        "Cannot declare `{}` in the constructor: it is an instance variable's name.",
-                                        reference_text_of(&l.name)
-                                    ),
-                                ));
-                            }
-                            if let Some(ref g) = l.guard {
-                                let gspan = span_or(&g.span, span_or(&l.span, block_here));
-                                check_guard_uses(g, gspan, state, ctx, shadow)?;
-                            }
-                            if let Some(ref v) = l.value {
-                                check_uses(v, state, ctx, shadow, block_here)?;
-                            }
-                            shadow.push(l.name.clone());
-                            idx += 1;
-                        }
-                        Statement::Fn(_) | Statement::Class(_) => {
+                        Statement::Const(_)
+                        | Statement::Let(_)
+                        | Statement::Fn(_)
+                        | Statement::Class(_) => {
                             let start = idx;
+                            while idx < statements.len()
+                                && matches!(
+                                    statements[idx],
+                                    Statement::Const(_) | Statement::Let(_)
+                                )
+                            {
+                                idx += 1;
+                            }
                             while idx < statements.len()
                                 && matches!(statements[idx], Statement::Fn(_) | Statement::Class(_))
                             {
-                                let dname = match &statements[idx] {
+                                idx += 1;
+                            }
+                            // Add every declared name in this block's var+fn
+                            // header to `shadow` before checking any guard,
+                            // initializer, or function body (`ClassChecks.#analyze`).
+                            for s in &statements[start..idx] {
+                                let dname = match s {
+                                    Statement::Const(c) => Some(&c.name),
+                                    Statement::Let(l) => Some(&l.name),
                                     Statement::Fn(f) => f.name.as_ref(),
                                     Statement::Class(c) => c.name.as_ref(),
                                     _ => None,
@@ -1028,10 +1005,27 @@ fn analyze_expr_iter<'a>(
                                     }
                                     shadow.push(n.clone());
                                 }
-                                idx += 1;
                             }
                             for s in &statements[start..idx] {
                                 match s {
+                                    Statement::Const(c) => {
+                                        if let Some(ref g) = c.guard {
+                                            let gspan =
+                                                span_or(&g.span, span_or(&c.span, block_here));
+                                            check_guard_uses(g, gspan, state, ctx, shadow)?;
+                                        }
+                                        check_uses(&c.value, state, ctx, shadow, block_here)?;
+                                    }
+                                    Statement::Let(l) => {
+                                        if let Some(ref g) = l.guard {
+                                            let gspan =
+                                                span_or(&g.span, span_or(&l.span, block_here));
+                                            check_guard_uses(g, gspan, state, ctx, shadow)?;
+                                        }
+                                        if let Some(ref v) = l.value {
+                                            check_uses(v, state, ctx, shadow, block_here)?;
+                                        }
+                                    }
                                     Statement::Fn(f) => {
                                         check_fn_uses(f, state, ctx, shadow, block_here)?;
                                     }
@@ -1429,7 +1423,6 @@ fn walk_expr_with_shadow<'a>(
                 Work::Stmt(stmt, where_span) => match stmt {
                     Statement::Const(c) => {
                         let cspan = span_or(&c.span, where_span);
-                        stack.push(Work::Shadow(c.name.clone()));
                         stack.push(Work::Expr(&c.value, cspan));
                         if let Some(ref g) = c.guard {
                             stack.push(Work::Guard(g, cspan));
@@ -1437,7 +1430,6 @@ fn walk_expr_with_shadow<'a>(
                     }
                     Statement::Let(l) => {
                         let lspan = span_or(&l.span, where_span);
-                        stack.push(Work::Shadow(l.name.clone()));
                         if let Some(ref v) = l.value {
                             stack.push(Work::Expr(v, lspan));
                         }
@@ -1477,39 +1469,60 @@ fn walk_expr_with_shadow<'a>(
                             if let Some(res) = result {
                                 stack.push(Work::Expr(&res.expr, here));
                             }
-                            let mut i = statements.len();
-                            while i > 0 {
-                                i -= 1;
-                                if matches!(statements[i], Statement::Fn(_) | Statement::Class(_)) {
-                                    let end = i + 1;
-                                    while i > 0
+                            // Group statements into JS-style block headers
+                            // `(Const|Let)* (Fn|Class)*` so every declared name
+                            // in a header is added to `shadow` before any of
+                            // that header's guards, initializers, or bodies run.
+                            let mut chunks: Vec<(usize, usize, bool)> = Vec::new();
+                            let mut i = 0usize;
+                            while i < statements.len() {
+                                if matches!(
+                                    statements[i],
+                                    Statement::Const(_)
+                                        | Statement::Let(_)
+                                        | Statement::Fn(_)
+                                        | Statement::Class(_)
+                                ) {
+                                    let start = i;
+                                    while i < statements.len()
                                         && matches!(
-                                            statements[i - 1],
+                                            statements[i],
+                                            Statement::Const(_) | Statement::Let(_)
+                                        )
+                                    {
+                                        i += 1;
+                                    }
+                                    while i < statements.len()
+                                        && matches!(
+                                            statements[i],
                                             Statement::Fn(_) | Statement::Class(_)
                                         )
                                     {
-                                        i -= 1;
+                                        i += 1;
                                     }
-                                    for s in statements[i..end].iter().rev() {
-                                        stack.push(Work::Stmt(s, here));
-                                    }
-                                    for s in &statements[i..end] {
-                                        match s {
-                                            Statement::Fn(f) => {
-                                                if let Some(ref n) = f.name {
-                                                    stack.push(Work::Shadow(n.clone()));
-                                                }
-                                            }
-                                            Statement::Class(c) => {
-                                                if let Some(ref n) = c.name {
-                                                    stack.push(Work::Shadow(n.clone()));
-                                                }
-                                            }
-                                            _ => {}
+                                    chunks.push((start, i, true));
+                                } else {
+                                    chunks.push((i, i + 1, false));
+                                    i += 1;
+                                }
+                            }
+                            for (start, end, is_header) in chunks.into_iter().rev() {
+                                for s in statements[start..end].iter().rev() {
+                                    stack.push(Work::Stmt(s, here));
+                                }
+                                if is_header {
+                                    for s in &statements[start..end] {
+                                        let dname = match s {
+                                            Statement::Const(c) => Some(&c.name),
+                                            Statement::Let(l) => Some(&l.name),
+                                            Statement::Fn(f) => f.name.as_ref(),
+                                            Statement::Class(c) => c.name.as_ref(),
+                                            _ => None,
+                                        };
+                                        if let Some(n) = dname {
+                                            stack.push(Work::Shadow(n.clone()));
                                         }
                                     }
-                                } else {
-                                    stack.push(Work::Stmt(&statements[i], here));
                                 }
                             }
                             if let Some(b) = breaker {
