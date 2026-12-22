@@ -262,7 +262,7 @@ exit 1
 $ flan --eval 'throw { #a@1(1), foo: 1, bar: "'
 --
 stderr:
-program:1:18: Cannot use `foo` and `bar` in a `throw`: it takes the keyword arguments `cause` and `stack`, each at most once.
+program:1:18: Cannot use `bar` and `foo` in a `throw`: it takes the keyword arguments `cause` and `stack`, each at most once.
 --
 exit 1
 

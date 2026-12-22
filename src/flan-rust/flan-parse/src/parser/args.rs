@@ -4,7 +4,7 @@
 //! argument which may not be there is the error reported, whatever is wrong
 //! with what follows (`ArgRules` and its subclasses in the JS reference).
 
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 
 use flan_util::{Wtf8String, content_of_wtf8, list_of};
 
@@ -49,10 +49,16 @@ pub(super) enum KeywordForm<'k> {
 /// The keyword arguments of a braced `throw` which it does not take. The error
 /// for them names every one of them, so the parser reads on from the first, and
 /// reports it at the end, or in place of any other error it meets first.
+#[derive(Default)]
 pub(super) struct WrongKeywords {
-    names: Vec<Wtf8String>,
-    /// Where the first is, once there is one.
-    pos: usize,
+    /// The keys of those which have one.
+    keys: BTreeSet<Wtf8String>,
+    /// Whether there has been a computed keyword, which has no key.
+    had_computed: bool,
+    /// Whether there has been a keyword spread, which has no key.
+    had_spread: bool,
+    /// Where the first of them all is, or `None` for none so far.
+    first_pos: Option<usize>,
 }
 
 /// The state of one argument list, as far as what it allows next.
@@ -134,23 +140,22 @@ impl Parser<'_> {
                 self.check_arg_list_value(rules)?;
             }
         }
-        if matches!(rules.kind, ArgListKind::Throw { .. }) {
-            let wrong = match form {
-                KeywordForm::Named(key) if matches!(key.as_str(), Some("cause" | "stack")) => None,
-                KeywordForm::Named(key) => Some(key.clone()),
-                KeywordForm::Computed => Some(Wtf8String::from("(...):")),
-                KeywordForm::Spread => Some(Wtf8String::from("...:")),
-            };
-            if let Some(name) = wrong
-                && let Some(all) = self.wrong_keywords.last_mut()
-            {
-                if all.names.is_empty() {
-                    all.pos = pos;
-                }
-                if !all.names.contains(&name) {
-                    all.names.push(name);
-                }
+        let takes = match (rules.kind, form) {
+            (ArgListKind::Throw { .. }, KeywordForm::Named(key)) => {
+                matches!(key.as_str(), Some("cause" | "stack"))
             }
+            (ArgListKind::Throw { .. }, _) => false,
+            _ => true,
+        };
+        if !takes && let Some(wrong) = self.wrong_keywords.last_mut() {
+            match form {
+                KeywordForm::Named(key) => {
+                    wrong.keys.insert(key.clone());
+                }
+                KeywordForm::Computed => wrong.had_computed = true,
+                KeywordForm::Spread => wrong.had_spread = true,
+            }
+            wrong.first_pos.get_or_insert(pos);
         }
         rules.had_keyword = true;
         if let KeywordForm::Named(key) = form
@@ -187,10 +192,7 @@ impl Parser<'_> {
 
     /// Notes that the arguments of a braced `throw` begin.
     pub(super) fn begin_throw_args(&mut self) {
-        self.wrong_keywords.push(WrongKeywords {
-            names: Vec::new(),
-            pos: 0,
-        });
+        self.wrong_keywords.push(WrongKeywords::default());
     }
 
     /// Checks the arguments of a braced `throw` at their end.
@@ -216,15 +218,23 @@ impl Parser<'_> {
             .unwrap_or(error)
     }
 
+    /// Gets the error for the given keywords, if there are any. It names them in
+    /// key order, and after them what has no key: a computed keyword, and then a
+    /// spread.
     fn wrong_keywords_error(&self, wrong: &WrongKeywords) -> Option<ParseError> {
-        if wrong.names.is_empty() {
-            return None;
+        let pos = wrong.first_pos?;
+        let mut names: Vec<Wtf8String> = wrong.keys.iter().cloned().collect();
+        if wrong.had_computed {
+            names.push(Wtf8String::from("(...):"));
+        }
+        if wrong.had_spread {
+            names.push(Wtf8String::from("...:"));
         }
         Some(self.syn_msg(
-            wrong.pos,
+            pos,
             format!(
                 "Cannot use {} in a `throw`: it takes the keyword arguments `cause` and `stack`, each at most once.",
-                list_of(&wrong.names, "and")
+                list_of(&names, "and")
             ),
         ))
     }

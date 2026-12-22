@@ -264,7 +264,8 @@ as a function call's are, and each method's description says which
 keywords it takes. A keyword a function or a method does not take is a
 runtime error, located at the call, which names every keyword of the call
 that the callee does not take, in the order of a record's keys (see
-[`KeywordUnknown`](./errors.md#keywordunknown)).
+[`KeywordUnknown`](./errors.md#keywordunknown)). It is the error reported even
+where the value of another keyword argument is wrong too.
 
 A **`return`** ends a call of the innermost function around it at once: `return`
 alone with `void`, <code>return <i>expression</i></code> with the expression's

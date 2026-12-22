@@ -31,10 +31,10 @@ use crate::heap::{
 };
 use crate::higher_order::{CollectionIterState, IterStep};
 use crate::methods::{
-    OrderedChanges, array_get, array_len, array_size, check_dense_array_args, check_no_keywords,
-    check_positional_count, eval_as, eval_binary, eval_getter, eval_index, eval_method_call,
-    eval_unary, extract_dense_array_args, missing_method_error, record_map, record_overlay,
-    record_with_pairs, record_without_keys,
+    OrderedChanges, array_get, array_len, array_size, check_allowed_keywords,
+    check_dense_array_args, check_no_keywords, check_positional_count, eval_as, eval_binary,
+    eval_getter, eval_index, eval_method_call, eval_unary, extract_dense_array_args,
+    missing_method_error, record_map, record_overlay, record_with_pairs, record_without_keys,
 };
 use crate::problem_err;
 use crate::runtime_value::{
@@ -3671,6 +3671,16 @@ impl<'a> Vm<'a> {
                     });
                     return Ok(VmAction::Eval(kw.value));
                 }
+                let unknown: Vec<Wtf8String> = collected
+                    .keys()
+                    .filter(|k| !matches!(k.as_str(), Some("cause" | "stack")))
+                    .cloned()
+                    .collect();
+                if !unknown.is_empty() {
+                    return Err(EvalError::Runtime(
+                        problem_err(Problem::ThrowKeywordUnknown { keys: unknown }).with_span(span),
+                    ));
+                }
                 let mut cause: Option<Arc<ErrorObject>> = None;
                 let mut stack: Option<ErrorStack> = None;
                 for (key, kw_val) in &collected {
@@ -3710,16 +3720,7 @@ impl<'a> Vm<'a> {
                                 }
                             }
                         }
-                        _ => {
-                            let keys: Vec<Wtf8String> = collected
-                                .keys()
-                                .filter(|k| !matches!(k.as_str(), Some("cause" | "stack")))
-                                .cloned()
-                                .collect();
-                            return Err(EvalError::Runtime(
-                                problem_err(Problem::ThrowKeywordUnknown { keys }).with_span(span),
-                            ));
-                        }
+                        _ => unreachable!("every keyword was checked above"),
                     }
                 }
                 let final_stack =
@@ -5715,9 +5716,14 @@ impl<'a> Vm<'a> {
             return Err(EvalError::Runtime(err));
         }
 
+        check_allowed_keywords(&method, keywords, &["cause", "stack"])
+            .map_err(EvalError::Runtime)?;
+
         let mut cause: Option<Arc<ErrorObject>> = None;
         let mut stack: Option<ErrorStack> = None;
 
+        // The map is in key order, so a wrong `cause` is reported before a
+        // wrong `stack`.
         for (key, value) in keywords {
             match key.as_str() {
                 Some("cause") => match value {
@@ -5763,18 +5769,7 @@ impl<'a> Vm<'a> {
                         }
                     }
                 }
-                _ => {
-                    let unknown: Vec<Wtf8String> = keywords
-                        .keys()
-                        .filter(|k| !matches!(k.as_str(), Some("cause" | "stack")))
-                        .cloned()
-                        .collect();
-                    return Err(EvalError::Runtime(problem_err(Problem::KeywordUnknown {
-                        callee: Wtf8String::from("method"),
-                        name: Some(method),
-                        keys: unknown,
-                    })));
-                }
+                _ => unreachable!("every keyword was checked above"),
             }
         }
 

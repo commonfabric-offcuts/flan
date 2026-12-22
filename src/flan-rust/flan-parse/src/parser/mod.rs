@@ -2296,6 +2296,29 @@ mod tests {
     }
 
     #[test]
+    fn names_wrong_throw_keywords_in_key_order() {
+        for (text, names) in [
+            ("throw { #a@1(1), zed: 1, bar: 2 }", "`bar` and `zed`"),
+            (
+                "throw { #a@1(1), ...: x, zed: 1, (x): 1, bar: 2, ...: x }",
+                "`bar`, `zed`, `(...):`, and `...:`",
+            ),
+            (
+                "throw { #a@1(1), zed: 1, bar: 2, zed: 3, foo: 4 }",
+                "`bar` and `zed`",
+            ),
+        ] {
+            assert_eq!(
+                parse_eval(text).unwrap_err().to_string(),
+                format!(
+                    "test:1:18: Cannot use {names} in a `throw`: it takes the keyword arguments \
+                     `cause` and `stack`, each at most once."
+                )
+            );
+        }
+    }
+
+    #[test]
     fn clears_tag_place_after_delegated_value_token() {
         let cases: &[(&str, &str)] = &[
             ("#T@1 a.b", "`a`"),

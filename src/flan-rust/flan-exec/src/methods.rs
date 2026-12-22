@@ -2418,7 +2418,9 @@ fn expect_stream_count_with_open(
     Ok(usize::try_from(n.as_bigint()).unwrap_or(usize::MAX))
 }
 
-fn check_allowed_keywords(
+/// Checks that a method takes each keyword given. The error names every one
+/// which it does not, in key order.
+pub(crate) fn check_allowed_keywords(
     name: &Wtf8String,
     keywords: &BTreeMap<Wtf8String, RuntimeValue>,
     allowed: &[&str],

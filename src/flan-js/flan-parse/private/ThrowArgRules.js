@@ -1,3 +1,4 @@
+import { BaseFabricValue } from '@this/data-model';
 import { FlanSyntaxError } from '@this/error';
 import { Throw } from '@this/flan-ast';
 
@@ -19,10 +20,16 @@ export class ThrowArgRules extends ArgRules {
   /** @type {boolean} Whether there has been a problem. */
   #hadProblem = false;
 
-  /** @type {Array<string>} The keywords not allowed, as written, each once. */
-  #wrongKeywords = [];
+  /** @type {Set<string>} The keys not allowed. */
+  #wrongKeys = new Set();
 
-  /** @type {?Token} The first token of the first argument with such a one. */
+  /** @type {boolean} Whether there has been a computed keyword (no key). */
+  #hadComputed = false;
+
+  /** @type {boolean} Whether there has been a keyword spread (no key). */
+  #hadSpread = false;
+
+  /** @type {?Token} The first token of the first argument not allowed. */
   #firstWrong = null;
 
   /**
@@ -37,13 +44,21 @@ export class ThrowArgRules extends ArgRules {
 
   /**
    * @returns {?FlanSyntaxError} The error for the keywords so far which are not
-   * allowed, or `null` if there are none.
+   * allowed, or `null` if there are none. It names them in key order, and after
+   * them what has no key: a computed keyword, and then a spread.
    */
   get keywordError() {
-    return (this.#firstWrong === null)
-      ? null
-      : FlanSyntaxError.throwKeyword(
-        this.#wrongKeywords, this.#firstWrong.location);
+    if (this.#firstWrong === null) {
+      return null;
+    }
+
+    const names = [
+      ...BaseFabricValue.keysNotTaken(this.#wrongKeys),
+      ...(this.#hadComputed ? ['(...):'] : []),
+      ...(this.#hadSpread   ? ['...:']   : [])
+    ];
+
+    return FlanSyntaxError.throwKeyword(names, this.#firstWrong.location);
   }
 
   /**
@@ -68,14 +83,12 @@ export class ThrowArgRules extends ArgRules {
       return;
     }
 
-    let written = key;
-
-    if (written === null) {
-      written = token.isPunctuation('...') ? '...:' : '(...):';
-    }
-
-    if (!this.#wrongKeywords.includes(written)) {
-      this.#wrongKeywords.push(written);
+    if (key !== null) {
+      this.#wrongKeys.add(key);
+    } else if (token.isPunctuation('...')) {
+      this.#hadSpread = true;
+    } else {
+      this.#hadComputed = true;
     }
 
     this.#firstWrong ??= token;

@@ -173,6 +173,30 @@ program:1:1-45: Method `."op new"()` takes no keyword arguments `aa` and `what`.
 --
 exit 1
 
+# Whatever the order written, a keyword which is not taken is reported before
+# a wrong value, and a wrong `cause` before a wrong `stack`.
+
+$ flan --eval 'new Error(#p@1(1), cause: 3, bogus: 1)'
+--
+stderr:
+program:1:1-38: Method `."op new"()` takes no keyword argument `bogus`.
+--
+exit 1
+
+$ flan --eval 'new Error(#p@1(1), zork: 1, cause: 3)'
+--
+stderr:
+program:1:1-37: Method `."op new"()` takes no keyword argument `zork`.
+--
+exit 1
+
+$ flan --eval 'new Error(#p@1(1), stack: 1, cause: 3)'
+--
+stderr:
+program:1:1-38: Keyword argument `cause` must be an `Error`; got a value of class `Int`.
+--
+exit 1
+
 $ fvi --no-read --write-format=compact 'try { new Error(1) } catch (e) { => e.problem }'
 #core.problem.ArgWrongClass@1{callee:@method,className:@Int,expected:[@Pickle],index:1,name:@"op new"}
 --
