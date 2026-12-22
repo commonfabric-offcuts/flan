@@ -7,4 +7,5 @@ publish.workspace = true
 
 [dependencies]
 flan-data-model.workspace = true
+flan-fval1.workspace = true
 flan-util.workspace = true

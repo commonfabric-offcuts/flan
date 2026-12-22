@@ -1,0 +1,554 @@
+//! Syntax error and location types for FVAL1 parsing.
+
+use std::fmt;
+
+use flan_data_model::{Problem, ProblemError, RuntimeError};
+use flan_util::{LineTally, Wtf8String, content_of_wtf8, visible_of};
+use num_bigint::BigInt;
+
+/// Maximum nesting depth accepted by the FVAL1 reader and writer.
+pub const MAX_DEPTH: usize = 512;
+
+/// Source location attached to a [`SyntaxError`].
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct SyntaxLocation {
+    /// Optional source path (e.g., `"stdin"`, `"program"`, or a file path).
+    pub path: Option<String>,
+    /// Optional 1-based line number.
+    pub line: Option<usize>,
+    /// Optional 1-based column number (in Unicode code points).
+    pub column: Option<usize>,
+}
+
+impl SyntaxLocation {
+    /// Computes the 1-based line and column of `byte_offset` in `src`.
+    /// Clamps out-of-bounds offsets to `src.len()` and aligns mid-character
+    /// offsets down to the containing UTF-8 character boundary.
+    pub(crate) fn from_offset(src: &str, path: Option<&str>, byte_offset: usize) -> Self {
+        let mut end = byte_offset.min(src.len());
+        while end > 0 && !src.is_char_boundary(end) {
+            end -= 1;
+        }
+        let mut tally = LineTally::new();
+        tally.add_str(&src[..end]);
+        let pos = tally.position();
+        Self {
+            path: path.map(str::to_string),
+            line: Some(pos.line),
+            column: Some(pos.column),
+        }
+    }
+}
+
+impl fmt::Display for SyntaxLocation {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match (&self.path, self.line, self.column) {
+            (Some(p), Some(l), Some(c)) => write!(f, "{}:{l}:{c}", visible_of(p)),
+            (None, Some(l), Some(c)) => write!(f, "{l}:{c}"),
+            (Some(p), _, _) => f.write_str(&visible_of(p)),
+            (None, _, _) => Ok(()),
+        }
+    }
+}
+
+/// Error reported when input text is not well-formed.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SyntaxError {
+    /// Error message without any location prefix.
+    pub message: String,
+    /// Where the syntax error occurred.
+    pub location: SyntaxLocation,
+    /// Whether this error exceeds an implementation limit and ends the run.
+    pub ends_run: bool,
+}
+
+impl SyntaxError {
+    /// Creates a syntax error at `location`.
+    pub(crate) fn new(message: impl Into<String>, location: SyntaxLocation) -> Self {
+        Self {
+            message: message.into(),
+            location,
+            ends_run: false,
+        }
+    }
+
+    /// Creates a syntax error past an implementation limit (which ends the
+    /// run).
+    pub(crate) fn past_limit(message: impl Into<String>, location: SyntaxLocation) -> Self {
+        Self {
+            message: message.into(),
+            location,
+            ends_run: true,
+        }
+    }
+
+    /// Converts this syntax error into a [`RuntimeError`] carrying
+    /// `core.problem.NotWellFormed@1`, preserving `ends_run` for errors past
+    /// implementation limits.
+    ///
+    /// Returns [`ProblemError::SymbolTooLong`] if `format_name` exceeds
+    /// [`MAX_SYMBOL_LENGTH`](flan_data_model::MAX_SYMBOL_LENGTH) code points.
+    pub fn into_runtime_error(
+        &self,
+        format_name: Option<&str>,
+    ) -> Result<RuntimeError, ProblemError> {
+        let err = RuntimeError::try_new(Problem::NotWellFormed {
+            format_name: format_name.map(Wtf8String::from),
+            message: Wtf8String::from(self.message.as_str()),
+            path: self.location.path.as_deref().map(Wtf8String::from),
+            line: self.location.line.map(BigInt::from),
+            column: self.location.column.map(BigInt::from),
+        })?;
+        Ok(if self.ends_run { err.ending_run() } else { err })
+    }
+
+    // -----------------------------------------------------------------------
+    // Catalog error factories (mirroring `FlanSyntaxError.js`)
+    // -----------------------------------------------------------------------
+
+    pub(crate) fn invalid_utf8(byte_offset: usize, location: SyntaxLocation) -> Self {
+        Self::new(
+            format!("Invalid UTF-8 byte sequence at byte {byte_offset}."),
+            location,
+        )
+    }
+
+    pub(crate) fn expected(what: &str, location: SyntaxLocation) -> Self {
+        Self::new(format!("Expected {what}."), location)
+    }
+
+    pub(crate) fn no_value(location: SyntaxLocation) -> Self {
+        Self::new("Expected a value; found none.", location)
+    }
+
+    pub(crate) fn unexpected_token(token_text: &str, what: &str, location: SyntaxLocation) -> Self {
+        Self::new(
+            format!(
+                "Unexpected token `{}`; expected {what}.",
+                visible_of(token_text)
+            ),
+            location,
+        )
+    }
+
+    pub(crate) fn unexpected_token_after(
+        token_text: &str,
+        what: &str,
+        location: SyntaxLocation,
+    ) -> Self {
+        Self::new(
+            format!(
+                "Unexpected token `{}` after {what}.",
+                visible_of(token_text)
+            ),
+            location,
+        )
+    }
+
+    pub(crate) fn unmatched_closer(closer: &str, location: SyntaxLocation) -> Self {
+        Self::new(format!("Unmatched `{}`.", visible_of(closer)), location)
+    }
+
+    pub(crate) fn unexpected_word(word: &str, location: SyntaxLocation) -> Self {
+        Self::new(
+            format!("Unexpected word: `{}`.", visible_of(word)),
+            location,
+        )
+    }
+
+    pub(crate) fn unexpected_character(ch: char, location: SyntaxLocation) -> Self {
+        let mut buf = [0u8; 4];
+        let shown = visible_of(ch.encode_utf8(&mut buf));
+        Self::new(format!("Unexpected character: `{shown}`."), location)
+    }
+
+    pub(crate) fn trailing_comma(location: SyntaxLocation) -> Self {
+        Self::new("Trailing comma not allowed.", location)
+    }
+
+    pub(crate) fn unterminated_block_comment(location: SyntaxLocation) -> Self {
+        Self::new("Unterminated block comment.", location)
+    }
+
+    pub(crate) fn unterminated_string(location: SyntaxLocation) -> Self {
+        Self::new("Unterminated string.", location)
+    }
+
+    pub(crate) fn string_control_character(cp: u32, location: SyntaxLocation) -> Self {
+        Self::new(
+            format!("Control character `\\u{{{cp:x}}}` in a string must be escaped."),
+            location,
+        )
+    }
+
+    pub(crate) fn invalid_escape(ch: char, location: SyntaxLocation) -> Self {
+        let mut buf = [0u8; 4];
+        let shown = visible_of(ch.encode_utf8(&mut buf));
+        Self::new(format!("Invalid escape: `\\{shown}`."), location)
+    }
+
+    pub(crate) fn invalid_unicode_escape(location: SyntaxLocation) -> Self {
+        Self::new("Invalid `\\u{...}` escape.", location)
+    }
+
+    pub(crate) fn code_point_out_of_range(hex: &str, location: SyntaxLocation) -> Self {
+        Self::new(
+            format!("Code point out of range: `\\u{{{}}}`.", visible_of(hex)),
+            location,
+        )
+    }
+
+    pub(crate) fn multi_line_string_dash_no_lines(location: SyntaxLocation) -> Self {
+        Self::new(
+            "Cannot use `-` to end a multi-line string with no lines.",
+            location,
+        )
+    }
+
+    pub(crate) fn multi_line_string_dash_no_newline(location: SyntaxLocation) -> Self {
+        Self::new(
+            "Cannot use `-` to end a multi-line string whose last line ends with `\\`.",
+            location,
+        )
+    }
+
+    pub(crate) fn multi_line_string_indentation(location: SyntaxLocation) -> Self {
+        Self::new(
+            "A line of a multi-line string must match the indentation of its closing quotes.",
+            location,
+        )
+    }
+
+    pub(crate) fn multi_line_string_quotes(
+        count: usize,
+        opening: usize,
+        has_dash: bool,
+        location: SyntaxLocation,
+    ) -> Self {
+        let begins = if has_dash {
+            format!("`-` and {count} quotes")
+        } else {
+            format!("{count} quotes")
+        };
+        Self::new(
+            format!(
+                "Cannot begin a line of a multi-line string with {begins}; the string opens with {opening}."
+            ),
+            location,
+        )
+    }
+
+    pub(crate) fn invalid_number(text: &str, location: SyntaxLocation) -> Self {
+        Self::new(format!("Invalid number: `{}`.", visible_of(text)), location)
+    }
+
+    pub(crate) fn number_out_of_range(text: &str, location: SyntaxLocation) -> Self {
+        Self::new(
+            format!("Number out of range: `{}`.", visible_of(text)),
+            location,
+        )
+    }
+
+    pub(crate) fn invalid_symbol(name: &str, location: SyntaxLocation) -> Self {
+        Self::new(
+            format!("Invalid symbol: `@{}`.", visible_of(name)),
+            location,
+        )
+    }
+
+    pub(crate) fn invalid_symbol_version(name: &str, location: SyntaxLocation) -> Self {
+        Self::new(
+            format!("Invalid symbol version: `@{}`.", visible_of(name)),
+            location,
+        )
+    }
+
+    pub(crate) fn invalid_record_key(word: &str, location: SyntaxLocation) -> Self {
+        Self::new(
+            format!("Invalid record key: `{}`.", visible_of(word)),
+            location,
+        )
+    }
+
+    pub(crate) fn duplicate_key(key: &Wtf8String, location: SyntaxLocation) -> Self {
+        Self::new(
+            format!("Duplicate key: `{}`.", content_of_wtf8(key)),
+            location,
+        )
+    }
+
+    pub(crate) fn invalid_tag(word: &str, location: SyntaxLocation) -> Self {
+        Self::new(format!("Invalid tag: `{}`.", visible_of(word)), location)
+    }
+
+    pub(crate) fn invalid_tag_version(word: &str, location: SyntaxLocation) -> Self {
+        Self::new(
+            format!("Invalid tag version: `{}`.", visible_of(word)),
+            location,
+        )
+    }
+
+    pub(crate) fn fval1_pickle_tag_outside_syntax(text: &str, location: SyntaxLocation) -> Self {
+        Self::new(
+            format!(
+                "Cannot use the pickle tag `{}` in FVAL1: it is not a valid type tag.",
+                visible_of(text)
+            ),
+            location,
+        )
+    }
+
+    pub(crate) fn fval1_hash_tag_outside_syntax(text: &str, location: SyntaxLocation) -> Self {
+        Self::new(
+            format!(
+                "Cannot use the hash tag `{}` in FVAL1: it is not a valid tag.",
+                visible_of(text)
+            ),
+            location,
+        )
+    }
+
+    pub(crate) fn fval1_quant_unit_outside_syntax(text: &str, location: SyntaxLocation) -> Self {
+        Self::new(
+            format!(
+                "Cannot use the quant unit `{}` in FVAL1: it is not a valid tag.",
+                visible_of(text)
+            ),
+            location,
+        )
+    }
+
+    pub(crate) fn not_identifier(word: &str, location: SyntaxLocation) -> Self {
+        Self::new(
+            format!("Not an identifier: `{}`.", visible_of(word)),
+            location,
+        )
+    }
+
+    pub(crate) fn positional_after_keyword(location: SyntaxLocation) -> Self {
+        Self::new(
+            "Cannot put a positional argument after a keyword argument.",
+            location,
+        )
+    }
+
+    pub(crate) fn keyword_arg_twice(key: &Wtf8String, location: SyntaxLocation) -> Self {
+        Self::new(
+            format!(
+                "Cannot give the keyword argument `{}` twice.",
+                content_of_wtf8(key)
+            ),
+            location,
+        )
+    }
+
+    pub(crate) fn hole_count_not_positive(location: SyntaxLocation) -> Self {
+        Self::new("Hole count must be a positive integer.", location)
+    }
+
+    pub(crate) fn unknown_format_prefix(prefix: &str, location: SyntaxLocation) -> Self {
+        Self::new(
+            format!("Unknown format prefix `{}`.", visible_of(prefix)),
+            location,
+        )
+    }
+
+    pub(crate) fn invalid_hex_digits(run: &str, location: SyntaxLocation) -> Self {
+        Self::new(
+            format!("Invalid hex digits: `{}`.", visible_of(run)),
+            location,
+        )
+    }
+
+    pub(crate) fn odd_hex_digits(digits: &str, location: SyntaxLocation) -> Self {
+        Self::new(
+            format!("Odd number of hex digits: `{}`.", visible_of(digits)),
+            location,
+        )
+    }
+
+    pub(crate) fn base64_payload_standard_character(ch: char, location: SyntaxLocation) -> Self {
+        Self::new(
+            format!(
+                "Invalid base64 payload: `{ch}` is a standard base64 character; base64url uses `-` and `_`."
+            ),
+            location,
+        )
+    }
+
+    pub(crate) fn base64_payload_padded(location: SyntaxLocation) -> Self {
+        Self::new("Invalid base64 payload: Padding is not allowed.", location)
+    }
+
+    pub(crate) fn base64_payload_bad_length(location: SyntaxLocation) -> Self {
+        Self::new(
+            "Invalid base64 payload: Invalid base64url length.",
+            location,
+        )
+    }
+
+    pub(crate) fn base64_payload_non_canonical(location: SyntaxLocation) -> Self {
+        Self::new(
+            "Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.",
+            location,
+        )
+    }
+
+    pub(crate) fn symbol_too_long(max: usize, location: SyntaxLocation) -> Self {
+        Self::new(
+            format!("`symbol` too long: more than {max} code points."),
+            location,
+        )
+    }
+
+    pub(crate) fn array_too_long(max: usize, location: SyntaxLocation) -> Self {
+        Self::past_limit(
+            format!("Array too long: more than {max} elements."),
+            location,
+        )
+    }
+
+    pub(crate) fn int_too_large(max: u64, location: SyntaxLocation) -> Self {
+        Self::past_limit(format!("`int` too large: more than {max} bits."), location)
+    }
+
+    pub(crate) fn nesting_too_deep(max: usize, location: SyntaxLocation) -> Self {
+        Self::past_limit(
+            format!("Nesting too deep: more than {max} levels."),
+            location,
+        )
+    }
+}
+
+impl fmt::Display for SyntaxError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let loc = self.location.to_string();
+        if loc.is_empty() {
+            f.write_str(&self.message)
+        } else {
+            write!(f, "{loc}: {}", self.message)
+        }
+    }
+}
+
+impl std::error::Error for SyntaxError {}
+
+#[cfg(test)]
+mod tests {
+    use flan_util::Wtf8String;
+
+    use super::{MAX_DEPTH, SyntaxError, SyntaxLocation};
+
+    #[test]
+    fn converts_syntax_error_to_runtime_error_preserving_ends_run() {
+        let loc = SyntaxLocation::from_offset("abc\ndef", Some("in.fval1"), 5);
+        let normal = SyntaxError::expected("a value", loc.clone());
+        let rt = normal.into_runtime_error(Some("fval1")).unwrap();
+        assert!(!rt.ends_run());
+        assert!(rt.is_self_located());
+        assert_eq!(
+            rt.message().as_ref().and_then(Wtf8String::as_str),
+            Some("in.fval1:2:2: Expected a value.")
+        );
+
+        let limit = SyntaxError::nesting_too_deep(MAX_DEPTH, loc);
+        let rt_limit = limit.into_runtime_error(Some("fval1")).unwrap();
+        assert!(rt_limit.ends_run());
+        assert!(rt_limit.is_self_located());
+        assert_eq!(
+            rt_limit.message().as_ref().and_then(Wtf8String::as_str),
+            Some("in.fval1:2:2: Nesting too deep: more than 512 levels.")
+        );
+
+        // `format_name` boundary: 1,024 code points succeeds; 1,025 returns
+        // `ProblemError::SymbolTooLong` without panicking.
+        let empty_err = crate::parse_value("", None).unwrap_err();
+        let max_fmt = "a".repeat(flan_data_model::MAX_SYMBOL_LENGTH);
+        assert!(empty_err.into_runtime_error(Some(&max_fmt)).is_ok());
+        let too_long_fmt = "a".repeat(flan_data_model::MAX_SYMBOL_LENGTH + 1);
+        assert_eq!(
+            empty_err
+                .into_runtime_error(Some(&too_long_fmt))
+                .unwrap_err(),
+            flan_data_model::ProblemError::SymbolTooLong
+        );
+    }
+
+    #[test]
+    fn formats_non_graphic_characters_in_unexpected_character_and_invalid_escape() {
+        let loc = SyntaxLocation::default();
+        // Unassigned code point U+0378 is non-graphic (`Cn`).
+        assert_eq!(
+            SyntaxError::unexpected_character('\u{0378}', loc.clone()).message,
+            "Unexpected character: `\\u{378}`."
+        );
+        // Control and unassigned characters after `\` use `\u{...}`.
+        assert_eq!(
+            SyntaxError::invalid_escape('\t', loc.clone()).message,
+            "Invalid escape: `\\\\u{9}`."
+        );
+        assert_eq!(
+            SyntaxError::invalid_escape('\u{0378}', loc.clone()).message,
+            "Invalid escape: `\\\\u{378}`."
+        );
+        // Graphic characters and ASCII space are shown literally.
+        assert_eq!(
+            SyntaxError::invalid_escape('q', loc.clone()).message,
+            "Invalid escape: `\\q`."
+        );
+        assert_eq!(
+            SyntaxError::invalid_escape(' ', loc.clone()).message,
+            "Invalid escape: `\\ `."
+        );
+        // NBSP (Zs != ' ') and Private Use (Co) are non-graphic.
+        assert_eq!(
+            SyntaxError::unexpected_character('\u{00a0}', loc.clone()).message,
+            "Unexpected character: `\\u{a0}`."
+        );
+        assert_eq!(
+            SyntaxError::unexpected_character('\u{e000}', loc).message,
+            "Unexpected character: `\\u{e000}`."
+        );
+
+        // Float with `_` before exponent sign, duplicate keys, keyword args,
+        // and non-graphic paths follow #192 and #194.
+        let e_float = crate::parse_value("1e_-5", None).unwrap_err();
+        assert_eq!(e_float.to_string(), "1:1: Invalid number: `1e_`.");
+        let e_dup = crate::parse_value(
+            "{ \"a\\e\\u{0}\\u{d800}b\": 1, \"a\\e\\u{0, d800}b\": 2 }",
+            None,
+        )
+        .unwrap_err();
+        assert_eq!(
+            e_dup.to_string(),
+            "1:27: Duplicate key: `a\\e\\u{0,d800}b`."
+        );
+        let e_kw = crate::parse_value("#.m(\"a\\eb\": 1, \"a\\eb\": 2)", None).unwrap_err();
+        assert_eq!(
+            e_kw.to_string(),
+            "1:1: Cannot give the keyword argument `a\\eb` twice."
+        );
+        let e_path = crate::parse_value(")", Some("a\u{9b}b")).unwrap_err();
+        assert_eq!(e_path.to_string(), "a\\u{9b}b:1:1: Unmatched `)`.");
+    }
+
+    #[test]
+    fn from_offset_handles_out_of_bounds_and_mid_char_offsets() {
+        assert_eq!(
+            SyntaxLocation::from_offset("ab", None, 5),
+            SyntaxLocation {
+                path: None,
+                line: Some(1),
+                column: Some(3),
+            }
+        );
+        assert_eq!(
+            SyntaxLocation::from_offset("€", None, 1),
+            SyntaxLocation {
+                path: None,
+                line: Some(1),
+                column: Some(1),
+            }
+        );
+    }
+}

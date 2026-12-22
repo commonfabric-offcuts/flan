@@ -1,0 +1,11 @@
+[package]
+name = "flan-fval1"
+description = "FVAL1 reader, canonical FVAL1 writer, and debug writer for FabricValue data"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+flan-data-model.workspace = true
+flan-util.workspace = true
+num-bigint.workspace = true

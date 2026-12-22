@@ -42,6 +42,7 @@ name = "flan"
 version = "0.0.1"
 dependencies = [
  "flan-data-model",
+ "flan-fval1",
  "flan-util",
 ]
 
@@ -52,6 +53,15 @@ dependencies = [
  "flan-util",
  "num-bigint",
  "ryu-js",
+]
+
+[[package]]
+name = "flan-fval1"
+version = "0.0.1"
+dependencies = [
+ "flan-data-model",
+ "flan-util",
+ "num-bigint",
 ]
 
 [[package]]

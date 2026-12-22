@@ -1,4 +1,5 @@
-//! System problems and runtime errors raised by data-model operations.
+//! System problems and runtime errors raised by data-model and format
+//! operations.
 //!
 //! Problem names, payload fields, message templates, and `ends_run` /
 //! `self_located` flags follow the JavaScript reference's `ProblemCatalog`
@@ -73,33 +74,51 @@ struct CatalogEntry {
     render: fn(&FabricRecord, &mut Wtf8Buf) -> bool,
 }
 
-fn extract_int<'a>(rec: &'a FabricRecord, key: &str) -> Option<&'a BigInt> {
-    match rec.get(&Wtf8String::from(key))? {
+fn value_as_int(v: &Value) -> Option<&BigInt> {
+    match v {
         Value::Int(n) => Some(n.as_bigint()),
         _ => None,
     }
 }
 
-fn extract_symbol<'a>(rec: &'a FabricRecord, key: &str) -> Option<&'a Wtf8String> {
-    match rec.get(&Wtf8String::from(key))? {
+fn value_as_symbol(v: &Value) -> Option<&Wtf8String> {
+    match v {
         Value::Symbol(s) => Some(s.as_wtf8()),
         _ => None,
     }
 }
 
-fn extract_opt_symbol<'a>(rec: &'a FabricRecord, key: &str) -> Option<Option<&'a Wtf8String>> {
-    match rec.get(&Wtf8String::from(key)) {
-        None => Some(None),
-        Some(Value::Symbol(s)) => Some(Some(s.as_wtf8())),
-        Some(_) => None,
+fn value_as_string(v: &Value) -> Option<&Wtf8String> {
+    match v {
+        Value::String(s) => Some(s),
+        _ => None,
     }
 }
 
-fn extract_non_empty_string<'a>(rec: &'a FabricRecord, key: &str) -> Option<&'a Wtf8String> {
-    match rec.get(&Wtf8String::from(key))? {
+fn value_as_non_empty_string(v: &Value) -> Option<&Wtf8String> {
+    match v {
         Value::String(s) if !s.is_empty() => Some(s),
         _ => None,
     }
+}
+
+fn value_as_non_empty_symbol(v: &Value) -> Option<&Wtf8String> {
+    match v {
+        Value::Symbol(s) if !s.as_wtf8().is_empty() => Some(s.as_wtf8()),
+        _ => None,
+    }
+}
+
+fn push_format_name(out: &mut Wtf8Buf, s: &Wtf8String) {
+    let mut upper = Wtf8Buf::new();
+    for cp in s.code_points() {
+        if let Some(ch) = char::from_u32(cp) {
+            upper.push_char(ch.to_ascii_uppercase());
+        } else {
+            let _ = upper.push_code_point(cp);
+        }
+    }
+    out.push_str(&content_of_wtf8(&upper.into_string()));
 }
 
 macro_rules! field_owned_type {
@@ -109,11 +128,17 @@ macro_rules! field_owned_type {
     (Symbol) => {
         Wtf8String
     };
-    (OptSymbol) => {
-        Option<Wtf8String>
+    (String) => {
+        Wtf8String
     };
     (NonEmptyString) => {
         Wtf8String
+    };
+    (NonEmptySymbol) => {
+        Wtf8String
+    };
+    (Opt($inner:ident)) => {
+        Option<field_owned_type!($inner)>
     };
 }
 
@@ -124,49 +149,83 @@ macro_rules! field_borrowed_type {
     (Symbol, $lt:lifetime) => {
         &$lt Wtf8String
     };
-    (OptSymbol, $lt:lifetime) => {
-        Option<&$lt Wtf8String>
+    (String, $lt:lifetime) => {
+        &$lt Wtf8String
     };
     (NonEmptyString, $lt:lifetime) => {
         &$lt Wtf8String
     };
+    (NonEmptySymbol, $lt:lifetime) => {
+        &$lt Wtf8String
+    };
+    (Opt($inner:ident), $lt:lifetime) => {
+        Option<field_borrowed_type!($inner, $lt)>
+    };
 }
 
-macro_rules! field_insert {
-    (Int, $fields:expr, $key:expr, $val:expr) => {{
-        let v = FabricInt::new($val).map_err(|_| ProblemError::IntTooLarge)?;
-        $fields.insert(Wtf8String::from($key), Value::Int(v));
-    }};
-    (Symbol, $fields:expr, $key:expr, $val:expr) => {{
-        let v = FabricSymbol::new($val).map_err(|_| ProblemError::SymbolTooLong)?;
-        $fields.insert(Wtf8String::from($key), Value::Symbol(v));
-    }};
-    (OptSymbol, $fields:expr, $key:expr, $val:expr) => {{
-        if let Some(sym) = $val {
-            let v = FabricSymbol::new(sym).map_err(|_| ProblemError::SymbolTooLong)?;
-            $fields.insert(Wtf8String::from($key), Value::Symbol(v));
-        }
-    }};
-    (NonEmptyString, $fields:expr, $key:expr, $val:expr) => {{
+macro_rules! field_to_value {
+    (Int, $key:expr, $val:expr) => {
+        Value::Int(FabricInt::new($val).map_err(|_| ProblemError::IntTooLarge)?)
+    };
+    (Symbol, $key:expr, $val:expr) => {
+        Value::Symbol(FabricSymbol::new($val).map_err(|_| ProblemError::SymbolTooLong)?)
+    };
+    (String, $key:expr, $val:expr) => {
+        Value::String($val)
+    };
+    (NonEmptyString, $key:expr, $val:expr) => {{
         if $val.is_empty() {
             return Err(ProblemError::EmptyField($key));
         }
-        $fields.insert(Wtf8String::from($key), Value::String($val));
+        Value::String($val)
+    }};
+    (NonEmptySymbol, $key:expr, $val:expr) => {{
+        if $val.is_empty() {
+            return Err(ProblemError::EmptyField($key));
+        }
+        Value::Symbol(FabricSymbol::new($val).map_err(|_| ProblemError::SymbolTooLong)?)
     }};
 }
 
+macro_rules! field_insert {
+    (Opt($inner:ident), $fields:expr, $key:expr, $val:expr) => {
+        if let Some(v) = $val {
+            $fields.insert(Wtf8String::from($key), field_to_value!($inner, $key, v));
+        }
+    };
+    ($kind:ident, $fields:expr, $key:expr, $val:expr) => {
+        $fields.insert(Wtf8String::from($key), field_to_value!($kind, $key, $val));
+    };
+}
+
+macro_rules! value_as {
+    (Int, $v:expr) => {
+        value_as_int($v)
+    };
+    (Symbol, $v:expr) => {
+        value_as_symbol($v)
+    };
+    (String, $v:expr) => {
+        value_as_string($v)
+    };
+    (NonEmptyString, $v:expr) => {
+        value_as_non_empty_string($v)
+    };
+    (NonEmptySymbol, $v:expr) => {
+        value_as_non_empty_symbol($v)
+    };
+}
+
 macro_rules! field_extract {
-    (Int, $rec:expr, $key:expr) => {
-        extract_int($rec, $key)
+    (Opt($inner:ident), $rec:expr, $key:expr) => {
+        match $rec.get(&Wtf8String::from($key)) {
+            None => Some(None),
+            Some(v) => value_as!($inner, v).map(Some),
+        }
     };
-    (Symbol, $rec:expr, $key:expr) => {
-        extract_symbol($rec, $key)
-    };
-    (OptSymbol, $rec:expr, $key:expr) => {
-        extract_opt_symbol($rec, $key)
-    };
-    (NonEmptyString, $rec:expr, $key:expr) => {
-        extract_non_empty_string($rec, $key)
+    ($kind:ident, $rec:expr, $key:expr) => {
+        $rec.get(&Wtf8String::from($key))
+            .and_then(|v| value_as!($kind, v))
     };
 }
 
@@ -191,7 +250,7 @@ macro_rules! define_problems {
                 fields: {
                     $(
                         $(#[$fdoc:meta])*
-                        $field:ident : $kind:ident = $key:literal
+                        $field:ident : $kind:ident $(($inner:ident))? = $key:literal
                     ),* $(,)?
                 },
                 render: |$facts:ident, $out:ident| $body:block $(,)?
@@ -199,7 +258,7 @@ macro_rules! define_problems {
         ),* $(,)?
     ) => {
         /// Typed builder for system problems (`core.problem.<Name>@1`) raised
-        /// by the data model.
+        /// by the data model and formats.
         #[derive(Clone, Debug, Eq, PartialEq)]
         pub enum Problem {
             $(
@@ -207,7 +266,7 @@ macro_rules! define_problems {
                 $name {
                     $(
                         $(#[$fdoc])*
-                        $field: field_owned_type!($kind),
+                        $field: field_owned_type!($kind $(($inner))?),
                     )*
                 },
             )*
@@ -225,7 +284,7 @@ macro_rules! define_problems {
                             #[allow(unused_mut)]
                             let mut fields = BTreeMap::new();
                             $(
-                                field_insert!($kind, fields, $key, $field);
+                                field_insert!($kind $(($inner))?, fields, $key, $field);
                             )*
                             let payload = FabricRecord::from_map(fields)
                                 .expect("problem payload keys are short ASCII identifiers");
@@ -249,12 +308,12 @@ macro_rules! define_problems {
                     render: |rec: &FabricRecord, $out: &mut Wtf8Buf| -> bool {
                         struct Facts<'a> {
                             $(
-                                $field: field_borrowed_type!($kind, 'a),
+                                $field: field_borrowed_type!($kind $(($inner))?, 'a),
                             )*
                             _marker: std::marker::PhantomData<&'a ()>,
                         }
                         $(
-                            let Some($field) = field_extract!($kind, rec, $key) else {
+                            let Some($field) = field_extract!($kind $(($inner))?, rec, $key) else {
                                 return false;
                             };
                         )*
@@ -366,12 +425,63 @@ define_problems! {
         },
     },
 
+    /// Input text was not well-formed in a data format.
+    NotWellFormed {
+        self_located: true,
+        fields: {
+            /// Optional format name (`"fval1"`, etc.).
+            format_name: Opt(Symbol) = "formatName",
+            /// Non-empty syntax error message without location prefix.
+            message: NonEmptyString = "message",
+            /// Optional source path.
+            path: Opt(String) = "path",
+            /// Optional 1-based line number.
+            line: Opt(Int) = "line",
+            /// Optional 1-based column number.
+            column: Opt(Int) = "column",
+        },
+        render: |f, out| {
+            let _ = f.format_name;
+            if let Some(line) = f.line {
+                let Some(column) = f.column else {
+                    return false;
+                };
+                if let Some(path) = f.path {
+                    out.push_str(&visible_of_wtf8(path));
+                    out.push_str(":");
+                }
+                out.push_str(&line.to_string());
+                out.push_str(":");
+                out.push_str(&column.to_string());
+                out.push_str(": ");
+            }
+            out.push_str(&visible_of_wtf8(f.message));
+        },
+    },
+
+    /// A quant unit cannot be written in `format_name`.
+    QuantUnitNotWritable {
+        fields: {
+            /// Non-empty format name (e.g., `"fval1"`).
+            format_name: NonEmptySymbol = "formatName",
+            /// The offending quant unit.
+            unit: Symbol = "unit",
+        },
+        render: |f, out| {
+            out.push_str("Cannot write the quant unit `");
+            out.push_str(&content_of_wtf8(f.unit));
+            out.push_str("` as ");
+            push_format_name(out, f.format_name);
+            out.push_str(".");
+        },
+    },
+
     /// Writing to an output stream failed (`StreamWriteFailed`).
     StreamWriteFailed {
         fields: {
             /// Output stream name (e.g. `stdout`, `stderr`, or a file path), if
             /// known.
-            object_name: OptSymbol = "objectName",
+            object_name: Opt(Symbol) = "objectName",
             /// Non-empty host error code or reason (e.g. `EBADF`, `ENOSPC`).
             why: NonEmptyString = "why",
         },
@@ -400,6 +510,41 @@ define_problems! {
             out.push_str("`symbol` too long: more than ");
             out.push_str(&f.max.to_string());
             out.push_str(" code points.");
+        },
+    },
+
+    /// A pickle or hash tag cannot be written in `format_name`.
+    TagNotWritable {
+        fields: {
+            /// Non-empty format name (e.g., `"fval1"`).
+            format_name: NonEmptySymbol = "formatName",
+            /// Non-empty tag kind (`"pickle"` or `"hash"`).
+            kind: NonEmptySymbol = "kind",
+            /// The offending tag.
+            tag: Symbol = "tag",
+        },
+        render: |f, out| {
+            out.push_str("Cannot write the ");
+            out.push_str(&content_of_wtf8(f.kind));
+            out.push_str(" tag `");
+            out.push_str(&content_of_wtf8(f.tag));
+            out.push_str("` as ");
+            push_format_name(out, f.format_name);
+            out.push_str(".");
+        },
+    },
+
+    /// Writing a value exceeded the format's maximum nesting depth.
+    WrittenTooDeep {
+        ends_run: true,
+        fields: {
+            /// The maximum permitted nesting depth.
+            max: Int = "max",
+        },
+        render: |f, out| {
+            out.push_str("Cannot write the value: nesting too deep: more than ");
+            out.push_str(&f.max.to_string());
+            out.push_str(" levels.");
         },
     },
 }
@@ -632,6 +777,52 @@ mod tests {
             Some("Arguments must not have holes; index 2 is a hole.")
         );
 
+        let not_wf = RuntimeError::try_new(Problem::NotWellFormed {
+            format_name: Some(Wtf8String::from("fval1")),
+            message: Wtf8String::from("Expected a value."),
+            path: Some(Wtf8String::from("input.fval1")),
+            line: Some(BigInt::from(2)),
+            column: Some(BigInt::from(5)),
+        })
+        .unwrap();
+        assert!(not_wf.is_self_located());
+        assert!(!not_wf.ends_run());
+        assert_eq!(
+            not_wf.message().as_ref().and_then(Wtf8String::as_str),
+            Some("input.fval1:2:5: Expected a value.")
+        );
+
+        let tag_err = RuntimeError::try_new(Problem::TagNotWritable {
+            format_name: Wtf8String::from("fval1"),
+            kind: Wtf8String::from("pickle"),
+            tag: Wtf8String::from("BadTag"),
+        })
+        .unwrap();
+        assert_eq!(
+            tag_err.message().as_ref().and_then(Wtf8String::as_str),
+            Some("Cannot write the pickle tag `BadTag` as FVAL1.")
+        );
+
+        let unit_err = RuntimeError::try_new(Problem::QuantUnitNotWritable {
+            format_name: Wtf8String::from("fval1"),
+            unit: Wtf8String::from("bad unit"),
+        })
+        .unwrap();
+        assert_eq!(
+            unit_err.message().as_ref().and_then(Wtf8String::as_str),
+            Some("Cannot write the quant unit `bad unit` as FVAL1.")
+        );
+
+        let write_deep = RuntimeError::try_new(Problem::WrittenTooDeep {
+            max: BigInt::from(512),
+        })
+        .unwrap();
+        assert!(write_deep.ends_run());
+        assert_eq!(
+            write_deep.message().as_ref().and_then(Wtf8String::as_str),
+            Some("Cannot write the value: nesting too deep: more than 512 levels.")
+        );
+
         // `StreamWriteFailed` renders with and without `objectName`.
         let write_named = RuntimeError::try_new(Problem::StreamWriteFailed {
             object_name: Some(Wtf8String::from("stdout")),
@@ -677,6 +868,34 @@ mod tests {
             .unwrap_err(),
             ProblemError::EmptyField("why")
         );
+        assert_eq!(
+            RuntimeError::try_new(Problem::NotWellFormed {
+                format_name: None,
+                message: Wtf8String::empty(),
+                path: None,
+                line: None,
+                column: None,
+            })
+            .unwrap_err(),
+            ProblemError::EmptyField("message")
+        );
+        assert_eq!(
+            RuntimeError::try_new(Problem::QuantUnitNotWritable {
+                format_name: Wtf8String::empty(),
+                unit: Wtf8String::from("m"),
+            })
+            .unwrap_err(),
+            ProblemError::EmptyField("formatName")
+        );
+        assert_eq!(
+            RuntimeError::try_new(Problem::TagNotWritable {
+                format_name: Wtf8String::from("fval1"),
+                kind: Wtf8String::empty(),
+                tag: Wtf8String::from("BadTag"),
+            })
+            .unwrap_err(),
+            ProblemError::EmptyField("kind")
+        );
     }
 
     #[test]
@@ -698,6 +917,62 @@ mod tests {
         )
         .unwrap();
         assert_eq!(render_problem_message(&wrong_kind), None);
+
+        // Wrong optional field kind -> None.
+        let mut bad_opt = BTreeMap::new();
+        bad_opt.insert(Wtf8String::from("message"), Value::string("bad"));
+        bad_opt.insert(Wtf8String::from("line"), Value::string("1"));
+        let wrong_opt = FabricPickle::new(
+            "core.problem.NotWellFormed@1",
+            Value::Record(FabricRecord::from_map(bad_opt).unwrap()),
+        )
+        .unwrap();
+        assert_eq!(render_problem_message(&wrong_opt), None);
+
+        // `NotWellFormed` with `line` but no `column` falls back to compact debug.
+        let mut line_no_col = BTreeMap::new();
+        line_no_col.insert(Wtf8String::from("message"), Value::string("Oops."));
+        line_no_col.insert(Wtf8String::from("line"), Value::int(1));
+        let no_col_pickle = FabricPickle::new(
+            "core.problem.NotWellFormed@1",
+            Value::Record(FabricRecord::from_map(line_no_col).unwrap()),
+        )
+        .unwrap();
+        assert_eq!(render_problem_message(&no_col_pickle), None);
+
+        // Empty required non-empty strings/symbols fall back to None.
+        let mut empty_msg = BTreeMap::new();
+        empty_msg.insert(Wtf8String::from("message"), Value::string(""));
+        let empty_msg_pickle = FabricPickle::new(
+            "core.problem.NotWellFormed@1",
+            Value::Record(FabricRecord::from_map(empty_msg).unwrap()),
+        )
+        .unwrap();
+        assert_eq!(render_problem_message(&empty_msg_pickle), None);
+
+        let mut empty_fmt = BTreeMap::new();
+        empty_fmt.insert(Wtf8String::from("formatName"), Value::symbol("").unwrap());
+        empty_fmt.insert(Wtf8String::from("unit"), Value::symbol("m").unwrap());
+        let empty_fmt_pickle = FabricPickle::new(
+            "core.problem.QuantUnitNotWritable@1",
+            Value::Record(FabricRecord::from_map(empty_fmt).unwrap()),
+        )
+        .unwrap();
+        assert_eq!(render_problem_message(&empty_fmt_pickle), None);
+
+        let mut empty_kind = BTreeMap::new();
+        empty_kind.insert(
+            Wtf8String::from("formatName"),
+            Value::symbol("fval1").unwrap(),
+        );
+        empty_kind.insert(Wtf8String::from("kind"), Value::symbol("").unwrap());
+        empty_kind.insert(Wtf8String::from("tag"), Value::symbol("x").unwrap());
+        let empty_kind_pickle = FabricPickle::new(
+            "core.problem.TagNotWritable@1",
+            Value::Record(FabricRecord::from_map(empty_kind).unwrap()),
+        )
+        .unwrap();
+        assert_eq!(render_problem_message(&empty_kind_pickle), None);
 
         // Non-record payload -> None.
         let non_rec = FabricPickle::new("core.problem.SymbolTooLong@1", Value::int(1024)).unwrap();
@@ -737,6 +1012,25 @@ mod tests {
         assert_eq!(
             thrown.message().as_ref().and_then(Wtf8String::as_str),
             Some("Array too long: more than 1 elements.")
+        );
+
+        // Format name uppercasing is ASCII-only (`ßfval1` -> `ßFVAL1`).
+        let mut fmt_map = BTreeMap::new();
+        fmt_map.insert(
+            Wtf8String::from("formatName"),
+            Value::symbol("ßfval1").unwrap(),
+        );
+        fmt_map.insert(Wtf8String::from("unit"), Value::symbol("px").unwrap());
+        let fmt_pickle = FabricPickle::new(
+            "core.problem.QuantUnitNotWritable@1",
+            Value::Record(FabricRecord::from_map(fmt_map).unwrap()),
+        )
+        .unwrap();
+        assert_eq!(
+            render_problem_message(&fmt_pickle)
+                .as_ref()
+                .and_then(Wtf8String::as_str),
+            Some("Cannot write the quant unit `px` as ßFVAL1.")
         );
     }
 }

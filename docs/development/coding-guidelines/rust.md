@@ -24,11 +24,19 @@ Unit tests live beside the code they test, in a `#[cfg(test)] mod tests` at the
 bottom of the module. Integration tests, when there are any, go in a crate's
 `tests/` directory. `scripts/dev-test --rust` runs them all.
 
+## Crate design
+
+* Library crates (`flan-util`, `flan-data-model`, `flan-fval1`, and `flan`) are
+  pure Rust with no OS I/O, so they compile cleanly for both native hosts and
+  `wasm32-wasip2`. Record storage uses `BTreeMap` so properties stay in
+  canonical code-point key order.
+* Traversals of values and interchange-format readers use explicit stacks
+  rather than call-stack recursion, so deeply nested values and inputs at the
+  stated limits cannot overflow the thread stack.
+
 ## Current scope
 
-The workspace currently provides `flan-util` (WTF-8 strings, identifier and
-tag syntax predicates, source spans, and byte codecs) and `flan-data-model`
-(the 14 interchange data model types, comparisons, catalog problems, and
-ECMA-262 float formatting), re-exported through `flan`. The `fvi` CLI and
-`flan-wasm` component remain placeholders. More guidelines will follow as the
+The workspace currently provides `flan-util`, `flan-data-model`, and
+`flan-fval1`, re-exported through `flan`. The `fvi` CLI and `flan-wasm`
+component remain placeholders. More guidelines will follow as the
 implementation grows.
