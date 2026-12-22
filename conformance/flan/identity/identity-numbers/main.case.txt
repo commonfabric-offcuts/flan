@@ -199,6 +199,29 @@ $ flan made.flan
 --
 
 #
+# It makes no difference how a break is written, with an optional value or a
+# plain one, or whether it is in a nested function, a template, or the value of
+# another. Each number is how many a function takes: first of ones whose
+# breakers are only broken to; then of ones which do that from a function that
+# they make; and then of ones which refer to the breaker otherwise.
+#
+
+$ flan breaks.flan
+[0,0,0,0,0,0,0,0,0]
+[1,1]
+[1,1,1]
+--
+
+# A method is as any function.
+
+$ flan --eval 'class C { public m() { unused const u = return ?1 }; public n() => (block k { (fn () { break k ?2 })() }) }; const c = new C(); c.m(); c.n(); => [c.iota.sequence, intrinsics.iota().sequence]'
+[
+  12,
+  14
+]
+--
+
+#
 # An error which the system raises becomes an `Error`, with a number of its own,
 # where a `catch` catches it, named or not, or as it leaves the function it
 # arises in, after that function's `finally`. An error of a source written in
