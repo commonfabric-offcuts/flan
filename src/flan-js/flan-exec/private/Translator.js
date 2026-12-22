@@ -12,6 +12,7 @@ import { BlockResultExec } from '#p/BlockResultExec';
 import { BreakSignal } from '#p/BreakSignal';
 import { BreakerExec } from '#p/BreakerExec';
 import { CallExec } from '#p/CallExec';
+import { ChainExec } from '#p/ChainExec';
 import { ClassExec } from '#p/ClassExec';
 import { ClassStateExec } from '#p/ClassStateExec';
 import { ExecFrame } from '#p/ExecFrame';
@@ -447,36 +448,11 @@ export class Translator {
       }
 
       case 'call': {
-        if (node.staticMessage === null) {
-          return this.#translateApplication(node, span, inner, scope);
-        }
-
-        const target = this.#breakTargets.get(node);
-
-        if (target !== undefined) {
-          // A call of a block's breaker which gives a breaking value (see
-          // `BreakPaths`).
-          return new LocalBreakExec(
-            (/** @type {*} */ (node.args).length === 0)
-              ? null
-              : this.#translateExpression(
-                /** @type {*} */ (node.args)[0], inner, scope),
-            span, target);
-        }
-
-        const message      = /** @type {Message} */ (node.staticMessage);
-        const { keywords } = message;
-
-        return new CallExec(
-          this.#translateExpression(node.target, inner, scope), message.name,
-          message.args.map((arg) =>
-            this.#translateExpression(arg, inner, scope)),
-          span,
-          (keywords === null)
-            ? null
-            : keywords.map((k, i) => ((i % 2) === 0)
-              ? /** @type {string} */ (k)
-              : this.#translateExpression(/** @type {*} */ (k), inner, scope)));
+        return this.#localBreakElseNull(node, span, inner, scope)
+          ?? this.#translateCall(node, span, inner, scope,
+            (node.target.kind === 'call')
+              ? this.#translateChainTarget(node, inner, scope)
+              : this.#translateExpression(node.target, inner, scope));
       }
 
       case 'message': {
@@ -817,7 +793,12 @@ export class Translator {
 
   /**
    * Adds the pieces of the arguments an expression of the shape
-   * {@link #argListOf} takes makes, in evaluation order, to a list.
+   * {@link #argListOf} takes makes, in evaluation order, to a list. A chain
+   * of calls of `append` and `concat` (see `Call.chainOf()`), each adding
+   * its arguments' pieces after those of its target, is gone along with a
+   * loop rather than by recursion: from the outermost call in, to the start
+   * of the chain, whose pieces are added first; then each call's, from the
+   * innermost out.
    *
    * @param {FlanExpression} node The expression.
    * @param {?string} path The path its span inherits, or `null` for none.
@@ -826,6 +807,93 @@ export class Translator {
    * @returns {boolean} Whether the expression was of that shape.
    */
   #addArgPieces(node, path, scope, pieces) {
+    /** @type {Array<{ call: Call, span: ?FlanSpan, inner: ?string }>} */
+    const calls  = [];
+    let   at     = node;
+    let   atPath = path;
+
+    while (Translator.#isArgPiecesCall(at)) {
+      const span  = Translator.#spanOf(at, atPath);
+      const inner = span?.path ?? atPath;
+
+      calls.push({ call: /** @type {Call} */ (at), span, inner });
+      at     = /** @type {Call} */ (at).target;
+      atPath = inner;
+    }
+
+    if (!this.#addArgPiecesStart(at, atPath, scope, pieces)) {
+      return false;
+    }
+
+    for (let i = calls.length - 1; i >= 0; i--) {
+      const { call, span, inner } = calls[i];
+
+      if (!this.#addCallArgPieces(call, span, inner, scope, pieces)) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  /**
+   * Adds the pieces of the arguments a call of `array`, `append`, or `concat`
+   * adds after those of its target (see {@link #addArgPieces}), in
+   * evaluation order, to a list.
+   *
+   * @param {Call} node The call.
+   * @param {?FlanSpan} span Its span, with its path filled in.
+   * @param {?string} inner The path its parts' spans inherit, or `null`.
+   * @param {LexicalScope} scope The current lexical scope.
+   * @param {Array<ArgPiece>} pieces The list.
+   * @returns {boolean} Whether the call's arguments were of that shape.
+   */
+  #addCallArgPieces(node, span, inner, scope, pieces) {
+    const { name } = node;
+    const args     = /** @type {ReadonlyArray<FlanExpression>} */ (node.args);
+    const count    = pieces.length;
+
+    if (name !== 'concat') {
+      for (const arg of args) {
+        pieces.push({
+          exec:   this.#translateExpression(arg, inner, scope),
+          kind:   'one',
+          method: name,
+          span,
+          step:   null
+        });
+      }
+    } else if (!args.every((arg) =>
+      // Each an array of its own: a literal, an optional argument's
+      // block, or a spread's conversion.
+      ((arg.kind !== 'call') || Translator.#isArrayConversion(arg))
+        && this.#addArgPieces(arg, inner, scope, pieces))) {
+      return false;
+    }
+
+    if ((name !== 'array') && (pieces.length !== count)) {
+      // The arguments so far are checked against the length an array may
+      // have once the call's own arguments are evaluated.
+      pieces[pieces.length - 1].step = span;
+    }
+
+    return true;
+  }
+
+  /**
+   * Adds the pieces of the arguments that the start of an expression of the
+   * shape {@link #argListOf} takes makes (see {@link #addArgPieces}), in
+   * evaluation order, to a list: a literal array, an optional argument's
+   * block, a spread's conversion, or a call of the intrinsics object's
+   * `array`.
+   *
+   * @param {FlanExpression} node The expression.
+   * @param {?string} path The path its span inherits, or `null` for none.
+   * @param {LexicalScope} scope The current lexical scope.
+   * @param {Array<ArgPiece>} pieces The list.
+   * @returns {boolean} Whether the expression was of that shape.
+   */
+  #addArgPiecesStart(node, path, scope, pieces) {
     const span  = Translator.#spanOf(node, path);
     const inner = span?.path ?? path;
 
@@ -899,46 +967,9 @@ export class Translator {
           return true;
         }
 
-        const { target, name } = node;
-        const args              = node.args;
-
-        if ((args === null) || (node.keywords !== null)) {
-          return false;
-        } else if ((target.kind === 'intrinsics') && (name === 'array')) {
-          // The start of the chain.
-        } else if ((name !== 'append') && (name !== 'concat')) {
-          return false;
-        } else if (!this.#addArgPieces(target, inner, scope, pieces)) {
-          return false;
-        }
-
-        const count = pieces.length;
-
-        if (name !== 'concat') {
-          for (const arg of args) {
-            pieces.push({
-              exec:   this.#translateExpression(arg, inner, scope),
-              kind:   'one',
-              method: name,
-              span,
-              step:   null
-            });
-          }
-        } else if (!args.every((arg) =>
-          // Each an array of its own: a literal, an optional argument's
-          // block, or a spread's conversion.
-          ((arg.kind !== 'call') || Translator.#isArrayConversion(arg))
-            && this.#addArgPieces(arg, inner, scope, pieces))) {
-          return false;
-        }
-
-        if ((name !== 'array') && (pieces.length !== count)) {
-          // The arguments so far are checked against the length an array may
-          // have once the call's own arguments are evaluated.
-          pieces[pieces.length - 1].step = span;
-        }
-
-        return true;
+        return (node.args !== null) && (node.keywords === null)
+          && (node.target.kind === 'intrinsics') && (node.name === 'array')
+          && this.#addCallArgPieces(node, span, inner, scope, pieces);
       }
 
       default: {
@@ -967,7 +998,12 @@ export class Translator {
 
   /**
    * Adds the keyword arguments an expression of the shape
-   * {@link #keywordListOf} takes makes, in evaluation order, to a list.
+   * {@link #keywordListOf} takes makes, in evaluation order, to a list. A
+   * chain of calls of `with` and `overlay` (see `Call.chainOf()`), each
+   * adding its keyword arguments after those of its target, is gone along
+   * with a loop rather than by recursion: from the outermost call in, to the
+   * start of the chain, whose keyword arguments are added first; then each
+   * call's, from the innermost out.
    *
    * @param {FlanExpression} node The expression.
    * @param {?string} path The path its span inherits, or `null` for none.
@@ -976,8 +1012,116 @@ export class Translator {
    * @returns {boolean} Whether the expression was of that shape.
    */
   #addKeywordPieces(node, path, scope, pieces) {
-    const span  = Translator.#spanOf(node, path);
-    const inner = span?.path ?? path;
+    /**
+     * @type {Array<{ call: Call, span: ?FlanSpan, inner: ?string,
+     *   parts: ?{ name: string, args: FlanExpression,
+     *   keywords: ?FlanExpression } }>}
+     */
+    const calls  = [];
+    let   at     = node;
+    let   atPath = path;
+
+    while (at.kind === 'call') {
+      const call    = /** @type {Call} */ (at);
+      // An optional keyword's call of `with` has its message made as it
+      // runs; any other call of the chain, a `Message` node.
+      const parts   = (call.args === null)
+        ? this.#messagePartsOf(call.message)
+        : null;
+      const onChain = (parts === null)
+        ? ((call.args !== null) && (call.keywords === null)
+          && ((call.name === 'with') || (call.name === 'overlay')))
+        : ((parts.name === 'with') && (parts.keywords === null));
+
+      if (!onChain) {
+        break;
+      }
+
+      const span  = Translator.#spanOf(call, atPath);
+      const inner = span?.path ?? atPath;
+
+      calls.push({ call, span, inner, parts });
+      at     = call.target;
+      atPath = inner;
+    }
+
+    if (!this.#addKeywordPiecesStart(at, atPath, scope, pieces)) {
+      return false;
+    }
+
+    for (let i = calls.length - 1; i >= 0; i--) {
+      const { call, span, inner, parts } = calls[i];
+      const added = (parts === null)
+        ? this.#addCallKeywordPieces(call, span, inner, scope, pieces)
+        : this.#addOptKeywordPiece(parts, inner, scope, pieces);
+
+      if (!added) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  /**
+   * Adds the keyword arguments a call of `record`, `with`, or `overlay` adds
+   * after those of its target (see {@link #addKeywordPieces}), in evaluation
+   * order, to a list.
+   *
+   * @param {Call} node The call, whose message is a `Message` node.
+   * @param {?FlanSpan} span Its span, with its path filled in.
+   * @param {?string} inner The path its parts' spans inherit, or `null`.
+   * @param {LexicalScope} scope The current lexical scope.
+   * @param {Array<KeywordPiece>} pieces The list.
+   * @returns {boolean} Whether the call's arguments were of that shape.
+   */
+  #addCallKeywordPieces(node, span, inner, scope, pieces) {
+    const name = /** @type {string} */ (node.name);
+    const args = /** @type {ReadonlyArray<FlanExpression>} */ (node.args);
+
+    if (name === 'overlay') {
+      return args.every((arg) => (arg.kind === 'literal')
+        && Translator.#addLiteralKeywordPieces(
+          arg.value, Translator.#spanOf(arg, inner), pieces));
+    }
+
+    if ((args.length % 2) !== 0) {
+      return false;
+    }
+
+    for (let i = 0; i < args.length; i += 2) {
+      const key = Translator.#keywordOf(args[i]);
+
+      if (key === null) {
+        return false;
+      }
+
+      pieces.push({
+        key,
+        exec:   this.#translateExpression(args[i + 1], inner, scope),
+        opt:    false,
+        method: name,
+        span
+      });
+    }
+
+    return true;
+  }
+
+  /**
+   * Adds the keyword arguments that the start of an expression of the shape
+   * {@link #keywordListOf} takes makes (see {@link #addKeywordPieces}), in
+   * evaluation order, to a list: a literal record, or a call of the
+   * intrinsics object's `record`.
+   *
+   * @param {FlanExpression} node The expression.
+   * @param {?string} path The path its span inherits, or `null` for none.
+   * @param {LexicalScope} scope The current lexical scope.
+   * @param {Array<KeywordPiece>} pieces The list.
+   * @returns {boolean} Whether the expression was of that shape.
+   */
+  #addKeywordPiecesStart(node, path, scope, pieces) {
+    const span = Translator.#spanOf(node, path);
 
     switch (node.kind) {
       case 'literal': {
@@ -985,48 +1129,10 @@ export class Translator {
       }
 
       case 'call': {
-        const { target, name } = node;
-        const args              = node.args;
-
-        if (args === null) {
-          return this.#addOptKeywordPiece(node, inner, scope, pieces);
-        } else if (node.keywords !== null) {
-          return false;
-        } else if ((target.kind === 'intrinsics') && (name === 'record')) {
-          // The start of the chain.
-        } else if ((name !== 'with') && (name !== 'overlay')) {
-          return false;
-        } else if (!this.#addKeywordPieces(target, inner, scope, pieces)) {
-          return false;
-        }
-
-        if (name === 'overlay') {
-          return args.every((arg) => (arg.kind === 'literal')
-            && Translator.#addLiteralKeywordPieces(
-              arg.value, Translator.#spanOf(arg, inner), pieces));
-        }
-
-        if ((args.length % 2) !== 0) {
-          return false;
-        }
-
-        for (let i = 0; i < args.length; i += 2) {
-          const key = Translator.#keywordOf(args[i]);
-
-          if (key === null) {
-            return false;
-          }
-
-          pieces.push({
-            key,
-            exec:   this.#translateExpression(args[i + 1], inner, scope),
-            opt:    false,
-            method: name,
-            span
-          });
-        }
-
-        return true;
+        return (node.args !== null) && (node.keywords === null)
+          && (node.target.kind === 'intrinsics') && (node.name === 'record')
+          && this.#addCallKeywordPieces(node, span, span?.path ?? path, scope,
+            pieces);
       }
 
       default: {
@@ -1036,24 +1142,19 @@ export class Translator {
   }
 
   /**
-   * Adds the keyword argument an optional keyword makes, if the node is of
-   * its shape (see {@link #keywordListOf}).
+   * Adds the keyword argument an optional keyword makes, if its call of
+   * `with`, whose message is made as it runs (see {@link #addKeywordPieces}),
+   * has the arguments of its shape (see {@link #keywordListOf}).
    *
-   * @param {Call} node The call.
-   * @param {?string} path The path its parts' spans inherit, or `null`.
+   * @param {{ name: string, args: FlanExpression,
+   *   keywords: ?FlanExpression }} parts The parts of the call's message.
+   * @param {?string} path The path the call's parts' spans inherit, or
+   *   `null`.
    * @param {LexicalScope} scope The current lexical scope.
    * @param {Array<KeywordPiece>} pieces The list.
-   * @returns {boolean} Whether the node was of that shape.
+   * @returns {boolean} Whether the arguments were of that shape.
    */
-  #addOptKeywordPiece(node, path, scope, pieces) {
-    const parts = this.#messagePartsOf(node.message);
-
-    if ((parts === null) || (parts.name !== 'with')
-        || (parts.keywords !== null)
-        || !this.#addKeywordPieces(node.target, path, scope, pieces)) {
-      return false;
-    }
-
+  #addOptKeywordPiece(parts, path, scope, pieces) {
     /** @type {Array<ArgPiece>} */
     const args = [];
 
@@ -1111,16 +1212,19 @@ export class Translator {
   }
 
   /**
-   * Translates a call whose message is not a `Message` node.
+   * Translates a call whose message is not a `Message` node, its target
+   * translated.
    *
    * @param {Call} node The call.
    * @param {?FlanSpan} span Its span, with its path filled in.
    * @param {?string} path The path its parts' spans inherit, or `null`.
    * @param {LexicalScope} scope The current lexical scope.
-   * @returns {ExpressionExec} The translation.
+   * @param {?ExpressionExec} target The target, translated, or `null` for a
+   *   call of a chain of calls, which is given its target's value (see
+   *   `ChainExec`).
+   * @returns {CallExec|ApplyExec|SendExec} The translation.
    */
-  #translateApplication(node, span, path, scope) {
-    const target  = this.#translateExpression(node.target, path, scope);
+  #translateApplication(node, span, path, scope, target) {
     const message = node.message;
     const parts   = this.#messagePartsOf(message);
 
@@ -1159,6 +1263,115 @@ export class Translator {
 
     return new SendExec(target,
       this.#translateExpression(message, path, scope), span);
+  }
+
+  /**
+   * Translates a call, its target translated: as {@link #translateApplication}
+   * does, for a call whose message is not a `Message` node; or as the
+   * calling of a method with its arguments written one by one.
+   *
+   * @param {Call} node The call.
+   * @param {?FlanSpan} span Its span, with its path filled in.
+   * @param {?string} path The path its parts' spans inherit, or `null`.
+   * @param {LexicalScope} scope The current lexical scope.
+   * @param {?ExpressionExec} target The target, translated, or `null` for a
+   *   call of a chain of calls, which is given its target's value (see
+   *   `ChainExec`).
+   * @returns {CallExec|ApplyExec|SendExec} The translation.
+   */
+  #translateCall(node, span, path, scope, target) {
+    if (node.staticMessage === null) {
+      return this.#translateApplication(node, span, path, scope, target);
+    }
+
+    const message      = node.staticMessage;
+    const { keywords } = message;
+
+    return new CallExec(target, message.name,
+      message.args.map((arg) => this.#translateExpression(arg, path, scope)),
+      span,
+      (keywords === null)
+        ? null
+        : keywords.map((k, i) => ((i % 2) === 0)
+          ? /** @type {string} */ (k)
+          : this.#translateExpression(/** @type {*} */ (k), path, scope)));
+  }
+
+  /**
+   * Translates the target of a call whose target is a call: the chain of
+   * calls within the call (see `Call.chainOf()`), each the target of the
+   * next, as one {@link ChainExec}, with a loop rather than by recursion, in
+   * the order and with the spans that translating each call as its call's
+   * target would give: the innermost target, then each call, from the
+   * innermost out. A chain whose innermost call is a call of a block's
+   * breaker which gives a breaking value (see {@link #localBreakElseNull})
+   * starts with that call, whose target is never evaluated.
+   *
+   * @param {Call} node The call, whose target is a call.
+   * @param {?string} path The path its parts' spans inherit, or `null`.
+   * @param {LexicalScope} scope The current lexical scope.
+   * @returns {ExpressionExec} The target, translated.
+   */
+  #translateChainTarget(node, path, scope) {
+    const chain = Call.chainOf(node);
+    const last  = chain.length - 1;
+    // Each call's span and the path its parts inherit, from the outermost
+    // in, as translating it as its call's target gives them.
+    const spans = new Array(last);
+    const paths = new Array(last);
+    let   at    = path;
+
+    for (let i = last - 1; i >= 0; i--) {
+      const span = Translator.#spanOf(chain[i], at);
+
+      at       = span?.path ?? at;
+      spans[i] = span;
+      paths[i] = at;
+    }
+
+    const first     = chain[0];
+    const breakExec =
+      this.#localBreakElseNull(first, spans[0], paths[0], scope);
+    const root      = breakExec
+      ?? this.#translateExpression(first.target, paths[0], scope);
+    const links     = [];
+
+    for (let i = (breakExec === null) ? 0 : 1; i < last; i++) {
+      links.push(this.#translateCall(chain[i], spans[i], paths[i], scope,
+        null));
+    }
+
+    return (links.length === 0) ? root : new ChainExec(root, links);
+  }
+
+  /**
+   * Translates a call of a block's breaker which gives a breaking value (see
+   * `BreakPaths`), if the call is one: a {@link LocalBreakExec}, whose
+   * target is never evaluated.
+   *
+   * @param {Call} node The call.
+   * @param {?FlanSpan} span Its span, with its path filled in.
+   * @param {?string} path The path its parts' spans inherit, or `null`.
+   * @param {LexicalScope} scope The current lexical scope.
+   * @returns {?LocalBreakExec} The translation, or `null` if the call is no
+   *   such call.
+   */
+  #localBreakElseNull(node, span, path, scope) {
+    const target = (node.staticMessage === null)
+      ? undefined
+      : this.#breakTargets.get(node);
+
+    if (target === undefined) {
+      return null;
+    }
+
+    const args = /** @type {ReadonlyArray<FlanExpression>} */ (node.args);
+
+    return new LocalBreakExec(
+      (args.length === 0)
+        ? null
+        : this.#translateExpression(args[0], path, scope),
+      span, target);
   }
 
   /**
@@ -2436,6 +2649,21 @@ export class Translator {
     }
 
     return { inits, post, pass, call };
+  }
+
+  /**
+   * Indicates whether a node is a call of `append` or `concat` which adds the
+   * pieces of its arguments after those of its target, in an expression of
+   * the shape {@link #argListOf} takes (see {@link #addArgPieces}): one whose
+   * message is a `Message` node with no keyword arguments.
+   *
+   * @param {FlanExpression} node The node.
+   * @returns {boolean} Whether it is one.
+   */
+  static #isArgPiecesCall(node) {
+    return (node.kind === 'call') && (node.args !== null)
+      && (node.keywords === null)
+      && ((node.name === 'append') || (node.name === 'concat'));
   }
 
   /**

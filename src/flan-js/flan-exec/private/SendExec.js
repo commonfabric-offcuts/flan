@@ -28,7 +28,10 @@ const FRAMES = Frames.state;
  * a parsed program or expression.
  */
 export class SendExec {
-  /** @type {ExpressionExec} The target, translated. */
+  /**
+   * @type {?ExpressionExec} The target, translated, or `null` for a call of a
+   * chain of calls, which is given its target's value (see `ChainExec`).
+   */
   #target;
 
   /** @type {ExpressionExec} The message, translated. */
@@ -40,7 +43,9 @@ export class SendExec {
   /**
    * Constructs an instance.
    *
-   * @param {ExpressionExec} target The target, translated.
+   * @param {?ExpressionExec} target The target, translated, or `null` for a
+   *   call of a chain of calls, which is given its target's value (see
+   *   `ChainExec`).
    * @param {ExpressionExec} message The message, translated.
    * @param {?FlanSpan} span The span to report errors with: the node's own,
    *   with any path it inherits filled in, or `null` if it has none.
@@ -72,15 +77,22 @@ export class SendExec {
    * this call's.
    *
    * @param {ExecFrame} frame The activation frame.
+   * @param {?BaseFabricValue} [targetValue] The target's value, for a call
+   *   of a chain of calls, which has no target of its own (see `ChainExec`);
+   *   else ignored.
    * @returns {?BaseFabricValue} The result, or `null` if the method produces
    *   `void`.
    * @throws {FlanRuntimeError} Thrown if the target or the message fails,
    *   either produces `void`, the message is not a `message`, the receiver
    *   lacks the method, the count is wrong, or the method fails.
    */
-  evaluateElseNull(frame) {
+  evaluateElseNull(frame, targetValue = null) {
+    const target = this.#target;
+
     try {
-      const receiver = this.#target.evaluateElseNull(frame);
+      const receiver = (target === null)
+        ? targetValue
+        : target.evaluateElseNull(frame);
 
       if (receiver === null) {
         throw FlanRuntimeError.voidFor(SendExec.#RECEIVER_USE);
@@ -101,6 +113,18 @@ export class SendExec {
     } catch (e) {
       throw FlanRuntimeError.withSpan(e, this.#span);
     }
+  }
+
+  /**
+   * Gets the span an error which arose in this call's target is to carry, if
+   * it has none yet, as this call gives it to such an error: for a call of a
+   * chain of calls, whose target's errors arise outside it (see `ChainExec`).
+   *
+   * @param {*} error_unused The error.
+   * @returns {?FlanSpan} The span: this call's.
+   */
+  spanForTargetError(error_unused) {
+    return this.#span;
   }
 
   /**

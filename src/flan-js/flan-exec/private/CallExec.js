@@ -30,7 +30,10 @@ const FRAMES = Frames.state;
  * that `Translator` makes from a parsed program or expression.
  */
 export class CallExec {
-  /** @type {ExpressionExec} The target, translated. */
+  /**
+   * @type {?ExpressionExec} The target, translated, or `null` for a call of a
+   * chain of calls, which is given its target's value (see `ChainExec`).
+   */
   #target;
 
   /** @type {MethodCaller} The calling of the method. */
@@ -65,7 +68,9 @@ export class CallExec {
   /**
    * Constructs an instance.
    *
-   * @param {ExpressionExec} target The target, translated.
+   * @param {?ExpressionExec} target The target, translated, or `null` for a
+   *   call of a chain of calls, which is given its target's value (see
+   *   `ChainExec`).
    * @param {string} name The name of the method.
    * @param {Array<ExpressionExec>} args The arguments, translated.
    * @param {?FlanSpan} span The span to report errors with: the node's own,
@@ -124,17 +129,23 @@ export class CallExec {
    * says which (`FlanRuntimeError#arg`); and otherwise this call's.
    *
    * @param {ExecFrame} frame The activation frame.
+   * @param {?BaseFabricValue} [targetValue] The target's value, for a call
+   *   of a chain of calls, which has no target of its own (see `ChainExec`);
+   *   else ignored.
    * @returns {?BaseFabricValue} The result, or `null` if the method produces
    *   `void`.
    * @throws {FlanRuntimeError} Thrown if the target or an argument fails,
    *   the target produces `void`, the receiver lacks the method, the count
    *   is wrong, or the method fails.
    */
-  evaluateElseNull(frame) {
+  evaluateElseNull(frame, targetValue = null) {
     const caller = this.#caller;
+    const target = this.#target;
 
     try {
-      const receiver = caller.receiverOf(this.#target.evaluateElseNull(frame));
+      const receiver = caller.receiverOf((target === null)
+        ? targetValue
+        : target.evaluateElseNull(frame));
       let   args     = this.#literalValues;
 
       if (args === null) {
@@ -175,6 +186,18 @@ export class CallExec {
     } catch (e) {
       throw FlanRuntimeError.withSpan(e, this.#spanFor(e));
     }
+  }
+
+  /**
+   * Gets the span an error which arose in this call's target is to carry, if
+   * it has none yet, as this call gives it to such an error: for a call of a
+   * chain of calls, whose target's errors arise outside it (see `ChainExec`).
+   *
+   * @param {*} error The error.
+   * @returns {?FlanSpan} The span.
+   */
+  spanForTargetError(error) {
+    return this.#spanFor(error);
   }
 
   /**
