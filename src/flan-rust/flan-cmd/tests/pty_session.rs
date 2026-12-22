@@ -7,6 +7,7 @@ mod unix_tests {
     use std::io::{Read, Write};
     use std::os::fd::FromRawFd;
     use std::process::{Child, Command, ExitStatus, Stdio};
+    use std::sync::{Mutex, PoisonError};
     use std::time::{Duration, Instant};
 
     fn flan_bin() -> &'static str {
@@ -31,7 +32,12 @@ mod unix_tests {
         }
     }
 
+    /// Held while a pseudo-terminal is opened: on macOS, `openpty` fails now and
+    /// then where two threads, as of two tests, call it at once.
+    static OPENING_PTY: Mutex<()> = Mutex::new(());
+
     fn open_pty_size(cols: u16, rows: u16) -> (libc::c_int, libc::c_int) {
+        let _opening = OPENING_PTY.lock().unwrap_or_else(PoisonError::into_inner);
         let mut master: libc::c_int = -1;
         let mut slave: libc::c_int = -1;
         let mut ws: libc::winsize = unsafe { std::mem::zeroed() };
@@ -127,6 +133,48 @@ mod unix_tests {
                 return None;
             }
         }
+    }
+
+    #[test]
+    fn an_interrupt_ends_a_session_whose_stdout_is_not_a_terminal() {
+        use std::os::unix::process::ExitStatusExt;
+
+        let (master, slave) = open_pty();
+        // SAFETY: `slave` is open, and owned by the `Stdio` from here on.
+        let stdin = unsafe { Stdio::from_raw_fd(slave) };
+        let mut child = ChildGuard(
+            flan_cmd()
+                .stdin(stdin)
+                .stdout(Stdio::piped())
+                .stderr(Stdio::null())
+                .spawn()
+                .expect("spawn"),
+        );
+
+        // The prompt says that the session has set itself up.
+        let mut stdout = child.0.stdout.take().expect("stdout");
+        let mut seen = Vec::new();
+        let mut byte = [0u8; 1];
+        while !seen.ends_with(b"\n> ") {
+            assert_eq!(stdout.read(&mut byte).expect("read"), 1, "no prompt");
+            seen.push(byte[0]);
+        }
+
+        // SAFETY: `kill` of a child which has not been waited for.
+        let rc = unsafe { libc::kill(child.0.id() as libc::pid_t, libc::SIGINT) };
+        assert_eq!(rc, 0);
+
+        let mut transcript = Vec::new();
+        let status = wait_draining(
+            &mut child.0,
+            master,
+            &mut transcript,
+            Duration::from_secs(5),
+        );
+        // SAFETY: `master` is open, and not used after this.
+        unsafe { libc::close(master) };
+
+        assert_eq!(status.expect("still running").signal(), Some(libc::SIGINT));
     }
 
     #[test]

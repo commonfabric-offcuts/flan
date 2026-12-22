@@ -492,11 +492,13 @@ impl std::io::Read for RawStdin {
 }
 
 /// Installs interactive-session signal handlers:
-/// * `SIGINT`: non-restarting handler setting `SIGINT_RECEIVED` so `Ctrl-C`
-///   outside raw mode does not kill the session.
+/// * `SIGINT`, if `catch_interrupts`: non-restarting handler setting
+///   `SIGINT_RECEIVED` so `Ctrl-C` outside raw mode does not kill the session.
+///   Otherwise it is left as it is, and ends the session, which is what it does
+///   where `stdout` is not a terminal.
 /// * `SIGTERM` and `SIGHUP`: async-signal-safe restoration of cooked mode
 ///   before re-raising the default signal action.
-pub fn install_session_signal_handlers() {
+pub fn install_session_signal_handlers(catch_interrupts: bool) {
     #[cfg(unix)]
     {
         extern "C" fn handle_sigint(_sig: libc::c_int) {
@@ -521,7 +523,9 @@ pub fn install_session_signal_handlers() {
         unsafe {
             libc::sigprocmask(libc::SIG_BLOCK, &block_set, &mut old_mask);
             libc::sigemptyset(&mut sa_int.sa_mask);
-            libc::sigaction(libc::SIGINT, &sa_int, std::ptr::null_mut());
+            if catch_interrupts {
+                libc::sigaction(libc::SIGINT, &sa_int, std::ptr::null_mut());
+            }
             for sig in [libc::SIGTERM, libc::SIGHUP] {
                 let mut old: libc::sigaction = std::mem::zeroed();
                 if libc::sigaction(sig, std::ptr::null(), &mut old) == 0
@@ -1099,7 +1103,7 @@ mod tests {
                     libc::close(slave);
                 }
             }
-            install_session_signal_handlers();
+            install_session_signal_handlers(true);
             let guard = enter_raw_mode();
             if !guard.active {
                 unsafe { libc::_exit(92) };

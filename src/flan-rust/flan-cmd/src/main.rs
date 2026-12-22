@@ -747,7 +747,7 @@ fn run_session<R: Read, F: FnMut() -> bool, P: FnMut() -> Vec<u8>>(
 
     styles.warm();
     if mode.use_termios {
-        terminal::install_session_signal_handlers();
+        terminal::install_session_signal_handlers(true);
     }
 
     if mode.interactive_prompts {
@@ -1145,7 +1145,7 @@ fn main() -> ExitCode {
             )));
             if !can_edit {
                 styles.warm();
-                terminal::install_session_signal_handlers();
+                terminal::install_session_signal_handlers(both_tty);
             }
             let partial = PartialLineFlag::default();
             let streams = StandardStreams::process(false, Some(partial.clone()));

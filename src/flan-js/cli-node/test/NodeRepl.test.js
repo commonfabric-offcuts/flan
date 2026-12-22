@@ -622,6 +622,22 @@ describe('NodeRepl (real PTY end-to-end)', () => {
     expect(res.output).not.toContain('Unbound');
   });
 
+  test.each([
+    ['at the prompt', { send: '1 + 1\r', until: '2\r\n> ' }],
+    ['as an entry runs', { send: 'while (true) {}\r' }]
+  ])('is ended by Ctrl-C %s, as by `SIGINT`, where stdout is not a terminal', (when_unused, step) => {
+    // The session's stdout is a pipe. The shell which says how it ended goes
+    // on after the `SIGINT`, which the terminal sends to all of these.
+    const script = '{ trap : INT; "$0" "$1"; echo "status $?" >&2; } | cat';
+    const res    = runCmdPty(['sh', '-c', script, process.execPath, FLAN], [
+      step,
+      { send: '\x03', until: 'status 130' }
+    ]);
+
+    expect(res.output).toContain('status 130');
+    expect(res.output).not.toContain('Interrupted');
+  });
+
   test('interrupts huge result printing without killing the session and survives a second Ctrl-C', () => {
     const printRes = runFlanPty(['--tty=none'], [
       {

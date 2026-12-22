@@ -38,7 +38,8 @@ still restore the original cooked terminal settings, and any typed-ahead bytes
 read alongside the reply are preserved for the prompt.
 
 Where `TERM` is `dumb`, or `stdout` is not a terminal, the session leaves the
-terminal in line mode and reads whole lines.
+terminal in line mode and reads whole lines. In the latter case, `SIGINT` is not
+caught, so that `Ctrl-C` ends the session.
 
 The interactive session does not yet implement:
 

@@ -5,12 +5,43 @@ use std::mem::MaybeUninit;
 use std::os::fd::{FromRawFd, RawFd};
 use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::process::{Child, Command, ExitStatus, Stdio};
+use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 const TERMINAL_QUERY: &[u8] = b"\x1b]11;?\x07\x1b[c";
 const DARK_INT_123: &str = "\x1b[38;5;104m123\x1b[0m";
 const LIGHT_INT_123: &str = "\x1b[38;5;4m123\x1b[0m";
 const DARK_INT_11: &str = "\x1b[38;5;104m11\x1b[0m";
+
+/// Held while a pseudo-terminal is opened: on macOS, `openpty` fails now and then
+/// where two threads, as of two tests, call it at once.
+static OPENING_PTY: Mutex<()> = Mutex::new(());
+
+/// Opens a pseudo-terminal of 80 columns and 24 rows, and returns its master and
+/// its slave.
+fn open_pty() -> (RawFd, RawFd) {
+    let mut master: libc::c_int = -1;
+    let mut slave: libc::c_int = -1;
+    let mut ws: libc::winsize = unsafe { std::mem::zeroed() };
+    ws.ws_row = 24;
+    ws.ws_col = 80;
+
+    let _opening = OPENING_PTY.lock().unwrap_or_else(PoisonError::into_inner);
+    // SAFETY: `openpty` writes valid file descriptors into `master`/`slave`.
+    // Pass a raw pointer because `winp` is `*mut winsize` on macOS and
+    // `*const winsize` on Linux.
+    let rc = unsafe {
+        libc::openpty(
+            &mut master,
+            &mut slave,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            &raw mut ws,
+        )
+    };
+    assert_eq!(rc, 0, "openpty failed: {}", io::Error::last_os_error());
+    (master, slave)
+}
 
 struct PtySession {
     master: RawFd,
@@ -25,25 +56,7 @@ impl PtySession {
     }
 
     fn spawn_with_term(args: &[&str], term: &str) -> Self {
-        let mut master: libc::c_int = -1;
-        let mut slave: libc::c_int = -1;
-        let mut ws: libc::winsize = unsafe { std::mem::zeroed() };
-        ws.ws_row = 24;
-        ws.ws_col = 80;
-
-        // SAFETY: `openpty` writes valid file descriptors into `master`/`slave`.
-        // Pass a raw pointer because `winp` is `*mut winsize` on macOS and
-        // `*const winsize` on Linux.
-        let rc = unsafe {
-            libc::openpty(
-                &mut master,
-                &mut slave,
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-                &raw mut ws,
-            )
-        };
-        assert_eq!(rc, 0, "openpty failed: {}", io::Error::last_os_error());
+        let (master, slave) = open_pty();
 
         // Clear any initial `PENDIN` and record the baseline `c_lflag`.
         let mut orig: libc::termios = unsafe { std::mem::zeroed() };
@@ -708,24 +721,7 @@ fn interactive_session_follows_late_terminal_reply_rule() {
 fn interactive_session_filters_late_da1_reply_when_stdout_is_piped() {
     use std::io::Read;
 
-    let mut master: libc::c_int = -1;
-    let mut slave: libc::c_int = -1;
-    let mut ws: libc::winsize = unsafe { std::mem::zeroed() };
-    ws.ws_row = 24;
-    ws.ws_col = 80;
-    assert_eq!(
-        unsafe {
-            // `winp` is `*mut winsize` on macOS and `*const winsize` on Linux.
-            libc::openpty(
-                &mut master,
-                &mut slave,
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-                &raw mut ws,
-            )
-        },
-        0
-    );
+    let (master, slave) = open_pty();
 
     let flags = unsafe { libc::fcntl(master, libc::F_GETFL) };
     assert!(flags >= 0);

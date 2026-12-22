@@ -76,10 +76,10 @@ pub(crate) const OTHER_NAMES: &[&str] = &[
     "core:tty.modeOf",
     "core:tty.overlayPalette",
     "core:tty.resolvePalette",
-    "vat:emit",
-    "vat:face",
-    "vat:face.class",
-    "vat:face.class.class",
+    "vat emit",
+    "vat face",
+    "vat face.class",
+    "vat face.class.class",
 ];
 
 /// The number of an `iota` which no program can reach, such as that of a breaker
@@ -145,6 +145,6 @@ mod tests {
         assert_eq!(metaclass_id("Any"), -104);
         assert_eq!(metaclass_id("Vats"), -24);
         assert_eq!(id_of("core:dataFormats.debug"), -23);
-        assert_eq!(id_of("vat:face.class.class"), -1);
+        assert_eq!(id_of("vat face.class.class"), -1);
     }
 }
