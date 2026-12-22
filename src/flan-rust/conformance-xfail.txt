@@ -773,6 +773,11 @@ flan/userClasses/userClasses-rejects.case.txt: flan --eval 'class A { const y = 
 flan/userClasses/userClasses-rejects.case.txt: flan --eval 'class A { const x = 1; constructor(x) {} }' [cd73104a] needs classes
 flan/userClasses/userClasses-rejects.case.txt: flan --eval 'class A { const x; constructor(?x) {} }' [64a219ad] needs classes
 flan/userClasses/userClasses-rejects.case.txt: flan --eval 'class A { const x; constructor(a) { const x = a... [04a50992] needs classes
+flan/userClasses/userClasses-rejects.case.txt: flan --eval 'class A { const x; constructor(a) { const y = a... [039ed7e9] Classes are not supported yet
+flan/userClasses/userClasses-rejects.case.txt: flan --eval 'class A { const x; constructor(a) { x = a; fn f... [f006c657] Classes are not supported yet
+flan/userClasses/userClasses-rejects.case.txt: flan --eval 'class A { const x = 1; constructor() { if (x ==... [09a457a9] Classes are not supported yet
+flan/userClasses/userClasses-rejects.case.txt: flan --eval 'class A { class I {}; constructor(a, k: ?I) {}... [6e0ed79e] Classes are not supported yet
+flan/userClasses/userClasses-rejects.case.txt: flan --eval 'class A { class I {}; constructor() { void; con... [bcbcb4ab] Classes are not supported yet
 flan/userClasses/userClasses-rejects.case.txt: flan --eval 'class A { const x }' [6ccb2276] needs classes
 flan/userClasses/userClasses-rejects.case.txt: flan --eval 'class A { const x; constructor() {} }' [603f5580] needs classes
 flan/userClasses/userClasses-rejects.case.txt: flan --eval 'class A { const x; constructor(a) { if (a) { x... [5fffd222] needs classes
@@ -833,6 +838,7 @@ flan/userClasses/userClasses-statics/main.case.txt: flan --eval 'class A { stati
 flan/userClasses/userClasses-statics/main.case.txt: flan --eval 'class A { static const X; static { const y = X;... [5fd73e9b] needs classes
 flan/userClasses/userClasses-statics/main.case.txt: flan --eval 'class A { static const X; static { const y = A.... [54653b62] needs classes
 flan/userClasses/userClasses-statics/main.case.txt: flan --eval 'class A { static const x; static { const x = 1... [f53410d6] needs classes
+flan/userClasses/userClasses-statics/main.case.txt: flan --eval 'class A { static const x; static { x = 1; const... [9a005293] Classes are not supported yet
 flan/userClasses/userClasses-statics/main.case.txt: flan --eval 'class A { static { X = 1 }; static const X }' [8977c7df] needs classes
 flan/userClasses/userClasses-statics/main.case.txt: flan --eval 'class A { static { return 1 } }' [88469d5a] needs classes
 flan/userClasses/userClasses-statics/main.case.txt: flan --eval 'unused class A { unused static const X; static... [586dcd7d] needs classes

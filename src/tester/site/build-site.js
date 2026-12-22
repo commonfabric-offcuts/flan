@@ -10,6 +10,8 @@
  * catalog of runtime errors are made from the built code too, and put in their
  * place on that page (see `ErrorCatalog`). So are the style demos which a page
  * shows, each where a paragraph is nothing but a link to it (see `StyleDemo`).
+ * The navigation, and the order of the pages, are those of the list in
+ * `docs/contents.md` (see `SiteNav`).
  * It writes the site to `<site-dir>`, which is made anew. `<tree-sitter>` is
  * the path of the Tree-sitter CLI, which it highlights code with, by way of
  * files in `<work-dir>`; the built grammars are in `<project-dir>/out/`. Then
@@ -48,9 +50,6 @@ import { StyleDemo } from './StyleDemo.js';
 
 /** The Markdown which the site has a page for each file of. */
 const MARKDOWN_REGEX = /^(?:README\.md$|docs\/manual\/)/;
-
-/** The directories of the site which the navigation has at its top. */
-const ROOT_DIRS = ['manual', 'reference'];
 
 /**
  * Counts what is highlighted, by the kind of block it is in.
@@ -113,8 +112,15 @@ async function main() {
     return 1;
   }
 
-  const files   = (await DocFiles.load(projectDir))
-    .filter(({ path }) => MARKDOWN_REGEX.test(path));
+  const loaded  = await DocFiles.load(projectDir);
+  const listing = loaded.find(({ path }) => path === SiteNav.CONTENTS_PATH);
+
+  if (!listing) {
+    console.log(`FAIL ${SiteNav.CONTENTS_PATH}: No such file.`);
+    return 1;
+  }
+
+  const files   = loaded.filter(({ path }) => MARKDOWN_REGEX.test(path));
   const paths   = new SitePaths(
     new Map([
       ...files.map(({ path }) =>
@@ -187,8 +193,11 @@ async function main() {
   const images = new Set(docs
     .flatMap((doc) => doc.nodesOf('image'))
     .map((node) => node.get('path')));
-  const layout = new PageLayout(paths, new SiteNav(docs, ROOT_DIRS),
-    (segment) => highlighter.get(segment));
+
+  const contents = new MarkdownReader(listing, pageOf);
+  const nav      = new SiteNav(docs, contents.read());
+  const layout   =
+    new PageLayout(paths, nav, (segment) => highlighter.get(segment));
 
   // What to copy to each path on the site, and the pages there.
   const copies = new Map([
@@ -225,7 +234,8 @@ async function main() {
         [path, readFileSync(join(siteDir, path), 'utf-8')]))
   ])).problems();
   const problems     = [
-    ...readers.flatMap((reader) => reader.problems), ...reference.problems,
+    ...[...readers, contents].flatMap((reader) => reader.problems),
+    ...nav.problems, ...reference.problems,
     ...catalogProblems, ...demoProblems,
     ...linkProblems
   ];

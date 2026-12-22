@@ -50,6 +50,20 @@ export class NavNode {
   }
 
   /**
+   * @returns {Array<SiteDoc>} The documents of the pages whose own places are
+   * this one and those under it, in the order to read them in: each before
+   * those under it.
+   */
+  get docsInOrder() {
+    return this.#isElsewhere
+      ? []
+      : [
+        ...(this.#doc ? [this.#doc] : []),
+        ...this.#children.flatMap((child) => child.docsInOrder)
+      ];
+  }
+
+  /**
    * @returns {boolean} Whether its page's own place is elsewhere in the
    * navigation, so that this one is a link to it.
    */

@@ -639,8 +639,11 @@ export class FlanParser {
       ClassChecks.firstOf(/** @type {*} */ (root), builtIns);
 
     if (classProblem !== null) {
-      throw FlanSyntaxError.classRule(classProblem.message,
-        locationOf(classProblem.span));
+      const { message, span, isOfName = false } = classProblem;
+
+      throw FlanSyntaxError.classRule(message, isOfName
+        ? parser.locationOfDeclaredName(/** @type {TextSpan} */ (span))
+        : locationOf(span));
     }
 
     const ownUse = OwnDeclarationUses.firstOf(/** @type {*} */ (root));

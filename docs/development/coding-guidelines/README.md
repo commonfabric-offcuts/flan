@@ -524,9 +524,8 @@ and nothing selects it but the instance being empty: it is keyed by no
 input. Nothing else is shared this way.
 
 A bounded memo of a pure function over small keys that do not depend on any
-program, such as `TextWidth`'s widths of grapheme clusters (at most a few
-thousand entries, cleared when full), is not a cache of data derived from
-values, and may be process-wide. A cache of anything tied to a program or to
+program (at most a few thousand entries, cleared when full) is not a cache of
+data derived from values, and may be process-wide. A cache of anything tied to a program or to
 one run's values (an AST, a translation) is scoped to the act that builds it,
 and dropped when that act ends.
 
