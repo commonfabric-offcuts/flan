@@ -830,6 +830,11 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
                     stack.push(AstDebugTask::Str("], span: "));
                     stack.push(AstDebugTask::CallArgSlice(args.iter(), true));
                 }
+                Expr::Super { span } => {
+                    f.write_str("Super { span: ")?;
+                    stack.push(AstDebugTask::Str(" }"));
+                    stack.push(AstDebugTask::Span(span));
+                }
                 Expr::Template(tmpl) => {
                     f.write_str("Template(")?;
                     stack.push(AstDebugTask::Str(")"));

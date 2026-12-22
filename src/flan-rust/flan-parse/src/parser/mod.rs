@@ -726,7 +726,24 @@ enum ParseFrame {
         binds_own_name: bool,
         state: FnBodyState,
     },
+    ClassExtends {
+        first_pos: usize,
+        first_word: &'static str,
+        is_final: bool,
+        name: Option<Wtf8String>,
+        name_span: Option<Span>,
+    },
     ClassBody(Box<class::ClassBodyState>),
+    SuperConstructArgs {
+        kw_pos: usize,
+    },
+    SuperMethodArgs {
+        kw_pos: usize,
+        kw_end: usize,
+        name: Wtf8String,
+        name_span: Span,
+        open_pos: usize,
+    },
     MessageLiteral {
         hash_pos: usize,
         state: MessageLitState,
@@ -1565,7 +1582,26 @@ impl<'a> Parser<'a> {
                 ret,
             ),
 
+            ParseFrame::ClassExtends {
+                first_pos,
+                first_word,
+                is_final,
+                name,
+                name_span,
+            } => self
+                .resume_class_extends(first_pos, first_word, is_final, name, name_span, ret, stack),
+
             ParseFrame::ClassBody(state) => self.resume_class_body(*state, ret, stack),
+
+            ParseFrame::SuperConstructArgs { kw_pos } => self.resume_super_construct(kw_pos, ret),
+
+            ParseFrame::SuperMethodArgs {
+                kw_pos,
+                kw_end,
+                name,
+                name_span,
+                open_pos,
+            } => self.resume_super_method(kw_pos, kw_end, name, name_span, open_pos, ret),
 
             ParseFrame::MessageLiteral { hash_pos, state } => {
                 self.resume_message_literal(hash_pos, state, ret, stack)
@@ -2524,11 +2560,8 @@ mod tests {
             "got: {ns_as_val}"
         );
 
-        // Class inheritance and statics remain cleanly unsupported until PR 2.
-        assert!(matches!(
-            parse_eval("class C extends Object {}"),
-            Err(ParseError::Unsupported(_))
-        ));
+        // Class `extends` parses cleanly; static members remain cleanly unsupported until PR 2b.
+        assert!(parse_eval("class C extends Object {}").is_ok());
         assert!(matches!(
             parse_eval("class C { static const x = 1 }"),
             Err(ParseError::Unsupported(_))
