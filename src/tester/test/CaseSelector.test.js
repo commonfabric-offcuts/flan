@@ -16,11 +16,10 @@ describe('CaseSelector', () => {
    * Parses selector text and asserts it succeeds.
    *
    * @param {string} text Selector file text.
-   * @param {{ requireReason?: boolean }} [options] Parse options.
    * @returns {CaseSelector} Parsed selector.
    */
-  function parseOk(text, options) {
-    const { selector, error } = CaseSelector.parse(text, options);
+  function parseOk(text) {
+    const { selector, error } = CaseSelector.parse(text);
 
     expect(error).toBeNull();
     if (selector === null) {
@@ -48,28 +47,6 @@ describe('CaseSelector', () => {
     expect(selector.matchesCommand('flan/functions/functions-results.case.txt', 20)).toBe(false);
   });
 
-  test('requires reasons when requireReason is true and returns matching reason', () => {
-    const missing = CaseSelector.parse(
-      'flan/while/while-results.case.txt:3\n',
-      { requireReason: true });
-
-    expect(missing.selector).toBeNull();
-    expect(missing.error).toMatch(/expected `# <reason>`/);
-
-    const ok = parseOk([
-      'flan/while/while-results.case.txt # loops not implemented yet',
-      'flan/functions/functions-results.case.txt:20 # needs classes'
-    ].join('\n'), { requireReason: true });
-
-    expect(ok.validateAgainst(sampleFiles, '--xfail-file')).toBeNull();
-    expect(ok.reasonFor('flan/while/while-results.case.txt', 3))
-      .toBe('loops not implemented yet');
-    expect(ok.reasonFor('flan/functions/functions-results.case.txt', 20))
-      .toBe('needs classes');
-    expect(ok.reasonFor('flan/functions/functions-results.case.txt', 12))
-      .toBeNull();
-  });
-
   test('rejects unknown file paths and unknown command line numbers', () => {
     const badFile = parseOk('flan/missing/missing-one.case.txt\n');
 
@@ -81,17 +58,5 @@ describe('CaseSelector', () => {
 
     expect(badLine.validateAgainst(sampleFiles, '--only-file'))
       .toMatch(/Unknown conformance command line/);
-  });
-});
-
-describe('parse(), with `withoutReason`', () => {
-  test('leaves out the entries with that reason alone', () => {
-    const { selector } = CaseSelector.parse(
-      'a.case.txt:1 # needs x\na.case.txt:2 # needs y\nb.case.txt # needs x\n',
-      { requireReason: true, withoutReason: 'needs x' });
-
-    expect(selector?.matchesCommand('a.case.txt', 1)).toBe(false);
-    expect(selector?.reasonFor('a.case.txt', 2)).toBe('needs y');
-    expect(selector?.matchesFile('b.case.txt')).toBe(false);
   });
 });

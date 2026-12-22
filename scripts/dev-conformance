@@ -5,7 +5,7 @@
 #
 #     scripts/dev-conformance [--build] [--js] [--rust] [--wasm] [--sea] \
 #         [--only=<text>] [--only-file=<path>] [--xfail-file=<path>] \
-#         [--flan-only] [--js-fvi] [--shell-only] [--jobs=<n>] \
+#         [--xfail-update] [--flan-only] [--js-fvi] [--shell-only] [--jobs=<n>] \
 #         [--timeout=<seconds>] [--fvi=<path>] [--flan=<path>] [--update]
 #
 # With none of `--js`, `--rust`, `--wasm`, `--sea`, or `--fvi`, runs against
@@ -22,9 +22,14 @@
 # `flan`. A `--flan-only` run of the native Rust build takes
 # `src/flan-rust/conformance-xfail.txt` as its `--xfail-file`, unless another is
 # given, so it fails on a command which fails and is not listed there, and on
-# one which is listed there and passes. With `--js-fvi` too, that run has the JS
-# `fvi` beside the Rust `flan`, for the command lines which use both, and the
-# commands listed for want of the Rust `fvi` must pass.
+# one which is listed there and passes. `--xfail-update` writes that file again
+# from what such a run observed, instead of failing on it: a command which passes
+# leaves the list, and one which now reports something as not supported yet joins
+# it; any other failure is reported still. It takes a file with conflicts in it,
+# as `git merge` leaves one, and so resolves them. Review the result with `git
+# diff`. With `--js-fvi`, that run has the JS `fvi` beside the Rust `flan`, for
+# the command lines which use both, and the commands listed for want of the Rust
+# `fvi` must pass.
 # `--build` runs `scripts/dev-build` first, building what the selected
 # implementations need: always `--js` (the runner is part of it), `--rust`
 # for the Rust CLIs, and `--sea` for the standalone binary.
@@ -62,6 +67,7 @@ doUpdate=0
 doFlanOnly=0
 doJsFvi=0
 hasXfailFile=0
+doXfailUpdate=0
 fviPath=''
 flanPath=''
 runnerArgs=()
@@ -83,7 +89,8 @@ for arg in "$@"; do
             doUpdate=1
             runnerArgs+=("${arg}")
             ;;
-        --js-fvi) doJsFvi=1 ;;
+        --js-fvi)       doJsFvi=1 ;;
+        --xfail-update) doXfailUpdate=1 ;;
         --xfail-file=*)
             hasXfailFile=1
             runnerArgs+=("${arg}")
@@ -102,8 +109,13 @@ for arg in "$@"; do
     esac
 done
 
-if (( doJsFvi && !(doRust && doFlanOnly) )); then
-    echo '`--js-fvi` is for use with `--rust --flan-only`.' 1>&2
+if (( doJsFvi && (!doRust || !doFlanOnly || doXfailUpdate) )); then
+    echo '`--js-fvi` is for use with `--rust --flan-only`, without `--xfail-update`.' 1>&2
+    exit 2
+fi
+
+if (( doXfailUpdate && (!doRust || !doFlanOnly || doUpdate) )); then
+    echo '`--xfail-update` is for use with `--rust --flan-only`.' 1>&2
     exit 2
 fi
 
@@ -224,9 +236,12 @@ if (( doRust )); then
         if (( !hasXfailFile && !doUpdate )); then
             implArgs=(--xfail-file="${srcDir}/flan-rust/conformance-xfail.txt")
         fi
+        if (( doXfailUpdate )); then
+            implArgs+=(--xfail-update)
+        fi
     fi
     if (( doJsFvi )); then
-        implArgs+=('--xfail-without=needs Rust `fvi`')
+        implArgs+=('--xfail-without=fvi: Not yet implemented')
         run-against 'Rust (native), with the JS `fvi`' "${rustFlan}" \
             node "${outDir}/flan-js/bin/fvi.js" \
         || (( errors++ ))
