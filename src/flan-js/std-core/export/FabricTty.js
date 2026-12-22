@@ -1,5 +1,5 @@
 import {
-  BaseFabricValue, FabricFunction, FabricRecord, FabricSymbol, IotaFactory
+  BaseFabricValue, FabricFunction, FabricRecord, FabricSymbol, SystemIotas
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { ColorLuma, DefaultPalette } from '@this/std-tty';
@@ -9,11 +9,9 @@ import { ColorLuma, DefaultPalette } from '@this/std-tty';
  * FabricTty.RECORD}), what a program needs to choose a palette for a
  * terminal as `fvi` does: `defaultPalettes`, the default palette records by
  * color mode, `{ light, dark }`; and `modeOf`, which judges a background
- * color light or dark, a built-in object, shared by every vat, with a
- * sequence number of its own (see "Built-in objects' sequence numbers" in
- * the implementation notes). The source's other members, `resolvePalette`
- * and `overlayPalette`, are written in Flan (system Flan's `core/tty.flan`),
- * and each vat makes its own.
+ * color light or dark, a built-in object, shared by every vat. The source's
+ * other members, `resolvePalette` and `overlayPalette`, are written in Flan
+ * (system Flan's `core/tty.flan`), and each vat makes its own.
  */
 export class FabricTty {
   // @defaultConstructor
@@ -80,7 +78,8 @@ export class FabricTty {
    * @returns {FabricFunction} The function.
    */
   static #functionOf(name, arity, impl) {
-    return new FabricFunction(IotaFactory.makeShared(name), arity,
+    return new FabricFunction(
+      SystemIotas.sharedExport('core:tty', name), arity,
       (/** @type {Array<BaseFabricValue>} */ ...args) => {
         try {
           return impl(...args);

@@ -5,7 +5,7 @@
  */
 
 import { Fval1Parser } from '@this/codec-fval1';
-import { FabricFunction, FabricRecord, IotaFactory } from '@this/data-model';
+import { FabricFunction, FabricRecord, FabricIota } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 import { Block, Program, TopLevelBlocks, VarRef } from '@this/flan-ast';
 import { ImportSources, Vat } from '@this/flan-exec';
@@ -133,7 +133,7 @@ describe('the form', () => {
     });
 
   test('is a problem for a built-in function', () => {
-    const f = new FabricFunction(IotaFactory.makeShared('f'), 0, () => null);
+    const f = new FabricFunction(new FabricIota(-1n, 'f'), 0, () => null);
 
     expect(problemsOf(declared(':: Function'), f)).toStrictEqual([
       'Cannot declare `x` as a constant in a skeleton: the built-in member is a function.'

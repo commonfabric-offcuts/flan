@@ -1,11 +1,8 @@
-import {
-  FabricFunction, FabricInt, FabricRecord, IotaFactory
-} from '@this/data-model';
+import { FabricFunction, FabricInt, FabricRecord } from '@this/data-model';
 import { FlanArgError, FlanInternalError } from '@this/error';
 import { ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 
-import { Environment } from '#p/Environment';
 import { FlanModules } from '#p/FlanModules';
 import { FlanRuntime } from '#p/FlanRuntime';
 
@@ -26,14 +23,6 @@ const parse = (text) => FlanParser.parseProgram(text, 'test');
  */
 const runIn = (vat, text) =>
   vat.prepareProgram(parse(text)).evaluate(vat.globalEnvironment);
-
-/**
- * Makes an environment of a vat of its own, for loading a module in.
- *
- * @returns {Environment} The environment.
- */
-const freshEnvironment = () =>
-  Environment.fromBindings(new Map(), new IotaFactory());
 
 describe('a vat\'s `core:` sources written in Flan', () => {
   test('serve each module, as the record of its exports', () => {
@@ -71,43 +60,47 @@ describe('a vat\'s `core:` sources written in Flan', () => {
       .toBe(runIn(vat, 'import { parse } from core:options\n=> parse'));
   });
 
-  test('are evaluated from the naked `core:` only as their names are imported', () => {
-    // Each `iota` a module's evaluation makes takes the vat's next number,
-    // so the next one a program makes after its imports shows which
-    // modules they evaluated.
-    const nextAfter = (/** @type {string} */ imports,
-        /** @type {string} */ names, sources = ImportSources.CORE) =>
-      runIn(new Vat(sources),
-        `${imports}\n=> [${names}, intrinsics.iota().sequence]`)
-        .getElseNull(1).value;
-    const alone   = nextAfter('import { json } from core:dataFormats', 'json');
-    const options = nextAfter('import { parse } from core:options', 'parse');
-    const tty     =
-      nextAfter('import { resolvePalette } from core:tty', 'resolvePalette');
+  test('are evaluated from the naked `core:` only as their names are looked up', () => {
+    const naked = /** @type {*} */ (new FlanModules({
+      core: { bad: 'throw #my.Oops@1 {}\nexport const X = 1\n' }
+    }).setOf('core').recordElseNull('',
+      /** @type {FabricRecord} */ (ImportSources.CORE.recordElseNull('core:'))));
 
-    // Both import `sys:moduleErrors`, which the vat evaluates once.
-    const shared  = nextAfter('import { raise } from sys:moduleErrors',
-      'raise', ImportSources.SYSTEM) - alone;
-
-    expect(nextAfter('import { dataFormats } from core:', 'dataFormats'))
-      .toBe(alone);
-    expect(nextAfter('import { options } from core:', 'options'))
-      .toBe(options);
-    expect(nextAfter('import { tty } from core:', 'tty')).toBe(tty);
-    expect(nextAfter('import c from core:', 'c.options')).toBe(options);
-    expect(nextAfter('import { options, tty } from core:', '[options, tty]'))
-      .toBe(options + tty - alone - shared);
+    expect(naked.getElseNull('dataFormats')).toBeInstanceOf(FabricRecord);
+    expect(naked.getElseNull('options')).toBeInstanceOf(FabricRecord);
+    expect(() => naked.getElseNull('bad')).toThrow(FlanInternalError);
   });
 
-  test('number what a module makes from the vat\'s sequence, when it is made', () => {
-    const vat    = new Vat(ImportSources.CORE);
-    const before = runIn(vat, '=> intrinsics.iota()');
-    const made   =
-      runIn(vat, 'import { options } from core:\n=> options[@parse]');
-    const after  = runIn(vat, '=> intrinsics.iota()');
+  test('take no number of the vat\'s sequence', () => {
+    const nextAfter = (/** @type {string} */ imports,
+        /** @type {string} */ name) =>
+      runIn(new Vat(ImportSources.CORE),
+        `${imports}\n=> [${name}, intrinsics.iota().sequence]`)
+        .getElseNull(1).value;
+    const alone = nextAfter('import { json } from core:dataFormats', 'json');
 
-    expect(before.sequence < made.iota.sequence).toBe(true);
-    expect(made.iota.sequence < after.sequence).toBe(true);
+    expect(nextAfter('import { parse } from core:options', 'parse'))
+      .toBe(alone);
+    expect(nextAfter('import { resolvePalette } from core:tty',
+      'resolvePalette')).toBe(alone);
+    expect(nextAfter('import { options } from core:', 'options')).toBe(alone);
+  });
+
+  test('take none as their functions run, but for an error which the program can reach', () => {
+    const taken = (/** @type {string} */ statement) => {
+      const { value } = /** @type {FabricInt} */ (
+        runIn(new Vat(ImportSources.CORE),
+          'import { resolvePalette } from core:tty\n'
+          + 'const a = intrinsics.iota().sequence\n'
+          + `${statement}\n`
+          + '=> intrinsics.iota().sequence - a - 1'));
+
+      return value;
+    };
+
+    expect(taken('resolvePalette({ string: { color: "red" } }, @rgb)'))
+      .toBe(0n);
+    expect(taken('try { resolvePalette(1, @rgb) } catch { }')).toBe(1n);
   });
 
   test.each`
@@ -261,7 +254,7 @@ describe('FlanModules', () => {
   });
 
   test('has a set of only a scheme it has', () => {
-    expect(() => new FlanModules(freshEnvironment()).setOf('cap'))
+    expect(() => new FlanModules().setOf('cap'))
       .toThrow(FlanArgError);
   });
 
@@ -274,8 +267,7 @@ describe('FlanModules', () => {
       'import { modeOf } from core:tty\n'
       + 'export fn twice(x) :: Int => x * 2\nunused fn hidden() :: Int => 1\n'
       + 'export const LIMIT = twice(modeOf("#000000") == @dark ? 2 : 3)\n'
-      + 'export class Point {}\n',
-      freshEnvironment());
+      + 'export class Point {}\n');
 
     expect([...module.keys()].sort()).toStrictEqual(['LIMIT', 'Point', 'twice']);
     expect(module.getElseNull('twice')).toBeInstanceOf(FabricFunction);
@@ -284,23 +276,21 @@ describe('FlanModules', () => {
 
   test('loads a module which exports nothing as the empty record', () => {
     const module = FlanModules._testing_loadText('sys', 'none',
-      'unused const a = 1\n', freshEnvironment());
+      'unused const a = 1\n');
 
     expect(module.size).toBe(0);
   });
 
   test('loads exports defined after a statement, in a nested block', () => {
     const module = FlanModules._testing_loadText('sys', 'nested',
-      'export fn a() :: Int => 1\na()\nexport fn b() => a() + 1\n',
-      freshEnvironment());
+      'export fn a() :: Int => 1\na()\nexport fn b() => a() + 1\n');
 
     expect([...module.keys()].sort()).toStrictEqual(['a', 'b']);
   });
 
   test('allows the intrinsics, which every program has', () => {
     const module = FlanModules._testing_loadText('sys', 'ok',
-      'export fn add(a, b) => intrinsics."infix +"(a, b)\n',
-      freshEnvironment());
+      'export fn add(a, b) => intrinsics."infix +"(a, b)\n');
 
     expect(module.getElseNull('add')).toBeInstanceOf(FabricFunction);
   });
@@ -310,8 +300,7 @@ describe('FlanModules', () => {
       ImportSources.CORE.recordElseNull('core:tty'));
     const module  = FlanModules._testing_loadText('core', 'tty',
       'import { modeOf } from core:tty\n'
-      + 'export fn mode(c) => modeOf(c)\n',
-      freshEnvironment());
+      + 'export fn mode(c) => modeOf(c)\n');
 
     expect(module.getElseNull('mode')).toBeInstanceOf(FabricFunction);
     expect(module.getElseNull('modeOf')).toBe(builtIn.getElseNull('modeOf'));
@@ -321,8 +310,7 @@ describe('FlanModules', () => {
   test('reports a module which exports a built-in member\'s name', () => {
     const text = 'export fn modeOf(c) => c\n';
 
-    expect(() => FlanModules._testing_loadText('core', 'tty', text,
-      freshEnvironment()))
+    expect(() => FlanModules._testing_loadText('core', 'tty', text))
       .toThrow('System Flan module `core:tty`: It exports `modeOf`, which '
         + 'its source has built in.');
   });
@@ -342,8 +330,7 @@ describe('FlanModules', () => {
     ${'an import of naked `sys:`'}  | ${'import { x } from sys:\nexport fn f() => x\n'}
   `('reports $what as a bug, naming the module', ({ text }) => {
     for (const scheme of ['core', 'sys']) {
-      const load = () => FlanModules._testing_loadText(scheme, 'bad', text,
-        freshEnvironment());
+      const load = () => FlanModules._testing_loadText(scheme, 'bad', text);
 
       expect(load).toThrow(FlanInternalError);
       expect(load).toThrow(
@@ -365,7 +352,7 @@ describe('a module\'s imports of other modules', () => {
    *   the module's record.
    */
   const load = (scheme, name, texts) => {
-    const modules = new FlanModules(freshEnvironment(), texts);
+    const modules = new FlanModules(texts);
     const record  = /** @type {FabricRecord} */ (
       modules.setOf(scheme).recordElseNull(name, null));
 
@@ -394,8 +381,7 @@ describe('a module\'s imports of other modules', () => {
     const b = modules.setOf('core').recordElseNull('b', null);
 
     expect(record.getElseNull('B')).toBe(b);
-    expect(fnOf(b, 'f').iota.sequence < fnOf(record, 'g').iota.sequence)
-      .toBe(true);
+    expect(fnOf(record, 'g').call([], null)).toBe(fnOf(b, 'f'));
   });
 
   test('take a module\'s own source\'s built-in members alone', () => {
@@ -410,13 +396,14 @@ describe('a module\'s imports of other modules', () => {
   });
 
   test('evaluate no module for an import of built-in members', () => {
-    const alone = load('core', 'a', { core: { a: 'export fn g() => 1\n' } });
     const { record } = load('core', 'a', {
-      core: { a: 'import { modeOf } from core:tty\nexport fn g() => modeOf\n' }
+      core: {
+        a:   'import { modeOf } from core:tty\nexport fn g() => modeOf\n',
+        tty: 'throw #my.Oops@1 {}\nexport const X = 1\n'
+      }
     });
 
-    expect(fnOf(record, 'g').iota.sequence)
-      .toBe(fnOf(alone.record, 'g').iota.sequence);
+    expect(fnOf(record, 'g')).toBeInstanceOf(FabricFunction);
   });
 
   test('of either scheme, from a module of either', () => {

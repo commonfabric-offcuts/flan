@@ -317,6 +317,16 @@ flan/functions/functions-voidResult/main.case.txt:264 # needs serialized fval1: 
 flan/functions/functions-voidResult/main.case.txt:271 # needs serialized fval1: AST input
 flan/functions/functions-voidResult/main.case.txt:278 # needs serialized fval1: AST input
 flan/functions/functions-voidResult/main.case.txt:285 # needs serialized fval1: AST input
+flan/identity/identity-numbers/main.case.txt:14 # needs grant `debugger`
+flan/identity/identity-numbers/main.case.txt:81 # needs grant `vats`
+flan/identity/identity-numbers/main.case.txt:98 # needs grant `vats`
+flan/identity/identity-numbers/main.case.txt:115 # needs import source `core:options`
+flan/identity/identity-numbers/main.case.txt:119 # needs import source `core:options`
+flan/identity/identity-numbers/main.case.txt:134 # needs import source `core:guards`
+flan/identity/identity-numbers/main.case.txt:162 # needs import source `core:guards`
+flan/identity/identity-numbers/main.case.txt:180 # needs grant `vats`
+flan/identity/identity-numbers/main.case.txt:197 # needs classes
+flan/identity/identity-numbers/main.case.txt:209 # needs grant `vats`
 flan/import/import-export.case.txt:49 # needs serialized fval1: AST input
 flan/import/import-export.case.txt:52 # needs serialized fval1: AST input
 flan/import/import-export.case.txt:59 # needs serialized fval1: AST input
@@ -781,10 +791,10 @@ flan/vats/vats-errors/main.case.txt:159 # needs grant `vats`
 flan/vats/vats-errors/main.case.txt:180 # needs grant `vats`
 flan/vats/vats-errors/main.case.txt:192 # needs grant `vats`
 flan/vats/vats-grants/main.case.txt # needs grant `vats`
-flan/vats/vats-iotas/main.case.txt:12 # needs grant `fileSystem`
-flan/vats/vats-iotas/main.case.txt:32 # needs grant `vats`
-flan/vats/vats-iotas/main.case.txt:39 # needs grant `fileSystem`
-flan/vats/vats-iotas/main.case.txt:56 # needs grant `vats`
+flan/vats/vats-iotas/main.case.txt:11 # needs grant `fileSystem`
+flan/vats/vats-iotas/main.case.txt:30 # needs grant `vats`
+flan/vats/vats-iotas/main.case.txt:37 # needs grant `fileSystem`
+flan/vats/vats-iotas/main.case.txt:54 # needs grant `vats`
 flan/vats/vats-topLevel/main.case.txt # needs grant `vats`
 flan/while/while-results.case.txt:52 # needs classes / `new`
 flan/while/while-results.case.txt:64 # needs classes / `new`

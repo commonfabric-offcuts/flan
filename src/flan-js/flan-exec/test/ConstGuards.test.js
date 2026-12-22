@@ -1,5 +1,5 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
-import { FabricInt, IotaFactory } from '@this/data-model';
+import { FabricInt } from '@this/data-model';
 import {
   FlanArgError, FlanRuntimeError, FlanSyntaxError
 } from '@this/error';
@@ -9,7 +9,6 @@ import {
 import { ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 
-import { Environment } from '#p/Environment';
 import { FlanModules } from '#p/FlanModules';
 
 /**
@@ -132,19 +131,16 @@ describe('`const` guards', () => {
     expect(unusedErr.span).toEqual({ path: 'p', start: 18, length: 3 });
 
     // `export const` in a module.
-    const freshEnv = () =>
-      Environment.fromBindings(new Map(), new IotaFactory());
     const mod = FlanModules._testing_loadText('core', 'ok',
       'const missing :: ?Int = void\n'
       + 'export const answer :: Int = missing ?? 42\n'
-      + 'export const present :: ?Int = 7\n',
-      freshEnv());
+      + 'export const present :: ?Int = 7\n');
 
     expect(mod.getElseNull('answer')).toEqual(new FabricInt(42n));
     expect(mod.getElseNull('present')).toEqual(new FabricInt(7n));
 
     expect(() => FlanModules._testing_loadText('core', 'bad',
-      'export const answer :: Int = "nope"\n', freshEnv()))
+      'export const answer :: Int = "nope"\n'))
       .toThrow(/The value must be accepted by `Int`/);
   });
 

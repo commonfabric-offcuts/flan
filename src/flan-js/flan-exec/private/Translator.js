@@ -1,3 +1,4 @@
+import { SystemIotas } from '@this/data-model';
 import { FlanInternalError, FlanRuntimeError } from '@this/error';
 import {
   BreakPaths, Call, Class, ClassRefs, FreeVariables, Function as FunctionNode,
@@ -18,6 +19,7 @@ import { ExecFrame } from '#p/ExecFrame';
 import { FuncsExec } from '#p/FuncsExec';
 import { FunctionExec } from '#p/FunctionExec';
 import { IfExec } from '#p/IfExec';
+import { IotaPlan } from '#p/IotaPlan';
 import { IsVoidExec } from '#p/IsVoidExec';
 import { KeywordListExec } from '#p/KeywordListExec';
 import { LexicalScope } from '#p/LexicalScope';
@@ -125,12 +127,12 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
  * integer slot in a flat `ExecFrame` (`locals` or `captures`) and every
  * closure given a flat capture descriptor table.
  *
- * Translation depends on the AST and on two options of evaluation, which
+ * Translation depends on the AST and on three options of evaluation, which
  * an instance holds: the intrinsics, which every `Intrinsics` node becomes
- * (bound once, here, never looked up); and the import sources, which each of
+ * (bound once, here, never looked up); the import sources, which each of
  * a program's imports is bound from as a compile-time constant in the root
- * `LexicalScope`. The same translation serves any number of evaluations, in
- * any environments.
+ * `LexicalScope`; and the plan of the `iota`s of what the code makes. The same
+ * translation serves any number of evaluations, in any environments.
  */
 export class Translator {
   /** @type {FabricIntrinsics} The intrinsics. */
@@ -151,6 +153,9 @@ export class Translator {
    * Always `null` for ordinary programs.
    */
   #undoLog;
+
+  /** @type {IotaPlan} Which `iota`s the objects the code makes get. */
+  #iotaPlan;
 
   /**
    * @type {WeakMap<VarSet, string>} The assignments of classes' instance and
@@ -205,12 +210,15 @@ export class Translator {
    *   intrinsics, too.
    * @param {?UndoLog} [undoLog] Optional REPL checkpoint undo log, or `null`
    *   (the default) for ordinary programs.
+   * @param {IotaPlan} [iotaPlan] Which `iota`s the objects the code makes get
+   *   (`IotaPlan.PROGRAM` by default).
    */
-  constructor(sources, undoLog = null) {
+  constructor(sources, undoLog = null, iotaPlan = IotaPlan.PROGRAM) {
     this.#intrinsics = sources.intrinsics;
     this.#standard   = this.#intrinsics.isStandard;
     this.#sources    = sources;
     this.#undoLog    = undoLog;
+    this.#iotaPlan   = iotaPlan;
     Object.freeze(this);
   }
 
@@ -644,10 +652,13 @@ export class Translator {
    *   argument and result guards resolve (outer/run guards in `classScope`,
    *   static-member guards in `staticScope`). When `null`, guards resolve in
    *   `outerScope`.
+   * @param {boolean} [isMember] Whether it is a class's constructor, method,
+   *   static method, or static constructor, which no program can reach as a
+   *   function (`false` by default).
    * @returns {FunctionExec} The translation.
    */
   #translateFunction(node, path, outerScope, bindSelf, memberInit = null,
-      guardEnv = null) {
+      guardEnv = null, isMember = false) {
     const span    = Translator.#spanOf(node, path);
     const inner   = span?.path ?? path;
     const fnScope = new LexicalScope(
@@ -792,7 +803,10 @@ export class Translator {
       (argChecks.length === 0) ? null : argChecks,
       resultGuard,
       resultDeferStatic,
-      node.resultGuard?.kind === 'optionalGuard');
+      node.resultGuard?.kind === 'optionalGuard',
+      isMember
+        ? SystemIotas.INTERNAL
+        : this.#iotaPlan.functionMakerElseNull(node));
   }
 
   /**
@@ -1313,12 +1327,12 @@ export class Translator {
         : { vars: node.instanceVars, ctorArgSpans, path };
 
       construct = this.#translateFunction(ctor, path, instanceScope, false,
-        memberInit, instanceGuardEnv);
+        memberInit, instanceGuardEnv, true);
     }
 
     const methods = node.instanceMethods.map((m) =>
       this.#translateFunction(m, path, instanceScope, false, null,
-        instanceGuardEnv));
+        instanceGuardEnv, true));
 
     let statics = null;
 
@@ -1363,7 +1377,7 @@ export class Translator {
         staticScope, staticGuardEnv);
       const staticMethods = node.staticMethods.map((m) =>
         this.#translateFunction(m, path, staticScope, false, null,
-          staticGuardEnv));
+          staticGuardEnv, true));
 
       /** @type {Array<{ ref: VarRef, path: ?string }>} */
       const staticMemberGuardRefs = [];
@@ -1407,7 +1421,7 @@ export class Translator {
       const staticConstruct = emptyStaticCtor
         ? null
         : this.#translateFunction(node.staticConstructor, path, staticScope,
-          false, staticInit);
+          false, staticInit, null, true);
 
       statics = {
         frameSize:  staticScope.frameSize,
@@ -1440,7 +1454,8 @@ export class Translator {
       span,
       superclass,
       statics,
-      { instance: node.finalMethodNames, static: node.staticFinalMethodNames });
+      { instance: node.finalMethodNames, static: node.staticFinalMethodNames },
+      this.#iotaPlan.classMakersElseNull(node));
   }
 
   /**
@@ -2092,7 +2107,8 @@ export class Translator {
 
     scope.leaveBlock(saved);
 
-    return new BreakerExec(breakerName, body, span, breakerSlot, target);
+    return new BreakerExec(breakerName, body, span, breakerSlot, target,
+      !paths.isReachable);
   }
 
   /**

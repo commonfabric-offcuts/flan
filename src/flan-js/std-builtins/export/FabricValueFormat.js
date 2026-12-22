@@ -1,4 +1,4 @@
-import { FabricClass, IotaFactory } from '@this/data-model';
+import { FabricClass, SystemIotas } from '@this/data-model';
 
 import { WholeStreamReader } from '#p/WholeStreamReader';
 import { FabricDataFormat } from '#x/FabricDataFormat';
@@ -24,7 +24,8 @@ export class FabricValueFormat extends FabricDataFormat {
    * @param {StreamParser} parser The codec's parser.
    */
   constructor(name, parser) {
-    super(IotaFactory.makeShared(name));
+    super(SystemIotas.sharedExport(
+      FabricDataFormat.SOURCE, name));
 
     this.#parser = parser;
   }

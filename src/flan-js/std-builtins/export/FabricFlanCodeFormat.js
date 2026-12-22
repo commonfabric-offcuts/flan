@@ -1,5 +1,5 @@
 import {
-  FabricClass, FabricString, FabricSymbol, IotaFactory
+  FabricClass, FabricString, FabricSymbol, SystemIotas
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { FlanParser } from '@this/flan-parse';
@@ -24,7 +24,8 @@ export class FabricFlanCodeFormat extends FabricDataFormat {
    * Constructs an instance.
    */
   constructor() {
-    super(IotaFactory.makeShared(FabricFlanCodeFormat.NAME));
+    super(SystemIotas.sharedExport(
+      FabricDataFormat.SOURCE, FabricFlanCodeFormat.NAME));
   }
 
   //
