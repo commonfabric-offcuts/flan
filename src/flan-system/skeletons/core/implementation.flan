@@ -5,7 +5,7 @@ program can read.
 They are the same in every vat. They can differ between implementations, and
 between versions of one. A program given on a command line has the source as the
 namespace `implementation` (see [the command-line
-prelude](../../../../docs/manual/runtime/imports.md#the-command-line-prelude)),
+prelude](../../../../docs/flan/imports.md#the-command-line-prelude)),
 so a one-liner writes `implementation.limits[@intBits]`.
 
 ```console
@@ -57,7 +57,7 @@ $ flan
 A release of the runtime provides one version of Unicode, whose data every
 implementation of the release follows wherever this manual specifies behavior by
 the properties which Unicode gives characters (see
-[determinism](../../../../docs/manual/runtime/README.md#determinism)). This
+[determinism](../../../../docs/flan/vats.md#determinism)). This
 release provides Unicode 18.0, whose data decides:
 
 * Which characters a message [quotes as
@@ -87,7 +87,7 @@ The build which is running.
 * `name :: String`: The implementation's name, `"flan-js"` for the JavaScript
   one.
 * `version :: String`: The version of the
-  [release](../../../../docs/manual/runtime/README.md#determinism) of the
+  [release](../../../../docs/flan/vats.md#determinism) of the
   runtime which the build is of, that of the build's packages.
 
 ```console

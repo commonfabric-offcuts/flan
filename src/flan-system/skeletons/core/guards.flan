@@ -86,7 +86,7 @@ false
 ## What the functions share
 
 Where a function here takes a guard, it takes any of these: a class, a `Guard`,
-a [`Forwarder`](../../../../docs/manual/runtime/vats.md#what-crosses), or an
+a [`Forwarder`](../../../../docs/flan/vats.md#what-crosses), or an
 object whose class defines both `.accepts()` and `.assertAccepts()`.
 
 Each function is a built-in object, the same in every vat.

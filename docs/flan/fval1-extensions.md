@@ -23,7 +23,7 @@ chapter specifies them. The additions:
   <code>#ident("<i>name</i>")</code>.
 * **Environments.** An expression is evaluated in an environment, which binds
   names to values. The [global
-  environment](../manual/runtime/README.md#the-global-environment) binds none: a
+  environment](./grant.md) binds none: a
   program [imports](./imports.md#imports) what it uses, and the context running
   the
   evaluation binds its own names beside the imports, as `fvi` binds `it` to

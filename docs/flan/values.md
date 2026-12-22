@@ -61,7 +61,7 @@ of them:
   them an object is, is its class, which `.class` yields.
 
 An `iota`'s sequence number is given out by the
-[vat](../manual/runtime/README.md#vats) which makes it, and `iota`s and objects
+[vat](./vats.md) which makes it, and `iota`s and objects
 are ordered by these (see [sequence
 numbers](../../src/flan-system/skeletons/core/base/Iota.flan#sequence-numbers)).
 

@@ -955,7 +955,7 @@ unbound variable:
   statement before the one it is in (or [function
   statement](./functions.md#function-statements) in the run it is in), and none
   in the environment, nor an import (the [command-line
-  prelude](../manual/runtime/imports.md#the-command-line-prelude)'s included, if
+  prelude](./imports.md#the-command-line-prelude)'s included, if
   the program has it). (`fvi` finds this before evaluating anything and reports
   it as a usage error instead, located where the variable first appears.)
   _reference_ is the variable as a program writes it: the name, or
@@ -967,7 +967,7 @@ unbound variable:
   ``; for `iota`, ``; make an `iota` with `intrinsics.iota()` ``; and for
   `exit`, ``; use the vat's own, `intrinsics.exit` ``. A name the vat grants,
   such as `stdout`, is never unbound (see [the
-  grant](../manual/runtime/vats.md#the-grant)).
+  grant](./vats.md#the-grant)).
   Its problem is `core.problem.UnboundVariable@1 { reference :: String,
   span :: ?Span }`. A program can catch it where it arises as the program
   runs (from an AST made otherwise than by parsing); one found before the
@@ -985,7 +985,7 @@ before reading any input:
 
 * ``Cannot import from `<source>`: no such source.`` -- An import from a source
   which the context the program is prepared in does not offer (see [import
-  sources](../manual/runtime/imports.md)): one no context has, or one this one
+  sources](./imports.md)): one no context has, or one this one
   leaves out, such as `cap:` in a system Flan module.
 * ``Cannot import `<name>` from `<source>`: it has no `<name>`.`` -- An
   import of a name its source does not bind. _name_ is the source's
@@ -1235,7 +1235,7 @@ once, running as little of the program as possible: no `Error` is made of it, no
 `catch` catches it, and no `finally` runs on its way out. Uncaught, each is
 reported as before. In a vat a program made, such an error ends the vat, and the
 controller which made it can catch that, as a
-[`VatEnded`](../manual/runtime/vats.md#errors) error whose cause is an `Error`
+[`VatEnded`](./vats.md#errors) error whose cause is an `Error`
 of the problem.
 
 What is past a stated limit is outside what is promised, and so is a failure of
@@ -1243,7 +1243,7 @@ the engine (below). A program which could catch either could make its behavior
 turn on where one implementation's limits fall, and so observe a divergence from
 the specified behavior. That no code in a vat can catch one is the rule which
 keeps the vat in which one happens from observing that divergence (see
-[determinism](../manual/runtime/README.md#determinism)). The runtime errors past
+[determinism](./vats.md#determinism)). The runtime errors past
 the limits are those of the problems [`IntTooLarge`](#inttoolarge),
 [`TextTooLong`](#texttoolong), [`ArrayTooLong`](#arraytoolong),
 [`ComparedTooDeep`](#comparedtoodeep), [`WrittenTooDeep`](#writtentoodeep), and

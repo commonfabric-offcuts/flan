@@ -28,7 +28,7 @@ $ flan
 The source is written in Flan, the same for every implementation, and it is
 pure: what it gives depends only on its arguments. Each vat whose programs
 import it makes [its
-own](../../../docs/manual/runtime/imports.md#sources-written-in-flan) of it, the
+own](../../../docs/flan/imports.md#sources-written-in-flan) of it, the
 first time one does: `parse`, in two vats, is two functions, which give the same
 results.
 

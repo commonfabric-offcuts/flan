@@ -1,12 +1,33 @@
-Runtime library: making vats
-============================
+Vats
+====
 
-`vats` is the capability to make [vats](./README.md#vats): to run another
+A **vat** is where a program runs: one thread of control, and the
+[identity-bearing objects](./values.md#identity-bearing-objects) made
+in it. Evaluation in a vat is deterministic, and the same in every
+implementation of a release: nothing in a vat varies but its input (see
+[determinism](#determinism)). So the objects which a program makes, and their
+[sequence
+numbers](../../src/flan-system/skeletons/core/base/Iota.flan#sequence-numbers),
+are the same in every run and in every implementation.
+
+One run of `fvi` is one vat, however many values it reads. A program
+embedding the library makes a vat (`Vat`) and evaluates in environments made
+from the vat's global environment. A program granted
+[`vats`](./vats.md) makes vats of its own, each running another program.
+
+An object means something only in its own vat. Nothing tells the objects of
+two vats apart, or says which vat an object is of: two vats give the same
+sequence numbers to unrelated objects. Keeping vats apart, and identifying
+one durably, is the business of whatever runs them.
+
+## Making a vat
+
+`vats` is the capability to make [vats](./vats.md): to run another
 program in a vat of its own, with its own identities and only the capabilities
 it is granted, and to call it. It is the
-[`object`](../../../src/flan-system/skeletons/core/base/Object.flan) a program
+[`object`](../../src/flan-system/skeletons/core/base/Object.flan) a program
 has as `vats` where the evaluating context grants it:
-[`flan`](../../tools/flan.md) does, and `fvi` does not. A program which is not
+[`flan`](../tools/flan.md) does, and `fvi` does not. A program which is not
 granted it cannot make vats.
 
 A vat made this way is one program, fixed when the vat is made, and so is its
@@ -44,12 +65,12 @@ declared around the whole program is, so what the program declares hides an
 entry of the same name.
 
 * A free name which the grant has no entry for is an [unbound
-  variable](../../flan/errors.md#unboundvariable), an error of `vats.make()`,
+  variable](./errors.md#unboundvariable), an error of `vats.make()`,
   whatever kind of program it is.
 * The grant is a record, and anything else is an error of `vats.make()`. One
   which is left out is the same as an empty one.
 * An entry's key may be any string, since [any string may be a
-  name](../../flan/expressions.md#expressions). One which no free name of the
+  name](./expressions.md#expressions). One which no free name of the
   program has is no harm, and the program cannot reach its value.
 
 All of the grant's entries, the ones the program does not use included, cross
@@ -103,7 +124,7 @@ entry4:1:1-9: Method `.init()` takes 0 arguments; got 1.
 ```
 
 A program is made into the form a vat runs by
-[desugaring](../../flan/desugaring.md): its body becomes a function, the
+[desugaring](./desugaring.md): its body becomes a function, the
 **init function**, which `vat.init(...)` calls, and which gives the face.
 
 ### Top-level programs
@@ -114,12 +135,12 @@ the program is parsed) or against none. In a vat, it writes its own results.
 Its `init` takes these keyword arguments, and nothing else:
 
 * `resultFile` -- The [output
-  stream](../../../src/flan-system/skeletons/core/base/OutputStream.flan) the
+  stream](../../src/flan-system/skeletons/core/base/OutputStream.flan) the
   results are written to.
 * `format` -- The [data
-  format](../../../src/flan-system/skeletons/core/dataFormats.flan) they are
+  format](../../src/flan-system/skeletons/core/dataFormats.flan) they are
   written in, such as
-  [`debugger.format`](../../../src/flan-system/skeletons/core/base/DebuggerFormat.flan),
+  [`debugger.format`](../../src/flan-system/skeletons/core/base/DebuggerFormat.flan),
   which shows objects' state.
 * `print` (optional) -- A record of the keyword arguments of the writing,
   such as `layout`; none if it is left out.
@@ -137,11 +158,11 @@ any error of a vat's, and the vat lives on for the next run. An error in
 writing a result is the writing's, located by none of the program's text.
 
 The emit function, the face, and the face's class are made by the program's
-[desugaring](../../flan/desugaring.md#programs-and-imports), and are the vat's
+[desugaring](./desugaring.md#programs-and-imports), and are the vat's
 own, though they take none of the numbers of its sequence (see [sequence
-numbers](../../../src/flan-system/skeletons/core/base/Iota.flan#the-systems-own)).
+numbers](../../src/flan-system/skeletons/core/base/Iota.flan#the-systems-own)).
 Nor do the arguments of `init`, which the program cannot reach.
-[`fvi`](../../tools/fvi.md#expressions) runs its program this way, in a vat of
+[`fvi`](../tools/fvi.md#expressions) runs its program this way, in a vat of
 its own, granted the capabilities its page lists, and initialized with its
 result file and the format `--write-format` names.
 
@@ -178,16 +199,16 @@ $ flan
 
 ## Methods
 
-Besides [an object's](../../../src/flan-system/skeletons/core/base/Object.flan),
+Besides [an object's](../../src/flan-system/skeletons/core/base/Object.flan),
 `vats` has one method, `.make()`, which makes a vat of a program's AST, a
-[`ProgramAst`](../../flan/ast/ProgramAst.md), with a [grant](#the-grant). The
+[`ProgramAst`](./ast/ProgramAst.md), with a [grant](#the-grant). The
 class `Vats`' [reference
-page](../../../src/flan-system/skeletons/core/base/Vats.flan) specifies it.
+page](../../src/flan-system/skeletons/core/base/Vats.flan) specifies it.
 
 ## The `Vat` class
 
 A made vat is an object of the class `Vat`, whose methods the class's [reference
-page](../../../src/flan-system/skeletons/core/base/Vat.flan) specifies. Its main
+page](../../src/flan-system/skeletons/core/base/Vat.flan) specifies. Its main
 method is `init`; the others are for its **controller**, the program holding it:
 `.end()`, `.ended`, and `.endReason`, which are about its [ending](#ending), and
 `.children` and `.reap()`, which are about [the vats it
@@ -222,7 +243,7 @@ for it there is the receiving vat's own:
   an array's element, a record's value, a pickle's payload, or a message's
   argument, at any depth) crosses as a copy, in which each of those crosses
   as follows.
-* **An [`Error`](../../../src/flan-system/skeletons/core/base/Error.flan)** is
+* **An [`Error`](../../src/flan-system/skeletons/core/base/Error.flan)** is
   made again in the receiving vat: an `Error` of that vat, of the same problem
   and stack, which cross as data does, with its cause made again too. So an
   error from another vat is an `Error` like any other, which `instanceof Error`
@@ -239,7 +260,7 @@ for it there is the receiving vat's own:
   again writes through the same output in order with the original, with the same
   `.isTerminal` and `.columns` getters. An input stream made again (a plain
   `InputStream`; a
-  [`RewindableInputStream`](../../../src/flan-system/skeletons/core/base/RewindableInputStream.flan)
+  [`RewindableInputStream`](../../src/flan-system/skeletons/core/base/RewindableInputStream.flan)
   crosses as a forwarder instead) shares its source, its buffered bytes, and its
   position with the original, so reads interleaved across vats take from the one
   stream in order. Either kind of stream made again is closed with its original:
@@ -247,7 +268,7 @@ for it there is the receiving vat's own:
   which opened the file) closes both, and a later read or write through the
   other is the error of a closed stream.
 * **A built-in every vat shares** (a built-in class, a [data
-  format](../../../src/flan-system/skeletons/core/dataFormats.flan) of
+  format](../../src/flan-system/skeletons/core/dataFormats.flan) of
   `core:dataFormats`, a built-in function of `core:tty`, `core:errors`, or
   `core:guards`) crosses as itself: it is the same in every vat already. (A
   function of a `core:` source which is [written in
@@ -256,14 +277,14 @@ for it there is the receiving vat's own:
   `iota`s, so it crosses as any other object does.
 * **Any other object**, such as a function, an object of a class a program
   defines, a
-  [`RewindableInputStream`](../../../src/flan-system/skeletons/core/base/RewindableInputStream.flan),
+  [`RewindableInputStream`](../../src/flan-system/skeletons/core/base/RewindableInputStream.flan),
   a
-  [`StreamMark`](../../../src/flan-system/skeletons/core/base/StreamMark.flan),
+  [`StreamMark`](../../src/flan-system/skeletons/core/base/StreamMark.flan),
   a
-  [`FormatReader`](../../../src/flan-system/skeletons/core/base/FormatReader.flan),
+  [`FormatReader`](../../src/flan-system/skeletons/core/base/FormatReader.flan),
   or a breaker (an exit breaker among them), crosses as a **forwarder**: an
   object of the receiving vat, of the class
-  [`Forwarder`](../../../src/flan-system/skeletons/core/base/Forwarder.flan),
+  [`Forwarder`](../../src/flan-system/skeletons/core/base/Forwarder.flan),
   whose `iota` is a fresh one of that vat's own, named as the object's is. It
   answers the methods every object has itself (`iota`, `class`, `==`, and the
   rest) but `op as`, which an object may define as its own; and every other
@@ -273,7 +294,7 @@ for it there is the receiving vat's own:
   synchronously, its arguments crossing into that vat and its result back, as
   here. An `iota` the method makes is of the object's vat. So a forwarder for a
   function is a
-  [callable](../../../src/flan-system/skeletons/core/base/Function.flan#callables)
+  [callable](../../src/flan-system/skeletons/core/base/Function.flan#callables)
   like the function, which a built-in method that calls what it is given (`[1,
   2].map(f)`) calls across the vats in the same way.
 * **Any other `iota`** crosses as a stand-in: an `iota` of the receiving
@@ -306,15 +327,15 @@ there: a vat which passes its own `exit` lets the receiver end it, and a
 ## Errors
 
 * These are runtime errors of a call of
-  [`.make()`](../../../src/flan-system/skeletons/core/base/Vats.flan#make),
+  [`.make()`](../../src/flan-system/skeletons/core/base/Vats.flan#make),
   which the caller can catch, and which are found in this order:
   * A program given which is not one, or which declares `main` and has a result
     of its own.
   * An unbound variable, the first name which the program uses free and which
     its grant has no entry for (see
-    [`UnboundVariable`](../../flan/errors.md#unboundvariable)).
+    [`UnboundVariable`](./errors.md#unboundvariable)).
   * An import of what is not there (see
-    [`ImportNoName`](../../flan/errors.md#importnoname) and its kin).
+    [`ImportNoName`](./errors.md#importnoname) and its kin).
 
   The last two are located in the given program, not the caller's, by the fact
   `span` of their problems, a record as a stack frame's `span` is, which
@@ -326,13 +347,13 @@ there: a vat which passes its own `exit` lets the receiver end it, and a
   catch it. The vat lives on, unless the call was `init`: a vat whose
   initialization did not complete ends, with the problem `VatInitFailed`.
 * The vat itself **ends** when its program calls `exit`, raises an error
-  which [ends the run](../../flan/errors.md#errors-which-end-the-run) (one past
+  which [ends the run](./errors.md#errors-which-end-the-run) (one past
   the implementation's limits, say), or meets a failure of the engine (such
   as running out of stack). The call raises a catchable `VatEnded` error in
   the calling vat, and so does every later call: <code>The vat has ended:
   <i>reason</i></code>, whose `cause` is an `Error` of the problem which
   ended it (`Exited { status }` for `exit`,
-  [`EngineFailure`](../../flan/errors.md#enginefailure) for a failure of the
+  [`EngineFailure`](./errors.md#enginefailure) for a failure of the
   engine). For an error which ended it, the cause has that error's stack, as
   an error made again in the calling vat does, so that the controller can say
   where in the vat's program the error arose; for any other ending, its stack
@@ -377,7 +398,7 @@ $ flan
 ### The controller's power over its tree
 
 Through
-[`.children`](../../../src/flan-system/skeletons/core/base/Vat.flan#children), a
+[`.children`](../../src/flan-system/skeletons/core/base/Vat.flan#children), a
 controller reaches the whole tree of vats beneath it, much as a POSIX process
 manages its children, and it has full power over every one: it can end each one,
 not only watch it. That is no more than it could arrange anyway: it could grant
@@ -396,7 +417,7 @@ only what reporting it takes (why it ended, and its children), and a
 forwarder in another vat for one of its objects lets go of the object, as a
 call through it raises `VatEnded` anyway. An ended vat stays listed among
 its maker's children until its controller reaps it
-([`.reap()`](../../../src/flan-system/skeletons/core/base/Vat.flan#reap)), as a
+([`.reap()`](../../src/flan-system/skeletons/core/base/Vat.flan#reap)), as a
 POSIX process reaps a child. Nothing reaps one by itself, so a long-lived
 controller making many short-lived vats keeps a growing list unless it reaps
 them.
@@ -412,9 +433,121 @@ caller. Later, calls between vats are
 to be eventual sends, giving promises, as in E; a synchronous run is the
 first step there.
 
+## Determinism
+
+The code running in a vat never observes a divergence from the behavior which
+this manual and the [reference](../../src/flan-system/) specify. What they
+specify is the behavior of one **release** of the runtime, as code in the vat
+observes it: the release which
+[`core:implementation`](../../src/flan-system/skeletons/core/implementation.flan)
+names, as its `build`'s `version`. Given the same input, every implementation of
+a release which complies behaves as they specify, and nothing which the code can
+see differs from one such implementation to another, or from one run to another.
+So two implementations of a release can evaluate a vat in step, and a vat can be
+[replayed](../future-directions/replaying-a-vat.md) on any implementation
+which complies, of the release which the vat ran on. This is about a single vat:
+what can happen in it, and what it can observe. It makes no claim that a network
+of vats is replayable together.
+
+New releases come over time, and a release may change the behavior which is
+specified, as by providing a newer [version of
+Unicode](../../src/flan-system/skeletons/core/implementation.flan#the-unicode-version),
+so that one program, given the same input, can behave differently under two
+releases, as each specifies. So evaluation in step and replay both rest on
+giving what is in effect the same vat the same release: in parallel, every
+implementation which evaluates the vat in step is of the one release, and in
+series, a replay is of the release of the run which it replays.
+
+What comes into a vat from outside it is its **input**, which may differ from
+one run, and from one implementation, to another. That is no divergence, and a
+replay gives a vat its input again, from a log. The input is:
+
+* `args`, `argv`, and `env`, as the host makes them (see [`args`, `argv`, and
+  `env`](./grant.md#args-argv-and-env)).
+* What the vat's capabilities give it: which of them its grant holds, and what
+  each call of one returns or raises. That covers the bytes read from `stdin`
+  or from a file, as the values `fvi` reads are; whether a file opens, and the
+  host's error code (`why`) where it does not; whether an output stream is a
+  terminal, and its `.columns`; and whether there is a terminal, and how it
+  answers a query, if it does in the time allowed.
+* The program's text, and the names which its host gives the program and its
+  streams, as spans' `path`s hold them (`program`, a file's path, `stdin`).
+* What
+  [`core:implementation`](../../src/flan-system/skeletons/core/implementation.flan)
+  holds: the build's name and version, and the figures of the implementation's
+  own limits.
+* In an [interactive session](../tools/flan.md#interactive-session), each
+  entry, as it is typed.
+
+An implementation which complies departs from the specification in one way
+alone: by failing. An **engine failure** is a failure of what runs the
+program, not of the program: the engine running out of stack, or failing
+otherwise, which is the problem
+[`EngineFailure`](./errors.md#enginefailure), or running out of memory,
+which ends the process. An error past one of the implementation's [own
+limits](../limits.md#limits-of-this-implementation) (its bound on strings,
+say) is a failure of the same kind. Each is outside the specification by
+definition: where one implementation fails, another need not. What keeps the
+vat in which one happens from observing that divergence is the rule that no
+code in a vat can catch such a failure: it ends the run at once (or, in a vat
+which a program made, that vat), and no `catch` or `finally` in the vat runs
+on its way out (see [errors which end the
+run](./errors.md#errors-which-end-the-run)). Without that rule, a
+program could catch the failure and go on, and its behavior could turn on
+where one implementation's limits fall.
+
+A child which a vat makes may be run entirely inside its maker, or run by the
+system for it. What a vat observes of another vat's failure is one of three
+things:
+
+* A child run entirely inside its maker fails because of how its maker runs
+  it. With the maker's engine working to the specification, the child's
+  failure follows from that deterministically, and the maker may observe it as
+  it observes any other result of code which it chooses to run.
+* Where running such a child makes the maker itself fail, as by its own stack
+  overflowing, the failure is the maker's, which it cannot catch, and the child
+  goes with it.
+* A child which the system runs for its maker, or a vat on the other side of a
+  link between vats, fails apart from the vat which observes it, and what that
+  vat learns of the failure is input. It may infer from it something of the
+  engine which ran the other vat, such as its limits, which does not affect its
+  own replay.
+
+These are gaps in the specification, which it has yet to close:
+
+* After a read fails, how much of the input it took is not specified, and so
+  neither is what a later read of the stream gives (see [mixing
+  reads](../../src/flan-system/skeletons/core/base/RewindableInputStream.flan#mixing-reads)).
+* `flan` and `fvi` write the standard output in batches, and how large a batch
+  grows before it is written out is not specified, and so neither is which call
+  finds a failure in writing it, which code can catch (see [writes which
+  fail](../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail)).
+* Past one of an implementation's [FVJ1
+  guarantees](../formats/fvj1.md#implementation-guarantees), nothing is
+  promised of what becomes of a value.
+* Of a few kinds of value, it is not specified whether two are the [same
+  value](./comparing.md#the-same-value): what one literal gives each
+  time it is evaluated, the keyword arguments of messages which have none, the
+  records which `intrinsics.record()` makes of no arguments, and a value which
+  crosses into another vat, and what it is there. A [comparison past the
+  limit](./comparing.md#comparisons-past-the-limit) on depth of such
+  values is an error, which ends the run, or not, as they are the same value or
+  not, and so whether the code after it runs is not specified either.
+
+An interactive session departs from all of this on purpose: after a failure
+which ends the run, it goes on in the same vat, which may keep traces of the
+entry which failed (see [checkpoints](../tools/flan.md#checkpoints)).
+
 ## See also
 
-* [`.parse()`](../../../src/flan-system/skeletons/core/base/FlanCodeFormat.flan#parse)
+* [`.parse()`](../../src/flan-system/skeletons/core/base/FlanCodeFormat.flan#parse)
   of `dataFormats.flanCode`: parsing a program, its `form:`, and a `prelude:` of
   imports.
-* [Vats](./README.md#vats), and what a program is granted.
+* [Vats](./vats.md), and what a program is granted.
+
+## References
+
+* The E language's [vat](http://www.erights.org/elib/concurrency/vat.html)
+  (erights.org, "The Vat"): the name and the notion, a single thread of
+  control together with the objects it hosts, each object hosted by exactly
+  one vat.

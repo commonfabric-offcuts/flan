@@ -5,7 +5,7 @@
 The way to the **controlling terminal**, which is the terminal that the process
 runs under, whether or not its standard streams go to it.
 
-The [grant](../../../../../docs/manual/runtime/imports.md#the-grant) of a vat
+The [grant](../../../../../docs/flan/grant.md#the-grant) of a vat
 which an evaluating context such as `flan` or `fvi` makes always has one, as
 `terminal`. Where there is no terminal to reach, the object is there all the
 same, and its methods say so. A vat which [`vats.make()`](./Vats.flan#make)

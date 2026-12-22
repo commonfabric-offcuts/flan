@@ -2,7 +2,7 @@ Sharing `core:` modules across vats
 ===================================
 
 Each vat makes its own of a [`core:` source written in
-Flan](../manual/runtime/imports.md#sources-written-in-flan), the first time one
+Flan](../flan/imports.md#sources-written-in-flan), the first time one
 of its programs imports it: the source's module is evaluated in the vat, so that
 its functions are the vat's own objects. The module's text is parsed, and
 prepared, once per process, but each vat evaluates it again.

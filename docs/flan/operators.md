@@ -444,9 +444,9 @@ The **coercion operator** `as`, written between two expressions as `x as C`,
 converts a value to a
 [class](../../src/flan-system/skeletons/core/base/Class.flan): `C` is a class (a
 `Class` object), such as `Float` or `OutputStream`, which a program reaches
-through [`core:base`](../manual/runtime/imports.md). The data types' classes,
+through [`core:base`](./imports.md). The data types' classes,
 and `Object`, are in every program's [universal
-prelude](../manual/runtime/imports.md#the-universal-prelude), so a program names
+prelude](./imports.md#the-universal-prelude), so a program names
 them with no import (`x as Float`); another class, such as `OutputStream`, it
 imports. A data type's class stands for its type: `x as Float` converts to a
 `float`. It works by this protocol (see
@@ -471,7 +471,7 @@ defines](./classes.md#getters-and-operators), has its own. So both are always
 called, as any method is, and a side without a conversion leaves it to the
 other.
 
-`C` may also be a [forwarder](../manual/runtime/vats.md#what-crosses) for a
+`C` may also be a [forwarder](./vats.md#what-crosses) for a
 class of another vat, which answers for its class by cross-vat calls: its method
 `op instanceof from` for whether a value is an instance (the first step, and the
 check of an answer), and its method `op as from` for the target's side. A
@@ -586,7 +586,7 @@ has a class, so any value may be tested: `1 instanceof Int`, `1 instanceof
 Value`, and `1 instanceof Any` are `true`, and `1 instanceof Object` is `false`.
 `C` answers the test, by its method `op instanceof from` (see
 [desugaring](./desugaring.md#binary-operators-and-the-intrinsics-object)): a
-class by its own, and a [forwarder](../manual/runtime/vats.md#what-crosses) for
+class by its own, and a [forwarder](./vats.md#what-crosses) for
 a class of another vat by a cross-vat call to it. A `C` which does not answer is
 a runtime error (``Cannot use `instanceof` with a value of class `Int`: it is
 not a class.``), located at `C`.

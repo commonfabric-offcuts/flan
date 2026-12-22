@@ -305,7 +305,7 @@ What follows from the definition:
   digest, for every value, data included: the five bytes are there so that a
   `flan` digest relabeled `fid1` matches nothing.
 * **The hash of an identity-bearing object is the hash of its sequence number.**
-  It means something only within the [vat](../manual/runtime/README.md#vats) the
+  It means something only within the [vat](../flan/vats.md) the
   object is of, and for as long as that vat runs: another vat, or another run,
   gives the same number, and so the same hash, to an unrelated object.
 * **An object and its `iota` hash differently,** as the two are different

@@ -14,7 +14,7 @@ shape is known as written has it, and a call written
   `flan` runs has a `Block` as its body, made as a block's are (below), and with
   `flan --eval`, a lone expression statement (with no `;` after it and no `=>`)
   is the body itself. A top-level program's body is a `Function` (next). A
-  [module](../../manual/runtime/imports.md#modules) parses to a `Program` whose
+  [module](../imports.md#modules) parses to a `Program` whose
   body is a `Block`, as a program `flan` runs, and whose `exports` are the names
   its `export`s define, in order; the word `export` itself leaves no trace. The
   `Program`'s span covers its imports and its body; the body's covers its
@@ -67,9 +67,9 @@ shape is known as written has it, and a call written
   as <code><i>namespace</i>.<i>name</i></code>, each such reference parsing to
   the `VarRef` of <code><i>namespace</i>.<i>name</i></code> (spanning the
   reference). A program's prelude imports, the [universal
-  prelude's](../../manual/runtime/imports.md#the-universal-prelude) and then a
+  prelude's](../imports.md#the-universal-prelude) and then a
   command-line program's [command-line
-  prelude's](../../manual/runtime/imports.md#the-command-line-prelude), are the
+  prelude's](../imports.md#the-command-line-prelude), are the
   first of the `imports`, with no span: those of them the program refers to.
   Reading a `Program` from data supplies the universal prelude's imports its
   body uses free and its own imports do not declare, and a declaration at its

@@ -62,7 +62,7 @@ AST, however it was made.
 
 * The manual's `docs/flan/README.md`: the evaluation rules this
   package implements.
-* The manual's `docs/manual/runtime/README.md`: vats, the global
+* The manual's `docs/flan/vats.md`: vats, the global
   environment, and identity-bearing objects, which `Vat` implements.
 * The E language's [vat](http://www.erights.org/elib/concurrency/vat.html)
   (erights.org, "The Vat"): the name and the notion `Vat` takes, a thread of

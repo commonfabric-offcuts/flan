@@ -9,7 +9,7 @@ const Vats = arrayOf(Vat)
 A vat, as the program which made it has it. A vat runs another program, with
 identities of its own, and with only the capabilities which it is granted. The
 program which has the `Vat` is its **controller**. The manual's page on [making
-vats](../../../../../docs/manual/runtime/vats.md) specifies it.
+vats](../../../../../docs/flan/vats.md) specifies it.
 
 A program makes one with [`vats.make()`](./Vats.flan#make), which grants it what
 it is to have, and then initializes it, once, with [`.init()`](#init). That
@@ -93,7 +93,7 @@ export final class Vat extends Object {
   ---
   The problem which ended the vat, or `void` while it has not ended. It is data,
   and so may be passed on, to another vat included. The manual's section on
-  [errors](../../../../../docs/manual/runtime/vats.md#errors) has what they are.
+  [errors](../../../../../docs/flan/vats.md#errors) has what they are.
 
   ```console
   $ flan
@@ -113,10 +113,10 @@ export final class Vat extends Object {
   Initializes the vat: runs its program's initialization, with the arguments.
   Which arguments it takes is a matter of the program. One which declares `main`
   has `main` called with them. A [top-level
-  program](../../../../../docs/manual/runtime/vats.md#top-level-programs) takes
+  program](../../../../../docs/flan/vats.md#top-level-programs) takes
   the keyword arguments `resultFile`, `format`, and, optionally, `print`. Any
   other program takes none. The manual's section on [initialization and the
-  face](../../../../../docs/manual/runtime/vats.md#initialization-and-the-face)
+  face](../../../../../docs/flan/vats.md#initialization-and-the-face)
   has what the initialization is for each.
 
   It may be called once. A second call is the error
@@ -138,7 +138,7 @@ export final class Vat extends Object {
 
   * args:
     * args: The positional arguments. Each [crosses into
-      it](../../../../../docs/manual/runtime/vats.md#what-crosses).
+      it](../../../../../docs/flan/vats.md#what-crosses).
     * keywords: The keyword arguments, each of which crosses likewise.
   * returns: The vat's face, which crosses out of it, or `void` if its program
     gives none.

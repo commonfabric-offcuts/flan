@@ -39,12 +39,12 @@ import source <code>sys:<i>name</i></code>, which only system Flan imports
 (the modules here, those in `core/` included; the programs, which the
 implementation runs in vats of system Flan; and the implementation
 itself); no user program can (see "`sys:`" in
-[`docs/manual/runtime/imports.md`](../../docs/manual/runtime/imports.md#sys)).
+[`docs/flan/imports.md`](../../docs/flan/imports.md#sys)).
 Those in `core/` are public: each,
 <code>core/<i>name</i>.flan</code>, gives the import source
 <code>core:<i>name</i></code> what it exports, which every vat's programs
 may import, an API which user code can rely on (see "`core:`" in
-[`docs/manual/runtime/imports.md`](../../docs/manual/runtime/imports.md#core)).
+[`docs/flan/imports.md`](../../docs/flan/imports.md#core)).
 A source may also have built-in members, which the implementation provides
 natively; its module's exports join them, and may not share a name with
 one:
@@ -138,7 +138,7 @@ guidelines](../../docs/development/coding-guidelines/flan.md#skeletons).
 A system program is an ordinary program, as `vats.make` takes one, which
 declares <code>fn main(<i>grant</i>)</code> (see "Initialization and the
 face" in
-[`docs/manual/runtime/vats.md`](../../docs/manual/runtime/vats.md#initialization-and-the-face)).
+[`docs/flan/vats.md`](../../docs/flan/vats.md#initialization-and-the-face)).
 The implementation makes a vat of it as `vats.make` makes one, initializes
 it with a grant, which gives the program's face, and calls the face's
 `run()`. The grant is a record of what the program may use, and the

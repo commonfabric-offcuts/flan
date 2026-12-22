@@ -110,7 +110,7 @@ is a syntax error.
 A program may have no statements at all: an empty text, or one of only
 comments and line breaks, is a program which does nothing (a top-level
 program emits nothing, for each value it runs against, and a
-[module](../manual/runtime/imports.md#modules) exports nothing). A program of
+[module](./imports.md#modules) exports nothing). A program of
 imports alone has no statements either, and so reads none of the names it
 imports, which is the error of an [unused
 binding](./declarations.md#unused-bindings).
@@ -138,14 +138,14 @@ it[@b]
 
 A program
 [`vats.make`](../../src/flan-system/skeletons/core/base/Vats.flan#make) makes a
-vat of takes its vat's [grant](../manual/runtime/vats.md#the-grant) through the
+vat of takes its vat's [grant](./vats.md#the-grant) through the
 names it uses free, and is initialized once, by `vat.init(...)`, which gives the
 vat's **face**, what the outside then calls. A program which declares a function
 `main` at its top level has its other top-level code run by `init`, and then
 `main` called with the arguments of `init`, its result the face. A program which
 declares `main` has no `=>` result of its own. The face of a [top-level
 program](#top-level-programs) runs it, [writing its
-results](../manual/runtime/vats.md#top-level-programs) itself to a stream which
+results](./vats.md#top-level-programs) itself to a stream which
 `init` is given. Any other program is run by `init`, and its result is the face.
 
 ```console

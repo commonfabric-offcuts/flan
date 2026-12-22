@@ -445,7 +445,7 @@ export class ProblemDocs {
 
       ['EndedByController', {
         doc:
-          'A [vat](../manual/runtime/vats.md) ended by its controller: by a call of '
+          'A [vat](./vats.md) ended by its controller: by a call of '
           + 'its `end()`, or because the vat which made it ended. It is seen '
           + 'as a vat\'s `endReason`, and as the cause of a `VatEnded` '
           + 'error.'
@@ -455,7 +455,7 @@ export class ProblemDocs {
         doc:
           'An error the engine raised, not the language (in JS, a '
           + '`RangeError` such as a stack overflow), in the program of a '
-          + '[vat](../manual/runtime/vats.md): it ends that vat, no `catch` or '
+          + '[vat](./vats.md): it ends that vat, no `catch` or '
           + '`finally` in it running on the way (see [errors which end the '
           + 'run](#errors-which-end-the-run)). It is seen as the cause of a '
           + '`VatEnded` error, in the vat that called it, where a `catch` can '
@@ -477,7 +477,7 @@ export class ProblemDocs {
 
       ['Exited', {
         doc:
-          'A [vat](../manual/runtime/vats.md)\'s program calling `exit`, which ends '
+          'A [vat](./vats.md)\'s program calling `exit`, which ends '
           + 'that vat. It is seen only as the cause of a `VatEnded` error, '
           + 'in the vat that called it.'
       }],
@@ -598,7 +598,7 @@ export class ProblemDocs {
         doc:
           'An [import](./imports.md#imports) from a source which the context '
           + 'the program is prepared in does not offer (see [import '
-          + 'sources](../manual/runtime/imports.md)): one no context has, or one '
+          + 'sources](./imports.md)): one no context has, or one '
           + 'this one leaves out, such as `sys:` in a user program. '
           + '_span_, present where '
           + '[`vats.make()`](../../src/flan-system/skeletons/core/base/Vats.flan#make) '
@@ -806,7 +806,7 @@ export class ProblemDocs {
 
       ['NotAChildVat', {
         doc:
-          'A [vat](../manual/runtime/vats.md)\'s `reap()` given a vat which is not '
+          'A [vat](./vats.md)\'s `reap()` given a vat which is not '
           + 'one of its `children`: not made by it, or already reaped.'
       }],
 
@@ -1279,7 +1279,7 @@ export class ProblemDocs {
           + 'statement](./functions.md#function-statements) in the run it is '
           + 'in), and none in the environment, nor an import (the '
           + '[command-line '
-          + 'prelude](../manual/runtime/imports.md#the-command-line-prelude)\'s '
+          + 'prelude](./imports.md#the-command-line-prelude)\'s '
           + 'included, if the program has it). (`fvi` finds this before '
           + 'evaluating anything and reports it as a usage error instead, '
           + 'located where the variable first appears.) _reference_ is the '
@@ -1294,7 +1294,7 @@ export class ProblemDocs {
           + '`exit`, ``; use the vat\'s own, '
           + '`intrinsics.exit` ``. (A name the vat grants, such as `stdout`, '
           + 'is never unbound: see [the '
-          + 'grant](../manual/runtime/vats.md#the-grant).) _span_, present where '
+          + 'grant](./vats.md#the-grant).) _span_, present where '
           + '[`vats.make()`](../../src/flan-system/skeletons/core/base/Vats.flan#make) '
           + 'raises it, is the variable\'s span in the program the vat is made '
           + 'of.'
@@ -1307,7 +1307,7 @@ export class ProblemDocs {
 
       ['VatEnded', {
         doc:
-          'A call of a [vat](../manual/runtime/vats.md) which has ended, or the '
+          'A call of a [vat](./vats.md) which has ended, or the '
           + 'call that ended it: its program called `exit`, or raised an '
           + 'error which ends the run, or the engine failed. The error\'s '
           + '`cause` is an `Error` of the problem which ended the vat (with '
@@ -1317,13 +1317,13 @@ export class ProblemDocs {
 
       ['VatAlreadyInitialized', {
         doc:
-          'A [vat](../manual/runtime/vats.md)\'s `init()` called again: a vat is '
+          'A [vat](./vats.md)\'s `init()` called again: a vat is '
           + 'initialized once.'
       }],
 
       ['VatInitFailed', {
         doc:
-          'What ends a [vat](../manual/runtime/vats.md) whose `init()` raised an '
+          'What ends a [vat](./vats.md) whose `init()` raised an '
           + 'error: its initialization did not complete, so it is in no state '
           + 'to run. The `init()` raises the error itself; later calls of the '
           + 'vat raise `VatEnded`.'
@@ -1331,7 +1331,7 @@ export class ProblemDocs {
 
       ['VatNotEnded', {
         doc:
-          'A [vat](../manual/runtime/vats.md)\'s `reap()` given a child which has '
+          'A [vat](./vats.md)\'s `reap()` given a child which has '
           + 'not ended: its controller ends it first (`end()`), so that ending '
           + 'and reaping stay two acts.'
       }],

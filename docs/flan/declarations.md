@@ -309,7 +309,7 @@ only ever assigned is unused too. The names which count:
 
 * `const` and `let` declarations, and function and class statements;
 * a function's arguments, and a `catch`'s name;
-* imports (a [namespace import](../manual/runtime/imports.md#namespace-imports)
+* imports (a [namespace import](./imports.md#namespace-imports)
   is read through any reference to it, `ns.name`);
 * a class's private members: its instance and static variables, its member
   classes, and its helper functions (a static one is read through
@@ -318,8 +318,8 @@ only ever assigned is unused too. The names which count:
 A method is no binding: a message reaches it, by name, as the program runs.
 Neither is a function's or a class's own name inside its own code, so a
 function which only calls itself is unused. A
-[module](../manual/runtime/imports.md#modules)'s exported definitions, and a
-program's top-level function `main`, which its [vat](../manual/runtime/vats.md)
+[module](./imports.md#modules)'s exported definitions, and a
+program's top-level function `main`, which its [vat](./vats.md)
 calls, are read by definition, as are the names a top-level program's run
 binds (`it`) and the prelude's.
 
@@ -396,7 +396,7 @@ are reported.
   [import](./imports.md#imports)'s name (a namespace import's included), of a
   name which an earlier statement of the same list or block declares (by any of
   them, the imports of a command-line program's
-  [prelude](../manual/runtime/imports.md#the-command-line-prelude) included), in
+  [prelude](./imports.md#the-command-line-prelude) included), in
   a run of function statements or not, or which the same import binds already.
   Located at the second declaration's name.
 * ``Cannot declare `<word>`: it is a reserved word.`` -- A declaration

@@ -65,11 +65,11 @@ syntax error (``Cannot use the format prefix `fval1:` in an expression.``).
 ## Running
 
 Every program has the [universal
-prelude](../manual/runtime/imports.md#the-universal-prelude): imports of the
+prelude](../flan/imports.md#the-universal-prelude): imports of the
 classes `Any`, `Value`, `Object`, the data types' classes, `Error`, and
 `Function`, so that `x as Float` needs no import, and of `intrinsics`. A program
 given with `--eval` (as text, not an AST) has the [command-line
-prelude](../manual/runtime/imports.md#the-command-line-prelude) too: imports it
+prelude](../flan/imports.md#the-command-line-prelude) too: imports it
 has without writing them, of the namespaces `base`, `dataFormats`, `errors`,
 `implementation`, and `tty` (so `dataFormats.json`). A prelude's imports are the
 first of the program's, and their names are declared as any import's are. A
@@ -78,14 +78,14 @@ prelude.
 
 The program runs once, binding only what it
 [imports](../flan/imports.md#imports) from the [import
-sources](../manual/runtime/imports.md) `flan` offers, the `core:` ones, the
+sources](../flan/imports.md) `flan` offers, the `core:` ones, the
 prelude's imports included, and what its vat
-[grants](../manual/runtime/imports.md#the-grant) it, which it uses by name (the
-[global environment](../manual/runtime/README.md#the-global-environment) binds
+[grants](../flan/grant.md#the-grant) it, which it uses by name (the
+[global environment](../flan/grant.md) binds
 nothing, and there is no `it`): the vat's capabilities (its streams,
 `fileSystem`, `terminal`, `vats`, and
 [`debugger`](../../src/flan-system/skeletons/core/base/Debugger.flan)) and the
-run's [`args`, `argv`, and `env`](../manual/runtime/args.md):
+run's [`args`, `argv`, and `env`](../flan/grant.md#args-argv-and-env):
 
 * `args` is the arguments after the program, each a `string`.
 * `argv` is the raw arguments, the command as the host names it first, then
@@ -134,11 +134,11 @@ the current directory. `flan` closes the files still open when the program ends,
 however it ends.
 
 The program makes vats through `vats`, the [capability to make
-vats](../manual/runtime/vats.md), which `flan` binds always: each runs another
+vats](../flan/vats.md), which `flan` binds always: each runs another
 program in a vat of its own, with only the capabilities it is granted.
 `flan` ends the vats the program made when the program ends, however it
 ends, as the vats a vat made end with it (see
-[ending](../manual/runtime/vats.md#ending)).
+[ending](../flan/vats.md#ending)).
 
 The program reaches the controlling terminal through `terminal`, the [terminal
 object](../../src/flan-system/skeletons/core/base/Terminal.flan): whether there
@@ -462,7 +462,7 @@ Left as the entry left it:
 
 No checkpoint is restored if the code which fails is a function of the session's
 that another vat called. That ends the other vat, and the entry gets a
-[`VatEnded`](../manual/runtime/vats.md#errors) error, which is an ordinary one.
+[`VatEnded`](../flan/vats.md#errors) error, which is an ordinary one.
 What the function had assigned stays assigned.
 
 ### Departures from a Flan program
@@ -489,7 +489,7 @@ these explicit departures:
   entry that introduces them. Definitions marked `unused`, and all bindings
   inside functions, classes, and nested blocks, follow the usual rule.
 * **Command-line prelude and persistent imports**: Every entry has the
-  [command-line prelude](../manual/runtime/imports.md#the-command-line-prelude)
+  [command-line prelude](../flan/imports.md#the-command-line-prelude)
   in addition to the universal prelude (as with `flan --eval`, unlike a program
   from a file or `flan -`), and written named and namespace imports persist to
   later entries.

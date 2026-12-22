@@ -105,7 +105,7 @@ power rounded to the nearest `float`, as its other arithmetic operators
 round theirs, with JavaScript's special cases.
 
 Why: evaluation in a vat is the same in every implementation (see
-[determinism](../manual/runtime/README.md#determinism)), which an operator whose
+[determinism](./vats.md#determinism)), which an operator whose
 results each implementation approximates in its own way could not be.
 
 Defined in: [Exact
@@ -841,9 +841,9 @@ other, so what it can do is decided by whoever runs it, who may hand it a
 mock `stdout`, or nothing at all.
 
 Defined in: [The global
-environment](../manual/runtime/README.md#the-global-environment), [Import
-sources](../manual/runtime/imports.md), [The
-grant](../manual/runtime/imports.md#the-grant).
+environment](./grant.md), [Import
+sources](./imports.md), [The
+grant](./grant.md#the-grant).
 
 ### `debugger` is a capability, not a statement
 
@@ -878,11 +878,11 @@ Defined in: [Imports](./imports.md).
 ### Vats, and no `async` yet
 
 JavaScript runs a program on an event loop, with promises and `async` functions.
-Flan runs a program in a [vat](../manual/runtime/README.md#vats), after E's: one
+Flan runs a program in a [vat](./vats.md), after E's: one
 thread of control and the objects made in it,
-[deterministic](../manual/runtime/README.md#determinism), so that nothing in it
+[deterministic](./vats.md#determinism), so that nothing in it
 varies but its input, from one run or one implementation to another. A program
-granted [`vats`](../manual/runtime/vats.md) runs another program in a vat of its
+granted [`vats`](./vats.md) runs another program in a vat of its
 own, with only what it is granted. A call into another vat runs to its end
 before it returns; there is no `async`, `await`, or promise yet.
 
@@ -890,8 +890,8 @@ Why: object capabilities, and vats as E has them. Calls between vats are
 to become eventual sends, giving promises, as in E; a synchronous call is
 the first step there.
 
-Defined in: [Vats](../manual/runtime/README.md#vats),
-[Making vats](../manual/runtime/vats.md).
+Defined in: [Vats](./vats.md),
+[Making vats](./vats.md).
 
 ## Templates
 

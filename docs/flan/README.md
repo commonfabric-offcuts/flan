@@ -33,7 +33,7 @@ methods of its class: the page of the class in the
 [reference](../../src/flan-system/skeletons/core/base.flan). What a value is,
 and the types, are on the page on [values](./values.md), and the rules of the
 methods which several types have are on the page on
-[those](./shared-methods.md). The [runtime](../manual/runtime/README.md) chapter
+[those](./shared-methods.md). The [runtime](./vats.md) chapter
 describes the objects a program works with, and the import sources it gets them
 from. How `fvi` evaluates a program against each value read is described in the
 [`fvi` manual](../tools/fvi.md#expressions), and how `flan` runs one in the
@@ -68,7 +68,7 @@ The specification is in these pages, in this order:
 * [Programs](./programs.md)
   * [Top-level programs](./programs.md#top-level-programs)
 * [Imports](./imports.md)
-* [Import sources](../manual/runtime/imports.md)
+* [Import sources](./imports.md)
 * [Declarations and assignments](./declarations.md)
   * [`const` declarations](./declarations.md#const-declarations)
   * [`let` declarations and
@@ -124,9 +124,9 @@ The specification is in these pages, in this order:
 * [Evaluation](./evaluation.md)
   * [Producing `void`](./evaluation.md#producing-void)
   * [Errors](./evaluation.md#errors)
-* [Runtime library](../manual/runtime/README.md)
-* [Making vats](../manual/runtime/vats.md)
-* [`args`, `argv`, and `env`](../manual/runtime/args.md)
+* [Runtime library](./vats.md)
+* [Making vats](./vats.md)
+* [`args`, `argv`, and `env`](./grant.md#args-argv-and-env)
 * [Grammar](./grammar.md)
   * [Reserved words](./grammar.md#reserved-words)
   * [Productions](./grammar.md#productions)

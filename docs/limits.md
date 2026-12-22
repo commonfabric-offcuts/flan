@@ -156,7 +156,7 @@ may work or may not. How it fails is the implementation's own (for this
 implementation, see [depth on this engine](#depth-on-this-engine)), but it
 fails as an engine failure does, which no code in the vat can catch, so that the
 vat cannot observe where an implementation's limits fall (see
-[determinism](./manual/runtime/README.md#determinism)).
+[determinism](./flan/vats.md#determinism)).
 
 ### Nesting depth
 
@@ -325,7 +325,7 @@ when the heap is exhausted. Either way, output already written for earlier
 values stays written, as for any [error](./tools/fvi.md#errors-and-exit-status),
 and no code in the vat can catch the failure, which is what keeps the vat from
 observing where these bounds fall (see
-[determinism](./manual/runtime/README.md#determinism)).
+[determinism](./flan/vats.md#determinism)).
 
 ### Stated guarantees
 
@@ -382,7 +382,7 @@ body (see [recursion depth](#recursion-depth)).
   bounded only by memory: it keeps what it has still to visit in memory, not
   on the engine's call stack.
 * **Crossing between vats.** A value
-  [crosses](./manual/runtime/vats.md#what-crosses) into another vat whatever its
+  [crosses](./flan/vats.md#what-crosses) into another vat whatever its
   depth, bounded only by memory, in the same way.
 * **Everything else.** Parsing Flan, evaluation, and writing the `debug` form
   are recursive, so the depth they handle is bounded by the engine's call stack

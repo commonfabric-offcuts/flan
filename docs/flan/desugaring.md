@@ -520,7 +520,7 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
 * A [namespace import](./imports.md#imports)'s reference `ns.name` is a
   reference to the variable `ns.name`, which the import binds to the source's
   binding `name`: not a getter call.
-* A program's [preludes](../manual/runtime/imports.md#the-universal-prelude) are
+* A program's [preludes](./imports.md#the-universal-prelude) are
   imports, the first of its imports.
 * A [top-level program](./programs.md#top-level-programs) is a function
   whose arguments are the function it emits its results with and, when it
@@ -528,11 +528,11 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   expression statement _expr_ is a call of the emit function with the
   optional argument <code>?<i>expr</i></code>. The [AST
   page](./ast/from-text.md) gives the shape.
-* A program a [vat](../manual/runtime/vats.md) is made of is one whose body is
+* A program a [vat](./vats.md) is made of is one whose body is
   the vat's **init function**, which `vat.init(...)` calls with the arguments it
   is given, and which gives the vat's **face**. The names which the program uses
   free stay free, and are bound to the vat's
-  [grant](../manual/runtime/vats.md#the-grant).
+  [grant](./vats.md#the-grant).
   * With a top-level `fn main`, the init function is the body, ending, in
     place of a result, with a call of `main` with the init function's
     arguments, positional and keyword (a call of `op ()` with a rest and a
@@ -553,7 +553,7 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
     unless it imports `Object` itself.
 
   Arguments which an init function without `main` does not take are an [error of
-  `vat.init(...)`](../manual/runtime/vats.md#initialization-and-the-face), and
+  `vat.init(...)`](./vats.md#initialization-and-the-face), and
   not of the function.
 
   The names it adds (such as `vat args`, `vat keywords`, and, for a

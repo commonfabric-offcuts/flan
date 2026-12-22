@@ -326,7 +326,7 @@ export class ReferencePages {
   static #INDEX_PAGE = 'core/index.html';
 
   /** @type {string} The path of the manual's page on import sources. */
-  static #IMPORTS_PATH = 'docs/manual/runtime/imports.md';
+  static #IMPORTS_PATH = 'docs/flan/imports.md';
 
   /** @type {string} The path of the directory which the index stands for. */
   static #SOURCE_DIR = 'src/flan-system';

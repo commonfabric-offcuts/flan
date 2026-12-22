@@ -94,7 +94,7 @@ the class's name, whose superclass is the class its `extends` gives (see
 [subclasses](#subclasses)). A class statement with no `extends` is the same as
 one with `extends Object`: `Object` there is a name, found as any name is, so it
 is the class `Object` of the [universal
-prelude](../manual/runtime/imports.md#the-universal-prelude) unless the program
+prelude](./imports.md#the-universal-prelude) unless the program
 binds the name otherwise. `final` marks a class which no class extends.
 
 The words `class`, `final`, `public`, `static`, `this`, `extends`, and
