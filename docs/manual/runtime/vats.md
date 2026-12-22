@@ -115,7 +115,8 @@ Its `init` takes these keyword arguments, and nothing else:
 * `resultFile` -- The [output stream](./streams.md) the results are written
   to.
 * `format` -- The [data format](./data-formats.md) they are written in, such as
-  [`debugger.format`](./debugger.md#debuggerformat), which shows objects' state.
+  [`debugger.format`](../../../src/flan-system/skeletons/core/base/DebuggerFormat.flan),
+  which shows objects' state.
 * `print` (optional) -- A record of the keyword arguments of the writing,
   such as `layout`; none if it is left out.
 
@@ -216,11 +217,11 @@ for it there is the receiving vat's own:
   an array's element, a record's value, a pickle's payload, or a message's
   argument, at any depth) crosses as a copy, in which each of those crosses
   as follows.
-* **An [`Error`](./error.md)** is made again in the receiving vat: an
-  `Error` of that vat, of the same problem and stack, which cross as data
-  does, with its cause made again too. So an error from another vat is an
-  `Error` like any other, which `instanceof Error` and `catch` take as one,
-  and which may be the `cause` of a new one.
+* **An [`Error`](../../../src/flan-system/skeletons/core/base/Error.flan)** is
+  made again in the receiving vat: an `Error` of that vat, of the same problem
+  and stack, which cross as data does, with its cause made again too. So an
+  error from another vat is an `Error` like any other, which `instanceof Error`
+  and `catch` take as one, and which may be the `cause` of a new one.
 * **A built-in capability object** is made again in the receiving vat: an object
   of the same class, bound to the same thing outside the vats. A stream (the
   standard streams `stdin`, `stdout`, and `stderr` included, as well as one a

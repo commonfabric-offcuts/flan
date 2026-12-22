@@ -28,12 +28,12 @@ expression).
 A block may have a **breaker**, as a [<code>block <i>name</i> { ...
 }</code>](../blocks.md#named-blocks-and-break) does: then evaluating it first
 makes a new breaker (an [identity-bearing
-object](../../manual/runtime/breaker.md)), bound under the `breakerName` in the
-block's scope (its definitions, its statements, and its result). If the
-breaker's method `break` is called while the block is being evaluated, the block
-produces at once what that call gives it, a value or `void`; otherwise it
-produces what it otherwise would. A runtime error in the block is not caught. A
-block with no breaker makes none.
+object](../../../src/flan-system/skeletons/core/base/Breaker.flan)), bound under
+the `breakerName` in the block's scope (its definitions, its statements, and its
+result). If the breaker's method `break` is called while the block is being
+evaluated, the block produces at once what that call gives it, a value or
+`void`; otherwise it produces what it otherwise would. A runtime error in the
+block is not caught. A block with no breaker makes none.
 
 * `breakerName`: the name the block's breaker is bound to, any name. Not
   present if the block has no breaker. The syntax binds it under the name

@@ -106,9 +106,7 @@ manual. They are in [`development`](./development/README.md).
       * [`Function`](../src/flan-system/skeletons/core/base/Function.flan)
         * [Functions](./manual/runtime/function.md)
       * [`Breaker`](../src/flan-system/skeletons/core/base/Breaker.flan)
-        * [Breakers](./manual/runtime/breaker.md)
       * [`Error`](../src/flan-system/skeletons/core/base/Error.flan)
-        * [Errors](./manual/runtime/error.md)
       * [`Guard`](../src/flan-system/skeletons/core/base/Guard.flan)
       * [`Intrinsics`](../src/flan-system/skeletons/core/base/Intrinsics.flan)
     * Streams and files
@@ -118,9 +116,7 @@ manual. They are in [`development`](./development/README.md).
       * [`RewindableInputStream`](../src/flan-system/skeletons/core/base/RewindableInputStream.flan)
       * [`StreamMark`](../src/flan-system/skeletons/core/base/StreamMark.flan)
       * [`FileSystem`](../src/flan-system/skeletons/core/base/FileSystem.flan)
-        * [The file system](./manual/runtime/file-system.md)
       * [`Terminal`](../src/flan-system/skeletons/core/base/Terminal.flan)
-        * [The terminal](./manual/runtime/terminal.md)
     * Data formats
       * [`DataFormat`](../src/flan-system/skeletons/core/base/DataFormat.flan)
       * [`ValueFormat`](../src/flan-system/skeletons/core/base/ValueFormat.flan)
@@ -134,7 +130,6 @@ manual. They are in [`development`](./development/README.md).
       * [`Vat`](../src/flan-system/skeletons/core/base/Vat.flan)
       * [`Forwarder`](../src/flan-system/skeletons/core/base/Forwarder.flan)
       * [`Debugger`](../src/flan-system/skeletons/core/base/Debugger.flan)
-        * [`debugger`](./manual/runtime/debugger.md)
   * [`core:dataFormats`](../src/flan-system/skeletons/core/dataFormats.flan)
     * [Data formats](./manual/runtime/data-formats.md)
   * [`core:errors`](../src/flan-system/skeletons/core/errors.flan)

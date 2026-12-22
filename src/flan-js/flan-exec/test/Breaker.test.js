@@ -358,6 +358,17 @@ describe('a block with a breaker', () => {
         .toBe(3n);
     });
 
+    test.each([
+      ['break k ?1', 1n],
+      ['#ident("break k").break(...[1])', 1n],
+      ['(fn () { break k ?1 })()', 2n],
+      ['break k ?(breaker k)', 2n],
+      ['#ident("break k")(*[#.break()][0])', 2n]
+    ])('`%s` takes a number for the breaker only if it refers to it other than to break it', (text, expected) => {
+      expect(run(`{ const before = intrinsics.iota().sequence; unused const x = (block k { unused const u = (${text}) }) ?? 0; => intrinsics.iota().sequence - before }`))
+        .toBe(expected);
+    });
+
     test('a block with no breaker takes no `iota`', () => {
       expect(run('{ const before = intrinsics.iota().sequence; => { => intrinsics.iota().sequence - before } }')).toBe(1n);
       expect(run('{ const before = intrinsics.iota().sequence; => { unused const a = { => 1 }; => intrinsics.iota().sequence - before } }'))

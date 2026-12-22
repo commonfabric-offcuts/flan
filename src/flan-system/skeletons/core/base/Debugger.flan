@@ -8,23 +8,51 @@ const Layout      = oneOf(@compact, @indented)
 const WidthOrNone = union(Int, exact(@none))
 
 ---
-The capability which shows the state of objects. The manual's page on
-[`debugger`](../../../../../docs/manual/runtime/debugger.md) specifies it.
+The capability which shows the state of objects.
 
 A program has one, as `debugger`, only where its
 [grant](../../../../../docs/manual/runtime/imports.md#the-grant) has it. `flan`
 and `fvi` grant it.
 
-Its methods write a value in the [`debug`
-form](../../../../../docs/formats/debug.md), as the [`debug` data
-format](./DebugFormat.flan#write) does, but with the state of each object of a
-class which a program defines: a record of its instance variables, after the
-object. The [print keyword
+## Overview and semantics
+
+A `debugger` renders a value in the [`debug`
+form](../../../../../docs/formats/debug.md) **showing object state**: an object
+of a [class a program defines](../../../../../docs/flan/classes.md) with its
+state after it, a record of its instance variables, `#Point(2) { x: 3, y: 4 }`.
+The [`debug` data format](../dataFormats.flan#debug) of `core:dataFormats` never
+shows it: an object's state is its own, and a value which reveals it is a
+**capability**, one a vat is granted, not one which any program can import. So
+`debugger` is in a vat's grant only where its host grants it, and is meant only
+for code the vat trusts.
+
+`fvi` and `flan` grant it to the program they run: that program is the user's
+own. A program embedding the library grants it to a vat by asking for it when it
+makes the vat's grant.
+
+A `debugger` is an [object](../../../../../docs/manual/runtime/object.md), whose
+`iota` is named `debugger`. It is not a function: it has no method `op ()`, so
+calling it is an error. It crosses into another
+[vat](../../../../../docs/manual/runtime/vats.md#what-crosses) by being made
+again there, as the other built-in capability objects are: the `debugger`
+another vat receives shows that vat's own objects' state.
+
+## What the methods share
+
+Each method renders the value as [`debug`'s
+`.write()`](./DebugFormat.flan#write) does, with the [print keyword
 arguments](../../../../../docs/manual/runtime/data-formats.md#the-print-keyword-arguments)
 and [style keyword
 arguments](../../../../../docs/manual/runtime/data-formats.md#the-style-keyword-arguments)
-which they take are those of a data format's `.write()`. There is no method to
-read that form.
+of that `.write()` which it takes, but showing the state of each object of a
+class a program defines. There is no method to read or parse that form.
+
+## References
+
+* Node.js's
+  [`util.inspect()`](https://nodejs.org/api/util.html#utilinspectobject-options),
+  which gives a string showing a value for debugging: the name of `.inspect()`,
+  which does the same.
 ---
 export final class Debugger extends Object {
   ---

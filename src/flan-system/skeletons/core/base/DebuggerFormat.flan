@@ -9,14 +9,28 @@ const WidthOrNone = union(Int, exact(@none))
 
 ---
 The data format which shows the state of objects, a `debugger`'s
-[`.format`](./Debugger.flan#format). The manual's section on
-[`DebuggerFormat`](../../../../../docs/manual/runtime/debugger.md#debuggerformat)
-specifies it.
+[`.format`](./Debugger.flan#format).
+
+It is how a value is written showing the state of objects where a data format is
+wanted: a host writes its results with it, in the vat which made them, as `fvi`
+does with [`--write-format=debug`](../../../../../docs/tools/fvi.md#debug) (see
+[top-level
+programs](../../../../../docs/manual/runtime/vats.md#top-level-programs)).
 
 It works wherever a [data format](../dataFormats.flan) does which is only
 written with. Like the format [`debug`](../dataFormats.flan#debug), it has no
-method to read or parse. Unlike the data formats of `core:dataFormats`, it is of
-one vat, and no program can import it, since what it shows is a capability.
+method to read or parse.
+
+## Overview and semantics
+
+It is an [object](../../../../../docs/manual/runtime/object.md), as every data
+format is. Its name, which its `iota` has too, is `debuggerFormat`. Since what
+it shows is a capability, no program can import it, and it is not one object
+which every vat shares, as the formats of `core:dataFormats` are: each
+`debugger` has its own. It crosses into another
+[vat](../../../../../docs/manual/runtime/vats.md#what-crosses) by being made
+again there, as the format of its `debugger` made again: that vat's own, showing
+that vat's objects.
 ---
 export final class DebuggerFormat extends DataFormat {
   ---

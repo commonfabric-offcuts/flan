@@ -4,16 +4,18 @@ Runtime library: `object`
 An `object` is a thing which has an [`iota`](./iota.md): the `iota` is its
 identity, and the object is whatever else it is besides. Some objects are built
 in, which a program is granted or imports: in its vat's
-[grant](./imports.md#the-grant), the streams `stdout`, `stderr`, and `stdin`,
-the [file system](./file-system.md) where the context gives one, and the
-[terminal object](./terminal.md); from the [`core:` sources](./imports.md#core),
-the [intrinsics object](./intrinsics.md), the [classes](./class.md), the [data
+[grant](./imports.md#the-grant), where that has them, the streams `stdout`,
+`stderr`, and `stdin`, the [file
+system](../../../src/flan-system/skeletons/core/base/FileSystem.flan), and the
+[terminal object](../../../src/flan-system/skeletons/core/base/Terminal.flan);
+from the [`core:` sources](./imports.md#core), the [intrinsics
+object](./intrinsics.md), the [classes](./class.md), the [data
 formats](./data-formats.md), and the functions of [`core:tty`](./tty.md),
 [`core:errors`](./errors.md), and [`core:guards`](./guards.md). Others a program
 makes as it runs: a [function](./function.md) for each evaluation of an `fn`, a
-[breaker](./breaker.md) for each `block` (and for each `while`, and each call of
-a function that uses `return`), and a [stream](./streams.md) for each file the
-file system opens.
+[breaker](../../../src/flan-system/skeletons/core/base/Breaker.flan) for each
+`block` (and for each `while`, and each call of a function that uses `return`),
+and a [stream](./streams.md) for each file the file system opens.
 
 ## The value
 
@@ -49,20 +51,25 @@ Object</code> holds of every object and of nothing else (not of an `iota`:
 * `StreamMark` -- A [stream mark](./streams.md#streammark) on a
   `RewindableInputStream`.
 * `Intrinsics` -- The [intrinsics object](./intrinsics.md).
-* `Breaker` -- A [breaker](./breaker.md).
-* `FileSystem` -- The [file system](./file-system.md).
-* `Terminal` -- The [terminal object](./terminal.md).
-* `Error` -- An [error](./error.md).
+* `Breaker` -- A
+  [breaker](../../../src/flan-system/skeletons/core/base/Breaker.flan).
+* `FileSystem` -- The [file
+  system](../../../src/flan-system/skeletons/core/base/FileSystem.flan).
+* `Terminal` -- The [terminal
+  object](../../../src/flan-system/skeletons/core/base/Terminal.flan).
+* `Error` -- An
+  [error](../../../src/flan-system/skeletons/core/base/Error.flan).
 * `Vats` -- [`vats`](./vats.md), the capability to make vats.
 * `Vat` -- A [vat](./vats.md).
 * `Forwarder` -- What stands in one vat for an object of another (see
   [what crosses](./vats.md#what-crosses)).
-* `Debugger` -- [`debugger`](./debugger.md), the capability which shows
-  objects' state.
+* `Debugger` --
+  [`debugger`](../../../src/flan-system/skeletons/core/base/Debugger.flan), the
+  capability which shows objects' state.
 * `DataFormat` -- [Data formats](./data-formats.md), each of which is of a class
   under it: `DebugFormat`, `DebuggerFormat`
-  ([`debugger.format`](./debugger.md#debuggerformat)), `FlanCodeFormat`,
-  `StringFormat`, or `ValueFormat`.
+  ([`debugger.format`](../../../src/flan-system/skeletons/core/base/DebuggerFormat.flan)),
+  `FlanCodeFormat`, `StringFormat`, or `ValueFormat`.
 * `FormatReader` -- A [format reader](./data-formats.md#formatreader) returned
   by `format.reader(...)`.
 * `Class` -- A [class](./class.md).
