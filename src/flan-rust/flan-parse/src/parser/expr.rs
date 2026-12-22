@@ -2083,7 +2083,7 @@ pub(super) fn is_signed_start(token: &FlanToken, src: &str) -> bool {
 
 pub(super) fn starts_operand(token: &FlanToken, src: &str) -> bool {
     match token.kind {
-        FlanTokenKind::End => false,
+        FlanTokenKind::End | FlanTokenKind::DocComment => false,
         FlanTokenKind::Punct(p) => matches!(p, "(" | "[" | "{" | "#" | "!" | "~" | "+" | "-"),
         FlanTokenKind::Word { .. } => !matches!(token.text(src), "as" | "instanceof"),
         _ => true,

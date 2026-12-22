@@ -899,7 +899,10 @@ impl<'a> Parser<'a> {
             "a spread"
         } else if token.is_punct("(")
             || !starts_operand(token, self.src())
-            || self.lexer.peek_token().is_punct(":")
+            || (!matches!(
+                token.kind,
+                FlanTokenKind::Punct(_) | FlanTokenKind::TemplateOpen(_)
+            ) && self.lexer.peek_token().is_punct(":"))
         {
             return Ok(());
         } else if token.is_word(self.src(), "hole") {

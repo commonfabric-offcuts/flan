@@ -18,13 +18,6 @@ expect not-supported-yet
 expect sequence-numbers
   rewrite both: s/(#[A-Z]\w*\()-?\d+(?=[,)])/$1_/g
 
-# A defect of the Rust's: the manual has the JS's message for this (the entry
-# for a braced `throw`'s keyword arguments in `docs/manual/flan/try-and-throw.md`,
-# at its end).
-expect throw-with-a-repeated-keyword-argument
-  baseline stderr: /: Cannot give the keyword argument `(cause|stack)` twice\.\n$/
-  tree stderr: /: Cannot use `(cause|stack)` in a `throw`: /
-
 # A defect of the JS's: it names half of a character outside the Basic
 # Multilingual Plane after a backslash in a template, where the manual has the
 # whole character ("Invalid escape" in `docs/manual/flan/errors.md`).
@@ -41,11 +34,3 @@ expect location-of-a-void-result-after-a-declaration
   input: /\b(const|let)\b/
   stderr: /: Cannot use an expression which produces `void` as the result of this block\.\n$/
   rewrite both: s/:\d+:\d+\S*: (Cannot use an expression which produces `void` as the result)/:_: $1/
-
-# A question which the manual leaves open: which of two syntax errors is
-# reported. Where a keyword argument is given twice in a call, and the token
-# after its value and the comma is malformed (a string which does not end, say),
-# the Rust reports the first of the two in the text, and the JS the second.
-expect repeated-keyword-argument-before-a-malformed-token
-  baseline stderr: /: (Unterminated|Unexpected character|Invalid|Expected) ?.*\n$/
-  tree stderr: /: Cannot give the keyword argument `[^`]*` twice\.\n$/

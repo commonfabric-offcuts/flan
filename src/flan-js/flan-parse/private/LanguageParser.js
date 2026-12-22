@@ -943,7 +943,7 @@ export class LanguageParser extends LanguageValueParser {
     if (token.isPunctuation('...') || token.isPunctuation('?')) {
       what = 'a spread';
     } else if (!LanguageParser.#startsOperand(token)
-        || this._prot_peek().isPunctuation(':')) {
+        || this.#isBeforeColon(token)) {
       // Text which begins no item, or another indexed entry's index.
       return;
     } else if ((token.kind === 'word') && (token.text === 'hole')) {
@@ -951,6 +951,37 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     throw FlanSyntaxError.afterIndexedEntry(what, token.location);
+  }
+
+  /**
+   * Indicates whether a `:` follows a token which is a whole value, as one does
+   * an indexed entry's index.
+   *
+   * @param {Token} token The token, which was just read, and which is the
+   *   stream's latest again after this.
+   * @returns {boolean} `true` iff so.
+   */
+  #isBeforeColon(token) {
+    if ((token.kind === 'punctuation') || (token.kind === 'templateOpen')) {
+      return false;
+    }
+
+    // Looking ahead makes the token after this one the stream's latest, where
+    // reading an expression which begins with this one starts from it again.
+    const stream = this._prot_stream;
+
+    stream.resetToken();
+
+    const mark = stream.mark();
+
+    this._prot_next();
+
+    const result = this._prot_peek().isPunctuation(':');
+
+    mark.reset();
+    this._prot_next();
+
+    return result;
   }
 
   /** @override */
@@ -2070,7 +2101,7 @@ export class LanguageParser extends LanguageValueParser {
         // A `?` which begins no presence test is a conditional's, which
         // `parseExpression()` reads.
         return { node, bare, operator: null, start, end };
-      } else if (this.#bareForms.has(node)) {
+      } else if (this.#bareForms.has(node) && (next.kind !== 'malformed')) {
         throw FlanSyntaxError.formNotOperand(
           this.#bareWordOf(node), next.location);
       } else if (LanguageParser.#isBinaryOperator(next)) {
@@ -6805,6 +6836,7 @@ export class LanguageParser extends LanguageValueParser {
    */
   static #startsOperand(token) {
     switch (token.kind) {
+      case 'docComment':
       case 'end': {
         return false;
       }
