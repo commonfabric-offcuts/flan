@@ -135,8 +135,10 @@ describe.each(Generators.PROGRAMS.map((g) => g.name))(
 
       // Well under what each generator does (from 7% running to 38%, and at
       // most 29% with one message), and well over what one does whose programs
-      // share a mistake.
-      expect(ran).toBeGreaterThan(count * 0.03);
+      // share a mistake. The programs of `malformed-programs` are made not to
+      // run, though a few do.
+      expect(ran).toBeGreaterThan(
+        (name === 'malformed-programs') ? 0 : (count * 0.03));
       expect(outcomes.size).toBeGreaterThan(10);
       expect(Math.max(...outcomes.values())).toBeLessThan(count * 0.5);
     });

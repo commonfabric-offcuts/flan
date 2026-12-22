@@ -125,7 +125,7 @@ export class MalformedProgramGenerator extends BaseGenerator {
         .items(random.seed(), 1).at(-1));
     const text   = new TextDecoder().decode(base.bytes);
     const tokens = text.match(MalformedProgramGenerator.#TOKEN_REGEX) ?? [];
-    const count  = 1 + random.below(2);
+    const count  = random.chance(0.25) ? 2 : 1;
 
     for (let i = 0; (i < count) && (tokens.length > 0); i++) {
       const at = random.below(tokens.length);
