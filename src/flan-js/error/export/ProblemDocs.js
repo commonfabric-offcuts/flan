@@ -549,26 +549,6 @@ export class ProblemDocs {
         forms: [{}, { callee: 'function' }]
       }],
 
-      ['GrantNameMissing', {
-        doc:
-          'A [vat](../runtime/vats.md)\'s `init()` with a grant which lacks an '
-          + 'entry the vat needs: one for a name its program uses free, or, '
-          + 'for a top-level program, `resultFile` or `format` (see '
-          + '[initialization and the '
-          + 'face](../runtime/vats.md#initialization-and-the-face)). With '
-          + 'no grant at all, every entry is lacking. Located at the call of '
-          + '`init()`.'
-      }],
-
-      ['GrantNameTaken', {
-        doc:
-          'The `init()` of a [vat](../runtime/vats.md) of a [top-level '
-          + 'program](../runtime/vats.md#top-level-programs) which uses free '
-          + 'the name `resultFile`, `format`, or `print`: the vat takes the '
-          + 'grant\'s entry of that name for writing the program\'s results, '
-          + 'and gives the program none. Located at the call of `init()`.'
-      }],
-
       ['HashAlgorithmUnknown', {
         doc:
           'The argument of `.hash()` is a symbol whose string names no '
@@ -1005,10 +985,7 @@ export class ProblemDocs {
           + '`Int`. `` An [`if`](./blocks.md#if)\'s test which produces a '
           + 'value other than a `boolean` reports `If test`, at the test: `if '
           + '(1) { => 2 }` reports `` If test must be a `Boolean`; got a value '
-          + 'of class `Int`. `` A [vat](../runtime/vats.md)\'s `init()` '
-          + 'reports a grant which is not a `record`, where its program takes '
-          + 'it through the names it uses free, as `The vat\'s grant`, at the '
-          + 'call.'
+          + 'of class `Int`. ``'
       }],
 
       ['PrintFormatUnknown', {
@@ -1298,8 +1275,8 @@ export class ProblemDocs {
           + '`iota`, ``; make an `iota` with `intrinsics.iota()` ``; and for '
           + '`exit`, ``; use the vat\'s own, '
           + '`intrinsics.exit` ``. (A name the vat grants, such as `stdout`, '
-          + 'is never unbound in a program which takes its grant through its '
-          + 'free names: see [vats](../runtime/vats.md).) _span_, present where '
+          + 'is never unbound: see [the '
+          + 'grant](../runtime/vats.md#the-grant).) _span_, present where '
           + '[`vats.make()`](../../../src/flan-system/skeletons/core/base/Vats.flan#make) '
           + 'raises it, is the variable\'s span in the program the vat is made '
           + 'of.'

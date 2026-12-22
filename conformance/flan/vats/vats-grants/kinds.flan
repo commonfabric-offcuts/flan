@@ -1,12 +1,12 @@
-const imports = dataFormats.flanCode.parse(
-  "import { nope } from core:base\n=> [nope, x]")
-const main = dataFormats.flanCode.parse("fn main() => 1")
-fn messageOf(program) {
+const texts = [
+  "import { nope } from core:base\n=> [nope, x]",
+  "fn main() => x",
+  "fn main() => 1\n=> x"
+]
+texts.forEach(fn (-, text) {
   try {
-    return vats.make(program, grantNames: []).class.name
+    vats.make(dataFormats.flanCode.parse(text))
   } catch (e) {
-    return errors.messageOf(e)
+    dataFormats.fval1.write(stdout, errors.messageOf(e))
   }
-}
-dataFormats.fval1.write(stdout, messageOf(imports), layout: @compact)
-dataFormats.fval1.write(stdout, messageOf(main), layout: @compact)
+})

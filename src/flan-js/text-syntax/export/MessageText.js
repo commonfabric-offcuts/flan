@@ -1,15 +1,17 @@
+import { UnicodeProperties } from '@this/unicode';
+
 import { StringEscapes } from '#x/StringEscapes';
 
 /**
  * How a message shows the text it quotes, as the manual's errors page states
  * it ("Quoting in messages"), so that no message carries a character which is
  * not graphic as itself, and every message can be printed. A character is not
- * graphic if its Unicode general category, by the host's regular expressions,
- * is one of the other characters (`C`: a control, format, surrogate,
- * private-use, or unassigned code point), a line or paragraph separator (`Zl`,
- * `Zp`), or a space separator (`Zs`) other than the space, `U+0020`; such a
- * character is shown in a `\u{...}` escape, in minimal lower case hex, with
- * one escape for each run of them, its code points separated by `,`.
+ * graphic if its Unicode general category is one of the other characters (`C`:
+ * a control, format, surrogate, private-use, or unassigned code point), a line
+ * or paragraph separator (`Zl`, `Zp`), or a space separator (`Zs`) other than
+ * the space, `U+0020`; such a character is shown in a `\u{...}` escape, in
+ * minimal lower case hex, with one escape for each run of them, its code points
+ * separated by `,`.
  *
  * Two forms use that one test: {@link MessageText.contentOf} for a string a
  * message quotes as itself (a key, a keyword, a tag, a name standing alone),
@@ -26,27 +28,6 @@ export class MessageText {
   //
 
   /**
-   * @type {string} Pattern source for one character which is not graphic,
-   * for the regexes below to be built from (under the `u` flag, in which an
-   * unpaired surrogate is a character of its own, of category `Cs`).
-   */
-  static #NOT_GRAPHIC = '[\\p{C}\\p{Zl}\\p{Zp}]|(?! )\\p{Zs}';
-
-  /**
-   * @type {RegExp} Matcher, global, for each run of what {@link #contentOf}
-   * escapes: a quote, a backslash, or a character which is not graphic.
-   */
-  static #CONTENT_REGEX =
-    new RegExp(`(?:["\\\\]|${MessageText.#NOT_GRAPHIC})+`, 'gu');
-
-  /**
-   * @type {RegExp} Matcher, global, for each run of what {@link #visibleOf}
-   * escapes: characters which are not graphic.
-   */
-  static #VISIBLE_REGEX =
-    new RegExp(`(?:${MessageText.#NOT_GRAPHIC})+`, 'gu');
-
-  /**
    * Gets the text a message shows for a string it quotes as itself: the
    * string's content as a single-line string literal writes it, without the
    * quotes and compactly (`\"`, `\\`, `\n`, `\r`, `\t`, and `\e`, see
@@ -59,8 +40,7 @@ export class MessageText {
    * @returns {string} The text.
    */
   static contentOf(string) {
-    return string.replace(MessageText.#CONTENT_REGEX,
-      (run) => MessageText.#escapedRunOf(run, true));
+    return MessageText.#textOf(string, true);
   }
 
   /**
@@ -93,8 +73,36 @@ export class MessageText {
    * @returns {string} The text, made visible.
    */
   static visibleOf(text) {
-    return text.replace(MessageText.#VISIBLE_REGEX,
-      (run) => MessageText.#escapedRunOf(run, false));
+    return MessageText.#textOf(text, false);
+  }
+
+  /**
+   * Finds the end of a run of characters which are all escaped, or all not.
+   *
+   * @param {string} text The text.
+   * @param {number} start The index of the start of the run.
+   * @param {boolean} named Whether the characters with escapes of their own
+   *   are escaped whether or not they are graphic (as {@link #contentOf} does).
+   * @param {boolean} escaped Which of the two the run is of.
+   * @returns {number} The index just past the run, `start` for an empty one.
+   */
+  static #endOfRun(text, start, named, escaped) {
+    let at = start;
+
+    while (at < text.length) {
+      const codePoint = /** @type {number} */ (text.codePointAt(at));
+      const char      = String.fromCodePoint(codePoint);
+      const isEscaped = !MessageText.#isGraphic(codePoint)
+        || (named && (StringEscapes.namedEscapeOf(char) !== null));
+
+      if (isEscaped !== escaped) {
+        break;
+      }
+
+      at += char.length;
+    }
+
+    return at;
   }
 
   /**
@@ -128,6 +136,47 @@ export class MessageText {
     }
 
     return (codes.length === 0) ? result : `${result}\\u{${codes.join(',')}}`;
+  }
+
+  /**
+   * Indicates whether a character is graphic, and so may appear in a message as
+   * itself.
+   *
+   * @param {number} codePoint The character's code point.
+   * @returns {boolean} `true` iff it is.
+   */
+  static #isGraphic(codePoint) {
+    if (codePoint === 0x20) {
+      return true;
+    }
+
+    // The other characters are `Cc`, `Cf`, `Cs`, `Co`, and `Cn`, and the
+    // separators `Zs`, `Zl`, and `Zp`.
+    return !/^[CZ]/.test(UnicodeProperties.of(codePoint).generalCategory);
+  }
+
+  /**
+   * Gets the text a message shows for a text: each run of characters which are
+   * escaped, escaped, and the rest as it is.
+   *
+   * @param {string} text The text.
+   * @param {boolean} named As for {@link #endOfRun}.
+   * @returns {string} The text to show.
+   */
+  static #textOf(text, named) {
+    let result = '';
+    let at     = 0;
+
+    while (at < text.length) {
+      const start = MessageText.#endOfRun(text, at, named, false);
+      const end   = MessageText.#endOfRun(text, start, named, true);
+
+      result += text.slice(at, start)
+        + MessageText.#escapedRunOf(text.slice(start, end), named);
+      at = end;
+    }
+
+    return result;
   }
 
   static {

@@ -107,6 +107,14 @@ node "${srcDir}/tester/build/generate-build-info.js" \
     "${copyDir}/flan-js/std-builtins/generated/build.js" \
 || exit "$?"
 
+# The Unicode data, and the test of grapheme clusters, likewise.
+node "${srcDir}/tester/build/generate-unicode.js" \
+    "${unicodeDataDir}" \
+    "${copyDir}/flan-js/unicode/generated/data.js" \
+    "${copyDir}/tester/unicode/generated/breakTests.js" \
+    > /dev/null \
+|| exit "$?"
+
 # The conformance module that `scripts/dev-build` generates for the tests.
 mkdir -p "${copyDir}/tester/conformance/generated" || exit "$?"
 cat > "${copyDir}/tester/conformance/generated/files.d.ts" << 'EOD'

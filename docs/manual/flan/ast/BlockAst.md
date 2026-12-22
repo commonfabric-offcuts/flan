@@ -54,4 +54,6 @@ caught. A block with no breaker makes none.
   Without it, a block with a result which would produce `void`, by its
   result or by its breaker given no value, is a runtime error, ``Cannot use
   an expression which produces `void` as the result of this block.``,
-  located at the result.
+  located at the result: where that is the nested `Block` which a definition
+  after a statement [begins](./from-text.md), at the nested one's result, which
+  is the text's `=>` statement's expression.

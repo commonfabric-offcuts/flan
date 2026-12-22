@@ -744,6 +744,7 @@ impl<'a> Parser<'a> {
                 params: vec![
                     ParamDecl {
                         name: Some(args_name),
+                        name_span: None,
                         kind: ParamKind::Rest,
                         guard: None,
                         unused: false,
@@ -751,6 +752,7 @@ impl<'a> Parser<'a> {
                     },
                     ParamDecl {
                         name: Some(kw_name),
+                        name_span: None,
                         kind: ParamKind::KeywordRest,
                         guard: None,
                         unused: false,

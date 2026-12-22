@@ -32,6 +32,10 @@ export class SourceText {
 
   // @defaultConstructor
 
+  //
+  // Instance members
+  //
+
   /**
    * Takes the source, and gives what the parser's stream is to read: the
    * same text, which this instance keeps as the stream reads it.
@@ -54,18 +58,26 @@ export class SourceText {
 
   /**
    * Gets the span of the text from one position to another, less any
-   * whitespace at its start and end.
+   * whitespace (of Flan's, which is ASCII) at its start and end.
    *
    * @param {number} start The start, in UTF-16 code units.
    * @param {number} end The end (exclusive), likewise.
    * @returns {TextSpan} The span.
    */
   spanOf(start, end) {
-    const raw       = this.#text.slice(start, end);
-    const trimStart = raw.length - raw.trimStart().length;
-    const from      = start + trimStart;
-    const to        = Math.max(from, start + raw.trimEnd().length);
-    const cpFrom    = this.#codePointsBefore(from);
+    const text = this.#text;
+    let   from = start;
+    let   to   = Math.max(from, Math.min(end, text.length));
+
+    while ((from < to) && SourceText.#isWhitespace(text.charCodeAt(from))) {
+      from++;
+    }
+
+    while ((from < to) && SourceText.#isWhitespace(text.charCodeAt(to - 1))) {
+      to--;
+    }
+
+    const cpFrom = this.#codePointsBefore(from);
 
     return Object.freeze({
       start:  cpFrom,
@@ -93,6 +105,16 @@ export class SourceText {
     }
 
     return index + k;
+  }
+
+  /**
+   * Gets the text from a position on.
+   *
+   * @param {number} position The position, in UTF-16 code units.
+   * @returns {string} The text.
+   */
+  textFrom(position) {
+    return this.#text.slice(position);
   }
 
   /**
@@ -173,6 +195,21 @@ export class SourceText {
       this.#text += value;
       yield value;
     }
+  }
+
+  //
+  // Static members
+  //
+
+  /**
+   * Indicates whether a code unit is one of Flan's whitespace characters.
+   *
+   * @param {number} unit The code unit.
+   * @returns {boolean} `true` iff it is.
+   */
+  static #isWhitespace(unit) {
+    return (unit === 0x20) || (unit === 0x0a) || (unit === 0x0d)
+      || (unit === 0x09);
   }
 
   static {

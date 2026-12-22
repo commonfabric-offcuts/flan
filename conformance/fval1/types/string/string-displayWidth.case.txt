@@ -1,0 +1,101 @@
+#
+# A string's display width goes by the release's version of Unicode, 18.0,
+# whatever runs the program. Each of these is different as of that version: a
+# mark which is unassigned before it, and so was visible, and a virama which
+# joins the letter after it to the letter before, one cluster and not two.
+#
+
+$ flan --eval '"\u{1ade}".displayWidth'
+0
+--
+
+$ flan --eval '"a\u{94d,924}".displayWidth'
+1
+--
+
+#
+# A Hangul jamo is by `Hangul_Syllable_Type`. The vowel signs of Kirat Rai join
+# as vowel jamo do, but are not jamo.
+#
+
+$ flan --eval '"\u{16d63,16d67}".displayWidth'
+1
+--
+
+$ flan --eval '"\u{1161,1162}".displayWidth'
+2
+--
+
+#
+# A visible character which attaches to one before it, by its
+# `Grapheme_Cluster_Break`, takes space whatever its general category: the Thai
+# and Lao vowels `U+0E33` and `U+0EB3` are letters. With nothing to attach to,
+# it is by itself. Several count as one does, so that a vowel counts the same
+# whether it is written as one code point or as two.
+#
+
+$ flan --eval '`${"กำ".displayWidth} ${"ກຳ".displayWidth} ${"\u{e33}".displayWidth}`'
+"2 2 1"
+--
+
+$ flan --eval '`${"\u{d15,d4a}".displayWidth} ${"\u{d15,d46,d3e}".displayWidth}`'
+"2 2"
+--
+
+#
+# A skin tone modifier which modifies nothing is a swatch by itself: after a
+# letter, after an emoji which has no skin, after another modifier, and with
+# nothing before it. It does modify what can be modified, directly before it or
+# with a variation selector between the two, but with nothing else between.
+#
+
+$ flan --eval '`${"a\u{1f3fd}".displayWidth} ${"\u{1f600,1f3fd}".displayWidth} ${"\u{1f44d,1f3fd,1f3fd}".displayWidth} ${"\u{1f3fd}".displayWidth}`'
+"3 4 4 2"
+--
+
+$ flan --eval '`${"\u{1f44d,1f3fd}".displayWidth} ${"\u{270c,fe0f,1f3fd}".displayWidth} ${"\u{270c,301,1f3fd}".displayWidth}`'
+"2 2 3"
+--
+
+$ flan --eval '`${"\u{1f469,1f3fd,200d,1f680}".displayWidth}`'
+"2"
+--
+
+#
+# So what cuts a text to a width can come between the two.
+#
+
+$ flan --eval '`|${"a\u{1f3fd}", maxWidth: 2}|`'
+"|a|"
+--
+
+#
+# A `Prepended_Concatenation_Mark` is a format character, but a visible one:
+# each of the 13, on a line of its own. With what it is drawn with, it is one
+# cluster.
+#
+
+$ flan --eval '"\u{600,a,601,a,602,a,603,a,604,a,605,a,6dd,a,70f,a,890,a,891,a,8e2,a,110bd,a,110cd}".displayWidth'
+13
+--
+
+$ flan --eval '`${"\u{600,661}".displayWidth} ${"\u{600,6f22}".displayWidth}`'
+"1 2"
+--
+
+#
+# Jamo which compose into a syllable count two, with a filler among them too,
+# but not fillers alone, which show nothing.
+#
+
+$ flan --eval '`${"\u{115f,1161}".displayWidth} ${"\u{1160,11a8}".displayWidth} ${"\u{115f,1160,11a8}".displayWidth} ${"\u{115f,1160}".displayWidth}`'
+"2 2 2 0"
+--
+
+#
+# A digit, a `#`, or a `*` with emoji presentation is no emoji.
+#
+
+$ flan --eval '`${"0\u{fe0f}".displayWidth} ${"#\u{fe0f}".displayWidth} ${"*\u{fe0f}".displayWidth}`'
+"1 1 1"
+--

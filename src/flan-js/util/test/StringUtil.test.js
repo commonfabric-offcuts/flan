@@ -153,4 +153,27 @@ describe('StringUtil', () => {
       });
     });
   });
+
+  describe('.trim()', () => {
+    test.each`
+      string                      | expected
+      ${''}                       | ${''}
+      ${' \t\r\n '}               | ${''}
+      ${'a b'}                    | ${'a b'}
+      ${'  a b\n'}                | ${'a b'}
+      ${'\ufeff\xa0a\u3000'}      | ${'a'}
+      ${'\u200ba\x85'}            | ${'\u200ba\x85'}
+    `('gets $expected given $string', ({ string, expected }) => {
+      expect(StringUtil.trim(string)).toBe(expected);
+    });
+
+    test('takes 25 characters as whitespace', () => {
+      const trimmed = Array.from({ length: 0x10000 },
+        (_unused, i) => String.fromCharCode(i))
+        .filter((c) => StringUtil.trim(c) === '');
+
+      expect(trimmed).toHaveLength(25);
+      expect(StringUtil.trim(trimmed.join(''))).toBe('');
+    });
+  });
 });

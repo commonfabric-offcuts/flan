@@ -183,8 +183,9 @@ describe('RewindableInputStream and StreamMark in Flan', () => {
         ]
       """, form: @program)
 
-      const v = vats.make(childCode)
-      const res = v.init({ :r, r2: r, :parentMark, other: fn () => 1 })
+      const v = vats.make(
+        childCode, grant: { other: fn () => 1, :parentMark, :r, r2: r })
+      const res = v.init()
       const childMark = res[13]
       const rBack = res[14]
       // Ending the child vat does not release the mark it made on r.
@@ -284,12 +285,14 @@ describe('RewindableInputStream and StreamMark in Flan', () => {
         ]
       """, form: @program)
 
-      const v = vats.make(childCode)
-      => v.init({
-        badType:      new BadType(),
-        oversized:    new Oversized(),
-        emptyForever: new EmptyForever()
-      })
+      => vats.make(
+        childCode,
+        grant: {
+          badType:      new BadType(),
+          emptyForever: new EmptyForever(),
+          oversized:    new Oversized()
+        }
+      ).init()
     `));
 
     const tags = [...Array(out.length).keys()]
@@ -341,7 +344,7 @@ describe('RewindableInputStream and StreamMark in Flan', () => {
         ]
       """, form: @program)
 
-      const childRes = vats.make(childCode).init({ reader: fReader })
+      const childRes = vats.make(childCode, grant: { reader: fReader }).init()
       => [
         fReader instanceof FormatReader,
         fReader.iota != jReader.iota,

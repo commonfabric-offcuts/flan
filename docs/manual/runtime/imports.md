@@ -229,11 +229,9 @@ entry1:1:1-33: Cannot import from `sys:options`: no such source.
 ## The grant
 
 What a vat is granted is no import source: there is no `cap:`, and no import
-reaches a capability. A program gets its vat's grant only as it is handed it, as
-its [vat's](./vats.md#initialization-and-the-face) `init` hands it over: a
-program which declares `main` gets it as `main`'s argument, and any other
-program through the names it uses **free**, each bound to the grant's member of
-that name. In a vat which a context such as `fvi` or `flan` makes, the grant
+reaches a capability. A program gets its [vat's grant](./vats.md#the-grant)
+through the names it uses **free**, each bound to the grant's member of that
+name. In a vat which a context such as `fvi` or `flan` makes, the grant
 holds the vat's [built-in objects](./README.md#the-global-environment), of those
 the vat has: `stdin`, `stdout`, `stderr`, `fileSystem`, `terminal`, `vats`, and
 `debugger` (`terminal` though it answers as "no terminal" where there is none);

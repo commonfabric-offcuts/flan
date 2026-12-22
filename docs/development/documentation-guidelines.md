@@ -29,6 +29,10 @@ govern documentation as much as code.
   method of a built-in class does, the constructor included. The manual is the
   authority on the rest of what the reference covers. [What goes
   where](#what-goes-where) has the rule for each kind of statement.
+* The [contents](../contents.md) is the one list of the pages of the manual and
+  the reference, in the order to read them in, which the site's navigation is
+  made from (see [building](./building.md#building-the-manual-as-a-site)). A page
+  which is added, moved, or removed is so there too, in the same change.
 * The entries of the manual's [catalog of runtime
   errors](../manual/flan/errors.md#runtime-error-catalog) are made from the code
   when the site is built: each problem's tag, fields, and messages from

@@ -2,9 +2,6 @@
 // the reference. See "Skeletons" in `src/flan-system/README.md`.
 
 import { Vat } from core:base
-import { arrayOf, union } from core:guards
-
-const Names = arrayOf(union(Symbol, String))
 
 ---
 The capability to make vats, each of which runs another program, with only the
@@ -18,21 +15,22 @@ grants it, and `fvi` does not. A program which makes a vat may grant its own
 ---
 export final class Vats extends Object {
   ---
-  Makes a vat of a program. It runs none of the program, and grants it nothing:
-  both are for the vat's [`.init()`](./Vat.flan#init).
+  Makes a vat of a program, granting it what its free names are to be bound to.
+  It runs none of the program, which is for the vat's
+  [`.init()`](./Vat.flan#init).
 
   A program which a vat cannot be made of is an error of this call, such as one
-  with an import of what is not there, or one which declares `main` and has an
-  unbound variable. The manual's section on
+  with an import of what is not there, or one which uses free a name which the
+  grant has no entry for. The manual's section on
   [errors](../../../../../docs/manual/runtime/vats.md#errors) has how to find
   where in the program it is.
 
   ```console
   $ flan
   > const program = dataFormats.flanCode.parse("=> width * 2")
-  > vats.make(program).init({ width: 21 })
+  > vats.make(program, grant: { width: 21 }).init()
   42
-  > vats.make(program, grantNames: [@height])
+  > vats.make(program, grant: { height: 21 })
   entry3:1:1-41: Unbound variable: `width`.
   ```
 
@@ -42,17 +40,16 @@ export final class Vats extends Object {
       what the [`.parse()`](./FlanCodeFormat.flan#parse) and
       [`.readToEnd()`](./FlanCodeFormat.flan#readtoend) of
       `dataFormats.flanCode` give. One made from data is checked as text is.
-    * grantNames: The names which the grant will have. With them, a name which
-      the program uses free, and which is not among them, is an unbound variable
-      now, the first in the order the program uses them. Without them, a name
-      which the grant lacks is an error of [`.init()`](./Vat.flan#init). They
-      make no difference to a program which declares `main`, since it has no
-      free names.
+    * grant: What the vat is granted, whose entries [cross into
+      it](../../../../../docs/manual/runtime/vats.md#what-crosses). Each name
+      which the program uses free is bound to the entry of that name. The
+      program has no use of the other entries. Left out, it is the same as an
+      empty record.
   * returns: The vat.
   ---
   public make(
-    unused program     :: Pickle,
-    unused :grantNames :: ?Names
+    unused program :: Pickle,
+    unused :grant  :: ?Record
   ) :: Vat {
     throw #core.DocSkeleton@1 {}
   }

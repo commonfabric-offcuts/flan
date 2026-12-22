@@ -196,6 +196,30 @@ describe('FlanParser', () => {
         .toThrow(/^1:3: /);
     });
 
+    test.each([
+      ['const x', 'constructor() { void; const x = 1 }', 'const '],
+      ['const x', 'constructor() { void; let /* x */ ?x }', 'let /* x */ ?'],
+      ['const x', 'constructor() { fn x() => 1 }', 'fn '],
+      ['const x', 'constructor() { final class x {} }', 'final class '],
+      ['const x', 'constructor() { const #ident("x") = 1 }', 'const '],
+      ['class x {}', 'constructor(a, x) {}', 'constructor(a, '],
+      ['class x {}', 'constructor(a, ?x) {}', 'constructor(a, ?'],
+      ['class x {}', 'constructor(k: ?x) {}', 'constructor(k: ?'],
+      ['class x {}', 'constructor(:x) {}', 'constructor(:'],
+      ['class x {}', 'constructor(...x) {}', 'constructor(...'],
+      ['class x {}', 'constructor(...: x) {}', 'constructor(...: '],
+      ['static let x', 'static { "😀"; const x = 1 }', '"😀"; const ']
+    ])('locates a name which a class with `%s` may not declare in `%s`',
+      (member, code, before) => {
+        const start  = `class C { ${member}; `;
+        const text   = `${start}${code} }`;
+        const at     = code.indexOf(before) + before.length;
+        const column = [...`${start}${code.slice(0, at)}`].length + 1;
+
+        expect(() => FlanParser.parseTopLevelProgram(text))
+          .toThrow(new RegExp(`^1:${column}: Cannot declare \`x\` in `));
+      });
+
     test('parses the same in small chunks as in one', () => {
       const text   = 'const a = [1, 2]\na.length; x';
       const whole  = FlanParser.parseTopLevelProgram(text);

@@ -189,6 +189,12 @@ assume) when the host has them, for all but small values, through the private
 `HostByteCodec`; the plain-ECMAScript `PortableByteCodec` gives exactly the
 same results and does the whole job where they are missing.
 
+Some of ECMAScript's built-ins depend on the host's version of Unicode, which
+need not be [the release's](../../manual/runtime/implementation.md#the-unicode-version):
+`Intl`, and a regular expression's `\p{...}`. The library uses neither, but for
+`\p{Cc}` and `\p{Cs}`, which are the same in every version. For everything else,
+it has data of its own, in `@this/unicode`. The linter checks.
+
 The one Node-only package is `@this/cli-node`: the Node side of the
 command-line tools (`NodeIo`, which a tool's `bin/` makes and hands its
 `run()`, and `TerminalQuery`, which asks the controlling terminal for its
