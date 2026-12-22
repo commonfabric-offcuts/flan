@@ -9,14 +9,14 @@ and JSONC is JSON with comments. `fvi` reads either with `--read-format=json` or
 the two grammars, how JSON values map onto `FabricValue`s in both directions,
 and what is an error.
 
-The guiding rule is the [project motto](../manual/README.md), **"Death before
-confusion!"**: a value is read or written as exactly what it is, or not at all.
-JSON has no form for most `FabricValue` types, and none is invented for them. In
-particular JSON has one kind of number, and it is the
+The guiding rule is the [project motto](../flan/README.md#the-motto), **"Death
+before confusion!"**: a value is read or written as exactly what it is, or not
+at all. JSON has no form for most `FabricValue` types, and none is invented for
+them. In particular JSON has one kind of number, and it is the
 [`float`](../../src/flan-system/skeletons/core/base/Float.flan): every JSON
 number reads as a float, and an
-[`int`](../../src/flan-system/skeletons/core/base/Int.flan) cannot be written
-as JSON at all, because `1` on the way out would come back as `1.0`, a different
+[`int`](../../src/flan-system/skeletons/core/base/Int.flan) cannot be written as
+JSON at all, because `1` on the way out would come back as `1.0`, a different
 value.
 
 ## The grammars

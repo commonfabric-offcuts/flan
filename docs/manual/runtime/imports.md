@@ -269,8 +269,8 @@ entries in the resolution's grant, so the same resolution can serve any number
 of vats, each with its own objects and `iota`s.
 
 Authority this way, only from what a program is handed, is the
-object-capability model's (see the manual's
-[references](../README.md#references)).
+object-capability model's (see the Flan chapter's
+[references](../../flan/README.md#references)).
 
 ## Which context offers which sources
 

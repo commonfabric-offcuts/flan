@@ -10,11 +10,14 @@ govern documentation as much as code.
 
 ## Where things are stated
 
-* The [manual](../manual/README.md) is the authority on the syntaxes, their
-  semantics, the error texts, and `fvi`'s command line, and on everything else a
-  program can rely on but for what the reference is the authority on. A question
-  the manual leaves open, once settled, is written into the manual page it
-  concerns, with conformance cases to match, not into a README.
+* The [manual](../README.md) is all of `docs/` but for `docs/development/`,
+  together with the **reference**, its part which is made from Flan. Where this
+  page tells the two apart, "the manual" is the Markdown in `docs/`. That is the
+  authority on the syntaxes, their semantics, the error texts, and `fvi`'s
+  command line, and on everything else a program can rely on but for what the
+  reference is the authority on. A question the manual leaves open, once
+  settled, is written into the manual page it concerns, with conformance cases
+  to match, not into a README.
 * Each [future direction](../future-directions/README.md) has a page of
   its own in the manual. The README there lists them, each link being the page's
   title, and says nothing of what is in any one of them.
@@ -22,17 +25,18 @@ govern documentation as much as code.
   modules, and of the [skeletons](./coding-guidelines/flan.md#skeletons) which
   declare what is built in. Its pages are made from them when the site is built,
   and are not in the repository. So it is read on the
-  [site](https://commonfabric-offcuts.github.io/flan/reference/), in a local
+  [site](https://commonfabric-offcuts.github.io/flan/core/), in a local
   build of it with `scripts/dev-build-site` (see
   [building](./building.md#building-the-manual-as-a-site)), or in the `.flan`
   files themselves, which have the same text. It is the authority on what each
   method of a built-in class does, the constructor included. The manual is the
   authority on the rest of what the reference covers. [What goes
   where](#what-goes-where) has the rule for each kind of statement.
-* The [contents](../contents.md) is the one list of the pages of the manual and
-  the reference, in the order to read them in, which the site's navigation is
-  made from (see [building](./building.md#building-the-manual-as-a-site)). A page
-  which is added, moved, or removed is so there too, in the same change.
+* The manual's [`README.md`](../README.md) is the one list of its pages, those
+  of the reference included, in the order to read them in, which the site's
+  navigation is made from (see
+  [building](./building.md#building-the-manual-as-a-site)). A page which is
+  added, moved, or removed is so there too, in the same change.
 * The entries of the manual's [catalog of runtime
   errors](../flan/errors.md#runtime-error-catalog) are made from the code
   when the site is built: each problem's tag, fields, and messages from
@@ -51,9 +55,9 @@ govern documentation as much as code.
 * The [coding guidelines](./coding-guidelines/README.md) and this page are the
   authority on how the project is written.
 * Where a mechanism follows another language or system, the manual page
-  describing that mechanism says so, with a citation. The manual's
-  top-level References only names the languages Flan takes direction from,
-  without per-language details.
+  describing that mechanism says so, with a citation. The
+  [references](../flan/README.md#references) of the Flan chapter begin with the
+  languages Flan takes direction from, without per-language details.
 
 ### What goes where
 
@@ -156,9 +160,9 @@ limits", "like every primitive, it can also be written in the long-hand
 form"). After writing a sentence of that kind, search the documentation for
 its phrase, and keep only the statement where the rule is introduced.
 
-The motto is an example: the manual's front page introduces it and states
-where it comes from, and anywhere else it is simply named, with no attribution
-of its own.
+The [motto](../flan/README.md#the-motto) is an example: the Flan chapter
+introduces it and states where it comes from, and anywhere else it is simply
+named, with no attribution of its own.
 
 ## Naming things
 

@@ -1111,7 +1111,7 @@ Some objects' methods raise several of these, as follows:
 The entries of the catalog, one for each problem in the order of their names,
 are made from the code when the manual is built as a site, and are on [this page
 on the
-site](https://commonfabric-offcuts.github.io/flan/manual/flan/errors.html#runtime-error-catalog).
+site](https://commonfabric-offcuts.github.io/flan/flan/errors.html#runtime-error-catalog).
 The code is `ProblemCatalog`, which has each problem's tag, fields, and
 messages, and `ProblemDocs`, which has its description, both in
 `src/flan-js/error/export/`.
@@ -1166,7 +1166,7 @@ A problem's name for why something failed, and the direction for errors no
 `catch` in a vat can catch (below), follow E's broken references: in E, a
 reference which breaks (when its vat fails, say) carries a *problem* saying
 why (`Ref.optProblem()`), and `whenBroken` reactors elsewhere observe it (see
-the manual's [references](../manual/README.md#references)).
+the Flan chapter's [references](./README.md#references)).
 
 **A system problem's payload** is a record of the facts its message is made
 from, each a Flan value by what it is: a name (of a type, a class, a method, a

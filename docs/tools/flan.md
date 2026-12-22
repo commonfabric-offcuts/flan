@@ -1,5 +1,5 @@
-Manual: The `flan` command
-==========================
+The `flan` command
+==================
 
 `flan` runs a [Flan](../flan/README.md) program, as `node`, `java`, or
 `python` run theirs: given a program, it reads and runs it once with its

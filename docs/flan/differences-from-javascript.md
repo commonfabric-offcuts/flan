@@ -24,8 +24,8 @@ notation](#guards-and-type-notation).
 A few reasons account for most of the differences, and the entries below
 refer to them by name:
 
-* **"Death before confusion."** The project's motto (see the
-  [manual](../manual/README.md)): a computation that can no longer be sure of
+* **"Death before confusion."** The project's
+  [motto](./README.md#the-motto): a computation that can no longer be sure of
   its own state stops, rather than carrying on. In the language, it means that a
   form a reader could take two ways is an error until it is written one way, and
   that a mistake shows up where it is made, as an error, rather than as a wrong
@@ -40,13 +40,11 @@ refer to them by name:
   is apart from data, as an [identity-bearing
   object](../manual/runtime/README.md#identity-bearing-objects).
 * **Object capabilities.** Flan and its runtime are founded on the E language
-  and the object-capability model (see the manual's
-  [references](../manual/README.md#references)): a program has the authority it
-  is handed, and no other.
+  and the object-capability model (see the [references](./README.md#references)
+  of the Flan chapter): a program has the authority it is handed, and no other.
 * **Everything is a method call.** Every access form and operator is a
-  call of a method of its operand, as in Smalltalk (see the
-  [references](./README.md#references) of the Flan chapter, and
-  [desugaring](./desugaring.md)).
+  call of a method of its operand, as in Smalltalk (see the same
+  references, and [desugaring](./desugaring.md)).
 
 ## Values and the data model
 

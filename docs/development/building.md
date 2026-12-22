@@ -1536,42 +1536,44 @@ exact text depends on the renderer's version.
 scripts/dev-build-site
 ```
 
-Builds the [manual](../manual/README.md) and the
-[reference](../../src/flan-system/) as a static HTML site, in `out/site/`, with
+Builds the [manual](../README.md), with its
+[reference](../../src/flan-system/), as a static HTML site, in `out/site/`, with
 `src/tester/site/build-site.js`. To read it, open `out/site/index.html` in a
 browser; it needs no server. It builds what it needs first, the JS tree
 (`scripts/dev-build --js`) and the editor tooling's grammars, so it is the one
 command to run. It takes a few seconds, and the same input makes the same files.
 
-* **Pages.** Each Markdown page of the manual has an HTML page at the matching
-  path, a `README.md`'s being its directory's `index.html`, and the top-level
+* **Pages.** The manual's Markdown is all of `docs/` but for its list of pages,
+  `docs/README.md`, and the docs of `docs/development/`. Each file has an HTML
+  page at the matching path (`docs/flan/blocks.md` is `flan/blocks.html`), a
+  `README.md`'s being its directory's `index.html`, and the top-level
   `README.md` is the front page. The pages of the reference are made from the
   doc comments in `src/flan-system/`, those of the system Flan modules and of
   the [skeletons](./coding-guidelines/flan.md#skeletons): one for each import
-  source, one for each built-in class, and an index. The repository has none of
-  those pages. The entries of the manual's [catalog of runtime
-  errors](../flan/errors.md#runtime-error-catalog) are made from the
-  built code too, `ProblemCatalog` and `ProblemDocs` (in
-  `src/flan-js/error/export/`), by `ErrorCatalog.js`, and are put on their page
-  in place of the paragraph which links to them on the site, by its URL; the
-  repository has no copy of them either. A paragraph which is nothing but a link
-  to a value (`.fval`) or a program (`.flan`) beside a page of the manual is a
-  style demo, as on the page of [terminal
-  palettes](../manual/runtime/tty.md#the-demo-renderings): the site shows it in
-  each default palette, as colored text, which the built `fvi` writes (a value
-  as FVAL1, with its prefix, and a program's value in `debug` form) at the depth
-  `rgb` and the width 80, with the palette's `default` given a background which
-  suits it (see `StyleDemo.js`).
+  source (`core/tty.html`, `sys/ttyPolicy.html`), one for each built-in class
+  (`core/base/Int.html`), and an index (`core/index.html`). The repository has
+  none of those pages. The entries of the manual's [catalog of runtime
+  errors](../flan/errors.md#runtime-error-catalog) are made from the built code
+  too, `ProblemCatalog` and `ProblemDocs` (in `src/flan-js/error/export/`), by
+  `ErrorCatalog.js`, and are put on their page in place of the paragraph which
+  links to them on the site, by its URL; the repository has no copy of them
+  either. A paragraph which is nothing but a link to a value (`.fval`) or a
+  program (`.flan`) beside a page of the manual is a style demo, as on the page
+  of [terminal palettes](../manual/runtime/tty.md#the-demo-renderings): the site
+  shows it in each default palette, as colored text, which the built `fvi`
+  writes (a value as FVAL1, with its prefix, and a program's value in `debug`
+  form) at the depth `rgb` and the width 80, with the palette's `default` given
+  a background which suits it (see `StyleDemo.js`).
 * **Navigation.** The site has one list of its pages, those of the manual and of
-  the reference alike, [`docs/contents.md`](../contents.md). The navigation at
-  the side of each page is made from it, with its labels, and so are the links at
-  the page's end to the previous page and the next. A new page needs an entry
-  there, as does a new module or built-in class, which has a page of the
-  reference: the script exits with status 1 if a page has no entry, or more than
-  one, or if an entry's page is not there. An item is a link alone, for the
-  page; or "See" and a link, for a page whose own entry is elsewhere in the list,
-  as the data model has for the pages of its types; or text alone, for a group
-  of pages which has no page of its own.
+  the reference alike, [`docs/README.md`](../README.md). The navigation at the
+  side of each page is made from it, with its labels, and so are the links at
+  the page's end to the previous page and the next. It shows what is under a
+  page on that page and on those under it. A new page needs an entry there, as
+  does a new module or built-in class, which has a page of the reference: the
+  script exits with status 1 if a page has no entry, or more than one, or if an
+  entry's page is not there. An item is a link alone, for a page, or text alone,
+  for a group of pages which has no page of its own. A group is shown wherever
+  what it is in is, with what is in it, and has no part in a page's path.
 * **Links.** A link from one page to another is relative, so that the site can
   be served from any path, and a link to any other file is to that file on
   GitHub, on `main`. A link to the `.flan` file of a module or a skeleton, in

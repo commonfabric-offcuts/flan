@@ -1,5 +1,5 @@
-Manual: terminal output of `fvi` and `flan`
-===========================================
+Terminal output of `fvi` and `flan`
+===================================
 
 [`fvi`](./fvi.md) and [`flan`](./flan.md) each find out where
 their output goes, and print values there to suit: colored, where a terminal

@@ -174,7 +174,7 @@ export class ErrorCatalog {
   static SOURCE = 'src/flan-js/error/export/ProblemDocs.js';
 
   /** @type {string} The URL of the catalog on the site. */
-  static URL = `${SitePaths.SITE_URL}manual/flan/errors.html#runtime-error-catalog`;
+  static URL = `${SitePaths.SITE_URL}flan/errors.html#runtime-error-catalog`;
 
   /**
    * @type {ReadonlyMap<string, string>} The type which each kind of field of

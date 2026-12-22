@@ -41,13 +41,25 @@ manual](../tools/fvi.md#expressions), and how `flan` runs one in the [`flan`
 manual](../tools/flan.md). How to write Flan code, its layout and naming, is on
 the [code style](./style.md) page.
 
+## The motto
+
+This project's motto, from the object-capability community, is **"Death before
+confusion!"**: a computation that can no longer be sure of its own state stops,
+rather than carrying on and acting on that uncertainty. Stopping is a failure
+that can be seen and recovered from, from outside: by the caller, or by another
+vat. Carrying on confused can quietly corrupt everything it touches afterward.
+
 ## Contents
 
 The specification is in these pages, in this order:
 
+* [Data model](../manual/data-model/README.md)
+* [Comparisons](../manual/runtime/comparison.md)
+* [Standard pickle tags](./standard-pickle-tags.md)
 * [Programs](./programs.md)
   * [Top-level programs](./programs.md#top-level-programs)
 * [Imports](./imports.md)
+* [Import sources](../manual/runtime/imports.md)
 * [Declarations and assignments](./declarations.md)
   * [`const` declarations](./declarations.md#const-declarations)
   * [`let` declarations and
@@ -103,6 +115,9 @@ The specification is in these pages, in this order:
 * [Evaluation](./evaluation.md)
   * [Producing `void`](./evaluation.md#producing-void)
   * [Errors](./evaluation.md#errors)
+* [Runtime library](../manual/runtime/README.md)
+* [Making vats](../manual/runtime/vats.md)
+* [`args`, `argv`, and `env`](../manual/runtime/args.md)
 * [Grammar](./grammar.md)
   * [Reserved words](./grammar.md#reserved-words)
   * [Productions](./grammar.md#productions)
@@ -120,9 +135,21 @@ JavaScript and TypeScript:
 
 ## References
 
-Flan is this project's own design; no outside specification
-applies beyond the FVAL1 syntax of its literals. Its definition of forms as
-method calls, and two of its operators, have precedents in other languages:
+Flan takes design direction and inspiration from a number of languages, among
+them CoffeeScript, Erlang, Haskell, Java, JavaScript, Perl, Python, Scheme,
+Smalltalk, Swift, and TypeScript.
+
+More than an inspiration, the [E language](http://www.erights.org/) and the
+object-capability model it embodies, as set out in Mark S. Miller's PhD thesis,
+[_Robust Composition: Towards a Unified Approach to Access Control and
+Concurrency
+Control_](https://papers.agoric.com/papers/robust-composition/abstract) (Johns
+Hopkins University, 2006), are the foundation of Flan and the runtime around it.
+The [motto](#the-motto) comes from the same community.
+
+Flan is this project's own design; no outside specification applies beyond the
+FVAL1 syntax of its literals. Its definition of forms as method calls, and two
+of its operators, have precedents in other languages:
 
 * Smalltalk-80, where an operator is a message sent to its left operand (a
   binary message, `origin + offset`), access is a message too (`frame center`,

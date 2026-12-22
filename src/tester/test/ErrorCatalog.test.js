@@ -106,6 +106,6 @@ describe('pageOf()', () => {
     ${'two'}               | ${`${PAGE}\n${PAGE}`}
   `('is an error for a page with $what', ({ page }) => {
     expect(() => catalog.pageOf(page))
-      .toThrow(/^docs\/manual\/flan\/errors\.md: Expected one paragraph /);
+      .toThrow(/^docs\/flan\/errors\.md: Expected one paragraph /);
   });
 });

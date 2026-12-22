@@ -1,5 +1,5 @@
-Manual: `fvi` CLI tool
-======================
+The `fvi` command
+=================
 
 `fvi` ("Fabric Value Inspector") is a command-line tool for reading, rewriting,
 and inspecting `FabricValue` data. It is notionally like `jq` but for

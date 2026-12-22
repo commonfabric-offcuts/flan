@@ -1,5 +1,15 @@
-Manual: `flan` library
-======================
+Tools
+=====
+
+What runs Flan: two commands, and the library which they are built on.
+
+* [`flan`](./flan.md): runs a Flan program, as a script or interactively.
+* [`fvi`](./fvi.md): reads values, evaluates Flan against each, and writes the
+  results.
+* [Terminal output](./terminal-output.md): how both color and lay out what they
+  write to a terminal, and their `--tty` option.
+
+## The `flan` library
 
 The `flan` library reads, writes, and hashes the values of the [data
 model](../manual/data-model/README.md), and runs [Flan](../flan/README.md)

@@ -23,7 +23,7 @@ export class SiteDoc {
    * Constructs an instance.
    *
    * @param {string} page The path of its page, relative to the site's top, with
-   *   `/` as the separator, such as `manual/index.html`.
+   *   `/` as the separator, such as `flan/index.html`.
    * @param {Array<string>} sources The paths of the files, or the directories,
    *   which it is made from, relative to the project directory; at least one.
    * @param {ReadonlyArray<DocNode>} blocks The blocks, the first of which is
