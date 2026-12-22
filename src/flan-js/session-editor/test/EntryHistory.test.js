@@ -1,4 +1,4 @@
-import { EntryHistory } from '#x/EntryHistory';
+import { EntryHistory } from '#p/EntryHistory';
 
 /**
  * Makes a history and adds entries to it.
