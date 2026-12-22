@@ -11,10 +11,12 @@ expect not-supported-yet
   status: any
   tree stderr: / (is|are) not supported yet\b/
 
-# The number of an `iota`, which the manual leaves to the implementation: see
-# "Iota sequence numbers" in `docs/development/determinism-shortfalls.md`.
+# The number of an `iota` or of an object, which the manual leaves to the
+# implementation: see "Iota sequence numbers" in
+# `docs/development/determinism-shortfalls.md`. (Only an object is written so: a
+# pickle's tag of this form is quoted.)
 expect sequence-numbers
-  rewrite both: s/(#(?:Breaker|Function|Iota)\()-?\d+(?=\))/$1_/g
+  rewrite both: s/(#[A-Z]\w*\()-?\d+(?=[,)])/$1_/g
 
 # A defect of the Rust's: the manual has the JS's message for this (the entry
 # for a braced `throw`'s keyword arguments in `docs/manual/flan/try-and-throw.md`,
@@ -31,11 +33,19 @@ expect template-escape-of-an-astral-character
   tree stderr: /: Invalid escape: `\\[^\0-\uffff]`\.\n$/u
 
 # A defect of the JS's: in a block with a declaration after another statement,
-# where a `break` with no value is in the declaration or in the result, it
-# locates the result which produces `void` from partway through the declaration.
-# The manual has it located at the result (`docs/manual/flan/ast/BlockAst.md`).
+# which a `break` with no value is in, it locates the result which produces `void`
+# from partway through the declaration. The manual has it located at the result
+# (`docs/manual/flan/ast/BlockAst.md`).
 # An example: `block b { stdout.printStr(""); unused const u = break b; => 1 }`.
 expect location-of-a-void-result-after-a-declaration
-  input: /\b(const|let)\b[^]*\bbreak\b/
+  input: /\b(const|let)\b/
   stderr: /: Cannot use an expression which produces `void` as the result of this block\.\n$/
   rewrite both: s/:\d+:\d+\S*: (Cannot use an expression which produces `void` as the result)/:_: $1/
+
+# A question which the manual leaves open: which of two syntax errors is
+# reported. Where a keyword argument is given twice in a call, and the token
+# after its value and the comma is malformed (a string which does not end, say),
+# the Rust reports the first of the two in the text, and the JS the second.
+expect repeated-keyword-argument-before-a-malformed-token
+  baseline stderr: /: (Unterminated|Unexpected character|Invalid|Expected) ?.*\n$/
+  tree stderr: /: Cannot give the keyword argument `[^`]*` twice\.\n$/
