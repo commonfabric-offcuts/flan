@@ -103,7 +103,8 @@ Text which does not parse is located in it: <code><i>line</i>:<i>column</i>:
 </code> in place of <code><i>path</i>: </code> when the record is from a file.
 
 `--tty` with no value or an empty one (``flan: `--tty` needs a record.``),
-`--tty` given twice, and `--tty=@-` are usage errors too.
+`--tty=@` with no path (``flan: `--tty` needs a path after `@`.``), `--tty`
+given twice, and `--tty=@-` are usage errors too.
 
 ```console
 $ flan --tty='{ color: @on }' --eval '1'
