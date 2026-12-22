@@ -2314,11 +2314,10 @@ pub(crate) fn eval_method_call(
     }
 }
 
-/// Shared implementation of `Record.overlay` (and post-step-0 literal /
-/// spread stretches in record literals): reuses the single non-empty record
+/// Implementation of `Record.overlay`: reuses the single non-empty record
 /// when at most one operand is non-empty, and otherwise builds a fresh merged
 /// record without comparing replaced values.
-pub(crate) fn record_overlay(
+fn record_overlay(
     target: &RuntimeValue,
     others: &[RuntimeValue],
 ) -> Result<RuntimeValue, RuntimeError> {
@@ -2485,7 +2484,7 @@ fn expect_array_index_arg(
 /// semantics: checks whether any entry changes in first-seen key order via
 /// `data_equals` (reusing `target` when unchanged), and validates symbol key
 /// lengths only when constructing a new record.
-pub(crate) fn record_with_pairs(
+fn record_with_pairs(
     target: &RuntimeValue,
     pairs: OrderedChanges<Wtf8String, RuntimeValue>,
 ) -> Result<RuntimeValue, EvalError> {
@@ -2516,7 +2515,7 @@ pub(crate) fn record_with_pairs(
 
 /// Removes `keys` from a record with `FabricRecord._model_without` semantics,
 /// reusing `target` when no given key is present.
-pub(crate) fn record_without_keys(
+fn record_without_keys(
     target: &RuntimeValue,
     keys: impl IntoIterator<Item = Wtf8String>,
 ) -> Result<RuntimeValue, EvalError> {
@@ -3163,7 +3162,7 @@ fn array_locate_last_seq(
 /// Insertion-ordered map preserving first-seen key order while letting later
 /// assignments overwrite earlier values, matching JS `Map` and
 /// `FabricArray.#Changes`.
-pub(crate) struct OrderedChanges<K, V> {
+struct OrderedChanges<K, V> {
     slots: HashMap<K, usize>,
     entries: Vec<(K, V)>,
 }
@@ -3278,7 +3277,7 @@ fn record_len(val: &RuntimeValue) -> usize {
     }
 }
 
-fn record_contains_key(val: &RuntimeValue, key: &Wtf8String) -> bool {
+pub(crate) fn record_contains_key(val: &RuntimeValue, key: &Wtf8String) -> bool {
     match val {
         RuntimeValue::Data(Value::Record(r)) => r.get(key).is_some(),
         RuntimeValue::RuntimeRecord(r) => r.contains_key(key),

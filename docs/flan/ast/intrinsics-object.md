@@ -45,9 +45,9 @@ program is prepared. The methods the forms call are the AST's **intrinsics**:
   and
   [`.record()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#record-1).
 
-An array literal also calls arrays' own methods `append`, `concat`, `with`,
-and `without`, and
-a record literal records' own methods `with`, `without`, and `overlay`,
+An array literal also calls arrays' own methods `concat`, `with`, and
+`without`, and a record literal records' own methods `overlay`, `with`, and
+`without`,
 which are methods of the value they are called on, not intrinsics.
 
 The other operators and the access forms parse to calls of the methods of

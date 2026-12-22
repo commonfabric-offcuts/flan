@@ -73,7 +73,7 @@ describe('Flan AST nodes as values', () => {
       ['a call', 'x(1)', call(x, '"op ()"', one)],
       ['a method call with a spread: its message made as it runs',
         'x.f(1, ...x)',
-        applied(x, 'f', call(lit('[1]'), 'concat', xa))],
+        applied(x, 'f', call(lit('[]'), 'concat', `${lit('[1]')},${xa}`))],
       ['a call of just a spread: its message made of its operand', 'x(...x)',
         applied(x, '"op ()"', xa)],
       ['an application of a message: the call of its form', 'x(*#.f(1))',
@@ -87,38 +87,51 @@ describe('Flan AST nodes as values', () => {
       ['a parenthesized expression, which is its inner one', '((x))', x],
       ['an array with expressions in it: the calls it desugars to',
         '[1, (x), hole * 2, hole * (x)]',
-        call(call(lit('[1]'), 'append', x), 'concat',
-          `${lit('[hole*2]')},${call(I, 'emptyArray', x)}`)],
-      ['an array with a spread among elements: `concat` and `append`',
+        call(lit('[]'), 'concat', `${call(I, 'array', `${one},${x}`)},`
+          + `${lit('[hole*2]')},${call(I, 'emptyArray', x)}`)],
+      ['an array with a spread among elements: one call of `concat`',
         '[(x), ...x, (x), x.a]',
-        call(call(call(I, 'array', x), 'concat', xa), 'append',
-          `${x},${call(x, '"get a"', '')}`)],
+        call(lit('[]'), 'concat', `${call(I, 'array', x)},${xa},`
+          + call(I, 'array', `${x},${call(x, '"get a"', '')}`))],
+      ['an array of literal and computed elements: a call of `array`',
+        '[1, (x)]',
+        call(I, 'array', `${one},${x}`)],
       ['an array of computed elements only: a call of `array`', '[(x), x.a]',
         call(I, 'array', `${x},${call(x, '"get a"', '')}`)],
       ['an array with indexed entries: `with` and `without`',
         '[1, 0: (x), 2: hole, 3: hole]',
-        call(call(lit('[1]'), 'with', `${lit('0')},${x}`), 'without',
-          `${lit('2')},${lit('3')}`)],
+        call(call(call(lit('[]'), 'concat', lit('[1]')), 'with',
+          `${lit('0')},${x}`), 'without', `${lit('2')},${lit('3')}`)],
       ['an indexed entry with an optional value: a call of `with`',
         '[0: ?x]',
-        applied(lit('[]'), 'with', call(lit('[0]'), 'concat', optBlock))],
+        applied(lit('[]'), 'with',
+          call(lit('[]'), 'concat', `${lit('[0]')},${optBlock}`))],
       ['a record with an optional entry: a call of `with`', '{ a: ?x }',
-        applied(lit('{}'), 'with', call(lit('[@a]'), 'concat', optBlock))],
+        applied(lit('{}'), 'with',
+          call(lit('[]'), 'concat', `${lit('[@a]')},${optBlock}`))],
       ['an array beginning with a spread', '[...x, (x)]',
-        call(call(lit('[]'), 'concat', xa), 'append', x)],
-      ['a call with a spread among arguments: `concat` and `append`',
+        call(lit('[]'), 'concat', `${xa},${call(I, 'array', x)}`)],
+      ['a call with a spread among arguments: one call of `concat`',
         'x.f(1, ...x, (x))',
-        applied(x, 'f', call(call(lit('[1]'), 'concat', xa), 'append', x))],
+        applied(x, 'f', call(lit('[]'), 'concat',
+          `${lit('[1]')},${xa},${call(I, 'array', x)}`))],
       ['an array whose expressions are all literals: a literal', '[(1), [(2)]]',
         lit('[1,[2]]')],
       ['a record with expressions in it: the calls it desugars to',
         '{ a: (x), b: delete, ...x, (x): 1 }',
-        call(call(call(call(I, 'record', `${lit('@a')},${x}`), 'without',
-          lit('@b')), 'overlay', xr), 'with', `${x},${one}`)],
-      ['a record with literal stretches: `Literal` pieces, overlaid',
-        '{ a: 1, b: (x), c: 2, d: 3 }',
-        call(call(lit('{a:1}'), 'with', `${lit('@b')},${x}`), 'overlay',
-          lit('{c:2,d:3}'))],
+        call(call(call(lit('{}'), 'overlay',
+          call(I, 'record', `${lit('@a')},${x}`)), 'without', lit('@b')),
+        'overlay', `${xr},${call(I, 'record', `${x},${one}`)}`)],
+      ['a record of literal and computed entries: a call of `record`',
+        '{ a: 1, b: (x) }',
+        call(I, 'record', `${lit('@a')},${one},${lit('@b')},${x}`)],
+      ['a record with literal stretches and an optional entry: one call of '
+        + '`overlay`',
+      '{ a: 1, (@b): 2, ...x, c: ?x, d: 3 }',
+      call(lit('{}'), 'overlay', `${lit('{a:1,b:2}')},${xr},`
+        + applied(lit('{}'), 'with', call(lit('[]'), 'concat',
+          `${lit('[@c]')},${optBlock}`))
+        + `,${lit('{d:3}')}`)],
       ['a record beginning with a spread', '{ ...x, a: delete }',
         call(call(lit('{}'), 'overlay', xr), 'without', lit('@a'))],
       ['a record of computed pairs only: a call of `record`', '{ (x): (x) }',
@@ -350,8 +363,8 @@ describe('Flan AST nodes as values', () => {
         // Its message, made as it runs by the intrinsic `message`, with no
         // text of its own.
         'call', 'intrinsics', 'literal',
-        'call: (1, (it), ...it[2])', 'call: 1, (it)',
-        'literal: 1', 'varRef: it',
+        'call: (1, (it), ...it[2])', 'literal', 'call: 1, (it)',
+        'intrinsics', 'literal: 1', 'varRef: it',
         // The spread's conversion,
         // `intrinsics."infix as"(it[2], intrinsics.Array)`, at its operand.
         'call: it[2]', 'intrinsics', 'call: it[2]', 'varRef: it',
@@ -362,10 +375,11 @@ describe('Flan AST nodes as values', () => {
            + 'x.length',
         'varDef: const x = [1, (it), hole * 2, { a: delete, b: it.c }]',
         'call: [1, (it), hole * 2, { a: delete, b: it.c }]',
-        'call: 1, (it), hole * 2', 'call: 1, (it)', 'literal: 1', 'varRef: it',
-        'literal: hole * 2',
+        'literal', 'call: 1, (it)', 'intrinsics', 'literal: 1', 'varRef: it',
+        'literal: hole * 2', 'call: { a: delete, b: it.c }', 'intrinsics',
         'call: { a: delete, b: it.c }', 'call: a: delete', 'literal',
-        'literal: a', 'literal: b', 'call: it.c', 'varRef: it',
+        'literal: a', 'call: b: it.c', 'intrinsics', 'literal: b',
+        'call: it.c', 'varRef: it',
         'call: x.length', 'varRef: x'
       ]],
       ['it[0] ?? 5 ?? it.q', [
@@ -380,18 +394,17 @@ describe('Flan AST nodes as values', () => {
       ['[[1, 2], #"t" ([3, (it)]), { a: [4], b: (it) }, #"u" (5)]', [
         'block: [[1, 2], #"t" ([3, (it)]), { a: [4], b: (it) }, #"u" (5)]',
         'call: [[1, 2], #"t" ([3, (it)]), { a: [4], b: (it) }, #"u" (5)]',
-        'call: [1, 2], #"t" ([3, (it)]), { a: [4], b: (it) }',
-        'literal: [1, 2]',
+        'intrinsics', 'literal: [1, 2]',
         'call: #"t" ([3, (it)])', 'intrinsics', 'literal: "t"',
-        'call: [3, (it)]', 'literal: 3', 'varRef: it',
-        'call: { a: [4], b: (it) }', 'literal: a: [4]', 'literal: b',
-        'varRef: it',
+        'call: [3, (it)]', 'intrinsics', 'literal: 3', 'varRef: it',
+        'call: { a: [4], b: (it) }', 'intrinsics', 'literal: a',
+        'literal: [4]', 'literal: b', 'varRef: it',
         'literal: #"u" (5)'
       ]],
       ['[hole, hole * 3, (it), hole, hole * (it)]', [
         'block: [hole, hole * 3, (it), hole, hole * (it)]',
         'call: [hole, hole * 3, (it), hole, hole * (it)]',
-        'call: hole, hole * 3, (it)', 'literal: hole, hole * 3',
+        'literal', 'literal: hole, hole * 3', 'call: (it)', 'intrinsics',
         'varRef: it', 'literal: hole', 'call: hole * (it)', 'intrinsics',
         'varRef: it'
       ]],
@@ -419,25 +432,25 @@ describe('Flan AST nodes as values', () => {
       expect(got).toStrictEqual(expected);
     });
 
-    test('fold runs of holes counted by a number into the literal stretch they are in', () => {
+    test('make a stretch of runs of holes counted by a number a literal', () => {
       const program = FlanParser.parseBlock('[hole, hole * 2, (it)]', 'p');
       const call    = /** @type {*} */ (program.statements[0]);
 
-      // `[hole * 3].append(it)`.
+      // `[].concat([hole * 3], intrinsics.array(it))`.
       expect(call.kind).toBe('call');
-      expect(call.name).toBe('append');
-      expect(call.target.kind).toBe('literal');
-      expect(call.target.value).toStrictEqual(
+      expect(call.name).toBe('concat');
+      expect(call.args.length).toBe(2);
+      expect(call.args[0].kind).toBe('literal');
+      expect(call.args[0].value).toStrictEqual(
         Fval1Parser.parseOne('[hole * 3]'));
-      expect(call.target.span).toStrictEqual({ start: 1, length: 14 });
-      expect(call.args.length).toBe(1);
-      expect(call.args[0].kind).toBe('varRef');
+      expect(call.args[0].span).toStrictEqual({ start: 1, length: 14 });
+      expect(call.args[1].name).toBe('array');
     });
 
     test('make a run of holes counted by an expression a call of `emptyArray`', () => {
       const program = FlanParser.parseBlock('[1, hole * (it)]', 'p');
       const call    = /** @type {*} */ (program.statements[0]);
-      const run     = call.args[0];
+      const run     = call.args[1];
 
       expect(run.kind).toBe('call');
       expect(run.name).toBe('emptyArray');

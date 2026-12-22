@@ -188,8 +188,9 @@ evaluated, and an operand which is not a `boolean` is the `if` test's error.
   arguments as one array, made as an array literal of the same items would
   be (see [`Call`](./ast/CallAst.md#calls-whose-message-is-made-as-they-run)). An optional element, `[?x]`, is a
   spread of an array of its operand's value or of none; an optional entry,
-  `{ k: ?x }`, is a `with` of its key and of its operand as an optional
-  argument, which is `with` of the key alone where `x` produces `void`; and
+  `{ k: ?x }`, is a `with`, on the empty record, of its key and of its operand
+  as an optional argument, which is `with` of the key alone where `x` produces
+  `void`; and
   an indexed entry with an optional value, `[(i): ?x]`, is the same with
   arrays' `with` (see [arrays](./ast/from-text.md#arrays) and
   [records](./ast/from-text.md#records)).
@@ -218,21 +219,28 @@ they build:
   its positional arguments the array literal of the same items, and its keyword
   arguments the record literal of the same entries, left out where it has none:
   `#.m(a, ...xs, k: b)` is `intrinsics.message(@m, [a, ...xs], { k: b })`.
-* An array or record literal is a chain of calls of the intrinsics object's
-  methods `array`, `emptyArray`, and `record`, and of arrays' `append`,
-  `concat`, `with`, and `without` or records' `with`, `without`, and
-  `overlay`, evaluated left to right: so `[1, (x), ...y]` is
-  <code>&#91;1&#93;.append(x).concat(<i>y as an array</i>)</code>. The AST
-  page's [arrays](./ast/from-text.md#arrays) and [records](./ast/from-text.md#records) give the
-  whole rule.
+* An array literal of elements alone is a call of the intrinsics object's method
+  `array`, and a record literal of keys and values alone one of `record`:
+  `[1, (x)]` is `intrinsics.array(1, x)`, and `{ a: 1, b: (x) }` is
+  `intrinsics.record(@a, 1, @b, x)`.
+* Any other array or record literal is made of pieces: stretches of such
+  elements or entries, spreads, and the like, each an array or a record of its
+  own. It is the call of `concat` on the empty array, or of `overlay` on the
+  empty record, with all of them, so that `[1, (x), ...y]` is
+  <code>[].concat(intrinsics.array(1, x), <i>y as an array</i>)</code>, and
+  `{ ...r, a: (x) }` is <code>{}.overlay(<i>r as a record</i>,
+  intrinsics.record(@a, x))</code>. A `delete` entry is then a call of `without`
+  on the result, and an array's indexed entries are calls of `with` and
+  `without`. The AST page's [arrays](./ast/from-text.md#arrays) and
+  [records](./ast/from-text.md#records) give the whole rule.
 * A **spread**, in a literal or among a call's arguments, converts its
   operand as [`as`](./operators.md#spreads-and-as) does: an array literal's
   spread and an argument spread are `intrinsics."infix as"(x,
   intrinsics.Array)`, and a record literal's spread and a keyword spread
   `intrinsics."infix as"(x, intrinsics.Record)`, `intrinsics.Array` and
   `intrinsics.Record` being the classes `Array` and `Record`. A spread of a
-  literal array (or record) is that literal, with no call. The methods the
-  chain calls convert nothing themselves.
+  literal array (or record) is that literal, with no call. The methods which a
+  literal calls convert nothing themselves.
 
 ## Templates
 

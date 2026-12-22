@@ -36,11 +36,15 @@ import { WithoutItem } from '#p/WithoutItem';
  */
 /** @typedef {import('#p/SourceText').TextSpan} TextSpan */
 /**
- * @typedef {{ kind: 'literal'|'pairs'|'removals'|'records'|'opt',
- *   args: Array<*>, entries: Array<Array<*>>, spans: Array<?TextSpan> }}
- *   RecordPiece
- * A piece of a record literal, as {@link LanguageValueParser#recordNodeOf}
- * splits one: a stretch of its entries of one kind.
+ * @typedef {{ kind: 'elements'|'holes'|'holeRuns'|'pairs'|'removals'
+ *   |'spreads'|'opt', args: Array<*>, spans: Array<?TextSpan> }} LiteralPiece
+ * A piece of an array or record literal: a stretch of its items of one kind,
+ * with what each gives its method's arguments, and each item's span. In
+ * order, elements; runs of holes counted by a number (each its count);
+ * runs of holes counted by an expression (each the call which makes them);
+ * keys or indices, each with its value; keys written with `delete`, or
+ * indices with `hole`; spreads (each its converted operand); and one key or
+ * index with an optional value.
  */
 
 /**
@@ -823,30 +827,20 @@ export class LanguageValueParser extends BaseValueParser {
    * holes counted by an expression in it desugars to, from its items (as the
    * base class hands them over); and likewise the arguments' expression of a
    * call with a spread among its arguments (whose message is made as it
-   * runs), from those
-   * arguments, each in a {@link NodeBox}. The items fall into pieces: each
-   * maximal stretch of literal items (literal elements and runs of holes
-   * counted by a number) is a {@link Literal} of the array they make; each
-   * maximal stretch of other elements is a list of elements; each spread is
-   * the expression it spreads; and each run of holes counted by an
-   * expression is a call of the intrinsics object's method `emptyArray` with
-   * it; and at the end, each maximal stretch of indexed entries with values
-   * is a list of indices and values, each maximal stretch of indexed `hole`
-   * entries a list of indices, and each indexed entry with an optional value
-   * a piece of its own (see {@link #addIndexedPiece}). The node is then a
-   * chain of method calls, left to right: it starts with the first piece as
-   * an array (a list of elements as a call of the intrinsics object's method
-   * `array` with them, and a spread or an indexed entry as the empty array,
-   * a {@link Literal}, which that piece then follows); a list of elements
-   * after it is a call of `append` with them, each maximal stretch of
-   * spreads, literals, and runs of holes after it a call of `concat` with
-   * them, a list of indices and values a call of `with`, a list of indices a
-   * call of `without`, and an indexed entry with an optional value a call of
-   * `with` whose arguments omit the value where it produces `void` (see
-   * {@link #_impl_optCallOf}). One piece which is neither a spread nor
-   * an indexed entry is just that array. The last call (or the one piece)
-   * has the literal's span, and each call before it the span from its first
-   * piece through its last.
+   * runs), from those arguments, each in a {@link NodeBox}. Items which are
+   * all literal (literal elements, and runs of holes counted by a number) are
+   * a {@link Literal}. Otherwise, they fall into pieces, each a stretch of
+   * items of one kind, as long as it can be (see {@link LiteralPiece}). A
+   * stretch of elements makes an array, by a call of the intrinsics object's
+   * method `array` with them, or a `Literal` if they are all literal, and so
+   * does a stretch of holes counted by a number, a `Literal`, and a run of
+   * holes counted by an expression, a call of `emptyArray`. If that is the
+   * one piece there is, it is the node. Otherwise, the node is a chain of
+   * calls on the empty array (see {@link #chainOf}): of `concat`, with the
+   * arrays those pieces make and the spreads' operands; and at the end, for
+   * the indexed entries, of `with` for each stretch of them with values, of
+   * `without` for each stretch of `hole`s, and of `with` for each one with an
+   * optional value (see {@link #_impl_optCallOf}).
    *
    * @param {Array<*>} parts The items.
    * @param {Array<?TextSpan>} spans The items' spans, one per item (`null`
@@ -855,196 +849,85 @@ export class LanguageValueParser extends BaseValueParser {
    * @returns {*} The node.
    */
   _prot_arrayNodeOf(parts, spans, span) {
-    /**
-     * @type {Array<{ kind: 'array'|'elements'|'spread'|'pairs'|'holes'
-     *   |'opt', node: *, elements: Array<*>, span: ?TextSpan }>}
-     */
+    /** @type {Array<LiteralPiece>} */
     const pieces = [];
 
-    /** @type {?InstanceType<typeof FabricArray.Builder>} */
-    let literals     = null;
-    let literalSpans = [];
-
-    /** @type {Array<*>} */
-    let elements     = [];
-    let elementSpans = [];
-
-    const flushLiterals = () => {
-      if (literals !== null) {
-        const literalSpan = LanguageValueParser.#spanOver(literalSpans);
-
-        pieces.push({
-          kind:     'array',
-          node:     Literal.of(literals.build(), literalSpan),
-          elements: [],
-          span:     literalSpan
-        });
-        literals     = null;
-        literalSpans = [];
-      }
-    };
-
-    const flushElements = () => {
-      if (elements.length !== 0) {
-        pieces.push({
-          kind:     'elements',
-          node:     null,
-          elements,
-          span:     LanguageValueParser.#spanOver(elementSpans)
-        });
-        elements     = [];
-        elementSpans = [];
-      }
-    };
-
-    for (let i = 0; i < parts.length; i++) {
-      const part     = parts[i];
+    for (const [i, part] of parts.entries()) {
       const itemSpan = spans[i];
-      /** @type {*} */
-      const node     = (part instanceof NodeBox) ? part.node : null;
 
-      if ((typeof part === 'number') || (part instanceof BaseFabricValue)
-          || (node?.kind === 'literal')) {
-        flushElements();
-        literals ??= new FabricArray.Builder();
-
-        if (typeof part === 'number') {
-          literals.addHoles(part);
-        } else {
-          literals.addElement((node === null) ? part : node.value);
-        }
-
-        literalSpans.push(itemSpan);
+      if (typeof part === 'number') {
+        LanguageValueParser.#addToPieces(pieces, 'holes', [part], itemSpan);
       } else if (part instanceof SpreadItem) {
-        flushLiterals();
-        flushElements();
-        pieces.push({
-          kind: 'spread', node: part.expression, elements: [], span: itemSpan
-        });
+        LanguageValueParser.#addToPieces(
+          pieces, 'spreads', [part.expression], itemSpan);
       } else if (part instanceof IndexedItem) {
-        flushLiterals();
-        flushElements();
         // The base class's position for the entry covers its index only;
         // the entry's own span covers it whole.
-        LanguageValueParser.#addIndexedPiece(
-          pieces, part, part.span ?? itemSpan);
-      } else if (this.#holeRuns.has(node)) {
-        flushLiterals();
-        flushElements();
-        pieces.push({
-          kind:     'array',
-          node:     ((node.span === null) && (itemSpan !== null))
-            ? FlanAst.withSpan(node, itemSpan)
-            : node,
-          elements: [],
-          span:     itemSpan
-        });
+        LanguageValueParser.#addEntryToPieces(
+          pieces, part.index, part.value, part.span ?? itemSpan);
       } else {
-        flushLiterals();
-        elements.push(LanguageValueParser.#nodeOf(part, itemSpan));
-        elementSpans.push(itemSpan);
+        const node = LanguageValueParser.#nodeOf(part, itemSpan);
+        const kind = this.#holeRuns.has(/** @type {*} */ (part).node)
+          ? 'holeRuns'
+          : 'elements';
+
+        LanguageValueParser.#addToPieces(pieces, kind, [node], itemSpan);
       }
     }
 
-    flushLiterals();
-    flushElements();
+    const isLiteral = (/** @type {LiteralPiece} */ { kind, args }) =>
+      (kind === 'holes')
+        || ((kind === 'elements') && args.every((a) => a.kind === 'literal'));
+    const literalOf = (/** @type {Array<LiteralPiece>} */ literals,
+        /** @type {?TextSpan} */ literalSpan) => {
+      const builder = new FabricArray.Builder();
 
-    const arrayCall = (/** @type {Array<*>} */ elems, spanFor) =>
-      Call.of(Intrinsics.of(), LanguageValueParser.#ARRAY_METHOD, elems,
-        spanFor);
-
-    if (pieces.length === 1) {
-      const [only] = pieces;
-
-      if (only.kind === 'elements') {
-        return arrayCall(only.elements, span);
-      } else if (only.kind === 'array') {
-        return FlanAst.withSpan(only.node, span);
-      }
-    }
-
-    // A chain of calls, left to right.
-    /** @type {Array<?TextSpan>} */
-    const chainSpans = [];
-    let   chain;
-    let   at         = 0;
-
-    if ((pieces[0].kind !== 'elements') && (pieces[0].kind !== 'array')) {
-      // A spread or an indexed entry follows the empty array.
-      chain = Literal.of(new FabricArray([]), null);
-    } else {
-      chain = (pieces[0].kind === 'elements')
-        ? arrayCall(pieces[0].elements, pieces[0].span)
-        : pieces[0].node;
-      chainSpans.push(pieces[0].span);
-      at = 1;
-    }
-
-    while (at < pieces.length) {
-      const piece = pieces[at];
-      const kind  = piece.kind;
-
-      if ((kind === 'elements') || (kind === 'pairs') || (kind === 'holes')
-          || (kind === 'opt')) {
-        chainSpans.push(piece.span);
-        at++;
-
-        const callSpan = (at === pieces.length)
-          ? span
-          : LanguageValueParser.#spanOver(chainSpans);
-
-        if (kind === 'opt') {
-          chain = this._impl_optCallOf(chain,
-            LanguageValueParser.#WITH_METHOD, piece.elements, piece.span,
-            callSpan);
-        } else {
-          const name = /** @type {string} */ (
-            LanguageValueParser.#ARRAY_PIECE_METHODS.get(kind));
-
-          chain = Call.of(chain, name, piece.elements, callSpan);
+      for (const { kind, args } of literals) {
+        for (const arg of args) {
+          if (kind === 'holes') {
+            builder.addHoles(arg);
+          } else {
+            builder.addElement(arg.value);
+          }
         }
-      } else {
-        const arrays = [];
+      }
 
-        while ((at < pieces.length)
-            && ((pieces[at].kind === 'array')
-              || (pieces[at].kind === 'spread'))) {
-          arrays.push(pieces[at].node);
-          chainSpans.push(pieces[at].span);
-          at++;
+      return Literal.of(builder.build(), literalSpan);
+    };
+
+    if (pieces.every(isLiteral)) {
+      return literalOf(pieces, span);
+    }
+
+    return this.#chainOf(pieces, new FabricArray([]),
+      LanguageValueParser.#CONCAT_METHOD, (piece) => {
+        const { kind, args } = piece;
+        const pieceSpan      = LanguageValueParser.#spanOver(piece.spans);
+
+        if (isLiteral(piece)) {
+          return [literalOf([piece], pieceSpan)];
+        } else if (kind === 'elements') {
+          return [Call.of(Intrinsics.of(), LanguageValueParser.#ARRAY_METHOD,
+            args, pieceSpan)];
         }
 
-        chain = Call.of(chain, LanguageValueParser.#CONCAT_METHOD, arrays,
-          (at === pieces.length)
-            ? span
-            : LanguageValueParser.#spanOver(chainSpans));
-      }
-    }
-
-    return chain;
+        return ((kind === 'holeRuns') || (kind === 'spreads')) ? args : null;
+      }, span);
   }
 
   /**
    * Makes the node for a record literal with an expression, a spread, or a
-   * `delete` entry in it, which desugars to a chain of method calls, as an
-   * array literal does (see {@link #_prot_arrayNodeOf}). The entries split
-   * into pieces: each maximal stretch of entries with a literal key and a
-   * literal value is a `Literal` record; each maximal stretch of other
-   * key-value entries is a list of keys and values (a literal key as a
-   * symbol); each maximal stretch of `delete` entries is a list of keys; and
-   * each maximal stretch of spreads is a list of the expressions they spread.
-   * The node is then a chain of method calls, left to right: it starts with
-   * the first piece as a record (a literal record as it is, a list of keys
-   * and values as a call of the intrinsics object's method `record` with
-   * them, and anything else as the empty record, a {@link Literal}, which
-   * that piece then follows); a list of keys and values after it is a call
-   * of `with`, a list of keys a call of `without`, and each maximal stretch
-   * of spreads and literal records a call of `overlay` with them (the
-   * literal records as they are). One piece which is a literal record or a
-   * list of keys and values is just that record. Each piece later wins over
-   * the ones before it, as the entries of the literal do. The last call (or
-   * the one piece) has the literal's span, and each call before it the span
-   * from its first entry through its last.
+   * `delete` entry in it, which desugars to method calls as an array literal
+   * does (see {@link #_prot_arrayNodeOf}). A stretch of entries with values
+   * makes a record, by a call of the intrinsics object's method `record` with
+   * their keys and values (a literal key as a symbol), or a {@link Literal}
+   * if they are all literal; and so does an optional entry, by a call of
+   * `with` on the empty record (see {@link #_impl_optCallOf}). If that is the
+   * one piece there is, it is the node. Otherwise, the node is a chain of
+   * calls on the empty record: of `overlay`, with the records those pieces
+   * make and the spreads' operands, and of `without` for each stretch of
+   * `delete` entries. Each piece later wins over the ones before it, as the
+   * entries of the literal do.
    *
    * @param {Array<*>} parts The entries, as the base class hands them.
    * @param {?{ items: Array<number>, keys: Array<number> }} positions The
@@ -1068,162 +951,117 @@ export class LanguageValueParser extends BaseValueParser {
       ? this._prot_spanOf(list[index], list[index + 1])
       : null);
 
-    /** @type {Array<RecordPiece>} */
+    /** @type {Array<LiteralPiece>} */
     const pieces = [];
     let   at     = 0;
 
-    /**
-     * Gets the piece to add an entry of a kind to: the last one, if it is of
-     * that kind, and otherwise a new one.
-     *
-     * @param {RecordPiece['kind']} kind The kind.
-     * @returns {RecordPiece} The piece.
-     */
-    const pieceOf = (kind) => {
-      const last = pieces[pieces.length - 1];
-
-      if (last?.kind === kind) {
-        return last;
-      }
-
-      /** @type {RecordPiece} */
-      const piece = { kind, args: [], entries: [], spans: [] };
-
-      pieces.push(piece);
-
-      return piece;
-    };
-
     for (const part of parts) {
       if (part instanceof SpreadItem) {
-        const piece = pieceOf('records');
-
-        piece.args.push(part.expression);
-        piece.spans.push(part.span);
+        LanguageValueParser.#addToPieces(
+          pieces, 'spreads', [part.expression], part.span);
         continue;
       }
 
       const [key, value] = part;
       const keySpan      = spanAt(keys, at);
       const valueSpan    = spanAt(values, at);
-      const entrySpan    = LanguageValueParser.#spanOver([keySpan, valueSpan]);
-      const keyNode      = (typeof key === 'string')
-        ? Literal.of(new FabricSymbol(key), keySpan)
-        : LanguageValueParser.#nodeOf(key, keySpan);
 
       at += 2;
 
-      if (value === WithoutItem.INSTANCE) {
-        const piece = pieceOf('removals');
-
-        piece.args.push(keyNode);
-        piece.spans.push(entrySpan);
-        continue;
-      } else if (value instanceof OptItem) {
-        // An optional entry, `k: ?v`, is a call of `with` of its own, whose
-        // optional value the arguments omit where it produces `void`.
-        pieces.push({
-          kind: 'opt', args: [keyNode, value], entries: [],
-          spans: [entrySpan]
-        });
-        continue;
-      }
-
-      const valueNode = LanguageValueParser.#nodeOf(value, valueSpan);
-
-      if ((typeof key === 'string') && (valueNode.kind === 'literal')) {
-        const piece = pieceOf('literal');
-
-        piece.entries.push([key, valueNode.value]);
-        piece.spans.push(entrySpan);
-      } else {
-        const piece = pieceOf('pairs');
-
-        piece.args.push(keyNode, valueNode);
-        piece.spans.push(entrySpan);
-      }
+      LanguageValueParser.#addEntryToPieces(pieces,
+        (typeof key === 'string')
+          ? Literal.of(new FabricSymbol(key), keySpan)
+          : LanguageValueParser.#nodeOf(key, keySpan),
+        LanguageValueParser.#nodeOf(value, valueSpan),
+        LanguageValueParser.#spanOver([keySpan, valueSpan]));
     }
 
-    const literalOf = (/** @type {*} */ piece) => Literal.of(
-      new FabricRecord(piece.entries),
-      LanguageValueParser.#spanOver(piece.spans));
-    const recordCall = (/** @type {Array<*>} */ args, spanFor) =>
-      Call.of(Intrinsics.of(), LanguageValueParser.#RECORD_METHOD, args,
-        spanFor);
+    return this.#chainOf(pieces, new FabricRecord([]),
+      LanguageValueParser.#OVERLAY_METHOD, ({ kind, args, spans }) => {
+        const pieceSpan = LanguageValueParser.#spanOver(spans);
 
-    if (pieces.length === 1) {
-      const [only] = pieces;
-
-      if (only.kind === 'literal') {
-        return FlanAst.withSpan(literalOf(only), span);
-      } else if (only.kind === 'pairs') {
-        return recordCall(only.args, span);
-      }
-    }
-
-    /** @type {Array<?TextSpan>} */
-    const chainSpans = [];
-    let   chain;
-    let   next       = 0;
-
-    if (pieces[0].kind === 'literal') {
-      chain = literalOf(pieces[0]);
-      chainSpans.push(...pieces[0].spans);
-      next = 1;
-    } else if (pieces[0].kind === 'pairs') {
-      chain = recordCall(pieces[0].args,
-        LanguageValueParser.#spanOver(pieces[0].spans));
-      chainSpans.push(...pieces[0].spans);
-      next = 1;
-    } else {
-      chain = Literal.of(new FabricRecord([]), null);
-    }
-
-    while (next < pieces.length) {
-      const piece = pieces[next];
-      let   name;
-      let   args;
-
-      if (piece.kind === 'opt') {
-        chainSpans.push(...piece.spans);
-        next++;
-        chain = this._impl_optCallOf(chain,
-          LanguageValueParser.#WITH_METHOD, piece.args, piece.spans[0],
-          (next === pieces.length)
-            ? span
-            : LanguageValueParser.#spanOver(chainSpans));
-        continue;
-      } else if ((piece.kind === 'pairs') || (piece.kind === 'removals')) {
-        name = (piece.kind === 'pairs')
-          ? LanguageValueParser.#WITH_METHOD
-          : LanguageValueParser.#WITHOUT_METHOD;
-        args = piece.args;
-        chainSpans.push(...piece.spans);
-        next++;
-      } else {
-        name = LanguageValueParser.#OVERLAY_METHOD;
-        args = [];
-
-        while ((next < pieces.length)
-            && ((pieces[next].kind === 'records')
-              || (pieces[next].kind === 'literal'))) {
-          const one = pieces[next];
-
-          if (one.kind === 'literal') {
-            args.push(literalOf(one));
-          } else {
-            args.push(...one.args);
+        switch (kind) {
+          case 'pairs': {
+            return [LanguageValueParser.#pairsRecordOf(args, pieceSpan)];
           }
 
-          chainSpans.push(...one.spans);
-          next++;
-        }
-      }
+          case 'opt': {
+            return [this._impl_optCallOf(
+              Literal.of(new FabricRecord([]), null),
+              LanguageValueParser.#WITH_METHOD, args, pieceSpan, pieceSpan)];
+          }
 
-      chain = Call.of(chain, name, args,
-        (next === pieces.length)
-          ? span
-          : LanguageValueParser.#spanOver(chainSpans));
+          case 'spreads': {
+            return args;
+          }
+
+          default: {
+            return null;
+          }
+        }
+      }, span);
+  }
+
+  /**
+   * Makes the node for the pieces of an array or record literal. Where there
+   * is just one, and it makes an array or a record by itself, that is the
+   * node. Otherwise, the node is a chain of method calls on the empty array or
+   * record, left to right: each stretch of pieces which make arrays or
+   * records, spreads among them, is one call of a method which joins them all
+   * to what the chain has so far; and each other piece is a call of `with` or
+   * `without`. The last call (or the one piece) has the literal's span, and
+   * each call before it the span from the first piece through its last.
+   *
+   * @param {Array<LiteralPiece>} pieces The pieces.
+   * @param {FabricArray|FabricRecord} empty The empty array or record.
+   * @param {string} joiner The name of the method which joins.
+   * @param {(piece: LiteralPiece) => ?Array<*>} joinedOf Gets the nodes of
+   *   what a piece gives the method which joins, or `null` if the piece is a
+   *   call of its own.
+   * @param {?TextSpan} span The literal's span.
+   * @returns {*} The node.
+   */
+  #chainOf(pieces, empty, joiner, joinedOf, span) {
+    const joined = pieces.map(joinedOf);
+
+    if ((pieces.length === 1) && (pieces[0].kind !== 'spreads')
+        && (joined[0]?.length === 1)) {
+      return FlanAst.withSpan(joined[0][0], span);
+    }
+
+    const start = pieces[0].spans[0];
+    let   at    = 0;
+
+    /** @type {FlanExpression} */
+    let chain = Literal.of(empty, null);
+
+    while (at < pieces.length) {
+      const { kind, args, spans } = pieces[at];
+      const from                  = at;
+      const joins                 = (joined[at] !== null);
+
+      do {
+        at++;
+      } while (joins && (at < pieces.length) && (joined[at] !== null));
+
+      const callSpan = (at === pieces.length)
+        ? span
+        : LanguageValueParser.#spanOver([start, ...pieces[at - 1].spans]);
+
+      if (joins) {
+        chain = Call.of(chain, joiner,
+          /** @type {Array<Array<*>>} */ (joined.slice(from, at)).flat(),
+          callSpan);
+      } else if (kind === 'opt') {
+        chain = this._impl_optCallOf(chain, LanguageValueParser.#WITH_METHOD,
+          args, spans[0], callSpan);
+      } else {
+        chain = Call.of(chain,
+          (kind === 'pairs')
+            ? LanguageValueParser.#WITH_METHOD
+            : LanguageValueParser.#WITHOUT_METHOD,
+          args, callSpan);
+      }
     }
 
     return chain;
@@ -1304,16 +1142,10 @@ export class LanguageValueParser extends BaseValueParser {
   static #ARRAY_METHOD = 'array';
 
   /**
-   * @type {string} The name of arrays' method which adds the arrays which
-   * follow, in the chain an array desugars to.
+   * @type {string} The name of arrays' method which joins arrays, in the
+   * chain an array desugars to.
    */
   static #CONCAT_METHOD = 'concat';
-
-  /**
-   * @type {string} The name of arrays' method which adds a stretch of
-   * elements to the array desugared so far.
-   */
-  static #APPEND_METHOD = 'append';
 
   /**
    * @type {string} The name of the intrinsics object's method a run of holes
@@ -1328,21 +1160,21 @@ export class LanguageValueParser extends BaseValueParser {
   static #PICKLE_METHOD = 'pickle';
 
   /**
-   * @type {string} The name of records' method which overlays the records
-   * which follow, in the chain a record desugars to.
+   * @type {string} The name of records' method which joins records, in the
+   * chain a record desugars to.
    */
   static #OVERLAY_METHOD = 'overlay';
 
   /**
-   * @type {string} The name of the intrinsics object's method a record
-   * desugars to a call of, for its first stretch of key-value pairs.
+   * @type {string} The name of the intrinsics object's method a stretch of
+   * a record's entries with values desugars to a call of.
    */
   static #RECORD_METHOD = 'record';
 
   /**
-   * @type {string} The name of records' and arrays' method which adds a
-   * stretch of key-value or index-value pairs, in the chain a record or an
-   * array desugars to.
+   * @type {string} The name of records' and arrays' method which an optional
+   * entry of a record, and a stretch of an array's indexed entries with
+   * values, desugar to a call of.
    */
   static #WITH_METHOD = 'with';
 
@@ -1355,50 +1187,75 @@ export class LanguageValueParser extends BaseValueParser {
   static #WITHOUT_METHOD = 'without';
 
   /**
-   * @type {Map<string, string>} The name of the method each kind of piece of
-   * an array literal which is a call of one is a call of, on the chain so far
-   * (see {@link #_prot_arrayNodeOf}): a stretch of elements of `append`, of
-   * indexed entries of `with`, and of indexed `hole` entries of `without`.
+   * Adds a record literal's entry or an array literal's indexed entry to the
+   * pieces it desugars to: one with a value as a key or an index and the
+   * value; one of `delete` or `hole` as the key or the index alone; and one
+   * with an optional value as a piece of its own.
+   *
+   * @param {Array<LiteralPiece>} pieces The pieces so far.
+   * @param {*} key The key or the index, a node.
+   * @param {*} value The value: a node, an {@link OptItem}, or
+   *   {@link WithoutItem.INSTANCE}.
+   * @param {?TextSpan} span The entry's span.
    */
-  static #ARRAY_PIECE_METHODS = new Map([
-    ['elements', LanguageValueParser.#APPEND_METHOD],
-    ['pairs',    LanguageValueParser.#WITH_METHOD],
-    ['holes',    LanguageValueParser.#WITHOUT_METHOD]
-  ]);
+  static #addEntryToPieces(pieces, key, value, span) {
+    if (value instanceof OptItem) {
+      pieces.push({ kind: 'opt', args: [key, value], spans: [span] });
+    } else if (value === WithoutItem.INSTANCE) {
+      LanguageValueParser.#addToPieces(pieces, 'removals', [key], span);
+    } else {
+      LanguageValueParser.#addToPieces(pieces, 'pairs', [key, value], span);
+    }
+  }
 
   /**
-   * Adds an array literal's indexed entry to the pieces it desugars to (see
-   * {@link #_prot_arrayNodeOf}): an entry with a value to the stretch of
-   * index-value pairs before it, if the last piece is one, and otherwise as
-   * a new one, which is a call of `with`; an entry of `hole` likewise to a
-   * stretch of indices, a call of `without`; and an entry with an optional
-   * value as a piece of its own, a call of `with` whose arguments omit the
-   * value where it produces `void`.
+   * Adds an item of an array or a record literal to the pieces it desugars
+   * to: to the last one, if it is of the item's kind, and otherwise as a new
+   * one.
    *
-   * @param {Array<*>} pieces The pieces so far.
-   * @param {IndexedItem} item The entry.
-   * @param {?TextSpan} itemSpan The entry's span.
+   * @param {Array<LiteralPiece>} pieces The pieces so far.
+   * @param {LiteralPiece['kind']} kind The item's kind.
+   * @param {Array<*>} args What the item gives the piece.
+   * @param {?TextSpan} span The item's span.
    */
-  static #addIndexedPiece(pieces, item, itemSpan) {
-    const { index, value } = item;
-
-    if (value instanceof OptItem) {
-      pieces.push({
-        kind: 'opt', node: null, elements: [index, value], span: itemSpan
-      });
-      return;
-    }
-
-    const kind = (value === WithoutItem.INSTANCE) ? 'holes' : 'pairs';
+  static #addToPieces(pieces, kind, args, span) {
     const last = pieces[pieces.length - 1];
-    const args = (kind === 'holes') ? [index] : [index, value];
 
     if (last?.kind === kind) {
-      last.elements.push(...args);
-      last.span = LanguageValueParser.#spanOver([last.span, itemSpan]);
+      last.args.push(...args);
+      last.spans.push(span);
     } else {
-      pieces.push({ kind, node: null, elements: args, span: itemSpan });
+      pieces.push({ kind, args, spans: [span] });
     }
+  }
+
+  /**
+   * Makes the node of the record which keys and values make: a
+   * {@link Literal} if they are all literal, and otherwise a call of the
+   * intrinsics object's method `record` with them.
+   *
+   * @param {Array<*>} pairs Each key's node, followed by its value's.
+   * @param {?TextSpan} span The node's span.
+   * @returns {*} The node.
+   */
+  static #pairsRecordOf(pairs, span) {
+    /** @type {Array<[string, BaseFabricValue]>} */
+    const entries = [];
+
+    for (let i = 0; i < pairs.length; i += 2) {
+      const key   = pairs[i];
+      const value = pairs[i + 1];
+
+      if ((value.kind !== 'literal') || (key.kind !== 'literal')
+          || (key.value.typeName !== 'symbol')) {
+        return Call.of(Intrinsics.of(), LanguageValueParser.#RECORD_METHOD,
+          pairs, span);
+      }
+
+      entries.push([key.value.string, value.value]);
+    }
+
+    return Literal.of(new FabricRecord(entries), span);
   }
 
   /**

@@ -241,8 +241,8 @@ to:
   evaluation fails; and the arguments of a call with an argument spread,
   when they are not an `array` with no holes.
 * An expression in an array or record literal whose result is not what its
-  place takes, or whose own evaluation fails. Such a literal is a chain of
-  method calls (see
+  place takes, or whose own evaluation fails. Such a literal is method calls
+  (see
   [desugaring](./desugaring.md#literals-with-expressions-in-them)), whose
   errors are those methods': an element, a spread's operand, a hole
   count, or a computed record key is one of their arguments, and an error

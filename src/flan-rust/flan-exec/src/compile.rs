@@ -434,23 +434,23 @@ pub(crate) enum CompiledArrayItem {
     },
 }
 
-/// Desugared array stretch step kind (preserving exact JS desugaring spans).
-#[derive(Clone, Debug)]
-pub(crate) enum ArrayStepKind {
-    Literal,
-    Elements,
-    InitialHoleRun { hole_span: Span },
+/// The calls an array literal desugars to a chain of, on the empty array.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum ArrayStepKind {
+    /// `concat`, with the arrays the elements, hole runs, and spreads make.
     Concat,
+    /// `with`, with indices and values.
     Pairs,
+    /// `without`, with indices.
     Holes,
+    /// `with`, with one index and an optional value.
     Opt,
 }
 
-/// One desugared step in a compiled array literal.
+/// One call in a compiled array literal, made on what the ones before it make:
+/// the range of its items, and the call's span.
 #[derive(Clone, Debug)]
 pub(crate) struct ArrayStep {
-    pub(crate) kind: ArrayStepKind,
-    pub(crate) start: usize,
     pub(crate) end: usize,
     pub(crate) call_span: Span,
 }
@@ -477,7 +477,6 @@ pub(crate) enum CompiledRecordEntry {
     Pair {
         key: CompiledRecordKey,
         value: CompiledRecordValue,
-        span: Span,
     },
     Spread {
         expr: ExprId,
@@ -485,14 +484,18 @@ pub(crate) enum CompiledRecordEntry {
     },
 }
 
-/// Desugared record stretch step kind.
-#[derive(Clone, Copy, Debug)]
+/// What a stretch of a record literal's entries, or of a call's keyword
+/// arguments, desugars to.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum RecordStepKind {
-    Literal,
-    Pairs { method_name: &'static str },
+    /// The record which keys and values make, by `intrinsics.record`.
+    Pairs,
+    /// A call of `without`, on the record so far.
     Removals,
+    /// The record which one key and an optional value make, by `with`.
     Opt,
-    Overlay,
+    /// A spread's record.
+    Spread,
 }
 
 /// Compiled template hole inside [`CompiledExpr::Template`].
@@ -506,7 +509,9 @@ pub(crate) struct CompiledTemplateHole {
     pub(crate) span: Span,
 }
 
-/// One desugared step in a compiled record literal.
+/// One stretch of a compiled record literal's entries, or of a call's keyword
+/// arguments (`start..end` indexing into its `args`), with the span of the
+/// record which it makes.
 #[derive(Clone, Debug)]
 pub(crate) struct RecordStep {
     pub(crate) kind: RecordStepKind,
@@ -527,26 +532,6 @@ pub(crate) enum CompiledPickleTag {
 pub(crate) enum CompiledMessageName {
     Static(Wtf8String),
     Computed { expr: ExprId, span: Span },
-}
-
-/// Desugared step kind for a call's keyword arguments (matching
-/// `LanguageValueParser.#recordNodeOf`).
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum KwStepKind {
-    Literal,
-    Pairs { method_name: &'static str },
-    Opt,
-    Overlay,
-}
-
-/// One desugared step in a call's keyword arguments, indexing into
-/// `CompiledExpr::{Call, MethodCall, MessageLiteral}::args`.
-#[derive(Clone, Debug)]
-pub(crate) struct KwStep {
-    pub(crate) kind: KwStepKind,
-    pub(crate) start: usize,
-    pub(crate) end: usize,
-    pub(crate) call_span: Span,
 }
 
 /// Compiled call argument.
@@ -724,14 +709,14 @@ pub(crate) enum CompiledExpr {
         /// True when calling `.break(...)` on a `Var("break ...")` breaker
         /// reference, so `void` reports `"the value of a \`break\` or \`return\`"`.
         is_escape_call: bool,
-        kw_steps: Vec<KwStep>,
+        kw_steps: Vec<RecordStep>,
         args_span: Span,
         span: Span,
     },
     Call {
         target: ExprId,
         args: Vec<CompiledCallArg>,
-        kw_steps: Vec<KwStep>,
+        kw_steps: Vec<RecordStep>,
         args_span: Span,
         span: Span,
     },
@@ -766,7 +751,7 @@ pub(crate) enum CompiledExpr {
     MessageLiteral {
         name: CompiledMessageName,
         args: Vec<CompiledCallArg>,
-        kw_steps: Vec<KwStep>,
+        kw_steps: Vec<RecordStep>,
         args_span: Span,
         span: Span,
     },
@@ -774,7 +759,7 @@ pub(crate) enum CompiledExpr {
     MakeClass(ClassCodeId),
     SuperConstruct {
         args: Vec<CompiledCallArg>,
-        kw_steps: Vec<KwStep>,
+        kw_steps: Vec<RecordStep>,
         args_span: Span,
         span: Span,
     },
@@ -789,7 +774,7 @@ pub(crate) enum CompiledExpr {
         class_loc: VarLoc,
         name: Wtf8String,
         args: Vec<CompiledCallArg>,
-        kw_steps: Vec<KwStep>,
+        kw_steps: Vec<RecordStep>,
         args_span: Span,
         span: Span,
     },
@@ -1813,7 +1798,7 @@ impl<'a> Compiler<'a> {
         args: &'a [CallArg],
         args_span: &Span,
         stack: &mut Vec<CompileWork<'a>>,
-    ) -> (Vec<CompiledCallArg>, Vec<KwStep>) {
+    ) -> (Vec<CompiledCallArg>, Vec<RecordStep>) {
         let has_dynamic = args.iter().any(|arg| match arg {
             CallArg::Positional { .. } => false,
             CallArg::Keyword(kw) => {
@@ -1888,59 +1873,35 @@ impl<'a> Compiler<'a> {
             }
         }
 
-        // In dynamic calls whose positional arguments desugar via
-        // `_prot_arrayNodeOf`, adjacent literal positional arguments form one
-        // `Literal` array piece and share its span (or `args_span` when every
-        // positional argument is a literal).
+        // The positional arguments of a dynamic call desugar as an array
+        // literal's items do, so a stretch of plain ones which are all literals
+        // is one `Literal`, whose span each shares (or `args_span`, when it is
+        // all of the positional arguments).
         if has_dynamic {
+            let is_plain = |arg: &CallArg| matches!(arg, CallArg::Positional { .. });
             let pos_end = args
                 .iter()
                 .position(|a| matches!(a, CallArg::Keyword(_) | CallArg::KeywordSpread { .. }))
                 .unwrap_or(args.len());
-            let mut piece_count = 0usize;
-            let mut lit_runs: Vec<(usize, usize, Span)> = Vec::new();
-            let mut i = 0usize;
-            while i < pos_end {
-                if let CallArg::Positional {
-                    expr: first_e,
-                    span: first_span,
-                } = &args[i]
-                    && matches!(first_e.as_ref(), Expr::Literal { .. })
-                {
-                    let start = i;
-                    let mut run_span = first_span.clone();
-                    i += 1;
-                    while i < pos_end {
-                        if let CallArg::Positional {
-                            expr: next_e,
-                            span: next_span,
-                        } = &args[i]
-                            && matches!(next_e.as_ref(), Expr::Literal { .. })
-                        {
-                            run_span = span_over(&run_span, next_span);
-                            i += 1;
-                        } else {
-                            break;
+            let mut start = 0usize;
+            for stretch in args[..pos_end].chunk_by(|a, b| is_plain(a) && is_plain(b)) {
+                let end = start + stretch.len();
+                if stretch.iter().all(|arg| {
+                    matches!(arg, CallArg::Positional { expr, .. }
+                        if matches!(expr.as_ref(), Expr::Literal { .. }))
+                }) {
+                    let shared = if stretch.len() == pos_end {
+                        args_span.clone()
+                    } else {
+                        span_over(stretch[0].span(), stretch[stretch.len() - 1].span())
+                    };
+                    for item in &mut out[start..end] {
+                        if let CompiledCallArg::Positional { span, .. } = item {
+                            *span = shared.clone();
                         }
                     }
-                    lit_runs.push((start, i, run_span));
-                    piece_count += 1;
-                } else {
-                    piece_count += 1;
-                    i += 1;
                 }
-            }
-            for (start, end, run_span) in lit_runs {
-                let effective = if piece_count == 1 {
-                    args_span.clone()
-                } else {
-                    run_span
-                };
-                for item in &mut out[start..end] {
-                    if let CompiledCallArg::Positional { span, .. } = item {
-                        *span = effective.clone();
-                    }
-                }
+                start = end;
             }
         }
 
@@ -3600,6 +3561,7 @@ impl<'a> Compiler<'a> {
             }
             Expr::Array { items, span } => {
                 let steps = plan_array_steps(items, span);
+                let is_lone = items.len() == 1;
                 let mut compiled_items = Vec::with_capacity(items.len());
                 let mut child_exprs: Vec<(&'a Expr, ExprId)> = Vec::new();
                 for item in items {
@@ -3634,7 +3596,7 @@ impl<'a> Compiler<'a> {
                             compiled_items.push(CompiledArrayItem::HoleRun {
                                 count: eid,
                                 count_span: exec_span(ce).clone(),
-                                span: hspan.clone(),
+                                span: if is_lone { span } else { hspan }.clone(),
                             });
                             child_exprs.push((ce, eid));
                         }
@@ -3732,11 +3694,7 @@ impl<'a> Compiler<'a> {
                                 }
                                 RecordValue::Delete(_) => CompiledRecordValue::Delete,
                             };
-                            compiled_entries.push(CompiledRecordEntry::Pair {
-                                key,
-                                value,
-                                span: pair.span.clone(),
-                            });
+                            compiled_entries.push(CompiledRecordEntry::Pair { key, value });
                         }
                         RecordEntry::Spread { expr: se, .. } => {
                             let eid = self.reserve_expr();
@@ -4442,503 +4400,97 @@ fn span_over(first: &Span, last: &Span) -> Span {
     }
 }
 
+/// Plans the calls an array literal desugars to: one of `concat` for all of its
+/// items but the indexed entries, which are last, then one for each stretch of
+/// those of one kind (one for each entry with an optional value). The last has
+/// the literal's span, and each before it the span from the first item's start
+/// through its own last item's end.
 fn plan_array_steps(items: &[ArrayItem], literal_span: &Span) -> Vec<ArrayStep> {
-    #[derive(Clone, Copy, PartialEq, Eq)]
-    enum PieceKind {
-        Literal,
-        Elements,
-        HoleRun,
-        Optional,
-        Spread,
-        Pairs,
-        Holes,
-        Opt,
-    }
-    struct RawPiece {
-        kind: PieceKind,
-        start: usize,
-        end: usize,
-        span: Span,
-    }
-
-    let mut pieces: Vec<RawPiece> = Vec::new();
-    for (idx, item) in items.iter().enumerate() {
-        let kind = match item {
-            ArrayItem::LitHoles { .. } => PieceKind::Literal,
-            ArrayItem::Element(e) if matches!(e.as_ref(), Expr::Literal { .. }) => {
-                PieceKind::Literal
-            }
-            ArrayItem::Element(_) => PieceKind::Elements,
-            ArrayItem::HoleRun { .. } => PieceKind::HoleRun,
-            ArrayItem::OptionalElement { .. } => PieceKind::Optional,
-            ArrayItem::Spread { .. } => PieceKind::Spread,
-            ArrayItem::Indexed(entry) => match entry.value {
-                ArrayIndexedValue::Expr(_) => PieceKind::Pairs,
-                ArrayIndexedValue::Optional { .. } => PieceKind::Opt,
-                ArrayIndexedValue::Hole(_) => PieceKind::Holes,
-            },
-        };
-        let item_span = item.span();
-        if matches!(
-            kind,
-            PieceKind::Literal | PieceKind::Elements | PieceKind::Pairs | PieceKind::Holes
-        ) && let Some(last) = pieces.last_mut()
-            && last.kind == kind
-        {
-            last.end = idx + 1;
-            last.span = span_over(&last.span, item_span);
-            continue;
-        }
-        pieces.push(RawPiece {
-            kind,
-            start: idx,
-            end: idx + 1,
-            span: item_span.clone(),
-        });
-    }
-
-    if pieces.is_empty() {
-        return Vec::new();
-    }
-    if pieces.len() == 1 {
-        let only = &pieces[0];
-        let kind = match only.kind {
-            PieceKind::Literal => ArrayStepKind::Literal,
-            PieceKind::Elements => ArrayStepKind::Elements,
-            PieceKind::HoleRun => ArrayStepKind::InitialHoleRun {
-                hole_span: literal_span.clone(),
-            },
-            PieceKind::Optional | PieceKind::Spread => ArrayStepKind::Concat,
-            PieceKind::Pairs => ArrayStepKind::Pairs,
-            PieceKind::Holes => ArrayStepKind::Holes,
-            PieceKind::Opt => ArrayStepKind::Opt,
-        };
-        return vec![ArrayStep {
-            kind,
-            start: only.start,
-            end: only.end,
-            call_span: literal_span.clone(),
-        }];
-    }
-
+    let kind_of = |item: &ArrayItem| match item {
+        ArrayItem::Indexed(entry) => match entry.value {
+            ArrayIndexedValue::Expr(_) => ArrayStepKind::Pairs,
+            ArrayIndexedValue::Optional { .. } => ArrayStepKind::Opt,
+            ArrayIndexedValue::Hole(_) => ArrayStepKind::Holes,
+        },
+        _ => ArrayStepKind::Concat,
+    };
     let mut steps = Vec::new();
-    let mut chain_start: Option<Span> = None;
-    let mut at = 0usize;
-
-    match pieces[0].kind {
-        PieceKind::Literal => {
-            steps.push(ArrayStep {
-                kind: ArrayStepKind::Literal,
-                start: pieces[0].start,
-                end: pieces[0].end,
-                call_span: pieces[0].span.clone(),
-            });
-            chain_start = Some(pieces[0].span.clone());
-            at = 1;
-        }
-        PieceKind::Elements => {
-            steps.push(ArrayStep {
-                kind: ArrayStepKind::Elements,
-                start: pieces[0].start,
-                end: pieces[0].end,
-                call_span: pieces[0].span.clone(),
-            });
-            chain_start = Some(pieces[0].span.clone());
-            at = 1;
-        }
-        PieceKind::HoleRun => {
-            steps.push(ArrayStep {
-                kind: ArrayStepKind::InitialHoleRun {
-                    hole_span: pieces[0].span.clone(),
-                },
-                start: pieces[0].start,
-                end: pieces[0].end,
-                call_span: pieces[0].span.clone(),
-            });
-            chain_start = Some(pieces[0].span.clone());
-            at = 1;
-        }
-        PieceKind::Optional
-        | PieceKind::Spread
-        | PieceKind::Pairs
-        | PieceKind::Holes
-        | PieceKind::Opt => {}
-    }
-
-    while at < pieces.len() {
-        let k = pieces[at].kind;
-        if matches!(
-            k,
-            PieceKind::Elements | PieceKind::Pairs | PieceKind::Holes | PieceKind::Opt
-        ) {
-            let p = &pieces[at];
-            let first = chain_start.get_or_insert_with(|| p.span.clone());
-            let call_span = if at + 1 == pieces.len() {
+    let mut end = 0usize;
+    for stretch in items.chunk_by(|a, b| {
+        let kind = kind_of(a);
+        kind == kind_of(b) && kind != ArrayStepKind::Opt
+    }) {
+        end += stretch.len();
+        steps.push(ArrayStep {
+            end,
+            call_span: if end == items.len() {
                 literal_span.clone()
             } else {
-                span_over(first, &p.span)
-            };
-            let kind = match k {
-                PieceKind::Elements => ArrayStepKind::Elements,
-                PieceKind::Pairs => ArrayStepKind::Pairs,
-                PieceKind::Holes => ArrayStepKind::Holes,
-                PieceKind::Opt => ArrayStepKind::Opt,
-                _ => unreachable!(),
-            };
-            steps.push(ArrayStep {
-                kind,
-                start: p.start,
-                end: p.end,
-                call_span,
-            });
-            at += 1;
-        } else {
-            let group_start = at;
-            while at < pieces.len()
-                && matches!(
-                    pieces[at].kind,
-                    PieceKind::Literal
-                        | PieceKind::HoleRun
-                        | PieceKind::Optional
-                        | PieceKind::Spread
-                )
-            {
-                at += 1;
-            }
-            let first = chain_start.get_or_insert_with(|| pieces[group_start].span.clone());
-            let call_span = if at == pieces.len() {
-                literal_span.clone()
-            } else {
-                span_over(first, &pieces[at - 1].span)
-            };
-            steps.push(ArrayStep {
-                kind: ArrayStepKind::Concat,
-                start: pieces[group_start].start,
-                end: pieces[at - 1].end,
-                call_span,
-            });
-        }
+                span_over(items[0].span(), items[end - 1].span())
+            },
+        });
     }
-
     steps
 }
 
+/// Plans what a record literal's entries desugar to.
 fn plan_record_steps(entries: &[RecordEntry], literal_span: &Span) -> Vec<RecordStep> {
-    #[derive(Clone, Copy, PartialEq, Eq)]
-    enum PieceKind {
-        Literal,
-        Pairs,
-        Removals,
-        Opt,
-        Spread,
-    }
-    struct RawPiece {
-        kind: PieceKind,
-        start: usize,
-        end: usize,
-        span: Span,
-    }
-
-    let mut pieces: Vec<RawPiece> = Vec::new();
-    for (idx, entry) in entries.iter().enumerate() {
+    let kinds = entries.iter().map(|entry| {
         let kind = match entry {
-            RecordEntry::Pair(pair) => match (&pair.key, &pair.value) {
-                (RecordKey::Static(_), RecordValue::Expr(ve))
-                    if matches!(ve.as_ref(), Expr::Literal { .. }) =>
-                {
-                    PieceKind::Literal
-                }
-                (_, RecordValue::Expr(_)) => PieceKind::Pairs,
-                (_, RecordValue::Delete(_)) => PieceKind::Removals,
-                (_, RecordValue::Optional(_)) => PieceKind::Opt,
+            RecordEntry::Pair(pair) => match pair.value {
+                RecordValue::Expr(_) => RecordStepKind::Pairs,
+                RecordValue::Delete(_) => RecordStepKind::Removals,
+                RecordValue::Optional(_) => RecordStepKind::Opt,
             },
-            RecordEntry::Spread { .. } => PieceKind::Spread,
+            RecordEntry::Spread { .. } => RecordStepKind::Spread,
         };
-        let entry_span = entry.span();
-        if kind != PieceKind::Opt
-            && let Some(last) = pieces.last_mut()
-            && last.kind == kind
-        {
-            last.end = idx + 1;
-            last.span = span_over(&last.span, entry_span);
-            continue;
-        }
-        pieces.push(RawPiece {
-            kind,
-            start: idx,
-            end: idx + 1,
-            span: entry_span.clone(),
-        });
-    }
-
-    let mut steps = Vec::with_capacity(pieces.len());
-    let mut chain_start: Option<Span> = None;
-    let mut at = 0usize;
-    if let Some(first_piece) = pieces.first() {
-        match first_piece.kind {
-            PieceKind::Literal => {
-                steps.push(RecordStep {
-                    kind: RecordStepKind::Literal,
-                    start: first_piece.start,
-                    end: first_piece.end,
-                    call_span: if pieces.len() == 1 {
-                        literal_span.clone()
-                    } else {
-                        first_piece.span.clone()
-                    },
-                });
-                chain_start = Some(first_piece.span.clone());
-                at = 1;
-            }
-            PieceKind::Pairs => {
-                steps.push(RecordStep {
-                    kind: RecordStepKind::Pairs {
-                        method_name: "record",
-                    },
-                    start: first_piece.start,
-                    end: first_piece.end,
-                    call_span: if pieces.len() == 1 {
-                        literal_span.clone()
-                    } else {
-                        first_piece.span.clone()
-                    },
-                });
-                chain_start = Some(first_piece.span.clone());
-                at = 1;
-            }
-            PieceKind::Removals | PieceKind::Opt | PieceKind::Spread => {}
-        }
-    }
-
-    while at < pieces.len() {
-        let p = &pieces[at];
-        match p.kind {
-            PieceKind::Pairs | PieceKind::Removals | PieceKind::Opt => {
-                let first = chain_start.get_or_insert_with(|| p.span.clone());
-                let call_span = if at + 1 == pieces.len() {
-                    literal_span.clone()
-                } else {
-                    span_over(first, &p.span)
-                };
-                let kind = match p.kind {
-                    PieceKind::Pairs => RecordStepKind::Pairs {
-                        method_name: "with",
-                    },
-                    PieceKind::Removals => RecordStepKind::Removals,
-                    PieceKind::Opt => RecordStepKind::Opt,
-                    _ => unreachable!(),
-                };
-                steps.push(RecordStep {
-                    kind,
-                    start: p.start,
-                    end: p.end,
-                    call_span,
-                });
-                at += 1;
-            }
-            PieceKind::Literal | PieceKind::Spread => {
-                let group_start = at;
-                while at < pieces.len()
-                    && matches!(pieces[at].kind, PieceKind::Literal | PieceKind::Spread)
-                {
-                    at += 1;
-                }
-                let first = chain_start.get_or_insert_with(|| pieces[group_start].span.clone());
-                let call_span = if at == pieces.len() {
-                    literal_span.clone()
-                } else {
-                    span_over(first, &pieces[at - 1].span)
-                };
-                steps.push(RecordStep {
-                    kind: RecordStepKind::Overlay,
-                    start: pieces[group_start].start,
-                    end: pieces[at - 1].end,
-                    call_span,
-                });
-            }
-        }
-    }
-
-    steps
+        (kind, entry.span())
+    });
+    plan_steps(&kinds.collect::<Vec<_>>(), 0, literal_span)
 }
 
-fn plan_kw_steps(args: &[CallArg], args_span: &Span) -> Vec<KwStep> {
-    #[derive(Clone, Copy, PartialEq, Eq)]
-    enum PieceKind {
-        Literal,
-        Pairs,
-        Opt,
-        Records,
-    }
-    struct RawPiece {
-        kind: PieceKind,
-        start: usize,
-        end: usize,
-        span: Span,
-    }
-
-    let kw_start = args
+/// Plans what a call's keyword arguments, which are its last, desugar to: what
+/// a record literal of the same entries does.
+fn plan_kw_steps(args: &[CallArg], args_span: &Span) -> Vec<RecordStep> {
+    let kinds = args
         .iter()
-        .position(|a| matches!(a, CallArg::Keyword(_) | CallArg::KeywordSpread { .. }))
-        .unwrap_or(args.len());
-    if kw_start == args.len() {
-        return Vec::new();
-    }
-
-    let mut pieces: Vec<RawPiece> = Vec::new();
-    for (idx, arg) in args.iter().enumerate().skip(kw_start) {
-        let (kind, span) = match arg {
-            CallArg::Keyword(kw) => {
-                let kind = match (&kw.key, &kw.value) {
-                    (RecordKey::Static(_), KeywordArgValue::Expr(ve))
-                        if matches!(ve.as_ref(), Expr::Literal { .. }) =>
-                    {
-                        PieceKind::Literal
-                    }
-                    (_, KeywordArgValue::Expr(_)) => PieceKind::Pairs,
-                    (_, KeywordArgValue::Optional { .. }) => PieceKind::Opt,
-                };
-                (kind, kw.span.clone())
-            }
-            CallArg::KeywordSpread { span, .. } => (PieceKind::Records, span.clone()),
-            _ => continue,
-        };
-        if kind != PieceKind::Opt
-            && let Some(last) = pieces.last_mut()
-            && last.kind == kind
-        {
-            last.end = idx + 1;
-            last.span = span_over(&last.span, &span);
-            continue;
-        }
-        pieces.push(RawPiece {
-            kind,
-            start: idx,
-            end: idx + 1,
-            span,
-        });
-    }
-
-    if pieces.len() == 1 {
-        let only = &pieces[0];
-        let kind = match only.kind {
-            PieceKind::Literal => KwStepKind::Literal,
-            PieceKind::Pairs => KwStepKind::Pairs {
-                method_name: "record",
-            },
-            PieceKind::Opt => KwStepKind::Opt,
-            PieceKind::Records => KwStepKind::Overlay,
-        };
-        return vec![KwStep {
-            kind,
-            start: only.start,
-            end: only.end,
-            call_span: args_span.clone(),
-        }];
-    }
-
-    let mut steps = Vec::with_capacity(pieces.len());
-    let mut chain_span: Option<Span> = None;
-    let mut next = 0usize;
-
-    match pieces[0].kind {
-        PieceKind::Literal => {
-            steps.push(KwStep {
-                kind: KwStepKind::Literal,
-                start: pieces[0].start,
-                end: pieces[0].end,
-                call_span: pieces[0].span.clone(),
-            });
-            chain_span = Some(pieces[0].span.clone());
-            next = 1;
-        }
-        PieceKind::Pairs => {
-            steps.push(KwStep {
-                kind: KwStepKind::Pairs {
-                    method_name: "record",
+        .filter_map(|arg| match arg {
+            CallArg::Keyword(kw) => Some((
+                match kw.value {
+                    KeywordArgValue::Expr(_) => RecordStepKind::Pairs,
+                    KeywordArgValue::Optional { .. } => RecordStepKind::Opt,
                 },
-                start: pieces[0].start,
-                end: pieces[0].end,
-                call_span: pieces[0].span.clone(),
-            });
-            chain_span = Some(pieces[0].span.clone());
-            next = 1;
-        }
-        PieceKind::Opt | PieceKind::Records => {}
-    }
+                &kw.span,
+            )),
+            CallArg::KeywordSpread { span, .. } => Some((RecordStepKind::Spread, span)),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    plan_steps(&kinds, args.len() - kinds.len(), args_span)
+}
 
-    while next < pieces.len() {
-        let p = &pieces[next];
-        match p.kind {
-            PieceKind::Opt => {
-                let combined = match &chain_span {
-                    Some(prev) => span_over(prev, &p.span),
-                    None => p.span.clone(),
-                };
-                chain_span = Some(combined.clone());
-                next += 1;
-                let call_span = if next == pieces.len() {
-                    args_span.clone()
-                } else {
-                    combined
-                };
-                steps.push(KwStep {
-                    kind: KwStepKind::Opt,
-                    start: p.start,
-                    end: p.end,
-                    call_span,
-                });
-            }
-            PieceKind::Pairs => {
-                let combined = match &chain_span {
-                    Some(prev) => span_over(prev, &p.span),
-                    None => p.span.clone(),
-                };
-                chain_span = Some(combined.clone());
-                next += 1;
-                let call_span = if next == pieces.len() {
-                    args_span.clone()
-                } else {
-                    combined
-                };
-                steps.push(KwStep {
-                    kind: KwStepKind::Pairs {
-                        method_name: "with",
-                    },
-                    start: p.start,
-                    end: p.end,
-                    call_span,
-                });
-            }
-            PieceKind::Records | PieceKind::Literal => {
-                let group_start = p.start;
-                let mut group_end = p.end;
-                while next < pieces.len()
-                    && matches!(pieces[next].kind, PieceKind::Records | PieceKind::Literal)
-                {
-                    let cur = &pieces[next];
-                    let combined = match &chain_span {
-                        Some(prev) => span_over(prev, &cur.span),
-                        None => cur.span.clone(),
-                    };
-                    chain_span = Some(combined);
-                    group_end = cur.end;
-                    next += 1;
-                }
-                let call_span = if next == pieces.len() {
-                    args_span.clone()
-                } else {
-                    chain_span.clone().expect("chain span populated")
-                };
-                steps.push(KwStep {
-                    kind: KwStepKind::Overlay,
-                    start: group_start,
-                    end: group_end,
-                    call_span,
-                });
-            }
-        }
+/// Plans the steps for entries of the given kinds and spans, the first at the
+/// index `base`: one for each stretch of entries with values or of `delete`
+/// ones, and one for each other entry. Each has the span of its stretch, but
+/// for the only one, which has the whole's.
+fn plan_steps(entries: &[(RecordStepKind, &Span)], base: usize, whole: &Span) -> Vec<RecordStep> {
+    let mut steps = Vec::new();
+    let mut start = 0usize;
+    for stretch in entries.chunk_by(|a, b| {
+        a.0 == b.0 && matches!(a.0, RecordStepKind::Pairs | RecordStepKind::Removals)
+    }) {
+        let end = start + stretch.len();
+        steps.push(RecordStep {
+            kind: stretch[0].0,
+            start: base + start,
+            end: base + end,
+            call_span: if stretch.len() == entries.len() {
+                whole.clone()
+            } else {
+                span_over(stretch[0].1, stretch[stretch.len() - 1].1)
+            },
+        });
+        start = end;
     }
-
     steps
 }

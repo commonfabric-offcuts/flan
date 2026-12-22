@@ -1,0 +1,67 @@
+#
+# Long literals and argument lists, of thousands of items of every kind which
+# takes an expression, each kind beside another. Such an item is an argument of
+# one call which all of them share, and no nesting, however many there are. Each
+# program is made by `printf`, which writes its items over again until it runs
+# out of numbers.
+#
+
+# A record: a literal, a computed value, an optional one, and a spread.
+$ { printf 'const x = 7; const r = { z: 0 }; stdout.printStr(`${{ '; \
+    printf 'a%s: 1, b%s: x, c%s: ?x, ...r, ' {1..9000}; \
+    printf 'y: 2 }.size}\\n`)'; } | flan -
+9002
+--
+
+# An array: likewise, and holes, counted by a number and by an expression.
+$ { printf 'const x = 7; const a = [0, 0]; stdout.printStr(`${['; \
+    printf '%s, x, ?x, ...a, hole, hole * x, ' {1..3000}; \
+    printf '1].length}\\n`)'; } | flan -
+39001
+--
+
+# A call's arguments, and its keyword arguments.
+$ { printf 'const x = 7; const a = [0, 0]; fn f(...xs) => xs.length; '; \
+    printf 'stdout.printStr(`${f('; \
+    printf '%s, x, ?x, ...a, ' {1..3000}; \
+    printf '1)}\\n`)'; } | flan -
+15001
+--
+
+$ { printf 'const x = 7; const r = { z: 0 }; fn f(...: k) => k.size; '; \
+    printf 'stdout.printStr(`${f('; \
+    printf 'a%s: 1, b%s: x, c%s: ?x, ...: r, ' {1..9000}; \
+    printf 'y: 2)}\\n`)'; } | flan -
+9002
+--
+
+# A message's.
+$ { printf 'const x = 7; const a = [0, 0]; const r = { z: 0 }; const m = #.m('; \
+    printf '%s, x, ?x, ...a, ' {1..3000}; \
+    printf 'a%s: 1, b%s: x, c%s: ?x, ...: r, ' {1..9000}; \
+    printf 'y: 2); stdout.printStr(`${m.args.length} ${m.keywords.size}\\n`)'; } | flan -
+15000 9002
+--
+
+#
+# An error after thousands of items is located where it is, on a line of its
+# own here, and nothing after it is evaluated.
+#
+
+$ { printf 'const x = 7; const r = { z: 0 }; const y = { '; \
+    printf 'a%s: 1, b%s: x, c%s: ?x, ...r, ' {1..9000}; \
+    printf '\n...x, w: stdout.printStr("no") }; y.size'; } | flan -
+--
+stderr:
+stdin:2:4: Cannot convert a value of class `Int` to class `Record`.
+--
+exit 1
+
+$ { printf 'const x = 7; const a = [0, 0]; const y = ['; \
+    printf '%s, x, ?x, ...a, hole, ' {1..3000}; \
+    printf '\n(1 / 0), stdout.printStr("no")]; y.length'; } | flan -
+--
+stderr:
+stdin:2:2-6: Division by zero.
+--
+exit 1

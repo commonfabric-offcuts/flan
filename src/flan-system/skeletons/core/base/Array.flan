@@ -173,16 +173,16 @@ indexed ::= (int | part) ":" (expression | "hole" | "?" operand)
   `intrinsics.array(1, it)`, and its
   [`emptyArray()`](./Intrinsics.flan#emptyarray) an array of holes of a computed
   length, `intrinsics.emptyArray(n)`.
-* An array literal with an expression in it means exactly a chain of those
-  calls, left to right: each stretch of literal items is an array of them,
-  each stretch of other elements is added by `.append()` (or, first, makes a
-  call of `intrinsics.array()`), and the spreads' operands and the hole runs
-  counted by an expression (calls of `intrinsics.emptyArray()`) between them
-  are added by `.concat()`; and then the indexed entries are set by
+* An array literal with an expression in it means exactly such calls. One of
+  elements alone is a call of `intrinsics.array()`: `[1, it]` is
+  `intrinsics.array(1, it)`. Any other is a call of `.concat()` on the empty
+  array, with the array which each stretch of elements makes, the hole runs
+  (those counted by an expression being calls of `intrinsics.emptyArray()`),
+  and the spreads' operands; and then the indexed entries are set by
   `.with()` (a stretch of them with values) and `.without()` (a stretch of
-  them with `void`), an optional value being a call of `.with()` of its own.
-  So `[1, it, ...xs, hole * n, it]` is
-  `[1].append(it).concat(xs, intrinsics.emptyArray(n)).append(it)`, and its
+  them with `hole`), an optional value being a call of `.with()` of its own.
+  So `[1, it, ...xs, hole * n]` is
+  `[].concat(intrinsics.array(1, it), xs, intrinsics.emptyArray(n))`, and its
   runtime errors are those methods', located at the element, spread operand,
   or count at fault. [Flan AST
   types](../../../../../docs/flan/ast/from-text.md#arrays) gives the

@@ -35,8 +35,8 @@ with (`Function.EMIT_NAME`) and, if it runs against a value, that value. A
   prefix operator, and every comparison, arithmetic, bitwise, and coercion
   (`as`) operator is one, whose message is a `Message`; and so are computed
   pickle, array, and record literals, which desugar to calls of the
-  intrinsics object's methods and of arrays' `append` and `concat` and
-  records' `with`, `without`, and `overlay`, and messages made as they run,
+  intrinsics object's methods and of arrays' `concat`, `with`, and `without`
+  and records' `overlay`, `with`, and `without`, and messages made as they run,
   calls of the intrinsics object's method `message`. The target of a call of
   the intrinsics object is an `Intrinsics`. `Call.of()` makes one whose
   message is a `Message`, `Call.applyOf()` one whose message is made as it

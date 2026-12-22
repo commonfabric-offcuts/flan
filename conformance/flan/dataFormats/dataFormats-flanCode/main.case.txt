@@ -13,41 +13,28 @@ $ flan --eval 'import { flanCode } from core:dataFormats; flanCode.readToEnd(std
     result: #core.flan.ast.Call@1 {
       message: #core.flan.ast.Message@1 {
         args: [
+          #core.flan.ast.VarRef@1 {
+            name: @x,
+            span: {
+              length: 1,
+              start: 16
+            }
+          },
           #core.flan.ast.Literal@1 {
             span: {
               length: 1,
               start: 19
             },
-            value: [
-              2
-            ]
+            value: 2
           }
         ],
-        name: @concat
+        name: @array
       },
       span: {
         length: 6,
         start: 15
       },
-      target: #core.flan.ast.Call@1 {
-        message: #core.flan.ast.Message@1 {
-          args: [
-            #core.flan.ast.VarRef@1 {
-              name: @x,
-              span: {
-                length: 1,
-                start: 16
-              }
-            }
-          ],
-          name: @array
-        },
-        span: {
-          length: 1,
-          start: 16
-        },
-        target: #core.flan.ast.Intrinsics@1(null)
-      }
+      target: #core.flan.ast.Intrinsics@1(null)
     },
     span: {
       length: 21,
@@ -140,41 +127,28 @@ $ flan --eval 'import { flanCode } from core:dataFormats; flanCode.readToEnd(std
     result: #core.flan.ast.Call@1 {
       message: #core.flan.ast.Message@1 {
         args: [
+          #core.flan.ast.VarRef@1 {
+            name: @x,
+            span: {
+              length: 1,
+              start: 16
+            }
+          },
           #core.flan.ast.Literal@1 {
             span: {
               length: 1,
               start: 19
             },
-            value: [
-              2
-            ]
+            value: 2
           }
         ],
-        name: @concat
+        name: @array
       },
       span: {
         length: 6,
         start: 15
       },
-      target: #core.flan.ast.Call@1 {
-        message: #core.flan.ast.Message@1 {
-          args: [
-            #core.flan.ast.VarRef@1 {
-              name: @x,
-              span: {
-                length: 1,
-                start: 16
-              }
-            }
-          ],
-          name: @array
-        },
-        span: {
-          length: 1,
-          start: 16
-        },
-        target: #core.flan.ast.Intrinsics@1(null)
-      }
+      target: #core.flan.ast.Intrinsics@1(null)
     },
     span: {
       length: 21,
