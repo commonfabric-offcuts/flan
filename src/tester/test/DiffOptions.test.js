@@ -53,6 +53,19 @@ describe('DiffOptions', () => {
       .toBeGreaterThan(10);
   });
 
+  test('takes `--tool=flan`, with the generators of programs too', () => {
+    const options =
+      parse('--generate=all', '--tool=flan', '--baseline=b', '--minimize=4');
+
+    expect(parse('--baseline=b').tool).toBe('fvi');
+    expect(options.tool).toBe('flan');
+    expect(options.minimize).toBe(4);
+    expect(options.generate).toContain('ints');
+    expect(options.generate).toContain('calls');
+    expect(parse('--baseline=b', '--generate=all').generate)
+      .not.toContain('calls');
+  });
+
   test('takes `--corpus-from=none` as no suite', () => {
     expect(parse('--baseline=b', '--corpus-from=none').corpusFrom).toBeNull();
   });
@@ -65,6 +78,10 @@ describe('DiffOptions', () => {
     ${['--baseline=b', '--baseline=c']}
     ${['--baseline=']}
     ${['--baseline=b', '--generate=nothing']}
+    ${['--baseline=b', '--generate=calls']}
+    ${['--baseline=b', '--tool=sh']}
+    ${['--baseline=b', '--tool=flan', '--via=fvj1']}
+    ${['--baseline=b', '--minimize=-1']}
     ${['--baseline=b', '--via=json']}
     ${['--baseline=b', '--via=fvj1', '--map=tree:m']}
     ${['--baseline=b', '--map=both:m']}

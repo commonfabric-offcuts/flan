@@ -138,6 +138,16 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   `docs/development/packages.dot`, from the package manifests, transitively
   reduced (`PackageGraph.js`, runtime-neutral); with `--check`, which
   `scripts/dev-lint` runs, it reports whether the committed file is current.
+* `unicode/`: what reads Unicode's data files, in `src/vendor/unicode/`.
+  * `UnicodeDataDir.js`: loads the directory, and checks that its files are the
+    listed ones, all of the version which its `README.md` states (Node).
+  * `UnicodeDataFile.js`: reads the text of one of the files. Runtime-neutral.
+  * `PropertyTable.js`: the properties of every code point, in the compact form
+    in which the library carries them. Runtime-neutral.
+* `build/generate-unicode.js`: writes the library's Unicode data, and Unicode's
+  test of grapheme clusters for the unit tests, as modules in the built trees;
+  `scripts/dev-build` runs it.
+* `lint/check-unicode-data.js`: makes that check; `scripts/dev-lint` runs it.
 * The documentation checks in `lint/`, which `scripts/dev-lint --docs` runs
   (`docs/development/building.md`, "Linting", states what each checks):
   * `check-reference.js`: the reference can be made from the doc comments of the
@@ -147,7 +157,8 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
     the two default palette texts in `DefaultPalette.js` must appear verbatim
     in `docs/manual/runtime/tty.md`, and the reserved words of
     `ReservedWords.js` must be those of `docs/manual/flan/grammar.md`'s
-    table.
+    table; and the version of Unicode which the manual states must be that of
+    the data in `src/vendor/unicode/`.
   * `check-changelog.js`: `CHANGELOG.md` has a section for released
     versions only, none for unreleased changes.
   * `check-links.js`: every relative link in the Markdown files, and in those
@@ -243,13 +254,14 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
     `AnsiText.js` makes HTML of the colored text it writes, by `SgrState.js`
     (the style which SGR sequences set) and `XtermColors.js` (the xterm color
     table). `docs/render-ansi-png.js` uses `AnsiText.js` too.
-  * Rendering: `HtmlRenderer.js` renders nodes, and `PageLayout.js` a whole page.
-    `SitePaths.js` finds where a link leads, on the site or on GitHub, over
-    `RelativeLink.js`, and `SiteNav.js` makes the navigation, of `NavNode.js`s,
-    from the pages' paths and the contents they list. `Highlighter.js` (Node)
-    runs the Tree-sitter CLI, whose output `HighlightedCode.js` holds, and
-    `TypeNotation.js` is how the Flan grammar highlights a signature or a type.
-    `HtmlUtil.js` is what they share, and `style.css` the style sheet.
+  * Rendering: `HtmlRenderer.js` renders nodes, and `PageLayout.js` a whole
+    page. `SitePaths.js` finds where a link leads, on the site or on GitHub,
+    over `RelativeLink.js`, and `SiteNav.js` makes the navigation and the order
+    of the pages, of `NavNode.js`s, from the list in `docs/contents.md`.
+    `Highlighter.js` (Node) runs the Tree-sitter CLI, whose output
+    `HighlightedCode.js` holds, and `TypeNotation.js` is how the Flan grammar
+    highlights a signature or a type. `HtmlUtil.js` is what they share, and
+    `style.css` the style sheet.
 
   `SiteChecker.js` then checks the links of the built pages.
 * `bench/`: the generic benchmark plumbing; the cases themselves live in
@@ -296,30 +308,38 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   `HashCompareCase.js` (the cases, as plain data from one seeded source) and
   `HashCompareSide.js` (the hashing, the timing, and the digest
   comparison).
-* `diff/`: the comparison of two builds' behavior over a corpus
-  (`docs/development/building.md`, "Comparing two builds' behavior", states
-  what it does); `scripts/dev-diff` wraps `run-diff.js`, which runs
+* `diff/`: the comparison of two builds' behavior, of `fvi` or `flan`, over a
+  corpus (`docs/development/building.md`, "Comparing two builds' behavior",
+  states what it does); `scripts/dev-diff` wraps `run-diff.js`, which runs
   `DiffTool.js` (Node), the program: it loads the builds, the corpus, and the
-  rule files, and prints the report. The rest is runtime-neutral, except
-  where noted:
+  rule files, and prints the report. The rest is runtime-neutral, except where
+  noted:
   * The builds: `BaseBuild.js`, with `InProcessBuild.js` (a built tree's
-    `Fvi.run()`, in process) and `ExecutableBuild.js` (an executable, as a
-    process; Node); `RunOutcome.js` is what a run produced.
-  * The corpus: `CorpusItem.js` (a text and the format it is read in),
-    `Corpus.js` (the items, deduplicated, by source), `SuiteCorpus.js` (the
-    items of a conformance suite's case files), and the generators,
-    `BaseGenerator.js` and a subclass per kind (`IntGenerator.js` and the
-    rest), listed in `Generators.js`, with `GeneratorRandom.js` (the seeded
-    source, over `bench/documents.js`'s) and `TextForm.js` (hex and base64
-    digits). A new generator is a subclass added to `Generators.ALL`.
-  * The comparison: `Mode.js` (the ways each item is run), `Differ.js` (runs
-    the items through both builds, in series for an executable, after
-    `--via` or `--map`), `ItemInputs.js` (what each build reads for an
-    item), `Expectations.js` (an `--expect` file, and the comparison of two
-    outcomes under it), `Expectation.js` (one block of it: a scope and
-    conditions), `RewriteRule.js` (a rewrite rule, of `--expect` and
-    `--map`), `Verdict.js` (identical, explained, or the class of the
-    difference), and `Difference.js` (an unexplained one, in full).
+    `Fvi.run()` or `FlanCmd.run()`, in process) and `ExecutableBuild.js` (an
+    executable, as a process; Node); `Invocation.js` is what a run is given, and
+    `RunOutcome.js` what it produced.
+  * The corpus: `CorpusItem.js` (a value's text and the format it is read in, or
+    a Flan program), `Corpus.js` (the items, deduplicated, by source),
+    `SuiteCorpus.js` (the items of a conformance suite's case files), and the
+    generators, `BaseGenerator.js` and a subclass per kind (`IntGenerator.js`
+    and the rest), listed in `Generators.js`, with `GeneratorRandom.js` (the
+    seeded source, over `bench/documents.js`'s) and `TextForm.js` (hex and
+    base64 digits). Those which make programs are `CallGenerator.js`,
+    `FunctionGenerator.js`, `ControlGenerator.js` (over `ControlProgram.js`,
+    which writes one program), `CollectionGenerator.js`, and
+    `MalformedProgramGenerator.js`, with `ProgramValues.js` (the values which
+    programs have in them). A new generator is a subclass added to
+    `Generators.VALUES` or `Generators.PROGRAMS`.
+  * The comparison: `BaseMode.js` (one of the ways each item is run), with
+    `Mode.js` (those of `fvi`) and `FlanMode.js` (those of `flan`), `Differ.js`
+    (runs the items through both builds, in series for an executable, after
+    `--via` or `--map`), `ItemInputs.js` (what each build reads for an item),
+    `Expectations.js` (an `--expect` file, and the comparison of two outcomes
+    under it), `Expectation.js` (one block of it: a scope and conditions),
+    `RewriteRule.js` (a rewrite rule, of `--expect` and `--map`), `Verdict.js`
+    (identical, explained, or the class of the difference), `Difference.js` (an
+    unexplained one, in full), and `Minimizer.js` (the search for a small input
+    which shows one).
   * `examples/`: example `--expect` files: for a change to two standard
     pickle tags, with the `--map` file it was run with, and for others,
     one with the `--programs` file it was run with.
@@ -329,8 +349,8 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
 
   The unit tests run the comparison with made-up builds, and
   `flan/test/diffTool.test.js`, in the library tree, runs it over the
-  library: the generators' texts against the parser, and `fvi` against itself
-  and against an altered copy.
+  library: the generators' texts against the parser, their programs in `flan`,
+  and `fvi` and `flan` each against itself and against an altered copy.
 * `test/`: this tooling's own unit tests (for `CaseFile`, `CommandLine`,
   `MarkdownDoc`, `CommandExampleBlock`, and others), run the same way as a
   product tree's. Those in `test/node/` are of tooling which uses Node's own
@@ -396,6 +416,10 @@ directory.
   McKeeman's "Differential Testing for Software" (_Digital Technical
   Journal_ 10(1), 1998), as cited by Wikipedia's
   [article](https://en.wikipedia.org/wiki/Differential_testing).
+* Delta debugging, of which `diff/Minimizer.js`'s search is a simple form: the
+  technique of Andreas Zeller's "Yesterday, my program worked. Today, it does
+  not. Why?" (_Software Engineering -- ESEC/FSE '99_, Springer, 1999), as cited
+  by Wikipedia's [article](https://en.wikipedia.org/wiki/Delta_debugging).
 * The transitive reduction of a directed graph, which
   `lint/PackageGraph.js` computes for the package diagram: introduced by
   Aho, Garey, and Ullman, "The Transitive Reduction of a Directed Graph"

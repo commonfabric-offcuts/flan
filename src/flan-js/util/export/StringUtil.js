@@ -20,6 +20,13 @@ export class StringUtil {
   static #SLICE_LENGTH = 2 ** 20;
 
   /**
+   * @type {Set<string>} The characters {@link #trim} takes as whitespace.
+   */
+  static #WHITESPACE = new Set(
+    '\t\n\v\f\r \xa0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007'
+    + '\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff');
+
+  /**
    * @returns {number} The most UTF-16 code units a string can hold in this
    * implementation: 2^29 - 24 (536,870,888), the bound of V8 (its
    * `String::kMaxLength` on a 64-bit host), the engine of Node and of
@@ -159,6 +166,31 @@ export class StringUtil {
     }
 
     return `"${content}"`;
+  }
+
+  /**
+   * Gets a string without the whitespace at its ends, of the kinds which
+   * ECMAScript defines. This is for a text a person typed: what Flan and the
+   * data formats take as whitespace is just the space, tab, newline, and
+   * carriage return. The characters are written out here, where the string
+   * method `trim()` has those of the host's version of Unicode.
+   *
+   * @param {string} string The string.
+   * @returns {string} The string, trimmed.
+   */
+  static trim(string) {
+    let start = 0;
+    let end   = string.length;
+
+    while ((start < end) && StringUtil.#WHITESPACE.has(string[start])) {
+      start++;
+    }
+
+    while ((start < end) && StringUtil.#WHITESPACE.has(string[end - 1])) {
+      end--;
+    }
+
+    return string.slice(start, end);
   }
 
   /**

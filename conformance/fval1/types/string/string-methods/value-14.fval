@@ -1,7 +1,7 @@
 "\u{d800, 301}"      // An unpaired surrogate and a nonspacing mark: none.
 "\u{d800, 200d}"     // One and a zero-width joiner: none.
-"\u{600, d800}"      // An Arabic number sign, a format character, and one: none.
+"\u{600, d800}"      // An Arabic number sign, which is visible, and one: one.
 "\u{d800, 93f}"      // One and a spacing mark: one.
 "\u{d4e, d800}"      // A Prepend letter and one: one.
-"\u{d4e, d800, e33}" // And a SpacingMark letter after it: one.
+"\u{d4e, d800, e33}" // And a SpacingMark letter after it: two.
 "a\u{d800}b"         // One between two letters, a cluster of its own: two.

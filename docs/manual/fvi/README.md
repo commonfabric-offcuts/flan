@@ -509,11 +509,11 @@ in one [vat](../runtime/README.md#vats), whatever it reads.
 That vat is the program's own, made from it as a
 [top-level program](../runtime/vats.md#top-level-programs) (as
 `flanCode.parse(text, form: @topLevel, itemName: @it)` makes one, `itemName`
-left out with `--no-read`). `fvi` calls the vat's `init` once, before reading
-any input, granting it the capabilities listed below, and also its result
-file, the format `--write-format` names, and that option's keyword
-arguments (as `resultFile`, `format`, and `print`, which the program does
-not see), which gives the vat's face; then, for each value read, it calls
+left out with `--no-read`), and granted the capabilities listed below. `fvi`
+calls the vat's `init` once, before reading any input, with its result file, the
+format `--write-format` names, and that option's keyword arguments (as
+`resultFile`, `format`, and `print`, which the program does not see), which
+gives the vat's face; then, for each value read, it calls
 the face's `run` with the value, and the program writes each result
 itself, as it is made. With `--no-read`, `fvi` calls `run` once, with
 nothing. So the results, and what the program writes directly (to

@@ -2,10 +2,9 @@ fn face(text, ?itemName) {
   const program = (itemName?
     ? dataFormats.flanCode.parse(text, form: @topLevel, :itemName)
     : dataFormats.flanCode.parse(text, form: @topLevel))
-  return vats.make(program).init({
+  return vats.make(program, grant: { :stdout }).init(
     format:     dataFormats.fval1,
     print:      { layout: @compact },
-    resultFile: stdout,
-    :stdout
-  })
+    resultFile: stdout
+  )
 }

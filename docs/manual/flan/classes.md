@@ -1281,7 +1281,8 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   Located at the argument.
 * ``Cannot declare `<name>` in the constructor: it is an instance
   variable's name.`` -- a declaration in the constructor (a `const`, a
-  `let`, or a function statement) of an instance variable's name.
+  `let`, or a function or class statement) of an instance variable's name.
+  Located at the name.
 * ``Cannot assign instance variable `<name>` twice.`` -- an assignment in
   the constructor (an initializer included) of a `const` instance variable
   which its argument, its initializer, or an assignment before it (on some
@@ -1297,9 +1298,9 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   without assigning it. Located at the constructor.
 * ``Cannot declare `<name>` in the constructor: it is a member class's
   name.`` -- an argument or declaration of the constructor named like a
-  member class. And, of an AST read as data only: ``Cannot assign member
-  class `<name>` anything but a class.``, ``Cannot make member class
-  `<name>` twice.``, ``Member class `<name>` is not made by the
+  member class. Located at the name. And, of an AST read as data only:
+  ``Cannot assign member class `<name>` anything but a class.``, ``Cannot make
+  member class `<name>` twice.``, ``Member class `<name>` is not made by the
   constructor.``, and ``Member class `<name>` is not made on every path
   through the constructor.``
 * ``Cannot use helper function `<name>` before every instance variable is
@@ -1341,7 +1342,7 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   block, expression, or function. Located at the assignment.
 * ``Cannot declare `<name>` in a static block: it is a static variable's
   name.`` -- a declaration in a static block (not counting the functions
-  inside it) of a static variable's name. Located at the block declaring it.
+  inside it) of a static variable's name. Located at the name.
 * ``Cannot use static variable `<name>` before it is assigned.`` -- an
   initializer or a static block reading a static variable, by its name or
   through a reference to the class, before the static initialization assigns

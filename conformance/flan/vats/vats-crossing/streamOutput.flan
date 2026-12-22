@@ -2,16 +2,14 @@ import { flanCode, fval1 } from core:dataFormats
 import { messageOf } from core:errors
 
 const third = flanCode.parse("""
-  fn main(grant :: Record) :: Record => {
-    out: fn () :: Object => grant[@out],
-    say: fn (text :: String) :: void { grant[@out].printStr(text) }
+  fn main() :: Record => {
+    out: fn () :: Object => out,
+    say: fn (text :: String) :: void { out.printStr(text) }
   }
   """)
 const second = flanCode.parse("""
-  fn main(grant :: Record) :: Record {
-    const out = grant[@out]
-    const err = grant[@err]
-    const kid = grant[@vats].make(grant[@third]).init({ :out })
+  fn main() :: Record {
+    const kid = vats.make(third, grant: { :out }).init()
     return {
       closeErr: fn () :: void { err.close() },
       facts: fn () :: Array => [
@@ -26,9 +24,10 @@ const second = flanCode.parse("""
     }
   }
   """)
-const face = vats.make(second).init({
-  :vats, :third, out: stdout, err: stderr
-})
+const face = vats.make(
+  second,
+  grant: { err: stderr, out: stdout, :third, :vats }
+).init()
 
 stdout.printStr("1:")
 face[@say]("2:")

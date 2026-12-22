@@ -2267,7 +2267,8 @@ export class Translator {
   #resultChecked(node, exec, path) {
     return ((node.result === null) || node.resultOpt)
       ? exec
-      : new BlockResultExec(exec, Translator.#spanOf(node.result, path));
+      : new BlockResultExec(exec,
+        Translator.#spanOf(Translator.#statedResultOf(node), path));
   }
 
   /**
@@ -2615,6 +2616,32 @@ export class Translator {
     return ((span === null) || (path === null) || (span.path !== undefined))
       ? span
       : Object.freeze({ ...span, path });
+  }
+
+  /**
+   * Gets the expression of a block's `=>` statement: the block's result, but
+   * where that is a block which a definition after a statement begins, for
+   * the rest of the text's block, the result of that one, and so on. Such a
+   * block's span starts at its first definition, where the span of a block
+   * which the text has starts at its `{`.
+   *
+   * @param {Block} node The block, which has a result.
+   * @returns {FlanExpression} The expression.
+   */
+  static #statedResultOf(node) {
+    let result = /** @type {*} */ (node.result);
+
+    while ((result.kind === 'block') && (result.result !== null)) {
+      const start = (result.vars[0] ?? result.funcs[0])?.span?.start;
+
+      if ((start === undefined) || (start !== result.span?.start)) {
+        break;
+      }
+
+      result = result.result;
+    }
+
+    return result;
   }
 
   /**

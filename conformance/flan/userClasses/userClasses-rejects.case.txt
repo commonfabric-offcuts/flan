@@ -207,7 +207,8 @@ exit 1
 # The constructor: its arguments named like instance variables assign
 # them, an optional one only a `const ?` one's, so one named like a variable
 # with an initializer assigns it twice; nothing else in it declares an
-# instance variable's name.
+# instance variable's name, or a member class's. The error is located at the
+# name, wherever the declaration is.
 #
 
 $ flan --eval 'class A { const x = 1; constructor(x) {} }'
@@ -227,7 +228,42 @@ exit 1
 $ flan --eval 'class A { const x; constructor(a) { const x = a } }'
 --
 stderr:
-program:1:35: Cannot declare `x` in the constructor: it is an instance variable's name.
+program:1:43: Cannot declare `x` in the constructor: it is an instance variable's name.
+--
+exit 1
+
+$ flan --eval 'class A { const x; constructor(a) { const y = a; x = y; let ?x = a } }'
+--
+stderr:
+program:1:62: Cannot declare `x` in the constructor: it is an instance variable's name.
+--
+exit 1
+
+$ flan --eval 'class A { const x; constructor(a) { x = a; fn f() => 1; fn x() => f() } }'
+--
+stderr:
+program:1:60: Cannot declare `x` in the constructor: it is an instance variable's name.
+--
+exit 1
+
+$ flan --eval 'class A { const x = 1; constructor() { if (x == 1) { class x {} } } }'
+--
+stderr:
+program:1:60: Cannot declare `x` in the constructor: it is an instance variable's name.
+--
+exit 1
+
+$ flan --eval 'class A { class I {}; constructor(a, k: ?I) {} }'
+--
+stderr:
+program:1:42: Cannot declare `I` in the constructor: it is a member class's name.
+--
+exit 1
+
+$ flan --eval 'class A { class I {}; constructor() { void; const #ident("I") = 1 } }'
+--
+stderr:
+program:1:51: Cannot declare `I` in the constructor: it is a member class's name.
 --
 exit 1
 

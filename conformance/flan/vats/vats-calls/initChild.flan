@@ -1,4 +1,5 @@
-fn main(grant) :: Function {
-  grant[@stdout].printStr("init\n")
-  return fn (x) => x * 2
+stdout.printStr("top\n")
+fn main(factor) :: Function {
+  stdout.printStr("init\n")
+  return fn (x) => x * factor
 }

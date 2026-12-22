@@ -1,21 +1,29 @@
 #!/bin/bash
 #
-# Compares the behavior of two builds of `fvi` over a corpus, and reports
-# where they differ. See `docs/development/building.md`.
+# Compares the behavior of two builds of `fvi`, or of `flan`, over a corpus, and
+# reports where they differ. See `docs/development/building.md`.
 #
 #     scripts/dev-diff --baseline=<build> [--tree=<build>] [--build] \
+#         [--tool=fvi|flan] \
 #         [--corpus-from=<dir>|none] [--corpus=<dir>] [--read-format=<format>] \
 #         [--generate=<kind>[,<kind>...]|all] [--seed=<n>] [--count=<n>] \
 #         [--only=<mode>[,<mode>...]] [--program=<text>]... \
 #         [--programs=<file>] [--expect=<file>] \
 #         [--via=fvj1|fval1 | --map=<side>:<file>...] \
-#         [--show=<n>|all] [--out=<dir>] [--jobs=<n>]
+#         [--show=<n>|all] [--minimize=<n>] [--out=<dir>] [--jobs=<n>]
 #
 # A build is a built JS tree (`out/flan-js`, or a copy of it), which is
 # run in process, or an `fvi` executable (`out/node-sea/fvi`, the Rust CLI),
 # which is run as a process for each run. `--baseline` names the build to
 # compare against; `--tree` names the build under test, by default this
 # tree's `out/flan-js`. `--build` runs `scripts/dev-build --js` first.
+#
+# `--tool=flan` compares `flan` instead: an executable is then a `flan`; the
+# corpus also has the Flan programs of the suite, those under `--corpus`
+# (`.flan`), those given (`--program`, `--programs`), and those which the
+# generators of programs make; and each program is run in the modes `eval`,
+# `stdin`, and `file`, and each value's text in the mode `data-formats`. It takes
+# no `--via`.
 #
 # The corpus: the values of the conformance suite (every file of
 # every case that holds values, read in its format), from this tree's
@@ -41,8 +49,9 @@
 # and states conditions a difference meets: `status` (`same`, `both fail`,
 # `failure to success`, `success to failure`, `changed`, or `any`) and
 # patterns on `stdout` and `stderr` (or `baseline stdout`, `tree stderr`, and
-# so on). A block with `rewrite` lines is a scoped rewrite rule; one without
-# them explains every run it applies to:
+# so on). A block with `rewrite` lines is a scoped rewrite rule, one with
+# `rewrite both` lines rewrites both builds' output, and one without either
+# explains every run it applies to:
 #
 #     expect hash-is-plain-pickle-hash
 #       modes: hash
@@ -71,6 +80,9 @@
 # which must be empty or absent. `--jobs` sets how many runs of an
 # executable are under way at once (default: a quarter of the CPUs, so that
 # both builds together use about half of them).
+#
+# `--minimize` finds a small input for each of the first `<n>` kinds of
+# unexplained difference (default 0), and shows it.
 #
 # Exit status: 0 when no difference is unexplained, 1 when one is, 2 for a
 # usage error.
