@@ -1063,8 +1063,9 @@ calling <code>exit.break(<i>status</i>)</code> (or `exit.break()`, for 0; `exit`
 is `intrinsics.exit`, the [exit
 breaker](../../src/flan-system/skeletons/core/base/Breaker.flan#the-exit-breaker)).
 The run ends at once, running no `finally`: the results written before stay
-written, and nothing more is read. Since the program chooses the status, `1` and `2` from it mean whatever
-the program means by them, as the program likes; no message is written for it.
+written, and nothing more is read. Since the program chooses the status, `1` and
+`2` from it mean whatever the program means by them, as the program likes; no
+message is written for it.
 
 ```console
 $ printf '1 2 3 4' | fvi 'it == 3 ? exit.break(5) : it'; echo "status $?"
