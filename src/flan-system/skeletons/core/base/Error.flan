@@ -165,8 +165,11 @@ export final class Error extends Object {
     what was being evaluated in the frame. In the first frame, that is where the
     error arose, and in each later one, it is the call of the frame before it.
   * The `name` is that of the function which the frame is a call of, as a
-    symbol. It is absent at the top of the program, and for an anonymous
-    function.
+    symbol. It is absent at the top of the program, for an anonymous function,
+    and for a class's own code, such as its constructor.
+
+  What has a frame is stated with [`try` and
+  `throw`](../../../../../docs/flan/try-and-throw.md#errors-as-values-try-and-throw).
 
   An error made with a stack, given to `new` or in a braced `throw`, has that
   array, so an empty one if it was made with `stack: []`. Each read of it gives

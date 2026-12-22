@@ -6,7 +6,9 @@ import { FlanArgError, FlanInternalError, FlanRuntimeError } from '@this/error';
 import { Class } from '@this/flan-ast';
 
 import { Cell } from '#p/Cell';
+import { ErrorValues } from '#p/ErrorValues';
 import { ExecFrame } from '#p/ExecFrame';
+import { Frames } from '#p/Frames';
 import { FuncsExec } from '#p/FuncsExec';
 import { GuardedCell } from '#p/GuardedCell';
 import { SuperConstruction } from '#p/SuperConstruction';
@@ -74,14 +76,17 @@ import { SuperConstruction } from '#p/SuperConstruction';
  */
 /**
  * @typedef {{ inits: ReadonlyArray<VarSetExec|LoggedVarSetExec>,
- *   post: ReadonlyArray<VarSetExec|LoggedVarSetExec>, pass: boolean,
- *   superSpan: ?FlanSpan }} SimpleConstructor
+ *   post: ReadonlyArray<VarSetExec|LoggedVarSetExec>, quiet: boolean,
+ *   pass: boolean, superSpan: ?FlanSpan }} SimpleConstructor
  * A constructor run with no function made or called (see `ClassExec`): the
  * assignments of instance variables it makes before its call of the
- * superclass's construction (`inits`) and after it (`post`); whether that
- * call passes all of `new`'s arguments (`pass`), or is `super()`, with none
- * (so that `new` takes none); and the call's span (`superSpan`), or `null`
- * for none (a call the parser wrote in).
+ * superclass's construction (`inits`) and after it (`post`); whether those are
+ * all of constants, with no guard (`quiet`), so that none can fail or make an
+ * error; whether that call passes all of `new`'s arguments (`pass`), as only
+ * the one the parser writes for a class with no constructor does, or is
+ * `super()`, with none (so that `new` takes none); and the call's span
+ * (`superSpan`), the constructor's for a call the parser wrote in one, or
+ * `null` for none.
  */
 /**
  * @typedef {{
@@ -617,6 +622,9 @@ export class ClassExec {
 
     return () => {
       for (const run of runs) {
+        // The definition is what calls each static constructor, so is its
+        // call site (see `Frames`).
+        Frames.state.callSite = this.#span;
         /** @type {() => void} */ (run)();
       }
 
@@ -937,37 +945,82 @@ export class ClassExec {
 
     const superclass = /** @type {FabricClass} */ (cls.superclass);
 
-    if (simple.pass) {
+    if (!simple.pass) {
+      // It takes no arguments, as `super()` gives none.
+      if (keywords.size !== 0) {
+        throw FlanRuntimeError.methodNoKeyword(SuperConstruction.NEW_METHOD,
+          BaseFabricValue.keysNotTaken(keywords.keys()));
+      } else if (args.length !== 0) {
+        throw FlanRuntimeError.methodArgCount(SuperConstruction.NEW_METHOD, 0,
+          args.length);
+      }
+    }
+
+    const superCall = !simple.pass && (superclass instanceof FabricUserClass);
+
+    if (simple.quiet && !superCall) {
+      // No stack is captured in this, so it needs no activation.
       for (const init of simple.inits) {
         init.execute(frame);
       }
 
+      for (const set of simple.post) {
+        set.execute(frame);
+      }
+    } else {
+      this.#runSimple(simple, frame, obj, superCall ? superclass : null);
+    }
+
+    if (simple.pass) {
       SuperConstruction.superConstruct(obj, superclass, args, keywords);
-      return;
     }
+  }
 
-    // It takes no arguments, as `super()` gives none.
-    if (keywords.size !== 0) {
-      throw FlanRuntimeError.methodNoKeyword(SuperConstruction.NEW_METHOD,
-        BaseFabricValue.keysNotTaken(keywords.keys()));
-    } else if (args.length !== 0) {
-      throw FlanRuntimeError.methodArgCount(SuperConstruction.NEW_METHOD, 0,
-        args.length);
-    }
+  /**
+   * Runs the code of a simple constructor, in an activation of its own (see
+   * `Frames`), as `FunctionExec` runs a function's: that it is run with no
+   * function made does not show in a stack.
+   *
+   * @param {SimpleConstructor} simple The constructor.
+   * @param {ExecFrame} frame The transient level frame of the class's part.
+   * @param {FabricUserObject} obj The object.
+   * @param {?FabricClass} superclass The superclass, for the constructor's
+   *   `super()`; or `null` if that does nothing (the superclass is `Object`),
+   *   or for a class with no constructor of its own, only whose initializers
+   *   are run here.
+   */
+  #runSimple(simple, frame, obj, superclass) {
+    const iotaFactory = frame.iotaFactory;
+    const state       = Frames.state;
+    const caller      = state.top;
+    const callSite    = state.callSite;
 
-    for (const init of simple.inits) {
-      init.execute(frame);
-    }
+    state.top = { name: null, callSite, caller, iotaFactory };
 
     try {
-      SuperConstruction.superConstruct(obj, superclass, [],
-        ClassExec.#NO_KEYWORDS);
-    } catch (e) {
-      throw FlanRuntimeError.withSpan(e, simple.superSpan);
-    }
+      for (const init of simple.inits) {
+        init.execute(frame);
+      }
 
-    for (const set of simple.post) {
-      set.execute(frame);
+      if (superclass !== null) {
+        try {
+          state.callSite = simple.superSpan;
+          SuperConstruction.superConstruct(obj, superclass, [],
+            ClassExec.#NO_KEYWORDS);
+        } catch (e) {
+          throw FlanRuntimeError.withSpan(e, simple.superSpan);
+        }
+      }
+
+      for (const set of simple.post) {
+        set.execute(frame);
+      }
+    } catch (e) {
+      throw ErrorValues.carrierOf(e, iotaFactory,
+        (simple.superSpan ?? this.#span) === null);
+    } finally {
+      state.top      = caller;
+      state.callSite = callSite;
     }
   }
 

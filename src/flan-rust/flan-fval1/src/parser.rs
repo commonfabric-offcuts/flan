@@ -155,7 +155,7 @@ enum ValueFrame {
         open_pos: usize,
         name: Wtf8String,
         args: Vec<Value>,
-        keywords: Vec<(Wtf8String, Value)>,
+        keywords: BTreeMap<Wtf8String, Value>,
         pending_key: Option<Wtf8String>,
     },
 }
@@ -437,7 +437,9 @@ impl<'b, 'a> Parser<'b, 'a> {
             } => {
                 match pending_key {
                     None => args.push(value),
-                    Some(k) => keywords.push((k, value)),
+                    Some(k) => {
+                        keywords.insert(k, value);
+                    }
                 }
                 let sep = self.lexer.next_value_token()?;
                 if sep.is_punctuation(b')') {
@@ -688,8 +690,12 @@ impl<'b, 'a> Parser<'b, 'a> {
     }
 
     fn expect_adjacent(&mut self, expected_pos: usize, what: &str) -> Result<(), SyntaxError> {
-        let peek = self.lexer.peek_value_token()?;
-        if peek.pos != expected_pos {
+        // Nothing is read of the token, which may be malformed: what is before it
+        // is the earlier error.
+        let mark = self.lexer.mark();
+        let adjacent = self.lexer.skip_whitespace().is_ok() && self.lexer.pos() == expected_pos;
+        self.lexer.reset(mark);
+        if !adjacent {
             return Err(SyntaxError::expected(what, self.location_at(expected_pos)));
         }
         Ok(())
@@ -979,7 +985,7 @@ impl<'b, 'a> Parser<'b, 'a> {
         let token = self.lexer.next_value_token()?;
         if token.is_punctuation(b')') {
             return self
-                .finish_message(hash.pos, name, Vec::new(), Vec::new())
+                .finish_message(hash.pos, name, Vec::new(), BTreeMap::new())
                 .map(StepResult::Done);
         }
 
@@ -988,7 +994,7 @@ impl<'b, 'a> Parser<'b, 'a> {
             hash.pos,
             name,
             Vec::new(),
-            Vec::new(),
+            BTreeMap::new(),
             token,
             stack,
         )
@@ -1001,16 +1007,26 @@ impl<'b, 'a> Parser<'b, 'a> {
         open_pos: usize,
         name: Wtf8String,
         mut args: Vec<Value>,
-        mut keywords: Vec<(Wtf8String, Value)>,
+        mut keywords: BTreeMap<Wtf8String, Value>,
         mut token: Token,
         stack: &mut Vec<ValueFrame>,
     ) -> Result<StepResult, SyntaxError> {
         loop {
             let mut key: Option<Wtf8String> = None;
             let first = if matches!(token.kind, TokenKind::Word { .. } | TokenKind::String(_))
-                && self.lexer.peek_value_token()?.is_punctuation(b':')
+                && self
+                    .lexer
+                    .peek_value_token()
+                    .is_ok_and(|next| next.is_punctuation(b':'))
             {
-                key = Some(self.message_name_from(&token)?);
+                let name = self.message_name_from(&token)?;
+                if keywords.contains_key(&name) {
+                    return Err(SyntaxError::keyword_arg_twice(
+                        &name,
+                        self.location_at(token.pos),
+                    ));
+                }
+                key = Some(name);
                 self.lexer.next_value_token()?; // `:`
                 self.lexer.next_value_token()?
             } else if !keywords.is_empty() {
@@ -1024,7 +1040,9 @@ impl<'b, 'a> Parser<'b, 'a> {
             if let Some(leaf) = self.leaf_from(&first)? {
                 match key {
                     None => args.push(leaf),
-                    Some(k) => keywords.push((k, leaf)),
+                    Some(k) => {
+                        keywords.insert(k, leaf);
+                    }
                 }
             } else {
                 stack.push(ValueFrame::Message {
@@ -1057,23 +1075,9 @@ impl<'b, 'a> Parser<'b, 'a> {
         open_pos: usize,
         name: Wtf8String,
         args: Vec<Value>,
-        keywords: Vec<(Wtf8String, Value)>,
+        keywords: BTreeMap<Wtf8String, Value>,
     ) -> Result<Value, SyntaxError> {
-        let mut kw_map = BTreeMap::new();
-        for (k, v) in keywords {
-            match kw_map.entry(k) {
-                Entry::Occupied(occ) => {
-                    return Err(SyntaxError::keyword_arg_twice(
-                        occ.key(),
-                        self.location_at(open_pos),
-                    ));
-                }
-                Entry::Vacant(vac) => {
-                    vac.insert(v);
-                }
-            }
-        }
-        let rec = FabricRecord::from_map(kw_map).expect("keyword keys already validated");
+        let rec = FabricRecord::from_map(keywords).expect("keyword keys already validated");
         let arg_arr = FabricArray::from_values(args).map_err(|_| {
             SyntaxError::array_too_long(MAX_ARRAY_LENGTH, self.location_at(open_pos))
         })?;

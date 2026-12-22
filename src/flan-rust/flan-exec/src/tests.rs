@@ -3990,3 +3990,369 @@ fn new_expression_and_error_construction() {
         "e:1:1-26: Method `.\"op new\"()` takes no keyword argument `bad`."
     );
 }
+
+#[test]
+fn user_classes_core_methods_operators_helpers_and_closures() {
+    assert_eq!(
+        eval_debug(
+            "class Point { const x; const y; constructor(x, y) {}; public sum() => x + y; public \"get xy\"() => [x, y] }; const p = new Point(3, 4); => [p.sum(), p.xy, p instanceof Point, p instanceof Object, p.class == Point]",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("[7,[3,4],true,true,true]")
+    );
+
+    // Operators: unary, binary, index, slice, call, compound assignment.
+    assert_eq!(
+        eval_debug(
+            "class V { const n; constructor(n) {}; public \"op +\"(?o) => (o?) ? new V(n + o.val()) : new V(n); public \"op -\"(?o) => (o?) ? new V(n - o.val()) : new V(-n); public \"op *\"(o) => new V(n * o); public \"op !\"() => n == 0; public \"op ~\"() => ~n; public \"op []\"(i) => n + i; public \"op [..]\"(a, b) => [n, a, b]; public \"op [..!]\"(a, b) => [n, a, b]; public \"op ()\"(x, :?k) => n + x + (k ?? 0); public val() => n }; let v = new V(10); v += new V(5); => [(+v).val(), (-v).val(), (v * 2).val(), !v, ~v, v[3], v[1..2], v[1..!2], v(7, k: 3)]",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("[15,-15,30,false,-16,18,[15,1,2],[15,1,2],25]")
+    );
+
+    // Helpers, outer `let` capture mutation, closures, and nested classes.
+    assert_eq!(
+        eval_debug(
+            "let outer = 0; class C { let n; constructor(n) { outer += n }; fn bump(d) { n += d; return n }; public go() { const f = fn (k) { outer += 1; return bump(k) }; return [f(2), f(3), outer] } }; => new C(10).go()",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("[12,15,12]")
+    );
+    assert_eq!(
+        eval_debug(
+            "class Outer { const x; constructor(x) {}; public makeInner(y) { class Inner { const z = x + y; public get() => z }; return new Inner() } }; => new Outer(10).makeInner(5).get()",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("15")
+    );
+
+    // Mutual recursion between `fn` and `class` in a run.
+    assert_eq!(
+        eval_debug(
+            "fn make(n) => new Node(n); class Node { const n; constructor(n) {}; public next() => (n > 0) ? make(n - 1) : this; public val() => n }; => make(3).next().next().next().val()",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("0")
+    );
+
+    // Anonymous class and `ApplyMessage`.
+    assert_eq!(
+        eval_debug(
+            "const K = class { public add(x, :y) => x + y; public \"get v\"() => 42 }; const k = new K(); => [K.name, k.class.name, k(*#.add(3, y: 4)), k(*#.\"get v\"())]",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("[@\"(anonymous)\",@\"(anonymous)\",7,42]")
+    );
+}
+
+#[test]
+fn custom_assert_accepts_guards_run_iteratively_in_all_positions() {
+    let prelude = "class Pos { public assertAccepts(v) { if (!(v instanceof Int) || (v <= 0)) { throw #my.NotPos@1(v) } } }; const P = new Pos();";
+    assert_eq!(
+        eval_debug(
+            &format!(
+                "{prelude} const a :: P = 5; let b :: P = 1; b = 2; fn f(x :: P) :: P => x + 1; class Box {{ const v :: P; let w :: P = 3; constructor(v) {{}}; public set(n :: P) :: P {{ w = n; return v + w }} }}; const bx = new Box(4); => [a, b, f(10), bx.set(6)]"
+            ),
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("[5,2,11,10]")
+    );
+    assert_eq!(
+        eval_debug(
+            &format!(
+                "{prelude} fn f(x) :: P => x; => [try {{ const a :: P = -1; => a }} catch (e) {{ => e.problem }}, try {{ => f(-2) }} catch (e) {{ => e.problem }}]"
+            ),
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("[#my.NotPos@1(-1),#my.NotPos@1(-2)]")
+    );
+    assert_eq!(
+        eval_debug(
+            &format!(
+                "{prelude} class C {{ let x :: P; constructor(x) {{}}; public set(v) {{ x = v }}; public get() => x }}; const c = new C(1); => try {{ c.set(-3); => c.get() }} catch (e) {{ => [e.problem, c.get()] }}"
+            ),
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("[#my.NotPos@1(-3),1]")
+    );
+}
+
+#[test]
+fn user_coercion_spreads_callable_hofs_and_readiness() {
+    // Custom `op as` in `as`, array/record/call/keyword/template spreads.
+    assert_eq!(
+        eval_debug(
+            "class Seq { const items; constructor(items) {}; public \"op as\"(cls) => ?((cls == Array) ? items : void) }; const s = new Seq([1, 2, 3]); fn sum(a, b, c) => a + b + c; => [[0, ...s, 4], sum(...s)]",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("[[0,1,2,3,4],6]")
+    );
+    assert_eq!(
+        eval_debug(
+            "class Opts { const r; constructor(r) {}; public \"op as\"(cls) => ?((cls == Record) ? r : void) }; const o = new Opts({ a: 1, b: 2 }); fn f(:a, :b) => a + b; => [{ c: 3, ...o }, f(...: o), `${10, ...: new Opts({ minWidth: 4 })}`]",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("[{a:1,b:2,c:3},3,\"10  \"]")
+    );
+    assert_eq!(
+        eval_debug(
+            "class BadAs { public \"op as\"(unused cls) => 42 }; => try { => new BadAs() as String } catch (e) { => e.problem.tag }",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("@core.problem.AsWrongResult@1")
+    );
+
+    // Callable user objects in collection HOFs and templates.
+    assert_eq!(
+        eval_debug(
+            "class Add { const k; constructor(k) {}; public \"op ()\"(i, v) => v + k + i }; const a = new Add(10); => [[1, 2, 3].map(a), `${[1, 2], array: { map: a, sep: \",\" }}`]",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("[[11,13,15],\"11,13\"]")
+    );
+
+    // Readiness: `ObjectNotReady` ends run even inside `try/catch`, while
+    // universal `Object` methods, `instanceof`, and same-class `as` succeed.
+    assert!(
+        eval_err_msg(
+            "class A { constructor() { unused const r = try { => this.m() } catch { => 0 } }; public m() => 1 }; new A()",
+            ParseMode::Eval,
+        )
+        .contains("Cannot use an object of class `A` before its construction is complete.")
+    );
+    assert_eq!(
+        eval_debug(
+            "class A { constructor() { unused const c = this.class; unused const i = this.iota; unused const ok = (this == this) && (this instanceof A) && ((this as A) :==: this) }; public ok() => true }; => new A().ok()",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("true")
+    );
+}
+
+#[test]
+fn host_debug_state_rendering_cycles_repl_rollback_and_gc() {
+    let (mut s, _) = new_session();
+
+    // Host `debug` renders sorted non-void ivar state, while `dataFormats.debug`
+    // omits state.
+    let val = s
+        .eval(
+            "class Point { unused const y = 4; unused let ?z; unused const x = 3 }; => new Point()",
+            Some("state.flan"),
+            ParseMode::Program,
+        )
+        .expect("construct Point")
+        .expect("result value");
+    let seq = val.object_iota().expect("Point has iota").id;
+    assert_eq!(
+        stringify_runtime_debug(&val, Layout::Compact).unwrap(),
+        format!("#Point({seq})")
+    );
+    assert_eq!(
+        s.stringify_debug_with_state(&val, Layout::Compact).unwrap(),
+        format!("#Point({seq}) {{x:3,y:4}}")
+    );
+
+    // Cyclic user object state overflows host debug cleanly (never native stack).
+    let loop_val = s
+        .eval(
+            "class Loop { unused const self = this }; => new Loop()",
+            Some("loop.flan"),
+            ParseMode::Program,
+        )
+        .expect("construct Loop")
+        .expect("loop value");
+    let err = s
+        .stringify_debug_with_state(&loop_val, Layout::Compact)
+        .unwrap_err();
+    assert!(
+        matches!(
+            err.problem().tag().as_str(),
+            Some("core.problem.EngineFailure@1")
+        ),
+        "expected EngineFailure stackOverflow, got {err:?}"
+    );
+
+    // REPL persistence and rollback of mutated instance variables on failed entry.
+    let (mut repl, _) = new_session();
+    repl.eval(
+        "class Counter { let n = 0; public inc() { n += 1; return n }; public val() => n }",
+        Some("e1"),
+        ParseMode::Repl,
+    )
+    .expect("define class");
+    repl.eval("const c = new Counter()", Some("e2"), ParseMode::Repl)
+        .expect("construct counter");
+    let v1 = repl
+        .eval("c.inc()", Some("e3"), ParseMode::Repl)
+        .expect("inc 1")
+        .unwrap();
+    assert_eq!(stringify_runtime_debug(&v1, Layout::Compact).unwrap(), "1");
+    // Normal catchable error keeps prior mutations; `ends_run` error (`ObjectNotReady`)
+    // rolls back mutations to pre-existing instance variable cells.
+    assert!(
+        repl.eval("c.inc(); 1 / 0", Some("e4"), ParseMode::Repl)
+            .is_err()
+    );
+    let v2 = repl
+        .eval("c.val()", Some("e5"), ParseMode::Repl)
+        .expect("val after catchable error")
+        .unwrap();
+    assert_eq!(stringify_runtime_debug(&v2, Layout::Compact).unwrap(), "2");
+    assert!(
+        repl.eval(
+            "c.inc(); class Bad { constructor() { this.m() }; public m() => 1 }; new Bad()",
+            Some("e6"),
+            ParseMode::Repl,
+        )
+        .is_err()
+    );
+    let v3 = repl
+        .eval("c.val()", Some("e7"), ParseMode::Repl)
+        .expect("val after ends_run rollback")
+        .unwrap();
+    assert_eq!(stringify_runtime_debug(&v3, Layout::Compact).unwrap(), "2");
+
+    // GC collects cyclic user objects in a loop so live count stays bounded.
+    let (mut gc_s, _) = new_session();
+    let res = gc_s
+        .eval(
+            "class Node { unused const self = this }; let i = 0; while (i < 1500) { new Node(); i += 1 }; => i",
+            Some("gc.flan"),
+            ParseMode::Program,
+        )
+        .expect("gc loop")
+        .unwrap();
+    assert_eq!(
+        stringify_runtime_debug(&res, Layout::Compact).unwrap(),
+        "1500"
+    );
+    let (_, live_objs) = gc_s.live_user_counts();
+    assert!(
+        live_objs < 600,
+        "expected cyclic user objects to be collected, still live: {live_objs}"
+    );
+}
+
+#[test]
+fn missing_operators_on_user_objects_and_classes_match_js_problems() {
+    // Binary operators (and compound assignments and `intrinsics."infix ..."`)
+    // go through `FabricIntrinsics.#callBinary`, which reports `ClassLacksMethod`
+    // ("on a value of class `C`"), whereas direct method/getter/unary/bracket/
+    // slice/call forms go through `MethodCaller`, which reports `ObjectLacksMethod`
+    // ("on `C`: it has no such method").
+    let src = r#"
+import { messageOf } from core:errors
+class C {}
+const o = new C()
+=> [
+  try { => o + 1 } catch (e) { => messageOf(e) },
+  try { => o - 1 } catch (e) { => messageOf(e) },
+  try { => o * 1 } catch (e) { => messageOf(e) },
+  try { => o / 1 } catch (e) { => messageOf(e) },
+  try { => o % 1 } catch (e) { => messageOf(e) },
+  try { => o ** 1 } catch (e) { => messageOf(e) },
+  try { => o << 1 } catch (e) { => messageOf(e) },
+  try { => o >> 1 } catch (e) { => messageOf(e) },
+  try { => o & 1 } catch (e) { => messageOf(e) },
+  try { => o ^ 1 } catch (e) { => messageOf(e) },
+  try { => o | 1 } catch (e) { => messageOf(e) },
+  try { let x = o; x += 1 } catch (e) { => messageOf(e) },
+  try { => intrinsics."infix +"(o, 1) } catch (e) { => messageOf(e) },
+  try { => C + 1 } catch (e) { => messageOf(e) },
+  try { => C << 1 } catch (e) { => messageOf(e) },
+  try { => o."op +"(1) } catch (e) { => messageOf(e) },
+  try { => -o } catch (e) { => messageOf(e) },
+  try { => !o } catch (e) { => messageOf(e) },
+  try { => ~o } catch (e) { => messageOf(e) },
+  try { => +o } catch (e) { => messageOf(e) },
+  try { => o[1] } catch (e) { => messageOf(e) },
+  try { => o[0..1] } catch (e) { => messageOf(e) },
+  try { => o() } catch (e) { => messageOf(e) },
+  try { => -C } catch (e) { => messageOf(e) },
+  try { => C[1] } catch (e) { => messageOf(e) },
+  try { => C() } catch (e) { => messageOf(e) }
+]
+"#;
+    let (res, _) = eval_debug(src, ParseMode::Program);
+    let expected = concat!(
+        "[",
+        r#""Cannot call `.\"op +\"()` on a value of class `C`.","#,
+        r#""Cannot call `.\"op -\"()` on a value of class `C`.","#,
+        r#""Cannot call `.\"op *\"()` on a value of class `C`.","#,
+        r#""Cannot call `.\"op /\"()` on a value of class `C`.","#,
+        r#""Cannot call `.\"op %\"()` on a value of class `C`.","#,
+        r#""Cannot call `.\"op **\"()` on a value of class `C`.","#,
+        r#""Cannot call `.\"op <<\"()` on a value of class `C`.","#,
+        r#""Cannot call `.\"op >>\"()` on a value of class `C`.","#,
+        r#""Cannot call `.\"op &\"()` on a value of class `C`.","#,
+        r#""Cannot call `.\"op ^\"()` on a value of class `C`.","#,
+        r#""Cannot call `.\"op |\"()` on a value of class `C`.","#,
+        r#""Cannot call `.\"op +\"()` on a value of class `C`.","#,
+        r#""Cannot call `.\"op +\"()` on a value of class `C`.","#,
+        r#""Cannot call `.\"op +\"()` on a value of class `metaclass C`.","#,
+        r#""Cannot call `.\"op <<\"()` on a value of class `metaclass C`.","#,
+        r#""Cannot call `.\"op +\"()` on `C`: it has no such method.","#,
+        r#""Cannot call `.\"op -\"()` on `C`: it has no such method.","#,
+        r#""Cannot call `.\"op !\"()` on `C`: it has no such method.","#,
+        r#""Cannot call `.\"op ~\"()` on `C`: it has no such method.","#,
+        r#""Cannot call `.\"op +\"()` on `C`: it has no such method.","#,
+        r#""Cannot index `C`: it has no method `op []`.","#,
+        r#""Cannot slice `C`: it has no method `op [..]`.","#,
+        r#""Cannot call `C`: it has no method `op ()`.","#,
+        r#""Cannot call `.\"op -\"()` on `C`: it has no such method.","#,
+        r#""Cannot index `C`: it has no method `op []`.","#,
+        r#""Cannot call `C`: it has no method `op ()`.""#,
+        "]"
+    );
+    assert_eq!(res.as_deref(), Some(expected));
+
+    // `intrinsics."infix +"` and `intrinsics."infix as"` dispatch to user-defined
+    // `op +` and `op as` methods when present.
+    assert_eq!(
+        eval_debug(
+            r#"
+class Box {
+  const n
+  constructor(n) {}
+  public "op +"(x) => n + x
+  public "op as"(cls) => ?((cls == Int) ? n : void)
+}
+const b = new Box(10)
+=> [intrinsics."infix +"(b, 5), intrinsics."infix as"(b, Int)]
+"#,
+            ParseMode::Program,
+        )
+        .0
+        .as_deref(),
+        Some("[15,10]")
+    );
+}

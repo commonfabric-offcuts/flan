@@ -156,7 +156,7 @@ impl<'a> Parser<'a> {
             if in_list {
                 self.lexer.end_at_line_breaks();
             }
-            let next = self.lexer.peek_token()?;
+            let next = self.lexer.peek_token();
             if !ends_escape_form(&next, self.src()) {
                 return Err(self.syn_msg(next.pos, "Cannot give a value to `continue`."));
             }
@@ -366,7 +366,7 @@ impl<'a> Parser<'a> {
         if in_list {
             self.lexer.end_at_line_breaks();
         }
-        let next = self.lexer.peek_token()?;
+        let next = self.lexer.peek_token();
         Ok(next.is_word(self.src(), word))
     }
 
@@ -569,7 +569,7 @@ impl<'a> Parser<'a> {
         if in_list {
             self.lexer.end_at_line_breaks();
         }
-        let next = self.lexer.peek_token()?;
+        let next = self.lexer.peek_token();
         if next.is_punct("{") {
             let open = self.lexer.next_token()?;
             let saved_line_mode = self.lexer.save_line_mode();
@@ -578,6 +578,7 @@ impl<'a> Parser<'a> {
                 open_brace_pos: open.pos,
                 saved_line_mode,
             });
+            self.begin_throw_args();
             return Ok(Step::Call(Task::ArgList { closer: "}" }));
         }
 
@@ -607,79 +608,31 @@ impl<'a> Parser<'a> {
         };
         self.lexer
             .restore_line_mode(saved_line_mode, open_brace_pos);
+        self.end_throw_args()?;
+        // The rules hold the arguments to the problem, and then `cause` and
+        // `stack`.
         let mut iter = args.into_iter();
         let Some(CallArg::Positional { expr: problem, .. }) = iter.next() else {
-            return Err(self.syn_msg(kw_pos, "A braced `throw` must begin with its problem."));
+            unreachable!("a braced throw begins with its problem");
         };
         let mut keywords = Vec::new();
-        let mut taken = std::collections::HashSet::new();
-        let mut first_bad_cp: Option<usize> = None;
-        let mut bad_keys: Vec<Wtf8String> = Vec::new();
         for arg in iter {
-            match arg {
-                CallArg::Keyword(kw) => {
-                    let key_cp = kw.key_span.start.unwrap_or(0);
-                    match kw.key {
-                        RecordKey::Static(k)
-                            if matches!(k.as_str(), Some("cause" | "stack"))
-                                && taken.insert(k.clone()) =>
-                        {
-                            if first_bad_cp.is_none() {
-                                let (value, optional) = match kw.value {
-                                    KeywordArgValue::Expr(e) => (*e, false),
-                                    KeywordArgValue::Optional { expr, .. } => (*expr, true),
-                                };
-                                keywords.push(ThrowKeyword {
-                                    key: k,
-                                    value,
-                                    optional,
-                                    span: kw.span,
-                                });
-                            }
-                        }
-                        RecordKey::Static(k) => {
-                            first_bad_cp.get_or_insert(key_cp);
-                            if !bad_keys.contains(&k) {
-                                bad_keys.push(k);
-                            }
-                        }
-                        RecordKey::Computed(_) => {
-                            first_bad_cp.get_or_insert(key_cp);
-                            let marker = Wtf8String::from("(...):");
-                            if !bad_keys.contains(&marker) {
-                                bad_keys.push(marker);
-                            }
-                        }
-                    }
-                }
-                CallArg::KeywordSpread { span, .. } => {
-                    let spread_cp = span.start.unwrap_or(0);
-                    first_bad_cp.get_or_insert(spread_cp);
-                    let marker = Wtf8String::from("...:");
-                    if !bad_keys.contains(&marker) {
-                        bad_keys.push(marker);
-                    }
-                }
-                CallArg::Positional { .. }
-                | CallArg::OptionalPositional { .. }
-                | CallArg::Spread { .. } => {
-                    if first_bad_cp.is_none() {
-                        return Err(self.syn_msg(
-                            kw_pos,
-                            "A braced `throw` holds one problem, then any keyword arguments.",
-                        ));
-                    }
-                }
-            }
-        }
-        if let Some(bad_cp) = first_bad_cp {
-            return Err(self.syn_msg_cp(
-                bad_cp,
-                format!(
-                    "Cannot use {} in a `throw`: it takes the keyword arguments `cause` and `stack`, each at most once.",
-                    flan_util::list_of(&bad_keys, "and")
-                ),
-            ));
+            let CallArg::Keyword(kw) = arg else {
+                unreachable!("only keyword arguments follow the problem");
+            };
+            let RecordKey::Static(key) = kw.key else {
+                unreachable!("the keywords are `cause` and `stack`");
+            };
+            let (value, optional) = match kw.value {
+                KeywordArgValue::Expr(e) => (*e, false),
+                KeywordArgValue::Optional { expr, .. } => (*expr, true),
+            };
+            keywords.push(ThrowKeyword {
+                key,
+                value,
+                optional,
+                span: kw.span,
+            });
         }
         let span = self.span_from(kw_pos);
         Ok(Step::Done(Ret::Primary(PrimaryResult {

@@ -17,6 +17,7 @@ use flan_util::{
 use num_bigint::{BigInt, Sign};
 
 use crate::formats::render_value_in_format;
+use crate::heap::SessionHeap;
 use crate::methods::record_map;
 use crate::problem_err;
 use crate::runtime_value::{DataFormatKind, RuntimeValue};
@@ -192,6 +193,7 @@ pub(crate) fn parse_hole(
     hole: &RuntimeValue,
     arg_index: usize,
     hole_span: &Span,
+    heap: &SessionHeap,
 ) -> Result<ParsedHole, EvalError> {
     let entries = match hole {
         RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_) => record_map(hole),
@@ -277,7 +279,7 @@ pub(crate) fn parse_hole(
     };
 
     let value = entries.get(&Wtf8String::from("value")).cloned();
-    validate_hole_parts(value, directive, kw_entries, hole_span)
+    validate_hole_parts(value, directive, kw_entries, hole_span, heap)
 }
 
 /// Validates already-decomposed hole parts (`value`, `directive`, `keywords`)
@@ -287,6 +289,7 @@ pub(crate) fn validate_hole_parts(
     directive: Option<Wtf8String>,
     keywords: BTreeMap<Wtf8String, RuntimeValue>,
     hole_span: &Span,
+    heap: &SessionHeap,
 ) -> Result<ParsedHole, EvalError> {
     let mut min_width: Option<BigInt> = None;
     let mut max_width: Option<BigInt> = None;
@@ -303,7 +306,7 @@ pub(crate) fn validate_hole_parts(
                 max_width = Some(parse_width_keyword(key, kw_val, hole_span)?);
             }
             Some("array") => {
-                array_spec = Some(parse_array_spec(kw_val, hole_span)?);
+                array_spec = Some(parse_array_spec(kw_val, hole_span, heap)?);
             }
             Some(ks) if is_format_keyword(ks) && has_format => {
                 format_options.insert(key.clone(), kw_val.clone());
@@ -393,7 +396,11 @@ fn parse_width_keyword(
     Ok(n.as_bigint().clone())
 }
 
-fn parse_array_spec(value: &RuntimeValue, hole_span: &Span) -> Result<ArraySpec, EvalError> {
+fn parse_array_spec(
+    value: &RuntimeValue,
+    hole_span: &Span,
+    heap: &SessionHeap,
+) -> Result<ArraySpec, EvalError> {
     let key = Wtf8String::from("array");
     let bad = |why: String| -> EvalError {
         EvalError::Runtime(
@@ -450,11 +457,37 @@ fn parse_array_spec(value: &RuntimeValue, hole_span: &Span) -> Result<ArraySpec,
                 }
             }
             Some("map") => {
-                if !matches!(v, RuntimeValue::Function(_) | RuntimeValue::BuiltinFn(_)) {
-                    return Err(bad(format!(
-                        "Its `map` must be callable; got a value of class `{}`.",
-                        content_of_wtf8(&Wtf8String::from(v.class_name().as_ref()))
-                    )));
+                match v {
+                    RuntimeValue::Function(_) | RuntimeValue::BuiltinFn(_) => {}
+                    RuntimeValue::UserObject(oh) => {
+                        let obj = heap.user_object(oh.id);
+                        if !obj.ready {
+                            return Err(EvalError::Runtime(
+                                problem_err(Problem::ObjectNotReady {
+                                    class_name: oh.class.name.clone(),
+                                    is_static: None,
+                                })
+                                .ending_run()
+                                .with_span(hole_span.clone()),
+                            ));
+                        }
+                        if !heap
+                            .user_class(oh.class.id)
+                            .method_table
+                            .contains_key(&Wtf8String::from("op ()"))
+                        {
+                            return Err(bad(format!(
+                                "Its `map` must be callable; got a value of class `{}`.",
+                                content_of_wtf8(&v.class_name_wtf8())
+                            )));
+                        }
+                    }
+                    _ => {
+                        return Err(bad(format!(
+                            "Its `map` must be callable; got a value of class `{}`.",
+                            content_of_wtf8(&v.class_name_wtf8())
+                        )));
+                    }
                 }
                 map = Some(v.clone());
             }

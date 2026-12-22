@@ -1,0 +1,40 @@
+import { locationOf, messageOf } from core:errors
+import { fval1 } from core:dataFormats
+
+fn returns() {
+  try { fval1.parse("") } finally { return @returned }
+}
+
+fn breaks() {
+  block b {
+    try { fval1.parse("") } finally { break b }
+  }
+
+  return @broke
+}
+
+fn breaksThenFails() {
+  block b {
+    try { fval1.parse("") } finally { break b }
+  }
+
+  return fval1.parse("[")
+}
+
+fn throws() {
+  try { fval1.parse("") } finally { throw #a@1(1) }
+}
+
+fn fails() {
+  try { fval1.parse("") } finally { fval1.parse("[") }
+}
+
+const all = [returns, breaks, breaksThenFails, throws, fails]
+
+all.forEach(fn (-, f) {
+  try { stdout.printStr(`${f()}\n`) } catch (e) {
+    const at = e.stack[0]
+    stdout.printStr(`${at[@name]}: ${locationOf(at[@span])}: `)
+    stdout.printStr(`${messageOf(e)}\n`)
+  }
+})

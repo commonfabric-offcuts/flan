@@ -9,6 +9,7 @@
 //! (`[...]`, `{...}`, `#Tag [...]`, `#Tag {...}`) enforce
 //! [`flan_fval1::MAX_DEPTH`] (512) per the manual.
 
+mod args;
 mod class;
 mod control;
 mod expr;
@@ -34,6 +35,7 @@ use crate::lexer::{
     FlanToken, FlanTokenKind, LineModeState, StatementLexer, TemplateHoleStart, TemplateState,
 };
 
+use args::{ArgListKind, ArgRules, WrongKeywords};
 use expr::{expression_ends, is_signed_start};
 
 /// Parsing mode selecting how top-level statements and results are interpreted.
@@ -285,6 +287,9 @@ enum ResultGuardKind {
 struct ReturnContext {
     used: bool,
     result_kind: Option<ResultGuardKind>,
+    /// Where a class's constructor starts, if this is one's, in which there may
+    /// be no `return` at all.
+    constructor_pos: Option<usize>,
 }
 
 struct ParsedBody {
@@ -737,8 +742,7 @@ enum ParseFrame {
     ArgList {
         closer: &'static str,
         args: Vec<CallArg>,
-        seen_keys: Option<HashSet<Wtf8String>>,
-        had_keyword: bool,
+        rules: ArgRules,
         pending: ArgPending,
     },
     Prefix {
@@ -810,7 +814,6 @@ enum ParseFrame {
         cluster: OpCluster,
         operands: Vec<(Expr, usize, usize, bool)>,
         ops: Vec<String>,
-        op_positions: Vec<usize>,
     },
     MarkedResult {
         in_list: bool,
@@ -867,6 +870,13 @@ struct Parser<'a> {
     return_uses: Vec<ReturnContext>,
     nesting: usize,
     statement_nesting: Option<usize>,
+    /// Where the latest expression statement begun starts.
+    statement_start: Option<usize>,
+    /// Where the latest helper function begun in a class's body starts.
+    member_start: Option<usize>,
+    /// For each braced `throw` whose arguments are being read, outermost first,
+    /// the keywords which it does not take.
+    wrong_keywords: Vec<WrongKeywords>,
     this_allowed: bool,
     in_class: bool,
     ident_names: HashSet<Wtf8String>,
@@ -929,6 +939,9 @@ impl<'a> Parser<'a> {
             return_uses: Vec::new(),
             nesting: 0,
             statement_nesting: None,
+            statement_start: None,
+            member_start: None,
+            wrong_keywords: Vec::new(),
             this_allowed: false,
             in_class: false,
             ident_names: HashSet::new(),
@@ -993,7 +1006,8 @@ impl<'a> Parser<'a> {
 
     #[cold]
     fn mismatch(&self, token: &FlanToken, what: &str) -> ParseError {
-        match token.kind {
+        match &token.kind {
+            FlanTokenKind::Malformed(error) => self.syn((**error).clone()),
             FlanTokenKind::End => self.syn(SyntaxError::expected(what, self.loc(token.pos))),
             _ => self.syn(SyntaxError::unexpected_token(
                 token.text(self.src()),
@@ -1016,7 +1030,7 @@ impl<'a> Parser<'a> {
     }
 
     fn consume_punct(&mut self, p: &str) -> Result<Option<FlanToken>, ParseError> {
-        let peek = self.lexer.peek_token()?;
+        let peek = self.lexer.peek_token();
         if peek.is_punct(p) {
             Ok(Some(self.lexer.next_token()?))
         } else {
@@ -1052,7 +1066,7 @@ impl<'a> Parser<'a> {
         if self.lexer.inner().peek_byte() != Some(b':') {
             return Ok(None);
         }
-        let peek = self.lexer.peek_token()?;
+        let peek = self.lexer.peek_token();
         if !peek.is_punct(":") || peek.pos != token.end {
             return Ok(None);
         }
@@ -1066,7 +1080,7 @@ impl<'a> Parser<'a> {
         start: usize,
     ) -> Result<PrimaryResult, ParseError> {
         if self.declaration_of(&name) == Some(DeclKind::Namespace) {
-            if !self.lexer.peek_token()?.is_punct(".") {
+            if !self.lexer.peek_token().is_punct(".") {
                 let ns = reference_text_of(&name);
                 return Err(self.syn_msg(
                     start,
@@ -1293,6 +1307,10 @@ impl<'a> Parser<'a> {
     // -----------------------------------------------------------------------
 
     fn parse_root(&mut self) -> Result<ParsedBody, ParseError> {
+        self.run_tasks().map_err(|e| self.earliest_error(e))
+    }
+
+    fn run_tasks(&mut self) -> Result<ParsedBody, ParseError> {
         let mut stack: Vec<ParseFrame> = Vec::new();
         let mut step = self.start_task(
             Task::BlockBody {
@@ -1405,15 +1423,20 @@ impl<'a> Parser<'a> {
                 parent_depth,
             } => self.start_value(token, position, parent_depth, stack),
             Task::ArgList { closer } => {
+                let kind = match stack.last() {
+                    Some(ParseFrame::ThrowBraced { kw_pos, .. }) => {
+                        ArgListKind::Throw { kw_pos: *kw_pos }
+                    }
+                    Some(ParseFrame::Template { current_hole, .. }) => ArgListKind::Hole {
+                        start: current_hole.start,
+                    },
+                    _ => ArgListKind::Call,
+                };
                 if self.consume_punct(closer)?.is_some() {
+                    self.check_empty_arg_list(kind)?;
                     return Ok(Step::Done(Ret::ArgList(Vec::new())));
                 }
-                let seen_keys = if matches!(stack.last(), Some(ParseFrame::ThrowBraced { .. })) {
-                    None
-                } else {
-                    Some(HashSet::new())
-                };
-                self.start_next_arg(closer, Vec::new(), seen_keys, false, stack)
+                self.start_next_arg(closer, Vec::new(), ArgRules::new(kind), stack)
             }
         }
     }
@@ -1569,10 +1592,9 @@ impl<'a> Parser<'a> {
             ParseFrame::ArgList {
                 closer,
                 args,
-                seen_keys,
-                had_keyword,
+                rules,
                 pending,
-            } => self.resume_arg_list(closer, args, seen_keys, had_keyword, pending, ret, stack),
+            } => self.resume_arg_list(closer, args, rules, pending, ret, stack),
 
             ParseFrame::Prefix { ops } => self.resume_prefix(ops, ret),
 
@@ -1668,7 +1690,6 @@ impl<'a> Parser<'a> {
                 let Ret::Operand(next) = ret else {
                     unreachable!();
                 };
-                self.check_not_bare(next.bare_form)?;
                 operands.push(next.expr);
                 self.step_void_wrangler(
                     in_list,
@@ -1693,7 +1714,6 @@ impl<'a> Parser<'a> {
                 let Ret::Operand(next) = ret else {
                     unreachable!();
                 };
-                self.check_not_bare(next.bare_form)?;
                 operands.push((next.expr, next.start, next.end));
                 self.step_logical(
                     in_list,
@@ -1716,12 +1736,10 @@ impl<'a> Parser<'a> {
                 cluster,
                 mut operands,
                 ops,
-                op_positions,
             } => {
                 let Ret::Operand(next) = ret else {
                     unreachable!();
                 };
-                self.check_not_bare(next.bare_form)?;
                 operands.push((next.expr, next.start, next.end, next.signed));
                 self.step_leveled(
                     in_list,
@@ -1731,7 +1749,6 @@ impl<'a> Parser<'a> {
                     cluster,
                     operands,
                     ops,
-                    op_positions,
                     next.operator,
                     next.prefix_op,
                     stack,
@@ -1742,11 +1759,10 @@ impl<'a> Parser<'a> {
                 let Ret::Operand(operand) = ret else {
                     unreachable!();
                 };
-                self.check_not_bare(operand.bare_form)?;
                 if in_list {
                     self.lexer.end_at_line_breaks();
                 }
-                let next = self.lexer.peek_token()?;
+                let next = self.lexer.peek_token();
                 if operand.operator.is_some() || next.is_punct("?") {
                     return Err(self.syn_msg(
                         next.pos,
@@ -1766,8 +1782,7 @@ impl<'a> Parser<'a> {
                 let Ret::Operand(operand) = ret else {
                     unreachable!();
                 };
-                self.check_not_bare(operand.bare_form)?;
-                let next = self.lexer.peek_token()?;
+                let next = self.lexer.peek_token();
                 if next.is_punct(closer) || (comma_ends && next.is_punct(",")) {
                     return Ok(Step::Done(Ret::Expr(ParsedExpr {
                         expr: operand.expr,
@@ -1999,9 +2014,23 @@ mod tests {
             "test:1:13: Unexpected token `-1`; expected hex digits or `]`."
         );
 
-        // Keyword arg lookahead propagates lexer errors on the peeked token.
-        let e = parse_eval("f(a, foo@T@1e)").unwrap_err();
-        assert_eq!(e.to_string(), "test:1:12: Invalid symbol: `@1e`.");
+        // Text which is no token, met in looking ahead, is reported once it is
+        // read, after anything wrong with what is before it.
+        for (text, expected) in [
+            ("f(a, foo@T@1e)", "test:1:6: Not an identifier: `foo@T`."),
+            ("f(a, foo @1e)", "test:1:11: Invalid symbol: `@1e`."),
+            (
+                "f(k: 1, foo @1e)",
+                "test:1:9: Cannot put a positional argument after a keyword argument.",
+            ),
+            (
+                "throw { #a@1(1), b: throw { #a@1(1), c: @1e",
+                "test:1:18: Cannot use `b` in a `throw`: it takes the keyword arguments \
+                 `cause` and `stack`, each at most once.",
+            ),
+        ] {
+            assert_eq!(parse_eval(text).unwrap_err().to_string(), expected);
+        }
     }
 
     #[test]

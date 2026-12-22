@@ -119,7 +119,7 @@ $ fvi <<<'#.m(k: 1, 2)'
 stdin:1:11: Cannot put a positional argument after a keyword argument.
 
 $ fvi <<<'#.m(k: 1, k: 2)'
-stdin:1:1: Cannot give the keyword argument `k` twice.
+stdin:1:11: Cannot give the keyword argument `k` twice.
 ```
 
 ## Canonical output syntax

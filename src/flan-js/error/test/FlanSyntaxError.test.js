@@ -77,6 +77,21 @@ describe('FlanSyntaxError', () => {
     expect(FlanSyntaxError.withFormat(result, 'fval1')).toBe(result);
   });
 
+  test('`withCallSpan()` gives the error the innermost call\'s span', () => {
+    const span  = { path: 'p', start: 3, length: 4 };
+    const error = FlanSyntaxError.expected('a value', { line: 1, column: 2 });
+
+    expect(error.callSpan).toBeNull();
+    expect(FlanSyntaxError.withCallSpan(error, null)).toBe(error);
+    expect(error.callSpan).toBeNull();
+    expect(FlanSyntaxError.withCallSpan(error, span)).toBe(error);
+    expect(error.callSpan).toBe(span);
+    FlanSyntaxError.withCallSpan(error, { path: 'p', start: 0, length: 9 });
+    expect(error.callSpan).toBe(span);
+    expect(error.message).toBe('1:2: Expected a value.');
+    expect(FlanSyntaxError.withFormat(error, 'json').callSpan).toBe(span);
+  });
+
   test.each([
     [(l) => FlanSyntaxError.arrayTooLong(9, l)],
     [(l) => FlanSyntaxError.intTooLarge(9, l)],
