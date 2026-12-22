@@ -2,23 +2,94 @@
 // the reference. See "Skeletons" in `src/flan-system/README.md`.
 
 ---
-What ends the evaluation of a block early. The manual's page on
-[breakers](../../../../../docs/manual/runtime/breaker.md) specifies it.
+What ends the evaluation of a block early.
 
 Each evaluation of a
-[`block`](../../../../../docs/flan/blocks.md#named-blocks-and-break)
-makes a new one, which `breaker name` gives as a value inside the block named
-`name`. `break name` is a call of its one method. A `while` is made of such
-blocks too, and so is a function which uses `return`, and it is their breakers
-which a plain `break`, a `continue`, and a `return` call.
+[`block`](../../../../../docs/flan/blocks.md#named-blocks-and-break) makes a new
+one, which <code>breaker <i>name</i></code> gives as a value inside the block of
+that name. <code>break <i>name</i> <i>expression</i></code> and <code>break
+<i>name</i></code> are calls of its one method. The blocks which a `while` and a
+function that uses `return` are made of have breakers too, which a plain
+`break`, a `continue`, and a `return` call.
 
-A breaker may be passed along, stored, and returned like any value, but it can
-break only until its block has produced a result. After that, it is finished.
+## Overview and semantics
 
-`intrinsics.exit` is a breaker too, the [exit
-breaker](../../../../../docs/manual/runtime/breaker.md#the-exit-breaker), whose
-block is the whole program. Its `.break()` is different, in that it takes only
-an exit status.
+A breaker is an [object](../../../../../docs/manual/runtime/object.md), and has
+what every object has. The one which each evaluation of a `block` makes takes
+the next `iota` sequence number of its
+[vat](../../../../../docs/manual/runtime/README.md#vats), as any object a
+program makes does. An implementation need not make a breaker which nothing can
+observe (one whose `block`'s only uses of it are calls of its `break` there, as
+`return`, `break`, and `continue` make): so which sequence numbers breakers
+take, and how many, is not promised, and the numbers of other `iota`s made after
+a `block` runs may differ from one implementation to another.
+
+A breaker is live while the `block` which made it is being evaluated, and
+finished once that `block` has produced its result, whether by a `break` or not.
+A breaker may be passed along, stored, and returned like any value, but only a
+live one can break.
+
+```console
+$ flan
+> const b = block k { => breaker k }
+> b.class == base.Breaker
+true
+```
+
+## The exit breaker
+
+Every [vat](../../../../../docs/manual/runtime/vats.md) has its own **exit
+breaker**: the breaker of the program as a whole, made when the vat is, which
+the vat's [intrinsics](../../../../../docs/manual/runtime/intrinsics.md) hold as
+`exit`, so that a program reaches it as `intrinsics.exit`. A top-level program,
+as `fvi` runs one, has it as `exit` too (see
+[below](#exit-in-a-top-level-program)). It is a breaker like any other, of this
+class, live while the program runs; its `break` ends the whole program at once,
+from wherever it is called, and the context ends with an exit status.
+
+The context then does what it does when the program ends otherwise: what was
+written stays written, and the files the program left open are closed. In a vat
+another vat made, the vat ends, and a call into it raises `VatEnded` (see
+[vats](../../../../../docs/manual/runtime/vats.md#errors)). It is not in a vat's
+[grant](../../../../../docs/manual/runtime/imports.md#the-grant), and no context
+grants it: a vat's exit is its own.
+
+### `.break()` of `exit`
+
+```
+.break(status :: ?Int) :: void
+```
+
+Ends the program, with the status, from 0 to 255, or 0 if none is given. A
+status of another class, or outside that range, is a [runtime
+error](../../../../../docs/flan/errors.md#runtime-error-catalog), located at the
+argument, and ends nothing.
+
+```console
+$ flan --eval 'fn check(n :: Int) :: Int { if (n > 2) { intrinsics.exit.break(4) }; return n }
+let i = 0
+while (true) { check(i); i = i + 1 }'; echo "status $?"
+status 4
+```
+
+### `exit` in a top-level program
+
+A top-level program (as `fvi` runs one, or `flanCode.parse()` makes with
+`form: @topLevel`) has `exit` as part of the top-level form's prelude: a program
+which uses the name `exit` without declaring or importing it is given it, bound
+to the vat's exit breaker, `intrinsics.exit`. A program which binds the name
+itself has its own. A plain program (one `flan` runs, or a module) has no such
+binding: it writes `intrinsics.exit`.
+
+```console
+$ printf '1 2 3 4' | fvi 'it == 3 ? exit.break(5) : it'; echo "status $?"
+1
+2
+status 5
+
+$ fvi --no-read 'const exit = 3; exit + 1'
+4
+```
 ---
 export final class Breaker extends Object {
   ---
