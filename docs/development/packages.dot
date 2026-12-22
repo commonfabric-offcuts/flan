@@ -86,6 +86,7 @@ digraph packages {
   "std-print" -> "codec-fvj1";
   "std-print" -> "std-tty";
   "std-tty" -> "codec-fval1";
+  "text-syntax" -> "unicode";
   "text-width" -> "error";
   "util" -> "error";
 }
