@@ -221,8 +221,8 @@ spread   ::= "..." expression
   entries. So
   `{ a: 1, b: (x), ...r, c: delete }` is
   `{}.overlay(intrinsics.record(@a, 1, @b, x), r).without(@c)`.
-  Its errors are those methods' own, located at the
-  argument; see [arrays and
+  Its errors are those methods' own, each located at the text which its call
+  stands for; see [arrays and
   records](../../../../../docs/flan/ast/from-text.md#records) on the page
   on Flan AST types.
 

@@ -2351,7 +2351,7 @@ describe('`exit`', () => {
     expect(run(['--no-read', 'exit.break(-2)'])).toStrictEqual({
       status: 1,
       stdout: '',
-      stderr: 'program:1:12-13: Argument 1 of `.break()` must be from 0 to 255; got `-2`.\n'
+      stderr: 'program:1:1-14: Argument 1 of `.break()` must be from 0 to 255; got `-2`.\n'
     });
   });
 });

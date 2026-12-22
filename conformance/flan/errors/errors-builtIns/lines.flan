@@ -1,0 +1,6 @@
+const base = { a: 1 }
+
+base.with(
+  @b, 2,
+  3, 4
+)

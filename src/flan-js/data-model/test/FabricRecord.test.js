@@ -270,17 +270,9 @@ describe('`with`', () => {
   });
 
   test('throws a runtime error for a key of the wrong class', () => {
-    let error = null;
-
-    try {
-      rec()._model_with(sym('a'), int(1), int(2), int(3));
-    } catch (e) {
-      error = /** @type {FlanRuntimeError} */ (e);
-    }
-
-    expect(error?.message).toBe('Argument 3 of `.with()` must be a `Symbol` or'
-      + ' a `String`; got a value of class `Int`.');
-    expect(error?.arg).toStrictEqual({ method: 'with', index: 3 });
+    expect(() => rec()._model_with(sym('a'), int(1), int(2), int(3))).toThrow(
+      new FlanRuntimeError('Argument 3 of `.with()` must be a `Symbol` or a'
+        + ' `String`; got a value of class `Int`.'));
   });
 });
 
@@ -380,7 +372,8 @@ describe('`forEach`', () => {
 
   test('throws a runtime error for an argument that cannot be called', () => {
     expect(() => rec(['a', 1])._model_forEach(str('f'))).toThrow(
-      'Cannot call a value of class `String`.');
+      'Argument 1 of `.forEach()` must be a value which can be called; got a'
+        + ' value of class `String`.');
   });
 });
 
@@ -441,7 +434,8 @@ describe('the model method `map`', () => {
 
   test('rejects an argument that cannot be called', () => {
     expect(() => record._model_map(new FabricString('f'))).toThrow(
-      'Cannot call a value of class `String`.');
+      'Argument 1 of `.map()` must be a value which can be called; got a'
+        + ' value of class `String`.');
   });
 });
 
@@ -500,6 +494,7 @@ describe('the model method `filter`', () => {
 
   test('rejects an argument that cannot be called', () => {
     expect(() => record._model_filter(new FabricString('f'))).toThrow(
-      'Cannot call a value of class `String`.');
+      'Argument 1 of `.filter()` must be a value which can be called; got a'
+        + ' value of class `String`.');
   });
 });

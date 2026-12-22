@@ -209,7 +209,10 @@ export class ProblemDocs {
           + '`core:tty`\'s `resolvePalette()` must be one of three symbols, so '
           + '`resolvePalette({}, @none)` is `` Argument 2 of '
           + '`resolvePalette()` must be `@ansi16`, `@xterm256`, or `@rgb`; got '
-          + '`@none`. ``'
+          + '`@none`. `` An argument which a method or function is to call must '
+          + 'be a [callable](../../src/flan-system/skeletons/core/base/Function.flan#callables): '
+          + '`[1].forEach(5)` is `` Argument 1 of `.forEach()` must be a value '
+          + 'which can be called; got a value of class `Int`. ``'
       }],
 
       ['ArgsHaveHole', {
@@ -247,7 +250,7 @@ export class ProblemDocs {
       ['AsTargetNotClass', {
         doc:
           'A coercion whose right-hand side is not a class: `5 as 7`, '
-          + '`5 as @float`. Located at the right-hand side.'
+          + '`5 as @float`.'
       }],
 
       ['AsWrongResult', {
@@ -723,7 +726,7 @@ export class ProblemDocs {
           + 'has no method `op new`; an '
           + '[`instanceof`](./operators.md#the-instance-test-operator-instanceof) '
           + 'whose right-hand side is not one, so does not answer `op '
-          + 'instanceof from` (located there); or a class statement\'s '
+          + 'instanceof from`; or a class statement\'s '
           + '`extends` which gives no class (see '
           + '[subclasses](./classes.md#subclasses)): _operator_ is `new`, '
           + '`instanceof`, or `extends`. (The same method calls written `."op '
@@ -769,11 +772,9 @@ export class ProblemDocs {
           + 'is not one of its methods, reported in words for a call. (The '
           + 'same method call written `."op ()"(...)` reports '
           + '[`ClassLacksMethod`](#classlacksmethod) instead.) An argument '
-          + 'which a built-in method calls, as `forEach` calls its function, '
-          + 'is reported so too if it cannot be called, located at the '
-          + 'argument (see '
-          + '[callables](../../src/flan-system/skeletons/core/base/Function.flan#callables)): '
-          + '`[1].forEach(5)` is `` Cannot call a value of class `Int`. ``'
+          + 'which a built-in method is to call, as `forEach` calls its '
+          + 'function, is [`ArgWrongValue`](#argwrongvalue) if it cannot be '
+          + 'called.'
       }],
 
       ['NotConstructable', {
@@ -983,11 +984,11 @@ export class ProblemDocs {
           + '`as`](./operators.md#spreads-and-as). Called directly, `concat` '
           + 'and `overlay` convert nothing: `[1].concat(2)` reports `` '
           + 'Argument 1 of `.concat()` must be an `Array`; got a value of '
-          + 'class `Int`. `` at the argument. An array or record literal\'s '
+          + 'class `Int`. `` An array or record literal\'s '
           + 'computed keys and hole counts are arguments of the methods the '
           + 'literal desugars to, whose own messages report them: `{ (1): 1 }` '
           + 'reports `` Argument 1 of `.record()` must be a `Symbol` or a '
-          + '`String`; got a value of class `Int`. ``, at the argument.) The '
+          + '`String`; got a value of class `Int`. ``) The '
           + '[method '
           + '`pickle`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#pickle) '
           + 'reports a tag which is not a `symbol` the same way, as `Pickle '
@@ -1039,19 +1040,19 @@ export class ProblemDocs {
       ['SliceBoundNotInt', {
         doc:
           'A slice of an array, string, or `blob` whose start or end is not '
-          + 'an `int`. Located at that bound.'
+          + 'an `int`.'
       }],
 
       ['SliceEndBeforeStart', {
         doc:
           'A slice whose end is less than its start, with either separator '
           + '(so an inclusive slice is never empty, and an exclusive one is '
-          + 'empty where the two are equal). Located at the end.'
+          + 'empty where the two are equal).'
       }],
 
       ['SliceStartNegative', {
         doc:
-          'A slice whose start is less than `0`. Located at the start.'
+          'A slice whose start is less than `0`.'
       }],
 
       ['StreamClosed', {
@@ -1160,7 +1161,7 @@ export class ProblemDocs {
           'A call of the intrinsics object\'s method `interpolate` with a '
           + 'count of pieces (its first argument\'s elements) which is not one '
           + 'more than its count of holes (its other arguments), which no '
-          + 'template makes. Located at the first argument. Its other '
+          + 'template makes. Its other '
           + 'arguments\' shapes are checked as any method\'s are, with '
           + '``Argument <index> of `.interpolate()` must be <what>; got <what '
           + 'it is>.``'
@@ -1172,35 +1173,35 @@ export class ProblemDocs {
           + 'not take; _directive_ is absent for a hole without one. _keys_ '
           + 'are every keyword of the hole which its directive does not take, '
           + 'in the order of a record\'s keys, as for '
-          + '[`KeywordUnknown`](#keywordunknown). Located at the hole.',
+          + '[`KeywordUnknown`](#keywordunknown). _templateHole_ is which of '
+          + 'the template\'s holes it is, from 1, as it is for each problem '
+          + 'which has it.',
         forms: [{}, { directive: null }, { keys: ['j', 'k'] }]
       }],
 
       ['TemplateMaxBelowMin', {
         doc:
-          'A template hole whose `maxWidth` is less than its `minWidth`. '
-          + 'Located at the hole.'
+          'A template hole whose `maxWidth` is less than its `minWidth`.'
       }],
 
       ['TemplateArrayHasHole', {
         doc:
           'A [template](./templates.md#rendering-an-array) hole with the '
           + 'keyword `array` whose value is an `array` with a hole; _hole_ is '
-          + 'the index of the first. Located at the hole.'
+          + 'the index of the first.'
       }],
 
       ['TemplateArrayMapVoid', {
         doc:
           'A [template](./templates.md#rendering-an-array) hole with the '
           + 'keyword `array` whose `map` produced `void` for the element at '
-          + '_index_. Located at the hole.'
+          + '_index_.'
       }],
 
       ['TemplateArrayNotArray', {
         doc:
           'A [template](./templates.md#rendering-an-array) hole with the '
-          + 'keyword `array` whose value is not an `array`. Located at the '
-          + 'hole.'
+          + 'keyword `array` whose value is not an `array`.'
       }],
 
       ['TemplateEscapeNotWellFormed', {
@@ -1216,13 +1217,12 @@ export class ProblemDocs {
       ['TemplateQuoteNotString', {
         doc:
           'A template hole with the directive `quote` whose value is not a '
-          + '`string`. Located at the hole.'
+          + '`string`.'
       }],
 
       ['TemplateUnknownDirective', {
         doc:
-          'A [template](./templates.md)\'s hole whose directive names none. '
-          + 'Located at the hole.'
+          'A [template](./templates.md)\'s hole whose directive names none.'
       }],
 
       ['TextTooLong', {

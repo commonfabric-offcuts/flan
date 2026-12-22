@@ -119,14 +119,14 @@ false
 $ flan --eval 'stdin.readBytes("x")' < hey.txt
 --
 stderr:
-program:1:17-19: Argument 1 of `.readBytes()` must be an `Int`; got a value of class `String`.
+program:1:1-20: Argument 1 of `.readBytes()` must be an `Int`; got a value of class `String`.
 --
 exit 1
 
 $ flan --eval 'stdin.readBytes(-1)' < hey.txt
 --
 stderr:
-program:1:17-18: Argument 1 of `.readBytes()` must not be negative; got `-1`.
+program:1:1-19: Argument 1 of `.readBytes()` must not be negative; got `-1`.
 --
 exit 1
 

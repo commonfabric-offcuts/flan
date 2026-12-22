@@ -1064,13 +1064,13 @@ describe('FabricIntrinsics', () => {
       const vat = newVat();
 
       expect(() => evaluate(vat, '`${1, foo: 1}`')).toThrow(
-        'A template hole without a directive takes no keyword argument'
+        'Template hole 1: a hole without a directive takes no keyword argument'
           + ' `foo`.');
       expect(() => evaluate(vat, '`${1, minWidth: -1}`')).toThrow(
         'Keyword argument `minWidth` must not be negative; got `-1`.');
       expect(() => evaluate(vat, '`${1, maxWidth: 1, minWidth: 2}`')).toThrow(
-        'Keyword argument `maxWidth` must not be less than `minWidth`'
-          + ' (`2`); got `1`.');
+        'Template hole 1: keyword argument `maxWidth` must not be less than'
+          + ' `minWidth` (`2`); got `1`.');
     });
 
     test('renders by a hole\'s directive', () => {
@@ -1088,14 +1088,15 @@ describe('FabricIntrinsics', () => {
       const vat = newVat();
 
       expect(() => evaluate(vat, '`$nope{1}`')).toThrow(
-        'Unknown template directive: `nope`.');
+        'Template hole 1: unknown directive `nope`.');
       expect(() => evaluate(vat, '`$quote{1}`')).toThrow(
-        'Template directive `quote` needs a `String`; got a value of class'
-          + ' `Int`.');
+        'Template hole 1: directive `quote` needs a `String`; got a value of'
+          + ' class `Int`.');
       expect(() => evaluate(vat, '`$quote{"x", layout: @compact}`')).toThrow(
-        'Template directive `quote` takes no keyword argument `layout`.');
+        'Template hole 1: directive `quote` takes no keyword argument'
+          + ' `layout`.');
       expect(() => evaluate(vat, '`$fval1{1, incrementalWrites: true}`'))
-        .toThrow('Template directive `fval1` takes no keyword argument'
+        .toThrow('Template hole 1: directive `fval1` takes no keyword argument'
           + ' `incrementalWrites`.');
       expect(() => evaluate(vat, '`$json{1}`')).toThrow(
         'Cannot write a value of class `Int` as JSON.');
@@ -1136,15 +1137,15 @@ describe('FabricIntrinsics', () => {
         + ' render an array: ';
 
       expect(() => evaluate(vat, '`${1, array: { sep: "," }}`')).toThrow(
-        'Template keyword `array` needs an `Array`; got a value of class'
-          + ' `Int`.');
+        'Template hole 1: keyword `array` needs an `Array`; got a value of'
+          + ' class `Int`.');
       expect(() => evaluate(vat, '`${[1, hole], array: { sep: "," }}`'))
-        .toThrow('Template keyword `array` needs an `array` with no holes;'
-          + ' index 1 is a hole.');
+        .toThrow('Template hole 1: keyword `array` needs an `array` with no'
+          + ' holes; index 1 is a hole.');
       expect(() => evaluate(vat,
         '`${[1], array: { map: fn (-, -) => ?void, sep: "," }}`')).toThrow(
-        'Template keyword `array`\'s `map` must give a value; got `void` for'
-          + ' index 0.');
+        'Template hole 1: keyword `array`\'s `map` must give a value; got'
+          + ' `void` for index 0.');
       expect(() => evaluate(vat, '`${[1], array: 1}`')).toThrow(
         'Keyword argument `array` must be a `Record`; got a value of class'
           + ' `Int`.');

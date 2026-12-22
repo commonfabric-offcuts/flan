@@ -85,9 +85,8 @@ export class TemplateRenderer {
 
   /**
    * Interpolates: the text of a template, from its literal pieces and the
-   * records of its holes. An error about a hole is about its argument of
-   * `interpolate` (see `FlanRuntimeError.arg`), so that the call locates
-   * it at the hole.
+   * records of its holes. An error which is only about a hole says which
+   * hole it is, by number, since its location is the whole template's.
    *
    * @param {BaseFabricValue} pieces The literal pieces, an `array` of
    *   `string`s, one more than the holes.
@@ -111,8 +110,7 @@ export class TemplateRenderer {
     let   result = texts[0];
 
     for (let i = 0; i < holes.length; i++) {
-      // The hole is argument `i + 2`: the pieces are the first.
-      const rendered = TemplateRenderer.#render(holes[i], i + 2);
+      const rendered = TemplateRenderer.#render(holes[i], i + 1);
       const next     = texts[i + 1];
 
       if ((result.length + rendered.length + next.length) > max) {
@@ -205,11 +203,11 @@ export class TemplateRenderer {
    * Renders one hole.
    *
    * @param {BaseFabricValue} hole The hole's record.
-   * @param {number} index Which argument of `interpolate` it is.
+   * @param {number} number Which of the template's holes it is (1-based).
    * @returns {string} The rendering.
    */
-  static #render(hole, index) {
-    const { value, name, keywords } = TemplateRenderer.#partsOf(hole, index);
+  static #render(hole, number) {
+    const { value, name, keywords } = TemplateRenderer.#partsOf(hole, number);
     const widths  = new Map();
 
     /** @type {Array<[string, BaseFabricValue]>} */
@@ -221,15 +219,15 @@ export class TemplateRenderer {
     for (const [key, keywordValue] of keywords) {
       if ((key === TemplateRenderer.#MIN_WIDTH)
           || (key === TemplateRenderer.#MAX_WIDTH)) {
-        widths.set(key, TemplateRenderer.#widthOf(key, keywordValue, index));
+        widths.set(key, TemplateRenderer.#widthOf(key, keywordValue));
       } else if (key === TemplateRenderer.#ARRAY) {
-        arraySpec = TemplateRenderer.#arraySpecOf(keywordValue, index);
+        arraySpec = TemplateRenderer.#arraySpecOf(keywordValue);
       } else if ((name !== null) && (name !== TemplateRenderer.#QUOTE)
           && TemplateRenderer.#FORMAT_KEYWORDS.has(key)
           && PrintFormat.FORMATS.includes(name)) {
         options.push([key, keywordValue]);
       } else {
-        throw TemplateRenderer.#keywordError(name, keywords, index);
+        throw TemplateRenderer.#keywordError(name, keywords, number);
       }
     }
 
@@ -237,12 +235,12 @@ export class TemplateRenderer {
     const max = widths.get(TemplateRenderer.#MAX_WIDTH) ?? null;
 
     if ((min !== null) && (max !== null) && (max < min)) {
-      throw FlanRuntimeError.templateMaxBelowMin(max, min, index);
+      throw FlanRuntimeError.templateMaxBelowMin(max, min, number);
     }
 
     let text = (arraySpec === null)
-      ? TemplateRenderer.#textOf(value, name, options, index)
-      : TemplateRenderer.#arrayTextOf(value, arraySpec, name, options, index);
+      ? TemplateRenderer.#textOf(value, name, options, number)
+      : TemplateRenderer.#arrayTextOf(value, arraySpec, name, options, number);
 
     if (max !== null) {
       text = TemplateRenderer.#truncated(text, Number(max));
@@ -256,9 +254,7 @@ export class TemplateRenderer {
 
         if ((BigInt(text.length) + padding) > BigInt(StringUtil.MAX_LENGTH)) {
           // Past the bound on strings, which padding would reach.
-          throw FlanRuntimeError.forArg(
-            FlanRuntimeError.textTooLong(StringUtil.MAX_LENGTH),
-            TemplateRenderer.#METHOD, index);
+          throw FlanRuntimeError.textTooLong(StringUtil.MAX_LENGTH);
         }
 
         text += ' '.repeat(Number(padding));
@@ -277,21 +273,17 @@ export class TemplateRenderer {
    * `close` together.
    *
    * @param {BaseFabricValue} value The keyword's value.
-   * @param {number} index Which argument of `interpolate` the hole is.
    * @returns {ArraySpec} How to render the array.
    */
-  static #arraySpecOf(value, index) {
+  static #arraySpecOf(value) {
     const key = TemplateRenderer.#ARRAY;
-    const bad = (/** @type {string} */ why) => FlanRuntimeError.forArg(
+    const bad = (/** @type {string} */ why) =>
       FlanRuntimeError.optionNotWellFormed(key,
-        TemplateRenderer.#ARRAY_EXPECTED, why, 'keyword'),
-      TemplateRenderer.#METHOD, index);
+        TemplateRenderer.#ARRAY_EXPECTED, why, 'keyword');
 
     if (!(value instanceof FabricRecord)) {
-      throw FlanRuntimeError.forArg(
-        FlanRuntimeError.optionClass(key, ['Record'], value.className,
-          'keyword'),
-        TemplateRenderer.#METHOD, index);
+      throw FlanRuntimeError.optionClass(key, ['Record'], value.className,
+        'keyword');
     }
 
     /** @type {Map<string, string>} */
@@ -361,23 +353,23 @@ export class TemplateRenderer {
    * @param {?string} name The directive, or `null` for none.
    * @param {Array<[string, BaseFabricValue]>} options The data format's
    *   keyword arguments.
-   * @param {number} index Which argument of `interpolate` the hole is.
+   * @param {number} number Which of the template's holes it is (1-based).
    * @returns {string} The rendering.
    */
-  static #arrayTextOf(value, spec, name, options, index) {
-    TemplateRenderer.#checkDirective(name, index);
+  static #arrayTextOf(value, spec, name, options, number) {
+    TemplateRenderer.#checkDirective(name, number);
 
     if (value === null) {
       return '';
     } else if (!(value instanceof FabricArray)) {
-      throw FlanRuntimeError.templateArrayNotArray(value.className, index);
+      throw FlanRuntimeError.templateArrayNotArray(value.className, number);
     }
 
     const count = value.length;
 
     for (let i = 0; i < count; i++) {
       if (value.getElseNull(i) === null) {
-        throw FlanRuntimeError.templateArrayHasHole(i, index);
+        throw FlanRuntimeError.templateArrayHasHole(i, number);
       }
     }
 
@@ -396,27 +388,25 @@ export class TemplateRenderer {
         const mapped = spec.map([FabricInt.from(i), element]);
 
         if (mapped === null) {
-          throw FlanRuntimeError.templateArrayMapVoid(i, index);
+          throw FlanRuntimeError.templateArrayMapVoid(i, number);
         }
 
         item = mapped;
       }
 
       const sep  = TemplateRenderer.#sepBefore(i, count, spec);
-      const text = TemplateRenderer.#textOf(item, name, options, index);
+      const text = TemplateRenderer.#textOf(item, name, options, number);
 
       if ((result.length + sep.length + text.length) > max) {
         // Past the bound on strings, which the engine would reach first.
-        throw FlanRuntimeError.forArg(FlanRuntimeError.textTooLong(max),
-          TemplateRenderer.#METHOD, index);
+        throw FlanRuntimeError.textTooLong(max);
       }
 
       result += sep + text;
     }
 
     if ((result.length + spec.close.length) > max) {
-      throw FlanRuntimeError.forArg(FlanRuntimeError.textTooLong(max),
-        TemplateRenderer.#METHOD, index);
+      throw FlanRuntimeError.textTooLong(max);
     }
 
     return result + spec.close;
@@ -446,13 +436,13 @@ export class TemplateRenderer {
    * Checks that a hole's directive is one there is.
    *
    * @param {?string} name The directive, or `null` for none.
-   * @param {number} index Which argument of `interpolate` the hole is.
+   * @param {number} number Which of the template's holes it is (1-based).
    * @throws {FlanRuntimeError} Thrown if it is not.
    */
-  static #checkDirective(name, index) {
+  static #checkDirective(name, number) {
     if ((name !== null) && (name !== TemplateRenderer.#QUOTE)
         && !PrintFormat.FORMATS.includes(name)) {
-      throw FlanRuntimeError.templateUnknownDirective(name, index);
+      throw FlanRuntimeError.templateUnknownDirective(name, number);
     }
   }
 
@@ -465,13 +455,13 @@ export class TemplateRenderer {
    * @param {?string} name The directive, or `null` for none.
    * @param {ReadonlyArray<[string, BaseFabricValue]>} keywords The hole's
    *   keyword arguments.
-   * @param {number} index Which argument of `interpolate` the hole is.
+   * @param {number} number Which of the template's holes it is (1-based).
    * @returns {FlanRuntimeError} The error.
    */
-  static #keywordError(name, keywords, index) {
+  static #keywordError(name, keywords, number) {
     if ((name !== null) && (name !== TemplateRenderer.#QUOTE)
         && !PrintFormat.FORMATS.includes(name)) {
-      return FlanRuntimeError.templateUnknownDirective(name, index);
+      return FlanRuntimeError.templateUnknownDirective(name, number);
     }
 
     // The directive is known. Every hole takes the widths and `array`, and
@@ -486,7 +476,7 @@ export class TemplateRenderer {
 
     return FlanRuntimeError.templateKeyword(name,
       BaseFabricValue.keysNotTaken(keywords.map(([key]) => key), takes),
-      index);
+      number);
   }
 
   /**
@@ -495,12 +485,15 @@ export class TemplateRenderer {
    * none), and its keyword arguments.
    *
    * @param {BaseFabricValue} hole The record.
-   * @param {number} index Which argument of `interpolate` it is.
+   * @param {number} number Which of the template's holes it is (1-based).
    * @returns {{ value: ?BaseFabricValue, name: ?string,
    *   keywords: Array<[string, BaseFabricValue]> }} The parts.
    */
-  static #partsOf(hole, index) {
+  static #partsOf(hole, number) {
     BaseFabricValue.mustBeValue(hole);
+
+    // Which argument of `interpolate` the hole is: the pieces are the first.
+    const index = number + 1;
 
     const expected = 'a record of a hole\'s `value`, `name`, and `keywords`';
 
@@ -555,28 +548,28 @@ export class TemplateRenderer {
    * @param {?string} name The directive, or `null` for none.
    * @param {Array<[string, BaseFabricValue]>} options The data format's
    *   keyword arguments.
-   * @param {number} index Which argument of `interpolate` the hole is.
+   * @param {number} number Which of the template's holes it is (1-based).
    * @returns {string} The rendering.
    */
-  static #textOf(value, name, options, index) {
-    TemplateRenderer.#checkDirective(name, index);
+  static #textOf(value, name, options, number) {
+    TemplateRenderer.#checkDirective(name, number);
 
     if (value === null) {
       return '';
     } else if (name === null) {
       return (value instanceof FabricString)
         ? value.value
-        : TemplateRenderer.#print(value, PrintFormat.DEBUG, [], index);
+        : TemplateRenderer.#print(value, PrintFormat.DEBUG, []);
     } else if (name === TemplateRenderer.#QUOTE) {
       if (!(value instanceof FabricString)) {
         throw FlanRuntimeError.templateQuoteNotString(
-          value.className, index);
+          value.className, number);
       }
 
-      return TemplateRenderer.#print(value, PrintFormat.FVAL1, [], index);
+      return TemplateRenderer.#print(value, PrintFormat.FVAL1, []);
     }
 
-    return TemplateRenderer.#print(value, name, options, index);
+    return TemplateRenderer.#print(value, name, options);
   }
 
   /**
@@ -587,10 +580,9 @@ export class TemplateRenderer {
    * @param {BaseFabricValue} value The value.
    * @param {string} format The format.
    * @param {Array<[string, BaseFabricValue]>} options The options.
-   * @param {number} index Which argument of `interpolate` the hole is.
    * @returns {string} The text.
    */
-  static #print(value, format, options, index) {
+  static #print(value, format, options) {
     const all = [...options];
 
     if ((format !== PrintFormat.FVJ1)
@@ -599,16 +591,12 @@ export class TemplateRenderer {
       all.push([PrintFormat.KEY_LAYOUT, new FabricSymbol(PrintFormat.COMPACT)]);
     }
 
-    try {
-      const printer = (options.length === 0)
-        ? TemplateRenderer.#plainPrinter(format, all)
-        : new ValuePrinter(
-          PrintFormat.fromOptions(new FabricRecord(all), format, 'keyword'));
+    const printer = (options.length === 0)
+      ? TemplateRenderer.#plainPrinter(format, all)
+      : new ValuePrinter(
+        PrintFormat.fromOptions(new FabricRecord(all), format, 'keyword'));
 
-      return printer.textOf(value);
-    } catch (e) {
-      throw FlanRuntimeError.forArg(e, TemplateRenderer.#METHOD, index);
-    }
+    return printer.textOf(value);
   }
 
   /**
@@ -666,18 +654,14 @@ export class TemplateRenderer {
    *
    * @param {string} key The keyword.
    * @param {BaseFabricValue} value Its value.
-   * @param {number} index Which argument of `interpolate` the hole is.
    * @returns {bigint} The width.
    */
-  static #widthOf(key, value, index) {
+  static #widthOf(key, value) {
     if (!(value instanceof FabricInt)) {
-      throw FlanRuntimeError.forArg(
-        FlanRuntimeError.optionClass(key, ['Int'], value.className, 'keyword'),
-        TemplateRenderer.#METHOD, index);
+      throw FlanRuntimeError.optionClass(key, ['Int'], value.className,
+        'keyword');
     } else if (value.value < 0n) {
-      throw FlanRuntimeError.forArg(
-        FlanRuntimeError.optionNegative(key, value.value, 'keyword'),
-        TemplateRenderer.#METHOD, index);
+      throw FlanRuntimeError.optionNegative(key, value.value, 'keyword');
     }
 
     return value.value;

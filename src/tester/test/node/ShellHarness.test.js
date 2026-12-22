@@ -155,4 +155,22 @@ describe('ShellHarness.isExpectedUnsupportedFailure', () => {
       { status: 0, stdout: Buffer.from('not supported yet'), stderr: Buffer.alloc(0) }))
       .toBe(false);
   });
+
+  test('prefers another unsupported diagnostic over stub fvi in a pipeline', () => {
+    expect(ShellHarness.unsupportedReasonOf(
+      { text: 'flan --eval "vats" | fvi --no-read "it"' },
+      {
+        stdout: Buffer.alloc(0),
+        stderr: Buffer.from(
+          'fvi: Not yet implemented.\nGrant `vats` is not supported yet.\n')
+      }))
+      .toBe('Grant `vats` is not supported yet');
+    expect(ShellHarness.unsupportedReasonOf(
+      { text: 'flan --eval "1" | fvi --no-read "it"' },
+      {
+        stdout: Buffer.alloc(0),
+        stderr: Buffer.from('fvi: Not yet implemented.\n')
+      }))
+      .toBe('fvi: Not yet implemented');
+  });
 });

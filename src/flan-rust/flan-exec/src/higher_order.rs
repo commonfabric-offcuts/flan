@@ -12,8 +12,7 @@ use num_bigint::{BigInt, Sign};
 
 use crate::heap::{GcMarker, SessionHeap};
 use crate::methods::{
-    array_len, array_size, check_no_keywords, check_positional_count, missing_method_error,
-    record_map,
+    array_len, array_size, check_no_keywords, check_positional_count, record_map,
 };
 use crate::problem_err;
 use crate::runtime_value::{RuntimeArrayBuilder, RuntimeValue};
@@ -114,7 +113,6 @@ impl CollectionIterState {
         name: &Wtf8String,
         pos_args: &[RuntimeValue],
         keywords: &BTreeMap<Wtf8String, RuntimeValue>,
-        resolve_arg_span: &dyn Fn(usize) -> Option<Span>,
         call_span: &Span,
         heap: &SessionHeap,
     ) -> Result<Option<IterStep>, EvalError> {
@@ -142,6 +140,21 @@ impl CollectionIterState {
             .map_err(|e| EvalError::Runtime(e.with_span(call_span.clone())))?;
 
         let callback = pos_args[0].clone();
+        let not_callable_err = || -> EvalError {
+            EvalError::Runtime(
+                problem_err(Problem::ArgWrongValue {
+                    callee: Wtf8String::from("method"),
+                    name: name.clone(),
+                    index: BigInt::from(1),
+                    expected: Wtf8String::from("a value which can be called"),
+                    actual: Wtf8String::from(format!(
+                        "a value of class `{}`",
+                        content_of_wtf8(&callback.class_name_wtf8())
+                    )),
+                })
+                .with_span(call_span.clone()),
+            )
+        };
         match &callback {
             RuntimeValue::Function(_) | RuntimeValue::BuiltinFn(_) => {}
             RuntimeValue::UserObject(oh) => {
@@ -161,11 +174,7 @@ impl CollectionIterState {
                     .method_table
                     .contains_key(&Wtf8String::from("op ()"))
                 {
-                    let arg_span = resolve_arg_span(1).unwrap_or_else(|| call_span.clone());
-                    return Err(EvalError::Runtime(
-                        missing_method_error(&callback, &Wtf8String::from("op ()"))
-                            .with_span(arg_span),
-                    ));
+                    return Err(not_callable_err());
                 }
             }
             RuntimeValue::Class(crate::runtime_value::ClassObject::UserClass(uh)) => {
@@ -184,18 +193,11 @@ impl CollectionIterState {
                     .static_method_table
                     .contains_key(&Wtf8String::from("op ()"))
                 {
-                    let arg_span = resolve_arg_span(1).unwrap_or_else(|| call_span.clone());
-                    return Err(EvalError::Runtime(
-                        missing_method_error(&callback, &Wtf8String::from("op ()"))
-                            .with_span(arg_span),
-                    ));
+                    return Err(not_callable_err());
                 }
             }
             _ => {
-                let arg_span = resolve_arg_span(1).unwrap_or_else(|| call_span.clone());
-                return Err(EvalError::Runtime(
-                    missing_method_error(&callback, &Wtf8String::from("op ()")).with_span(arg_span),
-                ));
+                return Err(not_callable_err());
             }
         }
 

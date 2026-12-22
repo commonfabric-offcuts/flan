@@ -246,7 +246,10 @@ fn hash_fid1_or_flan(
                     | RuntimeValue::Breaker(_)
                     | RuntimeValue::Error(_)
                     | RuntimeValue::UserObject(_)
-                    | RuntimeValue::Guard(_) => {
+                    | RuntimeValue::Guard(_)
+                    | RuntimeValue::Debugger(_)
+                    | RuntimeValue::DebuggerFormat(_)
+                    | RuntimeValue::Terminal(_) => {
                         if !identity {
                             return Err(EvalError::Runtime(problem_err(Problem::NotHashable {
                                 class_name: rv.class_name_wtf8(),

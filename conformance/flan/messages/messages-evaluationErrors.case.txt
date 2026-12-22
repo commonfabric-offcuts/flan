@@ -51,7 +51,7 @@ exit 1
 $ fvi --no-read '#.m((1): 2)'
 --
 stderr:
-program:1:6: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
+program:1:4-11: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 

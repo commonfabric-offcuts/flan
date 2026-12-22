@@ -139,7 +139,7 @@ exit 1
 $ flan --eval 'fileSystem.openRead(@notes)'
 --
 stderr:
-program:1:21-26: Argument 1 of `.openRead()` must be a `String`; got a value of class `Symbol`.
+program:1:1-27: Argument 1 of `.openRead()` must be a `String`; got a value of class `Symbol`.
 --
 exit 1
 

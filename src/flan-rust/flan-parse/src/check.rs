@@ -56,9 +56,8 @@ pub struct BindingInfo {
 /// session bindings).
 pub type ScopeBindings = HashMap<Wtf8String, BindingInfo>;
 
-/// Grants that `flan` provides in JS but are not implemented in this core
-/// slice yet.
-const UNSUPPORTED_GRANTS: &[&str] = &["vats", "terminal", "debugger"];
+/// Grants that `flan` provides in JS but are not implemented yet.
+const UNSUPPORTED_GRANTS: &[&str] = &["vats"];
 
 /// Runs Flan's post-parse static checks on `program` in the JS reference's
 /// order:

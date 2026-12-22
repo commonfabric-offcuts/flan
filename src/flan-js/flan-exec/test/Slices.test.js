@@ -94,11 +94,11 @@ describe('slice forms', () => {
 
   test.each`
     expr                       | message
-    ${'[1, 2, 3][-1..2]'}      | ${'`-1`: Slice start must not be negative; got `-1`.'}
-    ${'[1, 2, 3][2..1]'}       | ${'`1`: Slice end must not be less than its start (`2`); got `1`.'}
-    ${'"abc"[1..!0]'}          | ${'`0`: Slice end must not be less than its start (`1`); got `0`.'}
-    ${'[1, 2, 3]["a"..2]'}     | ${'`"a"`: Slice start must be an `Int`; got a value of class `String`.'}
-    ${'#0x[01][0..1.5]'}       | ${'`1.5`: Slice end must be an `Int`; got a value of class `Float`.'}
+    ${'[1, 2, 3][-1..2]'}      | ${'`[1, 2, 3][-1..2]`: Slice start must not be negative; got `-1`.'}
+    ${'[1, 2, 3][2..1]'}       | ${'`[1, 2, 3][2..1]`: Slice end must not be less than its start (`2`); got `1`.'}
+    ${'"abc"[1..!0]'}          | ${'`"abc"[1..!0]`: Slice end must not be less than its start (`1`); got `0`.'}
+    ${'[1, 2, 3]["a"..2]'}     | ${'`[1, 2, 3]["a"..2]`: Slice start must be an `Int`; got a value of class `String`.'}
+    ${'#0x[01][0..1.5]'}       | ${'`#0x[01][0..1.5]`: Slice end must be an `Int`; got a value of class `Float`.'}
     ${'(5)[1..2]'}             | ${'`(5)[1..2]`: Cannot slice a value of class `Int`.'}
   `('$expr is the runtime error: $message', ({ expr, message }) => {
     expect(() => run(expr)).toThrow(FlanRuntimeError);
@@ -154,24 +154,5 @@ describe('the methods `op [..]` and `op [..!]`', () => {
     expect(tail.size).toBe(1);
     expect(tail.getElseNull(1)).toBeNull();
     expect(/** @type {FabricInt} */ (tail.getElseNull(2)).value).toBe(2n);
-  });
-
-  test('locate a bound\'s error at that bound, by argument index', () => {
-    const errorOf = (fn) => {
-      try {
-        fn();
-      } catch (e) {
-        return /** @type {*} */ (e).arg;
-      }
-
-      throw new Error('Did not throw.');
-    };
-
-    expect(errorOf(() => array['_model_op [..]'](int(-1))))
-      .toStrictEqual({ method: 'op [..]', index: 1 });
-    expect(errorOf(() => array['_model_op [..!]'](int(2), int(1))))
-      .toStrictEqual({ method: 'op [..!]', index: 2 });
-    expect(errorOf(() => string['_model_op [..]'](int(0), string)))
-      .toStrictEqual({ method: 'op [..]', index: 2 });
   });
 });

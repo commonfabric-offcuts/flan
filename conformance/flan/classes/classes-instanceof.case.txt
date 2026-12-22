@@ -80,14 +80,14 @@ $ fvi --no-read --write-format=compact '[(!true) instanceof Boolean, !(1 instanc
 $ fvi --no-read '1 instanceof 2'
 --
 stderr:
-program:1:14: Cannot use `instanceof` with a value of class `Int`: it is not a class.
+program:1:1-14: Cannot use `instanceof` with a value of class `Int`: it is not a class.
 --
 exit 1
 
 $ fvi --no-read '1 instanceof stdout'
 --
 stderr:
-program:1:14-19: Cannot use `instanceof` with a value of class `OutputStream`: it is not a class.
+program:1:1-19: Cannot use `instanceof` with a value of class `OutputStream`: it is not a class.
 --
 exit 1
 

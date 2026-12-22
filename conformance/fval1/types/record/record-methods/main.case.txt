@@ -140,7 +140,7 @@ $ fvi --no-read --write-format=compact --load-from=with.flan
 $ fvi --no-read '{ a: 1 }.with(1)'
 --
 stderr:
-program:1:15: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
+program:1:1-16: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
@@ -154,7 +154,7 @@ exit 1
 $ fvi --no-read '{ a: 1 }.with(@b, 2, 3, 4)'
 --
 stderr:
-program:1:22: Argument 3 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
+program:1:1-26: Argument 3 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
@@ -173,7 +173,7 @@ $ fvi --no-read --write-format=compact --load-from=without.flan
 $ fvi --no-read '{ a: 1 }.without(@a, [])'
 --
 stderr:
-program:1:22-23: Argument 2 of `.without()` must be a `Symbol` or a `String`; got a value of class `Array`.
+program:1:1-24: Argument 2 of `.without()` must be a `Symbol` or a `String`; got a value of class `Array`.
 --
 exit 1
 
@@ -194,7 +194,7 @@ $ fvi --no-read --write-format=compact --load-from=overlay.flan
 $ fvi --no-read '{ a: 1 }.overlay({}, [1])'
 --
 stderr:
-program:1:22-24: Argument 2 of `.overlay()` must be a `Record`; got a value of class `Array`.
+program:1:1-25: Argument 2 of `.overlay()` must be a `Record`; got a value of class `Array`.
 --
 exit 1
 

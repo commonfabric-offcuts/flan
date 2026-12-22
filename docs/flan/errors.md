@@ -921,32 +921,39 @@ all of its text, its target included (so `it[0].length` is located at all of
 `it[0].length`, and a failure of its `it[0]` at `it[0]` alone); for an operator,
 the whole of it, from its first operand, or for a [prefix
 operator](./operators.md#prefix-operators), from the operator, as in `!it[0]`;
-the argument a method rejects (an error about one of a method's arguments, such
-as `` Argument 1 of `.hash()` must be … ``, is located at that argument, inside
-any parentheses, an optional one with its `?`, or at the spread's operand among
-whose elements it is: so an array or record literal's computed key, spread, or
-hole count of the wrong class is located there, since the literal desugars to
-method calls; see [arrays](./ast/from-text.md#arrays) and
-[records](./ast/from-text.md#records); and in a call whose message is [made as
-it runs](./ast/CallAst.md#calls-whose-message-is-made-as-they-run), a stretch of
-plain arguments which are all literals is one `Literal`, as a stretch of an
-array literal's elements is, and so they are located together, as a part with no
-span of its own is (below): `{}.with(?void, 1, 2)` reports its argument 1 at
-`1, 2`, and `{}.with(?void, 1, x)` at `1`); for an
-error about one of a [built-in
-function](../../src/flan-system/skeletons/core/base/Function.flan)'s arguments,
-such as `` Argument 1 of `messageOf()` must be … ``, the call, as for its other
-errors; an [`if`](./blocks.md#if)'s test which produces `void` or a value other
-than a `boolean`, all of it; a variable with no binding; or the expression of a
-`const` declaration which produces `void`. The parts of an [array
-literal](./ast/from-text.md#arrays) are arguments of the calls it desugars to,
-so an element, a spread's operand, or a hole count which an array rejects is
-located at itself. A part of a program with no span of its own is located by the
-nearest part around it which has one. So `[it[@x]]`, `it.hash(it[@x])`,
-`intrinsics.iota().name ?? it[@x]`, and `const x = it[@x]` against `[1]` each
-report ``Index must be an `Int`; got a value of class `Symbol`.`` located at
-`it[@x]`: `program:1:2-7`, `program:1:9-14`, `program:1:27-32`, and
-`program:1:11-16`.
+an argument which produces `void`, that argument; an
+[`if`](./blocks.md#if)'s test which produces `void` or a value other than a
+`boolean`, all of it; a variable with no binding; or the expression of a
+`const` declaration which produces `void`. A part of a program with no span of
+its own is located by the nearest part around it which has one. So `[it[@x]]`,
+`it.hash(it[@x])`, `intrinsics.iota().name ?? it[@x]`, and `const x = it[@x]`
+against `[1]` each report ``Index must be an `Int`; got a value of class
+`Symbol`.`` located at `it[@x]`: `program:1:2-7`, `program:1:9-14`,
+`program:1:27-32`, and `program:1:11-16`.
+
+An error which a built-in method or function finds, such as an argument which it
+does not take, is located at the call of it, all of its text, and not at the
+argument. The message says which argument it is, by number, in the callee's own
+terms: ``Argument 1 of `.hash()` must be …``. The number is among the arguments
+which the callee is given. So an optional argument which produces `void` is not
+counted, and each element of a spread is: `{}.with(?void, 1, 2)` reports its
+argument 1, which is the `1`, at all of its text.
+
+The same goes for each form which means a call of a built-in method:
+
+* An operator or a slice: `[1][2..1]` and `1 as 7` each report their error at
+  all of their text.
+* A [template](./templates.md), whose message says which hole it is about, by
+  number from 1, where nothing else in it does: ``Template hole 2: directive
+  `quote` needs a `String`; …``.
+* An [array](./ast/from-text.md#arrays) or
+  [record](./ast/from-text.md#records) literal with an expression in it, which
+  is one call or several, each with the span of a stretch of the literal's text.
+  So `{ a: 1, (2): 3 }`, which is one call of `.record()`, reports its argument
+  3 at the whole literal; and `{ ...r, (2): 3 }`, where the call of `.record()`
+  is the piece after the spread, reports its argument 1 at `(2): 3`. A spread's
+  conversion is a call with the span of the spread's operand, and so an operand
+  which does not convert is located at itself.
 
 The one runtime error that is about a name rather than an operation is an
 unbound variable:
@@ -1112,7 +1119,7 @@ Some objects' methods raise several of these, as follows:
   for a keyword argument `path` which is not a `string`, `` Keyword argument
   `path` must be a `String`; got a value of class `<class>`. ``; and besides the
   runtime's `` Method `.parse()` takes no keyword argument `<key>`. `` for any
-  other keyword. Each is located at the method call, or at the argument. Text
+  other keyword. Each is located at the method call. Text
   which `parse` cannot parse in its format, a `blob` which is not well-formed
   UTF-8, and text holding no value or more than one, are the format's syntax
   errors, located in the text and named by the `path` keyword argument (`text`

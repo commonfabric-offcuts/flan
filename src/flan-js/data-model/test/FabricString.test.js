@@ -277,7 +277,8 @@ describe('FabricString `keys` and `forEach`', () => {
 
   test('`forEach` rejects an argument that cannot be called', () => {
     expect(() => new FabricString('a')._model_forEach(FabricInt.from(5)))
-      .toThrow('Cannot call a value of class `Int`.');
+      .toThrow('Argument 1 of `.forEach()` must be a value which can be called; got a'
+        + ' value of class `Int`.');
   });
 
   test('`forEach` throws the function\'s count error for one not taking two',

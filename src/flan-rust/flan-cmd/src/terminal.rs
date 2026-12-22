@@ -336,6 +336,28 @@ pub fn stderr_columns() -> Option<usize> {
     }
 }
 
+/// Returns whether the process has a controlling terminal (`/dev/tty` can be
+/// opened for read/write without acquiring it as controlling terminal),
+/// matching `TerminalQuery.isPresent()`.
+pub fn is_present() -> bool {
+    #[cfg(unix)]
+    {
+        unix::is_present()
+    }
+    #[cfg(not(unix))]
+    {
+        false
+    }
+}
+
+/// Returns whether `fd` reads from the controlling terminal (either `/dev/tty`
+/// itself or the same device as `stdin` when `stdin` is a terminal), matching
+/// `TerminalQuery.readsTerminal()`.
+#[cfg(unix)]
+pub fn reads_terminal(fd: libc::c_int) -> bool {
+    unix::reads_terminal(fd)
+}
+
 /// Queries the controlling terminal (`/dev/tty`) for its background color
 /// using OSC 11 + DA1 sentinel via `select()` with a 1-second deadline,
 /// storing any interleaved user-typed bytes for [`take_terminal_input`] and
@@ -911,6 +933,47 @@ mod unix {
             }
         }
         saved
+    }
+
+    pub(super) fn is_present() -> bool {
+        // SAFETY: `DEV_TTY` is a NUL-terminated static path.
+        let fd = unsafe {
+            libc::open(
+                DEV_TTY.as_ptr(),
+                libc::O_RDWR | libc::O_NONBLOCK | libc::O_NOCTTY,
+            )
+        };
+        if fd < 0 {
+            return false;
+        }
+        // SAFETY: `fd` was just opened above.
+        unsafe {
+            libc::close(fd);
+        }
+        true
+    }
+
+    pub(super) fn reads_terminal(fd: libc::c_int) -> bool {
+        // SAFETY: `isatty` and `fstat`/`stat` take valid pointers and fd.
+        unsafe {
+            if libc::isatty(fd) == 0 {
+                return false;
+            }
+            let mut st: libc::stat = std::mem::zeroed();
+            if libc::fstat(fd, &mut st) != 0 {
+                return false;
+            }
+            if libc::isatty(libc::STDIN_FILENO) != 0 {
+                let mut stdin_st: libc::stat = std::mem::zeroed();
+                if libc::fstat(libc::STDIN_FILENO, &mut stdin_st) == 0
+                    && st.st_rdev == stdin_st.st_rdev
+                {
+                    return true;
+                }
+            }
+            let mut tty_st: libc::stat = std::mem::zeroed();
+            libc::stat(DEV_TTY.as_ptr(), &mut tty_st) == 0 && st.st_rdev == tty_st.st_rdev
+        }
     }
 
     pub(super) fn query_background() -> Option<Rgb> {

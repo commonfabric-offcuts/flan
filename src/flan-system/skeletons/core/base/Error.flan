@@ -118,7 +118,7 @@ export final class Error extends Object {
   > throw e
   entry1:1:11-44: #app.NoUser{id:7}
   > new Error("no user 7")
-  entry3:1:11-21: Argument 1 of `."op new"()` must be a `Pickle`; got a value of class `String`.
+  entry3:1:1-22: Argument 1 of `."op new"()` must be a `Pickle`; got a value of class `String`.
   ```
 
   * args:

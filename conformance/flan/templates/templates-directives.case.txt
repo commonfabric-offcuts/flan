@@ -69,7 +69,7 @@ $ fvi --no-read --write-format=compact '`[$quote{?void}] [$fval1{?{}[@a], minWid
 --
 
 #
-# Rejected, located at the hole: an unknown directive (names are
+# Rejected, located at the template: an unknown directive (names are
 # case-sensitive), a keyword its directive does not take, `quote` of a value
 # which is not a `string`, a keyword's value the format's `write` rejects,
 # and a value the format cannot write.
@@ -78,125 +78,125 @@ $ fvi --no-read --write-format=compact '`[$quote{?void}] [$fval1{?{}[@a], minWid
 $ fvi --no-read '`a $nope{1} b`'
 --
 stderr:
-program:1:4-11: Unknown template directive: `nope`.
+program:1:1-14: Template hole 1: unknown directive `nope`.
 --
 exit 1
 
 $ fvi --no-read '`a $Quote{"x"} b`'
 --
 stderr:
-program:1:4-14: Unknown template directive: `Quote`.
+program:1:1-17: Template hole 1: unknown directive `Quote`.
 --
 exit 1
 
 $ fvi --no-read '`a $nope{1, minWidth: 2} b`'
 --
 stderr:
-program:1:4-24: Unknown template directive: `nope`.
+program:1:1-27: Template hole 1: unknown directive `nope`.
 --
 exit 1
 
 $ fvi --no-read '`a $quote{"x", layout: @compact} b`'
 --
 stderr:
-program:1:4-32: Template directive `quote` takes no keyword argument `layout`.
+program:1:1-35: Template hole 1: directive `quote` takes no keyword argument `layout`.
 --
 exit 1
 
 $ fvi --no-read '`a $debug{1, foo: 1} b`'
 --
 stderr:
-program:1:4-20: Template directive `debug` takes no keyword argument `foo`.
+program:1:1-23: Template hole 1: directive `debug` takes no keyword argument `foo`.
 --
 exit 1
 
 $ fvi --no-read '`a $fval1{1, incrementalWrites: true} b`'
 --
 stderr:
-program:1:4-37: Template directive `fval1` takes no keyword argument `incrementalWrites`.
+program:1:1-40: Template hole 1: directive `fval1` takes no keyword argument `incrementalWrites`.
 --
 exit 1
 
 $ fvi --no-read '`a $quote{"x", zz: 1, layout: @compact, aa: 2} b`'
 --
 stderr:
-program:1:4-46: Template directive `quote` takes no keyword arguments `aa`, `layout`, and `zz`.
+program:1:1-49: Template hole 1: directive `quote` takes no keyword arguments `aa`, `layout`, and `zz`.
 --
 exit 1
 
 $ fvi --no-read '`a $fval1{1, zz: 1, layout: @compact, minWidth: 2, aa: 2} b`'
 --
 stderr:
-program:1:4-57: Template directive `fval1` takes no keyword arguments `aa` and `zz`.
+program:1:1-60: Template hole 1: directive `fval1` takes no keyword arguments `aa` and `zz`.
 --
 exit 1
 
 $ fvi --no-read '`a $quote{5} b`'
 --
 stderr:
-program:1:4-12: Template directive `quote` needs a `String`; got a value of class `Int`.
+program:1:1-15: Template hole 1: directive `quote` needs a `String`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read '`a $fvj1{1, layout: @compact} b`'
 --
 stderr:
-program:1:4-29: Cannot use the keyword argument `layout` with the format `fvj1`.
+program:1:1-32: Cannot use the keyword argument `layout` with the format `fvj1`.
 --
 exit 1
 
 $ fvi --no-read '`a $fvj1{1, prefixed: false} b`'
 --
 stderr:
-program:1:4-28: Cannot use the keyword argument `prefixed` with the format `fvj1`.
+program:1:1-31: Cannot use the keyword argument `prefixed` with the format `fvj1`.
 --
 exit 1
 
 $ fvi --no-read '`a $json{1.5, prefixed: false} b`'
 --
 stderr:
-program:1:4-30: Cannot use the keyword argument `prefixed` with the format `json`.
+program:1:1-33: Cannot use the keyword argument `prefixed` with the format `json`.
 --
 exit 1
 
 $ fvi --no-read '`a $fval1{1, layout: @bogus} b`'
 --
 stderr:
-program:1:4-28: Unknown print layout: `bogus`.
+program:1:1-31: Unknown print layout: `bogus`.
 --
 exit 1
 
 $ fvi --no-read '`a $fval1{1, layout: "indented"} b`'
 --
 stderr:
-program:1:4-32: Keyword argument `layout` must be a `Symbol`; got a value of class `String`.
+program:1:1-35: Keyword argument `layout` must be a `Symbol`; got a value of class `String`.
 --
 exit 1
 
 $ fvi --no-read '`a $fval1{1, width: 4} b`'
 --
 stderr:
-program:1:4-22: Print option `width` must be an integer from 50 through 10000, or `@none`; got 4.
+program:1:1-25: Print option `width` must be an integer from 50 through 10000, or `@none`; got 4.
 --
 exit 1
 
 $ fvi --no-read '`a $fval1{1, width: 9007199254740993} b`'
 --
 stderr:
-program:1:4-37: Print option `width` must be an integer from 50 through 10000, or `@none`; got 9007199254740993.
+program:1:1-40: Print option `width` must be an integer from 50 through 10000, or `@none`; got 9007199254740993.
 --
 exit 1
 
 $ fvi --no-read '`a $json{1} b`'
 --
 stderr:
-program:1:4-11: Cannot write a value of class `Int` as JSON.
+program:1:1-14: Cannot write a value of class `Int` as JSON.
 --
 exit 1
 
 $ fvi --no-read '`a $json{intrinsics.iota()} b`'
 --
 stderr:
-program:1:4-27: Cannot write a value of class `Iota` as JSON.
+program:1:1-30: Cannot write a value of class `Iota` as JSON.
 --
 exit 1
