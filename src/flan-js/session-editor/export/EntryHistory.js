@@ -1,4 +1,4 @@
-import { Buffer } from 'node:buffer';
+import { Utf8 } from '@this/util';
 
 /**
  * The entries which an interactive session keeps for `Up` and `Down` to go
@@ -32,17 +32,17 @@ export class EntryHistory {
     const entries = this.#entries;
 
     if ((entry.trim() === '') || (entry === entries[0])
-        || (Buffer.byteLength(entry) > EntryHistory.MAX_BYTES)) {
+        || (EntryHistory.#lengthOf(entry) > EntryHistory.MAX_BYTES)) {
       return;
     }
 
     entries.unshift(entry);
 
-    let bytes = entries.reduce((sum, e) => sum + Buffer.byteLength(e), 0);
+    let bytes = entries.reduce((sum, e) => sum + EntryHistory.#lengthOf(e), 0);
 
     while ((entries.length > EntryHistory.MAX_COUNT)
         || (bytes > EntryHistory.MAX_BYTES)) {
-      bytes -= Buffer.byteLength(/** @type {string} */ (entries.pop()));
+      bytes -= EntryHistory.#lengthOf(/** @type {string} */ (entries.pop()));
     }
   }
 
@@ -55,6 +55,16 @@ export class EntryHistory {
 
   /** @type {number} The most bytes kept, of the entries' text in UTF-8. */
   static MAX_BYTES = 1024 * 1024;
+
+  /**
+   * Gets the length of an entry in UTF-8.
+   *
+   * @param {string} entry The entry.
+   * @returns {number} The number of bytes.
+   */
+  static #lengthOf(entry) {
+    return Utf8.encode(entry).length;
+  }
 
   static {
     Object.freeze(this);

@@ -4,7 +4,8 @@ import * as repl from 'node:repl';
 import { PassThrough } from 'node:stream';
 import * as vm from 'node:vm';
 
-import { EntryHistory } from '#p/EntryHistory';
+import { EntryHistory } from '@this/session-editor';
+
 import { ReplInputFilter } from '#p/ReplInputFilter';
 
 /**
