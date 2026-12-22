@@ -315,6 +315,26 @@ describe('NodeRepl (in-process)', () => {
     expect(result.entries).toEqual(['1 + 2', '[1,\n 2]', '   ', '2 + 3']);
   });
 
+  test.each([
+    ['an entry which exits',     'exit\r',          7, ['exit']],
+    ['`Ctrl-D`',                 '\x04',            0, []],
+    ['a second `Ctrl-C`',        '\x03\x03',        0, []],
+    ['an entry then `Ctrl-D`',   '1\r\x04',         0, ['1']]
+  ])('evaluates nothing after %s in the same read', async (label_unused, ending, status, entries) => {
+    const onEval = (/** @type {string} */ entry) => ({
+      exitStatus: (entry === 'exit') ? 7 : null, wrotePartialLine: false
+    });
+
+    for (const rest of ['2\r', '2\x1b\r3\r', '\x1b[200~2\n3\x1b[201~\r', '\x04', '\x03\x03']) {
+      const result = await driveRepl([`${ending}${rest}`], {
+        onEval, keepInputOpen: true
+      });
+
+      expect(result.status).toBe(status);
+      expect(result.entries).toEqual(entries);
+    }
+  });
+
   test('propagates `exitStatus` from `session.evaluate()`', async () => {
     const result = await driveRepl(['exit\r'], {
       onEval: () => ({ exitStatus: 42, wrotePartialLine: false })
@@ -352,6 +372,24 @@ describe('NodeRepl (real PTY end-to-end)', () => {
     expect(res.output).toContain('30\r\n');
     expect(res.output).toContain('[\r\n  1,\r\n  2\r\n]');
     expect(res.output).toContain('[\r\n  1,\r\n  20\r\n]');
+  });
+
+  test('ends cleanly, with the status asked for, whatever is typed after what ends the session', () => {
+    for (const [ending, status] of [
+      ['/exit\r', 0],
+      ['intrinsics.exit.break(3)\r', 3],
+      ['\x04', 0],
+      ['\x03\x03', 0]
+    ]) {
+      const res = runFlanPty(['--tty=none'], [
+        { send: `${ending}1000 + 234\r` }
+      ]);
+
+      expect(res.status).toBe(status);
+      expect(res.ttyRestored).toBe(true);
+      expect(res.output).not.toContain('1234');
+      expect(res.output).not.toContain('Error');
+    }
   });
 
   test('handles slash commands, dot lines, multi-line `/exit`, history, and Ctrl-C hint', () => {
