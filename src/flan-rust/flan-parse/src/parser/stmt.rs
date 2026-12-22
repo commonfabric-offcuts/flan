@@ -311,6 +311,23 @@ impl<'a> Parser<'a> {
                             instance_methods: Vec::new(),
                             final_method_names: Vec::new(),
                             instance_funcs: Vec::new(),
+                            static_vars: Vec::new(),
+                            static_constructor: Box::new(flan_ast::FnDef {
+                                name: None,
+                                name_span: None,
+                                params: Vec::new(),
+                                result_guard: None,
+                                result_opt: true,
+                                unused: false,
+                                binds_own_name: false,
+                                body: Box::new(Expr::Void {
+                                    span: Span::default(),
+                                }),
+                                span: Span::default(),
+                            }),
+                            static_methods: Vec::new(),
+                            static_final_method_names: Vec::new(),
+                            static_funcs: Vec::new(),
                             span: Span::default(),
                         }),
                     );

@@ -6,34 +6,54 @@
 use std::collections::{HashMap, HashSet};
 
 use flan_ast::{
-    AssignStmt, BlockResult, CallArg, ClassDef, ClassVarDecl, Expr, FnDef, GuardRef, ParamDecl,
-    ParamKind, Statement,
+    ArrayIndexedValue, ArrayItem, AssignStmt, BlockResult, CallArg, ClassDef, ClassVarDecl, Expr,
+    FnDef, GuardRef, KeywordArgValue, MessageName, ParamDecl, ParamKind, PickleTag, RecordEntry,
+    RecordKey, RecordValue, ResultGuard, Statement,
 };
 use flan_fval1::internal::word_form_ahead;
 use flan_util::{Span, Wtf8Buf, Wtf8String};
 
 use crate::check::push_expr_children;
+use crate::class_checks::{CLASS_METHOD_NAMES, ShadowScope};
 use crate::lexer::{FlanToken, FlanTokenKind, LineModeState};
 
 use super::{
-    BinderKind, DeclKind, ParseError, ParseFrame, Parser, PrimaryResult, Ret, Step, Task,
-    reference_text_of,
+    BinderKind, DeclKind, ParseError, ParseFrame, Parser, PrimaryResult, Ret, ReturnContext, Step,
+    Task, reference_text_of,
 };
 
 /// Active member being parsed inside a [`ParseFrame::ClassBody`].
 pub(super) enum ClassMemberPending {
-    /// Parsing an instance variable's `= <expr>` initializer.
-    InstanceVarInit {
+    /// Parsing an instance or static variable's `= <expr>` initializer.
+    VarInit {
         var: Box<ClassVarDecl>,
         var_pos: usize,
         member_start: usize,
+        is_static: bool,
+    },
+    /// Parsing a `static { ... }` block.
+    StaticBlock {
+        kw_pos: usize,
+        open_brace_pos: usize,
+        saved_line_mode: LineModeState,
     },
     /// Parsing the class's `constructor(...) ...`.
     Constructor { kw_pos: usize },
-    /// Parsing a `public` (or `final public`) method.
-    Method { is_final: bool },
-    /// Parsing a private helper `fn` function.
-    Helper { kw_pos: usize, marked_unused: bool },
+    /// Parsing a `public` (or `final public`, or `static [final] public`) method.
+    Method { is_final: bool, is_static: bool },
+    /// Parsing a private helper `fn` (or `static fn`) function.
+    Helper {
+        kw_pos: usize,
+        marked_unused: bool,
+        is_static: bool,
+    },
+    /// Parsing a member class (`[static] [final] class Name ...`).
+    MemberClass {
+        kw_pos: usize,
+        member_start: usize,
+        marked_unused: bool,
+        is_static: bool,
+    },
     /// Idle (not waiting for a member sub-parse).
     None,
 }
@@ -58,6 +78,13 @@ pub(super) struct ClassBodyState {
     pub(super) methods: Vec<FnDef>,
     pub(super) final_method_names: Vec<Wtf8String>,
     pub(super) funcs: Vec<FnDef>,
+    pub(super) static_vars: Vec<ClassVarDecl>,
+    pub(super) static_inits: Vec<AssignStmt>,
+    pub(super) static_init_from: Option<usize>,
+    pub(super) static_block: Option<(Expr, Span)>,
+    pub(super) static_methods: Vec<FnDef>,
+    pub(super) static_final_method_names: Vec<Wtf8String>,
+    pub(super) static_funcs: Vec<FnDef>,
     pub(super) pending: ClassMemberPending,
 }
 
@@ -208,6 +235,13 @@ impl<'a> Parser<'a> {
             methods: Vec::new(),
             final_method_names: Vec::new(),
             funcs: Vec::new(),
+            static_vars: Vec::new(),
+            static_inits: Vec::new(),
+            static_init_from: None,
+            static_block: None,
+            static_methods: Vec::new(),
+            static_final_method_names: Vec::new(),
+            static_funcs: Vec::new(),
             pending: ClassMemberPending::None,
         };
 
@@ -247,10 +281,11 @@ impl<'a> Parser<'a> {
         let pending = std::mem::replace(&mut state.pending, ClassMemberPending::None);
         match pending {
             ClassMemberPending::None => unreachable!(),
-            ClassMemberPending::InstanceVarInit {
+            ClassMemberPending::VarInit {
                 mut var,
                 var_pos,
                 member_start,
+                is_static,
             } => {
                 let Ret::Expr(init_pe) = ret else {
                     unreachable!();
@@ -262,17 +297,47 @@ impl<'a> Parser<'a> {
                     DeclKind::InstanceVar
                 };
                 self.declared.insert(var.name.clone(), decl_kind);
-                state.var_init_from.get_or_insert(member_start);
-                state.var_inits.push(AssignStmt {
+                let assign = AssignStmt {
                     name: var.name.clone(),
                     name_span: var.name_span.clone(),
                     optional_span: var.optional.then(|| self.span_from(var_pos)),
                     op: None,
                     value: init_pe.expr,
                     span: span.clone(),
-                });
+                };
                 var.span = span;
-                state.vars.push(*var);
+                if is_static {
+                    state.static_init_from.get_or_insert(member_start);
+                    state.static_inits.push(assign);
+                    state.static_vars.push(*var);
+                } else {
+                    state.var_init_from.get_or_insert(member_start);
+                    state.var_inits.push(assign);
+                    state.vars.push(*var);
+                }
+            }
+            ClassMemberPending::StaticBlock {
+                kw_pos,
+                open_brace_pos,
+                saved_line_mode,
+            } => {
+                let Ret::Body(body) = ret else {
+                    unreachable!();
+                };
+                self.lexer
+                    .restore_line_mode(saved_line_mode, open_brace_pos);
+                let ret_ctx = self.return_uses.pop().expect("balanced return context");
+                if ret_ctx.used {
+                    return Err(self.syn_msg(kw_pos, "Cannot use `return` in a static block."));
+                }
+                let block_expr = Expr::Block {
+                    breaker: None,
+                    statements: body.statements,
+                    result: body.result,
+                    span: self.span_from(open_brace_pos),
+                };
+                let static_block_span = self.span_from(kw_pos);
+                state.static_block = Some((block_expr, static_block_span));
             }
             ClassMemberPending::Constructor { kw_pos } => {
                 let Ret::Primary(mut pr) = ret else {
@@ -288,19 +353,30 @@ impl<'a> Parser<'a> {
                 }
                 state.constructor = Some(ctor);
             }
-            ClassMemberPending::Method { is_final } => {
+            ClassMemberPending::Method {
+                is_final,
+                is_static,
+            } => {
                 let Ret::Primary(mut pr) = ret else {
                     unreachable!();
                 };
                 let method = take_fn_def(&mut pr.expr);
-                if is_final && let Some(ref mname) = method.name {
-                    state.final_method_names.push(mname.clone());
+                if is_static {
+                    if is_final && let Some(ref mname) = method.name {
+                        state.static_final_method_names.push(mname.clone());
+                    }
+                    state.static_methods.push(method);
+                } else {
+                    if is_final && let Some(ref mname) = method.name {
+                        state.final_method_names.push(mname.clone());
+                    }
+                    state.methods.push(method);
                 }
-                state.methods.push(method);
             }
             ClassMemberPending::Helper {
                 kw_pos,
                 marked_unused,
+                is_static,
             } => {
                 let Ret::Primary(mut pr) = ret else {
                     unreachable!();
@@ -315,7 +391,72 @@ impl<'a> Parser<'a> {
                 }
                 self.declared.insert(fname, DeclKind::Function);
                 func.unused = marked_unused;
-                state.funcs.push(func);
+                if is_static {
+                    state.static_funcs.push(func);
+                } else {
+                    state.funcs.push(func);
+                }
+            }
+            ClassMemberPending::MemberClass {
+                kw_pos,
+                member_start,
+                marked_unused,
+                is_static,
+            } => {
+                let Ret::Primary(mut pr) = ret else {
+                    unreachable!();
+                };
+                let Expr::Class(ref cls) = pr.expr else {
+                    unreachable!();
+                };
+                let Some(member_name) = cls.name.clone() else {
+                    return Err(
+                        self.syn_msg(kw_pos, "Cannot declare a member class without a name.")
+                    );
+                };
+                let cls_name_span = cls.name_span.clone();
+                if self.declared.contains_key(&member_name) {
+                    return Err(self.syn_msg(
+                        kw_pos,
+                        format!("Cannot declare `{}` twice.", reference_text_of(&member_name)),
+                    ));
+                }
+                self.declared.insert(member_name.clone(), DeclKind::Class);
+                let span = self.span_from(member_start);
+                let name_span = cls_name_span.unwrap_or_else(|| span.clone());
+                let var = ClassVarDecl {
+                    name: member_name.clone(),
+                    name_span: name_span.clone(),
+                    optional: false,
+                    mutable: false,
+                    guard: None,
+                    unused: marked_unused,
+                    member_class: true,
+                    span: span.clone(),
+                };
+                let cls_expr = std::mem::replace(
+                    &mut pr.expr,
+                    Expr::Void {
+                        span: Span::default(),
+                    },
+                );
+                let assign = AssignStmt {
+                    name: member_name,
+                    name_span,
+                    optional_span: None,
+                    op: None,
+                    value: cls_expr,
+                    span,
+                };
+                if is_static {
+                    state.static_init_from.get_or_insert(member_start);
+                    state.static_inits.push(assign);
+                    state.static_vars.push(var);
+                } else {
+                    state.var_init_from.get_or_insert(member_start);
+                    state.var_inits.push(assign);
+                    state.vars.push(var);
+                }
             }
         }
 
@@ -415,10 +556,11 @@ impl<'a> Parser<'a> {
                         self.lexer.end_at_line_breaks();
                         self.lexer.skip_to_token()?;
                         self.this_allowed = true;
-                        state.pending = ClassMemberPending::InstanceVarInit {
+                        state.pending = ClassMemberPending::VarInit {
                             var: Box::new(var),
                             var_pos: name_tok.pos,
                             member_start,
+                            is_static: false,
                         };
                         stack.push(ParseFrame::ClassBody(Box::new(state)));
                         return Ok(Step::Call(Task::Expr {
@@ -460,9 +602,237 @@ impl<'a> Parser<'a> {
                     self.consume_class_member_end()?;
                 }
                 Some("static") => {
-                    return Err(ParseError::Unsupported(
-                        "Static class members are not supported yet.".into(),
-                    ));
+                    self.lexer.end_at_line_breaks();
+                    let next = self.lexer.next_token()?;
+                    let next_word = if matches!(next.kind, FlanTokenKind::Word { .. }) {
+                        Some(next.text(self.src()))
+                    } else {
+                        None
+                    };
+                    match next_word {
+                        Some("const" | "let") => {
+                            let word_str: &'static str =
+                                if next_word == Some("let") { "let" } else { "const" };
+                            let mutable = word_str == "let";
+                            self.lexer.end_at_line_breaks();
+                            let name_mark = self.consume_punct("?")?;
+                            let name_tok = self.lexer.next_token()?;
+                            self.check_static_not_after(word_str, &name_tok)?;
+                            let var_name = self.name_from(&name_tok, true)?;
+                            self.check_not_block_name(&var_name, name_tok.pos)?;
+                            if self.declared.contains_key(&var_name) {
+                                return Err(self.syn_msg(
+                                    name_tok.pos,
+                                    format!(
+                                        "Cannot declare `{}` twice.",
+                                        reference_text_of(&var_name)
+                                    ),
+                                ));
+                            }
+                            let name_span = self.span_from(name_tok.pos);
+                            let (guard, opt) = self.parse_binding_guard(
+                                name_mark.as_ref(),
+                                BinderKind::Declaration,
+                            )?;
+                            let var = ClassVarDecl {
+                                name: var_name.clone(),
+                                name_span: name_span.clone(),
+                                optional: opt,
+                                mutable,
+                                guard,
+                                unused: marked_unused.is_some(),
+                                member_class: false,
+                                span: self.span_from(member_start),
+                            };
+                            if self.consume_punct("=")?.is_some() {
+                                self.lexer.end_at_line_breaks();
+                                self.lexer.skip_to_token()?;
+                                self.this_allowed = true;
+                                state.pending = ClassMemberPending::VarInit {
+                                    var: Box::new(var),
+                                    var_pos: name_tok.pos,
+                                    member_start,
+                                    is_static: true,
+                                };
+                                stack.push(ParseFrame::ClassBody(Box::new(state)));
+                                return Ok(Step::Call(Task::Expr {
+                                    in_list: true,
+                                    closer: Some("}"),
+                                    comma_ends: false,
+                                    given: None,
+                                }));
+                            }
+                            let decl_kind = if opt {
+                                DeclKind::InstanceVarOpt
+                            } else {
+                                DeclKind::InstanceVar
+                            };
+                            self.declared.insert(var_name.clone(), decl_kind);
+                            if mutable && opt {
+                                state.static_init_from.get_or_insert(member_start);
+                                state.static_inits.push(AssignStmt {
+                                    name: var_name,
+                                    name_span,
+                                    optional_span: Some(var.span.clone()),
+                                    op: None,
+                                    value: Expr::Block {
+                                        breaker: None,
+                                        statements: Vec::new(),
+                                        result: None,
+                                        span: Span::default(),
+                                    },
+                                    span: var.span.clone(),
+                                });
+                            }
+                            state.static_vars.push(var);
+                            self.consume_class_member_end()?;
+                        }
+                        None if next.is_punct("{") => {
+                            if let Some(pos) = marked_unused {
+                                return Err(self.unused_not_definition(pos));
+                            }
+                            if state.static_block.is_some() {
+                                return Err(self.syn_msg(
+                                    member_start,
+                                    "Cannot define a class's static block twice.",
+                                ));
+                            }
+                            let saved_line_mode = self.lexer.save_line_mode();
+                            self.return_uses.push(ReturnContext {
+                                used: false,
+                                result_kind: None,
+                            });
+                            self.this_allowed = true;
+                            state.pending = ClassMemberPending::StaticBlock {
+                                kw_pos: member_start,
+                                open_brace_pos: next.pos,
+                                saved_line_mode,
+                            };
+                            stack.push(ParseFrame::ClassBody(Box::new(state)));
+                            return Ok(Step::Call(Task::BlockBody {
+                                closer: Some("}"),
+                                no_result: false,
+                            }));
+                        }
+                        Some("public") => {
+                            if let Some(pos) = marked_unused {
+                                return Err(self.unused_not_definition(pos));
+                            }
+                            self.lexer.end_at_line_breaks();
+                            let after_pub = self.lexer.peek_token()?;
+                            self.check_static_not_after("public", &after_pub)?;
+                            if after_pub.is_word(self.src(), "final") {
+                                return Err(self.syn_msg(
+                                    after_pub.pos,
+                                    "Cannot use `final` after `public`: it comes first, as in `final public`.",
+                                ));
+                            }
+                            let (mname, mspan) = self.parse_member_name()?;
+                            self.this_allowed = true;
+                            state.pending = ClassMemberPending::Method {
+                                is_final: false,
+                                is_static: true,
+                            };
+                            stack.push(ParseFrame::ClassBody(Box::new(state)));
+                            return self.start_member_fn(
+                                next.pos,
+                                false,
+                                Some((mname, mspan)),
+                                false,
+                                stack,
+                            );
+                        }
+                        Some("fn") => {
+                            self.lexer.end_at_line_breaks();
+                            let after_fn = self.lexer.peek_token()?;
+                            self.check_static_not_after("fn", &after_fn)?;
+                            if after_fn.is_word(self.src(), "final") {
+                                return Err(self.syn_msg(
+                                    after_fn.pos,
+                                    "Cannot use `final` after `fn`: it comes first, as in `final fn`.",
+                                ));
+                            }
+                            if self.name_ahead_else_none()?.is_none() {
+                                return Err(self.mismatch(&after_fn, "an identifier"));
+                            }
+                            self.this_allowed = true;
+                            state.pending = ClassMemberPending::Helper {
+                                kw_pos: next.pos,
+                                marked_unused: marked_unused.is_some(),
+                                is_static: true,
+                            };
+                            stack.push(ParseFrame::ClassBody(Box::new(state)));
+                            return self.start_member_fn(next.pos, false, None, false, stack);
+                        }
+                        Some("class") => {
+                            self.lexer.end_at_line_breaks();
+                            let after_cls = self.lexer.peek_token()?;
+                            self.check_static_not_after("class", &after_cls)?;
+                            self.this_allowed = true;
+                            state.pending = ClassMemberPending::MemberClass {
+                                kw_pos: next.pos,
+                                member_start,
+                                marked_unused: marked_unused.is_some(),
+                                is_static: true,
+                            };
+                            stack.push(ParseFrame::ClassBody(Box::new(state)));
+                            return self.start_class(&next, stack);
+                        }
+                        Some("final") => {
+                            if let Some(pos) = marked_unused {
+                                return Err(self.unused_not_definition(pos));
+                            }
+                            self.lexer.end_at_line_breaks();
+                            let after_fin = self.lexer.peek_token()?;
+                            self.check_static_not_after("final", &after_fin)?;
+                            if after_fin.is_word(self.src(), "class") {
+                                self.this_allowed = true;
+                                state.pending = ClassMemberPending::MemberClass {
+                                    kw_pos: next.pos,
+                                    member_start,
+                                    marked_unused: false,
+                                    is_static: true,
+                                };
+                                stack.push(ParseFrame::ClassBody(Box::new(state)));
+                                return self.start_class(&next, stack);
+                            } else if after_fin.is_word(self.src(), "public") {
+                                let pub_tok = self.lexer.next_token()?;
+                                self.lexer.end_at_line_breaks();
+                                let after_pub = self.lexer.peek_token()?;
+                                self.check_static_not_after("public", &after_pub)?;
+                                if after_pub.is_word(self.src(), "final") {
+                                    return Err(self.syn_msg(
+                                        after_pub.pos,
+                                        "Cannot use `final` after `public`: it comes first, as in `final public`.",
+                                    ));
+                                }
+                                let (mname, mspan) = self.parse_member_name()?;
+                                self.this_allowed = true;
+                                state.pending = ClassMemberPending::Method {
+                                    is_final: true,
+                                    is_static: true,
+                                };
+                                stack.push(ParseFrame::ClassBody(Box::new(state)));
+                                return self.start_member_fn(
+                                    pub_tok.pos,
+                                    false,
+                                    Some((mname, mspan)),
+                                    false,
+                                    stack,
+                                );
+                            } else {
+                                return Err(
+                                    self.mismatch(&after_fin, "`public` or `class` after `final`")
+                                );
+                            }
+                        }
+                        _ => {
+                            return Err(self.mismatch(
+                                &next,
+                                "a static member (`const`, `let`, `public`, `fn`, `class`, `final`, or `{`) after `static`",
+                            ));
+                        }
+                    }
                 }
                 Some("constructor") if self.lexer.peek_token()?.is_punct("(") => {
                     if let Some(pos) = marked_unused {
@@ -494,7 +864,10 @@ impl<'a> Parser<'a> {
                     }
                     let (mname, mspan) = self.parse_member_name()?;
                     self.this_allowed = true;
-                    state.pending = ClassMemberPending::Method { is_final: false };
+                    state.pending = ClassMemberPending::Method {
+                        is_final: false,
+                        is_static: false,
+                    };
                     stack.push(ParseFrame::ClassBody(Box::new(state)));
                     return self.start_member_fn(
                         member_start,
@@ -521,6 +894,7 @@ impl<'a> Parser<'a> {
                     state.pending = ClassMemberPending::Helper {
                         kw_pos: member_start,
                         marked_unused: marked_unused.is_some(),
+                        is_static: false,
                     };
                     stack.push(ParseFrame::ClassBody(Box::new(state)));
                     return self.start_member_fn(member_start, false, None, false, stack);
@@ -533,9 +907,15 @@ impl<'a> Parser<'a> {
                     let next = self.lexer.peek_token()?;
                     self.check_static_not_after("final", &next)?;
                     if next.is_word(self.src(), "class") {
-                        return Err(ParseError::Unsupported(
-                            "Member classes are not supported yet.".into(),
-                        ));
+                        self.this_allowed = true;
+                        state.pending = ClassMemberPending::MemberClass {
+                            kw_pos: member_start,
+                            member_start,
+                            marked_unused: false,
+                            is_static: false,
+                        };
+                        stack.push(ParseFrame::ClassBody(Box::new(state)));
+                        return self.start_class(&token, stack);
                     } else if next.is_word(self.src(), "public") {
                         let pub_tok = self.lexer.next_token()?;
                         self.lexer.end_at_line_breaks();
@@ -549,7 +929,10 @@ impl<'a> Parser<'a> {
                         }
                         let (mname, mspan) = self.parse_member_name()?;
                         self.this_allowed = true;
-                        state.pending = ClassMemberPending::Method { is_final: true };
+                        state.pending = ClassMemberPending::Method {
+                            is_final: true,
+                            is_static: false,
+                        };
                         stack.push(ParseFrame::ClassBody(Box::new(state)));
                         return self.start_member_fn(
                             pub_tok.pos,
@@ -563,9 +946,18 @@ impl<'a> Parser<'a> {
                     }
                 }
                 Some("class") => {
-                    return Err(ParseError::Unsupported(
-                        "Member classes are not supported yet.".into(),
-                    ));
+                    self.lexer.end_at_line_breaks();
+                    let next = self.lexer.peek_token()?;
+                    self.check_static_not_after("class", &next)?;
+                    self.this_allowed = true;
+                    state.pending = ClassMemberPending::MemberClass {
+                        kw_pos: member_start,
+                        member_start,
+                        marked_unused: marked_unused.is_some(),
+                        is_static: false,
+                    };
+                    stack.push(ParseFrame::ClassBody(Box::new(state)));
+                    return self.start_class(&token, stack);
                 }
                 _ => {
                     return Err(self.mismatch(
@@ -623,6 +1015,20 @@ impl<'a> Parser<'a> {
             _ => None,
         };
 
+        let static_span = match (state.static_inits.first(), state.static_inits.last()) {
+            (Some(first), Some(last)) => {
+                match (first.span.start, last.span.start, last.span.length) {
+                    (Some(s), Some(ls), Some(ll)) => Some(Span {
+                        path: None,
+                        start: Some(s),
+                        length: Some((ls + ll).saturating_sub(s)),
+                    }),
+                    _ => Some(class_span.clone()),
+                }
+            }
+            _ => None,
+        };
+
         let instance_constructor = self.build_instance_constructor(
             state.constructor,
             &state.vars,
@@ -630,8 +1036,10 @@ impl<'a> Parser<'a> {
             var_span,
             &class_span,
         )?;
+        let static_constructor =
+            build_static_constructor(state.static_block, state.static_inits, static_span);
 
-        let def = ClassDef {
+        let mut def = ClassDef {
             name: state.name,
             name_span: state.name_span,
             is_final: state.is_final,
@@ -642,8 +1050,16 @@ impl<'a> Parser<'a> {
             instance_methods: state.methods,
             final_method_names: state.final_method_names,
             instance_funcs: state.funcs,
+            static_vars: state.static_vars,
+            static_constructor: Box::new(static_constructor),
+            static_methods: state.static_methods,
+            static_final_method_names: state.static_final_method_names,
+            static_funcs: state.static_funcs,
             span: class_span,
         };
+        if def.has_statics() {
+            rewrite_state_refs(&mut def);
+        }
 
         Ok(Step::Done(Ret::Primary(PrimaryResult {
             expr: Expr::Class(Box::new(def)),
@@ -705,19 +1121,152 @@ impl<'a> Parser<'a> {
         }
 
         for init in inits {
+            let is_member = matches!(init.value, Expr::Class(_));
             if let Some((ref_name, ref_span)) = first_free_occurrence_in(&init.value, &arg_decls) {
-                let shown = reference_text_of(&ref_name);
-                let msg = if !ivar_names.contains(&ref_name) {
-                    format!(
-                        "Cannot use `{shown}` in an instance variable's initializer: the constructor declares an argument of that name."
-                    )
-                } else {
-                    format!(
-                        "Cannot use instance variable `{shown}` in an initializer: only the constructor assigns it."
-                    )
+                if !ivar_names.contains(&ref_name) {
+                    let shown = reference_text_of(&ref_name);
+                    let where_text = if is_member {
+                        format!("member class `{}`", reference_text_of(&init.name))
+                    } else {
+                        "an instance variable's initializer".to_string()
+                    };
+                    let cp = ref_span.start.or(init.span.start).unwrap_or(0);
+                    return Err(self.syn_msg_cp(
+                        cp,
+                        format!(
+                            "Cannot use `{shown}` in {where_text}: the constructor declares an argument of that name."
+                        ),
+                    ));
+                } else if !is_member {
+                    let shown = reference_text_of(&ref_name);
+                    let cp = ref_span.start.or(init.span.start).unwrap_or(0);
+                    return Err(self.syn_msg_cp(
+                        cp,
+                        format!(
+                            "Cannot use instance variable `{shown}` in an initializer: only the constructor assigns it."
+                        ),
+                    ));
+                }
+            }
+
+            if let Expr::Class(ref mcls) = init.value {
+                let own_name = mcls.own_name();
+                let own_static: HashSet<&Wtf8String> = mcls
+                    .static_vars
+                    .iter()
+                    .map(|v| &v.name)
+                    .chain(mcls.static_funcs.iter().filter_map(|f| f.name.as_ref()))
+                    .collect();
+                let check_fn_guards = |f: &FnDef, skip_own_static: bool| -> Result<(), ParseError> {
+                    for p in &f.params {
+                        if let Some(ref g) = p.guard
+                            && arg_decls.contains(&g.name)
+                            && ivar_names.contains(&g.name)
+                            && g.name != own_name
+                            && (!skip_own_static || !own_static.contains(&g.name))
+                        {
+                            let cp = g.span.start.or(init.span.start).unwrap_or(0);
+                            return Err(self.syn_msg_cp(
+                                cp,
+                                format!(
+                                    "Cannot use instance variable `{}` as member class `{}` is made: only the constructor assigns it.",
+                                    reference_text_of(&g.name),
+                                    reference_text_of(&init.name),
+                                ),
+                            ));
+                        }
+                    }
+                    if let Some(ref rg) = f.result_guard {
+                        let g = match rg {
+                            ResultGuard::Guard(g) | ResultGuard::Optional { guard: g, .. } => {
+                                Some(g)
+                            }
+                            ResultGuard::Void(_) => None,
+                        };
+                        if let Some(g) = g
+                            && arg_decls.contains(&g.name)
+                            && ivar_names.contains(&g.name)
+                            && g.name != own_name
+                            && (!skip_own_static || !own_static.contains(&g.name))
+                        {
+                            let cp = g.span.start.or(init.span.start).unwrap_or(0);
+                            return Err(self.syn_msg_cp(
+                                cp,
+                                format!(
+                                    "Cannot use instance variable `{}` as member class `{}` is made: only the constructor assigns it.",
+                                    reference_text_of(&g.name),
+                                    reference_text_of(&init.name),
+                                ),
+                            ));
+                        }
+                    }
+                    Ok(())
                 };
-                let cp = ref_span.start.or(init.span.start).unwrap_or(0);
-                return Err(self.syn_msg_cp(cp, msg));
+
+                check_fn_guards(&mcls.instance_constructor, false)?;
+                for m in &mcls.instance_methods {
+                    check_fn_guards(m, false)?;
+                }
+                for f in &mcls.instance_funcs {
+                    check_fn_guards(f, false)?;
+                }
+
+                // Superclass and static constructor run as the member class is made.
+                let mut make_targets: HashSet<&Wtf8String> = HashSet::new();
+                for &n in &arg_decls {
+                    if ivar_names.contains(n) && n != &own_name && !own_static.contains(n) {
+                        make_targets.insert(n);
+                    }
+                }
+                if !make_targets.is_empty() {
+                    if let Some((ref_name, ref_span)) =
+                        first_free_occurrence_in(&mcls.superclass, &make_targets)
+                    {
+                        let cp = ref_span.start.or(init.span.start).unwrap_or(0);
+                        return Err(self.syn_msg_cp(
+                            cp,
+                            format!(
+                                "Cannot use instance variable `{}` as member class `{}` is made: only the constructor assigns it.",
+                                reference_text_of(&ref_name),
+                                reference_text_of(&init.name),
+                            ),
+                        ));
+                    }
+                    if let Some((ref_name, ref_span)) =
+                        first_free_occurrence_in(&mcls.static_constructor.body, &make_targets)
+                    {
+                        let cp = ref_span.start.or(init.span.start).unwrap_or(0);
+                        return Err(self.syn_msg_cp(
+                            cp,
+                            format!(
+                                "Cannot use instance variable `{}` as member class `{}` is made: only the constructor assigns it.",
+                                reference_text_of(&ref_name),
+                                reference_text_of(&init.name),
+                            ),
+                        ));
+                    }
+                    for sv in &mcls.static_vars {
+                        if let Some(ref g) = sv.guard
+                            && make_targets.contains(&g.name)
+                        {
+                            let cp = g.span.start.or(init.span.start).unwrap_or(0);
+                            return Err(self.syn_msg_cp(
+                                cp,
+                                format!(
+                                    "Cannot use instance variable `{}` as member class `{}` is made: only the constructor assigns it.",
+                                    reference_text_of(&g.name),
+                                    reference_text_of(&init.name),
+                                ),
+                            ));
+                        }
+                    }
+                    for sm in &mcls.static_methods {
+                        check_fn_guards(sm, true)?;
+                    }
+                    for sf in &mcls.static_funcs {
+                        check_fn_guards(sf, true)?;
+                    }
+                }
             }
         }
 
@@ -1162,17 +1711,37 @@ fn first_free_occurrence_in(
 
     fn push_class_free_work<'a>(c: &'a ClassDef, stack: &mut Vec<Work<'a>>) {
         stack.push(Work::PopScope);
+        for f in c.static_funcs.iter().rev() {
+            stack.push(Work::FnDef(f));
+        }
+        for m in c.static_methods.iter().rev() {
+            stack.push(Work::FnDef(m));
+        }
         for f in c.instance_funcs.iter().rev() {
             stack.push(Work::FnDef(f));
         }
         for m in c.instance_methods.iter().rev() {
             stack.push(Work::FnDef(m));
         }
+        stack.push(Work::FnDef(&c.static_constructor));
         stack.push(Work::FnDef(&c.instance_constructor));
+        for v in c.static_vars.iter().rev() {
+            if let Some(ref g) = v.guard {
+                stack.push(Work::Guard(g));
+            }
+        }
         for v in c.instance_vars.iter().rev() {
             if let Some(ref g) = v.guard {
                 stack.push(Work::Guard(g));
             }
+        }
+        for f in &c.static_funcs {
+            if let Some(ref n) = f.name {
+                stack.push(Work::Shadow(n.clone()));
+            }
+        }
+        for v in &c.static_vars {
+            stack.push(Work::Shadow(v.name.clone()));
         }
         for f in &c.instance_funcs {
             if let Some(ref n) = f.name {
@@ -1191,4 +1760,646 @@ fn first_free_occurrence_in(
     }
 
     None
+}
+
+/// Builds a class's `static_constructor` (`FnDef`), mirroring JS
+/// `LanguageParser.#staticConstructorOf`.
+fn build_static_constructor(
+    static_block: Option<(Expr, Span)>,
+    static_inits: Vec<AssignStmt>,
+    static_span: Option<Span>,
+) -> FnDef {
+    let stmts: Vec<Statement> = static_inits
+        .into_iter()
+        .map(|s| Statement::Assign(Box::new(s)))
+        .collect();
+    match static_block {
+        None => {
+            let span = if stmts.is_empty() {
+                Span::default()
+            } else {
+                static_span.unwrap_or_default()
+            };
+            FnDef {
+                name: None,
+                name_span: None,
+                params: Vec::new(),
+                result_guard: None,
+                result_opt: true,
+                unused: false,
+                binds_own_name: false,
+                body: Box::new(Expr::Block {
+                    breaker: None,
+                    statements: stmts,
+                    result: None,
+                    span: span.clone(),
+                }),
+                span,
+            }
+        }
+        Some((block_expr, block_span)) => {
+            let expr = Expr::Block {
+                breaker: None,
+                statements: stmts,
+                result: Some(BlockResult {
+                    optional: true,
+                    expr: Box::new(block_expr),
+                    span: block_span.clone(),
+                }),
+                span: block_span.clone(),
+            };
+            FnDef {
+                name: None,
+                name_span: None,
+                params: Vec::new(),
+                result_guard: None,
+                result_opt: true,
+                unused: false,
+                binds_own_name: false,
+                body: Box::new(expr),
+                span: block_span,
+            }
+        }
+    }
+}
+
+/// Rewrites `class.<name>` and `<C>.<name>` references inside `def` that reach
+/// its private static variables, static member classes, or static helper
+/// functions into `Expr::StaticRef` (and helper calls into `Expr::Call` of
+/// `Expr::StaticRef`), mirroring JS `LanguageParser.#withStateRefs` and
+/// `ClassRefs.stateRefsOf`. Iterative so arbitrarily deep ASTs stay safe on a
+/// 1 MiB stack.
+fn rewrite_state_refs(def: &mut ClassDef) {
+    let own_name = def.own_name();
+    let name_hidden = def.instance_vars.iter().any(|v| v.name == own_name)
+        || def
+            .instance_funcs
+            .iter()
+            .any(|f| f.name.as_ref() == Some(&own_name))
+        || def.static_vars.iter().any(|v| v.name == own_name)
+        || def
+            .static_funcs
+            .iter()
+            .any(|f| f.name.as_ref() == Some(&own_name));
+
+    let cvars: HashSet<Wtf8String> = def.static_vars.iter().map(|v| v.name.clone()).collect();
+    let static_funcs: HashSet<Wtf8String> = def
+        .static_funcs
+        .iter()
+        .filter_map(|f| f.name.clone())
+        .collect();
+    let static_methods: HashSet<Wtf8String> = def
+        .static_methods
+        .iter()
+        .filter_map(|m| m.name.clone())
+        .collect();
+
+    let this_name = Wtf8String::from("this");
+    let class_kw = Wtf8String::from("class");
+    let super_kw = Wtf8String::from("super");
+
+    let target_matches = |target: &Expr, shadow: &ShadowScope| -> bool {
+        let Expr::Var { name, .. } = target else {
+            return false;
+        };
+        if name == &class_kw {
+            !shadow.contains(&this_name) && !shadow.contains(&class_kw)
+        } else if name == &own_name && !name_hidden && !shadow.contains(&own_name) {
+            true
+        } else {
+            false
+        }
+    };
+
+    enum MutWork<'a> {
+        Expr(&'a mut Expr),
+        Stmt(&'a mut Statement),
+        FnDef(&'a mut FnDef),
+        ClassDef(&'a mut ClassDef),
+        CallArg(&'a mut CallArg),
+        RestoreShadow(usize),
+        PushShadow(Wtf8String),
+    }
+
+    let mut shadow = ShadowScope::new();
+    let mut stack: Vec<MutWork<'_>> = Vec::new();
+    for f in def.static_funcs.iter_mut().rev() {
+        stack.push(MutWork::FnDef(f));
+    }
+    for m in def.static_methods.iter_mut().rev() {
+        stack.push(MutWork::FnDef(m));
+    }
+    stack.push(MutWork::FnDef(def.static_constructor.as_mut()));
+    for f in def.instance_funcs.iter_mut().rev() {
+        stack.push(MutWork::FnDef(f));
+    }
+    for m in def.instance_methods.iter_mut().rev() {
+        stack.push(MutWork::FnDef(m));
+    }
+    stack.push(MutWork::FnDef(def.instance_constructor.as_mut()));
+
+    while let Some(item) = stack.pop() {
+        match item {
+            MutWork::RestoreShadow(mark) => shadow.restore(mark),
+            MutWork::PushShadow(n) => shadow.push(n),
+            MutWork::FnDef(f) => {
+                let mark = shadow.mark();
+                stack.push(MutWork::RestoreShadow(mark));
+                for p in &f.params {
+                    if let Some(ref n) = p.name {
+                        shadow.push(n.clone());
+                    }
+                }
+                if f.binds_own_name {
+                    let own = f
+                        .name
+                        .clone()
+                        .unwrap_or_else(|| Wtf8String::from("(anonymous)"));
+                    shadow.push(own);
+                }
+                stack.push(MutWork::Expr(f.body.as_mut()));
+            }
+            MutWork::ClassDef(c) => {
+                // Nested class: `superclass` is in outer scope; class body shadows
+                // `this`/`class`/`super`/own_name/members.
+                let mut shadows: Vec<Wtf8String> = Vec::new();
+                for f in &c.static_funcs {
+                    if let Some(ref n) = f.name {
+                        shadows.push(n.clone());
+                    }
+                }
+                for v in &c.static_vars {
+                    shadows.push(v.name.clone());
+                }
+                for f in &c.instance_funcs {
+                    if let Some(ref n) = f.name {
+                        shadows.push(n.clone());
+                    }
+                }
+                for v in &c.instance_vars {
+                    shadows.push(v.name.clone());
+                }
+                shadows.push(c.own_name());
+                shadows.push(this_name.clone());
+                shadows.push(class_kw.clone());
+                shadows.push(super_kw.clone());
+
+                let mark = shadow.mark();
+                stack.push(MutWork::RestoreShadow(mark));
+                for f in c.static_funcs.iter_mut().rev() {
+                    stack.push(MutWork::FnDef(f));
+                }
+                for m in c.static_methods.iter_mut().rev() {
+                    stack.push(MutWork::FnDef(m));
+                }
+                stack.push(MutWork::FnDef(c.static_constructor.as_mut()));
+                for f in c.instance_funcs.iter_mut().rev() {
+                    stack.push(MutWork::FnDef(f));
+                }
+                for m in c.instance_methods.iter_mut().rev() {
+                    stack.push(MutWork::FnDef(m));
+                }
+                stack.push(MutWork::FnDef(c.instance_constructor.as_mut()));
+                for n in shadows {
+                    stack.push(MutWork::PushShadow(n));
+                }
+                stack.push(MutWork::Expr(c.superclass.as_mut()));
+            }
+            MutWork::Stmt(stmt) => match stmt {
+                Statement::Const(c) => {
+                    stack.push(MutWork::PushShadow(c.name.clone()));
+                    stack.push(MutWork::Expr(&mut c.value));
+                }
+                Statement::Let(l) => {
+                    stack.push(MutWork::PushShadow(l.name.clone()));
+                    if let Some(ref mut v) = l.value {
+                        stack.push(MutWork::Expr(v));
+                    }
+                }
+                Statement::Assign(a) => stack.push(MutWork::Expr(&mut a.value)),
+                Statement::Fn(f) => stack.push(MutWork::FnDef(f.as_mut())),
+                Statement::Class(c) => stack.push(MutWork::ClassDef(c.as_mut())),
+                Statement::Expr(e) => stack.push(MutWork::Expr(e.as_mut())),
+            },
+            MutWork::CallArg(arg) => match arg {
+                CallArg::Positional { expr, .. }
+                | CallArg::OptionalPositional { expr, .. }
+                | CallArg::Spread { expr, .. }
+                | CallArg::KeywordSpread { expr, .. } => stack.push(MutWork::Expr(expr.as_mut())),
+                CallArg::Keyword(kw) => {
+                    match &mut kw.value {
+                        KeywordArgValue::Expr(e) | KeywordArgValue::Optional { expr: e, .. } => {
+                            stack.push(MutWork::Expr(e.as_mut()));
+                        }
+                    }
+                    if let RecordKey::Computed(ref mut k) = kw.key {
+                        stack.push(MutWork::Expr(k.as_mut()));
+                    }
+                }
+            },
+            MutWork::Expr(expr) => {
+                // First check if this expression itself should be rewritten to `StaticRef`
+                // or `Call(StaticRef, args)`.
+                let should_rewrite = match expr {
+                    Expr::Get { target, name, .. } if target_matches(target, &shadow) => {
+                        let mut getter_buf = Wtf8Buf::new();
+                        getter_buf.push_str("get ");
+                        getter_buf.push_wtf8(name);
+                        let getter_name = getter_buf.into_string();
+                        let is_class_meth = static_methods.contains(&getter_name)
+                            || getter_name
+                                .as_str()
+                                .is_some_and(|s| CLASS_METHOD_NAMES.contains(&s));
+                        if !is_class_meth && (cvars.contains(name) || static_funcs.contains(name)) {
+                            Some(1u8) // Get -> StaticRef
+                        } else {
+                            None
+                        }
+                    }
+                    Expr::MethodCall {
+                        target, name, args, ..
+                    } if target_matches(target, &shadow) => {
+                        let is_class_meth = static_methods.contains(name)
+                            || name
+                                .as_str()
+                                .is_some_and(|s| CLASS_METHOD_NAMES.contains(&s))
+                            || name.as_bytes().starts_with(b"op ");
+                        if is_class_meth {
+                            None
+                        } else if name.as_bytes().starts_with(b"get ") && args.is_empty() {
+                            let member = name.slice_code_points(4, name.code_point_len());
+                            if cvars.contains(&member) || static_funcs.contains(&member) {
+                                Some(2u8) // MethodCall("get x", []) -> StaticRef
+                            } else {
+                                None
+                            }
+                        } else if static_funcs.contains(name) {
+                            Some(3u8) // MethodCall("h", args) -> Call(StaticRef("h"), args)
+                        } else {
+                            None
+                        }
+                    }
+                    Expr::ApplyMessage {
+                        target, message, ..
+                    } if target_matches(target, &shadow) => {
+                        if let Expr::MessageLiteral {
+                            name: MessageName::Static { name, .. },
+                            args,
+                            ..
+                        } = message.as_ref()
+                        {
+                            let is_class_meth = static_methods.contains(name)
+                                || name
+                                    .as_str()
+                                    .is_some_and(|s| CLASS_METHOD_NAMES.contains(&s))
+                                || name.as_bytes().starts_with(b"op ");
+                            if is_class_meth {
+                                None
+                            } else if name.as_bytes().starts_with(b"get ") && args.is_empty() {
+                                let member = name.slice_code_points(4, name.code_point_len());
+                                if cvars.contains(&member) || static_funcs.contains(&member) {
+                                    Some(4u8)
+                                } else {
+                                    None
+                                }
+                            } else if static_funcs.contains(name) {
+                                Some(5u8)
+                            } else {
+                                None
+                            }
+                        } else {
+                            None
+                        }
+                    }
+                    _ => None,
+                };
+
+                if let Some(kind) = should_rewrite {
+                    let mut old = std::mem::replace(
+                        expr,
+                        Expr::Void {
+                            span: Span::default(),
+                        },
+                    );
+                    let take_box = |b: &mut Box<Expr>| -> Box<Expr> {
+                        Box::new(std::mem::replace(
+                            b.as_mut(),
+                            Expr::Void {
+                                span: Span::default(),
+                            },
+                        ))
+                    };
+                    *expr = match (kind, &mut old) {
+                        (
+                            1,
+                            Expr::Get {
+                                target, name, span, ..
+                            },
+                        ) => Expr::StaticRef {
+                            target: take_box(target),
+                            name: std::mem::take(name),
+                            span: span.clone(),
+                        },
+                        (
+                            2,
+                            Expr::MethodCall {
+                                target, name, span, ..
+                            },
+                        ) => {
+                            let member = name.slice_code_points(4, name.code_point_len());
+                            Expr::StaticRef {
+                                target: take_box(target),
+                                name: member,
+                                span: span.clone(),
+                            }
+                        }
+                        (
+                            3,
+                            Expr::MethodCall {
+                                target,
+                                name,
+                                args,
+                                args_span,
+                                span,
+                                ..
+                            },
+                        ) => {
+                            let target_span = target.span().clone();
+                            Expr::Call {
+                                target: Box::new(Expr::StaticRef {
+                                    target: take_box(target),
+                                    name: std::mem::take(name),
+                                    span: target_span,
+                                }),
+                                args: std::mem::take(args),
+                                args_span: args_span.clone(),
+                                span: span.clone(),
+                            }
+                        }
+                        (
+                            4,
+                            Expr::ApplyMessage {
+                                target,
+                                message,
+                                span,
+                            },
+                        ) => {
+                            let Expr::MessageLiteral {
+                                name: MessageName::Static { name, .. },
+                                ..
+                            } = message.as_ref()
+                            else {
+                                unreachable!();
+                            };
+                            let member = name.slice_code_points(4, name.code_point_len());
+                            Expr::StaticRef {
+                                target: take_box(target),
+                                name: member,
+                                span: span.clone(),
+                            }
+                        }
+                        (
+                            5,
+                            Expr::ApplyMessage {
+                                target,
+                                message,
+                                span,
+                            },
+                        ) => {
+                            let Expr::MessageLiteral {
+                                name: MessageName::Static { name, .. },
+                                args,
+                                args_span,
+                                ..
+                            } = message.as_mut()
+                            else {
+                                unreachable!();
+                            };
+                            let target_span = target.span().clone();
+                            Expr::Call {
+                                target: Box::new(Expr::StaticRef {
+                                    target: take_box(target),
+                                    name: std::mem::take(name),
+                                    span: target_span,
+                                }),
+                                args: std::mem::take(args),
+                                args_span: args_span.clone(),
+                                span: span.clone(),
+                            }
+                        }
+                        _ => unreachable!(),
+                    };
+                }
+
+                // Now push children of `expr`.
+                match expr {
+                    Expr::Literal { .. }
+                    | Expr::Void { .. }
+                    | Expr::Var { .. }
+                    | Expr::Super { .. } => {}
+                    Expr::StaticRef { target, .. } => stack.push(MutWork::Expr(target.as_mut())),
+                    Expr::Array { items, .. } => {
+                        for item in items.iter_mut().rev() {
+                            match item {
+                                ArrayItem::Element(e)
+                                | ArrayItem::OptionalElement { expr: e, .. }
+                                | ArrayItem::Spread { expr: e, .. } => {
+                                    stack.push(MutWork::Expr(e.as_mut()));
+                                }
+                                ArrayItem::HoleRun { count, .. } => {
+                                    stack.push(MutWork::Expr(count.as_mut()));
+                                }
+                                ArrayItem::Indexed(entry) => {
+                                    match &mut entry.value {
+                                        ArrayIndexedValue::Expr(e)
+                                        | ArrayIndexedValue::Optional { expr: e, .. } => {
+                                            stack.push(MutWork::Expr(e.as_mut()));
+                                        }
+                                        ArrayIndexedValue::Hole(_) => {}
+                                    }
+                                    stack.push(MutWork::Expr(entry.index.as_mut()));
+                                }
+                                ArrayItem::LitHoles { .. } => {}
+                            }
+                        }
+                    }
+                    Expr::Record { entries, .. } => {
+                        for entry in entries.iter_mut().rev() {
+                            match entry {
+                                RecordEntry::Pair(pair) => {
+                                    match &mut pair.value {
+                                        RecordValue::Expr(e) | RecordValue::Optional(e) => {
+                                            stack.push(MutWork::Expr(e.as_mut()));
+                                        }
+                                        RecordValue::Delete(_) => {}
+                                    }
+                                    if let RecordKey::Computed(ref mut k) = pair.key {
+                                        stack.push(MutWork::Expr(k.as_mut()));
+                                    }
+                                }
+                                RecordEntry::Spread { expr, .. } => {
+                                    stack.push(MutWork::Expr(expr.as_mut()));
+                                }
+                            }
+                        }
+                    }
+                    Expr::Pickle { tag, payload, .. } => {
+                        stack.push(MutWork::Expr(payload.as_mut()));
+                        if let PickleTag::Computed(t) = tag {
+                            stack.push(MutWork::Expr(t.as_mut()));
+                        }
+                    }
+                    Expr::MessageLiteral { name, args, .. } => {
+                        for a in args.iter_mut().rev() {
+                            stack.push(MutWork::CallArg(a));
+                        }
+                        if let MessageName::Computed(n) = name {
+                            stack.push(MutWork::Expr(n.as_mut()));
+                        }
+                    }
+                    Expr::Unary { operand, .. } => stack.push(MutWork::Expr(operand.as_mut())),
+                    Expr::Binary { left, right, .. } => {
+                        stack.push(MutWork::Expr(right.as_mut()));
+                        stack.push(MutWork::Expr(left.as_mut()));
+                    }
+                    Expr::VoidWrangler { operands, .. } => {
+                        for op in operands.iter_mut().rev() {
+                            stack.push(MutWork::Expr(op));
+                        }
+                    }
+                    Expr::IsPresent { expr: inner, .. } => {
+                        stack.push(MutWork::Expr(inner.as_mut()));
+                    }
+                    Expr::Get { target, .. } => stack.push(MutWork::Expr(target.as_mut())),
+                    Expr::MethodCall { target, args, .. } | Expr::Call { target, args, .. } => {
+                        for a in args.iter_mut().rev() {
+                            stack.push(MutWork::CallArg(a));
+                        }
+                        stack.push(MutWork::Expr(target.as_mut()));
+                    }
+                    Expr::Index { target, key, .. } => {
+                        stack.push(MutWork::Expr(key.as_mut()));
+                        stack.push(MutWork::Expr(target.as_mut()));
+                    }
+                    Expr::ApplyMessage {
+                        target, message, ..
+                    } => {
+                        stack.push(MutWork::Expr(message.as_mut()));
+                        stack.push(MutWork::Expr(target.as_mut()));
+                    }
+                    Expr::SuperConstruct { args, .. } => {
+                        for a in args.iter_mut().rev() {
+                            stack.push(MutWork::CallArg(a));
+                        }
+                    }
+                    Expr::Block {
+                        breaker,
+                        statements,
+                        result,
+                        ..
+                    } => {
+                        let mark = shadow.mark();
+                        stack.push(MutWork::RestoreShadow(mark));
+                        if let Some(b) = breaker {
+                            shadow.push(b.clone());
+                        }
+                        if let Some(res) = result {
+                            stack.push(MutWork::Expr(res.expr.as_mut()));
+                        }
+                        let mut i = statements.len();
+                        let mut runs: Vec<(usize, usize)> = Vec::new();
+                        while i > 0 {
+                            i -= 1;
+                            if matches!(statements[i], Statement::Fn(_) | Statement::Class(_)) {
+                                let end = i + 1;
+                                while i > 0
+                                    && matches!(
+                                        statements[i - 1],
+                                        Statement::Fn(_) | Statement::Class(_)
+                                    )
+                                {
+                                    i -= 1;
+                                }
+                                runs.push((i, end));
+                            } else {
+                                runs.push((i, i + 1));
+                            }
+                        }
+                        // `runs` is already in reverse order; split `statements` from the back.
+                        let mut rest = statements.as_mut_slice();
+                        for (start, _end) in runs {
+                            let (head, tail) = rest.split_at_mut(start);
+                            rest = head;
+                            let is_run = matches!(
+                                tail.first(),
+                                Some(Statement::Fn(_) | Statement::Class(_))
+                            );
+                            let run_names: Vec<Wtf8String> = if is_run {
+                                tail.iter()
+                                    .filter_map(|s| match s {
+                                        Statement::Fn(f) => f.name.clone(),
+                                        Statement::Class(c) => c.name.clone(),
+                                        _ => None,
+                                    })
+                                    .collect()
+                            } else {
+                                Vec::new()
+                            };
+                            for s in tail.iter_mut().rev() {
+                                stack.push(MutWork::Stmt(s));
+                            }
+                            for n in run_names {
+                                stack.push(MutWork::PushShadow(n));
+                            }
+                        }
+                    }
+                    Expr::If {
+                        test,
+                        then_branch,
+                        else_branch,
+                        ..
+                    } => {
+                        if let Some(eb) = else_branch {
+                            stack.push(MutWork::Expr(eb.as_mut()));
+                        }
+                        stack.push(MutWork::Expr(then_branch.as_mut()));
+                        stack.push(MutWork::Expr(test.as_mut()));
+                    }
+                    Expr::Loop { body, .. } => stack.push(MutWork::Expr(body.as_mut())),
+                    Expr::Try(t) => {
+                        if let Some(ref mut fin) = t.finally_block {
+                            stack.push(MutWork::Expr(fin));
+                        }
+                        if let Some(ref mut h) = t.handler {
+                            let hmark = shadow.mark();
+                            stack.push(MutWork::RestoreShadow(hmark));
+                            stack.push(MutWork::Expr(h));
+                            if let Some(ref cb) = t.catch_binding {
+                                stack.push(MutWork::PushShadow(cb.name.clone()));
+                            }
+                        }
+                        stack.push(MutWork::Expr(&mut t.body));
+                    }
+                    Expr::Throw(t) => {
+                        if let Some(ref mut kws) = t.keywords {
+                            for kw in kws.iter_mut().rev() {
+                                stack.push(MutWork::Expr(&mut kw.value));
+                            }
+                        }
+                        stack.push(MutWork::Expr(&mut t.problem));
+                    }
+                    Expr::Fn(f) => stack.push(MutWork::FnDef(f.as_mut())),
+                    Expr::Class(c) => stack.push(MutWork::ClassDef(c.as_mut())),
+                    Expr::Template(tmpl) => {
+                        for hole in tmpl.holes.iter_mut().rev() {
+                            for kw in hole.keywords.iter_mut().rev() {
+                                stack.push(MutWork::CallArg(kw));
+                            }
+                            stack.push(MutWork::Expr(hole.value.as_mut()));
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

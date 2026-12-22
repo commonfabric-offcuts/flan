@@ -20,12 +20,13 @@ use crate::compile::{
     CompiledArrayItem, CompiledBlockResult, CompiledCallArg, CompiledDef, CompiledExpr,
     CompiledGuardRef, CompiledMessageName, CompiledPickleTag, CompiledRecordEntry,
     CompiledRecordKey, CompiledRecordValue, CompiledStmt, ExprId, FuncCodeId, KwStep, KwStepKind,
-    MemberGuardMode, RecordStepKind, StmtId, TopLevelEntry, TopLevelSlot, VarLoc,
+    MemberGuardMode, MemberVarKind, RecordStepKind, StaticRefContext, StmtId, TopLevelEntry,
+    TopLevelSlot, VarLoc,
 };
 use crate::heap::{
     BreakerId, CaptureSlot, CellId, CheckpointLog, ClassResolvedGuards, DeferredFnGuards,
-    FuncEntry, FuncId, GcMarker, ObjectLevel, ResolvedFnGuards, SessionHeap, UserClassEntry,
-    UserClassHandle, UserClassId, UserObjectHandle, UserObjectId,
+    FuncEntry, FuncId, GcMarker, ObjectLevel, ResolvedFnGuards, SessionHeap, StaticLevel,
+    UserClassEntry, UserClassHandle, UserClassId, UserObjectHandle, UserObjectId,
 };
 use crate::higher_order::{CollectionIterState, IterStep};
 use crate::methods::{
@@ -59,11 +60,82 @@ pub(crate) enum LocalSlot {
     Cell(CellId),
 }
 
+/// Active class-level environment bound on a class constructor, method, or
+/// static constructor/method frame.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum ClassEnv {
+    Instance {
+        definer_cls_id: UserClassId,
+        obj_id: UserObjectId,
+        level_idx: u16,
+    },
+    Static {
+        definer_cls_id: UserClassId,
+        receiver_cls_id: UserClassId,
+        level_idx: u16,
+    },
+}
+
+impl ClassEnv {
+    fn definer_cls_id(self) -> UserClassId {
+        match self {
+            Self::Instance { definer_cls_id, .. } | Self::Static { definer_cls_id, .. } => {
+                definer_cls_id
+            }
+        }
+    }
+
+    fn trace_gc(self, marker: &mut GcMarker<'_>) {
+        match self {
+            Self::Instance {
+                definer_cls_id,
+                obj_id,
+                ..
+            } => {
+                marker.mark_user_class(definer_cls_id);
+                marker.mark_user_object(obj_id);
+            }
+            Self::Static {
+                definer_cls_id,
+                receiver_cls_id,
+                ..
+            } => {
+                marker.mark_user_class(definer_cls_id);
+                marker.mark_user_class(receiver_cls_id);
+            }
+        }
+    }
+}
+
+/// Pending static-constructor execution queue for one standalone class
+/// expression or all classes in a `DefRun`.
+struct StaticInitBatch {
+    classes: Vec<(UserClassId, Vec<(UserClassId, u16, FuncCodeId)>)>,
+    cls_idx: usize,
+    ctor_idx: usize,
+    return_class: Option<UserClassHandle>,
+    err_span: Span,
+}
+
+impl StaticInitBatch {
+    fn trace_gc(&self, marker: &mut GcMarker<'_>) {
+        for (recv_id, ctors) in &self.classes {
+            marker.mark_user_class(*recv_id);
+            for &(def_id, _, _) in ctors {
+                marker.mark_user_class(def_id);
+            }
+        }
+        if let Some(ref ret) = self.return_class {
+            marker.mark_user_class(ret.id);
+        }
+    }
+}
+
 /// Active activation frame on the VM call stack.
 pub(crate) struct CallFrame {
     pub(crate) code: Rc<CodeUnit>,
     pub(crate) func_id: Option<FuncId>,
-    pub(crate) class_env: Option<(UserClassId, UserObjectId, u16)>,
+    pub(crate) class_env: Option<ClassEnv>,
     pub(crate) method_name: Option<Wtf8String>,
     pub(crate) call_site: Option<Span>,
     pub(crate) ctor_call_span: Option<Span>,
@@ -184,7 +256,7 @@ struct ArgGuardState {
     code: Rc<CodeUnit>,
     func_code_id: FuncCodeId,
     func_id: Option<FuncId>,
-    class_env: Option<(UserClassId, UserObjectId, u16)>,
+    class_env: Option<ClassEnv>,
     method_name: Option<Wtf8String>,
     call_site: Option<Span>,
     check_span: Span,
@@ -200,9 +272,8 @@ impl ArgGuardState {
         if let Some(fid) = self.func_id {
             marker.mark_func(fid);
         }
-        if let Some((cid, oid, _)) = self.class_env {
-            marker.mark_user_class(cid);
-            marker.mark_user_object(oid);
+        if let Some(env) = self.class_env {
+            env.trace_gc(marker);
         }
         for slot in &self.locals {
             match slot {
@@ -790,23 +861,30 @@ enum Cont {
         lhs_val: Option<RuntimeValue>,
         value_span: Span,
         stmt_span: Span,
-        is_instance_var: bool,
+        member_kind: MemberVarKind,
         guard_mode: PendingAssignGuard,
     },
     /// Finishing a compound assignment (`x op= rhs`) whose binary operator
-    /// dispatched to a user-defined object method.
+    /// dispatched to a user-defined object or class method.
     AssignCompoundResult {
         target: AssignTarget,
         name: Wtf8String,
         name_span: Span,
         stmt_span: Span,
-        is_instance_var: bool,
+        member_kind: MemberVarKind,
         guard_mode: PendingAssignGuard,
     },
     /// Continuation after an iterative custom-guard `.assertAccepts(val)` call.
     GuardCheckAfter { after: GuardAfter },
     /// Continuation after a user-defined `val."op as"(target_cls)` coercion call.
-    CoercionAfter {
+    CoercionAfterOpAs {
+        val: RuntimeValue,
+        target_cls: ClassObject,
+        err_span: Span,
+        after: Box<CoercionAfter>,
+    },
+    /// Continuation after a user-defined `target_cls."op as from"(val)` coercion call.
+    CoercionAfterOpAsFrom {
         from_class_name: Wtf8String,
         target_cls: ClassObject,
         err_span: Span,
@@ -817,6 +895,15 @@ enum Cont {
         class_code_id: ClassCodeId,
         super_span: Span,
         after: MakeClassAfter,
+    },
+    /// Continuation driving Pass 3 static constructor execution for one
+    /// standalone class or all classes in a `DefRun`.
+    RunStaticCtors(Box<StaticInitBatch>),
+    /// Continuation after evaluating the target of a `CompiledExpr::StaticRef`.
+    StaticRefTarget {
+        name: Wtf8String,
+        stands_in: StaticRefContext,
+        this_val: Option<RuntimeValue>,
     },
     /// Continuation marking a newly constructed user object as ready.
     FinishConstruct { obj: UserObjectHandle },
@@ -1046,105 +1133,36 @@ impl Cont {
             Self::GuardCheckAfter { after } => {
                 after.trace_gc(marker);
             }
-            Self::CoercionAfter {
+            Self::CoercionAfterOpAs {
+                val,
+                target_cls,
+                after,
+                ..
+            } => {
+                marker.mark_value(val);
+                if let ClassObject::UserClass(uh) | ClassObject::UserMetaclass(uh) = target_cls {
+                    marker.mark_user_class(uh.id);
+                }
+                trace_coercion_after(after, marker);
+            }
+            Self::CoercionAfterOpAsFrom {
                 target_cls, after, ..
             } => {
                 if let ClassObject::UserClass(uh) | ClassObject::UserMetaclass(uh) = target_cls {
                     marker.mark_user_class(uh.id);
                 }
-                match after.as_ref() {
-                    CoercionAfter::Return => {}
-                    CoercionAfter::CallPosSpread {
-                        receiver,
-                        kind,
-                        acc,
-                        ..
-                    }
-                    | CoercionAfter::CallKwSpread {
-                        receiver,
-                        kind,
-                        acc,
-                        ..
-                    } => {
-                        marker.mark_opt_value(receiver);
-                        match kind {
-                            CallKind::MessageLiteralComputed { name_val } => {
-                                marker.mark_value(name_val);
-                            }
-                            CallKind::SuperMethod { class_handle, .. } => {
-                                marker.mark_user_class(class_handle.id);
-                            }
-                            _ => {}
-                        }
-                        acc.trace_gc(marker);
-                    }
-                    CoercionAfter::ArraySpread {
-                        pending, builder, ..
-                    } => {
-                        for p in pending {
-                            match p {
-                                ArrayPendingPart::Elem(v) | ArrayPendingPart::Spread(v) => {
-                                    marker.mark_value(v);
-                                }
-                                ArrayPendingPart::IndexedPair { index, val, .. } => {
-                                    marker.mark_value(index);
-                                    marker.mark_value(val);
-                                }
-                                ArrayPendingPart::IndexedHole { index, .. } => {
-                                    marker.mark_value(index);
-                                }
-                                ArrayPendingPart::IndexedOpt { index, val, .. } => {
-                                    marker.mark_value(index);
-                                    marker.mark_opt_value(val);
-                                }
-                                ArrayPendingPart::Holes(_) => {}
-                            }
-                        }
-                        for v in builder.values_iter() {
-                            marker.mark_value(v);
-                        }
-                    }
-                    CoercionAfter::RecordSpread {
-                        pending_pairs,
-                        pending_keys,
-                        pending_overlays,
-                        record,
-                        ..
-                    } => {
-                        for (k, v) in pending_pairs {
-                            if let PendingRecordKey::Computed { val, .. } = k {
-                                marker.mark_value(val);
-                            }
-                            marker.mark_value(v);
-                        }
-                        for k in pending_keys {
-                            if let PendingRecordKey::Computed { val, .. } = k {
-                                marker.mark_value(val);
-                            }
-                        }
-                        for ov in pending_overlays {
-                            marker.mark_value(ov);
-                        }
-                        marker.mark_value(record);
-                    }
-                    CoercionAfter::TemplateKwSpread { state } => {
-                        marker.mark_opt_value(&state.cur_value);
-                        for v in state.cur_keywords.values() {
-                            marker.mark_value(v);
-                        }
-                        for hole in &state.evaluated {
-                            marker.mark_opt_value(&hole.value);
-                            for v in hole.keywords.values() {
-                                marker.mark_value(v);
-                            }
-                        }
-                    }
-                }
+                trace_coercion_after(after, marker);
             }
             Self::MakeClassSuper { after, .. } => {
                 if let MakeClassAfter::DefRun(st) = after {
                     st.trace_gc(marker);
                 }
+            }
+            Self::RunStaticCtors(batch) => {
+                batch.trace_gc(marker);
+            }
+            Self::StaticRefTarget { this_val, .. } => {
+                marker.mark_opt_value(this_val);
             }
             Self::FinishConstruct { obj, .. } => {
                 marker.mark_user_object(obj.id);
@@ -1485,9 +1503,8 @@ impl<'a> Vm<'a> {
                 if let Some(fid) = frame.func_id {
                     marker.mark_func(fid);
                 }
-                if let Some((cid, oid, _)) = frame.class_env {
-                    marker.mark_user_class(cid);
-                    marker.mark_user_object(oid);
+                if let Some(env) = frame.class_env {
+                    env.trace_gc(marker);
                 }
                 for slot in &frame.locals {
                     match slot {
@@ -1562,18 +1579,19 @@ impl<'a> Vm<'a> {
                 }
             }
             VarLoc::ClassCaptureVal(idx) | VarLoc::ClassCaptureCell(idx) => {
-                let (cls_id, _, _) = frame
+                let cls_id = frame
                     .class_env
-                    .expect("ClassCapture inside class member frame");
+                    .expect("ClassCapture inside class member frame")
+                    .definer_cls_id();
                 match &self.heap.user_class(cls_id).captures[idx as usize] {
                     CaptureSlot::Value(v) => Ok(v.clone()),
                     CaptureSlot::Cell(cid) => self.read_cell_val(*cid, span, src),
                 }
             }
             VarLoc::LevelVal(slot) | VarLoc::LevelCell(slot) => {
-                let (_, obj_id, lvl_idx) =
-                    frame.class_env.expect("Level inside class member frame");
-                match &self.heap.user_object(obj_id).levels[lvl_idx as usize].slots[slot as usize] {
+                let env = frame.class_env.expect("Level inside class member frame");
+                let cap_slot = self.read_level_slot(env, slot);
+                match cap_slot {
                     CaptureSlot::Value(v) => Ok(v.clone()),
                     CaptureSlot::Cell(cid) => self.read_cell_val(*cid, span, src),
                 }
@@ -1617,18 +1635,15 @@ impl<'a> Vm<'a> {
                 Some(self.heap.func(fid).captures[idx as usize].clone())
             }
             VarLoc::ClassCaptureVal(idx) | VarLoc::ClassCaptureCell(idx) => {
-                let (cls_id, _, _) = frame
+                let cls_id = frame
                     .class_env
-                    .expect("ClassCapture inside class member frame");
+                    .expect("ClassCapture inside class member frame")
+                    .definer_cls_id();
                 Some(self.heap.user_class(cls_id).captures[idx as usize].clone())
             }
             VarLoc::LevelVal(slot) | VarLoc::LevelCell(slot) => {
-                let (_, obj_id, lvl_idx) =
-                    frame.class_env.expect("Level inside class member frame");
-                Some(
-                    self.heap.user_object(obj_id).levels[lvl_idx as usize].slots[slot as usize]
-                        .clone(),
-                )
+                let env = frame.class_env.expect("Level inside class member frame");
+                Some(self.read_level_slot(env, slot).clone())
             }
             VarLoc::Unbound => None,
         }
@@ -1896,6 +1911,22 @@ impl<'a> Vm<'a> {
         Ok(VmAction::Eval(body))
     }
 
+    fn read_level_slot(&self, env: ClassEnv, slot: u32) -> &CaptureSlot {
+        match env {
+            ClassEnv::Instance {
+                obj_id, level_idx, ..
+            } => &self.heap.user_object(obj_id).levels[level_idx as usize].slots[slot as usize],
+            ClassEnv::Static {
+                receiver_cls_id,
+                level_idx,
+                ..
+            } => {
+                &self.heap.user_class(receiver_cls_id).static_levels[level_idx as usize].slots
+                    [slot as usize]
+            }
+        }
+    }
+
     fn populate_captures(&self, specs: &[CaptureSpec]) -> Vec<CaptureSlot> {
         self.populate_captures_with_env(specs, None)
     }
@@ -1903,7 +1934,7 @@ impl<'a> Vm<'a> {
     fn populate_captures_with_env(
         &self,
         specs: &[CaptureSpec],
-        class_env_override: Option<(UserClassId, UserObjectId, u16)>,
+        class_env_override: Option<ClassEnv>,
     ) -> Vec<CaptureSlot> {
         let frame = self.frame();
         let class_env = class_env_override.or(frame.class_env);
@@ -1919,15 +1950,14 @@ impl<'a> Vm<'a> {
                     caps.push(self.heap.func(fid).captures[idx as usize].clone());
                 }
                 CaptureSpec::FromClassCapture(idx) => {
-                    let (cls_id, _, _) = class_env.expect("FromClassCapture inside class env");
+                    let cls_id = class_env
+                        .expect("FromClassCapture inside class env")
+                        .definer_cls_id();
                     caps.push(self.heap.user_class(cls_id).captures[idx as usize].clone());
                 }
                 CaptureSpec::FromLevelSlot(slot) => {
-                    let (_, obj_id, lvl_idx) = class_env.expect("FromLevelSlot inside class env");
-                    caps.push(
-                        self.heap.user_object(obj_id).levels[lvl_idx as usize].slots[slot as usize]
-                            .clone(),
-                    );
+                    let env = class_env.expect("FromLevelSlot inside class env");
+                    caps.push(self.read_level_slot(env, slot).clone());
                 }
                 CaptureSpec::SelfRef => {
                     caps.push(CaptureSlot::Value(None));
@@ -2350,21 +2380,17 @@ impl<'a> Vm<'a> {
                 let class_val = self
                     .read_var_loc(*class_loc, &class_name, &stamped)?
                     .expect("`class` in class scope");
-                let RuntimeValue::UserObject(ref oh) = this_val else {
-                    unreachable!("`this` in instance super call is a UserObject");
-                };
                 let RuntimeValue::Class(ClassObject::UserClass(ref class_handle)) = class_val
                 else {
                     unreachable!("`class` in super call is a UserClass");
                 };
-                let oh = oh.clone();
                 let class_handle = class_handle.clone();
                 let mut get_buf = Wtf8Buf::new();
                 get_buf.push_str("get ");
                 get_buf.push_wtf8(name);
                 let get_name = get_buf.into_string();
                 self.dispatch_super_method(
-                    oh,
+                    this_val,
                     class_handle,
                     get_name,
                     Vec::new(),
@@ -2404,6 +2430,27 @@ impl<'a> Vm<'a> {
                     },
                     stamped,
                 )
+            }
+            CompiledExpr::StaticRef {
+                target,
+                name,
+                stands_in,
+                this_loc,
+                span,
+            } => {
+                let this_val = if let Some(loc) = this_loc {
+                    let stamped = self.stamp(span);
+                    let this_name = Wtf8String::from("this");
+                    self.read_var_loc(*loc, &this_name, &stamped)?
+                } else {
+                    None
+                };
+                self.cont_stack.push(Cont::StaticRefTarget {
+                    name: name.clone(),
+                    stands_in: *stands_in,
+                    this_val,
+                });
+                Ok(VmAction::Eval(*target))
             }
             CompiledExpr::Return {
                 expr,
@@ -2837,16 +2884,14 @@ impl<'a> Vm<'a> {
                                     level_slot,
                                     check_span,
                                 } => {
-                                    let (_, obj_id, lvl_idx) = self
+                                    let env = self
                                         .frame()
                                         .class_env
                                         .expect("MemberGuard inside constructor");
                                     let CaptureSlot::Cell(cid) =
-                                        self.heap.user_object(obj_id).levels[lvl_idx as usize]
-                                            .slots
-                                            [*level_slot as usize]
+                                        *self.read_level_slot(env, *level_slot)
                                     else {
-                                        unreachable!("ivar level slot holds CellId");
+                                        unreachable!("member level slot holds CellId");
                                     };
                                     if let Some(cur_val) = self.heap.cell(cid).value.clone() {
                                         let csp = self.stamp(check_span);
@@ -2867,16 +2912,14 @@ impl<'a> Vm<'a> {
                                     level_slot,
                                     check_span,
                                 } => {
-                                    let (_, obj_id, lvl_idx) = self
+                                    let env = self
                                         .frame()
                                         .class_env
                                         .expect("MemberGuard inside constructor");
                                     let CaptureSlot::Cell(cid) =
-                                        self.heap.user_object(obj_id).levels[lvl_idx as usize]
-                                            .slots
-                                            [*level_slot as usize]
+                                        *self.read_level_slot(env, *level_slot)
                                     else {
-                                        unreachable!("ivar level slot holds CellId");
+                                        unreachable!("member level slot holds CellId");
                                     };
                                     let cur_val = self.heap.cell(cid).value.clone();
                                     if let (Some(v), Some(csp)) = (cur_val, check_span) {
@@ -2897,6 +2940,46 @@ impl<'a> Vm<'a> {
                                         );
                                     }
                                     self.heap.init_cell_guard(cid, gv, gspan);
+                                    continue;
+                                }
+                                MemberGuardMode::StoreStaticGuard {
+                                    is_helper,
+                                    fn_idx,
+                                    arg_idx,
+                                    optional,
+                                } => {
+                                    let Some(ClassEnv::Static {
+                                        receiver_cls_id,
+                                        level_idx,
+                                        ..
+                                    }) = self.frame().class_env
+                                    else {
+                                        unreachable!("StoreStaticGuard inside static constructor");
+                                    };
+                                    if *is_helper {
+                                        let fid = self
+                                            .heap
+                                            .user_class(receiver_cls_id)
+                                            .static_levels[level_idx as usize]
+                                            .static_helper_ids[*fn_idx as usize];
+                                        let f = self.heap.func_mut(fid);
+                                        if let Some(aidx) = *arg_idx {
+                                            f.arg_guards[aidx as usize] = Some((gv, gspan));
+                                        } else {
+                                            f.result_guard = Some((gv, gspan, *optional));
+                                        }
+                                    } else {
+                                        let smg = &mut self
+                                            .heap
+                                            .user_class_mut(receiver_cls_id)
+                                            .static_levels[level_idx as usize]
+                                            .static_method_guards[*fn_idx as usize];
+                                        if let Some(aidx) = *arg_idx {
+                                            smg.arg_guards[aidx as usize] = Some((gv, gspan));
+                                        } else {
+                                            smg.result_guard = Some((gv, gspan, *optional));
+                                        }
+                                    }
                                     continue;
                                 }
                             }
@@ -2978,7 +3061,7 @@ impl<'a> Vm<'a> {
                             value,
                             value_span,
                             span,
-                            is_instance_var,
+                            member_kind,
                             guard_mode,
                         } => {
                             let pending_guard = match guard_mode {
@@ -3048,7 +3131,7 @@ impl<'a> Vm<'a> {
                                 lhs_val,
                                 value_span: self.stamp(value_span),
                                 stmt_span: self.stamp(span),
-                                is_instance_var: *is_instance_var,
+                                member_kind: *member_kind,
                                 guard_mode: pending_guard,
                             });
                             return Ok(VmAction::Eval(*value));
@@ -3343,13 +3426,13 @@ impl<'a> Vm<'a> {
                 lhs_val,
                 value_span,
                 stmt_span,
-                is_instance_var,
+                member_kind,
                 guard_mode,
             } => {
-                let void_desc = if is_instance_var {
-                    "the value of an instance variable"
-                } else {
-                    "the value of an assignment"
+                let void_desc = match member_kind {
+                    MemberVarKind::Instance => "the value of an instance variable",
+                    MemberVarKind::Static => "the value of a static variable",
+                    MemberVarKind::Local => "the value of an assignment",
                 };
                 let new_val = if let Some(compound) = op {
                     let rhs = require_val(val, "a method argument", &value_span)?;
@@ -3360,13 +3443,31 @@ impl<'a> Vm<'a> {
                             name,
                             name_span,
                             stmt_span: stmt_span.clone(),
-                            is_instance_var,
+                            member_kind,
                             guard_mode,
                         });
                         let op_name = binary_op_method_name(compound.to_binary_op())
                             .expect("compound op is user-definable binary op");
                         return self.dispatch_user_object_binary_op(
                             oh.clone(),
+                            op_name,
+                            rhs,
+                            stmt_span,
+                        );
+                    }
+                    if let RuntimeValue::Class(ClassObject::UserClass(ref uh)) = cur {
+                        self.cont_stack.push(Cont::AssignCompoundResult {
+                            target,
+                            name,
+                            name_span,
+                            stmt_span: stmt_span.clone(),
+                            member_kind,
+                            guard_mode,
+                        });
+                        let op_name = binary_op_method_name(compound.to_binary_op())
+                            .expect("compound op is user-definable binary op");
+                        return self.dispatch_user_class_binary_op(
+                            uh.clone(),
                             op_name,
                             rhs,
                             stmt_span,
@@ -3402,19 +3503,40 @@ impl<'a> Vm<'a> {
                 name,
                 name_span,
                 stmt_span,
-                is_instance_var,
+                member_kind,
                 guard_mode,
             } => {
-                let void_desc = if is_instance_var {
-                    "the value of an instance variable"
-                } else {
-                    "the value of an assignment"
+                let void_desc = match member_kind {
+                    MemberVarKind::Instance => "the value of an instance variable",
+                    MemberVarKind::Static => "the value of a static variable",
+                    MemberVarKind::Local => "the value of an assignment",
                 };
                 let v = require_val(val, void_desc, &stmt_span)?;
                 self.finish_assign_store(target, name, name_span, Some(v), stmt_span, guard_mode)
             }
             Cont::GuardCheckAfter { after } => self.finish_guard_after(after),
-            Cont::CoercionAfter {
+            Cont::CoercionAfterOpAs {
+                val: orig_val,
+                target_cls,
+                err_span,
+                after,
+            } => match val {
+                None => self.start_coercion_from(orig_val, target_cls, err_span, *after),
+                Some(res) => {
+                    if !target_cls.is_instance(&res) {
+                        return Err(EvalError::Runtime(
+                            problem_err(Problem::AsWrongResult {
+                                method_name: Wtf8String::from("op as"),
+                                to_class_name: target_cls.name_wtf8(),
+                                class_name: res.class_name_wtf8(),
+                            })
+                            .with_span(err_span),
+                        ));
+                    }
+                    self.finish_coercion_after(res, *after)
+                }
+            },
+            Cont::CoercionAfterOpAsFrom {
                 from_class_name,
                 target_cls,
                 err_span,
@@ -3431,7 +3553,7 @@ impl<'a> Vm<'a> {
                     if !target_cls.is_instance(&res) {
                         return Err(EvalError::Runtime(
                             problem_err(Problem::AsWrongResult {
-                                method_name: Wtf8String::from("op as"),
+                                method_name: Wtf8String::from("op as from"),
                                 to_class_name: target_cls.name_wtf8(),
                                 class_name: res.class_name_wtf8(),
                             })
@@ -3446,20 +3568,29 @@ impl<'a> Vm<'a> {
                 super_span,
                 after,
             } => self.finish_make_class(class_code_id, val, super_span, after),
+            Cont::RunStaticCtors(batch) => self.advance_static_ctors(batch),
+            Cont::StaticRefTarget {
+                name,
+                stands_in,
+                this_val,
+            } => self.eval_static_ref_target(val, &name, stands_in, this_val),
             Cont::FinishConstruct { obj, .. } => {
                 self.heap.user_object_mut(obj.id).ready = true;
                 Ok(VmAction::Value(Some(RuntimeValue::UserObject(obj))))
             }
             Cont::Unary { op, span } => {
                 let v = require_val(val, "the receiver of a method call", &span)?;
+                let op_name = match op {
+                    UnaryOp::Pos => "op +",
+                    UnaryOp::Neg => "op -",
+                    UnaryOp::Not => "op !",
+                    UnaryOp::BitNot => "op ~",
+                };
                 if let RuntimeValue::UserObject(ref oh) = v {
-                    let op_name = match op {
-                        UnaryOp::Pos => "op +",
-                        UnaryOp::Neg => "op -",
-                        UnaryOp::Not => "op !",
-                        UnaryOp::BitNot => "op ~",
-                    };
                     return self.dispatch_user_object_op(oh.clone(), op_name, Vec::new(), span);
+                }
+                if let RuntimeValue::Class(ClassObject::UserClass(ref uh)) = v {
+                    return self.dispatch_user_class_op(uh.clone(), op_name, Vec::new(), span);
                 }
                 let out = eval_unary(op, &v).map_err(|e| EvalError::Runtime(e.with_span(span)))?;
                 Ok(VmAction::Value(Some(out)))
@@ -3504,6 +3635,11 @@ impl<'a> Vm<'a> {
                     && let Some(op_name) = binary_op_method_name(op)
                 {
                     return self.dispatch_user_object_binary_op(oh.clone(), op_name, rv, span);
+                }
+                if let RuntimeValue::Class(ClassObject::UserClass(ref uh)) = left_val
+                    && let Some(op_name) = binary_op_method_name(op)
+                {
+                    return self.dispatch_user_class_binary_op(uh.clone(), op_name, rv, span);
                 }
                 let err_span = if op == BinaryOp::InstanceOf {
                     right_span
@@ -3584,6 +3720,21 @@ impl<'a> Vm<'a> {
                     let get_name = get_buf.into_string();
                     return self.dispatch_user_object_method(
                         oh.clone(),
+                        get_name,
+                        Vec::new(),
+                        BTreeMap::new(),
+                        span,
+                    );
+                }
+                if let RuntimeValue::Class(ClassObject::UserClass(ref uh)) = recv
+                    && !matches!(name.as_str(), Some("class" | "iota" | "name" | "superclass"))
+                {
+                    let mut get_buf = Wtf8Buf::new();
+                    get_buf.push_str("get ");
+                    get_buf.push_wtf8(&name);
+                    let get_name = get_buf.into_string();
+                    return self.dispatch_user_class_method(
+                        uh.clone(),
                         get_name,
                         Vec::new(),
                         BTreeMap::new(),
@@ -3853,6 +4004,9 @@ impl<'a> Vm<'a> {
                 let kv = require_val(val, "a bracket key", &key_span)?;
                 if let RuntimeValue::UserObject(ref oh) = receiver {
                     return self.dispatch_user_object_op(oh.clone(), "op []", vec![kv], span);
+                }
+                if let RuntimeValue::Class(ClassObject::UserClass(ref uh)) = receiver {
+                    return self.dispatch_user_class_op(uh.clone(), "op []", vec![kv], span);
                 }
                 let out = eval_index(&receiver, &kv)
                     .map_err(|e| EvalError::Runtime(e.with_span(span)))?;
@@ -4241,10 +4395,11 @@ impl<'a> Vm<'a> {
                 cid
             }
             AssignTarget::ClassCaptureCell(cap_idx) => {
-                let (cls_id, _, _) = self
+                let cls_id = self
                     .frame()
                     .class_env
-                    .expect("ClassCaptureCell inside class member frame");
+                    .expect("ClassCaptureCell inside class member frame")
+                    .definer_cls_id();
                 let CaptureSlot::Cell(cid) =
                     self.heap.user_class(cls_id).captures[cap_idx as usize]
                 else {
@@ -4253,13 +4408,11 @@ impl<'a> Vm<'a> {
                 cid
             }
             AssignTarget::LevelCell(slot) => {
-                let (_, obj_id, lvl_idx) = self
+                let env = self
                     .frame()
                     .class_env
                     .expect("LevelCell inside class member frame");
-                let CaptureSlot::Cell(cid) =
-                    self.heap.user_object(obj_id).levels[lvl_idx as usize].slots[slot as usize]
-                else {
+                let CaptureSlot::Cell(cid) = *self.read_level_slot(env, slot) else {
                     unreachable!("LevelCell holds CellId");
                 };
                 cid
@@ -4728,12 +4881,8 @@ impl<'a> Vm<'a> {
                     return self.eval_super_construct(pos_args, keywords, span);
                 }
                 if let CallKind::SuperMethod { class_handle, name } = kind {
-                    let Some(RuntimeValue::UserObject(ref oh)) = receiver else {
-                        unreachable!("SuperMethod receiver is a UserObject");
-                    };
-                    let oh = oh.clone();
                     return self.dispatch_super_method(
-                        oh,
+                        receiver.expect("SuperMethod receiver"),
                         class_handle,
                         name,
                         pos_args,
@@ -4779,6 +4928,15 @@ impl<'a> Vm<'a> {
         if is_function_call && let RuntimeValue::UserObject(ref oh) = recv {
             return self.dispatch_user_object_method(
                 oh.clone(),
+                Wtf8String::from("op ()"),
+                pos_args,
+                keywords,
+                span,
+            );
+        }
+        if is_function_call && let RuntimeValue::Class(ClassObject::UserClass(ref uh)) = recv {
+            return self.dispatch_user_class_method(
+                uh.clone(),
                 Wtf8String::from("op ()"),
                 pos_args,
                 keywords,
@@ -4885,11 +5043,40 @@ impl<'a> Vm<'a> {
                 return self.run_collection_iter_step(step);
             }
 
-            // User-defined class construction (`new C(...)` / `C."op new"(...)`).
-            if let RuntimeValue::Class(ClassObject::UserClass(ref uh)) = recv
-                && name.as_str() == Some("op new")
-            {
-                return self.construct_user_object(uh.clone(), pos_args, keywords, span);
+            // User-defined class static method dispatch (universal `Class`
+            // methods fall through to `eval_method_call` even before the class
+            // is ready).
+            if let RuntimeValue::Class(ClassObject::UserClass(ref uh)) = recv {
+                if name.as_str() == Some("op new") {
+                    return self.construct_user_object(uh.clone(), pos_args, keywords, span);
+                }
+                if !is_universal_class_method(&name) {
+                    let cls = self.heap.user_class(uh.id);
+                    if !cls.ready {
+                        return Err(EvalError::Runtime(
+                            problem_err(Problem::ObjectNotReady {
+                                class_name: uh.name.clone(),
+                                is_static: Some(true),
+                            })
+                            .ending_run()
+                            .with_span(span),
+                        ));
+                    }
+                    if cls.static_method_table.contains_key(&name) {
+                        return self.dispatch_user_class_method(
+                            uh.clone(),
+                            name,
+                            pos_args,
+                            keywords,
+                            span,
+                        );
+                    }
+                    if !matches!(name.as_str(), Some("op as" | "op as from")) {
+                        return Err(EvalError::Runtime(
+                            missing_method_error(&recv, &name).with_span(span),
+                        ));
+                    }
+                }
             }
 
             // User-defined object method dispatch (universal `Object` methods
@@ -4987,14 +5174,23 @@ impl<'a> Vm<'a> {
                     "<<" => Some("op <<"),
                     ">>" => Some("op >>"),
                     _ => None,
-                } && let RuntimeValue::UserObject(ref oh) = pos_args[0]
-                {
-                    return self.dispatch_user_object_binary_op(
-                        oh.clone(),
-                        op_name,
-                        pos_args[1].clone(),
-                        span,
-                    );
+                } {
+                    if let RuntimeValue::UserObject(ref oh) = pos_args[0] {
+                        return self.dispatch_user_object_binary_op(
+                            oh.clone(),
+                            op_name,
+                            pos_args[1].clone(),
+                            span,
+                        );
+                    }
+                    if let RuntimeValue::Class(ClassObject::UserClass(ref uh)) = pos_args[0] {
+                        return self.dispatch_user_class_binary_op(
+                            uh.clone(),
+                            op_name,
+                            pos_args[1].clone(),
+                            span,
+                        );
+                    }
                 }
             }
 
@@ -5656,7 +5852,7 @@ impl<'a> Vm<'a> {
         callee_code: Rc<CodeUnit>,
         fc_idx: FuncCodeId,
         func_id: Option<FuncId>,
-        class_env: Option<(UserClassId, UserObjectId, u16)>,
+        class_env: Option<ClassEnv>,
         method_name: Option<Wtf8String>,
         arg_guards: Vec<Option<(RuntimeValue, Span)>>,
         result_guard: Option<(RuntimeValue, Span, bool)>,
@@ -5851,6 +6047,7 @@ impl<'a> Vm<'a> {
         if target_cls.is_instance(&val) {
             return self.finish_coercion_after(val, after);
         }
+        let op_as = Wtf8String::from("op as");
         if let RuntimeValue::UserObject(ref oh) = val {
             let obj = self.heap.user_object(oh.id);
             if !obj.ready {
@@ -5863,41 +6060,115 @@ impl<'a> Vm<'a> {
                     .with_span(err_span),
                 ));
             }
-            let op_as = Wtf8String::from("op as");
-            if !self
+            if self
                 .heap
                 .user_class(oh.class.id)
                 .method_table
                 .contains_key(&op_as)
             {
+                let target_arg = RuntimeValue::Class(target_cls.clone());
+                let oh_cloned = oh.clone();
+                self.cont_stack.push(Cont::CoercionAfterOpAs {
+                    val,
+                    target_cls,
+                    err_span: err_span.clone(),
+                    after: Box::new(after),
+                });
+                return self.dispatch_user_object_method(
+                    oh_cloned,
+                    op_as,
+                    vec![target_arg],
+                    BTreeMap::new(),
+                    err_span,
+                );
+            }
+            return self.start_coercion_from(val, target_cls, err_span, after);
+        }
+        if let RuntimeValue::Class(ClassObject::UserClass(ref uh)) = val {
+            let cls = self.heap.user_class(uh.id);
+            if !cls.ready {
                 return Err(EvalError::Runtime(
-                    problem_err(Problem::NotConvertible {
-                        class_name: oh.class.name.clone(),
-                        to_class_name: target_cls.name_wtf8(),
+                    problem_err(Problem::ObjectNotReady {
+                        class_name: uh.name.clone(),
+                        is_static: Some(true),
                     })
+                    .ending_run()
                     .with_span(err_span),
                 ));
             }
-            let target_arg = RuntimeValue::Class(target_cls.clone());
-            let oh_cloned = oh.clone();
-            self.cont_stack.push(Cont::CoercionAfter {
-                from_class_name: oh_cloned.class.name.clone(),
-                target_cls,
-                err_span: err_span.clone(),
-                after: Box::new(after),
-            });
-            return self.dispatch_user_object_method(
-                oh_cloned,
-                op_as,
-                vec![target_arg],
-                BTreeMap::new(),
-                err_span,
-            );
+            if cls.static_method_table.contains_key(&op_as) {
+                let target_arg = RuntimeValue::Class(target_cls.clone());
+                let uh_cloned = uh.clone();
+                self.cont_stack.push(Cont::CoercionAfterOpAs {
+                    val,
+                    target_cls,
+                    err_span: err_span.clone(),
+                    after: Box::new(after),
+                });
+                return self.dispatch_user_class_method(
+                    uh_cloned,
+                    op_as,
+                    vec![target_arg],
+                    BTreeMap::new(),
+                    err_span,
+                );
+            }
+            return self.start_coercion_from(val, target_cls, err_span, after);
+        }
+        if matches!(target_cls, ClassObject::UserClass(_)) {
+            return self.start_coercion_from(val, target_cls, err_span, after);
         }
         let target_val = RuntimeValue::Class(target_cls);
         let converted =
             eval_as(&val, &target_val).map_err(|e| EvalError::Runtime(e.with_span(err_span)))?;
         self.finish_coercion_after(converted, after)
+    }
+
+    fn start_coercion_from(
+        &mut self,
+        val: RuntimeValue,
+        target_cls: ClassObject,
+        err_span: Span,
+        after: CoercionAfter,
+    ) -> Result<VmAction, EvalError> {
+        if let ClassObject::UserClass(ref target_uh) = target_cls {
+            let cls = self.heap.user_class(target_uh.id);
+            if !cls.ready {
+                return Err(EvalError::Runtime(
+                    problem_err(Problem::ObjectNotReady {
+                        class_name: target_uh.name.clone(),
+                        is_static: Some(true),
+                    })
+                    .ending_run()
+                    .with_span(err_span),
+                ));
+            }
+            let op_as_from = Wtf8String::from("op as from");
+            if cls.static_method_table.contains_key(&op_as_from) {
+                let from_class_name = val.class_name_wtf8();
+                let target_uh_cloned = target_uh.clone();
+                self.cont_stack.push(Cont::CoercionAfterOpAsFrom {
+                    from_class_name,
+                    target_cls,
+                    err_span: err_span.clone(),
+                    after: Box::new(after),
+                });
+                return self.dispatch_user_class_method(
+                    target_uh_cloned,
+                    op_as_from,
+                    vec![val],
+                    BTreeMap::new(),
+                    err_span,
+                );
+            }
+        }
+        Err(EvalError::Runtime(
+            problem_err(Problem::NotConvertible {
+                class_name: val.class_name_wtf8(),
+                to_class_name: target_cls.name_wtf8(),
+            })
+            .with_span(err_span),
+        ))
     }
 
     fn finish_coercion_after(
@@ -6031,10 +6302,27 @@ impl<'a> Vm<'a> {
         match after {
             MakeClassAfter::Standalone => {
                 self.resolve_class_guards(allocated.id)?;
-                self.heap.user_class_mut(allocated.id).ready = true;
-                Ok(VmAction::Value(Some(RuntimeValue::Class(
-                    ClassObject::UserClass(allocated),
-                ))))
+                let ctors = self.set_up_static_levels(allocated.id)?;
+                if ctors.is_empty() {
+                    self.heap.user_class_mut(allocated.id).ready = true;
+                    return Ok(VmAction::Value(Some(RuntimeValue::Class(
+                        ClassObject::UserClass(allocated),
+                    ))));
+                }
+                let class_span = {
+                    let entry = self.heap.user_class(allocated.id);
+                    stamp_span(
+                        &entry.code.classes[entry.class_idx.0 as usize].span,
+                        &entry.code.source,
+                    )
+                };
+                self.advance_static_ctors(Box::new(StaticInitBatch {
+                    classes: vec![(allocated.id, ctors)],
+                    cls_idx: 0,
+                    ctor_idx: 0,
+                    return_class: Some(allocated),
+                    err_span: class_span,
+                }))
             }
             MakeClassAfter::DefRun(mut st) => {
                 let cur_idx = st.next_idx;
@@ -6077,6 +6365,7 @@ impl<'a> Vm<'a> {
         let super_cls = super_cls.clone();
 
         let mut method_table: HashMap<Wtf8String, (UserClassId, u32)> = HashMap::new();
+        let mut static_method_table: HashMap<Wtf8String, (UserClassId, u32)> = HashMap::new();
         match &super_cls {
             ClassObject::Class(BuiltinClass::Object) => {}
             ClassObject::UserClass(uh) => {
@@ -6091,24 +6380,47 @@ impl<'a> Vm<'a> {
                 }
                 let super_entry = self.heap.user_class(uh.id);
                 method_table = super_entry.method_table.clone();
-                // Check final method overrides if a shadowed `Object` user class
-                // declared final methods.
+                static_method_table = super_entry.static_method_table.clone();
+                let own_name = cc
+                    .name
+                    .clone()
+                    .unwrap_or_else(|| Wtf8String::from("(anonymous)"));
+                // Check final instance method overrides first, then final static
+                // method overrides (matching `FabricUserClass` constructor order).
                 let mut cur_super = Some(uh.clone());
                 while let Some(sc) = cur_super {
                     let se = self.heap.user_class(sc.id);
                     let scc = &se.code.classes[se.class_idx.0 as usize];
                     for (mname, _) in &cc.methods {
                         if scc.final_method_names.contains(mname) {
-                            let own_name = cc
-                                .name
-                                .clone()
-                                .unwrap_or_else(|| Wtf8String::from("(anonymous)"));
                             return Err(EvalError::Runtime(
                                 problem_err(Problem::MethodNotOverridable {
                                     class_name: own_name,
                                     name: mname.clone(),
                                     superclass_name: sc.name.clone(),
                                     is_static: None,
+                                })
+                                .with_span(class_span),
+                            ));
+                        }
+                    }
+                    cur_super = match sc.superclass.as_ref() {
+                        ClassObject::UserClass(parent) => Some(parent.clone()),
+                        _ => None,
+                    };
+                }
+                let mut cur_super = Some(uh.clone());
+                while let Some(sc) = cur_super {
+                    let se = self.heap.user_class(sc.id);
+                    let scc = &se.code.classes[se.class_idx.0 as usize];
+                    for (mname, _) in &cc.static_methods {
+                        if scc.static_final_method_names.contains(mname) {
+                            return Err(EvalError::Runtime(
+                                problem_err(Problem::MethodNotOverridable {
+                                    class_name: own_name,
+                                    name: mname.clone(),
+                                    superclass_name: sc.name.clone(),
+                                    is_static: Some(true),
                                 })
                                 .with_span(class_span),
                             ));
@@ -6191,8 +6503,12 @@ impl<'a> Vm<'a> {
                 ctor: ResolvedFnGuards::default(),
                 methods: vec![ResolvedFnGuards::default(); cc.methods.len()],
                 helpers: vec![ResolvedFnGuards::default(); cc.helpers.len()],
+                static_methods: vec![ResolvedFnGuards::default(); cc.static_methods.len()],
+                static_helpers: vec![ResolvedFnGuards::default(); cc.static_helpers.len()],
             },
             method_table,
+            static_method_table,
+            static_levels: Vec::new(),
             ready: false,
         });
 
@@ -6201,6 +6517,11 @@ impl<'a> Vm<'a> {
             for (i, (mname, _)) in cc.methods.iter().enumerate() {
                 entry
                     .method_table
+                    .insert(mname.clone(), (allocated.id, i as u32));
+            }
+            for (i, (mname, _)) in cc.static_methods.iter().enumerate() {
+                entry
+                    .static_method_table
                     .insert(mname.clone(), (allocated.id, i as u32));
             }
             if let Some(self_slot) = cc.self_capture_slot {
@@ -6297,7 +6618,7 @@ impl<'a> Vm<'a> {
         }
 
         // Pass 2: resolve all run-level guards in text order.
-        let pass2_res = (|| -> Result<(), EvalError> {
+        let pass2_res = (|| -> Result<Vec<(UserClassId, Vec<(UserClassId, u16, FuncCodeId)>)>, EvalError> {
             for item in &st.created {
                 match *item {
                     DefRunCreated::Fn(fid) => {
@@ -6308,20 +6629,252 @@ impl<'a> Vm<'a> {
                     }
                 }
             }
-            // Pass 3: mark all classes ready (static blocks arrive in PR 2).
+            // Pass 3a: set up every class's static side (allocating static
+            // helpers in run order, marking classes with no static constructors
+            // ready immediately) before running any static constructor.
+            let mut pending = Vec::new();
             for item in &st.created {
                 if let DefRunCreated::Class(cls_id) = *item {
-                    self.heap.user_class_mut(cls_id).ready = true;
+                    let ctors = self.set_up_static_levels(cls_id)?;
+                    if ctors.is_empty() {
+                        self.heap.user_class_mut(cls_id).ready = true;
+                    } else {
+                        pending.push((cls_id, ctors));
+                    }
                 }
             }
-            Ok(())
+            Ok(pending)
         })();
 
         for cid in &st.cells {
             self.heap.settle_cell(*cid);
         }
-        pass2_res.map_err(|e| attach_span_stamped(e, &st.span))?;
-        Ok(VmAction::Value(None))
+        let pending = pass2_res.map_err(|e| attach_span_stamped(e, &st.span))?;
+        if pending.is_empty() {
+            return Ok(VmAction::Value(None));
+        }
+        self.advance_static_ctors(Box::new(StaticInitBatch {
+            classes: pending,
+            cls_idx: 0,
+            ctor_idx: 0,
+            return_class: None,
+            err_span: st.span,
+        }))
+    }
+
+    fn set_up_static_levels(
+        &mut self,
+        cls_id: UserClassId,
+    ) -> Result<Vec<(UserClassId, u16, FuncCodeId)>, EvalError> {
+        let receiver_handle = self.heap.user_class(cls_id).handle.clone();
+        let mut chain: Vec<UserClassHandle> = Vec::new();
+        let mut cur = Some(receiver_handle.clone());
+        while let Some(ch) = cur {
+            let next = match ch.superclass.as_ref() {
+                ClassObject::UserClass(parent) => Some(parent.clone()),
+                _ => None,
+            };
+            chain.push(ch);
+            cur = next;
+        }
+        chain.reverse();
+
+        let mut pending_ctors = Vec::new();
+        for (lvl_idx, lvl_ch) in chain.iter().enumerate() {
+            self.resolve_class_guards(lvl_ch.id)?;
+            let (lvl_code, lvl_cidx, lvl_sm_guards, lvl_sh_guards) = {
+                let entry = self.heap.user_class(lvl_ch.id);
+                (
+                    Rc::clone(&entry.code),
+                    entry.class_idx,
+                    entry.guards.static_methods.clone(),
+                    entry.guards.static_helpers.clone(),
+                )
+            };
+            let lcc = &lvl_code.classes[lvl_cidx.0 as usize];
+            if !lcc.has_statics {
+                self.heap
+                    .user_class_mut(cls_id)
+                    .static_levels
+                    .push(StaticLevel {
+                        class_id: lvl_ch.id,
+                        slots: Vec::new(),
+                        var_cells: Vec::new(),
+                        named_slots: HashMap::new(),
+                        static_method_guards: Vec::new(),
+                        static_helper_ids: Vec::new(),
+                    });
+                continue;
+            }
+
+            let mut slots = vec![CaptureSlot::Value(None); lcc.static_level_slot_count as usize];
+            slots[lcc.static_this_slot as usize] = CaptureSlot::Value(Some(RuntimeValue::Class(
+                ClassObject::UserClass(receiver_handle.clone()),
+            )));
+            slots[lcc.static_class_slot as usize] = CaptureSlot::Value(Some(RuntimeValue::Class(
+                ClassObject::UserClass(lvl_ch.clone()),
+            )));
+            let mut var_cells = Vec::new();
+            let mut named_slots = HashMap::new();
+            for v in &lcc.static_vars {
+                let cid = self.heap.alloc_cell(None, None);
+                slots[v.level_slot as usize] = CaptureSlot::Cell(cid);
+                named_slots.insert(v.name.clone(), v.level_slot);
+                if !v.member_class {
+                    var_cells.push((v.name.clone(), cid));
+                }
+            }
+
+            let mut static_helper_ids = Vec::with_capacity(lcc.static_helpers.len());
+            let mut helper_pairs = Vec::with_capacity(lcc.static_helpers.len());
+            for (i, (hname, hfid, hslot)) in lcc.static_helpers.iter().enumerate() {
+                let iota_id = *self.next_iota_id;
+                *self.next_iota_id += 1;
+                let hg = &lvl_sh_guards[i];
+                let fh = self.heap.alloc_func(FuncEntry {
+                    code: Rc::clone(&lvl_code),
+                    func_idx: *hfid,
+                    iota_id,
+                    name: Some(hname.clone()),
+                    captures: Vec::new(),
+                    arg_guards: hg.arg_guards.clone(),
+                    result_guard: hg.result_guard.clone(),
+                    deferred_guards: None,
+                });
+                static_helper_ids.push(fh.id);
+                helper_pairs.push((fh.id, *hfid));
+                slots[*hslot as usize] = CaptureSlot::Value(Some(RuntimeValue::Function(fh)));
+                named_slots.insert(hname.clone(), *hslot);
+            }
+
+            self.heap
+                .user_class_mut(cls_id)
+                .static_levels
+                .push(StaticLevel {
+                    class_id: lvl_ch.id,
+                    slots,
+                    var_cells,
+                    named_slots,
+                    static_method_guards: lvl_sm_guards,
+                    static_helper_ids,
+                });
+
+            if !helper_pairs.is_empty() {
+                let env = Some(ClassEnv::Static {
+                    definer_cls_id: lvl_ch.id,
+                    receiver_cls_id: cls_id,
+                    level_idx: lvl_idx as u16,
+                });
+                for (fid, hfid) in helper_pairs {
+                    let hfc = &lvl_code.funcs[hfid.0 as usize];
+                    let caps = self.populate_captures_with_env(&hfc.capture_specs, env);
+                    self.heap.func_mut(fid).captures = caps;
+                }
+            }
+
+            if let Some(sc_id) = lcc.static_ctor {
+                pending_ctors.push((lvl_ch.id, lvl_idx as u16, sc_id));
+            }
+        }
+        Ok(pending_ctors)
+    }
+
+    fn advance_static_ctors(
+        &mut self,
+        mut batch: Box<StaticInitBatch>,
+    ) -> Result<VmAction, EvalError> {
+        loop {
+            if batch.cls_idx >= batch.classes.len() {
+                return Ok(VmAction::Value(
+                    batch
+                        .return_class
+                        .map(|h| RuntimeValue::Class(ClassObject::UserClass(h))),
+                ));
+            }
+            let receiver_cls_id = batch.classes[batch.cls_idx].0;
+            if batch.ctor_idx >= batch.classes[batch.cls_idx].1.len() {
+                self.heap.user_class_mut(receiver_cls_id).ready = true;
+                batch.cls_idx += 1;
+                batch.ctor_idx = 0;
+                continue;
+            }
+            let (definer_cls_id, lvl_idx, sc_id) = batch.classes[batch.cls_idx].1[batch.ctor_idx];
+            batch.ctor_idx += 1;
+            let def_code = Rc::clone(&self.heap.user_class(definer_cls_id).code);
+            let call_span = batch.err_span.clone();
+            self.cont_stack.push(Cont::RunStaticCtors(batch));
+            return self.invoke_func_code(
+                def_code,
+                sc_id,
+                None,
+                Some(ClassEnv::Static {
+                    definer_cls_id,
+                    receiver_cls_id,
+                    level_idx: lvl_idx,
+                }),
+                None,
+                Vec::new(),
+                None,
+                Vec::new(),
+                BTreeMap::new(),
+                None,
+                call_span,
+            );
+        }
+    }
+
+    fn eval_static_ref_target(
+        &mut self,
+        target_val: Option<RuntimeValue>,
+        member_name: &Wtf8String,
+        stands_in: StaticRefContext,
+        this_val: Option<RuntimeValue>,
+    ) -> Result<VmAction, EvalError> {
+        let Some(RuntimeValue::Class(ClassObject::UserClass(ref level_uh))) = target_val else {
+            unreachable!("StaticRef target evaluates to a UserClass");
+        };
+        let (receiver_cls_id, guarded) = match stands_in {
+            StaticRefContext::Static => {
+                let Some(RuntimeValue::Class(ClassObject::UserClass(ref recv_uh))) = this_val
+                else {
+                    unreachable!("StaticRef(Static) `this` is a UserClass");
+                };
+                (recv_uh.id, false)
+            }
+            StaticRefContext::Instance => {
+                let Some(RuntimeValue::UserObject(ref oh)) = this_val else {
+                    unreachable!("StaticRef(Instance) `this` is a UserObject");
+                };
+                (oh.class.id, true)
+            }
+            StaticRefContext::Nested => (level_uh.id, true),
+        };
+        let recv_entry = self.heap.user_class(receiver_cls_id);
+        if guarded && !recv_entry.ready {
+            // Match JS `ClassStateExec`: unspanned `ObjectNotReady` propagates
+            // to the enclosing call/expression span.
+            return Err(EvalError::Runtime(
+                problem_err(Problem::ObjectNotReady {
+                    class_name: recv_entry.handle.name.clone(),
+                    is_static: Some(true),
+                })
+                .ending_run(),
+            ));
+        }
+        let lvl = recv_entry
+            .static_levels
+            .iter()
+            .find(|l| l.class_id == level_uh.id)
+            .expect("StaticRef level present on receiver class");
+        let &slot_idx = lvl
+            .named_slots
+            .get(member_name)
+            .expect("StaticRef member present in static level");
+        let val = match &lvl.slots[slot_idx as usize] {
+            CaptureSlot::Value(v) => v.clone(),
+            CaptureSlot::Cell(cid) => self.heap.cell(*cid).value.clone(),
+        };
+        Ok(VmAction::Value(val))
     }
 
     fn resolve_class_guards(&mut self, cls_id: UserClassId) -> Result<(), EvalError> {
@@ -6338,11 +6891,19 @@ impl<'a> Vm<'a> {
             let fc = &code.funcs[fc_id.0 as usize];
             let mut arg_guards = Vec::with_capacity(fc.arg_guards.len());
             for g in &fc.arg_guards {
-                arg_guards.push(Some(self.eval_guard_in_class(cls_id, g)?));
+                if g.is_static_member {
+                    arg_guards.push(None);
+                } else {
+                    arg_guards.push(Some(self.eval_guard_in_class(cls_id, g)?));
+                }
             }
             let result_guard = if let Some(ref rg) = fc.result_guard {
-                let (gv, gspan) = self.eval_guard_in_class(cls_id, &rg.guard)?;
-                Some((gv, gspan, rg.optional))
+                if rg.guard.is_static_member {
+                    None
+                } else {
+                    let (gv, gspan) = self.eval_guard_in_class(cls_id, &rg.guard)?;
+                    Some((gv, gspan, rg.optional))
+                }
             } else {
                 None
             };
@@ -6361,11 +6922,21 @@ impl<'a> Vm<'a> {
         for &(_, hid, _) in &cc.helpers {
             helper_guards.push(eval_fn_guards(hid)?);
         }
+        let mut static_method_guards = Vec::with_capacity(cc.static_methods.len());
+        for &(_, smid) in &cc.static_methods {
+            static_method_guards.push(eval_fn_guards(smid)?);
+        }
+        let mut static_helper_guards = Vec::with_capacity(cc.static_helpers.len());
+        for &(_, shid, _) in &cc.static_helpers {
+            static_helper_guards.push(eval_fn_guards(shid)?);
+        }
 
         let guards = &mut self.heap.user_class_mut(cls_id).guards;
         guards.ctor = ctor_guards;
         guards.methods = method_guards;
         guards.helpers = helper_guards;
+        guards.static_methods = static_method_guards;
+        guards.static_helpers = static_helper_guards;
         guards.resolved = true;
         Ok(())
     }
@@ -6433,7 +7004,9 @@ impl<'a> Vm<'a> {
             for v in &lcc.vars {
                 let cid = self.heap.alloc_cell(None, None);
                 slots[v.level_slot as usize] = CaptureSlot::Cell(cid);
-                var_cells.push((v.name.clone(), cid));
+                if !v.member_class {
+                    var_cells.push((v.name.clone(), cid));
+                }
             }
             levels.push(ObjectLevel {
                 class_id: lvl_ch.id,
@@ -6481,7 +7054,11 @@ impl<'a> Vm<'a> {
                     self.heap.user_object_mut(obj_handle.id).levels[lvl_idx].slots
                         [*hslot as usize] = CaptureSlot::Value(Some(RuntimeValue::Function(fh)));
                 }
-                let env = Some((lvl_ch.id, obj_handle.id, lvl_idx as u16));
+                let env = Some(ClassEnv::Instance {
+                    definer_cls_id: lvl_ch.id,
+                    obj_id: obj_handle.id,
+                    level_idx: lvl_idx as u16,
+                });
                 for (fid, hfid) in helper_ids {
                     let hfc = &lvl_code.funcs[hfid.0 as usize];
                     let caps = self.populate_captures_with_env(&hfc.capture_specs, env);
@@ -6500,7 +7077,11 @@ impl<'a> Vm<'a> {
             own_code,
             ctor_id,
             None,
-            Some((cls_handle.id, obj_handle.id, own_lvl_idx)),
+            Some(ClassEnv::Instance {
+                definer_cls_id: cls_handle.id,
+                obj_id: obj_handle.id,
+                level_idx: own_lvl_idx,
+            }),
             None,
             ctor_guards.arg_guards,
             ctor_guards.result_guard,
@@ -6521,10 +7102,14 @@ impl<'a> Vm<'a> {
         keywords: BTreeMap<Wtf8String, RuntimeValue>,
         span: Span,
     ) -> Result<VmAction, EvalError> {
-        let (cls_id, obj_id, lvl_idx) = self
-            .frame()
-            .class_env
-            .expect("SuperConstruct inside class constructor");
+        let Some(ClassEnv::Instance {
+            definer_cls_id: cls_id,
+            obj_id,
+            level_idx: lvl_idx,
+        }) = self.frame().class_env
+        else {
+            unreachable!("SuperConstruct inside instance class constructor");
+        };
         let super_cls = Arc::clone(&self.heap.user_class(cls_id).handle.superclass);
         let err_span = if span.start.is_some() {
             span
@@ -6573,7 +7158,11 @@ impl<'a> Vm<'a> {
                     super_code,
                     ctor_id,
                     None,
-                    Some((super_uh.id, obj_id, lvl_idx - 1)),
+                    Some(ClassEnv::Instance {
+                        definer_cls_id: super_uh.id,
+                        obj_id,
+                        level_idx: lvl_idx - 1,
+                    }),
                     None,
                     ctor_guards.arg_guards,
                     ctor_guards.result_guard,
@@ -6678,7 +7267,6 @@ impl<'a> Vm<'a> {
             ));
         };
         self.resolve_class_guards(def_cls_id)?;
-        self.resolve_class_guards(def_cls_id)?;
         let lvl_idx = self
             .heap
             .user_object(oh.id)
@@ -6699,7 +7287,120 @@ impl<'a> Vm<'a> {
             code,
             func_code_id,
             None,
-            Some((def_cls_id, oh.id, lvl_idx)),
+            Some(ClassEnv::Instance {
+                definer_cls_id: def_cls_id,
+                obj_id: oh.id,
+                level_idx: lvl_idx,
+            }),
+            Some(method_name),
+            guards.arg_guards,
+            guards.result_guard,
+            pos_args,
+            keywords,
+            Some(call_span.clone()),
+            call_span,
+        )
+    }
+
+    fn dispatch_user_class_binary_op(
+        &mut self,
+        uh: UserClassHandle,
+        op_name: &str,
+        rhs: RuntimeValue,
+        span: Span,
+    ) -> Result<VmAction, EvalError> {
+        let cls = self.heap.user_class(uh.id);
+        if !cls.ready {
+            return Err(EvalError::Runtime(
+                problem_err(Problem::ObjectNotReady {
+                    class_name: uh.name.clone(),
+                    is_static: Some(true),
+                })
+                .ending_run()
+                .with_span(span),
+            ));
+        }
+        let method_name = Wtf8String::from(op_name);
+        if !cls.static_method_table.contains_key(&method_name) {
+            return Err(EvalError::Runtime(
+                problem_err(Problem::ClassLacksMethod {
+                    class_name: uh.meta_name.clone(),
+                    name: method_name,
+                })
+                .with_span(span),
+            ));
+        }
+        self.dispatch_user_class_method(uh, method_name, vec![rhs], BTreeMap::new(), span)
+    }
+
+    fn dispatch_user_class_op(
+        &mut self,
+        uh: UserClassHandle,
+        op_name: &str,
+        pos_args: Vec<RuntimeValue>,
+        span: Span,
+    ) -> Result<VmAction, EvalError> {
+        self.dispatch_user_class_method(
+            uh,
+            Wtf8String::from(op_name),
+            pos_args,
+            BTreeMap::new(),
+            span,
+        )
+    }
+
+    fn dispatch_user_class_method(
+        &mut self,
+        uh: UserClassHandle,
+        method_name: Wtf8String,
+        pos_args: Vec<RuntimeValue>,
+        keywords: BTreeMap<Wtf8String, RuntimeValue>,
+        call_span: Span,
+    ) -> Result<VmAction, EvalError> {
+        let cls = self.heap.user_class(uh.id);
+        if !cls.ready {
+            return Err(EvalError::Runtime(
+                problem_err(Problem::ObjectNotReady {
+                    class_name: uh.name.clone(),
+                    is_static: Some(true),
+                })
+                .ending_run()
+                .with_span(call_span),
+            ));
+        }
+        let Some(&(def_cls_id, method_idx)) = cls.static_method_table.get(&method_name) else {
+            return Err(EvalError::Runtime(
+                missing_method_error(
+                    &RuntimeValue::Class(ClassObject::UserClass(uh)),
+                    &method_name,
+                )
+                .with_span(call_span),
+            ));
+        };
+        let lvl_idx = cls
+            .static_levels
+            .iter()
+            .position(|l| l.class_id == def_cls_id)
+            .expect("definer static level present on class") as u16;
+        let guards = cls.static_levels[lvl_idx as usize].static_method_guards[method_idx as usize]
+            .clone();
+        let (code, func_code_id) = {
+            let def_entry = self.heap.user_class(def_cls_id);
+            let cc = &def_entry.code.classes[def_entry.class_idx.0 as usize];
+            (
+                Rc::clone(&def_entry.code),
+                cc.static_methods[method_idx as usize].1,
+            )
+        };
+        self.invoke_func_code(
+            code,
+            func_code_id,
+            None,
+            Some(ClassEnv::Static {
+                definer_cls_id: def_cls_id,
+                receiver_cls_id: uh.id,
+                level_idx: lvl_idx,
+            }),
             Some(method_name),
             guards.arg_guards,
             guards.result_guard,
@@ -6713,7 +7414,7 @@ impl<'a> Vm<'a> {
     #[allow(clippy::too_many_arguments)]
     fn dispatch_super_method(
         &mut self,
-        oh: UserObjectHandle,
+        recv: RuntimeValue,
         definer_cls: UserClassHandle,
         method_name: Wtf8String,
         pos_args: Vec<RuntimeValue>,
@@ -6722,96 +7423,195 @@ impl<'a> Vm<'a> {
         pos_origins: Option<&[u32]>,
         call_span: Span,
     ) -> Result<VmAction, EvalError> {
-        let obj = self.heap.user_object(oh.id);
-        if !obj.ready {
-            return Err(EvalError::Runtime(
-                problem_err(Problem::ObjectNotReady {
-                    class_name: oh.class.name.clone(),
-                    is_static: None,
-                })
-                .ending_run()
-                .with_span(call_span),
-            ));
-        }
+        match &recv {
+            RuntimeValue::UserObject(oh) => {
+                let oh = oh.clone();
+                let obj = self.heap.user_object(oh.id);
+                if !obj.ready {
+                    return Err(EvalError::Runtime(
+                        problem_err(Problem::ObjectNotReady {
+                            class_name: oh.class.name.clone(),
+                            is_static: None,
+                        })
+                        .ending_run()
+                        .with_span(call_span),
+                    ));
+                }
 
-        if let ClassObject::UserClass(ref super_uh) = *definer_cls.superclass
-            && let Some(&(method_def_cls_id, method_idx)) = self
-                .heap
-                .user_class(super_uh.id)
-                .method_table
-                .get(&method_name)
-        {
-            self.resolve_class_guards(method_def_cls_id)?;
-            let lvl_idx =
-                self.heap
-                    .user_object(oh.id)
-                    .levels
-                    .iter()
-                    .position(|l| l.class_id == method_def_cls_id)
-                    .expect("superclass definer level present on object") as u16;
-            let (code, func_code_id, guards) = {
-                let def_entry = self.heap.user_class(method_def_cls_id);
-                let cc = &def_entry.code.classes[def_entry.class_idx.0 as usize];
-                (
-                    Rc::clone(&def_entry.code),
-                    cc.methods[method_idx as usize].1,
-                    def_entry.guards.methods[method_idx as usize].clone(),
-                )
-            };
-            return self.invoke_func_code(
-                code,
-                func_code_id,
-                None,
-                Some((method_def_cls_id, oh.id, lvl_idx)),
-                Some(method_name),
-                guards.arg_guards,
-                guards.result_guard,
-                pos_args,
-                keywords,
-                Some(call_span.clone()),
-                call_span,
-            );
-        }
+                if let ClassObject::UserClass(ref super_uh) = *definer_cls.superclass
+                    && let Some(&(method_def_cls_id, method_idx)) = self
+                        .heap
+                        .user_class(super_uh.id)
+                        .method_table
+                        .get(&method_name)
+                {
+                    self.resolve_class_guards(method_def_cls_id)?;
+                    let lvl_idx = self
+                        .heap
+                        .user_object(oh.id)
+                        .levels
+                        .iter()
+                        .position(|l| l.class_id == method_def_cls_id)
+                        .expect("superclass definer level present on object")
+                        as u16;
+                    let (code, func_code_id, guards) = {
+                        let def_entry = self.heap.user_class(method_def_cls_id);
+                        let cc = &def_entry.code.classes[def_entry.class_idx.0 as usize];
+                        (
+                            Rc::clone(&def_entry.code),
+                            cc.methods[method_idx as usize].1,
+                            def_entry.guards.methods[method_idx as usize].clone(),
+                        )
+                    };
+                    return self.invoke_func_code(
+                        code,
+                        func_code_id,
+                        None,
+                        Some(ClassEnv::Instance {
+                            definer_cls_id: method_def_cls_id,
+                            obj_id: oh.id,
+                            level_idx: lvl_idx,
+                        }),
+                        Some(method_name),
+                        guards.arg_guards,
+                        guards.result_guard,
+                        pos_args,
+                        keywords,
+                        Some(call_span.clone()),
+                        call_span,
+                    );
+                }
 
-        if matches!(
-            method_name.as_str(),
-            Some(
-                "get class"
-                    | "class"
-                    | "get iota"
-                    | "iota"
-                    | "hash"
-                    | "op :==:"
-                    | "op :<=>:"
-                    | "op =="
-                    | "op <=>"
-                    | "op as"
-            )
-        ) {
-            let caller_code = Rc::clone(&self.frame().code);
-            let resolve_arg_span = |idx_1based: usize| -> Option<Span> {
-                resolve_call_arg_span(&caller_code, span_expr_id, pos_origins, idx_1based)
-            };
-            let recv = RuntimeValue::UserObject(oh);
-            let out = eval_method_call(
-                &recv,
-                &method_name,
-                &pos_args,
-                &keywords,
-                &resolve_arg_span,
-                self.next_iota_id,
-            )
-            .map_err(|e| attach_span_stamped(e, &call_span))?;
-            return Ok(VmAction::Value(out));
-        }
+                if matches!(
+                    method_name.as_str(),
+                    Some(
+                        "get class"
+                            | "class"
+                            | "get iota"
+                            | "iota"
+                            | "hash"
+                            | "op :==:"
+                            | "op :<=>:"
+                            | "op =="
+                            | "op <=>"
+                            | "op as"
+                    )
+                ) {
+                    let caller_code = Rc::clone(&self.frame().code);
+                    let resolve_arg_span = |idx_1based: usize| -> Option<Span> {
+                        resolve_call_arg_span(&caller_code, span_expr_id, pos_origins, idx_1based)
+                    };
+                    let recv = RuntimeValue::UserObject(oh);
+                    let out = eval_method_call(
+                        &recv,
+                        &method_name,
+                        &pos_args,
+                        &keywords,
+                        &resolve_arg_span,
+                        self.next_iota_id,
+                    )
+                    .map_err(|e| attach_span_stamped(e, &call_span))?;
+                    return Ok(VmAction::Value(out));
+                }
 
-        Err(EvalError::Runtime(
-            problem_err(Problem::SuperLacksMethod {
-                class_name: definer_cls.superclass.name_wtf8(),
-                name: method_name,
-            })
-            .with_span(call_span),
-        ))
+                Err(EvalError::Runtime(
+                    problem_err(Problem::SuperLacksMethod {
+                        class_name: definer_cls.superclass.name_wtf8(),
+                        name: method_name,
+                    })
+                    .with_span(call_span),
+                ))
+            }
+            RuntimeValue::Class(ClassObject::UserClass(receiver_uh)) => {
+                let receiver_uh = receiver_uh.clone();
+                let recv_entry = self.heap.user_class(receiver_uh.id);
+                if !recv_entry.ready {
+                    return Err(EvalError::Runtime(
+                        problem_err(Problem::ObjectNotReady {
+                            class_name: receiver_uh.name.clone(),
+                            is_static: Some(true),
+                        })
+                        .ending_run()
+                        .with_span(call_span),
+                    ));
+                }
+
+                if let ClassObject::UserClass(ref super_uh) = *definer_cls.superclass
+                    && let Some(&(method_def_cls_id, method_idx)) = self
+                        .heap
+                        .user_class(super_uh.id)
+                        .static_method_table
+                        .get(&method_name)
+                {
+                    let lvl_idx = recv_entry
+                        .static_levels
+                        .iter()
+                        .position(|l| l.class_id == method_def_cls_id)
+                        .expect("superclass definer static level present on class")
+                        as u16;
+                    let guards = recv_entry.static_levels[lvl_idx as usize].static_method_guards
+                        [method_idx as usize]
+                        .clone();
+                    let (code, func_code_id) = {
+                        let def_entry = self.heap.user_class(method_def_cls_id);
+                        let cc = &def_entry.code.classes[def_entry.class_idx.0 as usize];
+                        (
+                            Rc::clone(&def_entry.code),
+                            cc.static_methods[method_idx as usize].1,
+                        )
+                    };
+                    return self.invoke_func_code(
+                        code,
+                        func_code_id,
+                        None,
+                        Some(ClassEnv::Static {
+                            definer_cls_id: method_def_cls_id,
+                            receiver_cls_id: receiver_uh.id,
+                            level_idx: lvl_idx,
+                        }),
+                        Some(method_name),
+                        guards.arg_guards,
+                        guards.result_guard,
+                        pos_args,
+                        keywords,
+                        Some(call_span.clone()),
+                        call_span,
+                    );
+                }
+
+                if method_name.as_str() == Some("op new") {
+                    return self.construct_user_object(receiver_uh, pos_args, keywords, call_span);
+                }
+                if is_universal_class_method(&method_name)
+                    || matches!(method_name.as_str(), Some("op as" | "op as from"))
+                {
+                    let caller_code = Rc::clone(&self.frame().code);
+                    let resolve_arg_span = |idx_1based: usize| -> Option<Span> {
+                        resolve_call_arg_span(&caller_code, span_expr_id, pos_origins, idx_1based)
+                    };
+                    let recv = RuntimeValue::Class(ClassObject::UserClass(receiver_uh));
+                    let out = eval_method_call(
+                        &recv,
+                        &method_name,
+                        &pos_args,
+                        &keywords,
+                        &resolve_arg_span,
+                        self.next_iota_id,
+                    )
+                    .map_err(|e| attach_span_stamped(e, &call_span))?;
+                    return Ok(VmAction::Value(out));
+                }
+
+                Err(EvalError::Runtime(
+                    problem_err(Problem::SuperLacksMethod {
+                        class_name: definer_cls.superclass.name_wtf8(),
+                        name: method_name,
+                    })
+                    .with_span(call_span),
+                ))
+            }
+            _ => unreachable!("SuperMethod receiver is a UserObject or UserClass"),
+        }
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -7547,5 +8347,121 @@ fn expect_record_key_val(
             })
             .with_span(key_span.clone()),
         )),
+    }
+}
+
+fn is_universal_class_method(name: &Wtf8String) -> bool {
+    matches!(
+        name.as_str(),
+        Some(
+            "get class"
+                | "class"
+                | "get iota"
+                | "iota"
+                | "get name"
+                | "name"
+                | "get superclass"
+                | "superclass"
+                | "hash"
+                | "op :==:"
+                | "op :<=>:"
+                | "op =="
+                | "op <=>"
+                | "accepts"
+                | "assertAccepts"
+                | "op instanceof from"
+                | "op new"
+        )
+    )
+}
+
+fn trace_coercion_after(after: &CoercionAfter, marker: &mut GcMarker<'_>) {
+    match after {
+        CoercionAfter::Return => {}
+        CoercionAfter::CallPosSpread {
+            receiver,
+            kind,
+            acc,
+            ..
+        }
+        | CoercionAfter::CallKwSpread {
+            receiver,
+            kind,
+            acc,
+            ..
+        } => {
+            marker.mark_opt_value(receiver);
+            match kind {
+                CallKind::MessageLiteralComputed { name_val } => {
+                    marker.mark_value(name_val);
+                }
+                CallKind::SuperMethod { class_handle, .. } => {
+                    marker.mark_user_class(class_handle.id);
+                }
+                _ => {}
+            }
+            acc.trace_gc(marker);
+        }
+        CoercionAfter::ArraySpread {
+            pending, builder, ..
+        } => {
+            for p in pending {
+                match p {
+                    ArrayPendingPart::Elem(v) | ArrayPendingPart::Spread(v) => {
+                        marker.mark_value(v);
+                    }
+                    ArrayPendingPart::IndexedPair { index, val, .. } => {
+                        marker.mark_value(index);
+                        marker.mark_value(val);
+                    }
+                    ArrayPendingPart::IndexedHole { index, .. } => {
+                        marker.mark_value(index);
+                    }
+                    ArrayPendingPart::IndexedOpt { index, val, .. } => {
+                        marker.mark_value(index);
+                        marker.mark_opt_value(val);
+                    }
+                    ArrayPendingPart::Holes(_) => {}
+                }
+            }
+            for v in builder.values_iter() {
+                marker.mark_value(v);
+            }
+        }
+        CoercionAfter::RecordSpread {
+            pending_pairs,
+            pending_keys,
+            pending_overlays,
+            record,
+            ..
+        } => {
+            for (k, v) in pending_pairs {
+                if let PendingRecordKey::Computed { val, .. } = k {
+                    marker.mark_value(val);
+                }
+                marker.mark_value(v);
+            }
+            for k in pending_keys {
+                if let PendingRecordKey::Computed { val, .. } = k {
+                    marker.mark_value(val);
+                }
+            }
+            for ov in pending_overlays {
+                marker.mark_value(ov);
+            }
+            marker.mark_value(record);
+        }
+        CoercionAfter::TemplateKwSpread { state } => {
+            marker.mark_opt_value(&state.cur_value);
+            for v in state.cur_keywords.values() {
+                marker.mark_value(v);
+            }
+            for hole in &state.evaluated {
+                marker.mark_opt_value(&hole.value);
+                for v in hole.keywords.values() {
+                    marker.mark_value(v);
+                }
+            }
+        }
     }
 }

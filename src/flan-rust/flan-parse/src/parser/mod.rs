@@ -739,6 +739,18 @@ enum ParseFrame {
         name_span: Span,
         open_pos: usize,
     },
+    ClassSideApplyMessage {
+        kw_pos: usize,
+        kw_end: usize,
+        star_pos: usize,
+    },
+    ClassSideMethodArgs {
+        kw_pos: usize,
+        kw_end: usize,
+        name: Wtf8String,
+        name_span: Span,
+        open_pos: usize,
+    },
     MessageLiteral {
         hash_pos: usize,
         state: MessageLitState,
@@ -1579,6 +1591,20 @@ impl<'a> Parser<'a> {
                 name_span,
                 open_pos,
             } => self.resume_super_method(kw_pos, kw_end, name, name_span, open_pos, ret),
+
+            ParseFrame::ClassSideApplyMessage {
+                kw_pos,
+                kw_end,
+                star_pos,
+            } => self.resume_class_side_apply(kw_pos, kw_end, star_pos, ret),
+
+            ParseFrame::ClassSideMethodArgs {
+                kw_pos,
+                kw_end,
+                name,
+                name_span,
+                open_pos,
+            } => self.resume_class_side_method(kw_pos, kw_end, name, name_span, open_pos, ret),
 
             ParseFrame::MessageLiteral { hash_pos, state } => {
                 self.resume_message_literal(hash_pos, state, ret, stack)
@@ -2531,12 +2557,10 @@ mod tests {
             "got: {ns_as_val}"
         );
 
-        // Class `extends` parses cleanly; static members remain cleanly unsupported until PR 2b.
+        // Class `extends` and static members parse cleanly.
         assert!(parse_eval("class C extends Object {}").is_ok());
-        assert!(matches!(
-            parse_eval("class C { static const x = 1 }"),
-            Err(ParseError::Unsupported(_))
-        ));
+        assert!(parse_eval("class C { unused static const X = 1 }").is_ok());
+        assert!(parse_eval("class C { unused class Inner {} }").is_ok());
     }
 
     #[test]

@@ -151,25 +151,54 @@ pub(crate) struct ResolvedFnGuards {
 }
 
 /// Per-class resolved guard holders for outer/run-scoped guards on the class's
-/// constructor, methods, and helper functions.
+/// constructor, methods, helper functions, static methods, and static helper
+/// functions.
 #[derive(Default)]
 pub(crate) struct ClassResolvedGuards {
     pub(crate) resolved: bool,
     pub(crate) ctor: ResolvedFnGuards,
     pub(crate) methods: Vec<ResolvedFnGuards>,
     pub(crate) helpers: Vec<ResolvedFnGuards>,
+    pub(crate) static_methods: Vec<ResolvedFnGuards>,
+    pub(crate) static_helpers: Vec<ResolvedFnGuards>,
+}
+
+/// One class level's static slots and per-subclass static-member guards inside
+/// a [`UserClassEntry`].
+pub(crate) struct StaticLevel {
+    pub(crate) class_id: UserClassId,
+    /// Static level slots holding `this`, `class`, static-variable `CellId`s
+    /// (including static member classes), and static helper `FuncHandle`s.
+    pub(crate) slots: Vec<CaptureSlot>,
+    /// Non-member-class static variable `(name, cell_id)` pairs in declaration
+    /// order for host `debug` state rendering.
+    pub(crate) var_cells: Vec<(Wtf8String, CellId)>,
+    /// Lookup from private static variable / member class / helper name to its
+    /// index in `slots` (for `CompiledExpr::StaticRef`).
+    pub(crate) named_slots: HashMap<Wtf8String, u32>,
+    /// Per-subclass resolved static method guards (clones `definer.guards.static_methods`
+    /// and receives `StoreStaticGuard` updates during static initialization).
+    pub(crate) static_method_guards: Vec<ResolvedFnGuards>,
+    /// Static helper `FuncId`s allocated for this level (aligned with
+    /// `definer.static_helpers`, updated by `StoreStaticGuard`).
+    pub(crate) static_helper_ids: Vec<FuncId>,
 }
 
 /// Heap-allocated user-defined class metadata, flat outer captures, resolved
-/// class-level guards, and flattened method dispatch table.
+/// class-level guards, flattened instance & static method dispatch tables, and
+/// per-class static levels.
 pub(crate) struct UserClassEntry {
     pub(crate) code: Rc<CodeUnit>,
     pub(crate) class_idx: ClassCodeId,
     pub(crate) handle: UserClassHandle,
     pub(crate) captures: Vec<CaptureSlot>,
     pub(crate) guards: ClassResolvedGuards,
-    /// Flattened method table: method name -> `(defining_class_id, method_idx)`.
+    /// Flattened instance method table: method name -> `(defining_class_id, method_idx)`.
     pub(crate) method_table: HashMap<Wtf8String, (UserClassId, u32)>,
+    /// Flattened static method table: method name -> `(defining_class_id, static_method_idx)`.
+    pub(crate) static_method_table: HashMap<Wtf8String, (UserClassId, u32)>,
+    /// Static levels from topmost user superclass down to this class.
+    pub(crate) static_levels: Vec<StaticLevel>,
     pub(crate) ready: bool,
 }
 
@@ -752,6 +781,8 @@ impl SessionHeap {
                         for rg in std::iter::once(&cls.guards.ctor)
                             .chain(cls.guards.methods.iter())
                             .chain(cls.guards.helpers.iter())
+                            .chain(cls.guards.static_methods.iter())
+                            .chain(cls.guards.static_helpers.iter())
                         {
                             for (gv, _) in rg.arg_guards.iter().flatten() {
                                 val_stack.push(gv);
@@ -760,13 +791,63 @@ impl SessionHeap {
                                 val_stack.push(gv);
                             }
                         }
-                        for &(def_id, _) in cls.method_table.values() {
+                        for &(def_id, _) in cls
+                            .method_table
+                            .values()
+                            .chain(cls.static_method_table.values())
+                        {
                             mark_user_class_id(
                                 def_id,
                                 mark_gen,
                                 &mut self.user_class_marks,
                                 &mut id_worklist,
                             );
+                        }
+                        for slvl in &cls.static_levels {
+                            mark_user_class_id(
+                                slvl.class_id,
+                                mark_gen,
+                                &mut self.user_class_marks,
+                                &mut id_worklist,
+                            );
+                            for slot in &slvl.slots {
+                                match slot {
+                                    CaptureSlot::Value(Some(v)) => val_stack.push(v),
+                                    CaptureSlot::Value(None) => {}
+                                    CaptureSlot::Cell(cell_id) => {
+                                        mark_cell_id(
+                                            *cell_id,
+                                            mark_gen,
+                                            &mut self.cell_marks,
+                                            &mut id_worklist,
+                                        );
+                                    }
+                                }
+                            }
+                            for (_, cell_id) in &slvl.var_cells {
+                                mark_cell_id(
+                                    *cell_id,
+                                    mark_gen,
+                                    &mut self.cell_marks,
+                                    &mut id_worklist,
+                                );
+                            }
+                            for rg in &slvl.static_method_guards {
+                                for (gv, _) in rg.arg_guards.iter().flatten() {
+                                    val_stack.push(gv);
+                                }
+                                if let Some((ref gv, _, _)) = rg.result_guard {
+                                    val_stack.push(gv);
+                                }
+                            }
+                            for &fid in &slvl.static_helper_ids {
+                                mark_func_id(
+                                    fid,
+                                    mark_gen,
+                                    &mut self.func_marks,
+                                    &mut id_worklist,
+                                );
+                            }
                         }
                         mark_class_chain(
                             &cls.handle.superclass,

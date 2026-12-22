@@ -168,6 +168,26 @@ impl CollectionIterState {
                     ));
                 }
             }
+            RuntimeValue::Class(crate::runtime_value::ClassObject::UserClass(uh)) => {
+                let cls = heap.user_class(uh.id);
+                if !cls.ready {
+                    return Err(EvalError::Runtime(
+                        problem_err(Problem::ObjectNotReady {
+                            class_name: uh.name.clone(),
+                            is_static: Some(true),
+                        })
+                        .ending_run()
+                        .with_span(call_span.clone()),
+                    ));
+                }
+                if !cls.static_method_table.contains_key(&Wtf8String::from("op ()")) {
+                    let arg_span = resolve_arg_span(1).unwrap_or_else(|| call_span.clone());
+                    return Err(EvalError::Runtime(
+                        missing_method_error(&callback, &Wtf8String::from("op ()"))
+                            .with_span(arg_span),
+                    ));
+                }
+            }
             _ => {
                 let arg_span = resolve_arg_span(1).unwrap_or_else(|| call_span.clone());
                 return Err(EvalError::Runtime(
