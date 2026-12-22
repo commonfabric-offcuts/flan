@@ -529,35 +529,32 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   optional argument <code>?<i>expr</i></code>. The [AST
   page](./ast/from-text.md) gives the shape.
 * A program a [vat](../runtime/vats.md) is made of is one whose body is
-  the vat's **init function**, which `vat.init(...)` calls with the grant
-  (or with nothing), and which gives the vat's **face**:
+  the vat's **init function**, which `vat.init(...)` calls with the arguments it
+  is given, and which gives the vat's **face**. The names which the program uses
+  free stay free, and are bound to the vat's
+  [grant](../runtime/vats.md#the-grant).
   * With a top-level `fn main`, the init function is the body, ending, in
     place of a result, with a call of `main` with the init function's
     arguments, positional and keyword (a call of `op ()` with a rest and a
     keyword-rest argument's values, its message made as it runs), which
     gives the face.
-  * Without one, the init function takes the grant through the program's
-    free names: it is <code>fn (?<i>grant</i>) => (fn (:<i>a</i>,
-    :<i>b</i>, ...: <i>rest</i>) { <i>body</i> })(...:
-    <i>grant</i> ?? {})</code>, whose keyword arguments are the names the
-    program uses free, in the order they first appear. The body's result
-    is the face. A grant with which that call is an error is reported as an
-    [error of `vat.init(...)`](../runtime/vats.md#initialization-and-the-face).
-  * For a top-level program, the init function first takes from the grant
-    the keyword arguments `resultFile`, `format`, and, optionally, `print`,
-    and gives the rest of it to the function of the free names: it is
-    <code>fn (?<i>grant</i>) => (fn (:resultFile <i>r</i>, :format <i>f</i>,
-    ?:print <i>p</i>, ...: <i>rest</i>) => (fn (:<i>a</i>, ...:
-    <i>rest2</i>) { <i>face</i> })(...: <i>rest</i>))(...: <i>grant</i> ??
-    {})</code>. The face's block defines the program's body as a function
-    (of the emit function and, if the program runs against a value, of
-    it), and the emit function, <code>fn (?<i>v</i>) { if (<i>v</i>?) {
-    <i>f</i>.write(<i>r</i>, <i>v</i>, ...: (<i>p</i> ?? {})) } }</code>;
-    declares a class, `VatFace`, whose one method, `run`, calls the body
-    with the emit function (and the value it is given); and gives a new
+  * Without one, the init function takes no arguments: it is <code>fn ()
+    <i>body</i></code>, whose result is the face.
+  * For a top-level program, the init function is <code>fn (:resultFile
+    <i>r</i>, :format <i>f</i>, ?:print <i>p</i>) { <i>face</i> }</code>, which
+    takes how the results are written. The face's block defines the program's
+    body as a function (of the emit function and, if the program runs against a
+    value, of it), and the emit function, <code>fn (?<i>v</i>) { if
+    (<i>v</i>?) { <i>f</i>.write(<i>r</i>, <i>v</i>, ...: (<i>p</i> ?? {})) }
+    }</code>; declares a class, `VatFace`, whose one method, `run`, calls the
+    body with the emit function (and the value it is given); and gives a new
     object of that class, the face. The program gets an import of
     `Object`, the class's superclass, from the universal prelude's source,
     unless it imports `Object` itself.
+
+  Arguments which an init function without `main` does not take are an [error of
+  `vat.init(...)`](../runtime/vats.md#initialization-and-the-face), and not of
+  the function.
 
   The names it adds (such as `vat args`, `vat keywords`, and, for a
   top-level program, `vatResultFile` and `VatFace`) are none the program

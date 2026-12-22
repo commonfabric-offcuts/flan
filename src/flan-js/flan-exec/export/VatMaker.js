@@ -1,9 +1,10 @@
-import { IotaFactory } from '@this/data-model';
+import { FabricRecord, IotaFactory } from '@this/data-model';
 import { FlanAstError, FlanRuntimeError } from '@this/error';
 import { FlanAst, FreeVariables, Program, VarRef } from '@this/flan-ast';
 import { VatMains } from '@this/flan-parse';
 
 import { VatHandle } from '#p/VatHandle';
+import { VatSides } from '#p/VatSides';
 import { ImportSources } from '#x/ImportSources';
 import { Vat } from '#x/Vat';
 
@@ -17,17 +18,19 @@ import { Vat } from '#x/Vat';
 /**
  * The host's facility for making vats (see `FabricVats` and the manual's
  * page on `vats`), as a host grants it with `StandardImports.of({ vats })`.
- * A vat made here is a new `Vat`, with nothing granted yet, its program
- * desugared (see `VatMains`) and prepared in it, and the desugaring's body
- * evaluated once, which gives its init function and runs none of the
- * program.
+ * A vat made here is a new `Vat`, its program desugared (see `VatMains`) and
+ * prepared in it, the program's free names bound to the vat's grant, and the
+ * desugaring's body evaluated once, which gives its init function and runs
+ * none of the program.
  *
- * * Its initialization calls the init function with the grant, which
- *   crosses into the new vat as values cross between vats (see
+ * * The grant crosses into the new vat as values cross between vats (see
  *   `VatSides`): data as it is, a built-in capability (a stream, the
  *   terminal, `fileSystem`, `vats`) made again in the new vat, and any
- *   other object as a forwarder. It gives the vat's face, which crosses
- *   back the same way.
+ *   other object as a forwarder. All of it does, what the program does not
+ *   use included.
+ * * Its initialization calls the init function with the arguments it is
+ *   given, which cross into the vat the same way, and gives the vat's face,
+ *   which crosses back so.
  * * The arguments and the result of a call through a forwarder cross the
  *   same way.
  * * An error the new vat's program raises and does not catch ends the
@@ -71,35 +74,28 @@ export class VatMaker {
    *   makes one of its user's program, in which case an error in
    *   preparing the program reaches it as it is, located in the program's
    *   text, which the host has.
-   * @param {?ReadonlyArray<string>} [grantNames] The names the grant the vat
-   *   is to be initialized with will have, to check the program's free
-   *   names against (see the manual's page on `vats`); or `null` (the
-   *   default) for no such check.
+   * @param {?FabricRecord} [grant] What the vat is granted, as values of the
+   *   making vat: what the program's free names are bound to, each to the
+   *   entry of that name; or `null` (the default) for an empty record.
    * @returns {VatHandle} The vat's host side (see `FabricVat`).
    * @throws {FlanRuntimeError} Thrown if the program is not one, or has an
-   *   unbound variable (a free name of a program declaring `main`, or one
-   *   not among the `grantNames`) or an import of what is not there; the
-   *   last two say where in the program by their problems' fact `span`,
-   *   except that a host gets an import's error as it is, located by its
-   *   own span.
+   *   unbound variable (a free name which the grant has no entry for) or an
+   *   import of what is not there; the last two say where in the program by
+   *   their problems' fact `span`, except that a host gets an import's error
+   *   as it is, located by its own span.
    */
-  make(program, iotaFactory, forHost = false, grantNames = null) {
+  make(program, iotaFactory, forHost = false, grant = null) {
     const given     = VatMaker.#givenProgramOf(program);
     const desugared = VatMaker.#programOf(given);
     const iotas     = new IotaFactory();
     const vat       = new Vat(this.#sources, iotas);
-    const granted   = (grantNames === null) ? null : new Set(grantNames);
-    const unbound   = FreeVariables.occurrencesOf(desugared)[0]
-      ?? ((granted === null)
-        ? undefined
-        : FreeVariables.occurrencesOf(given)
-          .find((occurrence) => !granted.has(occurrence.name)));
+    const granted   = grant ?? VatMaker.#EMPTY_GRANT;
+    const unbound   = FreeVariables.occurrencesOf(given)
+      .find((occurrence) => (granted.getElseNull(occurrence.name) === null));
 
     if (unbound !== undefined) {
       // Located in the made program's text by a fact, which the making vat
-      // may not have, rather than by the error's own span. A free name not
-      // among the grant's names is checked in the program as given, whose
-      // free names its desugaring binds to the grant's entries.
+      // may not have, rather than by the error's own span.
       throw FlanRuntimeError.unboundVariable(
         VarRef.referenceTextOf(unbound.name),
         VatMaker.#spanIn(unbound, given));
@@ -122,8 +118,10 @@ export class VatMaker {
       throw e;
     }
 
-    const init = /** @type {FabricFunction} */
-      (prepared.evaluateElseNull(vat.globalEnvironment));
+    const crossed = /** @type {FabricRecord} */ (VatSides.cross(
+      granted, VatSides.of(iotaFactory), VatSides.of(iotas)));
+    const init    = /** @type {FabricFunction} */ (
+      prepared.evaluateElseNull(vat.environmentFor(given, crossed)));
 
     return new VatHandle(vat, given, init, iotaFactory);
   }
@@ -143,6 +141,8 @@ export class VatMaker {
    */
   static SYSTEM = new VatMaker(ImportSources.SYSTEM);
 
+  /** @type {FabricRecord} The grant of a vat which is granted nothing. */
+  static #EMPTY_GRANT = new FabricRecord([]);
 
   /**
    * Gets the span of a node of a program, its path inherited from the

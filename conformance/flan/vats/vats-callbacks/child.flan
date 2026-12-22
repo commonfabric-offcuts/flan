@@ -2,6 +2,5 @@ fn child(source, ?grant) {
   const program = ((source instanceof String)
     ? dataFormats.flanCode.parse(source)
     : source)
-  const v = vats.make(program)
-  return grant? ? v.init(grant) : v.init()
+  return vats.make(program, grant: ?grant).init()
 }

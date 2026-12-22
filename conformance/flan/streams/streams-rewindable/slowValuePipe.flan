@@ -13,7 +13,7 @@ const readerCode = flanCode.parse("""
   => fn () => f.read() ?? @end
 """, form: @program)
 
-const readInChild = vats.make(readerCode).init({ :r })
+const readInChild = vats.make(readerCode, grant: { :r }).init()
 const v2          = readInChild()
 const a2          = fileSystem.openWrite("p5")
 a2.close()

@@ -1,38 +1,21 @@
-import { FabricInt, FabricRecord } from '@this/data-model';
+import { FabricInt } from '@this/data-model';
 import { FlanAstError } from '@this/error';
 import {
-  Block, Call, Function as FunctionNode, OptionalGuard, Program, VarRef
+  Block, Call, FreeVariables, Function as FunctionNode, OptionalGuard, Program,
+  VarRef
 } from '@this/flan-ast';
 import { FlanParser, VatMains } from '@this/flan-parse';
 
-/**
- * Gets the function an init function which binds a program's free names
- * calls: the one whose declared keyword arguments they are.
- *
- * @param {*} init The init function.
- * @returns {*} The function it calls.
- */
-const boundOf = (init) => init.expr.target;
-
 describe('VatMains.programOf()', () => {
-  test('a program without `main` gives an init function of the grant, binding its free names', () => {
+  test('a program without `main` gives an init function of no arguments, its names left free', () => {
     const program = FlanParser.parseProgram('=> a + b');
-    const init    = /** @type {*} */ (VatMains.programOf(program).body);
-    const bound   = boundOf(init);
+    const made    = VatMains.programOf(program);
+    const init    = /** @type {*} */ (made.body);
 
     expect(init).toBeInstanceOf(FunctionNode);
-    expect(init.args.map((a) => [a.argKind, a.name]))
-      .toStrictEqual([['opt', 'vat grant']]);
-    expect(init.expr).toBeInstanceOf(Call);
-    expect(init.expr.staticMessage).toBeNull();
-    expect(init.expr.name).toBe('op ()');
-    expect(bound).toBeInstanceOf(FunctionNode);
-    expect(bound.args.map((a) => [a.argKind, a.name, a.key]))
-      .toStrictEqual([
-        ['keyword', 'a', 'a'], ['keyword', 'b', 'b'],
-        ['keywordRest', 'vat rest', null]
-      ]);
-    expect(bound.expr).toBe(program.body);
+    expect(init.args).toStrictEqual([]);
+    expect(init.expr).toBe(program.body);
+    expect(FreeVariables.of(made)).toStrictEqual(['a', 'b']);
   });
 
   test('a program with `main` gives an init function of any arguments, calling `main` with them', () => {
@@ -66,9 +49,8 @@ describe('VatMains.programOf()', () => {
 
   describe('a top-level program', () => {
     /**
-     * Gets the parts of a top-level program's init function: the function of
-     * the writing keys, the function of the free names, and the block which
-     * makes the face.
+     * Gets the parts of a top-level program's desugaring: the program, its
+     * init function, and the block which makes the face.
      *
      * @param {string} text The program's text.
      * @param {?string} [item] The name of the value it runs against.
@@ -78,23 +60,18 @@ describe('VatMains.programOf()', () => {
       const program = VatMains.programOf(
         FlanParser.parseTopLevelProgram(text, null, item));
       const init    = /** @type {*} */ (program.body);
-      const writing = init.expr.target;
-      const bound   = writing.expr.target;
 
-      return { program, init, writing, bound, face: bound.expr };
+      return { program, init, face: init.expr };
     };
 
-    test('gives an init function of the grant, taking `resultFile`, `format`, and `print`', () => {
-      const { init, writing, bound } = partsOf('it; it + x', 'it');
+    test('gives an init function of `resultFile`, `format`, and `print`, its names left free', () => {
+      const { program, init } = partsOf('it; it + x; format', 'it');
 
       expect(init).toBeInstanceOf(FunctionNode);
-      expect(init.args.map((a) => [a.argKind, a.name]))
-        .toStrictEqual([['opt', 'vat grant']]);
-      expect(writing.args.map((a) => [a.argKind, a.key ?? null]))
+      expect(init.args.map((a) => [a.argKind, a.key]))
         .toStrictEqual([['keyword', 'resultFile'], ['keyword', 'format'],
-          ['optKeyword', 'print'], ['keywordRest', null]]);
-      expect(bound.args.map((a) => [a.argKind, a.name])).toStrictEqual(
-        [['keyword', 'x'], ['keywordRest', 'vat rest 2']]);
+          ['optKeyword', 'print']]);
+      expect(FreeVariables.of(program)).toStrictEqual(['x', 'format']);
     });
 
     test('gives a face of a class with one method, `run`', () => {
@@ -114,9 +91,9 @@ describe('VatMains.programOf()', () => {
     });
 
     test('its names avoid the program\'s', () => {
-      const { writing } = partsOf('vatResultFile', 'vatResultFile');
+      const { init } = partsOf('vatResultFile', 'vatResultFile');
 
-      expect(writing.args[0].name).toBe('vatResultFile2');
+      expect(init.args[0].name).toBe('vatResultFile2');
     });
 
     test.each([
@@ -136,14 +113,14 @@ describe('VatMains.programOf()', () => {
     test('puts the program\'s own function in the face\'s block as it is', () => {
       const text     = 'fn f() => 1; f()';
       const topLevel = FlanParser.parseTopLevelProgram(text).body;
-      const { init, writing, bound, face } = partsOf(text);
+      const { init, face } = partsOf(text);
       const [body, emit] = face.vars.map((v) => v.expr);
 
       expect(body).toStrictEqual(topLevel);
       expect(body.span).not.toBeNull();
 
       // The desugaring's own functions are none of the program's text.
-      for (const fn of [init, writing, bound, emit]) {
+      for (const fn of [init, emit]) {
         expect(fn).toBeInstanceOf(FunctionNode);
         expect(fn.span).toBeNull();
       }
@@ -166,68 +143,56 @@ describe('FlanParser.parseImports()', () => {
   });
 });
 
-describe('VatMains.grantErrorElseNull()', () => {
-  /**
-   * Makes a grant with an entry for each of the given names.
-   *
-   * @param {...string} names The names.
-   * @returns {FabricRecord} The grant.
-   */
-  const grantOf = (...names) =>
-    new FabricRecord(names.map((n) => [n, new FabricInt(1n)]));
+describe('VatMains.initErrorElseNull()', () => {
+  const ONE = new FabricInt(1n);
 
   /**
-   * Gets the problem of a grant, as its name and facts.
+   * Gets the problem of an initialization's arguments, as its name and facts.
    *
    * @param {*} program The program.
-   * @param {*} grant The grant, or `null` for none.
-   * @returns {?[string, *]} The problem, or `null` if the grant fits.
+   * @param {Array<*>} args The positional arguments.
+   * @param {Array<string>} keys The keywords of the keyword arguments.
+   * @returns {?[string, *]} The problem, or `null` if the arguments fit.
    */
-  const problemOf = (program, grant) => {
-    const problem = VatMains.grantErrorElseNull(program, grant)?.problem;
+  const problemOf = (program, args, keys) => {
+    const problem = VatMains.initErrorElseNull(program, args,
+      new Map(keys.map((k) => [k, ONE])))?.problem;
 
     return problem ? [problem.name, problem.facts] : null;
   };
 
-  test.each([
-    ['every name', '=> a + b', grantOf('a', 'b')],
-    ['other names too', '=> a', grantOf('a', 'b')],
-    ['nothing, for a program with no free names', '=> 1', null],
-    ['anything, for a program with `main`', 'fn main(x) => x', new FabricInt(1n)]
-  ])('is `null` for a grant of %s', (label_unused, text, grant) => {
-    expect(problemOf(FlanParser.parseProgram(text), grant)).toBeNull();
+  test('is `null` for any arguments of a program with `main`', () => {
+    const program = FlanParser.parseProgram('fn main() => 1');
+
+    expect(problemOf(program, [ONE], ['k'])).toBeNull();
+    expect(VatMains.initErrorElseNull(program, [], null)).toBeNull();
   });
 
-  test('reports the first name missing, in the order the program uses them', () => {
-    const program = FlanParser.parseProgram('=> [c, a, b]');
+  test('is `null` for no arguments, and an error for any, for a program without', () => {
+    const program = FlanParser.parseProgram('=> a');
+    const facts   = { callee: 'method', name: 'init' };
 
-    expect(problemOf(program, grantOf('c')))
-      .toEqual(['GrantNameMissing', { name: 'a' }]);
-    expect(problemOf(program, null))
-      .toEqual(['GrantNameMissing', { name: 'c' }]);
-  });
-
-  test('reports a grant which is not a record, whatever the program uses', () => {
-    expect(problemOf(FlanParser.parseProgram('=> 1'), new FabricInt(1n)))
-      .toEqual(['PartWrongClass',
-        { part: 'the vat\'s grant', expected: ['Record'], className: 'Int' }]);
+    expect(VatMains.initErrorElseNull(program, [], null)).toBeNull();
+    expect(problemOf(program, [ONE], ['k'])).toEqual(
+      ['ArgCount', { ...facts, min: 0, max: 0, actual: 1 }]);
+    expect(problemOf(program, [], ['k', 'format'])).toEqual(
+      ['KeywordUnknown', { ...facts, keys: ['format', 'k'] }]);
   });
 
   test.each([
-    ['a', [], 'GrantNameMissing', 'resultFile'],
-    ['a', ['a', 'resultFile'], 'GrantNameMissing', 'format'],
-    ['a', ['format', 'resultFile'], 'GrantNameMissing', 'a'],
-    ['format', ['format', 'resultFile'], 'GrantNameTaken', 'format'],
-    ['print', ['format', 'resultFile'], 'GrantNameTaken', 'print']
-  ])('for the top-level program `%s`, with a grant of %j, reports %s of `%s`',
-    (text, names, problem, name) => {
-      expect(problemOf(
-        FlanParser.parseTopLevelProgram(text), grantOf(...names)))
-        .toEqual([problem, { name }]);
+    [0, ['resultFile', 'format'], null, null],
+    [0, ['format', 'print', 'resultFile'], null, null],
+    [0, [], 'KeywordMissing', { key: 'resultFile' }],
+    [0, ['resultFile'], 'KeywordMissing', { key: 'format' }],
+    [0, ['a', 'resultFile'], 'KeywordUnknown', { keys: ['a'] }],
+    [1, ['a'], 'ArgCount', { min: 0, max: 0, actual: 1 }]
+  ])('for a top-level program, with %i positional and the keyword arguments %j, reports %s',
+    (count, keys, name, facts) => {
+      const problem = problemOf(FlanParser.parseTopLevelProgram('format'),
+        Array(count).fill(ONE), keys);
+
+      expect(problem).toEqual((name === null)
+        ? null
+        : [name, { callee: 'method', name: 'init', ...facts }]);
     });
-
-  test('is `null` for a top-level program\'s grant without `print`', () => {
-    expect(problemOf(FlanParser.parseTopLevelProgram('a'),
-      grantOf('a', 'format', 'resultFile'))).toBeNull();
-  });
 });
