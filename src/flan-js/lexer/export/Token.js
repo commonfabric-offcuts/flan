@@ -4,9 +4,10 @@ import { FlanArgError } from '@this/error';
  * One token of source text, as a tokenizer produces it: its kind, its source
  * text (captured as it was scanned), its decoded value (for the kinds that
  * have one), and the position of its first character. The kinds are each
- * tokenizer's to define, with two the base class uses: `punctuation` for a
- * token from a tokenizer's fixed punctuation set, and `end` for the end of
- * the text.
+ * tokenizer's to define, with three the base class uses: `punctuation` for a
+ * token from a tokenizer's fixed punctuation set, `end` for the end of the
+ * text, and `malformed` for text which is no token, met in looking ahead (see
+ * `BaseTokenizer`'s `peek()`).
  *
  * A token also records whether its text is an identifier (`@this/util`'s
  * `IdentifierUtil`), where the tokenizer found that out at no cost from how it

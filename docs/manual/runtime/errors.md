@@ -2,7 +2,8 @@ Runtime library: rendering errors
 =================================
 
 `core:errors` holds the functions which render the parts of an
-[error](./error.md) as text, as a host reports an uncaught one:
+[error](../../../src/flan-system/skeletons/core/base/Error.flan) as text, as a
+host reports an uncaught one:
 
 * `messageOf(problem :: Pickle | Error) :: String`: a problem's message. For a
   system problem (tagged <code>core.problem.<i>Name</i>@1</code>, one the errors
@@ -45,8 +46,9 @@ page](../../../src/flan-system/skeletons/core/errors.flan).
 
 `core:errors` is a
 [`record`](../../../src/flan-system/skeletons/core/base/Record.flan), the same
-in every vat, whose values are [functions](./function.md), built-in objects
-shared by every vat: `messageOf` and `locationOf`.
+in every vat, whose values are
+[functions](../../../src/flan-system/skeletons/core/base/Function.flan),
+built-in objects shared by every vat: `messageOf` and `locationOf`.
 
 The errors catalog, the one place each system problem's message is worded,
 is the [errors page](../../flan/errors.md#runtime-errors): each converted

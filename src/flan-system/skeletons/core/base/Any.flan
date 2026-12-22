@@ -8,9 +8,8 @@ const Ordering = oneOf(@"<", @"==", @">")
 
 ---
 The class which every other class is under, so that every value is an instance
-of it. No value's own class is `Any`. The manual's section on [the class
-tree](../../../../../docs/manual/runtime/class.md#the-class-tree) has the place
-of every built-in class.
+of it. No value's own class is `Any`. [The class
+tree](../base.flan#the-class-tree) has the place of every built-in class.
 
 Its methods are the [universal
 methods](../../../../../docs/manual/data-model/README.md#universal-methods),
@@ -36,11 +35,11 @@ specifies them, with how each one uses these methods.
 ---
 export class Any {
   ---
-  The value's [class](../../../../../docs/manual/runtime/class.md), whose
+  The value's [class](./Class.flan), whose
   methods are what the value does. That of a value of a data type is the type's,
   such as `Int` for an `int`, and `Pickle` for every pickle, whatever its tag.
   That of an `iota` is `Iota`, and that of a class is its
-  [metaclass](../../../../../docs/manual/runtime/class.md#metaclasses).
+  [metaclass](./Class.flan#metaclasses).
 
   ```console
   $ flan

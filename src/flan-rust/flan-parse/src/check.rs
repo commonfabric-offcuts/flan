@@ -2283,8 +2283,8 @@ mod tests {
             "got {err}"
         );
 
-        // Syntax errors inside a `return` value in a `:: void` function are reported
-        // before the `Cannot return a value` error.
+        // A `return` with a value in a `:: void` function is an error before what
+        // is wrong with the value.
         let prelude = std_prelude();
         let empty = HashMap::new();
         let err = parse_program(
@@ -2297,7 +2297,7 @@ mod tests {
         .unwrap_err();
         assert_eq!(
             err.to_string(),
-            "t:1:29: Unexpected token `}`; expected an expression."
+            "t:1:18: Cannot return a value from this function."
         );
         let err = parse_program(
             "fn f() :: void { return 1; 2 + }",

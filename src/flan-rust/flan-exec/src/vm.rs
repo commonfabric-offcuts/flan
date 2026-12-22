@@ -6393,14 +6393,13 @@ impl<'a> Vm<'a> {
         chain.reverse();
 
         // Validate simple zero-arg constructor arity before allocating the object.
-        let (own_code, own_class_idx, ctor_id, ctor_is_simple, ctor_is_simple_zero_arg) = {
+        let (own_code, own_class_idx, ctor_id, ctor_is_simple_zero_arg) = {
             let entry = self.heap.user_class(cls_handle.id);
             let cc = &entry.code.classes[entry.class_idx.0 as usize];
             (
                 Rc::clone(&entry.code),
                 entry.class_idx,
                 cc.ctor,
-                cc.ctor_is_simple,
                 cc.ctor_is_simple_zero_arg,
             )
         };
@@ -6506,11 +6505,7 @@ impl<'a> Vm<'a> {
             ctor_guards.result_guard,
             pos_args,
             keywords,
-            if ctor_is_simple {
-                None
-            } else {
-                Some(call_span.clone())
-            },
+            Some(call_span.clone()),
             call_span,
         )
     }
@@ -6525,18 +6520,26 @@ impl<'a> Vm<'a> {
             .frame()
             .class_env
             .expect("SuperConstruct inside class constructor");
-        let super_cls = Arc::clone(&self.heap.user_class(cls_id).handle.superclass);
-        let err_span = if span.start.is_some() {
-            span
-        } else if self.frame().call_site.is_some() {
+        let (super_cls, is_default_pass, ctor_span, code_source) = {
             let entry = self.heap.user_class(cls_id);
             let cc = &entry.code.classes[entry.class_idx.0 as usize];
-            let ctor_span = &entry.code.funcs[cc.ctor.0 as usize].body_span;
-            if ctor_span.start.is_some() {
-                stamp_span(ctor_span, &entry.code.source)
-            } else {
-                self.frame().ctor_call_span.clone().unwrap_or(span)
-            }
+            (
+                Arc::clone(&entry.handle.superclass),
+                cc.ctor_is_default_pass,
+                cc.ctor_span.clone(),
+                Rc::clone(&entry.code.source),
+            )
+        };
+        let err_span = if is_default_pass {
+            // A class with no written constructor has a frame for its own
+            // initializers, which have now finished, and none for passing the
+            // arguments on to its superclass's constructor.
+            self.frame_mut().call_site = None;
+            self.frame().ctor_call_span.clone().unwrap_or(span)
+        } else if span.start.is_some() {
+            span
+        } else if ctor_span.start.is_some() {
+            stamp_span(&ctor_span, &code_source)
         } else {
             self.frame().ctor_call_span.clone().unwrap_or(span)
         };
@@ -6551,13 +6554,12 @@ impl<'a> Vm<'a> {
             }
             ClassObject::UserClass(super_uh) => {
                 self.resolve_class_guards(super_uh.id)?;
-                let (super_code, ctor_id, ctor_is_simple, ctor_is_simple_zero_arg, ctor_guards) = {
+                let (super_code, ctor_id, ctor_is_simple_zero_arg, ctor_guards) = {
                     let entry = self.heap.user_class(super_uh.id);
                     let cc = &entry.code.classes[entry.class_idx.0 as usize];
                     (
                         Rc::clone(&entry.code),
                         cc.ctor,
-                        cc.ctor_is_simple,
                         cc.ctor_is_simple_zero_arg,
                         entry.guards.ctor.clone(),
                     )
@@ -6579,11 +6581,7 @@ impl<'a> Vm<'a> {
                     ctor_guards.result_guard,
                     pos_args,
                     keywords,
-                    if ctor_is_simple {
-                        None
-                    } else {
-                        Some(err_span.clone())
-                    },
+                    Some(err_span.clone()),
                     err_span,
                 )
             }

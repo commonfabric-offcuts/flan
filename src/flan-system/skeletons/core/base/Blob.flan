@@ -159,7 +159,7 @@ $ flan
 ## What the methods share
 
 Every value of type `blob` is of the
-[class](../../../../../docs/manual/runtime/class.md) `Blob`, which is under
+[class](./Class.flan) `Blob`, which is under
 `Value`. Besides the [universal
 methods](../../../../../docs/manual/data-model/README.md#universal-methods), a
 `blob` has the ones on this page.
@@ -237,7 +237,7 @@ export final class Blob extends Value {
 
   * args:
     * function: The function, or any other
-      [callable](../../../../../docs/manual/runtime/function.md#callables). It
+      [callable](./Function.flan#callables). It
       is called with two arguments, the index and the byte, and its result is
       not used.
   ---
@@ -378,7 +378,7 @@ export final class Blob extends Value {
 
   * args:
     * function: The function, or any other
-      [callable](../../../../../docs/manual/runtime/function.md#callables). It
+      [callable](./Function.flan#callables). It
       is called as [`.forEach()`](#foreach) calls it, and each result must be an
       `int` from `0` through `255`. Anything else is an error, `void` included.
   * returns: The blob, with each result in its byte's place. Where every result

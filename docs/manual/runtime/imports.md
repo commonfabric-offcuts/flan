@@ -35,7 +35,7 @@ The `core:` sources, each a namespace:
 
 | Source             | What it binds |
 |:-------------------|:--------------|
-| `core:base`        | The built-in [classes](./class.md), each by name: `Any`, `Value`, `Object`; the data types' classes (`Array`, `Blob`, `Boolean`, `Float`, `Hash`, `Int`, `Message`, `Null`, `Pickle`, `Quant`, `Record`, `String`, `Symbol`, `Undefined`); and `Breaker`, `Class`, `DataFormat`, `DebugFormat`, `Debugger`, `DebuggerFormat`, `Error`, `FileSystem`, `FlanCodeFormat`, `FormatReader`, `Forwarder`, `Function`, `Guard`, `InputStream`, `Intrinsics`, `Iota`, `OutputStream`, `RewindableInputStream`, `StreamMark`, `StringFormat`, `Terminal`, `ValueFormat`, `Vat`, and `Vats` |
+| `core:base`        | The built-in [classes](../../../src/flan-system/skeletons/core/base/Class.flan), each by name: `Any`, `Value`, `Object`; the data types' classes (`Array`, `Blob`, `Boolean`, `Float`, `Hash`, `Int`, `Message`, `Null`, `Pickle`, `Quant`, `Record`, `String`, `Symbol`, `Undefined`); and `Breaker`, `Class`, `DataFormat`, `DebugFormat`, `Debugger`, `DebuggerFormat`, `Error`, `FileSystem`, `FlanCodeFormat`, `FormatReader`, `Forwarder`, `Function`, `Guard`, `InputStream`, `Intrinsics`, `Iota`, `OutputStream`, `RewindableInputStream`, `StreamMark`, `StringFormat`, `Terminal`, `ValueFormat`, `Vat`, and `Vats` |
 | `core:dataFormats` | The [data formats](./data-formats.md), each by name: `debug`, `flanCode`, `fval1`, `fvj1`, `json`, `jsonc`, and `string` |
 | `core:errors`      | [Rendering errors](./errors.md): the functions `locationOf` and `messageOf` |
 | `core:guards`      | [Guards](./guards.md): the guard constructors `arrayOf`, `exact`, `from`, `oneOf`, and `union` |
@@ -103,28 +103,27 @@ Flan are each vat's own (see below).
 
 ### Sources written in Flan
 
-A `core:` source's members may be written in Flan, as `core:options`' are,
-and `core:tty`'s `resolvePalette` and `overlayPalette`:
-a module of the system's
+A `core:` source's members may be written in Flan, as `core:options`' are, and
+`core:tty`'s `resolvePalette` and `overlayPalette`: a module of the system's
 ([system Flan](../../../src/flan-system/README.md), the same for every
 implementation) whose exports are the source's members, or join its built-in
-ones, if it has any, under names of their own. Such a member is no
-built-in object: each vat makes its own of the module, the first time one of
-its programs imports the source, or imports the source's name from the
-naked `core:` (`import { options } from core:`, or a namespace import of
-`core:` with a reference to `options`), or the first time another module
-which imports what it exports is made (see [Modules](#modules)), so that
-the module's functions are objects of the vat which calls them, and a vat
-which never imports them never makes them. Their [sequence
-numbers](./iota.md#the-systems-own) are as a built-in member's are, though, and
-making them changes no others. They are pure all the same, as every
-`core:` member is: a module imports only from the `core:` sources and the
-implementation's internal modules ([`sys:`](#sys)), and is granted nothing,
-so its functions are functions of their arguments, conveying no authority.
-Flan is evaluated only in a vat, so it is a vat which has such a member: an
-import resolution a host makes, to hand to a vat, holds the built-in
-members alone, and the vat adds the rest (see
-[Which context offers which sources](#which-context-offers-which-sources)).
+ones, if it has any, under names of their own. Such a member is no built-in
+object: each vat makes its own of the module, the first time one of its programs
+imports the source, or imports the source's name from the naked `core:` (`import
+{ options } from core:`, or a namespace import of `core:` with a reference to
+`options`), or the first time another module which imports what it exports is
+made (see [Modules](#modules)), so that the module's functions are objects of
+the vat which calls them, and a vat which never imports them never makes them.
+Their [sequence
+numbers](../../../src/flan-system/skeletons/core/base/Iota.flan#the-systems-own)
+are as a built-in member's are, though, and making them changes no others. They
+are pure all the same, as every `core:` member is: a module imports only from
+the `core:` sources and the implementation's internal modules ([`sys:`](#sys)),
+and is granted nothing, so its functions are functions of their arguments,
+conveying no authority. Flan is evaluated only in a vat, so it is a vat which
+has such a member: an import resolution a host makes, to hand to a vat, holds
+the built-in members alone, and the vat adds the rest (see [Which context offers
+which sources](#which-context-offers-which-sources)).
 
 ```console
 $ flan
@@ -261,12 +260,12 @@ entry1:1:1-27: Cannot import from `cap:`: no such source.
 
 A program embedding the `flan` library which makes a vat hands it an import
 resolution, which says what each source holds, the host facilities it grants,
-and any data or custom grant entries, and must: a vat has no default, so it
-can resolve only what it is handed. Each vat constructs its own built-in
-capability objects (`stdout`, `stderr`, `stdin`, `fileSystem`, `terminal`,
-`vats`, and `debugger`) from those facilities, alongside any data or mock
-entries in the resolution's grant, so the same resolution can serve any number
-of vats, each with its own objects and `iota`s.
+and any data or custom grant entries, and must: a vat has no default, so it can
+resolve only what it is handed. Each vat made with a resolution constructs its
+own built-in capability objects (`stdout`, `stderr`, `stdin`, `fileSystem`,
+`terminal`, `vats`, and `debugger`) from those facilities, alongside any data or
+mock entries in the resolution's grant, so the same resolution can serve any
+number of vats, each with its own objects and `iota`s.
 
 Authority this way, only from what a program is handed, is the
 object-capability model's (see the Flan chapter's

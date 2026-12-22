@@ -24,9 +24,10 @@ grow into Flan's guards) is documentation notation, not Flan syntax:
 
 The reason to build this in steps: checking bare names on arguments, results,
 declarations, and class members (and `:: void` at parse time on results)
-exercises the [guard protocol](../manual/runtime/class.md#methods) and the AST
-and error design without committing yet to guard-expression syntax or how
-compound guards are constructed and cached.
+exercises the [guard
+protocol](../../src/flan-system/skeletons/core/base/Class.flan#the-guard-protocol)
+and the AST and error design without committing yet to guard-expression syntax
+or how compound guards are constructed and cached.
 
 Decided so far: every value guard checks its value through the guard protocol
 (`.accepts()` and `.assertAccepts()`), `:: void` on results is enforced at

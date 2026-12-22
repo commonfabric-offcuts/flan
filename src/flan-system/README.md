@@ -128,9 +128,8 @@ guidelines](../../docs/development/coding-guidelines/flan.md#skeletons).
 * `skeletons/core/errors.flan` -- `core:errors`, the rendering of the parts of
   an error as text
   ([`docs/manual/runtime/errors.md`](../../docs/manual/runtime/errors.md)).
-* `skeletons/core/base.flan` -- `core:base`, the built-in classes
-  ([`docs/manual/runtime/class.md`](../../docs/manual/runtime/class.md)). Each
-  class has a file of its own, <code>skeletons/core/base/<i>Name</i>.flan</code>.
+* `skeletons/core/base.flan` -- `core:base`, the built-in classes. Each class
+  has a file of its own, <code>skeletons/core/base/<i>Name</i>.flan</code>.
 * `skeletons/core/guards.flan` -- `core:guards`, the constructors of guards
   ([`docs/manual/runtime/guards.md`](../../docs/manual/runtime/guards.md)).
 * `skeletons/core/implementation.flan` -- `core:implementation`, the

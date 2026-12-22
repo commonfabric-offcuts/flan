@@ -243,7 +243,8 @@ pub(crate) struct ClassCode {
     pub(crate) class_slot: u32,
     pub(crate) vars: Vec<CompiledClassVar>,
     pub(crate) ctor: FuncCodeId,
-    pub(crate) ctor_is_simple: bool,
+    pub(crate) ctor_span: Span,
+    pub(crate) ctor_is_default_pass: bool,
     pub(crate) ctor_is_simple_zero_arg: bool,
     pub(crate) methods: Vec<(Wtf8String, FuncCodeId)>,
     pub(crate) final_method_names: Vec<Wtf8String>,
@@ -265,7 +266,8 @@ impl ClassCode {
             class_slot: 0,
             vars: Vec::new(),
             ctor: FuncCodeId(0),
-            ctor_is_simple: false,
+            ctor_span: Span::default(),
+            ctor_is_default_pass: false,
             ctor_is_simple_zero_arg: false,
             methods: Vec::new(),
             final_method_names: Vec::new(),
@@ -2238,7 +2240,8 @@ impl<'a> Compiler<'a> {
                         methods.push((mname, mid));
                     }
 
-                    let (ctor_is_simple, ctor_is_simple_zero_arg) = classify_simple_ctor(class_def);
+                    let (ctor_is_default_pass, ctor_is_simple_zero_arg) =
+                        classify_simple_ctor(class_def);
 
                     self.classes[class_code_id.0 as usize] = ClassCode {
                         name: class_def.name.clone(),
@@ -2253,7 +2256,8 @@ impl<'a> Compiler<'a> {
                         class_slot,
                         vars,
                         ctor: ctor_id,
-                        ctor_is_simple,
+                        ctor_span: class_def.instance_constructor.span.clone(),
+                        ctor_is_default_pass,
                         ctor_is_simple_zero_arg,
                         methods: methods.clone(),
                         final_method_names: class_def.final_method_names.clone(),
@@ -3583,9 +3587,10 @@ fn stmt_span(stmt: &Statement) -> &Span {
 }
 
 /// Mirrors JS `Translator.#simpleConstructorElseNull` to determine whether the
-/// constructor runs without pushing a constructor frame (`ctor_is_simple`) and
-/// whether it takes zero arguments (`ctor_is_simple_zero_arg`, reporting
-/// `MethodArgCount("op new")` instead of `FunctionArgCount`).
+/// constructor is a synthesized pass-through default constructor
+/// (`ctor_is_default_pass`) and whether it is a simple zero-arg constructor
+/// (`ctor_is_simple_zero_arg`, reporting `MethodArgCount("op new")` instead of
+/// `FunctionArgCount`).
 fn classify_simple_ctor(class_def: &ClassDef) -> (bool, bool) {
     let ctor = &class_def.instance_constructor;
     let ivar_names: HashSet<&Wtf8String> =
@@ -3593,8 +3598,10 @@ fn classify_simple_ctor(class_def: &ClassDef) -> (bool, bool) {
     let two_rests = ctor.params.len() == 2
         && ctor.params[0].kind == ParamKind::Rest
         && ctor.params[0].guard.is_none()
+        && ctor.params[0].span.start.is_none()
         && ctor.params[1].kind == ParamKind::KeywordRest
-        && ctor.params[1].guard.is_none();
+        && ctor.params[1].guard.is_none()
+        && ctor.params[1].span.start.is_none();
     let args_name = if two_rests {
         ctor.params[0].name.as_ref()
     } else {
@@ -3705,7 +3712,7 @@ fn classify_simple_ctor(class_def: &ClassDef) -> (bool, bool) {
         }
     }
 
-    (true, !pass)
+    (pass, !pass)
 }
 
 fn span_over(first: &Span, last: &Span) -> Span {

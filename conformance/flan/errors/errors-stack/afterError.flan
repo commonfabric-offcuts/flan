@@ -1,0 +1,48 @@
+import { locationOf } from core:errors
+import { fval1 } from core:dataFormats
+
+fn log(unused label) { void }
+
+fn finallyBuiltIn() {
+  try { fval1.parse("") } finally { stdout.printStr("") }
+}
+
+fn finallyFunction() {
+  try { fval1.parse("") } finally { log("closing") }
+}
+
+fn finallyError() {
+  try { fval1.parse("") } finally {
+    try { fval1.parse("[") } catch (unused e) { void }
+  }
+}
+
+fn nested() {
+  try {
+    try { fval1.parse("") } finally { log("inner") }
+  } finally {
+    log("outer")
+  }
+}
+
+fn rethrow() {
+  try { fval1.parse("") } catch (e) {
+    log("again")
+    throw e
+  }
+}
+
+fn runtime() {
+  try { [1].nope() } finally { log("closing") }
+}
+
+const all = [
+  finallyBuiltIn, finallyFunction, finallyError, nested, rethrow, runtime
+]
+
+all.forEach(fn (-, f) {
+  try { f() } catch (e) {
+    const at = e.stack[0]
+    stdout.printStr(`${at[@name]}: ${locationOf(at[@span])}\n`)
+  }
+})

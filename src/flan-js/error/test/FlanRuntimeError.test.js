@@ -1,5 +1,5 @@
 import { FabricInt } from '@this/data-model';
-import { FlanError, FlanRuntimeError } from '@this/error';
+import { FlanError, FlanRuntimeError, FlanSyntaxError } from '@this/error';
 import { ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 
@@ -48,6 +48,14 @@ describe('FlanRuntimeError', () => {
     expect(FlanRuntimeError.withSpan(plain, null)).toBe(plain);
     expect(plain.span).toBe(null);
     expect(plain.catalogMessage).toBe(plain.message);
+  });
+
+  test('`withSpan()` gives a syntax error its call\'s span', () => {
+    const span  = { path: 'p', start: 3, length: 4 };
+    const error = FlanSyntaxError.expected('a value', { line: 1, column: 2 });
+
+    expect(FlanRuntimeError.withSpan(error, span)).toBe(error);
+    expect(error.callSpan).toBe(span);
   });
 
   test('`withSpan()` keeps an error marked `unlocated()`, and only one with no span', () => {

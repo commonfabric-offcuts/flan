@@ -134,7 +134,7 @@ and its string is the tag: `#(@Tag@1)(1)` is `#Tag@1(1)`.
 ## What the methods share
 
 Every value of type `symbol` is of the
-[class](../../../../../docs/manual/runtime/class.md) `Symbol`, which is under
+[class](./Class.flan) `Symbol`, which is under
 `Value`. Besides the [universal
 methods](../../../../../docs/manual/data-model/README.md#universal-methods), a
 symbol has the getter `.string`, which this page specifies. A symbol has no

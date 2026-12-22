@@ -3,7 +3,7 @@ Classes
 
 A **class statement** defines a class, and a **class expression** makes one
 where an operand is wanted (see [class expressions](#class-expressions)): a
-[class](../manual/runtime/class.md) whose
+[class](../../src/flan-system/skeletons/core/base/Class.flan) whose
 objects a program makes with [`new`](./expressions.md#construction-new),
 each with state of its own (its **instance variables**) and methods which
 operate on that state. An object's instance variables are its own: only its
@@ -83,20 +83,19 @@ class Point {
 const p = new Point(1, 2).plus(new Point(10, 20))
 ```
 
-The class statement stands wherever a
-[function statement](./functions.md#function-statements) may, and binds the
-class's name as a function statement binds a function's, as a `const` does. Class statements and
-function statements next to one another form one run, whose members may
-refer to each other, as a run of function statements' may. Each evaluation
-of a class statement makes a new class, with an
-[`iota`](../manual/runtime/iota.md) of its own named the class's name, whose
-superclass is the class its `extends` gives (see
-[subclasses](#subclasses)). A class statement with no `extends` is the same
-as one with `extends Object`: `Object` there is a name, found as any name
-is, so it is the class `Object` of the [universal
+The class statement stands wherever a [function
+statement](./functions.md#function-statements) may, and binds the class's name
+as a function statement binds a function's, as a `const` does. Class statements
+and function statements next to one another form one run, whose members may
+refer to each other, as a run of function statements' may. Each evaluation of a
+class statement makes a new class, with an
+[`iota`](../../src/flan-system/skeletons/core/base/Iota.flan) of its own named
+the class's name, whose superclass is the class its `extends` gives (see
+[subclasses](#subclasses)). A class statement with no `extends` is the same as
+one with `extends Object`: `Object` there is a name, found as any name is, so it
+is the class `Object` of the [universal
 prelude](../manual/runtime/imports.md#the-universal-prelude) unless the program
-binds the name otherwise.
-`final` marks a class which no class extends.
+binds the name otherwise. `final` marks a class which no class extends.
 
 The words `class`, `final`, `public`, `static`, `this`, `extends`, and
 `super` are reserved.
@@ -145,9 +144,10 @@ const Plain = class {}
 `withName` makes a new class each time it is called (a "mixin"), and
 `Plain.name` is `@"(anonymous)"`.
 
-An anonymous class's [`iota`](../manual/runtime/iota.md), and its metaclass's
-and its objects', has no name, so its written form shows its sequence number
-(`#Class(3)`), as an anonymous function's does.
+An anonymous class's
+[`iota`](../../src/flan-system/skeletons/core/base/Iota.flan), and its
+metaclass's and its objects', has no name, so its written form shows its
+sequence number (`#Class(3)`), as an anonymous function's does.
 
 ## Instance variables
 
@@ -992,15 +992,17 @@ body, and anywhere but before `(` or `.`.
 
 ## The class as an object
 
-A class is an [object](../manual/runtime/object.md), of a class of its own: its
-**metaclass**, which `.class` of the class gives, a class whose one instance is
-the class (see [metaclasses](../manual/runtime/class.md#metaclasses)). The
-metaclass of `Point` is named `metaclass Point`; its superclass is `Object`'s
-metaclass, `metaclass Object` (for a subclass, its superclass's metaclass); and
-it is of the class `Class`. `new` of a metaclass is an error, as its one
-instance already exists. As the instance of its metaclass, a class is made as an
-object is, with a part of each class over it holding that class's static state
-(see [class initialization](./initialization.md#class-initialization)).
+A class is an [object](../../src/flan-system/skeletons/core/base/Object.flan),
+of a class of its own: its **metaclass**, which `.class` of the class gives, a
+class whose one instance is the class (see
+[metaclasses](../../src/flan-system/skeletons/core/base/Class.flan#metaclasses)).
+The metaclass of `Point` is named `metaclass Point`; its superclass is
+`Object`'s metaclass, `metaclass Object` (for a subclass, its superclass's
+metaclass); and it is of the class `Class`. `new` of a metaclass is an error, as
+its one instance already exists. As the instance of its metaclass, a class is
+made as an object is, with a part of each class over it holding that class's
+static state (see [class
+initialization](./initialization.md#class-initialization)).
 
 ```console
 $ flan
@@ -1027,9 +1029,10 @@ instance variables (by the constructor's arguments, then the initializers, then
 the rest of the constructor), and gives it. A class with no constructor takes no
 arguments.
 
-An object of a class is an [object](../manual/runtime/object.md): it is
-compared, ordered, and hashed by identity, equal only to itself. It has the
-universal methods, and its class's public methods. `.class` is its class,
+An object of a class is an
+[object](../../src/flan-system/skeletons/core/base/Object.flan): it is compared,
+ordered, and hashed by identity, equal only to itself. It has the universal
+methods, and its class's public methods. `.class` is its class,
 <code><i>object</i> instanceof <i>class</i></code> is `true` of its class and
 `Object` (and of every class over its class), and a class's `.name` is its
 name (`@Point`) and `.superclass` is `Object` or its superclass.

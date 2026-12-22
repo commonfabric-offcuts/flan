@@ -47,21 +47,25 @@ $ printf '[1, 2] {"a": 3}' | flan --eval 'import { RewindableInputStream } from 
 
 ## The value
 
-A data format is an [object](./object.md), whose `iota` is named as the format
-is. So it is [equal](../data-model/README.md#equality) only to itself, and the
-[`debug` form](../../formats/debug.md) alone writes it, as `#ValueFormat(json)`.
+A data format is an
+[object](../../../src/flan-system/skeletons/core/base/Object.flan), whose `iota`
+is named as the format is. So it is [equal](../data-model/README.md#equality)
+only to itself, and the [`debug` form](../../formats/debug.md) alone writes it,
+as `#ValueFormat(json)`.
 
-Its [class](./class.md) is under `DataFormat`, so <code><i>x</i> instanceof
-DataFormat</code> holds of every data format, and `:: DataFormat` is the guard
-for one. The classes under `DataFormat` differ in their methods:
+Its [class](../../../src/flan-system/skeletons/core/base/Class.flan) is under
+`DataFormat`, so <code><i>x</i> instanceof DataFormat</code> holds of every data
+format, and `:: DataFormat` is the guard for one. The classes under `DataFormat`
+differ in their methods:
 
 * `ValueFormat` -- The formats which values are both read and written in:
   `fval1`, `fvj1`, `json`, and `jsonc`.
 * `FlanCodeFormat` -- `flanCode`.
 * `StringFormat` -- `string`.
 * `DebugFormat` -- `debug`.
-* `DebuggerFormat` -- [`debugger.format`](./debugger.md#debuggerformat), which
-  writes the `debug` form showing objects' state.
+* `DebuggerFormat` --
+  [`debugger.format`](../../../src/flan-system/skeletons/core/base/DebuggerFormat.flan),
+  which writes the `debug` form showing objects' state.
 
 All of them are in [`core:base`](./imports.md#core). None is constructable with
 `new`, and no class statement may extend one: `DataFormat` is sealed, and the
@@ -483,8 +487,9 @@ each by itself:
   which is not a terminal is plain, and not laid out, unless that option says
   otherwise.
 * A host with no such settings prints the value plain, and not laid out. No host
-  has any for a stream which a [file system](./file-system.md) opens, which is
-  never a terminal.
+  has any for a stream which a [file
+  system](../../../src/flan-system/skeletons/core/base/FileSystem.flan) opens,
+  which is never a terminal.
 
 A palette which names `border` needs a width which is a number of columns, and
 is an error without one. The host's own palette is no error there: it is used

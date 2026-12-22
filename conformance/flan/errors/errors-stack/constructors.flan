@@ -1,0 +1,84 @@
+fn log(x) => x
+fn fail() { throw #a@1(1) }
+
+class Failing { constructor() { fail() } }
+class Picky { constructor(x) { log(x) } }
+
+class SuperOnly extends Failing { constructor() { super() } }
+class SuperMore extends Failing { constructor() { super(); log(1) } }
+class ImpliedOnly extends Failing { constructor() { } }
+class ImpliedMore extends Failing { constructor() { log(1) } }
+class NoneWritten extends Failing { }
+class ArgsOnly extends Picky { constructor() { super() } }
+class ArgsMore extends Picky { constructor() { log(1); super() } }
+class ArgsNone extends Picky { }
+
+class GuardOnly { unused const x :: Int = "a"; constructor() { } }
+class GuardMore { unused const x :: Int = "a"; constructor() { log(1) } }
+class GuardNone { unused const x :: Int = "a" }
+
+class InitOnly { unused const x = [1][@a]; constructor() { } }
+class InitMore { unused const x = [1][@a]; constructor() { log(1) } }
+class InitNone { unused const x = [1][@a] }
+class CallOnly { unused const x = fail(); constructor() { } }
+class CallMore { unused const x = fail(); constructor() { log(1) } }
+class CallNone { unused const x = fail() }
+
+class MadeOnly {
+  const e = new Error(#a@1(1))
+  constructor() { }
+  public "get e"() => e
+}
+class MadeMore {
+  const e = new Error(#a@1(1))
+  constructor() { log(1) }
+  public "get e"() => e
+}
+class MadeNone {
+  const e = new Error(#a@1(1))
+  public "get e"() => e
+}
+class MadeLast {
+  const e
+  constructor() { e = new Error(#a@1(1)) }
+  public "get e"() => e
+}
+
+class Static {
+  static { if (this.name == @Under) { fail() } }
+}
+fn defineUnder() {
+  class Under extends Static { }
+  return Under
+}
+
+const text = dataFormats.string.readToEnd(
+  fileSystem.openRead("constructors.flan"))
+
+fn make(c) { throw new c().e }
+
+// Shows where each frame of the stack is, out to the use of the class.
+fn show(name, f, arg) {
+  try { f(arg) } catch (e) {
+    let result = name.string
+
+    e.stack[..e.stack.length - 4].forEach(fn (-, at) {
+      result = `${result} ${errors.locationOf(at[@span], text)}`
+    })
+
+    return result
+  }
+}
+
+const classes = [
+  SuperOnly, SuperMore, ImpliedOnly, ImpliedMore, NoneWritten,
+  ArgsOnly, ArgsMore, ArgsNone,
+  GuardOnly, GuardMore, GuardNone,
+  InitOnly, InitMore, InitNone, CallOnly, CallMore, CallNone,
+  MadeOnly, MadeMore, MadeNone, MadeLast
+]
+
+=> [
+  ...classes.map(fn (-, c) => show(c.name, make, c)),
+  show(@Under, fn (-) => defineUnder(), 1)
+]

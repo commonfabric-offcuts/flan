@@ -6,21 +6,84 @@ import { arrayOf } from core:guards
 const Records = arrayOf(Record)
 
 ---
-What a `throw` throws, and a `catch` catches. The manual's page on
-[errors](../../../../../docs/manual/runtime/error.md) specifies it.
+What a `throw` throws, and a `catch` catches.
 
 A program gets one by catching it, or makes one with `new`. The system makes
 those for its own errors, and a
 [`throw`](../../../../../docs/flan/try-and-throw.md#errors-as-values-try-and-throw)
 of a pickle makes one of that pickle.
 
-An error has a [`.problem`](#problem), which is a pickle of what went wrong; a
-[`.stack`](#stack), of the calls which were being evaluated; and a
-[`.cause`](#cause), if it wraps another error. The functions of
-[`core:errors`](../errors.flan) make text of them.
+## Overview and semantics
 
-It is equal only to itself, and throwing it again throws the same object, with
-its stack unchanged.
+An error carries three things:
+
+* Its [`.problem`](#problem), a [pickle](./Pickle.flan) of what went wrong. It
+  is the error's data, and the part which a program usually inspects. The
+  payload of one of the system's is a record of the facts, as in
+  `#core.problem.IndexNotInt@1 { className: @Symbol }`.
+* Its [`.stack`](#stack), an array of the calls which were being evaluated.
+* Its [`.cause`](#cause), the error which this one wraps, if it was made with
+  one.
+
+The functions of [`core:errors`](../errors.flan) make text of them.
+
+```console
+$ flan
+> const e = try { => [1][@x] } catch (e) { => e }
+> e.problem
+#core.problem.IndexNotInt@1 {
+  className: @Symbol
+}
+> e.stack.length
+1
+> e.cause?
+false
+```
+
+An error is an [identity-bearing
+object](../../../../../docs/manual/runtime/README.md#identity-bearing-objects):
+equal only to itself, and not writable in FVAL1 or the other data formats,
+though its problem and its stack are plain data, which are. Throwing an error
+again (`throw e`) throws the same object, its stack unchanged. Its `iota` is
+made by the vat which it is made in, when it is made.
+
+## How errors are made
+
+* By [<code>new Error(<i>problem</i>, cause: <i>c</i>, stack:
+  <i>s</i>)</code>](../../../../../docs/flan/expressions.md#construction-new), a
+  call of the [constructor](#constructor). It captures the stack at the `new`
+  unless given one, its first frame the `new` itself. A wrong argument is a
+  catchable error, as any method's is.
+* By a `throw` of a pickle, or the braced <code>throw { <i>problem</i>, cause:
+  <i>c</i>, stack: <i>s</i> }</code>, which is the same construction:
+  <code>throw <i>pickle</i></code> makes what <code>throw new
+  Error(<i>pickle</i>)</code> would, made at the `throw`, and the braced form
+  what <code>throw new Error(<i>problem</i>, cause: <i>c</i>, stack:
+  <i>s</i>)</code> would, so its stack is captured at the `throw` unless given
+  one. An error made with `new` and thrown later keeps the stack of its `new`.
+* By the system, for its own errors which a program can catch: the errors of
+  values and calls (an index of the wrong class, a wrong argument, and so on),
+  and those of arithmetic, comparison, conversion and coercion, and templates
+  (division by zero, operands of different classes, an `as` that cannot convert,
+  and so on); and those of options, streams and files, the data formats'
+  writing, and hashing (a value JSON cannot write, a closed stream, a file which
+  cannot be opened, and so on); and a syntax error which a call raises as the
+  program runs, as a data format's `parse` or `read` does
+  (`core.problem.NotWellFormed@1`; the [errors
+  catalog](../../../../../docs/flan/errors.md#runtime-errors) names each one's
+  problem). Its stack is captured as it leaves the function it arose in, or at
+  the `try` it reaches first, so its first frame is where it arose (for a syntax
+  error, the call which raised it).
+* By its crossing into another
+  [vat](../../../../../docs/manual/runtime/vats.md#what-crosses): an error of
+  one vat is made again in each vat it crosses into, once, of the same problem
+  and stack.
+* Never for an error past one of the implementation's limits: that ends the run,
+  and no `Error` is made of it (see [errors past the
+  limits](../../../../../docs/flan/errors.md#errors-which-end-the-run)).
+
+Making an error, with its stack, takes time in proportion to how deep the calls
+are; throwing one already made does not.
 ---
 export final class Error extends Object {
   ---
@@ -102,8 +165,11 @@ export final class Error extends Object {
     what was being evaluated in the frame. In the first frame, that is where the
     error arose, and in each later one, it is the call of the frame before it.
   * The `name` is that of the function which the frame is a call of, as a
-    symbol. It is absent at the top of the program, and for an anonymous
-    function.
+    symbol. It is absent at the top of the program, for an anonymous function,
+    and for a class's own code, such as its constructor.
+
+  What has a frame is stated with [`try` and
+  `throw`](../../../../../docs/flan/try-and-throw.md#errors-as-values-try-and-throw).
 
   An error made with a stack, given to `new` or in a braced `throw`, has that
   array, so an empty one if it was made with `stack: []`. Each read of it gives

@@ -2,6 +2,7 @@ import { MessageText } from '@this/text-syntax';
 
 import { FlanError } from '#x/FlanError';
 
+/** @typedef {import('#x/FlanRuntimeError').ErrorSpan} ErrorSpan */
 /**
  * @typedef {import('#x/StandardPayloadProblem').StandardPayloadProblem}
  *   StandardPayloadProblem
@@ -36,7 +37,8 @@ import { FlanError } from '#x/FlanError';
  * `read`) also says which format it is of ({@link #formatName}), as the
  * format adds it ({@link FlanSyntaxError.withFormat}); a program can catch
  * such an error, as the problem `core.problem.NotWellFormed@1` (see the
- * manual's errors as values).
+ * manual's errors as values). Where the text is wrong is not where the program
+ * was, so the error carries that apart from its location ({@link #callSpan}).
  */
 export class FlanSyntaxError extends FlanError {
   /** @type {?string} The path (or other designation) of the source, if any. */
@@ -70,6 +72,12 @@ export class FlanSyntaxError extends FlanError {
   #endsRun = false;
 
   /**
+   * @type {?ErrorSpan} The span of the call which raised it (see
+   * {@link #callSpan}), or `null` for none.
+   */
+  #callSpan = null;
+
+  /**
    * Constructs an instance.
    *
    * @param {string} message The message, without any location information.
@@ -98,6 +106,15 @@ export class FlanSyntaxError extends FlanError {
   //
   // Instance members
   //
+
+  /**
+   * @returns {?ErrorSpan} The span of the call which raised it, in the program
+   * which made that call as it ran (see {@link #withCallSpan}), or `null` if
+   * no call did, or none with a span.
+   */
+  get callSpan() {
+    return this.#callSpan;
+  }
 
   /**
    * @returns {string} The message, without the location: the text the
@@ -2686,6 +2703,21 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
+   * Gets an error as it leaves a call the program made, with the call's span
+   * ({@link #callSpan}): the error itself, which is given the span unless it
+   * has one already, that of the call inside this one which raised it.
+   *
+   * @param {FlanSyntaxError} error The error.
+   * @param {?ErrorSpan} span The call's span, or `null` for none.
+   * @returns {FlanSyntaxError} `error`.
+   */
+  static withCallSpan(error, span) {
+    error.#callSpan ??= span;
+
+    return error;
+  }
+
+  /**
    * Gets the same error, as the data format whose text it is about raises
    * it: with the format's name ({@link #formatName}), and otherwise the same.
    * An error which already has a format is given back as it is.
@@ -2707,7 +2739,8 @@ export class FlanSyntaxError extends FlanError {
     });
 
     result.#formatName = formatName;
-    result.#endsRun = error.#endsRun;
+    result.#endsRun    = error.#endsRun;
+    result.#callSpan   = error.#callSpan;
 
     return result;
   }

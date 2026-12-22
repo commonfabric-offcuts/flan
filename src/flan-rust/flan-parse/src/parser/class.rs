@@ -29,11 +29,11 @@ pub(super) enum ClassMemberPending {
         member_start: usize,
     },
     /// Parsing the class's `constructor(...) ...`.
-    Constructor { kw_pos: usize },
+    Constructor,
     /// Parsing a `public` (or `final public`) method.
     Method { is_final: bool },
     /// Parsing a private helper `fn` function.
-    Helper { kw_pos: usize, marked_unused: bool },
+    Helper { marked_unused: bool },
     /// Idle (not waiting for a member sub-parse).
     None,
 }
@@ -81,7 +81,7 @@ impl<'a> Parser<'a> {
         }
 
         self.lexer.end_at_line_breaks();
-        let peeked = self.lexer.peek_token()?;
+        let peeked = self.lexer.peek_token();
         let (name, name_span) = if peeked.is_punct("{") || peeked.is_word(self.src(), "extends") {
             (None, None)
         } else {
@@ -93,12 +93,13 @@ impl<'a> Parser<'a> {
             }
             let n = self.name_from(&name_tok, true)?;
             self.check_not_block_name(&n, name_tok.pos)?;
+            self.check_statement_name(first_pos, &n, name_tok.pos)?;
             let sp = self.span_from(name_tok.pos);
             (Some(n), Some(sp))
         };
 
         self.lexer.end_at_line_breaks();
-        if self.lexer.peek_token()?.is_word(self.src(), "extends") {
+        if self.lexer.peek_token().is_word(self.src(), "extends") {
             self.lexer.next_token()?;
             self.lexer.end_at_line_breaks();
             stack.push(ParseFrame::ClassExtends {
@@ -274,18 +275,11 @@ impl<'a> Parser<'a> {
                 var.span = span;
                 state.vars.push(*var);
             }
-            ClassMemberPending::Constructor { kw_pos } => {
+            ClassMemberPending::Constructor => {
                 let Ret::Primary(mut pr) = ret else {
                     unreachable!();
                 };
                 let ctor = take_fn_def(&mut pr.expr);
-                if let Expr::Block {
-                    breaker: Some(b), ..
-                } = ctor.body.as_ref()
-                    && b.as_str() == Some("break return")
-                {
-                    return Err(self.syn_msg(kw_pos, "Cannot use `return` in a constructor."));
-                }
                 state.constructor = Some(ctor);
             }
             ClassMemberPending::Method { is_final } => {
@@ -298,21 +292,12 @@ impl<'a> Parser<'a> {
                 }
                 state.methods.push(method);
             }
-            ClassMemberPending::Helper {
-                kw_pos,
-                marked_unused,
-            } => {
+            ClassMemberPending::Helper { marked_unused } => {
                 let Ret::Primary(mut pr) = ret else {
                     unreachable!();
                 };
                 let mut func = take_fn_def(&mut pr.expr);
                 let fname = func.name.clone().expect("helper function has name");
-                if self.declared.contains_key(&fname) {
-                    return Err(self.syn_msg(
-                        kw_pos,
-                        format!("Cannot declare `{}` twice.", reference_text_of(&fname)),
-                    ));
-                }
                 self.declared.insert(fname, DeclKind::Function);
                 func.unused = marked_unused;
                 state.funcs.push(func);
@@ -325,7 +310,7 @@ impl<'a> Parser<'a> {
 
     fn consume_class_member_end(&mut self) -> Result<(), ParseError> {
         self.lexer.end_at_line_breaks();
-        let after = self.lexer.peek_token()?;
+        let after = self.lexer.peek_token();
         if after.is_punct(";") {
             self.lexer.next_token()?;
         } else if after.kind != FlanTokenKind::End && !after.is_punct("}") {
@@ -464,7 +449,7 @@ impl<'a> Parser<'a> {
                         "Static class members are not supported yet.".into(),
                     ));
                 }
-                Some("constructor") if self.lexer.peek_token()?.is_punct("(") => {
+                Some("constructor") if self.lexer.peek_token().is_punct("(") => {
                     if let Some(pos) = marked_unused {
                         return Err(self.unused_not_definition(pos));
                     }
@@ -473,9 +458,7 @@ impl<'a> Parser<'a> {
                             .syn_msg(member_start, "Cannot define a class's constructor twice."));
                     }
                     self.this_allowed = true;
-                    state.pending = ClassMemberPending::Constructor {
-                        kw_pos: member_start,
-                    };
+                    state.pending = ClassMemberPending::Constructor;
                     stack.push(ParseFrame::ClassBody(Box::new(state)));
                     return self.start_member_fn(member_start, true, None, false, stack);
                 }
@@ -484,7 +467,7 @@ impl<'a> Parser<'a> {
                         return Err(self.unused_not_definition(pos));
                     }
                     self.lexer.end_at_line_breaks();
-                    let next = self.lexer.peek_token()?;
+                    let next = self.lexer.peek_token();
                     self.check_static_not_after("public", &next)?;
                     if next.is_word(self.src(), "final") {
                         return Err(self.syn_msg(
@@ -506,7 +489,7 @@ impl<'a> Parser<'a> {
                 }
                 Some("fn") => {
                     self.lexer.end_at_line_breaks();
-                    let next = self.lexer.peek_token()?;
+                    let next = self.lexer.peek_token();
                     self.check_static_not_after("fn", &next)?;
                     if next.is_word(self.src(), "final") {
                         return Err(self.syn_msg(
@@ -518,8 +501,8 @@ impl<'a> Parser<'a> {
                         return Err(self.mismatch(&next, "an identifier"));
                     }
                     self.this_allowed = true;
+                    self.member_start = Some(member_start);
                     state.pending = ClassMemberPending::Helper {
-                        kw_pos: member_start,
                         marked_unused: marked_unused.is_some(),
                     };
                     stack.push(ParseFrame::ClassBody(Box::new(state)));
@@ -530,7 +513,7 @@ impl<'a> Parser<'a> {
                         return Err(self.unused_not_definition(pos));
                     }
                     self.lexer.end_at_line_breaks();
-                    let next = self.lexer.peek_token()?;
+                    let next = self.lexer.peek_token();
                     self.check_static_not_after("final", &next)?;
                     if next.is_word(self.src(), "class") {
                         return Err(ParseError::Unsupported(
@@ -539,7 +522,7 @@ impl<'a> Parser<'a> {
                     } else if next.is_word(self.src(), "public") {
                         let pub_tok = self.lexer.next_token()?;
                         self.lexer.end_at_line_breaks();
-                        let after_pub = self.lexer.peek_token()?;
+                        let after_pub = self.lexer.peek_token();
                         self.check_static_not_after("public", &after_pub)?;
                         if after_pub.is_word(self.src(), "final") {
                             return Err(self.syn_msg(

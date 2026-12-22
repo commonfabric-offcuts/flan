@@ -80,9 +80,12 @@ export class ValueFrame {
   key = null;
 
   /**
-   * @type {?Token} The `{` token, for errors. For a record, and for a
-   * message, its `#`.
+   * @type {?Set<string>} The keywords so far, that of the argument whose value
+   * is parsed next included. For a message.
    */
+  keywords = null;
+
+  /** @type {?Token} The `{` token, for errors. For a record. */
   open = null;
 
   /**

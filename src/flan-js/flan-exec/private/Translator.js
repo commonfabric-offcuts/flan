@@ -166,6 +166,13 @@ export class Translator {
   #memberSets = new WeakMap();
 
   /**
+   * @type {?FlanSpan} The span of the constructor being translated, or `null`
+   * for none: the span of a call of `super()` which the parser wrote in it,
+   * which has none of its own.
+   */
+  #constructorSpan = null;
+
+  /**
    * @type {WeakMap<VarSet, { guard: VarRef, varSpan: ?FlanSpan }>}
    * Initializer assignments of guarded `const` instance variables in a
    * `SimpleConstructor`, each with the member's guard reference and span.
@@ -1210,6 +1217,7 @@ export class Translator {
     const names = new Set(node.instanceVars.map((v) => v.name));
     const ctor  = node.instanceConstructor;
 
+    const ctorSpan        = Translator.#spanOf(ctor, path);
     const instanceGuarded = new Map();
 
     for (const v of node.instanceVars) {
@@ -1318,16 +1326,22 @@ export class Translator {
       simpleExec = {
         inits:     setsOf(simple.inits),
         post:      setsOf(simple.post),
+        quiet:     [...simple.inits, ...simple.post].every((st) =>
+          (st.expr.kind === 'literal') && !instanceGuarded.has(st.name)),
         pass:      simple.pass,
-        superSpan: Translator.#spanOf(simple.call, path)
+        superSpan: Translator.#spanOf(simple.call, path) ?? ctorSpan
       };
     } else {
       const memberInit = (instanceGuarded.size === 0)
         ? null
         : { vars: node.instanceVars, ctorArgSpans, path };
 
+      const outerSpan = this.#constructorSpan;
+
+      this.#constructorSpan = ctorSpan;
       construct = this.#translateFunction(ctor, path, instanceScope, false,
         memberInit, instanceGuardEnv, true);
+      this.#constructorSpan = outerSpan;
     }
 
     const methods = node.instanceMethods.map((m) =>
@@ -1835,6 +1849,7 @@ export class Translator {
    */
   #translateSuperConstruct(node, span, path, scope) {
     const { args, keywords } = node;
+    const callSpan           = span ?? this.#constructorSpan;
     const thisRef            = scope.resolve(Class.THIS_NAME);
     const superRef           = scope.resolve(Class.SUPER_NAME);
     /** @type {Array<ArgPiece>} */
@@ -1845,15 +1860,15 @@ export class Translator {
     if (listed && (keywords === null)
         && pieces.every((p) => p.kind === 'one')) {
       return new SuperConstructExec(pieces.map((p) => p.exec), thisRef,
-        superRef, span);
+        superRef, callSpan);
     }
 
-    return new ApplyExec(new SuperTargetExec(thisRef, superRef, span),
+    return new ApplyExec(new SuperTargetExec(thisRef, superRef, callSpan),
       Class.SUPER_CONSTRUCT_METHOD,
       listed
         ? new ArgListExec(pieces, Translator.#spanOf(args, path))
         : this.#translateExpression(args, path, scope),
-      span,
+      callSpan,
       (keywords === null)
         ? null
         : (this.#keywordListOf(keywords, path, scope)

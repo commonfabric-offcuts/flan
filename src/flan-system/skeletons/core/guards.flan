@@ -139,7 +139,7 @@ true
 
 * args:
   * predicate: The function, or any other
-    [callable](../../../../docs/manual/runtime/function.md#callables).
+    [callable](./base/Function.flan#callables).
   * name: The guard's name.
   * span: Where the guard is made, a record with the fields of a
     [`Span`](../../../../docs/flan/ast/spans.md).

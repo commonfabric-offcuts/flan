@@ -50,39 +50,41 @@ $ flan
 
 An [identity-bearing
 object](../manual/runtime/README.md#identity-bearing-objects) is written as `#`,
-the name of its [class](../manual/runtime/class.md), and in parentheses what
-tells it from others of its class: the name of its `iota`, written as a record
-key is (as it is when it is an identifier, and quoted as a string otherwise),
-or, for an `iota` with no name, its sequence number in decimal.
+the name of its [class](../../src/flan-system/skeletons/core/base/Class.flan),
+and in parentheses what tells it from others of its class: the name of its
+`iota`, written as a record key is (as it is when it is an identifier, and
+quoted as a string otherwise), or, for an `iota` with no name, its sequence
+number in decimal.
 
-* An [`iota`](../manual/runtime/iota.md) is <code>#Iota(<i>name</i>)</code>, or
-  <code>#Iota(<i>sequence</i>)</code> if it has no name: `#Iota(stdout)`,
-  `#Iota(0)`.
-* An [object](../manual/runtime/object.md) is written with its own `iota`'s name
-  or number: `#OutputStream(stdout)`, `#ValueFormat(json)`, `#Function(f)`, and
-  `#Function(12)` for an anonymous function. A
-  [forwarder](../manual/runtime/vats.md#what-crosses) is `#Forwarder(...)`, with
-  the name of what it stands for.
-* A [class](../manual/runtime/class.md) is <code>#Class(<i>name</i>)</code>,
-  whatever its own class (its metaclass): `#Class(Int)`, `#Class(Point)`,
-  `#Class(5)` for an anonymous class (whose `iota` has no name), and
-  `#Class("metaclass Point")` for a metaclass.
-* An object of a [class a program
-  defines](../flan/classes.md#output-forms), whose `iota` is named after
-  its class, is written with its sequence number always: `#Point(7)`.
+* An [`iota`](../../src/flan-system/skeletons/core/base/Iota.flan) is
+  <code>#Iota(<i>name</i>)</code>, or <code>#Iota(<i>sequence</i>)</code> if it
+  has no name: `#Iota(stdout)`, `#Iota(0)`.
+* An [object](../../src/flan-system/skeletons/core/base/Object.flan) is written
+  with its own `iota`'s name or number: `#OutputStream(stdout)`,
+  `#ValueFormat(json)`, `#Function(f)`, and `#Function(12)` for an anonymous
+  function. A [forwarder](../manual/runtime/vats.md#what-crosses) is
+  `#Forwarder(...)`, with the name of what it stands for.
+* A [class](../../src/flan-system/skeletons/core/base/Class.flan) is
+  <code>#Class(<i>name</i>)</code>, whatever its own class (its metaclass):
+  `#Class(Int)`, `#Class(Point)`, `#Class(5)` for an anonymous class (whose
+  `iota` has no name), and `#Class("metaclass Point")` for a metaclass.
+* An object of a [class a program defines](../flan/classes.md#output-forms),
+  whose `iota` is named after its class, is written with its sequence number
+  always: `#Point(7)`.
 
 A class's name is written as it is when it is an identifier, and quoted as
 a string otherwise: an object of an anonymous class is
 `#"(anonymous)"(7)`.
 
-Written with [`debugger`](../manual/runtime/debugger.md), the capability a
-host may grant, an object of a class a program defines has its state after
-it, a record of its instance variables: `#Point(7) { x: 3, y: 4 }`.
-That is how [`fvi`](../tools/fvi.md#debug) writes its results in this
-form, and how [`flan`](../tools/flan.md) prints the value of a program
-given with `--eval`, or of an entry of an interactive session.
-What a program writes in this form with `core:dataFormats`' `debug`, which
-is data anyone can have, never shows state.
+Written with
+[`debugger`](../../src/flan-system/skeletons/core/base/Debugger.flan), the
+capability a host may grant, an object of a class a program defines has its
+state after it, a record of its instance variables: `#Point(7) { x: 3, y: 4 }`.
+That is how [`fvi`](../tools/fvi.md#debug) writes its results in this form, and
+how [`flan`](../tools/flan.md) prints the value of a program given with
+`--eval`, or of an entry of an interactive session. What a program writes in
+this form with `core:dataFormats`' `debug`, which is data anyone can have, never
+shows state.
 
 ```console
 $ flan

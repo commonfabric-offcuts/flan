@@ -1,9 +1,10 @@
 Runtime library: `intrinsics`
 =============================
 
-The **intrinsics object** is the [object](./object.md) whose methods the forms
-of Flan which are not calls of a value's own methods are defined as: each
-[comparison](../../flan/operators.md#comparison-operators),
+The **intrinsics object** is the
+[object](../../../src/flan-system/skeletons/core/base/Object.flan) whose methods
+the forms of Flan which are not calls of a value's own methods are defined as:
+each [comparison](../../flan/operators.md#comparison-operators),
 [arithmetic](../../flan/operators.md#arithmetic-operators), and [bitwise
 operator](../../flan/operators.md#bitwise-operators), and the [coercion
 operator](../../flan/operators.md#the-coercion-operator-as) `as`, is a call of

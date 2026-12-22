@@ -51,29 +51,27 @@ guard](#optional-result-guards). A function with a block produces what its block
 does.
 
 Evaluating a function expression makes a new
-[function](../manual/runtime/function.md), an object with an `iota` of its own
-(taking the next sequence number), whose name is the function's name, if it
-has one. The function closes over the environment the expression is
-evaluated in: a call of it evaluates the block, or the expression after
-`=>`, in a scope inside that environment, in which each required argument
-is bound to the value passed in its place; each optional argument to the
-value passed in its place, if the call passes one, and otherwise to
-[`void`](./evaluation.md#producing-void); the rest argument, if there is one,
-to an array of the positional arguments passed after those (empty if there
-are none); each keyword argument to the value passed under its keyword, an
-optional one to `void` if the call passes none; and the keyword rest
-argument, if there is one, to a record of the keyword arguments passed whose
-keywords the function does not declare (empty if there are none). The call
-produces what the block produces (its `=>` value, or `void` without one), or
-what the expression produces. A call with fewer arguments than the function
-requires, or, with no rest argument, more than its required and
-optional arguments together, is a runtime error, as is a call which passes a
-keyword argument the function does not declare (unless it has a
-keyword rest argument, which takes any keyword), or leaves out a
-required keyword argument. A named function is bound to its
-own name in that scope too, so that it can call itself; the name is bound
-nowhere else, unless the function is a [function
-statement](#function-statements).
+[function](../../src/flan-system/skeletons/core/base/Function.flan), an object
+with an `iota` of its own (taking the next sequence number), whose name is the
+function's name, if it has one. The function closes over the environment the
+expression is evaluated in: a call of it evaluates the block, or the expression
+after `=>`, in a scope inside that environment, in which each required argument
+is bound to the value passed in its place; each optional argument to the value
+passed in its place, if the call passes one, and otherwise to
+[`void`](./evaluation.md#producing-void); the rest argument, if there is one, to
+an array of the positional arguments passed after those (empty if there are
+none); each keyword argument to the value passed under its keyword, an optional
+one to `void` if the call passes none; and the keyword rest argument, if there
+is one, to a record of the keyword arguments passed whose keywords the function
+does not declare (empty if there are none). The call produces what the block
+produces (its `=>` value, or `void` without one), or what the expression
+produces. A call with fewer arguments than the function requires, or, with no
+rest argument, more than its required and optional arguments together, is a
+runtime error, as is a call which passes a keyword argument the function does
+not declare (unless it has a keyword rest argument, which takes any keyword), or
+leaves out a required keyword argument. A named function is bound to its own
+name in that scope too, so that it can call itself; the name is bound nowhere
+else, unless the function is a [function statement](#function-statements).
 
 An omitted optional argument is bound, so referring to it is no unbound
 variable, but the reference produces `void`, which is an error where a
@@ -278,7 +276,8 @@ follows it as a `break`'s does (see [`while`](./blocks.md#while)), so a `return`
 followed by a line break returns `void`, as in JS. A `return` refers to the
 innermost function written around it, never to one which only calls the function
 it is in; with no function around it, it is a syntax error. A function whose
-body uses `return` makes the [breaker](../manual/runtime/breaker.md) `return`
+body uses `return` makes the
+[breaker](../../src/flan-system/skeletons/core/base/Breaker.flan) `return`
 invokes on each call; one whose body does not makes none.
 
 ```console
@@ -611,11 +610,11 @@ x)` is a function, bound to no name outside its own body. So `flan --eval
 prints the function.
 
 A function with no name is named `(anonymous)`: that is its `.name` (see
-[functions](../manual/runtime/function.md)). Its body binds `(anonymous)` to the
-function, as a named function's body binds its name, so an anonymous
-function can call itself as `#ident("(anonymous)")`, as an anonymous [class
-expression](./classes.md#class-expressions)'s code reaches the class. Its
-`iota` has no name, so its written form shows its sequence number
+[functions](../../src/flan-system/skeletons/core/base/Function.flan)). Its body
+binds `(anonymous)` to the function, as a named function's body binds its name,
+so an anonymous function can call itself as `#ident("(anonymous)")`, as an
+anonymous [class expression](./classes.md#class-expressions)'s code reaches the
+class. Its `iota` has no name, so its written form shows its sequence number
 (`#Function(10)`).
 
 ```console
@@ -665,10 +664,9 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
   of the function -- are not exempt.) Located at the block's `{`.
 * ``Cannot give the keyword argument `<keyword>` twice.`` -- A call with two
   [keyword arguments](#keyword-arguments) of the same keyword, each written
-  as a name (a computed keyword is no error). Located at the second one; in
-  FVAL1's
+  as a name (a computed keyword is no error), or such an FVAL1
   [message](../../src/flan-system/skeletons/core/base/Message.flan#fval1-syntax),
-  whose arguments are a call's, at the message's `#`.
+  whose arguments are a call's. Located at the second one.
 * ``Cannot mark the placeholder argument `-` `unused`: it binds nothing.``
   -- A [placeholder argument](#placeholder-arguments) with the word `unused`
   before it. Located at the word.

@@ -18,24 +18,28 @@ Contents:
 * [`args`, `argv`, and `env`](./args.md): the arguments handed to the
   evaluation, the raw arguments of the invocation, and the environment
   variables.
-* [`iota`](./iota.md): the least thing that has identity, and
-  `intrinsics.iota()`, which makes one.
-* [`object`](./object.md): a thing which has an `iota`.
-* [Classes](./class.md): the objects `.class` yields, which say what a
-  value does; and `core:base`, where a program finds them.
-* [Functions](./function.md): the objects that can be called.
+* [`iota`](../../../src/flan-system/skeletons/core/base/Iota.flan): the least
+  thing that has identity, and `intrinsics.iota()`, which makes one.
+* [`object`](../../../src/flan-system/skeletons/core/base/Object.flan): a thing
+  which has an `iota`.
+* [Classes](../../../src/flan-system/skeletons/core/base/Class.flan): the
+  objects `.class` yields, which say what a value does; and `core:base`, where a
+  program finds them.
+* [Functions](../../../src/flan-system/skeletons/core/base/Function.flan): the
+  objects that can be called.
 * [Streams](./streams.md): the objects `stdout` and `stderr`, which a program
   prints to, and `stdin`, which it reads from.
-* [`debugger`](./debugger.md): the object which renders a value in the
-  `debug` form showing objects' state, a capability a host may grant.
+* [`debugger`](../../../src/flan-system/skeletons/core/base/Debugger.flan): the
+  object which renders a value in the `debug` form showing objects' state, a
+  capability a host may grant.
 * [Data formats](./data-formats.md): `core:dataFormats`, the formats a
   program reads values from a stream in, and prints them to one in.
 * [Terminal palettes](./tty.md): `core:tty`, the default palettes, and what a
   program needs to choose a palette for a terminal.
-* [Breakers](./breaker.md): the objects a `block` makes, whose `break`
-  ends it early.
-* [Errors](./error.md): the objects a `throw` throws and a `catch` catches,
-  of the class `Error`.
+* [Breakers](../../../src/flan-system/skeletons/core/base/Breaker.flan): the
+  objects a `block` makes, whose `break` ends it early.
+* [Errors](../../../src/flan-system/skeletons/core/base/Error.flan): the objects
+  a `throw` throws and a `catch` catches, of the class `Error`.
 * [Rendering errors](./errors.md): `core:errors`, the functions which render
   an error's problem and location as text.
 * [Guards](./guards.md): `core:guards`, the built-in guard constructors, and
@@ -45,10 +49,12 @@ Contents:
   a program; and the version of Unicode which the release provides.
 * [Command-line options](./options.md): `core:options`, which parses a
   command's arguments against a description of its options.
-* [The file system](./file-system.md): the object through which a program
-  opens files, as streams.
-* [The terminal](./terminal.md): the object through which a program reaches
-  the controlling terminal: whether there is one, and its background color.
+* [The file
+  system](../../../src/flan-system/skeletons/core/base/FileSystem.flan): the
+  object through which a program opens files, as streams.
+* [The terminal](../../../src/flan-system/skeletons/core/base/Terminal.flan):
+  the object through which a program reaches the controlling terminal: whether
+  there is one, and its background color.
 * [Making vats](./vats.md): `vats`, the object through which a program runs
   another program in a vat of its own, and calls it.
 * [`intrinsics`](./intrinsics.md): the object whose methods the
@@ -63,12 +69,12 @@ Contents:
 ## Vats
 
 A **vat** is where a program runs: one thread of control, and the
-[identity-bearing objects](#identity-bearing-objects) made in it. Evaluation
-in a vat is deterministic, and the same in every implementation of a release:
+[identity-bearing objects](#identity-bearing-objects) made in it. Evaluation in
+a vat is deterministic, and the same in every implementation of a release:
 nothing in a vat varies but its input (see [determinism](#determinism)). So the
 objects which a program makes, and their [sequence
-numbers](./iota.md#sequence-numbers), are the same in every run and in every
-implementation.
+numbers](../../../src/flan-system/skeletons/core/base/Iota.flan#sequence-numbers),
+are the same in every run and in every implementation.
 
 One run of `fvi` is one vat, however many values it reads. A program
 embedding the library makes a vat (`Vat`) and evaluates in environments made
@@ -200,37 +206,40 @@ of the `core:` namespaces `base`, `dataFormats`, `errors`,
 binds names of its own with
 [`const` declarations](../../flan/declarations.md#const-declarations).
 
-Every vat has its **built-in objects**, which its grant holds, each under
-its name (beside `args`, `argv`, and `env`; see
-[the grant](./imports.md#the-grant)):
+A vat which an evaluating context makes has its **built-in objects**, which its
+grant holds, each under its name (beside `args`, `argv`, and `env`; see [the
+grant](./imports.md#the-grant)). One which a program makes, with `vats.make()`,
+has only what its maker [grants](./vats.md#the-grant) it. The built-in objects
+are:
 
 | Name         | What it is |
 |:-------------|:-----------|
 | `stdout`     | An output stream: [the standard output](./streams.md), where the context has one |
 | `stderr`     | An output stream: [the standard error](./streams.md), where the context has one |
 | `stdin`      | An input stream: [the standard input](./streams.md#input-streams), where the context has one |
-| `fileSystem` | An object: [the file system](./file-system.md), where the context gives one |
-| `terminal`   | An object: [the terminal](./terminal.md), always (answering as "no terminal" where the context gives none) |
+| `fileSystem` | An object: [the file system](../../../src/flan-system/skeletons/core/base/FileSystem.flan), where the context gives one |
+| `terminal`   | An object: [the terminal](../../../src/flan-system/skeletons/core/base/Terminal.flan), always (answering as "no terminal" where the context gives none) |
 | `vats`       | An object: [the capability to make vats](./vats.md), where the context grants it |
-| `debugger`   | An object: [the capability which shows objects' state](./debugger.md), where the context grants it |
+| `debugger`   | An object: [the capability which shows objects' state](../../../src/flan-system/skeletons/core/base/Debugger.flan), where the context grants it |
 
-The [intrinsics object](./intrinsics.md), which each vat has its own of, is
-what every program has as `intrinsics`. (`core:intrinsics` holds the
-standard set, the same in every vat.)
-The comparison, arithmetic, and bitwise operators, messages, and the
-pickle, array, and record literals with expressions in them call its
-methods without any name being looked up (see
-[Flan AST types](../../flan/ast/intrinsics-object.md)), so a program's
-binding of the name `intrinsics` does not change what they do. The vat's
-own intrinsics hold the vat's [exit breaker](./breaker.md#the-exit-breaker),
+The [intrinsics object](./intrinsics.md), which each vat has its own of, is what
+every program has as `intrinsics`. (`core:intrinsics` holds the standard set,
+the same in every vat.) The comparison, arithmetic, and bitwise operators,
+messages, and the pickle, array, and record literals with expressions in them
+call its methods without any name being looked up (see [Flan AST
+types](../../flan/ast/intrinsics-object.md)), so a program's binding of the name
+`intrinsics` does not change what they do. The vat's own intrinsics hold the
+vat's [exit
+breaker](../../../src/flan-system/skeletons/core/base/Breaker.flan#the-exit-breaker),
 `intrinsics.exit`, too, which is not in its grant.
 
-The system's namespaces, for general use (what a program reaches for by
-name, as opposed to the intrinsics object, which is for the calls that
-parsing generates), are the [`core:` import sources](./imports.md#core):
-`core:base` holds the built-in [classes](./class.md), each by name;
-`core:dataFormats` the [data formats](./data-formats.md); `core:errors` the
-functions which [render errors](./errors.md); `core:guards` the built-in
+The system's namespaces, for general use (what a program reaches for by name, as
+opposed to the intrinsics object, which is for the calls that parsing
+generates), are the [`core:` import sources](./imports.md#core): `core:base`
+holds the built-in
+[classes](../../../src/flan-system/skeletons/core/base/Class.flan), each by
+name; `core:dataFormats` the [data formats](./data-formats.md); `core:errors`
+the functions which [render errors](./errors.md); `core:guards` the built-in
 [guard constructors](./guards.md); `core:implementation` what [the
 implementation](./implementation.md) says of itself; and `core:tty` the
 [terminal palettes](./tty.md). Each is a record, the same in every vat.
@@ -249,19 +258,23 @@ and there is nothing else to tell them apart. An **identity-bearing object**
 is a value that is not data: it is equal only to itself. There are two kinds
 of them:
 
-* An [`iota`](./iota.md) is an identity and nothing more. It has a **sequence
-  number**, an [`int`](../../../src/flan-system/skeletons/core/base/Int.flan),
-  which `.sequence` yields, and it may have a name, which `.name` yields.
-* An [`object`](./object.md) has an `iota` of its own, which `.iota` yields, and
-  the object's sequence number is that `iota`'s. A [function](./function.md) is
-  an object, and so are a [stream](./streams.md), a [data
+* An [`iota`](../../../src/flan-system/skeletons/core/base/Iota.flan) is an
+  identity and nothing more. It has a **sequence number**, an
+  [`int`](../../../src/flan-system/skeletons/core/base/Int.flan), which
+  `.sequence` yields, and it may have a name, which `.name` yields.
+* An [`object`](../../../src/flan-system/skeletons/core/base/Object.flan) has an
+  `iota` of its own, which `.iota` yields, and the object's sequence number is
+  that `iota`'s. A
+  [function](../../../src/flan-system/skeletons/core/base/Function.flan) is an
+  object, and so are a [stream](./streams.md), a [data
   format](./data-formats.md), the [intrinsics object](./intrinsics.md), and a
-  [class](./class.md); which of them an object is, is its class, which `.class`
-  yields.
+  [class](../../../src/flan-system/skeletons/core/base/Class.flan); which of
+  them an object is, is its class, which `.class` yields.
 
 Sequence numbers are given out by the vat, in the order in which its `iota`s are
 made, those of its built-in objects before any which a program makes (see
-[sequence numbers](./iota.md#sequence-numbers));
+[sequence
+numbers](../../../src/flan-system/skeletons/core/base/Iota.flan#sequence-numbers));
 [`intrinsics.iota()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#iota)
 is the one method that makes an `iota` alone.
 

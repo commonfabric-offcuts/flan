@@ -274,6 +274,35 @@ So `[1,\n  2,\n  3` fails at `3:4` (line 3, just past the `3`), `#Abc@1(1 ]`
 fails at `1:10` (the start of the `]` token), and `1.0_` fails at `1:1` (the
 start of the bad number).
 
+### Which error is reported
+
+A text with several syntax errors in it is reported with one, the first: an
+error is reported as soon as the text up to and including some token can't be
+the beginning of any well-formed text, whatever is wrong with what follows.
+Where one token shows two errors at once, the one reported is the one located
+first.
+
+```console
+$ flan --eval 'f(k: 1, k: 2 blorp)'
+program:1:9: Cannot give the keyword argument `k` twice.
+
+$ flan --eval 'f(k: 1, x blorp)'
+program:1:9: Cannot put a positional argument after a keyword argument.
+```
+
+In the first, the second `k:` can't be right, whatever comes after it. In the
+second, `x` alone could have begun a keyword argument, `x: 2`; the `blorp` shows
+that it is a positional argument, and is itself unexpected, and `x` comes first.
+
+Two kinds of errors come later than that:
+
+* A record literal's repeated keys, which are looked for once its `}` is read
+  (see `Duplicate key`, [below](#something-present-but-wrong)).
+* What is checked of a whole program: for instance, that each name used is
+  bound, that each name declared is used, that a `break` has a loop around it,
+  and most of the rules of a [class](./classes.md#errors)'s members and
+  variables. These are looked for once the program has no other syntax error.
+
 ### `Expected` and `Unexpected token`
 
 When the parser requires something and does not find it, which of two messages
@@ -885,37 +914,34 @@ length of `0`), it is the start alone
 <code><i>path</i>@<i>start</i></code>); with no start, it is _path_. With no
 span at all (an AST built without them), the message is _message_ alone.
 
-The location is the extent of the innermost part of the program being
-evaluated when the error arose, among those with a span (see
-[spans](./ast/spans.md)): the call that failed, a getter call,
-method call, bracket form, or call, which spans all of its text, its target
-included (so `it[0].length` is located at all of `it[0].length`, and a failure
-of its `it[0]` at `it[0]` alone); for an operator, the whole of
-it, from its first operand, or for a
-[prefix operator](./operators.md#prefix-operators), from the operator, as in
-`!it[0]`; the argument a method rejects
-(an error about one of a method's arguments, such as
-`` Argument 1 of `.hash()` must be … ``, is located at that argument, inside
-any parentheses, an optional one with its `?`, or at the spread's operand
-among whose elements it is: so an array or record literal's computed key,
-spread, or hole count of the wrong class is located there, since the literal
-desugars to method calls; see [arrays](./ast/from-text.md#arrays) and
-[records](./ast/from-text.md#records); and in a call whose message is [made
-as it runs](./ast/CallAst.md#calls-whose-message-is-made-as-they-run),
-literal arguments written next to each other are one `Literal`, as an array
-literal's literal elements are, and so are located together, as a part with
-no span of its own is (below): `{}.with(?void, 1, 2)` reports its argument 1
-at `1, 2`); for an error about one of a [built-in
-function](../manual/runtime/function.md)'s arguments, such as
-`` Argument 1 of `messageOf()` must be … ``, the call, as for its other
-errors; an [`if`](./blocks.md#if)'s test which
-produces `void` or a value other than a `boolean`, all of it; a variable with no
-binding; or the expression of a `const` declaration which produces `void`. The parts of an
-[array literal](./ast/from-text.md#arrays) are arguments of the calls it desugars to,
+The location is the extent of the innermost part of the program being evaluated
+when the error arose, among those with a span (see [spans](./ast/spans.md)): the
+call that failed, a getter call, method call, bracket form, or call, which spans
+all of its text, its target included (so `it[0].length` is located at all of
+`it[0].length`, and a failure of its `it[0]` at `it[0]` alone); for an operator,
+the whole of it, from its first operand, or for a [prefix
+operator](./operators.md#prefix-operators), from the operator, as in `!it[0]`;
+the argument a method rejects (an error about one of a method's arguments, such
+as `` Argument 1 of `.hash()` must be … ``, is located at that argument, inside
+any parentheses, an optional one with its `?`, or at the spread's operand among
+whose elements it is: so an array or record literal's computed key, spread, or
+hole count of the wrong class is located there, since the literal desugars to
+method calls; see [arrays](./ast/from-text.md#arrays) and
+[records](./ast/from-text.md#records); and in a call whose message is [made as
+it runs](./ast/CallAst.md#calls-whose-message-is-made-as-they-run), literal
+arguments written next to each other are one `Literal`, as an array literal's
+literal elements are, and so are located together, as a part with no span of its
+own is (below): `{}.with(?void, 1, 2)` reports its argument 1 at `1, 2`); for an
+error about one of a [built-in
+function](../../src/flan-system/skeletons/core/base/Function.flan)'s arguments,
+such as `` Argument 1 of `messageOf()` must be … ``, the call, as for its other
+errors; an [`if`](./blocks.md#if)'s test which produces `void` or a value other
+than a `boolean`, all of it; a variable with no binding; or the expression of a
+`const` declaration which produces `void`. The parts of an [array
+literal](./ast/from-text.md#arrays) are arguments of the calls it desugars to,
 so an element, a spread's operand, or a hole count which an array rejects is
-located at itself. A part of a
-program with no span of its own is located by the nearest part around it
-which has one. So `[it[@x]]`, `it.hash(it[@x])`,
+located at itself. A part of a program with no span of its own is located by the
+nearest part around it which has one. So `[it[@x]]`, `it.hash(it[@x])`,
 `intrinsics.iota().name ?? it[@x]`, and `const x = it[@x]` against `[1]` each
 report ``Index must be an `Int`; got a value of class `Symbol`.`` located at
 `it[@x]`: `program:1:2-7`, `program:1:9-14`, `program:1:27-32`, and
@@ -1092,7 +1118,8 @@ Some objects' methods raise several of these, as follows:
   text and named by the `path` keyword argument (`text` without it), as
   `text:1:3:` (see
   [parsing text](../manual/runtime/data-formats.md#parsing-text)).
-* The messages of the [file system](../manual/runtime/file-system.md)'s methods:
+* The messages of the [file
+  system](../../src/flan-system/skeletons/core/base/FileSystem.flan)'s methods:
   <code>Cannot open file: <i>code</i>.</code> for a file which cannot be opened,
   with the host's error code alone, such as `ENOENT` (or `Cannot open file.` if
   the host gives none); and for the keyword argument of `openWrite`, besides
