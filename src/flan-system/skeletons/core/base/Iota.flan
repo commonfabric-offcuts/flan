@@ -36,8 +36,8 @@ export final class Iota extends Any {
   The sequence number. No other `iota` of the
   [vat](../../../../../docs/manual/runtime/README.md#vats) has the same one. Of
   two which a program makes, the one made first has the smaller number. The
-  [exact numbers](../../../../../docs/manual/runtime/iota.md#sequence-numbers)
-  are not specified.
+  manual specifies the
+  [numbers](../../../../../docs/manual/runtime/iota.md#sequence-numbers) exactly.
 
   ```console
   $ flan

@@ -10,17 +10,21 @@ import { loadFiles } from '../conformance/loadFiles.js';
 import { Corpus } from './Corpus.js';
 import { CorpusItem } from './CorpusItem.js';
 import { DiffOptions } from './DiffOptions.js';
+import { DiffReport } from './DiffReport.js';
 import { Differ } from './Differ.js';
 import { DifferenceFiles } from './DifferenceFiles.js';
 import { ExecutableBuild } from './ExecutableBuild.js';
 import { Expectations } from './Expectations.js';
+import { FlanMode } from './FlanMode.js';
 import { Generators } from './Generators.js';
 import { InProcessBuild } from './InProcessBuild.js';
+import { Minimizer } from './Minimizer.js';
 import { Mode } from './Mode.js';
 import { RewriteRule } from './RewriteRule.js';
 import { SuiteCorpus } from './SuiteCorpus.js';
 
 /** @typedef {import('./BaseBuild.js').BaseBuild} BaseBuild */
+/** @typedef {import('./BaseMode.js').BaseMode} BaseMode */
 
 /**
  * The diff tool as a program: from its arguments (see {@link DiffOptions}),
@@ -80,7 +84,8 @@ export class DiffTool {
 
     print(`baseline: ${baseline.description}`);
     print(`tree:     ${tree.description}`);
-    print(`corpus:   ${corpus.size} items`);
+    print(`corpus:   ${corpus.size} items`
+      + `${(options.generate.length === 0) ? '' : ` (seed ${options.seed}, count ${options.count})`}`);
 
     for (const line of corpus.summaryLines()) {
       print(`  ${line}`);
@@ -88,12 +93,15 @@ export class DiffTool {
 
     print(`modes:    ${modes.map((m) => m.name).join(' ')}`);
 
-    for (const mode of modes.filter((m) => m.name.startsWith('program-'))) {
-      print(`  ${mode.name}: ${(mode.program ?? '').replaceAll('\n', '; ')}`);
+    for (const mode of modes) {
+      if ((mode instanceof Mode) && mode.name.startsWith('program-')) {
+        print(`  ${mode.name}: ${(mode.program ?? '').replaceAll('\n', '; ')}`);
+      }
     }
 
-    const differ = new Differ({
+    const setup  = {
       baseline,
+      confirm:     this.#confirmingBuild(DiffTool.#FLAN_TIMEOUT_MSEC),
       tree,
       modes,
       expect,
@@ -101,8 +109,10 @@ export class DiffTool {
       baselineMap: await DiffTool.#rulesIn(options.mapBaseline),
       treeMap:     await DiffTool.#rulesIn(options.mapTree),
       jobs:        options.jobs ?? DiffTool.#defaultJobs(),
+      ...((options.tool === 'flan') ? { seriesSize: 1 } : {}),
       onProgress:  (text) => console.error(text)
-    });
+    };
+    const differ = new Differ(setup);
     const start  = Date.now();
     const report = await differ.run(corpus.items);
     const time   = ((Date.now() - start) / 1000).toFixed(1);
@@ -115,6 +125,18 @@ export class DiffTool {
     print();
 
     for (const line of report.lines(options.show)) {
+      print(line);
+    }
+
+    // Many a program with a part left out never ends, so these runs have a
+    // short time limit.
+    const small = new Differ({
+      ...setup,
+      confirm: this.#confirmingBuild(DiffTool.#SMALL_TIMEOUT_MSEC),
+      tree:    await this.#buildAt(options.tree, DiffTool.#SMALL_TIMEOUT_MSEC)
+    });
+
+    for (const line of await this.#minimalLines(small, report)) {
       print(line);
     }
 
@@ -134,21 +156,41 @@ export class DiffTool {
    * Loads a build: a built JS tree, run in process, or an executable.
    *
    * @param {string} path Where it is.
+   * @param {number} [timeoutMsec] The time limit of a run of an executable of
+   *   `flan`, in msec.
    * @returns {Promise<BaseBuild>} The build.
    * @throws {DiffTool.UsageError} Thrown if it is neither.
    */
-  async #buildAt(path) {
+  async #buildAt(path, timeoutMsec = DiffTool.#FLAN_TIMEOUT_MSEC) {
     const full = resolve(path);
     const info = await stat(full).catch(() => null);
 
     if (info?.isDirectory()) {
       const library = await DiffTool.#libraryAt(full);
-      return new InProcessBuild(path, library.Fvi);
+      const tool    = this.#options.tool;
+      return new InProcessBuild(path,
+        (tool === 'flan') ? library.FlanCmd : library.Fvi, tool);
     } else if (info?.isFile() && ((info.mode & 0o111) !== 0)) {
-      return new ExecutableBuild(full, this.#workDir);
+      return this.#executableAt(full, timeoutMsec);
     }
 
     throw new DiffTool.UsageError(`Not a built tree or an executable: ${path}`);
+  }
+
+  /**
+   * Makes the build with which to confirm the baseline's outcomes: for `flan`,
+   * the runner of the baseline's tree, if it is a tree.
+   *
+   * @param {number} timeoutMsec The time limit of a run, in msec.
+   * @returns {?BaseBuild} The build, or `null` for none.
+   */
+  #confirmingBuild(timeoutMsec) {
+    const { baseline, tool } = this.#options;
+    const runner             = join(resolve(baseline), 'bin', 'flan.js');
+
+    return ((tool === 'flan') && existsSync(runner))
+      ? this.#executableAt(runner, timeoutMsec)
+      : null;
   }
 
   /**
@@ -170,7 +212,15 @@ export class DiffTool {
     }
 
     if (options.corpus !== null) {
-      await DiffTool.#addFiles(corpus, options.corpus, options.readFormat);
+      await DiffTool.#addFiles(corpus, options.corpus, options.readFormat,
+        options.tool === 'flan');
+    }
+
+    if (options.tool === 'flan') {
+      for (const [i, text] of (await this.#programs()).entries()) {
+        corpus.add('programs given', new CorpusItem(`program ${i + 1}`,
+          CorpusItem.PROGRAM_FORMAT, new TextEncoder().encode(text)));
+      }
     }
 
     for (const generator of Generators.ALL) {
@@ -194,29 +244,90 @@ export class DiffTool {
   }
 
   /**
-   * Gets the modes to run: the standard ones and one per program given, as
-   * `--only` narrows them.
+   * Makes the lines which show a small input for each of the first few kinds
+   * of unexplained difference, as many as the options ask for.
    *
-   * @returns {Promise<Array<Mode>>} The modes.
+   * @param {Differ} differ The comparison.
+   * @param {DiffReport} report Its report.
+   * @returns {Promise<Array<string>>} The lines.
    */
-  async #modes() {
-    const options  = this.#options;
-    const programs = [...options.programs];
+  async #minimalLines(differ, report) {
+    // The smallest of each kind, which is the quickest to make smaller.
+    const byKind = new Map();
 
-    if (options.programsFile !== null) {
-      programs.push(...DiffOptions.programsOf(
-        await DiffTool.#readText(options.programsFile)));
+    for (const d of report.differences) {
+      const other = byKind.get(d.kind);
+
+      if ((other === undefined)
+          || (d.item.bytes.length < other.item.bytes.length)) {
+        byKind.set(d.kind, d);
+      }
     }
 
-    const all = [
-      ...Mode.ALL, ...programs.map((p, i) => Mode.program(i + 1, p))
-    ];
+    const chosen = [...byKind.values()].slice(0, this.#options.minimize);
+    const result = [];
+
+    for (const [i, d] of chosen.entries()) {
+      const found = await new Minimizer(d,
+        (item, mode) => differ.compareOne(item, mode)).run();
+
+      result.push('',
+        ...DiffReport.linesOfDifference(found, i + 1, chosen.length));
+    }
+
+    return (chosen.length === 0)
+      ? []
+      : ['', `== Small inputs, for ${chosen.length} of ${byKind.size} kind(s) of difference`,
+        ...result];
+  }
+
+  /**
+   * Gets the modes to run: for `flan`, its own, and for `fvi`, the standard
+   * ones and one per program given; as `--only` narrows them.
+   *
+   * @returns {Promise<Array<BaseMode>>} The modes.
+   */
+  async #modes() {
+    const options = this.#options;
+    const all     = (options.tool === 'flan')
+      ? FlanMode.ALL
+      : [
+        ...Mode.ALL,
+        ...(await this.#programs()).map((p, i) => Mode.program(i + 1, p))
+      ];
 
     try {
       return options.modesFrom(all);
     } catch (e) {
       throw new DiffTool.UsageError(DiffTool.#messageOf(e));
     }
+  }
+
+  /**
+   * Makes the build of an executable. One of `flan` runs programs which may
+   * not end, so its runs have a time limit.
+   *
+   * @param {string} path The executable.
+   * @param {number} timeoutMsec The time limit, in msec.
+   * @returns {BaseBuild} The build.
+   */
+  #executableAt(path, timeoutMsec) {
+    return new ExecutableBuild(path, this.#workDir,
+      (this.#options.tool === 'flan') ? timeoutMsec : null);
+  }
+
+  /**
+   * Gets the programs which the options give.
+   *
+   * @returns {Promise<Array<string>>} The programs.
+   */
+  async #programs() {
+    const { programs, programsFile } = this.#options;
+
+    return (programsFile === null)
+      ? [...programs]
+      : [...programs, ...DiffOptions.programsOf(
+        await DiffTool.#readText(programsFile))];
   }
 
   /**
@@ -269,6 +380,11 @@ export class DiffTool {
 
     const items = SuiteCorpus.itemsOf(caseFiles,
       (section) => undecoded.has(section.bytes));
+
+    if (this.#options.tool === 'flan') {
+      items.push(...SuiteCorpus.programsOf(caseFiles));
+    }
+
     const notes = [];
 
     if (unparsed !== 0) {
@@ -296,6 +412,20 @@ export class DiffTool {
   //
   // Static members
   //
+
+  /**
+   * @type {number} The most a run of a `flan` executable may take, in msec:
+   * about a thousand times what one takes, so that only a program which does
+   * not end reaches it.
+   */
+  static #FLAN_TIMEOUT_MSEC = 10000;
+
+  /**
+   * @type {number} The most a run of a `flan` executable may take in the search
+   * for a small input, in msec. A run which reaches it by being slow costs that
+   * search one candidate, and nothing else.
+   */
+  static #SMALL_TIMEOUT_MSEC = 1000;
 
   /**
    * Runs the tool from its arguments.
@@ -345,8 +475,10 @@ export class DiffTool {
    * @param {string} dir The directory.
    * @param {?string} readFormat The format to read every file in, or `null`
    *   to go by extension (leaving out a file of any other extension).
+   * @param {boolean} withPrograms Whether to add the `.flan` files too, as
+   *   programs.
    */
-  static async #addFiles(corpus, dir, readFormat) {
+  static async #addFiles(corpus, dir, readFormat, withPrograms) {
     let entries;
 
     try {
@@ -362,7 +494,9 @@ export class DiffTool {
     for (const path of paths) {
       const dot    = path.lastIndexOf('.');
       const ext    = (dot < 0) ? '' : path.slice(dot + 1);
-      const format = readFormat ?? CorpusItem.formatOfExtension(ext);
+      const format = (withPrograms && (ext === 'flan'))
+        ? CorpusItem.PROGRAM_FORMAT
+        : (readFormat ?? CorpusItem.formatOfExtension(ext));
 
       if (format === null) {
         others++;
@@ -397,7 +531,8 @@ export class DiffTool {
    * Loads and initializes the library of a built tree.
    *
    * @param {string} treeDir The tree.
-   * @returns {Promise<object>} The `@this/flan` exports, with `Fvi`.
+   * @returns {Promise<object>} The `@this/flan` exports, with `Fvi` and
+   *   `FlanCmd`.
    * @throws {DiffTool.UsageError} Thrown if it is not a built tree.
    */
   static async #libraryAt(treeDir) {
@@ -409,7 +544,11 @@ export class DiffTool {
 
     const load    = (pkg) =>
       import(pathToFileURL(join(modules, pkg, 'index.js')).href);
-    const library = { ...await load('flan'), Fvi: (await load('fvi')).Fvi };
+    const library = {
+      ...await load('flan'),
+      Fvi:     (await load('fvi')).Fvi,
+      FlanCmd: (await load('flan-cmd')).FlanCmd
+    };
 
     await library.Flan.init();
     return library;

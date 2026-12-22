@@ -5,7 +5,8 @@
  * `conformance/README.md` ("The harness").
  *
  *     node run-cli.js [--jobs=<n>] [--timeout=<seconds>] [--only=<text>] \
- *         [--only-file=<path>] [--xfail-file=<path>] [--flan-only] \
+ *         [--only-file=<path>] [--xfail-file=<path>] [--xfail-update] \
+ *         [--xfail-without=<reason>] [--flan-only] \
  *         [--shell-only] [--library=<index.js>] [--flan=<path>] \
  *         [--flan-system=<dir>] [--update] <conformance-dir> \
  *         [<command> [<arg>...]]
@@ -21,9 +22,11 @@
  * expectations. `--only` restricts the run to cases whose case file's path
  * contains the given text; `--only-file` reads case file paths or
  * `<path>:<line>` command selectors from a file (one per line, ignoring blank
- * lines and `#` comments); `--xfail-file` reads expected failures
- * (`<path>[:<line>] # <reason>`) from a file, allowing those commands to fail
- * and flagging any that unexpectedly pass as `XPASS` (exit 1); `--flan-only`
+ * lines and `#` comments); `--xfail-file` reads expected failures from a file
+ * (see `ExpectedFailures`), allowing those commands to fail and flagging any
+ * that unexpectedly pass as `XPASS` (exit 1); `--xfail-without` leaves out of
+ * those the ones with the given reason, for a run in which that reason does not
+ * hold; `--flan-only`
  * runs only commands that invoke `flan` (requiring `--flan`, and making
  * `<command>` optional); `--shell-only` restricts it to the command lines
  * outside the shape `CommandLine` recognizes, the ones the in-process run (the
@@ -47,6 +50,13 @@
  * ("Updating expectations") specifies, through `CaseUpdater`, and reports
  * what it changed and what it kept for review. Review is `git diff`.
  *
+ * With `--xfail-update`, the runner writes the `--xfail-file` again from what
+ * it observed: a command which passes leaves the list, and one which fails with
+ * a diagnostic that something is not supported yet joins it, with that as its
+ * reason. What is listed already keeps its reason, and what the run leaves out
+ * keeps its entry. Any other failure is reported, and is not added. The file
+ * may have conflicts in it, as `git merge` leaves them.
+ *
  * Exits 0 if every case passes (or, with `--update`, once the files are
  * written, if it kept no command for review), 1 if any fails (or, with
  * `--update`, if it kept any) or if a file under the conformance directory
@@ -63,6 +73,7 @@ import { CaseFile } from './CaseFile.js';
 import { CaseSelector } from './CaseSelector.js';
 import { CaseUpdater } from './CaseUpdater.js';
 import { CommandLine } from './CommandLine.js';
+import { ExpectedFailures } from './ExpectedFailures.js';
 import { QuotedOutput } from './QuotedOutput.js';
 import { RunProgress } from './RunProgress.js';
 import { ShellHarness } from './ShellHarness.js';
@@ -280,19 +291,22 @@ async function updateFiles(dir, sources, results, quoted) {
 }
 
 async function main() {
-  let   jobs       = availableParallelism();
+  let   jobs         = availableParallelism();
   /** @type {?number} */
-  let   timeoutMs  = ShellHarness.DEFAULT_TIMEOUT_MS;
-  let   only       = null;
-  let   onlyFile   = null;
-  let   xfailFile  = null;
-  let   flanOnly   = false;
-  let   shellOnly  = false;
-  let   library    = DEFAULT_LIBRARY;
-  let   update     = false;
-  let   flan       = null;
-  let   flanSystem = null;
-  const rest       = [];
+  let   timeoutMs    = ShellHarness.DEFAULT_TIMEOUT_MS;
+  let   only         = null;
+  let   onlyFile     = null;
+  let   xfailFile    = null;
+  let   xfailWrite   = false;
+  /** @type {?string} */
+  let   xfailWithout = null;
+  let   flanOnly     = false;
+  let   shellOnly    = false;
+  let   library      = DEFAULT_LIBRARY;
+  let   update       = false;
+  let   flan         = null;
+  let   flanSystem   = null;
+  const rest         = [];
 
   for (const arg of argv.slice(2)) {
     if (rest.length > 0) {
@@ -307,6 +321,10 @@ async function main() {
       onlyFile = arg.slice('--only-file='.length);
     } else if (arg.startsWith('--xfail-file=')) {
       xfailFile = arg.slice('--xfail-file='.length);
+    } else if (arg.startsWith('--xfail-without=')) {
+      xfailWithout = arg.slice('--xfail-without='.length);
+    } else if (arg === '--xfail-update') {
+      xfailWrite = true;
     } else if (arg === '--flan-only') {
       flanOnly = true;
     } else if (arg === '--shell-only') {
@@ -333,11 +351,18 @@ async function main() {
     console.error('`--flan-only` requires `--flan=<path>`.');
   }
 
+  if (xfailWrite
+      && ((xfailFile === null) || update || (xfailWithout !== null))) {
+    console.error('`--xfail-update` requires `--xfail-file=<path>`, and excludes `--update` and `--xfail-without`.');
+    return 2;
+  }
+
   if (!(dir && (command.length > 0) && (!flanOnly || (flan !== null))
       && Number.isInteger(jobs) && (jobs > 0)
       && (timeoutMs !== null))) {
     console.error('Usage: run-cli.js [--jobs=<n>] [--timeout=<seconds>] '
       + '[--only=<text>] [--only-file=<path>] [--xfail-file=<path>] '
+      + '[--xfail-update] [--xfail-without=<reason>] '
       + '[--flan-only] [--shell-only] '
       + '[--library=<index.js>] [--flan=<path>] [--flan-system=<dir>] '
       + '[--update] <conformance-dir> '
@@ -370,8 +395,8 @@ async function main() {
     onlySelector = parsed.selector;
   }
 
-  /** @type {?CaseSelector} */
-  let xfailSelector = null;
+  /** @type {?ExpectedFailures} */
+  let expectedFailures = null;
 
   if (xfailFile !== null) {
     let text;
@@ -385,14 +410,16 @@ async function main() {
       return 2;
     }
 
-    const parsed = CaseSelector.parse(text, { requireReason: true });
+    try {
+      expectedFailures =
+        ExpectedFailures.parse(text,
+          { withConflicts: xfailWrite, withoutReason: xfailWithout });
+    } catch (e) {
+      const message = /** @type {Error} */ (e).message;
 
-    if (parsed.error !== null) {
-      console.error(`Invalid \`--xfail-file\` ${xfailFile}: ${parsed.error}`);
+      console.error(`Invalid \`--xfail-file\` ${xfailFile}: ${message}`);
       return 2;
     }
-
-    xfailSelector = parsed.selector;
   }
 
   const { Fval1Parser, Utf8 } =
@@ -423,11 +450,12 @@ async function main() {
     }
   }
 
-  if (xfailSelector !== null) {
-    const err = xfailSelector.validateAgainst(allFiles, '--xfail-file');
+  if ((expectedFailures !== null) && !xfailWrite) {
+    const unknown = expectedFailures.unknownIn(allFiles);
 
-    if (err !== null) {
-      console.error(err);
+    if (unknown !== null) {
+      console.error(`Unknown conformance command in \`--xfail-file\`: ${unknown}`);
+      console.error('(`--xfail-update` writes the file again.)');
       return 2;
     }
   }
@@ -515,15 +543,33 @@ async function main() {
     if (update) {
       kept = await updateFiles(dir, sources, results, quoted);
     } else {
+      /** @type {Map<object, string>} */
+      const ids = new Map();
+      // The reason to list each command which was run with, or `null` not to.
+      const newReasons = new Map();
+
+      for (const { commands } of files) {
+        for (const [i, id] of ExpectedFailures.idsOf(commands).entries()) {
+          ids.set(commands[i], id);
+        }
+      }
+
       for (const { file, cmd, problem, result } of results) {
-        const xfailReason =
-          xfailSelector?.reasonFor(file.path, cmd.line) ?? null;
+        const id          = /** @type {string} */ (ids.get(cmd));
+        const name        = `${file.path} ${id}`;
+        const listed      = expectedFailures?.reasonFor(file.path, id) ?? null;
+        const xfailReason = (xfailWrite && (problem !== null))
+          ? (listed ?? ShellHarness.unsupportedReasonOf(cmd, result))
+          : listed;
+
+        newReasons.set(name, (problem === null) ? null : listed);
 
         if (problem !== null) {
           if ((xfailReason !== null)
             && !problem.unexpected
             && ShellHarness.isExpectedUnsupportedFailure(cmd, result)) {
             xfailed++;
+            newReasons.set(name, xfailReason);
           } else {
             failed++;
             const label = (xfailReason !== null)
@@ -531,7 +577,7 @@ async function main() {
               : problem.text;
             report(file.path, cmd, label, result, quoted);
           }
-        } else if (xfailReason !== null) {
+        } else if ((xfailReason !== null) && !xfailWrite) {
           xpassed++;
           console.log([
             `XPASS ${file.path}:${cmd.line}`,
@@ -539,6 +585,16 @@ async function main() {
             `  command: ${cmd.text}`
           ].join('\n'));
         }
+      }
+
+      if (xfailWrite && (xfailFile !== null) && (expectedFailures !== null)) {
+        const list = expectedFailures;
+
+        await writeFile(xfailFile, list.rewrite(allFiles, (path, id) => {
+          const reason = newReasons.get(`${path} ${id}`);
+          return (reason === undefined) ? list.reasonFor(path, id) : reason;
+        }));
+        console.log(`Wrote ${xfailFile}. Review it with \`git diff\`.`);
       }
     }
   } finally {
@@ -556,7 +612,7 @@ async function main() {
     return ((failed === 0) && (kept === 0)) ? 0 : 1;
   }
 
-  if (xfailSelector !== null) {
+  if (expectedFailures !== null) {
     console.log(
       `Conformance: ${total} case(s) in ${files.length} file(s); `
       + `${passed} passed, ${xfailed} expected-fail, ${failed} failed, `

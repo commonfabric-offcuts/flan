@@ -1,4 +1,4 @@
-import { FabricClass, IotaFactory } from '@this/data-model';
+import { FabricClass, SystemIotas } from '@this/data-model';
 import { PrintFormat } from '@this/std-print';
 
 import { FabricDataFormat } from '#x/FabricDataFormat';
@@ -15,7 +15,8 @@ export class FabricDebugFormat extends FabricDataFormat {
    * Constructs an instance.
    */
   constructor() {
-    super(IotaFactory.makeShared(PrintFormat.DEBUG));
+    super(SystemIotas.sharedExport(
+      FabricDataFormat.SOURCE, PrintFormat.DEBUG));
   }
 
   //

@@ -9,7 +9,7 @@
 //! nested closure, and every closure captures only the free bindings its
 //! subtree actually references.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use flan_ast::{
@@ -166,6 +166,9 @@ pub(crate) struct FuncCode {
     pub(crate) capture_specs: Vec<CaptureSpec>,
     pub(crate) self_capture_slot: Option<u32>,
     pub(crate) return_breaker_slot: Option<u32>,
+    /// Whether the program can reach the return breaker (see
+    /// `CompiledExpr::Block::is_breaker_reachable`).
+    pub(crate) is_return_breaker_reachable: bool,
     pub(crate) arg_guards: Vec<CompiledGuardRef>,
     pub(crate) arg_guard_checks: Vec<ArgGuardCheckSpec>,
     pub(crate) result_guard: Option<CompiledResultGuard>,
@@ -189,6 +192,7 @@ impl FuncCode {
             capture_specs: Vec::new(),
             self_capture_slot: None,
             return_breaker_slot: None,
+            is_return_breaker_reachable: false,
             arg_guards: Vec::new(),
             arg_guard_checks: Vec::new(),
             result_guard: None,
@@ -483,6 +487,9 @@ pub(crate) enum CompiledExpr {
         /// only when the block's breaker is observed as a value or captured
         /// across a closure boundary.
         breaker: Option<(u32, Wtf8String)>,
+        /// Whether the program refers to the breaker other than to call its
+        /// `break`, and so can reach it. If not, it takes no number.
+        is_breaker_reachable: bool,
         /// Whether any direct same-frame `LocalBreak` targets this block.
         is_break_target: bool,
     },
@@ -665,6 +672,7 @@ struct Boundary {
     has_return_breaker: bool,
     return_breaker_pre_slot: Option<u32>,
     return_breaker_used: bool,
+    is_return_breaker_reachable: bool,
 }
 
 impl Boundary {
@@ -684,6 +692,7 @@ impl Boundary {
             has_return_breaker: false,
             return_breaker_pre_slot: None,
             return_breaker_used: false,
+            is_return_breaker_reachable: false,
         }
     }
 
@@ -819,6 +828,8 @@ struct Compiler<'a> {
     stmts: Vec<CompiledStmt>,
     funcs: Vec<FuncCode>,
     boundaries: Vec<Boundary>,
+    /// The references, not compiled yet, which are targets of calls of `break`.
+    break_targets: HashSet<ExprId>,
     root_is_single_expr: bool,
     root_expr: Option<ExprId>,
     root_stmts: Vec<StmtId>,
@@ -838,6 +849,7 @@ impl<'a> Compiler<'a> {
             stmts: Vec::new(),
             funcs: Vec::new(),
             boundaries: vec![Boundary::new(None)],
+            break_targets: HashSet::new(),
             root_is_single_expr: false,
             root_expr: None,
             root_stmts: Vec::new(),
@@ -960,6 +972,37 @@ impl<'a> Compiler<'a> {
     fn materialize_block_breaker(&mut self, expr_id: ExprId, slot: u32, name: Wtf8String) {
         if let CompiledExpr::Block { breaker, .. } = &mut self.exprs[expr_id.0 as usize] {
             *breaker = Some((slot, name));
+        }
+    }
+
+    /// Notes that the program refers to `name` other than to call its `break`,
+    /// if `name` is that of a breaker in scope: of a block, or of a function's
+    /// `return`.
+    fn note_reachable_breaker(&mut self, name: &Wtf8String) {
+        for b in (0..self.boundaries.len()).rev() {
+            let boundary = &mut self.boundaries[b];
+            match boundary.lookup_local_or_breaker(name) {
+                Some(Ok(_)) => return,
+                Some(Err(brk)) => {
+                    let expr_id = brk.expr_id;
+                    if let CompiledExpr::Block {
+                        is_breaker_reachable,
+                        ..
+                    } = &mut self.exprs[expr_id.0 as usize]
+                    {
+                        *is_breaker_reachable = true;
+                    }
+                    return;
+                }
+                None => {}
+            }
+            if boundary.self_name.as_ref().is_some_and(|sn| sn == name) {
+                return;
+            }
+            if name.as_str() == Some("break return") && boundary.has_return_breaker {
+                boundary.is_return_breaker_reachable = true;
+                return;
+            }
         }
     }
 
@@ -1659,6 +1702,7 @@ impl<'a> Compiler<'a> {
                         capture_specs: Vec::new(),
                         self_capture_slot: None,
                         return_breaker_slot: None,
+                        is_return_breaker_reachable: false,
                         arg_guards,
                         arg_guard_checks,
                         result_guard,
@@ -1684,6 +1728,7 @@ impl<'a> Compiler<'a> {
                     } else {
                         None
                     };
+                    fc.is_return_breaker_reachable = boundary.is_return_breaker_reachable;
                 }
                 CompileWork::Stmt { ast, target_id } => match ast {
                     Statement::Const(c) => {
@@ -1805,6 +1850,10 @@ impl<'a> Compiler<'a> {
                 self.exprs[target_id.0 as usize] = CompiledExpr::Void;
             }
             Expr::Var { name, span } => {
+                if name.as_bytes().starts_with(b"break ") && !self.break_targets.remove(&target_id)
+                {
+                    self.note_reachable_breaker(name);
+                }
                 let loc = self.resolve_var(name, target_id);
                 self.exprs[target_id.0 as usize] = CompiledExpr::Var {
                     loc,
@@ -1988,6 +2037,7 @@ impl<'a> Compiler<'a> {
                     stmts: stmt_ids,
                     result: compiled_result,
                     breaker: None,
+                    is_breaker_reachable: false,
                     is_break_target: false,
                 };
             }
@@ -2175,6 +2225,9 @@ impl<'a> Compiler<'a> {
                 }
 
                 let tid = self.reserve_expr();
+                if name.as_str() == Some("break") {
+                    self.break_targets.insert(tid);
+                }
                 let (compiled_args, kw_steps) = self.compile_call_args(args, args_span, stack);
                 self.exprs[target_id.0 as usize] = CompiledExpr::MethodCall {
                     target: tid,
@@ -2230,6 +2283,9 @@ impl<'a> Compiler<'a> {
                 } = message.as_ref()
                 {
                     let tid = self.reserve_expr();
+                    if method_name.as_str() == Some("break") {
+                        self.break_targets.insert(tid);
+                    }
                     let (compiled_args, kw_steps) = self.compile_call_args(args, args_span, stack);
                     self.exprs[target_id.0 as usize] = CompiledExpr::MethodCall {
                         target: tid,

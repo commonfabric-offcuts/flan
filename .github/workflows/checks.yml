@@ -43,6 +43,19 @@
 # * `conformance-update` (js, full): the whole suite against the JS build as
 #   an update, `scripts/dev-conformance --update --js`, which must change no
 #   file.
+# * `rust-against-js` (full): `scripts/dev-check-rust --diff --mixed`, which
+#   runs the conformance suite's programs, and generated ones, through the Rust
+#   `flan` and the JS `flan`, and fails on a difference which
+#   `src/flan-rust/diff-expect.txt` does not allow, and runs the suite's `flan`
+#   commands with the Rust `flan` and the JS `fvi`; after `scripts/dev-build --js
+#   --rust-native`. The seed of what it generates is the number of the workflow's
+#   run, so each day tries other programs, and running a failed job again tries
+#   the same ones.
+# * `rust-long-runs` (full): `scripts/dev-check-rust --growth --terminal`, which
+#   checks that the Rust `flan`'s time grows no faster than its input and that a
+#   long session's memory does not grow, and runs its terminal tests over and
+#   over; after the same build. It is a job of its own so that nothing else runs
+#   beside what it times.
 # * `bench-smoke` (full): every in-process bench case, each run for a moment
 #   (`scripts/dev-bench --time=1`), after `scripts/dev-build --js`: not to
 #   measure anything, but so that a case which can no longer run fails here.
@@ -347,6 +360,51 @@ jobs:
             exit 1
           fi
 
+  rust-against-js:
+    name: Rust against JS
+    if: inputs.set == 'full'
+    runs-on: *runner
+    timeout-minutes: 45
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - name: Set up
+        uses: ./.github/actions/setup
+        with:
+          scopes: js rust
+      - name: Build
+        run: scripts/dev-build --js --rust-native
+      # The runner has nothing else to do, so the comparison uses all of it.
+      - name: Compare over the suite and generated programs
+        env:
+          SEED: ${{ github.run_id }}
+        run: >-
+          scripts/dev-check-rust --diff --mixed
+          "--seed=${SEED}" "--jobs=$(nproc)"
+
+  rust-long-runs:
+    name: Rust, long runs
+    if: inputs.set == 'full'
+    runs-on: *runner
+    timeout-minutes: 45
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - name: Set up
+        uses: ./.github/actions/setup
+        with:
+          scopes: js rust
+      - name: Build
+        run: scripts/dev-build --js --rust-native
+      - name: Check growth, and the terminal tests
+        run: scripts/dev-check-rust --growth --terminal
+
   bench-smoke:
     name: Bench smoke run
     if: inputs.set == 'full'
@@ -381,6 +439,8 @@ jobs:
       - conformance-sea
       - conformance-update
       - labs-sync
+      - rust-against-js
+      - rust-long-runs
       - bench-smoke
     runs-on: *runner
     timeout-minutes: 5

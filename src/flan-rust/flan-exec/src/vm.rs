@@ -37,6 +37,7 @@ use crate::runtime_value::{
 };
 use crate::session::EvalError;
 use crate::source::{SourceEntry, stamp_span};
+use crate::system_iotas;
 use crate::templates::{
     MAX_STRING_UTF16_LEN, ParsedHole, apply_widths, cook_literal_pieces, cook_pieces,
     extract_template_array_elements, parse_hole, push_checked_utf16, render_value_by_directive,
@@ -1415,6 +1416,7 @@ impl<'a> Vm<'a> {
             }
             CompiledExpr::Block {
                 breaker,
+                is_breaker_reachable,
                 is_break_target,
                 result,
                 ..
@@ -1428,8 +1430,7 @@ impl<'a> Vm<'a> {
                     });
                 }
                 let breaker_id = if let Some((slot, ref name)) = *breaker {
-                    let iota_id = *self.next_iota_id;
-                    *self.next_iota_id += 1;
+                    let iota_id = self.breaker_iota_id(*is_breaker_reachable);
                     let bh = self.heap.alloc_breaker(iota_id, Some(name.clone()));
                     let bid = bh.id;
                     self.frame_mut().locals[slot as usize] =
@@ -1710,6 +1711,17 @@ impl<'a> Vm<'a> {
         Ok(VmAction::Value(Some(RuntimeValue::Function(handle))))
     }
 
+    /// Returns the number of a new breaker: the vat's next one, if the program
+    /// can reach it.
+    fn breaker_iota_id(&mut self, is_reachable: bool) -> i64 {
+        if !is_reachable {
+            return system_iotas::INTERNAL_ID;
+        }
+        let id = *self.next_iota_id;
+        *self.next_iota_id += 1;
+        id
+    }
+
     fn eval_funcs_run(&mut self, entries: &[(u32, FuncCodeId)]) -> Result<(), EvalError> {
         let code = Rc::clone(&self.frame().code);
 
@@ -1786,6 +1798,7 @@ impl<'a> Vm<'a> {
                         stmts,
                         result: None,
                         breaker: None,
+                        is_breaker_reachable: false,
                         is_break_target: false,
                         ..
                     } = &code.exprs[blk_id.0 as usize]
@@ -4440,8 +4453,7 @@ impl<'a> Vm<'a> {
         // 5b. Allocate the function's return breaker if its body observes
         //     `#ident("break return")` as a value or captures it in a closure.
         let return_breaker = if let Some(rb_slot) = fc.return_breaker_slot {
-            let id = *self.next_iota_id;
-            *self.next_iota_id += 1;
+            let id = self.breaker_iota_id(fc.is_return_breaker_reachable);
             let bh = self
                 .heap
                 .alloc_breaker(id, Some(Wtf8String::from("break return")));
