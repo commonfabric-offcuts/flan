@@ -6,7 +6,7 @@
  *
  *     node run-cli.js [--jobs=<n>] [--timeout=<seconds>] [--only=<text>] \
  *         [--only-file=<path>] [--xfail-file=<path>] [--xfail-update] \
- *         [--flan-only] \
+ *         [--xfail-without=<reason>] [--flan-only] \
  *         [--shell-only] [--library=<index.js>] [--flan=<path>] \
  *         [--flan-system=<dir>] [--update] <conformance-dir> \
  *         [<command> [<arg>...]]
@@ -24,7 +24,9 @@
  * `<path>:<line>` command selectors from a file (one per line, ignoring blank
  * lines and `#` comments); `--xfail-file` reads expected failures from a file
  * (see `ExpectedFailures`), allowing those commands to fail and flagging any
- * that unexpectedly pass as `XPASS` (exit 1); `--flan-only`
+ * that unexpectedly pass as `XPASS` (exit 1); `--xfail-without` leaves out of
+ * those the ones with the given reason, for a run in which that reason does not
+ * hold; `--flan-only`
  * runs only commands that invoke `flan` (requiring `--flan`, and making
  * `<command>` optional); `--shell-only` restricts it to the command lines
  * outside the shape `CommandLine` recognizes, the ones the in-process run (the
@@ -289,20 +291,22 @@ async function updateFiles(dir, sources, results, quoted) {
 }
 
 async function main() {
-  let   jobs       = availableParallelism();
+  let   jobs         = availableParallelism();
   /** @type {?number} */
-  let   timeoutMs  = ShellHarness.DEFAULT_TIMEOUT_MS;
-  let   only       = null;
-  let   onlyFile   = null;
-  let   xfailFile  = null;
-  let   xfailWrite = false;
-  let   flanOnly   = false;
-  let   shellOnly  = false;
-  let   library    = DEFAULT_LIBRARY;
-  let   update     = false;
-  let   flan       = null;
-  let   flanSystem = null;
-  const rest       = [];
+  let   timeoutMs    = ShellHarness.DEFAULT_TIMEOUT_MS;
+  let   only         = null;
+  let   onlyFile     = null;
+  let   xfailFile    = null;
+  let   xfailWrite   = false;
+  /** @type {?string} */
+  let   xfailWithout = null;
+  let   flanOnly     = false;
+  let   shellOnly    = false;
+  let   library      = DEFAULT_LIBRARY;
+  let   update       = false;
+  let   flan         = null;
+  let   flanSystem   = null;
+  const rest         = [];
 
   for (const arg of argv.slice(2)) {
     if (rest.length > 0) {
@@ -317,6 +321,8 @@ async function main() {
       onlyFile = arg.slice('--only-file='.length);
     } else if (arg.startsWith('--xfail-file=')) {
       xfailFile = arg.slice('--xfail-file='.length);
+    } else if (arg.startsWith('--xfail-without=')) {
+      xfailWithout = arg.slice('--xfail-without='.length);
     } else if (arg === '--xfail-update') {
       xfailWrite = true;
     } else if (arg === '--flan-only') {
@@ -345,8 +351,9 @@ async function main() {
     console.error('`--flan-only` requires `--flan=<path>`.');
   }
 
-  if (xfailWrite && ((xfailFile === null) || update)) {
-    console.error('`--xfail-update` requires `--xfail-file=<path>`, and excludes `--update`.');
+  if (xfailWrite
+      && ((xfailFile === null) || update || (xfailWithout !== null))) {
+    console.error('`--xfail-update` requires `--xfail-file=<path>`, and excludes `--update` and `--xfail-without`.');
     return 2;
   }
 
@@ -355,7 +362,7 @@ async function main() {
       && (timeoutMs !== null))) {
     console.error('Usage: run-cli.js [--jobs=<n>] [--timeout=<seconds>] '
       + '[--only=<text>] [--only-file=<path>] [--xfail-file=<path>] '
-      + '[--xfail-update] '
+      + '[--xfail-update] [--xfail-without=<reason>] '
       + '[--flan-only] [--shell-only] '
       + '[--library=<index.js>] [--flan=<path>] [--flan-system=<dir>] '
       + '[--update] <conformance-dir> '
@@ -405,7 +412,8 @@ async function main() {
 
     try {
       expectedFailures =
-        ExpectedFailures.parse(text, { withConflicts: xfailWrite });
+        ExpectedFailures.parse(text,
+          { withConflicts: xfailWrite, withoutReason: xfailWithout });
     } catch (e) {
       const message = /** @type {Error} */ (e).message;
 

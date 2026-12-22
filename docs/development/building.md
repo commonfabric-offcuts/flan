@@ -82,7 +82,8 @@ script states exactly what it needs of them:
 * `scripts/dev-check`: everything of `--sea`, `--browser`, `--rust`, and
   `--editors`, checked before its first step; `--full` adds the
   `wasm32-wasip2` target and `wasm-tools`.
-* `scripts/dev-check-rust`: Node, and the library tree.
+* `scripts/dev-check-rust`: Node, and the library tree; Python, for
+  `--growth`; the Rust toolchain and the crates, for `--terminal`.
 * `scripts/dev-build-site`: Node, `npm`, and the `npm` trees of the tester and
   of the library, and everything of `--editors`.
 * The others (`scripts/dev-typecheck`, `scripts/dev-bench`,
@@ -490,7 +491,9 @@ package.
 
 `scripts/dev-lint --docs` requires it for one thing: running the examples
 which are interactive `flan` sessions (see "Interactive sessions" below).
-`flan` starts a session only when stdin is a terminal, so the check needs a
+`scripts/dev-check-rust --growth` requires it for another like it: running a
+session over many entries (`src/tester/growth/run-long-session.py`).
+`flan` starts a session only when stdin is a terminal, so each needs a
 pseudo-terminal to run one in. Node has no way to make one by itself, and
 Python's standard library does (the `pty` module). The unit tests of
 `NodeRepl` and of `TerminalQuery` use Python for the same reason where it is
@@ -695,7 +698,8 @@ calls for a local run before the merge:
 * What of the Rust tree could behave differently in its WASM builds:
   `scripts/dev-build --rust`, since that CI builds only the native ones.
 * What the Rust `flan` does, beyond what the conformance suite has: the
-  comparison with the JS, `scripts/dev-check-rust`.
+  comparison with the JS, `scripts/dev-check-rust --diff`; and for a change
+  which could affect how its time or its memory grows, `--growth`.
 * The bench cases, or a limit that their inputs could exceed:
   `scripts/dev-bench --time=1`.
 * What runs only on macOS (listed under "Continuous integration"): the script
@@ -733,9 +737,9 @@ is in place (see "Scopes"), so that one message lists anything missing.
   --sea` and `--update --js`), and regenerates the cases made from the `labs`
   fixtures at the `labs` commit the last import recorded
   (`scripts/dev-sync-labs-fixtures --recorded`, as CI runs it; see "Syncing the
-  labs fixtures" below), compares the Rust `flan` with the JS
-  (`scripts/dev-check-rust`; see "Comparing the Rust `flan` with the JS" below),
-  and runs every in-process bench case for a moment (`scripts/dev-bench
+  labs fixtures" below), checks the Rust `flan` against the JS and over long
+  runs (`scripts/dev-check-rust`; see "Checking the Rust `flan` at length"
+  below), and runs every in-process bench case for a moment (`scripts/dev-bench
   --time=1`; see "Benchmarks in CI" below). An update must change nothing under
   `conformance/`: one which exits 0 and changes nothing is a run in which every
   case passed and the updater has nothing to update, so it says all that a plain
@@ -831,11 +835,14 @@ steps, with networking denied as it is locally:
 * Conformance update (JS build), daily: the whole suite as an update,
   `scripts/dev-conformance --update --js`. The job fails if the update
   changes a file.
-* Rust against JS, daily: `scripts/dev-check-rust` (see "Comparing the Rust
-  `flan` with the JS" below), after `scripts/dev-build --js --rust-native`.
-  Its seed is the number of the workflow's run, so that each day's run tries
-  other programs, and running a failed job again tries the same ones. The job's
-  log has the command which repeats the run.
+* Rust against JS, daily: `scripts/dev-check-rust --diff --mixed` (see "Checking
+  the Rust `flan` at length" below), after `scripts/dev-build --js
+  --rust-native`. Its seed is the number of the workflow's run, so that each
+  day's run tries other programs, and running a failed job again tries the same
+  ones. The job's log has the command which repeats the run.
+* Rust, long runs, daily: `scripts/dev-check-rust --growth --terminal`
+  (likewise), after the same build, in a job of its own so that nothing else
+  runs beside what it times.
 * Bench smoke run, daily: every in-process bench case, each run for a
   moment, `scripts/dev-bench --time=1` (see "Benchmarks in CI" below).
 
@@ -1342,7 +1349,7 @@ cannot hide in a suppressed category. A deliberate increase is recorded with
 <pre>
 scripts/dev-conformance [--build] [--js] [--rust] [--wasm] [--sea] \
     [--only=<i>text</i>] [--only-file=<i>path</i>] [--xfail-file=<i>path</i>] \
-    [--xfail-update] [--flan-only] [--shell-only] [--jobs=<i>n</i>] \
+    [--xfail-update] [--flan-only] [--js-fvi] [--shell-only] [--jobs=<i>n</i>] \
     [--timeout=<i>seconds</i>] [--fvi=<i>path</i>] [--flan=<i>path</i>] [--update]
 </pre>
 
@@ -1444,6 +1451,10 @@ they are. The review is `git diff`.
 A merge conflict in the list is resolved by the same command, run with the
 conflict in place, once the Rust is built from the merged source: it takes the
 entries of both sides, and keeps those which still hold.
+
+A few commands pipe what `flan` writes through the suite's `quote`, which is an
+`fvi`, and so are listed for want of the Rust `fvi`. With `--js-fvi` as well,
+the JS `fvi` stands in for it, and those commands must pass.
 
 ### Tidying the cases' files
 
@@ -2172,16 +2183,41 @@ quoted. The search leaves out lines, stretches of tokens, and bracketed groups,
 and cuts strings, for as long as the difference is still of that kind, and takes
 at most about half a minute for each.
 
-### Comparing the Rust `flan` with the JS
+### Checking the Rust `flan` at length
 
 <pre>
-scripts/dev-check-rust [--build] [--seed=<i>n</i>] [--count=<i>n</i>] [--jobs=<i>n</i>]
+scripts/dev-check-rust [--build] [--diff] [--mixed] [--growth] [--terminal] \
+    [--seed=<i>n</i>] [--count=<i>n</i>] [--jobs=<i>n</i>]
 </pre>
 
-Runs `scripts/dev-diff --tool=flan` with the JS `flan` as the baseline and the
-native Rust `flan` as the tree, over the conformance suite and every generator,
-`--count` items from each (default 1000). `--seed` is by default today's date.
-The run states the command which repeats it.
+Checks the native Rust `flan` in the ways which take too long for every change.
+It does the parts named, or all four, and fails if any did:
+
+* `--diff` compares it with the JS `flan`: see below. It takes about a minute.
+* `--mixed` runs the conformance suite's `flan` commands with the JS `fvi`
+  beside the Rust `flan` (see "The Rust `flan`" above), in a few seconds.
+* `--growth` checks how its time and its memory grow, in about a minute:
+  * Time: each of a few dozen programs (`src/tester/growth/TimeCase.js`) is run
+    at one size and at 4 times that, and fails if the larger takes more than 8
+    times as long. Where the time is in proportion to the size, it takes 4
+    times as long, and where it is to the square of the size, 16.
+  * Memory: for each of several kinds of entry
+    (`src/tester/growth/SessionCase.js`), an interactive session is run over
+    4,000 of them, and another over 44,000, and the check fails if the most that
+    the second holds is over 1 MiB more than the most that the first does.
+
+  Each limit is far from what is measured where nothing is wrong, and from what
+  a defect gives (`src/tester/growth/GrowthLimits.js` has the figures). A time
+  is the least of several, and what goes past a limit is measured again, and
+  fails only if it does so each time.
+* `--terminal` runs the Rust tests which use a pseudo-terminal 40 times over, in
+  a minute or two, and fails if any run does. It finds a test, or a `flan`,
+  which goes wrong only some of the time.
+
+The comparison runs `scripts/dev-diff --tool=flan` with the JS `flan` as the
+baseline and the Rust `flan` as the tree, over the conformance suite and every
+generator, `--count` items from each (default 1000). `--seed` is by default
+today's date. The run states the command which repeats it.
 
 `src/flan-rust/diff-expect.txt` is its file of expected differences: what the
 Rust does not support yet, the numbers of `iota`s, and any known defect of

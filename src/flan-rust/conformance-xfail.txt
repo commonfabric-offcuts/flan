@@ -78,12 +78,12 @@ cli/flan/flan-files/main.case.txt: flan --eval 'fileSystem.openWrite("w.txt", tr
 cli/flan/flan-files/main.case.txt: flan --eval 'const s = fileSystem.openRead("notes.txt"); s.c... [0950fccf] needs grant `fileSystem`
 cli/flan/flan-files/main.case.txt: flan --eval 'fileSystem.openRead("notes.txt").isTerminal' [105ff073] needs grant `fileSystem`
 cli/flan/flan-files/main.case.txt: flan --eval 'const o = fileSystem.openWrite("out.txt"); => [... [f7ea8d33] needs grant `fileSystem`
-cli/flan/flan-running/main.case.txt: flan --tty='{ color: @ansi16 }' --eval '[1, "x"]' | quote [a5058e68] needs Rust `fvi`
-cli/flan/flan-running/main.case.txt: flan --eval 'import { debug } from core:dataFormats; debug.w... [d7264884] needs Rust `fvi`
-cli/flan/flan-running/main.case.txt: flan --tty='{ color: @ansi16 }' --eval 'import { debug } fro... [5acfbcb9] needs Rust `fvi`
-cli/flan/flan-running/main.case.txt: flan --tty='{ color: @ansi16 }' --eval 'import { debug } fro... [eea3a8c1] needs Rust `fvi`
-cli/flan/flan-running/main.case.txt: flan --tty='{ color: @ansi16, width: 50 }' --eval 'import {... [63ec3098] needs Rust `fvi`
-cli/flan/flan-running/main.case.txt: flan --tty='{ color: @ansi16, width: 50 }' --eval 'import {... [686d2393] needs Rust `fvi`
+cli/flan/flan-running/main.case.txt: flan --tty='{ color: @ansi16 }' --eval '[1, "x"]' | quote [a5058e68] fvi: Not yet implemented
+cli/flan/flan-running/main.case.txt: flan --eval 'import { debug } from core:dataFormats; debug.w... [d7264884] fvi: Not yet implemented
+cli/flan/flan-running/main.case.txt: flan --tty='{ color: @ansi16 }' --eval 'import { debug } fro... [5acfbcb9] fvi: Not yet implemented
+cli/flan/flan-running/main.case.txt: flan --tty='{ color: @ansi16 }' --eval 'import { debug } fro... [eea3a8c1] fvi: Not yet implemented
+cli/flan/flan-running/main.case.txt: flan --tty='{ color: @ansi16, width: 50 }' --eval 'import {... [63ec3098] fvi: Not yet implemented
+cli/flan/flan-running/main.case.txt: flan --tty='{ color: @ansi16, width: 50 }' --eval 'import {... [686d2393] fvi: Not yet implemented
 cli/flan/flan-stdin/main.case.txt: flan --eval '[stdin.class.name, stdin instanceof Object, std... [80989cee] needs grant `stdin`
 cli/flan/flan-stdin/main.case.txt: flan --eval '[stdin.readByte(), stdin.readByte(), stdin.read... [7ccfbf39] needs grant `stdin`
 cli/flan/flan-stdin/main.case.txt: flan --eval 'stdin.readByte() ?? @end' < empty.txt [1978e07b] needs grant `stdin`

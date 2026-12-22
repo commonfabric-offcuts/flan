@@ -149,11 +149,13 @@ export class ExpectedFailures {
    *   conflicts in it, as `git merge` leaves them, for the entries of both
    *   sides of each. Of two entries for one command, the first gives the
    *   reason.
+   * @param {?string} [options.withoutReason] A reason whose entries to leave
+   *   out, or `null` to leave out none.
    * @returns {ExpectedFailures} The list.
    * @throws {Error} Thrown for a line which is not well-formed, naming it by
    *   its number.
    */
-  static parse(text, { withConflicts = false } = {}) {
+  static parse(text, { withConflicts = false, withoutReason = null } = {}) {
     const reasons = new Map();
     const header  = [];
 
@@ -175,6 +177,10 @@ export class ExpectedFailures {
 
       if (path === undefined) {
         throw new Error(`Line ${i + 1}: expected \`<path>: <command> [<id>] <reason>\`: ${line}`);
+      }
+
+      if (reason === withoutReason) {
+        continue;
       }
 
       const name = `${path} ${id}`;
