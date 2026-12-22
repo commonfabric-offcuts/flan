@@ -144,9 +144,9 @@ within a symbol's limit of 1024 code points (below).
 These are the limits on depth and on the sizes of values which Flan, its
 formats, and `fvi` hold every implementation to, beyond the rules above. A
 program can read them as values: `core:implementation`'s
-[`limits`](../src/flan-system/skeletons/core/implementation.flan) holds each limit an
-implementation checks (the very figure it checks against), and the guarantees
-for source nesting and recursion.
+[`limits`](../src/flan-system/skeletons/core/implementation.flan) holds each
+limit an implementation checks (the very figure it checks against), and the
+guarantees for source nesting and recursion.
 
 Past a limit on depth or on size, the value or text is an error of its own, as
 each entry below states, and each such error ends the run: no `try` catches it
@@ -450,8 +450,9 @@ Safari; see the [references](#references)), so a value within it can be held in
 any of the three. The measured figures (time, memory, and stack depth) are
 V8's, as above.
 
-`core:implementation`'s [`limits`](../src/flan-system/skeletons/core/implementation.flan) holds
-this implementation's figures too: its bound on strings, which it checks, and as
+`core:implementation`'s
+[`limits`](../src/flan-system/skeletons/core/implementation.flan) holds this
+implementation's figures too: its bound on strings, which it checks, and as
 `fvj1`, its FVJ1 guarantees.
 
 What is guaranteed is that input and output within these bounds are handled.

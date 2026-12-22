@@ -516,9 +516,9 @@ fn nameOf(option :: Record) :: String {
 }
 
 ---
-Parses a command's arguments against a description of its options. The page has the whole of [the
-description](#the-description), [the result](#the-result), and [the problems
-thrown](#problems).
+Parses a command's arguments against a description of its options. The page has
+the whole of [the description](#the-description), [the result](#the-result), and
+[the problems thrown](#problems).
 
 ```console
 $ flan

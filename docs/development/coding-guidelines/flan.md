@@ -59,10 +59,10 @@ The reference's page for a `core:` source which is built in is made from a
 **skeleton**, <code>src/flan-system/skeletons/core/<i>name</i>.flan</code>: a
 module which declares what the source has, for the docs alone, and never runs.
 
-* It is written as any module is, and its doc comments by the rules above. The
-  manual is the authority on what it declares, but for the methods of a
-  [class](#skeletons-of-classes), and the module's doc comment links to the
-  manual's page. A comment after it says that it is a skeleton.
+* It is written as any module is, and its doc comments by the rules above. Its
+  doc comments are the authority on what it declares. The module's is that of
+  the namespace, and may have sections, as a [class's](#skeletons-of-classes)
+  has. A comment after it says that it is a skeleton.
 * It exports each built-in member of the source, and nothing else, but for its
   classes, each of which has a [file of its own](#skeletons-of-classes). Each
   is a function or a constant: there is no form for any other member.
@@ -159,8 +159,6 @@ manual.
   before the summary of the methods, and lists all of its sections after the
   introduction. A heading's anchor may not be one which the page has already,
   that of an entry included: the docs lint reports one which is.
-* A class whose page of the manual is not merged into its own has no sections
-  yet, and its doc comment links to that page.
 * Each method, and the constructor, has an example, which ends the description
   in its doc comment. The docs lint reports one with none.
   * It is one to three entries of a session, mostly, with no more set up than

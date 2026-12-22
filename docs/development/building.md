@@ -980,13 +980,13 @@ made from, each a script in `src/tester/lint/`:
   which has none. The modules, and the built-in members, are those the built JS
   tree holds, so after changing a module, rebuild first, with
   `scripts/dev-build --js`; the skeletons are read from `src/`.
-* `check-docs.js`: the manual quotes code exactly where it does so. The
-  default palettes in `src/flan-js/std-tty/export/DefaultPalette.js` are the
-  source, and the fenced records in `src/flan-system/core/tty.flan` must match them
-  byte for byte; and the reserved words of
-  `src/flan-js/flan-ast/export/ReservedWords.js` must be those of the table in
-  `docs/flan/grammar.md`, in the same order; and the version of Unicode
-  which [the manual](../../src/flan-system/skeletons/core/implementation.flan#the-unicode-version)
+* `check-docs.js`: the manual quotes code exactly where it does so. The default
+  palettes in `src/flan-js/std-tty/export/DefaultPalette.js` are the source, and
+  the fenced records in `src/flan-system/core/tty.flan` must match them byte for
+  byte; and the reserved words of `src/flan-js/flan-ast/export/ReservedWords.js`
+  must be those of the table in `docs/flan/grammar.md`, in the same order; and
+  the version of Unicode which [the
+  manual](../../src/flan-system/skeletons/core/implementation.flan#the-unicode-version)
   states must be that of the data files in `src/vendor/unicode/`.
 * `check-changelog.js`: every section of `CHANGELOG.md` is a release's,
   <code>## <i>version</i> (<i>date</i>)</code>: it has no section for
@@ -1594,7 +1594,7 @@ command to run. It takes a few seconds, and the same input makes the same files.
   links to them on the site, by its URL; the repository has no copy of them
   either. A paragraph which is nothing but a link to a value (`.fval`) or a
   program (`.flan`) beside a page of the manual is a style demo, as on the page
-  of [terminal palettes](../formats/styled-output.md#the-demo-renderings): the site
+  of [styled output](../formats/styled-output.md#the-demo-renderings): the site
   shows it in each default palette, as colored text, which the built `fvi`
   writes (a value as FVAL1, with its prefix, and a program's value in `debug`
   form) at the depth `rgb` and the width 80, with the palette's `default` given

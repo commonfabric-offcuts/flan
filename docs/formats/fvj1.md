@@ -211,10 +211,10 @@ implementation guarantees exactly the floors:
 | Size of an integer's minimal two's-complement state, in bytes | 2^16 (65,536) bytes (2^19 bits) |
 
 A program can read these figures as values: `core:implementation`'s
-[`limits[@fvj1]`](../../src/flan-system/skeletons/core/implementation.flan) holds each, by the names
-`arrayLength`, `recordProperties`, `stringLength`, `blobLength`,
-`symbolLength` (for both kinds of key), `nestingDepth`, and `intBits` (in bits),
-in the order of the table.
+[`limits[@fvj1]`](../../src/flan-system/skeletons/core/implementation.flan)
+holds each, by the names `arrayLength`, `recordProperties`, `stringLength`,
+`blobLength`, `symbolLength` (for both kinds of key), `nestingDepth`, and
+`intBits` (in bits), in the order of the table.
 
 Past a guarantee the implementation may still handle the value, and the manual
 promises nothing either way, except for depth: a value nested deeper is a syntax

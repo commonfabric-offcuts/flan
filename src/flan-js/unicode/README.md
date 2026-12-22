@@ -2,8 +2,8 @@
 =============
 
 What the implementation needs of Unicode, from data of its own, so that it is
-the same whatever runs it: the data is that of the
-[version of Unicode](../../flan-system/skeletons/core/implementation.flan#the-unicode-version)
+the same whatever runs it: the data is that of the [version of
+Unicode](../../flan-system/skeletons/core/implementation.flan#the-unicode-version)
 which the release provides, and not that of the host's regular expressions
 (`\p{...}`) or of its `Intl.Segmenter`. It has no dependencies of its own, not
 even the error classes, which depend on it through `@this/text-syntax`. So it

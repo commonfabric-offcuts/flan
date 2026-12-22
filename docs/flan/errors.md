@@ -42,8 +42,8 @@ escape character, `U+009B` (a C1 control), `U+00A0`, `U+2028`, `U+E000`,
 escape has the code point in minimal lower case hex, one escape holding each run
 of such characters, their code points separated by `,` (`\u{9b,2028}`), as a
 string literal may write it. The categories are those of the [version of
-Unicode](../../src/flan-system/skeletons/core/implementation.flan#the-unicode-version) which the
-release provides.
+Unicode](../../src/flan-system/skeletons/core/implementation.flan#the-unicode-version)
+which the release provides.
 
 The two forms:
 
@@ -1245,7 +1245,8 @@ engine, such as running out of stack: the problem
 [`EngineFailure`](#enginefailure).
 
 The limits themselves are values a program can read, in
-[`core:implementation`](../../src/flan-system/skeletons/core/implementation.flan)'s `limits`.
+[`core:implementation`](../../src/flan-system/skeletons/core/implementation.flan)'s
+`limits`.
 
 ### The problems of options and I/O
 

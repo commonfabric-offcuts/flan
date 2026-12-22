@@ -315,9 +315,10 @@ Every program, however it is given (on a command line, from a file, or as an
 AST), has the **universal prelude**: the bases of the class tree, the classes of
 the data types, and `Error` and `Function`, by their names, so that a program
 converts and tests values (`x as Float`, `x instanceof Record`) and makes errors
-(`new Error(p)`) with no import; and the [intrinsics object](../../../src/flan-system/skeletons/core/base/Intrinsics.flan),
-as `intrinsics`, which in a vat is the vat's own, so that a program makes an
-`iota` with
+(`new Error(p)`) with no import; and the [intrinsics
+object](../../../src/flan-system/skeletons/core/base/Intrinsics.flan), as
+`intrinsics`, which in a vat is the vat's own, so that a program makes an `iota`
+with
 [`intrinsics.iota()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#iota).
 For the classes, it is as if the program began with:
 

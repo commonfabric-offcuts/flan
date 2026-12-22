@@ -2,14 +2,15 @@ Runtime library: comparisons
 ============================
 
 The comparisons say whether two values are equal, and how two values are
-ordered. Each is a method of the [intrinsics object](../../../src/flan-system/skeletons/core/base/Intrinsics.flan), and
-each is what a [comparison
-operator](../../flan/operators.md#comparison-operators) of Flan calls: the method of each is named `infix ` and then its operator,
-so <code><i>a</i> :==: <i>b</i></code> is <code>intrinsics."infix
-:==:"(<i>a</i>, <i>b</i>)</code> (with the intrinsics object itself, whatever a
-program binds the name `intrinsics` to). There are two sets of them, for the two
-ways of comparing values which the [data
-model](../data-model/README.md#equality) defines:
+ordered. Each is a method of the [intrinsics
+object](../../../src/flan-system/skeletons/core/base/Intrinsics.flan), and each
+is what a [comparison operator](../../flan/operators.md#comparison-operators) of
+Flan calls: the method of each is named `infix ` and then its operator, so
+<code><i>a</i> :==: <i>b</i></code> is <code>intrinsics."infix :==:"(<i>a</i>,
+<i>b</i>)</code> (with the intrinsics object itself, whatever a program binds
+the name `intrinsics` to). There are two sets of them, for the two ways of
+comparing values which the [data model](../data-model/README.md#equality)
+defines:
 
 * **The inter-type comparisons** take any two values at all, of the same
   type or of different types, and every pair has an answer: no pair of

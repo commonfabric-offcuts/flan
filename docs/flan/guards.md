@@ -23,8 +23,9 @@ protocol](../../src/flan-system/skeletons/core/base/Class.flan#the-guard-protoco
 
 * Every [class](../../src/flan-system/skeletons/core/base/Class.flan), which
   accepts its instances: `Int`, `String`, or a class the program defines.
-* What the functions of [`core:guards`](../../src/flan-system/skeletons/core/guards.flan) make:
-  guards for exact values, unions, the elements of an array, or anything which a
+* What the functions of
+  [`core:guards`](../../src/flan-system/skeletons/core/guards.flan) make: guards
+  for exact values, unions, the elements of an array, or anything which a
   function can test.
 * Any other object with the two methods, of a class the program defines.
 
@@ -176,11 +177,11 @@ whether a value is in it depends on nothing but the value, and is the same
 wherever and whenever it is tested.
 
 Every type predicate can be a guard. A class is the guard of its own instances,
-and [`from()`](../../src/flan-system/skeletons/core/guards.flan#functions) makes a guard of any
-function which returns a `Boolean`. But a guard need not be a type predicate.
-The guard protocol has no rule about what a guard consults, so whether it
-accepts a value may depend on more than the value, such as a limit which changes
-as the program runs:
+and [`from()`](../../src/flan-system/skeletons/core/guards.flan#functions) makes
+a guard of any function which returns a `Boolean`. But a guard need not be a
+type predicate. The guard protocol has no rule about what a guard consults, so
+whether it accepts a value may depend on more than the value, such as a limit
+which changes as the program runs:
 
 ```console
 $ flan

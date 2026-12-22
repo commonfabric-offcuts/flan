@@ -4,13 +4,13 @@ Flan AST types: the intrinsics object
 The comparison, arithmetic, bitwise, coercion, and instance-test operators,
 templates, spreads, messages, and the pickle, array, and record literals with an
 expression in them, parse to calls of the methods of the [intrinsics
-object](../../../src/flan-system/skeletons/core/base/Intrinsics.flan), whose `target` is an `Intrinsics`
-node. That node stands for the intrinsics object itself: it is evaluated to it
-without any lookup, so what an environment binds, the name `intrinsics`
-included, has no bearing on what those forms do. Which intrinsics object it is
-is an option of evaluation, which whatever prepares the program gives (the
-standard set, for `fvi` and `flan`), bound once when the program is prepared.
-The methods the forms call are the AST's **intrinsics**:
+object](../../../src/flan-system/skeletons/core/base/Intrinsics.flan), whose
+`target` is an `Intrinsics` node. That node stands for the intrinsics object
+itself: it is evaluated to it without any lookup, so what an environment binds,
+the name `intrinsics` included, has no bearing on what those forms do. Which
+intrinsics object it is is an option of evaluation, which whatever prepares the
+program gives (the standard set, for `fvi` and `flan`), bound once when the
+program is prepared. The methods the forms call are the AST's **intrinsics**:
 
 * `infix :==:`, `infix :!=:`: the [inter-type equality
   comparisons](../../manual/runtime/comparison.md#the-inter-type-equality-comparisons).

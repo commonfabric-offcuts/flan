@@ -104,8 +104,8 @@ The implementation's limits. The page on [limits](../../../../docs/limits.md)
 covers them all, and [what the limits are](#what-the-limits-are) has which of
 them are checked.
 
-* `arrayLength :: Int`: The most elements an array holds, with holes counted (see
-  [arrays and integers](../../../../docs/limits.md#arrays-and-integers)).
+* `arrayLength :: Int`: The most elements an array holds, with holes counted
+  (see [arrays and integers](../../../../docs/limits.md#arrays-and-integers)).
 * `comparisonDepth :: Int`: The most levels of nesting a comparison of two
   values goes through (see [nesting
   depth](../../../../docs/limits.md#nesting-depth)).

@@ -104,11 +104,11 @@ holding it. Passing no expression is the same as passing `it`; an empty
 one is a program with no statements, which emits nothing.
 
 The options come before the program, and are read as
-[`core:options`](../../src/flan-system/core/options.flan) reads a command line: each value
-is attached to its option (`--write-to=out.txt`), and every argument which
-begins with `-` is an option word until the options end, at `--` or at the first
-argument which is not one (`-` alone included). So a program which begins with
-`-` follows `--`:
+[`core:options`](../../src/flan-system/core/options.flan) reads a command line:
+each value is attached to its option (`--write-to=out.txt`), and every argument
+which begins with `-` is an option word until the options end, at `--` or at the
+first argument which is not one (`-` alone included). So a program which begins
+with `-` follows `--`:
 
 ```console
 $ fvi --no-read -- '-1 + 3'

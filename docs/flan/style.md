@@ -99,8 +99,8 @@ true
 * **A guard bound by a `const` is capitalized, as a class's name is,** at every
   level, a module's and a function's alike, since it stands where a class does,
   after `::`: `const Mode = oneOf(@light, @dark, name: @Mode)`. A guard made by
-  [`core:guards`](../../src/flan-system/skeletons/core/guards.flan) is given that name as its `name:`
-  too, which its errors then show.
+  [`core:guards`](../../src/flan-system/skeletons/core/guards.flan) is given
+  that name as its `name:` too, which its errors then show.
 * **A tag** is a dotted, lowercase prefix and a capitalized name, with a
   version: `my.app.Problem@1`. The `core.` prefix is the system's own.
 * **Whole words,** but for two abbreviations: `opt` for "optional" and
@@ -180,12 +180,12 @@ together: its guards, which the runtime checks on each call, and its doc
 comment, which a reader and the tools read. Both are best practice for a
 function and a method, in a program and in a module alike.
 
-* **Guard each argument and the result as closely as the language
-  allows:** with a class, where the value is of one (`n :: Int`,
-  `:: String`, or a class the program defines); with a guard from
-  [`core:guards`](../../src/flan-system/skeletons/core/guards.flan), bound by a `const`, where it is
-  one of a few values (`oneOf`), of one of a few kinds (`union`), or an
-  array of one kind (`arrayOf`); with a [`?` before the
+* **Guard each argument and the result as closely as the language allows:** with
+  a class, where the value is of one (`n :: Int`, `:: String`, or a class the
+  program defines); with a guard from
+  [`core:guards`](../../src/flan-system/skeletons/core/guards.flan), bound by a
+  `const`, where it is one of a few values (`oneOf`), of one of a few kinds
+  (`union`), or an array of one kind (`arrayOf`); with a [`?` before the
   guard](./guards.md#guards-which-allow-void) (`h :: ?Int`, `:: ?Int`) for an
   argument or a result which may be `void`; and with [`::
   void`](./functions.md#-void-results) for a function called for its effect.
