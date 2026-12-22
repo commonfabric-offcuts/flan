@@ -1718,13 +1718,13 @@ define_problems! {
         },
     },
 
-    /// An unknown option key was supplied.
+    /// Unknown option keys were supplied.
     OptionUnknown {
         fields: {
             /// Option subject (`"keyword"`, `"print"`, ...).
             subject: Symbol = "subject",
-            /// Unknown option key.
-            key: Symbol = "key",
+            /// Unknown option keys, in key order.
+            keys: Symbols = "keys",
         },
         render: |f, out| {
             if f.subject.is_empty() {
@@ -1732,9 +1732,12 @@ define_problems! {
             }
             out.push_str("Unknown ");
             push_opt_noun(out, f.subject);
-            out.push_str(": `");
-            out.push_str(&content_of_wtf8(f.key));
-            out.push_str("`.");
+            if f.keys.len() != 1 {
+                out.push_char('s');
+            }
+            out.push_str(": ");
+            out.push_str(&flan_util::list_of(&f.keys, "and"));
+            out.push_char('.');
         },
     },
 
@@ -2832,13 +2835,13 @@ define_problems! {
         },
     },
 
-    /// Unknown keyword argument on a template hole or directive.
+    /// Unknown keyword arguments on a template hole or directive.
     TemplateKeywordUnknown {
         fields: {
             /// Optional directive name.
             directive: Opt(Symbol) = "directive",
-            /// Unknown keyword name.
-            key: Symbol = "key",
+            /// Unknown keyword names, in key order.
+            keys: Symbols = "keys",
         },
         render: |f, out| {
             match f.directive {
@@ -2849,9 +2852,13 @@ define_problems! {
                     out.push_char('`');
                 }
             }
-            out.push_str(" takes no keyword argument `");
-            out.push_str(&content_of_wtf8(f.key));
-            out.push_str("`.");
+            out.push_str(if f.keys.len() == 1 {
+                " takes no keyword argument "
+            } else {
+                " takes no keyword arguments "
+            });
+            out.push_str(&flan_util::list_of(&f.keys, "and"));
+            out.push_char('.');
         },
     },
 

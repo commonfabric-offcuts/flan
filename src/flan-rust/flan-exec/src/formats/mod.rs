@@ -126,15 +126,20 @@ fn check_allowed_keywords(
     keywords: &BTreeMap<Wtf8String, RuntimeValue>,
     allowed: &[&str],
 ) -> Result<(), EvalError> {
-    for key in keywords.keys() {
-        let ok = key.as_str().is_some_and(|s| allowed.contains(&s));
-        if !ok {
-            return Err(EvalError::Runtime(problem_err(Problem::KeywordUnknown {
-                callee: Wtf8String::from("method"),
-                name: Some(method_name.clone()),
-                key: key.clone(),
-            })));
-        }
+    if keywords
+        .keys()
+        .any(|k| !k.as_str().is_some_and(|s| allowed.contains(&s)))
+    {
+        let keys: Vec<Wtf8String> = keywords
+            .keys()
+            .filter(|k| !k.as_str().is_some_and(|s| allowed.contains(&s)))
+            .cloned()
+            .collect();
+        return Err(EvalError::Runtime(problem_err(Problem::KeywordUnknown {
+            callee: Wtf8String::from("method"),
+            name: Some(method_name.clone()),
+            keys,
+        })));
     }
     Ok(())
 }
@@ -428,8 +433,25 @@ fn parse_write_options<'a>(
                 }
             },
             _ => {
+                let keys: Vec<Wtf8String> = keywords
+                    .keys()
+                    .filter(|k| {
+                        !matches!(
+                            k.as_str(),
+                            Some(
+                                "layout"
+                                    | "prefixed"
+                                    | "indent"
+                                    | "incrementalWrites"
+                                    | "palette"
+                                    | "width"
+                            )
+                        )
+                    })
+                    .cloned()
+                    .collect();
                 return Err(EvalError::Runtime(problem_err(Problem::OptionUnknown {
-                    key: key.clone(),
+                    keys,
                     subject,
                 })));
             }
