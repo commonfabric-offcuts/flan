@@ -138,6 +138,10 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   `docs/development/packages.dot`, from the package manifests, transitively
   reduced (`PackageGraph.js`, runtime-neutral); with `--check`, which
   `scripts/dev-lint` runs, it reports whether the committed file is current.
+* `unicode/`: what reads Unicode's data files, in `src/vendor/unicode/`.
+  * `UnicodeDataDir.js`: loads the directory, and checks that its files are the
+    listed ones, all of the version which its `README.md` states (Node).
+* `lint/check-unicode-data.js`: makes that check; `scripts/dev-lint` runs it.
 * The documentation checks in `lint/`, which `scripts/dev-lint --docs` runs
   (`docs/development/building.md`, "Linting", states what each checks):
   * `check-reference.js`: the reference can be made from the doc comments of the
@@ -147,7 +151,8 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
     the two default palette texts in `DefaultPalette.js` must appear verbatim
     in `docs/manual/runtime/tty.md`, and the reserved words of
     `ReservedWords.js` must be those of `docs/manual/flan/grammar.md`'s
-    table.
+    table; and the version of Unicode which the manual states must be that of
+    the data in `src/vendor/unicode/`.
   * `check-changelog.js`: `CHANGELOG.md` has a section for released
     versions only, none for unreleased changes.
   * `check-links.js`: every relative link in the Markdown files, and in those
