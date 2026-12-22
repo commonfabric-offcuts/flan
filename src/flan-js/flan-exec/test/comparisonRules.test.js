@@ -5,12 +5,12 @@
  * operators call, and by the 4 methods which every value has.
  */
 
+import { ComparisonModel } from './ComparisonModel.js';
+import { ModelValue } from './ModelValue.js';
+
 import { FabricClass } from '@this/data-model';
 import { ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
-
-import { ComparisonModel } from './ComparisonModel.js';
-import { ModelValue } from './ModelValue.js';
 
 /** @type {Vat} The vat whose intrinsics compare, and whose objects are here. */
 const vat = new Vat(ImportSources.CORE);
