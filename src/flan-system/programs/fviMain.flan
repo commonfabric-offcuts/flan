@@ -65,6 +65,11 @@ The tag of the problem of a vat's ending by its program's `exit`.
 const EXITED = @"core.problem.Exited@1"
 
 ---
+The tag of the problem of a use of a stream which is closed.
+---
+const STREAM_CLOSED = @"core.problem.StreamClosed@1"
+
+---
 The tag of the problem of a variable which the program does not bind.
 ---
 const UNBOUND_VARIABLE = @"core.problem.UnboundVariable@1"
@@ -87,14 +92,22 @@ fn main(grant :: Record) :: Object {
   const program   = { path: source[@path], text: source[@text] }
 
   ---
-  Writes a line to `stderr`, and exits with a status.
+  Writes a line to `stderr`, and exits with a status. If the user's program has
+  closed `stderr`, which is this program's too, the line has nowhere to go.
 
   * args:
     * line: The line, without its newline.
     * status: The status.
   ---
   fn fail(line :: String, status :: Int) :: void {
-    stderr.printStr(`${line}\n`)
+    try {
+      stderr.printStr(`${line}\n`)
+    } catch (e) {
+      if (e.problem.tag != STREAM_CLOSED) {
+        throw e
+      }
+    }
+
     exit.break(status)
   }
 

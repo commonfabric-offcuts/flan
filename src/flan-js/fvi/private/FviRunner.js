@@ -126,9 +126,10 @@ export class FviRunner {
    * Reports an error which ended the system program's vat itself, and exits:
    * one which is no catalogued problem by its message; a syntax error
    * (located already) as it is; and any other after the name of the source
-   * being read, by `fvi`'s message rules (system Flan's `fviErrors`,
-   * `inputErrorLine()`). With status `1` while reading, and `2` before any
-   * source is read (as for an error in parsing the user's program).
+   * being read, if one is, by `fvi`'s message rules (system Flan's
+   * `fviErrors`, `inputErrorLine()`). None has a location in the system
+   * program. With status `2` before the result file is open, while the user's
+   * program is being checked, and `1` after that.
    *
    * @param {FlanError} error The error the call of the vat raised.
    * @returns {never} Never returns.
@@ -139,13 +140,16 @@ export class FviRunner {
     const value   = (ending instanceof FlanRuntimeError) ? ending.value : null;
     const problem = (value instanceof FabricError) ? value.problem : null;
     const name    = this.#current.name;
+    const message = (ending instanceof FlanRuntimeError)
+      ? ending.catalogMessage
+      : ending.message;
     const line    = ((problem === null) || (name === null))
-      ? ending.message
+      ? message
       : SystemFlan.call(FviRunner.#ERRORS_MODULE, 'inputErrorLine',
         [problem, name]);
 
     this.#io.write(2, `${line}\n`);
-    throw new Exit((name === null) ? 2 : 1);
+    throw new Exit(this.#resultFile.isOpen ? 1 : 2);
   }
 
   //
