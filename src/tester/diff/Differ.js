@@ -3,18 +3,19 @@ import { Difference } from './Difference.js';
 import { Expectations } from './Expectations.js';
 import { ItemInputs } from './ItemInputs.js';
 import { RewriteRule } from './RewriteRule.js';
+import { RunOutcome } from './RunOutcome.js';
 import { Verdict } from './Verdict.js';
 
 /** @typedef {import('./BaseBuild.js').BaseBuild} BaseBuild */
+/** @typedef {import('./BaseMode.js').BaseMode} BaseMode */
 /** @typedef {import('./CorpusItem.js').CorpusItem} CorpusItem */
 /** @typedef {import('./Mode.js').Mode} Mode */
-/** @typedef {import('./RunOutcome.js').RunOutcome} RunOutcome */
 
 /**
- * The comparison of two builds of `fvi` over a corpus: runs each corpus item
- * through both builds in each mode, compares the outcomes ({@link Verdict}),
- * and tallies them in a {@link DiffReport}. Runtime-neutral: the builds do
- * whatever running takes.
+ * The comparison of two builds of `fvi`, or of `flan`, over a corpus: runs each
+ * corpus item through both builds in each mode which takes it, compares the
+ * outcomes ({@link Verdict}), and tallies them in a {@link DiffReport}.
+ * Runtime-neutral: the builds do whatever running takes.
  *
  * Before the runs, each item becomes the input each build reads. Without
  * `via` or `maps`, that is the item itself. With `via` (`fvj1` or `fval1`),
@@ -34,16 +35,27 @@ import { Verdict } from './Verdict.js';
  * since `fvi` stops at the first failure. Otherwise each item of what
  * remains of the series runs alone, on stdin. That takes the outcomes of a
  * series as the concatenation of its items' outcomes, which holds since each
- * value's result is written whole, on lines of its own.
+ * value's result is written whole, on lines of its own. (Only a mode of `fvi`
+ * reads a series: with others, `seriesSize` is 1.)
+ *
+ * A baseline which runs in process may differ from the same tool as a process
+ * in what it can reach (files, say). With `confirm`, the baseline as an
+ * executable, an item is run again through that when its outcomes are not
+ * identical or explained, and it is that run which counts. The executable also
+ * takes the baseline's place where the tree ran out of time, since a program
+ * which does not end would hold up a run in process for good.
  */
 export class Differ {
   /** @type {BaseBuild} The baseline. */
   #baseline;
 
+  /** @type {?BaseBuild} The baseline as an executable, or `null`. */
+  #confirm;
+
   /** @type {BaseBuild} The build under test. */
   #tree;
 
-  /** @type {ReadonlyArray<Mode>} The modes. */
+  /** @type {ReadonlyArray<BaseMode>} The modes. */
   #modes;
 
   /** @type {Expectations} The expected differences. */
@@ -82,7 +94,9 @@ export class Differ {
    * @param {object} options The options.
    * @param {BaseBuild} options.baseline The baseline.
    * @param {BaseBuild} options.tree The build under test.
-   * @param {ReadonlyArray<Mode>} options.modes The modes.
+   * @param {?BaseBuild} [options.confirm] The baseline as an executable, to
+   *   confirm its outcomes with, or `null`.
+   * @param {ReadonlyArray<BaseMode>} options.modes The modes.
    * @param {Expectations} [options.expect] The expected differences.
    * @param {?string} [options.via] The format items reach both builds in,
    *   `fvj1` or `fval1`, or `null` to give them the item itself.
@@ -97,8 +111,8 @@ export class Differ {
    *   reports progress, a line at a time.
    */
   constructor({
-    baseline, tree, modes, expect = Expectations.NONE, via = null,
-    baselineMap = [], treeMap = [], jobs = 1, seriesSize = 64,
+    baseline, tree, confirm = null, modes, expect = Expectations.NONE,
+    via = null, baselineMap = [], treeMap = [], jobs = 1, seriesSize = 64,
     onProgress = () => null
   }) {
     if ((via !== null) && !['fvj1', 'fval1'].includes(via)) {
@@ -109,6 +123,7 @@ export class Differ {
     }
 
     this.#baseline    = baseline;
+    this.#confirm     = confirm;
     this.#tree        = tree;
     this.#modes       = Object.freeze([...modes]);
     this.#expect      = expect;
@@ -144,6 +159,21 @@ export class Differ {
   }
 
   /**
+   * Compares the builds on one item, in one mode.
+   *
+   * @param {CorpusItem} item The item, which the mode takes.
+   * @param {BaseMode} mode The mode.
+   * @returns {Promise<?Difference>} The difference, or `null` if there is none
+   *   or it is explained.
+   */
+  async compareOne(item, mode) {
+    const [pair]         = await this.#inputsOf([item]);
+    const { difference } = await this.#compare(mode, pair);
+
+    return difference;
+  }
+
+  /**
    * Compares the builds over the items.
    *
    * @param {ReadonlyArray<CorpusItem>} items The items.
@@ -152,17 +182,19 @@ export class Differ {
   async run(items) {
     const report = new DiffReport(this.#expect);
     const pairs  = await this.#inputsOf(items);
-    const series = this.#baseline.prefersSeries || this.#tree.prefersSeries;
+    const series = (this.#seriesSize > 1)
+      && (this.#baseline.prefersSeries || this.#tree.prefersSeries);
 
     for (const mode of this.#modes) {
       const start = Date.now();
+      const taken = pairs.filter((p) => mode.takes(p.item));
       const tasks = series
-        ? this.#seriesOf(pairs)
+        ? this.#seriesOf(taken)
           .map((s) => () => this.#runSeries(report, mode, s))
-        : pairs.map((p) => () => this.#runOne(report, mode, p));
+        : taken.map((p) => () => this.#runOne(report, mode, p));
 
       await Differ.#runAll(tasks, this.#jobs);
-      this.#onProgress(`${mode.name}: ${pairs.length} items, `
+      this.#onProgress(`${mode.name}: ${taken.length} items, `
         + `${((Date.now() - start) / 1000).toFixed(1)} s`);
     }
 
@@ -170,24 +202,82 @@ export class Differ {
   }
 
   /**
-   * Runs both builds on one item, on stdin, or on a series of items, as
-   * `--read-from` files.
+   * Runs both builds on one item.
    *
-   * @param {Mode} mode The mode.
-   * @param {ReadonlyArray<ItemInputs>} pairs The item, or the items of the
-   *   series.
-   * @param {boolean} series Whether to read them as a series.
+   * @param {BaseMode} mode The mode.
+   * @param {ItemInputs} pair The item's inputs.
    * @returns {Promise<Array<RunOutcome>>} The outcomes, the baseline's
    *   first.
    */
-  #bothRun(mode, pairs, series) {
-    const baselineInputs = pairs.map((p) => p.baseline);
-    const treeInputs     = pairs.map((p) => p.tree);
+  async #bothRun(mode, pair) {
+    if (this.#confirm === null) {
+      return Promise.all([
+        this.#runBuild(this.#baseline, mode, pair.baseline),
+        this.#runBuild(this.#tree, mode, pair.tree)
+      ]);
+    }
 
+    const tree     = await this.#runBuild(this.#tree, mode, pair.tree);
+    const build    =
+      (tree === RunOutcome.TIMED_OUT) ? this.#confirm : this.#baseline;
+    const baseline = await this.#runBuild(build, mode, pair.baseline);
+
+    return [baseline, tree];
+  }
+
+  /**
+   * Runs both builds on a series of items, as `--read-from` files.
+   *
+   * @param {Mode} mode The mode.
+   * @param {ReadonlyArray<ItemInputs>} pairs The items of the series.
+   * @returns {Promise<Array<RunOutcome>>} The outcomes, the baseline's
+   *   first.
+   */
+  #bothRunSeries(mode, pairs) {
     return Promise.all([
-      this.#runBuild(this.#baseline, mode, baselineInputs, series),
-      this.#runBuild(this.#tree, mode, treeInputs, series)
+      this.#runBuildOnSeries(
+        this.#baseline, mode, pairs.map((p) => p.baseline)),
+      this.#runBuildOnSeries(this.#tree, mode, pairs.map((p) => p.tree))
     ]);
+  }
+
+  /**
+   * Runs one item in one mode, and compares the outcomes.
+   *
+   * @param {BaseMode} mode The mode.
+   * @param {ItemInputs} pair The inputs.
+   * @returns {Promise<{ verdict: Verdict, difference: ?Difference }>} The
+   *   verdict, and the difference if it is unexplained.
+   */
+  async #compare(mode, pair) {
+    const outcomes = await this.#bothRun(mode, pair);
+    const tree     = outcomes[1];
+    let   baseline = outcomes[0];
+    let   verdict  = this.#expect.compare(pair, mode, baseline, tree);
+
+    if ((verdict.kind === 'unexplained') && (this.#confirm !== null)
+        && (tree !== RunOutcome.TIMED_OUT)) {
+      baseline = await this.#runBuild(this.#confirm, mode, pair.baseline);
+      verdict  = this.#expect.compare(pair, mode, baseline, tree);
+    }
+
+    if (verdict.kind !== 'unexplained') {
+      return { verdict, difference: null };
+    }
+
+    const difference = new Difference({
+      item:          pair.item,
+      baselineInput: pair.baseline,
+      treeInput:     pair.tree,
+      mode,
+      baselineArgs:  mode.invocationOf(pair.baseline).args,
+      treeArgs:      mode.invocationOf(pair.tree).args,
+      baseline,
+      tree,
+      className:     verdict.label
+    });
+
+    return { verdict, difference };
   }
 
   /**
@@ -248,22 +338,31 @@ export class Differ {
   }
 
   /**
-   * Runs one build on one item, on stdin, or on a series of items, as
-   * `--read-from` files named `in-<n>.<extension>`, `<n>` counting from 0.
+   * Runs one build on one item.
+   *
+   * @param {BaseBuild} build The build.
+   * @param {BaseMode} mode The mode.
+   * @param {CorpusItem} input The input.
+   * @returns {Promise<RunOutcome>} The outcome.
+   */
+  #runBuild(build, mode, input) {
+    const { args, stdin, files } = mode.invocationOf(input);
+
+    this.#buildRuns++;
+    return build.run(args, stdin, files);
+  }
+
+  /**
+   * Runs one build on a series of items, as `--read-from` files named
+   * `in-<n>.<extension>`, `<n>` counting from 0.
    *
    * @param {BaseBuild} build The build.
    * @param {Mode} mode The mode.
-   * @param {ReadonlyArray<CorpusItem>} inputs The input, or the inputs of
-   *   the series.
-   * @param {boolean} series Whether to read them as a series.
+   * @param {ReadonlyArray<CorpusItem>} inputs The inputs of the series.
    * @returns {Promise<RunOutcome>} The outcome.
    */
-  #runBuild(build, mode, inputs, series) {
+  #runBuildOnSeries(build, mode, inputs) {
     this.#buildRuns++;
-
-    if (!series) {
-      return build.run(mode.argsFor(inputs[0].format), inputs[0].bytes);
-    }
 
     const names = inputs.map((input, i) => `in-${i}.${input.extension}`);
     const files = new Map(names.map((name, i) => [name, inputs[i].bytes]));
@@ -274,47 +373,31 @@ export class Differ {
   }
 
   /**
-   * Runs one item in one mode, on stdin, and records the verdict.
+   * Runs one item in one mode, and records the verdict.
    *
    * @param {DiffReport} report The report.
-   * @param {Mode} mode The mode.
+   * @param {BaseMode} mode The mode.
    * @param {ItemInputs} pair The inputs.
    */
   async #runOne(report, mode, pair) {
-    const [baseline, tree] = await this.#bothRun(mode, [pair], false);
-    const verdict          =
-      this.#expect.compare(pair, mode, baseline, tree);
+    const { verdict, difference } = await this.#compare(mode, pair);
 
-    if (verdict.kind !== 'unexplained') {
-      report.record(verdict, null, pair, mode);
-      return;
-    }
-
-    report.record(verdict, new Difference({
-      item:          pair.item,
-      baselineInput: pair.baseline,
-      treeInput:     pair.tree,
-      mode,
-      baselineArgs:  mode.argsFor(pair.baseline.format),
-      treeArgs:      mode.argsFor(pair.tree.format),
-      baseline,
-      tree,
-      className:     verdict.label
-    }), pair, mode);
+    report.record(verdict, difference, pair, mode);
   }
 
   /**
    * Runs the items of a series in one mode; see the class comment.
    *
    * @param {DiffReport} report The report.
-   * @param {Mode} mode The mode.
+   * @param {BaseMode} mode The mode, a {@link Mode}.
    * @param {ReadonlyArray<ItemInputs>} pairs The inputs.
    */
   async #runSeries(report, mode, pairs) {
     let rest = pairs;
 
     while (rest.length > 1) {
-      const [baseline, tree] = await this.#bothRun(mode, rest, true);
+      const [baseline, tree] = await this.#bothRunSeries(
+        /** @type {Mode} */ (mode), rest);
 
       if (!baseline.equals(tree)) {
         break;

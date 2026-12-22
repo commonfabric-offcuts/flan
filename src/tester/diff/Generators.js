@@ -1,10 +1,15 @@
 import { ArrayGenerator } from './ArrayGenerator.js';
 import { BlobGenerator } from './BlobGenerator.js';
+import { CallGenerator } from './CallGenerator.js';
+import { CollectionGenerator } from './CollectionGenerator.js';
+import { ControlGenerator } from './ControlGenerator.js';
 import { DocumentGenerator } from './DocumentGenerator.js';
 import { FloatGenerator } from './FloatGenerator.js';
+import { FunctionGenerator } from './FunctionGenerator.js';
 import { HashGenerator } from './HashGenerator.js';
 import { IntGenerator } from './IntGenerator.js';
 import { MalformedGenerator } from './MalformedGenerator.js';
+import { MalformedProgramGenerator } from './MalformedProgramGenerator.js';
 import { NestingGenerator } from './NestingGenerator.js';
 import { PickleGenerator } from './PickleGenerator.js';
 import { QuantGenerator } from './QuantGenerator.js';
@@ -16,15 +21,16 @@ import { StringGenerator } from './StringGenerator.js';
 
 /**
  * The diff tool's generators of corpus items, by name. A new generator is a
- * subclass of `BaseGenerator` added to {@link Generators.ALL}.
+ * subclass of `BaseGenerator` added to {@link Generators.VALUES}, for one of
+ * values' texts, or {@link Generators.PROGRAMS}, for one of Flan programs.
  */
 export class Generators {
   //
   // Static members
   //
 
-  /** @type {ReadonlyArray<BaseGenerator>} Every generator, in order. */
-  static ALL = Object.freeze([
+  /** @type {ReadonlyArray<BaseGenerator>} The generators of values' texts. */
+  static VALUES = Object.freeze([
     new ScalarGenerator(),
     new IntGenerator(),
     new FloatGenerator(),
@@ -39,6 +45,30 @@ export class Generators {
     new DocumentGenerator(),
     new MalformedGenerator()
   ]);
+
+  /** @type {ReadonlyArray<BaseGenerator>} The generators of programs. */
+  static PROGRAMS = Object.freeze([
+    new CallGenerator(),
+    new FunctionGenerator(),
+    new ControlGenerator(),
+    new CollectionGenerator(),
+    new MalformedProgramGenerator()
+  ]);
+
+  /** @type {ReadonlyArray<BaseGenerator>} Every generator, in order. */
+  static ALL =
+    Object.freeze([...Generators.VALUES, ...Generators.PROGRAMS]);
+
+  /**
+   * Gets the generators whose items a tool can be compared over: for `fvi`,
+   * those of values' texts, and for `flan`, all of them.
+   *
+   * @param {string} tool The tool, `fvi` or `flan`.
+   * @returns {ReadonlyArray<BaseGenerator>} The generators.
+   */
+  static forTool(tool) {
+    return (tool === 'flan') ? Generators.ALL : Generators.VALUES;
+  }
 
   /**
    * Gets a generator by name.

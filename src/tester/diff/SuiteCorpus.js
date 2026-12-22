@@ -14,7 +14,8 @@ import { CorpusItem } from './CorpusItem.js';
  * (`fval1` when it has none); a command that reads no input (`--no-read`,
  * `--read-value`), one that reads it as a `string`, and one outside the shape
  * `CommandLine` recognizes do not count. A file that no command reads as values
- * is not in the corpus. Runtime-neutral.
+ * is not in the corpus. For `flan`, there are also the programs of the suite
+ * ({@link SuiteCorpus.programsOf}). Runtime-neutral.
  */
 export class SuiteCorpus {
   //
@@ -54,6 +55,44 @@ export class SuiteCorpus {
           result.push(new CorpusItem(
             `conformance ${caseFile.name}: ${file.name}${suffix}`,
             format, file.bytes));
+        }
+      }
+    }
+
+    return result;
+  }
+
+  /**
+   * Gets the Flan programs of the given case files, in order: every `.flan`
+   * file of a case, and every argument of its recognized commands which could
+   * be a program, that is, which is not an option or the name of one of the
+   * case's files. One which is not meant to be a program is still a text to
+   * compare the tools on.
+   *
+   * @param {ReadonlyArray<CaseFile>} caseFiles The case files.
+   * @returns {Array<CorpusItem>} The items.
+   */
+  static programsOf(caseFiles) {
+    const result  = [];
+    const encoder = new TextEncoder();
+
+    for (const caseFile of caseFiles) {
+      for (const file of caseFile.files) {
+        if (file.name.endsWith('.flan')) {
+          result.push(new CorpusItem(
+            `conformance ${caseFile.name}: ${file.name}`,
+            CorpusItem.PROGRAM_FORMAT, file.bytes));
+        }
+      }
+
+      for (const command of caseFile.commands) {
+        for (const arg of CommandLine.recognize(command.text)?.args ?? []) {
+          if (!arg.startsWith('--') && (arg !== '-')
+              && (caseFile.fileNamed(arg) === null)) {
+            result.push(new CorpusItem(
+              `conformance ${caseFile.path}:${command.line}`,
+              CorpusItem.PROGRAM_FORMAT, encoder.encode(arg)));
+          }
         }
       }
     }

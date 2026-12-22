@@ -1,9 +1,11 @@
 import { Expectation } from './Expectation.js';
+import { FlanMode } from './FlanMode.js';
 import { Mode } from './Mode.js';
 import { RewriteRule } from './RewriteRule.js';
 import { RunOutcome } from './RunOutcome.js';
 import { Verdict } from './Verdict.js';
 
+/** @typedef {import('./BaseMode.js').BaseMode} BaseMode */
 /** @typedef {import('./ItemInputs.js').ItemInputs} ItemInputs */
 
 /**
@@ -20,9 +22,10 @@ import { Verdict } from './Verdict.js';
  *
  * A run whose outcomes differ is compared in two steps. First, the rewrite
  * rules and the rewrite blocks that apply to the run rewrite the baseline's
- * stdout and stderr, each in turn, in file order; if that makes them the
- * tree's, and the statuses are equal, the run is explained, and counts under
- * the name of each rule and block that changed something. Otherwise, the
+ * stdout and stderr, each in turn, in file order, and those of a block's
+ * `rewrite both` lines the tree's as well; if that makes the two the same, and
+ * the statuses are equal, the run is explained, and counts under the name of
+ * each rule and block that changed something. Otherwise, the
  * first condition block, in file order, that applies to the run explains it,
  * and it counts under that block's name. Otherwise it is unexplained, and
  * classed by what still differs after the first step's rewrites. Each block's
@@ -81,7 +84,7 @@ export class Expectations {
    * Compares the outcomes of one run; see the class comment.
    *
    * @param {ItemInputs} pair The run's inputs.
-   * @param {Mode} mode The run's mode.
+   * @param {BaseMode} mode The run's mode.
    * @param {RunOutcome} baseline The baseline's outcome.
    * @param {RunOutcome} tree The tree's outcome.
    * @returns {Verdict} The verdict.
@@ -91,38 +94,37 @@ export class Expectations {
       return Verdict.IDENTICAL;
     }
 
-    const changedBy = new Set();
-    let   stdout    = baseline.stdout;
-    let   stderr    = baseline.stderr;
+    const changedBy     = new Set();
+    let   rewritten     = baseline;
+    let   treeRewritten = tree;
 
     for (const entry of this.#entries) {
+      /** @type {ReadonlyArray<RewriteRule>} */
       let rules;
-      let name;
+      /** @type {ReadonlyArray<RewriteRule>} */
+      let treeRules = [];
 
       if (entry instanceof RewriteRule) {
         rules = [entry];
-        name  = entry.name;
       } else if ((entry.rewrites.length !== 0)
           && entry.appliesTo(pair, mode, baseline, tree)) {
-        rules = entry.rewrites;
-        name  = entry.name;
+        rules     = entry.rewrites;
+        treeRules = entry.treeRewrites;
       } else {
         continue;
       }
 
-      const nextOut = RewriteRule.applyAll(rules, stdout);
-      const nextErr = RewriteRule.applyAll(rules, stderr);
+      const next     = Expectations.#rewrite(rules, rewritten);
+      const treeNext = Expectations.#rewrite(treeRules, treeRewritten);
 
-      if ((nextOut !== stdout) || (nextErr !== stderr)) {
-        changedBy.add(name);
-        stdout = nextOut;
-        stderr = nextErr;
+      if (!next.equals(rewritten) || !treeNext.equals(treeRewritten)) {
+        changedBy.add(entry.name);
+        rewritten     = next;
+        treeRewritten = treeNext;
       }
     }
 
-    const rewritten = new RunOutcome(baseline.status, stdout, stderr);
-
-    if (rewritten.equals(tree)) {
+    if (rewritten.equals(treeRewritten)) {
       return new Verdict('explained', [...changedBy].join(' + '));
     }
 
@@ -133,7 +135,8 @@ export class Expectations {
       }
     }
 
-    return new Verdict('unexplained', Verdict.classOf(rewritten, tree));
+    return new Verdict('unexplained',
+      Verdict.classOf(rewritten, treeRewritten));
   }
 
   //
@@ -163,14 +166,14 @@ export class Expectations {
   }
 
   /**
-   * Tells whether a name is that of a mode: a standard mode, or a program's,
-   * `program-<n>`.
+   * Tells whether a name is that of a mode: a standard mode of either tool, or
+   * a program's, `program-<n>`.
    *
    * @param {string} name The name.
    * @returns {boolean} `true` iff it is.
    */
   static #isMode(name) {
-    return Mode.ALL.some((m) => m.name === name)
+    return [...Mode.ALL, ...FlanMode.ALL].some((m) => m.name === name)
       || /^program-[1-9][0-9]*$/.test(name);
   }
 
@@ -183,6 +186,19 @@ export class Expectations {
    */
   static #messageOf(thrown) {
     return (thrown instanceof Error) ? thrown.message : String(thrown);
+  }
+
+  /**
+   * Rewrites what a run wrote.
+   *
+   * @param {ReadonlyArray<RewriteRule>} rules The rules.
+   * @param {RunOutcome} outcome What the run produced.
+   * @returns {RunOutcome} That, with its stdout and stderr rewritten.
+   */
+  static #rewrite(rules, outcome) {
+    return new RunOutcome(outcome.status,
+      RewriteRule.applyAll(rules, outcome.stdout),
+      RewriteRule.applyAll(rules, outcome.stderr));
   }
 
   /** The parsing state for one file. */

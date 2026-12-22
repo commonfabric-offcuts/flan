@@ -1,8 +1,8 @@
 import { RewriteRule } from './RewriteRule.js';
 
+/** @typedef {import('./BaseMode.js').BaseMode} BaseMode */
 /** @typedef {import('./CorpusItem.js').CorpusItem} CorpusItem */
 /** @typedef {import('./ItemInputs.js').ItemInputs} ItemInputs */
-/** @typedef {import('./Mode.js').Mode} Mode */
 /** @typedef {import('./RunOutcome.js').RunOutcome} RunOutcome */
 
 /**
@@ -23,11 +23,13 @@ import { RewriteRule } from './RewriteRule.js';
  *   pattern the output must match, on both sides or on the one named, as the
  *   build wrote it.
  *
- * A block with `rewrite` lines is a rewrite block: where it applies, its
- * rewrites take part in rewriting the baseline's stdout and stderr, and the
- * run is explained if that makes them the tree's. Its status is `same`. A
- * block without them is a condition block: it explains every run it applies
- * to, its outputs differing in any way the patterns allow.
+ * A block with `rewrite` or `rewrite both` lines is a rewrite block: where it
+ * applies, its rewrites take part in rewriting the baseline's stdout and
+ * stderr, those of `rewrite both` the tree's as well, and the run is explained
+ * if that makes them the same. `rewrite both` is for what neither build is
+ * right about, such as a number which each chooses. Its status is `same`. A
+ * block without them is a condition block: it explains every run it applies to,
+ * its outputs differing in any way the patterns allow.
  *
  * Runtime-neutral.
  */
@@ -51,8 +53,17 @@ export class Expectation {
   /** @type {string} The condition on the statuses. */
   #status;
 
-  /** @type {ReadonlyArray<RewriteRule>} The rewrites, for a rewrite block. */
+  /**
+   * @type {ReadonlyArray<RewriteRule>} The rewrites of the baseline's output,
+   * for a rewrite block.
+   */
   #rewrites;
+
+  /**
+   * @type {ReadonlyArray<RewriteRule>} The rewrites of the tree's output, for a
+   * rewrite block.
+   */
+  #treeRewrites;
 
   /**
    * @type {WeakMap<ItemInputs, boolean>} Whether each item's inputs are in
@@ -70,15 +81,21 @@ export class Expectation {
    * @param {?Set<string>} parts.modes The modes, or `null` for all.
    * @param {ReadonlyMap<string, RegExp>} parts.patterns The patterns, by key.
    * @param {string} parts.status The condition on the statuses.
-   * @param {ReadonlyArray<RewriteRule>} parts.rewrites The rewrites.
+   * @param {ReadonlyArray<RewriteRule>} parts.rewrites The rewrites of the
+   *   baseline's output.
+   * @param {ReadonlyArray<RewriteRule>} parts.treeRewrites The rewrites of the
+   *   tree's output.
    */
-  constructor({ name, line, modes, patterns, status, rewrites }) {
-    this.#name     = name;
-    this.#line     = line;
-    this.#modes    = modes;
-    this.#patterns = patterns;
-    this.#status   = status;
-    this.#rewrites = Object.freeze([...rewrites]);
+  constructor({
+    name, line, modes, patterns, status, rewrites, treeRewrites
+  }) {
+    this.#name         = name;
+    this.#line         = line;
+    this.#modes        = modes;
+    this.#patterns     = patterns;
+    this.#status       = status;
+    this.#rewrites     = Object.freeze([...rewrites]);
+    this.#treeRewrites = Object.freeze([...treeRewrites]);
     Object.freeze(this);
   }
 
@@ -96,9 +113,20 @@ export class Expectation {
     return this.#name;
   }
 
-  /** @returns {ReadonlyArray<RewriteRule>} The rewrites, if any. */
+  /**
+   * @returns {ReadonlyArray<RewriteRule>} The rewrites of the baseline's
+   * output, which a rewrite block has.
+   */
   get rewrites() {
     return this.#rewrites;
+  }
+
+  /**
+   * @returns {ReadonlyArray<RewriteRule>} The rewrites of the tree's output, if
+   * any.
+   */
+  get treeRewrites() {
+    return this.#treeRewrites;
   }
 
   /**
@@ -106,7 +134,7 @@ export class Expectation {
    * scope and the outcomes meet its conditions.
    *
    * @param {ItemInputs} pair The run's inputs.
-   * @param {Mode} mode The run's mode.
+   * @param {BaseMode} mode The run's mode.
    * @param {RunOutcome} baseline The baseline's outcome.
    * @param {RunOutcome} tree The tree's outcome.
    * @returns {boolean} `true` iff it does.
@@ -122,7 +150,7 @@ export class Expectation {
    * Indicates whether a run is in this expectation's scope.
    *
    * @param {ItemInputs} pair The run's inputs.
-   * @param {Mode} mode The run's mode.
+   * @param {BaseMode} mode The run's mode.
    * @returns {boolean} `true` iff it is.
    */
   inScope(pair, mode) {
@@ -247,11 +275,12 @@ export class Expectation {
    *   message that begins with the line number and `: `.
    */
   static parse(name, line, entries, isMode) {
-    const patterns = new Map();
-    const rewrites = [];
-    let   modes    = null;
-    let   modesGiven = false;
-    let   status   = null;
+    const patterns     = new Map();
+    const rewrites     = [];
+    const treeRewrites = [];
+    let   modes        = null;
+    let   modesGiven   = false;
+    let   status       = null;
 
     for (const entry of entries) {
       const { key, value } = entry;
@@ -264,6 +293,10 @@ export class Expectation {
           patterns.set(key, RewriteRule.parsePattern(value));
         } else if (key === 'rewrite') {
           rewrites.push(RewriteRule.parseSubstitution(name, value));
+        } else if (key === 'rewrite both') {
+          const rule = RewriteRule.parseSubstitution(name, value);
+          rewrites.push(rule);
+          treeRewrites.push(rule);
         } else if (key === 'modes') {
           if (modesGiven) {
             throw new Error('`modes` given twice.');
@@ -291,7 +324,9 @@ export class Expectation {
       throw new Error(`${line}: A block with \`rewrite\` has \`status: same\`.`);
     }
 
-    return new Expectation({ name, line, modes, patterns, status, rewrites });
+    return new Expectation({
+      name, line, modes, patterns, status, rewrites, treeRewrites
+    });
   }
 
   /**
