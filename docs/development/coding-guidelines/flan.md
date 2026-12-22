@@ -47,8 +47,9 @@ docs](../../flan/style.md#guards-and-their-docs), has it.
     an anchor (`./core/options.flan#parse`), and a link which is just an anchor
     (`#widthof`) is to the module's own page. The docs lint checks each.
   * There are no headings, since a page's headings are its entries, but in the
-    doc comment of a class, which has [sections](#skeletons-of-classes). There
-    is no code block made by indentation, since a fence does that.
+    doc comment of a class, which has [sections](#skeletons-of-classes), and in
+    that of a module, which may have them, in the same form. There is no code
+    block made by indentation, since a fence does that.
 * **Generated cases** (the areas under `conformance/labs/`) are as their
   generators make them.
 

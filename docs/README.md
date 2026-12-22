@@ -98,13 +98,9 @@ manual. They are in [`development`](./development/README.md).
       * [`Undefined`](../src/flan-system/skeletons/core/base/Undefined.flan)
     * Objects
       * [`Iota`](../src/flan-system/skeletons/core/base/Iota.flan)
-        * [`iota`](./manual/runtime/iota.md)
       * [`Object`](../src/flan-system/skeletons/core/base/Object.flan)
-        * [`object`](./manual/runtime/object.md)
       * [`Class`](../src/flan-system/skeletons/core/base/Class.flan)
-        * [Classes](./manual/runtime/class.md)
       * [`Function`](../src/flan-system/skeletons/core/base/Function.flan)
-        * [Functions](./manual/runtime/function.md)
       * [`Breaker`](../src/flan-system/skeletons/core/base/Breaker.flan)
       * [`Error`](../src/flan-system/skeletons/core/base/Error.flan)
       * [`Guard`](../src/flan-system/skeletons/core/base/Guard.flan)

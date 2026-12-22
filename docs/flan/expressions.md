@@ -295,10 +295,10 @@ expression operator is what may follow an expression to go on with it.
   spread (see [expressions](#expressions)), whose result may be any value (the
   method decides what it accepts): `it.hash(@fid1)`, `it.hash(it[@algorithm])`,
   `it.hash(...it[@args])`. Which methods a value has is a matter of its
-  [class](../manual/runtime/class.md), whose page in the
-  [reference](../../src/flan-system/skeletons/core/base.flan) specifies them,
-  and a method the receiver's class does not have is a runtime error. A trailing
-  comma in the argument list is a syntax error.
+  [class](../../src/flan-system/skeletons/core/base/Class.flan), whose page in
+  the [reference](../../src/flan-system/skeletons/core/base.flan) specifies
+  them, and a method the receiver's class does not have is a runtime error. A
+  trailing comma in the argument list is a syntax error.
 * `.name` is a **getter call**, which calls the receiver's **getter**, the
   method `get name`: it retrieves a named property of the receiver itself, such
   as its length or its class, as the getter of that name yields it. A getter
@@ -366,14 +366,16 @@ expression operator is what may follow an expression to go on with it.
   ```
 * `(arguments)` is a **call**: it calls the receiver. The arguments are a
   method's: zero or more, each an expression, an argument spread, or an optional
-  argument, with no trailing comma. An [`object`](../manual/runtime/object.md)
-  can be called exactly when it has the method `op ()`, and a
-  [function](../manual/runtime/function.md) is such an object; calling anything
-  else is a runtime error. A call may follow any expression, and any of the four
-  forms may follow it: `(f)(1)`, `it[@f](1)`, `f(1)(2)`, `f(1).length`. In a
-  [top-level program](./programs.md#top-level-programs) or a block, a `(` at the
-  start of a line begins a new expression, as anything at the start of a line
-  does, so a call's `(` is on the line of what it calls.
+  argument, with no trailing comma. An
+  [`object`](../../src/flan-system/skeletons/core/base/Object.flan) can be
+  called exactly when it has the method `op ()`, and a
+  [function](../../src/flan-system/skeletons/core/base/Function.flan) is such an
+  object; calling anything else is a runtime error. A call may follow any
+  expression, and any of the four forms may follow it: `(f)(1)`, `it[@f](1)`,
+  `f(1)(2)`, `f(1).length`. In a [top-level
+  program](./programs.md#top-level-programs) or a block, a `(` at the start of a
+  line begins a new expression, as anything at the start of a line does, so a
+  call's `(` is on the line of what it calls.
 * <code>(&#42;<i>message</i>)</code> is the **application of a message**:
   it calls the receiver's method which the message names, with the
   message's arguments, as the method call written out would; the message
@@ -394,8 +396,8 @@ expression operator is what may follow an expression to go on with it.
 ## Construction: `new`
 
 <code>new <i>class</i>(<i>arguments</i>)</code> makes an instance of a
-[class](../manual/runtime/class.md), with the arguments (see
-[desugaring](./desugaring.md#access-forms) for the call it is).
+[class](../../src/flan-system/skeletons/core/base/Class.flan), with the
+arguments (see [desugaring](./desugaring.md#access-forms) for the call it is).
 
 * **The class** is a name, a variable's or a namespace's binding
   (`new Error(p)`, `Error` being in every program's
@@ -413,8 +415,9 @@ expression operator is what may follow an expression to go on with it.
 * `new` is a [reserved word](./grammar.md#reserved-words).
 
 Which classes make instances, and of what arguments, is a matter of the class
-(see [construction](../manual/runtime/class.md#construction)): of the built-in
-classes, today the two are
+(see
+[construction](../../src/flan-system/skeletons/core/base/Class.flan#construction)):
+of the built-in classes, today the two are
 [`Error`](../../src/flan-system/skeletons/core/base/Error.flan) and
 [`RewindableInputStream`](../manual/runtime/streams.md#rewindable-input-streams);
 and a class a program defines with a [class statement](./classes.md) makes its

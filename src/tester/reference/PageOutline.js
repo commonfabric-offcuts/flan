@@ -124,6 +124,14 @@ export class PageOutline {
     return this.#problems;
   }
 
+  /**
+   * @returns {Array<{ name: string, anchor: string }>} The page's own sections,
+   * those which are not the doc's, in order.
+   */
+  get sectionAnchors() {
+    return [...this.#sections].map(([name, { anchor }]) => ({ name, anchor }));
+  }
+
   /** @returns {ReadonlyArray<string>} The paths of its files. */
   get sourcePaths() {
     return this.#sourcePaths;
@@ -185,7 +193,7 @@ export class PageOutline {
    * methods which operators call, in the order of the operators' names in
    * words; and the other methods, the getters among them, in the order of their
    * names. The class's doc comment may have sections of its own, whose headings
-   * are the doc's (see `ReferenceClassPage` for where they go).
+   * are the doc's (see `DocSections` for where they go).
    *
    * @param {ReferenceClass} cls The class.
    * @returns {PageOutline} The outline.
@@ -211,18 +219,19 @@ export class PageOutline {
       ...((cls.construct === null) ? [] : [{ name: 'Constructor' }]),
       ...sectionOf('Operators', true),
       ...sectionOf('Methods', false)
-    ], [cls.sourcePath], new MarkdownDoc(cls.sourcePath, cls.doc ?? '').headings
-      .map(({ level, text, anchor }) => ({ level, text, anchor })));
+    ], [cls.sourcePath], PageOutline.#headingsOf(cls));
   }
 
   /**
    * Makes the outline of a namespace's page: the constants before the
-   * functions, and each of the two in the order of `NameOrder`.
+   * functions, and each of the two in the order of `NameOrder`. The namespace's
+   * doc comment may have sections of its own, as a class's may.
    *
    * @param {ReferenceNamespace} namespace The namespace.
    * @returns {PageOutline} The outline.
    */
-  static ofNamespace({ source, parts, classes }) {
+  static ofNamespace(namespace) {
+    const { source, parts, classes } = namespace;
     const all       = NameOrder.sorted(parts.flatMap((part) =>
       part.exports.map((item) => ({ name: item.name, item, part }))));
     const sectionOf = (heading, wantFunctions) => {
@@ -240,7 +249,21 @@ export class PageOutline {
       ...((classes.length === 0) ? [] : [{ name: 'Classes' }]),
       ...sectionOf('Constants', false),
       ...sectionOf('Functions', true)
-    ], parts.map(({ sourcePath }) => sourcePath));
+    ], parts.map(({ sourcePath }) => sourcePath),
+    PageOutline.#headingsOf(namespace));
+  }
+
+  /**
+   * Gets the headings of the sections which the doc of a namespace or a class
+   * has.
+   *
+   * @param {{ sourcePath: string, doc: string }} documented The namespace or
+   *   the class.
+   * @returns {Array<TypeDocHeading>} The headings, in order.
+   */
+  static #headingsOf({ sourcePath, doc }) {
+    return new MarkdownDoc(sourcePath, doc ?? '').headings
+      .map(({ level, text, anchor }) => ({ level, text, anchor }));
   }
 
   static {

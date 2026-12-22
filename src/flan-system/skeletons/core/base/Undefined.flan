@@ -48,7 +48,7 @@ Flan adds nothing to the FVAL1 syntax of `undefined`.
 
 ## What the methods share
 
-`undefined` is of the [class](../../../../../docs/manual/runtime/class.md)
+`undefined` is of the [class](./Class.flan)
 `Undefined`, which is under `Value`; this page lists what it inherits.
 `undefined` has only the [universal
 methods](../../../../../docs/manual/data-model/README.md#universal-methods).

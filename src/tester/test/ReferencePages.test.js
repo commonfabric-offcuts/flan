@@ -326,6 +326,18 @@ describe('the entry of a constant of a class with a page', () => {
   });
 });
 
+test('a namespace\'s doc may have sections, the references at the end', () => {
+  const html = render([namespaceOf({
+    doc: 'About n.\n\n## The tree\n\nA tree.\n\n## References\n\n* A book.',
+    exports: [functionOf('f')]
+  })]).htmlAt('core/n.html');
+
+  expect([...html.matchAll(/<h2 id="([^"]*)"/g)].map(([, id]) => id))
+    .toStrictEqual(['the-tree', 'summary', 'functions', 'references']);
+  expect(html).toContain('<strong>On this page:</strong> '
+    + '<a href="#the-tree">The tree</a>, ');
+});
+
 describe('the index', () => {
   test('lists the namespaces by scheme', () => {
     const pages = render(['core', 'sys'].map((scheme) => namespaceOf({

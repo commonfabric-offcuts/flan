@@ -6,6 +6,7 @@ import { ReferenceFunction } from '../reference/ReferenceFunction.js';
 import { SignatureText } from '../reference/SignatureText.js';
 import { DocCommentReader } from './DocCommentReader.js';
 import { DocNode } from './DocNode.js';
+import { DocSections } from './DocSections.js';
 import { NodeUtil } from './NodeUtil.js';
 import { ReferenceClassPage } from './ReferenceClassPage.js';
 import { ReferenceEntry } from './ReferenceEntry.js';
@@ -255,10 +256,10 @@ export class ReferencePages {
   /**
    * Renders the page of one namespace: what to import, for a source which a
    * program can import from, or else the notice that it is internal; a link to
-   * the module's file, as the source or as a skeleton, or to both; its doc; and
-   * then the sections which `PageOutline` has: a summary of the exports, the
-   * list of the classes, each of which has a page of its own, and an entry for
-   * each export.
+   * the module's file, as the source or as a skeleton, or to both; its doc,
+   * with its sections, if it has any (see `DocSections`); and then the sections
+   * which `PageOutline` has: a summary of the exports, the list of the classes,
+   * each of which has a page of its own, and an entry for each export.
    *
    * @param {ReferenceNamespace} namespace The namespace.
    * @returns {SiteDoc} The document.
@@ -293,6 +294,8 @@ export class ReferencePages {
 
     const exports    =
       NameOrder.sorted(parts.flatMap((part) => part.exports));
+    const docParts   =
+      new DocSections(this.#docs.read(namespace, namespace.doc).blocks);
 
     return new SiteDoc(page, parts.map(({ sourcePath }) => sourcePath), [
       NodeUtil.heading(1, outline.title, NodeUtil.code(source)),
@@ -301,11 +304,14 @@ export class ReferencePages {
         : NodeUtil.codeBlock(
           'flan', 'flan', ReferencePages.#importOf(namespace, exports)),
       ReferencePages.#sourceLine(namespace),
-      ...this.#docs.read(namespace, namespace.doc).blocks,
+      ...docParts.intro,
+      ...docParts.contents(page, outline.sectionAnchors),
+      ...docParts.inBody,
       ...sectionOf('Summary', NodeUtil.list(summary)),
       ...sectionOf('Classes', NodeUtil.list(classItems)),
       ...sectionOf('Constants', ...entriesOf('Constants')),
-      ...sectionOf('Functions', ...entriesOf('Functions'))
+      ...sectionOf('Functions', ...entriesOf('Functions')),
+      ...docParts.atEnd
     ]);
   }
 

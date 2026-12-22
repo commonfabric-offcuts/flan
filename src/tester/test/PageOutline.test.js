@@ -69,6 +69,20 @@ describe('ofNamespace()', () => {
   });
 });
 
+describe('ofNamespace() of one whose doc has sections', () => {
+  test('has them, and checks their anchors', () => {
+    const outline = PageOutline.ofNamespace(namespaceOf({
+      doc: 'An N.\n\n## The tree\n\n## f()', exports: [functionOf('f')]
+    }));
+
+    expect(outline.docHeadings.map(({ anchor }) => anchor))
+      .toStrictEqual(['the-tree', 'f']);
+    expect([...outline.anchorsOf('src/n.flan')]).toContain('the-tree');
+    expect(outline.problems).toStrictEqual(['The heading `f()` of the doc '
+      + 'comment has the anchor `#f`, which another heading of the page has']);
+  });
+});
+
 describe('ofClass()', () => {
   test('has the sections of its doc, and checks their anchors', () => {
     const doc     = 'A C.\n\n## Syntax\n\n### `x` form\n\n## Alpha\n\n## References';
@@ -105,6 +119,14 @@ test('allOf() has a namespace\'s page before its classes\'', () => {
 
   expect(outlines.map(({ title }) => title))
     .toStrictEqual(['coren', 'c', 'coren']);
+});
+
+test('sectionAnchors has the page\'s own sections, in order', () => {
+  expect(PageOutline.ofNamespace(BOTH).sectionAnchors).toStrictEqual([
+    { name: 'Summary', anchor: 'summary' },
+    { name: 'Constants', anchor: 'constants' },
+    { name: 'Functions', anchor: 'functions' }
+  ]);
 });
 
 describe('anchorsOf()', () => {

@@ -79,10 +79,11 @@ is a [`boolean`](../../../src/flan-system/skeletons/core/base/Boolean.flan).
 
 `:==:` looks first at the types of the two values:
 
-* If the types differ, the values are not equal, and that is the answer. So
-  an `int` is never equal to a `float` (`1` is not equal to `1.0`), a string
-  is never equal to a symbol, and an [object](./object.md) is never equal to
-  its own `iota`.
+* If the types differ, the values are not equal, and that is the answer. So an
+  `int` is never equal to a `float` (`1` is not equal to `1.0`), a string is
+  never equal to a symbol, and an
+  [object](../../../src/flan-system/skeletons/core/base/Object.flan) is never
+  equal to its own `iota`.
 * If the types are the same, the answer is what the method `op :==:` of the
   first value yields when given the second.
 
@@ -264,14 +265,13 @@ true
 true
 ```
 
-An `iota` is ordered by its sequence number: those a program makes in the
-order it makes them, and built-in objects' before them (see [sequence
-numbers](./iota.md#sequence-numbers)). An object is
-ordered by its class first (by the class's name, and then by the class's
-sequence number), and then by its own sequence number (see [the
-order](../data-model/README.md#order)), so a function a program makes is
-before `stdout`, of the class `OutputStream`, though `stdout` is made
-first:
+An `iota` is ordered by its sequence number: those a program makes in the order
+it makes them, and built-in objects' before them (see [sequence
+numbers](../../../src/flan-system/skeletons/core/base/Iota.flan#sequence-numbers)).
+An object is ordered by its class first (by the class's name, and then by the
+class's sequence number), and then by its own sequence number (see [the
+order](../data-model/README.md#order)), so a function a program makes is before
+`stdout`, of the class `OutputStream`, though `stdout` is made first:
 
 ```console
 $ flan
@@ -376,12 +376,13 @@ that method too: `<` is `true` for `@"<"`; `<=` for `@"<"` or `@"=="`; `>`
 for `@">"`; `>=` for `@">"` or `@"=="`; and each is `false` otherwise, `void`
 included. An error from the method is the error of the comparison.
 
-Two values of different types are a
-[runtime error](../../flan/errors.md#runtime-error-catalog): ``Cannot compare
-a value of class `<class>` with one of class `<class>`.``, which names the
-class of the first value and then that of the second. So an `int` cannot be compared
-with a `float`, a string with a symbol, or an [object](./object.md) with
-its own `iota`.
+Two values of different types are a [runtime
+error](../../flan/errors.md#runtime-error-catalog): ``Cannot compare a value of
+class `<class>` with one of class `<class>`.``, which names the class of the
+first value and then that of the second. So an `int` cannot be compared with a
+`float`, a string with a symbol, or an
+[object](../../../src/flan-system/skeletons/core/base/Object.flan) with its own
+`iota`.
 
 ```console
 $ flan
@@ -401,13 +402,14 @@ Two values of one type, type by type:
   different units are a runtime error, ``Cannot compare quants of different
   units: `<unit>`, `<unit>`.``, and two of one unit whose values are an `int`
   and a `float` are the error of two types, for those values.
-* Every other type -- As the inter-type comparisons compare them, parts and
-  all. So two arrays of different lengths, two records of different keys,
-  and two pickles of different tags are compared, and are not equal;
-  their parts are compared as `:==:` and `:<=>:` compare them, a `float`
-  among them included; and two [objects](./object.md) are compared by
-  identity, and ordered by class and sequence number, whatever their
-  [classes](./object.md#the-value).
+* Every other type -- As the inter-type comparisons compare them, parts and all.
+  So two arrays of different lengths, two records of different keys, and two
+  pickles of different tags are compared, and are not equal; their parts are
+  compared as `:==:` and `:<=>:` compare them, a `float` among them included;
+  and two [objects](../../../src/flan-system/skeletons/core/base/Object.flan)
+  are compared by identity, and ordered by class and sequence number, whatever
+  their
+  [classes](../../../src/flan-system/skeletons/core/base/Object.flan#overview-and-semantics).
 
 ```console
 $ flan

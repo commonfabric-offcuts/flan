@@ -560,4 +560,4 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   uses: a number is added to one which is. What the desugaring adds
   is code like the program's own, but for the numbers of the `iota`s of what it
   makes, which are none of the vat's sequence (see [sequence
-  numbers](../manual/runtime/iota.md#the-systems-own)).
+  numbers](../../src/flan-system/skeletons/core/base/Iota.flan#the-systems-own)).

@@ -14,7 +14,7 @@ function that uses `return` are made of have breakers too, which a plain
 
 ## Overview and semantics
 
-A breaker is an [object](../../../../../docs/manual/runtime/object.md), and has
+A breaker is an [object](./Object.flan), and has
 what every object has. The one which each evaluation of a `block` makes takes
 the next `iota` sequence number of its
 [vat](../../../../../docs/manual/runtime/README.md#vats), as any object a
@@ -22,7 +22,7 @@ program makes does, if the program can reach it: if it refers to the breaker
 somewhere in the `block` other than to call its `break`, as `breaker k` does
 (and `break k`, `return`, `break`, and `continue` do not). A breaker which
 nothing can observe takes no
-[number](../../../../../docs/manual/runtime/iota.md#as-a-program-runs), and an
+[number](./Iota.flan#as-a-program-runs), and an
 implementation need not make it.
 
 A breaker is live while the `block` which made it is being evaluated, and

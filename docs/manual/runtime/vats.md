@@ -2,11 +2,12 @@ Runtime library: making vats
 ============================
 
 `vats` is the capability to make [vats](./README.md#vats): to run another
-program in a vat of its own, with its own identities and only the
-capabilities it is granted, and to call it. It is the [`object`](./object.md)
-a program has as `vats` where the evaluating context grants it:
-[`flan`](../../tools/flan.md) does, and `fvi` does not. A program which is
-not granted it cannot make vats.
+program in a vat of its own, with its own identities and only the capabilities
+it is granted, and to call it. It is the
+[`object`](../../../src/flan-system/skeletons/core/base/Object.flan) a program
+has as `vats` where the evaluating context grants it:
+[`flan`](../../tools/flan.md) does, and `fvi` does not. A program which is not
+granted it cannot make vats.
 
 A vat made this way is one program, fixed when the vat is made, and so is its
 [**grant**](#the-grant), what it is given: a record of capabilities and data, to
@@ -135,10 +136,11 @@ writing a result is the writing's, located by none of the program's text.
 The emit function, the face, and the face's class are made by the program's
 [desugaring](../../flan/desugaring.md#programs-and-imports), and are the vat's
 own, though they take none of the numbers of its sequence (see [sequence
-numbers](./iota.md#the-systems-own)). Nor do the arguments of `init`, which the
-program cannot reach. [`fvi`](../../tools/fvi.md#expressions) runs its program
-this way, in a vat of its own, granted the capabilities its page lists, and
-initialized with its result file and the format `--write-format` names.
+numbers](../../../src/flan-system/skeletons/core/base/Iota.flan#the-systems-own)).
+Nor do the arguments of `init`, which the program cannot reach.
+[`fvi`](../../tools/fvi.md#expressions) runs its program this way, in a vat of
+its own, granted the capabilities its page lists, and initialized with its
+result file and the format `--write-format` names.
 
 #### `.run()`
 
@@ -249,8 +251,8 @@ for it there is the receiving vat's own:
   object is not one: each vat has its own, whose `iota()` makes that vat's
   `iota`s, so it crosses as any other object does.
 * **Any other object**, such as a function, an object of a class a program
-  defines, a [`RewindableInputStream`](./streams.md#rewindable-input-streams),
-  a [`StreamMark`](./streams.md#streammark), a
+  defines, a [`RewindableInputStream`](./streams.md#rewindable-input-streams), a
+  [`StreamMark`](./streams.md#streammark), a
   [`FormatReader`](./data-formats.md#formatreader), or a breaker (an exit
   breaker among them), crosses as a **forwarder**: an object of the receiving
   vat, of the class
@@ -259,13 +261,14 @@ for it there is the receiving vat's own:
   answers the methods every object has itself (`iota`, `class`, `==`, and the
   rest) but `op as`, which an object may define as its own; and every other
   method call, a call of it included, is a **cross-vat call** (so is an
-  operator's call of one of its methods: `f + 1`, `f as C`, `x as f`, and
-  `x instanceof f`): the object's method, called in the object's own vat,
+  operator's call of one of its methods: `f + 1`, `f as C`, `x as f`, and `x
+  instanceof f`): the object's method, called in the object's own vat,
   synchronously, its arguments crossing into that vat and its result back, as
   here. An `iota` the method makes is of the object's vat. So a forwarder for a
-  function is a [callable](./function.md#callables) like the function, which a
-  built-in method that calls what it is given (`[1, 2].map(f)`) calls across the
-  vats in the same way.
+  function is a
+  [callable](../../../src/flan-system/skeletons/core/base/Function.flan#callables)
+  like the function, which a built-in method that calls what it is given (`[1,
+  2].map(f)`) calls across the vats in the same way.
 * **Any other `iota`** crosses as a stand-in: an `iota` of the receiving
   vat's own, named as the original is.
 

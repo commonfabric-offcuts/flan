@@ -244,8 +244,9 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   * Laying out the reference: `ReferencePages.js` makes the pages of the
     namespaces and the index from the model of `reference/`, as `ProjectReader`
     reads it, and `ReferenceClassPage.js` that of a class, with
-    `ReferenceEntry.js` for the entries of both, by the pages' `PageOutline`s,
-    and over `NodeUtil.js`, which makes nodes. The prose of the doc comments is
+    `ReferenceEntry.js` for the entries of both and `DocSections.js` for the
+    sections of their docs, by the pages' `PageOutline`s, and over
+    `NodeUtil.js`, which makes nodes. The prose of the doc comments is
     Markdown: `DocCommentReader.js` reads it, each into a `DocComment.js`, which
     has the parts of one (its first sentence, a record's fields, and its
     examples).

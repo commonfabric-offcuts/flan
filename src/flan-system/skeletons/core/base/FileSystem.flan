@@ -12,7 +12,7 @@ and `fvi` grant one which opens the files of the process's file system.
 
 ## Overview and semantics
 
-The file system is an [object](../../../../../docs/manual/runtime/object.md),
+The file system is an [object](./Object.flan),
 and a capability which the evaluating context hands a program, as it hands it
 `stdin` and `stdout`. A program which is not given one cannot open files. A
 program embedding the library gives a vat its file system, if any, as a way to
