@@ -163,10 +163,10 @@ export class ProblemDocs {
           'A method argument of the right class which is not well-formed as '
           + 'what the method takes, where what is wrong with it is a sentence '
           + 'of its own, _why_. The palettes and colors of '
-          + '[`core:tty`](../manual/runtime/tty.md) are such arguments: '
-          + '`modeOf("nope")` is `` Argument 1 of `modeOf()` must be a color: '
-          + 'Invalid color: `"nope"` is not a standard color name, an '
-          + '`xterm<N>` index, or an RGB value (`#` and three or six hex '
+          + '[`core:tty`](../../src/flan-system/core/tty.flan) are such '
+          + 'arguments: `modeOf("nope")` is `` Argument 1 of `modeOf()` must '
+          + 'be a color: Invalid color: `"nope"` is not a standard color name, '
+          + 'an `xterm<N>` index, or an RGB value (`#` and three or six hex '
           + 'digits). ``, and `overlayPalette({}, { bogus: {} })` is `` '
           + 'Argument 2 of `overlayPalette()` must be a palette record: '
           + 'Unknown span kind: `bogus`. ``'
@@ -325,17 +325,18 @@ export class ProblemDocs {
 
       ['CommandOptionNeedsValue', {
         doc:
-          'A command-line option which takes a value, given none, or given '
-          + 'an empty one which it does not take (see '
-          + '[`core:options`](../manual/runtime/options.md#problems)). _option_ is '
-          + 'the option as the argument spells it; _needs_ is what it '
-          + 'takes, as its description words it (`a path`).'
+          'A command-line option which takes a value, given none, or given an '
+          + 'empty one which it does not take (see '
+          + '[`core:options`](../../src/flan-system/core/options.flan#problems)). '
+          + '_option_ is the option as the argument spells it; _needs_ is what '
+          + 'it takes, as its description words it (`a path`).'
       }],
 
       ['CommandOptionNotAChoice', {
         doc:
           'A command-line option given a value which is not one of its '
-          + '_choices_ (see [`core:options`](../manual/runtime/options.md#problems)). '
+          + '_choices_ (see '
+          + '[`core:options`](../../src/flan-system/core/options.flan#problems)). '
           + '_value_ is the value given.',
         forms: [
           { choices: ['ZQchoiceQZ'] },
@@ -346,16 +347,17 @@ export class ProblemDocs {
 
       ['CommandOptionRepeated', {
         doc:
-          'A command-line option given more than once, which its '
-          + 'description does not allow (see '
-          + '[`core:options`](../manual/runtime/options.md#problems)).'
+          'A command-line option given more than once, which its description '
+          + 'does not allow (see '
+          + '[`core:options`](../../src/flan-system/core/options.flan#problems)).'
       }],
 
       ['CommandOptionTakesNoValue', {
         doc:
           'A command-line option which takes no value, given one; or one '
           + 'whose value is optional, given a value which is not one of its '
-          + '_choices_ (see [`core:options`](../manual/runtime/options.md#problems)).',
+          + '_choices_ (see '
+          + '[`core:options`](../../src/flan-system/core/options.flan#problems)).',
         forms: [
           { choices: null },
           { choices: ['ZQchoiceQZ'] },
@@ -366,18 +368,18 @@ export class ProblemDocs {
       ['CommandOptionUnknown', {
         doc:
           'A command-line option word which names no option (see '
-          + '[`core:options`](../manual/runtime/options.md#problems)). _arg_ is the '
-          + 'word, value and all (`--bogus=1`), or, in a cluster of short '
-          + 'options, the one unknown (`-x`).'
+          + '[`core:options`](../../src/flan-system/core/options.flan#problems)). '
+          + '_arg_ is the word, value and all (`--bogus=1`), or, in a cluster '
+          + 'of short options, the one unknown (`-x`).'
       }],
 
       ['CommandOptionsConflict', {
         doc:
-          'Two command-line options given together which the description '
-          + 'says conflict (see '
-          + '[`core:options`](../manual/runtime/options.md#problems)), each named '
-          + 'by its long name (`--write-to`), or its short name if it has '
-          + 'no long one.'
+          'Two command-line options given together which the description says '
+          + 'conflict (see '
+          + '[`core:options`](../../src/flan-system/core/options.flan#problems)), '
+          + 'each named by its long name (`--write-to`), or its short name if '
+          + 'it has no long one.'
       }],
 
       ['ComparedTooDeep', {
@@ -686,11 +688,11 @@ export class ProblemDocs {
         doc:
           'A result of a protocol method (such as a custom guard\'s '
           + '`.accepts()` called by a built-in guard from '
-          + '[`core:guards`](../manual/runtime/guards.md)), which is not what the '
-          + 'protocol requires. _actual_ is `` `void` `` or ``a value of class '
-          + '`<class>` ``. Located where the guard is used (at `.accepts()`, '
-          + '`.assertAccepts()`, or the guarded call, result guard, '
-          + 'declaration, or assignment).'
+          + '[`core:guards`](../../src/flan-system/skeletons/core/guards.flan)), '
+          + 'which is not what the protocol requires. _actual_ is `` `void` `` '
+          + 'or ``a value of class `<class>` ``. Located where the guard is '
+          + 'used (at `.accepts()`, `.assertAccepts()`, or the guarded call, '
+          + 'result guard, declaration, or assignment).'
       }],
 
       ['MutableGuard', {
@@ -732,12 +734,14 @@ export class ProblemDocs {
         doc:
           'A guard\'s `assertAccepts()` given an item it does not accept (see '
           + '[classes](../../src/flan-system/skeletons/core/base/Class.flan#the-guard-protocol) '
-          + 'and [guards](../manual/runtime/guards.md)): _guardName_ is the '
-          + 'guard\'s name (for a class, the class\'s name; for an unnamed '
-          + 'built-in guard with no `span:`, its neutral kind name); _span_, '
-          + 'used when a built-in guard was given a `span:` and no `name:`, '
-          + 'is rendered in its without-text [location '
-          + 'form](../manual/runtime/errors.md) (`<path>@<start>+<length>`).',
+          + 'and [guards](../../src/flan-system/skeletons/core/guards.flan)): '
+          + '_guardName_ is the guard\'s name (for a class, the class\'s '
+          + 'name; for an unnamed built-in guard with no `span:`, its neutral '
+          + 'kind name); _span_, used when a built-in guard was given a '
+          + '`span:` and no `name:`, is rendered in its without-text '
+          + '[location '
+          + 'form](../../src/flan-system/skeletons/core/errors.flan) '
+          + '(`<path>@<start>+<length>`).',
         forms: [
           { span: null },
           { guardName: null, span: { path: META('span') } },
@@ -1359,68 +1363,66 @@ export class ProblemDocs {
           + '<code><i>t</i>(&#42;<i>m</i>)</code> where _m_ is not a message '
           + 'written out (`t(*#.m(a))` being the same call as `t.m(a)`); `a '
           + 'message argument` and `a keyword argument`, an argument of a '
-          + 'message written out, `#.m(e)` or `#.m(k: e)`; `the arguments of '
-          + 'a call` and `the keyword arguments of a call` (or of `a method '
+          + 'message written out, `#.m(e)` or `#.m(k: e)`; `the arguments of a '
+          + 'call` and `the keyword arguments of a call` (or of `a method '
           + 'call`, and so on), the expressions of the arguments of a [call '
           + 'whose message is made as it '
           + 'runs](./ast/CallAst.md#calls-whose-message-is-made-as-they-run), '
           + 'which produce `void` only in an AST made otherwise than by '
-          + 'parsing (a parsed call\'s are an array\'s and a record\'s); '
-          + '``the value of a `const` ``, ``the value of a `let` ``, `the '
-          + 'value of an assignment`, `the value of an instance variable`, and '
-          + '`the value of a static variable` (by an initializer or an '
-          + 'assignment), and ``the value of a variable not declared with `?` '
-          + '`` (by an optional [`VarSet`](./ast/VarSetAst.md) of a variable '
-          + 'not declared optional, which only an AST made otherwise than by '
-          + 'parsing has); '
-          + '``the value of a `break` or `return` ``; `the result of this '
-          + 'block` (a block\'s unmarked `=>`) and `the result of this '
-          + 'function`; `an if test`; ``the problem of a `throw` `` and ``the '
-          + 'keyword arguments of a `throw` `` (the expression of a braced '
-          + '`throw`\'s keyword arguments, which produces `void` only in an AST '
-          + 'made otherwise than by parsing); `a class\'s superclass`, the '
-          + 'expression after `extends`; and, from the library\'s '
-          + '`evaluate()`, `a result`. (The operands of a '
+          + 'parsing (a parsed call\'s are an array\'s and a record\'s); ``the '
+          + 'value of a `const` ``, ``the value of a `let` ``, `the value of '
+          + 'an assignment`, `the value of an instance variable`, and `the '
+          + 'value of a static variable` (by an initializer or an assignment), '
+          + 'and ``the value of a variable not declared with `?` `` (by an '
+          + 'optional [`VarSet`](./ast/VarSetAst.md) of a variable not '
+          + 'declared optional, which only an AST made otherwise than by '
+          + 'parsing has); ``the value of a `break` or `return` ``; `the '
+          + 'result of this block` (a block\'s unmarked `=>`) and `the result '
+          + 'of this function`; `an if test`; ``the problem of a `throw` `` '
+          + 'and ``the keyword arguments of a `throw` `` (the expression of a '
+          + 'braced `throw`\'s keyword arguments, which produces `void` only '
+          + 'in an AST made otherwise than by parsing); `a class\'s '
+          + 'superclass`, the expression after `extends`; and, from the '
+          + 'library\'s `evaluate()`, `a result`. (The operands of a '
           + 'comparison operator, a pickle\'s tag and payload, an array '
           + 'literal\'s elements, spreads\' operands, and hole counts, and a '
           + 'record literal\'s computed keys and values and spreads\' operands '
           + 'are method arguments: see '
-          + '[`intrinsics`](../manual/runtime/intrinsics.md), '
-          + '[arrays](./ast/from-text.md#arrays), and [records](./ast/from-text.md#records).) '
-          + 'The form named is the one whose method the call calls, by the '
-          + 'method\'s name (see [access '
+          + '[`intrinsics`](../../src/flan-system/skeletons/core/base/Intrinsics.flan), '
+          + '[arrays](./ast/from-text.md#arrays), and '
+          + '[records](./ast/from-text.md#records).) The form named is the one '
+          + 'whose method the call calls, by the method\'s name (see [access '
           + 'forms](./desugaring.md#access-forms)), however the call is '
           + 'written: a call of `op []` is a bracket form, whose argument is a '
           + 'bracket key; of `op [..]` or `op [..!]`, a slice form, whose '
           + 'arguments are slice bounds; of `op ()`, a call, whose arguments '
           + 'are call arguments; of a getter\'s method (`get length`), a '
-          + 'getter call; and of any other method, `op new` and an '
-          + 'operator\'s among them, a method call. An argument of a getter\'s '
-          + 'method or of `op new` is a method argument. So '
-          + '`("a"[5])."op []"(1)`, the same '
-          + '[`Call`](./ast/CallAst.md) as `("a"[5])[1]`, is about `the '
+          + 'getter call; and of any other method, `op new` and an operator\'s '
+          + 'among them, a method call. An argument of a getter\'s method or '
+          + 'of `op new` is a method argument. So `("a"[5])."op []"(1)`, the '
+          + 'same [`Call`](./ast/CallAst.md) as `("a"[5])[1]`, is about `the '
           + 'receiver of a bracket form`, `("a"[5])."get length"()` `the '
           + 'receiver of a getter call`, and `"abc"."op [..]"("a"[5], 1)` `a '
           + 'slice bound`. A method call or a call whose arguments are not '
-          + 'plain (with an optional argument or a spread among its '
-          + 'positional arguments, or an optional or computed keyword '
-          + 'argument or a keyword spread) is [made as it '
+          + 'plain (with an optional argument or a spread among its positional '
+          + 'arguments, or an optional or computed keyword argument or a '
+          + 'keyword spread) is [made as it '
           + 'runs](./ast/CallAst.md#calls-whose-message-is-made-as-they-run), '
           + 'and a message whose arguments are not plain is a call of the '
-          + 'intrinsics object\'s `message` (see [literals with expressions '
-          + 'in them](./desugaring.md#literals-with-expressions-in-them)): '
-          + 'either way, its positional arguments are an array literal\'s '
-          + 'elements and its keyword arguments a record literal\'s values, '
-          + 'so that each plain one of them is a method argument, as any '
-          + 'such element or value is, whatever the form. So `f(1, ?void, '
-          + 'void)`, `f(?1, void)`, and `f(...[1], void)` are each about `a '
-          + 'method argument`, where `f(1, void)` is about `a call '
-          + 'argument`; so are `f(k: ?void, j: void)`, where `f(j: void)` is '
-          + 'about `a keyword argument`, `#.m(?void, void)`, where '
-          + '`#.m(void)` is about `a message argument`, and `"abc"."op '
-          + '[]"(?void, void)`, where `"abc"."op []"(void)` is about `a '
-          + 'bracket key`; and so is `f(...void)`, whose operand is the '
-          + 'argument of the spread\'s conversion.'
+          + 'intrinsics object\'s `message` (see [literals with expressions in '
+          + 'them](./desugaring.md#literals-with-expressions-in-them)): either '
+          + 'way, its positional arguments are an array literal\'s elements '
+          + 'and its keyword arguments a record literal\'s values, so that '
+          + 'each plain one of them is a method argument, as any such element '
+          + 'or value is, whatever the form. So `f(1, ?void, void)`, `f(?1, '
+          + 'void)`, and `f(...[1], void)` are each about `a method argument`, '
+          + 'where `f(1, void)` is about `a call argument`; so are `f(k: '
+          + '?void, j: void)`, where `f(j: void)` is about `a keyword '
+          + 'argument`, `#.m(?void, void)`, where `#.m(void)` is about `a '
+          + 'message argument`, and `"abc"."op []"(?void, void)`, where '
+          + '`"abc"."op []"(void)` is about `a bracket key`; and so is '
+          + '`f(...void)`, whose operand is the argument of the spread\'s '
+          + 'conversion.'
       }],
 
       ['WidthUnknown', {

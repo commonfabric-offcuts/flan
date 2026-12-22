@@ -41,7 +41,7 @@ true
 
 Every [vat](../../../../../docs/manual/runtime/vats.md) has its own **exit
 breaker**: the breaker of the program as a whole, made when the vat is, which
-the vat's [intrinsics](../../../../../docs/manual/runtime/intrinsics.md) hold as
+the vat's [intrinsics](./Intrinsics.flan) hold as
 `exit`, so that a program reaches it as `intrinsics.exit`. A top-level program,
 as `fvi` runs one, has it as `exit` too (see
 [below](#exit-in-a-top-level-program)). It is a breaker like any other, of this

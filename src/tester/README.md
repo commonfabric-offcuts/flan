@@ -159,7 +159,7 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
     in (see `reference/` below, whose reading makes the checks).
   * `check-docs.js`: the manual restates code exactly where it quotes it:
     the two default palette texts in `DefaultPalette.js` must appear verbatim
-    in `docs/manual/runtime/tty.md`, and the reserved words of
+    in `src/flan-system/core/tty.flan`, and the reserved words of
     `ReservedWords.js` must be those of `docs/flan/grammar.md`'s
     table; and the version of Unicode which the manual states must be that of
     the data in `src/vendor/unicode/`.

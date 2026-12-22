@@ -8,9 +8,9 @@ conformance tests run it. What it shares with the other command-line tools
 (the `--tty` option, the default palettes, the write formats, the terminal
 background query, and so on) is in `@this/cli-common`.
 
-The manual's `docs/manual/runtime/style-demo.fval` is a value that exercises
+The manual's `docs/formats/style-demo.fval` is a value that exercises
 every span kind the stringifiers emit, for seeing a palette in situ:
-`fvi --read-from=docs/manual/runtime/style-demo.fval`, and with `--tty='{
+`fvi --read-from=docs/formats/style-demo.fval`, and with `--tty='{
 paletteOverrides: { border: { background: "#eee" }, rightMargin: { background:
 "#ddd" } } }'` for the two kinds only the renderer adds.
 

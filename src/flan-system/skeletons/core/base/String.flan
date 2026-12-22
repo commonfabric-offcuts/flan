@@ -460,7 +460,7 @@ counts by its other characters: `"\u{d4e, d800, e33}"` counts two, since
 only visible character, which has no visible one to attach to.
 
 Each property is Unicode's, of the [version of
-Unicode](../../../../../docs/manual/runtime/implementation.md#the-unicode-version)
+Unicode](../implementation.flan#the-unicode-version)
 which the release provides.
 
 ```console

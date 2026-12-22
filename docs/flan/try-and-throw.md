@@ -36,13 +36,13 @@ throw { <i>problem</i>, cause: <i>error</i>, stack: <i>frames</i> }
   `break`, `continue`, a named block's breaker, and `exit` go through a
   `try` uncaught (its `finally`, if any, running on the way).
 * **An error past a limit ends the run.** A value or text past one of the
-  implementation's [limits](../limits.md) (an `int` too large, text or an
-  array too long, values nested too deep to compare or write, text nested
-  too deep to read) is outside what is promised, so the run ends at once:
-  no `catch` catches it, and no `finally` runs on its way out, since once
-  the run is ending, as little of the program as possible runs. The limits
-  themselves are values a program can read:
-  `core:implementation`'s [`limits`](../manual/runtime/implementation.md).
+  implementation's [limits](../limits.md) (an `int` too large, text or an array
+  too long, values nested too deep to compare or write, text nested too deep to
+  read) is outside what is promised, so the run ends at once: no `catch` catches
+  it, and no `finally` runs on its way out, since once the run is ending, as
+  little of the program as possible runs. The limits themselves are values a
+  program can read: `core:implementation`'s
+  [`limits`](../../src/flan-system/skeletons/core/implementation.flan).
 * **A use of an object before it is ready ends the run** the same way: a
   call of a method of an object of a user-defined class before `new` has
   returned it, or of a static method of a user-defined class before its
@@ -162,8 +162,8 @@ $ flan
 [Errors](./evaluation.md#errors)): at the span of the first frame of its stack
 (without a location if the stack is empty), with its problem's message, which is
 the errors catalog's for a system problem and the compact `debug` form of any
-other pickle. [`core:errors`](../manual/runtime/errors.md) has the functions
-which render these, `messageOf()` and `locationOf()`.
+other pickle. [`core:errors`](../../src/flan-system/skeletons/core/errors.flan)
+has the functions which render these, `messageOf()` and `locationOf()`.
 
 ```console
 $ flan

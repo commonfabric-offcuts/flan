@@ -61,8 +61,8 @@ Open:
   any moment. [Deterministic metering](./per-vat-metering.md) bears on the
   first.
 * How a replay on another implementation gives the vat what
-  [`core:implementation`](../manual/runtime/implementation.md) held in the run
-  it replays, which the vat imports rather than being granted.
+  [`core:implementation`](../../src/flan-system/skeletons/core/implementation.flan)
+  held in the run it replays, which the vat imports rather than being granted.
 * Whether a replay must start from the beginning, which takes longer the longer
   the vat has run, or can start from a saved state.
 * What the log holds and how it is written, given that every value has a

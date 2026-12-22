@@ -228,7 +228,7 @@ tag         ::= (component ".")+ component ("@" version)?
   positions of its own, each holding an expression: `#Tag@1 [it]`,
   `#Tag@1 { size: it.length }`.
 * A pickle with an expression in it (in its tag or its payload) is a call
-  of the [intrinsics object](../../../../../docs/manual/runtime/intrinsics.md)'s
+  of the [intrinsics object](./Intrinsics.flan)'s
   method [`.pickle()`](./Intrinsics.flan#pickle) with its tag and its payload:
   `#Tag@1(it.length)` means `intrinsics.pickle(@Tag@1, it.length)`, and
   `#(t) [1, it]` means `intrinsics.pickle(t, [1, it])`, but with the intrinsics

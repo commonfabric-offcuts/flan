@@ -45,7 +45,7 @@ describe('pathOf()', () => {
 describe('blocksOf()', () => {
   test('shows a program\'s value in each default palette', () => {
     const blocks = StyleDemo.blocksOf(
-      PROJECT_DIR, 'docs/manual/runtime/style-demo-debug.flan');
+      PROJECT_DIR, 'docs/formats/style-demo-debug.flan');
 
     expect(blocks.map((block) => [block.type, block.get('caption'),
       block.get('background'), block.get('foreground')])).toStrictEqual([

@@ -213,7 +213,7 @@ spread   ::= "..." expression
   `delete` entries: `{ a: delete }` is `{}`. No output form writes a
   `delete` entry.
 * Such a literal means a chain of method calls, left to right: of the
-  [intrinsics object](../../../../../docs/manual/runtime/intrinsics.md)'s method
+  [intrinsics object](./Intrinsics.flan)'s method
   `record`, and of records' methods `with` (for entries with a computed key or
   value, and, one call of its own each, optional entries), `without` (for
   `delete` entries), and `overlay` (for spread entries, and stretches of literal

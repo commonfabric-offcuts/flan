@@ -37,12 +37,12 @@ The `core:` sources, each a namespace:
 |:-------------------|:--------------|
 | `core:base`        | The built-in [classes](../../../src/flan-system/skeletons/core/base/Class.flan), each by name: `Any`, `Value`, `Object`; the data types' classes (`Array`, `Blob`, `Boolean`, `Float`, `Hash`, `Int`, `Message`, `Null`, `Pickle`, `Quant`, `Record`, `String`, `Symbol`, `Undefined`); and `Breaker`, `Class`, `DataFormat`, `DebugFormat`, `Debugger`, `DebuggerFormat`, `Error`, `FileSystem`, `FlanCodeFormat`, `FormatReader`, `Forwarder`, `Function`, `Guard`, `InputStream`, `Intrinsics`, `Iota`, `OutputStream`, `RewindableInputStream`, `StreamMark`, `StringFormat`, `Terminal`, `ValueFormat`, `Vat`, and `Vats` |
 | `core:dataFormats` | The [data formats](../../../src/flan-system/skeletons/core/dataFormats.flan), each by name: `debug`, `flanCode`, `fval1`, `fvj1`, `json`, `jsonc`, and `string` |
-| `core:errors`      | [Rendering errors](./errors.md): the functions `locationOf` and `messageOf` |
-| `core:guards`      | [Guards](./guards.md): the guard constructors `arrayOf`, `exact`, `from`, `oneOf`, and `union` |
-| `core:implementation` | [The implementation](./implementation.md): `build` (its `name` and `version`) and `limits` |
-| `core:options`     | [Command-line options](./options.md): the function `parse` (written in Flan) |
-| `core:tty`         | [Terminal palettes](./tty.md): `defaultPalettes`, and the functions `modeOf`, `overlayPalette`, and `resolvePalette` (the last two written in Flan) |
-| `core:intrinsics`  | `intrinsics`: the standard set of [intrinsics](./intrinsics.md), of no vat (a program's own `intrinsics`, which the [universal prelude](#the-universal-prelude) binds, are its vat's) |
+| `core:errors`      | [Rendering errors](../../../src/flan-system/skeletons/core/errors.flan): the functions `locationOf` and `messageOf` |
+| `core:guards`      | [Guards](../../../src/flan-system/skeletons/core/guards.flan): the guard constructors `arrayOf`, `exact`, `from`, `oneOf`, and `union` |
+| `core:implementation` | [The implementation](../../../src/flan-system/skeletons/core/implementation.flan): `build` (its `name` and `version`) and `limits` |
+| `core:options`     | [Command-line options](../../../src/flan-system/core/options.flan): the function `parse` (written in Flan) |
+| `core:tty`         | [Terminal palettes](../../../src/flan-system/core/tty.flan): `defaultPalettes`, and the functions `modeOf`, `overlayPalette`, and `resolvePalette` (the last two written in Flan) |
+| `core:intrinsics`  | `intrinsics`: the standard set of [intrinsics](../../../src/flan-system/skeletons/core/base/Intrinsics.flan), of no vat (a program's own `intrinsics`, which the [universal prelude](#the-universal-prelude) binds, are its vat's) |
 
 The [reference](../../../src/flan-system/), made from the doc comments of the
 system's Flan, has a page for each source.
@@ -315,9 +315,10 @@ Every program, however it is given (on a command line, from a file, or as an
 AST), has the **universal prelude**: the bases of the class tree, the classes of
 the data types, and `Error` and `Function`, by their names, so that a program
 converts and tests values (`x as Float`, `x instanceof Record`) and makes errors
-(`new Error(p)`) with no import; and the [intrinsics object](./intrinsics.md),
-as `intrinsics`, which in a vat is the vat's own, so that a program makes an
-`iota` with
+(`new Error(p)`) with no import; and the [intrinsics
+object](../../../src/flan-system/skeletons/core/base/Intrinsics.flan), as
+`intrinsics`, which in a vat is the vat's own, so that a program makes an `iota`
+with
 [`intrinsics.iota()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#iota).
 For the classes, it is as if the program began with:
 

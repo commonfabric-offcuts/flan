@@ -42,8 +42,8 @@ escape character, `U+009B` (a C1 control), `U+00A0`, `U+2028`, `U+E000`,
 escape has the code point in minimal lower case hex, one escape holding each run
 of such characters, their code points separated by `,` (`\u{9b,2028}`), as a
 string literal may write it. The categories are those of the [version of
-Unicode](../manual/runtime/implementation.md#the-unicode-version) which the
-release provides.
+Unicode](../../src/flan-system/skeletons/core/implementation.flan#the-unicode-version)
+which the release provides.
 
 The two forms:
 
@@ -1162,7 +1162,7 @@ its problem's message: the catalog's for a system problem (an entry above
 which names its problem) and the compact `debug` form of any other pickle
 (`#my.Oops@1{x:1}`), and of a system problem whose facts the catalog cannot
 make its message from (see [a problem's
-facts](../manual/runtime/errors.md#a-problems-facts)).
+facts](../../src/flan-system/skeletons/core/errors.flan#a-problems-facts)).
 
 **What can be caught**: every `Error` a `throw` throws, and the
 system's errors converted to problems, which are the entries above that
@@ -1274,7 +1274,8 @@ engine, such as running out of stack: the problem
 [`EngineFailure`](#enginefailure).
 
 The limits themselves are values a program can read, in
-[`core:implementation`](../manual/runtime/implementation.md)'s `limits`.
+[`core:implementation`](../../src/flan-system/skeletons/core/implementation.flan)'s
+`limits`.
 
 ### The problems of options and I/O
 

@@ -1,6 +1,5 @@
 ---
-The standard set of intrinsics, the same in every vat. The manual's page on the
-[intrinsics object](../../../../docs/manual/runtime/intrinsics.md) specifies it.
+The standard set of [intrinsics](./base/Intrinsics.flan), the same in every vat.
 
 A program rarely needs this one. Every program has its own vat's as
 `intrinsics`, without an import, and that has two methods which this does not:

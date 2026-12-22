@@ -13,7 +13,7 @@ does none of the printing itself. Each value is printed there as a data format's
 prints it with that `palette` and that `width`, which a program can give itself.
 What they make of the value's text is in [styled
 output](../formats/styled-output.md), and [terminal
-palettes](../manual/runtime/tty.md) has how a palette is chosen.
+palettes](../../src/flan-system/core/tty.flan) has how a palette is chosen.
 
 ## What it applies to
 
@@ -164,7 +164,7 @@ out](../formats/styled-output.md#layout) at a terminal's width all the same.
 ### Color and depth
 
 The `color` option says whether an output is colored, and at what
-[depth](../manual/runtime/tty.md#colors-per-depth):
+[depth](../../src/flan-system/core/tty.flan#colors-per-depth):
 
 * `@auto`: Colored when the output is a terminal, `TERM` is not `dumb`, and
   `NO_COLOR` is unset or empty, at the detected depth. The default.
@@ -176,9 +176,9 @@ The detected depth is `@rgb` when `COLORTERM` is `truecolor` or `24bit`,
 `@xterm256` when `TERM` contains `256color`, and `@ansi16` otherwise.
 
 An output which is colored has a palette, every color of it
-[resolved](../manual/runtime/tty.md#colors-per-depth) for the depth: the default
-palette of the color mode, with any overrides laid over it. One which is not
-colored has none.
+[resolved](../../src/flan-system/core/tty.flan#colors-per-depth) for the depth:
+the default palette of the color mode, with any overrides laid over it. One
+which is not colored has none.
 
 ```console
 $ fvi --tty='{ color: @ansi16 }' --write-format=compact \
@@ -188,16 +188,16 @@ $ fvi --tty='{ color: @ansi16 }' --write-format=compact \
 
 ### The color mode
 
-There is a [default palette](../manual/runtime/tty.md#the-default-palettes) for
-each of two color modes: `@light`, for a light terminal background, and `@dark`,
-for a dark one. The `colorMode` option picks the mode. With `@auto`, the
-default, it is detected: when the output is a terminal and is colored, the tool
-[asks the
+There is a [default
+palette](../../src/flan-system/core/tty.flan#the-default-palettes) for each of
+two color modes: `@light`, for a light terminal background, and `@dark`, for a
+dark one. The `colorMode` option picks the mode. With `@auto`, the default, it
+is detected: when the output is a terminal and is colored, the tool [asks the
 terminal](../../src/flan-system/skeletons/core/base/Terminal.flan#asking-the-terminal)
 for its background color, which is
-[judged](../manual/runtime/tty.md#light-or-dark) light or dark. When the
-terminal does not answer with a color, or the output is not a terminal, the mode
-is `@light`.
+[judged](../../src/flan-system/core/tty.flan#light-or-dark) light or dark. When
+the terminal does not answer with a color, or the output is not a terminal, the
+mode is `@light`.
 
 The asking is as the terminal object's `queryBackground()` asks, and so a
 terminal which answers nothing takes a second. The tools ask for themselves as
@@ -224,9 +224,10 @@ To avoid the exchange altogether, give a `colorMode` of `@light` or `@dark`.
 
 The `paletteOverrides` option is laid over the default palette of the color
 mode, as `overlayPalette()` [lays one palette over
-another](../manual/runtime/tty.md#laying-one-palette-over-another). Its colors
-may be [given per depth](../manual/runtime/tty.md#colors-per-depth), as those of
-the default palettes are. It is either of these:
+another](../../src/flan-system/core/tty.flan#laying-one-palette-over-another).
+Its colors may be [given per
+depth](../../src/flan-system/core/tty.flan#colors-per-depth), as those of the
+default palettes are. It is either of these:
 
 * **A palette,** which overrides that of whichever mode is in effect.
 * **A per-mode record,** <code>{ light: <i>palette</i>, dark: <i>palette</i>
