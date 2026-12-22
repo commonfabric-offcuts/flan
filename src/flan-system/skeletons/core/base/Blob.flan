@@ -140,10 +140,10 @@ $ fvi --write-format=compact <<<'#0x[01AB 99 27]'
 
 Flan adds nothing to the FVAL1 syntax of a `blob`. Nothing inside its brackets
 is a value position: its digits are never a
-[part](../../../../../docs/manual/flan/expressions.md#expressions), and a `(`
+[part](../../../../../docs/flan/expressions.md#expressions), and a `(`
 among them is a syntax error. After an expression, `[start..end]` and
 `[start..!end]` are the [slice
-forms](../../../../../docs/manual/flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls),
+forms](../../../../../docs/flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls),
 which call the methods `op [..]` and `op [..!]` (see
 [slices](../../../../../docs/manual/data-model/README.md#slices)).
 
@@ -411,7 +411,7 @@ export final class Blob extends Value {
 
   ---
   Gets a slice which leaves out its end. The [slice
-  form](../../../../../docs/manual/flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
+  form](../../../../../docs/flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
   `x[start..!end]` calls this.
 
   ```console
@@ -434,7 +434,7 @@ export final class Blob extends Value {
 
   ---
   Gets a slice which includes its end. The [slice
-  form](../../../../../docs/manual/flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
+  form](../../../../../docs/flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
   `x[start..end]` calls this, and so does `x[start..]`, which has no end.
 
   ```console
@@ -459,9 +459,9 @@ export final class Blob extends Value {
 
   ---
   Converts the blob to an array of its bytes. The [coercion
-  operator](../../../../../docs/manual/flan/operators.md#the-coercion-operator-as)
+  operator](../../../../../docs/flan/operators.md#the-coercion-operator-as)
   calls this, as `x as Array`, and so does a
-  [spread](../../../../../docs/manual/flan/operators.md#spreads-and-as) of a
+  [spread](../../../../../docs/flan/operators.md#spreads-and-as) of a
   blob. An array of bytes converts back with
   [`as Blob`](./Array.flan#coercion-operator-x-as-c).
 

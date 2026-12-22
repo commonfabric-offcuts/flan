@@ -20,9 +20,9 @@ and to reach the vats which it made.
 A vat ends when its controller ends it, or when the controller itself ends, when
 its initialization fails, when its program calls `exit` or raises an error which
 [ends the
-run](../../../../../docs/manual/flan/errors.md#errors-which-end-the-run), or
+run](../../../../../docs/flan/errors.md#errors-which-end-the-run), or
 when the engine fails. Every call into it from then on is the error
-[`VatEnded`](../../../../../docs/manual/flan/errors.md#vatended). It keeps
+[`VatEnded`](../../../../../docs/flan/errors.md#vatended). It keeps
 nothing but why it ended, and its children.
 ---
 export final class Vat extends Object {
@@ -54,7 +54,7 @@ export final class Vat extends Object {
 
   ---
   Ends the vat, with the problem
-  [`EndedByController`](../../../../../docs/manual/flan/errors.md#endedbycontroller).
+  [`EndedByController`](../../../../../docs/flan/errors.md#endedbycontroller).
   No more of its program runs, and it releases what it holds: the files which it
   opened are closed, and the vats which it made end too. On a vat which has
   ended, it does nothing, and `.endReason` stays what it was.
@@ -120,10 +120,10 @@ export final class Vat extends Object {
   has what the initialization is for each.
 
   It may be called once. A second call is the error
-  [`VatAlreadyInitialized`](../../../../../docs/manual/flan/errors.md#vatalreadyinitialized).
+  [`VatAlreadyInitialized`](../../../../../docs/flan/errors.md#vatalreadyinitialized).
   An error which the initialization raises, or arguments which the program does
   not take, are an error here, and end the vat, with the problem
-  [`VatInitFailed`](../../../../../docs/manual/flan/errors.md#vatinitfailed).
+  [`VatInitFailed`](../../../../../docs/flan/errors.md#vatinitfailed).
 
   ```console
   $ flan
@@ -171,10 +171,10 @@ export final class Vat extends Object {
 
   * args:
     * child: The child. One which has not ended is the error
-      [`VatNotEnded`](../../../../../docs/manual/flan/errors.md#vatnotended), so
+      [`VatNotEnded`](../../../../../docs/flan/errors.md#vatnotended), so
       a controller ends it first. A vat which is not in `.children`, such as one
       which was reaped already, is the error
-      [`NotAChildVat`](../../../../../docs/manual/flan/errors.md#notachildvat).
+      [`NotAChildVat`](../../../../../docs/flan/errors.md#notachildvat).
   ---
   public reap(unused child :: Vat) :: void {
     throw #core.DocSkeleton@1 {}

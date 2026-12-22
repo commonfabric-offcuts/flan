@@ -1013,7 +1013,7 @@ fn bad_state(tag: &str, reason: impl std::fmt::Display, loc: SyntaxLocation) -> 
 }
 
 /// Validates and decodes an FVJ1 base64url string in the exact priority order
-/// specified by `docs/manual/formats/fvj1.md:157-175`:
+/// specified by `docs/formats/fvj1.md:157-175`:
 /// 1. Padding (`=` only at end, valid count completing a multiple of 4)
 /// 2. Length before padding (`len % 4 != 1`)
 /// 3. Alphabet (first character outside `[A-Za-z0-9_-]`)

@@ -10,7 +10,7 @@ The manual's page on [objects](../../../../../docs/manual/runtime/object.md)
 specifies what they share, and which are built in.
 
 A class which a program defines is under this one, whether or not its [class
-statement](../../../../../docs/manual/flan/classes.md) has an `extends`. No
+statement](../../../../../docs/flan/classes.md) has an `extends`. No
 value's own class is `Object`, and `new Object()` makes none.
 
 An object is equal only to itself. Objects are after every other value in the

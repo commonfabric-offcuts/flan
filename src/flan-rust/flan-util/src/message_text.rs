@@ -1,4 +1,4 @@
-//! How error messages quote text, matching `docs/manual/flan/errors.md`
+//! How error messages quote text, matching `docs/flan/errors.md`
 //! ("Quoting in messages").
 //!
 //! Based on `src/flan-js/text-syntax/export/MessageText.js` and

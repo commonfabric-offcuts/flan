@@ -21,7 +21,7 @@ name, which is the object's: the name a vat's grant holds the object under
 (`stdout`, `stdin`, and so on). An `iota` that a program makes has none. A name
 says what an `iota` is the `iota` of, and is no part of its identity: it has no
 bearing on equality or on
-[hashing](../data-model/hashing.md#the-flan-algorithm).
+[hashing](../../formats/hashing.md#the-flan-algorithm).
 
 ```console
 $ flan
@@ -67,9 +67,9 @@ entry5:1:1-4: Unbound variable: `iota`; make an `iota` with `intrinsics.iota()`.
 ## Sequence numbers
 
 A program can observe the sequence numbers: by `.sequence`, in the [`debug`
-form](../formats/debug.md#identity-bearing-objects), in the
+form](../../formats/debug.md#identity-bearing-objects), in the
 [order](./comparison.md) of `iota`s and objects, and in a [`flan`
-hash](../data-model/hashing.md#the-flan-algorithm). So each number which a
+hash](../../formats/hashing.md#the-flan-algorithm). So each number which a
 program can observe is specified here, and is the same in every implementation.
 No two `iota`s which one vat can observe have the same number.
 
@@ -133,7 +133,7 @@ where it grants all of them, as `flan` does:
 
 One which is not granted takes no number. So the first `iota` that a program
 makes is `10` in `flan`, whether the program is from a file, on the command
-line, or typed in an interactive session; `9` in [`fvi`](../fvi/README.md),
+line, or typed in an interactive session; `9` in [`fvi`](../../tools/fvi.md),
 which does not grant `vats`; and `2` in a vat which [`vats.make()`](./vats.md)
 makes with no grant.
 
@@ -146,9 +146,9 @@ Each of these takes the vat's next number:
   the run of adjacent function and class statements which it is in is reached,
   in the order of the text.
 * A class, and then its metaclass, likewise. As the class is
-  [initialized](../flan/initialization.md#class-initialization), so does each of
-  its static helper functions: those of its topmost superclass's part first, and
-  its own last, each class's in the order of the text.
+  [initialized](../../flan/initialization.md#class-initialization), so does each
+  of its static helper functions: those of its topmost superclass's part first,
+  and its own last, each class's in the order of the text.
 * An object of a class which a program defines, and then each of its helper
   functions, those of its topmost class's part first, each class's in the order
   of the text, before any of its construction runs.
@@ -229,7 +229,7 @@ $ fvi --no-read '#ident("emit result").iota.sequence'
 
 ## Output forms
 
-The [`debug` form](../formats/debug.md#identity-bearing-objects) writes an
+The [`debug` form](../../formats/debug.md#identity-bearing-objects) writes an
 `iota` as <code>#Iota(<i>name</i>)</code>, or as
 <code>#Iota(<i>sequence</i>)</code> if it has no name. The interchange formats
 do not write one (see [identity-bearing

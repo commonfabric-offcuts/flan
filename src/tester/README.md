@@ -160,7 +160,7 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   * `check-docs.js`: the manual restates code exactly where it quotes it:
     the two default palette texts in `DefaultPalette.js` must appear verbatim
     in `docs/manual/runtime/tty.md`, and the reserved words of
-    `ReservedWords.js` must be those of `docs/manual/flan/grammar.md`'s
+    `ReservedWords.js` must be those of `docs/flan/grammar.md`'s
     table; and the version of Unicode which the manual states must be that of
     the data in `src/vendor/unicode/`.
   * `check-changelog.js`: `CHANGELOG.md` has a section for released
@@ -252,7 +252,7 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
     * The catalog of runtime errors: `ErrorCatalog.js` makes the entries of the
       manual's catalog from the library's `ProblemCatalog` and `ProblemDocs`, as
       Markdown, and puts them in the text of their page,
-      `docs/manual/flan/errors.md`, in place of the paragraph which links to
+      `docs/flan/errors.md`, in place of the paragraph which links to
       them on the site. `ErrorCatalogReader.js` (Node) loads the two from the
       built JS tree. The docs lint checks the entries' links and examples by it.
   * The style demos: `StyleDemo.js` (Node) runs the built `fvi` on each demo
@@ -263,7 +263,7 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   * Rendering: `HtmlRenderer.js` renders nodes, and `PageLayout.js` a whole
     page. `SitePaths.js` finds where a link leads, on the site or on GitHub,
     over `RelativeLink.js`, and `SiteNav.js` makes the navigation and the order
-    of the pages, of `NavNode.js`s, from the list in `docs/contents.md`.
+    of the pages, of `NavNode.js`s, from the list in `docs/README.md`.
     `Highlighter.js` (Node) runs the Tree-sitter CLI, whose output
     `HighlightedCode.js` holds, and `TypeNotation.js` is how the Flan grammar
     highlights a signature or a type. `HtmlUtil.js` is what they share, and

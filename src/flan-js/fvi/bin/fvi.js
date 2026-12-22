@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * The `fvi` CLI, per `docs/manual/fvi/README.md`: the Node-facing layer only.
+ * The `fvi` CLI, per `docs/tools/fvi.md`: the Node-facing layer only.
  * The tool itself is `Fvi.run()`; `@this/cli-node`'s `NodeIo` supplies it
  * with the real stdout, stderr, files, terminal facts, version, and process
  * exit (for a run which ends at once), and this file exits with its status.

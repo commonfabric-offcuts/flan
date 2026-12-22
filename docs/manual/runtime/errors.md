@@ -10,7 +10,7 @@ Runtime library: rendering errors
   for a system problem whose facts the catalog cannot make its message from
   (see [a problem's facts](#a-problems-facts)), its compact `debug` form, but
   for the characters which are not graphic (see [quoting in
-  messages](../flan/errors.md#quoting-in-messages)). Given an `Error`, its
+  messages](../../flan/errors.md#quoting-in-messages)). Given an `Error`, its
   problem's message.
 * `locationOf(span :: Span, text :: ?String) :: ?String`: where a
   span is. With the source text, by lines and columns,
@@ -18,9 +18,9 @@ Runtime library: rendering errors
   <code>-<i>column</i></code> (or <code>-<i>line</i>:<i>column</i></code>) for
   the span's last character if it is longer than one; without it, by code
   points, <code><i>path</i>@<i>start</i>+<i>length</i></code>. The span is a
-  [`Span`](../flan/ast/spans.md); the path is left out where there is none,
+  [`Span`](../../flan/ast/spans.md); the path is left out where there is none,
   and is as it is but for the characters which are not graphic (see [quoting in
-  messages](../flan/errors.md#quoting-in-messages)); and with no `start`, the
+  messages](../../flan/errors.md#quoting-in-messages)); and with no `start`, the
   location is the path alone, or `void` if there is none either.
 
 ```console
@@ -49,17 +49,17 @@ in every vat, whose values are [functions](./function.md), built-in objects
 shared by every vat: `messageOf` and `locationOf`.
 
 The errors catalog, the one place each system problem's message is worded,
-is the [errors page](../flan/errors.md#runtime-errors): each converted
+is the [errors page](../../flan/errors.md#runtime-errors): each converted
 entry there names its problem, <code>core.problem.<i>Name</i>@1</code>, and its
 payload's fields. Those are the errors of values and calls; those of arithmetic,
 comparison, conversion and coercion, and templates; those of options,
 streams and files, the data formats' writing, and hashing; a syntax error a
 call raises as the program runs, `NotWellFormed`, whose message is the
 syntax error's own, location and all (see [syntax
-errors](../flan/errors.md#syntax-errors)); and the errors past the
+errors](../../flan/errors.md#syntax-errors)); and the errors past the
 implementation's limits, which no `catch` catches, but whose problems
 `messageOf()` renders all the same (see [errors past the
-limits](../flan/errors.md#errors-which-end-the-run)).
+limits](../../flan/errors.md#errors-which-end-the-run)).
 
 ## A problem's facts
 
@@ -81,7 +81,7 @@ entry gives it. It gives the problem's compact `debug` form instead when:
 An empty `string` or `symbol` which the message quotes in backticks is shown as
 ``` `` ```, as a message quotes the empty string. A field which the entry does
 not name is passed over. A span, the type of such a field as `UnboundVariable`'s
-`span`, is a `record` read as a [`Span`](../flan/ast/spans.md) is, field by
+`span`, is a `record` read as a [`Span`](../../flan/ast/spans.md) is, field by
 field: a `path` which is not a `string`, and a `start` or a `length` which is
 not an `int` in its range, is left out (where a check of a span gives an
 error), and the rest is kept.
@@ -102,7 +102,7 @@ $ flan
 ## Errors
 
 A wrong argument is a runtime error, located at the call, as a built-in
-function's error is (see [runtime errors](../flan/errors.md#runtime-errors)):
+function's error is (see [runtime errors](../../flan/errors.md#runtime-errors)):
 
 ```console
 $ flan

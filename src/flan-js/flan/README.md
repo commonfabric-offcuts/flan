@@ -48,7 +48,7 @@ hashing: it is already fulfilled under Node, and elsewhere fulfills once
   `IsVoid`, `Literal`, `Loop`, `Message`, `StaticRef`, `Super`,
   `SuperConstruct`, `Throw`, `Try`, `VarDef`, `VarRef`, `VarSet`, and
   `VoidWrangler`).
-* Printing, by the rules of the manual's `docs/manual/formats/styled-output.md`:
+* Printing, by the rules of the manual's `docs/formats/styled-output.md`:
   `PrintFormat`, `PrintStyle`, and `PrintTextStyle`, how a value or text is
   printed; `ValueFormatter` and `ValuePrinter`, which print values; and
   `TextPrintSink`, a vat's print sink which writes text to a function.
@@ -58,7 +58,7 @@ such (`ImportSources.SYSTEM`, `VatMaker.SYSTEM`, and the `_testing_` members).
 
 ## References
 
-* The manual's `docs/manual/library.md`: the library's public API.
+* The manual's `docs/tools/README.md`: the library's public API.
 * Tommy Ettinger's `mulberry32` (dedicated to the public domain under CC0),
   the pseudo-random number generator `test/incrementalWrites.test.js`
   transcribes, as the tester's `bench/documents.js` does (see the tester's

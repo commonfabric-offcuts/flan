@@ -1,15 +1,196 @@
-Docs
-====
+The Flan Manual
+===============
 
-Documentation for both end users and developers.
+The manual specifies all that a program can rely on: the language, the
+namespaces which a program imports from, the formats of text which values are
+read and written in, and the tools. Its pages are listed here, in the order to
+read them in.
 
-* [Manual](./manual/README.md): the syntaxes, the language Flan, the runtime
-  library, and the tools.
-* [Reference](../src/flan-system/): the namespaces a Flan program imports from,
-  and what each one exports. It is the doc comments of the files there, which
-  the site has as
-  [pages](https://commonfabric-offcuts.github.io/flan/reference/).
-* [Contents](./contents.md): every page of the manual and the reference, in the
-  order to read them in.
-* [Development](./development/README.md): building, testing, and how the project
-  is written.
+It is best read on its [site](https://commonfabric-offcuts.github.io/flan/),
+where Flan is highlighted. The part of it called the
+[reference](../src/flan-system/), a page for each namespace and for each class
+which is built in, is made from the doc comments of the `.flan` files which this
+list links to. GitHub shows those as source.
+
+The docs on how the project is built, tested, and written are not part of the
+manual. They are in [`development`](./development/README.md).
+
+* [Overview](../README.md)
+* [The language](./flan/README.md)
+  * [Data model](./manual/data-model/README.md)
+  * [Comparisons](./manual/runtime/comparison.md)
+  * [Standard pickle tags](./flan/standard-pickle-tags.md)
+  * [Programs](./flan/programs.md)
+  * [Imports](./flan/imports.md)
+  * [Import sources](./manual/runtime/imports.md)
+  * [Declarations and assignments](./flan/declarations.md)
+  * [Guards](./flan/guards.md)
+  * [Blocks and control flow](./flan/blocks.md)
+  * [Errors as values: `try` and `throw`](./flan/try-and-throw.md)
+  * [Functions](./flan/functions.md)
+  * [Classes](./flan/classes.md)
+  * [Initialization](./flan/initialization.md)
+  * [Doc comments](./flan/doc-comments.md)
+  * [Expressions](./flan/expressions.md)
+  * [Operators](./flan/operators.md)
+  * [Templates](./flan/templates.md)
+  * [How Flan extends FVAL1](./flan/fval1-extensions.md)
+  * [Evaluation](./flan/evaluation.md)
+  * [Runtime library](./manual/runtime/README.md)
+  * [Making vats](./manual/runtime/vats.md)
+  * [`args`, `argv`, and `env`](./manual/runtime/args.md)
+  * [Grammar](./flan/grammar.md)
+  * [Flan AST types](./flan/ast/README.md)
+    * [`ArgAst`](./flan/ast/ArgAst.md)
+    * [`BlockAst`](./flan/ast/BlockAst.md)
+    * [`CallAst`](./flan/ast/CallAst.md)
+    * [`ClassAst`](./flan/ast/ClassAst.md)
+    * [`ClassVarAst`](./flan/ast/ClassVarAst.md)
+    * [`FunctionAst`](./flan/ast/FunctionAst.md)
+    * [`IfAst`](./flan/ast/IfAst.md)
+    * [`ImportAst`](./flan/ast/ImportAst.md)
+    * [`IntrinsicsAst`](./flan/ast/IntrinsicsAst.md)
+    * [`IsVoidAst`](./flan/ast/IsVoidAst.md)
+    * [`LiteralAst`](./flan/ast/LiteralAst.md)
+    * [`LoopAst`](./flan/ast/LoopAst.md)
+    * [`MessageAst`](./flan/ast/MessageAst.md)
+    * [`OptionalGuardAst`](./flan/ast/OptionalGuardAst.md)
+    * [`ProgramAst`](./flan/ast/ProgramAst.md)
+    * [`StaticRefAst`](./flan/ast/StaticRefAst.md)
+    * [`SuperAst`](./flan/ast/SuperAst.md)
+    * [`SuperConstructAst`](./flan/ast/SuperConstructAst.md)
+    * [`ThrowAst`](./flan/ast/ThrowAst.md)
+    * [`TryAst`](./flan/ast/TryAst.md)
+    * [`VarDefAst`](./flan/ast/VarDefAst.md)
+    * [`VarRefAst`](./flan/ast/VarRefAst.md)
+    * [`VarSetAst`](./flan/ast/VarSetAst.md)
+    * [`VoidGuardAst`](./flan/ast/VoidGuardAst.md)
+    * [`VoidWranglerAst`](./flan/ast/VoidWranglerAst.md)
+    * [Spans](./flan/ast/spans.md)
+    * [ASTs from data](./flan/ast/from-data.md)
+    * [From text to nodes](./flan/ast/from-text.md)
+    * [The intrinsics object](./flan/ast/intrinsics-object.md)
+    * [Example](./flan/ast/example.md)
+  * [Desugaring](./flan/desugaring.md)
+  * [Errors](./flan/errors.md)
+  * [Code style](./flan/style.md)
+  * [Differences from JavaScript and
+    TypeScript](./flan/differences-from-javascript.md)
+* [Reference](../src/flan-system/)
+  * [`core:base`](../src/flan-system/skeletons/core/base.flan)
+    * Every value
+      * [`Any`](../src/flan-system/skeletons/core/base/Any.flan)
+      * [`Value`](../src/flan-system/skeletons/core/base/Value.flan)
+    * Data types
+      * [`Array`](../src/flan-system/skeletons/core/base/Array.flan)
+      * [`Blob`](../src/flan-system/skeletons/core/base/Blob.flan)
+      * [`Boolean`](../src/flan-system/skeletons/core/base/Boolean.flan)
+      * [`Float`](../src/flan-system/skeletons/core/base/Float.flan)
+      * [`Hash`](../src/flan-system/skeletons/core/base/Hash.flan)
+      * [`Int`](../src/flan-system/skeletons/core/base/Int.flan)
+      * [`Message`](../src/flan-system/skeletons/core/base/Message.flan)
+      * [`Null`](../src/flan-system/skeletons/core/base/Null.flan)
+      * [`Pickle`](../src/flan-system/skeletons/core/base/Pickle.flan)
+      * [`Quant`](../src/flan-system/skeletons/core/base/Quant.flan)
+      * [`Record`](../src/flan-system/skeletons/core/base/Record.flan)
+      * [`String`](../src/flan-system/skeletons/core/base/String.flan)
+      * [`Symbol`](../src/flan-system/skeletons/core/base/Symbol.flan)
+      * [`Undefined`](../src/flan-system/skeletons/core/base/Undefined.flan)
+    * Objects
+      * [`Iota`](../src/flan-system/skeletons/core/base/Iota.flan)
+        * [`iota`](./manual/runtime/iota.md)
+      * [`Object`](../src/flan-system/skeletons/core/base/Object.flan)
+        * [`object`](./manual/runtime/object.md)
+      * [`Class`](../src/flan-system/skeletons/core/base/Class.flan)
+        * [Classes](./manual/runtime/class.md)
+      * [`Function`](../src/flan-system/skeletons/core/base/Function.flan)
+        * [Functions](./manual/runtime/function.md)
+      * [`Breaker`](../src/flan-system/skeletons/core/base/Breaker.flan)
+        * [Breakers](./manual/runtime/breaker.md)
+      * [`Error`](../src/flan-system/skeletons/core/base/Error.flan)
+        * [Errors](./manual/runtime/error.md)
+      * [`Guard`](../src/flan-system/skeletons/core/base/Guard.flan)
+      * [`Intrinsics`](../src/flan-system/skeletons/core/base/Intrinsics.flan)
+    * Streams and files
+      * [`OutputStream`](../src/flan-system/skeletons/core/base/OutputStream.flan)
+        * [Streams](./manual/runtime/streams.md)
+      * [`InputStream`](../src/flan-system/skeletons/core/base/InputStream.flan)
+      * [`RewindableInputStream`](../src/flan-system/skeletons/core/base/RewindableInputStream.flan)
+      * [`StreamMark`](../src/flan-system/skeletons/core/base/StreamMark.flan)
+      * [`FileSystem`](../src/flan-system/skeletons/core/base/FileSystem.flan)
+        * [The file system](./manual/runtime/file-system.md)
+      * [`Terminal`](../src/flan-system/skeletons/core/base/Terminal.flan)
+        * [The terminal](./manual/runtime/terminal.md)
+    * Data formats
+      * [`DataFormat`](../src/flan-system/skeletons/core/base/DataFormat.flan)
+      * [`ValueFormat`](../src/flan-system/skeletons/core/base/ValueFormat.flan)
+      * [`FlanCodeFormat`](../src/flan-system/skeletons/core/base/FlanCodeFormat.flan)
+      * [`StringFormat`](../src/flan-system/skeletons/core/base/StringFormat.flan)
+      * [`DebugFormat`](../src/flan-system/skeletons/core/base/DebugFormat.flan)
+      * [`DebuggerFormat`](../src/flan-system/skeletons/core/base/DebuggerFormat.flan)
+      * [`FormatReader`](../src/flan-system/skeletons/core/base/FormatReader.flan)
+    * Vats
+      * [`Vats`](../src/flan-system/skeletons/core/base/Vats.flan)
+      * [`Vat`](../src/flan-system/skeletons/core/base/Vat.flan)
+      * [`Forwarder`](../src/flan-system/skeletons/core/base/Forwarder.flan)
+      * [`Debugger`](../src/flan-system/skeletons/core/base/Debugger.flan)
+        * [`debugger`](./manual/runtime/debugger.md)
+  * [`core:dataFormats`](../src/flan-system/skeletons/core/dataFormats.flan)
+    * [Data formats](./manual/runtime/data-formats.md)
+  * [`core:errors`](../src/flan-system/skeletons/core/errors.flan)
+    * [Rendering errors](./manual/runtime/errors.md)
+  * [`core:guards`](../src/flan-system/skeletons/core/guards.flan)
+    * [Guards](./manual/runtime/guards.md)
+  * [`core:implementation`](../src/flan-system/skeletons/core/implementation.flan)
+    * [The implementation](./manual/runtime/implementation.md)
+  * [`core:intrinsics`](../src/flan-system/skeletons/core/intrinsics.flan)
+    * [`intrinsics`](./manual/runtime/intrinsics.md)
+  * [`core:options`](../src/flan-system/core/options.flan)
+    * [Command-line options](./manual/runtime/options.md)
+  * [`core:tty`](../src/flan-system/core/tty.flan)
+    * [Terminal palettes](./manual/runtime/tty.md)
+* [Formats](./formats/README.md)
+  * [FVAL1](./formats/fval1/README.md)
+  * [FVJ1](./formats/fvj1.md)
+  * [JSON and JSONC](./formats/json.md)
+  * [The `debug` output form](./formats/debug.md)
+  * [Styled output](./formats/styled-output.md)
+  * [Hashing](./formats/hashing.md)
+* [Tools](./tools/README.md)
+  * [`flan`](./tools/flan.md)
+  * [`fvi`](./tools/fvi.md)
+  * [Terminal output](./tools/terminal-output.md)
+* [Limits](./limits.md)
+* [Future directions](./future-directions/README.md)
+  * [Reflection](./future-directions/reflection.md)
+  * [A `Metaclass` class](./future-directions/metaclass-class.md)
+  * [Codec extensions](./future-directions/codec-extensions.md)
+  * [A bytecode](./future-directions/bytecode.md)
+  * [Opt-in tail calls](./future-directions/opt-in-tail-calls.md)
+  * [Comparison chaining](./future-directions/comparison-chaining.md)
+  * [Familiar syntax](./future-directions/familiar-syntax.md)
+  * [Operators on bare `class`](./future-directions/operators-on-bare-class.md)
+  * [Sub-namespaces of `core:`](./future-directions/sub-namespaces-of-core.md)
+  * [Sharing `core:` modules across
+    vats](./future-directions/sharing-core-modules.md)
+  * [Void contagion](./future-directions/void-contagion.md)
+  * [Stack traces and vats](./future-directions/stack-traces-and-vats.md)
+  * [Eliding large things](./future-directions/eliding-large-things.md)
+  * [Cheap equality](./future-directions/cheap-equality.md)
+  * [Cheaper loops over
+    values](./future-directions/cheaper-loops-over-values.md)
+  * [Lazy AST payloads](./future-directions/lazy-ast-payloads.md)
+  * [Nested update](./future-directions/nested-update.md)
+  * [Destructuring and `match`](./future-directions/destructuring-and-match.md)
+  * [Deterministic per-vat metering](./future-directions/per-vat-metering.md)
+  * [Capability attenuation and
+    revocation](./future-directions/capability-attenuation.md)
+  * [Replaying a vat](./future-directions/replaying-a-vat.md)
+  * [Guards beyond bare argument, result, and declaration
+    names](./future-directions/guards-beyond-bare-names.md)
+  * [An embedding API](./future-directions/embedding-api.md)
+* `sys:`
+  * [`sys:fviErrors`](../src/flan-system/fviErrors.flan)
+  * [`sys:fviOptions`](../src/flan-system/fviOptions.flan)
+  * [`sys:moduleErrors`](../src/flan-system/moduleErrors.flan)
+  * [`sys:ttyPolicy`](../src/flan-system/ttyPolicy.flan)

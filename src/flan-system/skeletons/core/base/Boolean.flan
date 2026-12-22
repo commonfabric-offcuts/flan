@@ -5,11 +5,11 @@
 A `boolean`, one of the two truth values, `true` and `false`.
 
 A program writes one as `true` or `false`, or gets one from a
-[comparison](../../../../../docs/manual/flan/operators.md#comparison-operators)
+[comparison](../../../../../docs/flan/operators.md#comparison-operators)
 or from a method which tells whether something is so.
 
 Only a `boolean` is a test: the [boolean
-operators](../../../../../docs/manual/flan/operators.md#boolean-operators) `&&`
+operators](../../../../../docs/flan/operators.md#boolean-operators) `&&`
 and `||`, and the test of an `if`, take nothing else. Those are not methods.
 
 ## Overview and semantics
@@ -50,7 +50,7 @@ methods](../../../../../docs/manual/data-model/README.md#universal-methods), a
 `boolean` has the one on this page, the logical "not" (`!x`).
 
 The [boolean
-operators](../../../../../docs/manual/flan/operators.md#boolean-operators) `&&`
+operators](../../../../../docs/flan/operators.md#boolean-operators) `&&`
 and `||` are not methods.
 
 ## References
@@ -64,7 +64,7 @@ and `||` are not methods.
 export final class Boolean extends Value {
   ---
   Gives the logical "not" of the value. The [prefix
-  operator](../../../../../docs/manual/flan/operators.md#prefix-operators) `!`
+  operator](../../../../../docs/flan/operators.md#prefix-operators) `!`
   calls this, as `!x`.
 
   ```console

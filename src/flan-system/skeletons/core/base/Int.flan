@@ -14,7 +14,7 @@ converts a `float` with no fractional part to one, as
 
 An `int` is an integer with no fixed bit width and no overflow: its magnitude
 may have any number of bits up to the language's [limit on
-integers](../../../../../docs/manual/limits.md#arrays-and-integers), 2^19
+integers](../../../../../docs/limits.md#arrays-and-integers), 2^19
 (524,288), and a literal or a result past that is an error, never a value
 which wraps around. It corresponds to JavaScript's `BigInt`, which the Common
 Fabric [`labs`](https://github.com/commonfabric/labs) project's data model
@@ -98,7 +98,7 @@ $ fvi <<<'-0b1010'
 An `int` literal in a program is FVAL1's, a single token, its sign
 included: a `+` or `-` directly before the digits is part of the literal,
 and any other is a [prefix
-operator](../../../../../docs/manual/flan/operators.md#prefix-operators). So in
+operator](../../../../../docs/flan/operators.md#prefix-operators). So in
 a program `+-1` is not a syntax error, but `+` applied to the literal `-1`.
 
 Since a number takes a `.` only where a digit directly follows it, a getter
@@ -122,20 +122,20 @@ methods](../../../../../docs/manual/data-model/README.md#universal-methods), an
 `int` has the ones on this page.
 
 Those are what the [arithmetic
-operators](../../../../../docs/manual/flan/operators.md#arithmetic-operators),
+operators](../../../../../docs/flan/operators.md#arithmetic-operators),
 the [bitwise
-operators](../../../../../docs/manual/flan/operators.md#bitwise-operators), the
+operators](../../../../../docs/flan/operators.md#bitwise-operators), the
 [prefix
-operators](../../../../../docs/manual/flan/operators.md#prefix-operators) but
+operators](../../../../../docs/flan/operators.md#prefix-operators) but
 for `!`, and the [coercion
-operator](../../../../../docs/manual/flan/operators.md#the-coercion-operator-as)
+operator](../../../../../docs/flan/operators.md#the-coercion-operator-as)
 call. These rules are shared by several of them:
 
 * **One class.** The argument of each binary operator's method must be an `int`:
   one of another class is a runtime error (``Cannot multiply a value of class
   `Int` and one of class `Float`.``).
 * **Size.** A result too large for an `int` is a runtime error (see
-  [limits](../../../../../docs/manual/limits.md#arrays-and-integers)).
+  [limits](../../../../../docs/limits.md#arrays-and-integers)).
 * **Bits.** The bitwise methods read an `int` as an unbounded two's complement,
   as a JS `bigint` is: a non-negative value has infinitely many leading zero
   bits, and a negative one infinitely many leading one bits.
@@ -153,7 +153,7 @@ call. These rules are shared by several of them:
 export final class Int extends Value {
   ---
   Gives the remainder of dividing the value by another. The [arithmetic
-  operator](../../../../../docs/manual/flan/operators.md#arithmetic-operators)
+  operator](../../../../../docs/flan/operators.md#arithmetic-operators)
   `%` calls this, as `x % y`.
 
   ```console
@@ -177,7 +177,7 @@ export final class Int extends Value {
 
   ---
   Gives the bitwise "and" of the value and another. The [bitwise
-  operator](../../../../../docs/manual/flan/operators.md#bitwise-operators) `&`
+  operator](../../../../../docs/flan/operators.md#bitwise-operators) `&`
   calls this, as `x & y`.
 
   ```console
@@ -198,7 +198,7 @@ export final class Int extends Value {
 
   ---
   Multiplies the value by another. The [arithmetic
-  operator](../../../../../docs/manual/flan/operators.md#arithmetic-operators)
+  operator](../../../../../docs/flan/operators.md#arithmetic-operators)
   `*` calls this, as `x * y`.
 
   ```console
@@ -219,7 +219,7 @@ export final class Int extends Value {
 
   ---
   Raises the value to a power. The [arithmetic
-  operator](../../../../../docs/manual/flan/operators.md#arithmetic-operators)
+  operator](../../../../../docs/flan/operators.md#arithmetic-operators)
   `**` calls this, as `x ** y`.
 
   ```console
@@ -243,9 +243,9 @@ export final class Int extends Value {
 
   ---
   Adds another to the value, or gives the value itself. The [arithmetic
-  operator](../../../../../docs/manual/flan/operators.md#arithmetic-operators)
+  operator](../../../../../docs/flan/operators.md#arithmetic-operators)
   `+` calls this with an argument, as `x + y`, and the [prefix
-  operator](../../../../../docs/manual/flan/operators.md#prefix-operators) `+`
+  operator](../../../../../docs/flan/operators.md#prefix-operators) `+`
   with none, as `+x`.
 
   ```console
@@ -267,9 +267,9 @@ export final class Int extends Value {
 
   ---
   Subtracts another from the value, or negates the value. The [arithmetic
-  operator](../../../../../docs/manual/flan/operators.md#arithmetic-operators)
+  operator](../../../../../docs/flan/operators.md#arithmetic-operators)
   `-` calls this with an argument, as `x - y`, and the [prefix
-  operator](../../../../../docs/manual/flan/operators.md#prefix-operators) `-`
+  operator](../../../../../docs/flan/operators.md#prefix-operators) `-`
   with none, as `-x`.
 
   ```console
@@ -294,7 +294,7 @@ export final class Int extends Value {
 
   ---
   Divides the value by another, and drops what is left over. The [arithmetic
-  operator](../../../../../docs/manual/flan/operators.md#arithmetic-operators)
+  operator](../../../../../docs/flan/operators.md#arithmetic-operators)
   `/` calls this, as `x / y`.
 
   ```console
@@ -319,7 +319,7 @@ export final class Int extends Value {
 
   ---
   Shifts the value left by a number of bits. The [bitwise
-  operator](../../../../../docs/manual/flan/operators.md#bitwise-operators) `<<`
+  operator](../../../../../docs/flan/operators.md#bitwise-operators) `<<`
   calls this, as `x << y`.
 
   ```console
@@ -341,7 +341,7 @@ export final class Int extends Value {
 
   ---
   Shifts the value right by a number of bits. The [bitwise
-  operator](../../../../../docs/manual/flan/operators.md#bitwise-operators) `>>`
+  operator](../../../../../docs/flan/operators.md#bitwise-operators) `>>`
   calls this, as `x >> y`.
 
   ```console
@@ -363,7 +363,7 @@ export final class Int extends Value {
 
   ---
   Gives the bitwise "exclusive or" of the value and another. The [bitwise
-  operator](../../../../../docs/manual/flan/operators.md#bitwise-operators) `^`
+  operator](../../../../../docs/flan/operators.md#bitwise-operators) `^`
   calls this, as `x ^ y`.
 
   ```console
@@ -384,7 +384,7 @@ export final class Int extends Value {
 
   ---
   Converts the value to a `float`, exactly. The [coercion
-  operator](../../../../../docs/manual/flan/operators.md#the-coercion-operator-as)
+  operator](../../../../../docs/flan/operators.md#the-coercion-operator-as)
   calls this, as `x as Float`.
 
   Every `int` from `-(2 ** 53)` through `2 ** 53` converts, and beyond them only
@@ -409,7 +409,7 @@ export final class Int extends Value {
 
   ---
   Gives the bitwise "or" of the value and another. The [bitwise
-  operator](../../../../../docs/manual/flan/operators.md#bitwise-operators) `|`
+  operator](../../../../../docs/flan/operators.md#bitwise-operators) `|`
   calls this, as `x | y`.
 
   ```console
@@ -430,7 +430,7 @@ export final class Int extends Value {
 
   ---
   Gives the bitwise "not" of the value, its ones' complement. The [prefix
-  operator](../../../../../docs/manual/flan/operators.md#prefix-operators) `~`
+  operator](../../../../../docs/flan/operators.md#prefix-operators) `~`
   calls this, as `~x`.
 
   ```console

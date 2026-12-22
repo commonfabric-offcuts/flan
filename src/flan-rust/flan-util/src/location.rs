@@ -29,7 +29,7 @@ impl fmt::Display for LineCol {
     }
 }
 
-/// A source span in code-point offsets, matching `docs/manual/flan/ast/spans.md`
+/// A source span in code-point offsets, matching `docs/flan/ast/spans.md`
 /// (`type Span = { path :: ?String, start :: ?Int, length :: ?Int }`).
 #[derive(Clone, Debug, Default, Eq, PartialEq, Hash)]
 pub struct Span {

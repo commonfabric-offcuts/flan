@@ -22,7 +22,7 @@ import {
 } from core:base
 
 ---
-The [`debug` form](../../../../docs/manual/formats/debug.md), which has text for
+The [`debug` form](../../../../docs/formats/debug.md), which has text for
 any value at all, for a person to read. It does not show the state of an object.
 A [`DebuggerFormat`](./base/DebuggerFormat.flan) does.
 
@@ -36,8 +36,8 @@ $ flan
 export const debug :: DebugFormat = throw #core.DocSkeleton@1 {}
 
 ---
-[Flan](../../../../docs/manual/flan/README.md) code, read as its
-[AST](../../../../docs/manual/flan/ast/README.md). The options of `fvi` call
+[Flan](../../../../docs/flan/README.md) code, read as its
+[AST](../../../../docs/flan/ast/README.md). The options of `fvi` call
 this format `flan-code`.
 
 ```console
@@ -50,7 +50,7 @@ $ flan
 export const flanCode :: FlanCodeFormat = throw #core.DocSkeleton@1 {}
 
 ---
-[FVAL1](../../../../docs/manual/formats/fval1/README.md), the data model's own
+[FVAL1](../../../../docs/formats/fval1/README.md), the data model's own
 format, which has text for each of its types.
 
 ```console
@@ -63,7 +63,7 @@ $ flan
 export const fval1 :: ValueFormat = throw #core.DocSkeleton@1 {}
 
 ---
-[FVJ1](../../../../docs/manual/formats/fvj1.md), the data model's format for
+[FVJ1](../../../../docs/formats/fvj1.md), the data model's format for
 interchange: JSON, with forms for the types which JSON lacks. Its text always
 begins with `fvj1:`.
 
@@ -77,7 +77,7 @@ fvj1:{"a":[{"/BigInt@1":"AQ"},1],"b":{"/Symbol@1":"x"}}
 export const fvj1 :: ValueFormat = throw #core.DocSkeleton@1 {}
 
 ---
-[JSON](../../../../docs/manual/formats/json.md), in which each number is a
+[JSON](../../../../docs/formats/json.md), in which each number is a
 `float`. An `int` cannot be written, nor can any other value which JSON has no
 form for.
 
@@ -96,7 +96,7 @@ entry3:1:1-21: Cannot write a value of class `Int` as JSON.
 export const json :: ValueFormat = throw #core.DocSkeleton@1 {}
 
 ---
-[JSON with comments](../../../../docs/manual/formats/json.md#the-grammars),
+[JSON with comments](../../../../docs/formats/json.md#the-grammars),
 which are `//` through the end of the line, and `/* ... */`. It is otherwise as
 `json` is, but that `.write()` may begin the text with a prefix.
 

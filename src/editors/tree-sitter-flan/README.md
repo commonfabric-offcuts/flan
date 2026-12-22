@@ -3,8 +3,8 @@ Tree-sitter Grammar for Flan
 
 Tree-sitter grammar, external scanner, corpus and highlight tests, and editor
 queries for Flan, following the
-[Flan grammar](../../../docs/manual/flan/grammar.md) and the
-[FVAL1 syntax](../../../docs/manual/formats/fval1/README.md).
+[Flan grammar](../../../docs/flan/grammar.md) and the
+[FVAL1 syntax](../../../docs/formats/fval1/README.md).
 
 ## Layout
 

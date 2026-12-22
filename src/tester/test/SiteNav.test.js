@@ -62,9 +62,7 @@ const NAV = new SiteNav(DOCS, [
   new DocNode('paragraph', {}, [linkTo('m/a.html')]),
   listOf(
     ['index.html'],
-    ['m/index.html',
-      ['m/b.html', ['m/a.html']],
-      [[DocNode.text('See '), linkTo('r/c.html')]]],
+    ['m/index.html', ['m/b.html', ['m/a.html']]],
     ['r/index.html', [[DocNode.text('group')], ['r/c.html'], ['r/d.html']]])
 ]);
 
@@ -102,8 +100,8 @@ describe('roots', () => {
 
   test('has each place labeled with the text of its link, or its own', () => {
     expect(NAV.roots.flatMap((root) => root.children)
-      .map(({ label, isElsewhere }) => [label, isElsewhere]))
-      .toStrictEqual([['M/B.HTML', false], ['R/C.HTML', true], ['group', false]]);
+      .map((node) => [node.label, node.doc?.page]))
+      .toStrictEqual([['M/B.HTML', 'm/b.html'], ['group', undefined]]);
   });
 });
 
@@ -113,7 +111,7 @@ describe('trailTo()', () => {
       .toStrictEqual(['m/index.html', 'm/b.html', 'm/a.html']);
   });
 
-  test('is to the page\'s own place', () => {
+  test('has a group which the page is in', () => {
     expect(NAV.trailTo('r/c.html').map((node) => node.label))
       .toStrictEqual(['R/INDEX.HTML', 'group', 'R/C.HTML']);
   });
@@ -143,63 +141,49 @@ describe('problems', () => {
 
   test('has a page which the list does not have', () => {
     expect(problemsOf(['a.html'])).toStrictEqual([
-      'docs/contents.md: `b.md`: Expected one entry for its page, `b.html`; got 0.'
-    ]);
-  });
-
-  test('has a page which the list has only as one elsewhere', () => {
-    expect(problemsOf(
-      ['a.html'], [[DocNode.text('See '), linkTo('b.html')]]
-    )).toStrictEqual([
-      'docs/contents.md: `b.md`: Expected one entry for its page, `b.html`; got 0.'
+      'docs/README.md: `b.md`: Expected one entry for its page, `b.html`; got 0.'
     ]);
   });
 
   test('has a page which the list has twice', () => {
     expect(problemsOf(['a.html', ['b.html']], ['b.html'])).toStrictEqual([
-      'docs/contents.md: `b.md`: Expected one entry for its page, `b.html`; got 2.'
+      'docs/README.md: `b.md`: Expected one entry for its page, `b.html`; got 2.'
     ]);
   });
 
   test.each`
-    what                    | link
-    ${'which is not there'} | ${linkTo('c.html')}
-    ${'by an anchor on it'} | ${linkTo('a.html', 'x')}
-    ${'by a URL'}           | ${new DocNode('link', { url: 'x' }, [DocNode.text('A')])}
-  `('has an entry for a page $what, but none for one under it', ({ link }) => {
-    expect(problemsOf(['a.html'], [[link], ['b.html']])).toStrictEqual([
-      `docs/contents.md: \`${link.plainText}\`: Expected a link to a page of the site.`
-    ]);
-  });
+    what                             | inlines
+    ${'a page which is not there'}   | ${[linkTo('c.html')]}
+    ${'a page by an anchor on it'}   | ${[linkTo('a.html', 'x')]}
+    ${'a page by a URL'}             | ${[new DocNode('link', { url: 'x' }, [DocNode.text('A')])]}
+    ${'a page, with text before it'} | ${[DocNode.text('x '), linkTo('a.html')]}
+    ${'a page, with text after it'}  | ${[linkTo('a.html'), DocNode.text(' x')]}
+  `('has an entry for $what, but none for one under it', ({ inlines }) => {
+    const text = inlines.map((node) => node.plainText).join('');
 
-  test('has an entry which is of no form', () => {
-    expect(problemsOf(
-      ['a.html'], ['b.html'], [[linkTo('b.html'), DocNode.text(': more')]]
-    )).toStrictEqual([
-      'docs/contents.md: `B.HTML: more`: Expected a link alone, "See" and a link, or text with no link.'
+    expect(problemsOf(['a.html'], [inlines, ['b.html']])).toStrictEqual([
+      `docs/README.md: \`${text}\`: Expected a link to a page of the site, and nothing else, or text with no link.`
     ]);
   });
 });
 
 describe('htmlFor()', () => {
-  test('has the places under the top, and those on the way to the page', () => {
+  test('has the places at the top, and those on the way to the page', () => {
     expect(linksFor('m/a.html')).toStrictEqual([
-      'index.html', 'm/index.html', 'm/b.html', 'm/a.html*', 'r/c.html',
-      'r/index.html', 'r/c.html', 'r/d.html'
+      'index.html', 'm/index.html', 'm/b.html', 'm/a.html*', 'r/index.html'
     ]);
   });
 
   test('has the sections of the page, and then the places under it', () => {
     expect(linksFor('m/b.html')).toStrictEqual([
       'index.html', 'm/index.html', 'm/b.html*', '#one', '#two', 'm/a.html',
-      'r/c.html', 'r/index.html', 'r/c.html', 'r/d.html'
+      'r/index.html'
     ]);
   });
 
-  test('has the page as the current one only at its own place', () => {
-    expect(linksFor('r/c.html')).toStrictEqual([
-      'index.html', 'm/index.html', 'm/b.html', 'r/c.html', 'r/index.html',
-      'r/c.html*', '#one', 'r/d.html'
+  test('has what is in a group, wherever the group is shown', () => {
+    expect(linksFor('r/index.html')).toStrictEqual([
+      'index.html', 'm/index.html', 'r/index.html*', 'r/c.html', 'r/d.html'
     ]);
   });
 });

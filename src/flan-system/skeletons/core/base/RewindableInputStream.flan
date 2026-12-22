@@ -44,7 +44,7 @@ export final class RewindableInputStream extends InputStream {
   ---
   The place of the next byte to be read, counted from where the first wrapper of
   the input started, in the form which [error
-  locations](../../../../../docs/manual/flan/errors.md#location) use. `\n`,
+  locations](../../../../../docs/flan/errors.md#location) use. `\n`,
   `\r`, and `\r\n` are each one line break, the last even where two reads split
   it. Every byte is a column but for a UTF-8 continuation byte, so that a
   character is one column. It may be asked of a closed stream.
@@ -88,7 +88,7 @@ export final class RewindableInputStream extends InputStream {
     * maxBytes: The most bytes past the mark which reads may look at, at least
       `0`; by default, there is no limit. While the mark is live, a read past
       the limit is the error
-      [`MarkLimitExceeded`](../../../../../docs/manual/flan/errors.md#marklimitexceeded).
+      [`MarkLimitExceeded`](../../../../../docs/flan/errors.md#marklimitexceeded).
       A read of a value may look at the character after it, which counts.
   * returns: The mark, a [`StreamMark`](./StreamMark.flan).
   ---

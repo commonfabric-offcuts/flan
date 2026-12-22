@@ -12,11 +12,11 @@ and `stderr`, where the evaluating context has them, or by opening a file with a
 [`FileSystem`](./FileSystem.flan).
 
 * Printing or writing to a closed stream is the error
-  [`StreamClosed`](../../../../../docs/manual/flan/errors.md#streamclosed),
+  [`StreamClosed`](../../../../../docs/flan/errors.md#streamclosed),
   located at the call. The evaluating context may close a stream, as well as the
   program.
 * A print or a write which fails where the output goes is the error
-  [`StreamWriteFailed`](../../../../../docs/manual/flan/errors.md#streamwritefailed),
+  [`StreamWriteFailed`](../../../../../docs/flan/errors.md#streamwritefailed),
   but for one in `flan` or `fvi` which finds the reader of `stdout` or `stderr`
   gone, which ends the run (see [writes which
   fail](../../../../../docs/manual/runtime/streams.md#writes-which-fail)).

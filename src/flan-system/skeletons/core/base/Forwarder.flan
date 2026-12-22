@@ -41,12 +41,12 @@ $ flan
 ```
 
 A call through a forwarder whose object's vat has ended is the error
-[`VatEnded`](../../../../../docs/manual/flan/errors.md#vatended).
+[`VatEnded`](../../../../../docs/flan/errors.md#vatended).
 ---
 export final class Forwarder extends Object {
   ---
   Converts the object to a class, by the object's own `op as`. The [coercion
-  operator](../../../../../docs/manual/flan/operators.md#the-coercion-operator-as)
+  operator](../../../../../docs/flan/operators.md#the-coercion-operator-as)
   calls this for the value's side, as in `f as C`.
 
   ```console
@@ -68,7 +68,7 @@ export final class Forwarder extends Object {
   ---
   Converts a value to the class which the forwarder stands for, by that class's
   own `op as from`. The [coercion
-  operator](../../../../../docs/manual/flan/operators.md#the-coercion-operator-as)
+  operator](../../../../../docs/flan/operators.md#the-coercion-operator-as)
   calls this for the class's side, as in `x as f`.
 
   ```console
@@ -96,7 +96,7 @@ export final class Forwarder extends Object {
   ---
   Tells whether a value is an instance of the class which the forwarder stands
   for. The [instance-test
-  operator](../../../../../docs/manual/flan/operators.md#the-instance-test-operator-instanceof)
+  operator](../../../../../docs/flan/operators.md#the-instance-test-operator-instanceof)
   calls this, as in `x instanceof f`.
 
   ```console

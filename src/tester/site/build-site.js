@@ -3,19 +3,19 @@
  *
  *     node build-site.js <project-dir> <site-dir> <work-dir> <tree-sitter>
  *
- * It reads the Markdown of `docs/manual/`, and of the project's `README.md`,
- * which is the front page, and it makes the pages of the reference from the doc
- * comments of the system Flan modules and skeletons (see `ProjectReader`, which
- * needs the built JS tree, and `ReferencePages`). The entries of the manual's
- * catalog of runtime errors are made from the built code too, and put in their
- * place on that page (see `ErrorCatalog`). So are the style demos which a page
- * shows, each where a paragraph is nothing but a link to it (see `StyleDemo`).
- * The navigation, and the order of the pages, are those of the list in
- * `docs/contents.md` (see `SiteNav`).
- * It writes the site to `<site-dir>`, which is made anew. `<tree-sitter>` is
- * the path of the Tree-sitter CLI, which it highlights code with, by way of
- * files in `<work-dir>`; the built grammars are in `<project-dir>/out/`. Then
- * it checks the links of what it made.
+ * It reads the Markdown of the manual, which is in `docs/`, and of the
+ * project's `README.md`, which is the front page, and it makes the pages of the
+ * reference from the doc comments of the system Flan modules and skeletons (see
+ * `ProjectReader`, which needs the built JS tree, and `ReferencePages`). The
+ * entries of the manual's catalog of runtime errors are made from the built
+ * code too, and put in their place on that page (see `ErrorCatalog`). So are
+ * the style demos which a page shows, each where a paragraph is nothing but a
+ * link to it (see `StyleDemo`). The navigation, and the order of the pages, are
+ * those of the list in `docs/README.md` (see `SiteNav`). It writes the site to
+ * `<site-dir>`, which is made anew. `<tree-sitter>` is the path of the
+ * Tree-sitter CLI, which it highlights code with, by way of files in
+ * `<work-dir>`; the built grammars are in `<project-dir>/out/`. Then it checks
+ * the links of what it made.
  *
  * It prints each problem in the Markdown, that of the doc comments included
  * (see `MarkdownReader`), and in what it made, all of them in one run, and a
@@ -48,8 +48,12 @@ import { SiteNav } from './SiteNav.js';
 import { SitePaths } from './SitePaths.js';
 import { StyleDemo } from './StyleDemo.js';
 
-/** The Markdown which the site has a page for each file of. */
-const MARKDOWN_REGEX = /^(?:README\.md$|docs\/manual\/)/;
+/**
+ * The Markdown which the site has a page for each file of: the front page, and
+ * the manual, which is all of `docs/` but for the list of its pages and the
+ * docs of the project's development.
+ */
+const MARKDOWN_REGEX = /^(?:README\.md$|docs\/(?!README\.md$|development\/))/;
 
 /**
  * Counts what is highlighted, by the kind of block it is in.

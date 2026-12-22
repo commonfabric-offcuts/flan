@@ -24,7 +24,7 @@ which `@this/cli-common` calls for `fvi`'s and `flan`'s own palettes.
 
 ## References
 
-* The manual's `docs/manual/formats/styled-output.md`: the span kinds, the SGR
+* The manual's `docs/formats/styled-output.md`: the span kinds, the SGR
   byte rules, the palette record form, and the layout rules this package
   implements; and `docs/manual/runtime/tty.md`: the default palettes, and colors
   per depth.

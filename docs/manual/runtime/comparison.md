@@ -3,8 +3,8 @@ Runtime library: comparisons
 
 The comparisons say whether two values are equal, and how two values are
 ordered. Each is a method of the [intrinsics object](./intrinsics.md), and
-each is what a [comparison operator](../flan/operators.md#comparison-operators)
-of Flan calls: the method of each is named `infix ` and then its operator,
+each is what a [comparison
+operator](../../flan/operators.md#comparison-operators) of Flan calls: the method of each is named `infix ` and then its operator,
 so <code><i>a</i> :==: <i>b</i></code> is <code>intrinsics."infix
 :==:"(<i>a</i>, <i>b</i>)</code> (with the intrinsics object itself, whatever a
 program binds the name `intrinsics` to). There are two sets of them, for the two
@@ -72,8 +72,8 @@ true
 
 Each method takes two arguments, each of which must be a value: a call
 with any other number of arguments is a
-[runtime error](../flan/errors.md#runtime-error-catalog), and so is an
-argument which [produces `void`](../flan/evaluation.md#producing-void). The
+[runtime error](../../flan/errors.md#runtime-error-catalog), and so is an
+argument which [produces `void`](../../flan/evaluation.md#producing-void). The
 result
 is a [`boolean`](../../../src/flan-system/skeletons/core/base/Boolean.flan).
 
@@ -309,8 +309,8 @@ unordered:
 * `intrinsics."infix <=>"(a :: Any, b :: Any) :: ?Ordering` -- What
   <code><i>a</i> &lt;=> <i>b</i></code> calls: **the quaternary compare**: the
   symbol `@"<"` if _a_ is before _b_, `@"=="` if the two are equal, and `@">"`
-  if _a_ is after _b_; and [`void`](../flan/operators.md#the-void-wrangler) if
-  the two are unordered.
+  if _a_ is after _b_; and [`void`](../../flan/operators.md#the-void-wrangler)
+  if the two are unordered.
 * `intrinsics."infix <"(a :: Any, b :: Any) :: Boolean` -- What <code><i>a</i>
   &lt; <i>b</i></code> calls: `true` if _a_ is before _b_, and `false` if not.
 * `intrinsics."infix <="(a :: Any, b :: Any) :: Boolean` -- What <code><i>a</i>
@@ -377,7 +377,7 @@ for `@">"`; `>=` for `@">"` or `@"=="`; and each is `false` otherwise, `void`
 included. An error from the method is the error of the comparison.
 
 Two values of different types are a
-[runtime error](../flan/errors.md#runtime-error-catalog): ``Cannot compare
+[runtime error](../../flan/errors.md#runtime-error-catalog): ``Cannot compare
 a value of class `<class>` with one of class `<class>`.``, which names the
 class of the first value and then that of the second. So an `int` cannot be compared
 with a `float`, a string with a symbol, or an [object](./object.md) with
@@ -594,11 +594,11 @@ and message a level, and a message's arguments another) by any of the comparison
 when the comparison gets that far down: `Cannot compare the values: nesting
 too deep: more than 512 levels.` A comparison which is settled before that
 (by a difference above that level, say, or because the two values are the
-[same value](../limits.md#the-same-value)) is not an error, intra-type or
+[same value](../../limits.md#the-same-value)) is not an error, intra-type or
 inter-type, and [comparisons past the
-limit](../limits.md#comparisons-past-the-limit) has the order in which one
+limit](../../limits.md#comparisons-past-the-limit) has the order in which one
 goes down. This is one of the implementation's
-[limits](../limits.md#nesting-depth).
+[limits](../../limits.md#nesting-depth).
 
 ## References
 

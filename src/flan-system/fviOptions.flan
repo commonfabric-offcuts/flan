@@ -1,7 +1,7 @@
 ---
 The command line of `fvi`, as data: the description of its options, which it
 parses its arguments by. What each option means is in the manual's page on
-[`fvi`](../../docs/manual/fvi/README.md).
+[`fvi`](../../docs/tools/fvi.md).
 
 The parse checks each option's syntax: its name, whether it takes a value,
 and whether it may be given again. What a value must be (a format, a

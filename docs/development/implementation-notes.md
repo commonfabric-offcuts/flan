@@ -419,7 +419,7 @@ name-to-binding maps and the vat's `IotaFactory`.
 #### Carrying over to a bytecode
 
 This representation maps directly onto a future bytecode VM (see [A
-bytecode](../manual/future-directions/bytecode.md), a direction under
+bytecode](../future-directions/bytecode.md), a direction under
 consideration):
 
 * `frameSize` is the fixed number of local registers (or stack-frame slots)
@@ -872,7 +872,7 @@ before hashing. `Sha256.digest()` stays synchronous either way.
 ## Error messages
 
 The text of every language-level error (syntax, AST, and access) is specified in the
-manual, `docs/manual/flan/errors.md`, down to the character, including where a
+manual, `docs/flan/errors.md`, down to the character, including where a
 syntax error is located. The conformance suite checks the texts: the cases whose
 commands must fail state the expected message on stderr, and `error` access
 lines state it for a runtime error. So another implementation copies the catalog
@@ -1033,13 +1033,13 @@ is not one the text uses. That it is no identifier is no guarantee, since
 names the relevant text uses (references, declarations, and arguments,
 nested functions included) and takes a base name plus the first suffix not
 among them, as the renaming of a constructor's arguments does (`arg x`,
-then `arg x 2`; see [desugaring](../manual/flan/desugaring.md#classes)). A
+then `arg x 2`; see [desugaring](../flan/desugaring.md#classes)). A
 desugaring that makes up a name has a conformance case whose text writes the
 made-up name with `#ident`.
 
 A binding a desugaring makes is held to the rules a program's own bindings
 are: the check of
-[unused bindings](../manual/flan/declarations.md#unused-bindings), for one,
+[unused bindings](../flan/declarations.md#unused-bindings), for one,
 counts it as any other, so the desugaring makes sure the code it writes reads
 it. No analysis tells a made-up name apart, by its form or by a mark, since a
 name the text writes can have any form, and an AST read as data is checked as
