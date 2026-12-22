@@ -206,3 +206,23 @@ $ fvi --no-read --write-format=compact --load-from=case.flan
 "Cannot write the quant unit `x` as ßFVAL1."
 "Cannot write a value of class `Iota` as éJSON."
 --
+
+#
+# The categories are those of the release's version of Unicode, 18.0, whatever
+# runs the program: `U+0558` is a letter as of that version, unassigned before
+# it, and `U+0378` is unassigned.
+#
+
+$ fvi --no-read '{ "\u{558}": 1, "\u{558}": 2 }'
+--
+stderr:
+program:1:17: Duplicate key: `՘`.
+--
+exit 2
+
+$ fvi --no-read '{ "\u{378}": 1, "\u{378}": 2 }'
+--
+stderr:
+program:1:17: Duplicate key: `\u{378}`.
+--
+exit 2
