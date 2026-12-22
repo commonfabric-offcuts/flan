@@ -491,6 +491,15 @@ session gives <code>intrinsics.exit.break(<i>status</i>)</code>,
 which ends it early (0 to 255, so a program may use `1` and `2` too, as it
 likes).
 
+A signal which `flan` was started with ignored stays ignored, as is the
+convention on Unix: so `nohup flan` runs on after a `SIGHUP`, and a run which a
+shell script started with `&` runs on after a `Ctrl-C` meant for the script. The
+JavaScript implementation, `src/flan-js`, cannot do this: Node gives a signal,
+such as `SIGINT`, `SIGTERM`, `SIGHUP`, or `SIGQUIT`, its default action as it
+starts, and a program cannot learn what it was, so there each has its usual
+effect. In an [interactive session](#keys-and-editing), `Ctrl-C` does the same
+either way.
+
 A usage error is reported before anything is run, writes nothing to stdout,
 and is two lines on stderr:
 
