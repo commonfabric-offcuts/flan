@@ -188,11 +188,11 @@ These are gaps in the specification, which it has yet to close:
   guarantees](../../formats/fvj1.md#implementation-guarantees), nothing is
   promised of what becomes of a value.
 * Of a few kinds of value, it is not specified whether two are the [same
-  value](../../limits.md#the-same-value): what one literal gives each time it is
+  value](../../flan/comparing.md#the-same-value): what one literal gives each time it is
   evaluated, the keyword arguments of messages which have none, the records
   which `intrinsics.record()` makes of no arguments, and a value which crosses
   into another vat, and what it is there. A [comparison past the
-  limit](../../limits.md#comparisons-past-the-limit) on depth of such values is
+  limit](../../flan/comparing.md#comparisons-past-the-limit) on depth of such values is
   an error, which ends the run, or not, as they are the same value or not, and
   so whether the code after it runs is not specified either.
 

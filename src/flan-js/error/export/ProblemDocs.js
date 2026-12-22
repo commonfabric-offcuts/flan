@@ -391,7 +391,7 @@ export class ProblemDocs {
           + 'pickle, and message a level (a message\'s arguments being an '
           + 'array and a record within it): a '
           + '[limit](../limits.md#nesting-depth) of the language. [Comparisons '
-          + 'past the limit](../limits.md#comparisons-past-the-limit) has which '
+          + 'past the limit](./comparing.md#comparisons-past-the-limit) has which '
           + 'comparisons of deeper values go that far down.'
       }],
 

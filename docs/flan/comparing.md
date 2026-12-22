@@ -57,7 +57,7 @@ pickle, and message a level, and a message's arguments another. Past that, a
 comparison which gets that far down is a runtime error: `Cannot compare the
 values: nesting too deep: more than 512 levels.` See
 [limits](../limits.md#nesting-depth), and [comparisons past the
-limit](../limits.md#comparisons-past-the-limit) for which comparisons get
+limit](#comparisons-past-the-limit) for which comparisons get
 that far.
 
 The types of the [runtime library](../manual/runtime/README.md) which are not
@@ -223,3 +223,145 @@ and so are the universal methods
 [`op ==`](../../src/flan-system/skeletons/core/base/Any.flan#intra-type-equality-operators-x--y-and-x--y)
 and
 [`op <=>`](../../src/flan-system/skeletons/core/base/Any.flan#quaternary-compare-operators-x--y-x--y-and-the-like).
+
+## Comparisons past the limit
+
+A comparison of values nested past the limit on comparing (see [comparing
+values](../limits.md#nesting-depth)) goes only as deep as it must. It takes the two values'
+parts in a fixed order, a pair at a time, compares each pair before it takes
+the next, and stops as soon as the answer is settled; it is an error only where
+it must look into a pair at the level past the limit. So whether such a
+comparison is an error depends on that order, and on which parts are the [same
+value](#the-same-value).
+
+At each pair of values which a comparison reaches, the two it is given and then
+each pair of their parts which it takes, it first settles what it can without
+looking into them:
+
+* Two values of different types are not equal, and are in the order of their
+  types (see [the order](#order)).
+* Two arrays, records, pickles, or messages which are the same value are equal.
+* Two arrays, records, pickles, or messages at the level past the limit are the
+  error.
+
+Otherwise it looks into them. Equality (`:==:`, `:!=:`, the method `op :==:`,
+`equals()`, and the methods which compare by equality) takes their parts in
+this order, the first value being the left operand or the method's receiver,
+and the first difference settles the answer:
+
+* **Arrays.** The lengths, and then the sizes. Then each element of the first
+  array, in order of index, its holes passed over: where the second array has a
+  hole at that index, the two differ, and otherwise its element there is
+  compared with the first's.
+* **Records.** The sizes. Then the properties of the two, in step, in key
+  order: each pair's keys, and then, where those are the same, their values.
+* **Pickles.** The tags, and then the payloads.
+* **Messages.** The names, then the positional arguments, an array each, and
+  then the keyword arguments, a record each.
+
+The order (`:<=>:`, `:<:`, `:<=:`, `:>:`, `:>=:`, the method `op :<=>:`, and
+`compare()`) takes them in this order, and the first difference settles the
+answer:
+
+* **Arrays.** Index by index, from `0`, as far as the shorter one goes: where
+  both have holes, nothing; where one has a hole, it is before; and where both
+  have elements, the two are compared. Then the lengths.
+* **Records.** The properties of the two, in step, in key order, each pair's
+  keys and then, where those are the same, their values, until one record has
+  no more. Then the sizes.
+* **Pickles** and **messages.** As for equality.
+
+The intra-type comparisons (`==`, `!=`, `<=>`, `<`, `<=`, `>`, `>=`, and the
+methods `op ==` and `op <=>`) are an error for two values of different types,
+and for two `quant`s of different units, before they compare anything. Two
+arrays, records, pickles, or messages are compared as equality compares them,
+by `==` and `!=`, or as the order does, by the others: in the same order, and
+each pair of their parts by that comparison (see [the intra-type
+comparisons](#the-intra-type-comparisons)).
+
+The methods which compare values by equality compare one pair after another,
+each as `:==:` does with the value's own element, or its value at a key, first,
+and stop where the answer is settled:
+
+* **The search methods of an array.** `.locate()` compares the elements from
+  `from` on, in order of index, until one is equal to the item, and
+  `.locateLast()` compares every element from `0` up to `from`, in order.
+  `.locateSeq()` and `.locateLastSeq()` do the same with each index where the
+  run could start, comparing the run's elements with those from there, in
+  order, until one differs. `.startsWith()` and `.endsWith()` compare one
+  element, and `.startsWithSeq()` and `.endsWithSeq()` the run's elements, in
+  order, until one differs.
+* **[Changed copies](./shared-methods.md#changed-copies).** `.with()`,
+  and arrays' `.overlay()`, compare each value which they set with the one
+  there, in the order in which the arguments first set its key or index, until
+  one differs or has nothing there to compare with. They compare nothing where
+  an array's length changes, nor does `.overlay()` where only one of the arrays
+  has elements.
+
+So equality and the order can differ in where they stop, and equality can stop
+in another place where the two arrays are the other way round. Here `x` and
+`y` are equal, and each is nested 512 levels, so that inside another array,
+comparing them reaches the level past the limit:
+
+```console
+$ flan
+> fn nest(n) { let v = 1; let i = 0; while (i < n) { v = [v]; i += 1 }; => v }
+> const x = nest(512)
+> const y = nest(512)
+> [1, y, hole] :==: [hole, x, 1]
+false
+> [hole, x, 1] :<=>: [1, y, hole]
+@"<"
+> [x] :==: [x]
+true
+> [hole, x, 1] :==: [1, y, hole]
+entry7:1:1-30: Cannot compare the values: nesting too deep: more than 512 levels.
+Note: Checkpoint restored from before this entry.
+```
+
+### The same value
+
+Values have no identity in the data model, and nothing else a program does
+tells two equal values apart. But a comparison takes a value compared with the
+same value as equal without looking into it, so which values are the same
+value decides whether some comparisons past the limit are errors. A value is
+the same value as another where it is the one value passed on, and not one made
+again:
+
+* What a variable, a constant, or an argument holds, each time it is read, and
+  a value as it is passed on: as an argument, as the result of a function or a
+  block, or by an operator such as `??`, whose result is one of its operands.
+* A part of an array, a record, a pickle, or a message (an element, the value
+  of a property, a payload, a message's positional and keyword arguments), as
+  the index operator or a getter gives it, which is the value that was put
+  there.
+* An error's
+  [`.problem`](../../src/flan-system/skeletons/core/base/Error.flan#problem),
+  [`.stack`](../../src/flan-system/skeletons/core/base/Error.flan#stack), and
+  [`.cause`](../../src/flan-system/skeletons/core/base/Error.flan#cause), each
+  time it is read, which is the one the error was made with, where a program
+  gave it one (to `new`, or in a `throw`).
+* What a literal or a method puts into an array, a record, a pickle, or a
+  message which it makes, which is held as it is: `[x]` holds `x` itself, and
+  `a.append(x)` holds `a`'s elements and `x`.
+* The result of a method or an operator whose entry in the reference says that
+  it is the value itself, or one of its arguments, as a slice of a whole array
+  is, and `x as Array` of an array `x`.
+
+Otherwise, an array, a record, a pickle, or a message which a literal, a
+method of a type of the data model or of the intrinsics object, or a data
+format's reader makes is a new value, not the same as any other, but for these,
+of which it is not promised whether they are the same value or not:
+
+* What one literal gives each time it is evaluated, and likewise one message
+  whose arguments are all literals.
+* The keyword arguments of messages which have none.
+* The records which `intrinsics.record()` makes of no arguments.
+* A value which crosses into another vat, and what it is there.
+
+A comparison of such values past the limit may be an error or not. Of the
+other types, whose values a comparison never looks into, nothing is promised
+but what the first list states: which values are the same matters there only
+to `.map()`, whose result is the value itself where each result is the element
+it was called with (see [the visiting
+methods](./shared-methods.md#the-visiting-methods)).

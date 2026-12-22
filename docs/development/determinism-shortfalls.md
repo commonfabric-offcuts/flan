@@ -100,7 +100,7 @@ as a reader's going away does.
 ## The same value
 
 The manual leaves it open whether some values are the [same
-value](../limits.md#the-same-value), and the JS makes each the same:
+value](../flan/comparing.md#the-same-value), and the JS makes each the same:
 
 * What one literal gives each time it is evaluated, and one message whose
   arguments are all literals: the parser reads a literal with no expression in
@@ -120,7 +120,7 @@ value](../limits.md#the-same-value), and the JS makes each the same:
   it: it crosses as itself.
 
 Code observes this by a [comparison past the
-limit](../limits.md#comparisons-past-the-limit) on depth, which is
+limit](../flan/comparing.md#comparisons-past-the-limit) on depth, which is
 equal for the same value without looking into it: with `f` a function which
 returns a literal of 512 levels, `[f()] :==: [f()]` is `true` in the JS,
 where an implementation which made the value again for each evaluation would
