@@ -18,6 +18,11 @@ what it does.
     the width of each of its cells (`EntryCells`), which `@this/text-width`
     measures.
   * `EntryView`, the drawing of those rows.
+* `LineReader` and `LineEntry` stand in for those two where the terminal does the
+  editing, in line mode.
+
+Either reader drops the terminal's late replies to the background query
+(`LateReply`).
 
 `test/TestScreen.js` is a model of a terminal's screen, for tests of what an
 entry looks like, however it is drawn.

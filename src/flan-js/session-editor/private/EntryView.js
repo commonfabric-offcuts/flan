@@ -34,6 +34,12 @@ export class EntryView {
   #shown = [];
 
   /**
+   * @type {boolean} Whether the next drawing is over one of a number of rows
+   * which we do not know.
+   */
+  #isOver = false;
+
+  /**
    * Constructs an instance.
    *
    * @param {(text: string) => void} write Function that writes to the terminal.
@@ -78,10 +84,14 @@ export class EntryView {
     if (added !== null) {
       this.#write(added);
     } else {
+      const leavesRows = this.#isOver || (shown.length < this.#shown.length);
+
       this.#write(this.#toTop() + EntryView.#textOf(shown, columns)
-        + EntryView.#toCursor(layout, top, shown, columns));
+        + (leavesRows ? EntryView.#CLEAR_BELOW : '')
+        + EntryView.#toCursor(layout, top, shown, columns, leavesRows));
     }
 
+    this.#isOver  = false;
     this.#layout  = layout;
     this.#columns = columns;
     this.#top     = top;
@@ -147,32 +157,22 @@ export class EntryView {
   }
 
   /**
-   * Accounts for a change of the screen's width since the last drawing. A
-   * terminal lays its lines out again at the new width, which we take it to
-   * have done as we would have. Where that is not all of the entry, we cannot
-   * tell what is where, so we start again on a clear screen.
+   * Accounts for a change of the screen's width since the last drawing, by
+   * going to the start of that, for the next drawing to be over it. A terminal
+   * lays its lines out again at the new width, which we take it to have done as
+   * we would.
    *
    * @param {number} columns The number of columns there are now.
    */
   #followResize(columns) {
-    const { rows, cursor } = /** @type {EntryLayout} */ (this.#layout);
+    const { cursor } = /** @type {EntryLayout} */ (this.#layout);
 
-    if (this.#shown.length < rows.length) {
-      this.clearScreen();
-      return;
-    }
-
-    // The width of the cursor's line before it, and the rows of the lines above
-    // it, at the new width.
+    // How many rows there are now above the cursor's: those of each line above
+    // it, and those of its own line before it.
     let above = 0;
     let width = 0;
 
-    for (const [i, row] of rows.entries()) {
-      if (i === cursor.row) {
-        width += cursor.column;
-        break;
-      }
-
+    for (const row of this.#shown.slice(0, cursor.row - this.#top)) {
       width += row.width;
 
       if (!row.goesOn) {
@@ -181,9 +181,12 @@ export class EntryView {
       }
     }
 
-    above += Math.floor(width / columns);
-    this.#write(`${EntryView.#moveUp(above)}\r\x1b[J`);
-    this.#forget();
+    above += Math.floor((width + cursor.column) / columns);
+
+    this.#write(EntryView.#moveUp(above));
+    this.#layout = null;
+    this.#shown  = [];
+    this.#isOver = true;
   }
 
   /**
@@ -191,6 +194,7 @@ export class EntryView {
    * which the terminal's cursor is on.
    */
   #forget() {
+    this.#isOver = false;
     this.#layout = null;
     this.#shown  = [];
     this.#top    = 0;
@@ -215,8 +219,7 @@ export class EntryView {
   }
 
   /**
-   * Gets what takes the terminal's cursor to the start of what was last drawn,
-   * and clears that.
+   * Gets what takes the terminal's cursor to the start of what was last drawn.
    *
    * @returns {string} The text to write.
    */
@@ -225,12 +228,18 @@ export class EntryView {
       ? 0
       : (this.#layout.cursor.row - this.#top);
 
-    return `${EntryView.#moveUp(up)}\r\x1b[J`;
+    return `${EntryView.#moveUp(up)}\r`;
   }
 
   //
   // Static members
   //
+
+  /**
+   * @type {string} What clears the rows below the one which the terminal's
+   * cursor is on, where there are some, and leaves it on that row.
+   */
+  static #CLEAR_BELOW = '\r\n\x1b[J\x1b[A';
 
   /** @type {RegExp} Matches a text all of printable ASCII. */
   static #PRINTABLE_ASCII_REGEX = /^[ -~]*$/;
@@ -258,9 +267,13 @@ export class EntryView {
   }
 
   /**
-   * Gets what draws some rows. A line which goes on in the next row is written
-   * with no break where it fills its row, so that the terminal knows it for one
-   * line (to copy it, say).
+   * Gets what draws some rows, over what is there. A line which goes on in the
+   * next row is written with no break where it fills its row, so that the
+   * terminal knows it for one line (to copy it, say).
+   *
+   * We clear what is left of each row after writing it, and not all of the rows
+   * before, since a terminal may take a clear from the top of its screen to
+   * mean that what is there is to scroll off, as `tmux` does.
    *
    * @param {Array<EntryRow>} rows The rows.
    * @param {number} columns The number of columns of the screen.
@@ -270,7 +283,9 @@ export class EntryView {
     let result = '';
 
     for (const [i, { text, width, goesOn }] of rows.entries()) {
-      result += text;
+      // Not so of a full row, where the terminal's cursor is on the last
+      // character, which would be cleared.
+      result += (width < columns) ? `${text}\x1b[K` : text;
 
       // A row which a line goes on in may be empty, for the cursor alone, and
       // then nothing written would take the terminal to it.
@@ -291,10 +306,12 @@ export class EntryView {
    * @param {number} top The index of the first row drawn.
    * @param {Array<EntryRow>} shown The rows drawn.
    * @param {number} columns The number of columns of the screen.
+   * @param {boolean} isMoved Whether the terminal's cursor has left the end of
+   *   the last row for another column of it.
    * @returns {string} The text to write.
    */
-  static #toCursor(layout, top, shown, columns) {
-    if (EntryView.#isAtEnd(layout)) {
+  static #toCursor(layout, top, shown, columns, isMoved) {
+    if (EntryView.#isAtEnd(layout) && !isMoved) {
       return '';
     }
 

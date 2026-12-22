@@ -5,9 +5,11 @@ import { TextWidth } from '@this/text-width';
  * terminal does, as far as an entry's drawing uses: printing, with the wrap at
  * the right edge put off until the next character; carriage return and line
  * feed; scrolling; and the control sequences which move the cursor up, down,
- * and right, take it to the top left, and erase to the end of the screen or
- * all of it. Anything else is an error, and so is printing part of a cluster
- * after the rest of it.
+ * and right, take it to the top left, and erase to the end of the row, to the
+ * end of the screen, or all of the screen. As in `tmux`, what is erased by the
+ * second of those from the top left scrolls off the top instead. It can also
+ * change its width, though not where it holds wide clusters. Anything else is
+ * an error, and so is printing part of a cluster after the rest of it.
  */
 export class TestScreen {
   /** @type {number} The number of columns. */
@@ -22,6 +24,12 @@ export class TestScreen {
    * column of a wide one.
    */
   #lines;
+
+  /**
+   * @type {Set<Array<string>>} The rows of {@link #lines} whose line goes on in
+   * the next row.
+   */
+  #wrapped = new Set();
 
   /** @type {number} The cursor's row on the screen. */
   #row = 0;
@@ -64,6 +72,70 @@ export class TestScreen {
   /** @returns {{ columns: number, rows: number }} The size. */
   get size() {
     return { columns: this.#columns, rows: this.#rows };
+  }
+
+  /**
+   * Changes the number of columns, and lays each line out again, as most
+   * terminals do.
+   *
+   * @param {number} columns The number of columns.
+   */
+  resize(columns) {
+    const old        = this.#lines;
+    const cursorLine = old.length - this.#rows + this.#row;
+    let   newCursor  = 0;
+    let   cells      = [];
+
+    this.#columns = columns;
+    this.#lines   = [];
+
+    for (const [i, line] of old.entries()) {
+      const cursorAt = (i === cursorLine) ? (cells.length + this.#column) : -1;
+
+      cells.push(...line);
+
+      if (this.#wrapped.delete(line)) {
+        newCursor = (cursorAt < 0) ? newCursor : cursorAt;
+        continue;
+      }
+
+      const start  = this.#lines.length;
+      const at     = Math.max(cursorAt, newCursor);
+      const length = Math.max(cells.findLastIndex((c) => c !== ' ') + 1, 1);
+
+      for (let j = 0; j < length; j += columns) {
+        const row = this.#blankLine();
+
+        row.splice(0, columns, ...cells.slice(j, j + columns));
+        row.push(...this.#blankLine().slice(row.length));
+        this.#lines.push(row);
+
+        if ((j + columns) < length) {
+          this.#wrapped.add(row);
+        }
+      }
+
+      if ((i === cursorLine) || (newCursor > 0)) {
+        this.#row    = start + Math.floor(at / columns);
+        this.#column = at % columns;
+        newCursor    = 0;
+      }
+
+      cells = [];
+    }
+
+    while (this.#lines.length < this.#rows) {
+      this.#lines.push(this.#blankLine());
+    }
+
+    // The blank rows at the foot of the screen are not lines of anything.
+    while ((this.#lines.length > this.#rows)
+        && (this.#row < (this.#lines.length - 1))
+        && this.#lines[this.#lines.length - 1].every((c) => c === ' ')) {
+      this.#lines.pop();
+    }
+
+    this.#row -= this.#lines.length - this.#rows;
   }
 
   /**
@@ -128,12 +200,24 @@ export class TestScreen {
       case 'J': {
         const isAll = (digits === '2');
 
+        if (!isAll && (this.#row === 0) && (this.#column === 0)) {
+          this.#lines.push(
+            ...Array.from({ length: this.#rows }, () => this.#blankLine()));
+          break;
+        }
+
         for (let i = isAll ? 0 : this.#row; i < this.#rows; i++) {
           const from = (isAll || (i > this.#row)) ? 0 : this.#column;
 
           this.#lines[first + i].fill(' ', from);
         }
 
+        break;
+      }
+
+      case 'K': {
+        this.#lines[first + this.#row].fill(
+          ' ', Math.min(this.#column, this.#columns - 1));
         break;
       }
 
@@ -166,6 +250,8 @@ export class TestScreen {
     }
 
     if ((this.#column + width) > this.#columns) {
+      this.#wrapped.add(
+        this.#lines[this.#lines.length - this.#rows + this.#row]);
       this.#column = 0;
       this.#lineFeed();
     }

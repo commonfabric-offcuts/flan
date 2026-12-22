@@ -1,4 +1,4 @@
-import { ColorMode, TerminalReply } from '@this/cli-common';
+import { LateReply } from '#p/LateReply';
 
 /**
  * @typedef {{ key: string, text: string }} KeyEvent One thing done at the
@@ -17,8 +17,7 @@ import { ColorMode, TerminalReply } from '@this/cli-common';
  *   below).
  *
  * A key which has no meaning here is dropped, and so is a late reply of the
- * terminal's to the background query (see `TerminalReply`), outside a paste
- * and of at most {@link KeyReader.#REPLY_MAX_LENGTH} characters.
+ * terminal's to the background query (see `LateReply`), outside a paste.
  *
  * Input can end partway into an escape sequence, which is then held until the
  * rest of it is read. The start of a reply, or an Escape by itself, may have no
@@ -148,13 +147,11 @@ export class KeyReader {
   #readEscape(rest, events) {
     this.#sawReturn = false;
 
-    const reply = KeyReader.#REPLY_REGEX.exec(
-      rest.slice(0, KeyReader.#REPLY_MAX_LENGTH));
+    const reply = LateReply.lengthAt(rest);
 
-    if (reply !== null) {
-      return reply[0].length;
-    } else if ((rest.length < KeyReader.#REPLY_MAX_LENGTH)
-        && KeyReader.#HELD_REGEX.test(rest)) {
+    if (reply !== 0) {
+      return reply;
+    } else if (LateReply.isStart(rest) || (rest === KeyReader.#OPT_O)) {
       this.#hold(rest, true);
       return rest.length;
     }
@@ -334,31 +331,10 @@ export class KeyReader {
     `^${KeyReader.#ESC}\\[(?!\\?)[0-?]{1,32}[ -/]{0,8}$`);
 
   /**
-   * @type {number} The longest terminal reply which is dropped, in characters.
-   * A terminal's replies are about 30 long, and the bound keeps what is held
-   * small.
+   * @type {string} What `Opt-O` sends, and what the sequences of some keys
+   * start with.
    */
-  static #REPLY_MAX_LENGTH = 64;
-
-  /**
-   * @type {RegExp} Matches a terminal reply at the start of a text: the OSC 11
-   * reply or the DA1 reply, as the exchange itself recognizes them.
-   */
-  static #REPLY_REGEX = new RegExp(
-    `^(?:${ColorMode.REPLY_REGEX.source}`
-    + `|${TerminalReply.DA1_REPLY_REGEX.source})`);
-
-  /**
-   * @type {RegExp} Matches, as the whole text, the start of a sequence which
-   * may be all there is of it: that of a reply, short of all of it, which may
-   * also be an Escape by itself, or `Opt` and a bracket; or `Opt-O`.
-   */
-  static #HELD_REGEX = new RegExp(
-    `^${KeyReader.#ESC}(?:`
-    + `\\](?:1(?:1(?:;[^\x07${KeyReader.#ESC}]*${KeyReader.#ESC}?)?)?)?`
-    + '|\\[(?:\\?[0-9;]*)?'
-    + '|O'
-    + ')?$');
+  static #OPT_O = `${KeyReader.#ESC}O`;
 
   /**
    * Makes an event.
