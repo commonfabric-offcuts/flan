@@ -218,9 +218,10 @@ The syntax errors of `try` and `throw`, each with where it is located. See
   and `stack`, each at most once.`` -- A braced `throw`'s keyword argument
   other than `cause` and `stack`, a keyword spread (_key_ `...:`), or a
   computed keyword (_key_ `(...):`). The message names every such keyword
-  argument of the `throw`, each once, as written and in the order written,
-  so that `throw { #a@1(1), foo: 1, ...: {}, bar: 2 }` is ``Cannot use
-  `foo`, `...:`, and `bar` in a `throw`: ...`` Located at the first of
-  them. Where another syntax error comes after the first of them, the
-  message names those before it. (One given twice is the general ``Cannot give the keyword argument
-  `<key>` twice.``)
+  argument of the `throw`, each once: the keywords, in the order of a
+  record's keys, and after them `(...):` and then `...:`, which have no key.
+  So `throw { #a@1(1), foo: 1, ...: {}, bar: 2 }` is ``Cannot use `bar`,
+  `foo`, and `...:` in a `throw`: ...`` Located at the first of them as
+  written, the `foo` there. Where another syntax error comes after the first
+  of them, the message names those before it. (One given twice is the general
+  ``Cannot give the keyword argument `<key>` twice.``)

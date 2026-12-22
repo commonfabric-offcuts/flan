@@ -109,7 +109,8 @@ export final class Error extends Object {
   ---
   Makes an error, without throwing it. Its stack is captured here, unless one is
   given, and its first frame is the `new` itself. Capturing one takes time in
-  proportion to how deep the calls are.
+  proportion to how deep the calls are. Where both `cause` and `stack` are wrong,
+  the error is the one for `cause`.
 
   ```console
   $ flan

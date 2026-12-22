@@ -3990,6 +3990,14 @@ fn new_expression_and_error_construction() {
         eval_err_msg("new Error(#a@1(1), bad: 1)", ParseMode::Eval),
         "e:1:1-26: Method `.\"op new\"()` takes no keyword argument `bad`."
     );
+    assert_eq!(
+        eval_err_msg("new Error(#a@1(1), cause: 1, z: 1, b: 1)", ParseMode::Eval),
+        "e:1:1-40: Method `.\"op new\"()` takes no keyword arguments `b` and `z`."
+    );
+    assert_eq!(
+        eval_err_msg("new Error(#a@1(1), stack: 1, cause: 1)", ParseMode::Eval),
+        "e:1:1-38: Keyword argument `cause` must be an `Error`; got a value of class `Int`."
+    );
 }
 
 #[test]

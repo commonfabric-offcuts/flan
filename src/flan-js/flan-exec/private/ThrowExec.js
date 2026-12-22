@@ -2,6 +2,7 @@ import {
   BaseFabricValue, FabricArray, FabricPickle, FabricRecord
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
+import { Throw } from '@this/flan-ast';
 import { FabricError } from '@this/std-core';
 
 import { ErrorValues } from '#p/ErrorValues';
@@ -104,27 +105,30 @@ export class ThrowExec {
         throw FlanArgError.mustBeOfClasses('keywords', ['Record']);
       }
 
-      for (const [key, kwValue] of record.entries()) {
-        if (key === 'cause') {
-          if (!(kwValue instanceof FabricError)) {
-            throw FlanRuntimeError.throwCauseNotError(kwValue.className);
-          }
-          cause = kwValue;
-        } else if (key === 'stack') {
-          if (!(kwValue instanceof FabricArray)) {
-            throw FlanRuntimeError.throwStackNotArray(kwValue.className);
-          }
-
-          const why = FabricError.stackProblemElseNull(kwValue);
-
-          if (why !== null) {
-            throw FlanRuntimeError.throwStackNotWellFormed(why);
-          }
-          stack = kwValue;
-        } else {
+      for (const key of record.keys()) {
+        if (!Throw.KEYWORD_NAMES.includes(key)) {
           throw FlanRuntimeError.throwKeyword(
             BaseFabricValue.keysNotTaken(record.keys(),
-              (k) => ((k === 'cause') || (k === 'stack'))));
+              (k) => Throw.KEYWORD_NAMES.includes(k)));
+        }
+      }
+
+      cause = record.getElseNull('cause');
+      stack = record.getElseNull('stack');
+
+      if ((cause !== null) && !(cause instanceof FabricError)) {
+        throw FlanRuntimeError.throwCauseNotError(cause.className);
+      }
+
+      if (stack !== null) {
+        if (!(stack instanceof FabricArray)) {
+          throw FlanRuntimeError.throwStackNotArray(stack.className);
+        }
+
+        const why = FabricError.stackProblemElseNull(stack);
+
+        if (why !== null) {
+          throw FlanRuntimeError.throwStackNotWellFormed(why);
         }
       }
     }

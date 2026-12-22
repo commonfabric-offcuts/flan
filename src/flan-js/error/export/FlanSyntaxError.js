@@ -1055,9 +1055,9 @@ export class FlanSyntaxError extends FlanError {
    * than `cause` and `stack`, one given twice, keyword spreads, or computed
    * keywords.
    *
-   * @param {ReadonlyArray<string>} keys Every one of them, each once and as
-   *   written (a keyword, `...:` for a spread, or `(...):` for a computed
-   *   keyword), in the order written.
+   * @param {ReadonlyArray<string>} keys Every one of them, each once: the
+   *   keywords, in key order, and then `(...):` for a computed keyword and
+   *   `...:` for a spread.
    * @param {object} location Where the first of them is.
    * @returns {FlanSyntaxError} The error.
    */

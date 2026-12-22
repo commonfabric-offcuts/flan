@@ -153,6 +153,7 @@ flan/docComments/docComments-sections/main.case.txt: flan --debug-ast=docs stubs
 flan/docComments/docComments-sections/main.case.txt: flan --debug-ast=docs optional.flan | fvi --write-format=com... [b08e2135] needs --debug-ast
 flan/errors/errors-throw/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [668de34f] needs serialized fval1: AST input
 flan/errors/errors-throw/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [c0ff60eb] needs serialized fval1: AST input
+flan/errors/errors-throw/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [a127e5e9] Serialized `fval1:` AST programs are not supported yet
 flan/errors/errors-throw/main.case.txt: flan --eval "$(cat ended.flan)" [a6518206] needs grant `vats`
 flan/errors/errors-throw/main.case.txt: flan --debug-ast --eval 'throw #a@1(1)' [bf556d69] needs --debug-ast
 flan/errors/errors-throw/main.case.txt: flan --debug-ast --eval 'throw { #a@1(1), stack: [] }' [e4c35ca7] needs --debug-ast

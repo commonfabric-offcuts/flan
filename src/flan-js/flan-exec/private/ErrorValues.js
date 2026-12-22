@@ -5,7 +5,7 @@ import {
 import {
   FlanArgError, FlanRuntimeError, FlanSyntaxError, ProblemCatalog
 } from '@this/error';
-import { Call } from '@this/flan-ast';
+import { Call, Throw } from '@this/flan-ast';
 import { FabricBreaker, FabricError } from '@this/std-core';
 import { MessageText } from '@this/text-syntax';
 
@@ -352,6 +352,9 @@ export class ErrorValues {
    * @param {ReadonlyMap<string, BaseFabricValue>} keywords The keyword
    *   arguments.
    * @returns {FabricError} The error.
+   * @throws {FlanRuntimeError} Thrown if an argument is wrong: of the keyword
+   *   arguments, for the ones not taken if there are any, and otherwise for the
+   *   first in key order with a wrong value.
    */
   static #constructError(args, keywords) {
     const method = Call.NEW_METHOD;
@@ -367,33 +370,33 @@ export class ErrorValues {
         method, 1, 'Pickle', problem.className);
     }
 
-    let cause = null;
-    let stack = null;
-
-    for (const [key, value] of keywords) {
-      if (key === 'cause') {
-        if (!(value instanceof FabricError)) {
-          throw FlanRuntimeError.optionWrongValue(key, 'an `Error`',
-            ErrorValues.#describe(value), 'keyword');
-        }
-        cause = value;
-      } else if (key === 'stack') {
-        if (!(value instanceof FabricArray)) {
-          throw FlanRuntimeError.optionClass(
-            key, ['Array'], value.className, 'keyword');
-        }
-
-        const why = FabricError.stackProblemElseNull(value);
-
-        if (why !== null) {
-          throw FlanRuntimeError.optionNotWellFormed(
-            key, 'an `array` of stack frames', why, 'keyword');
-        }
-        stack = value;
-      } else {
+    for (const key of keywords.keys()) {
+      if (!Throw.KEYWORD_NAMES.includes(key)) {
         throw FlanRuntimeError.methodNoKeyword(method,
           BaseFabricValue.keysNotTaken(keywords.keys(),
-            (k) => ((k === 'cause') || (k === 'stack'))));
+            (k) => Throw.KEYWORD_NAMES.includes(k)));
+      }
+    }
+
+    const cause = keywords.get('cause') ?? null;
+    const stack = keywords.get('stack') ?? null;
+
+    if ((cause !== null) && !(cause instanceof FabricError)) {
+      throw FlanRuntimeError.optionWrongValue('cause', 'an `Error`',
+        ErrorValues.#describe(cause), 'keyword');
+    }
+
+    if (stack !== null) {
+      if (!(stack instanceof FabricArray)) {
+        throw FlanRuntimeError.optionClass(
+          'stack', ['Array'], stack.className, 'keyword');
+      }
+
+      const why = FabricError.stackProblemElseNull(stack);
+
+      if (why !== null) {
+        throw FlanRuntimeError.optionNotWellFormed(
+          'stack', 'an `array` of stack frames', why, 'keyword');
       }
     }
 
