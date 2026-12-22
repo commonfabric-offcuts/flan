@@ -221,23 +221,23 @@ vat cannot observe where an implementation's limits fall (see
   is past what is guaranteed. So a value nested deeper than 64 levels through
   pickles' parenthesized payloads is read from input or built, not written as
   one literal.
-* **Comparing values.** Equality (the comparisons `:==:` and `:!=:`, the
-  method `op :==:`, the library's `equals()`, and the methods which compare
-  values by equality, such as `.locate()` and `.with()`, which are one
-  implementation) and the order (the comparisons `:<=>:`, `:<:`, `:<=:`,
-  `:>:`, and `:>=:`, the method `op :<=>:`, and the
-  library's `compare()`, likewise one) each go through 512 levels of nesting, counted
-  as the readers count them, so that values which can be read and written can be compared.
-  Comparing values nested deeper is a runtime error, thrown when the
-  comparison reaches the level past the limit: `Cannot compare the values:
-  nesting too deep: more than 512 levels.` (and `fvi` ends with status `1`,
-  after the results before it). A comparison that is settled above that level
-  is not an error, however deep the values: one that finds a difference
-  first, or that compares a value with the same value, as [comparisons past
-  the limit](./flan/comparing.md#comparisons-past-the-limit) states. The intra-type comparisons
-  (`==`, `!=`, `<`, `<=`, `>`, `>=`, and `<=>`, and the methods `op ==` and
-  `op <=>`) have the same limit, in the same count: a comparison settled above
-  the limit is not an error, by the same rules.
+* **Comparing values.** Equality (the comparisons `:==:` and `:!=:`, the method
+  `op :==:`, the library's `equals()`, and the methods which compare values by
+  equality, such as `.locate()` and `.with()`, which are one implementation) and
+  the order (the comparisons `:<=>:`, `:<:`, `:<=:`, `:>:`, and `:>=:`, the
+  method `op :<=>:`, and the library's `compare()`, likewise one) each go
+  through 512 levels of nesting, counted as the readers count them, so that
+  values which can be read and written can be compared. Comparing values nested
+  deeper is a runtime error, thrown when the comparison reaches the level past
+  the limit: `Cannot compare the values: nesting too deep: more than 512
+  levels.` (and `fvi` ends with status `1`, after the results before it). A
+  comparison that is settled above that level is not an error, however deep the
+  values: one that finds a difference first, or that compares a value with the
+  same value, as [comparisons past the
+  limit](./flan/comparing.md#comparisons-past-the-limit) states. The intra-type
+  comparisons (`==`, `!=`, `<`, `<=`, `>`, `>=`, and `<=>`, and the methods `op
+  ==` and `op <=>`) have the same limit, in the same count: a comparison settled
+  above the limit is not an error, by the same rules.
 
 ### Recursion depth
 

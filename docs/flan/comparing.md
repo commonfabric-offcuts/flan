@@ -420,12 +420,11 @@ entry4:1:8-29: Cannot use an expression which produces `void` as a method argume
 The [limit on nesting](../limits.md#nesting-depth) for a comparison is 512
 levels, each array, record, pickle, and message being one, and a message's
 arguments another. A comparison of values nested deeper goes only as deep as it
-must. It takes the two values'
-parts in a fixed order, a pair at a time, compares each pair before it takes
-the next, and stops as soon as the answer is settled; it is an error only where
-it must look into a pair at the level past the limit. So whether such a
-comparison is an error depends on that order, and on which parts are the [same
-value](#the-same-value).
+must. It takes the two values' parts in a fixed order, a pair at a time,
+compares each pair before it takes the next, and stops as soon as the answer is
+settled; it is an error only where it must look into a pair at the level past
+the limit. So whether such a comparison is an error depends on that order, and
+on which parts are the [same value](#the-same-value).
 
 At each pair of values which a comparison reaches, the two it is given and then
 each pair of their parts which it takes, it first settles what it can without
