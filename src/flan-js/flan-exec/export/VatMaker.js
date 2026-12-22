@@ -3,6 +3,7 @@ import { FlanAstError, FlanRuntimeError } from '@this/error';
 import { FlanAst, FreeVariables, Program, VarRef } from '@this/flan-ast';
 import { VatMains } from '@this/flan-parse';
 
+import { IotaPlan } from '#p/IotaPlan';
 import { VatHandle } from '#p/VatHandle';
 import { VatSides } from '#p/VatSides';
 import { ImportSources } from '#x/ImportSources';
@@ -10,6 +11,7 @@ import { Vat } from '#x/Vat';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricFunction} FabricFunction */
+/** @typedef {import('@this/flan-parse').VatProgram} VatProgram */
 /**
  * @typedef {{ path?: string, start?: number, length?: number }} ErrorSpan
  * A span, as the AST's nodes give them.
@@ -30,7 +32,8 @@ import { Vat } from '#x/Vat';
  *   use included.
  * * Its initialization calls the init function with the arguments it is
  *   given, which cross into the vat the same way, and gives the vat's face,
- *   which crosses back so.
+ *   which crosses back so. (For a top-level program they are how its results
+ *   are written, which it cannot reach.)
  * * The arguments and the result of a call through a forwarder cross the
  *   same way.
  * * An error the new vat's program raises and does not catch ends the
@@ -86,7 +89,7 @@ export class VatMaker {
    */
   make(program, iotaFactory, forHost = false, grant = null) {
     const given     = VatMaker.#givenProgramOf(program);
-    const desugared = VatMaker.#programOf(given);
+    const parts     = VatMaker.#partsOf(given);
     const iotas     = new IotaFactory();
     const vat       = new Vat(this.#sources, iotas);
     const granted   = grant ?? VatMaker.#EMPTY_GRANT;
@@ -104,7 +107,8 @@ export class VatMaker {
     let prepared;
 
     try {
-      prepared = vat.prepareProgram(desugared);
+      prepared = vat.prepareProgram(
+        parts.program, IotaPlan.forDesugaring(parts));
     } catch (e) {
       // An error located in the program (an import of what is not there)
       // is reported at the making of the vat, whose program's text the
@@ -180,12 +184,12 @@ export class VatMaker {
    * (`VatMains`) so that its body evaluates to the init function.
    *
    * @param {Program} program The program.
-   * @returns {Program} The desugared program.
+   * @returns {VatProgram} The desugared program, and what was added.
    * @throws {FlanRuntimeError} Thrown if it is not one a vat can be made
    *   from.
    */
-  static #programOf(program) {
-    return VatMaker.#asMakeArg(() => VatMains.programOf(program));
+  static #partsOf(program) {
+    return VatMaker.#asMakeArg(() => VatMains.vatProgramOf(program));
   }
 
   /**

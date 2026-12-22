@@ -1,9 +1,8 @@
 #
 # Within a vat, no two `iota`s have the same number. What a top-level
-# program's desugaring makes (its init function, the emit function,
-# `#ident("emit result")`, the face, and the face's class) is the
-# program's: each takes the program's next number, as anything the program
-# makes does, before the `iota`s the program's own text makes.
+# program's vat has for running it, which includes the emit function,
+# `#ident("emit result")`, is numbered below what the program makes, and takes
+# no number of the vat's sequence. (`identity-numbers` has the numbers.)
 #
 
 # The emit function is the face's, the same in every run; the program's
@@ -23,9 +22,8 @@ $ fvi --write-format=compact "$(cat emit.flan)" < values.fval \
 --
 
 #
-# Every vat has an exit breaker of its own, `intrinsics.exit`, numbered as
-# its place among the built-in objects, and nothing else it was not granted:
-# no `terminal`. An exit granted from another vat is an object like any
+# Every vat has an exit breaker of its own, `intrinsics.exit`, numbered before
+# anything it is granted, and nothing else it was not granted: no `terminal`. An exit granted from another vat is an object like any
 # other, and crosses as a forwarder.
 #
 

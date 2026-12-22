@@ -15,8 +15,8 @@ import { FabricValueFormat } from '#x/FabricValueFormat';
  * source `core:dataFormats` holds ({@link FabricDataFormats.RECORD}), and how
  * tools that read and write outside a program find the format an option
  * names ({@link FabricDataFormats.forNameElseNull}). The formats are objects
- * which every vat shares, each made here, once, as this module loads, with an
- * `iota` from `IotaFactory.makeShared()`.
+ * which every vat shares, each made here, once, as this module loads, with a
+ * shared `iota` (see `SystemIotas`).
  */
 export class FabricDataFormats {
   // @defaultConstructor

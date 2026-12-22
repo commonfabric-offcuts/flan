@@ -26,6 +26,7 @@ use num_bigint::BigInt;
 use crate::heap::{BreakerHandle, FuncHandle};
 use crate::problem_err;
 use crate::session::EvalError;
+use crate::system_iotas;
 
 /// An identity-bearing `Iota` value with a unique sequence number and optional
 /// name.
@@ -241,14 +242,14 @@ impl BuiltinClass {
         }
     }
 
-    /// Returns the shared negative sequence number for this built-in class.
-    pub const fn id(self) -> i64 {
-        -((self as i64) * 2 + 1)
+    /// Returns the sequence number of this built-in class.
+    pub fn id(self) -> i64 {
+        system_iotas::class_id(self.name())
     }
 
-    /// Returns the shared negative sequence number for this class's metaclass.
-    pub const fn metaclass_id(self) -> i64 {
-        -((self as i64) * 2 + 2)
+    /// Returns the sequence number of this class's metaclass.
+    pub fn metaclass_id(self) -> i64 {
+        system_iotas::metaclass_id(self.name())
     }
 
     /// Returns this class's superclass, or `None` for `Any`.
@@ -366,8 +367,8 @@ impl ClassObject {
         }
     }
 
-    /// Returns this class's shared sequence number.
-    pub const fn iota_id(self) -> i64 {
+    /// Returns this class's sequence number.
+    pub fn iota_id(self) -> i64 {
         match self {
             Self::Class(c) => c.id(),
             Self::Metaclass(c) => c.metaclass_id(),
@@ -1527,10 +1528,6 @@ pub fn validate_stack_array(val: &RuntimeValue) -> Result<FabricArray, String> {
     }
 }
 
-/// Shared negative iota ID for the standard `core:intrinsics` object (which
-/// belongs to no vat and has neither `.iota()` nor `.exit`).
-pub const STANDARD_INTRINSICS_ID: i64 = -1001;
-
 /// Built-in data format objects exported by `core:dataFormats` (matching
 /// `FabricDataFormats`).
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
@@ -1587,26 +1584,21 @@ impl DataFormatKind {
         }
     }
 
-    /// Returns this format's shared negative iota ID.
-    pub const fn iota_id(self) -> i64 {
-        match self {
-            Self::Debug => -1010,
-            Self::FlanCode => -1011,
-            Self::Fval1 => -1012,
-            Self::Fvj1 => -1013,
-            Self::Json => -1014,
-            Self::Jsonc => -1015,
-            Self::String => -1016,
-        }
+    /// Returns this format's sequence number.
+    pub fn iota_id(self) -> i64 {
+        system_iotas::id_of(match self {
+            Self::Debug => "core:dataFormats.debug",
+            Self::FlanCode => "core:dataFormats.flanCode",
+            Self::Fval1 => "core:dataFormats.fval1",
+            Self::Fvj1 => "core:dataFormats.fvj1",
+            Self::Json => "core:dataFormats.json",
+            Self::Jsonc => "core:dataFormats.jsonc",
+            Self::String => "core:dataFormats.string",
+        })
     }
 }
 
 /// Built-in function objects exported by `core:errors` and `core:tty`.
-///
-/// `locationOf`, `messageOf`, and `modeOf` are shared built-in objects with
-/// negative iota IDs; `resolvePalette` and `overlayPalette` are allocated per
-/// vat on first import of `core:tty` (or `tty` from `core:`) and carry their
-/// vat-assigned non-negative iota IDs.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub enum BuiltinFn {
     /// `core:errors.locationOf`
@@ -1615,10 +1607,10 @@ pub enum BuiltinFn {
     ErrorsMessageOf,
     /// `core:tty.modeOf`
     TtyModeOf,
-    /// `core:tty.overlayPalette` (vat-owned identity).
-    TtyOverlayPalette(i64),
-    /// `core:tty.resolvePalette` (vat-owned identity).
-    TtyResolvePalette(i64),
+    /// `core:tty.overlayPalette`
+    TtyOverlayPalette,
+    /// `core:tty.resolvePalette`
+    TtyResolvePalette,
 }
 
 impl BuiltinFn {
@@ -1628,21 +1620,20 @@ impl BuiltinFn {
             Self::ErrorsLocationOf => "locationOf",
             Self::ErrorsMessageOf => "messageOf",
             Self::TtyModeOf => "modeOf",
-            Self::TtyOverlayPalette(_) => "overlayPalette",
-            Self::TtyResolvePalette(_) => "resolvePalette",
+            Self::TtyOverlayPalette => "overlayPalette",
+            Self::TtyResolvePalette => "resolvePalette",
         }
     }
 
-    /// Returns this function's iota ID (negative for shared built-ins,
-    /// non-negative vat sequence number for vat-owned `core:tty` functions).
-    pub const fn iota_id(self) -> i64 {
-        match self {
-            Self::ErrorsLocationOf => -1020,
-            Self::ErrorsMessageOf => -1021,
-            Self::TtyModeOf => -1022,
-            Self::TtyOverlayPalette(id) => id,
-            Self::TtyResolvePalette(id) => id,
-        }
+    /// Returns this function's sequence number.
+    pub fn iota_id(self) -> i64 {
+        system_iotas::id_of(match self {
+            Self::ErrorsLocationOf => "core:errors.locationOf",
+            Self::ErrorsMessageOf => "core:errors.messageOf",
+            Self::TtyModeOf => "core:tty.modeOf",
+            Self::TtyOverlayPalette => "core:tty.overlayPalette",
+            Self::TtyResolvePalette => "core:tty.resolvePalette",
+        })
     }
 }
 
@@ -1663,7 +1654,7 @@ pub enum RuntimeValue {
     Class(ClassObject),
     /// An `intrinsics` object: either a vat's own (`id >= 0`, `exit: Some(_)`,
     /// with `.iota()` and `.exit`) or the shared standard `core:intrinsics`
-    /// (`id == STANDARD_INTRINSICS_ID`, `exit: None`, lacking `.iota()` and
+    /// (`exit: None`, lacking `.iota()` and
     /// `.exit`).
     Intrinsics {
         /// Monotonic iota ID of `intrinsics`.
@@ -1947,9 +1938,9 @@ fn drain_runtime_children(val: &mut RuntimeValue, stack: &mut Vec<RuntimeValue>)
 impl RuntimeValue {
     /// Returns the shared standard `core:intrinsics` object (belonging to no
     /// vat, without `.iota()` or `.exit`).
-    pub const fn standard_intrinsics() -> Self {
+    pub fn standard_intrinsics() -> Self {
         Self::Intrinsics {
-            id: STANDARD_INTRINSICS_ID,
+            id: system_iotas::id_of("core:intrinsics.intrinsics"),
             exit: None,
         }
     }
@@ -3798,7 +3789,7 @@ mod tests {
             id: 0,
             exit: Some(BreakerHandle {
                 id: BreakerId(0),
-                iota: 3,
+                iota: 1,
                 iota_name: Some(Wtf8String::from("exit")),
             }),
         }

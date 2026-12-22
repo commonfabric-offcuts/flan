@@ -2,12 +2,12 @@ import { FabricRecord, IotaFactory } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 import { FreeVariables } from '@this/flan-ast';
 import { BuiltIns } from '@this/std-builtins';
-import { FabricBreaker } from '@this/std-core';
 
 import { Environment } from '#p/Environment';
 import { ErrorValues } from '#p/ErrorValues';
 import { FlanModules } from '#p/FlanModules';
 import { FlanRuntime } from '#p/FlanRuntime';
+import { IotaPlan } from '#p/IotaPlan';
 import { MethodCaller } from '#p/MethodCaller';
 import { VatSides } from '#p/VatSides';
 import { ImportSources } from '#x/ImportSources';
@@ -15,6 +15,7 @@ import { ImportSources } from '#x/ImportSources';
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricIota} FabricIota */
 /** @typedef {import('@this/data-model').FabricPickle} FabricPickle */
+/** @typedef {import('@this/std-core').FabricBreaker} FabricBreaker */
 /** @typedef {import('@this/std-core').FabricIntrinsics} FabricIntrinsics */
 /**
  * @typedef {import('#x/PreparedExpression').PreparedExpression}
@@ -38,15 +39,16 @@ import { ImportSources } from '#x/ImportSources';
  * ImportSources}, as `StandardImports.of()` makes one), which depends on no
  * vat: the `core:` sources, the intrinsics, the host's facilities, and any
  * data or mock entries in `imports.grant` (no import source). From it the vat
- * constructs its own built-in objects (`BuiltIns.makeObjects()`), its own exit
- * breaker, and its own copy of the host's intrinsics, minting every `iota`
- * from its own `IotaFactory` in deterministic order before any program,
- * module, or desugaring runs. It adds the `core:` sources written in Flan too,
- * each source's system Flan module evaluated in the vat the first time one of
- * its programs imports the source (or a module imports what the module makes),
- * so that what a module makes is the vat's own; and, in a vat of system Flan
- * (`ImportSources.SYSTEM`), the `sys:` sources, the implementation's internal
- * modules, likewise (which any vat's modules may import).
+ * constructs its own copy of the host's intrinsics, its own exit breaker, and
+ * its own built-in objects (`BuiltIns.makeObjects()`), minting every `iota`
+ * from its own `IotaFactory` in that order, before any program runs. It adds
+ * the `core:` sources written in Flan too, each source's system Flan module
+ * evaluated in the vat the first time one of its programs imports the source
+ * (or a module imports what the module makes), so that what a module makes is
+ * the vat's own, though numbered outside its sequence (see `SystemIotas`); and,
+ * in a vat of system Flan (`ImportSources.SYSTEM`), the `sys:` sources, the
+ * implementation's internal modules, likewise (which any vat's modules may
+ * import).
  */
 export class Vat {
   /** @type {IotaFactory} The maker of this vat's `iota`s. */
@@ -109,24 +111,25 @@ export class Vat {
       }
     }
 
+    // The order in which these are made is that of their numbers: the vat's
+    // own copy of the host's intrinsics, whose `iota()` makes this vat's
+    // `iota`s, its exit breaker, and the grant's objects.
+    const intrinsics = imports.intrinsics.forVat(this.#iotaFactory);
+
     entries.push(...BuiltIns.makeObjects(
       this.#iotaFactory, imports.facilities));
 
-    const grant      = new FabricRecord(entries);
-    const exit       = FabricBreaker.makeExit(
-      this.#iotaFactory.makeIota(FabricBreaker.EXIT_NAME));
-    const intrinsics = imports.intrinsics.forVat(this.#iotaFactory, exit);
+    const grant = new FabricRecord(entries);
 
     this.#grant             = grant;
-    this.#exit              = exit;
+    this.#exit              = /** @type {FabricBreaker} */ (
+      intrinsics.vatExit);
     this.#globalEnvironment =
       Environment.fromBindings(new Map(), this.#iotaFactory);
-    // Its own copy of the host's intrinsics, whose `iota()` makes this
-    // vat's `iota`s and whose `exit` is its exit breaker.
     // Its own of the sources written in Flan, which its programs import
     // from, `sys:` only in a vat of system Flan (the modules import from
     // both, in any vat).
-    const modules     = new FlanModules(this.#globalEnvironment);
+    const modules     = new FlanModules();
     const withModules = imports.withGrant(grant)
       .withIntrinsics(intrinsics)
       .withCoreModules(modules.setOf('core'));
@@ -274,10 +277,13 @@ export class Vat {
    *
    * @param {Parameters<typeof FlanRuntime.prepareProgram>[0]} program The
    *   program.
+   * @param {IotaPlan} [iotaPlan] Which `iota`s the objects its code makes get
+   *   (`IotaPlan.PROGRAM`, a program's, by default).
    * @returns {PreparedExpression} The program, ready to evaluate.
    */
-  prepareProgram(program) {
-    return FlanRuntime.prepareProgram(program, this.#prepareOptions());
+  prepareProgram(program, iotaPlan = IotaPlan.PROGRAM) {
+    return FlanRuntime.prepareProgram(program,
+      { ...this.#prepareOptions(), iotaPlan });
   }
 
   /**

@@ -68,14 +68,15 @@ import { FabricDebuggerFormat } from '#x/FabricDebuggerFormat';
  * `fileSystem` (`FabricFileSystem`), the terminal object `terminal`
  * (`FabricTerminal`), `vats` (`FabricVats`), and the capability which shows
  * objects' state, `debugger` (`FabricDebugger`, with its `format`). (A vat's
- * exit breaker `exit` and its `intrinsics` are not in its grant: each vat
- * makes them separately, right after these.)
+ * `intrinsics` and its exit breaker `exit` are not in its grant: each vat
+ * makes them separately, right before these.)
  *
  * A host describes the facilities it grants via {@link BuiltIns.facilitiesOf},
  * which depends on no vat, and each `Vat` constructs its own built-in objects
- * from those facilities via {@link BuiltIns.makeObjects}, minting ordinary
- * non-negative `iota`s from its own `IotaFactory` in the deterministic order
- * of {@link BuiltIns.NAMES} before any program, module, or desugaring runs.
+ * from those facilities via {@link BuiltIns.makeObjects}, minting their
+ * `iota`s from its own `IotaFactory` in the order in which a grant's objects
+ * are numbered, that of their keys, {@link BuiltIns.NAMES}, before any program
+ * runs.
  * Capabilities a host does not grant are omitted and consume no sequence
  * numbers.
  */
@@ -88,16 +89,25 @@ export class BuiltIns {
 
   /**
    * @type {ReadonlyArray<TypeBuiltIn>} The built-in grant objects, in the
-   * deterministic order in which a vat mints their `iota`s.
+   * order of their names, in which a vat mints their `iota`s.
    */
   static #TABLE = Object.freeze([
     Object.freeze({
-      name:    'stdout',
-      present: (/** @type {TypeFacilities} */ f) => (f.stdout !== null),
+      name:    FabricDebugger.NAME,
+      present: (/** @type {TypeFacilities} */ f) => f.debugger,
+      make:    (/** @type {IotaFactory} */ iotas) =>
+        new FabricDebugger(
+          iotas.makeIota(FabricDebugger.NAME),
+          iotas.makeIota(FabricDebuggerFormat.NAME))
+    }),
+    Object.freeze({
+      name:    'fileSystem',
+      present: (/** @type {TypeFacilities} */ f) => (f.fileSystem !== null),
       make:    (/** @type {IotaFactory} */ iotas,
           /** @type {TypeFacilities} */ f) =>
-        new FabricOutputStream(
-          iotas.makeIota('stdout'), /** @type {OutputStreamState} */ (f.stdout))
+        new FabricFileSystem(
+          iotas.makeIota('fileSystem'), iotas,
+          /** @type {FileOpener} */ (f.fileSystem))
     }),
     Object.freeze({
       name:    'stderr',
@@ -116,13 +126,12 @@ export class BuiltIns {
           iotas.makeIota('stdin'), /** @type {InputStreamState} */ (f.stdin))
     }),
     Object.freeze({
-      name:    'fileSystem',
-      present: (/** @type {TypeFacilities} */ f) => (f.fileSystem !== null),
+      name:    'stdout',
+      present: (/** @type {TypeFacilities} */ f) => (f.stdout !== null),
       make:    (/** @type {IotaFactory} */ iotas,
           /** @type {TypeFacilities} */ f) =>
-        new FabricFileSystem(
-          iotas.makeIota('fileSystem'), iotas,
-          /** @type {FileOpener} */ (f.fileSystem))
+        new FabricOutputStream(
+          iotas.makeIota('stdout'), /** @type {OutputStreamState} */ (f.stdout))
     }),
     Object.freeze({
       name:    FabricTerminal.NAME,
@@ -139,20 +148,12 @@ export class BuiltIns {
         new FabricVats(
           iotas.makeIota(FabricVats.NAME), iotas,
           /** @type {VatFacility} */ (f.vats))
-    }),
-    Object.freeze({
-      name:    FabricDebugger.NAME,
-      present: (/** @type {TypeFacilities} */ f) => f.debugger,
-      make:    (/** @type {IotaFactory} */ iotas) =>
-        new FabricDebugger(
-          iotas.makeIota(FabricDebugger.NAME),
-          iotas.makeIota(FabricDebuggerFormat.NAME))
     })
   ]);
 
   /**
    * @type {ReadonlyArray<string>} The names of the built-in grant objects, in
-   * the deterministic order in which a vat mints them.
+   * order.
    */
   static NAMES = Object.freeze(BuiltIns.#TABLE.map(({ name }) => name));
 
@@ -229,7 +230,7 @@ export class BuiltIns {
 
   /**
    * Makes a vat's built-in grant objects from the host's facilities, minting
-   * each object's `iota` from `iotaFactory` in the deterministic order of
+   * each object's `iota` from `iotaFactory` in the order of
    * {@link BuiltIns.NAMES}. Absent facilities are omitted and take no `iota`.
    *
    * @param {IotaFactory} iotaFactory The vat's maker of `iota`s.

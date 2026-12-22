@@ -1,6 +1,7 @@
 import { FlanArgError } from '@this/error';
 import { FlanAst } from '@this/flan-ast';
 
+import { IotaPlan } from '#p/IotaPlan';
 import { RewindableInputStreamConstructor } from '#p/RewindableInputStreamConstructor';
 import { Translator } from '#p/Translator';
 import { ImportSources } from '#x/ImportSources';
@@ -27,13 +28,14 @@ import { PreparedTopLevelProgram } from '#x/PreparedTopLevelProgram';
 /** @typedef {import('@this/flan-ast').VoidWrangler} VoidWrangler */
 
 /**
- * @typedef {{ sources?: ImportSources }} PrepareOptions
+ * @typedef {{ sources?: ImportSources, iotaPlan?: IotaPlan }} PrepareOptions
  * The options of evaluation a program or expression is prepared with:
- * `sources`, the import resolution its imports are bound from, whose
- * intrinsics every `Intrinsics` node is bound to (`ImportSources.CORE`,
- * the `core:` sources alone with the standard intrinsics, by default). A
- * vat's (`Vat#prepareExpression()`, `Vat#prepareProgram()`, and
- * `Vat#prepareTopLevelProgram()`) are its own.
+ * `iotaPlan`, which `iota`s the objects its code makes get
+ * (`IotaPlan.PROGRAM`, a program's, by default); and `sources`, the import
+ * resolution its imports are bound from, whose intrinsics every `Intrinsics`
+ * node is bound to (`ImportSources.CORE`, the `core:` sources alone with the
+ * standard intrinsics, by default). A vat's (`Vat#prepareExpression()`,
+ * `Vat#prepareProgram()`, and `Vat#prepareTopLevelProgram()`) are its own.
  */
 
 /**
@@ -123,16 +125,20 @@ export class FlanRuntime {
       throw FlanArgError.mustBe('options', 'object');
     }
 
-    const { sources = ImportSources.CORE, ...rest } = options;
+    const {
+      iotaPlan = IotaPlan.PROGRAM, sources = ImportSources.CORE, ...rest
+    } = options;
     const unknown = Object.keys(rest);
 
     if (unknown.length !== 0) {
       throw FlanArgError.unknownOption('options', unknown[0]);
     } else if (!(sources instanceof ImportSources)) {
       throw FlanArgError.mustBe('options.sources', 'ImportSources');
+    } else if (!(iotaPlan instanceof IotaPlan)) {
+      throw FlanArgError.mustBe('options.iotaPlan', 'IotaPlan');
     }
 
-    return new Translator(sources);
+    return new Translator(sources, null, iotaPlan);
   }
 
   static {
