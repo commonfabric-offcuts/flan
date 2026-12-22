@@ -235,6 +235,23 @@ describe('EntryEditor: drawing', () => {
     expect(bench.type(UP, 'c').shown).toBe('> 1\n> 2\n> 3\n> ac▏\n| b');
   });
 
+  test('follows a change of the width of the screen', () => {
+    const typed = ['1\r', paste(`aa\n${'b'.repeat(25)}\ncc`), UP, RIGHT];
+
+    for (const widths of [[10], [40], [12, 33, 7], [27], [9, 20]]) {
+      const bench  = new Bench(20, 14).type(...typed);
+      const direct = new Bench(widths.at(-1), 14).type(...typed);
+
+      for (const width of widths) {
+        bench.screen.resize(width);
+        bench.editor.draw();
+      }
+
+      expect(bench.shown).toBe(direct.shown);
+      expect(bench.type('X\r').shown).toBe(direct.type('X\r').shown);
+    }
+  });
+
   test('clears the screen and draws the entry at the top of it', () => {
     expect(new Bench().type('1\r', '23', LEFT, '\x0c').shown).toBe('> 2▏3');
   });

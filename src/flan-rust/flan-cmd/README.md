@@ -40,6 +40,14 @@ The interactive session does not yet implement:
 
 * Multi-line editing with `Opt-Enter` or bracketed paste.
 * Interrupting a running evaluation or printing with `Ctrl-C`.
+* `Ctrl-Z`, and `Opt-Backspace`.
+* Moving over and deleting a grapheme cluster as one character: it takes each code
+  point of one by itself.
+* Words as the manual has them: it takes a word to be anything between white
+  space.
+* Doing nothing for `Tab`, which it inserts, and showing a tab at its width.
+* Showing part of an entry of more rows than the terminal has, and following a
+  change of the terminal's size.
 
 ## References
 

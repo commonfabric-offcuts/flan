@@ -213,19 +213,36 @@ flan 0.3.0 (Opt-Enter for a new line, /exit to exit)
 
 ### Keys and editing
 
-* Ordinary intra-line editing works as in a terminal line editor (Left/Right,
-  Home/End, `Ctrl-A`/`Ctrl-E`, Backspace/Delete, word movement, and line kill).
-* `Enter`: evaluate the entry.
+An entry is typed at the prompt, and each further line of it begins with `| `.
+These keys edit it:
+
+* `Enter`: evaluate the entry, wherever in it the cursor is.
 * `Opt-Enter` (or `Shift-Enter` in terminals that send CSI u or xterm
   `modifyOtherKeys`): add a new line to the entry without evaluating it, so
   multi-line definitions and expressions can be edited before running. Rex
   handles `Opt-Enter` out of the box; macOS Terminal.app requires enabling
   "Use Option as Meta Key" in its profile settings, and iTerm2 requires
   configuring Option as `Esc+`.
-* `Up` / `Down`: move between lines within a multi-line entry, and move through
-  entry history when on the first or last line.
+* `Left` / `Right`, or `Ctrl-B` / `Ctrl-F`: move over a character, or from one
+  line to the next.
+* `Opt-Left` / `Opt-Right`, `Ctrl-Left` / `Ctrl-Right`, or `Opt-B` / `Opt-F`:
+  move to the start of a word, or to the end of one.
+* `Home` / `End`, or `Ctrl-A` / `Ctrl-E`: move to the start or the end of the
+  line.
+* `Up` / `Down`, or `Ctrl-P` / `Ctrl-N`: move to the line above or below, at the
+  same column or as near it as the line has. From the first line, `Up` goes back
+  to the entry before, and from the last one, `Down` goes to the entry after,
+  the last of which is the one that was being typed. At either end, they do
+  nothing.
+* `Backspace` (or `Ctrl-H`) / `Delete`: delete the character before the cursor,
+  or after it, or the line break there.
+* `Opt-Backspace` or `Ctrl-W`: delete back to the start of a word.
+* `Ctrl-U` / `Ctrl-K`: delete back to the start of the line, or on to the end of
+  it.
+* `Ctrl-L`: clear the screen, but for the entry.
 * Bracketed paste: pasting multi-line text keeps it as one editable entry until
-  `Enter`.
+  `Enter`. What is pasted is kept as it is, but that each line break in it is a
+  newline.
 * `Ctrl-C`: at the prompt, clears the current entry, or exits with status 0
   when pressed twice on an empty line; while an entry is running, interrupts
   evaluation, restores the pre-entry checkpoint, prints `Interrupted.` and
@@ -237,6 +254,9 @@ flan 0.3.0 (Opt-Enter for a new line, /exit to exit)
   with anything in it, a line break or a space included, it deletes the
   character after the cursor, as Delete does, or does nothing with the cursor
   at the end of the entry.
+* `Ctrl-Z`: stops `flan`, as it does other programs, with the terminal as it was
+  before the session. Once the shell starts `flan` again (with `fg`, say), the
+  session goes on with the entry as it was.
 * `/help` and `/exit`: an entry whose whole trimmed text is a single line of
   `/` followed by a command name (letters, digits, and `-`, starting with a
   letter) is handled as a session command rather than Flan code. `/help` prints
@@ -246,6 +266,19 @@ flan 0.3.0 (Opt-Enter for a new line, /exit to exit)
   change `_`. Anything else (such as `/exit/`, `/exit/g`, `/ exit`, a
   multi-line entry containing `/exit`, or any line starting with `.`) is passed
   to Flan as it is.
+
+Any other key does nothing, `Tab` and `Escape` among them. A character, for these
+keys, is a grapheme cluster, as for [display
+width](../../../src/flan-system/skeletons/core/base/String.flan#display-width),
+so that an emoji made of several code points is one. A word is a run of ASCII
+letters and digits, `_`, and characters outside ASCII.
+
+The entry is shown as it is, each character in it as wide as its display width,
+and a line which is wider than the terminal goes on in the next row. A tab is
+shown as spaces, through the next column whose number is a multiple of 8, and any
+other control character as `^` and a character, as in `^[` for `U+001B`. An entry
+of more rows than the terminal has shows those around the cursor, and is shown
+whole once it is sent.
 
 The session trims an entry before it looks at it: it takes off both ends the
 characters which ECMAScript's `String.prototype.trim()` does, its white space

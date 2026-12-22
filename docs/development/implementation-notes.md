@@ -1456,6 +1456,15 @@ optional flags (so `/exit/` and `/exit/.test(s)` do not match, and a bare
 `/exit` can never be a complete regex), and no Flan expression begins with `/`.
 Keeping commands to a bare name preserves that separation; a future command
 taking arguments would need separate thought because forms like `/load a/b`
-are less clearly separated from regex syntax. `NodeRepl` clears `node:repl`'s
-built-in dot commands and bypasses its dot-keyword dispatch so lines starting
-with `.` always reach Flan directly.
+are less clearly separated from regex syntax.
+
+`@this/session-editor` edits and draws the entry, and `NodeRepl` (in
+`@this/cli-node`) does the I/O. The editor is the project's own, not Node's
+`node:repl`, since a line editor needs each character's display width, as
+`String` specifies it, to know where the terminal has put what it wrote, and
+Node's has its own idea of that. Two rules keep the screen right:
+
+* A drawing is of the whole entry as it is, once for all the keys which came
+  together, so that it does not depend on how the entry came to be so.
+* It is never of more rows than the terminal has, since a row which has scrolled
+  off the top can be neither reached nor taken back.
