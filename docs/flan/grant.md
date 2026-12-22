@@ -17,11 +17,107 @@ of the `core:` namespaces `base`, `dataFormats`, `errors`,
 binds names of its own with
 [`const` declarations](./declarations.md#const-declarations).
 
+A name which a program uses without importing, declaring, or being granted it
+(or having it from a prelude) is an unbound variable, and for a few names
+(`core`, `iota`, `exit`, and so on), the error says what to use instead. Here
+the program is read from stdin (`flan -`), so it is a program from a file, and
+has only the universal prelude:
+
+```console
+$ echo 'dataFormats' | flan -
+stdin:1:1-11: Unbound variable: `dataFormats`.
+
+$ echo 'stdout.printStr("granted\n")' | flan -
+granted
+```
+
+## The grant
+
+What a vat is **granted** is fixed when the vat is made: capabilities, which let
+a program act on the world outside its vat (print, read, open files), and data.
+A program takes it through the names it uses **free**, those it neither declares
+nor imports, in `main` and its other functions as in its top-level code. Each is
+bound to the grant's entry of that name, as a constant declared around the whole
+program is, so what the program declares hides an entry of the same name.
+
+* A free name which the grant has no entry for is an [unbound
+  variable](./errors.md#unboundvariable), an error of `vats.make()`,
+  whatever kind of program it is.
+* The grant is a record, and anything else is an error of `vats.make()`. One
+  which is left out is the same as an empty one.
+* An entry's key may be any string, since [any string may be a
+  name](./expressions.md#expressions). One which no free name of the
+  program has is no harm, and the program cannot reach its value.
+
+No grant is reachable any other way: what a vat is granted is no import source,
+there is no `cap:`, and no import reaches a capability. A vat's exit breaker is
+not granted, and neither is a way to make an `iota`: every vat has its own of
+both, in its intrinsics,
+[`intrinsics.exit`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#exit)
+and
+[`intrinsics.iota()`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#iota).
+
+```console
+$ flan
+> import { stdout } from cap:
+entry1:1:1-27: Cannot import from `cap:`: no such source.
+```
+
+Here two vats are each granted what their programs use:
+
+```console
+$ flan
+> const program = dataFormats.flanCode.parse("=> config[@n] * 2")
+> vats.make(program, grant: { config: { n: 21 }, other: 1 }).init()
+42
+> vats.make(program, grant: { n: 21 })
+entry3:1:1-36: Unbound variable: `config`.
+> const withMain = dataFormats.flanCode.parse("fn main(x) => x * factor")
+> vats.make(withMain, grant: { factor: 10 }).init(5)
+50
+```
+
+## Which vat is granted what
+
+* In a vat which a context such as `fvi` or `flan` makes, the grant holds the
+  vat's [built-in objects](#the-built-in-objects), of those the vat has, and the
+  run's [`args`, `argv`, and `env`](#args-argv-and-env). So a program of `fvi`'s
+  or `flan`'s just uses those names.
+* In a vat which a program makes, with
+  [`vats.make()`](../../src/flan-system/skeletons/core/base/Vats.flan#make), it
+  holds what the maker gives, and nothing else. All of its entries, the ones the
+  program does not use included, [cross into the vat](./vats.md#what-crosses) as
+  the vat is made.
+
+```console
+$ fvi --no-read --arg-format=fval1 'args
+stdout.class.name' '[1, 2]'
+[
+  [
+    1,
+    2
+  ]
+]
+@OutputStream
+```
+
+A program embedding the `flan` library which makes a vat hands it an import
+resolution, which says what each source holds, the host facilities it grants,
+and any data or custom grant entries, and must: a vat has no default, so it can
+resolve only what it is handed. Each vat made with a resolution constructs its
+own built-in capability objects (`stdout`, `stderr`, `stdin`, `fileSystem`,
+`terminal`, `vats`, and `debugger`) from those facilities, alongside any data or
+mock entries in the resolution's grant, so the same resolution can serve any
+number of vats, each with its own objects and `iota`s.
+
+Authority this way, only from what a program is handed, is the
+object-capability model's (see the Flan chapter's
+[references](./README.md#references)).
+
+## The built-in objects
+
 A vat which an evaluating context makes has its **built-in objects**, which its
-grant holds, each under its name (beside `args`, `argv`, and `env`; see [the
-grant](#the-grant)). One which a program makes, with `vats.make()`,
-has only what its maker [grants](./vats.md#the-grant) it. The built-in objects
-are:
+grant holds, each under its name:
 
 | Name         | What it is |
 |:-------------|:-----------|
@@ -45,106 +141,15 @@ vat's own intrinsics hold the vat's [exit
 breaker](../../src/flan-system/skeletons/core/base/Breaker.flan#the-exit-breaker),
 `intrinsics.exit`, too, which is not in its grant.
 
-The system's namespaces, for general use (what a program reaches for by name, as
-opposed to the intrinsics object, which is for the calls that parsing
-generates), are the [`core:` import sources](./imports.md#core): `core:base`
-holds the built-in
-[classes](../../src/flan-system/skeletons/core/base/Class.flan), each by
-name; `core:dataFormats` the [data
-formats](../../src/flan-system/skeletons/core/dataFormats.flan);
-`core:errors` the functions which [render
-errors](../../src/flan-system/skeletons/core/errors.flan); `core:guards` the
-built-in [guard
-constructors](../../src/flan-system/skeletons/core/guards.flan);
-`core:implementation` what [the
-implementation](../../src/flan-system/skeletons/core/implementation.flan)
-says of itself; and `core:tty` the [terminal
-palettes](../../src/flan-system/core/tty.flan). Each is a record, the same in
-every vat.
-
-```console
-$ flan
-> stdout.class == base.OutputStream
-true
-```
-
-## The grant
-
-What a vat is granted is no import source: there is no `cap:`, and no import
-reaches a capability. A program gets its [vat's grant](./vats.md#the-grant)
-through the names it uses **free**, each bound to the grant's member of that
-name. In a vat which a context such as `fvi` or `flan` makes, the grant
-holds the vat's [built-in objects](./grant.md), of those
-the vat has: `stdin`, `stdout`, `stderr`, `fileSystem`, `terminal`, `vats`, and
-`debugger` (`terminal` though it answers as "no terminal" where there is none);
-and the run's [`args`, `argv`, and `env`](#args-argv-and-env). So a program of `fvi`'s or
-`flan`'s just uses those names. It holds no way to make an `iota`, or the vat's
-exit breaker: the intrinsics of the vat the program runs in, which every program
-has, hold those
-([`intrinsics.iota()`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#iota)
-and
-[`intrinsics.exit`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#exit)).
-
-```console
-$ fvi --no-read --arg-format=fval1 'args
-stdout.class.name' '[1, 2]'
-[
-  [
-    1,
-    2
-  ]
-]
-@OutputStream
-
-$ flan
-> import { stdout } from cap:
-entry1:1:1-27: Cannot import from `cap:`: no such source.
-```
-
-A program embedding the `flan` library which makes a vat hands it an import
-resolution, which says what each source holds, the host facilities it grants,
-and any data or custom grant entries, and must: a vat has no default, so it can
-resolve only what it is handed. Each vat made with a resolution constructs its
-own built-in capability objects (`stdout`, `stderr`, `stdin`, `fileSystem`,
-`terminal`, `vats`, and `debugger`) from those facilities, alongside any data or
-mock entries in the resolution's grant, so the same resolution can serve any
-number of vats, each with its own objects and `iota`s.
-
-Authority this way, only from what a program is handed, is the
-object-capability model's (see the Flan chapter's
-[references](./README.md#references)).
-
-## Nothing without an import
-
-A program's global environment binds no names: a program which uses a data
-format or a class imports it, except for the names of its preludes: the
-[universal prelude](./imports.md#the-universal-prelude) in every program, and the
-[command-line prelude](./imports.md#the-command-line-prelude) in a program given on a
-command line; and a name its vat grants, which it takes through the names
-it uses free ([above](#the-grant)). A name a program uses without
-importing, declaring, or being granted it (or having it from a prelude) is
-an unbound variable, and for a few names (`core`, `iota`, `exit`, and so
-on), the error says what to use instead. Here the program is read from
-stdin (`flan -`), so it is a program from a file, and has only the
-universal prelude:
-
-```console
-$ echo 'dataFormats' | flan -
-stdin:1:1-11: Unbound variable: `dataFormats`.
-
-$ echo 'stdout.printStr("granted\n")' | flan -
-granted
-```
-
 ## `args`, `argv`, and `env`
 
-What the host of an evaluation makes available to it, beside its capabilities:
-the arguments handed to the evaluation itself, the raw arguments of the
+What the host of an evaluation makes available to it, beside its capabilities,
+is data: the arguments handed to the evaluation itself, the raw arguments of the
 invocation, and the environment variables. The host puts them in the
-[grant](#the-grant) of the vat which it makes, as `args`, `argv`,
-and `env`, and a program uses those it wants by name. `fvi` provides all three,
-in every mode, and the [`fvi` manual](../tools/fvi.md#expressions) states
-what it puts there; so does `flan`, for the program it runs (see the [`flan`
+[grant](#the-grant) of the vat which it makes, as `args`, `argv`, and `env`, and
+a program uses those it wants by name. `fvi` provides all three, in every mode,
+and the [`fvi` manual](../tools/fvi.md#expressions) states what it puts there;
+so does `flan`, for the program it runs (see the [`flan`
 command](../tools/flan.md#running)). A program embedding the library provides
 its own.
 

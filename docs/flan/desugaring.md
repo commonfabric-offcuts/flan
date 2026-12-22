@@ -532,7 +532,7 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   the vat's **init function**, which `vat.init(...)` calls with the arguments it
   is given, and which gives the vat's **face**. The names which the program uses
   free stay free, and are bound to the vat's
-  [grant](./vats.md#the-grant).
+  [grant](./grant.md#the-grant).
   * With a top-level `fn main`, the init function is the body, ending, in
     place of a result, with a call of `main` with the init function's
     arguments, positional and keyword (a call of `op ()` with a rest and a

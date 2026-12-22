@@ -138,7 +138,7 @@ it[@b]
 
 A program
 [`vats.make`](../../src/flan-system/skeletons/core/base/Vats.flan#make) makes a
-vat of takes its vat's [grant](./vats.md#the-grant) through the
+vat of takes its vat's [grant](./grant.md#the-grant) through the
 names it uses free, and is initialized once, by `vat.init(...)`, which gives the
 vat's **face**, what the outside then calls. A program which declares a function
 `main` at its top level has its other top-level code run by `init`, and then

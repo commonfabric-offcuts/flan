@@ -882,7 +882,7 @@ Flan runs a program in a [vat](./vats.md), after E's: one
 thread of control and the objects made in it,
 [deterministic](./vats.md#determinism), so that nothing in it
 varies but its input, from one run or one implementation to another. A program
-granted [`vats`](./vats.md) runs another program in a vat of its
+granted [`vats`](./vats.md#making-a-vat) runs another program in a vat of its
 own, with only what it is granted. A call into another vat runs to its end
 before it returns; there is no `async`, `await`, or promise yet.
 
@@ -890,8 +890,7 @@ Why: object capabilities, and vats as E has them. Calls between vats are
 to become eventual sends, giving promises, as in E; a synchronous call is
 the first step there.
 
-Defined in: [Vats](./vats.md),
-[Making vats](./vats.md).
+Defined in: [Vats](./vats.md).
 
 ## Templates
 

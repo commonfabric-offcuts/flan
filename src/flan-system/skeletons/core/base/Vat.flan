@@ -17,13 +17,39 @@ gives the vat's **face**, which is what the program calls from then on. The
 other methods are for controlling the vat: to end it, to find out why it ended,
 and to reach the vats which it made.
 
+## The controller's power over its tree
+
+Through
+[`.children`](#children), a
+controller reaches the whole tree of vats beneath it, much as a POSIX process
+manages its children, and it has full power over every one: it can end each one,
+not only watch it. That is no more than it could arrange anyway: it could grant
+the vat it makes a `vats` of its own making, one which hands it every vat made
+through it, and hold exactly this power. `.children` makes that power plain
+rather than hard to get.
+
+## Ending
+
 A vat ends when its controller ends it, or when the controller itself ends, when
 its initialization fails, when its program calls `exit` or raises an error which
 [ends the
 run](../../../../../docs/flan/errors.md#errors-which-end-the-run), or
 when the engine fails. Every call into it from then on is the error
-[`VatEnded`](../../../../../docs/flan/errors.md#vatended). It keeps
-nothing but why it ended, and its children.
+[`VatEnded`](../../../../../docs/flan/errors.md#vatended).
+
+However a vat ends, it releases what it holds: the files it opened are
+closed, and the vats it made (the vats it controls) end too, with the
+problem `EndedByController`, and so on at any depth; they stay listed as its
+`.children`, ended. A vat which never ends holds its files until the
+process ends; its controller can end it to release them. An ended vat keeps
+only what reporting it takes (why it ended, and its children), and a
+forwarder in another vat for one of its objects lets go of the object, as a
+call through it raises `VatEnded` anyway. An ended vat stays listed among
+its maker's children until its controller reaps it
+([`.reap()`](#reap)), as a
+POSIX process reaps a child. Nothing reaps one by itself, so a long-lived
+controller making many short-lived vats keeps a growing list unless it reaps
+them.
 ---
 export final class Vat extends Object {
   ---

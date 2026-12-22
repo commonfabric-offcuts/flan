@@ -33,12 +33,12 @@ methods of its class: the page of the class in the
 [reference](../../src/flan-system/skeletons/core/base.flan). What a value is,
 and the types, are on the page on [values](./values.md), and the rules of the
 methods which several types have are on the page on
-[those](./shared-methods.md). The [runtime](./vats.md) chapter
-describes the objects a program works with, and the import sources it gets them
-from. How `fvi` evaluates a program against each value read is described in the
-[`fvi` manual](../tools/fvi.md#expressions), and how `flan` runs one in the
-[`flan` manual](../tools/flan.md). How to write Flan code, its layout and
-naming, is on the [code style](./style.md) page.
+[those](./shared-methods.md). What a program works with comes from its
+[imports](./imports.md) and from [what it is given](./grant.md), and it runs in
+a [vat](./vats.md). How `fvi` evaluates a program against each value read is
+described in the [`fvi` manual](../tools/fvi.md#expressions), and how `flan`
+runs one in the [`flan` manual](../tools/flan.md). How to write Flan code, its
+layout and naming, is on the [code style](./style.md) page.
 
 ## The motto
 
@@ -68,7 +68,11 @@ The specification is in these pages, in this order:
 * [Programs](./programs.md)
   * [Top-level programs](./programs.md#top-level-programs)
 * [Imports](./imports.md)
-* [Import sources](./imports.md)
+  * [Sources](./imports.md#sources)
+  * [Namespace imports](./imports.md#namespace-imports)
+  * [Modules](./imports.md#modules)
+  * [The universal prelude](./imports.md#the-universal-prelude)
+  * [The command-line prelude](./imports.md#the-command-line-prelude)
 * [Declarations and assignments](./declarations.md)
   * [`const` declarations](./declarations.md#const-declarations)
   * [`let` declarations and
@@ -124,9 +128,14 @@ The specification is in these pages, in this order:
 * [Evaluation](./evaluation.md)
   * [Producing `void`](./evaluation.md#producing-void)
   * [Errors](./evaluation.md#errors)
-* [Runtime library](./vats.md)
-* [Making vats](./vats.md)
-* [`args`, `argv`, and `env`](./grant.md#args-argv-and-env)
+* [What a program is given](./grant.md)
+  * [The grant](./grant.md#the-grant)
+  * [The built-in objects](./grant.md#the-built-in-objects)
+  * [`args`, `argv`, and `env`](./grant.md#args-argv-and-env)
+* [Vats](./vats.md)
+  * [Making a vat](./vats.md#making-a-vat)
+  * [What crosses](./vats.md#what-crosses)
+  * [Determinism](./vats.md#determinism)
 * [Grammar](./grammar.md)
   * [Reserved words](./grammar.md#reserved-words)
   * [Productions](./grammar.md#productions)

@@ -13,7 +13,7 @@ are the same in every run and in every implementation.
 One run of `fvi` is one vat, however many values it reads. A program
 embedding the library makes a vat (`Vat`) and evaluates in environments made
 from the vat's global environment. A program granted
-[`vats`](./vats.md) makes vats of its own, each running another program.
+[`vats`](#making-a-vat) makes vats of its own, each running another program.
 
 An object means something only in its own vat. Nothing tells the objects of
 two vats apart, or says which vat an object is of: two vats give the same
@@ -22,24 +22,35 @@ one durably, is the business of whatever runs them.
 
 ## Making a vat
 
-`vats` is the capability to make [vats](./vats.md): to run another
-program in a vat of its own, with its own identities and only the capabilities
-it is granted, and to call it. It is the
-[`object`](../../src/flan-system/skeletons/core/base/Object.flan) a program
-has as `vats` where the evaluating context grants it:
-[`flan`](../tools/flan.md) does, and `fvi` does not. A program which is not
-granted it cannot make vats.
+`vats` is the capability to make vats: to run another program in a vat of its
+own, with its own identities and only the capabilities it is granted, and to
+call it. It is an object of the class
+[`Vats`](../../src/flan-system/skeletons/core/base/Vats.flan), and a program has
+it where the evaluating context grants it: [`flan`](../tools/flan.md) does, and
+`fvi` does not. A program which is not granted it cannot make vats.
 
 A vat made this way is one program, fixed when the vat is made, and so is its
-[**grant**](#the-grant), what it is given: a record of capabilities and data, to
-whose entries the program's free names are bound. Making the vat, with
-<code>vats.make(<i>program</i>, grant: <i>grant</i>)</code>, runs none of the
-program's code. Initializing it, `vat.init(...)`, once, runs the program's
-initialization, which gives the vat's **face**: what the outside then calls. The
-grant crosses into the vat, and the face out of it, as values cross between vats
-([below](#what-crosses)): an object (a function included) as a forwarder,
-whose calls run in the vat; data as it is. The state a program keeps
-between calls lives in its face's closure, inside the vat.
+[**grant**](./grant.md#the-grant), what it is given: a record of capabilities
+and data, to whose entries the program's free names are bound. The program is
+given as its AST, which
+[`.parse()`](../../src/flan-system/skeletons/core/base/FlanCodeFormat.flan#parse)
+of `dataFormats.flanCode` makes of its text. Making the vat, with
+<code>vats.make(<i>program</i>, grant: <i>grant</i>)</code> (see
+[`.make()`](../../src/flan-system/skeletons/core/base/Vats.flan#make)), runs
+none of the program's code. Initializing it,
+[`vat.init(...)`](../../src/flan-system/skeletons/core/base/Vat.flan#init),
+once, runs the program's initialization, which gives the vat's **face**: what
+the outside then calls.
+
+The grant crosses into the vat, and the face out of it, as values cross between
+vats ([below](#what-crosses)): an object (a function included) as a forwarder,
+whose calls run in the vat; data as it is. The state a program keeps between
+calls lives in its face's closure, inside the vat.
+
+The program which makes a vat has it as an object of the class
+[`Vat`](../../src/flan-system/skeletons/core/base/Vat.flan), and is its
+**controller**: it can end the vat, find out why it ended, and reach the vats
+which it made.
 
 ```console
 $ flan
@@ -54,41 +65,6 @@ $ flan
 3
 > add(10)
 13
-```
-
-## The grant
-
-A program takes its vat's grant through the names it uses **free**, those it
-neither declares nor imports, in `main` and its other functions as in its
-top-level code. Each is bound to the grant's entry of that name, as a constant
-declared around the whole program is, so what the program declares hides an
-entry of the same name.
-
-* A free name which the grant has no entry for is an [unbound
-  variable](./errors.md#unboundvariable), an error of `vats.make()`,
-  whatever kind of program it is.
-* The grant is a record, and anything else is an error of `vats.make()`. One
-  which is left out is the same as an empty one.
-* An entry's key may be any string, since [any string may be a
-  name](./expressions.md#expressions). One which no free name of the
-  program has is no harm, and the program cannot reach its value.
-
-All of the grant's entries, the ones the program does not use included, cross
-into the vat ([below](#what-crosses)) as the vat is made, which runs no code of
-the maker's either. No grant is reachable any other way: there is no import
-source for one. A vat's exit breaker is not granted: every vat has its own, in
-its intrinsics, `intrinsics.exit`, which ends that vat.
-
-```console
-$ flan
-> const program = dataFormats.flanCode.parse("=> config[@n] * 2")
-> vats.make(program, grant: { config: { n: 21 }, other: 1 }).init()
-42
-> vats.make(program, grant: { n: 21 })
-entry3:1:1-36: Unbound variable: `config`.
-> const withMain = dataFormats.flanCode.parse("fn main(x) => x * factor")
-> vats.make(withMain, grant: { factor: 10 }).init(5)
-50
 ```
 
 ## Initialization and the face
@@ -197,41 +173,6 @@ $ flan
 70
 ```
 
-## Methods
-
-Besides [an object's](../../src/flan-system/skeletons/core/base/Object.flan),
-`vats` has one method, `.make()`, which makes a vat of a program's AST, a
-[`ProgramAst`](./ast/ProgramAst.md), with a [grant](#the-grant). The
-class `Vats`' [reference
-page](../../src/flan-system/skeletons/core/base/Vats.flan) specifies it.
-
-## The `Vat` class
-
-A made vat is an object of the class `Vat`, whose methods the class's [reference
-page](../../src/flan-system/skeletons/core/base/Vat.flan) specifies. Its main
-method is `init`; the others are for its **controller**, the program holding it:
-`.end()`, `.ended`, and `.endReason`, which are about its [ending](#ending), and
-`.children` and `.reap()`, which are about [the vats it
-made](#the-controllers-power-over-its-tree).
-
-```console
-$ flan
-> const program = dataFormats.flanCode.parse("fn main() => fn (x) => x")
-> const v = vats.make(program)
-> const f = v.init()
-> v.ended
-false
-> f(5)
-5
-> v.end()
-> v.ended
-true
-> v.endReason
-#core.problem.EndedByController@1 {}
-> f(5)
-entry9:1:1-4: The vat has ended: The vat was ended by its controller.
-```
-
 ## What crosses
 
 Values cross between vats in both directions: a vat's grant, the arguments of
@@ -326,21 +267,10 @@ there: a vat which passes its own `exit` lets the receiver end it, and a
 
 ## Errors
 
-* These are runtime errors of a call of
-  [`.make()`](../../src/flan-system/skeletons/core/base/Vats.flan#make),
-  which the caller can catch, and which are found in this order:
-  * A program given which is not one, or which declares `main` and has a result
-    of its own.
-  * An unbound variable, the first name which the program uses free and which
-    its grant has no entry for (see
-    [`UnboundVariable`](./errors.md#unboundvariable)).
-  * An import of what is not there (see
-    [`ImportNoName`](./errors.md#importnoname) and its kin).
+A program which a vat cannot be made of is an [error of
+`.make()`](../../src/flan-system/skeletons/core/base/Vats.flan#errors-of-make).
+Once there is a vat:
 
-  The last two are located in the given program, not the caller's, by the fact
-  `span` of their problems, a record as a stack frame's `span` is, which
-  `core:errors`' `locationOf()` gives by lines and columns with the program's
-  text (see [errors of `.make()`](#errors-of-make)).
 * An error which the vat's program raises and does not catch ends the call:
   it crosses into the calling vat as an `Error` does
   ([above](#what-crosses)), made again there, and the calling program can
@@ -358,72 +288,15 @@ there: a vat which passes its own `exit` lets the receiver end it, and a
   an error made again in the calling vat does, so that the controller can say
   where in the vat's program the error arose; for any other ending, its stack
   is empty.
-* Its controller can end it, with `.end()` (the problem
-  `EndedByController`).
-
-### Errors of `.make()`
-
-Here a program which declares `main` has an unbound variable, and then a
-top-level program uses a name which its grant lacks. Each is located in the text
-of the program given.
-
-```console
-$ flan
-> const text = "fn main() => 1\nunused fn f() => zork"
-> const program = dataFormats.flanCode.parse(text)
-> const e = try { => vats.make(program) } catch (e) { => e }
-> errors.messageOf(e)
-"Unbound variable: `zork`."
-> errors.locationOf(e.problem.payload[@span], text)
-"text:2:18-21"
-
-$ flan
-> const text = "it + rate\nit * tax"
-> const program = dataFormats.flanCode.parse(
-|   text,
-|   form: @topLevel,
-|   itemName: @it
-| )
-> const e = try {
-|   => vats.make(program, grant: { rate: 2 })
-| } catch (e) {
-|   => e
-| }
-> errors.messageOf(e)
-"Unbound variable: `tax`."
-> errors.locationOf(e.problem.payload[@span], text)
-"text:2:6-8"
-```
-
-### The controller's power over its tree
-
-Through
-[`.children`](../../src/flan-system/skeletons/core/base/Vat.flan#children), a
-controller reaches the whole tree of vats beneath it, much as a POSIX process
-manages its children, and it has full power over every one: it can end each one,
-not only watch it. That is no more than it could arrange anyway: it could grant
-the vat it makes a `vats` of its own making, one which hands it every vat made
-through it, and hold exactly this power. `.children` makes that power plain
-rather than hard to get.
-
-### Ending
-
-However a vat ends, it releases what it holds: the files it opened are
-closed, and the vats it made (the vats it controls) end too, with the
-problem `EndedByController`, and so on at any depth; they stay listed as its
-`.children`, ended. A vat which never ends holds its files until the
-process ends; its controller can end it to release them. An ended vat keeps
-only what reporting it takes (why it ended, and its children), and a
-forwarder in another vat for one of its objects lets go of the object, as a
-call through it raises `VatEnded` anyway. An ended vat stays listed among
-its maker's children until its controller reaps it
-([`.reap()`](../../src/flan-system/skeletons/core/base/Vat.flan#reap)), as a
-POSIX process reaps a child. Nothing reaps one by itself, so a long-lived
-controller making many short-lived vats keeps a growing list unless it reaps
-them.
+* Its controller can end it, with
+  [`.end()`](../../src/flan-system/skeletons/core/base/Vat.flan#end) (the
+  problem `EndedByController`).
 
 What is uncatchable in a vat is catchable in the vat which made it: the
 erroring vat ends, and whatever has it observes that.
+
+The page of [`Vat`](../../src/flan-system/skeletons/core/base/Vat.flan#ending)
+has what becomes of a vat which has ended.
 
 ## Runs are synchronous
 
@@ -537,13 +410,6 @@ These are gaps in the specification, which it has yet to close:
 An interactive session departs from all of this on purpose: after a failure
 which ends the run, it goes on in the same vat, which may keep traces of the
 entry which failed (see [checkpoints](../tools/flan.md#checkpoints)).
-
-## See also
-
-* [`.parse()`](../../src/flan-system/skeletons/core/base/FlanCodeFormat.flan#parse)
-  of `dataFormats.flanCode`: parsing a program, its `form:`, and a `prelude:` of
-  imports.
-* [Vats](./vats.md), and what a program is granted.
 
 ## References
 

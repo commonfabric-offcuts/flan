@@ -83,7 +83,7 @@ the one made first has the smaller number:
   is `0`, and its [exit breaker](./Breaker.flan#the-exit-breaker),
   `intrinsics.exit`, which is `1`, in every vat.
 * Then what the vat is
-  [granted](../../../../../docs/flan/vats.md#the-grant), as
+  [granted](../../../../../docs/flan/grant.md#the-grant), as
   [below](#a-grants).
 * Then what the program makes, and what is made in the vat [as the program
   runs](#as-a-program-runs).

@@ -138,7 +138,7 @@ vats](../flan/vats.md), which `flan` binds always: each runs another
 program in a vat of its own, with only the capabilities it is granted.
 `flan` ends the vats the program made when the program ends, however it
 ends, as the vats a vat made end with it (see
-[ending](../flan/vats.md#ending)).
+[ending](../../src/flan-system/skeletons/core/base/Vat.flan#ending)).
 
 The program reaches the controlling terminal through `terminal`, the [terminal
 object](../../src/flan-system/skeletons/core/base/Terminal.flan): whether there

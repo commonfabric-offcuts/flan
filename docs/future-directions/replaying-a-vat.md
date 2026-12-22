@@ -40,7 +40,7 @@ that release, since another may specify other behavior. And a vat and the
 children run entirely inside it are replayed as one. Such a child is not
 separate from its parent: it is part of what its parent runs (see
 [determinism](../flan/vats.md#determinism)). It [ends when its
-parent does](../flan/vats.md#ending), and likewise, restoring the
+parent does](../../src/flan-system/skeletons/core/base/Vat.flan#ending), and likewise, restoring the
 parent restores the child. So what passes between them is not input, and the log
 has only what crosses the boundary around them all. What a vat learns of a child
 which the system runs for it, or of a vat on the other side of a link between

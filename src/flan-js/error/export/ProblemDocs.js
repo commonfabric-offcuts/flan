@@ -1294,7 +1294,7 @@ export class ProblemDocs {
           + '`exit`, ``; use the vat\'s own, '
           + '`intrinsics.exit` ``. (A name the vat grants, such as `stdout`, '
           + 'is never unbound: see [the '
-          + 'grant](./vats.md#the-grant).) _span_, present where '
+          + 'grant](./grant.md#the-grant).) _span_, present where '
           + '[`vats.make()`](../../src/flan-system/skeletons/core/base/Vats.flan#make) '
           + 'raises it, is the variable\'s span in the program the vat is made '
           + 'of.'

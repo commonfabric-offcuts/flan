@@ -39,7 +39,7 @@ readers use the streams' public methods (with a same-vat shortcut over
 
 ## References
 
-* The manual's `docs/flan/vats.md`,
+* The manual's `docs/flan/grant.md`,
   `src/flan-system/skeletons/core/dataFormats.flan`, and
   `src/flan-system/skeletons/core/base.flan`: the built-in objects, the
   data formats, and `core:base`.

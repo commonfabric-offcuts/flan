@@ -34,19 +34,6 @@ entry](../../src/flan-system/skeletons/core/base/Record.flan#flan-syntax)
 passed (`f(:json)`) or declared (`fn f(:json)`). And a name alone in a record,
 `{ json }`, is a syntax error.
 
-A **namespace import** declares its _namespace_, a `name`, as an import
-declares a name, and from then on
-<code><i>namespace</i>.<i>name</i></code> is a reference to the source's binding
-of _name_ (an identifier, or a string literal for any other name): the same as a
-name imported by itself would be, found when the program is prepared. The `.` is
-part of the reference, not a property or a method call, so
-`formats.json.write(...)` calls the method `write` of the source's `json`. The
-namespace's name is written only before a `.` and a name; anywhere else it is no
-value, and a syntax error. A declaration of the same name in a scope inside the
-program's (a function's argument, say) hides the namespace there, as it would
-any import. (What each reference is made of is on
-[desugaring](./desugaring.md#programs-and-imports).)
-
 Imports come only at the **top of a program** (a
 [top-level program](./programs.md#top-level-programs), or the statements of a
 block
@@ -65,57 +52,32 @@ A source is <code><i>scheme</i>:<i>path</i></code>: the scheme, an identifier; a
 source with no path ends at its `:`: `import base from core:` at the end of
 a line is a whole import, and the next line a statement of its own.
 
-Which sources there are, and what each binds, is up to the context which
-prepares the program (see [import sources](./imports.md)): `fvi`
-and `flan` offer the system's namespaces, `core:base`, `core:dataFormats`,
-`core:errors`, `core:guards`, `core:implementation`, `core:options`, `core:tty`,
-`core:intrinsics`, and `core:` itself, which convey no authority. A program's
-capabilities (`stdout`, `stdin`, `fileSystem`, and the like) are no source: it
-takes them, as its vat [grants](./grant.md#the-grant) them,
-through the names it uses free. An import of a source the context does not
-offer, or of a name its source does not bind, is an error when the program is
-prepared, before any of it is evaluated. Every program has the [universal
-prelude](#the-universal-prelude): imports it has
-without writing them, the first of its imports, of the classes `Any`, `Value`,
-`Object`, the data types' classes (`Int`, `String`, and so on), `Error`, and
-`Function`, and of `intrinsics`. A program given on a command line (`fvi '...'`,
-`flan --eval '...'`) has the [command-line
-prelude](#the-command-line-prelude) too: imports of
-the namespaces `base`, `dataFormats`, `errors`, `implementation`, and `tty`. A
-prelude's names are declared as any import's are.
+Which [sources](#sources) there are, and what each binds, is up to the context
+which prepares the program. An import of a source the context does not offer, or
+of a name its source does not bind, is an error when the program is prepared,
+before any of it is evaluated (see [errors](#errors-of-what-is-imported)). Every
+program has the [universal prelude](#the-universal-prelude) too, and one given
+on a command line the [command-line prelude](#the-command-line-prelude): imports
+which it has without writing them, the first of its imports, whose names are
+declared as any import's are.
 
 ```console
 $ flan
 > import { json } from core:dataFormats
 > json.write(stdout, { a: [1.5] }, layout: @compact)
 {"a":[1.5]}
-> import formats from core:dataFormats
-> formats.json.write(stdout, { a: [1.5] }, layout: @compact)
-{"a":[1.5]}
-> formats
-entry5:1:1: Cannot use namespace `formats` as a value; name one of its bindings, `formats.<name>`.
 > import { Function: F } from core:base
 > errors.messageOf.class == F
 true
 > json = 1
-entry8:1:1: Cannot bind import `json`.
+entry5:1:1: Cannot bind import `json`.
 ```
 
 ## Sources
 
-A program [imports](#imports) names from **sources**, each
-written <code><i>scheme</i>:<i>path</i></code>: `import { json } from
-core:dataFormats` binds `json` to what the source `core:dataFormats` binds under
-that name, and the namespace import `import formats from core:dataFormats` makes
-`formats.json` a reference to the same binding (see
-[Namespace imports](#namespace-imports)). What sources there are, and what
-each binds, is up to the context which prepares the program for evaluation;
-each source is a `record` of its bindings, by name, and an import is
-<code>const <i>name</i> = <i>source</i>&#91;@<i>key</i>&#93;</code> for each
-name it imports, bound around the program's body (in the AST, the imports are
-the [`Program`](./ast/ProgramAst.md) node's). A source, or a name,
-which the context does not have is an error when the program is prepared, before
-anything is evaluated (see [Errors](#errors-of-what-is-imported)).
+A source is a `record` of its bindings, by name, and an import is <code>const
+<i>name</i> = <i>source</i>&#91;@<i>key</i>&#93;</code> for each name it
+imports, bound around the program's body.
 
 There are two schemes:
 
@@ -131,7 +93,7 @@ A vat's **capabilities**, what lets a program act on the world outside it
 arguments), are no source: they are the vat's [grant](./grant.md#the-grant), which a
 program gets only as it is handed it.
 
-## `core:`
+### `core:`
 
 The `core:` sources, each a namespace:
 
@@ -173,33 +135,9 @@ true
 include `base`; `stdout` is from its [grant](./grant.md#the-grant). The second import
 binds the records under other names.)
 
-## Namespace imports
-
-A **namespace import**, <code>import <i>namespace</i> from <i>source</i></code>,
-imports a source as a namespace: <code><i>namespace</i>.<i>name</i></code> is
-then a reference to the source's binding of _name_, as if the program had
-imported that name by itself, found when the program is prepared, as an import's
-names are. The namespace's name is written only that way, before a `.` and a
-name: alone, it is no value, and an error, as is a reference to a name the
-source does not bind. A nearer declaration of the name hides the namespace, as
-it would any name.
-
-```console
-$ flan
-> import formats from core:dataFormats
-> formats.json.write(stdout, [1.5], layout: @compact)
-[1.5]
-> formats
-entry3:1:1: Cannot use namespace `formats` as a value; name one of its bindings, `formats.<name>`.
-```
-
-A `.` after a namespace's name is part of the reference, so it is neither a
-record's property nor a method call: `formats.json.write(...)` calls the
-method `write` of the binding `formats.json`.
-
 The built-in functions of `core:errors`, `core:guards`, and `core:tty`
 (`locationOf`, `messageOf`, `arrayOf`, `exact`, `from`, `oneOf`, `union`, and
-`modeOf`) are [built-in objects](./vats.md) of their own, shared by every
+`modeOf`) are [built-in objects](./vats.md#what-crosses) of their own, shared by every
 vat, as the classes and the data formats are; `core:tty`'s functions written in
 Flan are each vat's own (see below).
 
@@ -244,7 +182,64 @@ $ flan
 entry4:1:1-33: Cannot import `nope` from `core:options`: it has no `nope`.
 ```
 
-### Modules
+### `sys:`
+
+The `sys:` sources are the implementation's **internal modules**, written
+in Flan ([system Flan](../../src/flan-system/README.md)), each
+<code>sys:<i>module</i></code> a record of what the module exports: the
+implementation's own code, which its own Flan imports, as a vat makes its
+own of each: the programs it runs in vats of system Flan, such as `fvi`'s,
+and the system's modules, those of `core:` sources too, in any vat. No user
+program imports from `sys:`: in a vat of any kind but system Flan's, no
+program has such a source.
+
+```console
+$ flan
+> import { parse } from sys:options
+entry1:1:1-33: Cannot import from `sys:options`: no such source.
+```
+
+### Which context offers which sources
+
+* **`fvi` and `flan`** programs may import from every `core:` source.
+* A **system Flan** module (the implementation's own Flan code, a `sys:`
+  source or a `core:` one's module) may import from every `core:` and
+  `sys:` source, in any vat (see [Modules](#modules)), and is granted
+  nothing: its functions are pure functions of their arguments, and need no
+  capabilities. A **system program** (one the implementation runs in a vat
+  of its own) may import from every `core:` and `sys:` source.
+* A program which a program embedding the library runs, in a vat, has the
+  `core:` sources and whatever sources the embedder gives. (The resolution
+  the embedder makes, to hand the vat, has the built-in `core:` members
+  alone: the vat adds those written in Flan.)
+
+A context may offer more later: sources of more schemes (files, packages).
+
+## Namespace imports
+
+A **namespace import** declares its _namespace_, a `name`, as an import
+declares a name, and from then on
+<code><i>namespace</i>.<i>name</i></code> is a reference to the source's binding
+of _name_ (an identifier, or a string literal for any other name): the same as a
+name imported by itself would be, found when the program is prepared. The `.` is
+part of the reference, not a property or a method call, so
+`formats.json.write(...)` calls the method `write` of the source's `json`. The
+namespace's name is written only before a `.` and a name; anywhere else it is no
+value, and a syntax error. A declaration of the same name in a scope inside the
+program's (a function's argument, say) hides the namespace there, as it would
+any import. (What each reference is made of is on
+[desugaring](./desugaring.md#programs-and-imports).)
+
+```console
+$ flan
+> import formats from core:dataFormats
+> formats.json.write(stdout, [1.5], layout: @compact)
+[1.5]
+> formats
+entry3:1:1: Cannot use namespace `formats` as a value; name one of its bindings, `formats.<name>`.
+```
+
+## Modules
 
 A **module** is Flan text which gives a source its members: its imports, as
 any program's, and then statements, among which a `const` declaration, a
@@ -309,39 +304,6 @@ $ flan
 > export const a = 1
 entry1:1:1: Cannot use `export` except at the top level of a module.
 ```
-
-## `sys:`
-
-The `sys:` sources are the implementation's **internal modules**, written
-in Flan ([system Flan](../../src/flan-system/README.md)), each
-<code>sys:<i>module</i></code> a record of what the module exports: the
-implementation's own code, which its own Flan imports, as a vat makes its
-own of each: the programs it runs in vats of system Flan, such as `fvi`'s,
-and the system's modules, those of `core:` sources too, in any vat. No user
-program imports from `sys:`: in a vat of any kind but system Flan's, no
-program has such a source.
-
-```console
-$ flan
-> import { parse } from sys:options
-entry1:1:1-33: Cannot import from `sys:options`: no such source.
-```
-
-## Which context offers which sources
-
-* **`fvi` and `flan`** programs may import from every `core:` source.
-* A **system Flan** module (the implementation's own Flan code, a `sys:`
-  source or a `core:` one's module) may import from every `core:` and
-  `sys:` source, in any vat (see [Modules](#modules)), and is granted
-  nothing: its functions are pure functions of their arguments, and need no
-  capabilities. A **system program** (one the implementation runs in a vat
-  of its own) may import from every `core:` and `sys:` source.
-* A program which a program embedding the library runs, in a vat, has the
-  `core:` sources and whatever sources the embedder gives. (The resolution
-  the embedder makes, to hand the vat, has the built-in `core:` members
-  alone: the vat adds those written in Flan.)
-
-A context may offer more later: sources of more schemes (files, packages).
 
 ## The universal prelude
 
@@ -456,7 +418,7 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
 
 * ``Cannot use namespace `<name>` as a value; name one of its bindings,
   `<name>.<name>`.`` -- The name of a
-  [namespace import](#imports) anywhere but before a `.` and the
+  [namespace import](#namespace-imports) anywhere but before a `.` and the
   name of one of its source's bindings: alone, as a keyword argument's or a
   record entry's shorthand, or as an assignment's name. Located at the name.
 * ``Cannot use `import` except at the top of a program, before its other
