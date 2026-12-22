@@ -177,4 +177,5 @@ manual. They are in [`development`](./development/README.md).
   * [`sys:fviErrors`](../src/flan-system/fviErrors.flan)
   * [`sys:fviOptions`](../src/flan-system/fviOptions.flan)
   * [`sys:moduleErrors`](../src/flan-system/moduleErrors.flan)
+  * [`sys:ttyOptions`](../src/flan-system/ttyOptions.flan)
   * [`sys:ttyPolicy`](../src/flan-system/ttyPolicy.flan)
