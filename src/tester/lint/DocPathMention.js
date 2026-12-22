@@ -1,10 +1,8 @@
-import { posix } from 'node:path';
-
 /**
  * One mention, in the text of a file of the project, of the path of something
  * in `docs/`, written from the top of the project, as a comment names a page
  * of the docs. A path which begins elsewhere, such as a relative link's or a
- * URL's, is not one.
+ * URL's, is not one. Runtime-neutral.
  */
 export class DocPathMention {
   /** @type {number} The 1-based line it is on. */
@@ -37,22 +35,6 @@ export class DocPathMention {
   /** @returns {string} The path, as written, less any `.` which ends it. */
   get path() {
     return this.#path;
-  }
-
-  /**
-   * Gets the paths, relative to the project directory, which this can mean: the
-   * one it says, or, as a `README.md` may write it, one from the directory of
-   * the file which it is in.
-   *
-   * @param {string} from The path of the file which it is in, relative to the
-   *   project directory.
-   * @returns {Array<string>} The paths.
-   */
-  targetsFrom(from) {
-    return [
-      posix.normalize(this.#path),
-      posix.join(posix.dirname(from), this.#path)
-    ];
   }
 
   //

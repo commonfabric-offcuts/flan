@@ -23,12 +23,3 @@ describe('allIn()', () => {
       .toStrictEqual([1, 3]);
   });
 });
-
-describe('targetsFrom()', () => {
-  test('has the path from the top, and from the directory of the file', () => {
-    const [mention] = DocPathMention.allIn('./docs/a.js');
-
-    expect(mention.targetsFrom('src/x/README.md'))
-      .toStrictEqual(['docs/a.js', 'src/x/docs/a.js']);
-  });
-});
