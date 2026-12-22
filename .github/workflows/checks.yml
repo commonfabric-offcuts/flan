@@ -43,6 +43,13 @@
 # * `conformance-update` (js, full): the whole suite against the JS build as
 #   an update, `scripts/dev-conformance --update --js`, which must change no
 #   file.
+# * `rust-against-js` (full): `scripts/dev-check-rust`, which runs the
+#   conformance suite's programs, and generated ones, through the Rust `flan` and
+#   the JS `flan`, and fails on a difference which
+#   `src/flan-rust/diff-expect.txt` does not allow; after `scripts/dev-build --js
+#   --rust-native`. The seed of what it generates is the number of the workflow's
+#   run, so each day tries other programs, and running a failed job again tries
+#   the same ones.
 # * `bench-smoke` (full): every in-process bench case, each run for a moment
 #   (`scripts/dev-bench --time=1`), after `scripts/dev-build --js`: not to
 #   measure anything, but so that a case which can no longer run fails here.
@@ -347,6 +354,29 @@ jobs:
             exit 1
           fi
 
+  rust-against-js:
+    name: Rust against JS
+    if: inputs.set == 'full'
+    runs-on: *runner
+    timeout-minutes: 45
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - name: Set up
+        uses: ./.github/actions/setup
+        with:
+          scopes: js rust
+      - name: Build
+        run: scripts/dev-build --js --rust-native
+      # The runner has nothing else to do, so the comparison uses all of it.
+      - name: Compare over the suite and generated programs
+        env:
+          SEED: ${{ github.run_id }}
+        run: scripts/dev-check-rust "--seed=${SEED}" "--jobs=$(nproc)"
+
   bench-smoke:
     name: Bench smoke run
     if: inputs.set == 'full'
@@ -381,6 +411,7 @@ jobs:
       - conformance-sea
       - conformance-update
       - labs-sync
+      - rust-against-js
       - bench-smoke
     runs-on: *runner
     timeout-minutes: 5

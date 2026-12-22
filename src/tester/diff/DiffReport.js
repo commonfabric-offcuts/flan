@@ -1,9 +1,9 @@
 import { Expectations } from './Expectations.js';
 
+/** @typedef {import('./BaseMode.js').BaseMode} BaseMode */
 /** @typedef {import('./CorpusItem.js').CorpusItem} CorpusItem */
 /** @typedef {import('./Difference.js').Difference} Difference */
 /** @typedef {import('./ItemInputs.js').ItemInputs} ItemInputs */
-/** @typedef {import('./Mode.js').Mode} Mode */
 /** @typedef {import('./RunOutcome.js').RunOutcome} RunOutcome */
 /** @typedef {import('./Verdict.js').Verdict} Verdict */
 
@@ -201,7 +201,7 @@ export class DiffReport {
    *   otherwise `null`.
    * @param {?ItemInputs} [pair] The run's inputs, for counting the identical
    *   runs in each expectation block's scope; or `null`, to count none.
-   * @param {?Mode} [mode] The run's mode, likewise.
+   * @param {?BaseMode} [mode] The run's mode, likewise.
    */
   record(verdict, difference, pair = null, mode = null) {
     this.#runs++;
