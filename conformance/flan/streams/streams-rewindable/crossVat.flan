@@ -34,8 +34,9 @@ const childCode = flanCode.parse("""
   ]
 """, form: @program)
 
-const v      = vats.make(childCode)
-const res    = v.init({ :r, r2: r, :m, other: fn () => 1 })
+const v      = vats.make(
+  childCode, grant: { :m, other: fn () => 1, :r, r2: r })
+const res    = v.init()
 const cm     = res[11]
 v.end()
 const cmLive = cm.isLive
