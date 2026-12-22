@@ -16,16 +16,16 @@ const Positive = from(fn (n) => (n instanceof Int) && (n > 0), name: @Positive)
 fn describe(width :: Positive, mode :: Mode) :: String => `${width}, ${mode}`
 ```
 
-Any object can be a guard, by having the two methods of the
-[guard protocol](../manual/runtime/class.md#methods): `.accepts()`, which returns
+Any object can be a guard, by having the two methods of the [guard
+protocol](../manual/runtime/class.md#methods): `.accepts()`, which returns
 whether the guard accepts a value, and `.assertAccepts()`, which throws an error
 if it does not. These are guards:
 
 * Every [class](../manual/runtime/class.md), which accepts its instances: `Int`,
   `String`, or a class the program defines.
-* What the functions of [`core:guards`](../manual/runtime/guards.md) make: guards for
-  exact values, unions, the elements of an array, or anything which a function
-  can test.
+* What the functions of [`core:guards`](../manual/runtime/guards.md) make:
+  guards for exact values, unions, the elements of an array, or anything which a
+  function can test.
 * Any other object with the two methods, of a class the program defines.
 
 A guard accepts a value as it is, or throws. It never changes the value:
@@ -176,11 +176,11 @@ whether a value is in it depends on nothing but the value, and is the same
 wherever and whenever it is tested.
 
 Every type predicate can be a guard. A class is the guard of its own instances,
-and [`from()`](../manual/runtime/guards.md#constructors) makes a guard of any function
-which returns a `Boolean`. But a guard need not be a type predicate. The guard
-protocol has no rule about what a guard consults, so whether it accepts a value
-may depend on more than the value, such as a limit which changes as the program
-runs:
+and [`from()`](../manual/runtime/guards.md#constructors) makes a guard of any
+function which returns a `Boolean`. But a guard need not be a type predicate.
+The guard protocol has no rule about what a guard consults, so whether it
+accepts a value may depend on more than the value, such as a limit which changes
+as the program runs:
 
 ```console
 $ flan

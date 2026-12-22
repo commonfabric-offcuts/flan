@@ -15,10 +15,10 @@ would change that:
   it is revoked, after which a call through it is an error: the caretaker
   of the object-capability tradition, as in E.
 
-Decided so far: nothing beyond the direction. Both rest on the boundary
-where values cross between vats (see [what
-crosses](../manual/runtime/vats.md#what-crosses)), and are best designed with it, as
-is [replaying a vat](./replaying-a-vat.md).
+Decided so far: nothing beyond the direction. Both rest on the boundary where
+values cross between vats (see [what
+crosses](../manual/runtime/vats.md#what-crosses)), and are best designed with
+it, as is [replaying a vat](./replaying-a-vat.md).
 
 Open: which capabilities have narrowed forms, and which; and what a revoked
 forwarder gives.

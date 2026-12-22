@@ -10,17 +10,16 @@ for the `Call` whose `message` is the [`Message`](./MessageAst.md)
 shape is known as written has it, and a call written
 <code><i>t</i>.<i>n</i>(<i>a</i>)</code> for the same.
 
-* A program parses to a `Program`: its imports (below), and its body. A
-  program `flan` runs has a `Block` as its body, made as a block's are
-  (below), and with `flan --eval`, a lone expression statement (with no `;`
-  after it and no `=>`) is the body itself. A top-level program's body is a
-  `Function` (next). A [module](../../manual/runtime/imports.md#modules) parses to
-  a `Program` whose body is a `Block`, as a program `flan` runs, and whose
-  `exports` are the names its `export`s define, in order; the word
-  `export` itself leaves no trace. The `Program`'s span covers its imports
-  and its body;
-  the body's covers its statements alone. The source's path, if it has one,
-  is in the `Program`'s span alone, and the nodes inside it inherit it.
+* A program parses to a `Program`: its imports (below), and its body. A program
+  `flan` runs has a `Block` as its body, made as a block's are (below), and with
+  `flan --eval`, a lone expression statement (with no `;` after it and no `=>`)
+  is the body itself. A top-level program's body is a `Function` (next). A
+  [module](../../manual/runtime/imports.md#modules) parses to a `Program` whose
+  body is a `Block`, as a program `flan` runs, and whose `exports` are the names
+  its `export`s define, in order; the word `export` itself leaves no trace. The
+  `Program`'s span covers its imports and its body; the body's covers its
+  statements alone. The source's path, if it has one, is in the `Program`'s span
+  alone, and the nodes inside it inherit it.
 * The word [`unused`](../declarations.md#unused-bindings) is no node: it
   is the `unused` of the definition it marks (a `VarDef`, a function
   statement's `Function`, a class statement's `Class`, a class's variable's
@@ -70,12 +69,12 @@ shape is known as written has it, and a call written
   reference). A program's prelude imports, the [universal
   prelude's](../../manual/runtime/imports.md#the-universal-prelude) and then a
   command-line program's [command-line
-  prelude's](../../manual/runtime/imports.md#the-command-line-prelude), are the first of
-  the `imports`, with no span: those of them the program refers to. Reading a
-  `Program` from data supplies the universal prelude's imports its body uses
-  free and its own imports do not declare, and a declaration at its top of one
-  of the names an import binds (its own or the universal prelude's) is an error,
-  as in text.
+  prelude's](../../manual/runtime/imports.md#the-command-line-prelude), are the
+  first of the `imports`, with no span: those of them the program refers to.
+  Reading a `Program` from data supplies the universal prelude's imports its
+  body uses free and its own imports do not declare, and a declaration at its
+  top of one of the names an import binds (its own or the universal prelude's)
+  is an error, as in text.
 * A block is a `Block` whose `vars` are its leading `const` and `let`
   declarations, whose `funcs` are the function and class statements right
   after those, whose `statements` are the statements after those (expressions

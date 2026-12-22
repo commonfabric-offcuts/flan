@@ -130,11 +130,11 @@ A [comparison](./operators.md#comparison-operators),
 [bitwise](./operators.md#bitwise-operators),
 [coercion](./operators.md#the-coercion-operator-as), or
 [instance-test](./operators.md#the-instance-test-operator-instanceof) operator
-is a call of a method of the [intrinsics object](../manual/runtime/intrinsics.md),
-not of an operand, named `infix`, one space, and the operator, with the two
-operands as its arguments. The object is written `intrinsics` here, though the
-call reaches it without looking up any variable, so what a program binds has
-no bearing on what an operator does (see
+is a call of a method of the [intrinsics
+object](../manual/runtime/intrinsics.md), not of an operand, named `infix`, one
+space, and the operator, with the two operands as its arguments. The object is
+written `intrinsics` here, though the call reaches it without looking up any
+variable, so what a program binds has no bearing on what an operator does (see
 [the intrinsics object](./ast/intrinsics-object.md) on the AST page).
 
 | Form | Is the call | Which then |
@@ -150,10 +150,9 @@ no bearing on what an operator does (see
   of the same operator with the second, and that method is its class's (see
   [`Int`](../../src/flan-system/skeletons/core/base/Int.flan#operators) and
   [`Float`](../../src/flan-system/skeletons/core/base/Float.flan#operators)).
-* A comparison's method compares the two values itself, as
-  [the comparisons' page](../manual/runtime/comparison.md) describes; the values'
-  methods it uses are `op :==:`, `op :<=>:`, `op ==`, and `op <=>`, which
-  every value has.
+* A comparison's method compares the two values itself, as [the comparisons'
+  page](../manual/runtime/comparison.md) describes; the values' methods it uses
+  are `op :==:`, `op :<=>:`, `op ==`, and `op <=>`, which every value has.
 * `as` asks the value's side first and the class's side second, by
   [the coercion protocol](./operators.md#the-coercion-operator-as).
 * `instanceof` is answered by `C`'s method `op instanceof from`, a class's
@@ -553,13 +552,13 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
     unless it imports `Object` itself.
 
   Arguments which an init function without `main` does not take are an [error of
-  `vat.init(...)`](../manual/runtime/vats.md#initialization-and-the-face), and not of
-  the function.
+  `vat.init(...)`](../manual/runtime/vats.md#initialization-and-the-face), and
+  not of the function.
 
-  The names it adds (such as `vat args`, `vat keywords`, and, for a
-  top-level program, `vatResultFile` and `VatFace`) are none the program
-  uses: a number is added to one which is. What the desugaring adds is
-  ordinary code of the program: each function it makes (such as the init
-  function and the emit function), the face's class, and the face take
-  [`iota`s](../manual/runtime/iota.md#sequence-numbers) of the vat's sequence, as
-  anything the program makes does.
+  The names it adds (such as `vat args`, `vat keywords`, and, for a top-level
+  program, `vatResultFile` and `VatFace`) are none the program uses: a number is
+  added to one which is. What the desugaring adds is ordinary code of the
+  program: each function it makes (such as the init function and the emit
+  function), the face's class, and the face take
+  [`iota`s](../manual/runtime/iota.md#sequence-numbers) of the vat's sequence,
+  as anything the program makes does.

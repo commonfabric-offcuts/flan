@@ -18,8 +18,9 @@ library provides its own.
   [`array`](../../../src/flan-system/skeletons/core/base/Array.flan) of values.
   Which arguments those are, and how each raw argument became a value, is the
   host's business: in `fvi`, they are the command-line arguments after the
-  expression, each translated per [`--arg-format`](../../tools/fvi.md#arguments);
-  in `flan`, the arguments after the program, each a `string`.
+  expression, each translated per
+  [`--arg-format`](../../tools/fvi.md#arguments); in `flan`, the arguments after
+  the program, each a `string`.
 * `argv :: [...String]` -- The raw arguments of the invocation, as an array of
   [`string`](../../../src/flan-system/skeletons/core/base/String.flan)s: the
   program as the host names it, then every argument exactly as given, options

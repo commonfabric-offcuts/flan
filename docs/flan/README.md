@@ -1,20 +1,20 @@
 Flan
 ====
 
-Flan is the language that the [`flan` command](../tools/flan.md) runs,
-that [`fvi`](../tools/fvi.md) evaluates against each value it reads, and
-that the `flan` library evaluates for any context embedding it. A Flan
-**program** is statements, evaluated in order: expressions, declarations
-(`const` and `let`), assignments, and function and class statements, with blocks, `if`,
-named blocks, `while`, and functions directing what is evaluated. An **expression**
-starts from variables and literals and applies methods to their values:
-every getter call, bracket form, call, and operator is a method call. Flan's
-values are those of the [data model](../manual/data-model/README.md), and Flan is a
-strict superset of [FVAL1](../formats/fval1/README.md), in both its values
-and its syntax: every FVAL1 value is an expression of Flan, which evaluates
-to that value. Flan text is evaluated as a program, or else read as data:
-the [data format](../manual/runtime/data-formats.md#reading-flan-code) `flanCode`
-reads a program's text as its [AST](./ast/README.md), a value, as `fvi`'s
+Flan is the language that the [`flan` command](../tools/flan.md) runs, that
+[`fvi`](../tools/fvi.md) evaluates against each value it reads, and that the
+`flan` library evaluates for any context embedding it. A Flan **program** is
+statements, evaluated in order: expressions, declarations (`const` and `let`),
+assignments, and function and class statements, with blocks, `if`, named blocks,
+`while`, and functions directing what is evaluated. An **expression** starts
+from variables and literals and applies methods to their values: every getter
+call, bracket form, call, and operator is a method call. Flan's values are those
+of the [data model](../manual/data-model/README.md), and Flan is a strict
+superset of [FVAL1](../formats/fval1/README.md), in both its values and its
+syntax: every FVAL1 value is an expression of Flan, which evaluates to that
+value. Flan text is evaluated as a program, or else read as data: the [data
+format](../manual/runtime/data-formats.md#reading-flan-code) `flanCode` reads a
+program's text as its [AST](./ast/README.md), a value, as `fvi`'s
 `--read-format=flan-code` does.
 
 The part of an implementation that evaluates programs is the **language
@@ -31,15 +31,15 @@ calls included, on the [desugaring](./desugaring.md) page. What it adds to the
 syntax of each type is on that type's page, under "Flan syntax", with the
 methods of its class: the page of the class in the
 [reference](../../src/flan-system/skeletons/core/base.flan). The [data
-model](../manual/data-model/README.md) chapter's overview gives the meaning of each
-method that more than one class has and the [universal
+model](../manual/data-model/README.md) chapter's overview gives the meaning of
+each method that more than one class has and the [universal
 methods](../manual/data-model/README.md#universal-methods). The
-[runtime](../manual/runtime/README.md) chapter describes the objects a program works
-with, and the import sources it gets them from. How `fvi` evaluates a program
-against each value read is described in the [`fvi`
+[runtime](../manual/runtime/README.md) chapter describes the objects a program
+works with, and the import sources it gets them from. How `fvi` evaluates a
+program against each value read is described in the [`fvi`
 manual](../tools/fvi.md#expressions), and how `flan` runs one in the [`flan`
-manual](../tools/flan.md). How to write Flan code, its layout and naming,
-is on the [code style](./style.md) page.
+manual](../tools/flan.md). How to write Flan code, its layout and naming, is on
+the [code style](./style.md) page.
 
 ## Contents
 

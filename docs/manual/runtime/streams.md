@@ -73,20 +73,20 @@ which it may be given or not, is:
 
 In detail:
 
-* **`style`** is a [style record](../../formats/styled-output.md#style-records), as
-  an entry of a palette is: any of `bold` and `dim` (booleans), `color` (the
+* **`style`** is a [style record](../../formats/styled-output.md#style-records),
+  as an entry of a palette is: any of `bold` and `dim` (booleans), `color` (the
   foreground), and `background`, each color exactly [one
   color](../../formats/styled-output.md#colors).
 
 The whole string is printed in the style: each line of it begins with the
-style's [escape sequence](../../formats/styled-output.md#how-a-span-is-written) and
-ends reset, with the newline between two lines written bare, so that the style
-never runs past a line's end or into what is printed next. Nothing else changes:
-nothing is added, the text is not wrapped or padded (there is no width), and an
-empty string prints nothing. A style which gives no property a value prints the
-string plain, with no escape sequence. Unlike a data format's `write`, it takes
-nothing from the host: with no `style`, the string is plain, whatever the stream
-is, and whatever settings the host has for it.
+style's [escape sequence](../../formats/styled-output.md#how-a-span-is-written)
+and ends reset, with the newline between two lines written bare, so that the
+style never runs past a line's end or into what is printed next. Nothing else
+changes: nothing is added, the text is not wrapped or padded (there is no
+width), and an empty string prints nothing. A style which gives no property a
+value prints the string plain, with no escape sequence. Unlike a data format's
+`write`, it takes nothing from the host: with no `style`, the string is plain,
+whatever the stream is, and whatever settings the host has for it.
 
 ```console
 $ flan --eval 'stdout.printStr("warning: ", style: { bold: true, color: "red" }); stdout.printStr("two\nlines\n", style: { color: "#888", dim: true })' | cat -v
@@ -115,12 +115,12 @@ the call which found it. `flan` and `fvi` write the standard output in batches,
 writing out what they hold back of it before each read and before anything else
 is written to either standard stream, and otherwise once it reaches a size which
 is not specified (see [`flan`](../../tools/flan.md#running) and
-[`fvi`](../../tools/fvi.md#reading-a-series-of-values-the-default)), so a failure
-of `stdout` can come to light at a later call: a later print to `stdout`, a
-print to `stderr`, or a read of `stdin` or of a file. What they still hold back
-when the program ends is written out then, and a failure in writing it, which no
-call of the program's found, has no location: the tool reports it as its message
-alone, and exits with status `1`.
+[`fvi`](../../tools/fvi.md#reading-a-series-of-values-the-default)), so a
+failure of `stdout` can come to light at a later call: a later print to
+`stdout`, a print to `stderr`, or a read of `stdin` or of a file. What they
+still hold back when the program ends is written out then, and a failure in
+writing it, which no call of the program's found, has no location: the tool
+reports it as its message alone, and exits with status `1`.
 
 ```console
 $ flan --eval 'stdout.printStr("x\n")' 1< /dev/null
@@ -197,10 +197,10 @@ be there to look at, or the input must end; it is not taken. A newline after a
 value is left for the next read: a value read skips it as whitespace, and a
 byte read gives it.
 
-When a value read fails with a [syntax error](../../flan/errors.md#syntax-errors)
-(an invalid UTF-8 byte sequence included), how much of the input it took is
-unspecified, so what a later read of the stream gives is unspecified as well
-until the stream is rewound.
+When a value read fails with a [syntax
+error](../../flan/errors.md#syntax-errors) (an invalid UTF-8 byte sequence
+included), how much of the input it took is unspecified, so what a later read of
+the stream gives is unspecified as well until the stream is rewound.
 
 A plain `InputStream` does not count lines and columns: `.readToEnd()` on a
 plain stream locates its syntax errors from where that read began. A

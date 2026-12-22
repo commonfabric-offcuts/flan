@@ -3,8 +3,8 @@ Runtime library: comparisons
 
 The comparisons say whether two values are equal, and how two values are
 ordered. Each is a method of the [intrinsics object](./intrinsics.md), and
-each is what a [comparison operator](../../flan/operators.md#comparison-operators)
-of Flan calls: the method of each is named `infix ` and then its operator,
+each is what a [comparison
+operator](../../flan/operators.md#comparison-operators) of Flan calls: the method of each is named `infix ` and then its operator,
 so <code><i>a</i> :==: <i>b</i></code> is <code>intrinsics."infix
 :==:"(<i>a</i>, <i>b</i>)</code> (with the intrinsics object itself, whatever a
 program binds the name `intrinsics` to). There are two sets of them, for the two
@@ -309,8 +309,8 @@ unordered:
 * `intrinsics."infix <=>"(a :: Any, b :: Any) :: ?Ordering` -- What
   <code><i>a</i> &lt;=> <i>b</i></code> calls: **the quaternary compare**: the
   symbol `@"<"` if _a_ is before _b_, `@"=="` if the two are equal, and `@">"`
-  if _a_ is after _b_; and [`void`](../../flan/operators.md#the-void-wrangler) if
-  the two are unordered.
+  if _a_ is after _b_; and [`void`](../../flan/operators.md#the-void-wrangler)
+  if the two are unordered.
 * `intrinsics."infix <"(a :: Any, b :: Any) :: Boolean` -- What <code><i>a</i>
   &lt; <i>b</i></code> calls: `true` if _a_ is before _b_, and `false` if not.
 * `intrinsics."infix <="(a :: Any, b :: Any) :: Boolean` -- What <code><i>a</i>

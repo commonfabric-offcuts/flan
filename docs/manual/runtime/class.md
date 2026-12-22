@@ -163,11 +163,11 @@ any which are its [metaclass](#metaclasses)'s own.
 and
 [`.assertAccepts()`](../../../src/flan-system/skeletons/core/base/Class.flan#assertaccepts)
 are the **guard protocol**. An object with these two methods (a
-[`Forwarder`](./vats.md#what-crosses) included) is a [guard](../../flan/guards.md),
-and can stand after `::`. The manual's fuller [type
-notation](../../development/documentation-guidelines.md#form) keeps the word
-"type" for programmer familiarity and precedent with TypeScript, though it is
-meant to grow into the same guards.
+[`Forwarder`](./vats.md#what-crosses) included) is a
+[guard](../../flan/guards.md), and can stand after `::`. The manual's fuller
+[type notation](../../development/documentation-guidelines.md#form) keeps the
+word "type" for programmer familiarity and precedent with TypeScript, though it
+is meant to grow into the same guards.
 
 ## Metaclasses
 

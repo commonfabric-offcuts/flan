@@ -4,8 +4,8 @@ Runtime library: terminal palettes
 `core:tty` holds what a program needs to choose a palette for a terminal: two
 default palettes, one for each color mode, light and dark, and the steps which
 make of one the palette that suits a terminal. `flan` and `fvi` choose theirs by
-the same steps (see [terminal output](../../tools/terminal-output.md)). What a palette
-is, and what it does to a value's text, is in [styled
+the same steps (see [terminal output](../../tools/terminal-output.md)). What a
+palette is, and what it does to a value's text, is in [styled
 output](../../formats/styled-output.md), and a program prints by one with a data
 format's [`write`](./data-formats.md#the-style-keyword-arguments).
 
@@ -85,10 +85,10 @@ the most:
 Each of the forms of a [color](../../formats/styled-output.md#colors) is that of
 one depth: a standard color's name, an <code>xterm<i>N</i></code> index, and an
 RGB string. A palette here is as [styled
-output](../../formats/styled-output.md#palettes) has it, but that a color may also
-be a record which gives it per depth, with any of the keys `ansi16` (a name),
-`xterm256` (an <code>xterm<i>N</i></code> string), and `rgb` (an RGB string). A
-data format's `write` does not take such a color.
+output](../../formats/styled-output.md#palettes) has it, but that a color may
+also be a record which gives it per depth, with any of the keys `ansi16` (a
+name), `xterm256` (an <code>xterm<i>N</i></code> string), and `rgb` (an RGB
+string). A data format's `write` does not take such a color.
 
 `resolvePalette` makes a palette which `write` takes: the same one, with each
 `color` and each `background` replaced by the one color it is at the depth, in
@@ -233,8 +233,8 @@ keys bold in the terminal's own color.
 A color is taken whole, one color or one per depth, so laying over and then
 resolving for a depth gives what resolving each and then laying over would. The
 per-mode records which the tools'
-[`paletteOverrides`](../../tools/terminal-output.md#palette-overrides) may be are not
-taken here: the caller picks the palette for its mode.
+[`paletteOverrides`](../../tools/terminal-output.md#palette-overrides) may be
+are not taken here: the caller picks the palette for its mode.
 
 ```console
 $ flan

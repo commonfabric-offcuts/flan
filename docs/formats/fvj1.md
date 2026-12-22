@@ -47,28 +47,27 @@ The JSON value becomes a `FabricValue` by this mapping:
 * <code>{"/<i>Tag</i>":<i>state</i>}</code>, any other type tag: `pickle` with
   that tag and the state, read normally, as its payload.
 
-The key of a tagged form is a [type tag](../manual/data-model/README.md#tags) with `/`
-in front, in the syntax every interchange format shares: zero or more prefixes,
-each followed by `.`, then a name, and then `@` and a version, with nothing
-before or after. Each prefix and the name is an
+The key of a tagged form is a [type tag](../manual/data-model/README.md#tags)
+with `/` in front, in the syntax every interchange format shares: zero or more
+prefixes, each followed by `.`, then a name, and then `@` and a version, with
+nothing before or after. Each prefix and the name is an
 [identifier](../manual/data-model/README.md#identifiers), an ASCII letter or `_`
 followed by ASCII letters, digits, and `_`, in any case, and a version is a
 decimal integer of at least 1 with no leading zero; a type tag always has a
 version. So `Bytes@1`, `bytes@1`, `Abc123@1234`, `core.Thing@1`, `Sys.Boop@1`,
-`sys.beep.Boop@1`, `sys_x.Boop@1`, `_@1`, and `quote@1` are type tags.
-Neither a type tag's prefixes nor its case carry meaning of their own: a type
-tag which is not a standard type reads as a `pickle` like any other. The
-escapes `/object` and `/quote` and the hole marker `/hole` are the format's
-own forms rather than types, and their names, having no version, are not type
-tags; each is read as its form, never as a pickle. Any other key beginning
-with `/` is a reserved-form violation, a syntax error: a bare `/`, a key whose
-remainder is not a type tag (`/widget`, `/Bytes`, and `/fid1`, which have no
-version; `/sys.Boop`, which has a prefix and no version; `/Bytes@0`,
-`/Bytes@01`, `/ Bytes@1`, `/By-tes@1`, and `/sys$x.Boop@1`; and
-`/sys..Boop@1` and `/.Boop@1`, which have an empty prefix), a reserved key in
-an object that has other keys (`{"/object":{"a":1},"b":2}`,
-`{"/quote":1,"a":1}`), `/hole` anywhere but directly inside an array or with a count that is not a
-positive integer, and `/object` over anything but an object.
+`sys.beep.Boop@1`, `sys_x.Boop@1`, `_@1`, and `quote@1` are type tags. Neither a
+type tag's prefixes nor its case carry meaning of their own: a type tag which is
+not a standard type reads as a `pickle` like any other. The escapes `/object`
+and `/quote` and the hole marker `/hole` are the format's own forms rather than
+types, and their names, having no version, are not type tags; each is read as
+its form, never as a pickle. Any other key beginning with `/` is a reserved-form
+violation, a syntax error: a bare `/`, a key whose remainder is not a type tag
+(`/widget`, `/Bytes`, and `/fid1`, which have no version; `/sys.Boop`, which has
+a prefix and no version; `/Bytes@0`, `/Bytes@01`, `/ Bytes@1`, `/By-tes@1`, and
+`/sys$x.Boop@1`; and `/sys..Boop@1` and `/.Boop@1`, which have an empty prefix),
+a reserved key in an object that has other keys (`{"/object":{"a":1},"b":2}`,
+`{"/quote":1,"a":1}`), `/hole` anywhere but directly inside an array or with a
+count that is not a positive integer, and `/object` over anything but an object.
 
 The two escapes compose, and each is read on its own terms where it appears:
 inside `/object` the inner object's keys are literal but its values are read
@@ -104,8 +103,8 @@ tag, its payload made from the state:
 * `Bytes@1`: The state is base64url, possibly empty. Read as `blob`.
 * `Hash@1`: The state is
   <code>{"tag":<i>string</i>,"hash":<i>base64url</i>}</code>, the tag in the
-  [tag syntax](../manual/data-model/README.md#tags) and the hash possibly empty. Read
-  as `hash`.
+  [tag syntax](../manual/data-model/README.md#tags) and the hash possibly empty.
+  Read as `hash`.
 * `Message@1`: The state is
   <code>{"args":<i>array</i>,"keywords":<i>object</i>,"name":<i>string</i>}</code>,
   exactly those three properties: `args` and `keywords` read normally, as an

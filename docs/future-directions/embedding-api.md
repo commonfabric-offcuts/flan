@@ -4,8 +4,8 @@ An embedding API
 An easy way for a JavaScript program to run Flan with the `flan` library, with
 documentation written for the people who do: one call which gives a
 [vat](../manual/runtime/vats.md) the standard `core:` sources and a
-[grant](../manual/runtime/imports.md#the-grant), ready to run a program, and a page of
-this manual on how to use it.
+[grant](../manual/runtime/imports.md#the-grant), ready to run a program, and a
+page of this manual on how to use it.
 
 Today all of it can be done, but in pieces. A program embedding the library
 parses the Flan text, makes an import resolution out of the facilities it grants

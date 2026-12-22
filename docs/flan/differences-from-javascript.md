@@ -25,13 +25,13 @@ A few reasons account for most of the differences, and the entries below
 refer to them by name:
 
 * **"Death before confusion."** The project's motto (see the
-  [manual](../manual/README.md)): a computation that can no longer be sure of its
-  own state stops, rather than carrying on. In the language, it means that
-  a form a reader could take two ways is an error until it is written one
-  way, and that a mistake shows up where it is made, as an error, rather
-  than as a wrong value somewhere later. JavaScript's leniencies (implicit
-  conversions, truthiness, `undefined` for what is missing) are the kind of
-  thing it rules out.
+  [manual](../manual/README.md)): a computation that can no longer be sure of
+  its own state stops, rather than carrying on. In the language, it means that a
+  form a reader could take two ways is an error until it is written one way, and
+  that a mistake shows up where it is made, as an error, rather than as a wrong
+  value somewhere later. JavaScript's leniencies (implicit conversions,
+  truthiness, `undefined` for what is missing) are the kind of thing it rules
+  out.
 * **Values are data.** Flan's values are those of the
   [data model](../manual/data-model/README.md), which it shares with the Common
   Fabric [`labs`](https://github.com/commonfabric/labs) project: a value is
@@ -39,10 +39,10 @@ refer to them by name:
   with the same content are equal and have the same hash. What has identity
   is apart from data, as an [identity-bearing
   object](../manual/runtime/README.md#identity-bearing-objects).
-* **Object capabilities.** Flan and its runtime are founded on the E
-  language and the object-capability model (see the manual's
-  [references](../manual/README.md#references)): a program has the authority it is
-  handed, and no other.
+* **Object capabilities.** Flan and its runtime are founded on the E language
+  and the object-capability model (see the manual's
+  [references](../manual/README.md#references)): a program has the authority it
+  is handed, and no other.
 * **Everything is a method call.** Every access form and operator is a
   call of a method of its operand, as in Smalltalk (see the
   [references](./README.md#references) of the Flan chapter, and
@@ -57,9 +57,9 @@ arrays with the same elements are different arrays, and either can be changed in
 place. In Flan, an `array`, a `record`, and every other value of the data model
 is data: it is its content, equal to every value with the same content, and
 never changed in place. A literal such as `{ ...r, x: v }`, or a method such as
-[`.with()`](../../src/flan-system/skeletons/core/base/Record.flan#with),
-makes a new value; there is no `a[i] = v` and no `r.x = v`. What has identity,
-and may have changing state, is an [`object`](../manual/runtime/object.md) (a function,
+[`.with()`](../../src/flan-system/skeletons/core/base/Record.flan#with), makes a
+new value; there is no `a[i] = v` and no `r.x = v`. What has identity, and may
+have changing state, is an [`object`](../manual/runtime/object.md) (a function,
 a stream, an object of a class a program defines), which is equal only to
 itself.
 
@@ -73,8 +73,8 @@ case. In JavaScript, such defensive copies are common, and cost both time
 and clarity about what the code does.
 
 Defined in: [Values](../manual/data-model/README.md#values),
-[Equality](../manual/data-model/README.md#equality),
-[identity-bearing objects](../manual/runtime/README.md#identity-bearing-objects).
+[Equality](../manual/data-model/README.md#equality), [identity-bearing
+objects](../manual/runtime/README.md#identity-bearing-objects).
 
 ### `int` and `float` are distinct types
 
@@ -252,7 +252,8 @@ search methods, such as `.locate()`, produce `void`.
 Why: so that `??` gives a default and `?` makes a test, as for any other
 absence: `s.locateSeq(t)?` is whether `s` holds `t`.
 
-Defined in: [The search methods](../manual/data-model/README.md#the-search-methods).
+Defined in: [The search
+methods](../manual/data-model/README.md#the-search-methods).
 
 ## Literal syntax
 
@@ -511,8 +512,8 @@ and equality as data, by which `[nan] == [nan]` too.
 
 Defined in: [Comparison operators](./operators.md#comparison-operators),
 [Equality](../manual/data-model/README.md#equality),
-[Order](../manual/data-model/README.md#order),
-[the intra-type comparisons](../manual/data-model/README.md#the-intra-type-comparisons).
+[Order](../manual/data-model/README.md#order), [the intra-type
+comparisons](../manual/data-model/README.md#the-intra-type-comparisons).
 
 ### Comparisons do not chain
 
@@ -685,11 +686,12 @@ message](../../src/flan-system/skeletons/core/base/Message.flan#applying-a-messa
 
 ### What is thrown is an `Error`, whose problem is data
 
-JavaScript throws any value. Flan throws an [`Error`](../manual/runtime/error.md):
-`throw` takes an `Error`, or a pickle, which becomes the problem of a new
-one, and anything else is an error. An error's problem is a
-[pickle](../../src/flan-system/skeletons/core/base/Pickle.flan), data which
-says what went wrong: the system's own are tagged
+JavaScript throws any value. Flan throws an
+[`Error`](../manual/runtime/error.md): `throw` takes an `Error`, or a pickle,
+which becomes the problem of a new one, and anything else is an error. An
+error's problem is a
+[pickle](../../src/flan-system/skeletons/core/base/Pickle.flan), data which says
+what went wrong: the system's own are tagged
 <code>core.problem.<i>Name</i>@1</code>. `try` is an expression.
 
 Why: what a `catch` catches is known by its class, with no test of its
@@ -838,8 +840,10 @@ Why: object capabilities. A program has the authority it is handed and no
 other, so what it can do is decided by whoever runs it, who may hand it a
 mock `stdout`, or nothing at all.
 
-Defined in: [The global environment](../manual/runtime/README.md#the-global-environment),
-[Import sources](../manual/runtime/imports.md), [The grant](../manual/runtime/imports.md#the-grant).
+Defined in: [The global
+environment](../manual/runtime/README.md#the-global-environment), [Import
+sources](../manual/runtime/imports.md), [The
+grant](../manual/runtime/imports.md#the-grant).
 
 ### `debugger` is a capability, not a statement
 
@@ -872,15 +876,14 @@ Defined in: [Imports](./imports.md).
 
 ### Vats, and no `async` yet
 
-JavaScript runs a program on an event loop, with promises and `async`
-functions. Flan runs a program in a
-[vat](../manual/runtime/README.md#vats), after E's: one thread of control and the
-objects made in it, [deterministic](../manual/runtime/README.md#determinism), so
-that nothing in it varies but its input, from one run or one implementation to
-another. A program granted
-[`vats`](../manual/runtime/vats.md) runs another program in a vat of its own, with
-only what it is granted. A call into another vat runs to its end before it
-returns; there is no `async`, `await`, or promise yet.
+JavaScript runs a program on an event loop, with promises and `async` functions.
+Flan runs a program in a [vat](../manual/runtime/README.md#vats), after E's: one
+thread of control and the objects made in it,
+[deterministic](../manual/runtime/README.md#determinism), so that nothing in it
+varies but its input, from one run or one implementation to another. A program
+granted [`vats`](../manual/runtime/vats.md) runs another program in a vat of its
+own, with only what it is granted. A call into another vat runs to its end
+before it returns; there is no `async`, `await`, or promise yet.
 
 Why: object capabilities, and vats as E has them. Calls between vats are
 to become eventual sends, giving promises, as in E; a synchronous call is

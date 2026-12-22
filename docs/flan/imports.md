@@ -68,23 +68,21 @@ a line is a whole import, and the next line a statement of its own.
 Which sources there are, and what each binds, is up to the context which
 prepares the program (see [import sources](../manual/runtime/imports.md)): `fvi`
 and `flan` offer the system's namespaces, `core:base`, `core:dataFormats`,
-`core:errors`, `core:guards`, `core:implementation`, `core:options`,
-`core:tty`, `core:intrinsics`, and `core:` itself, which convey no authority.
-A program's capabilities (`stdout`, `stdin`, `fileSystem`, and the like) are no
-source: it takes them, as its vat [grants](../manual/runtime/imports.md#the-grant)
-them, through the names it uses free. An import of a source the
-context does not offer, or of a name its source does not bind, is an error
-when the program is prepared, before any of it is evaluated. Every program
-has the
-[universal prelude](../manual/runtime/imports.md#the-universal-prelude): imports
-it has without writing them, the first of its imports, of the classes
-`Any`, `Value`, `Object`, the data types' classes (`Int`, `String`, and so
-on), `Error`, and `Function`, and of `intrinsics`. A program given on a
-command line (`fvi '...'`, `flan --eval '...'`) has the
-[command-line prelude](../manual/runtime/imports.md#the-command-line-prelude) too:
-imports of the namespaces `base`, `dataFormats`, `errors`,
-`implementation`, and `tty`. A prelude's
-names are declared as any import's are.
+`core:errors`, `core:guards`, `core:implementation`, `core:options`, `core:tty`,
+`core:intrinsics`, and `core:` itself, which convey no authority. A program's
+capabilities (`stdout`, `stdin`, `fileSystem`, and the like) are no source: it
+takes them, as its vat [grants](../manual/runtime/imports.md#the-grant) them,
+through the names it uses free. An import of a source the context does not
+offer, or of a name its source does not bind, is an error when the program is
+prepared, before any of it is evaluated. Every program has the [universal
+prelude](../manual/runtime/imports.md#the-universal-prelude): imports it has
+without writing them, the first of its imports, of the classes `Any`, `Value`,
+`Object`, the data types' classes (`Int`, `String`, and so on), `Error`, and
+`Function`, and of `intrinsics`. A program given on a command line (`fvi '...'`,
+`flan --eval '...'`) has the [command-line
+prelude](../manual/runtime/imports.md#the-command-line-prelude) too: imports of
+the namespaces `base`, `dataFormats`, `errors`, `implementation`, and `tty`. A
+prelude's names are declared as any import's are.
 
 ```console
 $ flan

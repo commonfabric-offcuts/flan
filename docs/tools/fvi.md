@@ -14,11 +14,11 @@ In a single run, `fvi`:
 3. Writes each result to stdout (or to a file) in one of the defined
    [output forms](../formats/fval1/README.md#output-forms).
 
-Values and their syntax are covered by the [data model](../manual/data-model) and
-[FVAL1](../formats/fval1) chapters and programs by the [Flan](../flan)
-page; this page covers how the tool is driven from a shell. To run a Flan
-program once, as a script, rather than against values, see the
-[`flan` command](./flan.md).
+Values and their syntax are covered by the [data model](../manual/data-model)
+and [FVAL1](../formats/fval1) chapters and programs by the [Flan](../flan) page;
+this page covers how the tool is driven from a shell. To run a Flan program
+once, as a script, rather than against values, see the [`flan`
+command](./flan.md).
 
 ## Synopsis
 
@@ -52,8 +52,8 @@ Input:
   bound. `--read-format` is still accepted alongside
   `--no-read`.
 * <code>--arg-format=<i>format</i></code>: How each argument after the
-  expression becomes a value of [`args`](../manual/runtime/args.md): `string` (the
-  default; each argument is one string, as given), `fval1`, `fvj1`, `json`,
+  expression becomes a value of [`args`](../manual/runtime/args.md): `string`
+  (the default; each argument is one string, as given), `fval1`, `fvj1`, `json`,
   or `jsonc` (each argument is parsed as exactly one value of that format), or
   `flan-code` (each argument is parsed as a program, whose AST is the value).
   Takes no variants. See [Arguments](#arguments).
@@ -104,11 +104,11 @@ holding it. Passing no expression is the same as passing `it`; an empty
 one is a program with no statements, which emits nothing.
 
 The options come before the program, and are read as
-[`core:options`](../manual/runtime/options.md) reads a command line: each value is
-attached to its option (`--write-to=out.txt`), and every argument which
-begins with `-` is an option word until the options end, at `--` or at the
-first argument which is not one (`-` alone included). So a program which
-begins with `-` follows `--`:
+[`core:options`](../manual/runtime/options.md) reads a command line: each value
+is attached to its option (`--write-to=out.txt`), and every argument which
+begins with `-` is an option word until the options end, at `--` or at the first
+argument which is not one (`-` alone included). So a program which begins with
+`-` follows `--`:
 
 ```console
 $ fvi --no-read -- '-1 + 3'
@@ -182,8 +182,8 @@ the input is written and how it is read:
   section below; `string` reads the input as text, each item becoming one
   `string` value; and `flan-code` reads the input as a Flan program, as [Flan
   code](#reading-flan-code). Each is the [data
-  format](../manual/runtime/data-formats.md) of the same name, which a program reads
-  with (`flan-code` is `flanCode`).
+  format](../manual/runtime/data-formats.md) of the same name, which a program
+  reads with (`flan-code` is `flanCode`).
 * _variants_ is a comma-separated list. `multi` (the default) reads a series
   of items, and `whole-file` reads the whole input as exactly one; the two are
   mutually exclusive. For `string` with `multi`, one of `newline-separated` (the
@@ -227,8 +227,8 @@ already produced for earlier files, reported as
 Stdin is read once: when `fvi` has read it to its end, as a source, it closes
 it, so a second `-` is an error when it is reached, after any output already
 produced for the sources before it, reported as a read of a [closed
-stream](../manual/runtime/streams.md#input-streams) is: ``stdin: Cannot read from
-`stdin`: it is closed.`` The program's `stdin` is the same stdin, and is
+stream](../manual/runtime/streams.md#input-streams) is: ``stdin: Cannot read
+from `stdin`: it is closed.`` The program's `stdin` is the same stdin, and is
 closed with it (see [Expressions](#expressions)).
 
 ```console
@@ -524,58 +524,52 @@ the program raises and does not catch ends that run, reaching `fvi` from
 its call of `run`, and its `exit.break(...)` ends its vat; either way,
 `fvi` ends as it says.
 
-Every program has the
-[universal prelude](../manual/runtime/imports.md#the-universal-prelude): imports
-of the classes `Any`, `Value`, `Object`, the data types' classes, `Error`,
-and `Function`, so that `it as Float` needs no import. A program given on
-the command line (not loaded with `--load-from`) has the
-[command-line prelude](../manual/runtime/imports.md#the-command-line-prelude) too:
-imports it has without writing them, of the namespaces `base`,
-`dataFormats`, `errors`, `implementation`, and `tty` (so
-`dataFormats.json`). A prelude's imports
-are the first of the program's, and their names are declared as any
-import's are, so the program may not declare them again. A program loaded
-with `--load-from` has only the universal prelude. Either way, as a
-top-level program, it has `exit`, its vat's
-[exit breaker](../manual/runtime/breaker.md#exit-in-a-top-level-program), if it
-uses the name without binding it.
+Every program has the [universal
+prelude](../manual/runtime/imports.md#the-universal-prelude): imports of the
+classes `Any`, `Value`, `Object`, the data types' classes, `Error`, and
+`Function`, so that `it as Float` needs no import. A program given on the
+command line (not loaded with `--load-from`) has the [command-line
+prelude](../manual/runtime/imports.md#the-command-line-prelude) too: imports it
+has without writing them, of the namespaces `base`, `dataFormats`, `errors`,
+`implementation`, and `tty` (so `dataFormats.json`). A prelude's imports are the
+first of the program's, and their names are declared as any import's are, so the
+program may not declare them again. A program loaded with `--load-from` has only
+the universal prelude. Either way, as a top-level program, it has `exit`, its
+vat's [exit breaker](../manual/runtime/breaker.md#exit-in-a-top-level-program),
+if it uses the name without binding it.
 
-The program [imports](../flan/imports.md#imports), before its other
-statements, what else it uses, from every
-[import source](../manual/runtime/imports.md) `fvi` offers, the `core:` ones; and
-it uses by name what its vat
+The program [imports](../flan/imports.md#imports), before its other statements,
+what else it uses, from every [import source](../manual/runtime/imports.md)
+`fvi` offers, the `core:` ones; and it uses by name what its vat
 [grants](../manual/runtime/imports.md#the-grant) it, the vat's capabilities (the
-streams `stdin`, `stdout`, and `stderr`, the
-[file system](../manual/runtime/file-system.md) `fileSystem`, the
-[terminal object](../manual/runtime/terminal.md) `terminal`, which reaches the
-controlling terminal, and [`debugger`](../manual/runtime/debugger.md)) and
-the run's [`args`, `argv`, and
-`env`](../manual/runtime/args.md): `env` is a record of the environment variables,
-`argv` an array of the raw command-line arguments (the program as the host
-names it, then every argument exactly as given), and `args` the arguments
-after the expression, translated per `--arg-format`. An import of a source
-or a name which is not there is a usage error, located at the import and
-found before any input is read, as an unbound variable is.
+streams `stdin`, `stdout`, and `stderr`, the [file
+system](../manual/runtime/file-system.md) `fileSystem`, the [terminal
+object](../manual/runtime/terminal.md) `terminal`, which reaches the controlling
+terminal, and [`debugger`](../manual/runtime/debugger.md)) and the run's
+[`args`, `argv`, and `env`](../manual/runtime/args.md): `env` is a record of the
+environment variables, `argv` an array of the raw command-line arguments (the
+program as the host names it, then every argument exactly as given), and `args`
+the arguments after the expression, translated per `--arg-format`. An import of
+a source or a name which is not there is a usage error, located at the import
+and found before any input is read, as an unbound variable is.
 
-The program reads stdin through `stdin`, an
-[input stream](../manual/runtime/streams.md#input-streams), as a program run by
-[`flan`](./flan.md) does. Where `fvi` reads its input from stdin
-too, the two share it: `fvi` reads it through the same `stdin`, with
-the methods of [`core:dataFormats`](../manual/runtime/data-formats.md), as a program
-would, and each read, the program's or `fvi`'s, takes bytes the other has
-not, so a program which reads `stdin` while `fvi` reads values from it
-takes some of the input from under `fvi`. Which bytes each gets is not
-specified.
-Once `fvi` has read stdin to its end, it [closes](#reading-from-files) it,
-for the program too: a read of `stdin` after that, as in a run against
-the one value of a `whole-file` read, is the error ``Cannot read from
-`stdin`: it is closed.``, and so is a read by `fvi` of a `stdin` which the
-program has closed. Before each read of `stdin`, `fvi` writes out what
-output it has held back, so that a prompt the program writes comes out
-before the program waits for input. The program opens files through `fileSystem`, the
-[file system](../manual/runtime/file-system.md), as a program run by `flan` does,
-and `fvi` closes the files still open when the program ends, however it
-ends.
+The program reads stdin through `stdin`, an [input
+stream](../manual/runtime/streams.md#input-streams), as a program run by
+[`flan`](./flan.md) does. Where `fvi` reads its input from stdin too, the two
+share it: `fvi` reads it through the same `stdin`, with the methods of
+[`core:dataFormats`](../manual/runtime/data-formats.md), as a program would, and
+each read, the program's or `fvi`'s, takes bytes the other has not, so a program
+which reads `stdin` while `fvi` reads values from it takes some of the input
+from under `fvi`. Which bytes each gets is not specified. Once `fvi` has read
+stdin to its end, it [closes](#reading-from-files) it, for the program too: a
+read of `stdin` after that, as in a run against the one value of a `whole-file`
+read, is the error ``Cannot read from `stdin`: it is closed.``, and so is a read
+by `fvi` of a `stdin` which the program has closed. Before each read of `stdin`,
+`fvi` writes out what output it has held back, so that a prompt the program
+writes comes out before the program waits for input. The program opens files
+through `fileSystem`, the [file system](../manual/runtime/file-system.md), as a
+program run by `flan` does, and `fvi` closes the files still open when the
+program ends, however it ends.
 
 A variable in the program which is not `it`, and which no declaration before
 it in the list declares (nor import binds, the prelude's included, if the
@@ -694,13 +688,13 @@ error. A comma in place of the colon after a format name is one too, and the
 message gives the form with the colon: `--write-format=fvj1,indented` is
 refused with a suggestion of `fvj1:indented`.
 
-A result FVAL1 cannot write, a value with a pickle tag outside the
-[type tag syntax](../manual/data-model/README.md#tags) (such as `com.example.Draft`,
-which has no version) or a hash tag outside the [tag
+A result FVAL1 cannot write, a value with a pickle tag outside the [type tag
+syntax](../manual/data-model/README.md#tags) (such as `com.example.Draft`, which
+has no version) or a hash tag outside the [tag
 syntax](../manual/data-model/README.md#tags), or an [identity-bearing
-object](../manual/runtime/README.md#identity-bearing-objects), is a runtime error,
-reported like an access error and stopping the run; `--write-format=debug`
-writes it.
+object](../manual/runtime/README.md#identity-bearing-objects), is a runtime
+error, reported like an access error and stopping the run;
+`--write-format=debug` writes it.
 
 ### Indented form (the default)
 
@@ -790,11 +784,11 @@ form](../formats/debug.md), which can write any value: FVAL1 for every value
 FVAL1 can write, and otherwise the same layout with the tags FVAL1 cannot carry
 written anyway. It takes `indented` (the default) and `compact`, but not
 `prefixed`. It writes with
-[`debugger.format`](../manual/runtime/debugger.md#debuggerformat), in the program's own
-vat, so that an object of a [class a program
+[`debugger.format`](../manual/runtime/debugger.md#debuggerformat), in the
+program's own vat, so that an object of a [class a program
 defines](../flan/classes.md#output-forms) is written with its instance
-variables, `#P(12) {x:1}`; what a program writes with
-`core:dataFormats`' `debug` never shows them.
+variables, `#P(12) {x:1}`; what a program writes with `core:dataFormats`'
+`debug` never shows them.
 
 ```console
 $ fvi --no-read --write-format=debug:compact '#"Odd Tag"(#base64["x-y": AA])'
@@ -966,19 +960,20 @@ either `--incremental-writes` setting: text printed while an expression is
 evaluated is written before that expression's result, and everything printed or
 written before an error is written before its message. A value printed with a
 data format's `write` is written whole, or as it is made, as the
-[`incrementalWrites`](../manual/runtime/data-formats.md#the-print-keyword-arguments) keyword
-argument of that call says, wherever it is printed to; `--incremental-writes` is about the
-results, and has no part in it.
+[`incrementalWrites`](../manual/runtime/data-formats.md#the-print-keyword-arguments)
+keyword argument of that call says, wherever it is printed to;
+`--incremental-writes` is about the results, and has no part in it.
 
 A value which a program prints to `stdout` or `stderr` takes `fvi`'s settings
 for that stream where the program does not say how: one printed with no
 [`palette` or no
-`width`](../manual/runtime/data-formats.md#the-style-keyword-arguments) of its own is
-colored and laid out as the `--tty` option and where the stream goes decide (see
-[terminal output](./terminal-output.md#what-it-applies-to)), whatever the
-results are, and wherever they go. A string which it prints is plain, unless the
-program gives it a [style](../manual/runtime/streams.md#the-style-of-a-printed-string).
-The results themselves are printed as [below](#terminal-output).
+`width`](../manual/runtime/data-formats.md#the-style-keyword-arguments) of its
+own is colored and laid out as the `--tty` option and where the stream goes
+decide (see [terminal output](./terminal-output.md#what-it-applies-to)),
+whatever the results are, and wherever they go. A string which it prints is
+plain, unless the program gives it a
+[style](../manual/runtime/streams.md#the-style-of-a-printed-string). The results
+themselves are printed as [below](#terminal-output).
 
 ```console
 $ fvi --write-format=compact 'import { debug } from core:dataFormats; stdout.printStr("before\n"); it; debug.write(stdout, it.length)' <<<'[1, 2]'
@@ -1007,10 +1002,11 @@ What is `fvi`'s alone:
 * **The results are printed as a data format's `write` prints.** `fvi` works its
   write format, its `--tty` option, its `--incremental-writes` option, and what
   it detects out into a format, and the keyword arguments which that format's
-  [`write`](../manual/runtime/data-formats.md#the-print-keyword-arguments) takes: a
-  layout, a prefix or none, a width or none, whether the text is written as it
-  is made, and a palette or none. So a program which calls that format's `write`
-  with the same keyword arguments writes exactly what `fvi` writes for a result.
+  [`write`](../manual/runtime/data-formats.md#the-print-keyword-arguments)
+  takes: a layout, a prefix or none, a width or none, whether the text is
+  written as it is made, and a palette or none. So a program which calls that
+  format's `write` with the same keyword arguments writes exactly what `fvi`
+  writes for a result.
 * **A result which cannot be written** is ended with a newline when the output
   is a terminal, and the text before it is written or not as [incremental
   writing](#incremental-writing) says.
@@ -1021,9 +1017,10 @@ What is `fvi`'s alone:
 to stdout (whatever `--write-to` or `--append-to` names, which is not opened).
 Either one does nothing else: no input is read, no expression is evaluated, and
 the exit status is zero. Each acts where it is among the options, as
-[`core:options`](../manual/runtime/options.md#options-which-stop-the-parsing) reads
-them: a mistake before it is reported, and nothing after it is read, so the
-first of the two acts; after the program, `--help` is the program's argument.
+[`core:options`](../manual/runtime/options.md#options-which-stop-the-parsing)
+reads them: a mistake before it is reported, and nothing after it is read, so
+the first of the two acts; after the program, `--help` is the program's
+argument.
 
 ```console
 $ fvi --bogus --help

@@ -3,8 +3,8 @@ Runtime library: errors
 
 An error, in a program, is an object of the class `Error`, which
 [`core:base`](./imports.md#core) holds: what a
-[`throw`](../../flan/try-and-throw.md#errors-as-values-try-and-throw) throws and a
-`catch` catches. An error carries three things:
+[`throw`](../../flan/try-and-throw.md#errors-as-values-try-and-throw) throws and
+a `catch` catches. An error carries three things:
 
 * `problem`: a
   [pickle](../../../src/flan-system/skeletons/core/base/Pickle.flan), what went

@@ -22,10 +22,10 @@ node at all. Two texts which mean the same, such as `a.x` and
 `a."get x"()`, parse to the same nodes; what tells them apart is only where
 they are, in their [spans](./spans.md).
 
-Being values, nodes are equal by the data model's rules, can be written in
-any format that carries their tags, and read back as the same values. A
-program gets the AST of Flan text as a value by reading the text with the
-[data format](../../manual/runtime/data-formats.md#reading-flan-code) `flanCode`, as
+Being values, nodes are equal by the data model's rules, can be written in any
+format that carries their tags, and read back as the same values. A program gets
+the AST of Flan text as a value by reading the text with the [data
+format](../../manual/runtime/data-formats.md#reading-flan-code) `flanCode`, as
 `fvi` does with `--read-format=flan-code`.
 
 ## Tags

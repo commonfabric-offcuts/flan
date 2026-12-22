@@ -1,14 +1,13 @@
 Deterministic per-vat metering
 ==============================
 
-Bounding what a [vat](../manual/runtime/vats.md) may spend, in steps and in memory,
-the same way in every implementation. Today nothing bounds either, beyond
-the [limits](../limits.md) on single values: a loop which never ends runs
+Bounding what a [vat](../manual/runtime/vats.md) may spend, in steps and in
+memory, the same way in every implementation. Today nothing bounds either,
+beyond the [limits](../limits.md) on single values: a loop which never ends runs
 until the process is stopped, and one which keeps more and more values runs
-until the host runs out of memory, ending the whole process, every vat in
-it. A wall-clock
-timeout would stop the first, but not deterministically: the same vat, on
-the same input, could finish or not, as the host's load allows.
+until the host runs out of memory, ending the whole process, every vat in it. A
+wall-clock timeout would stop the first, but not deterministically: the same
+vat, on the same input, could finish or not, as the host's load allows.
 
 The shape is an optional budget given to a vat when it is made:
 

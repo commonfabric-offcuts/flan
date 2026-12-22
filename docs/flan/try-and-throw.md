@@ -1,11 +1,11 @@
 Errors as values: `try` and `throw`
 ===================================
 
-A program may catch an error and carry on, and raise one of its own. An
-error is an object of the class `Error` (in [`core:base`](../manual/runtime/error.md)),
+A program may catch an error and carry on, and raise one of its own. An error is
+an object of the class `Error` (in [`core:base`](../manual/runtime/error.md)),
 carrying three things: its **problem**, a
-[pickle](../../src/flan-system/skeletons/core/base/Pickle.flan) saying what
-went wrong (the error's data: the system's problems are tagged
+[pickle](../../src/flan-system/skeletons/core/base/Pickle.flan) saying what went
+wrong (the error's data: the system's problems are tagged
 <code>core.problem.<i>Name</i>@1</code>, and a program's own may be tagged
 however it likes); its **stack**, the frames which were being evaluated where
 the error was made; and its **cause**, the error it wraps, if any.
@@ -124,11 +124,10 @@ $ flan
 
 **An uncaught error** is reported as any runtime error is (see
 [Errors](./evaluation.md#errors)): at the span of the first frame of its stack
-(without a
-location if the stack is empty), with its problem's message, which is the
-errors catalog's for a system problem and the compact `debug` form of any
-other pickle. [`core:errors`](../manual/runtime/errors.md) has the functions which
-render these, `messageOf()` and `locationOf()`.
+(without a location if the stack is empty), with its problem's message, which is
+the errors catalog's for a system problem and the compact `debug` form of any
+other pickle. [`core:errors`](../manual/runtime/errors.md) has the functions
+which render these, `messageOf()` and `locationOf()`.
 
 ```console
 $ flan

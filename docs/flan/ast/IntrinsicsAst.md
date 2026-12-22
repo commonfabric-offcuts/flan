@@ -5,9 +5,9 @@ Flan AST types: `IntrinsicsAst`
 type IntrinsicsAst = #core.flan.ast.Intrinsics@1(null)
 ```
 
-`core.flan.ast.Intrinsics@1`, whose payload is `null` (so it has no span):
-the [intrinsics object](../../manual/runtime/intrinsics.md), the target of the calls
+`core.flan.ast.Intrinsics@1`, whose payload is `null` (so it has no span): the
+[intrinsics object](../../manual/runtime/intrinsics.md), the target of the calls
 the comparison, arithmetic, bitwise, coercion, and instance-test operators,
-templates, spreads, messages, and the pickle, array, and record literals with
-an expression in them parse to. See
-[the intrinsics object](./intrinsics-object.md).
+templates, spreads, messages, and the pickle, array, and record literals with an
+expression in them parse to. See [the intrinsics
+object](./intrinsics-object.md).

@@ -9,10 +9,11 @@ detected where the option does not say.
 
 What a tool works out for an output is two things, a palette and a width, and it
 does none of the printing itself. Each value is printed there as a data format's
-[`write`](../manual/runtime/data-formats.md#the-style-keyword-arguments) prints it with
-that `palette` and that `width`, which a program can give itself. What they make
-of the value's text is in [styled output](../formats/styled-output.md), and
-[terminal palettes](../manual/runtime/tty.md) has how a palette is chosen.
+[`write`](../manual/runtime/data-formats.md#the-style-keyword-arguments) prints
+it with that `palette` and that `width`, which a program can give itself. What
+they make of the value's text is in [styled
+output](../formats/styled-output.md), and [terminal
+palettes](../manual/runtime/tty.md) has how a palette is chosen.
 
 ## What it applies to
 
@@ -33,9 +34,10 @@ These are the outputs which a tool works out settings for:
 
 Nothing else is colored or laid out by a tool. A string printed with `printStr`
 is styled only as the program
-[says](../manual/runtime/streams.md#the-style-of-a-printed-string). A value printed to a
-file which the program opens is plain, unless the program says otherwise. And
-the tools' own messages, the errors on stderr among them, are always plain.
+[says](../manual/runtime/streams.md#the-style-of-a-printed-string). A value
+printed to a file which the program opens is plain, unless the program says
+otherwise. And the tools' own messages, the errors on stderr among them, are
+always plain.
 
 What is detected is detected for each output by itself, so stdout may be a
 terminal and stderr not, while an option which is given a value has that value
@@ -173,9 +175,9 @@ The detected depth is `@rgb` when `COLORTERM` is `truecolor` or `24bit`,
 `@xterm256` when `TERM` contains `256color`, and `@ansi16` otherwise.
 
 An output which is colored has a palette, every color of it
-[resolved](../manual/runtime/tty.md#colors-per-depth) for the depth: the default palette
-of the color mode, with any overrides laid over it. One which is not colored has
-none.
+[resolved](../manual/runtime/tty.md#colors-per-depth) for the depth: the default
+palette of the color mode, with any overrides laid over it. One which is not
+colored has none.
 
 ```console
 $ fvi --tty='{ color: @ansi16 }' --write-format=compact \
@@ -185,14 +187,14 @@ $ fvi --tty='{ color: @ansi16 }' --write-format=compact \
 
 ### The color mode
 
-There is a [default palette](../manual/runtime/tty.md#the-default-palettes) for each of
-two color modes: `@light`, for a light terminal background, and `@dark`, for a
-dark one. The `colorMode` option picks the mode. With `@auto`, the default, it
-is detected: when the output is a terminal and is colored, the tool [asks the
-terminal](../manual/runtime/terminal.md#asking-the-terminal) for its background color,
-which is [judged](../manual/runtime/tty.md#light-or-dark) light or dark. When the
-terminal does not answer with a color, or the output is not a terminal, the mode
-is `@light`.
+There is a [default palette](../manual/runtime/tty.md#the-default-palettes) for
+each of two color modes: `@light`, for a light terminal background, and `@dark`,
+for a dark one. The `colorMode` option picks the mode. With `@auto`, the
+default, it is detected: when the output is a terminal and is colored, the tool
+[asks the terminal](../manual/runtime/terminal.md#asking-the-terminal) for its
+background color, which is [judged](../manual/runtime/tty.md#light-or-dark)
+light or dark. When the terminal does not answer with a color, or the output is
+not a terminal, the mode is `@light`.
 
 The asking is as the terminal object's `queryBackground()` asks, and so a
 terminal which answers nothing takes a second. The tools ask for themselves as
@@ -209,8 +211,8 @@ follows:
 * **How often.** Once in a run, whatever number of outputs need the answer.
 * **What the user has typed.** Input waiting at the terminal is kept for
   whatever reads the terminal, or lost, as when [the terminal object
-  asks](../manual/runtime/terminal.md#asking-the-terminal), whichever output the answer
-  is for. In `flan`'s [interactive
+  asks](../manual/runtime/terminal.md#asking-the-terminal), whichever output the
+  answer is for. In `flan`'s [interactive
   session](./flan.md#interactive-session), it appears at the prompt.
 
 To avoid the exchange altogether, give a `colorMode` of `@light` or `@dark`.
@@ -219,9 +221,9 @@ To avoid the exchange altogether, give a `colorMode` of `@light` or `@dark`.
 
 The `paletteOverrides` option is laid over the default palette of the color
 mode, as `overlayPalette()` [lays one palette over
-another](../manual/runtime/tty.md#laying-one-palette-over-another). Its colors may be
-[given per depth](../manual/runtime/tty.md#colors-per-depth), as those of the default
-palettes are. It is either of these:
+another](../manual/runtime/tty.md#laying-one-palette-over-another). Its colors
+may be [given per depth](../manual/runtime/tty.md#colors-per-depth), as those of
+the default palettes are. It is either of these:
 
 * **A palette,** which overrides that of whichever mode is in effect.
 * **A per-mode record,** <code>{ light: <i>palette</i>, dark: <i>palette</i>
@@ -244,9 +246,9 @@ $ fvi --write-format=compact <<<'{ a: "x" }' --tty="{ color: @ansi16, \
 
 ### A border and no width
 
-The default palettes have no [border](../formats/styled-output.md#the-border), so
-only overrides can give one, and it needs a width to be drawn at. It is a usage
-error in either of these cases:
+The default palettes have no [border](../formats/styled-output.md#the-border),
+so only overrides can give one, and it needs a width to be drawn at. It is a
+usage error in either of these cases:
 
 * The overrides name `border` (other than as `border: null`), in either mode of
   a per-mode record, beside `width: @none`. This is so whether or not anything

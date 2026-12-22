@@ -96,11 +96,11 @@ true
   class's `static const`: `MAX_WIDTH`, `Point.ORIGIN`. A program's own
   top-level `const`s (a one-liner's, a script's) are its working values,
   not constants of a module, and are camelCase.
-* **A guard bound by a `const` is capitalized, as a class's name is,** at
-  every level, a module's and a function's alike, since it stands where a
-  class does, after `::`: `const Mode = oneOf(@light, @dark, name: @Mode)`.
-  A guard made by [`core:guards`](../manual/runtime/guards.md) is given that name
-  as its `name:` too, which its errors then show.
+* **A guard bound by a `const` is capitalized, as a class's name is,** at every
+  level, a module's and a function's alike, since it stands where a class does,
+  after `::`: `const Mode = oneOf(@light, @dark, name: @Mode)`. A guard made by
+  [`core:guards`](../manual/runtime/guards.md) is given that name as its `name:`
+  too, which its errors then show.
 * **A tag** is a dotted, lowercase prefix and a capitalized name, with a
   version: `my.app.Problem@1`. The `core.` prefix is the system's own.
 * **Whole words,** but for two abbreviations: `opt` for "optional" and

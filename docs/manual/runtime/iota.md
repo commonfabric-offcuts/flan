@@ -16,12 +16,12 @@ Two `iota`s are [ordered](../data-model/README.md#order) by sequence number.
 Among the values of other types, an `iota` is in the place of its class's
 name, `Iota`, between `Int` and `Message`, and so before every object.
 
-The `iota` of a [built-in object](./README.md#the-global-environment)
-has a name, which is the object's: the name a vat's grant holds the object
-under
-(`stdout`, `stdin`, and so on). An `iota` that a program makes has none. A
-name says what an `iota` is the `iota` of, and is no part of its identity: it has no
-bearing on equality or on [hashing](../../formats/hashing.md#the-flan-algorithm).
+The `iota` of a [built-in object](./README.md#the-global-environment) has a
+name, which is the object's: the name a vat's grant holds the object under
+(`stdout`, `stdin`, and so on). An `iota` that a program makes has none. A name
+says what an `iota` is the `iota` of, and is no part of its identity: it has no
+bearing on equality or on
+[hashing](../../formats/hashing.md#the-flan-algorithm).
 
 ```console
 $ flan

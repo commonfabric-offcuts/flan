@@ -2,17 +2,16 @@ Standard pickle tags
 ======================
 
 Two of the type tags that the Common Fabric
-[`labs`](https://github.com/commonfabric/labs) project's data model defines
-name kinds of value that have no type of their own in this data model:
-`KeyPair@1` and `Unavailable@1`. These are the **standard pickle tags**. A
-value under one of them is a
-[`pickle`](../../src/flan-system/skeletons/core/base/Pickle.flan) like any
-other: its class is `Pickle`, its parts are its `.tag` and its `.payload`, FVAL1
-reads and writes it as it does every pickle, and it is equal to a pickle with
-the same tag and an equal payload, and to nothing else. Flan gives such a pickle
-no methods of its own: `x.payload[@reason]` is the reason of an `Unavailable@1`.
-It [hashes](../formats/hashing.md) as any pickle does, which is the hash `labs` gives the
-value.
+[`labs`](https://github.com/commonfabric/labs) project's data model defines name
+kinds of value that have no type of their own in this data model: `KeyPair@1`
+and `Unavailable@1`. These are the **standard pickle tags**. A value under one
+of them is a [`pickle`](../../src/flan-system/skeletons/core/base/Pickle.flan)
+like any other: its class is `Pickle`, its parts are its `.tag` and its
+`.payload`, FVAL1 reads and writes it as it does every pickle, and it is equal
+to a pickle with the same tag and an equal payload, and to nothing else. Flan
+gives such a pickle no methods of its own: `x.payload[@reason]` is the reason of
+an `Unavailable@1`. It [hashes](../formats/hashing.md) as any pickle does, which
+is the hash `labs` gives the value.
 
 ```console
 $ flan

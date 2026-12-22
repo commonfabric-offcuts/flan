@@ -15,13 +15,13 @@ written exactly as FVAL1 writes it, in the same two layouts, indented
 Where writing a value as FVAL1 is an error, `debug` writes it anyway, in the
 same layout:
 
-* A tag outside its FVAL1 syntax (the
-  [type tag syntax](../manual/data-model/README.md#tags) for a pickle, the
-  [tag syntax](../manual/data-model/README.md#tags) for a hash and for a `quant`'s
-  unit) is written as it is when it fits the unquoted syntax Flan reads in
-  its place (a `.`-joined sequence of identifiers with an optional version of
-  at least 1, such as `com.example.Draft` or `a.b`, and for a hash or a unit
-  also a single identifier such as `fid1`), and quoted as a
+* A tag outside its FVAL1 syntax (the [type tag
+  syntax](../manual/data-model/README.md#tags) for a pickle, the [tag
+  syntax](../manual/data-model/README.md#tags) for a hash and for a `quant`'s
+  unit) is written as it is when it fits the unquoted syntax Flan reads in its
+  place (a `.`-joined sequence of identifiers with an optional version of at
+  least 1, such as `com.example.Draft` or `a.b`, and for a hash or a unit also a
+  single identifier such as `fid1`), and quoted as a
   [string](../../src/flan-system/skeletons/core/base/String.flan) otherwise
   (`"Odd Tag"`, `"x-y"`, and as a pickle tag, `"widget"`).
 * An [identity-bearing object](#identity-bearing-objects) is written in a
@@ -50,19 +50,19 @@ $ flan
 
 An [identity-bearing
 object](../manual/runtime/README.md#identity-bearing-objects) is written as `#`,
-the name of its [class](../manual/runtime/class.md), and in parentheses what tells
-it from others of its class: the name of its `iota`, written as a record
-key is (as it is when it is an identifier, and quoted as a string
-otherwise), or, for an `iota` with no name, its sequence number in decimal.
+the name of its [class](../manual/runtime/class.md), and in parentheses what
+tells it from others of its class: the name of its `iota`, written as a record
+key is (as it is when it is an identifier, and quoted as a string otherwise),
+or, for an `iota` with no name, its sequence number in decimal.
 
 * An [`iota`](../manual/runtime/iota.md) is <code>#Iota(<i>name</i>)</code>, or
   <code>#Iota(<i>sequence</i>)</code> if it has no name: `#Iota(stdout)`,
   `#Iota(0)`.
-* An [object](../manual/runtime/object.md) is written with its own `iota`'s name or
-  number: `#OutputStream(stdout)`, `#ValueFormat(json)`, `#Function(f)`, and
+* An [object](../manual/runtime/object.md) is written with its own `iota`'s name
+  or number: `#OutputStream(stdout)`, `#ValueFormat(json)`, `#Function(f)`, and
   `#Function(12)` for an anonymous function. A
-  [forwarder](../manual/runtime/vats.md#what-crosses) is `#Forwarder(...)`, with the
-  name of what it stands for.
+  [forwarder](../manual/runtime/vats.md#what-crosses) is `#Forwarder(...)`, with
+  the name of what it stands for.
 * A [class](../manual/runtime/class.md) is <code>#Class(<i>name</i>)</code>,
   whatever its own class (its metaclass): `#Class(Int)`, `#Class(Point)`,
   `#Class(5)` for an anonymous class (whose `iota` has no name), and

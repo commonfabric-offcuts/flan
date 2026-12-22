@@ -324,8 +324,8 @@ expression operator is what may follow an expression to go on with it.
 * `[start..end]` and `[start..!end]` are the **slice forms**: on an
   [array](../../src/flan-system/skeletons/core/base/Array.flan), a
   [string](../../src/flan-system/skeletons/core/base/String.flan), or a
-  [`blob`](../../src/flan-system/skeletons/core/base/Blob.flan), each yields
-  a value of the receiver's type holding its elements (code points, bytes) from
+  [`blob`](../../src/flan-system/skeletons/core/base/Blob.flan), each yields a
+  value of the receiver's type holding its elements (code points, bytes) from
   index `start` through `end`, included with `..` and not included with `..!`.
   With no end (`[start..]`, `[start..!]`), the slice runs to the end of the
   value; with no start (`[..end]`, `[..!end]`), the start is `0`. A slice with
@@ -335,8 +335,8 @@ expression operator is what may follow an expression to go on with it.
   are each one token, and not operators, so an inclusive end which is a negation
   is written in parentheses (`it[0..(!x)]`). The start must be a non-negative
   `int`, and the end an `int` not less than the start; both ends are clamped to
-  the length, as the [data model](../manual/data-model/README.md#slices) defines them.
-  A slice form is never in a position which [accepts
+  the length, as the [data model](../manual/data-model/README.md#slices) defines
+  them. A slice form is never in a position which [accepts
   `void`](./evaluation.md#producing-void) on its own account: it has no form
   which produces `void`.
 
@@ -366,15 +366,13 @@ expression operator is what may follow an expression to go on with it.
   ```
 * `(arguments)` is a **call**: it calls the receiver. The arguments are a
   method's: zero or more, each an expression, an argument spread, or an optional
-  argument, with no trailing comma. An [`object`](../manual/runtime/object.md) can be
-  called exactly when it
-  has the method `op ()`, and a [function](../manual/runtime/function.md) is such
-  an object; calling anything else is a runtime error. A call
-  may follow any expression, and any of the four forms may follow it:
-  `(f)(1)`, `it[@f](1)`, `f(1)(2)`, `f(1).length`. In a
+  argument, with no trailing comma. An [`object`](../manual/runtime/object.md)
+  can be called exactly when it has the method `op ()`, and a
+  [function](../manual/runtime/function.md) is such an object; calling anything
+  else is a runtime error. A call may follow any expression, and any of the four
+  forms may follow it: `(f)(1)`, `it[@f](1)`, `f(1)(2)`, `f(1).length`. In a
   [top-level program](./programs.md#top-level-programs) or a block, a `(` at the
-  start
-  of a line begins a new expression, as anything at the start of a line
+  start of a line begins a new expression, as anything at the start of a line
   does, so a call's `(` is on the line of what it calls.
 * <code>(&#42;<i>message</i>)</code> is the **application of a message**:
   it calls the receiver's method which the message names, with the
@@ -417,12 +415,11 @@ expression operator is what may follow an expression to go on with it.
 Which classes make instances, and of what arguments, is a matter of the class
 (see [construction](../manual/runtime/class.md#construction)): of the built-in
 classes, today the two are [`Error`](../manual/runtime/error.md) and
-[`RewindableInputStream`](../manual/runtime/streams.md#rewindable-input-streams); and a
-class a program defines with a [class statement](./classes.md) makes its objects
-this way. A `new` of a class which makes none (the
-abstract classes, the classes of the data types, and the classes of objects
-only the system makes) is a runtime error, and so is a `new` of a value
-which is not a class.
+[`RewindableInputStream`](../manual/runtime/streams.md#rewindable-input-streams);
+and a class a program defines with a [class statement](./classes.md) makes its
+objects this way. A `new` of a class which makes none (the abstract classes, the
+classes of the data types, and the classes of objects only the system makes) is
+a runtime error, and so is a `new` of a value which is not a class.
 
 ```console
 $ flan

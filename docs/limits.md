@@ -144,9 +144,9 @@ within a symbol's limit of 1024 code points (below).
 These are the limits on depth and on the sizes of values which Flan, its
 formats, and `fvi` hold every implementation to, beyond the rules above. A
 program can read them as values: `core:implementation`'s
-[`limits`](./manual/runtime/implementation.md) holds each limit an implementation
-checks (the very figure it checks against), and the guarantees for source
-nesting and recursion.
+[`limits`](./manual/runtime/implementation.md) holds each limit an
+implementation checks (the very figure it checks against), and the guarantees
+for source nesting and recursion.
 
 Past a limit on depth or on size, the value or text is an error of its own, as
 each entry below states, and each such error ends the run: no `try` catches it
@@ -306,11 +306,11 @@ and stop where the answer is settled:
   order, until one differs. `.startsWith()` and `.endsWith()` compare one
   element, and `.startsWithSeq()` and `.endsWithSeq()` the run's elements, in
   order, until one differs.
-* **[Changed copies](./manual/data-model/README.md#changed-copies).** `.with()`, and
-  arrays' `.overlay()`, compare each value which they set with the one there,
-  in the order in which the arguments first set its key or index, until one
-  differs or has nothing there to compare with. They compare nothing where an
-  array's length changes, nor does `.overlay()` where only one of the arrays
+* **[Changed copies](./manual/data-model/README.md#changed-copies).** `.with()`,
+  and arrays' `.overlay()`, compare each value which they set with the one
+  there, in the order in which the arguments first set its key or index, until
+  one differs or has nothing there to compare with. They compare nothing where
+  an array's length changes, nor does `.overlay()` where only one of the arrays
   has elements.
 
 So equality and the order can differ in where they stop, and equality can stop
@@ -450,8 +450,8 @@ Safari; see the [references](#references)), so a value within it can be held in
 any of the three. The measured figures (time, memory, and stack depth) are
 V8's, as above.
 
-`core:implementation`'s [`limits`](./manual/runtime/implementation.md) holds this
-implementation's figures too: its bound on strings, which it checks, and as
+`core:implementation`'s [`limits`](./manual/runtime/implementation.md) holds
+this implementation's figures too: its bound on strings, which it checks, and as
 `fvj1`, its FVJ1 guarantees.
 
 What is guaranteed is that input and output within these bounds are handled.
@@ -459,14 +459,14 @@ Past the bound on strings, where the size is known before the work is done, the
 value or text is an error of its own, as the entry below states, which ends the
 run as an error past a limit of the language does. Otherwise, past a guarantee
 on nesting depth, or where the engine reaches a bound of its own first (as the
-entries below say), the failure is the engine's: it is reported as an error,
-but how that error looks is specific to the implementation, and not part of
-what is promised.
-The exit status is that of any other error at the same point, or `134` when the
-heap is exhausted. Either way, output already written for earlier values stays
-written, as for any [error](./tools/fvi.md#errors-and-exit-status), and no code
-in the vat can catch the failure, which is what keeps the vat from observing
-where these bounds fall (see [determinism](./manual/runtime/README.md#determinism)).
+entries below say), the failure is the engine's: it is reported as an error, but
+how that error looks is specific to the implementation, and not part of what is
+promised. The exit status is that of any other error at the same point, or `134`
+when the heap is exhausted. Either way, output already written for earlier
+values stays written, as for any [error](./tools/fvi.md#errors-and-exit-status),
+and no code in the vat can catch the failure, which is what keeps the vat from
+observing where these bounds fall (see
+[determinism](./manual/runtime/README.md#determinism)).
 
 ### Stated guarantees
 
@@ -606,31 +606,31 @@ carry its state from one time round to the next.
   for as long as it is held. `fvi` reads its input 64 KiB at a time, so such
   a string keeps up to 64 KiB of the input, and one large value keeps about
   all of its text.
-* **One large value.** Reading one large value and writing it back takes,
-  at its peak, about 19 times the value's text beyond what `fvi` starts with
-  when written compact, and about 20 times when written indented: the array
-  of records above, 9.5 MB of compact FVAL1, reads and writes back in about
-  250 MiB with `--write-format=compact`, and about 265 MiB indented, as
-  measured with the standalone binary on Node 26.13.1, with
-  `--incremental-writes=off` (the default when the output is not a terminal). There
-  the value's written text is made whole before any of it is written, and is
-  held, until it is written, at about a byte per character (two in a stretch
-  of text with a character outside Latin-1): about a twentieth of what the run
-  takes beyond the start when written compact, and about a fourteenth when
-  written indented. The text is put together from pieces, and writing it makes
-  it one string first (a value's text is written in a single write; see
-  [incremental writing](./tools/fvi.md#incremental-writing)), so while it
-  is written it is held twice: for a value
-  whose text is one long token, such as a `blob` value of 64 MiB written as
-  compact FVAL1 (128 MiB of text), that second copy is about a quarter of the
-  540 MiB the run takes. The value and the input text it keeps take about half, and most
-  of the rest is memory the engine has taken and not yet reclaimed or used.
-  A value which a program prints with a
-  [data format](./manual/runtime/data-formats.md)'s `write` is held the same way, whole, until it is written, unless the
-  call's option `incrementalWrites` is `true`.
-  With `--incremental-writes=on`, the text is written as it is made, in batches
-  of about 64 Ki characters, and is never held whole: reading and writing
-  back the same value then takes about twice its text less than with `off`.
+* **One large value.** Reading one large value and writing it back takes, at its
+  peak, about 19 times the value's text beyond what `fvi` starts with when
+  written compact, and about 20 times when written indented: the array of
+  records above, 9.5 MB of compact FVAL1, reads and writes back in about 250 MiB
+  with `--write-format=compact`, and about 265 MiB indented, as measured with
+  the standalone binary on Node 26.13.1, with `--incremental-writes=off` (the
+  default when the output is not a terminal). There the value's written text is
+  made whole before any of it is written, and is held, until it is written, at
+  about a byte per character (two in a stretch of text with a character outside
+  Latin-1): about a twentieth of what the run takes beyond the start when
+  written compact, and about a fourteenth when written indented. The text is put
+  together from pieces, and writing it makes it one string first (a value's text
+  is written in a single write; see [incremental
+  writing](./tools/fvi.md#incremental-writing)), so while it is written it is
+  held twice: for a value whose text is one long token, such as a `blob` value
+  of 64 MiB written as compact FVAL1 (128 MiB of text), that second copy is
+  about a quarter of the 540 MiB the run takes. The value and the input text it
+  keeps take about half, and most of the rest is memory the engine has taken and
+  not yet reclaimed or used. A value which a program prints with a [data
+  format](./manual/runtime/data-formats.md)'s `write` is held the same way,
+  whole, until it is written, unless the call's option `incrementalWrites` is
+  `true`. With `--incremental-writes=on`, the text is written as it is made, in
+  batches of about 64 Ki characters, and is never held whole: reading and
+  writing back the same value then takes about twice its text less than with
+  `off`.
 * **A single long token.** A string literal, a run of hex or base64 digits in a
   `blob` or `hash` value or an FVJ1 state, or an `int` literal is read in
   time and memory in proportion to its length: the heap grows by at most a few
@@ -662,12 +662,13 @@ carry its state from one time round to the next.
     (for input, a value error; for a program, a usage error).
   * A [template](./flan/templates.md#templates) whose text would be longer, a
     hole whose `minWidth` would pad its text past the bound, an array whose
-    elements, [`as String`](../src/flan-system/skeletons/core/base/Array.flan#coercion-operator-x-as-c),
+    elements, [`as
+    String`](../src/flan-system/skeletons/core/base/Array.flan#coercion-operator-x-as-c),
     would join into a longer string, or a string whose
-    [`.map()`](../src/flan-system/skeletons/core/base/String.flan#map)
-    results would, is a runtime error, reported before the string is made
-    (for `.map()`, as soon as the results so far would make one longer):
-    `Text too long: more than 536870888 UTF-16 code units.`
+    [`.map()`](../src/flan-system/skeletons/core/base/String.flan#map) results
+    would, is a runtime error, reported before the string is made (for `.map()`,
+    as soon as the results so far would make one longer): `Text too long: more
+    than 536870888 UTF-16 code units.`
   * With `--incremental-writes=off` (the default when the output is not a
     terminal), a value whose written text would be longer is a runtime error,
     reported before any of it is written: `Cannot write the value: its text
@@ -740,24 +741,23 @@ carry its state from one time round to the next.
   about 2 bytes more per character of the string, and about 2.5 more per
   byte of the integer.
 * **Heap and engine bounds reached first.** A few paths reach other bounds
-  before these. Writing a string with color keeps no data per character
-  beyond the string and the output in progress: a string of 128 million
-  ASCII characters writes in about 1 second and 0.8 GiB at an unlimited
-  [output width](./tools/terminal-output.md#the-output-width) (the default when the
-  output is not a terminal), and in about 2 seconds and 0.9 GiB at a width
-  of 80; one of 8 million characters outside ASCII, at a width of 80, in
-  about 2 seconds and 0.3 GiB. A value printed with a
-  [style](./manual/runtime/data-formats.md#the-style-keyword-arguments) costs the
-  same.
-  And an error message that quotes a token in full cannot be made for a
-  token within a few dozen code units of the bound on strings, and ends with
+  before these. Writing a string with color keeps no data per character beyond
+  the string and the output in progress: a string of 128 million ASCII
+  characters writes in about 1 second and 0.8 GiB at an unlimited [output
+  width](./tools/terminal-output.md#the-output-width) (the default when the
+  output is not a terminal), and in about 2 seconds and 0.9 GiB at a width of
+  80; one of 8 million characters outside ASCII, at a width of 80, in about 2
+  seconds and 0.3 GiB. A value printed with a
+  [style](./manual/runtime/data-formats.md#the-style-keyword-arguments) costs
+  the same. And an error message that quotes a token in full cannot be made for
+  a token within a few dozen code units of the bound on strings, and ends with
   `RangeError: Invalid string length`.
 
 ### The terminal query
 
 * A terminal that answers neither query is waited for up to one second, by
-  `queryBackground()`, and by `fvi` and `flan` where the color mode is
-  detected: see [asking the terminal](./manual/runtime/terminal.md#asking-the-terminal).
+  `queryBackground()`, and by `fvi` and `flan` where the color mode is detected:
+  see [asking the terminal](./manual/runtime/terminal.md#asking-the-terminal).
 
 ## References
 

@@ -79,11 +79,10 @@ A float is a token: no whitespace is allowed inside it.
   results](#exact-results)), and must be in a double's range: a literal whose
   value would round to an infinity (`1e400`, `-1e309`,
   `1.7976931348623159e308`), or a nonzero one whose value would round to zero
-  (`1e-400`), is a syntax error,
-  [`Number out of range`](../../../../../docs/flan/errors.md#json-syntax-errors).
-  Subnormal values are in range (`5e-324`, `1e-320`), and a literal with no
-  nonzero digit before its exponent is zero whatever the exponent
-  (`0.000e-400`).
+  (`1e-400`), is a syntax error, [`Number out of
+  range`](../../../../../docs/flan/errors.md#json-syntax-errors). Subnormal
+  values are in range (`5e-324`, `1e-320`), and a literal with no nonzero digit
+  before its exponent is zero whatever the exponent (`0.000e-400`).
 * Unnecessary leading zeros are a syntax error, as in `01.0` and `00.5`, while
   `0.5` and `0.0` are fine.
 * `_` may be written in a finite float for spacing, any number of them in a

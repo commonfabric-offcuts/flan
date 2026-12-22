@@ -10,11 +10,11 @@ here, and the [classes](./classes.md) page summarizes them where it
 describes each member.
 
 The rules follow the project's motto, "death before confusion" (see the
-[manual](../manual/README.md)): an object or class which is not yet whole is never
-used as if it were. What the parser can rule out from the text, it rules
-out, as a syntax error. What only running can show, a use of an object or
-class before it is ready, ends the run, rather than letting a program act
-on half-made state.
+[manual](../manual/README.md)): an object or class which is not yet whole is
+never used as if it were. What the parser can rule out from the text, it rules
+out, as a syntax error. What only running can show, a use of an object or class
+before it is ready, ends the run, rather than letting a program act on half-made
+state.
 
 ## Instance initialization
 

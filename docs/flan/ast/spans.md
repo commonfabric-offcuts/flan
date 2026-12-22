@@ -20,9 +20,9 @@ type Span = { path :: ?String, start :: ?Int, length :: ?Int }
 (`9007199254740991`). Where a span is checked (an AST's, as it is
 [read](./from-data.md); the argument of
 [`locationOf()`](../../../src/flan-system/skeletons/core/errors.flan#locationof);
-a guard's [`span:`](../../manual/runtime/guards.md#naming)), a count past that is ``
-`<field>` too large: more than 9007199254740991. ``, after what the check puts
-before its problems (``At `span.start`: `` for an AST), and one which is
+a guard's [`span:`](../../manual/runtime/guards.md#naming)), a count past that
+is `` `<field>` too large: more than 9007199254740991. ``, after what the check
+puts before its problems (``At `span.start`: `` for an AST), and one which is
 negative or not an `int` is that check's error for a field not of its form.
 
 A span with `start` and `length` locates the node's text exactly; one with

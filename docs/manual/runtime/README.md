@@ -2,11 +2,11 @@ Runtime library
 ===============
 
 The [data model](../data-model) defines values, [Flan](../../flan), built on the
-[FVAL1](../../formats/fval1) value syntax, defines the programs that compute with
-them, and the **language runtime** is what evaluates those. A context that
+[FVAL1](../../formats/fval1) value syntax, defines the programs that compute
+with them, and the **language runtime** is what evaluates those. A context that
 invokes the runtime, such as the `fvi` or `flan` tool or a program embedding the
-`flan` library, provides more than Flan: the bindings a program starts from,
-and values which exist only at run time and describe the context itself. This
+`flan` library, provides more than Flan: the bindings a program starts from, and
+values which exist only at run time and describe the context itself. This
 section covers that **runtime library**: what a context provides beyond Flan,
 and how such values behave.
 
@@ -283,10 +283,10 @@ argument, `.class` yields its class, and it takes `.hash()`. It
 differs where data is required:
 
 * It cannot be written as [FVAL1](../../formats/fval1/README.md),
-  [FVJ1](../../formats/fvj1.md), or [JSON](../../formats/json.md), alone or inside
-  another value: each is a
-  [runtime error](../../flan/errors.md#fval1-encoding-errors). The
-  [`debug` form](../../formats/debug.md) writes it.
+  [FVJ1](../../formats/fvj1.md), or [JSON](../../formats/json.md), alone or
+  inside another value: each is a [runtime
+  error](../../flan/errors.md#fval1-encoding-errors). The [`debug`
+  form](../../formats/debug.md) writes it.
 * It has no syntax: a program gets one from the environment or from a call.
 * The [`fid1`](../../formats/hashing.md#the-fid1-algorithm) hash algorithm
   hashes data, so hashing an identity-bearing object with it, or a value

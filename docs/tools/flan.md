@@ -64,18 +64,17 @@ syntax error (``Cannot use the format prefix `fval1:` in an expression.``).
 
 ## Running
 
-Every program has the
-[universal prelude](../manual/runtime/imports.md#the-universal-prelude): imports
-of the classes `Any`, `Value`, `Object`, the data types' classes, `Error`,
-and `Function`, so that `x as Float` needs no import, and of `intrinsics`.
-A program given with `--eval` (as text, not an AST) has the
-[command-line prelude](../manual/runtime/imports.md#the-command-line-prelude) too:
-imports it has without writing them, of the namespaces `base`,
-`dataFormats`, `errors`, `implementation`, and `tty` (so
-`dataFormats.json`). A prelude's imports
-are the first of the program's, and their names are declared as any
-import's are. A program from a file (or `-`, stdin), or given as an AST,
-has only the universal prelude.
+Every program has the [universal
+prelude](../manual/runtime/imports.md#the-universal-prelude): imports of the
+classes `Any`, `Value`, `Object`, the data types' classes, `Error`, and
+`Function`, so that `x as Float` needs no import, and of `intrinsics`. A program
+given with `--eval` (as text, not an AST) has the [command-line
+prelude](../manual/runtime/imports.md#the-command-line-prelude) too: imports it
+has without writing them, of the namespaces `base`, `dataFormats`, `errors`,
+`implementation`, and `tty` (so `dataFormats.json`). A prelude's imports are the
+first of the program's, and their names are declared as any import's are. A
+program from a file (or `-`, stdin), or given as an AST, has only the universal
+prelude.
 
 The program runs once, binding only what it
 [imports](../flan/imports.md#imports) from the
@@ -96,40 +95,38 @@ nothing, and there is no `it`): the vat's capabilities (its streams,
 The program runs as a block does: its statements in order, their values
 discarded, and then its `=>` statement's expression, if it has one, for the
 program's value. What the program prints to `stdout` and `stderr` (see
-[streams](../manual/runtime/streams.md)) is its output; a program run from a file
-prints nothing more. With `--eval`, the program's value, if it has one, is
+[streams](../manual/runtime/streams.md)) is its output; a program run from a
+file prints nothing more. With `--eval`, the program's value, if it has one, is
 printed to `stdout` as the program's own <code>debugger.inspectTo(<i>value</i>,
 stdout)</code> would print it with no options (see
 [`debugger`](../manual/runtime/debugger.md)): an object of a [class the program
-defines](../flan/classes.md#output-forms) is printed with its instance
-variables (`#P(2) { x: 1 }`). It is the value of the one expression, or
-of the block's `=>` statement. A block with no `=>` statement, or whose result
-[produces `void`](../flan/evaluation.md#producing-void) (as one marked `=> ?`
-may), prints nothing, so `--eval 'a; b'` prints nothing where `--eval 'a; =>
-b'` prints `b`'s value, and `--eval '{ a: 1 }[@b]'` prints nothing.
+defines](../flan/classes.md#output-forms) is printed with its instance variables
+(`#P(2) { x: 1 }`). It is the value of the one expression, or of the block's
+`=>` statement. A block with no `=>` statement, or whose result [produces
+`void`](../flan/evaluation.md#producing-void) (as one marked `=> ?` may), prints
+nothing, so `--eval 'a; b'` prints nothing where `--eval 'a; => b'` prints `b`'s
+value, and `--eval '{ a: 1 }[@b]'` prints nothing.
 
-The program reads stdin through `stdin`, an
-[input stream](../manual/runtime/streams.md#input-streams), which `flan` binds
-always: as bytes, or as values in the formats `fvi` reads, either the whole
-rest of stdin as one value with a
-[data format](../manual/runtime/data-formats.md)'s `readToEnd` (as `fvi`'s
-`whole-file` reads stdin), or a value at a time through a format's `reader`
-over a `RewindableInputStream`, the two kinds of read mixed as the program
-likes. For a program given as `-`, `flan` reads stdin to its end for the
-program's text and then closes it, so `stdin` is
-[closed](../manual/runtime/streams.md#input-streams) from the start: a read of it is
-the error ``Cannot read from `stdin`: it is closed.``, not the end of the
-input. `flan` writes the program's output in batches, and before each read
-of `stdin`, or of a file the program opens, writes out what it has held
-back, so that a prompt the program writes comes out before the program
-waits for input.
+The program reads stdin through `stdin`, an [input
+stream](../manual/runtime/streams.md#input-streams), which `flan` binds always:
+as bytes, or as values in the formats `fvi` reads, either the whole rest of
+stdin as one value with a [data format](../manual/runtime/data-formats.md)'s
+`readToEnd` (as `fvi`'s `whole-file` reads stdin), or a value at a time through
+a format's `reader` over a `RewindableInputStream`, the two kinds of read mixed
+as the program likes. For a program given as `-`, `flan` reads stdin to its end
+for the program's text and then closes it, so `stdin` is
+[closed](../manual/runtime/streams.md#input-streams) from the start: a read of
+it is the error ``Cannot read from `stdin`: it is closed.``, not the end of the
+input. `flan` writes the program's output in batches, and before each read of
+`stdin`, or of a file the program opens, writes out what it has held back, so
+that a prompt the program writes comes out before the program waits for input.
 
-The program opens files through `fileSystem`, the
-[file system](../manual/runtime/file-system.md), which `flan` binds always: to read
+The program opens files through `fileSystem`, the [file
+system](../manual/runtime/file-system.md), which `flan` binds always: to read
 (<code>fileSystem.openRead(<i>path</i>)</code>) or to write
 (<code>fileSystem.openWrite(<i>path</i>)</code>, emptying the file first, or
-adding to it with `append: true`), each file a stream. A path is relative to
-the current directory. `flan` closes the files still open when the program ends,
+adding to it with `append: true`), each file a stream. A path is relative to the
+current directory. `flan` closes the files still open when the program ends,
 however it ends.
 
 The program makes vats through `vats`, the [capability to make
@@ -295,12 +292,12 @@ read of it from `stdin` appears at the next prompt.
 
 A reply which the terminal sends after the asking has stopped waiting for it is
 left on the terminal's input (see [asking the
-terminal](../manual/runtime/terminal.md#asking-the-terminal)), and the session drops it
-at the prompt: what the prompt reads has each such reply taken out of it whole,
-wherever it falls, so that what is typed before and after it reaches the entry
-as it was typed. A reply is either of the two which the asking waits for,
-`ESC ] 11 ;` through the `BEL` or `ESC \` which ends it, or `ESC [ ?`, digits
-and `;`, and then `c`. These are not dropped, and are read as typed:
+terminal](../manual/runtime/terminal.md#asking-the-terminal)), and the session
+drops it at the prompt: what the prompt reads has each such reply taken out of
+it whole, wherever it falls, so that what is typed before and after it reaches
+the entry as it was typed. A reply is either of the two which the asking waits
+for, `ESC ] 11 ;` through the `BEL` or `ESC \` which ends it, or `ESC [ ?`,
+digits and `;`, and then `c`. These are not dropped, and are read as typed:
 
 * A reply inside a bracketed paste, which is pasted text.
 * A reply longer than 64 characters, or which comes in pieces more than 25
@@ -377,10 +374,10 @@ whatever reads the terminal next.
 Terminal modes are also restored on `SIGTERM`, `SIGHUP`, and unexpected crashes,
 but for a signal which arrives while the session asks the terminal for its
 background color, as it starts, which leaves the terminal as [asking the
-terminal](../manual/runtime/terminal.md#asking-the-terminal) states. On macOS, the
-terminal a session leaves behind can also have its `PENDIN` flag set, depending
-on timing, as where input was typed ahead; the shell's next read of the terminal
-clears it.
+terminal](../manual/runtime/terminal.md#asking-the-terminal) states. On macOS,
+the terminal a session leaves behind can also have its `PENDIN` flag set,
+depending on timing, as where input was typed ahead; the shell's next read of
+the terminal clears it.
 
 ### Checkpoints
 
@@ -415,10 +412,10 @@ Left as the entry left it:
 * The vat's count of the `iota`s it has made, which the numbers in a printed
   object (`#P(12)`) come from.
 
-No checkpoint is restored if the code which fails is a function of the
-session's that another vat called. That ends the other vat, and the entry gets a
-[`VatEnded`](../manual/runtime/vats.md#errors) error, which is an ordinary one. What
-the function had assigned stays assigned.
+No checkpoint is restored if the code which fails is a function of the session's
+that another vat called. That ends the other vat, and the entry gets a
+[`VatEnded`](../manual/runtime/vats.md#errors) error, which is an ordinary one.
+What the function had assigned stays assigned.
 
 ### Departures from a Flan program
 
@@ -444,8 +441,8 @@ these explicit departures:
   entry that introduces them. Definitions marked `unused`, and all bindings
   inside functions, classes, and nested blocks, follow the usual rule.
 * **Command-line prelude and persistent imports**: Every entry has the
-  [command-line prelude](../manual/runtime/imports.md#the-command-line-prelude) in
-  addition to the universal prelude (as with `flan --eval`, unlike a program
+  [command-line prelude](../manual/runtime/imports.md#the-command-line-prelude)
+  in addition to the universal prelude (as with `flan --eval`, unlike a program
   from a file or `flan -`), and written named and namespace imports persist to
   later entries.
 * **Entry-by-entry scope**: Each entry is parsed, checked for unbound
@@ -478,18 +475,16 @@ these explicit departures:
 ## Errors and exit status
 
 The exit status is `0` when the program runs to its end (or an interactive
-session ends normally); `1` when the program
-cannot be read or does not parse (or, given as an AST, is not one), uses a
-variable that is not bound, or fails
+session ends normally); `1` when the program cannot be read or does not parse
+(or, given as an AST, is not one), uses a variable that is not bound, or fails
 as it runs, a write of its output which fails included; `2` for a usage error
-(an unknown or malformed option, or no program where one is required), or `1`
-if its message cannot be written, as for any write which fails; `141`
-when a write finds that the reader of stdout or stderr has gone away, which
-ends the run at once, whatever status it was to end with (see [writes which
-fail](../manual/runtime/streams.md#writes-which-fail)); and whatever the program or
-session gives <code>intrinsics.exit.break(<i>status</i>)</code>,
-which ends it early (0 to 255, so a program may use `1` and `2` too, as it
-likes).
+(an unknown or malformed option, or no program where one is required), or `1` if
+its message cannot be written, as for any write which fails; `141` when a write
+finds that the reader of stdout or stderr has gone away, which ends the run at
+once, whatever status it was to end with (see [writes which
+fail](../manual/runtime/streams.md#writes-which-fail)); and whatever the program
+or session gives <code>intrinsics.exit.break(<i>status</i>)</code>, which ends
+it early (0 to 255, so a program may use `1` and `2` too, as it likes).
 
 A signal which `flan` was started with ignored stays ignored, as is the
 convention on Unix: so `nohup flan` runs on after a `SIGHUP`, and a run which a

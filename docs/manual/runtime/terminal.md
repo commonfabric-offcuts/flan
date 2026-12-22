@@ -46,17 +46,18 @@ $ flan --eval 'import { modeOf } from core:tty
 ## Asking the terminal
 
 `.queryBackground()` asks by the exchange which `fvi` and `flan` use for their
-own palettes, where their [color mode](../../tools/terminal-output.md#the-color-mode) is
-detected. It puts the terminal in raw mode, and restores it after, whatever
-comes of it, but for a signal which ends the process during the exchange,
-which the exchange cannot act on: `SIGINT` or `SIGTERM` leaves the terminal in
-line mode, but on macOS with its `PENDIN` flag set (its input marked as still
-to be processed as lines, until something reads it), and `SIGHUP` leaves it in
-raw mode. An interactive `flan` session handles these signals itself from the
-point where it has asked for its own palette, as it starts, and so handles one
-which arrives during a later exchange once the exchange is over. Nothing is
-printed, and nothing is reported: a terminal which does not answer, or whose
-answer is not understood, has given no color.
+own palettes, where their [color
+mode](../../tools/terminal-output.md#the-color-mode) is detected. It puts the
+terminal in raw mode, and restores it after, whatever comes of it, but for a
+signal which ends the process during the exchange, which the exchange cannot act
+on: `SIGINT` or `SIGTERM` leaves the terminal in line mode, but on macOS with
+its `PENDIN` flag set (its input marked as still to be processed as lines, until
+something reads it), and `SIGHUP` leaves it in raw mode. An interactive `flan`
+session handles these signals itself from the point where it has asked for its
+own palette, as it starts, and so handles one which arrives during a later
+exchange once the exchange is over. Nothing is printed, and nothing is reported:
+a terminal which does not answer, or whose answer is not understood, has given
+no color.
 
 * **What is sent.** The xterm query for the background color, OSC 11
   (`ESC ] 11 ; ? BEL`), and right after it a request for the terminal's

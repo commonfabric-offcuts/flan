@@ -145,8 +145,8 @@ const Plain = class {}
 `withName` makes a new class each time it is called (a "mixin"), and
 `Plain.name` is `@"(anonymous)"`.
 
-An anonymous class's [`iota`](../manual/runtime/iota.md), and its metaclass's and
-its objects', has no name, so its written form shows its sequence number
+An anonymous class's [`iota`](../manual/runtime/iota.md), and its metaclass's
+and its objects', has no name, so its written form shows its sequence number
 (`#Class(3)`), as an anonymous function's does.
 
 ## Instance variables
@@ -377,15 +377,14 @@ defines the methods the other forms call, under the names those forms use:
   `op ~`, and none or one for `op +` and `op -`, which are both prefix and
   binary operators.
 
-The comparisons and the other methods every object has are fixed (they are
-found first), but for `op as`, which every value has with no answer by
-default (see [universal
-methods](../manual/data-model/README.md#universal-methods)), and which an object's
-own replaces. A class's own methods (`op new`, `op instanceof from`,
-`op as from`) are not an object's, so a class defines none of those for its
-objects (`op as from`, which every class has with no answer by default, it
-may define for itself, with a [static method](#static-methods)); nor an
-`op` name no operator calls.
+The comparisons and the other methods every object has are fixed (they are found
+first), but for `op as`, which every value has with no answer by default (see
+[universal methods](../manual/data-model/README.md#universal-methods)), and
+which an object's own replaces. A class's own methods (`op new`, `op instanceof
+from`, `op as from`) are not an object's, so a class defines none of those for
+its objects (`op as from`, which every class has with no answer by default, it
+may define for itself, with a [static method](#static-methods)); nor an `op`
+name no operator calls.
 
 ```console
 $ flan
@@ -994,15 +993,14 @@ body, and anywhere but before `(` or `.`.
 ## The class as an object
 
 A class is an [object](../manual/runtime/object.md), of a class of its own: its
-**metaclass**, which `.class` of the class gives, a class whose one
-instance is the class (see [metaclasses](../manual/runtime/class.md#metaclasses)).
-The metaclass of `Point` is named `metaclass Point`; its superclass is
-`Object`'s metaclass, `metaclass Object` (for a subclass, its superclass's
-metaclass); and it is of the class `Class`.
-`new` of a metaclass is an error, as its one instance already exists.
-As the instance of its metaclass, a class is made as an object is, with a
-part of each class over it holding that class's static state (see [class
-initialization](./initialization.md#class-initialization)).
+**metaclass**, which `.class` of the class gives, a class whose one instance is
+the class (see [metaclasses](../manual/runtime/class.md#metaclasses)). The
+metaclass of `Point` is named `metaclass Point`; its superclass is `Object`'s
+metaclass, `metaclass Object` (for a subclass, its superclass's metaclass); and
+it is of the class `Class`. `new` of a metaclass is an error, as its one
+instance already exists. As the instance of its metaclass, a class is made as an
+object is, with a part of each class over it holding that class's static state
+(see [class initialization](./initialization.md#class-initialization)).
 
 ```console
 $ flan
@@ -1029,8 +1027,8 @@ instance variables (by the constructor's arguments, then the initializers, then
 the rest of the constructor), and gives it. A class with no constructor takes no
 arguments.
 
-An object of a class is an [object](../manual/runtime/object.md): it is compared,
-ordered, and hashed by identity, equal only to itself. It has the
+An object of a class is an [object](../manual/runtime/object.md): it is
+compared, ordered, and hashed by identity, equal only to itself. It has the
 universal methods, and its class's public methods. `.class` is its class,
 <code><i>object</i> instanceof <i>class</i></code> is `true` of its class and
 `Object` (and of every class over its class), and a class's `.name` is its

@@ -16,8 +16,8 @@ This page specifies the format itself: how a text is laid out, its lexical
 structure, its output forms, and its [grammar](#grammar). Each type's syntax and
 rules, and the text written for a value of each type, are on that type's page,
 the page of its class in the
-[reference](../../../src/flan-system/skeletons/core/base.flan), which the
-[data model](../../manual/data-model/README.md) chapter lists, and the grammar here
+[reference](../../../src/flan-system/skeletons/core/base.flan), which the [data
+model](../../manual/data-model/README.md) chapter lists, and the grammar here
 collects their productions.
 
 FVAL1 is a syntax for values only. Navigating within a value, computing a
@@ -184,8 +184,8 @@ or `fval1: 1` for a scalar).
 
 A value with a pickle tag outside the type tag syntax, or a hash tag or a
 `quant` unit outside the tag syntax (see
-[tags](../../manual/data-model/README.md#tags)), has no FVAL1 text: writing it is an error, and the [`debug` form](../debug.md)
-writes it.
+[tags](../../manual/data-model/README.md#tags)), has no FVAL1 text: writing it
+is an error, and the [`debug` form](../debug.md) writes it.
 
 ## Notation
 
@@ -302,9 +302,9 @@ messageName   ::= identifier | string
 Where each group's productions and rules are defined:
 
 * The document level and the format prefix: [Documents](#documents) above.
-* [Identifiers](../../manual/data-model/README.md#identifiers),
-  [minimal whole numbers](../../manual/data-model/README.md#minimal-whole-numbers),
-  and [tags](../../manual/data-model/README.md#tags): the data model's common
+* [Identifiers](../../manual/data-model/README.md#identifiers), [minimal whole
+  numbers](../../manual/data-model/README.md#minimal-whole-numbers), and
+  [tags](../../manual/data-model/README.md#tags): the data model's common
   definitions.
 * [`null`](../../../src/flan-system/skeletons/core/base/Null.flan#fval1-syntax),
   [`undefined`](../../../src/flan-system/skeletons/core/base/Undefined.flan#fval1-syntax),

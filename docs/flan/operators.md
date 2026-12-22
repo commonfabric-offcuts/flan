@@ -56,15 +56,14 @@ entry8:1:11-17: Index must be an `Int`; got a value of class `Symbol`.
 ```
 
 A `void` wrangler's result does not say which operand it came from: when the
-first operand may produce a value equal to the alternative, the result is
-the same either way. A program which needs to know whether there was a value
-uses an alternative that no result can be equal to. An
-[`iota`](../manual/runtime/iota.md) is such a thing, being equal only to itself: the
-program makes one, keeps it with a
-[`const` declaration](./declarations.md#const-declarations), gives it as the
-alternative, and
-then asks whether the result is equal to it, with the
-[comparison operator](#comparison-operators) `:==:`.
+first operand may produce a value equal to the alternative, the result is the
+same either way. A program which needs to know whether there was a value uses an
+alternative that no result can be equal to. An
+[`iota`](../manual/runtime/iota.md) is such a thing, being equal only to itself:
+the program makes one, keeps it with a [`const`
+declaration](./declarations.md#const-declarations), gives it as the alternative,
+and then asks whether the result is equal to it, with the [comparison
+operator](#comparison-operators) `:==:`.
 
 ```console
 $ flan
@@ -143,8 +142,8 @@ for the types of their operands; the seven **intra-type** operators, written
 without colons, compare two values of one type, and two values of different
 types (or two `quant`s of different units) are an error. Past that check at the
 top, the two groups compare alike, but for `float`s and `quant`s, as [the data
-model](../manual/data-model/README.md#the-intra-type-comparisons) and [the comparisons'
-page](../manual/runtime/comparison.md) say.
+model](../manual/data-model/README.md#the-intra-type-comparisons) and [the
+comparisons' page](../manual/runtime/comparison.md) say.
 
 The inter-type operators:
 
@@ -152,7 +151,8 @@ The inter-type operators:
   [equal](../manual/data-model/README.md#equality), and `false` if not.
 * `a :!=: b`: the opposite.
 * `a :<: b`: `true` if `a` is before `b` in the
-  [order](../manual/data-model/README.md#order) of all values, and `false` if not.
+  [order](../manual/data-model/README.md#order) of all values, and `false` if
+  not.
 * `a :<=: b`: `true` if `a` is before `b` or equal to it.
 * `a :>: b`: `true` if `a` is after `b`.
 * `a :>=: b`: `true` if `a` is after `b` or equal to it.
@@ -170,12 +170,12 @@ The intra-type operators:
 
 * `a == b`: `true` if the two values, which must be of one type, are [equal by
   the intra-type
-  comparison](../manual/data-model/README.md#the-intra-type-comparisons), and `false`
-  if not.
+  comparison](../manual/data-model/README.md#the-intra-type-comparisons), and
+  `false` if not.
 * `a != b`: the opposite.
 * `a < b`: `true` if `a` is before `b` in the [intra-type
-  order](../manual/data-model/README.md#the-intra-type-comparisons), and `false` if
-  not.
+  order](../manual/data-model/README.md#the-intra-type-comparisons), and `false`
+  if not.
 * `a <= b`: `true` if `a` is before `b` or equal to it.
 * `a > b`: `true` if `a` is after `b`.
 * `a >= b`: `true` if `a` is after `b` or equal to it.
@@ -573,12 +573,12 @@ entry7:1:7: Cannot mix `&` with `==` without parentheses.
 ## The coercion operator `as`
 
 The **coercion operator** `as`, written between two expressions as `x as C`,
-converts a value to a [class](../manual/runtime/class.md): `C` is a class (a `Class`
-object), such as `Float` or `OutputStream`, which a program reaches through
-[`core:base`](../manual/runtime/imports.md). The data types' classes, and `Object`, are
-in every program's [universal
-prelude](../manual/runtime/imports.md#the-universal-prelude), so a program names them
-with no import (`x as Float`); another class, such as `OutputStream`, it
+converts a value to a [class](../manual/runtime/class.md): `C` is a class (a
+`Class` object), such as `Float` or `OutputStream`, which a program reaches
+through [`core:base`](../manual/runtime/imports.md). The data types' classes,
+and `Object`, are in every program's [universal
+prelude](../manual/runtime/imports.md#the-universal-prelude), so a program names
+them with no import (`x as Float`); another class, such as `OutputStream`, it
 imports. A data type's class stands for its type: `x as Float` converts to a
 `float`. It works by this protocol (see
 [desugaring](./desugaring.md#binary-operators-and-the-intrinsics-object) for the
@@ -601,12 +601,12 @@ defines](./classes.md#getters-and-operators), has its own. So both are
 always called, as any method is, and a side without a conversion leaves it
 to the other.
 
-`C` may also be a [forwarder](../manual/runtime/vats.md#what-crosses) for a class
-of another vat, which answers for its class by cross-vat calls: its method
-`op instanceof from` for whether a value is an instance (the first step,
-and the check of an answer), and its method `op as from` for the target's
-side. A forwarded value's own side is likewise its object's `op as`, by a
-cross-vat call.
+`C` may also be a [forwarder](../manual/runtime/vats.md#what-crosses) for a
+class of another vat, which answers for its class by cross-vat calls: its method
+`op instanceof from` for whether a value is an instance (the first step, and the
+check of an answer), and its method `op as from` for the target's side. A
+forwarded value's own side is likewise its object's `op as`, by a cross-vat
+call.
 
 An answer which is not an instance of `C` is a runtime error, as is a `C`
 which is neither a class nor a forwarder (``The target of an `as` must be a
@@ -709,17 +709,16 @@ entry5:1:5: Cannot convert a value of class `Int` to class `Array`.
 
 The **instance-test operator** `instanceof`, written between two expressions as
 `x instanceof C`, says whether a value is an instance of a
-[class](../manual/runtime/class.md): whether its class is `C` or a class under it, a
-[`boolean`](../../src/flan-system/skeletons/core/base/Boolean.flan). Every
-value has a class, so any value may be tested: `1 instanceof Int`,
-`1 instanceof Value`, and `1 instanceof Any` are `true`, and
-`1 instanceof Object` is `false`. `C` answers the test, by its method
-`op instanceof from` (see
+[class](../manual/runtime/class.md): whether its class is `C` or a class under
+it, a [`boolean`](../../src/flan-system/skeletons/core/base/Boolean.flan). Every
+value has a class, so any value may be tested: `1 instanceof Int`, `1 instanceof
+Value`, and `1 instanceof Any` are `true`, and `1 instanceof Object` is `false`.
+`C` answers the test, by its method `op instanceof from` (see
 [desugaring](./desugaring.md#binary-operators-and-the-intrinsics-object)): a
-class by its own, and a [forwarder](../manual/runtime/vats.md#what-crosses) for a class
-of another vat by a cross-vat call to it. A `C` which does not answer is a
-runtime error (``Cannot use `instanceof` with a value of class `Int`: it is not
-a class.``), located at `C`.
+class by its own, and a [forwarder](../manual/runtime/vats.md#what-crosses) for
+a class of another vat by a cross-vat call to it. A `C` which does not answer is
+a runtime error (``Cannot use `instanceof` with a value of class `Int`: it is
+not a class.``), located at `C`.
 
 `instanceof` is a [comparison operator](#comparison-operators), for the
 syntax, and is written as one is: it does not chain, so

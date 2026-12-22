@@ -182,8 +182,8 @@ break <i>name</i> <i>expression</i>
 </pre>
 
 A `block` makes a new breaker, an object of class `Breaker` (see
-[breakers](../manual/runtime/breaker.md)), binds it for the block, and evaluates the
-block. While the block is being evaluated, <code>break <i>name</i></code>
+[breakers](../manual/runtime/breaker.md)), binds it for the block, and evaluates
+the block. While the block is being evaluated, <code>break <i>name</i></code>
 ends it at once with `void`, and <code>break <i>name</i>
 <i>expression</i></code> ends it at once with the expression's value, which
 must be a value: an expression which produces none there is an error, as for

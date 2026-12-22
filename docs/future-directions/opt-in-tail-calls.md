@@ -7,8 +7,8 @@ and does not count toward the [recursion
 guarantee](../limits.md#recursion-depth).
 
 Today tail-call elimination is neither guaranteed nor allowed: an error's
-[stack](../manual/runtime/error.md) shows every call, so eliminating one would be
-visible to a program. Every call is a call.
+[stack](../manual/runtime/error.md) shows every call, so eliminating one would
+be visible to a program. Every call is a call.
 
 Decided so far:
 

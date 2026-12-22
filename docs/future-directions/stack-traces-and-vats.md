@@ -1,10 +1,10 @@
 Stack traces and vats
 =====================
 
-An [`Error`](../manual/runtime/error.md)'s stack trace is visible to whatever code
-catches the error, so code can learn about the frames of the code it called
-(or that called it). In object-capability terms that is a leak: knowledge
-of another component's internals, given out without anyone granting it.
+An [`Error`](../manual/runtime/error.md)'s stack trace is visible to whatever
+code catches the error, so code can learn about the frames of the code it called
+(or that called it). In object-capability terms that is a leak: knowledge of
+another component's internals, given out without anyone granting it.
 
 The direction: an error thrown inside a vat would carry a stack trace that
 is not observable in-model within that vat, while the vat's controller (the

@@ -44,8 +44,8 @@ Contents:
 * [`fvi` CLI tool](../tools/fvi.md)
 * [`flan` command](../tools/flan.md): running a Flan program, as a script or
   interactively.
-* [Terminal output](../tools/terminal-output.md): how `fvi` and `flan` color and lay
-  out what they write to a terminal, and their `--tty` option.
+* [Terminal output](../tools/terminal-output.md): how `fvi` and `flan` color and
+  lay out what they write to a terminal, and their `--tty` option.
 * [`flan` library](../tools/README.md)
 * [Limits](../limits.md): the limits of the data model and formats, of the
   language, and of this implementation, collected in one place.

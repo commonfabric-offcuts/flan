@@ -66,8 +66,8 @@ gives, never synthesized from values or member guards. Every constructor takes:
   whose parser will pass each annotation's span to the constructors it desugars
   to.
 
-A guard's `.name` (and its `iota`'s name and [`NotAccepted`](../../flan/errors.md#notaccepted)
-errors) are chosen in order:
+A guard's `.name` (and its `iota`'s name and
+[`NotAccepted`](../../flan/errors.md#notaccepted) errors) are chosen in order:
 
 1. `name:`, if given (`iota` takes that name; `NotAccepted` carries
    `{ guardName, className }`).

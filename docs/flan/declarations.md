@@ -309,8 +309,8 @@ only ever assigned is unused too. The names which count:
 
 * `const` and `let` declarations, and function and class statements;
 * a function's arguments, and a `catch`'s name;
-* imports (a [namespace import](../manual/runtime/imports.md#namespace-imports) is
-  read through any reference to it, `ns.name`);
+* imports (a [namespace import](../manual/runtime/imports.md#namespace-imports)
+  is read through any reference to it, `ns.name`);
 * a class's private members: its instance and static variables, its member
   classes, and its helper functions (a static one is read through
   `class.<name>` or `C.<name>` too).
@@ -389,16 +389,16 @@ are reported.
   rather than <code>let ?<i>name</i></code> (or <code>let <i>name</i> ::
   <i>guard</i></code> rather than <code>let <i>name</i> ::
   ?<i>guard</i></code>). Located at the `?`.
-* ``Cannot declare `<name>` twice.`` -- A
-  [`const` declaration](#const-declarations), a
-  [`let` declaration](#let-declarations-and-assignments), a
-  [function statement](./functions.md#function-statements), or an
+* ``Cannot declare `<name>` twice.`` -- A [`const`
+  declaration](#const-declarations), a [`let`
+  declaration](#let-declarations-and-assignments), a [function
+  statement](./functions.md#function-statements), or an
   [import](./imports.md#imports)'s name (a namespace import's included), of a
-  name which an earlier statement of the same list or block declares (by
-  any of them, the imports of a command-line program's
-  [prelude](../manual/runtime/imports.md#the-command-line-prelude) included), in a
-  run of function statements or not, or which the same import binds
-  already. Located at the second declaration's name.
+  name which an earlier statement of the same list or block declares (by any of
+  them, the imports of a command-line program's
+  [prelude](../manual/runtime/imports.md#the-command-line-prelude) included), in
+  a run of function statements or not, or which the same import binds already.
+  Located at the second declaration's name.
 * ``Cannot declare `<word>`: it is a reserved word.`` -- A declaration
   (of a variable, an argument, a function, or a class) whose name is a
   [reserved word](./grammar.md#reserved-words). Located at the word.

@@ -3,12 +3,13 @@ Hashing
 
 Every value has a hash: a
 [`hash`](../../src/flan-system/skeletons/core/base/Hash.flan) value which
-identifies it by content. Two values that are [equal](../manual/data-model/README.md#equality) have
-the same hash, whatever their source text looked like, and a hash depends on
-nothing but the value. Flan defines three hash algorithms: `fid1`, which hashes
-every value of the data model; `flan`, which hashes those and the
-[identity-bearing objects](../manual/runtime/README.md#identity-bearing-objects) of the
-runtime library as well; and `sha256`, which hashes a
+identifies it by content. Two values that are
+[equal](../manual/data-model/README.md#equality) have the same hash, whatever
+their source text looked like, and a hash depends on nothing but the value. Flan
+defines three hash algorithms: `fid1`, which hashes every value of the data
+model; `flan`, which hashes those and the [identity-bearing
+objects](../manual/runtime/README.md#identity-bearing-objects) of the runtime
+library as well; and `sha256`, which hashes a
 [`blob`](../../src/flan-system/skeletons/core/base/Blob.flan) value's content
 alone.
 
@@ -21,13 +22,14 @@ $ flan
 ## Methods
 
 One method exposes hashing,
-[`.hash()`](../../src/flan-system/skeletons/core/base/Any.flan#hash), and
-every value has it: it is one of the [universal
-methods](../manual/data-model/README.md#universal-methods). There is no default algorithm: the
-method call always names one, as in `.hash(@fid1)`, so a hash written down with
-it means the same thing wherever it is read. An algorithm's name is the string
-of the symbol that names it and of the tag of the hashes it makes. The names are
-case-sensitive: `@fid1` names `fid1`, and `@FID1` names nothing.
+[`.hash()`](../../src/flan-system/skeletons/core/base/Any.flan#hash), and every
+value has it: it is one of the [universal
+methods](../manual/data-model/README.md#universal-methods). There is no default
+algorithm: the method call always names one, as in `.hash(@fid1)`, so a hash
+written down with it means the same thing wherever it is read. An algorithm's
+name is the string of the symbol that names it and of the tag of the hashes it
+makes. The names are case-sensitive: `@fid1` names `fid1`, and `@FID1` names
+nothing.
 
 The result is an ordinary `hash` value, so `.hash(@fid1).tag` is the algorithm's
 symbol (`@fid1`), `.hash(@fid1).tag.string` its name, `.hash(@fid1).blob` the
@@ -102,8 +104,8 @@ each with an `int` value, which are fed as the format's values of those kinds;
 every other `quant` is fed by the last row, under the tag byte the format
 reserves for it (see [other `quant`s](#other-quants) below). A pickle is fed by
 the `pickle` row whatever its tag, the [standard pickle
-tags](../flan/standard-pickle-tags.md), `KeyPair@1` and `Unavailable@1`, and FVJ1's
-tags of the standard quant units included.
+tags](../flan/standard-pickle-tags.md), `KeyPair@1` and `Unavailable@1`, and
+FVJ1's tags of the standard quant units included.
 
 Details the table abbreviates:
 
@@ -134,11 +136,11 @@ and refusals ([section
 do not arise: a value in this language is a tree. Every value of the data model
 has a `fid1` hash.
 
-`fid1` hashes data. An
-[identity-bearing object](../manual/runtime/README.md#identity-bearing-objects) is
-not data and has no row above, so hashing one with `fid1`, or a value with
-one anywhere inside it, is a runtime error naming the object's class; [the
-`flan` algorithm](#the-flan-algorithm) hashes those.
+`fid1` hashes data. An [identity-bearing
+object](../manual/runtime/README.md#identity-bearing-objects) is not data and
+has no row above, so hashing one with `fid1`, or a value with one anywhere
+inside it, is a runtime error naming the object's class; [the `flan`
+algorithm](#the-flan-algorithm) hashes those.
 
 ```console
 $ flan
@@ -302,25 +304,24 @@ What follows from the definition:
 * **A `flan` hash is never a `fid1` hash.** The tag differs, and so does the
   digest, for every value, data included: the five bytes are there so that a
   `flan` digest relabeled `fid1` matches nothing.
-* **The hash of an identity-bearing object is the hash of its sequence
-  number.** It means something only within the
-  [vat](../manual/runtime/README.md#vats) the object is of, and for as long as that
-  vat runs: another vat, or another run, gives the same number, and so the
-  same hash, to an unrelated object.
+* **The hash of an identity-bearing object is the hash of its sequence number.**
+  It means something only within the [vat](../manual/runtime/README.md#vats) the
+  object is of, and for as long as that vat runs: another vat, or another run,
+  gives the same number, and so the same hash, to an unrelated object.
 * **An object and its `iota` hash differently,** as the two are different
   values. Every object is encoded the same way, a function like any other:
   the stream does not say what class an object is of.
-* **The algorithm has no version, and no promise across versions.** The
-  stream may change from one release to the next: the bytes `80` and `81`
-  are ones the hash byte format leaves unassigned, and they change if it
-  assigns them. Every implementation of one release computes the same hash
-  of data, which the conformance suite checks. The hash of an
-  identity-bearing object, or of a value with one inside it, follows the
-  object's [sequence number](../manual/runtime/iota.md#sequence-numbers), which
-  the specification does not fix, and so is not fixed by it either: the
-  exact sequence numbers are one of the gaps which
-  [determinism](../manual/runtime/README.md#determinism) lists. A hash meant to be
-  kept, or compared with one made elsewhere, is a `fid1` hash.
+* **The algorithm has no version, and no promise across versions.** The stream
+  may change from one release to the next: the bytes `80` and `81` are ones the
+  hash byte format leaves unassigned, and they change if it assigns them. Every
+  implementation of one release computes the same hash of data, which the
+  conformance suite checks. The hash of an identity-bearing object, or of a
+  value with one inside it, follows the object's [sequence
+  number](../manual/runtime/iota.md#sequence-numbers), which the specification
+  does not fix, and so is not fixed by it either: the exact sequence numbers are
+  one of the gaps which [determinism](../manual/runtime/README.md#determinism)
+  lists. A hash meant to be kept, or compared with one made elsewhere, is a
+  `fid1` hash.
 
 ## The `sha256` algorithm
 

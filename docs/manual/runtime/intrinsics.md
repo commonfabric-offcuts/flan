@@ -6,9 +6,9 @@ of Flan which are not calls of a value's own methods are defined as: each
 [comparison](../../flan/operators.md#comparison-operators),
 [arithmetic](../../flan/operators.md#arithmetic-operators), and [bitwise
 operator](../../flan/operators.md#bitwise-operators), and the [coercion
-operator](../../flan/operators.md#the-coercion-operator-as) `as`, is a call of one
-of its methods, and so is each [template](../../flan/templates.md#templates), each
-[pickle
+operator](../../flan/operators.md#the-coercion-operator-as) `as`, is a call of
+one of its methods, and so is each
+[template](../../flan/templates.md#templates), each [pickle
 literal](../../../src/flan-system/skeletons/core/base/Pickle.flan#flan-syntax)
 with an expression in it, each
 [message](../../../src/flan-system/skeletons/core/base/Message.flan#flan-syntax),
@@ -106,8 +106,8 @@ because every value, this object included, already has methods named `op :==:`,
 `op ==`, `op :<=>:`, and `op <=>`, each of one argument: the receiver's own
 comparison with another value. (The method of an
 [arithmetic](../../flan/operators.md#arithmetic-operators) or a
-[bitwise](../../flan/operators.md#bitwise-operators) operator calls the operand's
-method named with `op `.)
+[bitwise](../../flan/operators.md#bitwise-operators) operator calls the
+operand's method named with `op `.)
 
 ## The operators call it directly
 

@@ -14,49 +14,47 @@ type ClassAst = #core.flan.ast.Class@1 {
 }
 ```
 
-`core.flan.ast.Class@1`: a [class](../classes.md). Among a block's `funcs`
-(see [`Block`](./BlockAst.md)) it is a class statement, and must have a `name`;
+`core.flan.ast.Class@1`: a [class](../classes.md). Among a block's `funcs` (see
+[`Block`](./BlockAst.md)) it is a class statement, and must have a `name`;
 anywhere an expression stands it is a [class
 expression](../classes.md#class-expressions), whose `name` is absent for an
-anonymous class (whose name is `(anonymous)`). A class expression is
-evaluated where it stands, as a `Function` is: its `superclass` in the
-environment of the expression, its code in that environment with its name
-(`(anonymous)` for an anonymous class) bound to the class, and its static
-side made, and its `staticConstructor` called, then; it evaluates to the
-class. An anonymous class's `iota`, its metaclass's, and its objects' have
-no name. Unlike a function expression, a class's member `Function`s (its
-constructors, methods, and helper functions) bind no name of their own in
-their `expr`: a method's name is no variable, a helper function's is bound
-around the class's code with the other members' names, and a constructor
-binds no `(anonymous)`. For a class statement, evaluation makes a new
-class (an [identity-bearing object](../../manual/runtime/class.md), so it takes the next
-`iota` sequence number, named `name`), under the class `superclass`
-gives, and its
-[metaclass](../../manual/runtime/class.md#metaclasses) (taking the number after it,
-named `metaclass ` and then `name`), bound under `name` in the block. Once
-every definition of the block's `funcs` is bound, the class's parts are
-made, one of each class from the topmost one made by a class statement or
-expression down to this one (see [class
-initialization](../initialization.md#class-initialization)), each by that
-class: a scope inside the one that class's code runs in, in which `this` is
-bound to this class, each of that class's `staticVars` to a variable of its
-own (this class's slot of it), and each of its `staticFuncs` made as a
-block's `funcs` are; each of its `staticMethods` made in that scope as a
-`Function` would be; and this class's static methods are those of the parts,
-each name's from the part of the class nearest this one which defines it.
-Once every class of the `funcs` is that far, class by class in the order of
-the `funcs`, each part's class's `staticConstructor` is made in that part's
-scope and called with no arguments, from the topmost part down. The class's `op
-new` makes an object of it: a new object (taking the next `iota` sequence
-number, named `name` too); a scope inside the one its objects' code runs in,
-in which `this` is bound to the object (and `class` to the class), each
-instance variable to a variable
-of its own (the object's slot of it), and each helper function made as a
-block's `funcs` are, so that they can call each other; each method made in
-that scope as a `Function` would be, bound to the object under its name; then
+anonymous class (whose name is `(anonymous)`). A class expression is evaluated
+where it stands, as a `Function` is: its `superclass` in the environment of the
+expression, its code in that environment with its name (`(anonymous)` for an
+anonymous class) bound to the class, and its static side made, and its
+`staticConstructor` called, then; it evaluates to the class. An anonymous
+class's `iota`, its metaclass's, and its objects' have no name. Unlike a
+function expression, a class's member `Function`s (its constructors, methods,
+and helper functions) bind no name of their own in their `expr`: a method's name
+is no variable, a helper function's is bound around the class's code with the
+other members' names, and a constructor binds no `(anonymous)`. For a class
+statement, evaluation makes a new class (an [identity-bearing
+object](../../manual/runtime/class.md), so it takes the next `iota` sequence
+number, named `name`), under the class `superclass` gives, and its
+[metaclass](../../manual/runtime/class.md#metaclasses) (taking the number after
+it, named `metaclass ` and then `name`), bound under `name` in the block. Once
+every definition of the block's `funcs` is bound, the class's parts are made,
+one of each class from the topmost one made by a class statement or expression
+down to this one (see [class
+initialization](../initialization.md#class-initialization)), each by that class:
+a scope inside the one that class's code runs in, in which `this` is bound to
+this class, each of that class's `staticVars` to a variable of its own (this
+class's slot of it), and each of its `staticFuncs` made as a block's `funcs`
+are; each of its `staticMethods` made in that scope as a `Function` would be;
+and this class's static methods are those of the parts, each name's from the
+part of the class nearest this one which defines it. Once every class of the
+`funcs` is that far, class by class in the order of the `funcs`, each part's
+class's `staticConstructor` is made in that part's scope and called with no
+arguments, from the topmost part down. The class's `op new` makes an object of
+it: a new object (taking the next `iota` sequence number, named `name` too); a
+scope inside the one its objects' code runs in, in which `this` is bound to the
+object (and `class` to the class), each instance variable to a variable of its
+own (the object's slot of it), and each helper function made as a block's
+`funcs` are, so that they can call each other; each method made in that scope as
+a `Function` would be, bound to the object under its name; then
 `instanceConstructor` made in that scope and called with `new`'s arguments
-(which makes the object's member classes, each a `Class` assigned to its
-slot); and the object given.
+(which makes the object's member classes, each a `Class` assigned to its slot);
+and the object given.
 
 A class's superclass is what its `superclass` evaluates to when the class
 is made, in the block's scope as it is then: the block's `funcs` are made in order, and a `VarRef` of the name of

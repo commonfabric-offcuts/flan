@@ -14,16 +14,16 @@ and each type's page names the part of that model it corresponds to.
 [FVAL1](../../formats/fval1/README.md) is the model's native textual
 representation, and each type's page states its syntax and output in its terms.
 The other formats, [FVJ1](../../formats/fvj1.md), [JSON and
-JSONC](../../formats/json.md), and the [`debug` form](../../formats/debug.md), map
-values onto syntaxes of their own. [Flan](../../flan/README.md), the language,
-extends FVAL1's syntax so that a program can compute values, and reaches into
-values through the [methods](#methods) of their classes.
+JSONC](../../formats/json.md), and the [`debug` form](../../formats/debug.md),
+map values onto syntaxes of their own. [Flan](../../flan/README.md), the
+language, extends FVAL1's syntax so that a program can compute values, and
+reaches into values through the [methods](#methods) of their classes.
 
 Contents:
 
 * The type pages, listed under [Types](#types).
-* [Standard pickle tags](../../flan/standard-pickle-tags.md): the two tags of the
-  `labs` data model whose pickles FVJ1 gives forms of its own.
+* [Standard pickle tags](../../flan/standard-pickle-tags.md): the two tags of
+  the `labs` data model whose pickles FVJ1 gives forms of its own.
 * [Hashing](../../formats/hashing.md): `.hash()` and the hash algorithms.
 
 ## Values
@@ -95,11 +95,11 @@ position, those are not equal, and neither are the values that contain them.
 
 A comparison goes through values nested up to 512 levels, each array, record,
 pickle, and message a level, and a message's arguments another. Past that, a
-comparison which gets that far down is a runtime error:
-`Cannot compare the values: nesting too deep: more than 512 levels.` See
+comparison which gets that far down is a runtime error: `Cannot compare the
+values: nesting too deep: more than 512 levels.` See
 [limits](../../limits.md#nesting-depth), and [comparisons past the
-limit](../../limits.md#comparisons-past-the-limit) for which comparisons get that
-far.
+limit](../../limits.md#comparisons-past-the-limit) for which comparisons get
+that far.
 
 The types of the [runtime library](../runtime/README.md) which are not data,
 [`iota`](../runtime/iota.md) and [`object`](../runtime/object.md), are
@@ -253,7 +253,8 @@ intra-type comparisons too, in the same way: values nested more than 512
 levels are a runtime error to compare, if the comparison gets that far
 down.
 
-In Flan, the [comparison operators](../../flan/operators.md#comparison-operators)
+In Flan, the [comparison
+operators](../../flan/operators.md#comparison-operators)
 `==`, `!=`, `<`, `<=`, `>`, `>=`, and `<=>` (the quaternary compare), which call
 the [intrinsics object](../runtime/intrinsics.md)'s [comparison
 methods](../runtime/comparison.md), are the intra-type comparisons, and so are
@@ -308,7 +309,8 @@ Taken together, these cover:
   units](../../../src/flan-system/skeletons/core/base/Quant.flan#overview-and-semantics)
   (`#quant[epochDay: 20000]`), and key pairs and markers of unavailable data,
   each as a pickle under one of the [standard pickle
-  tags](../../flan/standard-pickle-tags.md) (`#Unavailable@1 { reason: "pending" }`).
+  tags](../../flan/standard-pickle-tags.md) (`#Unavailable@1 { reason: "pending"
+  }`).
 
 Other sensible basic types may be added over time. See
 [Future types](#future-types) below.
@@ -318,9 +320,9 @@ Each type's page has these sections, in this order, after a list of them:
 * **Overview and semantics**: what a value of the type is, and the part of the
   `labs` data model it corresponds to.
 * **FVAL1 syntax**: how a value of the type is written in FVAL1, as productions
-  in the FVAL1 chapter's [notation](../../formats/fval1/README.md#notation) and the
-  rules that go with them. The FVAL1 chapter collects every type's productions
-  into one [grammar](../../formats/fval1/README.md#grammar).
+  in the FVAL1 chapter's [notation](../../formats/fval1/README.md#notation) and
+  the rules that go with them. The FVAL1 chapter collects every type's
+  productions into one [grammar](../../formats/fval1/README.md#grammar).
 * **Canonical output syntax**: the one text that FVAL1 writes for a value of
   the type, in each of the
   [output forms](../../formats/fval1/README.md#output-forms).
@@ -452,8 +454,8 @@ The tag syntax is also the unquoted syntax of a [record
 key](../../../src/flan-system/skeletons/core/base/Record.flan), along with
 minimal whole numbers: `{ Tag@1: 1, com.example.Thing@2: 2, a: 3 }`. The key is
 the tag's text, as a string, and its place is a [tag's
-place](../../flan/errors.md#tokens), so an unquoted key is one token like any other
-tag.
+place](../../flan/errors.md#tokens), so an unquoted key is one token like any
+other tag.
 
 ### Tags in interchange
 
@@ -494,10 +496,10 @@ alone, and treats a tag that departs from a convention like any other.
   [the `core.`
   namespace](../../../src/flan-system/skeletons/core/base/Pickle.flan#the-core-namespace).
 * Two of the data model's type tags, the [standard pickle
-  tags](../../flan/standard-pickle-tags.md) (`KeyPair@1` and `Unavailable@1`), name
-  kinds of value that are pickles here, which FVJ1 gives a form of its own.
-  Four more, `EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, and
-  `DurationDay@1`, are FVJ1's forms of the [standard quant
+  tags](../../flan/standard-pickle-tags.md) (`KeyPair@1` and `Unavailable@1`),
+  name kinds of value that are pickles here, which FVJ1 gives a form of its own.
+  Four more, `EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, and `DurationDay@1`,
+  are FVJ1's forms of the [standard quant
   units](../../../src/flan-system/skeletons/core/base/Quant.flan#overview-and-semantics).
   To every other format, and to Flan, all six are tags like any other.
 
@@ -589,9 +591,10 @@ and arrays' only. They share these rules:
   leaves the key out, an array has a hole there, and for a string or a `blob` it
   is an error. For `.filter()`, it is an error.
 * **No change.** Where every result of `.map()` is the element it was called
-  with (for an array or a record, the [same value](../../limits.md#the-same-value),
-  and for a string or a `blob`, an equal one), or `.filter()` leaves nothing out
-  (and there are no holes), the result is the value itself.
+  with (for an array or a record, the [same
+  value](../../limits.md#the-same-value), and for a string or a `blob`, an equal
+  one), or `.filter()` leaves nothing out (and there are no holes), the result
+  is the value itself.
 
 ### Changed copies
 
@@ -617,8 +620,9 @@ value's own. They share these rules:
   find whether a call changes anything by comparing each element or value which
   it sets with the one there, by the data model's [equality](#equality), so that
   on values nested past the limit on nesting, such a call may be a comparison's
-  error ([comparisons past the limit](../../limits.md#comparisons-past-the-limit)
-  has the order in which it compares them).
+  error ([comparisons past the
+  limit](../../limits.md#comparisons-past-the-limit) has the order in which it
+  compares them).
 
 ### The search methods
 

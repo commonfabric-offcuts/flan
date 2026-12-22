@@ -204,11 +204,11 @@ stream's name (``stdin:2:5: Unmatched `]`.``) and is counted from the stream's
 plain `InputStream`. After a read fails with a syntax error, how much of the
 input it took is unspecified, so what a later read of that stream gives is
 unspecified as well. Giving a plain `InputStream` to `.reader()` raises
-[`StreamNotRewindable`](../../flan/errors.md#streamnotrewindable); any other wrong
-first argument or invalid keyword argument is a
-[runtime error](../../flan/errors.md#runtime-errors), as is a read which the
-source of the bytes fails, such as with an I/O error, reported by the host's
-error code alone: `` Cannot read from `stdin`: EIO. ``
+[`StreamNotRewindable`](../../flan/errors.md#streamnotrewindable); any other
+wrong first argument or invalid keyword argument is a [runtime
+error](../../flan/errors.md#runtime-errors), as is a read which the source of
+the bytes fails, such as with an I/O error, reported by the host's error code
+alone: `` Cannot read from `stdin`: EIO. ``
 
 ```console
 $ printf 'one\ntwo\n' | flan --eval 'import { RewindableInputStream } from core:base; import { string } from core:dataFormats; const s = new RewindableInputStream(stdin); const sep = string.reader(s); const term = string.reader(s, split: @newlineTerminated); => [sep.read(), term.read()]'
@@ -273,17 +273,17 @@ while (true) {
 ## Reading Flan code
 
 <code>flanCode.readToEnd(<i>stream</i>)</code> reads the whole rest of the
-input as the text of a Flan program, a block without its braces as a
-[`flan` program file](../../tools/flan.md) is, and produces its
-[AST](../../flan/ast/README.md), the [`ProgramAst`](../../flan/ast/ProgramAst.md) the
-text parses to (its imports, and its body, a `Block`), as a value, with the
-spans of its nodes counted from where the read starts and its own span's
-`path` the stream's name, which the nodes inside it inherit. Like other
-formats' `readToEnd`, it parses incrementally as input arrives, leaving the
-input at its end on success; a syntax error may be reported before the end of
-the input, and how much of the input a failed read took is unspecified.
-`flanCode` has no `.reader()` method: a program is never one of a series. Text
-which is not a well-formed program is a
+input as the text of a Flan program, a block without its braces as a [`flan`
+program file](../../tools/flan.md) is, and produces its
+[AST](../../flan/ast/README.md), the
+[`ProgramAst`](../../flan/ast/ProgramAst.md) the text parses to (its imports,
+and its body, a `Block`), as a value, with the spans of its nodes counted from
+where the read starts and its own span's `path` the stream's name, which the
+nodes inside it inherit. Like other formats' `readToEnd`, it parses
+incrementally as input arrives, leaving the input at its end on success; a
+syntax error may be reported before the end of the input, and how much of the
+input a failed read took is unspecified. `flanCode` has no `.reader()` method: a
+program is never one of a series. Text which is not a well-formed program is a
 [syntax error](../../flan/errors.md#syntax-errors), located in the input as a
 whole, as a value format's is.
 
@@ -461,8 +461,8 @@ to say colored with ANSI escape sequences, and laid out to a width. They are for
 every format, and [styled output](../../formats/styled-output.md) specifies what
 each does to the text.
 
-* `palette :: ?Record`: the [palette](../../formats/styled-output.md#palettes) to
-  style the text by. Without it, the host's palette for the stream, if it has
+* `palette :: ?Record`: the [palette](../../formats/styled-output.md#palettes)
+  to style the text by. Without it, the host's palette for the stream, if it has
   one; else the text is plain.
 * `width :: ?Int | @none`: the number of columns, from 50 through 10000, to [lay
   the text out](../../formats/styled-output.md#layout) to; or `@none`, for no
@@ -479,8 +479,9 @@ What a program leaves out, the host decides, for `stdout` and `stderr`, and for
 each by itself:
 
 * `flan` and `fvi` work a palette and a width out from where the stream goes,
-  and from their [`--tty` option](../../tools/terminal-output.md). So a stream which is
-  not a terminal is plain, and not laid out, unless that option says otherwise.
+  and from their [`--tty` option](../../tools/terminal-output.md). So a stream
+  which is not a terminal is plain, and not laid out, unless that option says
+  otherwise.
 * A host with no such settings prints the value plain, and not laid out. No host
   has any for a stream which a [file system](./file-system.md) opens, which is
   never a terminal.

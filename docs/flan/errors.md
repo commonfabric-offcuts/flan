@@ -42,8 +42,8 @@ escape character, `U+009B` (a C1 control), `U+00A0`, `U+2028`, `U+E000`,
 escape has the code point in minimal lower case hex, one escape holding each run
 of such characters, their code points separated by `,` (`\u{9b,2028}`), as a
 string literal may write it. The categories are those of the [version of
-Unicode](../manual/runtime/implementation.md#the-unicode-version) which the release
-provides.
+Unicode](../manual/runtime/implementation.md#the-unicode-version) which the
+release provides.
 
 The two forms:
 
@@ -926,14 +926,12 @@ unbound variable:
 
 * ``Unbound variable: `<reference>`.`` -- A variable with no binding in scope:
   no [declaration](./declarations.md#const-declarations) of the name in a
-  statement
-  before the one it is in (or [function
+  statement before the one it is in (or [function
   statement](./functions.md#function-statements) in the run it is in), and none
-  in the environment, nor an import (the
-  [command-line prelude](../manual/runtime/imports.md#the-command-line-prelude)'s
-  included, if the program has it). (`fvi` finds this
-  before evaluating anything and reports it as a usage error instead, located
-  where the variable first appears.)
+  in the environment, nor an import (the [command-line
+  prelude](../manual/runtime/imports.md#the-command-line-prelude)'s included, if
+  the program has it). (`fvi` finds this before evaluating anything and reports
+  it as a usage error instead, located where the variable first appears.)
   _reference_ is the variable as a program writes it: the name, or
   <code>#ident("<i>name</i>")</code> for a name which is not an identifier or
   which is a reserved word. For a few names, the message adds, before its
@@ -959,10 +957,10 @@ the import (or at the reference, for a namespace import's binding or a guard
 name), and `fvi` and `flan` report them as they report an unbound variable,
 before reading any input:
 
-* ``Cannot import from `<source>`: no such source.`` -- An import from a
-  source which the context the program is prepared in does not offer (see
-  [import sources](../manual/runtime/imports.md)): one no context has, or one this
-  one leaves out, such as `cap:` in a system Flan module.
+* ``Cannot import from `<source>`: no such source.`` -- An import from a source
+  which the context the program is prepared in does not offer (see [import
+  sources](../manual/runtime/imports.md)): one no context has, or one this one
+  leaves out, such as `cap:` in a system Flan module.
 * ``Cannot import `<name>` from `<source>`: it has no `<name>`.`` -- An
   import of a name its source does not bind. _name_ is the source's
   binding's name, as the import writes it before any renaming.
@@ -1036,53 +1034,50 @@ Some objects' methods raise several of these, as follows:
   format which has no prefix),
   `` Keyword argument `indent` must be an integer from 1 through 16; got
   <n>. ``, and
-  `` Cannot use the keyword argument `indent` with `layout: @compact`. ``
-  (the compact layout has no indentation);
-  and for the
-  [style keyword arguments](../manual/runtime/data-formats.md#the-style-keyword-arguments),
-  `` Unknown width: `<name>`. ``; and, checked as the value is printed (and
-  so worded as the print options they are, which is also how they read for
-  `fvi`'s own results), `` Print option `width` must be an integer from 50
-  through 10000, or `@none`; got <width>. ``,
-  `` Print option `palette` must be a palette record: <problem> `` and
-  `` Print option `style` must be a style record: <problem> ``
-  (_problem_ is what is wrong with the record; for a color which is not
-  one color, such as a record giving one per depth, `` Invalid color: must
-  be one color, as a string; got a value of class `<class>`. ``), and
-  `` Cannot use a `border` palette entry without a print option `width` of
-  a number of columns. `` A first argument of `write` which is not an output
-  stream is `` Argument 1 of `.write()` must be an `OutputStream`; got a
-  value of class `<class>`. `` A value which the format cannot write is
-  that format's encoding error, below, located at the method call. Each of
-  these has a problem, listed under [the problems of options and
+  `` Cannot use the keyword argument `indent` with `layout: @compact`. `` (the
+  compact layout has no indentation); and for the [style keyword
+  arguments](../manual/runtime/data-formats.md#the-style-keyword-arguments), ``
+  Unknown width: `<name>`. ``; and, checked as the value is printed (and so
+  worded as the print options they are, which is also how they read for `fvi`'s
+  own results), `` Print option `width` must be an integer from 50 through
+  10000, or `@none`; got <width>. ``, `` Print option `palette` must be a
+  palette record: <problem> `` and `` Print option `style` must be a style
+  record: <problem> `` (_problem_ is what is wrong with the record; for a color
+  which is not one color, such as a record giving one per depth, `` Invalid
+  color: must be one color, as a string; got a value of class `<class>`. ``),
+  and `` Cannot use a `border` palette entry without a print option `width` of a
+  number of columns. `` A first argument of `write` which is not an output
+  stream is `` Argument 1 of `.write()` must be an `OutputStream`; got a value
+  of class `<class>`. `` A value which the format cannot write is that format's
+  encoding error, below, located at the method call. Each of these has a
+  problem, listed under [the problems of options and
   I/O](#the-problems-of-options-and-io).
-* The messages of a [data format](../manual/runtime/data-formats.md)'s `reader` and
-  `readToEnd` and an [input stream](../manual/runtime/streams.md#input-streams)'s
-  methods: for a first argument of `readToEnd` which is not an `InputStream`,
-  `` Argument 1 of `.readToEnd()` must be an `InputStream`; got a value of class
-  `<class>`. ``; for a first argument of `reader` which is not a
-  `RewindableInputStream`, `` Argument 1 of `.reader()` must be a
-  `RewindableInputStream`; got a value of class `<class>`. ``, or
-  [`StreamNotRewindable`](#streamnotrewindable) for a plain `InputStream`;
-  for the keyword argument `split` of
+* The messages of a [data format](../manual/runtime/data-formats.md)'s `reader`
+  and `readToEnd` and an [input
+  stream](../manual/runtime/streams.md#input-streams)'s methods: for a first
+  argument of `readToEnd` which is not an `InputStream`, `` Argument 1 of
+  `.readToEnd()` must be an `InputStream`; got a value of class `<class>`. ``;
+  for a first argument of `reader` which is not a `RewindableInputStream`, ``
+  Argument 1 of `.reader()` must be a `RewindableInputStream`; got a value of
+  class `<class>`. ``, or [`StreamNotRewindable`](#streamnotrewindable) for a
+  plain `InputStream`; for the keyword argument `split` of
   [`string.reader`](../../src/flan-system/skeletons/core/base/StringFormat.flan#reader),
-  besides the runtime's
-  `` Method `.reader()` takes no keyword argument `<key>`. `` (or
-  `.readToEnd()`) for one it does not take (`format` included, since the format
-  is the one whose method is called, and `split` for any format but `string`),
-  `` Keyword argument `<key>` must be <expected>; got a value of class
-  `<class>`. `` and `` Unknown read split: `<name>`. ``; and for a read which
-  the stream's source of bytes fails, as a host's input does with an I/O error,
-  `` Cannot read from `<stream>`: <problem>. `` (or <code>Cannot read from an
-  input stream: <i>problem</i>.</code> for a stream with no name), where
+  besides the runtime's `` Method `.reader()` takes no keyword argument `<key>`.
+  `` (or `.readToEnd()`) for one it does not take (`format` included, since the
+  format is the one whose method is called, and `split` for any format but
+  `string`), `` Keyword argument `<key>` must be <expected>; got a value of
+  class `<class>`. `` and `` Unknown read split: `<name>`. ``; and for a read
+  which the stream's source of bytes fails, as a host's input does with an I/O
+  error, `` Cannot read from `<stream>`: <problem>. `` (or <code>Cannot read
+  from an input stream: <i>problem</i>.</code> for a stream with no name), where
   _problem_ is what the source said: for a host's input, the error's code alone,
   such as `EIO` (the POSIX name of the error), so that the message is the same
   wherever the tool runs. Each is located at the method call. Input which
   `.readToEnd()` or a reader's `.read()` cannot read in its format is the
   format's syntax error, located in the input as a whole and named by the
   stream's name, as `stdin:2:5:` (see [mixing
-  reads](../manual/runtime/streams.md#mixing-reads)). Each runtime error here has a
-  problem, listed under [the problems of options and
+  reads](../manual/runtime/streams.md#mixing-reads)). Each runtime error here
+  has a problem, listed under [the problems of options and
   I/O](#the-problems-of-options-and-io); a syntax error does not yet.
 * The messages of a [data format](../manual/runtime/data-formats.md)'s `parse`:
   for a first argument which is neither a `string` nor a `blob`,
@@ -1206,30 +1201,28 @@ function's name, and `index` the argument's position, counting from 1.
 
 ### Errors which end the run
 
-Three kinds of error **end the run**: an error which says a value or text
-is past one of the implementation's [limits](../limits.md), the use of an
-object, or of a user-defined class, before it is
-[ready](./initialization.md#readiness), and a `throw` of what cannot be
-thrown. Once one is raised,
-the run ends at once, running as little of the program as possible: no
-`Error` is made of it, no `catch` catches it, and no `finally` runs on its
-way out. Uncaught, each is reported as before. In a vat a program made,
-such an error ends the vat, and the controller which made it can catch
-that, as a [`VatEnded`](../manual/runtime/vats.md#errors) error whose cause is an
-`Error` of the problem.
+Three kinds of error **end the run**: an error which says a value or text is
+past one of the implementation's [limits](../limits.md), the use of an object,
+or of a user-defined class, before it is [ready](./initialization.md#readiness),
+and a `throw` of what cannot be thrown. Once one is raised, the run ends at
+once, running as little of the program as possible: no `Error` is made of it, no
+`catch` catches it, and no `finally` runs on its way out. Uncaught, each is
+reported as before. In a vat a program made, such an error ends the vat, and the
+controller which made it can catch that, as a
+[`VatEnded`](../manual/runtime/vats.md#errors) error whose cause is an `Error`
+of the problem.
 
-What is past a stated limit is outside what is promised, and so is a failure
-of the engine (below). A program which could catch either could make its
-behavior turn on where one implementation's limits fall, and so observe a
-divergence from the specified behavior. That no code in a vat can catch one is
-the rule which keeps the vat in which one happens from observing that
-divergence (see [determinism](../manual/runtime/README.md#determinism)). The runtime
-errors past the
-limits are those of the problems [`IntTooLarge`](#inttoolarge),
+What is past a stated limit is outside what is promised, and so is a failure of
+the engine (below). A program which could catch either could make its behavior
+turn on where one implementation's limits fall, and so observe a divergence from
+the specified behavior. That no code in a vat can catch one is the rule which
+keeps the vat in which one happens from observing that divergence (see
+[determinism](../manual/runtime/README.md#determinism)). The runtime errors past
+the limits are those of the problems [`IntTooLarge`](#inttoolarge),
 [`TextTooLong`](#texttoolong), [`ArrayTooLong`](#arraytoolong),
-[`ComparedTooDeep`](#comparedtoodeep), [`WrittenTooDeep`](#writtentoodeep),
-and [`WrittenTooLong`](#writtentoolong), each with the field `max`, the
-limit, an `int`.
+[`ComparedTooDeep`](#comparedtoodeep), [`WrittenTooDeep`](#writtentoodeep), and
+[`WrittenTooLong`](#writtentoolong), each with the field `max`, the limit, an
+`int`.
 
 An object which is not ready may outlive the construction which failed to
 finish it, and no code which is handed an object should have to defend
@@ -1304,10 +1297,11 @@ location only when it comes from a method call, such as a data format's `write`:
   problem is `core.problem.QuantUnitNotWritable@1 { formatName :: Symbol,
   unit :: Symbol }`, with `formatName: @fval1`.
 * `` Cannot write a value of class `<class>` as FVAL1. `` -- An
-  [identity-bearing object](../manual/runtime/README.md#identity-bearing-objects),
-  which is not data: _class_ is `Iota` or the class of an object. Its problem
-  is `core.problem.ClassNotWritable@1 { formatName :: Symbol, className ::
-  Symbol }`, with `formatName: @fval1`.
+  [identity-bearing
+  object](../manual/runtime/README.md#identity-bearing-objects), which is not
+  data: _class_ is `Iota` or the class of an object. Its problem is
+  `core.problem.ClassNotWritable@1 { formatName :: Symbol, className :: Symbol
+  }`, with `formatName: @fval1`.
 
 ### FVJ1 encoding errors
 
@@ -1316,15 +1310,15 @@ with a tag the format cannot carry, and for a `quant` it has no form for. The
 message has a location only when it comes from a method call:
 
 * `` Cannot write the pickle tag `<tag>` as FVJ1. `` -- The tag is outside the
-  [type tag syntax](../manual/data-model/README.md#tags), as for FVAL1 above. The names
-  of FVJ1's own forms (`hole`, `object`, `quote`), having no version, are errors
-  this way. Its problem is `core.problem.TagNotWritable@1 { formatName ::
-  Symbol, kind :: Symbol, tag :: Symbol }`, with `formatName: @fvj1` and
-  `kind: @pickle`.
-* `` Cannot write a value of class `<class>` as FVJ1. `` -- An
-  [identity-bearing object](../manual/runtime/README.md#identity-bearing-objects), as
-  for FVAL1 above. Its problem is `core.problem.ClassNotWritable@1 {
-  formatName :: Symbol, className :: Symbol }`, with `formatName: @fvj1`.
+  [type tag syntax](../manual/data-model/README.md#tags), as for FVAL1 above.
+  The names of FVJ1's own forms (`hole`, `object`, `quote`), having no version,
+  are errors this way. Its problem is `core.problem.TagNotWritable@1 {
+  formatName :: Symbol, kind :: Symbol, tag :: Symbol }`, with `formatName:
+  @fvj1` and `kind: @pickle`.
+* `` Cannot write a value of class `<class>` as FVJ1. `` -- An [identity-bearing
+  object](../manual/runtime/README.md#identity-bearing-objects), as for FVAL1
+  above. Its problem is `core.problem.ClassNotWritable@1 { formatName :: Symbol,
+  className :: Symbol }`, with `formatName: @fvj1`.
 * ``Cannot write a pickle tagged `<tag>` as FVJ1: the tag conflicts with
   an FVJ1 standard type.`` -- The tag is one of
   the standard types that stand for another type here (`BigInt@1`,
@@ -1347,9 +1341,9 @@ message has a location only when it comes from a method call:
   it is. Its problem is `core.problem.Fvj1TagIsQuantForm@1 { tag :: Symbol, unit
   :: Symbol }`.
 * `` Cannot write the hash tag `<tag>` as FVJ1. `` -- A hash's algorithm tag
-  outside the [tag syntax](../manual/data-model/README.md#tags), as for FVAL1 above.
-  Its problem is `core.problem.TagNotWritable@1 { formatName :: Symbol, kind ::
-  Symbol, tag :: Symbol }`, with `formatName: @fvj1` and `kind: @hash`.
+  outside the [tag syntax](../manual/data-model/README.md#tags), as for FVAL1
+  above. Its problem is `core.problem.TagNotWritable@1 { formatName :: Symbol,
+  kind :: Symbol, tag :: Symbol }`, with `formatName: @fvj1` and `kind: @hash`.
 * `` Cannot write a `quant` with the unit `<unit>` as FVJ1: FVJ1 has a form only
   for `epochNsec`, `epochDay`, `durationNsec`, and `durationDay`. `` -- A
   `quant` whose unit is not one of the standard quant units.

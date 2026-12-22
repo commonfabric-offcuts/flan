@@ -29,10 +29,9 @@ of itself, as values a program can read. Its bindings, as a record's shape:
     [arrays and integers](../../limits.md#arrays-and-integers)).
   * `comparisonDepth`: the most levels of nesting a comparison goes through
     (see [nesting depth](../../limits.md#nesting-depth)).
-  * `fvj1`: the implementation's FVJ1 guarantees (see
-    [implementation guarantees](../../formats/fvj1.md#implementation-guarantees)):
-    how large a value it guarantees to encode and decode as FVJ1, by each
-    measure.
+  * `fvj1`: the implementation's FVJ1 guarantees (see [implementation
+    guarantees](../../formats/fvj1.md#implementation-guarantees)): how large a
+    value it guarantees to encode and decode as FVJ1, by each measure.
     * `arrayLength`: an array's length, holes counted, in elements.
     * `blobLength`: a `blob`'s length, in bytes.
     * `intBits`: the bits of an `int`'s minimal two's-complement state.
@@ -121,7 +120,8 @@ by the properties which Unicode gives characters (see
 whose data decides:
 
 * Which characters a message [quotes as
-  escapes](../../flan/errors.md#quoting-in-messages), by their general categories.
+  escapes](../../flan/errors.md#quoting-in-messages), by their general
+  categories.
 * A string's [display
   width](../../../src/flan-system/skeletons/core/base/String.flan#display-width):
   how the string divides into grapheme clusters, and how many columns each one

@@ -133,11 +133,11 @@ any error of a vat's, and the vat lives on for the next run. An error in
 writing a result is the writing's, located by none of the program's text.
 
 The face and its class are the program's, made by its
-[desugaring](../../flan/desugaring.md#programs-and-imports), and take the
-vat's sequence numbers, before any the program's own text takes.
-[`fvi`](../../tools/fvi.md#expressions) runs its program this way, in a vat of its
-own, granted the capabilities its page lists, and initialized with its result
-file and the format `--write-format` names.
+[desugaring](../../flan/desugaring.md#programs-and-imports), and take the vat's
+sequence numbers, before any the program's own text takes.
+[`fvi`](../../tools/fvi.md#expressions) runs its program this way, in a vat of
+its own, granted the capabilities its page lists, and initialized with its
+result file and the format `--write-format` names.
 
 #### `.run()`
 
@@ -174,8 +174,8 @@ $ flan
 
 Besides [an object's](../../../src/flan-system/skeletons/core/base/Object.flan),
 `vats` has one method, `.make()`, which makes a vat of a program's AST, a
-[`ProgramAst`](../../flan/ast/ProgramAst.md), with a [grant](#the-grant). The class
-`Vats`' [reference
+[`ProgramAst`](../../flan/ast/ProgramAst.md), with a [grant](#the-grant). The
+class `Vats`' [reference
 page](../../../src/flan-system/skeletons/core/base/Vats.flan) specifies it.
 
 ## The `Vat` class

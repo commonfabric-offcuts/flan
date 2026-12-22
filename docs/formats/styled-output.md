@@ -70,8 +70,9 @@ A `color` or a `background` is exactly one color. Its form decides how it is
 
 Colors of different forms may be in one palette, and in one style. A palette for
 a terminal, as `core:tty` has them, may give a color [per
-depth](../manual/runtime/tty.md#colors-per-depth), as a record. That is not a color
-here: `resolvePalette()` makes of such a palette one which this page is about.
+depth](../manual/runtime/tty.md#colors-per-depth), as a record. That is not a
+color here: `resolvePalette()` makes of such a palette one which this page is
+about.
 
 ## The kinds of span
 
