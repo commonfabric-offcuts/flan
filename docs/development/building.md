@@ -957,7 +957,7 @@ are the listed ones, all of one version (see "Checks" in the
 Rust: `cargo fmt --check` and `cargo clippy` with warnings as errors, and the
 same check of each `TODO`.
 
-Docs: five checks over the project's Markdown files (every `*.md` outside `out/`
+Docs: six checks over the project's Markdown files (every `*.md` outside `out/`
 and `archive/labs/`, whose files are copies of another project's), the example
 files the manual ships beside them, and the doc comments of the system Flan
 modules in `src/flan-system/` and of the skeletons there, which the reference is
@@ -997,6 +997,13 @@ made from, each a script in `src/tester/lint/`:
   page with its entries, and a problem in an entry is reported at its problem's
   name and the line of `ProblemDocs.js` where its docs begin. Links inside code
   spans and fenced code are not links.
+* `check-doc-paths.js`: every path of a doc which a file of the project names in
+  plain text, as a comment does (`docs/development/building.md`), is that of a
+  file or a directory which exists. This one reads every tracked file, whatever
+  kind it is, but for the archive, the changelog, and the unit tests of the test
+  tooling, whose paths are mostly made up. A path is one from the top of the
+  project, or from the directory of the file. The few docs of `labs` which the
+  project refers to by path are listed in the script.
 * `check-examples.js`: the command examples, in the Markdown files, in those doc
   comments, and in the entries of the catalog, show what the commands do (see
   "Command examples" below), and `fvi` takes each example file under `docs/`: a
