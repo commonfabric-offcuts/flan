@@ -15,13 +15,14 @@ they go together with others, is on the page on
   operators are written between two colons.
 * **The intra-type comparisons** compare like with like: two values of different
   types are an error, and not an answer. For two values of one type they are the
-  inter-type comparisons, but for two types: `float`s are compared as IEEE 754
+  inter-type comparisons, except in two cases: `float`s are compared as IEEE 754
   compares them, and `quant`s must be of one unit, and are compared as their
   values are. [The intra-type comparisons](#the-intra-type-comparisons), below,
   has the rules.
 
-Each question has an operator of either kind, and each operator calls one method
-of its first operand, where the two are of one type:
+Each question has an operator of either kind, and each operator has its answer
+from one method of its first operand (see [what an operator
+does](#what-an-operator-does)):
 
 | Question | Inter-type | Its method | Intra-type | Its method |
 |----------|------------|------------|------------|------------|
@@ -41,9 +42,10 @@ The two kinds differ only at the top, in how the two values themselves are
 compared. **The parts of a value are compared by the inter-type comparisons,
 whichever kind is asked:** an array's elements, a record's values, a pickle's
 payload, and a message's arguments. So `nan` is not equal to itself by `==`, and
-`[nan]` is, and two arrays with elements of different types are not an error. (A
-`quant`'s value is the one exception: [the intra-type
-comparisons](#the-intra-type-comparisons) compare it their own way.)
+`[nan]` is, and two arrays with elements of different types are not an error.
+The one part of which this is not so is the value of a `quant` which is itself
+one of the two values compared (see [the intra-type
+comparisons](#the-intra-type-comparisons)).
 
 ```console
 $ flan
@@ -235,8 +237,9 @@ and those of the built-in objects are before both. Two
 [objects](../../src/flan-system/skeletons/core/base/Object.flan) are ordered by
 these, each deciding where the ones before it do not:
 
-* The names of their classes. So a function which a program makes is before
-  `stdout`, of the class `OutputStream`, though `stdout` is made first.
+* The names of their classes, as strings are ordered. So a function which a
+  program makes is before `stdout`, of the class `OutputStream`, though `stdout`
+  is made first.
 * The sequence numbers of their classes. A class's name is not unique: two
   classes of one name may be made in different scopes, or by one class statement
   evaluated twice.
@@ -261,7 +264,7 @@ The intra-type comparisons are first of all a check: the two values must be of
 one type, and two `quant`s of one unit. Any others are an error.
 
 Past the check, two values are compared by [equality](#equality) and [the
-order](#order), parts and all, but for these two types:
+order](#order), parts and all, except for two types:
 
 * [`float`](../../src/flan-system/skeletons/core/base/Float.flan) -- As IEEE 754
   compares them: by number, where `-0.0` is equal to `0.0`, and `nan` is
@@ -275,9 +278,9 @@ order](#order), parts and all, but for these two types:
 So two arrays of different lengths, two records of different keys, and two
 pickles of different tags are compared, and are not an error. Two
 [objects](../../src/flan-system/skeletons/core/base/Object.flan) are of one type
-whatever their classes, and are compared too. And a `float` which is a part of
-an array, a record, a pickle, or a message is compared as equality and the order
-have it.
+whatever their classes, and are compared too. And a `float` or a `quant` which
+is a part of an array, a record, a pickle, or a message is compared as equality
+and the order have it.
 
 The only unordered pairs are those of two `float`s, and of two `quant`s of one
 unit whose values are both `float`s, where at least one of the two `float`s is
@@ -299,6 +302,8 @@ entry5:1:1-31: Cannot compare a value of class `Float` with one of class `Int`.
 > [-0.0] == [0.0]
 false
 > [-0.0] < [0.0]
+true
+> [#quant[m: nan]] == [#quant[m: nan]]
 true
 > [1, 2] == [1, 2, 3]
 false
@@ -418,13 +423,15 @@ entry4:1:8-29: Cannot use an expression which produces `void` as a method argume
 ## Comparisons past the limit
 
 The [limit on nesting](../limits.md#nesting-depth) for a comparison is 512
-levels, each array, record, pickle, and message being one, and a message's
-arguments another. A comparison of values nested deeper goes only as deep as it
-must. It takes the two values' parts in a fixed order, a pair at a time,
-compares each pair before it takes the next, and stops as soon as the answer is
-settled; it is an error only where it must look into a pair at the level past
-the limit. So whether such a comparison is an error depends on that order, and
-on which parts are the [same value](#the-same-value).
+levels. Each array, record, pickle, and message is a level, an empty one too,
+and the outermost is the first; a message's positional arguments and its keyword
+arguments, an array and a record, are each at the level after the message's own.
+A comparison of values nested deeper goes only as deep as it must. It takes the
+two values' parts in a fixed order, a pair at a time, compares each pair before
+it takes the next, and stops as soon as the answer is settled; it is an error
+only where it must look into a pair at the level past the limit. So whether such
+a comparison is an error depends on that order, and on which parts are the [same
+value](#the-same-value).
 
 At each pair of values which a comparison reaches, the two it is given and then
 each pair of their parts which it takes, it first settles what it can without
@@ -441,10 +448,10 @@ Otherwise it looks into them. Equality (`:==:`, `:!=:`, the method `op :==:`,
 this order, the first value being the left operand or the method's receiver,
 and the first difference settles the answer:
 
-* **Arrays.** The lengths, and then the sizes. Then each element of the first
-  array, in order of index, its holes passed over: where the second array has a
-  hole at that index, the two differ, and otherwise its element there is
-  compared with the first's.
+* **Arrays.** The lengths, and then the sizes, which are the numbers of
+  elements, holes not counted. Then each element of the first array, in order of
+  index, its holes passed over: where the second array has a hole at that index,
+  the two differ, and otherwise its element there is compared with the first's.
 * **Records.** The sizes. Then the properties of the two, in step, in key
   order: each pair's keys, and then, where those are the same, their values.
 * **Pickles.** The tags, and then the payloads.
@@ -465,11 +472,10 @@ answer:
 
 The intra-type comparisons (`==`, `!=`, `<=>`, `<`, `<=`, `>`, `>=`, and the
 methods `op ==` and `op <=>`) are an error for two values of different types,
-and for two `quant`s of different units, before they compare anything. Two
-arrays, records, pickles, or messages are compared as equality compares them,
-by `==` and `!=`, or as the order does, by the others: in the same order, and
-each pair of their parts by that comparison (see [the intra-type
-comparisons](#the-intra-type-comparisons)).
+and for two `quant`s of different units, before they compare anything. Past
+that, for two arrays, records, pickles, or messages, `==`, `!=`, and the method
+`op ==` do just what `:==:` does, and the others just what `:<=>:` does, each
+part included.
 
 The methods which compare values by equality compare one pair after another,
 each as `:==:` does with the value's own element, or its value at a key, first,
