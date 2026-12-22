@@ -12,7 +12,6 @@ import { ArgFormat } from '#p/ArgFormat';
 import { IncrementalWrites } from '#p/IncrementalWrites';
 import { Options } from '#p/Options';
 import { ReadFormat } from '#p/ReadFormat';
-import { RunEnvironment } from '#p/RunEnvironment';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricFunction} FabricFunction */
@@ -36,6 +35,13 @@ export class CommandLine {
    * opening the files options name, and reading `--tty`.
    */
   static TOOL = new CliTool('fvi');
+
+  /**
+   * @type {string} The name of the variable bound to each value read (the
+   * program's argument for it), which is also the program when none is
+   * given.
+   */
+  static ITEM_VARIABLE = 'it';
 
   /**
    * @type {string} The system Flan module of `fvi`'s command line as data:
@@ -233,7 +239,7 @@ away.`;
 
     // Every option has now been checked; read the program file.
     const program = (loadFrom === null)
-      ? (expression ?? RunEnvironment.ITEM_VARIABLE)
+      ? (expression ?? CommandLine.ITEM_VARIABLE)
       : CommandLine.#loadProgram(loadFrom, io);
 
     return new Options({

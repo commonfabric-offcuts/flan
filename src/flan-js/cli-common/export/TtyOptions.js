@@ -62,6 +62,13 @@ export class TtyOptions {
   //
 
   /**
+   * @returns {FabricRecord} The options, as the system Flan modules take them.
+   */
+  get options() {
+    return this.#options;
+  }
+
+  /**
    * Checks that these options and the facts about an output resolve to a
    * styling which can be drawn: a palette which names `border` needs a width
    * of a number of columns. The terminal is asked nothing. This is the

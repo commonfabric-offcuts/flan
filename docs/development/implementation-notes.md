@@ -690,10 +690,11 @@ terminal for its background color is not a pure function, so the host does
 it, between two calls: `needsBackground()` says whether the answer is
 needed, and only then does the host ask (once); `colorModeOf()` then takes
 the answer, if any, as the fact `background`. `ttyOptions` is the option
-itself, which `TtyOptions` calls too: `optionsOf()` checks its record and
-gives it as `ttyPolicy` takes it, `paletteOf()` makes the palette from the
-depth and the mode, and `checkBorder()` finds a border with no width to draw it
-at. It throws what is wrong as one problem, with the message, which
+itself, which `TtyOptions` and `fviMain` call: `optionsOf()` checks its record
+and gives it as `ttyPolicy` takes it, `paletteOf()` makes the palette from the
+depth and the mode, `checkBorder()` finds a border with no width to draw it at,
+and `streamDefaultsOf()` gives what `fviMain` hands the host for a program's
+stream. It throws what is wrong as one problem, with the message, which
 `TtyOptions` makes a `FlanRuntimeError` of. `fviOptions` is `fvi`'s command line as
 data, the description of its options, which `fvi`'s `CommandLine` parses
 its arguments by, with `core:options`' `parse()` (through
@@ -813,16 +814,20 @@ In JS:
   `FviRunner` keeps what comes before it and around it:
   - the command line, through `core:options` with `sys:fviOptions`, up to
     the options record that `fviMain` takes as data;
-  - the tty and the rendering of the results, to the result file
-    (`ResultFileSink`);
-  - the grant.
+  - the grant, the streams of which go through `RunOutput`, which has the
+    rules for what is written to stdout, stderr, and the result file.
 
   The grant is what the user's program is granted (the run's vat's), which
   `fviMain` passes on. Beside it are `fviMain`'s own capabilities:
   - `vats`;
-  - `openResultFile`, which opens the result file once the user's program
-    has been checked (reporting an output it cannot open as a usage error
-    itself) and gives `{ resultFile, format, print }`;
+  - `openResultFile(path, append, notTerminal)`, which opens the result file
+    once the user's program has been checked, and gives it as an output
+    stream;
+  - `setStreamDefaults(stdout, stderr)`, which is given how a value is styled
+    and laid out on each where the program does not say: a width, and a
+    palette, or one for each color mode if the terminal's background is still
+    to be asked for. That is left to `RunOutput`, which asks when a value first
+    needs it, since it is the user's program which prints it;
   - `noteCurrentSourceFile(name)`, which `fviMain` calls with each source's
     name before reading it, and which remembers it;
   - `endPartialLine()`, which `fviMain` calls before it writes an error

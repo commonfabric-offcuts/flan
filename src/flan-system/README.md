@@ -65,9 +65,10 @@ Beside the modules are the system **programs**, in `programs/`, each
 which it runs in vats of their own (see [below](#programs)):
 
 * `programs/fviMain.flan` -- `fvi`'s top level: given the run's options
-  as data, it parses the user's program, makes and initializes its vat,
-  reads the input, runs the program against each value, and reports what
-  goes wrong, with the statuses `fvi` exits with.
+  as data, it parses the user's program, makes its vat, opens the result file
+  and settles how the results are written, initializes the vat, reads the
+  input, runs the program against each value, and reports what goes wrong, with
+  the statuses `fvi` exits with.
 
 In `skeletons/` are files which are written as modules are, but are for the docs
 alone, and never run (see [below](#skeletons)).

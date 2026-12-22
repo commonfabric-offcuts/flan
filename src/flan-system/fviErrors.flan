@@ -101,7 +101,7 @@ it is but for the characters which are not graphic.
   * name: The name (`stdin`, a file's path, or `--read-value #<n>`).
 * returns: The name as shown.
 ---
-fn shownName(name :: String) :: String => locationOf({ path: name })
+export fn shownName(name :: String) :: String => locationOf({ path: name })
 
 ---
 A span without its `start` or `length` where that is no index or length a span

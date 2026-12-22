@@ -1,18 +1,14 @@
-import { FlanArgError } from '@this/error';
-
 import { PartialLine } from '#x/PartialLine';
-import { TtyOptions } from '#x/TtyOptions';
 
 /**
  * Notes writes, and gets what ending the line then writes.
  *
  * @param {Array<[string, boolean, string|Uint8Array]>} notes The writes, each
  *   the name of its output, whether that is a terminal, and what was written.
- * @param {TtyOptions} [tty] The `--tty` options.
  * @returns {Array<string>} What was written, as `<name>: <text>`.
  */
-function endedAfter(notes, tty = TtyOptions.DEFAULT) {
-  const partialLine = new PartialLine(tty);
+function endedAfter(notes) {
+  const partialLine = new PartialLine();
   const written     = [];
 
   for (const [name, isTTY, data] of notes) {
@@ -23,13 +19,6 @@ function endedAfter(notes, tty = TtyOptions.DEFAULT) {
 
   return written;
 }
-
-describe('constructor()', () => {
-  test('throws an argument error for what is not a `TtyOptions`', () => {
-    // @ts-expect-error: not a `TtyOptions`, on purpose
-    expect(() => new PartialLine({})).toThrow(FlanArgError);
-  });
-});
 
 describe('end()', () => {
   test.each([
@@ -48,12 +37,8 @@ describe('end()', () => {
     expect(endedAfter(/** @type {*} */ (notes))).toStrictEqual(expected);
   });
 
-  test('writes nothing when no output is treated as a terminal', () => {
-    expect(endedAfter([['out', true, 'a']], TtyOptions.NONE)).toStrictEqual([]);
-  });
-
   test('ends a line once', () => {
-    const partialLine = new PartialLine(TtyOptions.DEFAULT);
+    const partialLine = new PartialLine();
     const written     = [];
 
     partialLine.note(true, 'a', (text) => written.push(text));

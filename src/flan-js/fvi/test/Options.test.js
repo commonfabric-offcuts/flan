@@ -1,6 +1,5 @@
 import { TtyOptions, WriteFormat } from '@this/cli-common';
 import { Fval1Parser } from '@this/codec-fval1';
-import { FabricBoolean } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 
 import { IncrementalWrites } from '#p/IncrementalWrites';
@@ -143,60 +142,5 @@ describe('Options', () => {
       .toThrow(FlanArgError);
     expect(() => new Options({ ...good, writeFormat: 'compact' }))
       .toThrow(FlanArgError);
-  });
-
-  describe('printOptions()', () => {
-    const base  = {
-      readFormat:  ReadFormat.DEFAULT,
-      writeFormat: WriteFormat.DEFAULT,
-      readFrom:    [],
-      values:      null,
-      expression:  'it'
-    };
-    const facts = (isTTY) => ({
-      isTTY, columns: isTTY ? 80 : null, env: {}, queryBackground: () => null
-    });
-    const incrementalOf = (parts, isTTY) => new Options({ ...base, ...parts })
-      .printOptions(facts(isTTY)).getElseNull('incrementalWrites')
-      ?.equals(FabricBoolean.TRUE);
-
-    test('is what the tty options resolve to, with `incrementalWrites`', () => {
-      const tty     = ttyOf('{ color: @rgb, width: 60 }');
-      const options = new Options({ ...base, tty });
-      const record  = options.printOptions(facts(false));
-      const ttyPart = tty.printOptions(WriteFormat.DEFAULT, facts(false));
-
-      for (const [key, value] of ttyPart.entries()) {
-        expect(record.getElseNull(key)?.equals(value)).toBe(true);
-      }
-
-      expect([...record.entries()])
-        .toHaveLength([...ttyPart.entries()].length + 1);
-      expect(record.getElseNull('incrementalWrites')
-        ?.equals(FabricBoolean.FALSE)).toBe(true);
-    });
-
-    test.each`
-      mode      | tty                  | isTTY    | incremental
-      ${'on'}   | ${TtyOptions.DEFAULT} | ${false} | ${true}
-      ${'on'}   | ${TtyOptions.NONE}    | ${true}  | ${true}
-      ${'off'}  | ${TtyOptions.DEFAULT} | ${true}  | ${false}
-      ${'auto'} | ${TtyOptions.DEFAULT} | ${true}  | ${true}
-      ${'auto'} | ${TtyOptions.DEFAULT} | ${false} | ${false}
-      ${'auto'} | ${TtyOptions.NONE}    | ${true}  | ${false}
-      ${'auto'} | ${TtyOptions.NONE}    | ${false} | ${false}
-    `('resolves `--incremental-writes=$mode` with a terminal $isTTY to $incremental', ({ mode, tty, isTTY, incremental }) => {
-      const incrementalWrites = IncrementalWrites.parse(mode);
-
-      expect(incrementalOf({ incrementalWrites, tty }, isTTY))
-        .toBe(incremental);
-    });
-
-    test('goes by the terminal with a record which detects nothing', () => {
-      const tty = ttyOf('{ color: @none, width: @none }');
-
-      expect(incrementalOf({ tty }, true)).toBe(true);
-      expect(incrementalOf({ tty }, false)).toBe(false);
-    });
   });
 });

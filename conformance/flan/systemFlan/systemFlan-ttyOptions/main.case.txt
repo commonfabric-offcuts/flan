@@ -12,7 +12,7 @@
 #
 
 $ flan --eval "$(sh compose.txt exports.flan)"
-[@checkBorder,@optionsOf,@paletteOf]
+[@checkBorder,@optionsOf,@paletteOf,@streamDefaultsOf]
 --
 
 $ flan --eval "$(sh compose.txt checked.flan)"
@@ -74,4 +74,18 @@ $ flan --eval "$(sh compose.txt borders.flan)"
 #sys.problem.BadTtyOptions@1{why:"Cannot use a `border` palette entry without a tty option `width` of a number of columns when the output is not a terminal."}
 @drawn
 @drawn
+--
+
+$ flan --eval "$(sh compose.txt streamDefaults.flan)"
+[@none,[]]
+[120,[]]
+[@none,[]]
+[120,[@dark,@light]]
+[60,[@dark,@light]]
+[120,[@dark]]
+[120,[@light]]
+[120,[@light]]
+[120,[@dark]]
+[@none,[@light]]
+{dark:true,light:true}
 --

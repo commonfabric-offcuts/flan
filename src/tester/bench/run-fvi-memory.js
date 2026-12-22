@@ -136,7 +136,6 @@ async function main() {
     isTTY:           false,
     columns:         null,
     env:             {},
-    queryBackground: () => null,
     write:           (fd, text) => {
       if (fd !== 1) {
         stderr.write(text);
