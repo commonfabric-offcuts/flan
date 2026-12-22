@@ -24,10 +24,8 @@ writing it.
 * `fviOptions.flan` -- `fvi`'s command line as data: the description of its
   options which `core:options`' `parse()` takes, which `fvi` parses its
   arguments by.
-* `moduleErrors.flan` -- The errors a module throws for its caller:
-  `raise()`, which throws a problem located at the call into the module
-  which calls it, as a built-in function's error is located at its call;
-  the modules in `core/` throw their problems with it.
+* `moduleErrors.flan` -- The quoting of a string in the text of a problem, as
+  a message quotes one, for the problems which the modules in `core/` throw.
 * `ttyPolicy.flan` -- What `fvi` and `flan` decide about an output from the
   tty options and the facts about the output: whether it is treated as a
   terminal, its width, whether results are written as they are made, the

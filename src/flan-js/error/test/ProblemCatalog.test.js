@@ -628,7 +628,8 @@ describe('the errors of values and calls', () => {
 
   test('`forFunction()` makes the problem a function\'s', () => {
     const error = FlanRuntimeError.forFunction(
-      FlanRuntimeError.methodArgClass('modeOf', 1, 'String', 'Int'), 'modeOf');
+      FlanRuntimeError.methodArgClass('modeOf', 1, 'String', 'Int'), 'modeOf',
+      'core:tty');
 
     expect(error.catalogMessage).toBe('Argument 1 of `modeOf()` must be a'
       + ' `String`; got a value of class `Int`.');
@@ -637,16 +638,25 @@ describe('the errors of values and calls', () => {
       .toBe(error.catalogMessage);
   });
 
-  test('`forFunction()` leaves another method\'s error as is', () => {
-    const error = FlanRuntimeError.methodArgClass('m', 1, 'String', 'Int');
+  test.each([
+    ['another method\'s error', FlanRuntimeError.methodArgClass(
+      'm', 1, 'String', 'Int')],
+    ['an error which does not word the call', FlanRuntimeError.divisionByZero()]
+  ])('`forFunction()` keeps the words of %s', (label_unused, error) => {
+    const result = FlanRuntimeError.forFunction(error, 'modeOf', 'core:tty');
 
-    expect(FlanRuntimeError.forFunction(error, 'other')).toBe(error);
+    expect(result.message).toBe(error.message);
+    expect(result.problem).toBe(error.problem);
+    expect(result.callee).toEqual({ name: 'modeOf', source: 'core:tty' });
   });
 
-  test('`forFunction()` leaves an error which does not word the call as is', () => {
-    const error = FlanRuntimeError.divisionByZero();
+  test('`forFunction()` leaves an error which arose elsewhere as is', () => {
+    const error = FlanRuntimeError.withSpan(
+      FlanRuntimeError.divisionByZero(), { start: 1 });
 
-    expect(FlanRuntimeError.forFunction(error, 'modeOf')).toBe(error);
+    expect(FlanRuntimeError.forFunction(error, 'modeOf', 'core:tty'))
+      .toBe(error);
+    expect(FlanRuntimeError.forFunction('x', 'modeOf', 'core:tty')).toBe('x');
   });
 
   test('`unboundHintOf()` is the catalog\'s', () => {
@@ -656,6 +666,15 @@ describe('the errors of values and calls', () => {
 
     // A name a vat grants has none: it is never unbound where it is granted.
     expect(FlanRuntimeError.unboundHintOf('stdout')).toBe('');
+  });
+});
+
+describe('isOfCall()', () => {
+  test.each([
+    ['ArgCount', true], ['ArgsUnpaired', true], ['KeywordMissing', true],
+    ['KeywordUnknown', true], ['ArgWrongClass', false], ['nope', false]
+  ])('of %s is %s', (name, expected) => {
+    expect(ProblemCatalog.isOfCall(name)).toBe(expected);
   });
 });
 
@@ -675,6 +694,38 @@ describe('FlanRuntimeError, as problems', () => {
 
     expect(error.span).toEqual({ start: 2, length: 3 });
     expect(error.problem?.name).toBe('DivisionByZero');
+  });
+
+  test('`withSpan()` gives the frames of built-ins once', () => {
+    const inner  = Object.freeze([
+      Object.freeze({ span: { path: 'core:base' }, name: 'm', builtIn: true })
+    ]);
+    const error  = FlanRuntimeError.divisionByZero();
+    const framed = FlanRuntimeError.withSpan(error, null, inner);
+
+    expect(error.builtIns).toBeNull();
+    expect(FlanRuntimeError.withSpan(error, null)).toBe(error);
+    expect(framed.builtIns).toBe(inner);
+    expect(framed.span).toBeNull();
+
+    // An outer part gives the span which is still missing, but no frames.
+    const located = FlanRuntimeError.withSpan(framed, { start: 2 }, []);
+
+    expect(located.builtIns).toBe(inner);
+    expect(located.span).toEqual({ start: 2 });
+    expect(FlanRuntimeError.withSpan(located, { start: 3 }, [])).toBe(located);
+  });
+
+  test('`relocated()` replaces the span, and may leave none for good', () => {
+    const error = FlanRuntimeError.withSpan(
+      FlanRuntimeError.divisionByZero(), { start: 2 }, []);
+    const there = FlanRuntimeError.relocated(error, { start: 5 });
+    const none  = FlanRuntimeError.relocated(error, null);
+
+    expect(there.span).toEqual({ start: 5 });
+    expect(there.problem).toBe(error.problem);
+    expect(none.span).toBeNull();
+    expect(FlanRuntimeError.withSpan(none, { start: 7 })).toBe(none);
   });
 
   test('`withSpan()` leaves an error which carries a value as it is', () => {

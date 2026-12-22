@@ -280,7 +280,7 @@ export class FabricGuards {
         try {
           return impl(...args);
         } catch (e) {
-          throw FlanRuntimeError.forFunction(e, name);
+          throw FlanRuntimeError.forFunction(e, name, 'core:guards');
         }
       }, hasRest, 0, keywords);
   }

@@ -1,6 +1,7 @@
 import { FlanRuntimeError } from '@this/error';
 import { Block } from '@this/flan-ast';
 
+import { CallSite } from '#p/CallSite';
 import { Evaluation } from '#p/Evaluation';
 import { Frames } from '#p/Frames';
 import { LiteralExec } from '#p/LiteralExec';
@@ -59,8 +60,8 @@ export class CallExec {
    */
   #keywordExecs;
 
-  /** @type {?FlanSpan} The span to report errors with. */
-  #span;
+  /** @type {CallSite} The call's site, which it records to make the call. */
+  #site;
 
   /**
    * Constructs an instance.
@@ -83,7 +84,7 @@ export class CallExec {
     this.#literalValues = args.every((arg) => arg instanceof LiteralExec)
       ? Object.freeze(args.map((arg) => /** @type {LiteralExec} */ (arg).value))
       : null;
-    this.#span          = span;
+    this.#site          = new CallSite(span, name);
 
     if (keywords === null) {
       this.#keywordNames = null;
@@ -113,13 +114,13 @@ export class CallExec {
    * if it has none.
    */
   get span() {
-    return this.#span;
+    return this.#site.span;
   }
 
   /**
    * Evaluates this call in the given frame. A runtime error carries the
    * span of the innermost node which has one (see
-   * `FlanRuntimeError.withSpan()`): of the target or an argument if one of
+   * `Frames.errorOfCall()`): of the target or an argument if one of
    * those failed, or an argument which produced `void`; and otherwise this
    * call's, an argument which the method does not take included.
    *
@@ -132,6 +133,9 @@ export class CallExec {
    */
   evaluateElseNull(frame) {
     const caller = this.#caller;
+
+    // The call is not made yet, for `Frames.errorOfCall()` to tell.
+    FRAMES.callSite = null;
 
     try {
       const receiver = caller.receiverOf(this.#target.evaluateElseNull(frame));
@@ -162,18 +166,16 @@ export class CallExec {
       }
 
       if (this.#keywordExecs !== null) {
-        const keywords = this.#keywordsMap(frame);
-
-        FRAMES.callSite = this.#span;
-        return caller.invoke(receiver, args, keywords);
+        return caller.invoke(
+          receiver, args, this.#keywordsMap(frame), this.#site);
       }
 
       const method = caller.methodFor(receiver, args.length);
 
-      FRAMES.callSite = this.#span;
+      FRAMES.callSite = this.#site;
       return method.apply(receiver, args);
     } catch (e) {
-      throw FlanRuntimeError.withSpan(e, this.#span);
+      throw Frames.errorOfCall(e, this.#site);
     }
   }
 

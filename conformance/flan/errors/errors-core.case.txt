@@ -3,7 +3,8 @@
 # problem's message (the catalog's for a system problem, the compact `debug`
 # form for any other pickle; given an `Error`, its problem's); and
 # `locationOf(<span>, <text>?)`, where a span is, as hosts report it: by
-# lines and columns with the source text, by code points without it. And
+# lines and columns with the source text, by code points without it (given an
+# `Error`, where a report of it says that it is). And
 # `Error`, the class, in `core:base`.
 #
 
@@ -28,6 +29,32 @@ $ fvi --no-read --write-format=compact 'import { locationOf } from core:errors; 
 --
 
 $ fvi --no-read --write-format=compact 'import { locationOf } from core:errors; locationOf({}) ?? @none'
+@none
+--
+
+#
+# An `Error` is where the first frame of its stack is which is not built in. One
+# with no such frame is nowhere, and nor is one whose message begins with a
+# location of its own.
+#
+
+$ flan --eval 'import { locationOf } from core:errors; try { => [1].with(@a, 2) } catch (e) { => locationOf(e) }'
+"program@49+15"
+--
+
+$ flan --eval 'import { locationOf } from core:errors; try { => 1 / 0 } catch (e) { => locationOf(e, "12345678901234567890\n1") }'
+"program:2:2-2"
+--
+
+$ flan --eval 'import { locationOf } from core:errors; locationOf(new Error(#a@1(1), stack: [])) ?? @none'
+@none
+--
+
+$ flan --eval 'import { locationOf } from core:errors; locationOf(new Error(#a@1(1), stack: [{ builtIn: true, span: { path: "p" } }])) ?? @none'
+@none
+--
+
+$ flan --eval 'import { locationOf } from core:errors; try { => dataFormats.fval1.parse("[") } catch (e) { => locationOf(e) ?? @none }'
 @none
 --
 

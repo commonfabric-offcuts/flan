@@ -25,6 +25,8 @@ $ flan --eval "$(sh compose.txt programLocationOf.flan)"
 
 $ flan --eval "$(sh compose.txt runErrorLine.flan)"
 "stdin: p:2:1-3: #my.Oops@1(1)"
+"stdin: p:1:1: #my.Oops@1(1)"
+"stdin: #my.Oops@1(1)"
 "p:2:1-3: #my.Oops@1(1)"
 "stdin: sys:x@3+3: #my.Oops@1(1)"
 "stdin: #my.Oops@1(1)"

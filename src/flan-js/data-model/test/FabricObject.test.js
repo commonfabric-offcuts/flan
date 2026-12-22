@@ -110,6 +110,23 @@ describe('callerForArg()', () => {
           + ' got a value of class `Inert`.');
     });
 
+  test('notes that the method is about to call it', () => {
+    let count = 0;
+
+    FabricObject.registerCallbackNote(() => { count++; });
+
+    try {
+      FabricObject.callerForArg('map', 1,
+        new Callable(new FabricIota(-5n, 'c')));
+      expect(count).toBe(1);
+
+      expect(() => FabricObject.callerForArg('map', 1, ONE)).toThrow();
+      expect(count).toBe(1);
+    } finally {
+      FabricObject.registerCallbackNote(() => { /* None. */ });
+    }
+  });
+
   test('lets a built-in method call any object which can be called', () => {
     const obj   = new Callable(new FabricIota(-5n, 'c'));
     const array = new FabricArray([ONE, new FabricString('a')]);

@@ -2,6 +2,7 @@ import { FabricClass } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 import { FabricGuard } from '@this/std-core';
 
+import { CallSite } from '#p/CallSite';
 import { Frames } from '#p/Frames';
 import { MethodCaller } from '#p/MethodCaller';
 
@@ -49,7 +50,7 @@ export class GuardCheck {
       // Fast path for a built-in `Guard`: `Guard` is final, so its
       // `assertAccepts` cannot be overridden.
       try {
-        Frames.state.callSite = span;
+        Frames.state.callSite = GuardCheck.siteOf(span);
         guard.assertAccepts(value);
       } catch (e) {
         throw FlanRuntimeError.withSpan(e, span);
@@ -59,6 +60,17 @@ export class GuardCheck {
     }
 
     GuardCheck.#checkOther(guard, value, span);
+  }
+
+  /**
+   * Makes the site of the call of a guard's `assertAccepts` which checks a
+   * value.
+   *
+   * @param {?FlanSpan} span The span of what is checked, or `null` for none.
+   * @returns {CallSite} The site.
+   */
+  static siteOf(span) {
+    return new CallSite(span, GuardCheck.#ASSERT_ACCEPTS.name);
   }
 
   /**
@@ -73,7 +85,7 @@ export class GuardCheck {
     try {
       const method = GuardCheck.#ASSERT_ACCEPTS.methodFor(guard, 1);
 
-      Frames.state.callSite = span;
+      Frames.state.callSite = GuardCheck.siteOf(span);
       method.call(guard, value);
     } catch (e) {
       throw FlanRuntimeError.withSpan(e, span);

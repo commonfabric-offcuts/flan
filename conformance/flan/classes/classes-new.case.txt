@@ -22,6 +22,33 @@ $ fvi --no-read --write-format=compact '[new Error(#my.P@1(1), stack: []).stack,
 [[],[{name:@x,span:{start:1}}]]
 --
 
+# A frame of the stack may be built in, which `true` says.
+$ flan --eval 'new Error(#my.P@1(1), stack: [{ builtIn: true, name: @map, span: { path: "core:base" } }]).stack'
+[
+  {
+    builtIn: true,
+    name: @map,
+    span: {
+      path: "core:base"
+    }
+  }
+]
+--
+
+$ flan --eval 'new Error(#my.P@1(1), stack: [{ builtIn: false, span: {} }])'
+--
+stderr:
+program:1:1-60: Keyword argument `stack` must be an `array` of stack frames: The `builtIn` of its element at index 0 must be `true`; got `false`.
+--
+exit 1
+
+$ flan --eval 'new Error(#my.P@1(1), stack: [{ builtIn: 1, span: {} }])'
+--
+stderr:
+program:1:1-56: Keyword argument `stack` must be an `array` of stack frames: The `builtIn` of its element at index 0 must be `true`; got a value of class `Int`.
+--
+exit 1
+
 # The keyword arguments may be given with `?`, and the arguments spread.
 $ fvi --no-read --write-format=compact 'let ?c; const e = new Error(#my.P@1(1), cause: ?c); [e.cause ?? @none, new Error(...[#my.P@1(2)]).problem]'
 [@none,#my.P@1(2)]

@@ -33,7 +33,7 @@ const all = [returns, breaks, breaksThenFails, throws, fails]
 
 all.forEach(fn (-, f) {
   try { stdout.printStr(`${f()}\n`) } catch (e) {
-    const at = e.stack[0]
+    const at = e.stack.filter(fn (-, frame) => !frame[@builtIn]?)[0]
     stdout.printStr(`${at[@name]}: ${locationOf(at[@span])}: `)
     stdout.printStr(`${messageOf(e)}\n`)
   }

@@ -16,6 +16,7 @@ import { FabricBreaker, FabricError } from '@this/std-core';
 
 import { Environment } from '#p/Environment';
 import { ErrorValues } from '#p/ErrorValues';
+import { FlanModules } from '#p/FlanModules';
 
 /** The vat this file's code is prepared in and evaluated in. */
 const coreVat = new Vat(ImportSources.CORE);
@@ -239,12 +240,13 @@ describe('evaluation', () => {
       .toBe('Unexpected token `[` after the value.');
   });
 
-  test('a caught syntax error\'s first frame is the call which raised it',
+  test('a caught syntax error\'s first frames are of what raised it, and its call',
     () => {
       const result = run('import { fval1 } from core:dataFormats\n'
         + 'try { => fval1.parse("[") } catch (e) { => e.stack }');
-      const span   = result.getElseNull(0).getElseNull('span');
+      const span   = result.getElseNull(1).getElseNull('span');
 
+      expect(result.getElseNull(0).getElseNull('name').string).toBe('parse');
       expect(span.getElseNull('start').value).toBe(48n);
       expect(span.getElseNull('length').value).toBe(16n);
     });
@@ -322,6 +324,27 @@ describe('evaluation', () => {
     expect(ErrorValues.endsRun(FlanRuntimeError.divisionByZero()))
       .toBe(false);
   });
+
+  test('an error past a limit in the system\'s Flan is located at the call into it',
+    () => {
+      const vat     = new Vat(StandardImports.of({}));
+      const program =
+        FlanParser.parseEvalProgram('=> [grow(4294967295)]', 'program');
+      const module  = FlanModules._testing_loadText('sys', 'grower',
+        'fn inner(n) => [1, (n): 2]\nexport fn grow(n) => inner(n)\n');
+      const grow    =
+        /** @type {FabricFunction} */ (module.getElseNull('grow'));
+      const env     = envOf(vat).with('grow', grow);
+      const error   = thrown(
+        () => vat.prepareProgram(program).evaluateElseNull(env));
+
+      expect(error.span).toEqual({ path: 'program', start: 4, length: 16 });
+      expect(error.problem.name).toBe('ArrayTooLong');
+      expect(ErrorValues.endingStackOf(error).map((f) => [f.name, f.builtIn]))
+        .toEqual([
+          ['with', true], ['inner', true], ['grow', true], [null, false]
+        ]);
+    });
 
   test('a syntax error past a limit, raised by a data format, passes through',
     () => {

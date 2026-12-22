@@ -1,5 +1,11 @@
+import { FabricObject } from '@this/data-model';
+import {
+  FlanRuntimeError, FlanSyntaxError, ProblemCatalog
+} from '@this/error';
 import { FabricDataFormat } from '@this/std-builtins';
 import { FabricGuards } from '@this/std-core';
+
+import { CallSite } from '#p/CallSite';
 
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
@@ -7,23 +13,26 @@ import { FabricGuards } from '@this/std-core';
 /**
  * @typedef {{
  *   name:        ?string,
- *   callSite:    ?FlanSpan,
+ *   callSite:    ?CallSite,
  *   caller:      ?Frame,
  *   iotaFactory: ?IotaFactory
  * }} Frame
  * The activation of a call of a Flan function, as far as a stack trace goes:
- * the function's `name`, or `null` if it has none; the `callSite`, the span
- * of the call which made it (in its caller), or `null` if the host made it;
+ * the function's `name`, or `null` if it has none; the `callSite`, of the call
+ * which made it (in its caller), or `null` if the host made it;
  * the `caller`'s activation, or `null` at the top of the program; and the
  * factory of the identities of the vat the function belongs to, for what is
  * constructed in it (see {@link Frames.iotaFactoryElseNull}).
  */
 
 /**
- * @typedef {{ span: ?FlanSpan, name: ?string }} RawFrame
+ * @typedef {{ span: ?FlanSpan, name: ?string, builtIn: boolean }} RawFrame
  * One frame of a captured stack: the span of the part of the program being
- * evaluated in it, and the name of the function it is an activation of, or
- * `null` for an anonymous function or the top of the program.
+ * evaluated in it; the name of the function it is an activation of, or
+ * `null` for an anonymous function or the top of the program; and whether that
+ * function is the system's own: one written in Flan, or a built-in method or
+ * function, whose span is then the import source which declares it, as a path
+ * (see `CallSite.builtInFrame()`).
  */
 
 /**
@@ -31,11 +40,16 @@ import { FabricGuards } from '@this/std-core';
  * trace needs it (see the manual's errors as values). It is dynamic state,
  * as an engine's own stack is: each call of a Flan function pushes a
  * {@link Frame} on entry and pops it on exit (`FunctionExec`), and each call
- * site records itself just before it calls (`CallExec`, `ApplyExec`), for
- * the callee to find. Only the callee may read it, as it is called, since any
- * call made after records its own. Constructing an error captures the chain at
- * that point ({@link #capture}). A host's entry into an evaluation starts from
- * an empty chain and restores the state it found after.
+ * site records itself (a `CallSite`) just before it calls (`CallExec`,
+ * `ApplyExec`), for the callee to find. Only the callee may read it, as it is
+ * called, since any call made after records its own. Constructing an error
+ * captures the chain at that point ({@link #capture}). A host's entry into an
+ * evaluation starts from an empty chain and restores the state it found after.
+ *
+ * A call of a built-in method pushes no `Frame`. Its frame in a stack is made
+ * from the call site: for a call which the built-in makes, by the site which
+ * it records for that ({@link #noteCallback}), and for an error which the
+ * built-in finds, as the error leaves the call ({@link #errorOfCall}).
  */
 export class Frames {
   // @defaultConstructor
@@ -45,13 +59,20 @@ export class Frames {
   //
 
   /**
-   * @type {{ top: ?Frame, callSite: ?FlanSpan, iotaFactory: ?IotaFactory }}
+   * @type {{ top: ?Frame, callSite: ?CallSite, iotaFactory: ?IotaFactory,
+   *   isCheckingArg: boolean }}
    * The state: the innermost activation, or `null` at the top of the
-   * program; the span of the call being made, which the callee takes as its
-   * call site; and the factory of the identities of the vat whose program
-   * the host is evaluating, set by the host's entry, or `null` outside one.
+   * program; the site of the call being made, which the callee takes as its
+   * call site, or `null` while a call's own parts are evaluated, before it is
+   * made (until a call in one of them); the factory of the identities of the
+   * vat whose program the host is evaluating, set by the host's entry, or
+   * `null` outside one; and whether a built-in guard is checking an argument of
+   * that call, and has called none of a program's code to do so (see
+   * {@link #noteCallback}).
    */
-  static state = Object.seal({ top: null, callSite: null, iotaFactory: null });
+  static state = Object.seal({
+    top: null, callSite: null, iotaFactory: null, isCheckingArg: false
+  });
 
   /**
    * Gets the factory of the identities of the vat being evaluated in: the
@@ -69,29 +90,168 @@ export class Frames {
   }
 
   /**
-   * Captures the stack: the frames from the innermost out, the first with
-   * the given span (where the error arose) and each later one with the call
-   * site of the frame inside it. A frame whose call site the host made (no
-   * span) ends the chain, as the host's own frames are not Flan's.
+   * Captures the stack: the frames from the innermost out. The first are those
+   * of the built-ins which the error arose in, if any; then comes the one of
+   * the innermost activation, with the given span (where the error arose, or
+   * the call of the built-in), and each later one, with the call site of the
+   * frame inside it, after the frames of the built-ins which made that call. A
+   * frame whose call site the host made (no span) ends the chain, as the
+   * host's own frames are not Flan's.
    *
    * @param {?FlanSpan} span The span of where the error arose, or `null`.
+   * @param {?ReadonlyArray<RawFrame>} [builtIns] The frames of the built-ins
+   *   which the error arose in, or `null` (the default) for none.
    * @returns {Array<RawFrame>} The frames.
    */
-  static capture(span) {
+  static capture(span, builtIns = null) {
     let   frame  = Frames.state.top;
-    const result = [{ span, name: frame?.name ?? null }];
+    const result = [...(builtIns ?? []), Frames.#rawFrameOf(frame, span)];
 
-    while ((frame !== null) && (frame.callSite !== null)) {
-      const caller = frame.caller;
+    while (frame !== null) {
+      const { callSite, caller } = frame;
 
-      result.push({ span: frame.callSite, name: caller?.name ?? null });
+      if ((callSite === null) || (callSite.span === null)) {
+        break;
+      }
+
+      result.push(...callSite.builtIns,
+        Frames.#rawFrameOf(caller, callSite.span));
       frame = caller;
     }
 
     return result;
   }
 
+  /**
+   * Captures the stack of an error which the built-in being called makes for
+   * itself, with its own frame first.
+   *
+   * @returns {Array<RawFrame>} The frames.
+   */
+  static captureInBuiltIn() {
+    const callSite = Frames.state.callSite;
+
+    return (callSite === null)
+      ? Frames.capture(null)
+      : Frames.capture(callSite.span, callSite.calledBack().builtIns);
+  }
+
+  /**
+   * Gets the error to throw on, for an error on its way out of a call: with the
+   * call's span, if it has none (see `FlanRuntimeError.withSpan()`), and with
+   * the frames of the built-ins it arose in. Those are:
+   *
+   * * None, for an error from before the call was made: of evaluating the
+   *   call's parts, or because the receiver has no such method, say. That is so
+   *   if the call has not recorded its site, since each call clears the state's
+   *   first.
+   * * For one about how a call was made (see `ProblemCatalog.isOfCall()`), the
+   *   ones which made that call: none, if it is this one, and this call's
+   *   method, if it is one which that method made, of a function it was given.
+   * * For any other, that of this call's method or function.
+   *
+   * @param {*} error The error.
+   * @param {CallSite} site The call's site.
+   * @returns {*} The error to throw on.
+   */
+  static errorOfCall(error, site) {
+    const isRuntime = (error instanceof FlanRuntimeError);
+
+    if (!(isRuntime || (error instanceof FlanSyntaxError))) {
+      return error;
+    }
+
+    const at = Frames.state.callSite;
+    let   builtIns;
+
+    if ((at === null) || !at.isOf(site)) {
+      builtIns = CallSite.NONE;
+    } else if (isRuntime && (error.problem !== null)
+        && ProblemCatalog.isOfCall(error.problem.name)) {
+      builtIns = at.builtIns;
+    } else {
+      builtIns = Frames.#ownFramesOf(at, isRuntime ? error.callee : null);
+    }
+
+    return FlanRuntimeError.withSpan(error, site.span, builtIns);
+  }
+
+  /**
+   * Indicates whether the innermost activation is of a function of the system's
+   * own Flan code.
+   *
+   * @returns {boolean} Whether it is.
+   */
+  static isInSystem() {
+    return Frames.#isSystem(Frames.state.top);
+  }
+
+  /**
+   * Notes that the built-in method being called is about to call a program's
+   * code, so that the frame of what it calls has the built-in's after it. Once
+   * is enough for all of the calls that it makes, since each restores the call
+   * site which it found. The built-in is the one which was called from the call
+   * site, unless it's a guard which is checking an argument of that call.
+   */
+  static noteCallback() {
+    const state    = Frames.state;
+    const callSite = state.callSite;
+
+    if (state.isCheckingArg) {
+      state.isCheckingArg = false;
+      state.callSite      = callSite?.calledBackInCheck() ?? null;
+    } else {
+      state.callSite = callSite?.calledBack() ?? null;
+    }
+  }
+
+  /**
+   * Gets the frames of the built-ins which an error arose in, where a call's
+   * own method or function found it: that of the method, or of the function if
+   * the error says that it is a function's. A function which another built-in
+   * called (as `map` calls the one it is given) has none, only the other.
+   *
+   * @param {CallSite} at The site which is recorded.
+   * @param {?{ name: string, source: string }} callee The built-in function, or
+   *   `null` for a method.
+   * @returns {ReadonlyArray<RawFrame>} The frames.
+   */
+  static #ownFramesOf(at, callee) {
+    return ((callee === null) || (at.builtIns.length !== 0))
+      ? at.calledBack().builtIns
+      : [CallSite.builtInFrame(callee.name, callee.source)];
+  }
+
+  /**
+   * Indicates whether an activation is of a function of the system's own Flan
+   * code.
+   *
+   * @param {?Frame} frame The activation, or `null` for the top of the program.
+   * @returns {boolean} Whether it is.
+   */
+  static #isSystem(frame) {
+    // The functions of the system's modules, and no others, have a maker of
+    // `iota`s which is no vat's.
+    return frame?.iotaFactory?.isInternal ?? false;
+  }
+
+  /**
+   * Makes the captured frame of an activation.
+   *
+   * @param {?Frame} frame The activation, or `null` for the top of the program.
+   * @param {?FlanSpan} span The span of what is being evaluated in it.
+   * @returns {RawFrame} The captured frame.
+   */
+  static #rawFrameOf(frame, span) {
+    return {
+      span,
+      name:    frame?.name ?? null,
+      builtIn: Frames.#isSystem(frame)
+    };
+  }
+
   static {
+    FabricObject.registerCallbackNote(() => Frames.noteCallback());
     FabricDataFormat.registerIotaFactory(() => Frames.iotaFactoryElseNull());
     FabricGuards.registerIotaFactory(() => Frames.iotaFactoryElseNull());
     Object.freeze(this);

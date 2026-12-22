@@ -20,6 +20,13 @@ import { ProblemCatalog } from '#x/ProblemCatalog';
  */
 
 /**
+ * @typedef {{ span: ?ErrorSpan, name: ?string, builtIn: boolean }} ErrorFrame
+ * One frame of a stack, as the language runtime captures one: the span of what
+ * is being evaluated in it, the name of the function it is of, and whether that
+ * is the system's own.
+ */
+
+/**
  * Error reported when a program cannot be evaluated (a key or index that
  * does not exist, a method the value does not have, an argument of the wrong
  * type, and so on), or a value cannot be written in a format. Construct
@@ -51,19 +58,36 @@ export class FlanRuntimeError extends FlanError {
   #value;
 
   /**
+   * @type {?ReadonlyArray<ErrorFrame>} The frames of the built-ins the error
+   * arose in, or `null` if that is not settled.
+   */
+  #builtIns;
+
+  /**
+   * @type {?{ name: string, source: string }} The built-in function the error
+   * is of, or `null` if none is known.
+   */
+  #callee;
+
+  /**
    * Constructs an instance. Use the static factories rather than calling
    * this directly.
    *
    * @param {string} message The message, without any location.
    * @param {{ cause?: *, span?: ?ErrorSpan, problem?: ?Problem,
-   *   value?: * }} [options]
+   *   value?: *, builtIns?: ?ReadonlyArray<ErrorFrame>,
+   *   callee?: ?{ name: string, source: string } }} [options]
    *   Options: the error's `cause`, if any; its `span`, or `null` (the
    *   default) for none; its `problem`, if it is a catalogued one, or `null`
-   *   (the default); and the Flan `Error` `value` it carries, or `null` (the
-   *   default) for none.
+   *   (the default); the Flan `Error` `value` it carries, or `null` (the
+   *   default) for none; and its `builtIns` and `callee` (see the getters),
+   *   each `null` by default.
    */
   constructor(message, options = {}) {
-    const { span = null, problem = null, value = null, ...rest } = options;
+    const {
+      span = null, problem = null, value = null, builtIns = null,
+      callee = null, ...rest
+    } = options;
     const location = (span === null)
       ? null
       : FlanRuntimeError.#locationOf(span);
@@ -74,11 +98,33 @@ export class FlanRuntimeError extends FlanError {
     this.#span           = (span === null) ? null : Object.freeze({ ...span });
     this.#problem        = problem;
     this.#value          = value;
+    this.#builtIns       = builtIns;
+    this.#callee         = callee;
   }
 
   //
   // Instance members
   //
+
+  /**
+   * @returns {?ReadonlyArray<ErrorFrame>} The frames of the built-in methods
+   * or functions the error arose in, between where it arose and the part of
+   * the program which {@link #span} is of, innermost first: empty if it arose
+   * in that part itself, and `null` if that is not settled, as it is when the
+   * error leaves the call it arose in (see {@link #withSpan}).
+   */
+  get builtIns() {
+    return this.#builtIns;
+  }
+
+  /**
+   * @returns {?{ name: string, source: string }} The built-in function the
+   * error is of, by its name and the import source which declares it, or
+   * `null` if none is known (see {@link #forFunction}).
+   */
+  get callee() {
+    return this.#callee;
+  }
 
   /**
    * @returns {?Problem} The problem, if the error is one the catalog of
@@ -353,25 +399,33 @@ export class FlanRuntimeError extends FlanError {
    * of a function of the same name: for a built-in function which checks its
    * arguments with the method argument errors' factories (which word the call
    * as `.<name>()`), so that its errors word the call as `<name>()`, as a call
-   * of the function is written. Any other error is returned as is.
+   * of the function is written. Any other runtime error of the function's own
+   * keeps its words. Either says that it is the function's ({@link #callee}).
    *
    * @param {*} error The error.
    * @param {string} name The function's name, which is the method's.
+   * @param {string} source The import source which declares the function.
    * @returns {*} The error to throw.
    */
-  static forFunction(error, name) {
-    const problem = (error instanceof FlanRuntimeError) ? error.problem : null;
-
-    if ((problem === null) || (problem.facts.callee !== 'method')
-        || (problem.facts.name !== name)) {
+  static forFunction(error, name, source) {
+    if (!(error instanceof FlanRuntimeError) || (error.problem === null)
+        || (error.span !== null) || (error.value !== null)) {
       return error;
     }
 
-    const result = FlanRuntimeError.ofProblem(problem.name,
-      { ...problem.facts, callee: 'function' });
+    const { name: problemName, facts } = error.problem;
+    const ofMethod =
+      (facts.callee === 'method') && (facts.name === name);
+    const result   = ofMethod
+      ? FlanRuntimeError.ofProblem(problemName,
+        { ...facts, callee: 'function' })
+      : error;
 
-    return new FlanRuntimeError(result.catalogMessage,
-      { cause: error, problem: result.problem });
+    return new FlanRuntimeError(result.catalogMessage, {
+      cause:   error,
+      problem: result.problem,
+      callee:  Object.freeze({ name, source })
+    });
   }
 
   /**
@@ -1879,6 +1933,24 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
+   * Gets an error which is another but for where it is located, whatever
+   * location that one has: for one which arose in the system's own Flan code,
+   * to be located where the program called that.
+   *
+   * @param {FlanRuntimeError} error The error, which carries no Flan `Error`.
+   * @param {?ErrorSpan} span The span, or `null` for no location at all.
+   * @returns {FlanRuntimeError} The error to throw.
+   */
+  static relocated(error, span) {
+    const result = new FlanRuntimeError(error.catalogMessage,
+      { cause: error, span, problem: error.problem, builtIns: error.builtIns });
+
+    FlanRuntimeError.unlocated(result);
+
+    return result;
+  }
+
+  /**
    * Marks an error, if it is a runtime error with no span, as one whose
    * location is settled as none (one which no outer part locates, see
    * {@link #withSpan}): an error which ends the run, leaving a function
@@ -1903,14 +1975,20 @@ export class FlanRuntimeError extends FlanError {
    * syntax error, whose location is in the text it is about, notes the span
    * as its call's (see `FlanSyntaxError.withCallSpan()`).
    *
+   * As the span is, the frames of the built-ins the error arose in
+   * ({@link #builtIns}) are given by the innermost part which has them to give,
+   * and not replaced after.
+   *
    * @param {*} error The error.
    * @param {?ErrorSpan} span The span, or `null` for none.
+   * @param {?ReadonlyArray<ErrorFrame>} [builtIns] The frames of the built-ins
+   *   the error arose in, or `null` (the default) not to settle that.
    * @returns {*} The error to throw.
    */
-  static withSpan(error, span) {
+  static withSpan(error, span, builtIns = null) {
     if (error instanceof FlanSyntaxError) {
-      return FlanSyntaxError.withCallSpan(error, span);
-    } else if ((span === null) || !(error instanceof FlanRuntimeError)
+      return FlanSyntaxError.withCallSpan(error, span, builtIns);
+    } else if (!(error instanceof FlanRuntimeError)
         || (error.span !== null) || (error.value !== null)
         || FlanRuntimeError.#UNLOCATED.has(error)) {
       // An error which carries a Flan `Error` has its location from the
@@ -1918,8 +1996,14 @@ export class FlanRuntimeError extends FlanError {
       return error;
     }
 
+    const settled = error.builtIns ?? builtIns;
+
+    if ((span === null) && (settled === error.builtIns)) {
+      return error;
+    }
+
     return new FlanRuntimeError(error.catalogMessage,
-      { cause: error, span, problem: error.problem, value: error.value });
+      { cause: error, span, problem: error.problem, builtIns: settled });
   }
 
   /**

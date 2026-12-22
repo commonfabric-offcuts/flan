@@ -6,8 +6,17 @@ import { Call } from '@this/flan-ast';
 import { FabricForwarder } from '@this/std-core';
 
 import { Evaluation } from '#p/Evaluation';
+import { Frames } from '#p/Frames';
 import { SuperConstruction } from '#p/SuperConstruction';
 import { SuperReceiver } from '#p/SuperReceiver';
+
+/** @typedef {import('#p/CallSite').CallSite} CallSite */
+
+/**
+ * @type {{ top: *, callSite: * }} The state of the chain of activations (see
+ * `Frames`), held here for a call site to be recorded without a lookup.
+ */
+const FRAMES = Frames.state;
 
 /**
  * The calling of one named method, as `CallExec` and `ApplyExec` do it,
@@ -121,12 +130,15 @@ export class MethodCaller {
    * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments.
    * @param {ReadonlyMap<string, BaseFabricValue>} keywords The keyword
    *   arguments, from each keyword's name to its value.
+   * @param {?CallSite} [site] The site to record as the call is made, once the
+   *   receiver is found to have the method (see `Frames`), or `null` (the
+   *   default) for a caller which records its own.
    * @returns {?BaseFabricValue} What the method returns.
    * @throws {FlanRuntimeError} Thrown if the receiver lacks the method,
    *   the count is wrong, the method takes no keyword arguments or not one of
    *   those given, or by the method.
    */
-  invoke(receiver, args, keywords) {
+  invoke(receiver, args, keywords, site = null) {
     const member = /** @type {*} */ (receiver)[this.#member];
 
     if ((typeof member !== 'function')
@@ -134,12 +146,21 @@ export class MethodCaller {
       const user = this.#userMethodElseNull(receiver);
 
       if (user !== null) {
+        if (site !== null) {
+          FRAMES.callSite = site;
+        }
+
         return user.call(args, keywords);
       }
     }
 
-    return this.#apply(receiver, this.methodFor(receiver, args.length), args,
-      keywords);
+    const method = this.methodFor(receiver, args.length);
+
+    if (site !== null) {
+      FRAMES.callSite = site;
+    }
+
+    return this.#apply(receiver, method, args, keywords);
   }
 
   /**

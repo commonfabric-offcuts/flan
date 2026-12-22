@@ -701,10 +701,10 @@ reading the input, by its problem, which `Vat.problemOf()` gives
 for an error of `fvi`'s own reading; where a span is in the program; and
 the `--no-read` hint for an unbound `it`. The system program `fviMain`
 (below) imports it, and `FviRunner` calls it for the one error it reports
-itself. `moduleErrors` has `raise()`, with which a module throws an error
-for its caller, leaving the module's own frames out of the error's stack,
-so that, as a built-in function's, the error is located at the call; the
-`core:` modules import it.
+itself. `moduleErrors` quotes a string for the text of a problem which a
+module throws; the `core:` modules import it. A module throws an error for its
+caller with a plain `throw`: the frames of system Flan are built in, so the
+error is located at the call into the module.
 
 Those modules are internal: each is the import source
 <code>sys:<i>name</i></code>, which only a vat of system Flan serves to its
@@ -770,8 +770,7 @@ In JS:
   (`ImportSources.withSysModules()`), which serves
   <code>sys:<i>name</i></code>. Flan is evaluated only in vats, so a
   resolution a host makes, which it hands a vat, has the built-in members
-  alone. A module's errors meant for its caller (`core:options`' usage
-  problems) are thrown with `sys:moduleErrors`' `raise()`.
+  alone.
 * **The implementation's use.** `SystemFlan.module(name)` gives an internal
   module's record, and `SystemFlan.coreSource(name)` a `core:` source's,
   read through one vat of system Flan of `SystemFlan`'s own, made the
@@ -908,15 +907,16 @@ manual's `try` and `throw`).
   `Error`: its `problem` (a pickle), `cause`, and stack. Out of a program's
   evaluation, in JS, an error travels as a `FlanRuntimeError` which carries
   it (`value`), with the problem's message and the span of the stack's first
-  frame: so a host reports an uncaught error as any runtime error, and the
+  frame which is not built in: so a host reports an uncaught error as any
+  runtime error, and the
   carrier is made once per error (`FabricError#carrier`), so that throwing
   one again throws the same JS error.
 * **The stack** is captured when an error is made, from a chain of
   activations (`flan-exec`'s `Frames`): each call of a Flan function pushes a
   small frame record (its name, its call site, its caller) on entry and pops
   it on exit, in a `try`/`finally` in the function's body; and each call
-  site (`CallExec`, `ApplyExec`, `SendExec`) records its span just before it
-  calls, for
+  (`CallExec`, `ApplyExec`, `SendExec`) records its `CallSite`, made with the
+  node, just before it calls, for
   the callee to take as its call site. A class statement does so before each
   static constructor it calls. A constructor simple enough to run with no
   function made (`ClassExec`'s `SimpleConstructor`) pushes a frame just the
@@ -933,6 +933,29 @@ manual's `try` and `throw`).
   one small object, a few stores, and the `try`/`finally`; measured, the
   recursion depth of the deepest shape fell by about 2% (365 to 359 calls),
   and the simplest's by about 6% (1203 to 1125).
+* **The frames of built-ins** cost a call nothing but its `CallSite`, which has
+  the method's name beside the span, and a store which clears the recorded site
+  before the call's parts are evaluated. A built-in pushes no frame. Instead:
+  * As an error with no span leaves a call (`Frames.errorOfCall()`), it's given
+    the frame of the built-in with the span. If the site recorded is not the
+    call's, the call was not made yet, so the error is the caller's own and has
+    no such frame. If the problem is one about how a call was made
+    (`ProblemCatalog.isOfCall()`), it has none either, since some built-ins check
+    their own counts and keywords, and which ones do is not to show.
+  * A built-in which is about to call a program's code says so
+    (`FabricObject.noteCallback()`, which `Frames` registers itself for, as
+    `data-model` can't depend on it). That replaces the recorded site with one
+    which has the built-in's frame, for the callee to take. Most do it by
+    `FabricObject.callerForArg()`; the others are the operators, `as`, a
+    template's `map`, and the guards of `core:guards`. A guard which checks an
+    argument is not what the call site calls, so the check says that it is one
+    (`Frames.state.isCheckingArg`), rather than make a site for each check.
+  * A built-in function's error is given the function's name and source where it
+    is reworded (`forFunction()`), since the call's method is only `op ()`.
+  * An activation of system Flan is told from a program's by its maker of `iota`s,
+    which is no vat's. An error which ends the run is no `Error`, so it's given
+    the location of the first other frame as it leaves such a function
+    (`FlanRuntimeError.relocated()`).
 * **Construction** (`new C(args)`, the class's method `op new`) is
   `FabricClass`'s member `_model_op new`, which takes any arguments and
   keyword arguments and calls the constructor registered for the class
@@ -978,9 +1001,9 @@ manual's `try` and `throw`).
   the factories of syntax and AST errors show what they quote the same way.
   A variable's name, which only a layer with Flan's reserved words can write
   as a reference to it (`flan-ast`'s `VarRef.referenceTextOf()`), is a fact
-  of a problem as that reference, a `string`. The errors re-attributed to an
-  argument (`forArg()`) or reworded for a built-in function (`forFunction()`,
-  which makes the problem's `callee` `@function`) keep their problems.
+  of a problem as that reference, a `string`. An error reworded for a built-in
+  function (`forFunction()`, which makes the problem's `callee` `@function`)
+  keeps its problem.
 * **A syntax error raised as a program runs** (a data format's `parse` or
   `read`) stays a `FlanSyntaxError`, its message composed as every syntax
   error's is. The data format adds its name on the way out
