@@ -1014,7 +1014,7 @@ made from, each a script in `src/tester/lint/`:
 * `check-examples.js`: the command examples, in the Markdown files, in those doc
   comments, and in the entries of the catalog, show what the commands do (see
   "Command examples" below), and `fvi` takes each example file under `docs/`: a
-  value (`*.fval`, such as the style demo `docs/manual/runtime/style-demo.fval`)
+  value (`*.fval`, such as the style demo `docs/formats/style-demo.fval`)
   reads as FVAL1, and a program (`*.flan`) runs, its value written in `debug`
   form. They run against the built JS CLI, so the docs check needs
   `scripts/dev-build --js` first, and reports it if not built. The interactive
