@@ -529,11 +529,11 @@ $ flan
   the source's name helps the reader (`formats.json` says where `json` is
   from). (Provisional.)
 * **Name the classes the
-  [universal prelude](../manual/runtime/imports.md#the-universal-prelude) holds
+  [universal prelude](./imports.md#the-universal-prelude) holds
   bare** (`x as Float`, `x instanceof Record`, `new Error(p)`), not through
   `base.`, and never import them: every program has them.
 * **A one-liner relies on the
-  [command-line prelude](../manual/runtime/imports.md#the-command-line-prelude);
+  [command-line prelude](./imports.md#the-command-line-prelude);
   a file imports what else it uses.** A program given on a command line
   (`fvi '...'`, `flan --eval '...'`) has the prelude's imports, and may not
   import their names again; a program in a file, which has only the

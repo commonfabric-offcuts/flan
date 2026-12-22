@@ -11,7 +11,7 @@ const WidthOrNone = union(Int, exact(@none))
 The capability which shows the state of objects.
 
 A program has one, as `debugger`, only where its
-[grant](../../../../../docs/manual/runtime/imports.md#the-grant) has it. `flan`
+[grant](../../../../../docs/flan/grant.md#the-grant) has it. `flan`
 and `fvi` grant it.
 
 ## Overview and semantics
@@ -33,7 +33,7 @@ makes the vat's grant.
 A `debugger` is an [object](./Object.flan), whose
 `iota` is named `debugger`. It is not a function: it has no method `op ()`, so
 calling it is an error. It crosses into another
-[vat](../../../../../docs/manual/runtime/vats.md#what-crosses) by being made
+[vat](../../../../../docs/flan/vats.md#what-crosses) by being made
 again there, as the other built-in capability objects are: the `debugger`
 another vat receives shows that vat's own objects' state.
 
@@ -58,7 +58,7 @@ export final class Debugger extends Object {
   ---
   The data format which writes as [`.inspectTo()`](#inspectto) does. It is for
   where a data format is wanted, as in the grant of a [top-level
-  program](../../../../../docs/manual/runtime/vats.md#top-level-programs). It is
+  program](../../../../../docs/flan/vats.md#top-level-programs). It is
   the same object each time.
 
   ```console

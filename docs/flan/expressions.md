@@ -401,7 +401,7 @@ arguments (see [desugaring](./desugaring.md#access-forms) for the call it is).
 
 * **The class** is a name, a variable's or a namespace's binding
   (`new Error(p)`, `Error` being in every program's
-  [universal prelude](../manual/runtime/imports.md#the-universal-prelude), or
+  [universal prelude](./imports.md#the-universal-prelude), or
   `new base.Error(p)`), or a
   parenthesized expression (`new (it[@cls])(p)`). A class reached any other
   way, such as by a getter call or the bracket form, is written in

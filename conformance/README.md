@@ -438,7 +438,7 @@ language must implement alike:
   vary from one run or host to another, so that no case depends on them:
   `bash` gives what it runs `PWD`, `SHLVL`, and `_`, as it always does, and
   on macOS the process has `__CF_USER_TEXT_ENCODING` too (see [`args`,
-  `argv`, and `env`](../docs/manual/runtime/args.md#from-the-command-line)).
+  `argv`, and `env`](../docs/flan/grant.md#from-the-command-line)).
 * The command line runs in a session of its own (`setsid()`), so with no
   controlling terminal, and with stdin empty: so a program's `terminal` is
   never present (`terminal.isPresent` is `false`), wherever the suite is

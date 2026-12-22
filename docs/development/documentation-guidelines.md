@@ -96,11 +96,6 @@ is in one place there, or in the manual:
 * **A link** about a method is to its entry, and one about the class is to its
   page, or to a section there.
 
-The page on [making vats](../manual/runtime/vats.md) is to be divided so,
-between a page on vats as a topic and those of `Vats`, `Vat`, and `Forwarder`.
-Until then, it is the authority on those three, and the doc comment of each is a
-summary, which links to it.
-
 A link to the reference, in any of the docs, is to the `.flan` file which the
 page is made from, the module or the skeleton, with the entry's anchor:
 `../../../src/flan-system/skeletons/core/base/Vat.flan#init`. The site makes it
@@ -123,7 +118,7 @@ elsewhere. One which an object has in place of its class's is in a section of
 the class's page, as that of
 [`exit`](../../src/flan-system/skeletons/core/base/Breaker.flan#break-of-exit)
 is. One of an object whose class no program can name, as the face of a
-[top-level program](../manual/runtime/vats.md#run) is, is in the manual.
+[top-level program](../flan/vats.md#run) is, is in the manual.
 
 ## Live documentation
 

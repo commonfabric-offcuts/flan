@@ -12,7 +12,7 @@ method until that produces `void`.
 
 A reader's `iota` is of the vat that called `.reader()`, and across vats it
 crosses as a
-[`Forwarder`](../../../../../docs/manual/runtime/vats.md#what-crosses), as any
+[`Forwarder`](../../../../../docs/flan/vats.md#what-crosses), as any
 object does.
 
 ## What a reader reads

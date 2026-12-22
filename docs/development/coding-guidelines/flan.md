@@ -128,7 +128,7 @@ manual.
   `Any`, which is the root. It is `final` unless another class extends it, or
   can.
 * A name of the [universal
-  prelude](../../manual/runtime/imports.md#the-universal-prelude) needs no
+  prelude](../../flan/imports.md#the-universal-prelude) needs no
   import, as in any module, and any other class is imported from `core:base`:
   `import { InputStream } from core:base`. The class's own name is the class
   itself.

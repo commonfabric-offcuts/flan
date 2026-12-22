@@ -140,7 +140,7 @@ export class ReferenceFixture {
    */
   static render(namespaces) {
     const paths = new Map([
-      ['docs/manual/runtime/imports.md', 'imports.html'],
+      ['docs/flan/imports.md', 'imports.html'],
       ...ReferencePages.pagesOf(namespaces)
     ]);
     const pages =

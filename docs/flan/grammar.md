@@ -336,7 +336,7 @@ line break is
 whitespace. An `import` comes only at the top of a program: first in a
 `topLevelProgram`, or first in a block without braces, as `flan` runs one
 (see [imports](./imports.md#imports)), never in a `block`; `import` is a
-reserved word. A `module` is a [module's](../manual/runtime/imports.md#modules)
+reserved word. A `module` is a [module's](./imports.md#modules)
 text, and the only place an `export` comes, before a statement at its top
 level; `export` is a reserved word. In a
 `binding`, the `name` is the name bound, and the `memberName` before it,

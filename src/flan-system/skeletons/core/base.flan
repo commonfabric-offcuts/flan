@@ -9,7 +9,7 @@ does is its class's methods, with those of the classes over it.
 
 Every program has some of the classes without importing them, from the
 [universal
-prelude](../../../../docs/manual/runtime/imports.md#the-universal-prelude):
+prelude](../../../../docs/flan/imports.md#the-universal-prelude):
 `Any`, `Value`, `Object`, `Error`, `Function`, and the classes of the data
 types. Its import of any other is on that class's page.
 

@@ -38,10 +38,10 @@ expression, a spread, or a `delete` entry in it begins with a call of its
 methods that make arrays and records.
 [Desugaring](../../../../../docs/flan/desugaring.md#binary-operators-and-the-intrinsics-object)
 has the call which each form is. The object is a [built-in
-object](../../../../../docs/manual/runtime/README.md#the-global-environment):
+object](../../../../../docs/flan/grant.md):
 apart from `iota` and `exit`, it is the system's object for the calls that
 parsing generates, not for general use. What is for general use is in the
-[`core:` sources](../../../../../docs/manual/runtime/imports.md#core).
+[`core:` sources](../../../../../docs/flan/imports.md#core).
 
 The intrinsics are an **option of evaluation**: whatever prepares a program for
 evaluation gives them, and every form above calls the ones it gives, bound when
@@ -52,9 +52,9 @@ some methods replaced. Each vat has its own intrinsics object, made with the vat
 from the set it is given: the same methods, with an `iota` that makes the vat's
 own `iota`s, and an `exit` that is the vat's own exit breaker. A program gets
 the ones it is prepared with as the value `intrinsics`, which the [universal
-prelude](../../../../../docs/manual/runtime/imports.md#the-universal-prelude)
+prelude](../../../../../docs/flan/imports.md#the-universal-prelude)
 binds for every program, directly, with no import. The [import
-source](../../../../../docs/manual/runtime/imports.md) `core:intrinsics` holds
+source](../../../../../docs/flan/imports.md) `core:intrinsics` holds
 the standard set itself, as `intrinsics`, the same in every vat, which the
 `core:` sources' own code is evaluated with. It is of no vat, so it has no
 `iota` to make, and no `exit`: a call of either is the error for a method or a
@@ -65,7 +65,7 @@ Like every object, the intrinsics object has an `iota` (named `intrinsics`,
 minted before anything a program makes), and is
 [equal](../../../../../docs/flan/comparing.md#equality) only to
 itself. Since each vat has its own, an intrinsics object passed from one vat to
-another [crosses](../../../../../docs/manual/runtime/vats.md#what-crosses) as
+another [crosses](../../../../../docs/flan/vats.md#what-crosses) as
 any other object does, as a forwarder.
 
 ```console
@@ -110,7 +110,7 @@ The methods are of these kinds:
   [`.emptyArray()`](#emptyarray), and [`.record()`](#record-1).
 * A getter for each of some built-in classes, by the class's name, for the forms
   that parsing generates. A program reaches the classes through
-  [`core:base`](../../../../../docs/manual/runtime/imports.md#core) instead.
+  [`core:base`](../../../../../docs/flan/imports.md#core) instead.
 * [`.iota()`](#iota) and [`.exit`](#exit).
 
 Each argument of a method must be a value. A call with a number of arguments

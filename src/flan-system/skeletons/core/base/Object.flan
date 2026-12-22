@@ -16,10 +16,10 @@ An `object` is a thing which has an
 [`iota`](./Iota.flan): the `iota` is its
 identity, and the object is whatever else it is besides. Some objects are built
 in, which a program is granted or imports: in its vat's
-[grant](../../../../../docs/manual/runtime/imports.md#the-grant), where that has
+[grant](../../../../../docs/flan/grant.md#the-grant), where that has
 them, the streams `stdout`, `stderr`, and `stdin`, the [file
 system](./FileSystem.flan), and the [terminal object](./Terminal.flan); from the
-[`core:` sources](../../../../../docs/manual/runtime/imports.md#core), the
+[`core:` sources](../../../../../docs/flan/imports.md#core), the
 [intrinsics object](./Intrinsics.flan), the
 [classes](./Class.flan), the [data
 formats](../dataFormats.flan), and the functions

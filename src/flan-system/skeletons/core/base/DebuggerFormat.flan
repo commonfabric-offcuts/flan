@@ -15,7 +15,7 @@ It is how a value is written showing the state of objects where a data format is
 wanted: a host writes its results with it, in the vat which made them, as `fvi`
 does with [`--write-format=debug`](../../../../../docs/tools/fvi.md#debug) (see
 [top-level
-programs](../../../../../docs/manual/runtime/vats.md#top-level-programs)).
+programs](../../../../../docs/flan/vats.md#top-level-programs)).
 
 It works wherever a [data format](../dataFormats.flan) does which is only
 written with. Like the format [`debug`](../dataFormats.flan#debug), it has no
@@ -28,7 +28,7 @@ format is. Its name, which its `iota` has too, is `debuggerFormat`. Since what
 it shows is a capability, no program can import it, and it is not one object
 which every vat shares, as the formats of `core:dataFormats` are: each
 `debugger` has its own. It crosses into another
-[vat](../../../../../docs/manual/runtime/vats.md#what-crosses) by being made
+[vat](../../../../../docs/flan/vats.md#what-crosses) by being made
 again there, as the format of its `debugger` made again: that vat's own, showing
 that vat's objects.
 ---

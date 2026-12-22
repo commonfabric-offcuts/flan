@@ -188,7 +188,7 @@ $ flan
 A `float`'s arithmetic and rounding, and the reading of a number's digits, give
 exact results: each is the one `float` its rule defines, the same in every
 implementation, as
-[determinism](../../../../../docs/manual/runtime/README.md#determinism)
+[determinism](../../../../../docs/flan/vats.md#determinism)
 requires.
 
 * `+`, `-`, `*`, and `/` give IEEE 754's result: the exact sum, difference,

@@ -62,7 +62,7 @@ number in decimal.
 * An [object](../../src/flan-system/skeletons/core/base/Object.flan) is written
   with its own `iota`'s name or number: `#OutputStream(stdout)`,
   `#ValueFormat(json)`, `#Function(f)`, and `#Function(12)` for an anonymous
-  function. A [forwarder](../manual/runtime/vats.md#what-crosses) is
+  function. A [forwarder](../flan/vats.md#what-crosses) is
   `#Forwarder(...)`, with the name of what it stands for.
 * A [class](../../src/flan-system/skeletons/core/base/Class.flan) is
   <code>#Class(<i>name</i>)</code>, whatever its own class (its metaclass):

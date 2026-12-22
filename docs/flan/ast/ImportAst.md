@@ -12,7 +12,7 @@ type ImportAst = #core.flan.ast.Import@1 {
 of its names, as a `const` would, to the value its source binds the name's key
 to. Which sources there are, and what each binds, is up to the context which
 prepares the program for evaluation (see [import
-sources](../../manual/runtime/imports.md)); an `Import` of a source or a key
+sources](../imports.md)); an `Import` of a source or a key
 which is not there is an error when the program is prepared, before anything is
 evaluated.
 

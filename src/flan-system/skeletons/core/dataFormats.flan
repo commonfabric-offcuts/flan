@@ -47,7 +47,7 @@ $ printf '[1, 2] {"a": 3}' | flan --eval 'import { RewindableInputStream } from 
 `core:dataFormats` is a [`record`](./base/Record.flan) of the formats by name.
 Those are built-in objects which every vat shares, so the record is the same in
 every vat, and each of them [crosses between
-vats](../../../../docs/manual/runtime/vats.md#what-crosses) as itself.
+vats](../../../../docs/flan/vats.md#what-crosses) as itself.
 `debugger.format` is not among them: it is a capability, which a vat is granted
 with its `debugger`, and has the method `write` of a format here, so that it
 stands wherever a format to write in is wanted.
@@ -164,7 +164,7 @@ stream's name; and the spans of a `flanCode` AST carry it as their `path`.
 
 `flanCode`'s `parse` takes three more, `form`, `itemName`, and `prelude`, which
 say what the text is a program of, as a maker of
-[vats](../../../../docs/manual/runtime/vats.md) needs. Its
+[vats](../../../../docs/flan/vats.md) needs. Its
 [entry](./base/FlanCodeFormat.flan#parse) specifies them.
 
 ```console

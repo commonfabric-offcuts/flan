@@ -6,12 +6,63 @@ import { Vat } from core:base
 ---
 The capability to make vats, each of which runs another program, with only the
 capabilities it is granted. The manual's page on [making
-vats](../../../../../docs/manual/runtime/vats.md) specifies it.
+vats](../../../../../docs/flan/vats.md) specifies it.
 
 A program has one, as `vats`, only where its
-[grant](../../../../../docs/manual/runtime/imports.md#the-grant) has it. `flan`
+[grant](../../../../../docs/flan/grant.md#the-grant) has it. `flan`
 grants it, and `fvi` does not. A program which makes a vat may grant its own
 `vats` on, and the vats made with it there are that vat's children.
+
+## Errors of `.make()`
+
+These are errors which the caller of [`.make()`](#make) can catch, and they are
+found in this order:
+
+* A program given which is not one, or which declares `main` and has a result
+  of its own.
+* An unbound variable, the first name which the program uses free and which
+  its grant has no entry for (see
+  [`UnboundVariable`](../../../../../docs/flan/errors.md#unboundvariable)).
+* An import of what is not there (see
+  [`ImportNoName`](../../../../../docs/flan/errors.md#importnoname) and its
+  kin).
+
+The last two are located in the given program, not the caller's, by the fact
+`span` of their problems, a record as a stack frame's `span` is, which
+`core:errors`' `locationOf()` gives by lines and columns with the program's
+text.
+
+Here a program which declares `main` has an unbound variable, and then a
+top-level program uses a name which its grant lacks. Each is located in the text
+of the program given.
+
+```console
+$ flan
+> const text = "fn main() => 1\nunused fn f() => zork"
+> const program = dataFormats.flanCode.parse(text)
+> const e = try { => vats.make(program) } catch (e) { => e }
+> errors.messageOf(e)
+"Unbound variable: `zork`."
+> errors.locationOf(e.problem.payload[@span], text)
+"text:2:18-21"
+
+$ flan
+> const text = "it + rate\nit * tax"
+> const program = dataFormats.flanCode.parse(
+|   text,
+|   form: @topLevel,
+|   itemName: @it
+| )
+> const e = try {
+|   => vats.make(program, grant: { rate: 2 })
+| } catch (e) {
+|   => e
+| }
+> errors.messageOf(e)
+"Unbound variable: `tax`."
+> errors.locationOf(e.problem.payload[@span], text)
+"text:2:6-8"
+```
 ---
 export final class Vats extends Object {
   ---
@@ -21,9 +72,8 @@ export final class Vats extends Object {
 
   A program which a vat cannot be made of is an error of this call, such as one
   with an import of what is not there, or one which uses free a name which the
-  grant has no entry for. The manual's section on
-  [errors](../../../../../docs/manual/runtime/vats.md#errors) has how to find
-  where in the program it is.
+  grant has no entry for. The section on [its errors](#errors-of-make) has how
+  to find where in the program it is.
 
   ```console
   $ flan
@@ -41,7 +91,7 @@ export final class Vats extends Object {
       [`.readToEnd()`](./FlanCodeFormat.flan#readtoend) of
       `dataFormats.flanCode` give. One made from data is checked as text is.
     * grant: What the vat is granted, whose entries [cross into
-      it](../../../../../docs/manual/runtime/vats.md#what-crosses). Each name
+      it](../../../../../docs/flan/vats.md#what-crosses). Each name
       which the program uses free is bound to the entry of that name. The
       program has no use of the other entries. Left out, it is the same as an
       empty record.
