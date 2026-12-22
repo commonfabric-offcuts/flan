@@ -127,7 +127,7 @@ $ flan --eval 'import c from core:; => [c.options.size, c.tty.size > 0, intrinsi
 #
 # The system's own things are numbered by their unique names, up to `-1`: what
 # each `core:` source exports, and each class's metaclass. The four last ones
-# are of the vat of a top-level program: `vat:emit`, `vat:face`, and the face's
+# are of the vat of a top-level program: `vat emit`, `vat face`, and the face's
 # class and metaclass.
 #
 
