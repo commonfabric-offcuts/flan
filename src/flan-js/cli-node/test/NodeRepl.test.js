@@ -23,6 +23,11 @@ const NODE_REPL_MODULE = fileURLToPath(
  * feeds timed keystroke steps (passed as JSON in argv[1]), optionally sends a
  * signal, checks `termios` `ECHO | ICANON` before and after, and returns a
  * JSON object `{ status, output, ttyRestored }`.
+ *
+ * It types a `Ctrl-D` only once the terminal is in raw mode, as it is at the
+ * session's prompt. While an entry runs, the terminal is in line mode, and
+ * Linux then takes a `Ctrl-D` for an end of file, which a later read in raw
+ * mode gets as a `NUL`. So the session would never see it.
  */
 const PTY_DRIVER = [
   'import fcntl, json, os, pty, select, signal, subprocess, sys, termios, time',
@@ -59,9 +64,17 @@ const PTY_DRIVER = [
   '      chunks.append(data)',
   '    except OSError:',
   '      return',
+  'def await_raw_mode(timeout):',
+  '  deadline = time.time() + timeout',
+  '  while time.time() < deadline:',
+  '    if not (termios.tcgetattr(master)[3] & termios.ICANON):',
+  '      return',
+  '    read_until(None, 0.01)',
   'read_until(b"> ", 5.0)',
   'for step in steps:',
   '  raw = step["send"].encode("utf-8")',
+  '  if raw.endswith(b"\\x04"):',
+  '    await_raw_mode(5.0)',
   '  repeat = step.get("repeat", 1)',
   '  interval = step.get("interval", 0.0)',
   '  for idx in range(repeat):',
@@ -422,7 +435,7 @@ describe('NodeRepl (real PTY end-to-end)', () => {
       { send: '13\x1b[D2\r' },
       // No shell stops the process here, so the session goes on by itself. What
       // is typed in the meantime waits.
-      { send: '45\x1a6\r', until: 'm456\r\n' },
+      { send: '45\x1a6\r', until: 'm456\r\n\x1b[?2004h' },
       { send: '\x04' }
     ]);
 
