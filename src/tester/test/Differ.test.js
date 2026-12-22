@@ -263,6 +263,55 @@ describe('run(), with maps', () => {
   });
 });
 
+describe('run(), with `confirm`', () => {
+  /**
+   * Compares a baseline, confirmed by another build, with a tree which behaves
+   * as `FakeBuild` does unless it is given another way.
+   *
+   * @param {(value: string) => string} confirmChange How the confirming build
+   *   changes a value.
+   * @param {BaseBuild} [tree] The tree.
+   * @returns {Promise<{ report: object, baseline: FakeBuild,
+   *   confirm: FakeBuild }>} The report, and the builds.
+   */
+  async function run(confirmChange, tree = new FakeBuild()) {
+    const baseline = new FakeBuild({ change: (v) => v.replace('x', 'y') });
+    const confirm  = new FakeBuild({ change: confirmChange });
+    const report   = await new Differ({
+      baseline, confirm, tree, modes: [Mode.named('fval1')]
+    }).run(items(['old:1', 'old:x']));
+
+    return { report, baseline, confirm };
+  }
+
+  test('counts no difference which the confirming build does not show', async () => {
+    const { report, confirm } = await run((v) => v);
+
+    expect(report.identicalCount).toBe(2);
+    expect(confirm.runs.length).toBe(1);
+  });
+
+  test('reports what the confirming build does', async () => {
+    const { report } = await run((v) => v.replace('x', 'z'));
+
+    expect(report.differences.map((d) => d.baseline.stdout))
+      .toStrictEqual(['z\n']);
+  });
+
+  test('does not run the baseline where the tree ran out of time', async () => {
+    const { report, baseline } = await run((v) => v,
+      new (class extends FakeBuild {
+        /** @override */
+        async _impl_run() {
+          return RunOutcome.TIMED_OUT;
+        }
+      })());
+
+    expect(baseline.runs).toStrictEqual([]);
+    expect(report.unexplainedCount).toBe(2);
+  });
+});
+
 describe('constructor', () => {
   test('throws for `via` and maps together', () => {
     expect(() => new Differ({

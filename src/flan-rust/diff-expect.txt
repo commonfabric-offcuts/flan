@@ -1,0 +1,51 @@
+# The differences between the Rust `flan` and the JS `flan` which are allowed, in
+# the form that `scripts/dev-diff` takes (see "Expected differences" in
+# `docs/development/building.md`). `scripts/dev-check-rust` runs with this file,
+# and fails on any other difference. An entry is for what neither is wrong
+# about, or for what is known and to be fixed, and states which. One which
+# explains nothing any more is reported as unused, and is then removed.
+
+# What the Rust does not support yet, which `conformance-xfail.txt` lists for the
+# conformance suite. As the Rust comes to support more, this explains less.
+expect not-supported-yet
+  status: any
+  tree stderr: / (is|are) not supported yet\b/
+
+# The number of an `iota` or of an object, which the manual leaves to the
+# implementation: see "Iota sequence numbers" in
+# `docs/development/determinism-shortfalls.md`. (Only an object is written so: a
+# pickle's tag of this form is quoted.)
+expect sequence-numbers
+  rewrite both: s/(#[A-Z]\w*\()-?\d+(?=[,)])/$1_/g
+
+# A defect of the Rust's: the manual has the JS's message for this (the entry
+# for a braced `throw`'s keyword arguments in `docs/manual/flan/try-and-throw.md`,
+# at its end).
+expect throw-with-a-repeated-keyword-argument
+  baseline stderr: /: Cannot give the keyword argument `(cause|stack)` twice\.\n$/
+  tree stderr: /: Cannot use `(cause|stack)` in a `throw`: /
+
+# A defect of the JS's: it names half of a character outside the Basic
+# Multilingual Plane after a backslash in a template, where the manual has the
+# whole character ("Invalid escape" in `docs/manual/flan/errors.md`).
+expect template-escape-of-an-astral-character
+  baseline stderr: /: Invalid escape: `\\\\u\{d[89ab][0-9a-f]{2}\}`\.\n$/
+  tree stderr: /: Invalid escape: `\\[^\0-\uffff]`\.\n$/u
+
+# A defect of the JS's: in a block with a declaration after another statement,
+# which a `break` with no value is in, it locates the result which produces `void`
+# from partway through the declaration. The manual has it located at the result
+# (`docs/manual/flan/ast/BlockAst.md`).
+# An example: `block b { stdout.printStr(""); unused const u = break b; => 1 }`.
+expect location-of-a-void-result-after-a-declaration
+  input: /\b(const|let)\b/
+  stderr: /: Cannot use an expression which produces `void` as the result of this block\.\n$/
+  rewrite both: s/:\d+:\d+\S*: (Cannot use an expression which produces `void` as the result)/:_: $1/
+
+# A question which the manual leaves open: which of two syntax errors is
+# reported. Where a keyword argument is given twice in a call, and the token
+# after its value and the comma is malformed (a string which does not end, say),
+# the Rust reports the first of the two in the text, and the JS the second.
+expect repeated-keyword-argument-before-a-malformed-token
+  baseline stderr: /: (Unterminated|Unexpected character|Invalid|Expected) ?.*\n$/
+  tree stderr: /: Cannot give the keyword argument `[^`]*` twice\.\n$/

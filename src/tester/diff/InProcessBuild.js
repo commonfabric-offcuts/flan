@@ -3,25 +3,30 @@ import { RunOutcome } from './RunOutcome.js';
 
 /**
  * A built JS tree, run in process: each run is a call of the tree's own
- * `Fvi.run()`, with stdin and the `--read-from` files served from memory, no
- * terminal, and an empty environment. Built over the library the caller has
- * (the tree's `Fvi`, loaded by path, or the package imports in a test), so
+ * `Fvi.run()` or `FlanCmd.run()`, with stdin and the files served from memory,
+ * no terminal, and an empty environment. Built over the library the caller has
+ * (the tree's class, loaded by path, or the package imports in a test), so
  * that this tooling does not import the library itself; runtime-neutral.
  */
 export class InProcessBuild extends BaseBuild {
-  /** @type {{ run: Function }} The tree's `Fvi` class. */
-  #fvi;
+  /** @type {{ run: Function }} The tree's `Fvi` or `FlanCmd` class. */
+  #tool;
+
+  /** @type {string} The tool's name: `fvi` or `flan`. */
+  #toolName;
 
   /**
    * Constructs an instance.
    *
    * @param {string} path Where the tree is, for the report.
-   * @param {{ run: Function }} fvi The tree's `Fvi` class, or anything with
-   *   its `run()`.
+   * @param {{ run: Function }} tool The tree's `Fvi` or `FlanCmd` class, or
+   *   anything with its `run()`.
+   * @param {string} [toolName] The tool's name: `fvi` or `flan`.
    */
-  constructor(path, fvi) {
+  constructor(path, tool, toolName = 'fvi') {
     super(path);
-    this.#fvi = fvi;
+    this.#tool     = tool;
+    this.#toolName = toolName;
     Object.freeze(this);
   }
 
@@ -35,7 +40,7 @@ export class InProcessBuild extends BaseBuild {
   }
 
   /**
-   * A call of `Fvi.run()` that throws (as one past the engine's stack can)
+   * A call of `run()` that throws (as one past the engine's stack can)
    * has no exit status: its outcome has the status `-1`, with the error
    * (its name and message) after what was written to stderr.
    *
@@ -46,33 +51,40 @@ export class InProcessBuild extends BaseBuild {
     const err = [];
 
     try {
-      const status = this.#runFvi(args, stdin, files, out, err);
-      return new RunOutcome(status, out.join(''), err.join(''));
+      const status = this.#runTool(args, stdin, files, out, err);
+      return new RunOutcome(status, InProcessBuild.#textOf(out),
+        InProcessBuild.#textOf(err));
     } catch (e) {
       err.push(`(threw ${e})\n`);
-      return new RunOutcome(-1, out.join(''), err.join(''));
+      return new RunOutcome(-1, InProcessBuild.#textOf(out),
+        InProcessBuild.#textOf(err));
     }
   }
 
   /**
-   * Calls `Fvi.run()`.
+   * Calls the tool's `run()`.
    *
    * @param {ReadonlyArray<string>} args The arguments.
    * @param {Uint8Array} stdin The bytes of stdin.
    * @param {ReadonlyMap<string, Uint8Array>} files The files, by name.
-   * @param {Array<string>} out Where to put what is written to stdout.
-   * @param {Array<string>} err Where to put what is written to stderr.
+   * @param {Array<string|Uint8Array>} out Where to put what is written to
+   *   stdout.
+   * @param {Array<string|Uint8Array>} err Where to put what is written to
+   *   stderr.
    * @returns {number} The exit status.
    */
-  #runFvi(args, stdin, files, out, err) {
-    return this.#fvi.run([...args], {
+  #runTool(args, stdin, files, out, err) {
+    const put = (fd, data) => ((fd === 1) ? out : err).push(data);
+
+    return this.#tool.run([...args], {
       version:         'diff',
-      argv:            ['fvi', ...args],
+      argv:            [this.#toolName, ...args],
       isTTY:           false,
       columns:         null,
       env:             {},
       queryBackground: () => null,
-      write:           (fd, text) => ((fd === 1) ? out : err).push(text),
+      write:           put,
+      writeBytes:      (fd, bytes) => put(fd, bytes.slice()),
       openSource:      (path) => {
         const bytes = (path === '-') ? stdin : files.get(path);
 
@@ -93,7 +105,7 @@ export class InProcessBuild extends BaseBuild {
   //
 
   /**
-   * Makes an input over bytes, as `Fvi.run()` opens one.
+   * Makes an input over bytes, as the tool's `run()` opens one.
    *
    * @param {Uint8Array} bytes The bytes.
    * @returns {{ read: Function, close: Function }} The input.
@@ -110,6 +122,26 @@ export class InProcessBuild extends BaseBuild {
       },
       close: () => null
     };
+  }
+
+  /**
+   * Gets the text of what a run wrote: as text, or where the run wrote bytes,
+   * as the bytes of all of it decoded.
+   *
+   * @param {ReadonlyArray<string|Uint8Array>} parts What it wrote.
+   * @returns {string} The text.
+   */
+  static #textOf(parts) {
+    if (parts.every((p) => typeof p === 'string')) {
+      return parts.join('');
+    }
+
+    const decoder = new TextDecoder();
+    const encoder = new TextEncoder();
+    const decoded = parts.map((p) => decoder.decode(
+      (typeof p === 'string') ? encoder.encode(p) : p, { stream: true }));
+
+    return `${decoded.join('')}${decoder.decode()}`;
   }
 
   static {
