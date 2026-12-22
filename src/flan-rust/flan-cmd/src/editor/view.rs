@@ -47,10 +47,13 @@ impl EntryView {
     }
 
     /// Draws `text` with `cursor` at `size`, replacing what was last drawn.
+    /// `clean_prefix` is the longest byte prefix of `text` unmodified since
+    /// the last draw, allowing unchanged leading rows to be reused in place.
     pub fn draw<W: FnMut(&str)>(
         &mut self,
         text: &str,
         cursor: usize,
+        clean_prefix: usize,
         size: ScreenSize,
         write: &mut W,
     ) {
@@ -61,17 +64,24 @@ impl EntryView {
             self.follow_resize(columns, write);
         }
 
-        let layout = EntryLayout::new(text, cursor, columns);
+        let prev_meta = self
+            .layout
+            .as_ref()
+            .map(|l| (l.rows.len(), is_at_end(l), l.cursor.row));
+        let layout = match self.layout.take() {
+            Some(prev) => prev.update(text, cursor, clean_prefix, columns),
+            None => EntryLayout::new(text, cursor, columns),
+        };
         let top = self.top_for(&layout, height);
         let end = (top + height).min(layout.rows.len());
         let shown: Vec<EntryRow> = layout.rows[top..end].to_vec();
 
-        if let Some(added) = self.added_by(&layout, top, &shown) {
+        if let Some(added) = self.added_by(prev_meta, &layout, top, &shown) {
             write(added);
         } else {
             let leaves_rows = self.is_over || shown.len() < self.shown.len();
             let mut out = String::new();
-            self.push_to_top(&mut out);
+            self.push_to_top_from(&mut out, prev_meta.map(|m| m.2));
             push_text_of(&mut out, &shown, columns);
             if leaves_rows {
                 out.push_str(CLEAR_BELOW);
@@ -85,6 +95,16 @@ impl EntryView {
         self.columns = columns;
         self.top = top;
         self.shown = shown;
+    }
+
+    #[cfg(test)]
+    pub fn last_laid_out_bytes(&self) -> usize {
+        self.layout.as_ref().map_or(0, |l| l.laid_out_bytes)
+    }
+
+    #[cfg(test)]
+    pub fn layout_for_test(&self) -> Option<&EntryLayout> {
+        self.layout.as_ref()
     }
 
     /// Leaves the entire entry on screen with the cursor at column 0 of the row
@@ -120,17 +140,18 @@ impl EntryView {
 
     fn added_by<'a>(
         &self,
+        prev_meta: Option<(usize, bool, usize)>,
         layout: &EntryLayout,
         top: usize,
         shown: &'a [EntryRow],
     ) -> Option<&'a str> {
-        let from = self.layout.as_ref()?;
+        let (prev_rows_len, prev_at_end, _) = prev_meta?;
         let last = shown.len().checked_sub(1)?;
 
         if top != self.top
             || self.shown.len() != shown.len()
-            || layout.rows.len() != from.rows.len()
-            || !is_at_end(from)
+            || layout.rows.len() != prev_rows_len
+            || !prev_at_end
             || !is_at_end(layout)
             || !shown
                 .iter()
@@ -190,10 +211,11 @@ impl EntryView {
     }
 
     fn push_to_top(&self, out: &mut String) {
-        let up = self
-            .layout
-            .as_ref()
-            .map_or(0, |l| l.cursor.row.saturating_sub(self.top));
+        self.push_to_top_from(out, self.layout.as_ref().map(|l| l.cursor.row));
+    }
+
+    fn push_to_top_from(&self, out: &mut String, cursor_row: Option<usize>) {
+        let up = cursor_row.map_or(0, |r| r.saturating_sub(self.top));
         push_move_up(out, up);
         out.push('\r');
     }

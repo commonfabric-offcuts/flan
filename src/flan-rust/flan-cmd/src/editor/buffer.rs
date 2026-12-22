@@ -23,6 +23,8 @@ pub struct EntryBuffer {
     text: String,
     /// Byte offset in `text` (always on a UTF-8 char boundary).
     cursor: usize,
+    /// Longest prefix `0..clean_prefix` unmodified since the last layout draw.
+    clean_prefix: usize,
 }
 
 impl EntryBuffer {
@@ -38,13 +40,23 @@ impl EntryBuffer {
         self.cursor
     }
 
+    pub fn clean_prefix(&self) -> usize {
+        self.clean_prefix
+    }
+
+    pub fn mark_clean(&mut self) {
+        self.clean_prefix = self.text.len();
+    }
+
     /// Replaces the buffer text and places the cursor at its end.
     pub fn set_text(&mut self, text: String) {
         self.cursor = text.len();
         self.text = text;
+        self.clean_prefix = 0;
     }
 
     pub fn insert(&mut self, s: &str) {
+        self.clean_prefix = self.clean_prefix.min(self.cursor);
         self.text.insert_str(self.cursor, s);
         self.cursor += s.len();
     }
@@ -139,6 +151,7 @@ impl EntryBuffer {
         let start = index.min(self.cursor);
         let end = index.max(self.cursor);
         if start < end {
+            self.clean_prefix = self.clean_prefix.min(start);
             self.text.drain(start..end);
         }
         self.cursor = start;
