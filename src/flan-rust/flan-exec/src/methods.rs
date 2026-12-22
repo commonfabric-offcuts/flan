@@ -13,7 +13,7 @@ use flan_data_model::{
     ArrayItem, FabricArray, FabricArrayBuilder, IntraCompare, MAX_ARRAY_LENGTH, MAX_INT_BITS,
     MAX_STRING_LENGTH, Problem, QuantNumber, RuntimeError, Value,
 };
-use flan_util::{Span, Wtf8Buf, Wtf8String};
+use flan_util::{Wtf8Buf, Wtf8String};
 use num_bigint::{BigInt, Sign};
 
 use crate::problem_err;
@@ -1155,41 +1155,15 @@ pub(crate) fn eval_getter(
     }
 }
 
-/// Evaluates a built-in method call `target.name(args..., keywords...)`,
-/// locating argument errors lazily via `resolve_arg_span` (avoiding per-call
-/// span `Vec` allocations on the non-error path).
+/// Evaluates a built-in method call `target.name(args..., keywords...)`.
 pub(crate) fn eval_method_call(
     target: &RuntimeValue,
     name: &Wtf8String,
     args: &[RuntimeValue],
     keywords: &BTreeMap<Wtf8String, RuntimeValue>,
-    resolve_arg_span: &dyn Fn(usize) -> Option<Span>,
     next_iota_id: &mut i64,
     interrupt: Option<&InterruptSource>,
 ) -> Result<Option<RuntimeValue>, EvalError> {
-    let at_arg = |err: RuntimeError, idx_1based: usize| -> EvalError {
-        let is_arg_error = matches!(
-            err.problem().tag().as_str(),
-            Some(
-                "core.problem.ArgWrongClass@1"
-                    | "core.problem.ArgNegative@1"
-                    | "core.problem.ArgOutOfRange@1"
-                    | "core.problem.ArgHasHole@1"
-                    | "core.problem.ArgWrongValue@1"
-                    | "core.problem.SliceBoundNotInt@1"
-                    | "core.problem.SliceStartNegative@1"
-                    | "core.problem.SliceEndBeforeStart@1"
-                    | "core.problem.NotAClass@1"
-                    | "core.problem.AsTargetNotClass@1"
-            )
-        );
-        if is_arg_error && let Some(sp) = resolve_arg_span(idx_1based) {
-            EvalError::Runtime(err.with_span(sp))
-        } else {
-            EvalError::Runtime(err)
-        }
-    };
-
     let check_arg_count = |mname: &Wtf8String,
                            min: usize,
                            max: Option<usize>,
@@ -1253,7 +1227,7 @@ pub(crate) fn eval_method_call(
                 return Err(EvalError::Runtime(missing_method_error(target, name)));
             }
             check_arg_count(name, 1, Some(1), args.len())?;
-            return eval_index(target, &args[0]).map_err(|e| at_arg(e, 1));
+            return eval_index(target, &args[0]).map_err(EvalError::Runtime);
         }
         Some("op as") => {
             check_arg_count(name, 1, Some(1), args.len())?;
@@ -1309,10 +1283,12 @@ pub(crate) fn eval_method_call(
                         crate::streams::RewindableInputStreamHandle::wrap_rewindable(id, s)
                     }
                     other => {
-                        return Err(at_arg(
-                            arg_wrong_class(name, 1, &["InputStream"], other.class_name().as_ref()),
+                        return Err(EvalError::Runtime(arg_wrong_class(
+                            name,
                             1,
-                        ));
+                            &["InputStream"],
+                            other.class_name().as_ref(),
+                        )));
                     }
                 };
                 return Ok(Some(RuntimeValue::RewindableInputStream(wrapped)));
@@ -1331,7 +1307,6 @@ pub(crate) fn eval_method_call(
                 keywords,
                 next_iota_id,
                 interrupt,
-                at_arg,
             ) {
                 return res;
             }
@@ -1350,7 +1325,7 @@ pub(crate) fn eval_method_call(
         }
         (RuntimeValue::Intrinsics { .. }, Some("emptyArray")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            let count = expect_nonneg_int_arg(name, 1, &args[0]).map_err(|e| at_arg(e, 1))?;
+            let count = expect_nonneg_int_arg(name, 1, &args[0])?;
             if count > MAX_ARRAY_LENGTH {
                 return Err(EvalError::Runtime(RuntimeError::array_too_long()));
             }
@@ -1379,7 +1354,7 @@ pub(crate) fn eval_method_call(
             let mut map = BTreeMap::new();
             for (idx, chunk) in args.as_chunks::<2>().0.iter().enumerate() {
                 let pos = idx * 2 + 1;
-                let key = expect_key_class(name, pos, &chunk[0]).map_err(|e| at_arg(e, pos))?;
+                let key = expect_key_class(name, pos, &chunk[0])?;
                 map.insert(key, chunk[1].clone());
             }
             Ok(Some(RuntimeValue::from_record_map(map)?))
@@ -1387,14 +1362,11 @@ pub(crate) fn eval_method_call(
         (RuntimeValue::Intrinsics { .. }, Some("pickle")) => {
             check_arg_count(name, 2, Some(2), args.len())?;
             let RuntimeValue::Data(Value::Symbol(ref tag)) = args[0] else {
-                return Err(at_arg(
-                    problem_err(Problem::PartWrongClass {
-                        part: Wtf8String::from("pickle tag"),
-                        expected: vec![Wtf8String::from("Symbol")],
-                        class_name: Wtf8String::from(args[0].class_name().as_ref()),
-                    }),
-                    1,
-                ));
+                return Err(EvalError::Runtime(problem_err(Problem::PartWrongClass {
+                    part: Wtf8String::from("pickle tag"),
+                    expected: vec![Wtf8String::from("Symbol")],
+                    class_name: Wtf8String::from(args[0].class_name().as_ref()),
+                })));
             };
             Ok(Some(RuntimeValue::from_pickle(
                 tag.as_wtf8().clone(),
@@ -1471,7 +1443,7 @@ pub(crate) fn eval_method_call(
             };
             if let Some(op) = bin {
                 check_arg_count(name, 2, Some(2), args.len())?;
-                eval_binary(op, &args[0], &args[1]).map_err(|e| at_arg(e, 2))
+                eval_binary(op, &args[0], &args[1]).map_err(EvalError::Runtime)
             } else if let Some(msg) = unsupported_builtin_method(target, name) {
                 Err(EvalError::Unsupported(msg))
             } else {
@@ -1493,18 +1465,19 @@ pub(crate) fn eval_method_call(
             match &args[0] {
                 RuntimeValue::Data(Value::String(s)) => {
                     let Some(utf8) = s.as_str() else {
-                        return Err(at_arg(
-                            problem_err(Problem::UnpairedSurrogateNotPrintable {}),
-                            1,
-                        ));
+                        return Err(EvalError::Runtime(problem_err(
+                            Problem::UnpairedSurrogateNotPrintable {},
+                        )));
                     };
                     stream.print_str(utf8.as_bytes())?;
                     Ok(None)
                 }
-                other => Err(at_arg(
-                    arg_wrong_class(name, 1, &["String"], other.class_name().as_ref()),
+                other => Err(EvalError::Runtime(arg_wrong_class(
+                    name,
                     1,
-                )),
+                    &["String"],
+                    other.class_name().as_ref(),
+                ))),
             }
         }
         (RuntimeValue::OutputStream(stream), Some("writeBytes")) => {
@@ -1514,10 +1487,12 @@ pub(crate) fn eval_method_call(
                     stream.write_bytes(bytes)?;
                     Ok(None)
                 }
-                other => Err(at_arg(
-                    arg_wrong_class(name, 1, &["Blob"], other.class_name().as_ref()),
+                other => Err(EvalError::Runtime(arg_wrong_class(
+                    name,
                     1,
-                )),
+                    &["Blob"],
+                    other.class_name().as_ref(),
+                ))),
             }
         }
         (RuntimeValue::OutputStream(stream), Some("close")) => {
@@ -1535,8 +1510,7 @@ pub(crate) fn eval_method_call(
         }
         (RuntimeValue::InputStream(stream), Some("readBytes")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            let count =
-                expect_stream_count_with_open(name, 1, &args[0], || stream.check_open(), &at_arg)?;
+            let count = expect_stream_count_with_open(name, 1, &args[0], || stream.check_open())?;
             if count == 0 {
                 return Ok(Some(RuntimeValue::Data(Value::blob(Vec::new()))));
             }
@@ -1547,7 +1521,7 @@ pub(crate) fn eval_method_call(
         (RuntimeValue::InputStream(stream), Some("readSome")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
             let max_bytes =
-                expect_stream_count_with_open(name, 1, &args[0], || stream.check_open(), &at_arg)?;
+                expect_stream_count_with_open(name, 1, &args[0], || stream.check_open())?;
             if max_bytes == 0 {
                 return Ok(Some(RuntimeValue::Data(Value::blob(Vec::new()))));
             }
@@ -1574,8 +1548,7 @@ pub(crate) fn eval_method_call(
         }
         (RuntimeValue::RewindableInputStream(stream), Some("readBytes")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            let count =
-                expect_stream_count_with_open(name, 1, &args[0], || stream.check_open(), &at_arg)?;
+            let count = expect_stream_count_with_open(name, 1, &args[0], || stream.check_open())?;
             if count == 0 {
                 return Ok(Some(RuntimeValue::Data(Value::blob(Vec::new()))));
             }
@@ -1586,7 +1559,7 @@ pub(crate) fn eval_method_call(
         (RuntimeValue::RewindableInputStream(stream), Some("readSome")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
             let max_bytes =
-                expect_stream_count_with_open(name, 1, &args[0], || stream.check_open(), &at_arg)?;
+                expect_stream_count_with_open(name, 1, &args[0], || stream.check_open())?;
             if max_bytes == 0 {
                 return Ok(Some(RuntimeValue::Data(Value::blob(Vec::new()))));
             }
@@ -1648,10 +1621,12 @@ pub(crate) fn eval_method_call(
         (RuntimeValue::FileSystem(fs), Some("openRead")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
             let RuntimeValue::Data(Value::String(path)) = &args[0] else {
-                return Err(at_arg(
-                    arg_wrong_class(name, 1, &["String"], args[0].class_name().as_ref()),
+                return Err(EvalError::Runtime(arg_wrong_class(
+                    name,
                     1,
-                ));
+                    &["String"],
+                    args[0].class_name().as_ref(),
+                )));
             };
             let id = *next_iota_id;
             let stream = fs.open_read(path, id)?;
@@ -1662,10 +1637,12 @@ pub(crate) fn eval_method_call(
             check_positional_count(name, 1, Some(1), args.len())?;
             check_allowed_keywords(name, keywords, &["append"])?;
             let RuntimeValue::Data(Value::String(path)) = &args[0] else {
-                return Err(at_arg(
-                    arg_wrong_class(name, 1, &["String"], args[0].class_name().as_ref()),
+                return Err(EvalError::Runtime(arg_wrong_class(
+                    name,
                     1,
-                ));
+                    &["String"],
+                    args[0].class_name().as_ref(),
+                )));
             };
             let append = if let Some(val) = keywords.get(&Wtf8String::from("append")) {
                 let RuntimeValue::Data(Value::Boolean(b)) = val else {
@@ -1817,7 +1794,7 @@ pub(crate) fn eval_method_call(
         (RuntimeValue::Data(Value::String(s)), Some("op [..]" | "op [..!]")) => {
             check_arg_count(name, 1, Some(2), args.len())?;
             let cp_len = s.code_point_len();
-            let (from, to) = compute_slice_range(name, &args[0], args.get(1), cp_len, &at_arg)?;
+            let (from, to) = compute_slice_range(name, &args[0], args.get(1), cp_len)?;
             if from == 0 && to == cp_len {
                 return Ok(Some(target.clone()));
             }
@@ -1826,28 +1803,28 @@ pub(crate) fn eval_method_call(
         }
         (RuntimeValue::Data(Value::String(s)), Some("startsWith")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            let item = expect_string_item_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
+            let item = expect_string_item_arg(name, &args[0])?;
             Ok(Some(RuntimeValue::Data(Value::Boolean(
                 s.as_bytes().starts_with(item.as_bytes()),
             ))))
         }
         (RuntimeValue::Data(Value::String(s)), Some("endsWith")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            let item = expect_string_item_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
+            let item = expect_string_item_arg(name, &args[0])?;
             Ok(Some(RuntimeValue::Data(Value::Boolean(
                 s.as_bytes().ends_with(item.as_bytes()),
             ))))
         }
         (RuntimeValue::Data(Value::String(s)), Some("startsWithSeq")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            let seq = expect_string_search_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
+            let seq = expect_string_search_arg(name, &args[0])?;
             Ok(Some(RuntimeValue::Data(Value::Boolean(
                 s.as_bytes().starts_with(seq.as_bytes()),
             ))))
         }
         (RuntimeValue::Data(Value::String(s)), Some("endsWithSeq")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            let seq = expect_string_search_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
+            let seq = expect_string_search_arg(name, &args[0])?;
             Ok(Some(RuntimeValue::Data(Value::Boolean(
                 s.as_bytes().ends_with(seq.as_bytes()),
             ))))
@@ -1855,7 +1832,7 @@ pub(crate) fn eval_method_call(
         (RuntimeValue::Data(Value::String(s)), Some("locate")) => {
             check_positional_count(name, 1, Some(1), args.len())?;
             check_search_keywords(name, keywords)?;
-            let item = expect_string_item_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
+            let item = expect_string_item_arg(name, &args[0])?;
             let cp_len = s.code_point_len();
             let from = parse_search_from(keywords, cp_len, 0)?;
             Ok(string_locate(s, item, from).map(|i| RuntimeValue::Data(Value::int(i))))
@@ -1863,7 +1840,7 @@ pub(crate) fn eval_method_call(
         (RuntimeValue::Data(Value::String(s)), Some("locateLast")) => {
             check_positional_count(name, 1, Some(1), args.len())?;
             check_search_keywords(name, keywords)?;
-            let item = expect_string_item_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
+            let item = expect_string_item_arg(name, &args[0])?;
             let cp_len = s.code_point_len();
             let from = parse_search_from(keywords, cp_len, cp_len)?;
             Ok(string_locate_last(s, item, from).map(|i| RuntimeValue::Data(Value::int(i))))
@@ -1871,7 +1848,7 @@ pub(crate) fn eval_method_call(
         (RuntimeValue::Data(Value::String(s)), Some("locateSeq")) => {
             check_positional_count(name, 1, Some(1), args.len())?;
             check_search_keywords(name, keywords)?;
-            let seq = expect_string_search_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
+            let seq = expect_string_search_arg(name, &args[0])?;
             let cp_len = s.code_point_len();
             let from = parse_search_from(keywords, cp_len, 0)?;
             Ok(string_locate(s, seq, from).map(|i| RuntimeValue::Data(Value::int(i))))
@@ -1879,14 +1856,14 @@ pub(crate) fn eval_method_call(
         (RuntimeValue::Data(Value::String(s)), Some("locateLastSeq")) => {
             check_positional_count(name, 1, Some(1), args.len())?;
             check_search_keywords(name, keywords)?;
-            let seq = expect_string_search_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
+            let seq = expect_string_search_arg(name, &args[0])?;
             let cp_len = s.code_point_len();
             let from = parse_search_from(keywords, cp_len, cp_len)?;
             Ok(string_locate_last(s, seq, from).map(|i| RuntimeValue::Data(Value::int(i))))
         }
         (RuntimeValue::Data(Value::String(s)), Some("split")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            let sep = expect_string_search_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
+            let sep = expect_string_search_arg(name, &args[0])?;
             let parts = string_split(s, sep)?;
             Ok(Some(RuntimeValue::Data(Value::Array(
                 FabricArray::from_values(parts)?,
@@ -1903,8 +1880,7 @@ pub(crate) fn eval_method_call(
         }
         (RuntimeValue::Data(Value::Blob(bytes)), Some("op [..]" | "op [..!]")) => {
             check_arg_count(name, 1, Some(2), args.len())?;
-            let (from, to) =
-                compute_slice_range(name, &args[0], args.get(1), bytes.len(), &at_arg)?;
+            let (from, to) = compute_slice_range(name, &args[0], args.get(1), bytes.len())?;
             if from == 0 && to == bytes.len() {
                 return Ok(Some(target.clone()));
             }
@@ -1914,28 +1890,28 @@ pub(crate) fn eval_method_call(
         }
         (RuntimeValue::Data(Value::Blob(bytes)), Some("startsWith")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            let b = expect_byte_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
+            let b = expect_byte_arg(name, &args[0])?;
             Ok(Some(RuntimeValue::Data(Value::Boolean(
                 bytes.first() == Some(&b),
             ))))
         }
         (RuntimeValue::Data(Value::Blob(bytes)), Some("endsWith")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            let b = expect_byte_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
+            let b = expect_byte_arg(name, &args[0])?;
             Ok(Some(RuntimeValue::Data(Value::Boolean(
                 bytes.last() == Some(&b),
             ))))
         }
         (RuntimeValue::Data(Value::Blob(bytes)), Some("startsWithSeq")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            let seq = expect_blob_search_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
+            let seq = expect_blob_search_arg(name, &args[0])?;
             Ok(Some(RuntimeValue::Data(Value::Boolean(
                 bytes.starts_with(seq),
             ))))
         }
         (RuntimeValue::Data(Value::Blob(bytes)), Some("endsWithSeq")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            let seq = expect_blob_search_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
+            let seq = expect_blob_search_arg(name, &args[0])?;
             Ok(Some(RuntimeValue::Data(Value::Boolean(
                 bytes.ends_with(seq),
             ))))
@@ -1943,7 +1919,7 @@ pub(crate) fn eval_method_call(
         (RuntimeValue::Data(Value::Blob(bytes)), Some("locate")) => {
             check_positional_count(name, 1, Some(1), args.len())?;
             check_search_keywords(name, keywords)?;
-            let b = expect_byte_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
+            let b = expect_byte_arg(name, &args[0])?;
             let from = parse_search_from(keywords, bytes.len(), 0)?;
             let found = bytes[from..].iter().position(|&x| x == b).map(|i| from + i);
             Ok(found.map(|i| RuntimeValue::Data(Value::int(i))))
@@ -1951,7 +1927,7 @@ pub(crate) fn eval_method_call(
         (RuntimeValue::Data(Value::Blob(bytes)), Some("locateLast")) => {
             check_positional_count(name, 1, Some(1), args.len())?;
             check_search_keywords(name, keywords)?;
-            let b = expect_byte_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
+            let b = expect_byte_arg(name, &args[0])?;
             let len = bytes.len();
             let from = parse_search_from(keywords, len, len)?;
             let found = if len == 0 {
@@ -1965,7 +1941,7 @@ pub(crate) fn eval_method_call(
         (RuntimeValue::Data(Value::Blob(bytes)), Some("locateSeq")) => {
             check_positional_count(name, 1, Some(1), args.len())?;
             check_search_keywords(name, keywords)?;
-            let seq = expect_blob_search_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
+            let seq = expect_blob_search_arg(name, &args[0])?;
             let from = parse_search_from(keywords, bytes.len(), 0)?;
             let found = if seq.is_empty() {
                 Some(from)
@@ -1977,7 +1953,7 @@ pub(crate) fn eval_method_call(
         (RuntimeValue::Data(Value::Blob(bytes)), Some("locateLastSeq")) => {
             check_positional_count(name, 1, Some(1), args.len())?;
             check_search_keywords(name, keywords)?;
-            let seq = expect_blob_search_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
+            let seq = expect_blob_search_arg(name, &args[0])?;
             let len = bytes.len();
             let from = parse_search_from(keywords, len, len)?;
             let found = if seq.is_empty() {
@@ -1995,7 +1971,7 @@ pub(crate) fn eval_method_call(
         ) => {
             check_arg_count(name, 1, Some(2), args.len())?;
             let len = array_len(target);
-            let (from, to) = compute_slice_range(name, &args[0], args.get(1), len, &at_arg)?;
+            let (from, to) = compute_slice_range(name, &args[0], args.get(1), len)?;
             if from == 0 && to == len {
                 return Ok(Some(target.clone()));
             }
@@ -2030,7 +2006,7 @@ pub(crate) fn eval_method_call(
             Some("startsWithSeq"),
         ) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            let seq = expect_dense_array_seq_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
+            let seq = expect_dense_array_seq_arg(name, &args[0])?;
             let ans = seq.len() <= array_len(target) && array_matches_at(target, &seq, 0)?;
             Ok(Some(RuntimeValue::Data(Value::Boolean(ans))))
         }
@@ -2039,7 +2015,7 @@ pub(crate) fn eval_method_call(
             Some("endsWithSeq"),
         ) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            let seq = expect_dense_array_seq_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
+            let seq = expect_dense_array_seq_arg(name, &args[0])?;
             let len = array_len(target);
             let ans = seq.len() <= len && array_matches_at(target, &seq, len - seq.len())?;
             Ok(Some(RuntimeValue::Data(Value::Boolean(ans))))
@@ -2069,7 +2045,7 @@ pub(crate) fn eval_method_call(
         ) => {
             check_positional_count(name, 1, Some(1), args.len())?;
             check_search_keywords(name, keywords)?;
-            let seq = expect_dense_array_seq_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
+            let seq = expect_dense_array_seq_arg(name, &args[0])?;
             let len = array_len(target);
             let from = parse_search_from(keywords, len, 0)?;
             let found = array_locate_seq(target, &seq, from)?;
@@ -2081,7 +2057,7 @@ pub(crate) fn eval_method_call(
         ) => {
             check_positional_count(name, 1, Some(1), args.len())?;
             check_search_keywords(name, keywords)?;
-            let seq = expect_dense_array_seq_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
+            let seq = expect_dense_array_seq_arg(name, &args[0])?;
             let len = array_len(target);
             let from = parse_search_from(keywords, len, len)?;
             let found = array_locate_last_seq(target, &seq, from)?;
@@ -2128,10 +2104,12 @@ pub(crate) fn eval_method_call(
             let mut non_empty = if total_len == 0 { None } else { Some(target) };
             for (idx, arg) in args.iter().enumerate() {
                 if !is_array(arg) {
-                    return Err(at_arg(
-                        arg_wrong_class(name, idx + 1, &["Array"], arg.class_name().as_ref()),
+                    return Err(EvalError::Runtime(arg_wrong_class(
+                        name,
                         idx + 1,
-                    ));
+                        &["Array"],
+                        arg.class_name().as_ref(),
+                    )));
                 }
                 let len = array_len(arg) as u64;
                 if len != 0 {
@@ -2159,7 +2137,7 @@ pub(crate) fn eval_method_call(
         (RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_), Some("with")) => {
             check_no_keywords(name, keywords)?;
             if args.len() == 1 {
-                let _ = expect_array_index_arg(name, 1, &args[0]).map_err(|e| at_arg(e, 1))?;
+                let _ = expect_array_index_arg(name, 1, &args[0])?;
                 return Ok(Some(target.clone()));
             }
             if !args.len().is_multiple_of(2) {
@@ -2174,7 +2152,7 @@ pub(crate) fn eval_method_call(
             let mut len = array_len(target);
             for (idx, chunk) in args.as_chunks::<2>().0.iter().enumerate() {
                 let pos = idx * 2 + 1;
-                let i = expect_array_index_arg(name, pos, &chunk[0]).map_err(|e| at_arg(e, pos))?;
+                let i = expect_array_index_arg(name, pos, &chunk[0])?;
                 len = len.max(i + 1);
                 changes.set(i, Some(chunk[1].clone()));
             }
@@ -2186,7 +2164,7 @@ pub(crate) fn eval_method_call(
             let mut len = array_len(target);
             for (idx, arg) in args.iter().enumerate() {
                 let pos = idx + 1;
-                let i = expect_array_index_arg(name, pos, arg).map_err(|e| at_arg(e, pos))?;
+                let i = expect_array_index_arg(name, pos, arg)?;
                 len = len.max(i + 1);
                 changes.set(i, None);
             }
@@ -2203,10 +2181,12 @@ pub(crate) fn eval_method_call(
             let mut only = if count == 0 { None } else { Some(target) };
             for (idx, arg) in args.iter().enumerate() {
                 if !is_array(arg) {
-                    return Err(at_arg(
-                        arg_wrong_class(name, idx + 1, &["Array"], arg.class_name().as_ref()),
+                    return Err(EvalError::Runtime(arg_wrong_class(
+                        name,
                         idx + 1,
-                    ));
+                        &["Array"],
+                        arg.class_name().as_ref(),
+                    )));
                 }
                 if array_size(arg) != 0 {
                     only = Some(arg);
@@ -2260,7 +2240,7 @@ pub(crate) fn eval_method_call(
         (RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_), Some("with")) => {
             check_no_keywords(name, keywords)?;
             if args.len() == 1 {
-                let _ = expect_key_class(name, 1, &args[0]).map_err(|e| at_arg(e, 1))?;
+                let _ = expect_key_class(name, 1, &args[0])?;
                 return Ok(Some(target.clone()));
             }
             if !args.len().is_multiple_of(2) {
@@ -2274,7 +2254,7 @@ pub(crate) fn eval_method_call(
             let mut pairs = OrderedChanges::new();
             for (idx, chunk) in args.as_chunks::<2>().0.iter().enumerate() {
                 let pos = idx * 2 + 1;
-                let key = expect_key_class(name, pos, &chunk[0]).map_err(|e| at_arg(e, pos))?;
+                let key = expect_key_class(name, pos, &chunk[0])?;
                 pairs.set(key, chunk[1].clone());
             }
             Ok(Some(record_with_pairs(target, pairs)?))
@@ -2287,7 +2267,7 @@ pub(crate) fn eval_method_call(
             let mut keys = Vec::with_capacity(args.len());
             for (idx, arg) in args.iter().enumerate() {
                 let pos = idx + 1;
-                keys.push(expect_key_class(name, pos, arg).map_err(|e| at_arg(e, pos))?);
+                keys.push(expect_key_class(name, pos, arg)?);
             }
             Ok(Some(record_without_keys(target, keys)?))
         }
@@ -2298,10 +2278,12 @@ pub(crate) fn eval_method_call(
             check_no_keywords(name, keywords)?;
             for (idx, arg) in args.iter().enumerate() {
                 if !is_record(arg) {
-                    return Err(at_arg(
-                        arg_wrong_class(name, idx + 1, &["Record"], arg.class_name().as_ref()),
+                    return Err(EvalError::Runtime(arg_wrong_class(
+                        name,
                         idx + 1,
-                    ));
+                        &["Record"],
+                        arg.class_name().as_ref(),
+                    )));
                 }
             }
             Ok(Some(record_overlay(target, args)?))
@@ -2396,25 +2378,23 @@ fn expect_stream_count_with_open(
     index: usize,
     arg: &RuntimeValue,
     check_open: impl FnOnce() -> Result<(), RuntimeError>,
-    at_arg: &impl Fn(RuntimeError, usize) -> EvalError,
 ) -> Result<usize, EvalError> {
     let RuntimeValue::Data(Value::Int(n)) = arg else {
-        return Err(at_arg(
-            arg_wrong_class(name, index, &["Int"], arg.class_name().as_ref()),
+        return Err(EvalError::Runtime(arg_wrong_class(
+            name,
             index,
-        ));
+            &["Int"],
+            arg.class_name().as_ref(),
+        )));
     };
     check_open().map_err(EvalError::Runtime)?;
     if n.sign() == Sign::Minus {
-        return Err(at_arg(
-            problem_err(Problem::ArgNegative {
-                callee: Wtf8String::from("method"),
-                name: name.clone(),
-                index: BigInt::from(index),
-                value: n.as_bigint().clone(),
-            }),
-            index,
-        ));
+        return Err(EvalError::Runtime(problem_err(Problem::ArgNegative {
+            callee: Wtf8String::from("method"),
+            name: name.clone(),
+            index: BigInt::from(index),
+            value: n.as_bigint().clone(),
+        })));
     }
     Ok(usize::try_from(n.as_bigint()).unwrap_or(usize::MAX))
 }
@@ -2559,27 +2539,22 @@ fn compute_slice_range(
     start: &RuntimeValue,
     end: Option<&RuntimeValue>,
     length: usize,
-    at_arg: &dyn Fn(RuntimeError, usize) -> EvalError,
 ) -> Result<(usize, usize), EvalError> {
     let start_val = match start {
         RuntimeValue::Data(Value::Int(n)) => n.as_bigint(),
         other => {
-            return Err(at_arg(
-                problem_err(Problem::SliceBoundNotInt {
-                    bound: Wtf8String::from("start"),
-                    class_name: Wtf8String::from(other.class_name().as_ref()),
-                }),
-                1,
-            ));
+            return Err(EvalError::Runtime(problem_err(Problem::SliceBoundNotInt {
+                bound: Wtf8String::from("start"),
+                class_name: Wtf8String::from(other.class_name().as_ref()),
+            })));
         }
     };
     if start_val.sign() == Sign::Minus {
-        return Err(at_arg(
-            problem_err(Problem::SliceStartNegative {
+        return Err(EvalError::Runtime(problem_err(
+            Problem::SliceStartNegative {
                 start: start_val.clone(),
-            }),
-            1,
-        ));
+            },
+        )));
     }
     let big_len = BigInt::from(length);
     let from = if start_val < &big_len {
@@ -2593,23 +2568,19 @@ fn compute_slice_range(
     let end_val = match end_arg {
         RuntimeValue::Data(Value::Int(n)) => n.as_bigint(),
         other => {
-            return Err(at_arg(
-                problem_err(Problem::SliceBoundNotInt {
-                    bound: Wtf8String::from("end"),
-                    class_name: Wtf8String::from(other.class_name().as_ref()),
-                }),
-                2,
-            ));
+            return Err(EvalError::Runtime(problem_err(Problem::SliceBoundNotInt {
+                bound: Wtf8String::from("end"),
+                class_name: Wtf8String::from(other.class_name().as_ref()),
+            })));
         }
     };
     if end_val < start_val {
-        return Err(at_arg(
-            problem_err(Problem::SliceEndBeforeStart {
+        return Err(EvalError::Runtime(problem_err(
+            Problem::SliceEndBeforeStart {
                 start: start_val.clone(),
                 end: end_val.clone(),
-            }),
-            2,
-        ));
+            },
+        )));
     }
     let stop = if name.as_str() == Some("op [..]") {
         end_val + BigInt::from(1)

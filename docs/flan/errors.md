@@ -920,16 +920,16 @@ call that failed, a getter call, method call, bracket form, or call, which spans
 all of its text, its target included (so `it[0].length` is located at all of
 `it[0].length`, and a failure of its `it[0]` at `it[0]` alone); for an operator,
 the whole of it, from its first operand, or for a [prefix
-operator](./operators.md#prefix-operators), from the operator, as in `!it[0]`; an argument
-which produces `void`, that argument; an [`if`](./blocks.md#if)'s test which
-produces `void` or a value other than a `boolean`, all of it; a variable with no
-binding; or the expression of a `const` declaration which produces `void`. A
-part of a program with no span of its own is located by the nearest part around
-it which has one. So `[it[@x]]`, `it.hash(it[@x])`,
-`intrinsics.iota().name ?? it[@x]`, and `const x = it[@x]` against `[1]` each
-report ``Index must be an `Int`; got a value of class `Symbol`.`` located at
-`it[@x]`: `program:1:2-7`, `program:1:9-14`, `program:1:27-32`, and
-`program:1:11-16`.
+operator](./operators.md#prefix-operators), from the operator, as in `!it[0]`;
+an argument which produces `void`, that argument; an
+[`if`](./blocks.md#if)'s test which produces `void` or a value other than a
+`boolean`, all of it; a variable with no binding; or the expression of a
+`const` declaration which produces `void`. A part of a program with no span of
+its own is located by the nearest part around it which has one. So `[it[@x]]`,
+`it.hash(it[@x])`, `intrinsics.iota().name ?? it[@x]`, and `const x = it[@x]`
+against `[1]` each report ``Index must be an `Int`; got a value of class
+`Symbol`.`` located at `it[@x]`: `program:1:2-7`, `program:1:9-14`,
+`program:1:27-32`, and `program:1:11-16`.
 
 An error which a built-in method or function finds, such as an argument which it
 does not take, is located at the call of it, all of its text, and not at the
@@ -941,17 +941,17 @@ argument 1, which is the `1`, at all of its text.
 
 The same goes for each form which means a call of a built-in method:
 
-* An operator or a slice: `[1][2..1]` and `1 as 7` each report their error at all
-  of their text.
+* An operator or a slice: `[1][2..1]` and `1 as 7` each report their error at
+  all of their text.
 * A [template](./templates.md), whose message says which hole it is about, by
   number from 1, where nothing else in it does: ``Template hole 2: directive
   `quote` needs a `String`; …``.
 * An [array](./ast/from-text.md#arrays) or
   [record](./ast/from-text.md#records) literal with an expression in it, which
   is one call or several, each with the span of a stretch of the literal's text.
-  So `{ a: 1, (2): 3 }`, which is one call of `.record()`, reports its argument 3
-  at the whole literal; and `{ ...r, (2): 3 }`, where the call of `.record()` is
-  the piece after the spread, reports its argument 1 at `(2): 3`. A spread's
+  So `{ a: 1, (2): 3 }`, which is one call of `.record()`, reports its argument
+  3 at the whole literal; and `{ ...r, (2): 3 }`, where the call of `.record()`
+  is the piece after the spread, reports its argument 1 at `(2): 3`. A spread's
   conversion is a call with the span of the spread's operand, and so an operand
   which does not convert is located at itself.
 
