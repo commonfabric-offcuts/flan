@@ -2,11 +2,11 @@ Runtime library: streams
 ========================
 
 A stream is an [`object`](./object.md) which a program prints to or reads from.
-An **output stream** is one it prints to; there are two, which a vat's
-[grant](./imports.md#the-grant) holds where the evaluating context has them:
-`stdout`, the standard output, and `stderr`, the standard error. An **input
-stream** is one it reads from; there is one, `stdin`, the standard input, which
-the grant likewise holds where the context has it (see [input
+An **output stream** is one it prints to; there are two, which an evaluating
+context, where it has them, puts in the [grant](./imports.md#the-grant) of the
+vat which it makes: `stdout`, the standard output, and `stderr`, the standard
+error. An **input stream** is one it reads from; there is one, `stdin`, the
+standard input, which a context grants likewise (see [input
 streams](#input-streams)). A program which has a [file
 system](../../../src/flan-system/skeletons/core/base/FileSystem.flan) opens
 files as streams of both kinds.

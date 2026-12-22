@@ -203,9 +203,11 @@ of the `core:` namespaces `base`, `dataFormats`, `errors`,
 binds names of its own with
 [`const` declarations](../../flan/declarations.md#const-declarations).
 
-Every vat has its **built-in objects**, which its grant holds, each under
-its name (beside `args`, `argv`, and `env`; see
-[the grant](./imports.md#the-grant)):
+A vat which an evaluating context makes has its **built-in objects**, which its
+grant holds, each under its name (beside `args`, `argv`, and `env`; see [the
+grant](./imports.md#the-grant)). One which a program makes, with `vats.make()`,
+has only what its maker [grants](./vats.md#the-grant) it. The built-in objects
+are:
 
 | Name         | What it is |
 |:-------------|:-----------|

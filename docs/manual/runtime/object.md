@@ -4,15 +4,15 @@ Runtime library: `object`
 An `object` is a thing which has an [`iota`](./iota.md): the `iota` is its
 identity, and the object is whatever else it is besides. Some objects are built
 in, which a program is granted or imports: in its vat's
-[grant](./imports.md#the-grant), the streams `stdout`, `stderr`, and `stdin`,
-the [file system](../../../src/flan-system/skeletons/core/base/FileSystem.flan)
-where the context gives one, and the [terminal
-object](../../../src/flan-system/skeletons/core/base/Terminal.flan); from the
-[`core:` sources](./imports.md#core), the [intrinsics object](./intrinsics.md),
-the [classes](./class.md), the [data formats](./data-formats.md), and the
-functions of [`core:tty`](./tty.md), [`core:errors`](./errors.md), and
-[`core:guards`](./guards.md). Others a program makes as it runs: a
-[function](./function.md) for each evaluation of an `fn`, a
+[grant](./imports.md#the-grant), where that has them, the streams `stdout`,
+`stderr`, and `stdin`, the [file
+system](../../../src/flan-system/skeletons/core/base/FileSystem.flan), and the
+[terminal object](../../../src/flan-system/skeletons/core/base/Terminal.flan);
+from the [`core:` sources](./imports.md#core), the [intrinsics
+object](./intrinsics.md), the [classes](./class.md), the [data
+formats](./data-formats.md), and the functions of [`core:tty`](./tty.md),
+[`core:errors`](./errors.md), and [`core:guards`](./guards.md). Others a program
+makes as it runs: a [function](./function.md) for each evaluation of an `fn`, a
 [breaker](../../../src/flan-system/skeletons/core/base/Breaker.flan) for each
 `block` (and for each `while`, and each call of a function that uses `return`),
 and a [stream](./streams.md) for each file the file system opens.

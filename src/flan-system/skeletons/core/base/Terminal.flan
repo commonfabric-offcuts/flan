@@ -5,20 +5,21 @@
 The way to the **controlling terminal**, which is the terminal that the process
 runs under, whether or not its standard streams go to it.
 
-Every vat's [grant](../../../../../docs/manual/runtime/imports.md#the-grant) has
-one, as `terminal`. Where there is no terminal to reach, the object is there all
-the same, and its methods say so.
+The [grant](../../../../../docs/manual/runtime/imports.md#the-grant) of a vat
+which an evaluating context such as `flan` or `fvi` makes always has one, as
+`terminal`. Where there is no terminal to reach, the object is there all the
+same, and its methods say so. A vat which [`vats.make()`](./Vats.flan#make)
+makes has one only if its maker grants it one.
 
 ## Overview and semantics
 
 The terminal object is an
 [object](../../../../../docs/manual/runtime/object.md), and a capability, as the
 [streams](../../../../../docs/manual/runtime/streams.md) and the [file
-system](./FileSystem.flan) are. Unlike those, every vat has one: where the
-evaluating context gives the program no terminal to reach, or there is none to
-give, the terminal object is there and answers as "no terminal," so a program
-has one case to handle (no terminal) and not two (no terminal, or no terminal
-object).
+system](./FileSystem.flan) are. Unlike those, a context grants it always: where
+it gives the program no terminal to reach, or there is none to give, the
+terminal object is there and answers as "no terminal," so the program has one
+case to handle (no terminal) and not two (no terminal, or no terminal object).
 
 `fvi` and `flan` give the program the process's controlling terminal, which a
 user typically started it from. A program embedding the library gives a vat one,
