@@ -10,7 +10,10 @@ use flan_data_model::{
     ArrayItem, FabricArray, FabricArrayBuilder, FabricRecord, MAX_STRING_LENGTH, MAX_SYMBOL_LENGTH,
     Problem, RuntimeError, Value,
 };
-use flan_fval1::{Layout, MAX_DEPTH, OutputSink, SpanKind, SyntaxError, SyntaxLocation};
+use flan_fval1::{
+    ByteChunkSource, FIRST_PIECE_SIZE, Layout, MAX_DEPTH, OutputSink, STREAM_BLOCK_SIZE, SpanKind,
+    StreamOrigin, StreamParseError, StreamUtf8Buf, SyntaxError, SyntaxLocation,
+};
 use flan_util::{Wtf8Buf, Wtf8String, decode_wtf8_next, visible_of_wtf8_bytes};
 use num_bigint::BigInt;
 
@@ -472,8 +475,13 @@ impl JsonTok {
     }
 }
 
+enum JsonSource<'a> {
+    Slice(&'a [u8]),
+    Stream(Box<StreamUtf8Buf<'a>>),
+}
+
 pub(super) struct JsonScanner<'a> {
-    bytes: &'a [u8],
+    source: JsonSource<'a>,
     pos: usize,
     line: usize,
     col: usize,
@@ -484,7 +492,7 @@ pub(super) struct JsonScanner<'a> {
 impl<'a> JsonScanner<'a> {
     pub(super) fn new(text: &'a Wtf8String, allow_comments: bool) -> Self {
         Self {
-            bytes: text.as_bytes(),
+            source: JsonSource::Slice(text.as_bytes()),
             pos: 0,
             line: 1,
             col: 1,
@@ -493,8 +501,48 @@ impl<'a> JsonScanner<'a> {
         }
     }
 
+    pub(super) fn from_stream(stream: StreamUtf8Buf<'a>, allow_comments: bool) -> Self {
+        let origin = stream.origin();
+        Self {
+            source: JsonSource::Stream(Box::new(stream)),
+            pos: 0,
+            line: origin.line,
+            col: origin.column,
+            prev_cr: origin.after_cr,
+            allow_comments,
+        }
+    }
+
+    #[inline]
+    pub(super) fn pos(&self) -> usize {
+        self.pos
+    }
+
+    pub(super) fn take_stream_error(&mut self) -> Option<StreamParseError> {
+        match &mut self.source {
+            JsonSource::Slice(_) => None,
+            JsonSource::Stream(s) => s.take_error(),
+        }
+    }
+
+    #[inline]
+    fn bytes(&self) -> &[u8] {
+        match &self.source {
+            JsonSource::Slice(b) => b,
+            JsonSource::Stream(s) => s.bytes(),
+        }
+    }
+
+    #[inline]
+    fn ensure_at(&mut self, idx: usize) -> bool {
+        match &mut self.source {
+            JsonSource::Slice(b) => idx < b.len(),
+            JsonSource::Stream(s) => s.ensure_at(idx),
+        }
+    }
+
     pub(super) fn token_visible(&self, tok: &JsonTok) -> String {
-        visible_of_wtf8_bytes(&self.bytes[tok.start..tok.end])
+        visible_of_wtf8_bytes(&self.bytes()[tok.start..tok.end])
     }
 
     pub(super) fn loc(&self) -> SyntaxLocation {
@@ -506,23 +554,40 @@ impl<'a> JsonScanner<'a> {
     }
 
     #[inline]
-    pub(super) fn peek_byte(&self) -> Option<u8> {
-        self.bytes.get(self.pos).copied()
+    pub(super) fn peek_byte(&mut self) -> Option<u8> {
+        let pos = self.pos;
+        if self.ensure_at(pos) {
+            Some(self.bytes()[pos])
+        } else {
+            None
+        }
     }
 
     #[inline]
-    fn peek_byte_at(&self, offset: usize) -> Option<u8> {
-        self.bytes.get(self.pos + offset).copied()
+    fn peek_byte_at(&mut self, offset: usize) -> Option<u8> {
+        let idx = self.pos.checked_add(offset)?;
+        if self.ensure_at(idx) {
+            Some(self.bytes()[idx])
+        } else {
+            None
+        }
     }
 
     #[inline]
-    pub(super) fn starts_with_ascii(&self, s: &str) -> bool {
-        self.bytes[self.pos..].starts_with(s.as_bytes())
+    pub(super) fn starts_with_ascii(&mut self, s: &str) -> bool {
+        let pos = self.pos;
+        match &mut self.source {
+            JsonSource::Slice(b) => b[pos..].starts_with(s.as_bytes()),
+            JsonSource::Stream(st) => st.starts_with_at(pos, s.as_bytes()),
+        }
     }
 
     #[inline]
     pub(super) fn bump(&mut self) -> Option<u32> {
-        let (cp, next) = decode_wtf8_next(self.bytes, self.pos)?;
+        if !self.ensure_at(self.pos) {
+            return None;
+        }
+        let (cp, next) = decode_wtf8_next(self.bytes(), self.pos)?;
         self.pos = next;
         if cp == b'\n' as u32 && self.prev_cr {
             self.prev_cr = false;
@@ -611,7 +676,7 @@ impl<'a> JsonScanner<'a> {
             b'-' | b'0'..=b'9' => self.read_number(start, loc),
             b'a'..=b'z' | b'A'..=b'Z' => self.read_word(start, loc),
             _ => {
-                let (cp, _) = decode_wtf8_next(self.bytes, start).expect("valid WTF-8");
+                let (cp, _) = decode_wtf8_next(self.bytes(), start).expect("valid WTF-8");
                 let shown = format_visible_cp(cp);
                 Err(SyntaxError::new(
                     format!("Unexpected character: `{shown}`."),
@@ -747,7 +812,7 @@ impl<'a> JsonScanner<'a> {
         }
         let end = self.pos;
         let raw_str =
-            std::str::from_utf8(&self.bytes[start_byte..end]).expect("JSON number run is ASCII");
+            std::str::from_utf8(&self.bytes()[start_byte..end]).expect("JSON number run is ASCII");
         if !is_valid_json_number(raw_str) {
             return Err(SyntaxError::new(
                 format!("Invalid number: `{raw_str}`."),
@@ -788,7 +853,7 @@ impl<'a> JsonScanner<'a> {
         }
         let end = self.pos;
         let word =
-            std::str::from_utf8(&self.bytes[start_byte..end]).expect("JSON word run is ASCII");
+            std::str::from_utf8(&self.bytes()[start_byte..end]).expect("JSON word run is ASCII");
         let kind = match word {
             "true" => JsonTokKind::Bool(true),
             "false" => JsonTokKind::Bool(false),
@@ -1098,6 +1163,52 @@ pub(super) fn parse_json_value(
         return Err(trailing_token_error(&scanner, trailing));
     }
     decode_plain_json_node(root.node)
+}
+
+pub(super) fn parse_json_next_from_stream(
+    source: &mut dyn ByteChunkSource,
+    origin: StreamOrigin,
+    allow_comments: bool,
+) -> Result<(Option<Value>, usize), StreamParseError> {
+    let stream = StreamUtf8Buf::new(source, None, origin, FIRST_PIECE_SIZE);
+    let mut scanner = JsonScanner::from_stream(stream, allow_comments);
+    let res = (|| -> Result<Option<Value>, SyntaxError> {
+        scanner.skip_ws()?;
+        if scanner.peek_byte().is_none() {
+            return Ok(None);
+        }
+        let root = read_json_node(&mut scanner, MAX_DEPTH)?;
+        Ok(Some(decode_plain_json_node(root.node)?))
+    })();
+    if let Some(err) = scanner.take_stream_error() {
+        return Err(err);
+    }
+    Ok((res?, scanner.pos()))
+}
+
+pub(super) fn parse_json_one_from_stream(
+    source: &mut dyn ByteChunkSource,
+    origin: StreamOrigin,
+    allow_comments: bool,
+) -> Result<Value, StreamParseError> {
+    let stream = StreamUtf8Buf::new(source, None, origin, STREAM_BLOCK_SIZE);
+    let mut scanner = JsonScanner::from_stream(stream, allow_comments);
+    let res = (|| -> Result<Value, SyntaxError> {
+        scanner.skip_ws()?;
+        if scanner.peek_byte().is_none() {
+            return Err(SyntaxError::no_value(scanner.loc()));
+        }
+        let root = read_json_node(&mut scanner, MAX_DEPTH)?;
+        let trailing = scanner.next_token()?;
+        if !matches!(trailing.kind, JsonTokKind::End) {
+            return Err(trailing_token_error(&scanner, trailing));
+        }
+        decode_plain_json_node(root.node)
+    })();
+    if let Some(err) = scanner.take_stream_error() {
+        return Err(err);
+    }
+    Ok(res?)
 }
 
 enum PlainDecodeFrame {

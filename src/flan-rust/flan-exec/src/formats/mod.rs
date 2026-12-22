@@ -6,6 +6,7 @@
 
 mod fvj1;
 mod json;
+pub(crate) mod reader;
 
 use std::borrow::Cow;
 use std::cell::Cell;
@@ -28,6 +29,7 @@ use crate::session::EvalError;
 
 use self::fvj1::{parse_fvj1_value, write_fvj1_value};
 use self::json::{parse_json_value, write_json_value};
+use self::reader::{AnyInputStream, FormatReaderHandle, read_whole_text, read_whole_value};
 
 /// Default indentation step in spaces (`PrintFormat.DEFAULT_INDENT`).
 const DEFAULT_INDENT: usize = 2;
@@ -57,6 +59,7 @@ pub(crate) fn eval_data_format_method(
     method_name: &Wtf8String,
     args: &[RuntimeValue],
     keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    next_iota_id: &mut i64,
     at_arg: impl Fn(RuntimeError, usize) -> EvalError,
 ) -> Option<Result<Option<RuntimeValue>, EvalError>> {
     match (df, method_name.as_str()) {
@@ -89,20 +92,15 @@ pub(crate) fn eval_data_format_method(
             DataFormatKind::Fval1
             | DataFormatKind::Fvj1
             | DataFormatKind::Json
-            | DataFormatKind::Jsonc,
+            | DataFormatKind::Jsonc
+            | DataFormatKind::String,
             Some("reader"),
-        ) => Some(eval_reader_check(
+        ) => Some(eval_reader(
+            df,
             method_name,
             args,
             keywords,
-            false,
-            &at_arg,
-        )),
-        (DataFormatKind::String, Some("reader")) => Some(eval_reader_check(
-            method_name,
-            args,
-            keywords,
-            true,
+            next_iota_id,
             &at_arg,
         )),
 
@@ -115,7 +113,7 @@ pub(crate) fn eval_data_format_method(
             | DataFormatKind::Jsonc
             | DataFormatKind::String,
             Some("readToEnd"),
-        ) => Some(eval_read_to_end_check(method_name, args, keywords, &at_arg)),
+        ) => Some(eval_read_to_end(df, method_name, args, keywords, &at_arg)),
 
         _ => None,
     }
@@ -176,23 +174,74 @@ fn method_arg_class(
     })
 }
 
-fn eval_reader_check(
+fn eval_reader(
+    df: DataFormatKind,
     method_name: &Wtf8String,
     args: &[RuntimeValue],
     keywords: &BTreeMap<Wtf8String, RuntimeValue>,
-    allow_split: bool,
+    next_iota_id: &mut i64,
     at_arg: &impl Fn(RuntimeError, usize) -> EvalError,
 ) -> Result<Option<RuntimeValue>, EvalError> {
     check_method_arity(method_name, 1, args.len())?;
+    let allow_split = df == DataFormatKind::String;
     let allowed: &[&str] = if allow_split { &["split"] } else { &[] };
     check_allowed_keywords(method_name, keywords, allowed)?;
-    Err(at_arg(
-        method_arg_class(method_name, 1, &["RewindableInputStream"], &args[0]),
-        1,
-    ))
+
+    let split_mode = if allow_split {
+        if let Some(split_val) = keywords.get(&Wtf8String::from("split")) {
+            let RuntimeValue::Data(Value::Symbol(sym)) = split_val else {
+                return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
+                    key: Wtf8String::from("split"),
+                    expected: vec![Wtf8String::from("Symbol")],
+                    class_name: Wtf8String::from(split_val.class_name().as_ref()),
+                    subject: Wtf8String::from("keyword"),
+                })));
+            };
+            match sym.as_str() {
+                Some("newlineSeparated") => (true, false),
+                Some("newlineTerminated") => (true, true),
+                Some("nullSeparated") => (false, false),
+                Some("nullTerminated") => (false, true),
+                _ => {
+                    return Err(EvalError::Runtime(problem_err(Problem::ReadSplitUnknown {
+                        name: sym.as_wtf8().clone(),
+                    })));
+                }
+            }
+        } else {
+            (true, false)
+        }
+    } else {
+        (true, false)
+    };
+
+    let stream = match &args[0] {
+        RuntimeValue::RewindableInputStream(s) => s.clone(),
+        RuntimeValue::InputStream(_) => {
+            return Err(EvalError::Runtime(problem_err(
+                Problem::StreamNotRewindable {},
+            )));
+        }
+        other => {
+            return Err(at_arg(
+                method_arg_class(method_name, 1, &["RewindableInputStream"], other),
+                1,
+            ));
+        }
+    };
+
+    let id = *next_iota_id;
+    *next_iota_id += 1;
+    let reader = if df == DataFormatKind::String {
+        FormatReaderHandle::for_string(id, stream, split_mode.0, split_mode.1)
+    } else {
+        FormatReaderHandle::for_value(id, df, stream)
+    };
+    Ok(Some(RuntimeValue::FormatReader(reader)))
 }
 
-fn eval_read_to_end_check(
+fn eval_read_to_end(
+    df: DataFormatKind,
     method_name: &Wtf8String,
     args: &[RuntimeValue],
     keywords: &BTreeMap<Wtf8String, RuntimeValue>,
@@ -200,10 +249,37 @@ fn eval_read_to_end_check(
 ) -> Result<Option<RuntimeValue>, EvalError> {
     check_method_arity(method_name, 1, args.len())?;
     check_allowed_keywords(method_name, keywords, &[])?;
-    Err(at_arg(
-        method_arg_class(method_name, 1, &["InputStream"], &args[0]),
-        1,
-    ))
+
+    let stream = match &args[0] {
+        RuntimeValue::InputStream(s) => AnyInputStream::Plain(s),
+        RuntimeValue::RewindableInputStream(s) => AnyInputStream::Rewindable(s),
+        other => {
+            return Err(at_arg(
+                method_arg_class(method_name, 1, &["InputStream"], other),
+                1,
+            ));
+        }
+    };
+
+    match df {
+        DataFormatKind::FlanCode => Err(EvalError::Unsupported(
+            "Method `readToEnd` on `FlanCodeFormat` is not supported yet.".into(),
+        )),
+        DataFormatKind::String => {
+            let text = read_whole_text(stream).map_err(EvalError::Runtime)?;
+            Ok(Some(RuntimeValue::Data(Value::String(Wtf8String::from(
+                text,
+            )))))
+        }
+        DataFormatKind::Fval1
+        | DataFormatKind::Fvj1
+        | DataFormatKind::Json
+        | DataFormatKind::Jsonc => {
+            let val = read_whole_value(df, stream).map_err(EvalError::Runtime)?;
+            Ok(Some(RuntimeValue::Data(val)))
+        }
+        DataFormatKind::Debug => unreachable!(),
+    }
 }
 
 // ---------------------------------------------------------------------------

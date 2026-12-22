@@ -10,7 +10,10 @@ use flan_data_model::{
     ArrayItem, FabricArray, FabricArrayBuilder, FabricMessage, FabricRecord, MAX_ARRAY_LENGTH,
     MAX_INT_BITS, MAX_SYMBOL_LENGTH, Problem, QuantNumber, RuntimeError, Value,
 };
-use flan_fval1::{MAX_DEPTH, OutputSink, SpanKind, SyntaxError, SyntaxLocation};
+use flan_fval1::{
+    ByteChunkSource, FIRST_PIECE_SIZE, MAX_DEPTH, OutputSink, STREAM_BLOCK_SIZE, SpanKind,
+    StreamOrigin, StreamParseError, StreamUtf8Buf, SyntaxError, SyntaxLocation,
+};
 use flan_util::{
     Wtf8String, content_of, content_of_wtf8, decode_base64url, encode_base64url, is_tag,
     is_type_tag,
@@ -976,6 +979,68 @@ pub(super) fn parse_fvj1_value(text: &Wtf8String) -> Result<Value, SyntaxError> 
         return Err(trailing_token_error(&scanner, trailing));
     }
     decode_fvj1_node(root.node, root.loc)
+}
+
+pub(super) fn parse_fvj1_next_from_stream(
+    source: &mut dyn ByteChunkSource,
+    origin: StreamOrigin,
+) -> Result<(Option<Value>, usize), StreamParseError> {
+    let stream = StreamUtf8Buf::new(source, None, origin, FIRST_PIECE_SIZE);
+    let mut scanner = JsonScanner::from_stream(stream, false);
+    let res = (|| -> Result<Option<Value>, SyntaxError> {
+        scanner.skip_ws()?;
+        if scanner.peek_byte().is_none() {
+            return Ok(None);
+        }
+        if !scanner.starts_with_ascii("fvj1:") {
+            return Err(SyntaxError::new(
+                "Expected the `fvj1:` prefix.",
+                scanner.loc(),
+            ));
+        }
+        for _ in 0..5 {
+            scanner.bump();
+        }
+        let root = read_json_node(&mut scanner, MAX_FVJ1_JSON_DEPTH)?;
+        Ok(Some(decode_fvj1_node(root.node, root.loc)?))
+    })();
+    if let Some(err) = scanner.take_stream_error() {
+        return Err(err);
+    }
+    Ok((res?, scanner.pos()))
+}
+
+pub(super) fn parse_fvj1_one_from_stream(
+    source: &mut dyn ByteChunkSource,
+    origin: StreamOrigin,
+) -> Result<Value, StreamParseError> {
+    let stream = StreamUtf8Buf::new(source, None, origin, STREAM_BLOCK_SIZE);
+    let mut scanner = JsonScanner::from_stream(stream, false);
+    let res = (|| -> Result<Value, SyntaxError> {
+        scanner.skip_ws()?;
+        if scanner.peek_byte().is_none() {
+            return Err(SyntaxError::no_value(scanner.loc()));
+        }
+        if !scanner.starts_with_ascii("fvj1:") {
+            return Err(SyntaxError::new(
+                "Expected the `fvj1:` prefix.",
+                scanner.loc(),
+            ));
+        }
+        for _ in 0..5 {
+            scanner.bump();
+        }
+        let root = read_json_node(&mut scanner, MAX_FVJ1_JSON_DEPTH)?;
+        let trailing = scanner.next_token()?;
+        if !matches!(trailing.kind, JsonTokKind::End) {
+            return Err(trailing_token_error(&scanner, trailing));
+        }
+        decode_fvj1_node(root.node, root.loc)
+    })();
+    if let Some(err) = scanner.take_stream_error() {
+        return Err(err);
+    }
+    Ok(res?)
 }
 
 enum Fvj1DecodeFrame {

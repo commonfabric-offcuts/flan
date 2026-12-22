@@ -5,12 +5,18 @@ mod escape;
 mod lexer;
 mod output;
 mod parser;
+mod stream;
 mod syntax_error;
 mod writer;
 
 pub use output::{OutputSink, OutputSpan, SpanKind, SpanSink, TextSink};
 pub use parser::{
-    parse_series, parse_series_bytes, parse_value, parse_value_bytes, parse_value_wtf8,
+    parse_next_from_stream, parse_one_from_stream, parse_series, parse_series_bytes, parse_value,
+    parse_value_bytes, parse_value_wtf8,
+};
+pub use stream::{
+    ByteChunkSource, FIRST_PIECE_SIZE, STREAM_BLOCK_SIZE, StreamOrigin, StreamParseError,
+    StreamUtf8Buf,
 };
 pub use syntax_error::{MAX_DEPTH, SyntaxError, SyntaxLocation};
 pub use writer::{

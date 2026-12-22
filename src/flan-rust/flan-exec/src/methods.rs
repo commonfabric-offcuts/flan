@@ -80,18 +80,11 @@ pub(crate) fn missing_method_error(target: &RuntimeValue, name: &Wtf8String) -> 
 
 /// Returns `Some(msg)` if `(target, name)` is a real built-in Flan method or
 /// getter that is not implemented yet in this core slice.
-fn unsupported_builtin_method(target: &RuntimeValue, name: &Wtf8String) -> Option<String> {
+fn unsupported_builtin_method(_target: &RuntimeValue, name: &Wtf8String) -> Option<String> {
     let s = name.as_str()?;
     // Universal built-in methods outside this core slice.
     if s == "hash" {
         return Some(format!("Method `{s}` is not supported yet."));
-    }
-    if matches!(
-        target,
-        RuntimeValue::Class(ClassObject::Class(BuiltinClass::RewindableInputStream))
-    ) && s == "op new"
-    {
-        return Some("RewindableInputStream is not supported yet.".into());
     }
     None
 }
@@ -1061,6 +1054,26 @@ pub(crate) fn eval_getter(
         (RuntimeValue::OutputStream(s), Some("columns")) => {
             Ok(s.columns().map(|c| RuntimeValue::Data(Value::int(c))))
         }
+        (RuntimeValue::InputStream(s), Some("isTerminal")) => {
+            Ok(Some(RuntimeValue::Data(Value::Boolean(s.is_terminal()))))
+        }
+        (RuntimeValue::RewindableInputStream(s), Some("isTerminal")) => {
+            Ok(Some(RuntimeValue::Data(Value::Boolean(s.is_terminal()))))
+        }
+        (RuntimeValue::RewindableInputStream(s), Some("location")) => {
+            let loc = s.location();
+            let mut map = BTreeMap::new();
+            map.insert(Wtf8String::from("byte"), Value::int(loc.byte));
+            map.insert(Wtf8String::from("column"), Value::int(loc.column));
+            map.insert(Wtf8String::from("line"), Value::int(loc.line));
+            Ok(Some(RuntimeValue::Data(Value::Record(
+                flan_data_model::FabricRecord::from_map(map)
+                    .expect("location keys are short ASCII identifiers"),
+            ))))
+        }
+        (RuntimeValue::StreamMark(m), Some("isLive")) => {
+            Ok(Some(RuntimeValue::Data(Value::Boolean(m.is_live()))))
+        }
         (RuntimeValue::Data(Value::Array(arr)), Some("length")) => {
             Ok(Some(RuntimeValue::Data(Value::int(arr.len()))))
         }
@@ -1282,9 +1295,26 @@ pub(crate) fn eval_method_call(
         }
         (RuntimeValue::Class(cls), Some("op new")) => {
             if matches!(cls, ClassObject::Class(BuiltinClass::RewindableInputStream)) {
-                return Err(EvalError::Unsupported(
-                    "RewindableInputStream is not supported yet.".into(),
-                ));
+                check_positional_count(name, 1, Some(1), args.len())?;
+                check_no_keywords(name, keywords)?;
+                let id = *next_iota_id;
+                let wrapped = match &args[0] {
+                    RuntimeValue::InputStream(s) => {
+                        *next_iota_id += 1;
+                        crate::streams::RewindableInputStreamHandle::wrap_input(id, s)
+                    }
+                    RuntimeValue::RewindableInputStream(s) => {
+                        *next_iota_id += 1;
+                        crate::streams::RewindableInputStreamHandle::wrap_rewindable(id, s)
+                    }
+                    other => {
+                        return Err(at_arg(
+                            arg_wrong_class(name, 1, &["InputStream"], other.class_name().as_ref()),
+                            1,
+                        ));
+                    }
+                };
+                return Ok(Some(RuntimeValue::RewindableInputStream(wrapped)));
             }
             Err(EvalError::Runtime(problem_err(Problem::NotConstructable {
                 class_name: cls.name_wtf8(),
@@ -1293,9 +1323,14 @@ pub(crate) fn eval_method_call(
 
         // DataFormat methods.
         (RuntimeValue::DataFormat(df), _) => {
-            if let Some(res) =
-                crate::formats::eval_data_format_method(*df, name, args, keywords, at_arg)
-            {
+            if let Some(res) = crate::formats::eval_data_format_method(
+                *df,
+                name,
+                args,
+                keywords,
+                next_iota_id,
+                at_arg,
+            ) {
                 return res;
             }
             if let Some(msg) = unsupported_builtin_method(target, name) {
@@ -1487,6 +1522,172 @@ pub(crate) fn eval_method_call(
             check_arg_count(name, 0, Some(0), args.len())?;
             stream.close();
             Ok(None)
+        }
+
+        // InputStream methods (`stdin`, opened read files).
+        (RuntimeValue::InputStream(stream), Some("readByte")) => {
+            check_arg_count(name, 0, Some(0), args.len())?;
+            Ok(stream
+                .read_byte()?
+                .map(|b| RuntimeValue::Data(Value::int(b))))
+        }
+        (RuntimeValue::InputStream(stream), Some("readBytes")) => {
+            check_arg_count(name, 1, Some(1), args.len())?;
+            let count =
+                expect_stream_count_with_open(name, 1, &args[0], || stream.check_open(), &at_arg)?;
+            if count == 0 {
+                return Ok(Some(RuntimeValue::Data(Value::blob(Vec::new()))));
+            }
+            Ok(stream
+                .read_bytes(count)?
+                .map(|bytes| RuntimeValue::Data(Value::blob(bytes))))
+        }
+        (RuntimeValue::InputStream(stream), Some("readSome")) => {
+            check_arg_count(name, 1, Some(1), args.len())?;
+            let max_bytes =
+                expect_stream_count_with_open(name, 1, &args[0], || stream.check_open(), &at_arg)?;
+            if max_bytes == 0 {
+                return Ok(Some(RuntimeValue::Data(Value::blob(Vec::new()))));
+            }
+            Ok(stream
+                .read_some(max_bytes)?
+                .map(|bytes| RuntimeValue::Data(Value::blob(bytes))))
+        }
+        (RuntimeValue::InputStream(stream), Some("readAll")) => {
+            check_arg_count(name, 0, Some(0), args.len())?;
+            Ok(Some(RuntimeValue::Data(Value::blob(stream.read_all()?))))
+        }
+        (RuntimeValue::InputStream(stream), Some("close")) => {
+            check_arg_count(name, 0, Some(0), args.len())?;
+            stream.close();
+            Ok(None)
+        }
+
+        // RewindableInputStream methods.
+        (RuntimeValue::RewindableInputStream(stream), Some("readByte")) => {
+            check_arg_count(name, 0, Some(0), args.len())?;
+            Ok(stream
+                .read_byte()?
+                .map(|b| RuntimeValue::Data(Value::int(b))))
+        }
+        (RuntimeValue::RewindableInputStream(stream), Some("readBytes")) => {
+            check_arg_count(name, 1, Some(1), args.len())?;
+            let count =
+                expect_stream_count_with_open(name, 1, &args[0], || stream.check_open(), &at_arg)?;
+            if count == 0 {
+                return Ok(Some(RuntimeValue::Data(Value::blob(Vec::new()))));
+            }
+            Ok(stream
+                .read_bytes(count)?
+                .map(|bytes| RuntimeValue::Data(Value::blob(bytes))))
+        }
+        (RuntimeValue::RewindableInputStream(stream), Some("readSome")) => {
+            check_arg_count(name, 1, Some(1), args.len())?;
+            let max_bytes =
+                expect_stream_count_with_open(name, 1, &args[0], || stream.check_open(), &at_arg)?;
+            if max_bytes == 0 {
+                return Ok(Some(RuntimeValue::Data(Value::blob(Vec::new()))));
+            }
+            Ok(stream
+                .read_some(max_bytes)?
+                .map(|bytes| RuntimeValue::Data(Value::blob(bytes))))
+        }
+        (RuntimeValue::RewindableInputStream(stream), Some("readAll")) => {
+            check_arg_count(name, 0, Some(0), args.len())?;
+            Ok(Some(RuntimeValue::Data(Value::blob(stream.read_all()?))))
+        }
+        (RuntimeValue::RewindableInputStream(stream), Some("mark")) => {
+            check_positional_count(name, 0, Some(0), args.len())?;
+            check_allowed_keywords(name, keywords, &["maxBytes"])?;
+            let max_bytes = if let Some(val) = keywords.get(&Wtf8String::from("maxBytes")) {
+                let RuntimeValue::Data(Value::Int(n)) = val else {
+                    return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
+                        key: Wtf8String::from("maxBytes"),
+                        expected: vec![Wtf8String::from("Int")],
+                        class_name: Wtf8String::from(val.class_name().as_ref()),
+                        subject: Wtf8String::from("keyword"),
+                    })));
+                };
+                if n.sign() == Sign::Minus {
+                    return Err(EvalError::Runtime(problem_err(Problem::OptionNegative {
+                        subject: Wtf8String::from("keyword"),
+                        key: Wtf8String::from("maxBytes"),
+                        value: n.as_bigint().clone(),
+                    })));
+                }
+                usize::try_from(n.as_bigint()).ok()
+            } else {
+                None
+            };
+            let id = *next_iota_id;
+            let mark = stream.mark(id, max_bytes)?;
+            *next_iota_id += 1;
+            Ok(Some(RuntimeValue::StreamMark(mark)))
+        }
+        (RuntimeValue::RewindableInputStream(stream), Some("close")) => {
+            check_arg_count(name, 0, Some(0), args.len())?;
+            stream.close();
+            Ok(None)
+        }
+
+        // StreamMark methods.
+        (RuntimeValue::StreamMark(mark), Some("rewind")) => {
+            check_arg_count(name, 0, Some(0), args.len())?;
+            mark.rewind()?;
+            Ok(None)
+        }
+        (RuntimeValue::StreamMark(mark), Some("release")) => {
+            check_arg_count(name, 0, Some(0), args.len())?;
+            mark.release();
+            Ok(None)
+        }
+
+        // FileSystem methods.
+        (RuntimeValue::FileSystem(fs), Some("openRead")) => {
+            check_arg_count(name, 1, Some(1), args.len())?;
+            let RuntimeValue::Data(Value::String(path)) = &args[0] else {
+                return Err(at_arg(
+                    arg_wrong_class(name, 1, &["String"], args[0].class_name().as_ref()),
+                    1,
+                ));
+            };
+            let id = *next_iota_id;
+            let stream = fs.open_read(path, id)?;
+            *next_iota_id += 1;
+            Ok(Some(RuntimeValue::InputStream(stream)))
+        }
+        (RuntimeValue::FileSystem(fs), Some("openWrite")) => {
+            check_positional_count(name, 1, Some(1), args.len())?;
+            check_allowed_keywords(name, keywords, &["append"])?;
+            let RuntimeValue::Data(Value::String(path)) = &args[0] else {
+                return Err(at_arg(
+                    arg_wrong_class(name, 1, &["String"], args[0].class_name().as_ref()),
+                    1,
+                ));
+            };
+            let append = if let Some(val) = keywords.get(&Wtf8String::from("append")) {
+                let RuntimeValue::Data(Value::Boolean(b)) = val else {
+                    return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
+                        key: Wtf8String::from("append"),
+                        expected: vec![Wtf8String::from("Boolean")],
+                        class_name: Wtf8String::from(val.class_name().as_ref()),
+                        subject: Wtf8String::from("keyword"),
+                    })));
+                };
+                *b
+            } else {
+                false
+            };
+            let id = *next_iota_id;
+            let stream = fs.open_write(path, append, id)?;
+            *next_iota_id += 1;
+            Ok(Some(RuntimeValue::OutputStream(stream)))
+        }
+
+        // FormatReader methods.
+        (RuntimeValue::FormatReader(reader), Some("read")) => {
+            check_arg_count(name, 0, Some(0), args.len())?;
+            Ok(reader.read()?.map(RuntimeValue::Data))
         }
 
         // Int methods.
@@ -2184,6 +2385,57 @@ pub(crate) fn check_no_keywords(
             callee: Wtf8String::from("method"),
             name: Some(name.clone()),
             keys: keywords.keys().cloned().collect(),
+        }));
+    }
+    Ok(())
+}
+
+fn expect_stream_count_with_open(
+    name: &Wtf8String,
+    index: usize,
+    arg: &RuntimeValue,
+    check_open: impl FnOnce() -> Result<(), RuntimeError>,
+    at_arg: &impl Fn(RuntimeError, usize) -> EvalError,
+) -> Result<usize, EvalError> {
+    let RuntimeValue::Data(Value::Int(n)) = arg else {
+        return Err(at_arg(
+            arg_wrong_class(name, index, &["Int"], arg.class_name().as_ref()),
+            index,
+        ));
+    };
+    check_open().map_err(EvalError::Runtime)?;
+    if n.sign() == Sign::Minus {
+        return Err(at_arg(
+            problem_err(Problem::ArgNegative {
+                callee: Wtf8String::from("method"),
+                name: name.clone(),
+                index: BigInt::from(index),
+                value: n.as_bigint().clone(),
+            }),
+            index,
+        ));
+    }
+    Ok(usize::try_from(n.as_bigint()).unwrap_or(usize::MAX))
+}
+
+fn check_allowed_keywords(
+    name: &Wtf8String,
+    keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    allowed: &[&str],
+) -> Result<(), RuntimeError> {
+    if keywords
+        .keys()
+        .any(|k| !k.as_str().is_some_and(|s| allowed.contains(&s)))
+    {
+        let keys: Vec<Wtf8String> = keywords
+            .keys()
+            .filter(|k| !k.as_str().is_some_and(|s| allowed.contains(&s)))
+            .cloned()
+            .collect();
+        return Err(problem_err(Problem::KeywordUnknown {
+            callee: Wtf8String::from("method"),
+            name: Some(name.clone()),
+            keys,
         }));
     }
     Ok(())

@@ -23,12 +23,17 @@ use flan_tty::{Palette, RenderWidth};
 use flan_util::{Span, Wtf8String, content_of_wtf8};
 use num_bigint::BigInt;
 
+use crate::formats::reader::FormatReaderHandle;
 use crate::heap::{
     BreakerHandle, FuncHandle, GuardHandle, SessionHeap, UserClassHandle, UserClassId,
     UserObjectHandle, UserObjectId,
 };
 use crate::problem_err;
 use crate::session::EvalError;
+use crate::streams::{
+    FileSystemHandle, InputStreamHandle, RewindableInputStreamHandle, StreamMarkHandle,
+    stream_object_name,
+};
 use crate::system_iotas;
 
 /// An identity-bearing `Iota` value with a unique sequence number and optional
@@ -505,6 +510,10 @@ pub trait StreamWriter: Send {
     /// Flushes any buffered output.
     fn flush(&mut self) -> Result<(), StreamWriteError>;
 
+    /// Closes the underlying descriptor/file if owned. Default is a no-op
+    /// (standard streams keep their OS descriptors open).
+    fn close(&mut self) {}
+
     /// Resolves default `(Option<Palette>, RenderWidth)` for value writes when
     /// the caller omits `palette` and/or `width`. Default returns no palette
     /// and unlimited width (matching a non-terminal stream with no `--tty`).
@@ -681,7 +690,11 @@ impl OutputStreamHandle {
 
     /// Closes this stream so further writes return [`Problem::StreamClosed`].
     pub fn close(&self) {
-        self.state.lock().expect("stream mutex not poisoned").closed = true;
+        let mut guard = self.state.lock().expect("stream mutex not poisoned");
+        if !guard.closed {
+            guard.closed = true;
+            guard.writer.close();
+        }
     }
 
     /// Resolves the stream's default `(Option<Palette>, RenderWidth)` for a
@@ -695,7 +708,7 @@ impl OutputStreamHandle {
         let mut guard = self.state.lock().expect("stream mutex not poisoned");
         if guard.closed {
             return Err(EvalError::Runtime(problem_err(Problem::StreamClosed {
-                object_name: Some(self.name.clone()),
+                object_name: stream_object_name(&self.name),
                 kind: Wtf8String::from("output"),
             })));
         }
@@ -709,7 +722,7 @@ impl OutputStreamHandle {
         let guard = self.state.lock().expect("stream mutex not poisoned");
         if guard.closed {
             return Err(EvalError::Runtime(problem_err(Problem::StreamClosed {
-                object_name: Some(self.name.clone()),
+                object_name: stream_object_name(&self.name),
                 kind: Wtf8String::from("output"),
             })));
         }
@@ -725,11 +738,11 @@ impl OutputStreamHandle {
                 } else {
                     why
                 };
-                let object_name = stream
+                let raw_name = stream
                     .map(Wtf8String::from)
                     .unwrap_or_else(|| self.name.clone());
                 EvalError::Runtime(problem_err(Problem::StreamWriteFailed {
-                    object_name: Some(object_name),
+                    object_name: stream_object_name(&raw_name),
                     why: Wtf8String::from(why),
                 }))
             }
@@ -742,7 +755,7 @@ impl OutputStreamHandle {
         let mut guard = self.state.lock().expect("stream mutex not poisoned");
         if guard.closed {
             return Err(EvalError::Runtime(problem_err(Problem::StreamClosed {
-                object_name: Some(self.name.clone()),
+                object_name: stream_object_name(&self.name),
                 kind: Wtf8String::from("output"),
             })));
         }
@@ -758,7 +771,7 @@ impl OutputStreamHandle {
         let mut guard = self.state.lock().expect("stream mutex not poisoned");
         if guard.closed {
             return Err(EvalError::Runtime(problem_err(Problem::StreamClosed {
-                object_name: Some(self.name.clone()),
+                object_name: stream_object_name(&self.name),
                 kind: Wtf8String::from("output"),
             })));
         }
@@ -1738,8 +1751,18 @@ pub enum RuntimeValue {
     DataFormat(DataFormatKind),
     /// A shared built-in `Function` object from `core:errors` or `core:tty`.
     BuiltinFn(BuiltinFn),
-    /// An `OutputStream` object (`stdout`, `stderr`).
+    /// An `OutputStream` object (`stdout`, `stderr`, or an opened write file).
     OutputStream(OutputStreamHandle),
+    /// An `InputStream` object (`stdin`, or an opened read file).
+    InputStream(InputStreamHandle),
+    /// A `RewindableInputStream` object wrapping an `InputStream`.
+    RewindableInputStream(RewindableInputStreamHandle),
+    /// A `StreamMark` object created by `RewindableInputStream.mark()`.
+    StreamMark(StreamMarkHandle),
+    /// A `FileSystem` grant object (`fileSystem`).
+    FileSystem(FileSystemHandle),
+    /// A `FormatReader` object created by `DataFormat.reader()`.
+    FormatReader(FormatReaderHandle),
     /// A user-defined `Function` closure stored in the session heap.
     Function(FuncHandle),
     /// A `Breaker` object stored in the session heap.
@@ -1805,6 +1828,13 @@ impl RuntimeValue {
             Self::DataFormat(x) => matches!(other, Self::DataFormat(y) if x == y),
             Self::BuiltinFn(x) => matches!(other, Self::BuiltinFn(y) if x == y),
             Self::OutputStream(x) => matches!(other, Self::OutputStream(y) if x.id == y.id),
+            Self::InputStream(x) => matches!(other, Self::InputStream(y) if x.id() == y.id()),
+            Self::RewindableInputStream(x) => {
+                matches!(other, Self::RewindableInputStream(y) if x.id() == y.id())
+            }
+            Self::StreamMark(x) => matches!(other, Self::StreamMark(y) if x.id() == y.id()),
+            Self::FileSystem(x) => matches!(other, Self::FileSystem(y) if x.id() == y.id()),
+            Self::FormatReader(x) => matches!(other, Self::FormatReader(y) if x.id() == y.id()),
             Self::Function(x) => matches!(other, Self::Function(y) if x.id == y.id),
             Self::Breaker(x) => matches!(other, Self::Breaker(y) if x.id == y.id),
             Self::Error(x) => matches!(other, Self::Error(y) if Arc::ptr_eq(x, y)),
@@ -1873,6 +1903,13 @@ fn drive_runtime_debug_stack(
                     write!(f, "Intrinsics {{ id: {id:?}, exit: {exit:?} }}")?
                 }
                 RuntimeValue::OutputStream(s) => write!(f, "OutputStream({s:?})")?,
+                RuntimeValue::InputStream(s) => write!(f, "InputStream({s:?})")?,
+                RuntimeValue::RewindableInputStream(s) => {
+                    write!(f, "RewindableInputStream({s:?})")?
+                }
+                RuntimeValue::StreamMark(m) => write!(f, "StreamMark({m:?})")?,
+                RuntimeValue::FileSystem(fs) => write!(f, "FileSystem({fs:?})")?,
+                RuntimeValue::FormatReader(r) => write!(f, "FormatReader({r:?})")?,
                 RuntimeValue::Function(fh) => write!(f, "Function({fh:?})")?,
                 RuntimeValue::Breaker(bh) => write!(f, "Breaker({bh:?})")?,
                 RuntimeValue::DataFormat(df) => write!(f, "DataFormat({df:?})")?,
@@ -2152,6 +2189,13 @@ impl RuntimeValue {
             Self::DataFormat(df) => ClassObject::Class(df.class()),
             Self::BuiltinFn(_) => ClassObject::Class(BuiltinClass::Function),
             Self::OutputStream(_) => ClassObject::Class(BuiltinClass::OutputStream),
+            Self::InputStream(_) => ClassObject::Class(BuiltinClass::InputStream),
+            Self::RewindableInputStream(_) => {
+                ClassObject::Class(BuiltinClass::RewindableInputStream)
+            }
+            Self::StreamMark(_) => ClassObject::Class(BuiltinClass::StreamMark),
+            Self::FileSystem(_) => ClassObject::Class(BuiltinClass::FileSystem),
+            Self::FormatReader(_) => ClassObject::Class(BuiltinClass::FormatReader),
             Self::Function(_) => ClassObject::Class(BuiltinClass::Function),
             Self::Breaker(_) => ClassObject::Class(BuiltinClass::Breaker),
             Self::Error(_) => ClassObject::Class(BuiltinClass::Error),
@@ -2187,6 +2231,11 @@ impl RuntimeValue {
             | Self::DataFormat(_)
             | Self::BuiltinFn(_)
             | Self::OutputStream(_)
+            | Self::InputStream(_)
+            | Self::RewindableInputStream(_)
+            | Self::StreamMark(_)
+            | Self::FileSystem(_)
+            | Self::FormatReader(_)
             | Self::Function(_)
             | Self::Breaker(_)
             | Self::Error(_)
@@ -2209,6 +2258,11 @@ impl RuntimeValue {
                 | Self::DataFormat(_)
                 | Self::BuiltinFn(_)
                 | Self::OutputStream(_)
+                | Self::InputStream(_)
+                | Self::RewindableInputStream(_)
+                | Self::StreamMark(_)
+                | Self::FileSystem(_)
+                | Self::FormatReader(_)
                 | Self::Function(_)
                 | Self::Breaker(_)
                 | Self::Error(_)
@@ -2226,6 +2280,9 @@ impl RuntimeValue {
             Self::DataFormat(df) => Some(Wtf8String::from(df.name())),
             Self::BuiltinFn(bf) => Some(Wtf8String::from(bf.name())),
             Self::OutputStream(s) => Some(s.name().clone()),
+            Self::InputStream(s) => Some(s.name().clone()),
+            Self::RewindableInputStream(s) => Some(s.name().clone()),
+            Self::FileSystem(_) => Some(Wtf8String::from("fileSystem")),
             Self::Function(f) => f.name.clone(),
             Self::Breaker(b) => b.iota_name.clone(),
             Self::UserObject(oh) => oh.class.iota_name.clone(),
@@ -2253,6 +2310,26 @@ impl RuntimeValue {
             Self::OutputStream(s) => Some(IotaObject {
                 id: s.id(),
                 name: Some(s.name().clone()),
+            }),
+            Self::InputStream(s) => Some(IotaObject {
+                id: s.id(),
+                name: Some(s.name().clone()),
+            }),
+            Self::RewindableInputStream(s) => Some(IotaObject {
+                id: s.id(),
+                name: Some(s.name().clone()),
+            }),
+            Self::StreamMark(m) => Some(IotaObject {
+                id: m.id(),
+                name: None,
+            }),
+            Self::FileSystem(fs) => Some(IotaObject {
+                id: fs.id(),
+                name: Some(Wtf8String::from("fileSystem")),
+            }),
+            Self::FormatReader(r) => Some(IotaObject {
+                id: r.id(),
+                name: None,
             }),
             Self::Function(f) => Some(IotaObject {
                 id: f.iota,
@@ -2306,6 +2383,31 @@ impl RuntimeValue {
                 Wtf8String::from("OutputStream"),
                 BuiltinClass::OutputStream.id(),
                 s.id(),
+            )),
+            Self::InputStream(s) => Some((
+                Wtf8String::from("InputStream"),
+                BuiltinClass::InputStream.id(),
+                s.id(),
+            )),
+            Self::RewindableInputStream(s) => Some((
+                Wtf8String::from("RewindableInputStream"),
+                BuiltinClass::RewindableInputStream.id(),
+                s.id(),
+            )),
+            Self::StreamMark(m) => Some((
+                Wtf8String::from("StreamMark"),
+                BuiltinClass::StreamMark.id(),
+                m.id(),
+            )),
+            Self::FileSystem(fs) => Some((
+                Wtf8String::from("FileSystem"),
+                BuiltinClass::FileSystem.id(),
+                fs.id(),
+            )),
+            Self::FormatReader(r) => Some((
+                Wtf8String::from("FormatReader"),
+                BuiltinClass::FormatReader.id(),
+                r.id(),
             )),
             Self::Function(f) => Some((
                 Wtf8String::from("Function"),
@@ -2509,6 +2611,46 @@ fn data_equals_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<bool, Runt
             (
                 CmpVal::Runtime(RuntimeValue::OutputStream(x)),
                 CmpVal::Runtime(RuntimeValue::OutputStream(y)),
+            ) => {
+                if x.id() != y.id() {
+                    return Ok(false);
+                }
+            }
+            (
+                CmpVal::Runtime(RuntimeValue::InputStream(x)),
+                CmpVal::Runtime(RuntimeValue::InputStream(y)),
+            ) => {
+                if x.id() != y.id() {
+                    return Ok(false);
+                }
+            }
+            (
+                CmpVal::Runtime(RuntimeValue::RewindableInputStream(x)),
+                CmpVal::Runtime(RuntimeValue::RewindableInputStream(y)),
+            ) => {
+                if x.id() != y.id() {
+                    return Ok(false);
+                }
+            }
+            (
+                CmpVal::Runtime(RuntimeValue::StreamMark(x)),
+                CmpVal::Runtime(RuntimeValue::StreamMark(y)),
+            ) => {
+                if x.id() != y.id() {
+                    return Ok(false);
+                }
+            }
+            (
+                CmpVal::Runtime(RuntimeValue::FileSystem(x)),
+                CmpVal::Runtime(RuntimeValue::FileSystem(y)),
+            ) => {
+                if x.id() != y.id() {
+                    return Ok(false);
+                }
+            }
+            (
+                CmpVal::Runtime(RuntimeValue::FormatReader(x)),
+                CmpVal::Runtime(RuntimeValue::FormatReader(y)),
             ) => {
                 if x.id() != y.id() {
                     return Ok(false);
@@ -3623,6 +3765,43 @@ pub(crate) fn write_runtime_value_with_indent_step_and_state(
                         indented,
                         sink,
                     )?;
+                }
+                RuntimeValue::InputStream(s) => {
+                    write_identity_object(
+                        "InputStream",
+                        Some(s.name()),
+                        s.id(),
+                        mode,
+                        indented,
+                        sink,
+                    )?;
+                }
+                RuntimeValue::RewindableInputStream(s) => {
+                    write_identity_object(
+                        "RewindableInputStream",
+                        Some(s.name()),
+                        s.id(),
+                        mode,
+                        indented,
+                        sink,
+                    )?;
+                }
+                RuntimeValue::StreamMark(m) => {
+                    write_identity_object("StreamMark", None, m.id(), mode, indented, sink)?;
+                }
+                RuntimeValue::FileSystem(fs) => {
+                    let name = Wtf8String::from("fileSystem");
+                    write_identity_object(
+                        "FileSystem",
+                        Some(&name),
+                        fs.id(),
+                        mode,
+                        indented,
+                        sink,
+                    )?;
+                }
+                RuntimeValue::FormatReader(r) => {
+                    write_identity_object("FormatReader", None, r.id(), mode, indented, sink)?;
                 }
                 RuntimeValue::Function(f) => {
                     write_identity_object(

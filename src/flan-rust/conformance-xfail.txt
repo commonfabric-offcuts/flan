@@ -58,84 +58,12 @@ cli/flan/flan-debugAst/main.case.txt: flan --debug-ast --eval 'unused let ?x; x 
 cli/flan/flan-debugAst/main.case.txt: flan --debug-ast --eval 'let x = 1; x -= 2' [a9c83622] needs --debug-ast
 cli/flan/flan-debugAst/main.case.txt: flan --debug-ast --eval '[...xs, 0: (a), (n): ?b]' [380dcf85] needs --debug-ast
 cli/flan/flan-debugAst/main.case.txt: flan --debug-ast --eval '{ ...r, k: ?v }' [f8ac1a94] needs --debug-ast
-cli/flan/flan-files/main.case.txt: flan --eval 'import { FileSystem } from core:base; [fileSyst... [ea2ef03c] needs grant `fileSystem`
-cli/flan/flan-files/main.case.txt: flan --eval 'const a = intrinsics.iota(); const s = fileSyst... [3c81ce91] needs grant `fileSystem`
-cli/flan/flan-files/main.case.txt: flan --eval 'fileSystem.openRead("notes.txt").readAll().leng... [b4cd01a9] needs grant `fileSystem`
-cli/flan/flan-files/main.case.txt: flan --eval 'import { RewindableInputStream } from core:base... [9a8b147f] needs classes / `new`
-cli/flan/flan-files/main.case.txt: flan --eval 'const o = fileSystem.openWrite("emptied.txt");... [a97c7e7e] needs grant `fileSystem`
-cli/flan/flan-files/main.case.txt: flan --eval 'const o = fileSystem.openWrite("appended.txt",... [d09fa90d] needs grant `fileSystem`
-cli/flan/flan-files/main.case.txt: flan --eval 'import { debug } from core:dataFormats; const o... [08296b23] needs grant `fileSystem`
-cli/flan/flan-files/main.case.txt: flan --eval 'const o = fileSystem.openWrite("exited.txt"); o... [e5dffbb2] needs grant `fileSystem`
-cli/flan/flan-files/main.case.txt: flan --eval 'const o = fileSystem.openWrite("loop.txt"); o.p... [01cf8947] needs grant `fileSystem`
-cli/flan/flan-files/main.case.txt: flan --eval 'fileSystem.openWrite("open.txt").printStr("left... [6d99b56d] needs grant `fileSystem`
-cli/flan/flan-files/main.case.txt: flan --eval 'fileSystem.openRead("absent.txt")' [cd324951] needs grant `fileSystem`
-cli/flan/flan-files/main.case.txt: flan --eval 'fileSystem.openWrite("no-such-dir/x.txt")' [15ef9b0d] needs grant `fileSystem`
-cli/flan/flan-files/main.case.txt: flan --eval 'fileSystem.openWrite(".")' [8a65820d] needs grant `fileSystem`
-cli/flan/flan-files/main.case.txt: flan --eval 'fileSystem.openRead(@notes)' [b9e04915] needs grant `fileSystem`
-cli/flan/flan-files/main.case.txt: flan --eval 'fileSystem.openWrite("w.txt", append: 1)' [d1de9347] needs grant `fileSystem`
-cli/flan/flan-files/main.case.txt: flan --eval 'fileSystem.openWrite("w.txt", truncate: true)' [b843ff3e] needs grant `fileSystem`
-cli/flan/flan-files/main.case.txt: flan --eval 'const s = fileSystem.openRead("notes.txt"); s.c... [0950fccf] needs grant `fileSystem`
-cli/flan/flan-files/main.case.txt: flan --eval 'fileSystem.openRead("notes.txt").isTerminal' [105ff073] needs grant `fileSystem`
-cli/flan/flan-files/main.case.txt: flan --eval 'const o = fileSystem.openWrite("out.txt"); => [... [f7ea8d33] needs grant `fileSystem`
 cli/flan/flan-running/main.case.txt: flan --tty='{ color: @ansi16 }' --eval '[1, "x"]' | quote [a5058e68] fvi: Not yet implemented
 cli/flan/flan-running/main.case.txt: flan --eval 'import { debug } from core:dataFormats; debug.w... [d7264884] fvi: Not yet implemented
 cli/flan/flan-running/main.case.txt: flan --tty='{ color: @ansi16 }' --eval 'import { debug } fro... [5acfbcb9] fvi: Not yet implemented
 cli/flan/flan-running/main.case.txt: flan --tty='{ color: @ansi16 }' --eval 'import { debug } fro... [eea3a8c1] fvi: Not yet implemented
 cli/flan/flan-running/main.case.txt: flan --tty='{ color: @ansi16, width: 50 }' --eval 'import {... [63ec3098] fvi: Not yet implemented
 cli/flan/flan-running/main.case.txt: flan --tty='{ color: @ansi16, width: 50 }' --eval 'import {... [686d2393] fvi: Not yet implemented
-cli/flan/flan-stdin/main.case.txt: flan --eval '[stdin.class.name, stdin instanceof Object, std... [80989cee] needs grant `stdin`
-cli/flan/flan-stdin/main.case.txt: flan --eval '[stdin.readByte(), stdin.readByte(), stdin.read... [7ccfbf39] needs grant `stdin`
-cli/flan/flan-stdin/main.case.txt: flan --eval 'stdin.readByte() ?? @end' < empty.txt [1978e07b] needs grant `stdin`
-cli/flan/flan-stdin/main.case.txt: flan --eval '[stdin.readBytes(2), stdin.readBytes(100), stdi... [f8f5c853] needs grant `stdin`
-cli/flan/flan-stdin/main.case.txt: flan --eval 'stdin.readBytes(0)' < hey.txt [84f2f080] needs grant `stdin`
-cli/flan/flan-stdin/main.case.txt: flan --eval '[stdin.readByte(), stdin.readAll(), stdin.readA... [5978f16b] needs grant `stdin`
-cli/flan/flan-stdin/main.case.txt: flan prog.flan < bytes.txt [3fc261de] needs grant `stdin`
-cli/flan/flan-stdin/main.case.txt: mkfifo answer; flan prompt.flan 0<>answer | (read -r -t 5 -d... [6f8112a5] needs classes / `new`
-cli/flan/flan-stdin/main.case.txt: flan - < prog.flan [232da4d8] needs grant `stdin`
-cli/flan/flan-stdin/main.case.txt: flan - < closedFacts.flan [7ee8d9ab] needs grant `stdin`
-cli/flan/flan-stdin/main.case.txt: flan --eval 'stdin.readBytes("x")' < hey.txt [c0c459a8] needs grant `stdin`
-cli/flan/flan-stdin/main.case.txt: flan --eval 'stdin.readBytes(-1)' < hey.txt [ee5e98da] needs grant `stdin`
-cli/flan/flan-stdin/main.case.txt: flan --eval 'stdin.readByte(1)' < hey.txt [7f13ba20] needs grant `stdin`
-cli/flan/flan-stdin/main.case.txt: flan --eval 'import { RewindableInputStream } from core:base... [bf69440f] needs classes / `new`
-cli/flan/flan-stdin/main.case.txt: flan --eval 'import { RewindableInputStream } from core:base... [95ebc5e7] needs classes / `new`
-cli/flan/flan-stdin/main.case.txt: flan --eval 'import { RewindableInputStream } from core:base... [1ad4783a] needs classes / `new`
-cli/flan/flan-stdin/main.case.txt: flan --eval 'import { RewindableInputStream } from core:base... [726be0fa] needs classes / `new`
-cli/flan/flan-stdin/main.case.txt: flan --eval 'import { RewindableInputStream } from core:base... [a2a9e58d] needs classes / `new`
-cli/flan/flan-stdin/main.case.txt: flan --eval 'import { RewindableInputStream } from core:base... [991be34e] needs classes / `new`
-cli/flan/flan-stdin/main.case.txt: flan --eval 'import { RewindableInputStream } from core:base... [ce130d87] needs classes / `new`
-cli/flan/flan-stdin/main.case.txt: flan --eval 'import { RewindableInputStream } from core:base... [c5db0b99] needs classes / `new`
-cli/flan/flan-stdin/main.case.txt: flan --eval 'import { RewindableInputStream } from core:base... [52ba736f] needs classes / `new`
-cli/flan/flan-stdin/main.case.txt: flan --eval 'import { RewindableInputStream } from core:base... [aa018b90] needs classes / `new`
-cli/flan/flan-stdin/main.case.txt: flan --eval 'import { RewindableInputStream } from core:base... [38b3bb5e] needs classes / `new`
-cli/flan/flan-stdin/main.case.txt: flan --eval 'import { RewindableInputStream } from core:base... [0a5e725f] needs classes / `new`
-cli/flan/flan-stdin/main.case.txt: flan --eval 'import { RewindableInputStream } from core:base... [2242fd2a] needs classes / `new`
-cli/flan/flan-stdin/main.case.txt: flan --eval 'import { fvj1 } from core:dataFormats; fvj1.rea... [012e8167] needs grant `stdin`
-cli/flan/flan-stdin/main.case.txt: flan --eval 'import { RewindableInputStream } from core:base... [497e0cb2] needs classes / `new`
-cli/flan/flan-stdin/main.case.txt: flan --eval 'import { RewindableInputStream } from core:base... [7539a8b2] needs classes / `new`
-cli/flan/flan-stdin/main.case.txt: flan --eval 'import { string } from core:dataFormats; string... [58d40293] needs grant `stdin`
-cli/flan/flan-stdin/main.case.txt: flan --eval 'import { fval1 } from core:dataFormats; fval1.r... [c7c282be] needs grant `stdin`
-cli/flan/flan-stdin/main.case.txt: flan --eval 'import { fval1 } from core:dataFormats; fval1.r... [8c9bf0e5] needs grant `stdin`
-cli/flan/flan-stdin/main.case.txt: flan --eval 'import { RewindableInputStream } from core:base... [9aacf082] needs classes / `new`
-cli/flan/flan-stdin/main.case.txt: flan --eval 'import { RewindableInputStream } from core:base... [f3bbc76d] needs classes / `new`
-cli/flan/flan-stdin/main.case.txt: flan --eval 'import { RewindableInputStream } from core:base... [ef07b033] needs classes / `new`
-cli/flan/flan-stdin/main.case.txt: flan --eval 'import { RewindableInputStream } from core:base... [3422f982] needs classes / `new`
-cli/flan/flan-stdin/main.case.txt: flan --eval 'import { RewindableInputStream } from core:base... [d6400cad] needs classes / `new`
-cli/flan/flan-stdin/main.case.txt: flan --eval 'import { RewindableInputStream } from core:base... [a34445ea] needs classes / `new`
-cli/flan/flan-stdin/main.case.txt: flan --eval 'import { RewindableInputStream } from core:base... [f7dcd659] needs classes / `new`
-cli/flan/flan-stdin/main.case.txt: flan --eval 'import { RewindableInputStream } from core:base... [93114bbe] needs classes / `new`
-cli/flan/flan-stdin/main.case.txt: flan --eval 'import { RewindableInputStream } from core:base... [bcc6b637] needs classes / `new`
-cli/flan/flan-stdin/main.case.txt: flan --eval 'import { RewindableInputStream } from core:base... [c192163e] needs classes / `new`
-cli/flan/flan-stdin/main.case.txt: flan --eval 'import { fval1 } from core:dataFormats; fval1.r... [ff084651] needs grant `stdin`
-cli/flan/flan-stdin/main.case.txt: flan --eval 'import { xml } from core:dataFormats; xml.reade... [b07c4506] needs grant `stdin`
-cli/flan/flan-stdin/main.case.txt: flan --eval 'import { fval1 } from core:dataFormats; fval1.r... [67063107] needs grant `stdin`
-cli/flan/flan-stdin/main.case.txt: flan --eval 'import { fval1 } from core:dataFormats; fval1.r... [e16e1554] needs grant `stdin`
-cli/flan/flan-stdin/main.case.txt: flan --eval 'import { string } from core:dataFormats; string... [64b8dad1] needs grant `stdin`
-cli/flan/flan-stdin/main.case.txt: flan --eval 'import { fval1 } from core:dataFormats; fval1.r... [a6ea0479] needs grant `stdin`
-cli/flan/flan-stdin/main.case.txt: flan --eval 'import { RewindableInputStream } from core:base... [f98c3736] needs classes / `new`
-cli/flan/flan-stdin/main.case.txt: flan --eval 'import { fval1 } from core:dataFormats; fval1.r... [0db0c3dc] needs grant `stdin`
-cli/flan/flan-stdin/main.case.txt: flan --eval 'import { RewindableInputStream } from core:base... [f0c1b7a6] needs classes / `new`
-cli/flan/flan-stdin/main.case.txt: flan --eval '[stdin.isTerminal, stdout.isTerminal, stdout.co... [75da36d2] needs grant `stdin`
-cli/flan/flan-stdin/main.case.txt: flan --eval 'stdin.columns' < empty.txt [1396b69a] needs grant `stdin`
 cli/prelude/prelude-bindings/main.case.txt: flan --eval '[stdin.class.name, stdout.class.name, stderr.cl... [2867790e] needs grant `stdin`
 cli/prelude/prelude-bindings/main.case.txt: flan --debug-ast --eval 'stdout.printStr(dataFormats.json.na... [484b95fb] needs --debug-ast
 cli/prelude/prelude-bindings/main.case.txt: flan --eval "$(cat ast.fval1)" [7d79627f] needs serialized fval1: AST input
@@ -163,18 +91,7 @@ flan/dataFormats/dataFormats-flanCode/main.case.txt: flan --eval 'import { flanC
 flan/dataFormats/dataFormats-flanCode/main.case.txt: printf '1 => 2' | flan --eval 'import { RewindableInputStrea... [669f0db3] needs classes / `new`
 flan/dataFormats/dataFormats-flanCode/main.case.txt: flan --eval 'import { flanCode } from core:dataFormats; flan... [e1906a8f.2] needs grant `stdin`
 flan/dataFormats/dataFormats-flanCode/main.case.txt: flan --eval 'import { flanCode } from core:dataFormats; flan... [92061319] needs grant `fileSystem`
-flan/dataFormats/dataFormats-indent/main.case.txt: flan --eval 'dataFormats.debug.write(stdout, [[stdin]], inde... [d5078144] needs grant `stdin`
 flan/dataFormats/dataFormats-objects.case.txt: flan --eval 'import { DataFormat } from core:base; import {... [e1f03843] needs grant `debugger`
-flan/dataFormats/dataFormats-objects.case.txt: flan --eval 'import { debug } from core:dataFormats; debug.r... [7d4de104] needs grant `stdin`
-flan/dataFormats/dataFormats-objects.case.txt: flan --eval 'import { fval1 } from core:dataFormats; fval1.r... [ab361344] needs grant `stdin`
-flan/dataFormats/dataFormats-objects.case.txt: flan --eval 'import { flanCode } from core:dataFormats; flan... [c521e369] needs grant `stdin`
-flan/dataFormats/dataFormats-objects.case.txt: flan --eval 'import { fval1 } from core:dataFormats; fval1.r... [47b45d67] needs grant `stdin`
-flan/dataFormats/dataFormats-objects.case.txt: flan --eval 'import { fval1 } from core:dataFormats; fval1.w... [d5f0eb1e] needs grant `stdin`
-flan/dataFormats/dataFormats-objects.case.txt: flan --eval 'import { fval1 } from core:dataFormats; fval1.r... [478957e0] needs grant `stdin`
-flan/dataFormats/dataFormats-objects.case.txt: printf '[1, "x"]' | flan --eval 'import { debug, fval1 } fro... [ead18799] needs grant `stdin`
-flan/dataFormats/dataFormats-objects.case.txt: printf '{"a": [1.5, true]}' | flan --eval 'import { Rewindab... [90a72b93] needs classes / `new`
-flan/dataFormats/dataFormats-objects.case.txt: printf '/* c */ [1.5]' | flan --eval 'import { jsonc } from... [b24cd398] needs grant `stdin`
-flan/dataFormats/dataFormats-objects.case.txt: printf 'fvj1:{"/Symbol@1":"s"} fvj1:1' | flan --eval 'import... [6eb56479] needs classes / `new`
 flan/dataFormats/dataFormats-parse.case.txt: flan --eval 'import { flanCode } from core:dataFormats; cons... [d1ffd8ce] needs `FlanCodeFormat.parse`
 flan/dataFormats/dataFormats-parse.case.txt: flan --eval 'import { flanCode } from core:dataFormats; flan... [1c09dbc5] needs `FlanCodeFormat.parse`
 flan/dataFormats/dataFormats-parse.case.txt: flan --eval 'import { flanCode } from core:dataFormats; flan... [f9797a51] needs `FlanCodeFormat.parse`
@@ -234,13 +151,6 @@ flan/docComments/docComments-attachment/main.case.txt: flan --debug-ast nested.f
 flan/docComments/docComments-sections/main.case.txt: flan --debug-ast=docs sections.flan | fvi --write-format=com... [cba8528d] needs --debug-ast
 flan/docComments/docComments-sections/main.case.txt: flan --debug-ast=docs stubs.flan | fvi --write-format=compac... [8db79bbc] needs --debug-ast
 flan/docComments/docComments-sections/main.case.txt: flan --debug-ast=docs optional.flan | fvi --write-format=com... [b08e2135] needs --debug-ast
-flan/equality/equality-limit/main.case.txt: flan pickles.flan < pickles.fval [f37d3324] needs classes / `new`
-flan/equality/equality-limit/main.case.txt: flan picklesNe.flan < picklesNe.fval [81210c16] needs classes / `new`
-flan/equality/equality-limit/main.case.txt: flan picklesMethod.flan < picklesMethod.fval [2feb254e] needs classes / `new`
-flan/equality/equality-limit/main.case.txt: flan picklesInside.flan < picklesInside.fval [007a2384] needs classes / `new`
-flan/errors/errors-problems/main.case.txt: flan read.flan < empty.txt [09dd380c] needs classes / `new`
-flan/errors/errors-problems/main.case.txt: flan readSyntax.flan < bad.txt [26ad35df] needs classes / `new`
-flan/errors/errors-stack/main.case.txt: flan --eval "$(cat constructors.flan)" [eb220649] needs classes
 flan/errors/errors-throw/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [668de34f] needs serialized fval1: AST input
 flan/errors/errors-throw/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [c0ff60eb] needs serialized fval1: AST input
 flan/errors/errors-throw/main.case.txt: flan --eval "$(cat ended.flan)" [a6518206] needs grant `vats`
@@ -277,7 +187,6 @@ flan/functions/functions-resultGuards/main.case.txt: flan --eval 'fval1: #core.f
 flan/functions/functions-resultGuards/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [c95fb856] needs serialized fval1: AST input
 flan/functions/functions-resultGuards/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [042df7c8] needs serialized fval1: AST input
 flan/functions/functions-resultGuards/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [f60af5ba] needs serialized fval1: AST input
-flan/functions/functions-results/main.case.txt: flan --eval 'import { RewindableInputStream } from core:base... [d0e78ff2] needs classes / `new`
 flan/functions/functions-voidResult/main.case.txt: flan --debug-ast --eval '(fn () :: void { return })' [d5f53ebe] needs --debug-ast
 flan/functions/functions-voidResult/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [2963132e] needs serialized fval1: AST input
 flan/functions/functions-voidResult/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [d79ecfe0] needs serialized fval1: AST input
@@ -307,38 +216,15 @@ flan/keywords/keywords-results.case.txt: flan --debug-ast --eval 'f(1, k: x, :y)
 flan/keywords/keywords-results.case.txt: flan --debug-ast --eval 'f(1, k: ?x)' [fa02f99a] needs --debug-ast
 flan/keywords/keywords-results.case.txt: flan --debug-ast --eval 'unused fn f(a, unused k: b, unused... [d060722b] needs --debug-ast
 flan/namedBreak/namedBreak-results/main.case.txt: flan named.fval1 [a3f68113] needs serialized fval1: AST input
-flan/ordering/ordering-intraLimit/main.case.txt: flan pickles.flan < pickles.fval [f37d3324] needs classes / `new`
-flan/ordering/ordering-limit/main.case.txt: flan pickles.flan < pickles.fval [f37d3324] needs classes / `new`
 flan/producesVoid/producesVoid-builtAsts/main.case.txt: flan method-args.fval1 [33fe5d3f] needs serialized fval1: AST input
 flan/producesVoid/producesVoid-builtAsts/main.case.txt: flan call-args.fval1 [c830c200] needs serialized fval1: AST input
 flan/producesVoid/producesVoid-builtAsts/main.case.txt: flan bracket-keywords.fval1 [9ec17209] needs serialized fval1: AST input
 flan/producesVoid/producesVoid-builtAsts/main.case.txt: flan throw-keywords.fval1 [9e8f236d] needs serialized fval1: AST input
 flan/slices/slices-results.case.txt: flan --debug-ast --eval 'x[1..!2]' [c2ba65e4] needs --debug-ast
 flan/slices/slices-results.case.txt: flan --debug-ast --eval 'x[..2]' [81a4ac26] needs --debug-ast
-flan/streams/streams-rewindable/main.case.txt: flan classTree.flan < empty.txt [8ad7b0d0] needs classes / `new`
-flan/streams/streams-rewindable/main.case.txt: flan --eval 'import { RewindableInputStream } from core:base... [871b317b] needs classes / `new`
-flan/streams/streams-rewindable/main.case.txt: flan --eval 'import { RewindableInputStream } from core:base... [625adfe8] needs classes / `new`
-flan/streams/streams-rewindable/main.case.txt: flan fallback.flan < fallback.txt [e2161a1b] needs classes / `new`
-flan/streams/streams-rewindable/main.case.txt: flan locations.flan < badUtf8.txt [3540abcd] needs classes / `new`
-flan/streams/streams-rewindable/main.case.txt: flan locationDetails.flan < crlfUtf8.txt [7180b054] needs classes / `new`
-flan/streams/streams-rewindable/main.case.txt: flan limits.flan < nums.txt [692aa5fe] needs classes / `new`
-flan/streams/streams-rewindable/main.case.txt: flan zeroLimit.flan < alpha.txt [b1726756] needs classes / `new`
-flan/streams/streams-rewindable/main.case.txt: flan --eval 'import { RewindableInputStream } from core:base... [bfb5be4b] needs classes / `new`
-flan/streams/streams-rewindable/main.case.txt: flan --eval 'import { RewindableInputStream } from core:base... [1506e083] needs classes / `new`
-flan/streams/streams-rewindable/main.case.txt: flan multipleMarks.flan < alpha.txt [5f102e03] needs classes / `new`
-flan/streams/streams-rewindable/main.case.txt: flan wrapAndClose.flan < alpha.txt [10284aec] needs classes / `new`
-flan/streams/streams-rewindable/main.case.txt: flan readSome.flan < alpha.txt [9b5b4b49] needs classes / `new`
-flan/streams/streams-rewindable/main.case.txt: flan --eval 'stdin.readSome("x")' < alpha.txt [11ed43ab] needs grant `stdin`
-flan/streams/streams-rewindable/main.case.txt: flan --eval 'stdin.readSome(-1)' < alpha.txt [5227c5e3] needs grant `stdin`
-flan/streams/streams-rewindable/main.case.txt: flan --eval 'stdin.close(); stdin.readSome(1)' < alpha.txt [50bf11b2] needs grant `stdin`
-flan/streams/streams-rewindable/main.case.txt: mkfifo in2 p2 && { (trap 'kill $(jobs -p) 2>/dev/null; exit'... [eac36929] needs grant `stdin`
-flan/streams/streams-rewindable/main.case.txt: mkfifo in3 p3 && { (trap 'kill $(jobs -p) 2>/dev/null; exit'... [b1e1d9e9] needs classes / `new`
 flan/streams/streams-rewindable/main.case.txt: flan crossVat.flan < nums.txt [57c18939] needs classes / `new`
 flan/streams/streams-rewindable/main.case.txt: flan plainCrossVat.flan < nums.txt [5fb682c5] needs grant `vats`
 flan/streams/streams-rewindable/main.case.txt: mkfifo in4 p4 p5 && { (trap 'kill $(jobs -p) 2>/dev/null; ex... [0d877d0f] needs classes / `new`
-flan/streams/streams-rewindable/main.case.txt: printf '1 {"a": 2}\nline\n@sym' | flan --eval 'import { Form... [4976c1ce] needs classes / `new`
-flan/streams/streams-rewindable/main.case.txt: flan --eval 'import { fval1 } from core:dataFormats; fval1.r... [d98c239e] needs grant `stdin`
-flan/streams/streams-rewindable/main.case.txt: flan --eval 'import { string } from core:dataFormats; string... [57b236bb] needs grant `stdin`
 flan/streams/streams-rewindable/main.case.txt: flan misbehavingForwarder.flan < empty.txt [31367711] needs classes
 flan/templates/templates-ast.case.txt: flan --debug-ast --eval '`a${x}b`' [8dae154f] needs --debug-ast
 flan/templates/templates-ast.case.txt: flan --debug-ast --eval '``' [79cff0ca] needs --debug-ast
@@ -527,5 +413,3 @@ flan/vats/vats-topLevel/main.case.txt: flan --eval "$(cat named.flan)" [1e55bba5
 flan/vats/vats-topLevel/main.case.txt: flan --eval "$(cat state.flan)" | fvi --no-read --write-form... [801f80c2] needs grant `vats`
 flan/vats/vats-topLevel/main.case.txt: flan --eval "$(cat face.flan defs.flan)" [44a35e1e] needs grant `vats`
 flan/vats/vats-topLevel/main.case.txt: flan --eval "$(cat placeholderItem.flan)" [5ba849dc] needs grant `vats`
-flan/while/while-results.case.txt: flan --eval 'import { RewindableInputStream } from core:base... [c23274d4] needs classes / `new`
-flan/while/while-results.case.txt: flan --eval 'import { RewindableInputStream } from core:base... [ee938aeb] needs classes / `new`

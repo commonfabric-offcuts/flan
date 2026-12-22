@@ -62,6 +62,21 @@ impl LineTally {
         }
     }
 
+    /// Creates a tally starting at the given 1-based line, 1-based column, and
+    /// preceding-`\r` state.
+    pub const fn starting_at(line: usize, column: usize, after_cr: bool) -> Self {
+        Self {
+            line,
+            column,
+            after_cr,
+        }
+    }
+
+    /// Returns whether the most recently tallied character was `\r`.
+    pub const fn after_cr(&self) -> bool {
+        self.after_cr
+    }
+
     /// Returns the current 1-based line number.
     pub const fn line(&self) -> usize {
         self.line

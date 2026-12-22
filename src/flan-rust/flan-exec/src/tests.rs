@@ -4867,3 +4867,397 @@ fn system_flan_modules_core_options_core_tty_sys_and_loader_errors() {
         "expected built-in collision error, got: {dup_err}"
     );
 }
+
+struct ChunkedByteSource {
+    chunks: std::collections::VecDeque<Result<Vec<u8>, crate::StreamReadError>>,
+    reads: Arc<std::sync::atomic::AtomicUsize>,
+    closed: Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl crate::ByteSource for ChunkedByteSource {
+    fn read(&mut self, buf: &mut [u8]) -> Result<usize, crate::StreamReadError> {
+        self.reads.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let Some(front) = self.chunks.front_mut() else {
+            return Ok(0);
+        };
+        match front {
+            Err(_) => {
+                let err = self.chunks.pop_front().unwrap().unwrap_err();
+                Err(err)
+            }
+            Ok(data) => {
+                let take = buf.len().min(data.len());
+                buf[..take].copy_from_slice(&data[..take]);
+                if take == data.len() {
+                    self.chunks.pop_front();
+                } else {
+                    data.drain(..take);
+                }
+                Ok(take)
+            }
+        }
+    }
+
+    fn close(&mut self) {
+        self.closed.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+fn session_with_stdin(
+    chunks: Vec<Result<Vec<u8>, crate::StreamReadError>>,
+    stdin_closed: bool,
+) -> (
+    Session,
+    Arc<std::sync::atomic::AtomicUsize>,
+    Arc<std::sync::atomic::AtomicBool>,
+) {
+    let reads = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let closed = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let src = ChunkedByteSource {
+        chunks: chunks.into_iter().collect(),
+        reads: Arc::clone(&reads),
+        closed: Arc::clone(&closed),
+    };
+    let sess = Session::with_grants(crate::HostGrants {
+        stdin_source: Box::new(src),
+        stdin_is_tty: false,
+        stdin_closed,
+        file_opener: Arc::new(crate::NoFileOpener),
+        stdout_writer: crate::IoStreamWriter::boxed(Box::new(Vec::<u8>::new())),
+        stdout_is_tty: false,
+        stdout_cols: None,
+        stderr_writer: crate::IoStreamWriter::boxed(Box::new(Vec::<u8>::new())),
+        stderr_is_tty: false,
+        stderr_cols: None,
+        args: Vec::new(),
+        argv: Vec::new(),
+        env: std::collections::BTreeMap::new(),
+    });
+    (sess, reads, closed)
+}
+
+#[test]
+fn input_stream_and_rewindable_multi_block_limits_and_errors() {
+    // Multi-block (> 150 KiB) mark, rewind, release, and huge BigInt count.
+    let big = vec![b'a'; 150_000];
+    let (mut sess, _, closed) = session_with_stdin(vec![Ok(big)], false);
+    let val = sess
+        .eval(
+            r#"
+            import { RewindableInputStream } from core:base
+            const r = new RewindableInputStream(stdin)
+            const m = r.mark()
+            const b1 = r.readBytes(140000)
+            m.rewind()
+            const b2 = r.readBytes(140000)
+            m.release()
+            const rest = r.readBytes(1000000000000000000000000000000)
+            const eof0 = r.readBytes(0)
+            const eof1 = r.readBytes(1) ?? @end
+            r.close()
+            => [b1.length, b2.length, rest.length, eof0.length, eof1, r.location]
+            "#,
+            Some("t"),
+            ParseMode::Program,
+        )
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        stringify_runtime_debug(&val, Layout::Compact).unwrap(),
+        "[140000,140000,10000,0,@end,{byte:150000,column:150001,line:1}]"
+    );
+    assert!(closed.load(std::sync::atomic::Ordering::SeqCst));
+
+    // Read error propagates as catchable StreamReadFailed and mark limit leaves cursor intact.
+    let (mut sess2, _, _) = session_with_stdin(
+        vec![
+            Ok(b"ab".to_vec()),
+            Err(crate::StreamReadError::failed("EIO")),
+        ],
+        false,
+    );
+    let val2 = sess2
+        .eval(
+            r#"
+            import { RewindableInputStream } from core:base
+            const r = new RewindableInputStream(stdin)
+            const m = r.mark(maxBytes: 1)
+            const e1 = try { => r.readBytes(2) } catch (e) { => e.problem }
+            const locAfterFail = r.location
+            const b1 = r.readBytes(1)
+            m.release()
+            const b2 = r.readByte()
+            const e2 = try { => r.readByte() } catch (e) { => e.problem }
+            => [e1, locAfterFail, b1, b2, e2]
+            "#,
+            Some("t"),
+            ParseMode::Program,
+        )
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        stringify_runtime_debug(&val2, Layout::Compact).unwrap(),
+        "[#core.problem.MarkLimitExceeded@1{limit:1},{byte:0,column:1,line:1},#0x[61],98,#core.problem.StreamReadFailed@1{objectName:@stdin,why:\"EIO\"}]"
+    );
+}
+
+#[test]
+fn format_readers_slow_chunks_split_crlf_and_utf8_locations() {
+    // Slow chunked source: fval1.reader returns `123` on chunk 1 without pulling chunk 2.
+    let (mut sess, reads, _) = session_with_stdin(
+        vec![
+            Ok(b"123 ".to_vec()),
+            Ok(b"{\"a\":1}\r".to_vec()),
+            Ok(b"\nx\x00y\x00".to_vec()),
+        ],
+        false,
+    );
+    let first = sess
+        .eval(
+            r#"
+            import { RewindableInputStream } from core:base
+            import { fval1, json, string } from core:dataFormats
+            const r = new RewindableInputStream(stdin)
+            const f = fval1.reader(r)
+            const j = json.reader(r)
+            const lt = string.reader(r, split: @newlineTerminated)
+            const ns = string.reader(r, split: @nullSeparated)
+            => f.read()
+            "#,
+            Some("e1"),
+            ParseMode::Repl,
+        )
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        stringify_runtime_debug(&first, Layout::Compact).unwrap(),
+        "123"
+    );
+    assert_eq!(
+        reads.load(std::sync::atomic::Ordering::SeqCst),
+        1,
+        "must not pull chunk 2 while returning 123"
+    );
+
+    let rest = sess
+        .eval(
+            r#"[j.read(), lt.read(), ns.read(), ns.read(), ns.read(), ns.read() ?? @end]"#,
+            Some("e2"),
+            ParseMode::Repl,
+        )
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        stringify_runtime_debug(&rest, Layout::Compact).unwrap(),
+        "[{a:1.0},\"\\r\\n\",\"x\",\"y\",\"\",@end]"
+    );
+
+    // Split `\r\n` and split invalid UTF-8 across chunks in string.reader(split: @newlineSeparated).
+    let (mut sess2, _, _) = session_with_stdin(
+        vec![
+            Ok(b"a\r".to_vec()),
+            Ok(b"\nb\xc3".to_vec()),
+            Ok(b"\x20c".to_vec()),
+        ],
+        false,
+    );
+    let res2 = sess2
+        .eval(
+            r#"
+            import { RewindableInputStream } from core:base
+            import { string } from core:dataFormats
+            import { messageOf } from core:errors
+            const r = new RewindableInputStream(stdin)
+            const s = string.reader(r)
+            const l1 = s.read()
+            const err = try { => s.read() } catch (e) { => messageOf(e) }
+            => [l1, err]
+            "#,
+            Some("t"),
+            ParseMode::Program,
+        )
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        stringify_runtime_debug(&res2, Layout::Compact).unwrap(),
+        "[\"a\",\"stdin:2:2: Invalid UTF-8 byte sequence at byte 4.\"]"
+    );
+}
+
+#[test]
+fn file_system_open_read_write_and_repl_ends_run_rollback() {
+    #[derive(Default)]
+    struct MockFsState {
+        files: std::collections::BTreeMap<String, Vec<u8>>,
+        closed_writes: Vec<String>,
+        closed_reads: Vec<String>,
+    }
+
+    struct MockOpener(Arc<std::sync::Mutex<MockFsState>>);
+
+    struct MockRead {
+        name: String,
+        data: Vec<u8>,
+        pos: usize,
+        fs: Arc<std::sync::Mutex<MockFsState>>,
+    }
+
+    impl crate::ByteSource for MockRead {
+        fn read(&mut self, buf: &mut [u8]) -> Result<usize, crate::StreamReadError> {
+            let rem = &self.data[self.pos..];
+            let take = rem.len().min(buf.len());
+            buf[..take].copy_from_slice(&rem[..take]);
+            self.pos += take;
+            Ok(take)
+        }
+
+        fn close(&mut self) {
+            self.fs.lock().unwrap().closed_reads.push(self.name.clone());
+        }
+    }
+
+    struct MockWrite {
+        name: String,
+        fs: Arc<std::sync::Mutex<MockFsState>>,
+    }
+
+    impl crate::StreamWriter for MockWrite {
+        fn write_text(&mut self, bytes: &[u8]) -> Result<(), crate::StreamWriteError> {
+            self.fs
+                .lock()
+                .unwrap()
+                .files
+                .entry(self.name.clone())
+                .or_default()
+                .extend_from_slice(bytes);
+            Ok(())
+        }
+
+        fn flush(&mut self) -> Result<(), crate::StreamWriteError> {
+            Ok(())
+        }
+
+        fn close(&mut self) {
+            self.fs
+                .lock()
+                .unwrap()
+                .closed_writes
+                .push(self.name.clone());
+        }
+    }
+
+    impl crate::FileOpener for MockOpener {
+        fn open_read(
+            &self,
+            path: &flan_util::Wtf8String,
+        ) -> Result<Box<dyn crate::ByteSource>, crate::FileOpenError> {
+            let key = path.to_string_lossy().into_owned();
+            let data = self
+                .0
+                .lock()
+                .unwrap()
+                .files
+                .get(&key)
+                .cloned()
+                .ok_or_else(|| crate::FileOpenError::new(Some("ENOENT".to_string())))?;
+            Ok(Box::new(MockRead {
+                name: key,
+                data,
+                pos: 0,
+                fs: Arc::clone(&self.0),
+            }))
+        }
+
+        fn open_write(
+            &self,
+            path: &flan_util::Wtf8String,
+            append: bool,
+        ) -> Result<Box<dyn crate::StreamWriter>, crate::FileOpenError> {
+            let key = path.to_string_lossy().into_owned();
+            if !append {
+                self.0.lock().unwrap().files.insert(key.clone(), Vec::new());
+            } else {
+                self.0.lock().unwrap().files.entry(key.clone()).or_default();
+            }
+            Ok(Box::new(MockWrite {
+                name: key,
+                fs: Arc::clone(&self.0),
+            }))
+        }
+    }
+
+    let state = Arc::new(std::sync::Mutex::new(MockFsState::default()));
+    let mut sess = Session::with_grants(crate::HostGrants {
+        stdin_source: Box::new(crate::EmptyByteSource),
+        stdin_is_tty: false,
+        stdin_closed: false,
+        file_opener: Arc::new(MockOpener(Arc::clone(&state))),
+        stdout_writer: crate::IoStreamWriter::boxed(Box::new(Vec::<u8>::new())),
+        stdout_is_tty: false,
+        stdout_cols: None,
+        stderr_writer: crate::IoStreamWriter::boxed(Box::new(Vec::<u8>::new())),
+        stderr_is_tty: false,
+        stderr_cols: None,
+        args: Vec::new(),
+        argv: Vec::new(),
+        env: std::collections::BTreeMap::new(),
+    });
+
+    // Entry 1 opens `keep.txt` and leaves it open.
+    sess.eval(
+        r#"const keep = fileSystem.openWrite("keep.txt"); keep.printStr("a")"#,
+        Some("entry1"),
+        ParseMode::Repl,
+    )
+    .unwrap();
+
+    // Entry 2 opens `rolled.txt` and then hits an `ends_run` error (stack overflow).
+    let err = sess
+        .eval(
+            r#"const bad = fileSystem.openWrite("rolled.txt"); bad.printStr("x"); fn f() => f(); f()"#,
+            Some("entry2"),
+            ParseMode::Repl,
+        )
+        .unwrap_err();
+    assert!(err.ends_run());
+
+    // `rolled.txt` was closed on rollback, while `keep.txt` remains open and usable.
+    assert_eq!(state.lock().unwrap().closed_writes, vec!["rolled.txt"]);
+    sess.eval(r#"keep.printStr("b")"#, Some("entry3"), ParseMode::Repl)
+        .unwrap();
+
+    // Append mode preserves existing content and `openRead` reads it back.
+    let read_back = sess
+        .eval(
+            r#"
+            const ap = fileSystem.openWrite("keep.txt", append: true)
+            ap.printStr("c")
+            ap.close()
+            => fileSystem.openRead("keep.txt").readAll()
+            "#,
+            Some("entry4"),
+            ParseMode::Repl,
+        )
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        stringify_runtime_debug(&read_back, Layout::Compact).unwrap(),
+        "#0x[616263]"
+    );
+
+    sess.close_opened_files();
+    assert!(
+        state
+            .lock()
+            .unwrap()
+            .closed_writes
+            .contains(&"keep.txt".to_string())
+    );
+    assert!(
+        state
+            .lock()
+            .unwrap()
+            .closed_reads
+            .contains(&"keep.txt".to_string())
+    );
+}
