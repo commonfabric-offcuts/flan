@@ -265,6 +265,17 @@ describe('ValueTokenizer', () => {
     expect(tokenizer.next().text).toBe('.');
   });
 
+  test('peeks at malformed text without throwing, and throws once it is read', () => {
+    const tokenizer = new ValueTokenizer(new CharStream('a "b'));
+    expect(tokenizer.next().text).toBe('a');
+
+    const token = tokenizer.peek();
+    expect(token.kind).toBe('malformed');
+    expect(token.value).toBeInstanceOf(FlanSyntaxError);
+
+    expect(() => tokenizer.next()).toThrow(token.value.message);
+  });
+
   test('reads a hierarchical tag as one word after `expectTag()`, for that token only', () => {
     const tokenizer = new ValueTokenizer(new CharStream('{ a.b@1: x.y, c.d@2: 1 }'));
     const texts     = [];

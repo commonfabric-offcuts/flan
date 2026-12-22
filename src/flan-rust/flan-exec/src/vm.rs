@@ -107,10 +107,16 @@ impl ClassEnv {
     }
 }
 
+/// One pending static constructor `(definer_cls_id, level_idx, static_ctor_id)`.
+type PendingStaticCtor = (UserClassId, u16, FuncCodeId);
+
+/// One class and its queued static constructors `(receiver_cls_id, ctors)`.
+type PendingStaticClass = (UserClassId, Vec<PendingStaticCtor>);
+
 /// Pending static-constructor execution queue for one standalone class
 /// expression or all classes in a `DefRun`.
 struct StaticInitBatch {
-    classes: Vec<(UserClassId, Vec<(UserClassId, u16, FuncCodeId)>)>,
+    classes: Vec<PendingStaticClass>,
     cls_idx: usize,
     ctor_idx: usize,
     return_class: Option<UserClassHandle>,
@@ -833,6 +839,7 @@ enum Cont {
         target_block: ExprId,
         optional: bool,
         expr_span: Span,
+        span: Span,
     },
     /// Checking a block's `=>` result expression.
     BlockResult { optional: bool, expr_span: Span },
@@ -842,6 +849,7 @@ enum Cont {
         optional: bool,
         guard: Option<(RuntimeValue, Span)>,
         value_span: Span,
+        stmt_span: Span,
     },
     /// Finishing `let name [:: G] = expr`.
     Let {
@@ -850,6 +858,7 @@ enum Cont {
         boxed: bool,
         guard: Option<(RuntimeValue, Span)>,
         value_span: Span,
+        stmt_span: Span,
     },
     /// Finishing `name = expr` or `name op= expr`.
     Assign {
@@ -942,6 +951,7 @@ enum Cont {
         test_span: Span,
         then_branch: ExprId,
         else_branch: Option<ExprId>,
+        span: Span,
     },
     /// Receiver of `target.name` evaluated.
     Get { name: Wtf8String, span: Span },
@@ -1028,7 +1038,11 @@ enum Cont {
         span: Span,
     },
     /// Evaluating expression of `return expr` / `return ?expr`.
-    Return { optional: bool, expr_span: Span },
+    Return {
+        optional: bool,
+        expr_span: Span,
+        span: Span,
+    },
     /// Function call return boundary (finishes any return breaker, enforces
     /// result guard / `result_opt`, and pops the active [`CallFrame`]).
     FnReturn {
@@ -2145,11 +2159,13 @@ impl<'a> Vm<'a> {
                 test_span,
                 then_branch,
                 else_branch,
+                span,
             } => {
                 self.cont_stack.push(Cont::IfTest {
                     test_span: self.stamp(test_span),
                     then_branch: *then_branch,
                     else_branch: *else_branch,
+                    span: self.stamp(span),
                 });
                 Ok(VmAction::Eval(*test))
             }
@@ -2456,11 +2472,13 @@ impl<'a> Vm<'a> {
                 expr,
                 optional,
                 expr_span,
+                span,
             } => {
                 if let Some(eid) = expr {
                     self.cont_stack.push(Cont::Return {
                         optional: *optional,
                         expr_span: self.stamp(expr_span.as_ref().expect("return expr span")),
+                        span: self.stamp(span),
                     });
                     Ok(VmAction::Eval(*eid))
                 } else if self.is_tail_void_escape(None) {
@@ -2474,12 +2492,14 @@ impl<'a> Vm<'a> {
                 expr,
                 optional,
                 expr_span,
+                span,
             } => {
                 if let Some(eid) = expr {
                     self.cont_stack.push(Cont::LocalBreak {
                         target_block: *target_block,
                         optional: *optional,
                         expr_span: self.stamp(expr_span.as_ref().expect("local break expr span")),
+                        span: self.stamp(span),
                     });
                     Ok(VmAction::Eval(*eid))
                 } else if self.is_tail_void_escape(Some(*target_block)) {
@@ -2957,11 +2977,11 @@ impl<'a> Vm<'a> {
                                         unreachable!("StoreStaticGuard inside static constructor");
                                     };
                                     if *is_helper {
-                                        let fid = self
-                                            .heap
-                                            .user_class(receiver_cls_id)
-                                            .static_levels[level_idx as usize]
-                                            .static_helper_ids[*fn_idx as usize];
+                                        let fid =
+                                            self.heap.user_class(receiver_cls_id).static_levels
+                                                [level_idx as usize]
+                                                .static_helper_ids
+                                                [*fn_idx as usize];
                                         let f = self.heap.func_mut(fid);
                                         if let Some(aidx) = *arg_idx {
                                             f.arg_guards[aidx as usize] = Some((gv, gspan));
@@ -2972,8 +2992,10 @@ impl<'a> Vm<'a> {
                                         let smg = &mut self
                                             .heap
                                             .user_class_mut(receiver_cls_id)
-                                            .static_levels[level_idx as usize]
-                                            .static_method_guards[*fn_idx as usize];
+                                            .static_levels
+                                            [level_idx as usize]
+                                            .static_method_guards
+                                            [*fn_idx as usize];
                                         if let Some(aidx) = *arg_idx {
                                             smg.arg_guards[aidx as usize] = Some((gv, gspan));
                                         } else {
@@ -2990,6 +3012,7 @@ impl<'a> Vm<'a> {
                             guard,
                             value,
                             value_span,
+                            stmt_span,
                         } => {
                             let eval_guard = match guard {
                                 Some(g) => Some(self.eval_guard_ref(g)?),
@@ -3004,6 +3027,7 @@ impl<'a> Vm<'a> {
                                 optional: *optional,
                                 guard: eval_guard,
                                 value_span: self.stamp(value_span),
+                                stmt_span: self.stamp(stmt_span),
                             });
                             return Ok(VmAction::Eval(*value));
                         }
@@ -3033,6 +3057,7 @@ impl<'a> Vm<'a> {
                             guard,
                             value: Some(init),
                             value_span,
+                            stmt_span,
                         } => {
                             let eval_guard = match guard {
                                 Some(g) => Some(self.eval_guard_ref(g)?),
@@ -3049,6 +3074,7 @@ impl<'a> Vm<'a> {
                                 guard: eval_guard,
                                 value_span: self
                                     .stamp(value_span.as_ref().expect("let init value_span")),
+                                stmt_span: self.stamp(stmt_span),
                             });
                             return Ok(VmAction::Eval(*init));
                         }
@@ -3331,6 +3357,7 @@ impl<'a> Vm<'a> {
                 target_block,
                 optional,
                 expr_span,
+                ..
             } => {
                 if val.is_none() && !optional {
                     return Err(EvalError::Runtime(
@@ -3361,6 +3388,7 @@ impl<'a> Vm<'a> {
                 optional,
                 guard,
                 value_span,
+                ..
             } => {
                 if val.is_none() && !optional {
                     return Err(EvalError::Runtime(
@@ -3387,6 +3415,7 @@ impl<'a> Vm<'a> {
                 boxed,
                 guard,
                 value_span,
+                ..
             } => {
                 if val.is_none() && !optional {
                     return Err(EvalError::Runtime(
@@ -3699,6 +3728,7 @@ impl<'a> Vm<'a> {
                 test_span,
                 then_branch,
                 else_branch,
+                ..
             } => {
                 let cond = require_bool(val, "if test", "an if test", &test_span)?;
                 if cond {
@@ -3727,7 +3757,10 @@ impl<'a> Vm<'a> {
                     );
                 }
                 if let RuntimeValue::Class(ClassObject::UserClass(ref uh)) = recv
-                    && !matches!(name.as_str(), Some("class" | "iota" | "name" | "superclass"))
+                    && !matches!(
+                        name.as_str(),
+                        Some("class" | "iota" | "name" | "superclass")
+                    )
                 {
                     let mut get_buf = Wtf8Buf::new();
                     get_buf.push_str("get ");
@@ -4339,6 +4372,7 @@ impl<'a> Vm<'a> {
             Cont::Return {
                 optional,
                 expr_span,
+                ..
             } => {
                 if val.is_none() && !optional {
                     return Err(EvalError::Runtime(
@@ -6618,7 +6652,7 @@ impl<'a> Vm<'a> {
         }
 
         // Pass 2: resolve all run-level guards in text order.
-        let pass2_res = (|| -> Result<Vec<(UserClassId, Vec<(UserClassId, u16, FuncCodeId)>)>, EvalError> {
+        let pass2_res = (|| -> Result<Vec<PendingStaticClass>, EvalError> {
             for item in &st.created {
                 match *item {
                     DefRunCreated::Fn(fid) => {
@@ -6801,7 +6835,15 @@ impl<'a> Vm<'a> {
             let (definer_cls_id, lvl_idx, sc_id) = batch.classes[batch.cls_idx].1[batch.ctor_idx];
             batch.ctor_idx += 1;
             let def_code = Rc::clone(&self.heap.user_class(definer_cls_id).code);
-            let call_span = batch.err_span.clone();
+            let call_span = {
+                let rec = self.heap.user_class(receiver_cls_id);
+                let rec_span = &rec.code.classes[rec.class_idx.0 as usize].span;
+                if rec_span.start.is_some() {
+                    stamp_span(rec_span, &rec.code.source)
+                } else {
+                    batch.err_span.clone()
+                }
+            };
             self.cont_stack.push(Cont::RunStaticCtors(batch));
             return self.invoke_func_code(
                 def_code,
@@ -6817,7 +6859,7 @@ impl<'a> Vm<'a> {
                 None,
                 Vec::new(),
                 BTreeMap::new(),
-                None,
+                Some(call_span.clone()),
                 call_span,
             );
         }
@@ -6851,15 +6893,18 @@ impl<'a> Vm<'a> {
         };
         let recv_entry = self.heap.user_class(receiver_cls_id);
         if guarded && !recv_entry.ready {
-            // Match JS `ClassStateExec`: unspanned `ObjectNotReady` propagates
-            // to the enclosing call/expression span.
-            return Err(EvalError::Runtime(
-                problem_err(Problem::ObjectNotReady {
-                    class_name: recv_entry.handle.name.clone(),
-                    is_static: Some(true),
-                })
-                .ending_run(),
-            ));
+            // Match JS `ClassStateExec`: unspanned `ObjectNotReady` inherits
+            // the innermost enclosing expression, statement, or call span.
+            let class_name = recv_entry.handle.name.clone();
+            let mut err = problem_err(Problem::ObjectNotReady {
+                class_name,
+                is_static: Some(true),
+            })
+            .ending_run();
+            if let Some(span) = self.enclosing_eval_span() {
+                err = err.with_span(span);
+            }
+            return Err(EvalError::Runtime(err));
         }
         let lvl = recv_entry
             .static_levels
@@ -6875,6 +6920,96 @@ impl<'a> Vm<'a> {
             CaptureSlot::Cell(cid) => self.heap.cell(*cid).value.clone(),
         };
         Ok(VmAction::Value(val))
+    }
+
+    /// Walks `cont_stack` and `call_stack` from innermost to outermost to find
+    /// the span an unspanned `ClassStateExec` `ObjectNotReady` error inherits
+    /// from its innermost enclosing expression, statement, or call site.
+    fn enclosing_eval_span(&self) -> Option<Span> {
+        let mut frame_idx = self.call_stack.len().checked_sub(1)?;
+        for cont in self.cont_stack.iter().rev() {
+            let candidate = match cont {
+                Cont::Block {
+                    stmts_expr: Some(eid),
+                    ..
+                } => {
+                    let frame = &self.call_stack[frame_idx];
+                    if let CompiledExpr::Block { span, .. } = &frame.code.exprs[eid.0 as usize] {
+                        span.start.map(|_| stamp_span(span, &frame.code.source))
+                    } else {
+                        None
+                    }
+                }
+                Cont::FnReturn { .. } => {
+                    let cs = self.call_stack[frame_idx].call_site.clone();
+                    frame_idx = frame_idx.saturating_sub(1);
+                    cs.filter(|s| s.start.is_some())
+                }
+                Cont::ThrowProblem { span, .. }
+                | Cont::ThrowKeywords { span, .. }
+                | Cont::LocalBreak { span, .. }
+                | Cont::Return { span, .. }
+                | Cont::Unary { span, .. }
+                | Cont::BinaryLeft { span, .. }
+                | Cont::BinaryRight { span, .. }
+                | Cont::IfTest { span, .. }
+                | Cont::Get { span, .. }
+                | Cont::CallTarget { span, .. }
+                | Cont::MessageNameComputed { span, .. }
+                | Cont::CallArgs { span, .. }
+                | Cont::ApplyMessageTarget { span, .. }
+                | Cont::ApplyMessageMsg { span, .. }
+                | Cont::IndexTarget { span, .. }
+                | Cont::IndexKey { span, .. }
+                | Cont::Array { span, .. }
+                | Cont::Record { span, .. }
+                | Cont::PickleTag { span, .. }
+                | Cont::PicklePayload { span, .. } => span.start.map(|_| span.clone()),
+                Cont::Const { stmt_span, .. }
+                | Cont::Let { stmt_span, .. }
+                | Cont::Assign { stmt_span, .. }
+                | Cont::AssignCompoundResult { stmt_span, .. } => {
+                    stmt_span.start.map(|_| stmt_span.clone())
+                }
+                Cont::MakeClassSuper { super_span, .. } => {
+                    super_span.start.map(|_| super_span.clone())
+                }
+                Cont::TemplateEval(st) => st.span.start.map(|_| st.span.clone()),
+                Cont::Interpolate(st) => st.call_span.start.map(|_| st.call_span.clone()),
+                Cont::RunStaticCtors(batch) => {
+                    if batch.cls_idx < batch.classes.len() {
+                        let rec = self.heap.user_class(batch.classes[batch.cls_idx].0);
+                        let sp = &rec.code.classes[rec.class_idx.0 as usize].span;
+                        sp.start.map(|_| stamp_span(sp, &rec.code.source))
+                    } else {
+                        None
+                    }
+                }
+                Cont::Block {
+                    stmts_expr: None, ..
+                }
+                | Cont::BlockExit { .. }
+                | Cont::Loop { .. }
+                | Cont::TryCatch { .. }
+                | Cont::TryFinally { .. }
+                | Cont::FinallyResume { .. }
+                | Cont::BlockResult { .. }
+                | Cont::GuardCheckAfter { .. }
+                | Cont::CoercionAfterOpAs { .. }
+                | Cont::CoercionAfterOpAsFrom { .. }
+                | Cont::StaticRefTarget { .. }
+                | Cont::FinishConstruct { .. }
+                | Cont::LogicalLeft { .. }
+                | Cont::LogicalRight { .. }
+                | Cont::VoidWrangler { .. }
+                | Cont::IsPresent
+                | Cont::CollectionIter(_) => None,
+            };
+            if candidate.is_some() {
+                return candidate;
+            }
+        }
+        None
     }
 
     fn resolve_class_guards(&mut self, cls_id: UserClassId) -> Result<(), EvalError> {
@@ -6964,14 +7099,13 @@ impl<'a> Vm<'a> {
         chain.reverse();
 
         // Validate simple zero-arg constructor arity before allocating the object.
-        let (own_code, own_class_idx, ctor_id, ctor_is_simple, ctor_is_simple_zero_arg) = {
+        let (own_code, own_class_idx, ctor_id, ctor_is_simple_zero_arg) = {
             let entry = self.heap.user_class(cls_handle.id);
             let cc = &entry.code.classes[entry.class_idx.0 as usize];
             (
                 Rc::clone(&entry.code),
                 entry.class_idx,
                 cc.ctor,
-                cc.ctor_is_simple,
                 cc.ctor_is_simple_zero_arg,
             )
         };
@@ -7087,11 +7221,7 @@ impl<'a> Vm<'a> {
             ctor_guards.result_guard,
             pos_args,
             keywords,
-            if ctor_is_simple {
-                None
-            } else {
-                Some(call_span.clone())
-            },
+            Some(call_span.clone()),
             call_span,
         )
     }
@@ -7110,18 +7240,26 @@ impl<'a> Vm<'a> {
         else {
             unreachable!("SuperConstruct inside instance class constructor");
         };
-        let super_cls = Arc::clone(&self.heap.user_class(cls_id).handle.superclass);
-        let err_span = if span.start.is_some() {
-            span
-        } else if self.frame().call_site.is_some() {
+        let (super_cls, is_default_pass, ctor_span, code_source) = {
             let entry = self.heap.user_class(cls_id);
             let cc = &entry.code.classes[entry.class_idx.0 as usize];
-            let ctor_span = &entry.code.funcs[cc.ctor.0 as usize].body_span;
-            if ctor_span.start.is_some() {
-                stamp_span(ctor_span, &entry.code.source)
-            } else {
-                self.frame().ctor_call_span.clone().unwrap_or(span)
-            }
+            (
+                Arc::clone(&entry.handle.superclass),
+                cc.ctor_is_default_pass,
+                cc.ctor_span.clone(),
+                Rc::clone(&entry.code.source),
+            )
+        };
+        let err_span = if is_default_pass {
+            // A class with no written constructor has a frame for its own
+            // initializers, which have now finished, and none for passing the
+            // arguments on to its superclass's constructor.
+            self.frame_mut().call_site = None;
+            self.frame().ctor_call_span.clone().unwrap_or(span)
+        } else if span.start.is_some() {
+            span
+        } else if ctor_span.start.is_some() {
+            stamp_span(&ctor_span, &code_source)
         } else {
             self.frame().ctor_call_span.clone().unwrap_or(span)
         };
@@ -7136,13 +7274,12 @@ impl<'a> Vm<'a> {
             }
             ClassObject::UserClass(super_uh) => {
                 self.resolve_class_guards(super_uh.id)?;
-                let (super_code, ctor_id, ctor_is_simple, ctor_is_simple_zero_arg, ctor_guards) = {
+                let (super_code, ctor_id, ctor_is_simple_zero_arg, ctor_guards) = {
                     let entry = self.heap.user_class(super_uh.id);
                     let cc = &entry.code.classes[entry.class_idx.0 as usize];
                     (
                         Rc::clone(&entry.code),
                         cc.ctor,
-                        cc.ctor_is_simple,
                         cc.ctor_is_simple_zero_arg,
                         entry.guards.ctor.clone(),
                     )
@@ -7168,11 +7305,7 @@ impl<'a> Vm<'a> {
                     ctor_guards.result_guard,
                     pos_args,
                     keywords,
-                    if ctor_is_simple {
-                        None
-                    } else {
-                        Some(err_span.clone())
-                    },
+                    Some(err_span.clone()),
                     err_span,
                 )
             }
@@ -7382,8 +7515,8 @@ impl<'a> Vm<'a> {
             .iter()
             .position(|l| l.class_id == def_cls_id)
             .expect("definer static level present on class") as u16;
-        let guards = cls.static_levels[lvl_idx as usize].static_method_guards[method_idx as usize]
-            .clone();
+        let guards =
+            cls.static_levels[lvl_idx as usize].static_method_guards[method_idx as usize].clone();
         let (code, func_code_id) = {
             let def_entry = self.heap.user_class(def_cls_id);
             let cc = &def_entry.code.classes[def_entry.class_idx.0 as usize];

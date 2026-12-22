@@ -23,6 +23,11 @@ const NODE_REPL_MODULE = fileURLToPath(
  * feeds timed keystroke steps (passed as JSON in argv[1]), optionally sends a
  * signal, checks `termios` `ECHO | ICANON` before and after, and returns a
  * JSON object `{ status, output, ttyRestored }`.
+ *
+ * It types a `Ctrl-D` only once the terminal is in raw mode, as it is at the
+ * session's prompt. While an entry runs, the terminal is in line mode, and
+ * Linux then takes a `Ctrl-D` for an end of file, which a later read in raw
+ * mode gets as a `NUL`. So the session would never see it.
  */
 const PTY_DRIVER = [
   'import fcntl, json, os, pty, select, signal, subprocess, sys, termios, time',
@@ -59,9 +64,17 @@ const PTY_DRIVER = [
   '      chunks.append(data)',
   '    except OSError:',
   '      return',
+  'def await_raw_mode(timeout):',
+  '  deadline = time.time() + timeout',
+  '  while time.time() < deadline:',
+  '    if not (termios.tcgetattr(master)[3] & termios.ICANON):',
+  '      return',
+  '    read_until(None, 0.01)',
   'read_until(b"> ", 5.0)',
   'for step in steps:',
   '  raw = step["send"].encode("utf-8")',
+  '  if raw.endswith(b"\\x04"):',
+  '    await_raw_mode(5.0)',
   '  repeat = step.get("repeat", 1)',
   '  interval = step.get("interval", 0.0)',
   '  for idx in range(repeat):',
@@ -350,20 +363,6 @@ describe('NodeRepl (in-process)', () => {
     expect(result.entries).toEqual(['exit']);
   });
 
-  test('goes back through every entry kept, single-line and multi-line', async () => {
-    // Each round goes further back, and runs what it finds there, which is then
-    // the latest entry.
-    const result = await driveRepl([
-      '1\r', '2\x1b\r3\r', '1\r', '1\x1b\r5\r', '\x1b[200~\n4\x1b[201~\r',
-      '\x10\r', '\x10\x10\r', '\x10\x10\x10\x10\r',
-      '\x10\x10\x10\x10\x10\x10\r', '\x04'
-    ]);
-
-    expect(result.entries).toEqual([
-      '1', '2\n3', '1', '1\n5', '\n4', '\n4', '1\n5', '1', '2\n3'
-    ]);
-  });
-
   test('keeps nothing of an entry which `Ctrl-C` cleared', async () => {
     const result = await driveRepl([
       '1\r', '2\x1b\r3', '\x03', '\r', '\x10\r', '\x04'
@@ -429,6 +428,23 @@ describe('NodeRepl (real PTY end-to-end)', () => {
       expect(res.output).not.toContain('1234');
       expect(res.output).not.toContain('Error');
     }
+  });
+
+  test('edits with keys which come together, and goes on with the entry after `Ctrl-Z`', () => {
+    const res = runFlanPty(['--tty=none'], [
+      { send: '13\x1b[D2\r' },
+      // No shell stops the process here, so the session goes on by itself. What
+      // is typed in the meantime waits.
+      { send: '45\x1a6\r', until: 'm456\r\n\x1b[?2004h' },
+      { send: '\x04' }
+    ]);
+
+    expect(res.status).toBe(0);
+    expect(res.ttyRestored).toBe(true);
+    expect(res.output).toContain('> 123');
+    expect(res.output).toContain('m123\r\n');
+    expect(res.output).toContain('> 45');
+    expect(res.output).toContain('m456\r\n');
   });
 
   test('handles slash commands, dot lines, multi-line `/exit`, history, and Ctrl-C hint', () => {

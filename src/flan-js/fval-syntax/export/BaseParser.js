@@ -199,6 +199,10 @@ export class BaseParser {
         return FlanSyntaxError.expected(what, token.location);
       }
 
+      case 'malformed': {
+        return token.value;
+      }
+
       case 'docComment': {
         return FlanSyntaxError.docCommentNotExpected(token.location);
       }

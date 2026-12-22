@@ -2448,8 +2448,8 @@ mod tests {
             "got {err}"
         );
 
-        // Syntax errors inside a `return` value in a `:: void` function are reported
-        // before the `Cannot return a value` error.
+        // A `return` with a value in a `:: void` function is an error before what
+        // is wrong with the value.
         let prelude = std_prelude();
         let empty = HashMap::new();
         let err = parse_program(
@@ -2462,7 +2462,7 @@ mod tests {
         .unwrap_err();
         assert_eq!(
             err.to_string(),
-            "t:1:29: Unexpected token `}`; expected an expression."
+            "t:1:18: Cannot return a value from this function."
         );
         let err = parse_program(
             "fn f() :: void { return 1; 2 + }",
@@ -2830,6 +2830,83 @@ mod tests {
             assert!(
                 err.contains(&format!("Unbound variable: `{expected_name}`.")),
                 "for `{src}` expected unbound `{expected_name}`, got `{err}`"
+            );
+        }
+    }
+
+    #[test]
+    fn parses_and_checks_statics_class_refs_and_member_classes() {
+        for ok in [
+            "class C { static const K = 1; static let n = 0; static { n += K }; static fn h() => n; static public get() => h(); public read() => [class.K, class.n, class.get(), class.h(), class(*#.get())] }; => C.get()",
+            "class Base { static const K = 1; static final public id() => K; static public m() => K }; class Sub extends Base { static public m() => super.m() + 1 }; => Sub.m()",
+            "class Outer { const x = 1; static const S = 2; class Inner { public f() => [x, Outer.S] }; static class SInner { static public g() => Outer.S }; public make() => new Inner().f(); static public smake() => SInner.g() }; => [new Outer().make(), Outer.smake()]",
+            "class Outer { final class A {}; static final class B {}; public f() => [A, B] }; => new Outer().f()",
+        ] {
+            check_eval(ok).unwrap_or_else(|e| panic!("expected ok for `{ok}`, got `{e}`"));
+        }
+
+        for (src, expected) in [
+            (
+                "class A { static {}; static { \"",
+                "t:1:22: Cannot define a class's static block twice.",
+            ),
+            (
+                "class A { static { return \"",
+                "t:1:11: Cannot use `return` in a static block.",
+            ),
+            (
+                "class A { class I {}; class I { \"",
+                "t:1:23: Cannot declare `I` twice.",
+            ),
+            (
+                "class A { class {} }",
+                "Cannot declare a member class without a name.",
+            ),
+            (
+                "class A { public static m() => 1 }",
+                "Cannot use `static` after `public`: it comes first, as in `static public`.",
+            ),
+            (
+                "class A { fn static h() => 1 }",
+                "Cannot use `static` after `fn`: it comes first, as in `static fn`.",
+            ),
+            (
+                "class A { class static I {} }",
+                "Cannot use `static` after `class`: it comes first, as in `static class`.",
+            ),
+            (
+                "class A { final static public m() => 1 }",
+                "Cannot use `static` after `final`: it comes first, as in `static final`.",
+            ),
+            (
+                "class A { let x = 1; static public m() => x }",
+                "Cannot refer to instance variable `x` from static code.",
+            ),
+            (
+                "class A { static let k = 1; public m() => k }",
+                "Cannot refer to static variable `k` from instance code.",
+            ),
+            (
+                "class A { static let n = 0; public m() { class.n = 1 } }",
+                "Cannot assign to `class.n`.",
+            ),
+            (
+                "=> class.x",
+                "Cannot use `class.<name>` outside a class's body.",
+            ),
+            (
+                "class A { static const K = J; static const J = 1 }",
+                "Cannot use static variable `J` before it is assigned.",
+            ),
+            (
+                "class A { static const K = 1; static fn h() => K; static const J = h() }",
+                "Cannot use static helper function `h` before every static variable is assigned.",
+            ),
+        ] {
+            let err = check_eval(src).unwrap_err().to_string();
+            assert!(
+                err.contains(expected),
+                "for `{src}` expected `{expected}`, got `{err}`"
             );
         }
     }

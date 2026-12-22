@@ -10,10 +10,10 @@ The manual's `docs/tools/flan.md`, "Keys and editing", specifies
 what it does.
 
 * `KeyReader` reads what a terminal sends as keys, by what each does.
-* `EntryHistory` is the entries which a session keeps.
 * `EntryEditor` applies the keys to an entry and draws it, by these private
   classes:
   * `EntryBuffer`, the entry's text and the cursor in it.
+  * `EntryHistory`, the entries before it which it keeps.
   * `EntryLayout`, the rows which an entry takes on a screen of some width, by
     the width of each of its cells (`EntryCells`), which `@this/text-width`
     measures.

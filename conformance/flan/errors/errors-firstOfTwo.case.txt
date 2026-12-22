@@ -1,0 +1,727 @@
+#
+# Which of two syntax errors is reported: the first which the text shows, as
+# it is read, whatever is wrong with what follows. Where one token shows both,
+# it is the one located first. What follows is mostly an unterminated string,
+# which can't be read even as a token.
+#
+
+#
+# A call's arguments: a positional argument after a keyword argument.
+# `f(k: 1, x` may go on to `x: 2`, until the token after the `x`, and
+# `f(k: 1, (x)` to `(x): 2`.
+#
+
+$ flan --eval 'f(k: 1, x blorp)'
+--
+stderr:
+program:1:9: Cannot put a positional argument after a keyword argument.
+--
+exit 1
+
+$ flan --eval 'f(k: 1, x "'
+--
+stderr:
+program:1:9: Cannot put a positional argument after a keyword argument.
+--
+exit 1
+
+$ flan --eval 'f(k: 1, x'
+--
+stderr:
+program:1:9: Cannot put a positional argument after a keyword argument.
+--
+exit 1
+
+$ flan --eval 'f(k: 1, x + "'
+--
+stderr:
+program:1:9: Cannot put a positional argument after a keyword argument.
+--
+exit 1
+
+$ flan --eval 'f(k: 1, [1 blorp'
+--
+stderr:
+program:1:9: Cannot put a positional argument after a keyword argument.
+--
+exit 1
+
+$ flan --eval 'f(k: 1, (x) blorp'
+--
+stderr:
+program:1:9: Cannot put a positional argument after a keyword argument.
+--
+exit 1
+
+$ flan --eval 'f(k: 1, (x blorp'
+--
+stderr:
+program:1:12: Unexpected token `blorp`; expected `)`.
+--
+exit 1
+
+$ flan --eval 'f(k: 1, (x): 2 blorp'
+--
+stderr:
+program:1:16: Unexpected token `blorp`; expected `,` or `)`.
+--
+exit 1
+
+$ flan --eval 'f(k: 1, ...x blorp'
+--
+stderr:
+program:1:9: Cannot put a positional argument after a keyword argument.
+--
+exit 1
+
+$ flan --eval 'f(k: 1, ?x blorp'
+--
+stderr:
+program:1:9: Cannot put a positional argument after a keyword argument.
+--
+exit 1
+
+$ flan --eval 'f(k: 1, ]'
+--
+stderr:
+program:1:9: Unexpected token `]`; expected an expression.
+--
+exit 1
+
+$ flan --eval 'f(k: 1, "'
+--
+stderr:
+program:1:10: Unterminated string.
+--
+exit 1
+
+#
+# A keyword given twice, in each kind of call and in a message.
+#
+
+$ flan --eval 'f(k: 1, k: 2 blorp)'
+--
+stderr:
+program:1:9: Cannot give the keyword argument `k` twice.
+--
+exit 1
+
+$ flan --eval 'f(k: 1, k: "'
+--
+stderr:
+program:1:9: Cannot give the keyword argument `k` twice.
+--
+exit 1
+
+$ flan --eval 'f(k: 1, k:'
+--
+stderr:
+program:1:9: Cannot give the keyword argument `k` twice.
+--
+exit 1
+
+$ flan --eval 'f(k: 1, :k "'
+--
+stderr:
+program:1:9: Cannot give the keyword argument `k` twice.
+--
+exit 1
+
+$ flan --eval 'f(k: 1, :?k blorp'
+--
+stderr:
+program:1:9: Cannot give the keyword argument `k` twice.
+--
+exit 1
+
+$ flan --eval '1.f(k: 1, k: "'
+--
+stderr:
+program:1:11: Cannot give the keyword argument `k` twice.
+--
+exit 1
+
+$ flan --eval '#.m(k: 1, k: "'
+--
+stderr:
+program:1:11: Cannot give the keyword argument `k` twice.
+--
+exit 1
+
+$ flan --eval '#.m(k: 1, x "'
+--
+stderr:
+program:1:11: Cannot put a positional argument after a keyword argument.
+--
+exit 1
+
+#
+# `*m`, which is a call's only argument.
+#
+
+$ flan --eval 'f(*m, "'
+--
+stderr:
+program:1:3: Cannot use `*` except as the only argument of a call, as `<target>(*<message>)`.
+--
+exit 1
+
+$ flan --eval 'f(1, *m, "'
+--
+stderr:
+program:1:6: Cannot use `*` except as the only argument of a call, as `<target>(*<message>)`.
+--
+exit 1
+
+$ flan --eval 'f(*m blorp'
+--
+stderr:
+program:1:6: Unexpected token `blorp`; expected `,` or `)`.
+--
+exit 1
+
+#
+# A template's hole.
+#
+
+$ flan --eval '`${1, 2 blorp}`'
+--
+stderr:
+program:1:2: A template hole holds one value, then any keyword arguments.
+--
+exit 1
+
+$ flan --eval '`${1, x, "'
+--
+stderr:
+program:1:2: A template hole holds one value, then any keyword arguments.
+--
+exit 1
+
+$ flan --eval '`${1, "'
+--
+stderr:
+program:1:8: Unterminated string.
+--
+exit 1
+
+$ flan --eval '`${k: "'
+--
+stderr:
+program:1:2: A template hole must begin with its value.
+--
+exit 1
+
+$ flan --eval '`${...x blorp}`'
+--
+stderr:
+program:1:4: Cannot use a spread as a template hole's value.
+--
+exit 1
+
+$ flan --eval '`${x, k: 1, k: "'
+--
+stderr:
+program:1:13: Cannot give the keyword argument `k` twice.
+--
+exit 1
+
+#
+# A braced `throw`. Its error for the keywords it does not take names those
+# read before the other error.
+#
+
+$ flan --eval 'throw { cause: "'
+--
+stderr:
+program:1:1: A braced `throw` must begin with its problem.
+--
+exit 1
+
+$ flan --eval 'throw { ...x "'
+--
+stderr:
+program:1:1: A braced `throw` must begin with its problem.
+--
+exit 1
+
+$ flan --eval 'throw { #a@1(1), x "'
+--
+stderr:
+program:1:1: A braced `throw` holds one problem, then any keyword arguments.
+--
+exit 1
+
+$ flan --eval 'throw { #a@1(1), foo: "'
+--
+stderr:
+program:1:18: Cannot use `foo` in a `throw`: it takes the keyword arguments `cause` and `stack`, each at most once.
+--
+exit 1
+
+$ flan --eval 'throw { #a@1(1), foo: 1, bar: "'
+--
+stderr:
+program:1:18: Cannot use `foo` and `bar` in a `throw`: it takes the keyword arguments `cause` and `stack`, each at most once.
+--
+exit 1
+
+$ flan --eval 'throw { #a@1(1), cause: 1, cause: "'
+--
+stderr:
+program:1:28: Cannot give the keyword argument `cause` twice.
+--
+exit 1
+
+$ flan --eval 'throw { #a@1(1), ...: "'
+--
+stderr:
+program:1:18: Cannot use `...:` in a `throw`: it takes the keyword arguments `cause` and `stack`, each at most once.
+--
+exit 1
+
+$ flan --eval 'throw { #a@1(1), (x): "'
+--
+stderr:
+program:1:18: Cannot use `(...):` in a `throw`: it takes the keyword arguments `cause` and `stack`, each at most once.
+--
+exit 1
+
+$ flan --eval 'throw { #a@1(1), foo: 1, x'
+--
+stderr:
+program:1:18: Cannot use `foo` in a `throw`: it takes the keyword arguments `cause` and `stack`, each at most once.
+--
+exit 1
+
+$ flan --eval 'throw { (throw { #b@1(1), foo: "'
+--
+stderr:
+program:1:27: Cannot use `foo` in a `throw`: it takes the keyword arguments `cause` and `stack`, each at most once.
+--
+exit 1
+
+#
+# An array literal, whose indexed entries come last.
+#
+
+$ flan --eval '[0: 1, 2 blorp]'
+--
+stderr:
+program:1:8: Cannot use an element after an indexed entry; indexed entries come last in an array literal.
+--
+exit 1
+
+$ flan --eval '[0: 1, 2 "'
+--
+stderr:
+program:1:8: Cannot use an element after an indexed entry; indexed entries come last in an array literal.
+--
+exit 1
+
+$ flan --eval '[0: 1, ...x "'
+--
+stderr:
+program:1:8: Cannot use a spread after an indexed entry; indexed entries come last in an array literal.
+--
+exit 1
+
+$ flan --eval '[0: 1, ?x "'
+--
+stderr:
+program:1:8: Cannot use a spread after an indexed entry; indexed entries come last in an array literal.
+--
+exit 1
+
+$ flan --eval '[0: 1, hole * "'
+--
+stderr:
+program:1:8: Cannot use a run of holes after an indexed entry; indexed entries come last in an array literal.
+--
+exit 1
+
+$ flan --eval '[0: 1, [1 blorp'
+--
+stderr:
+program:1:8: Cannot use an element after an indexed entry; indexed entries come last in an array literal.
+--
+exit 1
+
+$ flan --eval '[0: 1, (x) "'
+--
+stderr:
+program:1:8: Cannot use an element after an indexed entry; indexed entries come last in an array literal.
+--
+exit 1
+
+$ flan --eval '[0: 1, (x): 2, "'
+--
+stderr:
+program:1:17: Unterminated string.
+--
+exit 1
+
+$ flan --eval '[0: 1, 2: 3 blorp]'
+--
+stderr:
+program:1:13: Unexpected token `blorp`; expected `,` or `]`.
+--
+exit 1
+
+$ flan --eval '[0: 1, x: 2, "'
+--
+stderr:
+program:1:8: An indexed entry's index must be an `int` literal or in parentheses.
+--
+exit 1
+
+$ flan --eval '[0: 1, )'
+--
+stderr:
+program:1:8: Unexpected token `)`; expected a value.
+--
+exit 1
+
+$ flan --eval '[x: "'
+--
+stderr:
+program:1:2: An indexed entry's index must be an `int` literal or in parentheses.
+--
+exit 1
+
+$ flan --eval '[-1: "'
+--
+stderr:
+program:1:2: An indexed entry's index must not be negative; got `-1`.
+--
+exit 1
+
+#
+# A record literal, whose keys are compared once its `}` is read, so that any
+# other error in it is the one reported.
+#
+
+$ flan --eval '{ a: 1, a: 2, "'
+--
+stderr:
+program:1:16: Unterminated string.
+--
+exit 1
+
+$ flan --eval '{ a: 1, a: 2 blorp }'
+--
+stderr:
+program:1:14: Unexpected token `blorp`; expected `,` or `}`.
+--
+exit 1
+
+#
+# A function's declared arguments.
+#
+
+$ flan --eval 'fn (a, a blorp'
+--
+stderr:
+program:1:8: Cannot declare `a` twice.
+--
+exit 1
+
+$ flan --eval 'fn (a, ?a :: "'
+--
+stderr:
+program:1:9: Cannot declare `a` twice.
+--
+exit 1
+
+$ flan --eval 'fn (a, ...a :: "'
+--
+stderr:
+program:1:11: Cannot declare `a` twice.
+--
+exit 1
+
+$ flan --eval 'fn (k: a, k: "'
+--
+stderr:
+program:1:11: Cannot declare the keyword argument `k` twice.
+--
+exit 1
+
+$ flan --eval 'fn (:k, :k "'
+--
+stderr:
+program:1:9: Cannot declare the keyword argument `k` twice.
+--
+exit 1
+
+$ flan --eval 'fn (k: a, j: a :: "'
+--
+stderr:
+program:1:14: Cannot declare `a` twice.
+--
+exit 1
+
+$ flan --eval 'fn (k: a, b :: "'
+--
+stderr:
+program:1:11: Cannot put the positional argument `b` after a keyword argument.
+--
+exit 1
+
+$ flan --eval 'fn (?a, b "'
+--
+stderr:
+program:1:9: Cannot put the required argument `b` after an optional one.
+--
+exit 1
+
+$ flan --eval 'fn (?a, b :: Int "'
+--
+stderr:
+program:1:9: Cannot put the required argument `b` after an optional one.
+--
+exit 1
+
+$ flan --eval 'fn (unused k: - "'
+--
+stderr:
+program:1:5: Cannot mark the placeholder argument `-` `unused`: it binds nothing.
+--
+exit 1
+
+$ flan --eval 'fn (?x :: "'
+--
+stderr:
+program:1:5: Cannot use `?` before the name of an argument which has a guard: write it before the guard, right after the `::`.
+--
+exit 1
+
+$ flan --eval 'fn (...x :: ? "'
+--
+stderr:
+program:1:13: Cannot use `?` in the guard of a rest argument, which is never `void`.
+--
+exit 1
+
+#
+# The names which a list of statements declares, and assignments.
+#
+
+$ flan --eval 'const ?x :: "'
+--
+stderr:
+program:1:7: Cannot use `?` before the name in a declaration which has a guard: write it before the guard, right after the `::`.
+--
+exit 1
+
+$ flan --eval 'const a = 1; const a = "'
+--
+stderr:
+program:1:20: Cannot declare `a` twice.
+--
+exit 1
+
+$ flan --eval 'const a = 1; fn a( "'
+--
+stderr:
+program:1:17: Cannot declare `a` twice.
+--
+exit 1
+
+$ flan --eval 'const c = 1; c = "'
+--
+stderr:
+program:1:14: Cannot bind `const c`.
+--
+exit 1
+
+$ flan --eval 'x = "'
+--
+stderr:
+program:1:1: Cannot assign to undeclared variable `x`.
+--
+exit 1
+
+$ flan --eval 'import { json, json, "'
+--
+stderr:
+program:1:16: Cannot declare `json` twice.
+--
+exit 1
+
+$ flan --eval 'import json from core:json; import json "'
+--
+stderr:
+program:1:36: Cannot declare `json` twice.
+--
+exit 1
+
+#
+# A form which is an operand only in parentheses.
+#
+
+$ flan --eval '1 + break "'
+--
+stderr:
+program:1:5: Cannot use a `break` as an operand without parentheses.
+--
+exit 1
+
+$ flan --eval '1 + if (x) { "'
+--
+stderr:
+program:1:5: Cannot use an `if` as an operand without parentheses.
+--
+exit 1
+
+$ flan --eval '1 + if: 2'
+--
+stderr:
+program:1:5: Cannot use an `if` as an operand without parentheses.
+--
+exit 1
+
+$ flan --eval 'x ? if (y) "'
+--
+stderr:
+program:1:5: Cannot use an `if` as an operand without parentheses.
+--
+exit 1
+
+$ flan --eval 'x ? 1 : throw "'
+--
+stderr:
+program:1:9: Cannot use a `throw` as an operand without parentheses.
+--
+exit 1
+
+$ flan --eval '!fn () "'
+--
+stderr:
+program:1:2: Cannot use a `fn` as an operand without parentheses.
+--
+exit 1
+
+$ flan --eval '1 ?? return "'
+--
+stderr:
+program:1:6: Cannot use a `return` as an operand without parentheses.
+--
+exit 1
+
+$ flan --eval '1 == try { "'
+--
+stderr:
+program:1:6: Cannot use a `try` as an operand without parentheses.
+--
+exit 1
+
+$ flan --eval '=> ?block b { "'
+--
+stderr:
+program:1:5: Cannot use a `block` as an operand without parentheses.
+--
+exit 1
+
+$ flan --eval 'fn () {} "'
+--
+stderr:
+program:1:11: Unterminated string.
+--
+exit 1
+
+$ flan --eval 'fn () {} + "'
+--
+stderr:
+program:1:10: Cannot use a `fn` as an operand without parentheses.
+--
+exit 1
+
+#
+# What must be right after a `#` or a `#.`, and is not.
+#
+
+$ flan --eval '# "'
+--
+stderr:
+program:1:2: Expected a tag.
+--
+exit 1
+
+$ flan --eval '# /*'
+--
+stderr:
+program:1:2: Expected a tag.
+--
+exit 1
+
+$ flan --eval '#. "'
+--
+stderr:
+program:1:3: Expected a message name.
+--
+exit 1
+
+$ flan --eval '#"'
+--
+stderr:
+program:1:3: Unterminated string.
+--
+exit 1
+
+#
+# A function's result.
+#
+
+$ flan --eval 'fn f() :: void { return 1 "'
+--
+stderr:
+program:1:18: Cannot return a value from this function.
+--
+exit 1
+
+$ flan --eval 'fn f() :: void { => 1 "'
+--
+stderr:
+program:1:18: Cannot give a result in this function.
+--
+exit 1
+
+$ flan --eval 'fn f() :: Int { return; "'
+--
+stderr:
+program:1:17: Cannot use `return` without a value in this function.
+--
+exit 1
+
+$ flan --eval 'return "'
+--
+stderr:
+program:1:1: Cannot use `return` outside a function.
+--
+exit 1
+
+#
+# Operators.
+#
+
+$ flan --eval '1 == 2 == "'
+--
+stderr:
+program:1:8: Cannot chain comparison operators.
+--
+exit 1
+
+$ flan --eval '1 + 2 ?? "'
+--
+stderr:
+program:1:7: Cannot mix `+` with `??` without parentheses.
+--
+exit 1
+
+$ flan --eval '1 - -1 ** "'
+--
+stderr:
+program:1:8: Cannot use a signed operand as the base of `**` without parentheses.
+--
+exit 1

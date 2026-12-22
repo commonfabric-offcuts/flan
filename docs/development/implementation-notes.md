@@ -619,7 +619,8 @@ The metaclasses of the built-in classes stay plain `FabricClass`es.
 ## Sequence numbers
 
 The manual specifies every `iota`'s [sequence
-number](../manual/runtime/iota.md#sequence-numbers). In JS:
+number](../../src/flan-system/skeletons/core/base/Iota.flan#sequence-numbers).
+In JS:
 
 * **The vat's sequence** is its `IotaFactory`'s. `Vat`'s constructor makes its
   intrinsics and exit breaker (`FabricIntrinsics#forVat()`) and then its grant's
@@ -908,7 +909,13 @@ manual's `try` and `throw`).
   it on exit, in a `try`/`finally` in the function's body; and each call
   site (`CallExec`, `ApplyExec`, `SendExec`) records its span just before it
   calls, for
-  the callee to take as its call site. The pop restores the call site too,
+  the callee to take as its call site. A class statement does so before each
+  static constructor it calls. A constructor simple enough to run with no
+  function made (`ClassExec`'s `SimpleConstructor`) pushes a frame just the
+  same, since one shows in a stack whatever the constructor does, but for one
+  which could not: one which only assigns constants, and calls no superclass's
+  constructor. A `super()` which the parser wrote in has no span, so its call
+  site is the constructor's. The pop restores the call site too,
   for a native method which calls a Flan function more than once (`map`'s
   callback has `map`'s call as its call site each time). Capture walks the
   chain, copying each frame's span and name; the `stack` value is made from
@@ -973,10 +980,15 @@ manual's `try` and `throw`).
   `ErrorValues.carrierOf()` makes it an `Error` at the same points as a
   system problem, of the problem `NotWellFormed` (the format's name, the
   message without its location, and the path, line, and column), its first
-  frame the call site the innermost activation recorded last, which is the
-  call that raised it. The catalog marks `NotWellFormed` as carrying its own
-  location (`ProblemCatalog.isSelfLocated()`), so the carrier has no span,
-  and a host reports it uncaught by its message alone, as it did before.
+  frame the call which raised it. The error carries that call's span
+  (`FlanSyntaxError#callSpan`), put on it where a runtime error's own span is
+  (`FlanRuntimeError.withSpan()`, by the innermost expression the error leaves),
+  so the program may make other calls before the `Error` is made (in a
+  `finally`, say). The call site the innermost activation recorded last would
+  not do, since those calls replace it. The catalog marks `NotWellFormed` as
+  carrying its own location (`ProblemCatalog.isSelfLocated()`), so the carrier
+  has no span, and a host reports it uncaught by its message alone, as it did
+  before.
 * **An error past a limit** ends the run: the catalog marks its problems
   (`ProblemCatalog.endsRun()`: `ArrayTooLong`, `ComparedTooDeep`,
   `IntTooLarge`, `TextTooLong`, `WrittenTooDeep`, `WrittenTooLong`), and the
@@ -1437,6 +1449,15 @@ optional flags (so `/exit/` and `/exit/.test(s)` do not match, and a bare
 `/exit` can never be a complete regex), and no Flan expression begins with `/`.
 Keeping commands to a bare name preserves that separation; a future command
 taking arguments would need separate thought because forms like `/load a/b`
-are less clearly separated from regex syntax. `NodeRepl` clears `node:repl`'s
-built-in dot commands and bypasses its dot-keyword dispatch so lines starting
-with `.` always reach Flan directly.
+are less clearly separated from regex syntax.
+
+`@this/session-editor` edits and draws the entry, and `NodeRepl` (in
+`@this/cli-node`) does the I/O. The editor is the project's own, not Node's
+`node:repl`, since a line editor needs each character's display width, as
+`String` specifies it, to know where the terminal has put what it wrote, and
+Node's has its own idea of that. Two rules keep the screen right:
+
+* A drawing is of the whole entry as it is, once for all the keys which came
+  together, so that it does not depend on how the entry came to be so.
+* It is never of more rows than the terminal has, since a row which has scrolled
+  off the top can be neither reached nor taken back.

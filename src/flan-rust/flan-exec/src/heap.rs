@@ -841,12 +841,7 @@ impl SessionHeap {
                                 }
                             }
                             for &fid in &slvl.static_helper_ids {
-                                mark_func_id(
-                                    fid,
-                                    mark_gen,
-                                    &mut self.func_marks,
-                                    &mut id_worklist,
-                                );
+                                mark_func_id(fid, mark_gen, &mut self.func_marks, &mut id_worklist);
                             }
                         }
                         mark_class_chain(

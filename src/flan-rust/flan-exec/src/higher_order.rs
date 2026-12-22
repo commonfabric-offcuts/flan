@@ -180,7 +180,10 @@ impl CollectionIterState {
                         .with_span(call_span.clone()),
                     ));
                 }
-                if !cls.static_method_table.contains_key(&Wtf8String::from("op ()")) {
+                if !cls
+                    .static_method_table
+                    .contains_key(&Wtf8String::from("op ()"))
+                {
                     let arg_span = resolve_arg_span(1).unwrap_or_else(|| call_span.clone());
                     return Err(EvalError::Runtime(
                         missing_method_error(&callback, &Wtf8String::from("op ()"))

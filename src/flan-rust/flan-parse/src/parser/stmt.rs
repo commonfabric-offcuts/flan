@@ -196,7 +196,7 @@ impl<'a> Parser<'a> {
                     span: ref name_span,
                 } = primary.expr
                     && !first_was_paren
-                    && is_assignment_operator(&self.lexer.peek_token()?)
+                    && is_assignment_operator(&self.lexer.peek_token())
                 {
                     return self.start_assignment(
                         name.clone(),
@@ -270,13 +270,8 @@ impl<'a> Parser<'a> {
                         }),
                     );
                     let fn_name = def.name.as_ref().expect("checked Some");
-                    if self.declared.contains_key(fn_name) {
-                        let err_pos = def.name_span.as_ref().and_then(|s| s.start).unwrap_or(0);
-                        return Err(self.syn_msg_cp(
-                            err_pos,
-                            format!("Cannot declare `{}` twice.", reference_text_of(fn_name)),
-                        ));
-                    }
+                    // That the name is not declared already was checked when it
+                    // was read (see `start_fn()`).
                     self.declared.insert(fn_name.clone(), DeclKind::Function);
                     def.unused = marked_unused.is_some();
                     statements.push(Statement::Fn(def));
@@ -331,14 +326,9 @@ impl<'a> Parser<'a> {
                             span: Span::default(),
                         }),
                     );
+                    // That the name is not declared already was checked when it
+                    // was read (see `start_class()`).
                     let cls_name = def.name.as_ref().expect("checked Some");
-                    if self.declared.contains_key(cls_name) {
-                        let err_pos = def.name_span.as_ref().and_then(|s| s.start).unwrap_or(0);
-                        return Err(self.syn_msg_cp(
-                            err_pos,
-                            format!("Cannot declare `{}` twice.", reference_text_of(cls_name)),
-                        ));
-                    }
                     self.declared.insert(cls_name.clone(), DeclKind::Class);
                     def.unused = marked_unused.is_some();
                     statements.push(Statement::Class(def));
@@ -367,7 +357,7 @@ impl<'a> Parser<'a> {
     ) -> Result<Step, ParseError> {
         loop {
             self.lexer.skip_whitespace()?;
-            let next = self.lexer.peek_token()?;
+            let next = self.lexer.peek_token();
             if let Some(c) = closer
                 && next.is_punct(c)
             {
@@ -485,7 +475,7 @@ impl<'a> Parser<'a> {
                     self.parse_binding_guard(name_mark.as_ref(), BinderKind::Declaration)?;
                 self.lexer.end_at_line_breaks();
 
-                if is_let && !self.lexer.peek_token()?.is_punct("=") {
+                if is_let && !self.lexer.peek_token().is_punct("=") {
                     if !optional {
                         let shown = reference_text_of(&name);
                         let opt_form = match &guard {
@@ -550,6 +540,7 @@ impl<'a> Parser<'a> {
             let signed = is_signed_start(&first, self.src());
             let first_pos = first.pos;
             let first_was_paren = first.is_punct("(");
+            self.statement_start = Some(first_pos);
             stack.push(ParseFrame::BlockBody {
                 closer,
                 no_result,
@@ -564,7 +555,7 @@ impl<'a> Parser<'a> {
                 },
             });
             if first.is_word(self.src(), "final")
-                || (first.is_word(self.src(), "class") && !self.lexer.peek_token()?.is_punct("."))
+                || (first.is_word(self.src(), "class") && !self.lexer.peek_token().is_punct("."))
             {
                 return self.start_class(&first, stack);
             }
@@ -597,7 +588,7 @@ impl<'a> Parser<'a> {
         } else {
             self.declaration_of(&name)
         };
-        let peek = self.lexer.peek_token()?;
+        let peek = self.lexer.peek_token();
 
         // At a REPL entry's top level, plain `x = expr` on an undeclared name
         // declares `x` as a `let`.
@@ -778,6 +769,14 @@ impl<'a> Parser<'a> {
             return Ok((None, name_mark.is_some()));
         }
         let is_decl = binder == BinderKind::Declaration;
+        if let Some(nm) = name_mark {
+            let msg = if is_decl {
+                "Cannot use `?` before the name in a declaration which has a guard: write it before the guard, right after the `::`."
+            } else {
+                "Cannot use `?` before the name of an argument which has a guard: write it before the guard, right after the `::`."
+            };
+            return Err(self.syn_msg(nm.pos, msg));
+        }
         if is_decl {
             self.lexer.end_at_line_breaks();
         }
@@ -785,7 +784,7 @@ impl<'a> Parser<'a> {
         if mark.is_some() && is_decl {
             self.lexer.end_at_line_breaks();
         }
-        let next = self.lexer.peek_token()?;
+        let next = self.lexer.peek_token();
         if let Some(m) = &mark
             && binder == BinderKind::RestArgument
         {
@@ -809,14 +808,6 @@ impl<'a> Parser<'a> {
             };
             return Err(self.syn_msg(next.pos, msg));
         }
-        if let Some(nm) = name_mark {
-            let msg = if is_decl {
-                "Cannot use `?` before the name in a declaration which has a guard: write it before the guard, right after the `::`."
-            } else {
-                "Cannot use `?` before the name of an argument which has a guard: write it before the guard, right after the `::`."
-            };
-            return Err(self.syn_msg(nm.pos, msg));
-        }
         let guard = self.parse_guard_name()?;
         Ok((Some(guard), mark.is_some()))
     }
@@ -825,7 +816,7 @@ impl<'a> Parser<'a> {
         let tok = self.lexer.next_token()?;
         let name = self.name_from(&tok, false)?;
         if self.declaration_of(&name) == Some(DeclKind::Namespace)
-            && !self.lexer.peek_token()?.is_punct(".")
+            && !self.lexer.peek_token().is_punct(".")
         {
             let ns = reference_text_of(&name);
             return Err(self.syn_msg(
@@ -842,7 +833,7 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_import_rest(&mut self, keyword: &FlanToken) -> Result<ImportDecl, ParseError> {
-        if !self.lexer.peek_token()?.is_punct("{") {
+        if !self.lexer.peek_token().is_punct("{") {
             return self.parse_namespace_import_rest(keyword);
         }
 
@@ -859,7 +850,7 @@ impl<'a> Parser<'a> {
             if matches!(
                 key_tok.kind,
                 FlanTokenKind::Word { .. } | FlanTokenKind::String(_)
-            ) && self.lexer.peek_token()?.is_punct(":")
+            ) && self.lexer.peek_token().is_punct(":")
             {
                 key = Some(self.member_name_from_token(&key_tok)?);
                 self.lexer.next_token()?;
@@ -892,7 +883,7 @@ impl<'a> Parser<'a> {
             }
 
             self.lexer.skip_whitespace()?;
-            let peek = self.lexer.peek_token()?;
+            let peek = self.lexer.peek_token();
             self.after_comma(&after, peek, "}")?;
         }
 
@@ -904,7 +895,7 @@ impl<'a> Parser<'a> {
         }
 
         let source = self.parse_import_source()?;
-        let end = self.lexer.peek_token()?;
+        let end = self.lexer.peek_token();
         if end.kind != FlanTokenKind::End && !end.is_punct(";") {
             return Err(self.mismatch(&end, "end of statement"));
         }
@@ -941,7 +932,7 @@ impl<'a> Parser<'a> {
         }
 
         let source = self.parse_import_source()?;
-        let end = self.lexer.peek_token()?;
+        let end = self.lexer.peek_token();
         if end.kind != FlanTokenKind::End && !end.is_punct(";") {
             return Err(self.mismatch(&end, "end of statement"));
         }
@@ -971,13 +962,13 @@ impl<'a> Parser<'a> {
             return Err(self.mismatch(&scheme, what));
         }
 
-        let colon = self.lexer.peek_token()?;
+        let colon = self.lexer.peek_token();
         if !colon.is_punct(":") || colon.pos != scheme.end {
             return Err(self.mismatch(&colon, "`:` right after the scheme"));
         }
         self.lexer.next_token()?;
 
-        let path = self.lexer.peek_token()?;
+        let path = self.lexer.peek_token();
         if !matches!(path.kind, FlanTokenKind::Word { .. }) || path.pos != colon.end {
             return Ok(Wtf8String::from(format!("{}:", scheme.text(self.src()))));
         }
@@ -1007,13 +998,19 @@ impl<'a> Parser<'a> {
         let Some(ctx) = self.return_uses.last_mut() else {
             return Err(self.syn_msg(kw_pos, "Cannot use `return` outside a function."));
         };
+        if let Some(constructor_pos) = ctx.constructor_pos {
+            return Err(self.syn_msg(constructor_pos, "Cannot use `return` in a constructor."));
+        }
+        if let Some(static_block_pos) = ctx.static_block_pos {
+            return Err(self.syn_msg(static_block_pos, "Cannot use `return` in a static block."));
+        }
         ctx.used = true;
         let result_kind = ctx.result_kind;
 
         if in_list {
             self.lexer.end_at_line_breaks();
         }
-        let next = self.lexer.peek_token()?;
+        let next = self.lexer.peek_token();
         let marked = next.is_punct("?");
         let has_value = marked || !ends_escape_form(&next, self.src());
 
@@ -1028,6 +1025,10 @@ impl<'a> Parser<'a> {
                 kw_pos,
                 "Cannot use `return` without a value in this function.",
             ));
+        }
+
+        if has_value && result_kind == Some(ResultGuardKind::Void) {
+            return Err(self.syn_msg(kw_pos, "Cannot return a value from this function."));
         }
 
         let target_span = self.span_from(kw_pos);
@@ -1060,7 +1061,7 @@ impl<'a> Parser<'a> {
         if in_list {
             self.lexer.end_at_line_breaks();
         }
-        let next = self.lexer.peek_token()?;
+        let next = self.lexer.peek_token();
         if next.is_punct("=>") {
             return Err(self.syn_msg(
                 next.pos,
@@ -1140,11 +1141,6 @@ impl<'a> Parser<'a> {
             unreachable!();
         };
         self.nesting -= 1;
-        if kw_word == "return"
-            && self.return_uses.last().and_then(|c| c.result_kind) == Some(ResultGuardKind::Void)
-        {
-            return Err(self.syn_msg(kw_pos, "Cannot return a value from this function."));
-        }
         let arg = if is_opt {
             CallArg::OptionalPositional {
                 expr: Box::new(val_pe.expr),

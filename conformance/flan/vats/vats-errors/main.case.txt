@@ -98,6 +98,27 @@ $ flan --eval "$(cat ended-stack.flan)"
 ]
 --
 
+# The first frame is where the error arose, for one the vat's program raises
+# and has called something since (here, in a `finally`), and for one which ends
+# the vat, both being the vat's `fval1.parse(s)`.
+
+$ flan --eval "$(cat afterError.flan)"
+[
+  [
+    [
+      "reader:4:19-32",
+      @read
+    ]
+  ],
+  [
+    [
+      "reader:4:19-32",
+      @read
+    ]
+  ]
+]
+--
+
 # So does a failure of the engine, such as running out of stack. Nothing of
 # its problem but the tag is specified.
 

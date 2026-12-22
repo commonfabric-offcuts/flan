@@ -95,7 +95,7 @@ export class ErrorValues {
         // The innermost function it leaves: where its stack is.
         ErrorValues.#endingStacks.set(error, Frames.capture(
           (error instanceof FlanSyntaxError)
-            ? Frames.state.callSite
+            ? error.callSpan
             : /** @type {FlanRuntimeError} */ (error).span));
       }
 
@@ -268,8 +268,9 @@ export class ErrorValues {
   /**
    * Gets the carrier of a new `Error` for a syntax error raised as the
    * program runs: its problem `NotWellFormed`, of the syntax error's facts,
-   * and its stack's first frame the call which raised it (the call site the
-   * innermost activation recorded last).
+   * and its stack's first frame the call which raised it, which the error
+   * carries (see `FlanSyntaxError#callSpan`): what the program has called
+   * since, as in a `finally` on the error's way, is no part of the stack.
    *
    * @param {FlanSyntaxError} error The syntax error.
    * @param {IotaFactory} iotaFactory The factory of the vat's identities.
@@ -278,7 +279,7 @@ export class ErrorValues {
   static #syntaxCarrierOf(error, iotaFactory) {
     const problem = ErrorValues.#syntaxProblemOf(error);
     const value   = new FabricError(iotaFactory.makeIota(), problem, null,
-      Frames.capture(Frames.state.callSite));
+      Frames.capture(error.callSpan));
 
     return value.carrier;
   }

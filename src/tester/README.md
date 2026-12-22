@@ -244,8 +244,9 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   * Laying out the reference: `ReferencePages.js` makes the pages of the
     namespaces and the index from the model of `reference/`, as `ProjectReader`
     reads it, and `ReferenceClassPage.js` that of a class, with
-    `ReferenceEntry.js` for the entries of both, by the pages' `PageOutline`s,
-    and over `NodeUtil.js`, which makes nodes. The prose of the doc comments is
+    `ReferenceEntry.js` for the entries of both and `DocSections.js` for the
+    sections of their docs, by the pages' `PageOutline`s, and over
+    `NodeUtil.js`, which makes nodes. The prose of the doc comments is
     Markdown: `DocCommentReader.js` reads it, each into a `DocComment.js`, which
     has the parts of one (its first sentence, a record's fields, and its
     examples).
@@ -332,9 +333,9 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
     seeded source, over `bench/documents.js`'s) and `TextForm.js` (hex and
     base64 digits). Those which make programs are `CallGenerator.js`,
     `FunctionGenerator.js`, `ControlGenerator.js` (over `ControlProgram.js`,
-    which writes one program), `CollectionGenerator.js`, and
-    `MalformedProgramGenerator.js`, with `ProgramValues.js` (the values which
-    programs have in them). A new generator is a subclass added to
+    which writes one program), `CollectionGenerator.js`, `ClassGenerator.js`,
+    and `MalformedProgramGenerator.js`, with `ProgramValues.js` (the values
+    which programs have in them). A new generator is a subclass added to
     `Generators.VALUES` or `Generators.PROGRAMS`.
   * The comparison: `BaseMode.js` (one of the ways each item is run), with
     `Mode.js` (those of `fvi`) and `FlanMode.js` (those of `flan`), `Differ.js`

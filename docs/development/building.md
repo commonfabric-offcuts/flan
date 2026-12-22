@@ -2170,7 +2170,8 @@ With `--tool=flan`, the builds compared are of `flan`: a built JS tree, whose
   arguments of every form), `functions` (functions of every form, and calls of
   them), `control` (nested blocks, loops, `try`s, `throw`s, and imports),
   `collections` (templates, spreads, slices, and the collections' methods), and
-  `malformed-programs` (programs of the others with one token changed).
+  `malformed-programs` (programs of the others with a token or two changed,
+  and programs with two errors, so that which one is reported is compared).
 * A program is run in three modes, `eval` (as the argument of `--eval`),
   `stdin`, and `file`. A value's text is run in one, `data-formats`: a program
   which holds the text reads it, and writes the value with each data format.

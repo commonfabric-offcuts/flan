@@ -3456,9 +3456,8 @@ pub(crate) fn write_runtime_value_with_indent_step_and_state(
                                 let lvl_cls_name = &heap.user_class(lvl.class_id).handle.name;
                                 for (vname, cid) in &lvl.var_cells {
                                     if let Some(ref v) = heap.cell(*cid).value {
-                                        let repeated_below = cls_entry.static_levels[i + 1..]
-                                            .iter()
-                                            .any(|below| {
+                                        let repeated_below =
+                                            cls_entry.static_levels[i + 1..].iter().any(|below| {
                                                 below.var_cells.iter().any(|(n, _)| n == vname)
                                             });
                                         let key = if repeated_below {

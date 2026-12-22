@@ -2,25 +2,243 @@
 // the reference. See "Skeletons" in `src/flan-system/README.md`.
 
 ---
-A class, which is what the `.class` of every value gives. A class is an object
-itself. The manual's page on
-[classes](../../../../../docs/manual/runtime/class.md) specifies it, with the
-tree of the built-in ones.
+A class, which is what the `.class` of every value gives.
 
 A program makes one with a [class
-statement](../../../../../docs/flan/classes.md), or a class expression.
-Every class is an instance of `Class`, and each but a metaclass is the one
-instance of its own
-[metaclass](../../../../../docs/manual/runtime/class.md#metaclasses).
+statement](../../../../../docs/flan/classes.md), or a class expression. The
+built-in ones are those of [`core:base`](../base.flan), whose page has [the tree
+of them](../base.flan#the-class-tree).
 
-The methods here are those of every class. A class may have others, such as the
-static methods which its class statement defines.
+## Overview and semantics
 
-A class is a [guard](../../../../../docs/flan/guards.md) which accepts
-its own instances, so one can stand after `::`, as in `x :: Int`. `.accepts()`
-and `.assertAccepts()` are the two methods which make an object a guard.
+Every value is of a **class**, which says what the value does, as its methods. A
+class is itself an [object](./Object.flan), so it
+has an [`iota`](./Iota.flan), is
+[equal](../../../../../docs/manual/data-model/README.md#equality) only to
+itself, and is of a class: its [metaclass](#metaclasses), a class of its own
+whose one instance it is, and which is of the class `Class`, the class of
+classes.
 
-A class is equal only to itself.
+Each data type's values are of one class, `Int` for `int`s and so on, and an
+`iota` is of the class `Iota`; an
+[object](./Object.flan) is of one of many
+classes, and has the type `object`, whatever its class. The
+[order](../../../../../docs/manual/data-model/README.md#order) of all values
+goes by class, objects' included.
+
+A class a program defines is directly under `Object`, or under another class a
+program defines, its superclass (see
+[subclasses](../../../../../docs/flan/classes.md#subclasses)), and is no
+built-in object: it has a name, its `iota` named after it, and its `iota` takes
+the next sequence number when the statement is evaluated, which makes a new
+class each time. Its objects' `iota`s are named after it too.
+
+The built-in classes are built-in objects shared by every
+[vat](../../../../../docs/manual/runtime/README.md#vats): each has a name, and
+its `iota` has the same
+[number](./Iota.flan#the-systems-own) in every
+vat.
+
+The methods on this page are those of every class. A class may have others, its
+[metaclass](#metaclasses)'s own, such as the static methods which its class
+statement defines.
+
+Classes are compared as objects are (see
+[objects](./Object.flan)): equal only when they
+are the same class, and ordered by their own classes (their metaclasses) first.
+So `Any` is before `Class` (`metaclass Any` being before `metaclass Class`), and
+`Alpha` is before `Zebra` even when `Zebra` was made first:
+
+```console
+$ flan
+> import { Class } from core:base
+> Any == Class
+false
+> Any :<: Class
+true
+> class Zebra {}
+> class Alpha {}
+> Alpha :<: Zebra
+true
+> Alpha.iota :>: Zebra.iota
+true
+```
+
+### The guard protocol
+
+[`.accepts()`](#accepts) and [`.assertAccepts()`](#assertaccepts) are the
+**guard protocol**. An object with these two methods (a
+[`Forwarder`](../../../../../docs/manual/runtime/vats.md#what-crosses) included)
+is a [guard](../../../../../docs/flan/guards.md), and can stand after `::`. The
+manual's fuller [type
+notation](../../../../../docs/development/documentation-guidelines.md#form)
+keeps the word "type" for programmer familiarity and precedent with TypeScript,
+though it is meant to grow into the same guards.
+
+A class is a guard which accepts its own instances, as in `x :: Int`.
+
+## Metaclasses
+
+Every class but a metaclass has a **metaclass**: a class whose one instance it
+is, which its `.class` gives. The metaclass of a class `C` is named
+`metaclass C` (`.name` gives `@"metaclass C"`), with a prefix as other made
+names have one (`get x`, `op +`). As in Smalltalk-80 (which names it with a
+suffix instead, `C class`), its superclass is the metaclass of `C`'s superclass,
+and for `Any`, which has none, `Class`; so the metaclasses form a tree as their
+classes do, under `Class`. A metaclass is of the class `Class`, and has no
+metaclass of its own: so `Class.class` is `metaclass Class`, whose class is
+`Class`.
+
+```
+Class
+└── metaclass Any
+    ├── metaclass Value     metaclass Array, metaclass Int, and the rest
+    ├── metaclass Iota
+    └── metaclass Object    metaclass Class, metaclass Function, ..., and
+                            those of the classes a program defines
+```
+
+A subclass's metaclass is under its superclass's metaclass, as the subclass is
+under its superclass, so a subclass's class object has its superclass's static
+methods, those it defines replacing those of the same name. And as an object of
+a class has a part of each class over its own, a class a program defines, as the
+instance of its metaclass, has a part of each class over it defined by a
+program, each holding that class's static variables: a subclass has its own
+copies of its superclass's, made by the superclass's static constructor as the
+subclass is made (see [class
+initialization](../../../../../docs/flan/initialization.md#class-initialization)).
+
+So a class is an instance of its metaclass, of the metaclasses above it, of
+`Class`, and of `Object` and `Any`, and of nothing else: `Int instanceof Class`
+and `Int instanceof Int.class` are `true`, and `Int instanceof Value` is
+`false`, as `Int` is an object. A class's own methods, the ones which [static
+methods](../../../../../docs/flan/classes.md#static-methods) define for a class
+a program defines, are its metaclass's. A metaclass makes no instance with
+`new`: its one instance already exists.
+
+The metaclass of a class a program defines is a class of the same kind, defined
+by the class's text: its instance variables are the class's static variables,
+its methods the class's static methods, and its constructor the class's static
+constructor (see [class
+initialization](../../../../../docs/flan/initialization.md#class-initialization)).
+The class is made as any object of a class a program defines is: its parts, its
+methods flattened from them, and its readiness, by the same rules (see
+[readiness](../../../../../docs/flan/initialization.md#readiness)).
+
+Each built-in class's metaclass is a built-in object, the same in every vat, as
+its class is. A class a program defines has its metaclass made with it, whose
+`iota` takes the sequence number after the class's. An anonymous [class
+expression](../../../../../docs/flan/classes.md#class-expressions)'s class is
+named `(anonymous)`, and its metaclass `metaclass (anonymous)`; their `iota`s
+have no name, so their written forms show their sequence numbers. A [member
+class](../../../../../docs/flan/classes.md#member-classes) is named the name it
+is declared with, and one is made for each object of its outer class, each with
+an `iota` of its own.
+
+```console
+$ flan
+> import { Class } from core:base
+> Int.class.name
+@"metaclass Int"
+> Int.class.superclass.name
+@"metaclass Value"
+> Any.class.superclass == Class
+true
+> Class.class.name
+@"metaclass Class"
+> Class.class.class == Class
+true
+> Int instanceof Class
+true
+> Int instanceof Int.class
+true
+> Int instanceof Value
+false
+> Int.class instanceof Class
+true
+```
+
+## Construction
+
+A class's own methods are the class object's methods, as `.name` and
+`op instanceof from` are: its metaclass's, as an object's methods are its
+class's. `Class` has `.name`, `.superclass`, `op instanceof from`, `.accepts()`,
+and `.assertAccepts()`, which every class shares. Every class has `op new` too
+(its metaclass's own, for a class which makes instances, and otherwise
+`Class`'s), which [<code>new
+<i>class</i>(<i>arguments</i>)</code>](../../../../../docs/flan/expressions.md#construction-new)
+calls to make an instance: `new C(a)` is `C."op new"(a)`, a method call like any
+other, which may be written out.
+
+* `Error` makes an error from a problem, with an optional cause and stack:
+  `new Error(problem, cause: c, stack: s)` (see
+  [`Error`](./Error.flan#how-errors-are-made)).
+* `RewindableInputStream` makes a [rewindable input
+  stream](../../../../../docs/manual/runtime/streams.md#rewindable-input-streams)
+  from the stream it wraps: `new RewindableInputStream(stream)`.
+* A class a program defines makes an object, of the arguments its constructor
+  takes (see [classes](../../../../../docs/flan/classes.md#objects)).
+* Every other class makes no instance this way, and its `op new` is an error,
+  ``Cannot make an instance of class `<class>` with `new`.``: `Any`, `Value`,
+  and `Object`, which are abstract; the classes of the data types, whose values
+  are written as literals or made by their methods; the classes of objects which
+  only the system makes (`Function`, `OutputStream`, `Iota`, `Class`, and the
+  rest); and the metaclasses.
+* A `new` of a value which is not a class is an error too, ``Cannot use `new`
+  with <value>: it is not a class.``, as is an `instanceof` whose right-hand
+  side does not answer it (``Cannot use `instanceof` with …``).
+
+Each is a catchable
+[problem](../../../../../docs/flan/errors.md#runtime-errors),
+`core.problem.NotConstructable@1 { className }` and `core.problem.NotAClass@1 {
+className, operator }`.
+
+```console
+$ flan
+> new Error(#my.P@1(1)).problem
+#my.P@1(1)
+> Error."op new"(#my.P@1(2)).problem
+#my.P@1(2)
+> new Int(1)
+entry3:1:1-10: Cannot make an instance of class `Int` with `new`.
+> try { => new Int(1) } catch (e) { => e.problem }
+#core.problem.NotConstructable@1 {
+  className: @Int
+}
+```
+
+
+
+## Readiness
+
+A class a program defines is **ready** once its static initialization is
+complete; every built-in class always is. Until then, its static methods may not
+be called, but the methods every class has (`op new`, `op instanceof from`,
+`.accepts()`, `.assertAccepts()`, `.name`, and `.superclass`) and the methods
+every value has, but for `op as`, work, so `new` of the class in its own static
+initialization makes an object. See [class
+readiness](../../../../../docs/flan/initialization.md#class-readiness).
+
+## Output forms
+
+The [`debug`
+form](../../../../../docs/formats/debug.md#identity-bearing-objects) writes a
+class as <code>#Class(<i>name</i>)</code>, whatever its metaclass, and an object
+by its class's name, as <code>#<i>class</i>(...)</code>: so an object of a class
+a program defines as `#Point(7)`, with its sequence number (see
+[classes](../../../../../docs/flan/classes.md#output-forms)). The interchange
+formats do not write either, and the written form of a data value never mentions
+its class.
+
+```console
+$ flan
+> stdout.class
+#Class(OutputStream)
+> Any
+#Class(Any)
+> (1).class
+#Class(Int)
+```
 ---
 export final class Class extends Object {
   ---
@@ -150,9 +368,8 @@ export final class Class extends Object {
   [`RewindableInputStream`](./RewindableInputStream.flan), and any which a
   program defines. For any other, this is the error
   [`NotConstructable`](../../../../../docs/flan/errors.md#notconstructable).
-  The manual's section on
-  [construction](../../../../../docs/manual/runtime/class.md#construction) has
-  the details.
+  See
+  [construction](#construction) for the details.
 
   ```console
   $ flan

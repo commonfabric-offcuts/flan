@@ -158,7 +158,7 @@ entry2:1:5: Unexpected token `(`; expected hex digits, a tag, or `]`.
 ## What the methods share
 
 Every value of type `hash` is of the
-[class](../../../../../docs/manual/runtime/class.md) `Hash`, which is under
+[class](./Class.flan) `Hash`, which is under
 `Value`. Besides the [universal
 methods](../../../../../docs/manual/data-model/README.md#universal-methods), a
 hash has the getters `.tag` and `.blob`, which this page specifies. A hash has

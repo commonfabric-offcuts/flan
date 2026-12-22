@@ -325,7 +325,7 @@ $ flan --eval 'class A {}; class B extends A { const x; constructor(x) {}; publi
 $ flan --eval 'class A { unused const n; constructor(n) {} }; class B extends A { constructor() {} }; => new B()'
 --
 stderr:
-program:1:91-97: Function takes 1 argument; got 0.
+program:1:68-83: Function takes 1 argument; got 0.
 --
 exit 1
 

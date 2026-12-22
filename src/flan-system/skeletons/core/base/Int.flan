@@ -116,7 +116,7 @@ $ flan
 ## What the methods share
 
 Every value of type `int` is of the
-[class](../../../../../docs/manual/runtime/class.md) `Int`, which is under
+[class](./Class.flan) `Int`, which is under
 `Value`. Besides the [universal
 methods](../../../../../docs/manual/data-model/README.md#universal-methods), an
 `int` has the ones on this page.

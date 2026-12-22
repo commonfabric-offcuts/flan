@@ -119,19 +119,20 @@ export class ProblemDocs {
     const entries = [
       ['ArgCount', {
         doc:
-          'A call of a [function](../manual/runtime/function.md) with the wrong '
-          + 'number of arguments. _name_ is the function\'s name, and the rest '
-          + 'is as for a method: `` Function `f` takes 0 arguments; got 1. '
-          + '`` For a function with no name (one a function expression made '
-          + 'without one), it is `Function takes ...`, with no name. For a '
-          + 'function with a rest argument, called with fewer arguments than '
-          + 'it requires, it is ``Function `<name>` takes at least '
-          + '<least> argument(s); got <actual>.`` For one with optional '
+          'A call of a '
+          + '[function](../../src/flan-system/skeletons/core/base/Function.flan) '
+          + 'with the wrong number of arguments. _name_ is the function\'s '
+          + 'name, and the rest is as for a method: `` Function `f` takes 0 '
+          + 'arguments; got 1. `` For a function with no name (one a function '
+          + 'expression made without one), it is `Function takes ...`, with '
+          + 'no name. For a function with a rest argument, called with fewer '
+          + 'arguments than it requires, it is ``Function `<name>` takes at '
+          + 'least <least> argument(s); got <actual>.`` For one with optional '
           + 'arguments and no rest argument, it is ``Function `<name>` takes '
-          + '<least> or <most> arguments; got <actual>.`` when it declares one '
-          + 'optional argument, and <code>... takes <i>least</i> through '
-          + '<i>most</i> arguments ...</code> when it declares more, as `` Function '
-          + '`f` takes 1 through 3 arguments; got 4. ``',
+          + '<least> or <most> arguments; got <actual>.`` when it declares '
+          + 'one optional argument, and <code>... takes <i>least</i> through '
+          + '<i>most</i> arguments ...</code> when it declares more, as `` '
+          + 'Function `f` takes 1 through 3 arguments; got 4. ``',
         forms: [
           { max: null },
           { max: META('min') },
@@ -264,15 +265,16 @@ export class ProblemDocs {
 
       ['BreakerFinished', {
         doc:
-          'A call of a [breaker](../manual/runtime/breaker.md)\'s method `break` '
-          + 'once the `block` which made it has finished. Located at the call. '
+          'A call of a '
+          + '[breaker](../../src/flan-system/skeletons/core/base/Breaker.flan)\'s '
+          + 'method `break` once the `block` which made it has finished. Located at the call. '
           + 'The wording follows only the name the breaker is bound to: for '
           + '`return`\'s, ``Cannot return: its function call has finished.``; '
           + 'for `break`\'s and `continue`\'s, ``Cannot `break`: its loop has '
           + 'finished.`` and ``Cannot `continue`: its loop has finished.`` '
           + '(whatever loop form made them); and for the [exit '
-          + 'breaker](../manual/runtime/breaker.md#the-exit-breaker)\'s, `exit`, '
-          + '``Cannot exit: the program has finished.``',
+          + 'breaker](../../src/flan-system/skeletons/core/base/Breaker.flan#the-exit-breaker)\'s, '
+          + '`exit`, ``Cannot exit: the program has finished.``',
         forms: [
           { breakerName: 'break return' },
           { breakerName: 'break break' },
@@ -480,7 +482,9 @@ export class ProblemDocs {
 
       ['FileOpenFailed', {
         doc:
-          'A file the [file system](../manual/runtime/file-system.md) cannot open. '
+          'A file the [file '
+          + 'system](../../src/flan-system/skeletons/core/base/FileSystem.flan) '
+          + 'cannot open. '
           + '_why_ is the host\'s error code (`ENOENT`, say), absent when the '
           + 'host gave none.',
         forms: [{}, { why: null }]
@@ -632,20 +636,22 @@ export class ProblemDocs {
         doc:
           'A call with [keyword arguments](./functions.md#keyword-arguments) '
           + 'which its callee does not take: a '
-          + '[function](../manual/runtime/function.md) a program makes, which does '
-          + 'not declare them and has no keyword rest argument, or a built-in '
-          + 'function or method (`op new` among them) which does not take '
-          + 'them (`Function takes ...` for a function with no name). _keys_ '
-          + 'are every keyword of the call which the callee does not take, not '
-          + 'only the first, in the order of a '
+          + '[function](../../src/flan-system/skeletons/core/base/Function.flan) '
+          + 'a program makes, which does not declare them and has no keyword '
+          + 'rest argument, or a built-in function or method (`op new` among '
+          + 'them) which does not take them (`Function takes ...` for a '
+          + 'function with no name). _keys_ are every keyword of the call '
+          + 'which the callee does not take, not only the first, in the order '
+          + 'of a '
           + '[record](../../src/flan-system/skeletons/core/base/Record.flan#what-the-methods-share)\'s '
-          + 'keys (that of their names\' code points), whatever order the call '
-          + 'writes them in, and whether or not its message is [made as it '
+          + 'keys (that of their names\' code points), whatever order the '
+          + 'call writes them in, and whether or not its message is [made as '
+          + 'it '
           + 'runs](./ast/CallAst.md#calls-whose-message-is-made-as-they-run): '
           + 'of a function `f` which takes none, `f(k: 1, j: 2)` and '
           + '`f(...[], k: 1, j: 2)` are each ``Function `f` takes no keyword '
-          + 'arguments `j` and `k`.``, and three keywords are listed as '
-          + '`` `a`, `j`, and `k` ``. Located at the call.',
+          + 'arguments `j` and `k`.``, and three keywords are listed as `` '
+          + '`a`, `j`, and `k` ``. Located at the call.',
         forms: [{}, { callee: 'function' }, { keys: ['j', 'k'] }]
       }],
 
@@ -709,27 +715,28 @@ export class ProblemDocs {
       ['NotAClass', {
         doc:
           'A [`new`](./expressions.md#construction-new) of a value which is '
-          + 'not a [class](../manual/runtime/class.md), so has no method `op new`; an '
+          + 'not a '
+          + '[class](../../src/flan-system/skeletons/core/base/Class.flan), so '
+          + 'has no method `op new`; an '
           + '[`instanceof`](./operators.md#the-instance-test-operator-instanceof) '
           + 'whose right-hand side is not one, so does not answer `op '
           + 'instanceof from` (located there); or a class statement\'s '
           + '`extends` which gives no class (see '
           + '[subclasses](./classes.md#subclasses)): _operator_ is `new`, '
-          + '`instanceof`, or `extends`. (The same method calls written '
-          + '`."op new"(...)` and `."op instanceof from"(...)` report this '
-          + 'too.)'
+          + '`instanceof`, or `extends`. (The same method calls written `."op '
+          + 'new"(...)` and `."op instanceof from"(...)` report this too.)'
       }],
 
       ['NotAccepted', {
         doc:
           'A guard\'s `assertAccepts()` given an item it does not accept (see '
-          + '[classes](../manual/runtime/class.md#methods) and '
-          + '[guards](../manual/runtime/guards.md)): _guardName_ is the guard\'s name '
-          + '(for a class, the class\'s name; for an unnamed built-in guard '
-          + 'with no `span:`, its neutral kind name); _span_, used when a '
-          + 'built-in guard was given a `span:` and no `name:`, is rendered '
-          + 'in its without-text [location form](../manual/runtime/errors.md) '
-          + '(`<path>@<start>+<length>`).',
+          + '[classes](../../src/flan-system/skeletons/core/base/Class.flan#the-guard-protocol) '
+          + 'and [guards](../manual/runtime/guards.md)): _guardName_ is the '
+          + 'guard\'s name (for a class, the class\'s name; for an unnamed '
+          + 'built-in guard with no `span:`, its neutral kind name); _span_, '
+          + 'used when a built-in guard was given a `span:` and no `name:`, '
+          + 'is rendered in its without-text [location '
+          + 'form](../manual/runtime/errors.md) (`<path>@<start>+<length>`).',
         forms: [
           { span: null },
           { guardName: null, span: { path: META('span') } },
@@ -759,16 +766,17 @@ export class ProblemDocs {
           + '[`ClassLacksMethod`](#classlacksmethod) instead.) An argument '
           + 'which a built-in method calls, as `forEach` calls its function, '
           + 'is reported so too if it cannot be called, located at the '
-          + 'argument (see [callables](../manual/runtime/function.md#callables)): '
+          + 'argument (see '
+          + '[callables](../../src/flan-system/skeletons/core/base/Function.flan#callables)): '
           + '`[1].forEach(5)` is `` Cannot call a value of class `Int`. ``'
       }],
 
       ['NotConstructable', {
         doc:
           'A `new` of a class which makes no instances that way (see '
-          + '[construction](../manual/runtime/class.md#construction)): an abstract '
-          + 'class (`Any`, `Value`, `Object`), a data type\'s class, a class '
-          + 'of objects only the system makes, or a metaclass.'
+          + '[construction](../../src/flan-system/skeletons/core/base/Class.flan#construction)): '
+          + 'an abstract class (`Any`, `Value`, `Object`), a data type\'s '
+          + 'class, a class of objects only the system makes, or a metaclass.'
       }],
 
       ['NotConvertible', {
@@ -844,16 +852,17 @@ export class ProblemDocs {
 
       ['ObjectLacksMethod', {
         doc:
-          'When the receiver is an [`object`](../manual/runtime/object.md), a '
-          + 'method it lacks is reported of the object, by its name (where '
+          'When the receiver is an '
+          + '[`object`](../../src/flan-system/skeletons/core/base/Object.flan), '
+          + 'a method it lacks is reported of the object, by its name (where '
           + 'any other value\'s is reported of its class): `` Cannot get '
           + '`.<name>` of `<objectName>`: it has no such getter. ``, `` '
-          + 'Cannot call `.<name>()` on `<objectName>`: it has no such method. '
-          + '``, `` Cannot index `<objectName>`: it has no method `op []`. ``, '
-          + 'and `` Cannot call `<objectName>`: it has no method `op ()`. `` (a '
-          + 'call of an object which is not a function). An object with no '
-          + 'name is not named: `` Cannot call an object which has no method '
-          + '`op ()`. ``, and likewise for the others.',
+          + 'Cannot call `.<name>()` on `<objectName>`: it has no such '
+          + 'method. ``, `` Cannot index `<objectName>`: it has no method `op '
+          + '[]`. ``, and `` Cannot call `<objectName>`: it has no method `op '
+          + '()`. `` (a call of an object which is not a function). An object '
+          + 'with no name is not named: `` Cannot call an object which has no '
+          + 'method `op ()`. ``, and likewise for the others.',
         forms: [
           { form: 'getter' },
           { form: 'method' },
@@ -1240,7 +1249,8 @@ export class ProblemDocs {
         doc:
           'A braced `throw` whose keyword argument `stack` is an `array` '
           + 'which is not one of stack frames, as an `Error`\'s '
-          + '[`stack`](../manual/runtime/error.md) is. _why_ is what is wrong, a '
+          + '[`stack`](../../src/flan-system/skeletons/core/base/Error.flan#stack) '
+          + 'is. _why_ is what is wrong, a '
           + 'sentence of its own. Located at the `throw`.'
       }],
 

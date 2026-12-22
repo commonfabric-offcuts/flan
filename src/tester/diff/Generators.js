@@ -1,6 +1,7 @@
 import { ArrayGenerator } from './ArrayGenerator.js';
 import { BlobGenerator } from './BlobGenerator.js';
 import { CallGenerator } from './CallGenerator.js';
+import { ClassGenerator } from './ClassGenerator.js';
 import { CollectionGenerator } from './CollectionGenerator.js';
 import { ControlGenerator } from './ControlGenerator.js';
 import { DocumentGenerator } from './DocumentGenerator.js';
@@ -52,6 +53,7 @@ export class Generators {
     new FunctionGenerator(),
     new ControlGenerator(),
     new CollectionGenerator(),
+    new ClassGenerator(),
     new MalformedProgramGenerator()
   ]);
 

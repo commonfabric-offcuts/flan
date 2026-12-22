@@ -182,20 +182,20 @@ break <i>name</i> <i>expression</i>
 </pre>
 
 A `block` makes a new breaker, an object of class `Breaker` (see
-[breakers](../manual/runtime/breaker.md)), binds it for the block, and evaluates
-the block. While the block is being evaluated, <code>break <i>name</i></code>
-ends it at once with `void`, and <code>break <i>name</i>
-<i>expression</i></code> ends it at once with the expression's value, which
-must be a value: an expression which produces none there is an error, as for
-any argument, `void` itself included. A value marked with a `?`,
+[breakers](../../src/flan-system/skeletons/core/base/Breaker.flan)), binds it
+for the block, and evaluates the block. While the block is being evaluated,
+<code>break <i>name</i></code> ends it at once with `void`, and <code>break
+<i>name</i> <i>expression</i></code> ends it at once with the expression's
+value, which must be a value: an expression which produces none there is an
+error, as for any argument, `void` itself included. A value marked with a `?`,
 <code>break <i>name</i> ?<i>operand</i></code>, ends it with the operand's
 value, or with `void` where the operand produces `void`, and is in a position
-which [accepts `void`](./evaluation.md#producing-void). If
-none is evaluated, the `block` produces what its block produces. A `break`
-ends whatever is being evaluated inside the block, however deeply: the rest of
-an array, a call's other arguments, an `if`, a `while`, an inner `block` (a
-`break` of an outer block ends the inner `block` too, which produces nothing). A
-runtime error in the block is not caught: it goes on out of the `block`.
+which [accepts `void`](./evaluation.md#producing-void). If none is evaluated,
+the `block` produces what its block produces. A `break` ends whatever is being
+evaluated inside the block, however deeply: the rest of an array, a call's other
+arguments, an `if`, a `while`, an inner `block` (a `break` of an outer block
+ends the inner `block` too, which produces nothing). A runtime error in the
+block is not caught: it goes on out of the `block`.
 
 A `break` is named when the name of a `block` around it (in the text,
 through any functions between them) follows the word `break` directly;
@@ -235,7 +235,8 @@ which made a breaker has finished, a call of its `break` is a runtime error
 (worded for a `return`, `break`, or `continue` by that keyword; see
 [errors](./errors.md)). A breaker is an identity-bearing object, so each
 evaluation of a `block` whose breaker the program refers to so takes the next
-`iota` [sequence number](../manual/runtime/iota.md#as-a-program-runs).
+`iota` [sequence
+number](../../src/flan-system/skeletons/core/base/Iota.flan#as-a-program-runs).
 
 A `block` and a `break` are [keyword forms](#keyword-forms). _name_ is a
 [`name`](./grammar.md#productions), after `block`, `break`, and `breaker`
@@ -298,8 +299,9 @@ A `while` is made of a [loop](./ast/LoopAst.md), which repeats forever, inside a
 [`block`](#named-blocks-and-break) which `break` ends, and around one which
 `continue` ends (see [desugaring](./desugaring.md#escapes-and-loops)). Since
 each time round evaluates the inner `block`, each has a new breaker (see
-[breakers](../manual/runtime/breaker.md)). To end an outer `while` from an inner
-one, name a `block` around it: there is no other syntax for it.
+[breakers](../../src/flan-system/skeletons/core/base/Breaker.flan)). To end an
+outer `while` from an inner one, name a `block` around it: there is no other
+syntax for it.
 
 ```console
 $ flan

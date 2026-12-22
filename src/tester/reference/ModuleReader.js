@@ -115,7 +115,7 @@ export class ModuleReader {
     } = this.#module;
     const doc     = isBesideModule
       ? this.#noDocOf(this.#program.doc)
-      : this.#docOf(this.#program.doc, 'the module');
+      : this.#docOf(this.#program.doc, 'the module', true);
     const exports = this.#program.exports
       .map((exported) => this.#exportOf(this.#definitions.get(exported)));
 
@@ -125,11 +125,17 @@ export class ModuleReader {
 
     this.#throwIfProblems();
 
-    return new ReferenceNamespace({
+    const namespace = new ReferenceNamespace({
       scheme, name, sourcePath, doc, exports, skeleton, classes,
       sourceText: text,
       isSkeleton: skeletonOf !== null
     });
+
+    PageOutline.ofNamespace(namespace).problems
+      .forEach((problem) => this.#addProblem(problem));
+    this.#throwIfProblems();
+
+    return namespace;
   }
 
   /**
@@ -279,8 +285,8 @@ export class ModuleReader {
    * @param {?string} doc The text, or `null` if there is none.
    * @param {string} owner What it documents, as a problem names it.
    * @param {boolean} [hasSections] Whether it may have sections, with
-   *   headings, as a class's may: `##`, and `###` within one of those. By
-   *   default, it may not.
+   *   headings, as a class's and a module's may: `##`, and `###` within one
+   *   of those. By default, it may not.
    * @returns {string} The text, without blank lines at its ends.
    */
   #docOf(doc, owner, hasSections = false) {

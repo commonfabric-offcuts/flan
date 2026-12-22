@@ -99,6 +99,9 @@ pub enum FlanTokenKind {
     TemplateOpen(TemplateOpener),
     /// Opening `---` of a doc comment (not yet supported).
     DocComment,
+    /// Text which is no token, met in looking ahead (see
+    /// [`StatementLexer::peek_token`]), with its syntax error.
+    Malformed(Box<SyntaxError>),
 }
 
 /// A scanned Flan token with its byte range in the source text.
@@ -370,18 +373,35 @@ impl<'a> StatementLexer<'a> {
         self.skip_leading()
     }
 
-    /// Peeks the next token without consuming it (`BaseTokenizer.peek()`).
-    pub fn peek_token(&mut self) -> Result<FlanToken, SyntaxError> {
+    /// Peeks the next token without consuming it (`BaseTokenizer.peek()`). Where
+    /// the text there is no well-formed token, the result is a `Malformed` one,
+    /// whose error [`Self::next_token`] gives: so a parser which looks ahead
+    /// first reports what is wrong with what it has read, if anything is.
+    pub fn peek_token(&mut self) -> FlanToken {
         let saved_mark = self.inner.mark();
         let saved_last_token_end = self.last_token_end;
         let saved_last_ends_operand = self.last_ends_operand;
         let saved_last_end = self.last_end;
-        let tok = self.next_token()?;
+        let result = self.next_token();
         self.inner.reset(saved_mark);
+        let tok = result.unwrap_or_else(|error| {
+            // Where the token starts, or for a comment which does not end, the
+            // end of the text: in any case not right after what is before it.
+            let start = match self.inner.skip_whitespace() {
+                Ok(_) => self.inner.pos(),
+                Err(_) => self.inner.src().len(),
+            };
+            self.inner.reset(saved_mark);
+            FlanToken {
+                kind: FlanTokenKind::Malformed(Box::new(error)),
+                pos: start,
+                end: start,
+            }
+        });
         self.last_token_end = saved_last_token_end;
         self.last_ends_operand = saved_last_ends_operand;
         self.last_end = saved_last_end;
-        Ok(tok)
+        tok
     }
 
     /// Reads and consumes the next token (`StatementTokenizer.next()`).
@@ -523,7 +543,8 @@ impl<'a> StatementLexer<'a> {
             FlanTokenKind::Punct(p) if p.len() == 1 => TokenKind::Punctuation(p.as_bytes()[0]),
             FlanTokenKind::Punct(_)
             | FlanTokenKind::TemplateOpen(_)
-            | FlanTokenKind::DocComment => TokenKind::Word {
+            | FlanTokenKind::DocComment
+            | FlanTokenKind::Malformed(_) => TokenKind::Word {
                 is_identifier: false,
             },
             FlanTokenKind::Word { is_identifier } => TokenKind::Word { is_identifier },
@@ -1437,7 +1458,7 @@ mod tests {
         lex.end_at_line_breaks();
         assert!(lex.next_token().unwrap().is_word(lex.src(), "a"));
         // Line mode is on: newline produces End.
-        assert_eq!(lex.peek_token().unwrap().kind, FlanTokenKind::End);
+        assert_eq!(lex.peek_token().kind, FlanTokenKind::End);
 
         // Suspend line mode: newline is skipped and `b` is scanned.
         let saved = lex.suspend_line_mode();
@@ -1445,6 +1466,6 @@ mod tests {
 
         // Unsuspend line mode: newline before `c` produces End again.
         lex.unsuspend_line_mode(saved);
-        assert_eq!(lex.peek_token().unwrap().kind, FlanTokenKind::End);
+        assert_eq!(lex.peek_token().kind, FlanTokenKind::End);
     }
 }

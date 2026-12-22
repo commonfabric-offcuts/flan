@@ -1404,7 +1404,10 @@ fn check_static_constructor(
     Ok(())
 }
 
-fn has_static_member_fn_guards(node: &ClassDef, ivars: &HashMap<&Wtf8String, &ClassVarDecl>) -> bool {
+fn has_static_member_fn_guards(
+    node: &ClassDef,
+    ivars: &HashMap<&Wtf8String, &ClassVarDecl>,
+) -> bool {
     for list in [&node.static_methods, &node.static_funcs] {
         for f in list {
             for p in &f.params {
@@ -1450,7 +1453,12 @@ fn check_static_member_fn_guards(
                             reference_text_of(&g.name)
                         )
                     };
-                    return Err(syn_err(ctx.source, ctx.path, span_or(&g.span, fallback), msg));
+                    return Err(syn_err(
+                        ctx.source,
+                        ctx.path,
+                        span_or(&g.span, fallback),
+                        msg,
+                    ));
                 }
                 Ok(())
             };
@@ -1572,11 +1580,15 @@ fn check_guard_uses(
     }
     if ctx.helpers.contains_key(&g.name) || ctx.making == Some(&g.name) {
         if !ctx.all_ivars_assigned(state) {
-            let word = ctx.helpers.get(&g.name).copied().unwrap_or(if ctx.is_static {
-                "static member class"
-            } else {
-                "member class"
-            });
+            let word = ctx
+                .helpers
+                .get(&g.name)
+                .copied()
+                .unwrap_or(if ctx.is_static {
+                    "static member class"
+                } else {
+                    "member class"
+                });
             return Err(syn_err(
                 ctx.source,
                 ctx.path,
@@ -1710,10 +1722,7 @@ fn analyze_member_class_made<'a>(
             ctx.source,
             ctx.path,
             here,
-            format!(
-                "Cannot make {word} `{}` twice.",
-                reference_text_of(name)
-            ),
+            format!("Cannot make {word} `{}` twice.", reference_text_of(name)),
         ));
     }
 

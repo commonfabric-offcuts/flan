@@ -4544,3 +4544,157 @@ const b = new Box(10)
         Some("[15,10]")
     );
 }
+
+#[test]
+fn static_members_inheritance_operators_and_metaclass_surfaces() {
+    let src = r#"
+import { Class } from core:base
+class Base {
+  const ?tag
+  static const K = 10
+  static let count = 0
+  static { count += 1 }
+  constructor(?tag) {}
+  static fn helper(x) => K + x
+  static final public id() => this.name
+  static public bump(d) { count += d; => count }
+  static public "get total"() => count
+  static public "op ()"(x, ?y) => helper(y ?? x)
+  static public "op +"(x) => K + x
+  static public "op as from"(x) => new (this)(x)
+  public "get tag"() => tag ?? @none
+  public fromInst() => [class.K, class.count, class.helper(2), class.total, class(*#.bump(3))]
+}
+class Sub extends Base {
+  static const K = 20
+  static public bump(d) => super.bump(d * 2)
+  static public subK() => K
+}
+const b = new Base()
+const s = new Sub()
+=> [
+  Base.id(), Sub.id(),
+  Base.total, Sub.total,
+  Base.bump(1), Sub.bump(1),
+  Sub.subK(),
+  Base(5), Sub(5),
+  [1, 2].map(Base),
+  Base + 7,
+  (99 as Base).tag,
+  (99 as Sub).tag,
+  (99 as Sub) instanceof Sub,
+  b.fromInst(),
+  s.fromInst(),
+  Base.class.name,
+  Sub.class.superclass == Base.class,
+  Base.class instanceof Class
+]
+"#;
+    let (res, _) = eval_debug(src, ParseMode::Program);
+    assert_eq!(
+        res.as_deref(),
+        Some(
+            "[@Base,@Sub,1,1,2,3,20,15,15,[11,12],17,99,99,true,[10,2,12,2,5],[10,3,12,5,8],@\"metaclass Base\",true,true]"
+        )
+    );
+
+    // Overriding a `static final` method fails with `OverrideFinalMethod`.
+    let (mut s, _) = new_session();
+    let bad = "class A { static final public m() => 1 }; unused class B extends A { static public m() => 2 }";
+    let err = s.eval(bad, Some("p"), ParseMode::Eval).unwrap_err();
+    assert_eq!(
+        s.format_error(&err, Some(bad), Some("p")),
+        "p:1:43-95: Cannot override `static final` method `m` of class `A`."
+    );
+}
+
+#[test]
+fn member_classes_readiness_spans_and_static_frames() {
+    // Instance member classes capture per-instance state; static member classes
+    // share outer static state and initialize in text order.
+    let src = r#"
+class Outer {
+  const x
+  static const S = 100
+  constructor(x) {}
+  class Inst {
+    const y
+    constructor(y) {}
+    public val() => [x, y, Outer.S]
+  }
+  static class SInner {
+    static const V = S + 1
+    static public val() => [V, Outer.S]
+  }
+  public makeInst(y) => new Inst(y)
+  public instClass() => Inst
+  static public sval() => SInner.val()
+}
+const o1 = new Outer(1)
+const o2 = new Outer(2)
+const i1 = o1.makeInst(10)
+const i2 = o2.makeInst(20)
+=> [
+  i1.val(),
+  i2.val(),
+  o1.instClass() == o1.instClass(),
+  o1.instClass() == o2.instClass(),
+  i1 instanceof o1.instClass(),
+  i1 instanceof o2.instClass(),
+  Outer.sval()
+]
+"#;
+    let (res, _) = eval_debug(src, ParseMode::Program);
+    assert_eq!(
+        res.as_deref(),
+        Some("[[1,10,100],[2,20,100],true,false,true,false,[101,100]]")
+    );
+
+    // Unready class `StaticRef` inherits the exact enclosing span across forms.
+    for (prog, expected_loc) in [
+        (
+            "unused class A { static const T = 1; unused static const S = new A().f(); public f() => class.T }",
+            "p:1:62-72",
+        ),
+        (
+            "unused class A { static const T = 1; unused static const S = new A().f(); public f() => class.T + 1 }",
+            "p:1:89-99",
+        ),
+        (
+            "unused class A { static const T = 1; unused static const S = new A().f(); public f() { return class.T } }",
+            "p:1:88-101",
+        ),
+        (
+            "unused class A { static const T = 1; unused static const S = new A().f(); public f() { const x = class.T; return x } }",
+            "p:1:88-104",
+        ),
+    ] {
+        let (mut sess, _) = new_session();
+        let err = sess.eval(prog, Some("p"), ParseMode::Eval).unwrap_err();
+        assert!(err.ends_run(), "expected ends_run for `{prog}`");
+        assert_eq!(
+            sess.format_error(&err, Some(prog), Some("p")),
+            format!("{expected_loc}: Cannot use class `A` before its initialization is complete.")
+        );
+    }
+
+    // Static block stack frames use the defining class's span as call site.
+    let frame_prog = r#"
+import { locationOf } from core:errors
+fn fail() { throw #a@1(1) }
+class Static {
+  static { if (this.name == @Under) { fail() } }
+}
+fn defineUnder() {
+  class Under extends Static { }
+  return Under
+}
+=> try { => defineUnder() } catch (e) { => e.stack.map(fn (-, f) => locationOf(f[@span])) }
+"#;
+    let (res, _) = eval_debug(frame_prog, ParseMode::Program);
+    let rendered = res.expect("stack result");
+    assert_eq!(
+        rendered,
+        r#"["program@52+13","program@121+6","program@155+30","program@215+13"]"#
+    );
+}

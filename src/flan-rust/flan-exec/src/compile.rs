@@ -248,7 +248,8 @@ pub(crate) struct ClassCode {
     pub(crate) class_slot: u32,
     pub(crate) vars: Vec<CompiledClassVar>,
     pub(crate) ctor: FuncCodeId,
-    pub(crate) ctor_is_simple: bool,
+    pub(crate) ctor_span: Span,
+    pub(crate) ctor_is_default_pass: bool,
     pub(crate) ctor_is_simple_zero_arg: bool,
     pub(crate) methods: Vec<(Wtf8String, FuncCodeId)>,
     pub(crate) final_method_names: Vec<Wtf8String>,
@@ -279,7 +280,8 @@ impl ClassCode {
             class_slot: 0,
             vars: Vec::new(),
             ctor: FuncCodeId(0),
-            ctor_is_simple: false,
+            ctor_span: Span::default(),
+            ctor_is_default_pass: false,
             ctor_is_simple_zero_arg: false,
             methods: Vec::new(),
             final_method_names: Vec::new(),
@@ -572,6 +574,7 @@ pub(crate) enum CompiledStmt {
         guard: Option<CompiledGuardRef>,
         value: ExprId,
         value_span: Span,
+        stmt_span: Span,
     },
     Let {
         slot: u32,
@@ -580,6 +583,7 @@ pub(crate) enum CompiledStmt {
         guard: Option<CompiledGuardRef>,
         value: Option<ExprId>,
         value_span: Option<Span>,
+        stmt_span: Span,
     },
     Assign {
         target: AssignTarget,
@@ -664,6 +668,7 @@ pub(crate) enum CompiledExpr {
         test_span: Span,
         then_branch: ExprId,
         else_branch: Option<ExprId>,
+        span: Span,
     },
     Block {
         stmts: Vec<StmtId>,
@@ -677,6 +682,7 @@ pub(crate) enum CompiledExpr {
         is_breaker_reachable: bool,
         /// Whether any direct same-frame `LocalBreak` targets this block.
         is_break_target: bool,
+        span: Span,
     },
     Loop {
         body: ExprId,
@@ -785,12 +791,14 @@ pub(crate) enum CompiledExpr {
         expr: Option<ExprId>,
         optional: bool,
         expr_span: Option<Span>,
+        span: Span,
     },
     LocalBreak {
         target_block: ExprId,
         expr: Option<ExprId>,
         optional: bool,
         expr_span: Option<Span>,
+        span: Span,
     },
     Template {
         pieces: Vec<Wtf8String>,
@@ -2143,9 +2151,7 @@ impl<'a> Compiler<'a> {
                         CompileFnKind::ClassCtor { .. }
                         | CompileFnKind::ClassMethod
                         | CompileFnKind::StaticCtor { .. }
-                        | CompileFnKind::StaticMethod { .. } => {
-                            (BoundaryKind::ClassMemberFn, None)
-                        }
+                        | CompileFnKind::StaticMethod { .. } => (BoundaryKind::ClassMemberFn, None),
                     };
                     self.boundaries
                         .push(Boundary::with_kind(boundary_kind, self_name));
@@ -2464,7 +2470,8 @@ impl<'a> Compiler<'a> {
                         methods.push((mname, mid));
                     }
 
-                    let (ctor_is_simple, ctor_is_simple_zero_arg) = classify_simple_ctor(class_def);
+                    let (ctor_is_default_pass, ctor_is_simple_zero_arg) =
+                        classify_simple_ctor(class_def);
 
                     let has_statics = class_def.has_statics();
                     self.classes[class_code_id.0 as usize] = ClassCode {
@@ -2480,7 +2487,8 @@ impl<'a> Compiler<'a> {
                         class_slot,
                         vars,
                         ctor: ctor_id,
-                        ctor_is_simple,
+                        ctor_span: class_def.instance_constructor.span.clone(),
+                        ctor_is_default_pass,
                         ctor_is_simple_zero_arg,
                         methods: methods.clone(),
                         final_method_names: class_def.final_method_names.clone(),
@@ -2799,6 +2807,7 @@ impl<'a> Compiler<'a> {
                             guard,
                             value: val_id,
                             value_span: exec_span(&c.value).clone(),
+                            stmt_span: c.span.clone(),
                         };
                         stack.push(CompileWork::BindConst {
                             name: c.name.clone(),
@@ -2831,6 +2840,7 @@ impl<'a> Compiler<'a> {
                             guard,
                             value: val_id,
                             value_span: val_span,
+                            stmt_span: l.span.clone(),
                         };
                         stack.push(CompileWork::BindLet {
                             name: l.name.clone(),
@@ -3057,7 +3067,7 @@ impl<'a> Compiler<'a> {
                 test,
                 then_branch,
                 else_branch,
-                ..
+                span,
             } => {
                 let test_id = self.reserve_expr();
                 let then_id = self.reserve_expr();
@@ -3067,6 +3077,7 @@ impl<'a> Compiler<'a> {
                     test_span: test.span().clone(),
                     then_branch: then_id,
                     else_branch: else_id,
+                    span: span.clone(),
                 };
                 if let (Some(eb), Some(eid)) = (else_branch.as_deref(), else_id) {
                     stack.push(CompileWork::Expr {
@@ -3087,7 +3098,7 @@ impl<'a> Compiler<'a> {
                 breaker,
                 statements,
                 result,
-                ..
+                span,
             } => {
                 if breaker.as_ref().and_then(Wtf8String::as_str) == Some("break return")
                     && statements.is_empty()
@@ -3123,6 +3134,7 @@ impl<'a> Compiler<'a> {
                     breaker: None,
                     is_breaker_reachable: false,
                     is_break_target: false,
+                    span: span.clone(),
                 };
             }
             Expr::Loop { body, .. } => {
@@ -3314,6 +3326,7 @@ impl<'a> Compiler<'a> {
                                         expr: expr_opt,
                                         optional,
                                         expr_span,
+                                        span: span.clone(),
                                     };
                                 }
                                 LocalEscapeKind::Block(target_block) => {
@@ -3328,6 +3341,7 @@ impl<'a> Compiler<'a> {
                                         expr: expr_opt,
                                         optional,
                                         expr_span,
+                                        span: span.clone(),
                                     };
                                 }
                             }
@@ -3865,6 +3879,7 @@ impl<'a> Compiler<'a> {
                 breaker: None,
                 is_breaker_reachable: false,
                 is_break_target: false,
+                span: Span::default(),
             };
             stack.push(CompileWork::Expr {
                 ast: body_ast,
@@ -4130,6 +4145,7 @@ impl<'a> Compiler<'a> {
             breaker: None,
             is_breaker_reachable: false,
             is_break_target: false,
+            span: Span::default(),
         };
         for (ast, eid) in expr_work.into_iter().rev() {
             stack.push(CompileWork::Expr {
@@ -4152,9 +4168,10 @@ fn stmt_span(stmt: &Statement) -> &Span {
 }
 
 /// Mirrors JS `Translator.#simpleConstructorElseNull` to determine whether the
-/// constructor runs without pushing a constructor frame (`ctor_is_simple`) and
-/// whether it takes zero arguments (`ctor_is_simple_zero_arg`, reporting
-/// `MethodArgCount("op new")` instead of `FunctionArgCount`).
+/// constructor is a synthesized pass-through default constructor
+/// (`ctor_is_default_pass`) and whether it is a simple zero-arg constructor
+/// (`ctor_is_simple_zero_arg`, reporting `MethodArgCount("op new")` instead of
+/// `FunctionArgCount`).
 fn classify_simple_ctor(class_def: &ClassDef) -> (bool, bool) {
     let ctor = &class_def.instance_constructor;
     let ivar_names: HashSet<&Wtf8String> =
@@ -4162,8 +4179,10 @@ fn classify_simple_ctor(class_def: &ClassDef) -> (bool, bool) {
     let two_rests = ctor.params.len() == 2
         && ctor.params[0].kind == ParamKind::Rest
         && ctor.params[0].guard.is_none()
+        && ctor.params[0].span.start.is_none()
         && ctor.params[1].kind == ParamKind::KeywordRest
-        && ctor.params[1].guard.is_none();
+        && ctor.params[1].guard.is_none()
+        && ctor.params[1].span.start.is_none();
     let args_name = if two_rests {
         ctor.params[0].name.as_ref()
     } else {
@@ -4274,7 +4293,7 @@ fn classify_simple_ctor(class_def: &ClassDef) -> (bool, bool) {
         }
     }
 
-    (true, !pass)
+    (pass, !pass)
 }
 
 fn span_over(first: &Span, last: &Span) -> Span {

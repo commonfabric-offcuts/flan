@@ -256,7 +256,7 @@ nan
 ## What the methods share
 
 Every value of type `float` is of the
-[class](../../../../../docs/manual/runtime/class.md) `Float`, which is under
+[class](./Class.flan) `Float`, which is under
 `Value`. Besides the [universal
 methods](../../../../../docs/manual/data-model/README.md#universal-methods), a
 `float` has the ones on this page.
