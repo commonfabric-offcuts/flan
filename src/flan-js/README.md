@@ -265,6 +265,9 @@ order, each depending only on those before it:
   (`SpanLocations`), output batching (`OutputBuffer`), and the terminal
   background query's replies (`TerminalReply`, `ColorMode`).
   Runtime-neutral.
+* `session-editor/` (`@this/session-editor`): the editor of an interactive
+  `flan` session's entries: the keys a terminal sends (`KeyReader`), and the
+  entry which they edit and how it is drawn (`EntryEditor`). Runtime-neutral.
 * `cli-node/` (`@this/cli-node`): the Node side of the tools, `NodeIo` and
   `TerminalQuery`, which only the tools' `bin/` entries use. The one
   Node-only package; the browser test run leaves out its tests.

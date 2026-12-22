@@ -31,6 +31,7 @@ digraph packages {
   "hash-sha256";
   "lexer";
   "output";
+  "session-editor";
   "sha256";
   "standard-pickles";
   "std-builtins";
@@ -42,7 +43,7 @@ digraph packages {
   "util";
 
   "cli-common" -> "flan-system";
-  "cli-node" -> "cli-common";
+  "cli-node" -> "session-editor";
   "codec-debug" -> "codec-fval1";
   "codec-fval1" -> "fval-syntax";
   "codec-fval1" -> "output";
@@ -76,6 +77,7 @@ digraph packages {
   "hash-sha256" -> "sha256";
   "lexer" -> "util";
   "output" -> "util";
+  "session-editor" -> "cli-common";
   "sha256" -> "error";
   "standard-pickles" -> "error";
   "std-builtins" -> "flan-parse";

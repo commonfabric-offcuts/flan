@@ -1,0 +1,20 @@
+{
+  "name": "@this/session-editor",
+  "version": "0.3.0",
+  "type": "module",
+  "private": true,
+
+  "exports": {
+    ".": "./index.js"
+  },
+  "imports": {
+    "#x/*": "./export/*.js",
+    "#p/*": "./private/*.js"
+  },
+
+  "dependencies": {
+    "@this/cli-common": "*",
+    "@this/text-width": "*",
+    "@this/util": "*"
+  }
+}
