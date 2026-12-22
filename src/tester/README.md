@@ -167,6 +167,8 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
     versions only, none for unreleased changes.
   * `check-links.js`: every relative link in the Markdown files, and in those
     doc comments, resolves, anchors included.
+  * `check-doc-paths.js`: every path of a doc which a file names in plain text,
+    as a comment does, exists. `DocPathMention.js` finds them.
   * `check-examples.js`: runs the command examples in the Markdown files, and in
     those doc comments, against an `fvi` and a `flan`, through `ShellHarness`,
     and compares what they show; and checks that the `fvi` takes each example
