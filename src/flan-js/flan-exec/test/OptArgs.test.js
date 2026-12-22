@@ -260,7 +260,7 @@ describe('ArgListExec', () => {
    * @returns {*} The piece.
    */
   const piece = (exec, kind, more = {}) =>
-    ({ exec, kind, method: null, span: null, step: null, ...more });
+    ({ exec, kind, method: null, span: null, ...more });
 
   /**
    * Makes a span starting at a position.
@@ -362,8 +362,8 @@ describe('ArgListExec', () => {
     const long = arrayOf(FabricArray.MAX_LENGTH);
     const list = new ArgListExec([
       piece(new LiteralExec(one, null), 'one'),
-      piece(new LiteralExec(long, null), 'spread', { step: span })
-    ], null);
+      piece(new LiteralExec(long, null), 'spread')
+    ], span);
 
     expect(() => list.valuesOf(frame, null)).toThrow(
       `p@5+3: Array too long: more than ${FabricArray.MAX_LENGTH} elements.`);

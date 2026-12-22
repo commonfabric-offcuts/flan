@@ -1,0 +1,8 @@
+fn nest(v) { let x = v; let i = 0; while (i < 512) { x = [x]; i += 1 }; => x }
+const v = 1
+const r = { a: v }
+const deep = nest(0)
+stdout.printStr(`${nest({ ...r }) :==: nest(r)} `)
+stdout.printStr(`${nest({ ...r, a: ?void, b: delete }) :==: nest(r)} `)
+stdout.printStr(`${{ a: [deep], ...{ a: [nest(0)] }, a: ?[deep] }.size}\n`)
+nest({ ...r, a: v }) :==: nest(r)

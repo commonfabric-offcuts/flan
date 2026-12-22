@@ -11,17 +11,16 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use flan_ast::{BinaryOp, CompoundOp, UnaryOp};
-use flan_data_model::{FabricRecord, Problem, RuntimeError, Value};
+use flan_data_model::{Problem, RuntimeError, Value};
 use flan_util::{Span, Wtf8Buf, Wtf8String};
 use num_bigint::{BigInt, Sign};
 
 use crate::compile::{
-    ArrayStepKind, AssignGuardMode, AssignTarget, CaptureSpec, ClassCodeId, CodeUnit,
-    CompiledArrayItem, CompiledBlockResult, CompiledCallArg, CompiledDef, CompiledExpr,
-    CompiledGuardRef, CompiledMessageName, CompiledPickleTag, CompiledRecordEntry,
-    CompiledRecordKey, CompiledRecordValue, CompiledStmt, ExprId, FuncCodeId, KwStep, KwStepKind,
-    MemberGuardMode, MemberVarKind, RecordStepKind, StaticRefContext, StmtId, TopLevelEntry,
-    TopLevelSlot, VarLoc,
+    AssignGuardMode, AssignTarget, CaptureSpec, ClassCodeId, CodeUnit, CompiledArrayItem,
+    CompiledBlockResult, CompiledCallArg, CompiledDef, CompiledExpr, CompiledGuardRef,
+    CompiledMessageName, CompiledPickleTag, CompiledRecordEntry, CompiledRecordKey,
+    CompiledRecordValue, CompiledStmt, ExprId, FuncCodeId, MemberGuardMode, MemberVarKind,
+    RecordStep, RecordStepKind, StaticRefContext, StmtId, TopLevelEntry, TopLevelSlot, VarLoc,
 };
 use crate::heap::{
     BreakerId, CaptureSlot, CellId, CheckpointLog, ClassResolvedGuards, DeferredFnGuards,
@@ -31,10 +30,10 @@ use crate::heap::{
 };
 use crate::higher_order::{CollectionIterState, IterStep};
 use crate::methods::{
-    OrderedChanges, array_get, array_len, array_size, check_allowed_keywords,
-    check_dense_array_args, check_no_keywords, check_positional_count, eval_as, eval_binary,
-    eval_getter, eval_index, eval_method_call, eval_unary, extract_dense_array_args,
-    missing_method_error, record_map, record_overlay, record_with_pairs, record_without_keys,
+    array_get, array_len, array_size, check_allowed_keywords, check_dense_array_args,
+    check_no_keywords, check_positional_count, eval_as, eval_binary, eval_getter, eval_index,
+    eval_method_call, eval_unary, extract_dense_array_args, missing_method_error,
+    record_contains_key, record_map,
 };
 use crate::problem_err;
 use crate::runtime_value::{
@@ -393,12 +392,7 @@ enum CoercionAfter {
     },
     RecordSpread {
         expr_id: ExprId,
-        step_idx: usize,
-        entry_idx: usize,
-        pending_pairs: Vec<(PendingRecordKey, RuntimeValue)>,
-        pending_keys: Vec<PendingRecordKey>,
-        pending_overlays: Vec<RuntimeValue>,
-        record: RuntimeValue,
+        acc: Box<RecordAcc>,
         span: Span,
     },
     TemplateKwSpread {
@@ -460,20 +454,17 @@ enum CallArgWait {
     },
 }
 
-enum PendingKwOverlay {
-    Rec(RuntimeValue),
-    Lit(Wtf8String, RuntimeValue),
-}
-
-struct KwRecordBuilder {
-    /// Preserved container identity when built from a single spread or a
-    /// spread followed only by no-op overlays or `.with()` steps.
+/// The record which a record literal, or a call's keyword arguments, makes, as
+/// its entries are added to it.
+struct RecordBuilder {
+    /// The record itself, while just one of those laid over the empty one has
+    /// entries, and it is a spread's.
     passthrough: Option<RuntimeValue>,
-    /// Mutable accumulated entries when not in passthrough state.
+    /// The entries, otherwise.
     map: BTreeMap<Wtf8String, RuntimeValue>,
 }
 
-impl KwRecordBuilder {
+impl RecordBuilder {
     fn new() -> Self {
         Self {
             passthrough: None,
@@ -494,54 +485,71 @@ impl KwRecordBuilder {
         }
     }
 
-    fn get_existing(&self, key: &Wtf8String) -> Option<RuntimeValue> {
-        if let Some(ref rec) = self.passthrough {
-            match rec {
-                RuntimeValue::Data(Value::Record(r)) => {
-                    r.get(key).map(|v| RuntimeValue::Data(v.clone()))
-                }
-                RuntimeValue::RuntimeRecord(r) => r.get(key).cloned(),
-                _ => unreachable!("passthrough holds a Record"),
-            }
-        } else {
-            self.map.get(key).cloned()
+    fn insert(
+        &mut self,
+        k: Wtf8String,
+        v: RuntimeValue,
+        call_span: &Span,
+    ) -> Result<(), EvalError> {
+        if k.code_point_len() > flan_data_model::MAX_SYMBOL_LENGTH {
+            return Err(EvalError::Runtime(
+                RuntimeError::symbol_too_long().with_span(call_span.clone()),
+            ));
         }
-    }
-
-    fn insert_direct(&mut self, k: Wtf8String, v: RuntimeValue) {
         self.materialize_passthrough();
         self.map.insert(k, v);
+        Ok(())
     }
 
-    fn apply_with_pairs(
+    /// Adds the record which `intrinsics.record` makes of keys and values,
+    /// which are drained: checks each key's class, and then its length.
+    fn add_pairs(
         &mut self,
-        pairs: Vec<(Wtf8String, RuntimeValue)>,
+        pairs: &mut Vec<(PendingRecordKey, RuntimeValue)>,
+        call_span: &Span,
     ) -> Result<(), EvalError> {
-        let mut ordered = OrderedChanges::new();
-        for (k, v) in pairs {
-            ordered.set(k, v);
+        let resolved = pairs
+            .drain(..)
+            .enumerate()
+            .map(|(i, (key, val))| Ok((key.resolve("record", 2 * i + 1)?, val)))
+            .collect::<Result<Vec<_>, EvalError>>()?;
+        for (k, v) in resolved {
+            self.insert(k, v, call_span)?;
         }
-        let mut changed = false;
-        for (key, value) in ordered.entries() {
-            match self.get_existing(key) {
-                Some(current) => {
-                    if !current.data_equals(value)? {
-                        changed = true;
-                        break;
-                    }
-                }
-                None => {
-                    changed = true;
-                    break;
-                }
-            }
+        Ok(())
+    }
+
+    /// Adds the record which `with`, on the empty one, makes of a key and an
+    /// optional value.
+    fn add_optional(
+        &mut self,
+        key: PendingRecordKey,
+        val: Option<RuntimeValue>,
+        call_span: &Span,
+    ) -> Result<(), EvalError> {
+        let k = key.resolve("with", 1)?;
+        match val {
+            Some(v) => self.insert(k, v, call_span),
+            None => Ok(()),
         }
-        if !changed {
+    }
+
+    /// Removes the entries of the given keys, which are drained, as `without`
+    /// does.
+    fn remove_keys(&mut self, keys: &mut Vec<PendingRecordKey>) -> Result<(), EvalError> {
+        let resolved = keys
+            .drain(..)
+            .enumerate()
+            .map(|(i, key)| key.resolve("without", i + 1))
+            .collect::<Result<Vec<_>, EvalError>>()?;
+        if let Some(rec) = &self.passthrough
+            && !resolved.iter().any(|k| record_contains_key(rec, k))
+        {
             return Ok(());
         }
         self.materialize_passthrough();
-        for (k, v) in ordered.into_entries() {
-            self.map.insert(k, v);
+        for k in resolved {
+            self.map.remove(&k);
         }
         Ok(())
     }
@@ -615,14 +623,12 @@ struct CallArgsAcc {
     /// True when the AST has exactly one keyword item and it is a
     /// `KeywordSpread` (`#.m(...: k)`), preserving `k` itself.
     single_kw_spread: bool,
-    /// Current step index inside `kw_steps`.
+    /// Index of the current step in `kw_steps`.
     kw_step_idx: usize,
-    /// Accumulated keyword pairs for the active `KwStepKind::Pairs` step.
+    /// The keyword arguments of the current `Pairs` step evaluated so far.
     kw_pending_pairs: Vec<(PendingRecordKey, RuntimeValue)>,
-    /// Accumulated spread/literal overlays for the active `KwStepKind::Overlay` step.
-    kw_pending_overlays: Vec<PendingKwOverlay>,
-    /// Mutable keyword record builder built once in O(N log N).
-    kw_builder: KwRecordBuilder,
+    /// The record of the keyword arguments so far.
+    kw_builder: RecordBuilder,
 }
 
 impl CallArgsAcc {
@@ -679,8 +685,7 @@ impl CallArgsAcc {
             single_kw_spread,
             kw_step_idx: 0,
             kw_pending_pairs: Vec::new(),
-            kw_pending_overlays: Vec::new(),
-            kw_builder: KwRecordBuilder::new(),
+            kw_builder: RecordBuilder::new(),
         }
     }
 
@@ -692,16 +697,8 @@ impl CallArgsAcc {
             marker.mark_value(v);
         }
         for (k, v) in &self.kw_pending_pairs {
-            if let PendingRecordKey::Computed { val, .. } = k {
-                marker.mark_value(val);
-            }
+            k.trace_gc(marker);
             marker.mark_value(v);
-        }
-        for ov in &self.kw_pending_overlays {
-            match ov {
-                PendingKwOverlay::Rec(r) => marker.mark_value(r),
-                PendingKwOverlay::Lit(_, v) => marker.mark_value(v),
-            }
         }
         self.kw_builder.trace_gc(marker);
     }
@@ -763,6 +760,62 @@ enum ArrayCurKind {
 enum PendingRecordKey {
     Static(Wtf8String),
     Computed { val: RuntimeValue, key_span: Span },
+}
+
+impl PendingRecordKey {
+    /// Gets the key, checking the class of a computed one, which is the
+    /// argument at `index` (from 1) of a call of the method `method_name`.
+    fn resolve(self, method_name: &str, index: usize) -> Result<Wtf8String, EvalError> {
+        match self {
+            Self::Static(s) => Ok(s),
+            Self::Computed { val, key_span } => {
+                expect_record_key_val(&val, method_name, index, &key_span)
+            }
+        }
+    }
+
+    fn trace_gc(&self, marker: &mut GcMarker<'_>) {
+        if let Self::Computed { val, .. } = self {
+            marker.mark_value(val);
+        }
+    }
+}
+
+/// A record literal as its entries are evaluated.
+struct RecordAcc {
+    /// Index of the current step in the literal's `steps`.
+    step_idx: usize,
+    /// Index of the next entry to evaluate.
+    entry_idx: usize,
+    /// The entries of the current `Pairs` step evaluated so far.
+    pending_pairs: Vec<(PendingRecordKey, RuntimeValue)>,
+    /// The keys of the current `Removals` step evaluated so far.
+    pending_keys: Vec<PendingRecordKey>,
+    /// The record so far.
+    builder: RecordBuilder,
+}
+
+impl RecordAcc {
+    fn new() -> Self {
+        Self {
+            step_idx: 0,
+            entry_idx: 0,
+            pending_pairs: Vec::new(),
+            pending_keys: Vec::new(),
+            builder: RecordBuilder::new(),
+        }
+    }
+
+    fn trace_gc(&self, marker: &mut GcMarker<'_>) {
+        for (k, v) in &self.pending_pairs {
+            k.trace_gc(marker);
+            marker.mark_value(v);
+        }
+        for k in &self.pending_keys {
+            k.trace_gc(marker);
+        }
+        self.builder.trace_gc(marker);
+    }
 }
 
 enum RecordCurState {
@@ -1073,13 +1126,8 @@ enum Cont {
     /// Evaluating entries of a compiled record literal.
     Record {
         expr_id: ExprId,
-        step_idx: usize,
-        entry_idx: usize,
         state: RecordCurState,
-        pending_pairs: Vec<(PendingRecordKey, RuntimeValue)>,
-        pending_keys: Vec<PendingRecordKey>,
-        pending_overlays: Vec<RuntimeValue>,
-        record: RuntimeValue,
+        acc: Box<RecordAcc>,
         span: Span,
     },
     /// Evaluating computed tag of `Expr::Pickle`.
@@ -1305,39 +1353,14 @@ impl Cont {
                     marker.mark_value(v);
                 }
             }
-            Self::Record {
-                state,
-                pending_pairs,
-                pending_keys,
-                pending_overlays,
-                record,
-                ..
-            } => {
+            Self::Record { state, acc, .. } => {
                 match state {
-                    RecordCurState::PairVal {
-                        key: PendingRecordKey::Computed { val, .. },
-                        ..
+                    RecordCurState::PairVal { key, .. } | RecordCurState::OptVal { key } => {
+                        key.trace_gc(marker);
                     }
-                    | RecordCurState::OptVal {
-                        key: PendingRecordKey::Computed { val, .. },
-                    } => marker.mark_value(val),
                     _ => {}
                 }
-                for (k, v) in pending_pairs {
-                    if let PendingRecordKey::Computed { val, .. } = k {
-                        marker.mark_value(val);
-                    }
-                    marker.mark_value(v);
-                }
-                for k in pending_keys {
-                    if let PendingRecordKey::Computed { val, .. } = k {
-                        marker.mark_value(val);
-                    }
-                }
-                for ov in pending_overlays {
-                    marker.mark_value(ov);
-                }
-                marker.mark_value(record);
+                acc.trace_gc(marker);
             }
             Self::PicklePayload {
                 tag: PendingPickleTag::Computed(v),
@@ -2692,16 +2715,7 @@ impl<'a> Vm<'a> {
             }
             CompiledExpr::Record { span, .. } => {
                 let stamped = self.stamp(span);
-                self.advance_record(
-                    expr_id,
-                    0,
-                    0,
-                    Vec::new(),
-                    Vec::new(),
-                    Vec::new(),
-                    RuntimeValue::Data(Value::Record(FabricRecord::empty())),
-                    stamped,
-                )
+                self.advance_record(expr_id, Box::new(RecordAcc::new()), stamped)
             }
             CompiledExpr::Pickle {
                 tag,
@@ -4303,22 +4317,7 @@ impl<'a> Vm<'a> {
                             let call_span = self.stamp(
                                 &call_kw_steps_of(&code, expr_id)[acc.kw_step_idx].call_span,
                             );
-                            let k = match key {
-                                PendingRecordKey::Static(s) => s,
-                                PendingRecordKey::Computed { val: kv, key_span } => {
-                                    expect_record_key_val(&kv, "with", 1, &key_span)?
-                                }
-                            };
-                            if let Some(v) = val {
-                                if k.code_point_len() > flan_data_model::MAX_SYMBOL_LENGTH {
-                                    return Err(EvalError::Runtime(
-                                        RuntimeError::symbol_too_long().with_span(call_span),
-                                    ));
-                                }
-                                acc.kw_builder
-                                    .apply_with_pairs(vec![(k, v)])
-                                    .map_err(|e| attach_span_stamped(e, &call_span))?;
-                            }
+                            acc.kw_builder.add_optional(key, val, &call_span)?;
                             acc.kw_step_idx += 1;
                         } else {
                             let v = require_val(val, kw_use, &val_span)?;
@@ -4582,13 +4581,8 @@ impl<'a> Vm<'a> {
             }
             Cont::Record {
                 expr_id,
-                step_idx,
-                entry_idx,
                 state,
-                mut pending_pairs,
-                mut pending_keys,
-                pending_overlays,
-                mut record,
+                mut acc,
                 span,
             } => match state {
                 RecordCurState::PairKey {
@@ -4599,106 +4593,47 @@ impl<'a> Vm<'a> {
                     let kv = require_val(val, "a method argument", &key_span)?;
                     self.cont_stack.push(Cont::Record {
                         expr_id,
-                        step_idx,
-                        entry_idx,
                         state: RecordCurState::PairVal {
                             key: PendingRecordKey::Computed { val: kv, key_span },
                             val_span,
                         },
-                        pending_pairs,
-                        pending_keys,
-                        pending_overlays,
-                        record,
+                        acc,
                         span,
                     });
                     Ok(VmAction::Eval(val_expr))
                 }
                 RecordCurState::PairVal { key, val_span } => {
                     let v = require_val(val, "a method argument", &val_span)?;
-                    pending_pairs.push((key, v));
-                    self.advance_record(
-                        expr_id,
-                        step_idx,
-                        entry_idx,
-                        pending_pairs,
-                        pending_keys,
-                        pending_overlays,
-                        record,
-                        span,
-                    )
+                    acc.pending_pairs.push((key, v));
+                    self.advance_record(expr_id, acc, span)
                 }
                 RecordCurState::RemovalKey { key_span } => {
                     let kv = require_val(val, "a method argument", &key_span)?;
-                    pending_keys.push(PendingRecordKey::Computed { val: kv, key_span });
-                    self.advance_record(
-                        expr_id,
-                        step_idx,
-                        entry_idx,
-                        pending_pairs,
-                        pending_keys,
-                        pending_overlays,
-                        record,
-                        span,
-                    )
+                    acc.pending_keys
+                        .push(PendingRecordKey::Computed { val: kv, key_span });
+                    self.advance_record(expr_id, acc, span)
                 }
                 RecordCurState::OptKey { key_span, val_expr } => {
                     let kv = require_val(val, "a method argument", &key_span)?;
                     self.cont_stack.push(Cont::Record {
                         expr_id,
-                        step_idx,
-                        entry_idx,
                         state: RecordCurState::OptVal {
                             key: PendingRecordKey::Computed { val: kv, key_span },
                         },
-                        pending_pairs,
-                        pending_keys,
-                        pending_overlays,
-                        record,
+                        acc,
                         span,
                     });
                     Ok(VmAction::Eval(val_expr))
                 }
                 RecordCurState::OptVal { key } => {
                     let code = Rc::clone(&self.frame().code);
-                    let CompiledExpr::Record { entries, steps, .. } =
-                        &code.exprs[expr_id.0 as usize]
-                    else {
+                    let CompiledExpr::Record { steps, .. } = &code.exprs[expr_id.0 as usize] else {
                         unreachable!();
                     };
-                    let step = &steps[step_idx];
-                    let CompiledRecordEntry::Pair {
-                        span: entry_raw_span,
-                        ..
-                    } = &entries[step.start]
-                    else {
-                        unreachable!("opt piece has Pair entry");
-                    };
-                    let entry_span = self.stamp(entry_raw_span);
-                    let call_span = self.stamp(&step.call_span);
-                    let k = match key {
-                        PendingRecordKey::Static(s) => s,
-                        PendingRecordKey::Computed { val: kv, .. } => {
-                            expect_record_key_val(&kv, "with", 1, &entry_span)?
-                        }
-                    };
-                    if let Some(v) = val {
-                        let mut changes = OrderedChanges::new();
-                        changes.set(k, v);
-                        record = record_with_pairs(&record, changes)
-                            .map_err(|e| attach_span_stamped(e, &call_span))?;
-                    }
-                    let next_step = step_idx + 1;
-                    let next_entry = steps.get(next_step).map_or(entries.len(), |s| s.start);
-                    self.advance_record(
-                        expr_id,
-                        next_step,
-                        next_entry,
-                        pending_pairs,
-                        pending_keys,
-                        pending_overlays,
-                        record,
-                        span,
-                    )
+                    let call_span = self.stamp(&steps[acc.step_idx].call_span);
+                    acc.builder.add_optional(key, val, &call_span)?;
+                    acc.step_idx += 1;
+                    self.advance_record(expr_id, acc, span)
                 }
                 RecordCurState::Spread { expr_span } => {
                     let v = require_val(val, "a method argument", &expr_span)?;
@@ -4706,16 +4641,7 @@ impl<'a> Vm<'a> {
                         v,
                         ClassObject::Class(BuiltinClass::Record),
                         expr_span,
-                        CoercionAfter::RecordSpread {
-                            expr_id,
-                            step_idx,
-                            entry_idx,
-                            pending_pairs,
-                            pending_keys,
-                            pending_overlays,
-                            record,
-                            span,
-                        },
+                        CoercionAfter::RecordSpread { expr_id, acc, span },
                     )
                 }
             },
@@ -4993,211 +4919,125 @@ impl<'a> Vm<'a> {
         while acc.kw_step_idx < kw_steps.len() {
             let step = &kw_steps[acc.kw_step_idx];
             match step.kind {
-                KwStepKind::Literal => {
-                    for arg in &args[step.start..step.end] {
-                        let CompiledCallArg::Keyword {
-                            key: CompiledRecordKey::Static(k),
-                            value_expr,
-                            ..
-                        } = arg
-                        else {
-                            unreachable!("Literal keyword step contains static literal keywords");
-                        };
-                        let CompiledExpr::Literal(cidx) = code.exprs[value_expr.0 as usize] else {
-                            unreachable!("Literal keyword step has literal value_expr");
-                        };
-                        acc.kw_builder
-                            .insert_direct(k.clone(), code.const_pool[cidx.0 as usize].clone());
-                    }
-                    next_arg = step.end;
-                    acc.kw_step_idx += 1;
-                }
-                KwStepKind::Pairs { method_name } => {
-                    if next_arg < step.end {
-                        let arg = &args[next_arg];
-                        let next_idx = next_arg + 1;
+                RecordStepKind::Pairs => {
+                    while next_arg < step.end {
                         let CompiledCallArg::Keyword {
                             key,
                             value_expr,
                             value_span,
                             ..
-                        } = arg
+                        } = &args[next_arg]
                         else {
-                            unreachable!("Pairs keyword step contains non-optional keywords");
+                            unreachable!("a `Pairs` step has keyword arguments");
                         };
-                        let vsp = self.stamp(value_span);
-                        match key {
+                        next_arg += 1;
+                        let wait = match key {
                             CompiledRecordKey::Static(k) => {
-                                self.cont_stack.push(Cont::CallArgs {
-                                    expr_id,
-                                    receiver,
-                                    kind,
-                                    next_arg: next_idx,
-                                    wait: CallArgWait::KeywordVal {
-                                        key: PendingRecordKey::Static(k.clone()),
-                                        val_span: vsp,
-                                        optional: false,
-                                    },
-                                    acc,
-                                    span,
-                                });
-                                return Ok(VmAction::Eval(*value_expr));
+                                if let CompiledExpr::Literal(cidx) =
+                                    code.exprs[value_expr.0 as usize]
+                                {
+                                    acc.kw_pending_pairs.push((
+                                        PendingRecordKey::Static(k.clone()),
+                                        code.const_pool[cidx.0 as usize].clone(),
+                                    ));
+                                    continue;
+                                }
+                                CallArgWait::KeywordVal {
+                                    key: PendingRecordKey::Static(k.clone()),
+                                    val_span: self.stamp(value_span),
+                                    optional: false,
+                                }
                             }
-                            CompiledRecordKey::Computed {
-                                expr: ke,
-                                span: ksp,
-                            } => {
-                                let ksp_stamped = self.stamp(ksp);
-                                self.cont_stack.push(Cont::CallArgs {
-                                    expr_id,
-                                    receiver,
-                                    kind,
-                                    next_arg: next_idx,
-                                    wait: CallArgWait::KeywordComputedKey {
-                                        key_span: ksp_stamped,
-                                        val_expr: *value_expr,
-                                        val_span: vsp,
-                                        optional: false,
-                                    },
-                                    acc,
-                                    span,
-                                });
-                                return Ok(VmAction::Eval(*ke));
+                            CompiledRecordKey::Computed { span: ksp, .. } => {
+                                CallArgWait::KeywordComputedKey {
+                                    key_span: self.stamp(ksp),
+                                    val_expr: *value_expr,
+                                    val_span: self.stamp(value_span),
+                                    optional: false,
+                                }
                             }
-                        }
+                        };
+                        let first = match key {
+                            CompiledRecordKey::Static(_) => *value_expr,
+                            CompiledRecordKey::Computed { expr, .. } => *expr,
+                        };
+                        self.cont_stack.push(Cont::CallArgs {
+                            expr_id,
+                            receiver,
+                            kind,
+                            next_arg,
+                            wait,
+                            acc,
+                            span,
+                        });
+                        return Ok(VmAction::Eval(first));
                     }
 
-                    // All pairs in this stretch evaluated: validate key classes
-                    // first (with 1-based argument index 2*i + 1), then symbol
-                    // lengths (at `step.call_span`), then update builder once.
                     let call_span = self.stamp(&step.call_span);
-                    let mut resolved = Vec::with_capacity(acc.kw_pending_pairs.len());
-                    for (i, (key, val)) in acc.kw_pending_pairs.drain(..).enumerate() {
-                        let k = match key {
-                            PendingRecordKey::Static(s) => s,
-                            PendingRecordKey::Computed { val: kv, key_span } => {
-                                expect_record_key_val(&kv, method_name, 2 * i + 1, &key_span)?
-                            }
-                        };
-                        resolved.push((k, val));
-                    }
-                    for (k, _) in &resolved {
-                        if k.code_point_len() > flan_data_model::MAX_SYMBOL_LENGTH {
-                            return Err(EvalError::Runtime(
-                                RuntimeError::symbol_too_long().with_span(call_span),
-                            ));
-                        }
-                    }
-                    if method_name == "record" {
-                        for (k, v) in resolved {
-                            acc.kw_builder.insert_direct(k, v);
-                        }
-                    } else {
-                        acc.kw_builder
-                            .apply_with_pairs(resolved)
-                            .map_err(|e| attach_span_stamped(e, &call_span))?;
-                    }
+                    acc.kw_builder
+                        .add_pairs(&mut acc.kw_pending_pairs, &call_span)?;
                     acc.kw_step_idx += 1;
                 }
-                KwStepKind::Opt => {
-                    let arg = &args[step.start];
-                    let next_idx = step.end;
+                RecordStepKind::Opt => {
                     let CompiledCallArg::Keyword {
                         key,
                         value_expr,
                         value_span,
                         ..
-                    } = arg
+                    } = &args[step.start]
                     else {
-                        unreachable!("Opt keyword step contains optional keyword");
+                        unreachable!("an `Opt` step has a keyword argument");
                     };
-                    let vsp = self.stamp(value_span);
-                    match key {
-                        CompiledRecordKey::Static(k) => {
-                            self.cont_stack.push(Cont::CallArgs {
-                                expr_id,
-                                receiver,
-                                kind,
-                                next_arg: next_idx,
-                                wait: CallArgWait::KeywordVal {
-                                    key: PendingRecordKey::Static(k.clone()),
-                                    val_span: vsp,
-                                    optional: true,
-                                },
-                                acc,
-                                span,
-                            });
-                            return Ok(VmAction::Eval(*value_expr));
-                        }
-                        CompiledRecordKey::Computed {
-                            expr: ke,
-                            span: ksp,
-                        } => {
-                            let ksp_stamped = self.stamp(ksp);
-                            self.cont_stack.push(Cont::CallArgs {
-                                expr_id,
-                                receiver,
-                                kind,
-                                next_arg: next_idx,
-                                wait: CallArgWait::KeywordComputedKey {
-                                    key_span: ksp_stamped,
-                                    val_expr: *value_expr,
-                                    val_span: vsp,
-                                    optional: true,
-                                },
-                                acc,
-                                span,
-                            });
-                            return Ok(VmAction::Eval(*ke));
-                        }
-                    }
+                    let val_span = self.stamp(value_span);
+                    let (wait, first) = match key {
+                        CompiledRecordKey::Static(k) => (
+                            CallArgWait::KeywordVal {
+                                key: PendingRecordKey::Static(k.clone()),
+                                val_span,
+                                optional: true,
+                            },
+                            *value_expr,
+                        ),
+                        CompiledRecordKey::Computed { expr, span: ksp } => (
+                            CallArgWait::KeywordComputedKey {
+                                key_span: self.stamp(ksp),
+                                val_expr: *value_expr,
+                                val_span,
+                                optional: true,
+                            },
+                            *expr,
+                        ),
+                    };
+                    self.cont_stack.push(Cont::CallArgs {
+                        expr_id,
+                        receiver,
+                        kind,
+                        next_arg: step.end,
+                        wait,
+                        acc,
+                        span,
+                    });
+                    return Ok(VmAction::Eval(first));
                 }
-                KwStepKind::Overlay => {
-                    while next_arg < step.end {
-                        match &args[next_arg] {
-                            CompiledCallArg::Keyword {
-                                key: CompiledRecordKey::Static(k),
-                                value_expr,
-                                ..
-                            } => {
-                                let CompiledExpr::Literal(cidx) = code.exprs[value_expr.0 as usize]
-                                else {
-                                    unreachable!("Overlay literal entry has literal value_expr");
-                                };
-                                acc.kw_pending_overlays.push(PendingKwOverlay::Lit(
-                                    k.clone(),
-                                    code.const_pool[cidx.0 as usize].clone(),
-                                ));
-                                next_arg += 1;
-                            }
-                            CompiledCallArg::KeywordSpread { expr, expr_span } => {
-                                let esp = self.stamp(expr_span);
-                                self.cont_stack.push(Cont::CallArgs {
-                                    expr_id,
-                                    receiver,
-                                    kind,
-                                    next_arg: next_arg + 1,
-                                    wait: CallArgWait::KeywordSpread { expr_span: esp },
-                                    acc,
-                                    span,
-                                });
-                                return Ok(VmAction::Eval(*expr));
-                            }
-                            _ => unreachable!("Overlay keyword step contains spreads and literals"),
-                        }
-                    }
-                    let preserve_empty = acc.single_kw_spread;
-                    for ov in acc.kw_pending_overlays.drain(..) {
-                        match ov {
-                            PendingKwOverlay::Rec(rec) => {
-                                acc.kw_builder.overlay_record(rec, preserve_empty);
-                            }
-                            PendingKwOverlay::Lit(k, v) => {
-                                acc.kw_builder.insert_direct(k, v);
-                            }
-                        }
-                    }
-                    acc.kw_step_idx += 1;
+                RecordStepKind::Spread => {
+                    let CompiledCallArg::KeywordSpread { expr, expr_span } = &args[step.start]
+                    else {
+                        unreachable!("a `Spread` step has a keyword spread");
+                    };
+                    let expr_span = self.stamp(expr_span);
+                    self.cont_stack.push(Cont::CallArgs {
+                        expr_id,
+                        receiver,
+                        kind,
+                        next_arg: step.end,
+                        wait: CallArgWait::KeywordSpread { expr_span },
+                        acc,
+                        span,
+                    });
+                    return Ok(VmAction::Eval(*expr));
+                }
+                RecordStepKind::Removals => {
+                    unreachable!("keyword arguments have no `delete`");
                 }
             }
         }
@@ -6688,8 +6528,9 @@ impl<'a> Vm<'a> {
                 mut acc,
                 span,
             } => {
-                acc.kw_pending_overlays
-                    .push(PendingKwOverlay::Rec(converted));
+                acc.kw_builder
+                    .overlay_record(converted, acc.single_kw_spread);
+                acc.kw_step_idx += 1;
                 self.advance_call_args(expr_id, receiver, kind, next_arg, acc, span)
             }
             CoercionAfter::ArraySpread {
@@ -6705,25 +6546,12 @@ impl<'a> Vm<'a> {
             }
             CoercionAfter::RecordSpread {
                 expr_id,
-                step_idx,
-                entry_idx,
-                pending_pairs,
-                pending_keys,
-                mut pending_overlays,
-                record,
+                mut acc,
                 span,
             } => {
-                pending_overlays.push(converted);
-                self.advance_record(
-                    expr_id,
-                    step_idx,
-                    entry_idx,
-                    pending_pairs,
-                    pending_keys,
-                    pending_overlays,
-                    record,
-                    span,
-                )
+                acc.builder.overlay_record(converted, false);
+                acc.step_idx += 1;
+                self.advance_record(expr_id, acc, span)
             }
             CoercionAfter::TemplateKwSpread { mut state } => {
                 state.cur_keywords.extend(record_map(&converted));
@@ -8241,10 +8069,7 @@ impl<'a> Vm<'a> {
                         count_span,
                         span: hspan,
                     } => {
-                        let hole_span = match &step.kind {
-                            ArrayStepKind::InitialHoleRun { hole_span } => self.stamp(hole_span),
-                            _ => self.stamp(hspan),
-                        };
+                        let hole_span = self.stamp(hspan);
                         let cspan = self.stamp(count_span);
                         self.cont_stack.push(Cont::Array {
                             expr_id,
@@ -8404,9 +8229,6 @@ impl<'a> Vm<'a> {
             }
 
             step_idx += 1;
-            if let Some(next_step) = steps.get(step_idx) {
-                item_idx = next_step.start;
-            }
         }
 
         let arr = builder
@@ -8415,16 +8237,10 @@ impl<'a> Vm<'a> {
         Ok(VmAction::Value(Some(arr)))
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn advance_record(
         &mut self,
         expr_id: ExprId,
-        mut step_idx: usize,
-        mut entry_idx: usize,
-        mut pending_pairs: Vec<(PendingRecordKey, RuntimeValue)>,
-        mut pending_keys: Vec<PendingRecordKey>,
-        mut pending_overlays: Vec<RuntimeValue>,
-        mut record: RuntimeValue,
+        mut acc: Box<RecordAcc>,
         span: Span,
     ) -> Result<VmAction, EvalError> {
         let code = Rc::clone(&self.frame().code);
@@ -8432,288 +8248,118 @@ impl<'a> Vm<'a> {
             unreachable!();
         };
 
-        while step_idx < steps.len() {
-            let step = &steps[step_idx];
+        while let Some(step) = steps.get(acc.step_idx) {
+            while acc.entry_idx < step.end {
+                let entry = &entries[acc.entry_idx];
+                acc.entry_idx += 1;
+                let (state, expr) = match entry {
+                    CompiledRecordEntry::Pair { key, value } => match (key, value) {
+                        (CompiledRecordKey::Static(k), CompiledRecordValue::Lit(v)) => {
+                            acc.pending_pairs
+                                .push((PendingRecordKey::Static(k.clone()), v.clone()));
+                            continue;
+                        }
+                        (CompiledRecordKey::Computed { .. }, CompiledRecordValue::Lit(_)) => {
+                            unreachable!("only an entry of a static key has its literal value");
+                        }
+                        (
+                            CompiledRecordKey::Static(k),
+                            CompiledRecordValue::Expr { expr, span: vspan },
+                        ) => (
+                            RecordCurState::PairVal {
+                                key: PendingRecordKey::Static(k.clone()),
+                                val_span: self.stamp(vspan),
+                            },
+                            *expr,
+                        ),
+                        (
+                            CompiledRecordKey::Computed {
+                                expr: ke,
+                                span: kspan,
+                            },
+                            CompiledRecordValue::Expr { expr, span: vspan },
+                        ) => (
+                            RecordCurState::PairKey {
+                                key_span: self.stamp(kspan),
+                                val_expr: *expr,
+                                val_span: self.stamp(vspan),
+                            },
+                            *ke,
+                        ),
+                        (CompiledRecordKey::Static(k), CompiledRecordValue::Optional { expr }) => (
+                            RecordCurState::OptVal {
+                                key: PendingRecordKey::Static(k.clone()),
+                            },
+                            *expr,
+                        ),
+                        (
+                            CompiledRecordKey::Computed {
+                                expr: ke,
+                                span: kspan,
+                            },
+                            CompiledRecordValue::Optional { expr },
+                        ) => (
+                            RecordCurState::OptKey {
+                                key_span: self.stamp(kspan),
+                                val_expr: *expr,
+                            },
+                            *ke,
+                        ),
+                        (CompiledRecordKey::Static(k), CompiledRecordValue::Delete) => {
+                            acc.pending_keys.push(PendingRecordKey::Static(k.clone()));
+                            continue;
+                        }
+                        (
+                            CompiledRecordKey::Computed {
+                                expr: ke,
+                                span: kspan,
+                            },
+                            CompiledRecordValue::Delete,
+                        ) => (
+                            RecordCurState::RemovalKey {
+                                key_span: self.stamp(kspan),
+                            },
+                            *ke,
+                        ),
+                    },
+                    CompiledRecordEntry::Spread { expr, expr_span } => (
+                        RecordCurState::Spread {
+                            expr_span: self.stamp(expr_span),
+                        },
+                        *expr,
+                    ),
+                };
+                self.cont_stack.push(Cont::Record {
+                    expr_id,
+                    state,
+                    acc,
+                    span,
+                });
+                return Ok(VmAction::Eval(expr));
+            }
+
+            let RecordAcc {
+                pending_pairs,
+                pending_keys,
+                builder,
+                ..
+            } = acc.as_mut();
             match step.kind {
-                RecordStepKind::Literal => {
-                    let call_span = self.stamp(&step.call_span);
-                    let mut lit_map = BTreeMap::new();
-                    for entry in &entries[step.start..step.end] {
-                        let CompiledRecordEntry::Pair {
-                            key: CompiledRecordKey::Static(k),
-                            value: CompiledRecordValue::Lit(v),
-                            ..
-                        } = entry
-                        else {
-                            unreachable!("literal piece has static key and literal value");
-                        };
-                        lit_map.insert(k.clone(), v.clone());
-                    }
-                    let lit_rec = RuntimeValue::from_record_map(lit_map)
-                        .map_err(|e| EvalError::Runtime(e.with_span(call_span.clone())))?;
-                    if step_idx == 0 {
-                        record = lit_rec;
-                    } else {
-                        record = record_overlay(&record, std::slice::from_ref(&lit_rec))
-                            .map_err(|e| EvalError::Runtime(e.with_span(call_span)))?;
-                    }
+                RecordStepKind::Pairs => {
+                    builder.add_pairs(pending_pairs, &self.stamp(&step.call_span))?;
                 }
-                RecordStepKind::Pairs { method_name } => {
-                    if entry_idx < step.end {
-                        let CompiledRecordEntry::Pair {
-                            key: entry_key,
-                            value:
-                                CompiledRecordValue::Expr {
-                                    expr: ve,
-                                    span: vspan,
-                                },
-                            ..
-                        } = &entries[entry_idx]
-                        else {
-                            unreachable!("pairs piece has Pair with Expr value");
-                        };
-                        entry_idx += 1;
-                        let vsp = self.stamp(vspan);
-                        match entry_key {
-                            CompiledRecordKey::Static(k) => {
-                                self.cont_stack.push(Cont::Record {
-                                    expr_id,
-                                    step_idx,
-                                    entry_idx,
-                                    state: RecordCurState::PairVal {
-                                        key: PendingRecordKey::Static(k.clone()),
-                                        val_span: vsp,
-                                    },
-                                    pending_pairs,
-                                    pending_keys,
-                                    pending_overlays,
-                                    record,
-                                    span,
-                                });
-                                return Ok(VmAction::Eval(*ve));
-                            }
-                            CompiledRecordKey::Computed {
-                                expr: ke,
-                                span: kspan,
-                            } => {
-                                let ksp = self.stamp(kspan);
-                                self.cont_stack.push(Cont::Record {
-                                    expr_id,
-                                    step_idx,
-                                    entry_idx,
-                                    state: RecordCurState::PairKey {
-                                        key_span: ksp,
-                                        val_expr: *ve,
-                                        val_span: vsp,
-                                    },
-                                    pending_pairs,
-                                    pending_keys,
-                                    pending_overlays,
-                                    record,
-                                    span,
-                                });
-                                return Ok(VmAction::Eval(*ke));
-                            }
-                        }
-                    }
-
-                    let call_span = self.stamp(&step.call_span);
-                    if step_idx == 0 {
-                        // First stretch: `intrinsics.record(k1, v1, ...)` validates
-                        // all key classes before symbol lengths.
-                        let mut map = BTreeMap::new();
-                        for (i, (key, val)) in pending_pairs.drain(..).enumerate() {
-                            let k = match key {
-                                PendingRecordKey::Static(s) => s,
-                                PendingRecordKey::Computed { val: kv, key_span } => {
-                                    expect_record_key_val(&kv, method_name, 2 * i + 1, &key_span)?
-                                }
-                            };
-                            map.insert(k, val);
-                        }
-                        record = RuntimeValue::from_record_map(map)
-                            .map_err(|e| EvalError::Runtime(e.with_span(call_span)))?;
-                    } else {
-                        // Subsequent stretch: `.with(k1, v1, ...)` checks key
-                        // classes first, then compares in first-seen key order.
-                        let mut changes = OrderedChanges::new();
-                        for (i, (key, val)) in pending_pairs.drain(..).enumerate() {
-                            let k = match key {
-                                PendingRecordKey::Static(s) => s,
-                                PendingRecordKey::Computed { val: kv, key_span } => {
-                                    expect_record_key_val(&kv, method_name, 2 * i + 1, &key_span)?
-                                }
-                            };
-                            changes.set(k, val);
-                        }
-                        record = record_with_pairs(&record, changes)
-                            .map_err(|e| attach_span_stamped(e, &call_span))?;
-                    }
-                }
-                RecordStepKind::Removals => {
-                    while entry_idx < step.end {
-                        let CompiledRecordEntry::Pair { key: entry_key, .. } = &entries[entry_idx]
-                        else {
-                            unreachable!("removals piece has Pair entry");
-                        };
-                        entry_idx += 1;
-                        match entry_key {
-                            CompiledRecordKey::Static(k) => {
-                                pending_keys.push(PendingRecordKey::Static(k.clone()));
-                            }
-                            CompiledRecordKey::Computed {
-                                expr: ke,
-                                span: kspan,
-                            } => {
-                                let ksp = self.stamp(kspan);
-                                self.cont_stack.push(Cont::Record {
-                                    expr_id,
-                                    step_idx,
-                                    entry_idx,
-                                    state: RecordCurState::RemovalKey { key_span: ksp },
-                                    pending_pairs,
-                                    pending_keys,
-                                    pending_overlays,
-                                    record,
-                                    span,
-                                });
-                                return Ok(VmAction::Eval(*ke));
-                            }
-                        }
-                    }
-
-                    let call_span = self.stamp(&step.call_span);
-                    let mut keys = Vec::with_capacity(pending_keys.len());
-                    for (i, key) in pending_keys.drain(..).enumerate() {
-                        let k = match key {
-                            PendingRecordKey::Static(s) => s,
-                            PendingRecordKey::Computed { val: kv, key_span } => {
-                                expect_record_key_val(&kv, "without", i + 1, &key_span)?
-                            }
-                        };
-                        keys.push(k);
-                    }
-                    record = record_without_keys(&record, keys)
-                        .map_err(|e| attach_span_stamped(e, &call_span))?;
-                }
-                RecordStepKind::Opt => {
-                    let step_start = step.start;
-                    let step_end = step.end;
-                    let CompiledRecordEntry::Pair {
-                        key: entry_key,
-                        value: CompiledRecordValue::Optional { expr: ve },
-                        ..
-                    } = &entries[step_start]
-                    else {
-                        unreachable!("opt piece has Pair with Optional value");
-                    };
-                    let ve = *ve;
-                    match entry_key {
-                        CompiledRecordKey::Static(k) => {
-                            self.cont_stack.push(Cont::Record {
-                                expr_id,
-                                step_idx,
-                                entry_idx: step_end,
-                                state: RecordCurState::OptVal {
-                                    key: PendingRecordKey::Static(k.clone()),
-                                },
-                                pending_pairs,
-                                pending_keys,
-                                pending_overlays,
-                                record,
-                                span,
-                            });
-                            return Ok(VmAction::Eval(ve));
-                        }
-                        CompiledRecordKey::Computed {
-                            expr: ke,
-                            span: kspan,
-                        } => {
-                            let ksp = self.stamp(kspan);
-                            self.cont_stack.push(Cont::Record {
-                                expr_id,
-                                step_idx,
-                                entry_idx: step_end,
-                                state: RecordCurState::OptKey {
-                                    key_span: ksp,
-                                    val_expr: ve,
-                                },
-                                pending_pairs,
-                                pending_keys,
-                                pending_overlays,
-                                record,
-                                span,
-                            });
-                            return Ok(VmAction::Eval(*ke));
-                        }
-                    }
-                }
-                RecordStepKind::Overlay => {
-                    let call_span = self.stamp(&step.call_span);
-                    while entry_idx < step.end {
-                        match &entries[entry_idx] {
-                            CompiledRecordEntry::Pair {
-                                key: CompiledRecordKey::Static(_),
-                                value: CompiledRecordValue::Lit(_),
-                                ..
-                            } => {
-                                // Group maximal consecutive literal entries into a
-                                // single literal record argument to `.overlay(...)`.
-                                let mut lit_map = BTreeMap::new();
-                                while entry_idx < step.end {
-                                    let CompiledRecordEntry::Pair {
-                                        key: CompiledRecordKey::Static(k),
-                                        value: CompiledRecordValue::Lit(v),
-                                        ..
-                                    } = &entries[entry_idx]
-                                    else {
-                                        break;
-                                    };
-                                    lit_map.insert(k.clone(), v.clone());
-                                    entry_idx += 1;
-                                }
-                                let lit_rec =
-                                    RuntimeValue::from_record_map(lit_map).map_err(|e| {
-                                        EvalError::Runtime(e.with_span(call_span.clone()))
-                                    })?;
-                                pending_overlays.push(lit_rec);
-                            }
-                            CompiledRecordEntry::Spread {
-                                expr: se,
-                                expr_span,
-                            } => {
-                                entry_idx += 1;
-                                let esp = self.stamp(expr_span);
-                                self.cont_stack.push(Cont::Record {
-                                    expr_id,
-                                    step_idx,
-                                    entry_idx,
-                                    state: RecordCurState::Spread { expr_span: esp },
-                                    pending_pairs,
-                                    pending_keys,
-                                    pending_overlays,
-                                    record,
-                                    span,
-                                });
-                                return Ok(VmAction::Eval(*se));
-                            }
-                            _ => {
-                                unreachable!("overlay piece only contains Literal pairs or Spreads")
-                            }
-                        }
-                    }
-                    record = record_overlay(&record, &pending_overlays)
-                        .map_err(|e| EvalError::Runtime(e.with_span(call_span)))?;
-                    pending_overlays.clear();
+                RecordStepKind::Removals => builder.remove_keys(pending_keys)?,
+                RecordStepKind::Opt | RecordStepKind::Spread => {
+                    unreachable!("an entry of its own ends its step as its value is added");
                 }
             }
-
-            step_idx += 1;
-            if let Some(next_step) = steps.get(step_idx) {
-                entry_idx = next_step.start;
-            }
+            acc.step_idx += 1;
         }
 
+        let record = acc
+            .builder
+            .finish_record()
+            .map_err(|e| EvalError::Runtime(e.with_span(span)))?;
         Ok(VmAction::Value(Some(record)))
     }
 }
@@ -8746,7 +8392,7 @@ fn call_args_of(code: &CodeUnit, expr_id: ExprId) -> &[CompiledCallArg] {
     }
 }
 
-fn call_kw_steps_of(code: &CodeUnit, expr_id: ExprId) -> &[KwStep] {
+fn call_kw_steps_of(code: &CodeUnit, expr_id: ExprId) -> &[RecordStep] {
     match &code.exprs[expr_id.0 as usize] {
         CompiledExpr::Call { kw_steps, .. }
         | CompiledExpr::MethodCall { kw_steps, .. }
@@ -8995,29 +8641,7 @@ fn trace_coercion_after(after: &CoercionAfter, marker: &mut GcMarker<'_>) {
                 marker.mark_value(v);
             }
         }
-        CoercionAfter::RecordSpread {
-            pending_pairs,
-            pending_keys,
-            pending_overlays,
-            record,
-            ..
-        } => {
-            for (k, v) in pending_pairs {
-                if let PendingRecordKey::Computed { val, .. } = k {
-                    marker.mark_value(val);
-                }
-                marker.mark_value(v);
-            }
-            for k in pending_keys {
-                if let PendingRecordKey::Computed { val, .. } = k {
-                    marker.mark_value(val);
-                }
-            }
-            for ov in pending_overlays {
-                marker.mark_value(ov);
-            }
-            marker.mark_value(record);
-        }
+        CoercionAfter::RecordSpread { acc, .. } => acc.trace_gc(marker),
         CoercionAfter::TemplateKwSpread { state } => {
             marker.mark_opt_value(&state.cur_value);
             for v in state.cur_keywords.values() {

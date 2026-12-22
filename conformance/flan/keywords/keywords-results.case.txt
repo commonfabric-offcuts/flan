@@ -186,6 +186,15 @@ $ flan --debug-ast --eval 'f(1, k: ?x)'
                   #core.flan.ast.Call@1 {
                     message: #core.flan.ast.Message@1 {
                       args: [
+                        #core.flan.ast.Literal@1 {
+                          span: {
+                            length: 1,
+                            start: 5
+                          },
+                          value: [
+                            @k
+                          ]
+                        },
                         #core.flan.ast.Block@1 {
                           result: #core.flan.ast.If@1 {
                             else: #core.flan.ast.Call@1 {
@@ -263,13 +272,7 @@ $ flan --debug-ast --eval 'f(1, k: ?x)'
                       start: 5
                     },
                     target: #core.flan.ast.Literal@1 {
-                      span: {
-                        length: 1,
-                        start: 5
-                      },
-                      value: [
-                        @k
-                      ]
+                      value: []
                     }
                   }
                 ],

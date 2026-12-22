@@ -212,14 +212,16 @@ spread   ::= "..." expression
 * The result is an ordinary record, the same as one written without the
   `delete` entries: `{ a: delete }` is `{}`. No output form writes a
   `delete` entry.
-* Such a literal means a chain of method calls, left to right: of the
-  [intrinsics object](./Intrinsics.flan)'s method
-  `record`, and of records' methods `with` (for entries with a computed key or
-  value, and, one call of its own each, optional entries), `without` (for
-  `delete` entries), and `overlay` (for spread entries, and stretches of literal
-  entries after the first piece). So `{ a: 1, b: (x), ...r, c: delete }` is
-  `{ a: 1 }.with(@b, x).overlay(r).without(@c)`, and `{ (k): v }` is
-  `intrinsics.record(k, v)`. Its errors are those methods' own, located at the
+* Such a literal means method calls. One of keys and values alone is a call of
+  the [intrinsics object](./Intrinsics.flan)'s method `record`, so that
+  `{ a: 1, (k): v }` is `intrinsics.record(@a, 1, k, v)`. Any other is calls on
+  the empty record, left to right: of `overlay`, with the record which each
+  stretch of keys and values makes, the spreads' operands, and for each optional
+  entry, a call of `with` on the empty record; and of `without`, for `delete`
+  entries. So
+  `{ a: 1, b: (x), ...r, c: delete }` is
+  `{}.overlay(intrinsics.record(@a, 1, @b, x), r).without(@c)`.
+  Its errors are those methods' own, located at the
   argument; see [arrays and
   records](../../../../../docs/flan/ast/from-text.md#records) on the page
   on Flan AST types.

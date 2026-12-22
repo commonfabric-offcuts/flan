@@ -57,6 +57,8 @@ cli/flan/flan-debugAst/main.case.txt: flan --debug-ast --eval 'fn (x) { return x
 cli/flan/flan-debugAst/main.case.txt: flan --debug-ast --eval 'unused let ?x; x = ?1; unused let y... [126c3bc8] needs --debug-ast
 cli/flan/flan-debugAst/main.case.txt: flan --debug-ast --eval 'let x = 1; x -= 2' [a9c83622] needs --debug-ast
 cli/flan/flan-debugAst/main.case.txt: flan --debug-ast --eval '[...xs, 0: (a), (n): ?b]' [380dcf85] needs --debug-ast
+cli/flan/flan-debugAst/main.case.txt: flan --debug-ast --eval '[1, x, ...y, 2]' [afe68c80] flan: `--debug-ast` is not supported yet
+cli/flan/flan-debugAst/main.case.txt: flan --debug-ast --eval '{ a: 1, b: x, ...r, c: delete }' [59dae636] flan: `--debug-ast` is not supported yet
 cli/flan/flan-debugAst/main.case.txt: flan --debug-ast --eval '{ ...r, k: ?v }' [f8ac1a94] needs --debug-ast
 cli/flan/flan-running/main.case.txt: flan --tty='{ color: @ansi16 }' --eval '[1, "x"]' | quote [a5058e68] fvi: Not yet implemented
 cli/flan/flan-running/main.case.txt: flan --eval 'import { debug } from core:dataFormats; debug.w... [d7264884] fvi: Not yet implemented

@@ -10,37 +10,35 @@ import { MethodCaller } from '#p/MethodCaller';
 
 /**
  * @typedef {{ exec: ExpressionExec, kind: 'one'|'opt'|'spread',
- *   method: ?string, span: ?FlanSpan, step: ?FlanSpan }} ArgPiece
+ *   method: ?string, span: ?FlanSpan }} ArgPiece
  * One piece of an {@link ArgListExec}: its expression, translated; what it
  * gives the arguments, its kind: `one` value (a plain argument, or an element
  * of a literal), an `opt`ional argument's value (none where it produces
  * `void`), or a `spread`'s array (a spread's conversion, or a literal with
  * holes), whose elements and holes it gives; for a plain argument, the name of
  * the method whose argument it is, which the error for `void` words its use by
- * (as that error is made); the span an error from it is to carry if it has
- * none (that of the node which held it as written); and, for the last piece
- * of a call of `append` or `concat`, the span of that call, where the
- * arguments so far are checked against the length an array may have, else
- * `null`.
+ * (as that error is made); and the span an error from it is to carry if it
+ * has none (that of the node which held it as written).
  */
 
 /**
  * The arguments of a call given as one array (see `ApplyExec`) whose
  * expression is an array built of plain arguments, optional ones, and spreads
- * (`f(a, ?x, ...ys)`, as the parser desugars it: an `intrinsics.array`, a
- * literal array, or an empty one, then `append` and `concat` calls, with each
- * optional argument a block which binds its operand's value and makes an array
- * of it or of none, and each spread its conversion to an array), made into a
- * list of pieces to evaluate directly. Evaluating it gives what evaluating
- * that expression would, as the arguments: each piece evaluated once, left to
- * right, an optional argument omitted where it produces `void`, a plain one
- * which produces `void` the same error, at the same place, and arguments
- * longer than an array may be the same error, at the call of `append` or
- * `concat` which would make them; but it makes no arrays and binds no names
- * along the way. Arguments with a hole are left to the caller to report (see
- * {@link #valuesOf}). It also says which piece gave an argument, so that an
- * error about the argument is located there ({@link #spanOfArg}).
- * `Translator` makes one where it recognizes that shape (see `ApplyExec`).
+ * (`f(a, ?x, ...ys)`, as the parser desugars it: a call of `concat` on the
+ * empty array, whose arguments are calls of `intrinsics.array` and literal
+ * arrays, for each optional argument a block which binds its operand's value
+ * and makes an array of it or of none, and for each spread its conversion to
+ * an array; or one of these alone), made into a list of pieces to evaluate
+ * directly. Evaluating it gives what evaluating that expression would, as the
+ * arguments: each piece evaluated once, left to right, an optional argument
+ * omitted where it produces `void`, a plain one which produces `void` the same
+ * error, at the same place, and arguments longer than an array may be the same
+ * error, at the call of `concat` which would make them; but it makes no arrays
+ * and binds no names along the way. Arguments with a hole are left to the
+ * caller to report (see {@link #valuesOf}). It also says which piece gave an
+ * argument, so that an error about the argument is located there
+ * ({@link #spanOfArg}). `Translator` makes one where it recognizes that shape
+ * (see `ApplyExec`).
  */
 export class ArgListExec {
   /** @type {ReadonlyArray<ArgPiece>} The pieces, in order. */
@@ -214,15 +212,15 @@ export class ArgListExec {
           }
         }
 
-        if ((piece.step !== null) && (length > FabricArray.MAX_LENGTH)) {
-          throw FlanRuntimeError.withSpan(
-            FlanRuntimeError.arrayTooLong(FabricArray.MAX_LENGTH), piece.step);
-        }
-
         ends?.push(values.length);
       }
     } catch (e) {
       throw FlanRuntimeError.withSpan(e, pieces[i].span);
+    }
+
+    if (length > FabricArray.MAX_LENGTH) {
+      throw FlanRuntimeError.withSpan(
+        FlanRuntimeError.arrayTooLong(FabricArray.MAX_LENGTH), this.#span);
     }
 
     return (hole === -1) ? values : hole;

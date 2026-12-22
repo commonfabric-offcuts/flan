@@ -866,8 +866,7 @@ export class Translator {
             exec:   new LiteralExec(array, span),
             kind:   'spread',
             method: null,
-            span,
-            step:   null
+            span
           });
 
           return true;
@@ -881,8 +880,7 @@ export class Translator {
               /** @type {BaseFabricValue} */ (items.element), span),
             kind:   'one',
             method: null,
-            span,
-            step:   null
+            span
           });
         }
 
@@ -900,8 +898,7 @@ export class Translator {
           exec:   this.#translateExpression(operand, inner, scope),
           kind:   'opt',
           method: null,
-          span,
-          step:   null
+          span
         });
 
         return true;
@@ -913,8 +910,7 @@ export class Translator {
             exec:   this.#translateExpression(node, path, scope),
             kind:   'spread',
             method: null,
-            span,
-            step:   null
+            span
           });
 
           return true;
@@ -926,40 +922,25 @@ export class Translator {
         if ((args === null) || (node.keywords !== null)) {
           return false;
         } else if ((target.kind === 'intrinsics') && (name === 'array')) {
-          // The start of the chain.
-        } else if ((name !== 'append') && (name !== 'concat')) {
-          return false;
-        } else if (!this.#addArgPieces(target, inner, scope, pieces)) {
-          return false;
-        }
-
-        const count = pieces.length;
-
-        if (name !== 'concat') {
           for (const arg of args) {
             pieces.push({
               exec:   this.#translateExpression(arg, inner, scope),
               kind:   'one',
               method: name,
-              span,
-              step:   null
+              span
             });
           }
-        } else if (!args.every((arg) =>
-          // Each an array of its own: a literal, an optional argument's
-          // block, or a spread's conversion.
-          ((arg.kind !== 'call') || Translator.#isArrayConversion(arg))
-            && this.#addArgPieces(arg, inner, scope, pieces))) {
-          return false;
+
+          return true;
         }
 
-        if ((name !== 'array') && (pieces.length !== count)) {
-          // The arguments so far are checked against the length an array may
-          // have once the call's own arguments are evaluated.
-          pieces[pieces.length - 1].step = span;
-        }
-
-        return true;
+        // Each argument of `concat` is an array of its own: a literal, a call
+        // of `array`, an optional argument's block, or a spread's conversion.
+        return (name === 'concat') && (target.kind === 'literal')
+          && this.#addArgPieces(target, inner, scope, pieces)
+          && args.every((arg) =>
+            ((arg.kind !== 'call') || (arg.target.kind === 'intrinsics'))
+              && this.#addArgPieces(arg, inner, scope, pieces));
       }
 
       default: {
@@ -1013,21 +994,12 @@ export class Translator {
           return this.#addOptKeywordPiece(node, inner, scope, pieces);
         } else if (node.keywords !== null) {
           return false;
-        } else if ((target.kind === 'intrinsics') && (name === 'record')) {
-          // The start of the chain.
-        } else if ((name !== 'with') && (name !== 'overlay')) {
-          return false;
-        } else if (!this.#addKeywordPieces(target, inner, scope, pieces)) {
-          return false;
-        }
-
-        if (name === 'overlay') {
-          return args.every((arg) => (arg.kind === 'literal')
-            && Translator.#addLiteralKeywordPieces(
-              arg.value, Translator.#spanOf(arg, inner), pieces));
-        }
-
-        if ((args.length % 2) !== 0) {
+        } else if ((name === 'overlay') && (target.kind === 'literal')) {
+          return this.#addKeywordPieces(target, inner, scope, pieces)
+            && args.every((arg) =>
+              this.#addKeywordPieces(arg, inner, scope, pieces));
+        } else if ((target.kind !== 'intrinsics') || (name !== 'record')
+            || ((args.length % 2) !== 0)) {
           return false;
         }
 

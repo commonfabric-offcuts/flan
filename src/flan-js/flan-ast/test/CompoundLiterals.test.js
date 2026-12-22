@@ -125,9 +125,9 @@ describe('parsing', () => {
     ${'[hole * (2)]'}     | ${'call'}    | ${'emptyArray'}
     ${'[{ a: delete }]'}  | ${'call'}    | ${'array'}
     ${'[(x)]'}            | ${'call'}    | ${'array'}
-    ${'[1, (x)]'}         | ${'call'}    | ${'append'}
+    ${'[1, (x)]'}         | ${'call'}    | ${'array'}
     ${'[1, ...x]'}        | ${'call'}    | ${'concat'}
-    ${'[...x, (x)]'}      | ${'call'}    | ${'append'}
+    ${'[...x, (x)]'}      | ${'call'}    | ${'concat'}
     ${'[...x]'}           | ${'call'}    | ${'concat'}
   `('an array literal with a part inside is the calls it desugars to: $text', ({ text, kind, name }) => {
     const primary = FlanParser.parseExpression(text);
@@ -811,14 +811,15 @@ describe('spread entries', () => {
   });
 
   test('an error at a node with no span has the nearest enclosing one', () => {
-    // `[1, [...b, ...b]]` is `[1].append(<inner>)`, with `<inner>` the
-    // inner literal's `concat` call. Without the span of `<inner>`, its error
-    // has the outer call's.
+    // `[1, [...b, ...b]]` is `intrinsics.array(1, <inner>)`, with `<inner>`
+    // the inner literal's `concat` call. Without the span of `<inner>`, its
+    // error has the outer call's.
     const text  = '[1, [...b, ...b]]';
     const outer = /** @type {Call} */ (
       FlanParser.parseExpression(text, 'test'));
-    const inner = /** @type {Call} */ (/** @type {*} */ (outer.args)[0]);
+    const [one, inner] = /** @type {*} */ (outer.args);
     const ast   = Call.of(outer.target, /** @type {string} */ (outer.name), [
+      one,
       Call.of(inner.target, /** @type {string} */ (inner.name),
         [...(/** @type {*} */ (inner.args))])
     ], outer.span);
@@ -867,7 +868,7 @@ describe('a record literal\'s desugaring', () => {
 
     expect(node.name).toBe('without');
     expect(/** @type {Call} */ (node.target).name).toBe('overlay');
-    expect(/** @type {Call} */ (node.target).target).toBeInstanceOf(Call);
+    expect(/** @type {Call} */ (node.target).args?.[0]).toBeInstanceOf(Call);
     expect(() => Call.of(Intrinsics.of(), 'record', [Literal.of(
       new FabricInt(1n))], null)).not.toThrow(FlanArgError);
   });

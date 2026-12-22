@@ -1,0 +1,104 @@
+#
+# The pieces which an array or record literal is made of. A stretch of elements,
+# or of entries with values, is one call of `intrinsics.array()` or
+# `intrinsics.record()`, whether they are literals or not, and an optional entry
+# is one of `.with()`. An error of one of those calls names its method, and is
+# located at the argument at fault.
+#
+
+#
+# Every item is evaluated in the order of the text, whatever its kind, a key
+# before its value.
+#
+
+$ flan order.flan
+1 @c 2 {d:3} @e 4 @a 5 {h:6} 7 8 [9] 10 1 11 0 12 3 1 13 2 
+{b:0,c:2,d:3,e:4,g:5,h:6,i:7}
+[12,13,9,hole*3,11]
+--
+
+#
+# A computed key of the wrong class: the argument's number counts from the start
+# of its stretch, in which every value is evaluated first.
+#
+
+$ flan --eval '{ a: 1, (2): stdout.printStr("x") ?? 3, b: stdout.printStr("y") ?? 4 }'
+xy
+-- no-newline
+stderr:
+program:1:10: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
+--
+exit 1
+
+$ flan --eval '{ a: 1, ...{ b: 2 }, (3): 4 }'
+--
+stderr:
+program:1:23: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
+--
+exit 1
+
+$ flan --eval '(fn (...: k) => k)(a: 1, (2): 3)'
+--
+stderr:
+program:1:27: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
+--
+exit 1
+
+#
+# That of an optional entry is located at the key too, wherever the entry is,
+# as an array's index is.
+#
+
+$ flan --eval 'const n = 1; { (n): ?2 }'
+--
+stderr:
+program:1:17: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
+--
+exit 1
+
+$ flan --eval 'const n = 1; { a: 1, ...{ b: 2 }, (n): ?void, c: 3 }'
+--
+stderr:
+program:1:36: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
+--
+exit 1
+
+$ flan --eval 'const n = 1; (fn (...: k) => k)(a: 1, (n): ?2)'
+--
+stderr:
+program:1:40: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
+--
+exit 1
+
+$ flan --eval 'const n = @a; [1, (n): ?2]'
+--
+stderr:
+program:1:20: Argument 1 of `.with()` must be an `Int`; got a value of class `Symbol`.
+--
+exit 1
+
+#
+# An array too long is an error once every one of its items is evaluated.
+#
+
+$ flan --eval 'const n = 4294967295; [1, hole * n, stdout.printStr("x") ?? 2]'
+x
+-- no-newline
+stderr:
+program:1:23-62: Array too long: more than 4294967295 elements.
+--
+exit 1
+
+#
+# A literal compares no values, so an entry which sets an equal value makes a
+# new record, where nothing else is spread; and a spread alone, or with nothing
+# which adds an entry, is the record itself.
+#
+
+$ flan same.flan
+true true 1
+--
+stderr:
+same.flan:8:1-33: Cannot compare the values: nesting too deep: more than 512 levels.
+--
+exit 1

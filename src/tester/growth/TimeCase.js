@@ -103,6 +103,12 @@ export class TimeCase {
       `const x = 5; => {${TimeCase.#list(n, (i) => `k${n - i}: x`)}}.size`),
     new TimeCase('record spreads', 4000,
       (n) => `{${TimeCase.#list(n, (i) => `...{ k${i}: 1 }`)}}.size`),
+    new TimeCase('array items of every kind', 3000, (n) =>
+      `const x = 5; const a = [1]; => [${TimeCase.#list(n, () => '1, x, ?x, ...a, hole * x')}].length`),
+    new TimeCase('record entries of every kind', 1500, (n) =>
+      `const x = 5; const r = { z: 1 }; => {${TimeCase.#list(n, (i) => `a${i}: 1, b${i}: x, c${i}: ?x, ...r`)}}.size`),
+    new TimeCase('record entries and `delete`s', 2000, (n) =>
+      `const x = 5; => {${TimeCase.#list(n, (i) => `k${i}: x, j${i}: delete`)}}.size`),
     new TimeCase('template holes', 4000,
       (n) => `\`${'${1} '.repeat(n)}\`.length`),
 
@@ -117,6 +123,8 @@ export class TimeCase {
       `#.m(...[], ${TimeCase.#list(n, (i) => `(@k${i}): 0`)}).keywords.size`),
     new TimeCase('keyword spreads', 4000, (n) =>
       `#.m(${TimeCase.#list(n, (i) => `...: { k${i}: 0 }`)}).keywords.size`),
+    new TimeCase('keyword arguments of every kind', 1500, (n) =>
+      `const x = 5; const r = { z: 1 }; => (fn (...: k) => k.size)(${TimeCase.#list(n, (i) => `a${i}: 1, b${i}: x, c${i}: ?x, ...: r`)})`),
     new TimeCase('a message\'s keyword arguments', 4000, (n) =>
       `#.m(${TimeCase.#list(n, (i) => `k${i}: 0`)}).keywords.size`),
 

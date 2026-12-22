@@ -108,46 +108,53 @@ $ flan --debug-ast --eval '`$quote{x, minWidth: 2}`'
                   length: 22,
                   start: 1
                 },
+                value: @value
+              },
+              #core.flan.ast.VarRef@1 {
+                name: @x,
+                span: {
+                  length: 1,
+                  start: 8
+                }
+              },
+              #core.flan.ast.Literal@1 {
+                span: {
+                  length: 22,
+                  start: 1
+                },
+                value: @name
+              },
+              #core.flan.ast.Literal@1 {
+                span: {
+                  length: 22,
+                  start: 1
+                },
+                value: @quote
+              },
+              #core.flan.ast.Literal@1 {
+                span: {
+                  length: 22,
+                  start: 1
+                },
+                value: @keywords
+              },
+              #core.flan.ast.Literal@1 {
+                span: {
+                  length: 22,
+                  start: 1
+                },
                 value: {
-                  keywords: {
-                    minWidth: 2
-                  },
-                  name: @quote
+                  minWidth: 2
                 }
               }
             ],
-            name: @overlay
+            name: @record
           },
           span: {
             length: 22,
             start: 1
           },
-          target: #core.flan.ast.Call@1 {
-            message: #core.flan.ast.Message@1 {
-              args: [
-                #core.flan.ast.Literal@1 {
-                  span: {
-                    length: 22,
-                    start: 1
-                  },
-                  value: @value
-                },
-                #core.flan.ast.VarRef@1 {
-                  name: @x,
-                  span: {
-                    length: 1,
-                    start: 8
-                  }
-                }
-              ],
-              name: @record
-            },
-            span: {
-              length: 22,
-              start: 1
-            },
-            target: #core.flan.ast.Intrinsics@1(null)
-          }
+          target: #core.flan.ast.Intrinsics@1(null)
         }
       ],
       name: @interpolate
@@ -187,6 +194,15 @@ $ flan --debug-ast --eval '`${?x}`'
                 #core.flan.ast.Call@1 {
                   message: #core.flan.ast.Message@1 {
                     args: [
+                      #core.flan.ast.Literal@1 {
+                        span: {
+                          length: 5,
+                          start: 1
+                        },
+                        value: [
+                          @value
+                        ]
+                      },
                       #core.flan.ast.Block@1 {
                         result: #core.flan.ast.If@1 {
                           else: #core.flan.ast.Call@1 {
@@ -264,13 +280,7 @@ $ flan --debug-ast --eval '`${?x}`'
                     start: 1
                   },
                   target: #core.flan.ast.Literal@1 {
-                    span: {
-                      length: 5,
-                      start: 1
-                    },
-                    value: [
-                      @value
-                    ]
+                    value: []
                   }
                 }
               ],

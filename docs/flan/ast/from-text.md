@@ -338,118 +338,126 @@ shape is known as written has it, and a call written
 ## Arrays
 
 An array literal with an expression, a spread, a run of holes counted by
-an expression, or an indexed entry in it is a chain of method calls: of the
-intrinsics object's methods `array` and `emptyArray`, and of arrays' methods
-[`append`, `concat`, `with`, and
+an expression, or an indexed entry in it is method calls: of the intrinsics
+object's methods `array` and `emptyArray`, and of arrays' methods [`concat`,
+`with`, and
 `without`](../../../src/flan-system/skeletons/core/base/Array.flan#methods).
-Its items fall into pieces, each standing for a stretch of the literal's text:
+Its items fall into pieces, each standing for a stretch of the literal's text,
+which is as long as it can be. A piece of one of these kinds makes an array:
 
-| Stretch                                              | Piece                                      |
-|:-----------------------------------------------------|:-------------------------------------------|
-| literal elements and runs of holes counted by a number | a `Literal` of the array they make       |
-| other elements, `e1, e2`                             | the elements                               |
-| a spread, `...e`                                     | `intrinsics."infix as"(e, intrinsics.Array)` |
-| an optional element, `?e`                            | the `Block` of an [optional argument](./CallAst.md#calls-whose-message-is-made-as-they-run) of `e` |
-| a run of holes counted by an expression, `hole * e`  | `intrinsics.emptyArray(e)`                 |
-| indexed entries with values, `i1: v1, (i2): v2`      | the indices and values, `i1, v1, i2, v2`   |
-| indexed entries of `hole`, `i1: hole, (i2): hole`    | the indices, `i1, i2`                      |
-| an indexed entry with an optional value, `(i): ?e`   | the index and the optional value           |
+| Stretch                                             | Array                                          |
+|:----------------------------------------------------|:-----------------------------------------------|
+| elements, `e1, e2`                                  | `intrinsics.array(e1, e2)`, or, if they are all literals, a `Literal` of the array of them |
+| runs of holes counted by a number                   | a `Literal` of the array of them               |
+| a run of holes counted by an expression, `hole * e` | `intrinsics.emptyArray(e)`                     |
+| a spread, `...e`                                    | `intrinsics."infix as"(e, intrinsics.Array)`   |
+| an optional element, `?e`                           | the `Block` of an [optional argument](./CallAst.md#calls-whose-message-is-made-as-they-run) of `e` |
 
-Each stretch is as long as it can be. The chain starts with the first piece
-as an array: a `Literal` or a call of `emptyArray` as it is, elements as a
-call of `array` with them, and a spread as the empty array, a `Literal`
-`[]`, which the spread then follows. Each later stretch of elements is
-then a `Call` of `append` with them, each later stretch of spreads,
-`Literal`s, and runs of holes a `Call` of `concat` with them, each stretch of
-indexed entries with values a `Call` of `with` with their indices and
-values, each stretch of indexed `hole` entries a `Call` of `without` with
-their indices, and each indexed entry with an optional value a `Call` of
-`with` of its own, its message made as it runs, whose arguments are its index and its value as an
-[optional argument](./CallAst.md#calls-whose-message-is-made-as-they-run) (so `with` of the index alone, which sets
-nothing, where the value produces `void`), on the chain so far, left to right. A
-literal whose first piece is an indexed entry starts from the empty array,
-`[]`. One piece which is neither a spread nor an indexed entry is the
-literal's node itself. An `int` literal index is a `Literal`, and a
-parenthesized one the expression in its parentheses. The last call
-(or the one piece) has the literal's span; each call before it, the span
-from its first piece's text through its last's. So
-`[1, (x), ...y, hole * (n), (z)]` is
-`[1].append(x).concat(y, intrinsics.emptyArray(n)).append(z)`, written here
-with `intrinsics` for an `Intrinsics` node; `[(x), (y)]` is
-`intrinsics.array(x, y)`; `[...y, (x)]` is
-`[].concat(y).append(x)`; `[...y]` is `[].concat(y)`; and
-`[...y, 0: (a), 3: hole, (n): ?b]` is
-`[].concat(y).with(0, a).without(3)` followed by a `Call` of `with` to
-`n` and `?b`, each `y` in these standing for its spread's conversion. A
-spread's piece is its operand converted to an array by the intrinsics
+And a piece of one of these kinds, each of indexed entries, which come last in a
+literal, is a call on the array so far:
+
+| Stretch                                              | Call                                      |
+|:-----------------------------------------------------|:------------------------------------------|
+| indexed entries with values, `i1: v1, (i2): v2`      | `with(i1, v1, i2, v2)`                    |
+| indexed entries of `hole`, `i1: hole, (i2): hole`    | `without(i1, i2)`                         |
+| an indexed entry with an optional value, `(i): ?e`   | `with` of the index and the optional value, its message made as it runs |
+
+One piece which makes an array, and is neither a spread nor an optional element,
+is the literal's node itself. Any other literal is a chain of calls on the empty
+array, a `Literal` `[]`, left to right: first, if any of its pieces make arrays,
+one `Call` of `concat` with all of those arrays, and then the calls of the
+others. So:
+
+| Literal                                      | Is                                      |
+|:---------------------------------------------|:----------------------------------------|
+| `[1, (x)]`                                   | `intrinsics.array(1, x)`                |
+| `[1, (x), ...y, hole * (n), (z)]`            | `[].concat(intrinsics.array(1, x), y, intrinsics.emptyArray(n), intrinsics.array(z))` |
+| `[1, 2, ...y]`                               | `[].concat([1, 2], y)`                  |
+| `[...y]`                                     | `[].concat(y)`                          |
+| `[(x), 0: (a), 3: hole]`                     | `[].concat(intrinsics.array(x)).with(0, a).without(3)` |
+
+written here with `intrinsics` for an `Intrinsics` node, and with `y` for its
+spread's conversion.
+
+An `int` literal index is a `Literal`, and a parenthesized one the expression in
+its parentheses. An indexed entry with an optional value is a `Call` of `with`
+whose arguments are its index and its value as an [optional
+argument](./CallAst.md#calls-whose-message-is-made-as-they-run), so `with` of
+the index alone, which sets nothing, where the value produces `void`.
+
+A spread's piece is its operand converted to an array by the intrinsics
 object's `infix as` (as the [coercion operator](../operators.md#spreads-and-as)
 converts), a `Call` of `infix as` with the operand and the class `Array`
 (the intrinsics object's getter `Array`, a `Call` of `get Array`),
 carrying the operand's span: so `[...y]` is
 `[].concat(intrinsics."infix as"(y, intrinsics.Array))`. The conversion is the
 syntax's: `concat` itself converts nothing. A spread of a `Literal` array
-is the `Literal` itself, which needs no conversion. An optional element is a spread of an array of its operand's
-value or of none, as an optional argument is: so `[a, ?b]` is
-<code>intrinsics.array(a).concat(<i>the Block</i>)</code>. The pieces are
-evaluated left to right, which is the order of the text, each call being made
-before the pieces after it are evaluated. A literal whose elements in
+is the `Literal` itself, which needs no conversion. An optional element is a
+spread of an array of its operand's value or of none, as an optional argument
+is: so `[a, ?b]` is <code>[].concat(intrinsics.array(a), <i>the
+Block</i>)</code>.
+
+The last call (or the one piece) has the literal's span; each call before it in
+the chain, the span from the first piece's text through its own last piece's;
+the array which a piece makes, the piece's; and the empty array, none. The
+pieces are evaluated left to right, which is the order of the text, and `concat`
+is called once all of the arrays are made. A literal whose elements in
 parentheses are all literals, such as `[(1)]`, is a `Literal` itself.
 
 ## Records
 
-A record literal with an expression, a spread, or a `delete` entry in it is a
-chain of method calls in the same way: of the intrinsics object's method
-`record`, and of records' methods [`with`, `without`, and
-`overlay`](../../../src/flan-system/skeletons/core/base/Record.flan#methods).
-Its entries fall into pieces, each standing for a stretch of the literal's text:
+A record literal with an expression, a spread, or a `delete` entry in it is
+method calls in the same way: of the intrinsics object's method `record`, and of
+records' methods [`overlay`, `with`, and
+`without`](../../../src/flan-system/skeletons/core/base/Record.flan#methods).
+Its entries fall into pieces, each standing for a stretch of the literal's text,
+which is as long as it can be. A piece of one of these kinds makes a record:
 
-| Stretch                                           | Piece                                   |
-|:--------------------------------------------------|:----------------------------------------|
-| entries with a literal key and a literal value    | a `Literal` of the record they make     |
-| other key-value entries, `k1: v1, (k2): v2`       | the keys and values, `@k1, v1, k2, v2`  |
-| `delete` entries, `k1: delete, (k2): delete`      | the keys, `@k1, k2`                     |
-| spreads, `...e1, ...e2`                           | each `e` converted to a record (below)  |
-| an optional entry, `k: ?e`                        | the key and the optional value (below)  |
+| Stretch                                      | Record                                         |
+|:---------------------------------------------|:-----------------------------------------------|
+| entries with values, `k1: v1, (k2): v2`      | `intrinsics.record(@k1, v1, k2, v2)`, or, if every key is a `symbol` literal and every value a literal, a `Literal` of the record of them |
+| an optional entry, `k: ?e`                   | `with` of the key and the optional value, its message made as it runs, on the empty record |
+| a spread, `...e`                             | `intrinsics."infix as"(e, intrinsics.Record)`  |
 
-A literal key is a `Literal` of the `symbol` of its name, and a computed key
-the expression in its parentheses. Each stretch is as long as it can be. The
-chain starts with the first piece as a record: a `Literal` as it is, keys
-and values as a call of `record` with them, and anything else as the empty
-record, a `Literal` `{}`, which that piece then follows. Each later
-stretch of keys and values is then a `Call` of `with` with them, each later
-stretch of `delete` entries a `Call` of `without` with their keys, and each
-later stretch of spreads and `Literal` pieces a `Call` of `overlay` with
-them, on the chain so far, left to right. One piece which is a `Literal` or
-keys and values is the literal's node itself. Spans are as for arrays. So
-`{ a: 1, b: (x), ...r, c: delete }` is
-`{ a: 1 }.with(@b, x).overlay(r).without(@c)`; `{ (k): v }` is
-`intrinsics.record(k, v)`; and `{ ...r, a: 1 }` is
-`{}.overlay(r, { a: 1 })`, each `r` in these standing for its spread's
-conversion, as an array spread's is: a `Call` of the intrinsics object's
-`infix as` with the operand and the class `Record` (the intrinsics object's
-getter `Record`), so `{ ...r }` is
+And a stretch of `delete` entries, `k1: delete, (k2): delete`, is a call on the
+record so far, `without(@k1, k2)`.
+
+A key written as a name is a `Literal` of its `symbol`, and a computed key the
+expression in its parentheses. One piece which makes a record, and is not a
+spread, is the literal's node itself. Any other literal is a chain of calls on
+the empty record, a `Literal` `{}`, left to right: a `Call` of `overlay` for
+each stretch of pieces which make records, with all of those records, and a
+`Call` of `without` for each stretch of `delete` entries. So:
+
+| Literal                                    | Is                                        |
+|:-------------------------------------------|:------------------------------------------|
+| `{ a: 1, b: (x) }`                         | `intrinsics.record(@a, 1, @b, x)`         |
+| `{ a: 1, b: (x), ...r, c: delete }`        | `{}.overlay(intrinsics.record(@a, 1, @b, x), r).without(@c)` |
+| `{ ...r, a: 1 }`                           | `{}.overlay(r, { a: 1 })`                 |
+| `{ a: delete, ...r }`                      | `{}.without(@a).overlay(r)`               |
+
+with `r` for its spread's conversion, which is as an array spread's is: a `Call`
+of the intrinsics object's `infix as` with the operand and the class `Record`
+(the intrinsics object's getter `Record`), so `{ ...r }` is
 `{}.overlay(intrinsics."infix as"(r, intrinsics.Record))`, and `overlay` itself
 converts nothing. A spread of a `Literal` record is the `Literal` itself.
 A [keyword spread](../functions.md#keyword-arguments), `...: e`, is converted
-the same way. Each piece wins over the ones
+the same way. Spans are as for arrays. Each piece wins over the ones
 before it, as the literal's entries do: a later entry with a key replaces an
 earlier one's value, a `delete` entry removes its key, and a spread's
 properties replace those of the same keys before it. A literal whose values
 in parentheses are all literals, such as `{ a: (1) }`, is a `Literal`
 itself.
 
-An optional entry, `k: ?e`, is a `Call` of `with` of its own, its message
-made as it runs, on the
-chain so far, whose arguments are the key and `e` as an
-[optional argument](./CallAst.md#calls-whose-message-is-made-as-they-run): <code>with(@k, <i>the value</i>)</code> where `e`
-produces a value, and `with(@k)`, the key alone, where it produces `void`, which
-records' `with` takes as laying nothing. So an omitted entry removes
-nothing: an earlier entry or spread's property of the same key stays. The
-key is evaluated before the value, as in any entry, since the arguments
-are evaluated in order. So `{ a: 1, b: ?x }` is a `Call` of `with` on
-`{ a: 1 }` to the arguments' expression
-<code>intrinsics.array(@b).concat(<i>the Block of x</i>)</code>, the `Block`
-being an optional argument's, each node of it with the span of the entry. A
-literal whose first piece is an optional entry starts from the empty record,
-`{}`. An array literal's indexed entry with an optional value is the same, with
-arrays' `with`, which likewise takes the index alone as setting nothing.
+An optional entry's arguments are the key and `e` as an [optional
+argument](./CallAst.md#calls-whose-message-is-made-as-they-run): <code>with(@k,
+<i>the value</i>)</code> where `e` produces a value, and `with(@k)`, the key
+alone, where it produces `void`, which records' `with` takes as setting
+nothing. So an omitted entry removes nothing: an earlier entry or spread's
+property of the same key stays. The key is evaluated before the value, as in any
+entry, since the arguments are evaluated in order. So `{ b: ?x }` is a `Call` of
+`with` on `{}` to the arguments' expression <code>[].concat([@b], <i>the Block
+of x</i>)</code>, the `Block` being an optional argument's, each node of it with
+the span of the entry. An array literal's indexed entry with an optional value
+is the same, with arrays' `with`, which likewise takes the index alone as setting
+nothing.

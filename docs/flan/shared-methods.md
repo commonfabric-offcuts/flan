@@ -87,7 +87,8 @@ value's own. They share these rules:
   one argument is a key or index with no value, which sets nothing. Any other
   odd number of them is an error. An optional entry of a literal, as in
   `{ ...r, a: ?v }` or `[...xs, 0: ?v]`, is a call of `.with()` with just that
-  entry, so where `v` produces `void`, it sets nothing.
+  entry, on an empty record or on the array so far, so where `v` produces
+  `void`, it sets nothing.
 * An array keeps its other elements at their indices. `.without()` leaves a hole
   where an element was. `.with()` and `.without()` lengthen an array, with
   holes, to reach an index at or beyond its length, and the result of

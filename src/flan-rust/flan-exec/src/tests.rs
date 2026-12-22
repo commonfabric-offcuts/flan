@@ -350,6 +350,13 @@ fn runtime_array_equality_record_stretches_and_hole_run_spans() {
     let (res, _) = eval_with_out(&rec_stretch);
     assert_eq!(
         res.unwrap_err(),
+        "e:1:1-1042: `symbol` too long: more than 1024 code points."
+    );
+
+    let rec_pieces = format!("{{ (\"{long_key}\"): 1, ...{{ b: 2 }}, c: 3 }}");
+    let (res, _) = eval_with_out(&rec_pieces);
+    assert_eq!(
+        res.unwrap_err(),
         "e:1:3-1034: `symbol` too long: more than 1024 code points."
     );
 
@@ -366,10 +373,10 @@ fn runtime_array_equality_record_stretches_and_hole_run_spans() {
     let (res, printed) = eval_with_out(
         "const n = 4294967295; [hole * n, hole * 1, { stdout.printStr(\"x\"); => 1 }]",
     );
-    assert_eq!(printed, "");
+    assert_eq!(printed, "x");
     assert_eq!(
         res.unwrap_err(),
-        "e:1:24-41: Array too long: more than 4294967295 elements."
+        "e:1:23-74: Array too long: more than 4294967295 elements."
     );
     let (res, _) = eval_with_out("const n = 4294967296; [1, hole * n]");
     assert_eq!(
@@ -3129,7 +3136,7 @@ fn repl_session_prunes_unused_entry_sources_while_keeping_live_function_sources(
 }
 
 #[test]
-fn record_literal_stretches_match_with_and_without_semantics() {
+fn record_literals_compare_no_values() {
     let wrap = |inner: &str, depth: usize| -> String {
         let mut s = String::with_capacity(inner.len() + depth * 2);
         for _ in 0..depth {
@@ -3148,12 +3155,8 @@ fn record_literal_stretches_match_with_and_without_semantics() {
             "const x = {deep_zero}; const y = {deep_zero}; => {{ a: [x], b: delete, a: [y] }}.size"
         ),
     ] {
-        assert!(
-            eval_err_msg(&src, ParseMode::Program)
-                .ends_with("Cannot compare the values: nesting too deep: more than 512 levels."),
-            "expected ComparedTooDeep on `{src}`, got: {}",
-            eval_err_msg(&src, ParseMode::Program)
-        );
+        let (got, _) = eval_debug(&src, ParseMode::Program);
+        assert_eq!(got.as_deref(), Some("1"), "failed for: {src}");
     }
 }
 
@@ -3493,11 +3496,12 @@ fn codex_review_2_pr212_regressions() {
     );
     assert_eq!(deep_mapped.as_deref(), Some("1"));
 
-    // Item 2: record literal spreads and stretches share `.overlay()`, `.with()`,
-    // and `.without()` semantics (identity reuse and deep comparison).
+    // Item 2: a record literal is a call of `.overlay()`, which gives the one
+    // record which has properties, or else a new one.
     for expr in [
-        "const r = { a: 1 }; const v = 1; const b = { ...r, a: v }; => N(r) :==: N(b)",
         "const r = { a: 1 }; const b = { ...r }; => N(r) :==: N(b)",
+        "const r = { a: 1 }; const b = { ...r, a: ?void, ...{} }; => N(r) :==: N(b)",
+        "const r = { a: 1 }; const b = { z: delete, ...r, b: delete }; => N(r) :==: N(b)",
     ] {
         let src = format!("{wrap_512}; {expr}");
         let (got, _) = eval_debug(&src, ParseMode::Eval);
@@ -3505,9 +3509,8 @@ fn codex_review_2_pr212_regressions() {
     }
     for expr in [
         "const r = { a: 1 }; const b = { ...r, a: 1 }; => N(r) :==: N(b)",
+        "const r = { a: 1 }; const v = 1; const b = { ...r, a: v }; => N(r) :==: N(b)",
         "const r = { a: 1 }; const b = { ...r, ...r }; => N(r) :==: N(b)",
-        "const x = N(0); const y = N(0); => { a: [x], a: ?[y] }.size",
-        "const x = N(0); const y = N(0); => { a: [x], b: delete, a: [y] }.size",
     ] {
         let src = format!("{wrap_512}; {expr}");
         let err = eval_err_msg(&src, ParseMode::Eval);
@@ -3608,7 +3611,7 @@ fn review_verify_10_pr208_spread_holes_message_identity_and_source_pruning() {
     }
 
     // review-verify-11 item 4: keyword arguments build as the record literal of
-    // the same entries (`record()` vs `with()`, whole-stretch evaluation order,
+    // the same entries (`record()`, whole-stretch evaluation order,
     // 1,025-code-point computed key spans, and `?void` omitting length check).
     assert_eq!(
         eval_err_msg("#.m((@j): 3, (1): 3)", ParseMode::Eval),
@@ -3616,7 +3619,7 @@ fn review_verify_10_pr208_spread_holes_message_identity_and_source_pruning() {
     );
     assert_eq!(
         eval_err_msg("#.m(k: 1, (1): 1)", ParseMode::Eval),
-        "e:1:12: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+        "e:1:12: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`."
     );
     assert_eq!(
         eval_err_msg("#.m((1): 3, j: (1/0))", ParseMode::Eval),
@@ -3628,7 +3631,7 @@ fn review_verify_10_pr208_spread_holes_message_identity_and_source_pruning() {
         "e:1:4-1037: `symbol` too long: more than 1024 code points."
     );
     assert_eq!(
-        eval_err_msg(&format!("#.m((\"{long_key}\"): 1, k: 2)"), ParseMode::Eval),
+        eval_err_msg(&format!("#.m((\"{long_key}\"): 1, k: ?2)"), ParseMode::Eval),
         "e:1:5-1036: `symbol` too long: more than 1024 code points."
     );
     assert_eq!(

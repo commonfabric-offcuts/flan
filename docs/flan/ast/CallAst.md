@@ -92,8 +92,8 @@ items is, with the argument list's span, from its `(` through its `)`:
 |:--------------------|:------------|:-----------------------------------------|
 | `f(...xs)`          | `@"op ()"`  | `xs`                                     |
 | `t.m(...xs)`        | `@m`        | `xs`                                     |
-| `t.m(a, ...xs, 2)`  | `@m`        | `intrinsics.array(a).concat(xs, [2])`    |
-| `t.m(1, ...xs, b)`  | `@m`        | `[1].concat(xs).append(b)`               |
+| `t.m(a, ...xs, 2)`  | `@m`        | `[].concat(intrinsics.array(a), xs, [2])` |
+| `t.m(1, b, ...xs)`  | `@m`        | `[].concat(intrinsics.array(1, b), xs)`  |
 
 An [optional argument](../expressions.md#expressions), `?` and an operand,
 is, as an item, the spread of an array of the operand's value, or of no
@@ -102,7 +102,7 @@ elements, which is a `Block` that binds the operand's value with an optional
 name as `#ident("opt value")`, `opt value 2`, and so on) and produces, by an
 `If` on an `IsVoid` of it, an empty array or an array of it. So `f(a, ?b)`
 has the positional arguments
-`intrinsics.array(a).concat(Block { statements: [VarDef { name:
+`[].concat(intrinsics.array(a), Block { statements: [VarDef { name:
 @"opt value", expr: b, opt: true }], result: If { test: IsVoid {
 expr: VarRef @"opt value" }, then: [], else: intrinsics.array(VarRef
 @"opt value") } })`, each node of the `Block` with the span of `?b`.
@@ -116,9 +116,9 @@ argument, `(k): e`, an entry of a computed key, and a keyword spread,
 `...: e`, a spread), with the argument list's span. A call with keyword
 arguments and no positional ones has the `Literal` empty array as its
 positional arguments. So `f(1, k: x, j: ?y)` has the positional arguments
-`Literal [1]` and the keyword arguments `intrinsics.record(@k, x)` with
-`with(@j, ?y)` applied, as `{ k: x, j: ?y }` is, and `f(...: r, k: x)` has
-the keyword arguments of `{ ...r, k: x }`.
+`Literal [1]` and the keyword arguments
+`{}.overlay(intrinsics.record(@k, x), {}.with(@j, ?y))`, as `{ k: x, j: ?y }`
+is, and `f(...: r, k: x)` has the keyword arguments of `{ ...r, k: x }`.
 
 Such a call is what making its message and applying it is, and reports what
 the method `message` reports: positional arguments which are not an `array`,
