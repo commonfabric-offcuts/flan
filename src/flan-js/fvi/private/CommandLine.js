@@ -276,7 +276,7 @@ away.`;
    * Reads the file named by a `--load-from=<path>` option: the program. Opens
    * the file as an input source is opened (stdin, `-`, is already a usage error
    * before this); a file that cannot be opened is a usage error naming the
-   * option and the file, and text that is not valid UTF-8 is the usage error a
+   * option and the file, and text that is not valid UTF-8 is reported as a
    * program that does not parse is, located in the file.
    *
    * @param {string} path The path.
@@ -289,11 +289,11 @@ away.`;
     try {
       return TextInput.readText(input, path);
     } catch (e) {
-      if (e instanceof FlanRuntimeError) {
+      if (e instanceof FlanSyntaxError) {
+        return CommandLine.TOOL.locatedError(io, e.message);
+      } else if (e instanceof FlanError) {
         return CommandLine.TOOL.usageError(io,
           `--load-from: ${MessageText.visibleOf(path)}: ${e.message}`);
-      } else if (e instanceof FlanError) {
-        return CommandLine.TOOL.usageError(io, e.message);
       }
       throw e;
     }
