@@ -511,6 +511,23 @@ body (see [recursion depth](#recursion-depth)).
   (64 levels of functions, say). Deeper than the 64 levels guaranteed may work
   or may not; past what the engine's call stack holds, the run ends as
   "Everything else", below, states.
+* **Chains of calls.** A chain of calls, each made on what the one before it
+  produced, is parsed, checked, translated, and evaluated with a loop over its
+  calls, not by recursion, so that its length takes none of the engine's
+  stack: a method chain (`t.a().b()`), the chain of calls an
+  [array](./flan/ast/from-text.md#arrays) or
+  [record](./flan/ast/from-text.md#records) literal with an expression in it
+  is, and so the arguments of a call whose message is made as it runs. So a
+  record literal or a call's keyword arguments of 20,000 entries, each an
+  optional one (`k: ?e`) or alternating expressions and literals, takes no
+  more of the stack than one of three. Each call of a literal's chain makes its
+  value anew from the one before, so evaluating a literal whose value grows
+  along its chain takes time in proportion to the square of the chain's
+  length: a record literal of 20,000 entries alternating expressions and
+  literals is evaluated in about 16 seconds, and an array literal of as many
+  elements alternating them, in about 2. A chain of one binary operator
+  (`1 + 1 + …`), of `&&` or `||`, or of `else if`s nests as the calls or `if`s
+  it is, and its length is bounded as nesting is (see the table below).
 * **Comparing values.** The comparison is recursive, since a value's parts are
   compared by their own methods: a comparison at the limit takes up to about a
   third of the engine's default call stack (records; arrays, about a fifth;
@@ -547,6 +564,9 @@ body (see [recursion depth](#recursion-depth)).
 | A Flan program: nested bracket keys, as in `[0][[0][...]]` | about 740 levels |
 | A Flan program: nested blocks, as in `{ => { => ... } }` | about 660 levels |
 | A Flan program: nested operators, as in `(1 + (1 + ...))` | about 630 levels |
+| A Flan program: a chain of one operator, as in `1 + 1 + ...` | about 670 operands |
+| A Flan program: a chain of `&&` or `\|\|`, as in `true && true && ...` | about 1,380 operands |
+| A Flan program: a chain of `else if`s, as in `if (a) { ... } else if (b) { ... } ...` | about 1,720 `if`s |
 | A Flan program: nested `if`s, as in `if (true) { => if (true) { => ... } }` | about 510 levels |
 | A Flan program: nested `while`s, as in `while (false) { while (false) { ... } }` | about 190 levels |
 | A Flan program: nested `while`s which give values, as in `while (true) { break while (true) { break ... } }` | about 150 levels |

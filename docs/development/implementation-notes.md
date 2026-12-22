@@ -119,6 +119,22 @@ escape thrown and caught, and no breaker made each time round. Results,
 `void`s, errors, and the order in which `finally` expressions run are the same
 either way.
 
+A chain of calls, each made on what the one before it produced (see
+`Call.chainOf()` in `@this/flan-ast`), is as long as its text: a method chain,
+or the chain of calls a long array or record literal is. Every walk of the tree
+goes along one with a loop rather than by recursion, in the order, and with the
+spans and paths, that the recursion would have: the checks in `@this/flan-ast`
+(with `AstWalk`'s helpers), `FlanAst`'s rewrites, and the translation, whose
+`ChainExec` evaluates all of a chain but its last call, each call of it
+translated with no target of its own and given what the one before produced.
+So no chain takes the engine's stack in proportion to its length. A walk which
+keeps the path to every node (`UnusedBindings`) keeps it as a chain of steps,
+which costs the same to extend however deep the node is; one which makes paths
+only to explain a finding (the other checks) copies them, and so takes time in
+proportion to the square of a chain's length then. The other forms whose AST
+nests where their text does not (a chain of one binary operator, of `&&` or
+`||`, or of `else if`s) are walked by recursion, as nesting is.
+
 The translation and the evaluation assume nothing about what a name is bound
 to, `Object` and the prelude's other names included, since the environment of
 an evaluation may bind any of them otherwise. A fast path is chosen by an
