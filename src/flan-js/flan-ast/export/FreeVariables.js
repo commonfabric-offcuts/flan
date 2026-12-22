@@ -1,12 +1,12 @@
 import { FlanArgError, FlanInternalError } from '@this/error';
 
+import { Call } from '#x/Call';
 import { Class } from '#x/Class';
 import { UniversalPrelude } from '#x/UniversalPrelude';
 import { VarRef } from '#x/VarRef';
 
 /** @typedef {import('#x/Arg').Arg} Arg */
 /** @typedef {import('#x/Block').Block} Block */
-/** @typedef {import('#x/Call').Call} Call */
 /** @typedef {import('#x/Function').Function} FlanFunction */
 /** @typedef {import('#x/If').If} If */
 /** @typedef {import('#x/Import').Import} Import */
@@ -92,8 +92,15 @@ export class FreeVariables {
       }
 
       case 'call': {
-        this.#add(node.target);
-        this.#add(node.message);
+        // The innermost target of a chain of calls, then each call's message,
+        // from the innermost call out (see `Call.chainOf()`).
+        const chain = Call.chainOf(node);
+
+        this.#add(chain[0].target);
+
+        for (const call of chain) {
+          this.#add(call.message);
+        }
         break;
       }
 

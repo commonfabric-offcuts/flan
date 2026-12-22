@@ -1,6 +1,7 @@
 import { FlanArgError, FlanInternalError } from '@this/error';
 
 import { AstWalk } from '#p/AstWalk';
+import { Call } from '#x/Call';
 import { Class } from '#x/Class';
 import { Function } from '#x/Function';
 import { TopLevelBlocks } from '#x/TopLevelBlocks';
@@ -31,16 +32,25 @@ import { VarRef } from '#x/VarRef';
  */
 
 /**
+ * @typedef {null|{ before: WalkPath, step: string|number }} WalkPath
+ * The steps from the root to a node, as the walk keeps them: the last step,
+ * after the path to the node it is a step from (`null` for the root's, which
+ * has no steps), so that a path is extended at the same small cost however
+ * long it is, and made an array only for a finding.
+ */
+
+/**
  * @typedef {{
  *   name:   string,
  *   what:   string,
  *   marked: boolean,
  *   used:   boolean,
- *   path:   ReadonlyArray<string|number>,
+ *   path:   WalkPath,
  *   span:   ?FlanSpan
  * }} Binding
- * A binding as the walk tracks it: what {@link UnusedBinding} has, whether
- * it is marked `unused`, and whether anything reads it.
+ * A binding as the walk tracks it: what {@link UnusedBinding} has (its path
+ * as the walk keeps it), whether it is marked `unused`, and whether anything
+ * reads it.
  */
 
 /**
@@ -128,7 +138,7 @@ export class UnusedBindings {
    * @param {?string} what What it is, as an error names it, or `null` for a
    *   binding which does not count.
    * @param {boolean} marked Whether it is marked `unused`.
-   * @param {ReadonlyArray<string|number>} path Its definition's path.
+   * @param {WalkPath} path Its definition's path.
    * @param {?FlanSpan} span Its definition's span, or the nearest around.
    * @param {*} [definition] Its definition's node, if it has one of its own.
    * @returns {?Binding} The binding, or `null` for one which does not count.
@@ -174,7 +184,7 @@ export class UnusedBindings {
    * Walks a node, in a scope of its own if asked.
    *
    * @param {FlanNode} node The node.
-   * @param {ReadonlyArray<string|number>} path Its path.
+   * @param {WalkPath} path Its path.
    * @param {?FlanSpan} outerSpan The nearest span around it.
    */
   #walk(node, path, outerSpan) {
@@ -182,8 +192,7 @@ export class UnusedBindings {
     const walk = (/** @type {*} */ n, /** @type {string|number} */ a,
         /** @type {string|number|undefined} */ b = undefined,
         /** @type {string|number|undefined} */ c = undefined) =>
-      this.#walk(n, /** @type {*} */ (AstWalk.step(/** @type {*} */ (path),
-        a, b, c)), span);
+      this.#walk(n, UnusedBindings.#step(path, a, b, c), span);
     const walkAll = (/** @type {ReadonlyArray<*>} */ list,
         /** @type {string} */ field) => {
       for (const [i, n] of list.entries()) {
@@ -210,13 +219,13 @@ export class UnusedBindings {
           }
           walk(v.expr, 'vars', i, 'expr');
           this.#declare(v.name, 'variable', v.unused,
-            [...path, 'vars', i], v.span ?? span, v);
+            UnusedBindings.#step(path, 'vars', i), v.span ?? span, v);
         }
 
         for (const [i, f] of node.funcs.entries()) {
           this.#declare(/** @type {string} */ (f.name),
             (f.kind === 'class') ? 'class' : 'function', f.unused,
-            [...path, 'funcs', i], f.span ?? span, f);
+            UnusedBindings.#step(path, 'funcs', i), f.span ?? span, f);
         }
 
         walkAll(node.funcs, 'funcs');
@@ -251,8 +260,8 @@ export class UnusedBindings {
           if (catchArg !== null) {
             // A catch name is never a placeholder.
             this.#declare(/** @type {string} */ (catchArg.name), 'variable',
-              catchArg.unused,
-              [...path, 'catchArg'], catchArg.span ?? span);
+              catchArg.unused, UnusedBindings.#step(path, 'catchArg'),
+              catchArg.span ?? span);
           }
 
           walk(node.handler, 'handler');
@@ -287,8 +296,7 @@ export class UnusedBindings {
       }
 
       case 'call': {
-        walk(node.target, 'target');
-        walk(node.message, 'message');
+        this.#walkChain(node, path, span);
         break;
       }
 
@@ -373,6 +381,37 @@ export class UnusedBindings {
   }
 
   /**
+   * Walks a chain of calls (see `Call.chainOf()`), as {@link #walk} walks a
+   * call, but with a loop: the innermost target, then each call's message,
+   * from the innermost call out.
+   *
+   * @param {Call} node The chain's last call.
+   * @param {WalkPath} path Its path.
+   * @param {?FlanSpan} span Its span, or the nearest around.
+   */
+  #walkChain(node, path, span) {
+    const chain = Call.chainOf(node);
+    const last  = chain.length - 1;
+    const spans = AstWalk.chainSpansOf(chain, span);
+    // Each call's path, from the outermost in.
+    const paths = new Array(chain.length);
+
+    paths[last] = path;
+
+    for (let i = last - 1; i >= 0; i--) {
+      paths[i] = UnusedBindings.#step(paths[i + 1], 'target');
+    }
+
+    this.#walk(chain[0].target, UnusedBindings.#step(paths[0], 'target'),
+      spans[0]);
+
+    for (let i = 0; i <= last; i++) {
+      this.#walk(chain[i].message, UnusedBindings.#step(paths[i], 'message'),
+        spans[i]);
+    }
+  }
+
+  /**
    * Walks a message's keyword arguments' expressions, the odd elements of
    * its pairs.
    *
@@ -393,7 +432,7 @@ export class UnusedBindings {
    * does the universal prelude's `intrinsics`.
    *
    * @param {*} node The program.
-   * @param {ReadonlyArray<string|number>} path Its path.
+   * @param {WalkPath} path Its path.
    * @param {?FlanSpan} span Its span, or the nearest around.
    */
   #walkProgram(node, path, span) {
@@ -434,7 +473,7 @@ export class UnusedBindings {
     this.#declare(UniversalPrelude.INTRINSICS_NAME, null, false, path, span);
 
     for (const [i, imp] of node.imports.entries()) {
-      const at       = [...path, 'imports', i];
+      const at       = UnusedBindings.#step(path, 'imports', i);
       const impSpan  = imp.span ?? span;
 
       if (imp.namespace !== null) {
@@ -462,9 +501,10 @@ export class UnusedBindings {
     if ((body.kind === 'function')
         && (body.args[0]?.name === Function.EMIT_NAME)) {
       // A top-level program's function, whose arguments its run binds.
-      this.#walkFunction(body, [...path, 'body'], span, false);
+      this.#walkFunction(body, UnusedBindings.#step(path, 'body'), span,
+        false);
     } else {
-      this.#walk(body, [...path, 'body'], span);
+      this.#walk(body, UnusedBindings.#step(path, 'body'), span);
     }
 
     this.#scopes.pop();
@@ -475,7 +515,7 @@ export class UnusedBindings {
    * one, are bound in its expression.
    *
    * @param {*} node The function.
-   * @param {ReadonlyArray<string|number>} path Its path.
+   * @param {WalkPath} path Its path.
    * @param {?FlanSpan} outerSpan The nearest span around it.
    * @param {boolean} argsCount Whether its declared arguments are bindings
    *   which count (not a top-level program's, which its run binds).
@@ -488,12 +528,14 @@ export class UnusedBindings {
     // arguments or a function expression's own name.
     for (const [i, a] of node.args.entries()) {
       if (a.guard !== null) {
-        this.#walk(a.guard, [...path, 'args', i, 'guard'], a.span ?? span);
+        this.#walk(a.guard, UnusedBindings.#step(path, 'args', i, 'guard'),
+          a.span ?? span);
       }
     }
 
     if (node.resultGuard !== null) {
-      this.#walk(node.resultGuard, [...path, 'resultGuard'], span);
+      this.#walk(node.resultGuard,
+        UnusedBindings.#step(path, 'resultGuard'), span);
     }
 
     this.#scopes.push(new Map());
@@ -506,11 +548,11 @@ export class UnusedBindings {
       // A placeholder binds no name.
       if (a.name !== null) {
         this.#declare(a.name, argsCount ? 'argument' : null, a.unused,
-          [...path, 'args', i], a.span ?? span);
+          UnusedBindings.#step(path, 'args', i), a.span ?? span);
       }
     }
 
-    this.#walk(node.expr, [...path, 'expr'], span);
+    this.#walk(node.expr, UnusedBindings.#step(path, 'expr'), span);
     this.#scopes.pop();
   }
 
@@ -520,11 +562,12 @@ export class UnusedBindings {
    * and its private members.
    *
    * @param {*} node The class.
-   * @param {ReadonlyArray<string|number>} path Its path.
+   * @param {WalkPath} path Its path.
    * @param {?FlanSpan} span Its span, or the nearest around.
    */
   #walkClass(node, path, span) {
-    this.#walk(node.superclass, [...path, 'superclass'], span);
+    this.#walk(node.superclass, UnusedBindings.#step(path, 'superclass'),
+      span);
 
     this.#scopes.push(new Map());
 
@@ -539,7 +582,7 @@ export class UnusedBindings {
         /** @type {string} */ field, /** @type {number} */ i,
         isStatic = false) => {
       const binding = this.#declare(m.name, what, m.unused ?? false,
-        [...path, field, i], m.span ?? span);
+        UnusedBindings.#step(path, field, i), m.span ?? span);
 
       if (isStatic && (binding !== null)) {
         statics.set(m.name, binding);
@@ -568,14 +611,16 @@ export class UnusedBindings {
 
     for (const [i, v] of node.instanceVars.entries()) {
       if (v.guard !== null) {
-        this.#walk(v.guard, [...path, 'instanceVars', i, 'guard'],
+        this.#walk(v.guard,
+          UnusedBindings.#step(path, 'instanceVars', i, 'guard'),
           v.span ?? span);
       }
     }
 
     for (const [i, v] of node.staticVars.entries()) {
       if (v.guard !== null) {
-        this.#walk(v.guard, [...path, 'staticVars', i, 'guard'],
+        this.#walk(v.guard,
+          UnusedBindings.#step(path, 'staticVars', i, 'guard'),
           v.span ?? span);
       }
     }
@@ -583,7 +628,10 @@ export class UnusedBindings {
     const walkFn = (/** @type {*} */ f, /** @type {string} */ field,
         /** @type {?number} */ i = null) =>
       this.#walkFunction(f,
-        (i === null) ? [...path, field] : [...path, field, i], span, true);
+        (i === null)
+          ? UnusedBindings.#step(path, field)
+          : UnusedBindings.#step(path, field, i),
+        span, true);
 
     walkFn(node.instanceConstructor, 'instanceConstructor');
     walkFn(node.staticConstructor, 'staticConstructor');
@@ -640,7 +688,7 @@ export class UnusedBindings {
           kind: b.marked ? 'markedUsed' : 'unused',
           what: b.what,
           name: b.name,
-          path: Object.freeze([...b.path]),
+          path: Object.freeze(UnusedBindings.#stepsOf(b.path)),
           span: b.span
         });
       }
@@ -678,7 +726,7 @@ export class UnusedBindings {
     const walker = new UnusedBindings(allowUnusedTopBlocks, allowUnusedImports);
 
     walker.#scopes.push(new Map());
-    walker.#walk(node, [], null);
+    walker.#walk(node, null, null);
 
     return walker.#firstFound();
   }
@@ -701,6 +749,45 @@ export class UnusedBindings {
     }
 
     return `Unused ${what} \`${text}\`: use it, or mark it \`unused\`.`;
+  }
+
+  /**
+   * Extends a path by up to three steps.
+   *
+   * @param {WalkPath} path The path.
+   * @param {string|number} a A step.
+   * @param {string|number} [b] Another step, if any.
+   * @param {string|number} [c] A third step, if any.
+   * @returns {WalkPath} The extended path.
+   */
+  static #step(path, a, b = undefined, c = undefined) {
+    let result = { before: path, step: a };
+
+    if (b !== undefined) {
+      result = { before: result, step: b };
+    }
+
+    if (c !== undefined) {
+      result = { before: result, step: c };
+    }
+
+    return result;
+  }
+
+  /**
+   * Gets a path's steps, from the root, as an array.
+   *
+   * @param {WalkPath} path The path.
+   * @returns {Array<string|number>} The steps.
+   */
+  static #stepsOf(path) {
+    const steps = [];
+
+    for (let at = path; at !== null; at = at.before) {
+      steps.push(at.step);
+    }
+
+    return steps.reverse();
   }
 
   static {

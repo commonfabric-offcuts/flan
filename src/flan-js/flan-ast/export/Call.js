@@ -273,6 +273,31 @@ export class Call extends FabricPickle {
   }
 
   /**
+   * Gets the calls of the chain which ends at a call: the call itself, its
+   * target if that is a call, that one's target if it is, and so on, innermost
+   * first, so that the first one's target is no call. A method chain
+   * (`t.a().b()`) is such a chain, and so is the chain of calls an array or a
+   * record literal is (see the manual's page on Flan AST types): a walk of
+   * the tree goes along one with a loop rather than by recursion, so that
+   * however long it is, it takes none of the engine's stack.
+   *
+   * Internal: for the walks of a tree, in this package and in
+   * `@this/flan-exec`'s `Translator`.
+   *
+   * @param {Call} call The call at the chain's end.
+   * @returns {Array<Call>} The calls, innermost first.
+   */
+  static chainOf(call) {
+    const chain = [call];
+
+    for (let at = call.target; at instanceof Call; at = at.target) {
+      chain.push(at);
+    }
+
+    return chain.reverse();
+  }
+
+  /**
    * Makes a pickle whose message is a {@link Message} node, with no span of
    * its own, of the given parts.
    *

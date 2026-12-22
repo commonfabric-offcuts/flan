@@ -171,7 +171,9 @@ export class FlanAst {
    */
   static rewritten(node, replace) {
     const walk = (/** @type {FlanNode} */ n) =>
-      replace(n, walk) ?? FlanAst.#rebuild(n, walk, n.span ?? null);
+      replace(n, walk) ?? ((n.kind === 'call')
+        ? FlanAst.#rewrittenChain(n, replace, walk)
+        : FlanAst.#rebuild(n, walk, n.span ?? null));
 
     return /** @type {T} */ (walk(node));
   }
@@ -419,13 +421,67 @@ export class FlanAst {
   }
 
   /**
+   * Does the work of {@link #rewritten} for a chain of calls (see
+   * `Call.chainOf()`) whose last call `replace` keeps, with a loop rather
+   * than by recursion: each call within it, from the outermost in, is given
+   * to `replace`, until one has a replacement or the chain ends; then the
+   * innermost target is walked, if no call had one, and each call kept is
+   * made anew, from the innermost out, on what is within it, with its
+   * message walked.
+   *
+   * @param {Call} node The chain's last call.
+   * @param {(node: FlanNode, walk: (node: FlanNode) => FlanNode)
+   *   => ?FlanNode} replace Gives a node's replacement, or `null`.
+   * @param {(node: FlanNode) => FlanNode} walk The walk.
+   * @returns {FlanNode} The new chain.
+   */
+  static #rewrittenChain(node, replace, walk) {
+    const chain = Call.chainOf(node);
+    let   first = 0;
+    let   inner = null;
+
+    for (let i = chain.length - 2; i >= 0; i--) {
+      inner = replace(chain[i], walk);
+
+      if (inner !== null) {
+        first = i + 1;
+        break;
+      }
+    }
+
+    inner ??= walk(chain[0].target);
+
+    for (let i = first; i < chain.length; i++) {
+      const call = chain[i];
+
+      inner = Call.ofMessage(/** @type {*} */ (inner),
+        /** @type {*} */ (walk(call.message)), call.span ?? null);
+    }
+
+    return inner;
+  }
+
+  /**
    * Does the work of {@link #withoutSpans}.
    *
    * @param {FlanNode} node The node.
    * @returns {FlanNode} The node with no spans.
    */
   static #withoutSpans(node) {
-    return FlanAst.#rebuild(node, FlanAst.#withoutSpans, null);
+    if (node.kind !== 'call') {
+      return FlanAst.#rebuild(node, FlanAst.#withoutSpans, null);
+    }
+
+    // A chain of calls, with a loop (see `Call.chainOf()`).
+    const chain = Call.chainOf(node);
+    let   inner = FlanAst.#withoutSpans(chain[0].target);
+
+    for (const call of chain) {
+      inner = Call.ofMessage(/** @type {*} */ (inner),
+        /** @type {*} */ (FlanAst.#withoutSpans(call.message)));
+    }
+
+    return inner;
   }
 
   static {

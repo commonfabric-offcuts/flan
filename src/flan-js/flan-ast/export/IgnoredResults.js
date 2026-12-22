@@ -2,6 +2,7 @@ import { FlanArgError, FlanInternalError } from '@this/error';
 
 import { AstWalk } from '#p/AstWalk';
 import { Block } from '#x/Block';
+import { Call } from '#x/Call';
 import { Loop } from '#x/Loop';
 import { VarRef } from '#x/VarRef';
 
@@ -292,6 +293,58 @@ export class IgnoredResults {
   }
 
   /**
+   * Visits a chain of calls (see `Call.chainOf()`), as {@link #visit} visits
+   * a call, but with a loop: each call, from the outermost in, for a breaker
+   * call with a value; then the innermost target, and then each call's
+   * message, from the innermost call out, each a value used.
+   *
+   * @param {Call} node The chain's last call.
+   * @param {?Array<string|number>} path Its path from the root, when
+   *   explaining; `null` when only finding.
+   * @param {?Scope} scope The names in scope around it.
+   * @param {?FlanSpan} span The nearest span at it.
+   * @returns {?IgnoredResult} The first found, or `null`.
+   */
+  static #visitChain(node, path, scope, span) {
+    const chain = Call.chainOf(node);
+    const last  = chain.length - 1;
+    const spans = AstWalk.chainSpansOf(chain, span);
+    const at    = (/** @type {number} */ i) =>
+      /** @type {?Array<string|number>} */ (
+        AstWalk.chainPathOf(path, last - i));
+
+    for (let i = last; i >= 0; i--) {
+      // A call whose message is not a `Message` node may pass a value.
+      const call     = chain[i];
+      const { args } = call;
+      const found    = IgnoredResults.#breakIn(call,
+        (args === null) || (args.length !== 0), at(i), scope, spans[i]);
+
+      if (found !== null) {
+        return found;
+      }
+    }
+
+    const found = IgnoredResults.#visit(chain[0].target, null,
+      AstWalk.step(at(0), 'target'), scope, spans[0]);
+
+    if (found !== null) {
+      return found;
+    }
+
+    for (let i = 0; i <= last; i++) {
+      const msgFound = IgnoredResults.#visit(chain[i].message, null,
+        AstWalk.step(at(i), 'message'), scope, spans[i]);
+
+      if (msgFound !== null) {
+        return msgFound;
+      }
+    }
+
+    return null;
+  }
+
+  /**
    * Visits a node: finds the first stated result in it which goes nowhere.
    * When only finding (`path` is `null`), nothing is made for an error's
    * sake: a discarding is the shared {@link #DISCARDED}, and a finding is
@@ -321,13 +374,7 @@ export class IgnoredResults {
       }
 
       case 'call': {
-        // A call whose message is not a `Message` node may pass a value.
-        const { args } = node;
-
-        return IgnoredResults.#breakIn(node,
-          (args === null) || (args.length !== 0), path, scope, span)
-          ?? visit(node.target, null, scope, 'target')
-          ?? visit(node.message, null, scope, 'message');
+        return IgnoredResults.#visitChain(node, path, scope, span);
       }
 
       case 'message': {

@@ -1,5 +1,6 @@
 import { FlanInternalError } from '@this/error';
 
+import { Call } from '#x/Call';
 import { Class } from '#x/Class';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
@@ -23,6 +24,54 @@ export class AstWalk {
    * walk into it, as for a part of the tree it has walked itself.
    */
   static SKIP = Symbol('AstWalk.SKIP');
+
+  /**
+   * Gets the path of a call within a chain of calls (see `Call.chainOf()`),
+   * a number of steps `target` in from the chain's last call, when paths are
+   * kept; for a walk which keeps none, gives `null` and makes nothing.
+   *
+   * @param {?ReadonlyArray<string|number>} path The path of the chain's last
+   *   call, or `null` for none kept.
+   * @param {number} depth How many steps `target` in.
+   * @returns {?ReadonlyArray<string|number>} The path, or `null`.
+   */
+  static chainPathOf(path, depth) {
+    if ((path === null) || (depth === 0)) {
+      return path;
+    }
+
+    const result = [...path];
+
+    for (let i = 0; i < depth; i++) {
+      result.push('target');
+    }
+
+    return result;
+  }
+
+  /**
+   * Gets the nearest span at each call of a chain of calls (see
+   * `Call.chainOf()`), as a walk along its targets has them: each call's
+   * own, or, for one which has none, the nearest at the call it is the target
+   * of.
+   *
+   * @param {ReadonlyArray<Call>} chain The calls, innermost first.
+   * @param {?FlanSpan} span The nearest span at the chain's last call.
+   * @returns {Array<?FlanSpan>} The spans, parallel to the calls.
+   */
+  static chainSpansOf(chain, span) {
+    const spans = new Array(chain.length);
+    let   at    = span;
+
+    spans[chain.length - 1] = span;
+
+    for (let i = chain.length - 2; i >= 0; i--) {
+      at       = chain[i].span ?? at;
+      spans[i] = at;
+    }
+
+    return spans;
+  }
 
   /**
    * Walks a tree depth first in each node's field order, with the names
@@ -105,8 +154,7 @@ export class AstWalk {
       }
 
       case 'call': {
-        return walk(node.target, shadow, 'target')
-          ?? walk(node.message, shadow, 'message');
+        return AstWalk.#chainFirstOf(node, path, shadow, span, visit);
       }
 
       case 'message': {
@@ -330,6 +378,66 @@ export class AstWalk {
     }
 
     return [...path, a, b, c];
+  }
+
+  /**
+   * Walks the rest of a chain of calls (see `Call.chainOf()`) whose last call
+   * has been visited, as {@link #firstOf} walks a call, but with a loop: each
+   * call within the chain is visited, from the outermost in, along the
+   * targets; then the innermost target is walked, and then each call's
+   * message, from the innermost call out. A call for which the visitor gives
+   * {@link AstWalk.SKIP} is not walked into, and nor is anything within it.
+   *
+   * @param {Call} node The chain's last call, visited.
+   * @param {?ReadonlyArray<string|number>} path Its path, or `null` to keep
+   *   none.
+   * @param {?Set<string>} shadow The names declared around it, or `null` to
+   *   keep none.
+   * @param {?FlanSpan} span The nearest span at it.
+   * @param {(node: *, path: ?ReadonlyArray<string|number>,
+   *   shadow: ?Set<string>, span: ?FlanSpan) => *} visit The visitor.
+   * @returns {*} What the visitor found first, or `null`.
+   */
+  static #chainFirstOf(node, path, shadow, span, visit) {
+    const chain = Call.chainOf(node);
+    const last  = chain.length - 1;
+    const spans = AstWalk.chainSpansOf(chain, span);
+
+    // The innermost call walked into.
+    let first = 0;
+
+    for (let i = last - 1; i >= 0; i--) {
+      const found = visit(chain[i], AstWalk.chainPathOf(path, last - i),
+        shadow, spans[i]);
+
+      if (found === AstWalk.SKIP) {
+        first = i + 1;
+        break;
+      } else if (found !== null) {
+        return found;
+      }
+    }
+
+    if (first === 0) {
+      const found = AstWalk.firstOf(chain[0].target,
+        AstWalk.chainPathOf(path, last + 1), shadow, spans[0], visit);
+
+      if (found !== null) {
+        return found;
+      }
+    }
+
+    for (let i = first; i <= last; i++) {
+      const found = AstWalk.firstOf(chain[i].message,
+        AstWalk.step(AstWalk.chainPathOf(path, last - i), 'message'), shadow,
+        spans[i], visit);
+
+      if (found !== null) {
+        return found;
+      }
+    }
+
+    return null;
   }
 
   static {
