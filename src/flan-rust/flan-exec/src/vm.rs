@@ -3665,6 +3665,18 @@ impl<'a> Vm<'a> {
                 return self.run_collection_iter_step(step);
             }
 
+            // Built-in `Error."op new"(problem, cause: ?, stack: ?)`.
+            if matches!(
+                recv,
+                RuntimeValue::Class(ClassObject::Class(BuiltinClass::Error))
+            ) && name.as_str() == Some("op new")
+            {
+                let err_obj = self
+                    .construct_error(pos_args, &keywords, &resolve_arg_span, &span)
+                    .map_err(|e| attach_span_stamped(e, &span))?;
+                return Ok(VmAction::Value(Some(RuntimeValue::Error(err_obj))));
+            }
+
             // Built-in `intrinsics.interpolate(pieces, ...holes)` (iterative
             // for `array: { map: fn }` callbacks).
             if matches!(recv, RuntimeValue::Intrinsics { .. })
@@ -3694,6 +3706,104 @@ impl<'a> Vm<'a> {
                 missing_method_error(&recv, &Wtf8String::from("op ()")).with_span(span),
             ))
         }
+    }
+
+    /// Constructs an `Error` via `Error."op new"(problem, cause: ?, stack: ?)`,
+    /// mirroring JS `ErrorValues.#constructError` check order line-for-line.
+    fn construct_error(
+        &mut self,
+        pos_args: Vec<RuntimeValue>,
+        keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+        resolve_arg_span: &dyn Fn(usize) -> Option<Span>,
+        call_span: &Span,
+    ) -> Result<Arc<ErrorObject>, EvalError> {
+        let method = Wtf8String::from("op new");
+        check_positional_count(&method, 1, Some(1), pos_args.len()).map_err(EvalError::Runtime)?;
+
+        let problem = pos_args.into_iter().next().expect("checked len == 1");
+        if !matches!(
+            problem,
+            RuntimeValue::Data(Value::Pickle(_)) | RuntimeValue::RuntimePickle(_)
+        ) {
+            let mut err = problem_err(Problem::ArgWrongClass {
+                callee: Wtf8String::from("method"),
+                name: method,
+                index: BigInt::from(1),
+                expected: vec![Wtf8String::from("Pickle")],
+                class_name: Wtf8String::from(problem.class_name().as_ref()),
+            });
+            if let Some(arg_sp) = resolve_arg_span(1) {
+                err = err.with_span(arg_sp);
+            }
+            return Err(EvalError::Runtime(err));
+        }
+
+        let mut cause: Option<Arc<ErrorObject>> = None;
+        let mut stack: Option<ErrorStack> = None;
+
+        for (key, value) in keywords {
+            match key.as_str() {
+                Some("cause") => match value {
+                    RuntimeValue::Error(err_obj) => cause = Some(Arc::clone(err_obj)),
+                    other => {
+                        let actual = format!(
+                            "a value of class `{}`",
+                            flan_util::content_of_wtf8(&Wtf8String::from(
+                                other.class_name().as_ref()
+                            ))
+                        );
+                        return Err(EvalError::Runtime(problem_err(Problem::OptionWrongValue {
+                            subject: Wtf8String::from("keyword"),
+                            key: key.clone(),
+                            expected: Wtf8String::from("an `Error`"),
+                            actual: Wtf8String::from(actual),
+                        })));
+                    }
+                },
+                Some("stack") => {
+                    if !matches!(
+                        value,
+                        RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_)
+                    ) {
+                        return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
+                            subject: Wtf8String::from("keyword"),
+                            key: key.clone(),
+                            expected: vec![Wtf8String::from("Array")],
+                            class_name: Wtf8String::from(value.class_name().as_ref()),
+                        })));
+                    }
+                    match validate_stack_array(value) {
+                        Ok(arr) => stack = Some(ErrorStack::Value(arr)),
+                        Err(why) => {
+                            return Err(EvalError::Runtime(problem_err(
+                                Problem::OptionNotWellFormed {
+                                    subject: Wtf8String::from("keyword"),
+                                    key: key.clone(),
+                                    expected: Wtf8String::from("an `array` of stack frames"),
+                                    why: Wtf8String::from(why),
+                                },
+                            )));
+                        }
+                    }
+                }
+                _ => {
+                    let unknown: Vec<Wtf8String> = keywords
+                        .keys()
+                        .filter(|k| !matches!(k.as_str(), Some("cause" | "stack")))
+                        .cloned()
+                        .collect();
+                    return Err(EvalError::Runtime(problem_err(Problem::KeywordUnknown {
+                        callee: Wtf8String::from("method"),
+                        name: Some(method),
+                        keys: unknown,
+                    })));
+                }
+            }
+        }
+
+        let error_stack =
+            stack.unwrap_or_else(|| ErrorStack::Raw(self.capture_stack(Some(call_span.clone()))));
+        Ok(self.make_error_object(problem, cause, error_stack))
     }
 
     fn run_collection_iter_step(&mut self, step: IterStep) -> Result<VmAction, EvalError> {

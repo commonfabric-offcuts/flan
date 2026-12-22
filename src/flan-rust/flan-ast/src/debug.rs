@@ -7,9 +7,9 @@ use flan_util::{Span, Wtf8String};
 
 use crate::{
     ArrayIndexedEntry, ArrayIndexedValue, ArrayItem, AssignStmt, BinaryOp, BlockResult, CallArg,
-    CatchBinding, CompoundOp, ConstDecl, Expr, FnDef, GuardRef, ImportDecl, KeywordArg,
-    KeywordArgValue, LetDecl, MessageName, NamespaceRefUse, ParamDecl, PickleTag, Program,
-    RecordEntry, RecordKey, RecordPair, RecordValue, ResultGuard, Statement, TemplateExpr,
+    CatchBinding, ClassDef, ClassVarDecl, CompoundOp, ConstDecl, Expr, FnDef, GuardRef, ImportDecl,
+    KeywordArg, KeywordArgValue, LetDecl, MessageName, NamespaceRefUse, ParamDecl, PickleTag,
+    Program, RecordEntry, RecordKey, RecordPair, RecordValue, ResultGuard, Statement, TemplateExpr,
     TemplateHole, ThrowExpr, ThrowKeyword, TryExpr, UnaryOp,
 };
 
@@ -21,6 +21,9 @@ enum AstDebugTask<'a> {
     Expr(&'a Expr),
     ExprSlice(std::slice::Iter<'a, Expr>, bool),
     FnDef(&'a FnDef),
+    FnDefSlice(std::slice::Iter<'a, FnDef>, bool),
+    ClassDef(&'a ClassDef),
+    ClassVarSlice(&'a [ClassVarDecl]),
     ConstDecl(&'a ConstDecl),
     LetDecl(&'a LetDecl),
     AssignStmt(&'a AssignStmt),
@@ -87,6 +90,7 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
             AstDebugTask::NamespaceRefs(n) => fmt::Debug::fmt(&n, f)?,
             AstDebugTask::Wtf8(s) => fmt::Debug::fmt(s, f)?,
             AstDebugTask::Wtf8Slice(s) => fmt::Debug::fmt(s, f)?,
+            AstDebugTask::ClassVarSlice(v) => fmt::Debug::fmt(v, f)?,
             AstDebugTask::Span(s) => fmt::Debug::fmt(s, f)?,
             AstDebugTask::Value(v) => fmt::Debug::fmt(v, f)?,
             AstDebugTask::Bool(b) => fmt::Debug::fmt(&b, f)?,
@@ -210,6 +214,11 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
                     stack.push(AstDebugTask::Str(")"));
                     stack.push(AstDebugTask::FnDef(def));
                 }
+                Statement::Class(def) => {
+                    f.write_str("Class(")?;
+                    stack.push(AstDebugTask::Str(")"));
+                    stack.push(AstDebugTask::ClassDef(def));
+                }
                 Statement::Expr(expr) => {
                     f.write_str("Expr(")?;
                     stack.push(AstDebugTask::Str(")"));
@@ -274,12 +283,48 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
                 stack.push(AstDebugTask::Str(", body: "));
                 stack.push(AstDebugTask::Bool(def.unused));
                 stack.push(AstDebugTask::Str(", unused: "));
+                stack.push(AstDebugTask::Bool(def.binds_own_name));
+                stack.push(AstDebugTask::Str(", binds_own_name: "));
                 stack.push(AstDebugTask::Bool(def.result_opt));
                 stack.push(AstDebugTask::Str(", result_opt: "));
                 stack.push(AstDebugTask::OptResultGuard(def.result_guard.as_ref()));
                 stack.push(AstDebugTask::Str(", result_guard: "));
                 stack.push(AstDebugTask::Params(&def.params));
                 stack.push(AstDebugTask::Str(", params: "));
+                stack.push(AstDebugTask::OptSpan(def.name_span.as_ref()));
+                stack.push(AstDebugTask::Str(", name_span: "));
+                stack.push(AstDebugTask::OptWtf8(def.name.as_ref()));
+            }
+            AstDebugTask::FnDefSlice(mut it, first) => {
+                if let Some(def) = it.next() {
+                    if !first {
+                        f.write_str(", ")?;
+                    }
+                    stack.push(AstDebugTask::FnDefSlice(it, false));
+                    stack.push(AstDebugTask::FnDef(def));
+                }
+            }
+            AstDebugTask::ClassDef(def) => {
+                f.write_str("ClassDef { name: ")?;
+                stack.push(AstDebugTask::Str(" }"));
+                stack.push(AstDebugTask::Span(&def.span));
+                stack.push(AstDebugTask::Str("], span: "));
+                stack.push(AstDebugTask::FnDefSlice(def.instance_funcs.iter(), true));
+                stack.push(AstDebugTask::Str(", instance_funcs: ["));
+                stack.push(AstDebugTask::Wtf8Slice(&def.final_method_names));
+                stack.push(AstDebugTask::Str("], final_method_names: "));
+                stack.push(AstDebugTask::FnDefSlice(def.instance_methods.iter(), true));
+                stack.push(AstDebugTask::Str(", instance_methods: ["));
+                stack.push(AstDebugTask::FnDef(&def.instance_constructor));
+                stack.push(AstDebugTask::Str(", instance_constructor: "));
+                stack.push(AstDebugTask::ClassVarSlice(&def.instance_vars));
+                stack.push(AstDebugTask::Str(", instance_vars: "));
+                stack.push(AstDebugTask::Expr(&def.superclass));
+                stack.push(AstDebugTask::Str(", superclass: "));
+                stack.push(AstDebugTask::Bool(def.unused));
+                stack.push(AstDebugTask::Str(", unused: "));
+                stack.push(AstDebugTask::Bool(def.is_final));
+                stack.push(AstDebugTask::Str(", is_final: "));
                 stack.push(AstDebugTask::OptSpan(def.name_span.as_ref()));
                 stack.push(AstDebugTask::Str(", name_span: "));
                 stack.push(AstDebugTask::OptWtf8(def.name.as_ref()));
@@ -773,6 +818,18 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
                     stack.push(AstDebugTask::Str(")"));
                     stack.push(AstDebugTask::FnDef(def));
                 }
+                Expr::Class(def) => {
+                    f.write_str("Class(")?;
+                    stack.push(AstDebugTask::Str(")"));
+                    stack.push(AstDebugTask::ClassDef(def));
+                }
+                Expr::SuperConstruct { args, span } => {
+                    f.write_str("SuperConstruct { args: [")?;
+                    stack.push(AstDebugTask::Str(" }"));
+                    stack.push(AstDebugTask::Span(span));
+                    stack.push(AstDebugTask::Str("], span: "));
+                    stack.push(AstDebugTask::CallArgSlice(args.iter(), true));
+                }
                 Expr::Template(tmpl) => {
                     f.write_str("Template(")?;
                     stack.push(AstDebugTask::Str(")"));
@@ -925,6 +982,12 @@ impl fmt::Debug for ThrowKeyword {
 impl fmt::Debug for ThrowExpr {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         run_ast_debug(f, AstDebugTask::ThrowExpr(self))
+    }
+}
+
+impl fmt::Debug for ClassDef {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        run_ast_debug(f, AstDebugTask::ClassDef(self))
     }
 }
 

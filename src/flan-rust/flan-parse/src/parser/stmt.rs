@@ -262,6 +262,7 @@ impl<'a> Parser<'a> {
                             result_guard: None,
                             result_opt: false,
                             unused: false,
+                            binds_own_name: true,
                             body: Box::new(Expr::Void {
                                 span: Span::default(),
                             }),
@@ -279,6 +280,51 @@ impl<'a> Parser<'a> {
                     self.declared.insert(fn_name.clone(), DeclKind::Function);
                     def.unused = marked_unused.is_some();
                     statements.push(Statement::Fn(def));
+                } else if pe.bare_form.is_some()
+                    && let Expr::Class(ref mut def_slot) = pe.expr
+                    && def_slot.name.is_some()
+                {
+                    let mut def = std::mem::replace(
+                        def_slot,
+                        Box::new(flan_ast::ClassDef {
+                            name: None,
+                            name_span: None,
+                            is_final: false,
+                            unused: false,
+                            superclass: Box::new(Expr::Void {
+                                span: Span::default(),
+                            }),
+                            instance_vars: Vec::new(),
+                            instance_constructor: Box::new(flan_ast::FnDef {
+                                name: None,
+                                name_span: None,
+                                params: Vec::new(),
+                                result_guard: None,
+                                result_opt: true,
+                                unused: false,
+                                binds_own_name: false,
+                                body: Box::new(Expr::Void {
+                                    span: Span::default(),
+                                }),
+                                span: Span::default(),
+                            }),
+                            instance_methods: Vec::new(),
+                            final_method_names: Vec::new(),
+                            instance_funcs: Vec::new(),
+                            span: Span::default(),
+                        }),
+                    );
+                    let cls_name = def.name.as_ref().expect("checked Some");
+                    if self.declared.contains_key(cls_name) {
+                        let err_pos = def.name_span.as_ref().and_then(|s| s.start).unwrap_or(0);
+                        return Err(self.syn_msg_cp(
+                            err_pos,
+                            format!("Cannot declare `{}` twice.", reference_text_of(cls_name)),
+                        ));
+                    }
+                    self.declared.insert(cls_name.clone(), DeclKind::Class);
+                    def.unused = marked_unused.is_some();
+                    statements.push(Statement::Class(def));
                 } else {
                     if let Some(mark_pos) = marked_unused {
                         return Err(self.unused_not_definition(mark_pos));
@@ -563,7 +609,12 @@ impl<'a> Parser<'a> {
             }));
         }
 
-        if !matches!(kind, Some(DeclKind::Let | DeclKind::LetOpt)) {
+        if !matches!(
+            kind,
+            Some(
+                DeclKind::Let | DeclKind::LetOpt | DeclKind::InstanceVar | DeclKind::InstanceVarOpt
+            )
+        ) {
             let shown = if is_ns_ref {
                 name.to_string_lossy().into_owned()
             } else {
@@ -573,12 +624,18 @@ impl<'a> Parser<'a> {
                 None => format!("Cannot assign to undeclared variable `{shown}`."),
                 Some(DeclKind::Const) => format!("Cannot bind `const {shown}`."),
                 Some(DeclKind::Function) => format!("Cannot bind function `{shown}`."),
+                Some(DeclKind::Class) => format!("Cannot bind class `{shown}`."),
                 Some(DeclKind::Argument) => format!("Cannot bind argument `{shown}`."),
                 Some(DeclKind::Catch) => format!("Cannot bind catch name `{shown}`."),
                 Some(DeclKind::Import | DeclKind::Namespace) => {
                     format!("Cannot bind import `{shown}`.")
                 }
-                Some(DeclKind::Let | DeclKind::LetOpt) => unreachable!(),
+                Some(
+                    DeclKind::Let
+                    | DeclKind::LetOpt
+                    | DeclKind::InstanceVar
+                    | DeclKind::InstanceVarOpt,
+                ) => unreachable!(),
             };
             return Err(self.syn_msg(first_pos, msg));
         }
@@ -632,7 +689,7 @@ impl<'a> Parser<'a> {
 
         let mark = self.consume_punct("?")?;
         if let Some(q_tok) = mark {
-            if kind != Some(DeclKind::LetOpt) {
+            if !matches!(kind, Some(DeclKind::LetOpt | DeclKind::InstanceVarOpt)) {
                 let shown = reference_text_of(&name);
                 return Err(self.syn_msg(
                     q_tok.pos,

@@ -113,8 +113,6 @@ cli/prelude/prelude-bindings/main.case.txt:30 # needs grant `stdin`
 cli/prelude/prelude-bindings/main.case.txt:153 # needs --debug-ast
 cli/prelude/prelude-bindings/main.case.txt:246 # needs serialized fval1: AST input
 cli/prelude/prelude-bindings/main.case.txt:253 # needs serialized fval1: AST input
-cli/prelude/prelude-universal/main.case.txt:23 # needs classes / `new`
-cli/prelude/prelude-universal/main.case.txt:27 # needs classes / `new`
 cli/prelude/prelude-universal/main.case.txt:118 # needs --debug-ast
 cli/prelude/prelude-universal/main.case.txt:170 # needs serialized fval1: AST input
 cli/prelude/prelude-universal/main.case.txt:173 # needs serialized fval1: AST input
@@ -200,10 +198,7 @@ flan/declarations/declarations-letGuards/main.case.txt:369 # needs serialized fv
 flan/declarations/declarations-letGuards/main.case.txt:376 # needs serialized fval1: AST input
 flan/declarations/declarations-letGuards/main.case.txt:383 # needs serialized fval1: AST input
 flan/declarations/declarations-rejects/main.case.txt # needs serialized fval1: AST input
-flan/declarations/declarations-unused.case.txt:28 # needs classes
-flan/declarations/declarations-unused.case.txt:63 # needs classes
 flan/declarations/declarations-unused.case.txt:70 # needs classes
-flan/declarations/declarations-unused.case.txt:77 # needs classes
 flan/declarations/declarations-unused.case.txt:84 # needs classes
 flan/declarations/declarations-unused.case.txt:91 # needs classes
 flan/declarations/declarations-unused.case.txt:123 # needs classes
@@ -211,9 +206,6 @@ flan/declarations/declarations-unused.case.txt:142 # needs classes
 flan/declarations/declarations-unused.case.txt:152 # needs classes
 flan/declarations/declarations-unused.case.txt:156 # needs classes
 flan/declarations/declarations-unused.case.txt:196 # needs classes
-flan/declarations/declarations-unused.case.txt:227 # needs classes
-flan/declarations/declarations-unused.case.txt:234 # needs classes
-flan/declarations/declarations-unused.case.txt:248 # needs classes
 flan/declarations/declarations-unused.case.txt:261 # needs serialized fval1: AST input
 flan/declarations/declarations-unused.case.txt:268 # needs serialized fval1: AST input
 flan/declarations/declarations-unused.case.txt:275 # needs serialized fval1: AST input
@@ -272,16 +264,10 @@ flan/functions/functions-argGuards/main.case.txt:305 # needs serialized fval1: A
 flan/functions/functions-argGuards/main.case.txt:312 # needs serialized fval1: AST input
 flan/functions/functions-argGuards/main.case.txt:316 # needs serialized fval1: AST input
 flan/functions/functions-argGuards/main.case.txt:323 # needs serialized fval1: AST input
-flan/functions/functions-constructionGuards/main.case.txt:94 # needs classes
-flan/functions/functions-constructionGuards/main.case.txt:127 # needs classes
 flan/functions/functions-constructionGuards/main.case.txt:134 # needs classes
-flan/functions/functions-constructionGuards/main.case.txt:141 # needs classes
 flan/functions/functions-constructionGuards/main.case.txt:162 # needs classes
 flan/functions/functions-constructionGuards/main.case.txt:169 # needs classes
 flan/functions/functions-definitions/main.case.txt:169 # needs classes
-flan/functions/functions-guardNames/main.case.txt:76 # needs classes
-flan/functions/functions-guardNames/main.case.txt:83 # needs classes
-flan/functions/functions-guardNames/main.case.txt:90 # needs classes
 flan/functions/functions-guardNames/main.case.txt:97 # needs classes
 flan/functions/functions-guardNames/main.case.txt:104 # needs classes
 flan/functions/functions-guardNames/main.case.txt:111 # needs classes
@@ -346,7 +332,6 @@ flan/streams/streams-rewindable/main.case.txt:35 # needs classes / `new`
 flan/streams/streams-rewindable/main.case.txt:54 # needs classes
 flan/streams/streams-rewindable/main.case.txt:61 # needs classes
 flan/streams/streams-rewindable/main.case.txt:68 # needs classes
-flan/streams/streams-rewindable/main.case.txt:75 # needs classes / `new`
 flan/streams/streams-rewindable/main.case.txt:82 # needs classes / `new`
 flan/streams/streams-rewindable/main.case.txt:89 # needs classes / `new`
 flan/streams/streams-rewindable/main.case.txt:100 # needs classes / `new`
@@ -408,22 +393,12 @@ flan/userClasses/userClasses-constMemberGuards/main.case.txt:69 # needs classes
 flan/userClasses/userClasses-constMemberGuards/main.case.txt:76 # needs classes
 flan/userClasses/userClasses-constMemberGuards/main.case.txt:83 # needs classes
 flan/userClasses/userClasses-constMemberGuards/main.case.txt:90 # needs classes
-flan/userClasses/userClasses-constMemberGuards/main.case.txt:140 # needs classes
-flan/userClasses/userClasses-constMemberGuards/main.case.txt:147 # needs classes
-flan/userClasses/userClasses-constMemberGuards/main.case.txt:154 # needs classes
-flan/userClasses/userClasses-constMemberGuards/main.case.txt:161 # needs classes
-flan/userClasses/userClasses-constMemberGuards/main.case.txt:168 # needs classes
 flan/userClasses/userClasses-constMemberGuards/main.case.txt:175 # needs classes
 flan/userClasses/userClasses-constMemberGuards/main.case.txt:182 # needs classes
 flan/userClasses/userClasses-constMemberGuards/main.case.txt:189 # needs classes
 flan/userClasses/userClasses-constMemberGuards/main.case.txt:196 # needs classes
-flan/userClasses/userClasses-constMemberGuards/main.case.txt:213 # needs classes
-flan/userClasses/userClasses-constMemberGuards/main.case.txt:220 # needs classes
 flan/userClasses/userClasses-constMemberGuards/main.case.txt:227 # needs classes
-flan/userClasses/userClasses-constMemberGuards/main.case.txt:238 # needs classes
 flan/userClasses/userClasses-constMemberGuards/main.case.txt:245 # needs classes
-flan/userClasses/userClasses-constMemberGuards/main.case.txt:252 # needs classes
-flan/userClasses/userClasses-constMemberGuards/main.case.txt:264 # needs classes
 flan/userClasses/userClasses-constMemberGuards/main.case.txt:271 # needs classes
 flan/userClasses/userClasses-constMemberGuards/main.case.txt:282 # needs --debug-ast
 flan/userClasses/userClasses-constMemberGuards/main.case.txt:409 # needs serialized fval1: AST input
@@ -437,18 +412,9 @@ flan/userClasses/userClasses-docComments/main.case.txt:27 # needs classes
 flan/userClasses/userClasses-expressions/main.case.txt:10 # needs classes
 flan/userClasses/userClasses-expressions/main.case.txt:19 # needs classes
 flan/userClasses/userClasses-expressions/main.case.txt:27 # needs classes
-flan/userClasses/userClasses-expressions/main.case.txt:30 # needs classes
 flan/userClasses/userClasses-expressions/main.case.txt:42 # needs classes
 flan/userClasses/userClasses-expressions/main.case.txt:55 # needs classes
-flan/userClasses/userClasses-expressions/main.case.txt:83 # needs classes
-flan/userClasses/userClasses-expressions/main.case.txt:96 # needs classes
-flan/userClasses/userClasses-expressions/main.case.txt:103 # needs classes
-flan/userClasses/userClasses-expressions/main.case.txt:110 # needs classes
-flan/userClasses/userClasses-expressions/main.case.txt:117 # needs classes
-flan/userClasses/userClasses-expressions/main.case.txt:124 # needs classes
 flan/userClasses/userClasses-expressions/main.case.txt:138 # needs classes
-flan/userClasses/userClasses-expressions/main.case.txt:145 # needs classes
-flan/userClasses/userClasses-expressions/main.case.txt:152 # needs classes
 flan/userClasses/userClasses-expressions/main.case.txt:163 # needs doc comments
 flan/userClasses/userClasses-expressions/main.case.txt:175 # needs --debug-ast
 flan/userClasses/userClasses-expressions/main.case.txt:258 # needs serialized fval1: AST input
@@ -505,47 +471,28 @@ flan/userClasses/userClasses-final/main.case.txt:35 # needs classes
 flan/userClasses/userClasses-final/main.case.txt:42 # needs classes
 flan/userClasses/userClasses-final/main.case.txt:49 # needs classes
 flan/userClasses/userClasses-final/main.case.txt:57 # needs classes
-flan/userClasses/userClasses-final/main.case.txt:70 # needs classes
-flan/userClasses/userClasses-final/main.case.txt:77 # needs classes
-flan/userClasses/userClasses-final/main.case.txt:84 # needs classes
-flan/userClasses/userClasses-final/main.case.txt:91 # needs classes
 flan/userClasses/userClasses-final/main.case.txt:102 # needs --debug-ast
 flan/userClasses/userClasses-final/main.case.txt:106 # needs serialized fval1: AST input
 flan/userClasses/userClasses-final/main.case.txt:113 # needs serialized fval1: AST input
-flan/userClasses/userClasses-gettersOperators/main.case.txt # needs classes
+flan/userClasses/userClasses-gettersOperators/main.case.txt:27 # needs classes
+flan/userClasses/userClasses-gettersOperators/main.case.txt:39 # needs classes
 flan/userClasses/userClasses-helpers/main.case.txt # needs classes
-flan/userClasses/userClasses-let/main.case.txt:27 # needs classes
-flan/userClasses/userClasses-let/main.case.txt:34 # needs classes
-flan/userClasses/userClasses-let/main.case.txt:41 # needs classes
-flan/userClasses/userClasses-let/main.case.txt:48 # needs classes
-flan/userClasses/userClasses-let/main.case.txt:66 # needs classes
-flan/userClasses/userClasses-let/main.case.txt:73 # needs classes
-flan/userClasses/userClasses-let/main.case.txt:80 # needs classes
-flan/userClasses/userClasses-let/main.case.txt:93 # needs classes
 flan/userClasses/userClasses-let/main.case.txt:100 # needs classes
 flan/userClasses/userClasses-let/main.case.txt:107 # needs classes
 flan/userClasses/userClasses-let/main.case.txt:114 # needs classes
 flan/userClasses/userClasses-let/main.case.txt:121 # needs classes
-flan/userClasses/userClasses-let/main.case.txt:128 # needs classes
 flan/userClasses/userClasses-let/main.case.txt:149 # needs --debug-ast
 flan/userClasses/userClasses-let/main.case.txt:153 # needs serialized fval1: AST input
 flan/userClasses/userClasses-letMemberGuards/main.case.txt:21 # needs classes
 flan/userClasses/userClasses-letMemberGuards/main.case.txt:28 # needs classes
-flan/userClasses/userClasses-letMemberGuards/main.case.txt:44 # needs classes
-flan/userClasses/userClasses-letMemberGuards/main.case.txt:51 # needs classes
 flan/userClasses/userClasses-letMemberGuards/main.case.txt:58 # needs classes
 flan/userClasses/userClasses-letMemberGuards/main.case.txt:65 # needs classes
 flan/userClasses/userClasses-letMemberGuards/main.case.txt:82 # needs classes
 flan/userClasses/userClasses-letMemberGuards/main.case.txt:89 # needs classes
 flan/userClasses/userClasses-letMemberGuards/main.case.txt:105 # needs classes
 flan/userClasses/userClasses-letMemberGuards/main.case.txt:112 # needs classes
-flan/userClasses/userClasses-letMemberGuards/main.case.txt:158 # needs classes
 flan/userClasses/userClasses-letMemberGuards/main.case.txt:165 # needs classes
-flan/userClasses/userClasses-letMemberGuards/main.case.txt:172 # needs classes
 flan/userClasses/userClasses-letMemberGuards/main.case.txt:179 # needs classes
-flan/userClasses/userClasses-letMemberGuards/main.case.txt:186 # needs classes
-flan/userClasses/userClasses-letMemberGuards/main.case.txt:193 # needs classes
-flan/userClasses/userClasses-letMemberGuards/main.case.txt:200 # needs classes
 flan/userClasses/userClasses-letMemberGuards/main.case.txt:207 # needs classes
 flan/userClasses/userClasses-letMemberGuards/main.case.txt:218 # needs serialized fval1: AST input
 flan/userClasses/userClasses-letMemberGuards/main.case.txt:222 # needs serialized fval1: AST input
@@ -581,44 +528,9 @@ flan/userClasses/userClasses-metaclassSurfaces.case.txt # needs classes
 flan/userClasses/userClasses-ready/main.case.txt # needs classes
 flan/userClasses/userClasses-rejects.case.txt:36 # needs classes
 flan/userClasses/userClasses-rejects.case.txt:39 # needs classes
-flan/userClasses/userClasses-rejects.case.txt:42 # needs classes
-flan/userClasses/userClasses-rejects.case.txt:56 # needs classes
-flan/userClasses/userClasses-rejects.case.txt:69 # needs classes
-flan/userClasses/userClasses-rejects.case.txt:76 # needs classes
-flan/userClasses/userClasses-rejects.case.txt:83 # needs classes
-flan/userClasses/userClasses-rejects.case.txt:90 # needs classes
-flan/userClasses/userClasses-rejects.case.txt:97 # needs classes
-flan/userClasses/userClasses-rejects.case.txt:109 # needs classes
-flan/userClasses/userClasses-rejects.case.txt:116 # needs classes
-flan/userClasses/userClasses-rejects.case.txt:123 # needs classes
-flan/userClasses/userClasses-rejects.case.txt:130 # needs classes
-flan/userClasses/userClasses-rejects.case.txt:142 # needs classes
-flan/userClasses/userClasses-rejects.case.txt:157 # needs classes
-flan/userClasses/userClasses-rejects.case.txt:164 # needs classes
-flan/userClasses/userClasses-rejects.case.txt:171 # needs classes
-flan/userClasses/userClasses-rejects.case.txt:178 # needs classes
-flan/userClasses/userClasses-rejects.case.txt:185 # needs classes
-flan/userClasses/userClasses-rejects.case.txt:192 # needs classes
-flan/userClasses/userClasses-rejects.case.txt:199 # needs classes
-flan/userClasses/userClasses-rejects.case.txt:213 # needs classes
-flan/userClasses/userClasses-rejects.case.txt:220 # needs classes
-flan/userClasses/userClasses-rejects.case.txt:227 # needs classes
-flan/userClasses/userClasses-rejects.case.txt:240 # needs classes
-flan/userClasses/userClasses-rejects.case.txt:247 # needs classes
-flan/userClasses/userClasses-rejects.case.txt:254 # needs classes
-flan/userClasses/userClasses-rejects.case.txt:261 # needs classes
-flan/userClasses/userClasses-rejects.case.txt:268 # needs classes
-flan/userClasses/userClasses-rejects.case.txt:275 # needs classes
-flan/userClasses/userClasses-rejects.case.txt:282 # needs classes
-flan/userClasses/userClasses-rejects.case.txt:289 # needs classes
-flan/userClasses/userClasses-rejects.case.txt:302 # needs classes
-flan/userClasses/userClasses-rejects.case.txt:316 # needs classes
 flan/userClasses/userClasses-rejects.case.txt:323 # needs classes
 flan/userClasses/userClasses-rejects.case.txt:326 # needs classes
 flan/userClasses/userClasses-rejects.case.txt:335 # needs classes
-flan/userClasses/userClasses-rejects.case.txt:338 # needs classes
-flan/userClasses/userClasses-rejects.case.txt:349 # needs classes
-flan/userClasses/userClasses-rejects.case.txt:356 # needs classes
 flan/userClasses/userClasses-rejects.case.txt:369 # needs classes
 flan/userClasses/userClasses-rejects.case.txt:376 # needs classes
 flan/userClasses/userClasses-rejects.case.txt:388 # needs classes
@@ -667,7 +579,6 @@ flan/userClasses/userClasses-statics/main.case.txt:540 # needs classes
 flan/userClasses/userClasses-statics/main.case.txt:547 # needs classes
 flan/userClasses/userClasses-statics/main.case.txt:554 # needs classes
 flan/userClasses/userClasses-statics/main.case.txt:565 # needs classes
-flan/userClasses/userClasses-statics/main.case.txt:572 # needs classes
 flan/userClasses/userClasses-statics/main.case.txt:579 # needs classes
 flan/userClasses/userClasses-statics/main.case.txt:593 # needs classes
 flan/userClasses/userClasses-statics/main.case.txt:604 # needs classes
@@ -689,8 +600,6 @@ flan/userClasses/userClasses-statics/main.case.txt:718 # needs classes
 flan/userClasses/userClasses-statics/main.case.txt:725 # needs classes
 flan/userClasses/userClasses-statics/main.case.txt:732 # needs classes
 flan/userClasses/userClasses-statics/main.case.txt:739 # needs classes
-flan/userClasses/userClasses-statics/main.case.txt:746 # needs classes
-flan/userClasses/userClasses-statics/main.case.txt:753 # needs classes
 flan/userClasses/userClasses-statics/main.case.txt:767 # needs serialized fval1: AST input
 flan/userClasses/userClasses-statics/main.case.txt:771 # needs serialized fval1: AST input
 flan/userClasses/userClasses-statics/main.case.txt:778 # needs serialized fval1: AST input

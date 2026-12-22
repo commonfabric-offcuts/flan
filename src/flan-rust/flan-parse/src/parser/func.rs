@@ -23,7 +23,46 @@ impl<'a> Parser<'a> {
         comma_ends: bool,
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
-        let (name, name_span) = if self.name_ahead_else_none()?.is_some() {
+        self.start_fn_impl(
+            kw_pos, in_list, closer, comma_ends, false, None, true, stack,
+        )
+    }
+
+    pub(super) fn start_member_fn(
+        &mut self,
+        kw_pos: usize,
+        is_constructor: bool,
+        member_name: Option<(Wtf8String, Span)>,
+        binds_own_name: bool,
+        stack: &mut Vec<ParseFrame>,
+    ) -> Result<Step, ParseError> {
+        self.start_fn_impl(
+            kw_pos,
+            true,
+            Some("}"),
+            false,
+            is_constructor,
+            member_name,
+            binds_own_name,
+            stack,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn start_fn_impl(
+        &mut self,
+        kw_pos: usize,
+        in_list: bool,
+        closer: Option<&'static str>,
+        comma_ends: bool,
+        is_constructor: bool,
+        member_name: Option<(Wtf8String, Span)>,
+        binds_own_name: bool,
+        stack: &mut Vec<ParseFrame>,
+    ) -> Result<Step, ParseError> {
+        let (name, name_span) = if let Some((mn, msp)) = member_name {
+            (Some(mn), Some(msp))
+        } else if !is_constructor && self.name_ahead_else_none()?.is_some() {
             let tok = self.lexer.next_token()?;
             let n = self.name_from(&tok, true)?;
             self.check_not_block_name(&n, tok.pos)?;
@@ -225,7 +264,10 @@ impl<'a> Parser<'a> {
         if in_list {
             self.lexer.end_at_line_breaks();
         }
-        let result_guard = if self.consume_punct("::")?.is_some() {
+        let result_guard = if let Some(colon) = self.consume_punct("::")? {
+            if is_constructor {
+                return Err(self.syn_msg(colon.pos, "Cannot put a result guard on a constructor."));
+            }
             let rg = self.parse_result_guard(in_list)?;
             if in_list {
                 self.lexer.end_at_line_breaks();
@@ -256,10 +298,12 @@ impl<'a> Parser<'a> {
                 self.declared.insert(n.clone(), DeclKind::Argument);
             }
         }
-        let own_name = name
-            .clone()
-            .unwrap_or_else(|| Wtf8String::from("(anonymous)"));
-        self.declared.entry(own_name).or_insert(DeclKind::Function);
+        if binds_own_name {
+            let own_name = name
+                .clone()
+                .unwrap_or_else(|| Wtf8String::from("(anonymous)"));
+            self.declared.entry(own_name).or_insert(DeclKind::Function);
+        }
         self.nesting += 1;
 
         if body_tok.is_punct("{") {
@@ -271,6 +315,7 @@ impl<'a> Parser<'a> {
                 name_span,
                 params,
                 result_guard,
+                binds_own_name,
                 state: FnBodyState::Block {
                     open_brace_pos: body_tok.pos,
                     saved_line_mode,
@@ -298,6 +343,7 @@ impl<'a> Parser<'a> {
                 name_span,
                 params,
                 result_guard,
+                binds_own_name,
                 state: FnBodyState::Arrow { result_opt },
             });
             if result_opt {
@@ -334,6 +380,7 @@ impl<'a> Parser<'a> {
         name_span: Option<Span>,
         params: Vec<ParamDecl>,
         result_guard: Option<ResultGuard>,
+        binds_own_name: bool,
         state: FnBodyState,
         ret: Ret,
     ) -> Result<Step, ParseError> {
@@ -404,6 +451,7 @@ impl<'a> Parser<'a> {
             result_guard,
             result_opt,
             unused: false,
+            binds_own_name,
             body: Box::new(body_expr),
             span,
         };
@@ -460,7 +508,7 @@ impl<'a> Parser<'a> {
         Ok(Some(self.name_from(token, true)?))
     }
 
-    fn name_ahead_else_none(&mut self) -> Result<Option<Wtf8String>, ParseError> {
+    pub(super) fn name_ahead_else_none(&mut self) -> Result<Option<Wtf8String>, ParseError> {
         let mark = self.lexer.mark();
         let res = (|| -> Result<Option<Wtf8String>, ParseError> {
             let tok = self.lexer.next_token()?;
@@ -568,6 +616,7 @@ fn always_exits(root: &Expr) -> bool {
                             }
                             Statement::Assign(a) if a.op.is_none() => children.push(&a.value),
                             Statement::Expr(e) => children.push(e),
+                            Statement::Class(c) => children.push(&c.superclass),
                             Statement::Fn(_) | Statement::Assign(_) => {}
                         }
                     }

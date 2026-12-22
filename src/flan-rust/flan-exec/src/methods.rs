@@ -86,15 +86,14 @@ fn unsupported_builtin_method(target: &RuntimeValue, name: &Wtf8String) -> Optio
     if s == "hash" {
         return Some(format!("Method `{s}` is not supported yet."));
     }
-    let is_known = matches!(target, RuntimeValue::Class(_)) && s == "op new";
-    if is_known {
-        Some(format!(
-            "Method `{s}` on `{}` is not supported yet.",
-            target.class_name()
-        ))
-    } else {
-        None
+    if matches!(
+        target,
+        RuntimeValue::Class(ClassObject::Class(BuiltinClass::RewindableInputStream))
+    ) && s == "op new"
+    {
+        return Some("RewindableInputStream is not supported yet.".into());
     }
+    None
 }
 
 /// Evaluates a unary prefix operator (`!`, `~`, `-`, `+`), matching
@@ -1278,6 +1277,16 @@ pub(crate) fn eval_method_call(
         (RuntimeValue::Class(_), Some("op as from")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
             Ok(None)
+        }
+        (RuntimeValue::Class(cls), Some("op new")) => {
+            if matches!(cls, ClassObject::Class(BuiltinClass::RewindableInputStream)) {
+                return Err(EvalError::Unsupported(
+                    "RewindableInputStream is not supported yet.".into(),
+                ));
+            }
+            Err(EvalError::Runtime(problem_err(Problem::NotConstructable {
+                class_name: Wtf8String::from(cls.name().as_ref()),
+            })))
         }
 
         // DataFormat methods.

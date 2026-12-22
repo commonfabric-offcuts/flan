@@ -607,15 +607,20 @@ pub(crate) fn exec_span(expr: &Expr) -> &Span {
     }
 }
 
-/// Compiles `program` once into a shared immutable `Rc<CodeUnit>`.
+/// Compiles `program` once into a shared immutable `Rc<CodeUnit>`, or returns
+/// an unsupported-feature message if `program` contains a construct whose
+/// runtime execution is not implemented yet.
 pub(crate) fn compile_program(
     program: &Program,
     source: Rc<SourceEntry>,
     env: &CompileEnv<'_>,
-) -> Rc<CodeUnit> {
+) -> Result<Rc<CodeUnit>, String> {
     let mut compiler = Compiler::new(source, env);
     compiler.compile_root(program);
-    compiler.finish()
+    if let Some(msg) = compiler.unsupported {
+        return Err(msg);
+    }
+    Ok(compiler.finish())
 }
 
 // ---------------------------------------------------------------------------
@@ -819,6 +824,7 @@ struct Compiler<'a> {
     root_stmts: Vec<StmtId>,
     root_result: Option<CompiledBlockResult>,
     root_top_bindings: Vec<TopLevelBindingSpec>,
+    unsupported: Option<String>,
 }
 
 impl<'a> Compiler<'a> {
@@ -837,6 +843,7 @@ impl<'a> Compiler<'a> {
             root_stmts: Vec::new(),
             root_result: None,
             root_top_bindings: Vec::new(),
+            unsupported: None,
         }
     }
 
@@ -1763,6 +1770,10 @@ impl<'a> Compiler<'a> {
                     Statement::Fn(_) => {
                         unreachable!("Statement::Fn always grouped into CompileWork::FnRun");
                     }
+                    Statement::Class(_) => {
+                        self.unsupported
+                            .get_or_insert_with(|| "Class execution is not supported yet.".into());
+                    }
                     Statement::Expr(e) => {
                         let eid = self.reserve_expr();
                         self.stmts[target_id.0 as usize] = CompiledStmt::Expr(eid);
@@ -2525,6 +2536,10 @@ impl<'a> Compiler<'a> {
                     func_code_id,
                     is_standalone: true,
                 });
+            }
+            Expr::Class(_) | Expr::SuperConstruct { .. } => {
+                self.unsupported
+                    .get_or_insert_with(|| "Class execution is not supported yet.".into());
             }
         }
     }
