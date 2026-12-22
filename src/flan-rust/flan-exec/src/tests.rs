@@ -4262,3 +4262,153 @@ fn host_debug_state_rendering_cycles_repl_rollback_and_gc() {
         "expected cyclic user objects to be collected, still live: {live_objs}"
     );
 }
+
+#[test]
+fn user_class_inheritance_super_final_and_multi_level_state() {
+    // 1. Multi-level inheritance, method override, dynamic `this` dispatch,
+    //    `super.<name>(...)`, `super.<getter>`, `super` inside nested closures
+    //    and nested classes, and `super` on default `Object` / `op as`.
+    let src = r#"
+class Base {
+  const name
+  constructor(name) {}
+  public label() => name
+  public tag() => [this.label(), name]
+  public "get kind"() => @base
+  public "op +"(n) => [name, n]
+  public "op as"(cls) => ?((cls == String) ? `base:${name}` : void)
+}
+class Mid extends Base {
+  const extra
+  constructor(name, extra) {
+    super(name)
+  }
+  public label() => `${super.label()}:${extra}`
+  public "get kind"() => [super.kind, @mid]
+  public closureSuper() {
+    const f = fn () => [super.label(), super.kind]
+    return f()
+  }
+  public nestedSuper() {
+    class Inner extends Base {
+      public label() => `${super.label()}!`
+    }
+    return [super.label(), new Inner(@in).label()]
+  }
+  public "op +"(n) => [...super."op +"(n), extra]
+  public "op as"(cls) => ?((cls == String) ? `mid:${super."op as"(String)}` : super."op as"(cls))
+}
+class Leaf extends Mid {}
+const x = new Leaf(@root, 7)
+=> [
+  x.label(),
+  x.tag(),
+  x.kind,
+  x.closureSuper(),
+  x.nestedSuper(),
+  x + 9,
+  x as String,
+  x instanceof Leaf,
+  x instanceof Mid,
+  x instanceof Base,
+  x instanceof Object,
+  Leaf.superclass == Mid,
+  Mid.superclass == Base,
+  Base.superclass == Object
+]
+"#;
+    assert_eq!(
+        eval_debug(src, ParseMode::Program).0.as_deref(),
+        Some(
+            "[\"@root:7\",[\"@root:7\",@root],[@base,@mid],[@root,@base],[@root,\"@in!\"],[@root,9,7],\"mid:base:@root\",true,true,true,true,true,true,true]"
+        )
+    );
+
+    // 2. Default `op as` on `super` bypasses own class's override and returns `void`.
+    let default_as = r#"
+class A {
+  public "op as"(cls) => ?((cls == Int) ? 42 : super."op as"(cls))
+}
+const a = new A()
+=> [a as Int, (a."op as"(String))?, a."op as"(Object)?]
+"#;
+    assert_eq!(
+        eval_debug(default_as, ParseMode::Program).0.as_deref(),
+        Some("[42,false,false]")
+    );
+
+    // 3. Explicit `super(...)` span propagation through intermediate pass-through subclass.
+    let err = eval_err_msg(
+        "class A { unused const n; constructor(n) {} }; class B extends A {}; class C extends B { constructor() { super() } }; => new C()",
+        ParseMode::Eval,
+    );
+    assert_eq!(err, "e:1:106-112: Function takes 1 argument; got 0.");
+
+    // 4. `super.class` and `super.m()` before construction completes both end the run.
+    for unready_src in [
+        "class A { public m() => 1 }; class B extends A { unused const v = super.m() }; new B()",
+        "class A {}; class B extends A { unused const v = super.class }; new B()",
+        "class A { constructor() { this.m() }; public m() => 1 }; class B extends A {}; new B()",
+    ] {
+        let (mut s, _) = new_session();
+        let err = s
+            .eval(unready_src, Some("ready.flan"), ParseMode::Program)
+            .unwrap_err();
+        assert!(err.ends_run(), "expected ends_run for `{unready_src}`");
+        let msg = s.format_error(&err, Some(unready_src), Some("ready.flan"));
+        assert!(
+            msg.contains("Cannot use an object of class `B` before its construction is complete."),
+            "got: {msg}"
+        );
+    }
+
+    // 5. `final` method inheritance & override rejection (direct and indirect).
+    let final_err = eval_err_msg(
+        "class A { final public f() => 1 }; class B extends A {}; unused class C extends B { public f() => 2 }",
+        ParseMode::Eval,
+    );
+    assert!(
+        final_err.ends_with("Cannot override final method `f` of class `A` in class `C`."),
+        "got: {final_err}"
+    );
+
+    // 6. Multi-level host `debug` state rendering with repeated private ivars,
+    //    including a subclass `const ?x = void` that still qualifies the superclass's `x`.
+    let (mut s, _) = new_session();
+    let v = s
+        .eval(
+            r#"
+class A { unused const x; constructor(x) {} }
+class B extends A { unused const x; unused const y = 3; constructor(a, x) { super(a) } }
+=> new B(1, 2)
+"#,
+            Some("state.flan"),
+            ParseMode::Program,
+        )
+        .expect("construct B")
+        .expect("value");
+    let seq = v.object_iota().expect("iota").id;
+    assert_eq!(
+        s.stringify_debug_with_state(&v, Layout::Compact).unwrap(),
+        format!("#B({seq}) {{\"A.x\":1,x:2,y:3}}")
+    );
+
+    let v_opt = s
+        .eval(
+            r#"
+class A { unused const x = 1 }
+class B extends A { unused const ?x = void }
+=> new B()
+"#,
+            Some("state2.flan"),
+            ParseMode::Program,
+        )
+        .expect("construct B opt")
+        .expect("value");
+    let seq2 = v_opt.object_iota().expect("iota").id;
+    assert_eq!(
+        s.stringify_debug_with_state(&v_opt, Layout::Compact)
+            .unwrap(),
+        format!("#B({seq2}) {{\"A.x\":1}}")
+    );
+}

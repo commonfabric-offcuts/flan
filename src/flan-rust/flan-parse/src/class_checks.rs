@@ -251,7 +251,15 @@ fn check_one_class(node: &ClassDef, source: &str, path: Option<&str>) -> Result<
         }
     }
 
-    // 4. Assignments to `const` instance variables in methods and helper functions.
+    // 4. Reject `super(...)` in methods and helper functions.
+    for m in &node.instance_methods {
+        check_no_super_construct(m, source, path)?;
+    }
+    for f in &node.instance_funcs {
+        check_no_super_construct(f, source, path)?;
+    }
+
+    // 5. Assignments to `const` instance variables in methods and helper functions.
     let const_ivars: HashSet<&Wtf8String> = node
         .instance_vars
         .iter()
@@ -384,6 +392,54 @@ fn method_kind_problem(method: &FnDef) -> Option<String> {
     Some(format!(
         "Cannot define method `{shown}` with these arguments: its operator passes {passes}{how}."
     ))
+}
+
+/// Returns `true` if `body` contains any `super(...)` call belonging to the
+/// enclosing class (i.e., outside nested class bodies), mirroring JS
+/// `ClassChecks.callsSuper`.
+pub(crate) fn calls_super(body: &Expr) -> bool {
+    let this_name = Wtf8String::from("this");
+    let mut shadow = ShadowScope::new();
+    let empty_span = Span::default();
+    let mut found = false;
+    let _ = walk_expr_with_shadow(body, &mut shadow, &empty_span, &mut |node, shadow, _| {
+        if matches!(node, WalkNode::SuperConstruct { .. }) && !shadow.contains(&this_name) {
+            found = true;
+            return Err(ParseError::Unsupported(String::new()));
+        }
+        Ok(())
+    });
+    found
+}
+
+/// Checks that no `SuperConstruct` appears in a method or helper function
+/// outside nested classes (`ClassChecks` `super(...)` outside constructor).
+fn check_no_super_construct(
+    fn_def: &FnDef,
+    source: &str,
+    path: Option<&str>,
+) -> Result<(), ParseError> {
+    let this_name = Wtf8String::from("this");
+    let mut shadow = ShadowScope::new();
+    for p in &fn_def.params {
+        if let Some(ref n) = p.name {
+            shadow.push(n.clone());
+        }
+    }
+    walk_expr_with_shadow(
+        &fn_def.body,
+        &mut shadow,
+        &fn_def.span,
+        &mut |node, shadow, where_span| match node {
+            WalkNode::SuperConstruct { span } if !shadow.contains(&this_name) => Err(syn_err(
+                source,
+                path,
+                span_or(span, where_span),
+                "Cannot call `super(...)` outside the constructor.",
+            )),
+            _ => Ok(()),
+        },
+    )
 }
 
 /// Checks that no `Assign` in `fn_def` assigns an unshadowed `const` instance
@@ -1451,7 +1507,7 @@ fn walk_expr_with_shadow<'a>(
                 Work::Expr(expr, where_span) => {
                     let here = span_or(expr.span(), where_span);
                     match expr {
-                        Expr::Literal { .. } | Expr::Void { .. } => {}
+                        Expr::Literal { .. } | Expr::Void { .. } | Expr::Super { .. } => {}
                         Expr::Var { name, span } => {
                             visit(WalkNode::Var { name, span }, shadow, here)?;
                         }

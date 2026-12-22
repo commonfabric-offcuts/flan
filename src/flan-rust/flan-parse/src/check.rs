@@ -1801,6 +1801,7 @@ pub(crate) fn push_expr_children<'a, T>(
     match expr {
         Expr::Literal { .. }
         | Expr::Void { .. }
+        | Expr::Super { .. }
         | Expr::Var { .. }
         | Expr::Block { .. }
         | Expr::Try(_)
@@ -2519,5 +2520,90 @@ mod tests {
         handle
             .join()
             .expect("1 MiB thread finished without stack overflow");
+    }
+
+    #[test]
+    fn checks_extends_and_super_syntax_and_rules() {
+        // Valid `extends` operands and `super` calls/getters.
+        for ok in [
+            "class A {}; unused class B extends A {}",
+            "class A {}; unused class B extends (true ? A : Object) {}",
+            "fn pick(x) => x; class A {}; unused class B extends pick(A) {}",
+            "class A { public m() => 1 }; unused class B extends A { constructor() { super() }; public m() => super.m() }",
+            "class A { public \"get k\"() => 1 }; unused class B extends A { public \"get k\"() => super.k }",
+            "class A {}; unused class B extends A { constructor(c) { if (c) { super() } else { super() } } }",
+            "class A {}; unused class B extends A { constructor() { unused class Inner extends A { constructor() { super() } } } }",
+            "class A {}; unused class B extends A { public m() { unused class Inner extends A { constructor() { super() } }; return 1 } }",
+        ] {
+            check_eval(ok).unwrap_or_else(|e| panic!("expected ok for `{ok}`, got {e}"));
+        }
+
+        // Rejected `extends` and `super` forms.
+        for (src, expected) in [
+            ("unused class B extends A + B {}", "expected `{`"),
+            (
+                "unused class B extends if (true) { Object } else { Object } {}",
+                "Cannot use `if`",
+            ),
+            ("super.x", "Cannot use `super` outside a class's body."),
+            (
+                "class A {}; class B extends A { public m() => super }",
+                "Cannot use `super` except as `super(...)` or `super.<name>`.",
+            ),
+            (
+                "class A {}; class B extends A { constructor() { super(*#.x()) } }",
+                "Cannot apply a message to `super`",
+            ),
+            (
+                "class A {}; class B extends A { public m() => super.m(*#.x()) }",
+                "Cannot apply a message in a method call",
+            ),
+            (
+                "class A {}; class B extends A { public m() { super.x = 1 } }",
+                "Cannot assign to `super.x`.",
+            ),
+            (
+                "class A {}; class B extends A { public m() { super.x += 1 } }",
+                "Cannot assign to `super.x`.",
+            ),
+            (
+                "class A {}; class B extends A { public m() { super() } }",
+                "Cannot call `super(...)` outside the constructor.",
+            ),
+            (
+                "class A {}; class B extends A { fn h() { super() }; public m() => h() }",
+                "Cannot call `super(...)` outside the constructor.",
+            ),
+            (
+                "class A {}; class B extends A { public m() { fn f() { super() }; return f() } }",
+                "Cannot call `super(...)` outside the constructor.",
+            ),
+            (
+                "class A {}; class B extends A { constructor() { super(); super() } }",
+                "Cannot call `super(...)` twice.",
+            ),
+            (
+                "class A {}; class B extends A { constructor(c) { if (c) { super() } } }",
+                "The constructor does not call `super(...)` on every path.",
+            ),
+            (
+                "class A {}; class B extends A { constructor() { while (true) { super() } } }",
+                "Cannot call `super(...)` here",
+            ),
+            (
+                "class A {}; class B extends A { constructor() { const f = fn () => super(); f() } }",
+                "Cannot call `super(...)` here",
+            ),
+            (
+                "class A {}; class B extends A { const x = super() }",
+                "Cannot call `super(...)` here",
+            ),
+        ] {
+            let err = check_eval(src).unwrap_err().to_string();
+            assert!(
+                err.contains(expected),
+                "for `{src}` expected `{expected}`, got `{err}`"
+            );
+        }
     }
 }

@@ -65,6 +65,7 @@ pub(crate) struct CallFrame {
     pub(crate) class_env: Option<(UserClassId, UserObjectId, u16)>,
     pub(crate) method_name: Option<Wtf8String>,
     pub(crate) call_site: Option<Span>,
+    pub(crate) ctor_call_span: Option<Span>,
     pub(crate) locals: Vec<LocalSlot>,
 }
 
@@ -141,6 +142,10 @@ enum CallKind {
         is_escape_call: bool,
     },
     SuperConstruct,
+    SuperMethod {
+        class_handle: UserClassHandle,
+        name: Wtf8String,
+    },
     MessageLiteral {
         msg_name: Wtf8String,
     },
@@ -813,10 +818,7 @@ enum Cont {
         after: MakeClassAfter,
     },
     /// Continuation marking a newly constructed user object as ready.
-    FinishConstruct {
-        obj: UserObjectHandle,
-        call_span: Span,
-    },
+    FinishConstruct { obj: UserObjectHandle },
     /// Finishing a unary prefix operator.
     Unary { op: UnaryOp, span: Span },
     /// Left operand of binary op evaluated; now evaluate right operand.
@@ -1064,8 +1066,14 @@ impl Cont {
                         ..
                     } => {
                         marker.mark_opt_value(receiver);
-                        if let CallKind::MessageLiteralComputed { name_val } = kind {
-                            marker.mark_value(name_val);
+                        match kind {
+                            CallKind::MessageLiteralComputed { name_val } => {
+                                marker.mark_value(name_val);
+                            }
+                            CallKind::SuperMethod { class_handle, .. } => {
+                                marker.mark_user_class(class_handle.id);
+                            }
+                            _ => {}
                         }
                         acc.trace_gc(marker);
                     }
@@ -1150,8 +1158,14 @@ impl Cont {
                 ..
             } => {
                 marker.mark_opt_value(receiver);
-                if let CallKind::MessageLiteralComputed { name_val } = kind {
-                    marker.mark_value(name_val);
+                match kind {
+                    CallKind::MessageLiteralComputed { name_val } => {
+                        marker.mark_value(name_val);
+                    }
+                    CallKind::SuperMethod { class_handle, .. } => {
+                        marker.mark_user_class(class_handle.id);
+                    }
+                    _ => {}
                 }
                 if let CallArgWait::KeywordVal {
                     key: PendingRecordKey::Computed { val, .. },
@@ -1378,6 +1392,7 @@ impl<'a> Vm<'a> {
                 class_env: None,
                 method_name: None,
                 call_site: None,
+                ctor_call_span: None,
                 locals: root_locals,
             }],
             cont_stack: Vec::new(),
@@ -1767,6 +1782,7 @@ impl<'a> Vm<'a> {
             class_env: st.class_env,
             method_name: st.method_name,
             call_site: st.call_site,
+            ctor_call_span: Some(st.check_span),
             locals: st.locals,
         });
         Ok(VmAction::Eval(body))
@@ -2209,6 +2225,76 @@ impl<'a> Vm<'a> {
             CompiledExpr::SuperConstruct { span, .. } => {
                 let stamped = self.stamp(span);
                 self.start_call_args(expr_id, None, CallKind::SuperConstruct, stamped)
+            }
+            CompiledExpr::SuperGet {
+                this_loc,
+                class_loc,
+                name,
+                span,
+            } => {
+                let stamped = self.stamp(span);
+                let this_name = Wtf8String::from("this");
+                let class_name = Wtf8String::from("class");
+                let this_val = self
+                    .read_var_loc(*this_loc, &this_name, &stamped)?
+                    .expect("`this` in class scope");
+                let class_val = self
+                    .read_var_loc(*class_loc, &class_name, &stamped)?
+                    .expect("`class` in class scope");
+                let RuntimeValue::UserObject(ref oh) = this_val else {
+                    unreachable!("`this` in instance super call is a UserObject");
+                };
+                let RuntimeValue::Class(ClassObject::UserClass(ref class_handle)) = class_val
+                else {
+                    unreachable!("`class` in super call is a UserClass");
+                };
+                let oh = oh.clone();
+                let class_handle = class_handle.clone();
+                let mut get_buf = Wtf8Buf::new();
+                get_buf.push_str("get ");
+                get_buf.push_wtf8(name);
+                let get_name = get_buf.into_string();
+                self.dispatch_super_method(
+                    oh,
+                    class_handle,
+                    get_name,
+                    Vec::new(),
+                    BTreeMap::new(),
+                    None,
+                    None,
+                    stamped,
+                )
+            }
+            CompiledExpr::SuperMethodCall {
+                this_loc,
+                class_loc,
+                name,
+                span,
+                ..
+            } => {
+                let stamped = self.stamp(span);
+                let this_name = Wtf8String::from("this");
+                let class_name = Wtf8String::from("class");
+                let this_val = self
+                    .read_var_loc(*this_loc, &this_name, &stamped)?
+                    .expect("`this` in class scope");
+                let class_val = self
+                    .read_var_loc(*class_loc, &class_name, &stamped)?
+                    .expect("`class` in class scope");
+                let RuntimeValue::Class(ClassObject::UserClass(ref class_handle)) = class_val
+                else {
+                    unreachable!("`class` in super call is a UserClass");
+                };
+                let class_handle = class_handle.clone();
+                self.start_call_args(
+                    expr_id,
+                    Some(this_val),
+                    CallKind::SuperMethod {
+                        class_handle,
+                        name: name.clone(),
+                    },
+                    stamped,
+                )
             }
             CompiledExpr::Return {
                 expr,
@@ -3439,7 +3525,8 @@ impl<'a> Vm<'a> {
                         CallKind::Method {
                             name: m,
                             is_escape_call: false,
-                        } => arg_use_desc(Some(m)),
+                        }
+                        | CallKind::SuperMethod { name: m, .. } => arg_use_desc(Some(m)),
                         CallKind::MessageLiteral { .. }
                         | CallKind::MessageLiteralComputed { .. } => "a message argument",
                     }
@@ -4488,7 +4575,10 @@ impl<'a> Vm<'a> {
                         .map_err(|e| EvalError::Runtime(e.with_span(span)))?;
                 Ok(VmAction::Value(Some(msg)))
             }
-            CallKind::Direct | CallKind::Method { .. } | CallKind::SuperConstruct => {
+            CallKind::Direct
+            | CallKind::Method { .. }
+            | CallKind::SuperConstruct
+            | CallKind::SuperMethod { .. } => {
                 let pos_args = if single_pos_spread {
                     let (arr, expr_span) = pos_spread.expect("single positional spread evaluated");
                     let elems = extract_dense_array_args(&arr)
@@ -4513,6 +4603,22 @@ impl<'a> Vm<'a> {
                 };
                 if matches!(kind, CallKind::SuperConstruct) {
                     return self.eval_super_construct(pos_args, keywords, span);
+                }
+                if let CallKind::SuperMethod { class_handle, name } = kind {
+                    let Some(RuntimeValue::UserObject(ref oh)) = receiver else {
+                        unreachable!("SuperMethod receiver is a UserObject");
+                    };
+                    let oh = oh.clone();
+                    return self.dispatch_super_method(
+                        oh,
+                        class_handle,
+                        name,
+                        pos_args,
+                        keywords,
+                        Some(expr_id),
+                        pos_origins.as_deref(),
+                        span,
+                    );
                 }
                 let method_name = match kind {
                     CallKind::Direct => None,
@@ -5549,6 +5655,7 @@ impl<'a> Vm<'a> {
             class_env,
             method_name,
             call_site,
+            ctor_call_span: Some(call_span),
             locals,
         });
         Ok(VmAction::Eval(body))
@@ -6183,7 +6290,6 @@ impl<'a> Vm<'a> {
 
         self.cont_stack.push(Cont::FinishConstruct {
             obj: obj_handle.clone(),
-            call_span: call_span.clone(),
         });
         self.invoke_func_code(
             own_code,
@@ -6218,14 +6324,7 @@ impl<'a> Vm<'a> {
         let err_span = if span.start.is_some() {
             span
         } else {
-            self.cont_stack
-                .iter()
-                .rev()
-                .find_map(|c| match c {
-                    Cont::FinishConstruct { call_span, .. } => Some(call_span.clone()),
-                    _ => None,
-                })
-                .unwrap_or(span)
+            self.frame().ctor_call_span.clone().unwrap_or(span)
         };
         match super_cls.as_ref() {
             ClassObject::Class(BuiltinClass::Object) => {
@@ -6354,6 +6453,110 @@ impl<'a> Vm<'a> {
             Some(call_span.clone()),
             call_span,
         )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn dispatch_super_method(
+        &mut self,
+        oh: UserObjectHandle,
+        definer_cls: UserClassHandle,
+        method_name: Wtf8String,
+        pos_args: Vec<RuntimeValue>,
+        keywords: BTreeMap<Wtf8String, RuntimeValue>,
+        span_expr_id: Option<ExprId>,
+        pos_origins: Option<&[u32]>,
+        call_span: Span,
+    ) -> Result<VmAction, EvalError> {
+        let obj = self.heap.user_object(oh.id);
+        if !obj.ready {
+            return Err(EvalError::Runtime(
+                problem_err(Problem::ObjectNotReady {
+                    class_name: oh.class.name.clone(),
+                    is_static: None,
+                })
+                .ending_run()
+                .with_span(call_span),
+            ));
+        }
+
+        if let ClassObject::UserClass(ref super_uh) = *definer_cls.superclass
+            && let Some(&(method_def_cls_id, method_idx)) = self
+                .heap
+                .user_class(super_uh.id)
+                .method_table
+                .get(&method_name)
+        {
+            self.resolve_class_guards(method_def_cls_id)?;
+            let lvl_idx =
+                self.heap
+                    .user_object(oh.id)
+                    .levels
+                    .iter()
+                    .position(|l| l.class_id == method_def_cls_id)
+                    .expect("superclass definer level present on object") as u16;
+            let (code, func_code_id, guards) = {
+                let def_entry = self.heap.user_class(method_def_cls_id);
+                let cc = &def_entry.code.classes[def_entry.class_idx.0 as usize];
+                (
+                    Rc::clone(&def_entry.code),
+                    cc.methods[method_idx as usize].1,
+                    def_entry.guards.methods[method_idx as usize].clone(),
+                )
+            };
+            return self.invoke_func_code(
+                code,
+                func_code_id,
+                None,
+                Some((method_def_cls_id, oh.id, lvl_idx)),
+                Some(method_name),
+                guards.arg_guards,
+                guards.result_guard,
+                pos_args,
+                keywords,
+                Some(call_span.clone()),
+                call_span,
+            );
+        }
+
+        if matches!(
+            method_name.as_str(),
+            Some(
+                "get class"
+                    | "class"
+                    | "get iota"
+                    | "iota"
+                    | "hash"
+                    | "op :==:"
+                    | "op :<=>:"
+                    | "op =="
+                    | "op <=>"
+                    | "op as"
+            )
+        ) {
+            let caller_code = Rc::clone(&self.frame().code);
+            let resolve_arg_span = |idx_1based: usize| -> Option<Span> {
+                resolve_call_arg_span(&caller_code, span_expr_id, pos_origins, idx_1based)
+            };
+            let recv = RuntimeValue::UserObject(oh);
+            let out = eval_method_call(
+                &recv,
+                &method_name,
+                &pos_args,
+                &keywords,
+                &resolve_arg_span,
+                self.next_iota_id,
+            )
+            .map_err(|e| attach_span_stamped(e, &call_span))?;
+            return Ok(VmAction::Value(out));
+        }
+
+        Err(EvalError::Runtime(
+            problem_err(Problem::SuperLacksMethod {
+                class_name: definer_cls.superclass.name_wtf8(),
+                name: method_name,
+            })
+            .with_span(call_span),
+        ))
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -6915,7 +7118,8 @@ fn call_args_of(code: &CodeUnit, expr_id: ExprId) -> &[CompiledCallArg] {
         CompiledExpr::Call { args, .. }
         | CompiledExpr::MethodCall { args, .. }
         | CompiledExpr::MessageLiteral { args, .. }
-        | CompiledExpr::SuperConstruct { args, .. } => args,
+        | CompiledExpr::SuperConstruct { args, .. }
+        | CompiledExpr::SuperMethodCall { args, .. } => args,
         _ => unreachable!("expected call/message expr"),
     }
 }
@@ -6925,7 +7129,8 @@ fn call_kw_steps_of(code: &CodeUnit, expr_id: ExprId) -> &[KwStep] {
         CompiledExpr::Call { kw_steps, .. }
         | CompiledExpr::MethodCall { kw_steps, .. }
         | CompiledExpr::MessageLiteral { kw_steps, .. }
-        | CompiledExpr::SuperConstruct { kw_steps, .. } => kw_steps,
+        | CompiledExpr::SuperConstruct { kw_steps, .. }
+        | CompiledExpr::SuperMethodCall { kw_steps, .. } => kw_steps,
         _ => unreachable!("expected call/message expr"),
     }
 }
@@ -6935,7 +7140,8 @@ fn call_args_span_of(code: &CodeUnit, expr_id: ExprId) -> &Span {
         CompiledExpr::Call { args_span, .. }
         | CompiledExpr::MethodCall { args_span, .. }
         | CompiledExpr::MessageLiteral { args_span, .. }
-        | CompiledExpr::SuperConstruct { args_span, .. } => args_span,
+        | CompiledExpr::SuperConstruct { args_span, .. }
+        | CompiledExpr::SuperMethodCall { args_span, .. } => args_span,
         _ => unreachable!("expected call/message expr"),
     }
 }

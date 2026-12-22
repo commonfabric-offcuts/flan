@@ -99,9 +99,21 @@ impl<'a> Parser<'a> {
 
         self.lexer.end_at_line_breaks();
         if self.lexer.peek_token()?.is_word(self.src(), "extends") {
-            return Err(ParseError::Unsupported(
-                "Class `extends` is not supported yet.".into(),
-            ));
+            self.lexer.next_token()?;
+            self.lexer.end_at_line_breaks();
+            stack.push(ParseFrame::ClassExtends {
+                first_pos,
+                first_word,
+                is_final,
+                name,
+                name_span,
+            });
+            return Ok(Step::Call(Task::Operand {
+                in_list: false,
+                closer: Some("{"),
+                comma_ends: false,
+                given: None,
+            }));
         }
 
         // With no `extends`, the superclass is an unspanned reference to `Object`.
@@ -110,6 +122,53 @@ impl<'a> Parser<'a> {
             span: Span::default(),
         });
 
+        self.open_class_body(
+            first_pos, first_word, is_final, name, name_span, superclass, stack,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn resume_class_extends(
+        &mut self,
+        first_pos: usize,
+        first_word: &'static str,
+        is_final: bool,
+        name: Option<Wtf8String>,
+        name_span: Option<Span>,
+        ret: Ret,
+        stack: &mut Vec<ParseFrame>,
+    ) -> Result<Step, ParseError> {
+        let Ret::Operand(operand) = ret else {
+            unreachable!();
+        };
+        if operand.operator.is_some() {
+            let next = self.lexer.next_token()?;
+            return Err(self.mismatch(&next, "`{`"));
+        }
+        self.check_not_bare(operand.bare_form)?;
+        self.lexer.end_at_line_breaks();
+        self.open_class_body(
+            first_pos,
+            first_word,
+            is_final,
+            name,
+            name_span,
+            Box::new(operand.expr),
+            stack,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn open_class_body(
+        &mut self,
+        first_pos: usize,
+        first_word: &'static str,
+        is_final: bool,
+        name: Option<Wtf8String>,
+        name_span: Option<Span>,
+        superclass: Box<Expr>,
+        stack: &mut Vec<ParseFrame>,
+    ) -> Result<Step, ParseError> {
         let open_brace = self.expect_punct("{", None)?;
         let saved_line_mode = self.lexer.save_line_mode();
 
@@ -149,7 +208,7 @@ impl<'a> Parser<'a> {
             methods: Vec::new(),
             final_method_names: Vec::new(),
             funcs: Vec::new(),
-            pending: ClassMemberPending::Method { is_final: false },
+            pending: ClassMemberPending::None,
         };
 
         self.advance_class_body(state, stack)
@@ -870,29 +929,51 @@ impl<'a> Parser<'a> {
             new_params.push(param);
         }
 
-        // Wrap constructor body with synthesized `super()` after initializers.
-        let body = Expr::Block {
-            breaker: None,
-            statements: vec![Statement::Expr(Box::new(Expr::SuperConstruct {
-                args: Vec::new(),
-                span: Span::default(),
-            }))],
-            result: Some(BlockResult {
-                optional: ctor_result_opt,
-                expr: ctor_body,
+        // Only wrap with a synthesized `super()` when the constructor does not
+        // already call `super(...)` (`LanguageParser.#instanceConstructorOf`).
+        let explicit_super = crate::class_checks::calls_super(&ctor_body);
+        let body = if explicit_super {
+            *ctor_body
+        } else {
+            Expr::Block {
+                breaker: None,
+                statements: vec![Statement::Expr(Box::new(Expr::SuperConstruct {
+                    args: Vec::new(),
+                    span: Span::default(),
+                }))],
+                result: Some(BlockResult {
+                    optional: ctor_result_opt,
+                    expr: ctor_body,
+                    span: ctor_span.clone(),
+                }),
                 span: ctor_span.clone(),
-            }),
-            span: ctor_span.clone(),
+            }
         };
 
-        let full = wrap_inits(sets, var_inits, body, ctor_span.clone(), true);
+        let has_inits = !sets.is_empty() || !var_inits.is_empty();
+        let full = wrap_inits(
+            sets,
+            var_inits,
+            body,
+            ctor_span.clone(),
+            if explicit_super {
+                ctor_result_opt
+            } else {
+                true
+            },
+        );
+        let fn_result_opt = if explicit_super && !has_inits {
+            ctor_result_opt
+        } else {
+            true
+        };
 
         Ok(FnDef {
             name: None,
             name_span: None,
             params: new_params,
             result_guard: None,
-            result_opt: true,
+            result_opt: fn_result_opt,
             unused: false,
             binds_own_name: false,
             body: Box::new(full),

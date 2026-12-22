@@ -703,6 +703,21 @@ pub(crate) enum CompiledExpr {
         args_span: Span,
         span: Span,
     },
+    SuperGet {
+        this_loc: VarLoc,
+        class_loc: VarLoc,
+        name: Wtf8String,
+        span: Span,
+    },
+    SuperMethodCall {
+        this_loc: VarLoc,
+        class_loc: VarLoc,
+        name: Wtf8String,
+        args: Vec<CompiledCallArg>,
+        kw_steps: Vec<KwStep>,
+        args_span: Span,
+        span: Span,
+    },
     Return {
         expr: Option<ExprId>,
         optional: bool,
@@ -2654,6 +2669,18 @@ impl<'a> Compiler<'a> {
             Expr::Get {
                 target, name, span, ..
             } => {
+                if matches!(target.as_ref(), Expr::Super { .. }) {
+                    let top = self.boundaries.len() - 1;
+                    let this_loc = self.resolve_in_boundary(top, &Wtf8String::from("this"), None);
+                    let class_loc = self.resolve_in_boundary(top, &Wtf8String::from("class"), None);
+                    self.exprs[target_id.0 as usize] = CompiledExpr::SuperGet {
+                        this_loc,
+                        class_loc,
+                        name: name.clone(),
+                        span: span.clone(),
+                    };
+                    return;
+                }
                 let tid = self.reserve_expr();
                 self.exprs[target_id.0 as usize] = CompiledExpr::Get {
                     target: tid,
@@ -2673,6 +2700,22 @@ impl<'a> Compiler<'a> {
                 span,
                 ..
             } => {
+                if matches!(target.as_ref(), Expr::Super { .. }) {
+                    let top = self.boundaries.len() - 1;
+                    let this_loc = self.resolve_in_boundary(top, &Wtf8String::from("this"), None);
+                    let class_loc = self.resolve_in_boundary(top, &Wtf8String::from("class"), None);
+                    let (compiled_args, kw_steps) = self.compile_call_args(args, args_span, stack);
+                    self.exprs[target_id.0 as usize] = CompiledExpr::SuperMethodCall {
+                        this_loc,
+                        class_loc,
+                        name: name.clone(),
+                        args: compiled_args,
+                        kw_steps,
+                        args_span: args_span.clone(),
+                        span: span.clone(),
+                    };
+                    return;
+                }
                 // Compile direct same-frame escapes (`return`, `break`,
                 // `continue`, `break <name>`) without allocating a heap
                 // `Breaker` or burning an `iota`.
@@ -3130,6 +3173,9 @@ impl<'a> Compiler<'a> {
                     args_span: span.clone(),
                     span: span.clone(),
                 };
+            }
+            Expr::Super { .. } => {
+                unreachable!("bare Expr::Super is rejected by parser and ClassChecks");
             }
         }
     }
