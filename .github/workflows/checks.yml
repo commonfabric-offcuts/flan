@@ -68,8 +68,8 @@ permissions:
 
 # The runners of the jobs. (This is how a workflow names a value that a YAML
 # alias can refer to; nothing reads the variables.) Every job runs on a
-# standard runner, but that the three longest jobs of the everyday set, which
-# a pull request waits for, run on the runner that the repository variable
+# standard runner, but that the everyday set's unit tests, the job a pull
+# request waits for longest, run on the runner that the repository variable
 # `FLAN_CI_PR_HEAVY_RUNNER` names, if it is set: a larger runner, for a
 # quicker result. So does `conformance-update`, in every set.
 #
@@ -100,7 +100,7 @@ jobs:
   lint:
     name: Lint
     if: inputs.set != 'js'
-    runs-on: *heavy-runner
+    runs-on: *runner
     timeout-minutes: 30
     steps:
       - name: Check out
@@ -223,7 +223,7 @@ jobs:
   conformance-sea:
     name: Conformance (standalone binary)
     if: inputs.set != 'js'
-    runs-on: *heavy-runner
+    runs-on: *runner
     timeout-minutes: 60
     steps:
       - name: Check out
