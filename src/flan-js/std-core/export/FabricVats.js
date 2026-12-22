@@ -1,9 +1,7 @@
 import {
-  BaseFabricValue, FabricArray, FabricClass, FabricObject, FabricString,
-  FabricSymbol
+  BaseFabricValue, FabricClass, FabricObject, FabricRecord
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
-import { MessageText } from '@this/text-syntax';
 
 import { FabricVat } from '#x/FabricVat';
 
@@ -17,15 +15,15 @@ import { FabricVat } from '#x/FabricVat';
  *     program: BaseFabricValue,
  *     iotaFactory: IotaFactory,
  *     forHost?: boolean,
- *     grantNames?: ?ReadonlyArray<string>
+ *     grant?: ?FabricRecord
  *   ) => VatHandle
  * }} VatFacility
  * The host's facility for making vats, which a `vats` object makes them
  * with: given the program (a `Program` AST, as a value), the factory of the
  * making vat's identities (for the errors it raises there), whether a host
- * makes it (never, here), and the names the grant will have to check the
- * program's free names against (or `null`), it makes the vat, granted
- * nothing yet, and gives its host side. It throws, as errors of the making
+ * makes it (never, here), and the grant, a record of the making vat's (or
+ * `null` for an empty one), which the program's free names are bound to, it
+ * makes the vat, and gives its host side. It throws, as errors of the making
  * vat, what making it raises.
  */
 
@@ -120,25 +118,24 @@ export class FabricVats extends FabricObject {
 
   /**
    * Applies the model method `make`: makes a vat of the given program,
-   * running none of it. Its initialization, which grants it what it gets,
-   * is the made vat's `init`. With the keyword argument `grantNames`, an
-   * array of the names (each a `symbol` or a `string`) the grant will have,
-   * a free name of the program not among them is an unbound variable now,
-   * located in the program, as one in a program declaring `main` is.
+   * running none of it, which is for the made vat's `init`. The keyword
+   * argument `grant`, a record, is what the vat is granted: each name the
+   * program uses free is bound to the entry of that name, and one with no
+   * entry is an unbound variable, located in the program.
    *
    * @param {BaseFabricValue} program The program, a `Program` AST.
    * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
    *   arguments, or `null` (the default) for none.
    * @returns {FabricVat} The vat.
    * @throws {Error} Thrown (as a `FlanRuntimeError`) by the making of the
-   *   vat, or if `grantNames` is not as it must be.
+   *   vat, or if `grant` is not a record.
    */
   _model_make(program, keywords = null) {
     BaseFabricValue.mustBeValue(program);
 
     const iotas  = this.#iotaFactory;
     const handle = this.#maker.make(program, iotas, false,
-      FabricVats.#grantNamesOf(keywords));
+      FabricVats.#grantOf(keywords));
 
     this.#made.push(handle);
 
@@ -158,54 +155,30 @@ export class FabricVats extends FabricObject {
   /** @type {string} The name the object is conventionally granted under. */
   static NAME = 'vats';
 
-  /** @type {string} The keyword of `make`'s grant names. */
-  static #GRANT_NAMES = 'grantNames';
+  /** @type {string} The keyword of `make`'s grant. */
+  static #GRANT = 'grant';
 
   /**
-   * Gets the names `make`'s keyword argument `grantNames` gives.
+   * Gets the grant `make`'s keyword argument `grant` gives.
    *
    * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
    *   arguments, or `null` for none.
-   * @returns {?Array<string>} The names, or `null` without the keyword.
-   * @throws {FlanRuntimeError} Thrown if it is not an array of names.
+   * @returns {?FabricRecord} The grant, or `null` without the keyword.
+   * @throws {FlanRuntimeError} Thrown if it is not a record.
    */
-  static #grantNamesOf(keywords) {
-    const value = keywords?.get(FabricVats.#GRANT_NAMES) ?? null;
+  static #grantOf(keywords) {
+    const value = keywords?.get(FabricVats.#GRANT) ?? null;
 
-    if (value === null) {
-      return null;
-    } else if (!(value instanceof FabricArray)) {
-      throw FlanRuntimeError.optionClass(FabricVats.#GRANT_NAMES, ['Array'],
+    if ((value !== null) && !(value instanceof FabricRecord)) {
+      throw FlanRuntimeError.optionClass(FabricVats.#GRANT, ['Record'],
         value.className, 'keyword');
     }
 
-    /** @type {Array<string>} */
-    const result = [];
-
-    const items = value.items();
-
-    while (items.next()) {
-      const name = items.element;
-
-      if (name instanceof FabricSymbol) {
-        result.push(name.string);
-      } else if (name instanceof FabricString) {
-        result.push(name.value);
-      } else {
-        throw FlanRuntimeError.optionWrongValue(FabricVats.#GRANT_NAMES,
-          'an array of names, each a `symbol` or a `string`',
-          (name === null)
-            ? 'a hole'
-            : `an element of class \`${MessageText.contentOf(name.className)}\``,
-          'keyword');
-      }
-    }
-
-    return result;
+    return value;
   }
 
   static {
-    this._prot_keywordArgs('make', [FabricVats.#GRANT_NAMES]);
+    this._prot_keywordArgs('make', [FabricVats.#GRANT]);
     Object.freeze(this);
   }
 }

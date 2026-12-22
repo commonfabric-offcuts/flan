@@ -7,9 +7,9 @@ const sender = flanCode.parse("""
   }
   """)
 const receiver = flanCode.parse("""
-  fn main(unused g :: Record) :: Boolean {
+  fn main() :: Boolean {
     return Blob.class.iota :<: Quant.class.iota
   }
   """)
 vats.make(sender).init(args[0] == "yes")
-fval1.write(stdout, vats.make(receiver).init({}))
+fval1.write(stdout, vats.make(receiver).init())

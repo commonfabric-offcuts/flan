@@ -39,9 +39,12 @@ const childCode = flanCode.parse("""
   ]
 """, form: @program)
 
-const result = vats.make(childCode).init({
-  badType:      new BadType(),
-  oversized:    new Oversized(),
-  emptyForever: new EmptyForever()
-})
+const result = vats.make(
+  childCode,
+  grant: {
+    badType:      new BadType(),
+    emptyForever: new EmptyForever(),
+    oversized:    new Oversized()
+  }
+).init()
 fval1.write(stdout, result)

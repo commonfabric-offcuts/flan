@@ -1,6 +1,6 @@
 import dataFormats from core:dataFormats
-fn main(grant) :: Function {
-  const make = fn (text) => grant[@vats].make(
+fn main() :: Function {
+  const make = fn (text) => vats.make(
     dataFormats.flanCode.parse(text)).init()
   const times = make("fn main() => fn (x) => x * 10")
   const exits = make("fn main() => fn (s) => intrinsics.exit.break(s)")

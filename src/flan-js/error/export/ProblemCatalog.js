@@ -605,16 +605,6 @@ export class ProblemCatalog {
         (f) => `The result of the function given to ${call(f)} must be`
           + ` ${shown(f.expected)}; got ${shown(f.actual)}.`],
 
-      // A vat's grant which does not give its program a name the program
-      // takes from it: for want of an entry, or since a top-level program's
-      // vat takes that entry itself.
-      ['GrantNameMissing', 'name:symbol',
-        (f) => `The vat's grant must have an entry named \`${text(f.name)}\`.`],
-
-      ['GrantNameTaken', 'name:symbol',
-        (f) => `Cannot give a top-level program \`${text(f.name)}\` from the`
-          + ' vat\'s grant: that entry is for writing its results.'],
-
       ['HashAlgorithmUnknown', 'algorithm:symbol',
         (f) => `Unknown hash algorithm: \`${text(f.algorithm)}\`.`],
 

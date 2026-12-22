@@ -3,13 +3,11 @@ import { flanCode, fval1 } from core:dataFormats
 import { messageOf } from core:errors
 
 const kid = flanCode.parse("""
-  fn main(grant :: Record) :: Function => fn () :: void {
-    grant[@stdin].close()
-  }
+  fn main() :: Function => fn () :: void { stdin.close() }
   """)
 const r = new RewindableInputStream(stdin)
 const f = fval1.reader(r)
-const closeInKid = vats.make(kid).init({ stdin: r })
+const closeInKid = vats.make(kid, grant: { stdin: r }).init()
 const first = f.read()
 closeInKid()
 const after = try {

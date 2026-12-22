@@ -82,9 +82,8 @@ export class Vat {
    *   holds nothing. The host's grant cannot collide with any built-in object
    *   made from the resolution's facilities.
    * @param {?IotaFactory} [iotaFactory] The maker of the vat's `iota`s, if
-   *   its maker has one for it already (as `VatMaker` does, to cross the
-   *   vat's grant into it before it is made); `null` (the default) for a new
-   *   one.
+   *   its maker has one for it already (as `VatMaker` does); `null` (the
+   *   default) for a new one.
    */
   constructor(imports, iotaFactory = null) {
     if (imports === undefined) {
@@ -184,22 +183,23 @@ export class Vat {
   }
 
   /**
-   * Gets the environment a program this vat's host runs directly (as `flan`
-   * runs its program) is evaluated in: the global environment, with each
-   * name the program uses free bound to the member of this vat's grant of
-   * that name, if it has one. That is how such a program takes its grant,
-   * as a program a vat is made of takes it through its init function's
-   * keyword arguments (see `VatMains`). A free name the grant lacks stays
-   * unbound.
+   * Gets the environment a program is evaluated in: the global environment,
+   * with each name the program uses free bound to the member of the vat's
+   * grant of that name, if it has one. That is how a program takes its grant.
+   * A free name the grant lacks stays unbound.
    *
    * @param {Parameters<typeof FreeVariables.of>[0]} program The program.
+   * @param {FabricRecord} [grant] The grant, of this vat's values: by
+   *   default, {@link #grant}, what this vat's host grants a program it runs
+   *   directly (as `flan` runs its program); or what the maker of a vat with
+   *   `vats.make()` grants it (see `VatMaker`).
    * @returns {Environment} The environment.
    */
-  environmentFor(program) {
+  environmentFor(program, grant = this.#grant) {
     let env = this.#globalEnvironment;
 
     for (const name of FreeVariables.of(program)) {
-      const value = this.#grant.getElseNull(name);
+      const value = grant.getElseNull(name);
 
       if (value !== null) {
         env = env.with(name, value);
