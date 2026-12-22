@@ -42,13 +42,14 @@ import { TerminalReply } from '@this/cli-common';
  * terminal. On `SIGINT` or `SIGTERM`, Node's own handler puts the terminal
  * back in line mode but leaves `PENDIN` set, and the process dies by the
  * signal (status 130 or 143); on `SIGHUP`, for which Node has no such
- * handler, the terminal stays in raw mode (status 129). Nothing here can act
- * on such a signal. The exchange is synchronous, since it is asked for in the
- * middle of a run (as styles are resolved, or by a program), and Node runs a
- * JavaScript listener for a signal only from its event loop, which turns
- * only once the code which asked has returned to it; a worker thread sees no
- * signals, and Node can neither block signals nor set a terminal's flags
- * itself. Closing this for a session's own question would take asking it
+ * handler, the terminal stays in raw mode (status 129). This is so even where
+ * the process was started with the signal ignored, since Node gives it its
+ * default action as it starts. Nothing here can act on such a signal. The
+ * exchange is synchronous, since it is asked for in the middle of a run (as
+ * styles are resolved, or by a program), and Node runs a JavaScript listener for
+ * a signal only from its event loop, which turns only once the code which asked
+ * has returned to it; a worker thread sees no signals, and Node can neither
+ * block signals nor set a terminal's flags itself. Closing this for a session's own question would take asking it
  * asynchronously, so that listeners could restore the terminal and raise the
  * signal again; closing it everywhere would take doing the exchange in
  * native code.
