@@ -1,14 +1,14 @@
 Runtime library
 ===============
 
-The [data model](../../flan/values.md) defines values, [Flan](../../flan), built on the
-[FVAL1](../../formats/fval1) value syntax, defines the programs that compute
-with them, and the **language runtime** is what evaluates those. A context that
-invokes the runtime, such as the `fvi` or `flan` tool or a program embedding the
-`flan` library, provides more than Flan: the bindings a program starts from, and
-values which exist only at run time and describe the context itself. This
-section covers that **runtime library**: what a context provides beyond Flan,
-and how such values behave.
+The [data model](../../flan/values.md) defines values, [Flan](../../flan), built
+on the [FVAL1](../../formats/fval1) value syntax, defines the programs that
+compute with them, and the **language runtime** is what evaluates those. A
+context that invokes the runtime, such as the `fvi` or `flan` tool or a program
+embedding the `flan` library, provides more than Flan: the bindings a program
+starts from, and values which exist only at run time and describe the context
+itself. This section covers that **runtime library**: what a context provides
+beyond Flan, and how such values behave.
 
 Contents:
 
@@ -77,10 +77,11 @@ Contents:
 ## Vats
 
 A **vat** is where a program runs: one thread of control, and the
-[identity-bearing objects](../../flan/values.md#identity-bearing-objects) made in it. Evaluation in
-a vat is deterministic, and the same in every implementation of a release:
-nothing in a vat varies but its input (see [determinism](#determinism)). So the
-objects which a program makes, and their [sequence
+[identity-bearing objects](../../flan/values.md#identity-bearing-objects) made
+in it. Evaluation in a vat is deterministic, and the same in every
+implementation of a release: nothing in a vat varies but its input (see
+[determinism](#determinism)). So the objects which a program makes, and their
+[sequence
 numbers](../../../src/flan-system/skeletons/core/base/Iota.flan#sequence-numbers),
 are the same in every run and in every implementation.
 

@@ -69,14 +69,14 @@ Evaluation
   written, and together make a record, as the record literal of the same entries
   would (an optional keyword argument being an optional entry, and a keyword
   spread a spread), whose entries are the keyword arguments the method gets.
-* A method call applies the method to the receiver with its arguments and
-  yields a value, and so does each of the other forms, being a method call.
-  The [reference](../../src/flan-system/skeletons/core/base.flan) specifies
-  the methods of each built-in class, and what each accepts. The ones every
-  value has, such as `.class` and `.hash()`, are the [universal
-  methods](../../src/flan-system/skeletons/core/base/Any.flan). A method may take
-  optional arguments after its required ones, as a breaker's `break` does, and
-  keyword arguments, as a stream's `printStr` does; its entry says so.
+* A method call applies the method to the receiver with its arguments and yields
+  a value, and so does each of the other forms, being a method call. The
+  [reference](../../src/flan-system/skeletons/core/base.flan) specifies the
+  methods of each built-in class, and what each accepts. The ones every value
+  has, such as `.class` and `.hash()`, are the [universal
+  methods](../../src/flan-system/skeletons/core/base/Any.flan). A method may
+  take optional arguments after its required ones, as a breaker's `break` does,
+  and keyword arguments, as a stream's `printStr` does; its entry says so.
 * In a top-level program, the statements are evaluated in order, each once,
   as in a block. An expression is evaluated in the program's environment as
   it then stands, and emits its own result, or nothing if it produces

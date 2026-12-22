@@ -47,8 +47,8 @@ A value's parts (an array's elements, a record's values, a pickle's tag and
 payload, a message's name and arguments, a `quant`'s unit and value, a `hash`'s
 tag and payload) are compared by this same definition, each with the part at its
 position in the other value: two parts of different types are not equal, and for
-two of one type, the answer is that of the first one's own method
-[`op :==:`](../../src/flan-system/skeletons/core/base/Any.flan#data-model-equality-operators-x--y-and-x--y),
+two of one type, the answer is that of the first one's own method [`op
+:==:`](../../src/flan-system/skeletons/core/base/Any.flan#data-model-equality-operators-x--y-and-x--y),
 given the second. So where two values have parts of different types at a
 position, those are not equal, and neither are the values that contain them.
 
@@ -60,15 +60,15 @@ values: nesting too deep: more than 512 levels.` See
 limit](../limits.md#comparisons-past-the-limit) for which comparisons get
 that far.
 
-The types of the [runtime library](../manual/runtime/README.md) which are not data,
-[`iota`](../../src/flan-system/skeletons/core/base/Iota.flan) and
+The types of the [runtime library](../manual/runtime/README.md) which are not
+data, [`iota`](../../src/flan-system/skeletons/core/base/Iota.flan) and
 [`object`](../../src/flan-system/skeletons/core/base/Object.flan), are
-[identity-bearing](./values.md#identity-bearing-objects): a value of
-either is equal only to itself.
+[identity-bearing](./values.md#identity-bearing-objects): a value of either is
+equal only to itself.
 
-In Flan, the [comparisons](../manual/runtime/comparison.md) `:==:` and `:!=:` say
-whether two values are equal, and so does the universal method
-[`op :==:`](../../src/flan-system/skeletons/core/base/Any.flan#data-model-equality-operators-x--y-and-x--y).
+In Flan, the [comparisons](../manual/runtime/comparison.md) `:==:` and `:!=:`
+say whether two values are equal, and so does the universal method [`op
+:==:`](../../src/flan-system/skeletons/core/base/Any.flan#data-model-equality-operators-x--y-and-x--y).
 
 ## Order
 
@@ -132,17 +132,17 @@ Two values of one type are in the order the type defines:
 A value's parts are compared by this same definition, each with the part at its
 position in the other value: two parts of different types are in the order of
 their types, as above, and for two of one type, the answer is that of the first
-one's own method
-[`op :<=>:`](../../src/flan-system/skeletons/core/base/Any.flan#trinary-compare-operators-x--y-x--y-and-the-like),
+one's own method [`op
+:<=>:`](../../src/flan-system/skeletons/core/base/Any.flan#trinary-compare-operators-x--y-x--y-and-the-like),
 given the second.
 
-The types of the [runtime library](../manual/runtime/README.md) which are not data are
-ordered by identity. Two
-[`iota`](../../src/flan-system/skeletons/core/base/Iota.flan)s are in the
-order of their sequence numbers. Two
-[objects](../../src/flan-system/skeletons/core/base/Object.flan), whatever
-their classes, are in the order of the names of their classes; two of classes of
-one name, in the order of their classes' sequence numbers (a class's name is not
+The types of the [runtime library](../manual/runtime/README.md) which are not
+data are ordered by identity. Two
+[`iota`](../../src/flan-system/skeletons/core/base/Iota.flan)s are in the order
+of their sequence numbers. Two
+[objects](../../src/flan-system/skeletons/core/base/Object.flan), whatever their
+classes, are in the order of the names of their classes; two of classes of one
+name, in the order of their classes' sequence numbers (a class's name is not
 unique: two classes of one name may be made in different scopes, or by one class
 statement evaluated twice); and two of one class, in the order of their own
 sequence numbers, their `iota`s'.
@@ -153,8 +153,8 @@ the comparison gets that far down.
 
 In Flan, the [comparisons](../manual/runtime/comparison.md) `:<=>:` (the trinary
 compare), `:<:`, `:<=:`, `:>:`, and `:>=:` say how two values are ordered, and
-so does the universal method
-[`op :<=>:`](../../src/flan-system/skeletons/core/base/Any.flan#trinary-compare-operators-x--y-x--y-and-the-like)
+so does the universal method [`op
+:<=>:`](../../src/flan-system/skeletons/core/base/Any.flan#trinary-compare-operators-x--y-x--y-and-the-like)
 for two values of one type.
 
 A method or comparison which says where one value stands against another,
@@ -202,10 +202,10 @@ The two types compared their own way:
   two with `float` values as those `float`s are, and two whose values are an
   `int` and a `float` are an error, of two types.
 
-So the intra-type order is partial only because of `float`s and `quant`s
-with `float` values: a `nan` or a `quant` whose value is `nan` is not equal
-to itself, and "not before" does not mean "equal or after" for them. Inside
-an array, a record, a pickle, or a message, a `nan` is compared as equality and the
+So the intra-type order is partial only because of `float`s and `quant`s with
+`float` values: a `nan` or a `quant` whose value is `nan` is not equal to
+itself, and "not before" does not mean "equal or after" for them. Inside an
+array, a record, a pickle, or a message, a `nan` is compared as equality and the
 order compare it: `[nan]` is equal to `[nan]`, and `[-0.0]` is before `[0.0]`,
 by these comparisons as by those.
 

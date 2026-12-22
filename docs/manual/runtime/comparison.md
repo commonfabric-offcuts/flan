@@ -116,8 +116,8 @@ false
 true
 ```
 
-An [identity-bearing object](../../flan/values.md#identity-bearing-objects) is equal
-only to itself:
+An [identity-bearing object](../../flan/values.md#identity-bearing-objects) is
+equal only to itself:
 
 ```console
 $ flan
@@ -508,8 +508,8 @@ false
 true
 ```
 
-An [identity-bearing object](../../flan/values.md#identity-bearing-objects) is equal
-only to itself, and is ordered as the inter-type comparisons order it,
+An [identity-bearing object](../../flan/values.md#identity-bearing-objects) is
+equal only to itself, and is ordered as the inter-type comparisons order it,
 whatever its class:
 
 ```console
@@ -536,8 +536,8 @@ true
 ## The methods which they call
 
 Every value has the four methods which the comparisons call, of its [universal
-methods](../../../src/flan-system/skeletons/core/base/Any.flan), and the reference specifies
-each one:
+methods](../../../src/flan-system/skeletons/core/base/Any.flan), and the
+reference specifies each one:
 
 * [`op :==:`](../../../src/flan-system/skeletons/core/base/Any.flan#data-model-equality-operators-x--y-and-x--y),
   of the inter-type equality comparisons.

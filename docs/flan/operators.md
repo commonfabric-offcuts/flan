@@ -595,8 +595,8 @@ call it is):
    (``Cannot convert a value of class `String` to class `Int`.``).
 
 Every value has the method `op as` (see [universal
-methods](../../src/flan-system/skeletons/core/base/Any.flan)), and every class the
-method `op as from` (see
+methods](../../src/flan-system/skeletons/core/base/Any.flan)), and every class
+the method `op as from` (see
 [classes](../../src/flan-system/skeletons/core/base/Class.flan)), each giving no
 answer unless a data type's class, or a [class a program
 defines](./classes.md#getters-and-operators), has its own. So both are always

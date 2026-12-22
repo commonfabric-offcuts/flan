@@ -96,9 +96,9 @@ value's own. They share these rules:
   or for `.overlay()` one of the others, not a copy, in the cases which each
   method's entry in the reference states. `.with()`, and arrays' `.overlay()`,
   find whether a call changes anything by comparing each element or value which
-  it sets with the one there, by the data model's [equality](./comparing.md#equality), so that
-  on values nested past the limit on nesting, such a call may be a comparison's
-  error ([comparisons past the
+  it sets with the one there, by the data model's
+  [equality](./comparing.md#equality), so that on values nested past the limit
+  on nesting, such a call may be a comparison's error ([comparisons past the
   limit](../limits.md#comparisons-past-the-limit) has the order in which it
   compares them).
 
@@ -124,9 +124,9 @@ They share these rules:
   `??` gives a default and `?` makes a test: `s.locateSeq(t)?` is whether `s`
   holds `t`.
 * **What matches.** Elements are compared by the data model's
-  [equality](./comparing.md#equality), which is never an error, values of different types
-  being simply unequal. A hole matches nothing, so a run is never found across
-  one, and a run to look for may not have one.
+  [equality](./comparing.md#equality), which is never an error, values of
+  different types being simply unequal. A hole matches nothing, so a run is
+  never found across one, and a run to look for may not have one.
 * **Where a search starts.** Each `locate` method takes the keyword argument
   `from:`, an `int`. A forward one (`locate`, `locateSeq`) finds the first match
   starting at or after it, and a backward one (`locateLast`, `locateLastSeq`)

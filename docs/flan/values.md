@@ -30,7 +30,8 @@ through the [methods](./shared-methods.md) of their classes.
 * A value is its content, and nothing else. Two texts with the same content,
   such as `0xff` and `255`, or `{ a: 1, b: 2 }` and `{ b: 2, a: 1 }`, denote the
   same value, and the value keeps no trace of which text it came from. Values
-  that are [equal](./comparing.md#equality) have the same [hash](../formats/hashing.md).
+  that are [equal](./comparing.md#equality) have the same
+  [hash](../formats/hashing.md).
 * Values of different types are never equal: the integer `1` is not the float
   `1.0`, the symbol `@abc` is not the string `"abc"`, and a pickle tagged
   `Bytes@1` is not a `blob`, whatever its payload.
@@ -274,9 +275,10 @@ other tag.
 
 ### Tags in interchange
 
-The Common Fabric `labs` project's data model defines both syntaxes above,
-and sets conventions for the tags that travel between implementations. The conventions are not syntax: a reader sorts tags by syntax
-alone, and treats a tag that departs from a convention like any other.
+The Common Fabric `labs` project's data model defines both syntaxes above, and
+sets conventions for the tags that travel between implementations. The
+conventions are not syntax: a reader sorts tags by syntax alone, and treats a
+tag that departs from a convention like any other.
 
 * Its interchange formats, FVAL1 and [FVJ1](../formats/fvj1.md), carry a
   pickle's tag only if it is a type tag, and a hash's algorithm tag only if
@@ -343,8 +345,8 @@ possibilities, not commitments.
   included, and the conventions for tags described under [tags in
   interchange](#tags-in-interchange); and [section
   6.7](../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#67-value-equality),
-  value equality, with which [equality](./comparing.md#equality) here agrees, `nan` equal to
-  itself and `-0.0` not equal to `0.0` among the rest.
+  value equality, with which [equality](./comparing.md#equality) here agrees,
+  `nan` equal to itself and `-0.0` not equal to `0.0` among the rest.
 * The same project's
   [`2-hash-byte-format.md`](../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md),
   [section
