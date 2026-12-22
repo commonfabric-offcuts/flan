@@ -19,7 +19,7 @@ use crate::compile::{
     ArrayStepKind, AssignTarget, CaptureSpec, CodeUnit, CompiledArrayItem, CompiledBlockResult,
     CompiledCallArg, CompiledExpr, CompiledGuardRef, CompiledMessageName, CompiledPickleTag,
     CompiledRecordEntry, CompiledRecordKey, CompiledRecordValue, CompiledStmt, ExprId, FuncCodeId,
-    RecordStepKind, StmtId, TopLevelEntry, TopLevelSlot, VarLoc,
+    KwStep, KwStepKind, RecordStepKind, StmtId, TopLevelEntry, TopLevelSlot, VarLoc,
 };
 use crate::heap::{
     BreakerId, CaptureSlot, CellId, CheckpointLog, FuncEntry, FuncId, GcMarker, SessionHeap,
@@ -148,20 +148,157 @@ enum CallArgWait {
         val_expr: ExprId,
         val_span: Span,
         optional: bool,
-        kw_span: Span,
     },
     KeywordVal {
         key: PendingRecordKey,
         val_span: Span,
         optional: bool,
-        kw_span: Span,
     },
     KeywordSpread {
         expr_span: Span,
     },
 }
 
+enum PendingKwOverlay {
+    Rec(RuntimeValue),
+    Lit(Wtf8String, RuntimeValue),
+}
+
+struct KwRecordBuilder {
+    /// Preserved container identity when built from a single spread or a
+    /// spread followed only by no-op overlays or `.with()` steps.
+    passthrough: Option<RuntimeValue>,
+    /// Mutable accumulated entries when not in passthrough state.
+    map: BTreeMap<Wtf8String, RuntimeValue>,
+}
+
+impl KwRecordBuilder {
+    fn new() -> Self {
+        Self {
+            passthrough: None,
+            map: BTreeMap::new(),
+        }
+    }
+
+    fn trace_gc(&self, marker: &mut GcMarker<'_>) {
+        marker.mark_opt_value(&self.passthrough);
+        for v in self.map.values() {
+            marker.mark_value(v);
+        }
+    }
+
+    fn materialize_passthrough(&mut self) {
+        if let Some(rec) = self.passthrough.take() {
+            self.map = record_map(&rec);
+        }
+    }
+
+    fn get_existing(&self, key: &Wtf8String) -> Option<RuntimeValue> {
+        if let Some(ref rec) = self.passthrough {
+            match rec {
+                RuntimeValue::Data(Value::Record(r)) => {
+                    r.get(key).map(|v| RuntimeValue::Data(v.clone()))
+                }
+                RuntimeValue::RuntimeRecord(r) => r.get(key).cloned(),
+                _ => unreachable!("passthrough holds a Record"),
+            }
+        } else {
+            self.map.get(key).cloned()
+        }
+    }
+
+    fn insert_direct(&mut self, k: Wtf8String, v: RuntimeValue) {
+        self.materialize_passthrough();
+        self.map.insert(k, v);
+    }
+
+    fn apply_with_pairs(
+        &mut self,
+        pairs: Vec<(Wtf8String, RuntimeValue)>,
+    ) -> Result<(), EvalError> {
+        let mut ordered = OrderedChanges::new();
+        for (k, v) in pairs {
+            ordered.set(k, v);
+        }
+        let mut changed = false;
+        for (key, value) in ordered.entries() {
+            match self.get_existing(key) {
+                Some(current) => {
+                    if !current.data_equals(value)? {
+                        changed = true;
+                        break;
+                    }
+                }
+                None => {
+                    changed = true;
+                    break;
+                }
+            }
+        }
+        if !changed {
+            return Ok(());
+        }
+        self.materialize_passthrough();
+        for (k, v) in ordered.into_entries() {
+            self.map.insert(k, v);
+        }
+        Ok(())
+    }
+
+    fn overlay_record(&mut self, rec: RuntimeValue, preserve_empty: bool) {
+        let rec_len = match &rec {
+            RuntimeValue::Data(Value::Record(r)) => r.len(),
+            RuntimeValue::RuntimeRecord(r) => r.len(),
+            _ => unreachable!("overlay_record expects Record"),
+        };
+        if self.passthrough.is_none() && self.map.is_empty() {
+            if rec_len > 0 || preserve_empty {
+                self.passthrough = Some(rec);
+            }
+            return;
+        }
+        if rec_len == 0 {
+            return;
+        }
+        self.materialize_passthrough();
+        match &rec {
+            RuntimeValue::Data(Value::Record(r)) => {
+                for (k, v) in r.iter() {
+                    self.map.insert(k.clone(), RuntimeValue::Data(v.clone()));
+                }
+            }
+            RuntimeValue::RuntimeRecord(r) => {
+                for (k, v) in r.iter() {
+                    self.map.insert(k.clone(), v.clone());
+                }
+            }
+            _ => unreachable!("overlay_record expects Record"),
+        }
+    }
+
+    fn finish_record(self) -> Result<RuntimeValue, RuntimeError> {
+        if let Some(rec) = self.passthrough {
+            Ok(rec)
+        } else {
+            RuntimeValue::from_record_map(self.map)
+        }
+    }
+
+    fn finish_map(self) -> BTreeMap<Wtf8String, RuntimeValue> {
+        if let Some(rec) = self.passthrough {
+            record_map(&rec)
+        } else {
+            self.map
+        }
+    }
+}
+
 struct CallArgsAcc {
+    /// Index in `args` where keyword arguments begin (`args.len()` if none).
+    kw_start: usize,
+    /// True when any argument makes the call's message dynamic (optional,
+    /// spread, keyword spread, or computed keyword).
+    is_dynamic: bool,
     /// True when the AST has exactly one positional item and it is a `Spread`
     /// (e.g. `f(...a)`, `#.m(...a)`, `#.m(...a, k: 1)`).
     single_pos_spread: bool,
@@ -177,8 +314,14 @@ struct CallArgsAcc {
     /// True when the AST has exactly one keyword item and it is a
     /// `KeywordSpread` (`#.m(...: k)`), preserving `k` itself.
     single_kw_spread: bool,
-    /// Evaluated keyword record when `has_keywords` is true.
-    kw_record: Option<RuntimeValue>,
+    /// Current step index inside `kw_steps`.
+    kw_step_idx: usize,
+    /// Accumulated keyword pairs for the active `KwStepKind::Pairs` step.
+    kw_pending_pairs: Vec<(PendingRecordKey, RuntimeValue)>,
+    /// Accumulated spread/literal overlays for the active `KwStepKind::Overlay` step.
+    kw_pending_overlays: Vec<PendingKwOverlay>,
+    /// Mutable keyword record builder built once in O(N log N).
+    kw_builder: KwRecordBuilder,
 }
 
 impl CallArgsAcc {
@@ -187,19 +330,36 @@ impl CallArgsAcc {
         let mut pos_spreads = 0usize;
         let mut kw_items = 0usize;
         let mut kw_spreads = 0usize;
-        for arg in args {
+        let mut kw_start = args.len();
+        let mut is_dynamic = false;
+        for (i, arg) in args.iter().enumerate() {
             match arg {
-                CompiledCallArg::Positional { .. } | CompiledCallArg::OptionalPositional { .. } => {
+                CompiledCallArg::Positional { .. } => {
                     pos_items += 1;
+                }
+                CompiledCallArg::OptionalPositional { .. } => {
+                    pos_items += 1;
+                    is_dynamic = true;
                 }
                 CompiledCallArg::Spread { .. } => {
                     pos_items += 1;
                     pos_spreads += 1;
+                    is_dynamic = true;
                 }
-                CompiledCallArg::Keyword { .. } => {
+                CompiledCallArg::Keyword { key, optional, .. } => {
+                    if kw_start == args.len() {
+                        kw_start = i;
+                    }
+                    if *optional || !matches!(key, CompiledRecordKey::Static(_)) {
+                        is_dynamic = true;
+                    }
                     kw_items += 1;
                 }
                 CompiledCallArg::KeywordSpread { .. } => {
+                    if kw_start == args.len() {
+                        kw_start = i;
+                    }
+                    is_dynamic = true;
                     kw_items += 1;
                     kw_spreads += 1;
                 }
@@ -208,17 +368,18 @@ impl CallArgsAcc {
         let has_keywords = kw_items > 0;
         let single_kw_spread = kw_items == 1 && kw_spreads == 1;
         Self {
+            kw_start,
+            is_dynamic,
             single_pos_spread: pos_items == 1 && pos_spreads == 1,
             pos_spread: None,
             pos_builder: RuntimeArrayBuilder::new(),
             pos_origins: None,
             has_keywords,
             single_kw_spread,
-            kw_record: if has_keywords && !single_kw_spread {
-                Some(RuntimeValue::Data(Value::Record(FabricRecord::empty())))
-            } else {
-                None
-            },
+            kw_step_idx: 0,
+            kw_pending_pairs: Vec::new(),
+            kw_pending_overlays: Vec::new(),
+            kw_builder: KwRecordBuilder::new(),
         }
     }
 
@@ -229,7 +390,19 @@ impl CallArgsAcc {
         for v in self.pos_builder.values_iter() {
             marker.mark_value(v);
         }
-        marker.mark_opt_value(&self.kw_record);
+        for (k, v) in &self.kw_pending_pairs {
+            if let PendingRecordKey::Computed { val, .. } = k {
+                marker.mark_value(val);
+            }
+            marker.mark_value(v);
+        }
+        for ov in &self.kw_pending_overlays {
+            match ov {
+                PendingKwOverlay::Rec(r) => marker.mark_value(r),
+                PendingKwOverlay::Lit(_, v) => marker.mark_value(v),
+            }
+        }
+        self.kw_builder.trace_gc(marker);
     }
 }
 
@@ -2180,8 +2353,8 @@ impl<'a> Vm<'a> {
             } => {
                 let code = Rc::clone(&self.frame().code);
                 let args_span = self.stamp(call_args_span_of(&code, expr_id));
-                let is_dynamic = matches!(kind, CallKind::MessageLiteralComputed { .. })
-                    || call_args_are_dynamic(&code, expr_id);
+                let is_dynamic =
+                    acc.is_dynamic || matches!(kind, CallKind::MessageLiteralComputed { .. });
                 let arg_use = if is_dynamic {
                     "a method argument"
                 } else {
@@ -2256,7 +2429,6 @@ impl<'a> Vm<'a> {
                         val_expr,
                         val_span,
                         optional,
-                        kw_span,
                     } => {
                         let kv = require_val(val, arg_use, &key_span)?;
                         self.cont_stack.push(Cont::CallArgs {
@@ -2268,7 +2440,6 @@ impl<'a> Vm<'a> {
                                 key: PendingRecordKey::Computed { val: kv, key_span },
                                 val_span,
                                 optional,
-                                kw_span,
                             },
                             acc,
                             span,
@@ -2279,35 +2450,31 @@ impl<'a> Vm<'a> {
                         key,
                         val_span,
                         optional,
-                        kw_span,
                     } => {
-                        let k = match key {
-                            PendingRecordKey::Static(s) => s,
-                            PendingRecordKey::Computed { val: kv, key_span } => {
-                                let k = expect_record_key_val(&kv, "record", 1, &key_span)?;
+                        if optional {
+                            let call_span = self.stamp(
+                                &call_kw_steps_of(&code, expr_id)[acc.kw_step_idx].call_span,
+                            );
+                            let k = match key {
+                                PendingRecordKey::Static(s) => s,
+                                PendingRecordKey::Computed { val: kv, key_span } => {
+                                    expect_record_key_val(&kv, "with", 1, &key_span)?
+                                }
+                            };
+                            if let Some(v) = val {
                                 if k.code_point_len() > flan_data_model::MAX_SYMBOL_LENGTH {
                                     return Err(EvalError::Runtime(
-                                        RuntimeError::symbol_too_long().with_span(kw_span),
+                                        RuntimeError::symbol_too_long().with_span(call_span),
                                     ));
                                 }
-                                k
+                                acc.kw_builder
+                                    .apply_with_pairs(vec![(k, v)])
+                                    .map_err(|e| attach_span_stamped(e, &call_span))?;
                             }
-                        };
-                        let maybe_v = if optional {
-                            val
+                            acc.kw_step_idx += 1;
                         } else {
-                            Some(require_val(val, kw_use, &val_span)?)
-                        };
-                        if let Some(v) = maybe_v {
-                            let cur = acc.kw_record.take().unwrap_or_else(|| {
-                                RuntimeValue::Data(Value::Record(FabricRecord::empty()))
-                            });
-                            let mut changes = OrderedChanges::new();
-                            changes.set(k, v);
-                            acc.kw_record = Some(
-                                record_with_pairs(&cur, changes)
-                                    .map_err(|e| attach_span_stamped(e, &args_span))?,
-                            );
+                            let v = require_val(val, kw_use, &val_span)?;
+                            acc.kw_pending_pairs.push((key, v));
                         }
                     }
                     CallArgWait::KeywordSpread { expr_span } => {
@@ -2315,17 +2482,7 @@ impl<'a> Vm<'a> {
                         let rec_cls = RuntimeValue::Class(ClassObject::Class(BuiltinClass::Record));
                         let rec = eval_as(&v, &rec_cls)
                             .map_err(|e| EvalError::Runtime(e.with_span(expr_span)))?;
-                        if acc.single_kw_spread {
-                            acc.kw_record = Some(rec);
-                        } else {
-                            let cur = acc.kw_record.take().unwrap_or_else(|| {
-                                RuntimeValue::Data(Value::Record(FabricRecord::empty()))
-                            });
-                            acc.kw_record = Some(
-                                record_overlay(&cur, std::slice::from_ref(&rec))
-                                    .map_err(|e| EvalError::Runtime(e.with_span(args_span)))?,
-                            );
-                        }
+                        acc.kw_pending_overlays.push(PendingKwOverlay::Rec(rec));
                     }
                 }
                 self.advance_call_args(expr_id, receiver, kind, next_arg, acc, span)
@@ -2681,13 +2838,13 @@ impl<'a> Vm<'a> {
         expr_id: ExprId,
         receiver: Option<RuntimeValue>,
         kind: CallKind,
-        next_arg: usize,
-        acc: Box<CallArgsAcc>,
+        mut next_arg: usize,
+        mut acc: Box<CallArgsAcc>,
         span: Span,
     ) -> Result<VmAction, EvalError> {
         let code = Rc::clone(&self.frame().code);
         let args = call_args_of(&code, expr_id);
-        if next_arg < args.len() {
+        if next_arg < acc.kw_start {
             let arg = &args[next_arg];
             let next_idx = next_arg + 1;
             match arg {
@@ -2734,15 +2891,135 @@ impl<'a> Vm<'a> {
                     });
                     return Ok(VmAction::Eval(*expr));
                 }
-                CompiledCallArg::Keyword {
-                    key,
-                    value_expr,
-                    value_span,
-                    optional,
-                    span: kw_span,
-                } => {
+                CompiledCallArg::Keyword { .. } | CompiledCallArg::KeywordSpread { .. } => {
+                    unreachable!("keyword arguments start at kw_start")
+                }
+            }
+        }
+
+        let kw_steps = call_kw_steps_of(&code, expr_id);
+        while acc.kw_step_idx < kw_steps.len() {
+            let step = &kw_steps[acc.kw_step_idx];
+            match step.kind {
+                KwStepKind::Literal => {
+                    for arg in &args[step.start..step.end] {
+                        let CompiledCallArg::Keyword {
+                            key: CompiledRecordKey::Static(k),
+                            value_expr,
+                            ..
+                        } = arg
+                        else {
+                            unreachable!("Literal keyword step contains static literal keywords");
+                        };
+                        let CompiledExpr::Literal(cidx) = code.exprs[value_expr.0 as usize] else {
+                            unreachable!("Literal keyword step has literal value_expr");
+                        };
+                        acc.kw_builder
+                            .insert_direct(k.clone(), code.const_pool[cidx.0 as usize].clone());
+                    }
+                    next_arg = step.end;
+                    acc.kw_step_idx += 1;
+                }
+                KwStepKind::Pairs { method_name } => {
+                    if next_arg < step.end {
+                        let arg = &args[next_arg];
+                        let next_idx = next_arg + 1;
+                        let CompiledCallArg::Keyword {
+                            key,
+                            value_expr,
+                            value_span,
+                            ..
+                        } = arg
+                        else {
+                            unreachable!("Pairs keyword step contains non-optional keywords");
+                        };
+                        let vsp = self.stamp(value_span);
+                        match key {
+                            CompiledRecordKey::Static(k) => {
+                                self.cont_stack.push(Cont::CallArgs {
+                                    expr_id,
+                                    receiver,
+                                    kind,
+                                    next_arg: next_idx,
+                                    wait: CallArgWait::KeywordVal {
+                                        key: PendingRecordKey::Static(k.clone()),
+                                        val_span: vsp,
+                                        optional: false,
+                                    },
+                                    acc,
+                                    span,
+                                });
+                                return Ok(VmAction::Eval(*value_expr));
+                            }
+                            CompiledRecordKey::Computed {
+                                expr: ke,
+                                span: ksp,
+                            } => {
+                                let ksp_stamped = self.stamp(ksp);
+                                self.cont_stack.push(Cont::CallArgs {
+                                    expr_id,
+                                    receiver,
+                                    kind,
+                                    next_arg: next_idx,
+                                    wait: CallArgWait::KeywordComputedKey {
+                                        key_span: ksp_stamped,
+                                        val_expr: *value_expr,
+                                        val_span: vsp,
+                                        optional: false,
+                                    },
+                                    acc,
+                                    span,
+                                });
+                                return Ok(VmAction::Eval(*ke));
+                            }
+                        }
+                    }
+
+                    // All pairs in this stretch evaluated: validate key classes
+                    // first (with 1-based argument index 2*i + 1), then symbol
+                    // lengths (at `step.call_span`), then update builder once.
+                    let call_span = self.stamp(&step.call_span);
+                    let mut resolved = Vec::with_capacity(acc.kw_pending_pairs.len());
+                    for (i, (key, val)) in acc.kw_pending_pairs.drain(..).enumerate() {
+                        let k = match key {
+                            PendingRecordKey::Static(s) => s,
+                            PendingRecordKey::Computed { val: kv, key_span } => {
+                                expect_record_key_val(&kv, method_name, 2 * i + 1, &key_span)?
+                            }
+                        };
+                        resolved.push((k, val));
+                    }
+                    for (k, _) in &resolved {
+                        if k.code_point_len() > flan_data_model::MAX_SYMBOL_LENGTH {
+                            return Err(EvalError::Runtime(
+                                RuntimeError::symbol_too_long().with_span(call_span),
+                            ));
+                        }
+                    }
+                    if method_name == "record" {
+                        for (k, v) in resolved {
+                            acc.kw_builder.insert_direct(k, v);
+                        }
+                    } else {
+                        acc.kw_builder
+                            .apply_with_pairs(resolved)
+                            .map_err(|e| attach_span_stamped(e, &call_span))?;
+                    }
+                    acc.kw_step_idx += 1;
+                }
+                KwStepKind::Opt => {
+                    let arg = &args[step.start];
+                    let next_idx = step.end;
+                    let CompiledCallArg::Keyword {
+                        key,
+                        value_expr,
+                        value_span,
+                        ..
+                    } = arg
+                    else {
+                        unreachable!("Opt keyword step contains optional keyword");
+                    };
                     let vsp = self.stamp(value_span);
-                    let kwsp = self.stamp(kw_span);
                     match key {
                         CompiledRecordKey::Static(k) => {
                             self.cont_stack.push(Cont::CallArgs {
@@ -2753,8 +3030,7 @@ impl<'a> Vm<'a> {
                                 wait: CallArgWait::KeywordVal {
                                     key: PendingRecordKey::Static(k.clone()),
                                     val_span: vsp,
-                                    optional: *optional,
-                                    kw_span: kwsp,
+                                    optional: true,
                                 },
                                 acc,
                                 span,
@@ -2775,8 +3051,7 @@ impl<'a> Vm<'a> {
                                     key_span: ksp_stamped,
                                     val_expr: *value_expr,
                                     val_span: vsp,
-                                    optional: *optional,
-                                    kw_span: kwsp,
+                                    optional: true,
                                 },
                                 acc,
                                 span,
@@ -2785,20 +3060,52 @@ impl<'a> Vm<'a> {
                         }
                     }
                 }
-                CompiledCallArg::KeywordSpread {
-                    expr, expr_span, ..
-                } => {
-                    let esp = self.stamp(expr_span);
-                    self.cont_stack.push(Cont::CallArgs {
-                        expr_id,
-                        receiver,
-                        kind,
-                        next_arg: next_idx,
-                        wait: CallArgWait::KeywordSpread { expr_span: esp },
-                        acc,
-                        span,
-                    });
-                    return Ok(VmAction::Eval(*expr));
+                KwStepKind::Overlay => {
+                    while next_arg < step.end {
+                        match &args[next_arg] {
+                            CompiledCallArg::Keyword {
+                                key: CompiledRecordKey::Static(k),
+                                value_expr,
+                                ..
+                            } => {
+                                let CompiledExpr::Literal(cidx) = code.exprs[value_expr.0 as usize]
+                                else {
+                                    unreachable!("Overlay literal entry has literal value_expr");
+                                };
+                                acc.kw_pending_overlays.push(PendingKwOverlay::Lit(
+                                    k.clone(),
+                                    code.const_pool[cidx.0 as usize].clone(),
+                                ));
+                                next_arg += 1;
+                            }
+                            CompiledCallArg::KeywordSpread { expr, expr_span } => {
+                                let esp = self.stamp(expr_span);
+                                self.cont_stack.push(Cont::CallArgs {
+                                    expr_id,
+                                    receiver,
+                                    kind,
+                                    next_arg: next_arg + 1,
+                                    wait: CallArgWait::KeywordSpread { expr_span: esp },
+                                    acc,
+                                    span,
+                                });
+                                return Ok(VmAction::Eval(*expr));
+                            }
+                            _ => unreachable!("Overlay keyword step contains spreads and literals"),
+                        }
+                    }
+                    let preserve_empty = acc.single_kw_spread;
+                    for ov in acc.kw_pending_overlays.drain(..) {
+                        match ov {
+                            PendingKwOverlay::Rec(rec) => {
+                                acc.kw_builder.overlay_record(rec, preserve_empty);
+                            }
+                            PendingKwOverlay::Lit(k, v) => {
+                                acc.kw_builder.insert_direct(k, v);
+                            }
+                        }
+                    }
+                    acc.kw_step_idx += 1;
                 }
             }
         }
@@ -2810,25 +3117,34 @@ impl<'a> Vm<'a> {
             pos_builder,
             mut pos_origins,
             has_keywords,
-            kw_record,
+            kw_builder,
             ..
         } = *acc;
 
         // Resolve computed message name before validating argument holes,
         // matching `intrinsics.message(name, args, keywords)` argument order.
+        // Message literal hole errors locate at the whole literal (`span`), as
+        // a call of `intrinsics.message(...)`.
         match kind {
             CallKind::MessageLiteral { msg_name } => {
-                let (args_val, hole_span) = if single_pos_spread {
-                    pos_spread.expect("single positional spread evaluated")
+                let args_val = if single_pos_spread {
+                    pos_spread.expect("single positional spread evaluated").0
                 } else {
-                    let arr = pos_builder
+                    pos_builder
                         .finish()
-                        .map_err(|e| EvalError::Runtime(e.with_span(args_span.clone())))?;
-                    (arr, args_span)
+                        .map_err(|e| EvalError::Runtime(e.with_span(args_span.clone())))?
                 };
                 check_dense_array_args(&args_val)
-                    .map_err(|e| EvalError::Runtime(e.with_span(hole_span)))?;
-                let kw_opt = if has_keywords { kw_record } else { None };
+                    .map_err(|e| EvalError::Runtime(e.with_span(span.clone())))?;
+                let kw_opt = if has_keywords {
+                    Some(
+                        kw_builder
+                            .finish_record()
+                            .map_err(|e| EvalError::Runtime(e.with_span(args_span)))?,
+                    )
+                } else {
+                    None
+                };
                 let msg = RuntimeValue::from_message_containers(msg_name, args_val, kw_opt)
                     .map_err(|e| EvalError::Runtime(e.with_span(span)))?;
                 Ok(VmAction::Value(Some(msg)))
@@ -2844,17 +3160,24 @@ impl<'a> Vm<'a> {
                         .with_span(span),
                     ));
                 };
-                let (args_val, hole_span) = if single_pos_spread {
-                    pos_spread.expect("single positional spread evaluated")
+                let args_val = if single_pos_spread {
+                    pos_spread.expect("single positional spread evaluated").0
                 } else {
-                    let arr = pos_builder
+                    pos_builder
                         .finish()
-                        .map_err(|e| EvalError::Runtime(e.with_span(args_span.clone())))?;
-                    (arr, args_span)
+                        .map_err(|e| EvalError::Runtime(e.with_span(args_span.clone())))?
                 };
                 check_dense_array_args(&args_val)
-                    .map_err(|e| EvalError::Runtime(e.with_span(hole_span)))?;
-                let kw_opt = if has_keywords { kw_record } else { None };
+                    .map_err(|e| EvalError::Runtime(e.with_span(span.clone())))?;
+                let kw_opt = if has_keywords {
+                    Some(
+                        kw_builder
+                            .finish_record()
+                            .map_err(|e| EvalError::Runtime(e.with_span(args_span)))?,
+                    )
+                } else {
+                    None
+                };
                 let msg =
                     RuntimeValue::from_message_containers(sym.as_wtf8().clone(), args_val, kw_opt)
                         .map_err(|e| EvalError::Runtime(e.with_span(span)))?;
@@ -2878,7 +3201,11 @@ impl<'a> Vm<'a> {
                     extract_dense_array_args(&arr)
                         .map_err(|e| EvalError::Runtime(e.with_span(args_span)))?
                 };
-                let keywords = kw_record.as_ref().map(record_map).unwrap_or_default();
+                let keywords = if has_keywords {
+                    kw_builder.finish_map()
+                } else {
+                    BTreeMap::new()
+                };
                 let method_name = match kind {
                     CallKind::Direct => None,
                     CallKind::Method { name, .. } => Some(name),
@@ -3522,6 +3849,15 @@ fn call_args_of(code: &CodeUnit, expr_id: ExprId) -> &[CompiledCallArg] {
     }
 }
 
+fn call_kw_steps_of(code: &CodeUnit, expr_id: ExprId) -> &[KwStep] {
+    match &code.exprs[expr_id.0 as usize] {
+        CompiledExpr::Call { kw_steps, .. }
+        | CompiledExpr::MethodCall { kw_steps, .. }
+        | CompiledExpr::MessageLiteral { kw_steps, .. } => kw_steps,
+        _ => unreachable!("expected call/message expr"),
+    }
+}
+
 fn call_args_span_of(code: &CodeUnit, expr_id: ExprId) -> &Span {
     match &code.exprs[expr_id.0 as usize] {
         CompiledExpr::Call { args_span, .. }
@@ -3552,25 +3888,6 @@ fn resolve_call_arg_span(
         | CompiledCallArg::KeywordSpread { expr_span, .. } => expr_span,
     };
     Some(stamp_span(raw, &caller_code.source))
-}
-
-/// Returns `true` when any argument of `expr_id` makes the call's message
-/// constructed dynamically at runtime (optional positional/keyword, positional
-/// or keyword spread, or computed keyword). Per `CallAst.md` and
-/// `desugaring.md`, all arguments of such a call report `"a method argument"`
-/// on `VoidUsed`.
-fn call_args_are_dynamic(code: &CodeUnit, expr_id: ExprId) -> bool {
-    call_args_of(code, expr_id).iter().any(|arg| {
-        !matches!(
-            arg,
-            CompiledCallArg::Positional { .. }
-                | CompiledCallArg::Keyword {
-                    key: CompiledRecordKey::Static(_),
-                    optional: false,
-                    ..
-                }
-        )
-    })
 }
 
 fn receiver_use_desc(method_name: Option<&Wtf8String>) -> &'static str {
