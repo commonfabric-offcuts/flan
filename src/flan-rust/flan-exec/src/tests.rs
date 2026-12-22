@@ -4337,12 +4337,50 @@ const a = new A()
         Some("[42,false,false]")
     );
 
-    // 3. Explicit `super(...)` span propagation through intermediate pass-through subclass.
+    // 3. Explicit `super(...)` span propagation through intermediate pass-through
+    //    subclass, transparent simple-constructor skipping in `e.stack`, and
+    //    synthesized `super()` attributing to the non-simple constructor span.
     let err = eval_err_msg(
         "class A { unused const n; constructor(n) {} }; class B extends A {}; class C extends B { constructor() { super() } }; => new C()",
         ParseMode::Eval,
     );
     assert_eq!(err, "e:1:106-112: Function takes 1 argument; got 0.");
+
+    // Simple pass-through `B` between `C` (`super(1, k: 2)`) and `A` must not
+    // truncate `e.stack` before `new C(1)`.
+    assert_eq!(
+        eval_debug(
+            r#"
+class A { unused const x; constructor(x) {} }
+class B extends A {}
+class C extends B { constructor(x) { super(x, k: 2) } }
+=> try { => new C(1) } catch (e) { => e.stack.length }
+"#,
+            ParseMode::Program,
+        )
+        .0
+        .as_deref(),
+        Some("2")
+    );
+
+    // Non-simple constructor with synthesized `super()` reports `ctor_span`
+    // as frame 0 and `new B(1)` as frame 1 (matching JS `BlockExec`).
+    assert_eq!(
+        eval_debug(
+            r#"
+class A { unused const x; constructor(x) {} }
+class B extends A {
+  unused const y
+  constructor(p) { y = p }
+}
+=> try { => new B(1) } catch (e) { => [e.stack.length, e.stack[0].span.start != e.stack[1].span.start] }
+"#,
+            ParseMode::Program,
+        )
+        .0
+        .as_deref(),
+        Some("[2,true]")
+    );
 
     // 4. `super.class` and `super.m()` before construction completes both end the run.
     for unready_src in [

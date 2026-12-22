@@ -1830,34 +1830,35 @@ impl<'a> Vm<'a> {
     }
 
     fn capture_stack(&self, span: Option<Span>) -> Vec<RawStackFrame> {
-        let mut frames = Vec::with_capacity(self.call_stack.len());
-        let Some(top_idx) = self.call_stack.len().checked_sub(1) else {
+        // Simple constructors (which carry `call_site: None` at `idx > 0`) are
+        // transparent in stack traces, matching JS `ClassExec` (which runs them
+        // without pushing an activation frame onto `Frames`).
+        let visible: Vec<&CallFrame> = self
+            .call_stack
+            .iter()
+            .enumerate()
+            .filter(|(i, f)| *i == 0 || f.call_site.is_some())
+            .map(|(_, f)| f)
+            .collect();
+        let Some(top_idx) = visible.len().checked_sub(1) else {
             return vec![RawStackFrame { span, name: None }];
         };
-        let top_frame = &self.call_stack[top_idx];
-        let top_name = top_frame
-            .func_id
-            .and_then(|fid| self.heap.func(fid).name.clone())
-            .or_else(|| top_frame.method_name.clone());
-        frames.push(RawStackFrame {
-            span,
-            name: top_name,
-        });
-        let mut idx = top_idx;
-        while idx > 0 {
-            let Some(call_site) = self.call_stack[idx].call_site.clone() else {
-                break;
-            };
-            let caller = &self.call_stack[idx - 1];
-            let caller_name = caller
+        let frame_name = |frame: &CallFrame| -> Option<Wtf8String> {
+            frame
                 .func_id
                 .and_then(|fid| self.heap.func(fid).name.clone())
-                .or_else(|| caller.method_name.clone());
+                .or_else(|| frame.method_name.clone())
+        };
+        let mut frames = Vec::with_capacity(visible.len());
+        frames.push(RawStackFrame {
+            span,
+            name: frame_name(visible[top_idx]),
+        });
+        for idx in (1..=top_idx).rev() {
             frames.push(RawStackFrame {
-                span: Some(call_site),
-                name: caller_name,
+                span: visible[idx].call_site.clone(),
+                name: frame_name(visible[idx - 1]),
             });
-            idx -= 1;
         }
         frames
     }
@@ -6367,6 +6368,15 @@ impl<'a> Vm<'a> {
         let super_cls = Arc::clone(&self.heap.user_class(cls_id).handle.superclass);
         let err_span = if span.start.is_some() {
             span
+        } else if self.frame().call_site.is_some() {
+            let entry = self.heap.user_class(cls_id);
+            let cc = &entry.code.classes[entry.class_idx.0 as usize];
+            let ctor_span = &entry.code.funcs[cc.ctor.0 as usize].body_span;
+            if ctor_span.start.is_some() {
+                stamp_span(ctor_span, &entry.code.source)
+            } else {
+                self.frame().ctor_call_span.clone().unwrap_or(span)
+            }
         } else {
             self.frame().ctor_call_span.clone().unwrap_or(span)
         };

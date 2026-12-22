@@ -2531,11 +2531,8 @@ mod tests {
             "got: {ns_as_val}"
         );
 
-        // Class inheritance and statics remain cleanly unsupported until PR 2.
-        assert!(matches!(
-            parse_eval("class C extends Object {}"),
-            Err(ParseError::Unsupported(_))
-        ));
+        // Class `extends` parses cleanly; static members remain cleanly unsupported until PR 2b.
+        assert!(parse_eval("class C extends Object {}").is_ok());
         assert!(matches!(
             parse_eval("class C { static const x = 1 }"),
             Err(ParseError::Unsupported(_))

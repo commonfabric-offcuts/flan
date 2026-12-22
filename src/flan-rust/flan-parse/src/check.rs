@@ -2543,7 +2543,7 @@ mod tests {
             ("unused class B extends A + B {}", "expected `{`"),
             (
                 "unused class B extends if (true) { Object } else { Object } {}",
-                "Cannot use `if`",
+                "Cannot use an `if` as an operand without parentheses.",
             ),
             ("super.x", "Cannot use `super` outside a class's body."),
             (
