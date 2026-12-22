@@ -27,6 +27,7 @@ Contents:
 * [Cheap equality](./cheap-equality.md)
 * [Cheaper loops over values](./cheaper-loops-over-values.md)
 * [Lazy AST payloads](./lazy-ast-payloads.md)
+* [Flat ASTs for long chains](./flat-chains.md)
 * [Nested update](./nested-update.md)
 * [Destructuring and `match`](./destructuring-and-match.md)
 * [Deterministic per-vat metering](./per-vat-metering.md)
