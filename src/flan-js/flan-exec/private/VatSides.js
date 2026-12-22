@@ -304,6 +304,10 @@ export class VatSides {
       state.top         = top;
       state.callSite    = callSite;
       state.iotaFactory = iotaFactory;
+      state.unsettled   = {
+        thrown: e, side: originSide, outer: state.unsettled
+      };
+
       throw VatSides.errorFor(e, originSide, callerSide);
     } finally {
       state.top         = top;
@@ -371,50 +375,17 @@ export class VatSides {
    * which has not itself ended, as `VatEnded`; and for a vat which a host made
    * itself, that is the host, which gets the failure as it is.
    *
-   * @param {*} thrown What was thrown.
+   * @param {*} thrown What was thrown, which `Frames.state.unsettled` has too.
    * @param {VatSide} originSide The called vat.
    * @param {VatSide} callerSide The calling vat.
    * @returns {*} What to throw.
    */
   static errorFor(thrown, originSide, callerSide) {
-    const { handle } = originSide;
-    let   passing    = null;
+    const result = VatSides.#settledErrorFor(thrown, originSide, callerSide);
 
-    if (thrown instanceof VatUnwind) {
-      passing = thrown.passing;
-    } else if (handle?.endFor(thrown)) {
-      // It ended the called vat, and goes no further.
-    } else if (ErrorValues.endsVat(thrown)
-        || (FabricBreaker.escapeBreakerElseNull(thrown) !== null)) {
-      passing = thrown;
-    }
+    Frames.state.unsettled = null;
 
-    const breaker = FabricBreaker.escapeBreakerElseNull(passing);
-
-    if ((passing !== null) && (breaker === null)) {
-      // A failure of a vat which a host made itself, on its way to the host.
-      // Every vat is beneath that one, so each on the way ends.
-      callerSide.handle?.end();
-    }
-
-    if (callerSide.ended) {
-      return new VatUnwind(passing);
-    } else if ((passing !== null) && (breaker?.active ?? true)) {
-      return passing;
-    } else if (handle?.ended) {
-      return handle.endedError();
-    }
-
-    // An error which ends the call: as an `Error` of the called vat, then made
-    // again in the calling one.
-    const carrier = ErrorValues.carrierOf(thrown, originSide.iotaFactory);
-    const error   = (carrier instanceof FlanRuntimeError)
-      ? carrier.value
-      : null;
-
-    return (error instanceof FabricError)
-      ? VatSides.remade(error, originSide, callerSide).carrier
-      : thrown;
+    return result;
   }
 
   /**
@@ -467,6 +438,34 @@ export class VatSides {
     return (result === null)
       ? null
       : VatSides.cross(result, originSide, callerSide);
+  }
+
+  /**
+   * Settles what calls into vats threw: ends each vat which its throw ends.
+   * There is more than one such throw only where the engine ran out of stack in
+   * settling one, deep in calls, and threw in its turn, which the next call out,
+   * or the host, then settles with it. So each is noted, by means which take no
+   * stack, before anything is done about it, and is noted until all is done.
+   *
+   * @returns {*} The failure among them of a vat which a host made itself, or
+   *   `null` for none.
+   */
+  static settle() {
+    let failure = null;
+
+    for (let at = Frames.state.unsettled; at !== null; at = at.outer) {
+      const { side: { handle }, thrown } = at;
+      const failed = (thrown instanceof VatUnwind) ? thrown.passing : thrown;
+
+      handle?.endFor(thrown);
+
+      if ((failed !== null) && ErrorValues.endsVat(failed)
+          && ((handle === null) || (failed !== thrown))) {
+        failure = failed;
+      }
+    }
+
+    return failure;
   }
 
   /**
@@ -642,6 +641,54 @@ export class VatSides {
     }
 
     return to.setLocal(object, local);
+  }
+
+  /**
+   * Does what {@link #errorFor} does, but for noting that all is settled.
+   *
+   * @param {*} thrown What was thrown.
+   * @param {VatSide} originSide The called vat.
+   * @param {VatSide} callerSide The calling vat.
+   * @returns {*} What to throw.
+   */
+  static #settledErrorFor(thrown, originSide, callerSide) {
+    const { handle } = originSide;
+    let   passing    = VatSides.settle();
+
+    if (passing !== null) {
+      // A failure on its way to the host, which nothing takes the place of.
+    } else if (thrown instanceof VatUnwind) {
+      passing = thrown.passing;
+    } else if (FabricBreaker.escapeBreakerElseNull(thrown) !== null) {
+      passing = thrown;
+    }
+
+    const breaker = FabricBreaker.escapeBreakerElseNull(passing);
+
+    if ((passing !== null) && (breaker === null)) {
+      // A failure of a vat which a host made itself, on its way to the host.
+      // Every vat is beneath that one, so each on the way ends.
+      callerSide.handle?.end();
+    }
+
+    if (callerSide.ended) {
+      return new VatUnwind(passing);
+    } else if ((passing !== null) && (breaker?.active ?? true)) {
+      return passing;
+    } else if (handle?.ended) {
+      return handle.endedError();
+    }
+
+    // An error which ends the call: as an `Error` of the called vat, then made
+    // again in the calling one.
+    const carrier = ErrorValues.carrierOf(thrown, originSide.iotaFactory);
+    const error   = (carrier instanceof FlanRuntimeError)
+      ? carrier.value
+      : null;
+
+    return (error instanceof FabricError)
+      ? VatSides.remade(error, originSide, callerSide).carrier
+      : thrown;
   }
 
   static {

@@ -28,6 +28,13 @@ import { FabricGuards } from '@this/std-core';
  */
 
 /**
+ * @typedef {{ thrown: *, side: VatSide, outer: ?UnsettledThrow }}
+ *   UnsettledThrow
+ * What a call into a vat threw, the vat's `side`, and the `outer` such throw
+ * which is unsettled too, or `null` for none (see `VatSides.settle()`).
+ */
+
+/**
  * @typedef {{ span: ?FlanSpan, name: ?string }} RawFrame
  * One frame of a captured stack: the span of the part of the program being
  * evaluated in it, and the name of the function it is an activation of, or
@@ -54,15 +61,17 @@ export class Frames {
 
   /**
    * @type {{ top: ?Frame, callSite: ?FlanSpan, iotaFactory: ?IotaFactory,
-   *   vatCall: ?VatCall }}
+   *   vatCall: ?VatCall, unsettled: ?UnsettledThrow }}
    * The state: the innermost activation, or `null` at the top of the
    * program; the span of the call being made, which the callee takes as its
    * call site; and the factory of the identities of the vat whose program
    * the host is evaluating, set by the host's entry, or `null` outside one;
-   * and the innermost call into a vat, or `null` outside one.
+   * the innermost call into a vat, or `null` outside one; and the last throw
+   * out of a call into a vat which is yet to be settled, or `null` for none.
    */
-  static state = Object.seal(
-    { top: null, callSite: null, iotaFactory: null, vatCall: null });
+  static state = Object.seal({
+    top: null, callSite: null, iotaFactory: null, vatCall: null, unsettled: null
+  });
 
   /**
    * Gets the factory of the identities of the vat being evaluated in: the

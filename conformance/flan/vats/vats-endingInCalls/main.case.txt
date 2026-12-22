@@ -174,3 +174,12 @@ stderr:
 program:3:36-46: `int` too large: more than 524288 bits.
 --
 exit 1
+
+# A vat which ends has the vats it made end with it, even where the engine runs
+# out of stack: here, in calls back and forth between a vat and those it made,
+# begun at each of many depths, so that the stack runs out at many places. The
+# result is how many were left which had not ended.
+
+$ flan --eval "$(cat deep.flan)"
+0
+--

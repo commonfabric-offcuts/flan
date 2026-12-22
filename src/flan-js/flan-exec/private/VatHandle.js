@@ -167,25 +167,25 @@ export class VatHandle {
   end() {
     if (this.#ending === null) {
       this.#end({ name: 'EndedByController', facts: {} });
+    } else {
+      this.#release();
     }
   }
 
   /**
    * Ends the vat for what its code threw, if that ends it: its `exit`, an error
-   * which ends the run, or a failure of the engine.
+   * which ends the run, or a failure of the engine. If the vat has ended, this
+   * does what is left of ending it, if anything is.
    *
    * @param {*} thrown What was thrown.
-   * @returns {boolean} Whether it ended the vat.
    */
   endFor(thrown) {
-    const vat = this.#vat;
-
-    if (vat === null) {
-      // It was ended while its code ran, which goes no further than this.
-      return true;
+    if (this.#ending !== null) {
+      this.#release();
+      return;
     }
 
-    const status = vat.exitStatusOf(thrown);
+    const status = /** @type {Vat} */ (this.#vat).exitStatusOf(thrown);
     let   ending = null;
 
     if (status !== null) {
@@ -207,13 +207,9 @@ export class VatHandle {
       ending = FlanRuntimeError.engineFailure(thrown).problem;
     }
 
-    if (ending === null) {
-      return false;
+    if (ending !== null) {
+      this.#end(/** @type {Ending} */ (ending));
     }
-
-    this.#end(/** @type {Ending} */ (ending));
-
-    return true;
   }
 
   /**
@@ -412,6 +408,7 @@ export class VatHandle {
       state.top         = top;
       state.callSite    = callSite;
       state.iotaFactory = iotaFactory;
+      state.unsettled   = { thrown: e, side, outer: state.unsettled };
 
       throw VatSides.errorFor(e, side, callerSide);
     } finally {
@@ -425,15 +422,28 @@ export class VatHandle {
   }
 
   /**
-   * Ends the vat: no more of its program runs, the files it opened are
-   * closed, and the vats it made end too.
+   * Ends the vat: no more of its program runs, and it releases what it holds.
    *
    * @param {Ending} ending Why.
    */
   #end(ending) {
-    const vat = /** @type {Vat} */ (this.#vat);
-
     this.#ending = ending;
+    this.#release();
+  }
+
+  /**
+   * Releases what the vat holds, once it has ended: the files it opened are
+   * closed, and the vats it made end too. The engine can run out of stack part
+   * way through, where the vat ended deep in calls, and so a later call of this
+   * does it over; once it is done, a call does nothing.
+   */
+  #release() {
+    const vat = this.#vat;
+
+    if (vat === null) {
+      return;
+    }
+
     vat.finish();
 
     const fileSystem = vat.capabilityElseNull('fileSystem');
