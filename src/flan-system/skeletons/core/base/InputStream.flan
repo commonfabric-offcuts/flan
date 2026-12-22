@@ -22,7 +22,7 @@ vat. A stream a [file system](./FileSystem.flan) opens to read reads from its
 file.
 
 The stream knows no format: a program reads a value from it with a [data
-format](../../../../../docs/manual/runtime/data-formats.md)'s `readToEnd`, which
+format](../dataFormats.flan)'s `readToEnd`, which
 takes the stream as an argument, or a series of them with a reader which the
 format's `reader` makes. The reads share one position in the input: each starts
 where the last one stopped, whichever method or format made it, so that a

@@ -113,9 +113,9 @@ result, run against a value (bound under the name `itemName:` gives, when
 the program is parsed) or against none. In a vat, it writes its own results.
 Its `init` takes these keyword arguments, and nothing else:
 
-* `resultFile` -- The [output stream](./streams.md) the results are written
+* `resultFile` -- The [output stream](../../../src/flan-system/skeletons/core/base/OutputStream.flan) the results are written
   to.
-* `format` -- The [data format](./data-formats.md) they are written in, such as
+* `format` -- The [data format](../../../src/flan-system/skeletons/core/dataFormats.flan) they are written in, such as
   [`debugger.format`](../../../src/flan-system/skeletons/core/base/DebuggerFormat.flan),
   which shows objects' state.
 * `print` (optional) -- A record of the keyword arguments of the writing,
@@ -236,7 +236,7 @@ for it there is the receiving vat's own:
   again writes through the same output in order with the original, with the same
   `.isTerminal` and `.columns` getters. An input stream made again (a plain
   `InputStream`; a
-  [`RewindableInputStream`](./streams.md#rewindable-input-streams) crosses as a
+  [`RewindableInputStream`](../../../src/flan-system/skeletons/core/base/RewindableInputStream.flan) crosses as a
   forwarder instead) shares its source, its buffered bytes, and its position
   with the original, so reads interleaved across vats take from the one stream
   in order. Either kind of stream made again is closed with its original:
@@ -244,16 +244,16 @@ for it there is the receiving vat's own:
   which opened the file) closes both, and a later read or write through the
   other is the error of a closed stream.
 * **A built-in every vat shares** (a built-in class, a [data
-  format](./data-formats.md) of `core:dataFormats`, a built-in function of
+  format](../../../src/flan-system/skeletons/core/dataFormats.flan) of `core:dataFormats`, a built-in function of
   `core:tty`, `core:errors`, or `core:guards`) crosses as itself: it is the same
   in every vat already. (A function of a `core:` source which is [written in
   Flan](./imports.md#sources-written-in-flan) is each vat's own.) The intrinsics
   object is not one: each vat has its own, whose `iota()` makes that vat's
   `iota`s, so it crosses as any other object does.
 * **Any other object**, such as a function, an object of a class a program
-  defines, a [`RewindableInputStream`](./streams.md#rewindable-input-streams), a
-  [`StreamMark`](./streams.md#streammark), a
-  [`FormatReader`](./data-formats.md#formatreader), or a breaker (an exit
+  defines, a [`RewindableInputStream`](../../../src/flan-system/skeletons/core/base/RewindableInputStream.flan), a
+  [`StreamMark`](../../../src/flan-system/skeletons/core/base/StreamMark.flan), a
+  [`FormatReader`](../../../src/flan-system/skeletons/core/base/FormatReader.flan), or a breaker (an exit
   breaker among them), crosses as a **forwarder**: an object of the receiving
   vat, of the class
   [`Forwarder`](../../../src/flan-system/skeletons/core/base/Forwarder.flan),

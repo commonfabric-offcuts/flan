@@ -43,7 +43,7 @@ object does.
 * **Interleaving and rewinding:** each successful `.read()` consumes only the
   bytes of what it returned, so other reads of the stream (byte reads, another
   reader, or rewinding a
-  [`StreamMark`](../../../../../docs/manual/runtime/streams.md#streammark)) can
+  [`StreamMark`](./StreamMark.flan)) can
   come between calls. A value reader or terminated `string` reader always reads
   from wherever the stream is now: at the end of the stream it returns `void` on
   every call, and if the stream is rewound it reads again from the new position.

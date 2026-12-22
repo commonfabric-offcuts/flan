@@ -9,7 +9,7 @@ detected where the option does not say.
 
 What a tool works out for an output is two things, a palette and a width, and it
 does none of the printing itself. Each value is printed there as a data format's
-[`write`](../manual/runtime/data-formats.md#the-style-keyword-arguments) prints
+[`write`](../../src/flan-system/skeletons/core/dataFormats.flan#the-style-keyword-arguments) prints
 it with that `palette` and that `width`, which a program can give itself. What
 they make of the value's text is in [styled
 output](../formats/styled-output.md), and [terminal
@@ -35,7 +35,7 @@ These are the outputs which a tool works out settings for:
 
 Nothing else is colored or laid out by a tool. A string printed with `printStr`
 is styled only as the program
-[says](../manual/runtime/streams.md#the-style-of-a-printed-string). A value
+[says](../../src/flan-system/skeletons/core/base/OutputStream.flan#the-style-of-a-printed-string). A value
 printed to a file which the program opens is plain, unless the program says
 otherwise. And the tools' own messages, the errors on stderr among them, are
 always plain.

@@ -8,7 +8,7 @@ JSONC](./json.md), and [`debug`](./debug.md). This page specifies what the text
 is then, whoever has it written:
 
 * a Flan program, by the `palette` and the `width` of a data format's
-  [`write`](../manual/runtime/data-formats.md#the-style-keyword-arguments);
+  [`write`](../../src/flan-system/skeletons/core/dataFormats.flan#the-style-keyword-arguments);
 * `flan` and `fvi`, where the program or the command line does not say, by what
   they work out for [a terminal](../tools/terminal-output.md);
 * a program which embeds the library, by the classes under "Printing" in [its

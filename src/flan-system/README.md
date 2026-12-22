@@ -124,7 +124,7 @@ guidelines](../../docs/development/coding-guidelines/flan.md#skeletons).
 
 * `skeletons/core/dataFormats.flan` -- `core:dataFormats`, the data formats, whose
   classes are in `core:base`
-  ([`docs/manual/runtime/data-formats.md`](../../docs/manual/runtime/data-formats.md)).
+  ([`src/flan-system/skeletons/core/dataFormats.flan`](./skeletons/core/dataFormats.flan)).
 * `skeletons/core/errors.flan` -- `core:errors`, the rendering of the parts of
   an error as text
   ([`docs/manual/runtime/errors.md`](../../docs/manual/runtime/errors.md)).

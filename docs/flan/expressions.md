@@ -419,7 +419,7 @@ Which classes make instances, and of what arguments, is a matter of the class
 [construction](../../src/flan-system/skeletons/core/base/Class.flan#construction)):
 of the built-in classes, today the two are
 [`Error`](../../src/flan-system/skeletons/core/base/Error.flan) and
-[`RewindableInputStream`](../manual/runtime/streams.md#rewindable-input-streams);
+[`RewindableInputStream`](../../src/flan-system/skeletons/core/base/RewindableInputStream.flan);
 and a class a program defines with a [class statement](./classes.md) makes its
 objects this way. A `new` of a class which makes none (the abstract classes, the
 classes of the data types, and the classes of objects only the system makes) is

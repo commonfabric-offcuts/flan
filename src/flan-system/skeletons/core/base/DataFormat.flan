@@ -13,8 +13,8 @@ No object is of this class itself. A program imports the formats from
 
 A **data format** is a way of writing values as text (or of taking text as
 values), which a program reads values from an [input
-stream](../../../../../docs/manual/runtime/streams.md#input-streams) in, or
-prints them to an [output stream](../../../../../docs/manual/runtime/streams.md)
+stream](./InputStream.flan) in, or
+prints them to an [output stream](./OutputStream.flan)
 in, or parses a value from a `string` or `blob` in. The streams themselves know
 no format: a stream reads and writes bytes and text, and a data format reads a
 value from a stream, or writes one to it, taking the stream as an argument.
@@ -78,7 +78,7 @@ A read starts where the stream's last read stopped, whichever method made it,
 and takes only the bytes of what it consumed, so that a program can mix reads of
 bytes and of values, or interleave two readers of different formats on one
 stream (see [mixing
-reads](../../../../../docs/manual/runtime/streams.md#mixing-reads)).
+reads](./RewindableInputStream.flan#mixing-reads)).
 ---
 export class DataFormat extends Object {
   ---

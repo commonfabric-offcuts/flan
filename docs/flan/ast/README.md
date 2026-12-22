@@ -25,7 +25,7 @@ they are, in their [spans](./spans.md).
 Being values, nodes are equal by the data model's rules, can be written in any
 format that carries their tags, and read back as the same values. A program gets
 the AST of Flan text as a value by reading the text with the [data
-format](../../manual/runtime/data-formats.md#reading-flan-code) `flanCode`, as
+format](../../../src/flan-system/skeletons/core/base/FlanCodeFormat.flan#reading-flan-code) `flanCode`, as
 `fvi` does with `--read-format=flan-code`.
 
 ## Tags

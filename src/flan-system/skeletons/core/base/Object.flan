@@ -22,14 +22,14 @@ system](./FileSystem.flan), and the [terminal object](./Terminal.flan); from the
 [`core:` sources](../../../../../docs/manual/runtime/imports.md#core), the
 [intrinsics object](../../../../../docs/manual/runtime/intrinsics.md), the
 [classes](./Class.flan), the [data
-formats](../../../../../docs/manual/runtime/data-formats.md), and the functions
+formats](../dataFormats.flan), and the functions
 of [`core:tty`](../../../../../docs/manual/runtime/tty.md),
 [`core:errors`](../../../../../docs/manual/runtime/errors.md), and
 [`core:guards`](../../../../../docs/manual/runtime/guards.md). Others a program
 makes as it runs: a [function](./Function.flan)
 for each evaluation of an `fn`, a [breaker](./Breaker.flan) for each `block`
 (and for each `while`, and each call of a function that uses `return`), and a
-[stream](../../../../../docs/manual/runtime/streams.md) for each file the file
+[stream](./OutputStream.flan) for each file the file
 system opens.
 
 An object is an [identity-bearing
@@ -49,7 +49,7 @@ compare two objects the same way, whatever their classes: an object is of type
 
 Every object is of a **class**, as every value is: a
 [function](./Function.flan) and a
-[stream](../../../../../docs/manual/runtime/streams.md) are both objects, and
+[stream](./OutputStream.flan) are both objects, and
 [`.class`](./Any.flan#class) tells them apart. A class is itself an object (see
 [classes](./Class.flan)). The classes of objects,
 and only they, are under `Object`, so <code><i>x</i> instanceof Object</code>

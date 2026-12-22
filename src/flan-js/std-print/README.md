@@ -16,8 +16,8 @@ nothing more to decide.
 
 ## References
 
-* The manual's `docs/manual/runtime/data-formats.md`: the keyword arguments of a
+* The manual's `src/flan-system/skeletons/core/dataFormats.flan`: the keyword arguments of a
   data format's `write()`, which `PrintFormat` and `PrintStyle` represent;
-  `docs/manual/runtime/streams.md`: the style of `printStr()`, which
+  `src/flan-system/skeletons/core/base/OutputStream.flan`: the style of `printStr()`, which
   `PrintTextStyle` represents; and `docs/formats/styled-output.md`: what
   styled and laid out text is.

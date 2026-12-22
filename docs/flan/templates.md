@@ -76,7 +76,7 @@ const greeting = ```
   * `quote` renders a `string` as an FVAL1 string literal, quotes and
     escapes included; a value of another class is an error.
   * `fval1`, `fvj1`, `json`, `jsonc`, and `debug`, the names of the
-    [data formats](../manual/runtime/data-formats.md), render the value as that
+    [data formats](../../src/flan-system/skeletons/core/dataFormats.flan), render the value as that
     format's `write` writes it, compact unless the hole gives a `layout`,
     or an `indent`, which asks for the indented layout. Such a hole takes
     that `write`'s keyword arguments, `layout`, `indent`, `prefixed`,

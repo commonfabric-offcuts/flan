@@ -41,9 +41,9 @@ another vat receives shows that vat's own objects' state.
 
 Each method renders the value as [`debug`'s
 `.write()`](./DebugFormat.flan#write) does, with the [print keyword
-arguments](../../../../../docs/manual/runtime/data-formats.md#the-print-keyword-arguments)
+arguments](../dataFormats.flan#the-print-keyword-arguments)
 and [style keyword
-arguments](../../../../../docs/manual/runtime/data-formats.md#the-style-keyword-arguments)
+arguments](../dataFormats.flan#the-style-keyword-arguments)
 of that `.write()` which it takes, but showing the state of each object of a
 class a program defines. There is no method to read or parse that form.
 
@@ -139,7 +139,7 @@ export final class Debugger extends Object {
     * incrementalWrites: Whether to write the text as it is made, rather than
       all at once when it is whole; by default, `false`.
     * palette: The
-      [palette](../../../../../docs/manual/runtime/data-formats.md#the-style-keyword-arguments)
+      [palette](../dataFormats.flan#the-style-keyword-arguments)
       to style the text by; by default, the host's for the stream, if it has
       one, and otherwise the text is plain.
     * width: The number of columns to lay the text out to, from `50` through

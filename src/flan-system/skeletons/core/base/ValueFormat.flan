@@ -145,7 +145,7 @@ export final class ValueFormat extends DataFormat {
     * incrementalWrites: Whether to write the text as it is made, rather than
       all at once when it is whole; by default, `false`.
     * palette: The
-      [palette](../../../../../docs/manual/runtime/data-formats.md#the-style-keyword-arguments)
+      [palette](../dataFormats.flan#the-style-keyword-arguments)
       to style the text by; by default, the host's for the stream, if it has
       one, and otherwise the text is plain.
     * width: The number of columns to lay the text out to, from `50` through

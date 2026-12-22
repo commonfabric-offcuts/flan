@@ -40,7 +40,7 @@ readers use the streams' public methods (with a same-vat shortcut over
 ## References
 
 * The manual's `docs/manual/runtime/README.md`,
-  `docs/manual/runtime/data-formats.md`, and
+  `src/flan-system/skeletons/core/dataFormats.flan`, and
   `src/flan-system/skeletons/core/base.flan`: the built-in objects, the
   data formats, and `core:base`.
 * The manual's `docs/manual/runtime/imports.md`: the import sources.

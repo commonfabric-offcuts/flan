@@ -26,10 +26,10 @@ Hello!
 ```
 
 The stream knows no format: a program prints a value to it with a [data
-format](../../../../../docs/manual/runtime/data-formats.md)'s `write`, which
+format](../dataFormats.flan)'s `write`, which
 takes the stream as an argument and prints the value in its format, and then a
 newline, laid out and styled as the [print keyword
-arguments](../../../../../docs/manual/runtime/data-formats.md#the-print-keyword-arguments)
+arguments](../dataFormats.flan#the-print-keyword-arguments)
 and the stream's host settings say.
 
 ```console

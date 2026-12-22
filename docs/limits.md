@@ -625,7 +625,7 @@ carry its state from one time round to the next.
   about a quarter of the 540 MiB the run takes. The value and the input text it
   keeps take about half, and most of the rest is memory the engine has taken and
   not yet reclaimed or used. A value which a program prints with a [data
-  format](./manual/runtime/data-formats.md)'s `write` is held the same way,
+  format](../src/flan-system/skeletons/core/dataFormats.flan)'s `write` is held the same way,
   whole, until it is written, unless the call's option `incrementalWrites` is
   `true`. With `--incremental-writes=on`, the text is written as it is made, in
   batches of about 64 Ki characters, and is never held whole: reading and
@@ -748,7 +748,7 @@ carry its state from one time round to the next.
   output is not a terminal), and in about 2 seconds and 0.9 GiB at a width of
   80; one of 8 million characters outside ASCII, at a width of 80, in about 2
   seconds and 0.3 GiB. A value printed with a
-  [style](./manual/runtime/data-formats.md#the-style-keyword-arguments) costs
+  [style](../src/flan-system/skeletons/core/dataFormats.flan#the-style-keyword-arguments) costs
   the same. And an error message that quotes a token in full cannot be made for
   a token within a few dozen code units of the bound on strings, and ends with
   `RangeError: Invalid string length`.

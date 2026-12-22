@@ -102,7 +102,7 @@ JavaScript](./differences-from-javascript.md#void-is-not-a-value)).
 
 A method, and so a call of a function, may **produce `void`**, that is, no value
 at all: it is applied for what it does, as a
-[stream](../manual/runtime/streams.md)'s `printStr` is applied for what it
+[stream](../../src/flan-system/skeletons/core/base/OutputStream.flan)'s `printStr` is applied for what it
 prints. An expression whose last getter call, method call, bracket form, or call
 produces `void` produces `void` itself, and so does that expression in
 parentheses. A getter may produce `void` too, where what it gets is not there,

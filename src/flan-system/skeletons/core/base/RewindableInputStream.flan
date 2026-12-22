@@ -17,7 +17,7 @@ to another, or to peek ahead with a bounded buffer, wrap an input stream with
 `new RewindableInputStream(stream)`.
 
 Within its own vat, a rewindable wrapper works wherever an `InputStream` does:
-every [data format](../../../../../docs/manual/runtime/data-formats.md)'s
+every [data format](../dataFormats.flan)'s
 `.reader()` and `.readToEnd()`, `instanceof InputStream`, and `:: InputStream`
 guards accept it. Wrapping an existing `RewindableInputStream` produces a fresh
 object sharing the same rewindable state, without adding another buffer layer;
@@ -52,7 +52,7 @@ Three things to keep in mind when wrapping a stream:
 ## Mixing reads
 
 Reading a series through a [data
-format](../../../../../docs/manual/runtime/data-formats.md)'s `.reader()` needs
+format](../dataFormats.flan)'s `.reader()` needs
 a `RewindableInputStream` (or a forwarder to one), and each successful `.read()`
 takes only the bytes of the text it consumed: for a value format, the whitespace
 and comments before the value, and the value, and nothing after it; for
@@ -110,7 +110,7 @@ keeping its rewindable state private to the vat that created it:
 * In the receiving vat, its class is `Forwarder`, so `instanceof InputStream`,
   `instanceof RewindableInputStream`, and `:: InputStream` or
   `:: RewindableInputStream` guards fail on it.
-* A [data format](../../../../../docs/manual/runtime/data-formats.md)'s
+* A [data format](../dataFormats.flan)'s
   `.reader()` and `.readToEnd()` use only the stream's public methods, so they
   work on a forwarder to a `RewindableInputStream` as well as on the stream
   itself.

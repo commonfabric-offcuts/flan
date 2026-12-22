@@ -658,16 +658,16 @@ export class ProblemDocs {
       ['MarkLimitExceeded', {
         doc:
           'A read of a '
-          + '[`RewindableInputStream`](../manual/runtime/streams.md#rewindable-input-streams) '
+          + '[`RewindableInputStream`](../../src/flan-system/skeletons/core/base/RewindableInputStream.flan) '
           + 'that would look past an active '
-          + '[`StreamMark`](../manual/runtime/streams.md#streammark)\'s `maxBytes` '
+          + '[`StreamMark`](../../src/flan-system/skeletons/core/base/StreamMark.flan)\'s `maxBytes` '
           + 'limit (_limit_). Live marks stay intact and rewindable.'
       }],
 
       ['MarkReleased', {
         doc:
           '[`.rewind()`](../../src/flan-system/skeletons/core/base/StreamMark.flan#rewind) '
-          + 'on a [`StreamMark`](../manual/runtime/streams.md#streammark) that has '
+          + 'on a [`StreamMark`](../../src/flan-system/skeletons/core/base/StreamMark.flan) that has '
           + 'already been released or invalidated by rewinding to an earlier '
           + 'mark.'
       }],
@@ -1057,7 +1057,7 @@ export class ProblemDocs {
           + '[closed](../../src/flan-system/skeletons/core/base/OutputStream.flan#close): '
           + 'by the program, or by the evaluating context, as a tool closes '
           + 'stdin once it has read it itself (see [input '
-          + 'streams](../manual/runtime/streams.md#input-streams)). Located at the '
+          + 'streams](../../src/flan-system/skeletons/core/base/InputStream.flan)). Located at the '
           + 'method call.',
         forms: [
           { kind: 'input' },
@@ -1068,10 +1068,10 @@ export class ProblemDocs {
 
       ['StreamNotRewindable', {
         doc:
-          'A [data format](../manual/runtime/data-formats.md) `.reader()` given a '
-          + 'plain [`InputStream`](../manual/runtime/streams.md#input-streams) '
+          'A [data format](../../src/flan-system/skeletons/core/dataFormats.flan) `.reader()` given a '
+          + 'plain [`InputStream`](../../src/flan-system/skeletons/core/base/InputStream.flan) '
           + 'instead of a '
-          + '[`RewindableInputStream`](../manual/runtime/streams.md#rewindable-input-streams). '
+          + '[`RewindableInputStream`](../../src/flan-system/skeletons/core/base/RewindableInputStream.flan). '
           + 'Wrap the stream with `new RewindableInputStream(stream)`, or use '
           + '`.readToEnd()` to read the whole rest of the input. Located at '
           + 'the call.'
@@ -1080,7 +1080,7 @@ export class ProblemDocs {
       ['StreamReadFailed', {
         doc:
           'A read from an [input '
-          + 'stream](../manual/runtime/streams.md#input-streams) which failed in the '
+          + 'stream](../../src/flan-system/skeletons/core/base/InputStream.flan) which failed in the '
           + 'host. _objectName_ is the stream\'s name, absent for one with '
           + 'none; _why_ is the host\'s error code.',
         forms: [{}, { objectName: null }]
@@ -1089,8 +1089,8 @@ export class ProblemDocs {
       ['StreamReadStopped', {
         doc:
           'A read of a '
-          + '[`FormatReader`](../manual/runtime/data-formats.md#formatreader) or '
-          + '[`RewindableInputStream`](../manual/runtime/streams.md#rewindable-input-streams) '
+          + '[`FormatReader`](../../src/flan-system/skeletons/core/base/FormatReader.flan) or '
+          + '[`RewindableInputStream`](../../src/flan-system/skeletons/core/base/RewindableInputStream.flan) '
           + 'which an [interactive '
           + 'session](../tools/flan.md#interactive-session) closed because '
           + 'an earlier read of it was stopped partway by a crash or `Ctrl-C`. '
@@ -1111,7 +1111,7 @@ export class ProblemDocs {
         doc:
           'A print or write to an output stream which failed where the '
           + 'output goes, as a write does to a full disk (see [writes which '
-          + 'fail](../manual/runtime/streams.md#writes-which-fail)). _objectName_ is '
+          + 'fail](../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail)). _objectName_ is '
           + 'the stream\'s name, absent for one with none; _why_ is the '
           + 'host\'s error code. Located at the call which found it; one in '
           + 'writing out what a tool held back of `stdout` at the end of a '

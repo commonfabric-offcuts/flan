@@ -174,7 +174,7 @@ other, which may be written out.
   `new Error(problem, cause: c, stack: s)` (see
   [`Error`](./Error.flan#how-errors-are-made)).
 * `RewindableInputStream` makes a [rewindable input
-  stream](../../../../../docs/manual/runtime/streams.md#rewindable-input-streams)
+  stream](./RewindableInputStream.flan)
   from the stream it wraps: `new RewindableInputStream(stream)`.
 * A class a program defines makes an object, of the arguments its constructor
   takes (see [classes](../../../../../docs/flan/classes.md#objects)).

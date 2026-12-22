@@ -63,7 +63,7 @@ replay to give the vat the logged record in place of its own.
 After a read fails with a syntax error (`NotWellFormed`, which a `catch`
 catches) or with `MarkLimitExceeded`, how much of the input it took is not
 specified, and so neither is what a later read of the stream gives (see
-[mixing reads](../manual/runtime/streams.md#mixing-reads)). Code observes it
+[mixing reads](../../src/flan-system/skeletons/core/base/RewindableInputStream.flan#mixing-reads)). Code observes it
 by catching the error and reading again. Nor is it specified which error a
 read gives where the input has a syntax error and the stream's source then
 fails. Closing it takes the manual to state what a failed read takes, and
@@ -74,7 +74,7 @@ which error comes first.
 `flan` and `fvi` hold back the text written to `stdout` and write it out in
 batches: before each read, before anything else is written to either standard
 stream, and at the end of the run, as [writes which
-fail](../manual/runtime/streams.md#writes-which-fail) states; and otherwise, as
+fail](../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail) states; and otherwise, as
 the manual leaves to the implementation, once it reaches 65,536 UTF-16 code
 units, the limit of the `OutputBuffer` which each tool makes with its
 `OUTPUT_BUFFER_SIZE` (`FlanCmd`'s and `Fvi`'s). A write which fails, other than

@@ -142,7 +142,7 @@ output syntax".
   indentation by the indentation amount: two spaces, unless the writer is
   given another (`fvi`'s <code>--write-format=fval1:indent=<i>n</i></code>, or
   the `indent` keyword argument of a data format's
-  [`write`](../../manual/runtime/data-formats.md#the-print-keyword-arguments)).
+  [`write`](../../../src/flan-system/skeletons/core/dataFormats.flan#the-print-keyword-arguments)).
   The amount does not change what the text reads as.
 
 The types fall into three groups by the way the indented form treats
