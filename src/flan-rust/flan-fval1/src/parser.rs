@@ -690,8 +690,12 @@ impl<'b, 'a> Parser<'b, 'a> {
     }
 
     fn expect_adjacent(&mut self, expected_pos: usize, what: &str) -> Result<(), SyntaxError> {
-        let peek = self.lexer.peek_value_token()?;
-        if peek.pos != expected_pos {
+        // Nothing is read of the token, which may be malformed: what is before it
+        // is the earlier error.
+        let mark = self.lexer.mark();
+        let adjacent = self.lexer.skip_whitespace().is_ok() && self.lexer.pos() == expected_pos;
+        self.lexer.reset(mark);
+        if !adjacent {
             return Err(SyntaxError::expected(what, self.location_at(expected_pos)));
         }
         Ok(())

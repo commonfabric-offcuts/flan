@@ -41,13 +41,13 @@ impl<'a> Parser<'a> {
             self.lexer.inner_mut().try_advance(1),
             "expected `.` after `#`"
         );
-        let first = self.lexer.next_token()?;
-        if first.pos != hash_pos + 2 {
+        if self.lexer.peek_token().pos != hash_pos + 2 {
             return Err(self.syn(SyntaxError::expected(
                 "a message name",
                 self.loc(hash_pos + 2),
             )));
         }
+        let first = self.lexer.next_token()?;
         if first.is_punct("(") {
             stack.push(ParseFrame::MessageLiteral {
                 hash_pos,

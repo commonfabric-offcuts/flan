@@ -382,13 +382,22 @@ impl<'a> StatementLexer<'a> {
         let saved_last_token_end = self.last_token_end;
         let saved_last_ends_operand = self.last_ends_operand;
         let saved_last_end = self.last_end;
-        let start = self.inner.pos();
-        let tok = self.next_token().unwrap_or_else(|error| FlanToken {
-            kind: FlanTokenKind::Malformed(Box::new(error)),
-            pos: start,
-            end: start,
-        });
+        let result = self.next_token();
         self.inner.reset(saved_mark);
+        let tok = result.unwrap_or_else(|error| {
+            // Where the token starts, or for a comment which does not end, the
+            // end of the text: in any case not right after what is before it.
+            let start = match self.inner.skip_whitespace() {
+                Ok(_) => self.inner.pos(),
+                Err(_) => self.inner.src().len(),
+            };
+            self.inner.reset(saved_mark);
+            FlanToken {
+                kind: FlanTokenKind::Malformed(Box::new(error)),
+                pos: start,
+                end: start,
+            }
+        });
         self.last_token_end = saved_last_token_end;
         self.last_ends_operand = saved_last_ends_operand;
         self.last_end = saved_last_end;

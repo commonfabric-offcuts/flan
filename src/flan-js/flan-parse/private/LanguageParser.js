@@ -2543,7 +2543,6 @@ export class LanguageParser extends LanguageValueParser {
     }];
     /** @type {Array<string>} */
     const ops       = [];
-    /** @type {Array<Token>} */
 
     for (let operand = first; operand.operator !== null; /*empty*/) {
       const token = this._prot_next();
@@ -3998,14 +3997,16 @@ export class LanguageParser extends LanguageValueParser {
 
     this._prot_stream.advance(1); // The `.`.
 
+    if (this._prot_peek().position !== (start + 2)) {
+      throw FlanSyntaxError.expected(
+        'a message name', this._prot_stream.locationAt(start + 2));
+    }
+
     const first = this._prot_next();
     let   name;
     let   written = null;
 
-    if (first.position !== (start + 2)) {
-      throw FlanSyntaxError.expected(
-        'a message name', this._prot_stream.locationAt(start + 2));
-    } else if (first.isPunctuation('(')) {
+    if (first.isPunctuation('(')) {
       name = this._impl_parseExpression();
       this._prot_expectPunctuation(')');
 

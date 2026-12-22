@@ -368,6 +368,13 @@ program:1:13: Unexpected token `blorp`; expected `,` or `]`.
 --
 exit 1
 
+$ flan --eval '[0: 1, x: 2, "'
+--
+stderr:
+program:1:8: An indexed entry's index must be an `int` literal or in parentheses.
+--
+exit 1
+
 $ flan --eval '[0: 1, )'
 --
 stderr:
@@ -567,6 +574,13 @@ program:1:5: Cannot use an `if` as an operand without parentheses.
 --
 exit 1
 
+$ flan --eval '1 + if: 2'
+--
+stderr:
+program:1:5: Cannot use an `if` as an operand without parentheses.
+--
+exit 1
+
 $ flan --eval 'x ? if (y) "'
 --
 stderr:
@@ -606,6 +620,52 @@ $ flan --eval '=> ?block b { "'
 --
 stderr:
 program:1:5: Cannot use a `block` as an operand without parentheses.
+--
+exit 1
+
+$ flan --eval 'fn () {} "'
+--
+stderr:
+program:1:11: Unterminated string.
+--
+exit 1
+
+$ flan --eval 'fn () {} + "'
+--
+stderr:
+program:1:10: Cannot use a `fn` as an operand without parentheses.
+--
+exit 1
+
+#
+# What must be right after a `#` or a `#.`, and is not.
+#
+
+$ flan --eval '# "'
+--
+stderr:
+program:1:2: Expected a tag.
+--
+exit 1
+
+$ flan --eval '# /*'
+--
+stderr:
+program:1:2: Expected a tag.
+--
+exit 1
+
+$ flan --eval '#. "'
+--
+stderr:
+program:1:3: Expected a message name.
+--
+exit 1
+
+$ flan --eval '#"'
+--
+stderr:
+program:1:3: Unterminated string.
 --
 exit 1
 

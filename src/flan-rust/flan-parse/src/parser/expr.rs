@@ -1519,6 +1519,13 @@ impl<'a> Parser<'a> {
                 ));
             }
             FlanTokenKind::Word { .. } => {
+                let word = token.text(self.src());
+                if is_bare_form_word(word)
+                    && is_operand_part(stack)
+                    && !(word == "class" && self.class_side_ahead())
+                {
+                    return Err(self.form_not_operand(word, token.pos));
+                }
                 if let Some(prefix) = self.consume_format_prefix(&token)? {
                     if closer == Some("]") && comma_ends {
                         return Err(self.syn_msg(
@@ -1535,13 +1542,6 @@ impl<'a> Parser<'a> {
                     ));
                 }
 
-                let word = token.text(self.src());
-                if is_bare_form_word(word)
-                    && is_operand_part(stack)
-                    && !(word == "class" && self.class_side_ahead())
-                {
-                    return Err(self.form_not_operand(word, token.pos));
-                }
                 match word {
                     "const" | "let" => {
                         return Err(self.syn_msg(
