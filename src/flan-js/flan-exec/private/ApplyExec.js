@@ -32,12 +32,13 @@ const FRAMES = Frames.state;
  * its argument count checked against the array's length, and the method
  * called with the array's elements, and the record's entries as the keyword
  * arguments: each key a keyword, with its value (see `MethodCaller`, which
- * this shares with `CallExec`). Where the arguments'
- * expression is the parser's desugaring of plain and optional arguments only
- * (`f(a, ?x)`), `Translator` gives the arguments as an {@link ArgListExec}
- * instead, which evaluates them directly, to the same effect, without
- * building the array; and likewise, where the keyword arguments' expression
- * is the desugaring of plain and optional keyword arguments only
+ * this shares with `CallExec`). Where the arguments' expression is the
+ * parser's desugaring of plain arguments, optional ones, and spreads
+ * (`f(a, ?x, ...ys)`), `Translator` gives the arguments as an
+ * {@link ArgListExec} instead, which evaluates them directly, to the same
+ * effect, without building the array, and says which of them gave an
+ * argument; and likewise, where the keyword arguments' expression is the
+ * desugaring of plain and optional keyword arguments only
  * (`f(k: a, j: ?b)`), a {@link KeywordListExec}, without building the
  * record. One of the internal objects that `Translator` makes from a parsed
  * program or expression.
@@ -102,8 +103,8 @@ export class ApplyExec {
    * span of the innermost node which has one (see
    * `FlanRuntimeError.withSpan()`): of the target or the arguments'
    * expression if one of those failed, or the arguments were not an array
-   * with no holes, or the method rejected one of them (which the method's
-   * error says, `FlanRuntimeError#arg`); and otherwise this call's.
+   * with no holes; of the argument the method rejected, if it did (which the
+   * method's error says, `FlanRuntimeError#arg`); and otherwise this call's.
    *
    * @param {ExecFrame} frame The activation frame.
    * @returns {?BaseFabricValue} The result, or `null` if the method produces
@@ -115,15 +116,24 @@ export class ApplyExec {
    */
   evaluateElseNull(frame) {
     const caller = this.#caller;
+    /** @type {?Array<BaseFabricValue>} The arguments, once evaluated. */
+    let   args   = null;
+    /** @type {?Array<number>} The ends of their pieces' values, if kept. */
+    let   ends   = null;
 
     try {
       const receiver = caller.receiverOf(this.#target.evaluateElseNull(frame));
       const argsExec = this.#args;
       const kwExec   = this.#keywords;
-      const argsPart = (argsExec instanceof ArgListExec)
-        ? argsExec.valuesOf(frame)
-        : this.#partValue(argsExec, frame, false);
+      let   argsPart;
       let   keywords = null;
+
+      if (argsExec instanceof ArgListExec) {
+        ends     = argsExec.tracksEnds ? [] : null;
+        argsPart = argsExec.valuesOf(frame, ends);
+      } else {
+        argsPart = this.#partValue(argsExec, frame, false);
+      }
 
       if (kwExec instanceof KeywordListExec) {
         keywords = kwExec.mapOf(frame);
@@ -132,10 +142,14 @@ export class ApplyExec {
           kwExec);
       }
 
-      const args = Array.isArray(argsPart)
+      if (typeof argsPart === 'number') {
+        throw FlanRuntimeError.withSpan(
+          FlanRuntimeError.argsHaveHole(argsPart), argsExec.span);
+      }
+
+      args = Array.isArray(argsPart)
         ? argsPart
-        : this.#argsList(/** @type {BaseFabricValue} */ (argsPart),
-          /** @type {ExpressionExec} */ (argsExec));
+        : this.#argsList(argsPart, /** @type {ExpressionExec} */ (argsExec));
 
       if (keywords !== null) {
         FRAMES.callSite = this.#span;
@@ -147,7 +161,7 @@ export class ApplyExec {
       FRAMES.callSite = this.#span;
       return method.apply(receiver, args);
     } catch (e) {
-      throw FlanRuntimeError.withSpan(e, this.#spanFor(e));
+      throw FlanRuntimeError.withSpan(e, this.#spanFor(e, args, ends));
     }
   }
 
@@ -232,21 +246,34 @@ export class ApplyExec {
 
   /**
    * Gets the span an error which arose in this call is to carry, if it has
-   * none yet: the span of the arguments' expression, if the error is about
-   * one of this call's arguments and that expression has a span, and
-   * otherwise this call's.
+   * none yet: if the error is about one of this call's arguments, the span
+   * of the piece of the arguments which gave it (see
+   * {@link ArgListExec#spanOfArg}), or of the arguments' expression where
+   * that is not a list of pieces; and otherwise, or where that has no span,
+   * this call's.
    *
    * @param {*} error The error.
+   * @param {?Array<BaseFabricValue>} args The arguments, or `null` if the
+   *   error arose before they were all evaluated.
+   * @param {?Array<number>} ends The ends of their pieces' values, as the
+   *   arguments' list recorded them, or `null` if it did not.
    * @returns {?FlanSpan} The span.
    */
-  #spanFor(error) {
+  #spanFor(error, args, ends) {
     const errorArg = (error instanceof FlanRuntimeError)
       ? error.arg
       : null;
 
-    return ((errorArg !== null) && (errorArg.method === this.#caller.name))
-      ? (this.#args.span ?? this.#span)
-      : this.#span;
+    if ((errorArg === null) || (errorArg.method !== this.#caller.name)) {
+      return this.#span;
+    }
+
+    const argsExec = this.#args;
+    const span     = ((argsExec instanceof ArgListExec) && (args !== null))
+      ? argsExec.spanOfArg(errorArg.index, args.length, ends)
+      : argsExec.span;
+
+    return span ?? this.#span;
   }
 
   static {

@@ -130,6 +130,7 @@ module.exports = grammar({
       seq(repeat1($.assignment), optional($._invocation)),
       $._invocation,
       $.subshell,
+      $.brace_group,
       $.for_statement,
     ),
 
@@ -246,7 +247,11 @@ module.exports = grammar({
 
     redirect_operator: _ => /[0-9]*(<<<|>>|>&|<&|<>|>\||<|>)/,
 
-    subshell: $ => seq('(', $._list, ')'),
+    subshell: $ => seq('(', $._list, ')', repeat($.redirect)),
+
+    // Read loosely: the shell ends a group only at a `}` after a `;` or a line
+    // break.
+    brace_group: $ => seq('{', $._list, '}', repeat($.redirect)),
 
     process_substitution: $ => seq('<(', $._list, ')'),
 
