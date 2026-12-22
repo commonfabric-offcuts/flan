@@ -61,7 +61,6 @@ pub(crate) fn eval_data_format_method(
     keywords: &BTreeMap<Wtf8String, RuntimeValue>,
     next_iota_id: &mut i64,
     interrupt: Option<&InterruptSource>,
-    at_arg: impl Fn(RuntimeError, usize) -> EvalError,
 ) -> Option<Result<Option<RuntimeValue>, EvalError>> {
     match (df, method_name.as_str()) {
         // `.write(stream, value, layout:, indent:, prefixed:, incrementalWrites:, palette:, width:)`
@@ -72,14 +71,7 @@ pub(crate) fn eval_data_format_method(
             | DataFormatKind::Json
             | DataFormatKind::Jsonc,
             Some("write"),
-        ) => Some(eval_write(
-            df,
-            method_name,
-            args,
-            keywords,
-            interrupt,
-            &at_arg,
-        )),
+        ) => Some(eval_write(df, method_name, args, keywords, interrupt)),
 
         // `.parse(text, path:)`
         (
@@ -89,7 +81,7 @@ pub(crate) fn eval_data_format_method(
             | DataFormatKind::Jsonc
             | DataFormatKind::String,
             Some("parse"),
-        ) => Some(eval_parse(df, method_name, args, keywords, &at_arg)),
+        ) => Some(eval_parse(df, method_name, args, keywords)),
 
         (DataFormatKind::FlanCode, Some("parse")) => Some(Err(EvalError::Unsupported(
             "Method `parse` on `FlanCodeFormat` is not supported yet.".into(),
@@ -103,14 +95,7 @@ pub(crate) fn eval_data_format_method(
             | DataFormatKind::Jsonc
             | DataFormatKind::String,
             Some("reader"),
-        ) => Some(eval_reader(
-            df,
-            method_name,
-            args,
-            keywords,
-            next_iota_id,
-            &at_arg,
-        )),
+        ) => Some(eval_reader(df, method_name, args, keywords, next_iota_id)),
 
         // `.readToEnd(stream)`
         (
@@ -121,7 +106,7 @@ pub(crate) fn eval_data_format_method(
             | DataFormatKind::Jsonc
             | DataFormatKind::String,
             Some("readToEnd"),
-        ) => Some(eval_read_to_end(df, method_name, args, keywords, &at_arg)),
+        ) => Some(eval_read_to_end(df, method_name, args, keywords)),
 
         _ => None,
     }
@@ -188,7 +173,6 @@ fn eval_reader(
     args: &[RuntimeValue],
     keywords: &BTreeMap<Wtf8String, RuntimeValue>,
     next_iota_id: &mut i64,
-    at_arg: &impl Fn(RuntimeError, usize) -> EvalError,
 ) -> Result<Option<RuntimeValue>, EvalError> {
     check_method_arity(method_name, 1, args.len())?;
     let allow_split = df == DataFormatKind::String;
@@ -231,10 +215,12 @@ fn eval_reader(
             )));
         }
         other => {
-            return Err(at_arg(
-                method_arg_class(method_name, 1, &["RewindableInputStream"], other),
+            return Err(EvalError::Runtime(method_arg_class(
+                method_name,
                 1,
-            ));
+                &["RewindableInputStream"],
+                other,
+            )));
         }
     };
 
@@ -253,7 +239,6 @@ fn eval_read_to_end(
     method_name: &Wtf8String,
     args: &[RuntimeValue],
     keywords: &BTreeMap<Wtf8String, RuntimeValue>,
-    at_arg: &impl Fn(RuntimeError, usize) -> EvalError,
 ) -> Result<Option<RuntimeValue>, EvalError> {
     check_method_arity(method_name, 1, args.len())?;
     check_allowed_keywords(method_name, keywords, &[])?;
@@ -262,10 +247,12 @@ fn eval_read_to_end(
         RuntimeValue::InputStream(s) => AnyInputStream::Plain(s),
         RuntimeValue::RewindableInputStream(s) => AnyInputStream::Rewindable(s),
         other => {
-            return Err(at_arg(
-                method_arg_class(method_name, 1, &["InputStream"], other),
+            return Err(EvalError::Runtime(method_arg_class(
+                method_name,
                 1,
-            ));
+                &["InputStream"],
+                other,
+            )));
         }
     };
 
@@ -299,7 +286,6 @@ fn eval_parse(
     method_name: &Wtf8String,
     args: &[RuntimeValue],
     keywords: &BTreeMap<Wtf8String, RuntimeValue>,
-    at_arg: &impl Fn(RuntimeError, usize) -> EvalError,
 ) -> Result<Option<RuntimeValue>, EvalError> {
     check_method_arity(method_name, 1, args.len())?;
     check_allowed_keywords(method_name, keywords, &["path"])?;
@@ -324,10 +310,12 @@ fn eval_parse(
             Cow::Owned(Wtf8String::from(decoded))
         }
         other => {
-            return Err(at_arg(
-                method_arg_class(method_name, 1, &["String", "Blob"], other),
+            return Err(EvalError::Runtime(method_arg_class(
+                method_name,
                 1,
-            ));
+                &["String", "Blob"],
+                other,
+            )));
         }
     };
     if exceeds_utf16_len(text.as_bytes(), MAX_STRING_LENGTH) {
@@ -726,16 +714,17 @@ fn eval_write(
     args: &[RuntimeValue],
     keywords: &BTreeMap<Wtf8String, RuntimeValue>,
     interrupt: Option<&InterruptSource>,
-    at_arg: &impl Fn(RuntimeError, usize) -> EvalError,
 ) -> Result<Option<RuntimeValue>, EvalError> {
     check_method_arity(method_name, 2, args.len())?;
     check_allowed_keywords(method_name, keywords, WRITE_KEYWORDS)?;
 
     let RuntimeValue::OutputStream(stream) = &args[0] else {
-        return Err(at_arg(
-            method_arg_class(method_name, 1, &["OutputStream"], &args[0]),
+        return Err(EvalError::Runtime(method_arg_class(
+            method_name,
             1,
-        ));
+            &["OutputStream"],
+            &args[0],
+        )));
     };
 
     let opts = parse_write_options(df, keywords)?;
