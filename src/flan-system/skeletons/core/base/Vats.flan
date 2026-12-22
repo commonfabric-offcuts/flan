@@ -24,7 +24,8 @@ found in this order:
   its grant has no entry for (see
   [`UnboundVariable`](../../../../../docs/flan/errors.md#unboundvariable)).
 * An import of what is not there (see
-  [`ImportNoName`](../../../../../docs/flan/errors.md#importnoname) and its kin).
+  [`ImportNoName`](../../../../../docs/flan/errors.md#importnoname) and its
+  kin).
 
 The last two are located in the given program, not the caller's, by the fact
 `span` of their problems, a record as a stack frame's `span` is, which
@@ -71,8 +72,8 @@ export final class Vats extends Object {
 
   A program which a vat cannot be made of is an error of this call, such as one
   with an import of what is not there, or one which uses free a name which the
-  grant has no entry for. The section on [its errors](#errors-of-make) has how to
-  find where in the program it is.
+  grant has no entry for. The section on [its errors](#errors-of-make) has how
+  to find where in the program it is.
 
   ```console
   $ flan

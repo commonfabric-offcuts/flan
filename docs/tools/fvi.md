@@ -52,11 +52,11 @@ Input:
   bound. `--read-format` is still accepted alongside
   `--no-read`.
 * <code>--arg-format=<i>format</i></code>: How each argument after the
-  expression becomes a value of [`args`](../flan/grant.md#args-argv-and-env): `string`
-  (the default; each argument is one string, as given), `fval1`, `fvj1`, `json`,
-  or `jsonc` (each argument is parsed as exactly one value of that format), or
-  `flan-code` (each argument is parsed as a program, whose AST is the value).
-  Takes no variants. See [Arguments](#arguments).
+  expression becomes a value of [`args`](../flan/grant.md#args-argv-and-env):
+  `string` (the default; each argument is one string, as given), `fval1`,
+  `fvj1`, `json`, or `jsonc` (each argument is parsed as exactly one value of
+  that format), or `flan-code` (each argument is parsed as a program, whose AST
+  is the value). Takes no variants. See [Arguments](#arguments).
 
 Evaluation:
 
@@ -540,20 +540,21 @@ breaker](../../src/flan-system/skeletons/core/base/Breaker.flan#exit-in-a-top-le
 if it uses the name without binding it.
 
 The program [imports](../flan/imports.md#imports), before its other statements,
-what else it uses, from every [import source](../flan/imports.md)
-`fvi` offers, the `core:` ones; and it uses by name what its vat
-[grants](../flan/grant.md#the-grant) it, the vat's capabilities (the
-streams `stdin`, `stdout`, and `stderr`, the [file
+what else it uses, from every [import source](../flan/imports.md) `fvi` offers,
+the `core:` ones; and it uses by name what its vat
+[grants](../flan/grant.md#the-grant) it, the vat's capabilities (the streams
+`stdin`, `stdout`, and `stderr`, the [file
 system](../../src/flan-system/skeletons/core/base/FileSystem.flan) `fileSystem`,
 the [terminal object](../../src/flan-system/skeletons/core/base/Terminal.flan)
 `terminal`, which reaches the controlling terminal, and
 [`debugger`](../../src/flan-system/skeletons/core/base/Debugger.flan)) and the
-run's [`args`, `argv`, and `env`](../flan/grant.md#args-argv-and-env): `env` is a record
-of the environment variables, `argv` an array of the raw command-line arguments
-(the program as the host names it, then every argument exactly as given), and
-`args` the arguments after the expression, translated per `--arg-format`. An
-import of a source or a name which is not there is a usage error, located at the
-import and found before any input is read, as an unbound variable is.
+run's [`args`, `argv`, and `env`](../flan/grant.md#args-argv-and-env): `env` is
+a record of the environment variables, `argv` an array of the raw command-line
+arguments (the program as the host names it, then every argument exactly as
+given), and `args` the arguments after the expression, translated per
+`--arg-format`. An import of a source or a name which is not there is a usage
+error, located at the import and found before any input is read, as an unbound
+variable is.
 
 The program reads stdin through `stdin`, an [input
 stream](../../src/flan-system/skeletons/core/base/InputStream.flan), as a

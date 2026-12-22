@@ -34,17 +34,16 @@ entry](../../src/flan-system/skeletons/core/base/Record.flan#flan-syntax)
 passed (`f(:json)`) or declared (`fn f(:json)`). And a name alone in a record,
 `{ json }`, is a syntax error.
 
-Imports come only at the **top of a program** (a
-[top-level program](./programs.md#top-level-programs), or the statements of a
-block
-without its braces, as `flan` runs them), before any other statement, each
-ended as a statement is, by a `;` or a line break. An import anywhere else
-(after another statement, inside a block or a function, or in text which is
-a lone expression) is a syntax error. So every import is known before
-anything is evaluated, written where a reader sees it, with no hoisting.
-`import` is a [reserved word](./grammar.md#reserved-words), and every
-statement that begins with it is an import: it names no variable, and
-anywhere an operand is wanted it is the misplaced-import error above.
+Imports come only at the **top of a program** (a [top-level
+program](./programs.md#top-level-programs), or the statements of a block without
+its braces, as `flan` runs them), before any other statement, each ended as a
+statement is, by a `;` or a line break. An import anywhere else (after another
+statement, inside a block or a function, or in text which is a lone expression)
+is a syntax error. So every import is known before anything is evaluated,
+written where a reader sees it, with no hoisting. `import` is a [reserved
+word](./grammar.md#reserved-words), and every statement that begins with it is
+an import: it names no variable, and anywhere an operand is wanted it is the
+misplaced-import error above.
 
 A source is <code><i>scheme</i>:<i>path</i></code>: the scheme, an identifier; a
 `:`; and the path, an identifier, or nothing at all for the scheme's root
@@ -89,9 +88,9 @@ There are two schemes:
   Flan imports: no user program can.
 
 A vat's **capabilities**, what lets a program act on the world outside it
-(print, read, open files), and anything else of the vat's own (its
-arguments), are no source: they are the vat's [grant](./grant.md#the-grant), which a
-program gets only as it is handed it.
+(print, read, open files), and anything else of the vat's own (its arguments),
+are no source: they are the vat's [grant](./grant.md#the-grant), which a program
+gets only as it is handed it.
 
 ### `core:`
 
@@ -130,16 +129,16 @@ true
 @light
 ```
 
-(An interactive session has the
-[command-line prelude](#the-command-line-prelude), whose namespace imports
-include `base`; `stdout` is from its [grant](./grant.md#the-grant). The second import
-binds the records under other names.)
+(An interactive session has the [command-line
+prelude](#the-command-line-prelude), whose namespace imports include `base`;
+`stdout` is from its [grant](./grant.md#the-grant). The second import binds the
+records under other names.)
 
 The built-in functions of `core:errors`, `core:guards`, and `core:tty`
 (`locationOf`, `messageOf`, `arrayOf`, `exact`, `from`, `oneOf`, `union`, and
-`modeOf`) are [built-in objects](./vats.md#what-crosses) of their own, shared by every
-vat, as the classes and the data formats are; `core:tty`'s functions written in
-Flan are each vat's own (see below).
+`modeOf`) are [built-in objects](./vats.md#what-crosses) of their own, shared by
+every vat, as the classes and the data formats are; `core:tty`'s functions
+written in Flan are each vat's own (see below).
 
 ### Sources written in Flan
 
@@ -361,17 +360,16 @@ entry1:1:7: Cannot declare `String` twice.
 ## The command-line prelude
 
 A program given on a command line, <code>fvi '<i>program</i>'</code> or
-<code>flan --eval '<i>program</i>'</code>, or entered in an
-[interactive `flan` session](../tools/flan.md#interactive-session), has
-the **command-line prelude** too,
-after the universal prelude's: imports it has without writing them, so that a
-one-liner stays short. They are the namespace imports `base`, `dataFormats`,
+<code>flan --eval '<i>program</i>'</code>, or entered in an [interactive `flan`
+session](../tools/flan.md#interactive-session), has the **command-line prelude**
+too, after the universal prelude's: imports it has without writing them, so that
+a one-liner stays short. They are the namespace imports `base`, `dataFormats`,
 `errors`, `implementation`, and `tty`, of `core:base`, `core:dataFormats`,
 `core:errors`, `core:implementation`, and `core:tty`: so a one-liner writes
-`dataFormats.json` and `errors.messageOf(e)`, and not `json`, which it
-imports if it wants it so. (What its vat grants, `stdout` and the rest, a
-program uses free, from a command line or a file alike: see
-[the grant](./grant.md#the-grant).)
+`dataFormats.json` and `errors.messageOf(e)`, and not `json`, which it imports
+if it wants it so. (What its vat grants, `stdout` and the rest, a program uses
+free, from a command line or a file alike: see [the
+grant](./grant.md#the-grant).)
 
 ```console
 $ flan

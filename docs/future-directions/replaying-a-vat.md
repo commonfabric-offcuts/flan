@@ -39,12 +39,12 @@ Decided so far: a log names the release which the vat ran on, and a replay is of
 that release, since another may specify other behavior. And a vat and the
 children run entirely inside it are replayed as one. Such a child is not
 separate from its parent: it is part of what its parent runs (see
-[determinism](../flan/vats.md#determinism)). It [ends when its
-parent does](../../src/flan-system/skeletons/core/base/Vat.flan#ending), and likewise, restoring the
-parent restores the child. So what passes between them is not input, and the log
-has only what crosses the boundary around them all. What a vat learns of a child
-which the system runs for it, or of a vat on the other side of a link between
-vats, is input, and so is in the log.
+[determinism](../flan/vats.md#determinism)). It [ends when its parent
+does](../../src/flan-system/skeletons/core/base/Vat.flan#ending), and likewise,
+restoring the parent restores the child. So what passes between them is not
+input, and the log has only what crosses the boundary around them all. What a
+vat learns of a child which the system runs for it, or of a vat on the other
+side of a link between vats, is input, and so is in the log.
 
 Open:
 

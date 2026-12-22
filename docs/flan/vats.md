@@ -2,18 +2,18 @@ Vats
 ====
 
 A **vat** is where a program runs: one thread of control, and the
-[identity-bearing objects](./values.md#identity-bearing-objects) made
-in it. Evaluation in a vat is deterministic, and the same in every
-implementation of a release: nothing in a vat varies but its input (see
+[identity-bearing objects](./values.md#identity-bearing-objects) made in it.
+Evaluation in a vat is deterministic, and the same in every implementation of a
+release: nothing in a vat varies but its input (see
 [determinism](#determinism)). So the objects which a program makes, and their
 [sequence
 numbers](../../src/flan-system/skeletons/core/base/Iota.flan#sequence-numbers),
 are the same in every run and in every implementation.
 
-One run of `fvi` is one vat, however many values it reads. A program
-embedding the library makes a vat (`Vat`) and evaluates in environments made
-from the vat's global environment. A program granted
-[`vats`](#making-a-vat) makes vats of its own, each running another program.
+One run of `fvi` is one vat, however many values it reads. A program embedding
+the library makes a vat (`Vat`) and evaluates in environments made from the
+vat's global environment. A program granted [`vats`](#making-a-vat) makes vats
+of its own, each running another program.
 
 An object means something only in its own vat. Nothing tells the objects of
 two vats apart, or says which vat an object is of: two vats give the same
@@ -300,11 +300,10 @@ has what becomes of a vat which has ended.
 
 ## Runs are synchronous
 
-`vat.init(...)` and a call through a forwarder run the vat's program to
-the call's end before they return, in the same thread of control as their
-caller. Later, calls between vats are
-to be eventual sends, giving promises, as in E; a synchronous run is the
-first step there.
+`vat.init(...)` and a call through a forwarder run the vat's program to the
+call's end before they return, in the same thread of control as their caller.
+Later, calls between vats are to be eventual sends, giving promises, as in E; a
+synchronous run is the first step there.
 
 ## Determinism
 

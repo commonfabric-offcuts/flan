@@ -2,20 +2,18 @@ What a program is given
 =======================
 
 A program's **global environment** binds no names: a program
-[imports](./imports.md#imports) what it uses from the
-[import sources](./imports.md), the system's namespaces from `core:`; it
-takes its vat's capabilities through the names it uses free, as its vat's
-[grant](#the-grant) hands them over; and an evaluating context
-binds its own names beside, as `fvi` binds `it`. Every program has the
-[universal prelude](./imports.md#the-universal-prelude): imports of the
-classes `Any`, `Value`, `Object`, the data types' classes, `Error`, and
-`Function`, and of `intrinsics`, which it has without writing them. A
-program given on a command line has the
-[command-line prelude](./imports.md#the-command-line-prelude) too: imports
-of the `core:` namespaces `base`, `dataFormats`, `errors`,
-`implementation`, and `tty`. A program
-binds names of its own with
-[`const` declarations](./declarations.md#const-declarations).
+[imports](./imports.md#imports) what it uses from the [import
+sources](./imports.md), the system's namespaces from `core:`; it takes its vat's
+capabilities through the names it uses free, as its vat's [grant](#the-grant)
+hands them over; and an evaluating context binds its own names beside, as `fvi`
+binds `it`. Every program has the [universal
+prelude](./imports.md#the-universal-prelude): imports of the classes `Any`,
+`Value`, `Object`, the data types' classes, `Error`, and `Function`, and of
+`intrinsics`, which it has without writing them. A program given on a command
+line has the [command-line prelude](./imports.md#the-command-line-prelude) too:
+imports of the `core:` namespaces `base`, `dataFormats`, `errors`,
+`implementation`, and `tty`. A program binds names of its own with [`const`
+declarations](./declarations.md#const-declarations).
 
 A name which a program uses without importing, declaring, or being granted it
 (or having it from a prelude) is an unbound variable, and for a few names
@@ -53,8 +51,8 @@ No grant is reachable any other way: what a vat is granted is no import source,
 there is no `cap:`, and no import reaches a capability. A vat's exit breaker is
 not granted, and neither is a way to make an `iota`: every vat has its own of
 both, in its intrinsics,
-[`intrinsics.exit`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#exit)
-and
+[`intrinsics.exit`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#exit),
+which ends that vat, and
 [`intrinsics.iota()`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#iota).
 
 ```console
@@ -87,7 +85,7 @@ entry3:1:1-36: Unbound variable: `config`.
   [`vats.make()`](../../src/flan-system/skeletons/core/base/Vats.flan#make), it
   holds what the maker gives, and nothing else. All of its entries, the ones the
   program does not use included, [cross into the vat](./vats.md#what-crosses) as
-  the vat is made.
+  the vat is made, which runs no code of the maker's.
 
 ```console
 $ fvi --no-read --arg-format=fval1 'args
@@ -130,13 +128,13 @@ grant holds, each under its name:
 | `debugger`   | An object: [the capability which shows objects' state](../../src/flan-system/skeletons/core/base/Debugger.flan), where the context grants it |
 
 The [intrinsics
-object](../../src/flan-system/skeletons/core/base/Intrinsics.flan), which
-each vat has its own of, is what every program has as `intrinsics`.
+object](../../src/flan-system/skeletons/core/base/Intrinsics.flan), which each
+vat has its own of, is what every program has as `intrinsics`.
 (`core:intrinsics` holds the standard set, the same in every vat.) The
 comparison, arithmetic, and bitwise operators, messages, and the pickle, array,
 and record literals with expressions in them call its methods without any name
-being looked up (see [Flan AST types](./ast/intrinsics-object.md)), so
-a program's binding of the name `intrinsics` does not change what they do. The
+being looked up (see [Flan AST types](./ast/intrinsics-object.md)), so a
+program's binding of the name `intrinsics` does not change what they do. The
 vat's own intrinsics hold the vat's [exit
 breaker](../../src/flan-system/skeletons/core/base/Breaker.flan#the-exit-breaker),
 `intrinsics.exit`, too, which is not in its grant.
