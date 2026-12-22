@@ -1,5 +1,5 @@
 const e = dataFormats.flanCode.parse("1 + 1", form: @expression)
 const p = dataFormats.flanCode.parse("json.write(stdout, \"hi\")",
   prelude: "import { json } from core:dataFormats")
-vats.make(p).init({ :stdout })
+vats.make(p, grant: { :stdout }).init()
 => vats.make(e).init()

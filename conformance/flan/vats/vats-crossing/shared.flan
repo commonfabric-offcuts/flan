@@ -1,4 +1,7 @@
 import { intrinsics: std } from core:intrinsics
-const v = vats.make(dataFormats.flanCode.parse("=> [c, f, s]"))
-const r = v.init({ c: base.OutputStream, f: errors.messageOf, s: std })
+const v = vats.make(
+  dataFormats.flanCode.parse("=> [c, f, s]"),
+  grant: { c: base.OutputStream, f: errors.messageOf, s: std }
+)
+const r = v.init()
 => [r[0] == base.OutputStream, r[1] == errors.messageOf, r[2] == std]

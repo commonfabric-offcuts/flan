@@ -330,6 +330,39 @@ th {
   text-align: center;
 }
 
+/* The links to the pages before and after, the later at the right. */
+
+.neighbors {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin-top: 3rem;
+}
+
+.neighbors a {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.neighbors a:hover {
+  text-decoration: underline;
+}
+
+.neighbors a[rel="next"] {
+  grid-column: 2;
+  text-align: right;
+}
+
+.neighbors span {
+  display: block;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
 /* Code. */
 
 code,
@@ -356,7 +389,7 @@ main :not(pre) > code {
   border-radius: 3px;
 }
 
-main :is(h1, h2, h3, h4, h5, h6, .trail) :not(pre) > code,
+main :is(h1, h2, h3, h4, h5, h6, .trail, .neighbors) :not(pre) > code,
 main :is(h1, h2, h3, h4, h5, h6) > code {
   padding: 0;
   background: none;

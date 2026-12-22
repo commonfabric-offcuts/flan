@@ -138,6 +138,16 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   `docs/development/packages.dot`, from the package manifests, transitively
   reduced (`PackageGraph.js`, runtime-neutral); with `--check`, which
   `scripts/dev-lint` runs, it reports whether the committed file is current.
+* `unicode/`: what reads Unicode's data files, in `src/vendor/unicode/`.
+  * `UnicodeDataDir.js`: loads the directory, and checks that its files are the
+    listed ones, all of the version which its `README.md` states (Node).
+  * `UnicodeDataFile.js`: reads the text of one of the files. Runtime-neutral.
+  * `PropertyTable.js`: the properties of every code point, in the compact form
+    in which the library carries them. Runtime-neutral.
+* `build/generate-unicode.js`: writes the library's Unicode data, and Unicode's
+  test of grapheme clusters for the unit tests, as modules in the built trees;
+  `scripts/dev-build` runs it.
+* `lint/check-unicode-data.js`: makes that check; `scripts/dev-lint` runs it.
 * The documentation checks in `lint/`, which `scripts/dev-lint --docs` runs
   (`docs/development/building.md`, "Linting", states what each checks):
   * `check-reference.js`: the reference can be made from the doc comments of the
@@ -147,7 +157,8 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
     the two default palette texts in `DefaultPalette.js` must appear verbatim
     in `docs/manual/runtime/tty.md`, and the reserved words of
     `ReservedWords.js` must be those of `docs/manual/flan/grammar.md`'s
-    table.
+    table; and the version of Unicode which the manual states must be that of
+    the data in `src/vendor/unicode/`.
   * `check-changelog.js`: `CHANGELOG.md` has a section for released
     versions only, none for unreleased changes.
   * `check-links.js`: every relative link in the Markdown files, and in those
@@ -243,13 +254,14 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
     `AnsiText.js` makes HTML of the colored text it writes, by `SgrState.js`
     (the style which SGR sequences set) and `XtermColors.js` (the xterm color
     table). `docs/render-ansi-png.js` uses `AnsiText.js` too.
-  * Rendering: `HtmlRenderer.js` renders nodes, and `PageLayout.js` a whole page.
-    `SitePaths.js` finds where a link leads, on the site or on GitHub, over
-    `RelativeLink.js`, and `SiteNav.js` makes the navigation, of `NavNode.js`s,
-    from the pages' paths and the contents they list. `Highlighter.js` (Node)
-    runs the Tree-sitter CLI, whose output `HighlightedCode.js` holds, and
-    `TypeNotation.js` is how the Flan grammar highlights a signature or a type.
-    `HtmlUtil.js` is what they share, and `style.css` the style sheet.
+  * Rendering: `HtmlRenderer.js` renders nodes, and `PageLayout.js` a whole
+    page. `SitePaths.js` finds where a link leads, on the site or on GitHub,
+    over `RelativeLink.js`, and `SiteNav.js` makes the navigation and the order
+    of the pages, of `NavNode.js`s, from the list in `docs/contents.md`.
+    `Highlighter.js` (Node) runs the Tree-sitter CLI, whose output
+    `HighlightedCode.js` holds, and `TypeNotation.js` is how the Flan grammar
+    highlights a signature or a type. `HtmlUtil.js` is what they share, and
+    `style.css` the style sheet.
 
   `SiteChecker.js` then checks the links of the built pages.
 * `bench/`: the generic benchmark plumbing; the cases themselves live in

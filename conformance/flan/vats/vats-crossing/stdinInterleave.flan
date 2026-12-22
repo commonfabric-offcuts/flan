@@ -4,11 +4,10 @@ import { flanCode, fval1 } from core:dataFormats
 const kid = flanCode.parse("""
   import { fval1 } from core:dataFormats
   import { messageOf } from core:errors
-  fn main(grant :: Record) :: Record {
-    const s = grant[@stdin]
-    const f = fval1.reader(s)
+  fn main() :: Record {
+    const f = fval1.reader(stdin)
     return {
-      byte: fn () :: Int => s.readByte(),
+      byte: fn () :: Int => stdin.readByte(),
       val: fn () => f.read(),
       valErr: fn () :: String => try {
         => f.read()
@@ -20,7 +19,7 @@ const kid = flanCode.parse("""
   """)
 const r = new RewindableInputStream(stdin)
 const f = fval1.reader(r)
-const face = vats.make(kid).init({ stdin: r })
+const face = vats.make(kid, grant: { stdin: r }).init()
 const v1 = f.read()
 const plus = face[@byte]()
 const v2 = f.read()

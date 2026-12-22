@@ -256,6 +256,18 @@ carriage return, space, `U+00A0`, `U+1680`, `U+2000` through `U+200A`,
 not use up an `entry` number; one whose trimmed text is a command, as above, is
 that command; and any other is passed to Flan as it was typed, untrimmed.
 
+The session keeps the entries sent with `Enter`, for `Up` and `Down`, each as it
+was typed:
+
+* It does not keep an entry which trimming leaves empty, or one the same as the
+  entry kept just before it.
+* It keeps the latest 1,000 at most, and at most 1 MiB (1,048,576 bytes) of them
+  in all, counting the text of each in UTF-8. Past either bound, the oldest go
+  first.
+* An entry longer than 1 MiB by itself is not kept, and none is dropped for it.
+
+What a session keeps ends with it.
+
 ### Printing, errors, and leaving
 
 Each entry whose value is not `void` prints that value to `stdout` as
@@ -358,13 +370,17 @@ is restored, and what is not.
 Leaving the session via `Ctrl-D`, double `Ctrl-C`, or `/exit` closes open
 files, ends child vats, restores terminal modes, and exits with status 0.
 Calling <code>intrinsics.exit.break(<i>status</i>)</code> does the same and
-exits with _status_. Terminal modes are also restored on `SIGTERM`, `SIGHUP`,
-and unexpected crashes, but for a signal which arrives while the session asks
-the terminal for its background color, as it starts, which leaves the terminal
-as [asking the terminal](../runtime/terminal.md#asking-the-terminal) states. On
-macOS, the terminal a session leaves behind can also have its `PENDIN` flag
-set, depending on timing, as where input was typed ahead; the shell's next
-read of the terminal clears it.
+exits with _status_. Nothing typed after what ends the session is evaluated:
+what the session has read of it by then is dropped, and the rest is left for
+whatever reads the terminal next.
+
+Terminal modes are also restored on `SIGTERM`, `SIGHUP`, and unexpected crashes,
+but for a signal which arrives while the session asks the terminal for its
+background color, as it starts, which leaves the terminal as [asking the
+terminal](../runtime/terminal.md#asking-the-terminal) states. On macOS, the
+terminal a session leaves behind can also have its `PENDIN` flag set, depending
+on timing, as where input was typed ahead; the shell's next read of the terminal
+clears it.
 
 ### Checkpoints
 
@@ -474,6 +490,15 @@ fail](../runtime/streams.md#writes-which-fail)); and whatever the program or
 session gives <code>intrinsics.exit.break(<i>status</i>)</code>,
 which ends it early (0 to 255, so a program may use `1` and `2` too, as it
 likes).
+
+A signal which `flan` was started with ignored stays ignored, as is the
+convention on Unix: so `nohup flan` runs on after a `SIGHUP`, and a run which a
+shell script started with `&` runs on after a `Ctrl-C` meant for the script. The
+JavaScript implementation, `src/flan-js`, cannot do this: Node gives a signal,
+such as `SIGINT`, `SIGTERM`, `SIGHUP`, or `SIGQUIT`, its default action as it
+starts, and a program cannot learn what it was, so there each has its usual
+effect. In an [interactive session](#keys-and-editing), `Ctrl-C` does the same
+either way.
 
 A usage error is reported before anything is run, writes nothing to stdout,
 and is two lines on stderr:

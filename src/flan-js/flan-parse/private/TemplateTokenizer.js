@@ -390,7 +390,7 @@ export class TemplateTokenizer extends BaseTokenizer {
   #scanEscape(multiLine) {
     const stream   = this._prot_stream;
     const position = stream.position;
-    const next     = stream.peek(1);
+    const next     = stream.peekChar(1);
 
     if ((next === '\n') || (next === '\r') || (next === '')) {
       stream.advance();
@@ -402,7 +402,7 @@ export class TemplateTokenizer extends BaseTokenizer {
       return '\\';
     }
 
-    stream.advance(2);
+    stream.advance(1 + next.length);
 
     let text = `\\${next}`;
 

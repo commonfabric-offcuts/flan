@@ -123,6 +123,8 @@ pub enum ParamKind {
 pub struct ParamDecl {
     /// Local binding name, or `None` for the `-` placeholder.
     pub name: Option<Wtf8String>,
+    /// Span of the local binding name token, if any.
+    pub name_span: Option<Span>,
     /// Parameter kind.
     pub kind: ParamKind,
     /// Optional type guard (`:: Guard`).

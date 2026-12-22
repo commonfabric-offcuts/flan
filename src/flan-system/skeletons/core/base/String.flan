@@ -357,9 +357,10 @@ by. Where `.length` counts code points, `.displayWidth` counts cells: `"é"` is
 * **Characters.** A grapheme cluster (a base character with its marks, a flag,
   an emoji sequence) counts as one unit, of none, one, or two cells. Most count
   one. An East Asian wide or fullwidth character counts two, and so does an
-  emoji, a sequence as much as a single character, and a character with a
-  spacing mark after it. A nonspacing mark, a format character such as a
-  zero-width joiner, and any other character which is not drawn count none.
+  emoji, a sequence as much as a single character, and a character with a mark
+  or a vowel attached to it which takes space. A nonspacing mark, a format
+  character such as a zero-width joiner, and any other character which is not
+  drawn count none.
   [The width of a grapheme cluster](#the-width-of-a-grapheme-cluster), below,
   has the rules. Terminals vary, so one may draw a cluster in more cells than
   it counts, or in fewer.
@@ -390,22 +391,33 @@ $ flan
 
 Each stretch of the string between escape sequences is divided into grapheme
 clusters, the extended grapheme clusters of Unicode's
-[UAX #29](https://www.unicode.org/reports/tr29/), and each cluster counts by
-the first of the rules below which applies to it. In that division, an
-unpaired surrogate is a character whose `Grapheme_Cluster_Break` is `Other`,
-the value Unicode's data gives every surrogate code point, and not a control:
-a character before it whose value is `Prepend` is in its cluster, and so is
-each one after it whose value is `Extend`, `SpacingMark`, or `ZWJ`. So
-`"\u{d800, 301}"` is one cluster, and so is `"\u{d4e, d800, e33}"`, `U+0D4E`
-being `Prepend`, and `U+0E33`, a letter, `SpacingMark`. Where no such
-character is beside it, as between two letters, an unpaired surrogate is a
-cluster of its own.
+[UAX #29](https://www.unicode.org/reports/tr29/) but for one difference, and
+each cluster counts by the first of the rules below which applies to it.
+
+The difference is that a skin tone modifier (`Emoji_Modifier`) which modifies
+nothing starts a cluster of its own, since it is then drawn as a free-standing
+swatch ([UTS #51](https://www.unicode.org/reports/tr51/), "Diversity"). What it
+modifies is a character which can be modified (`Emoji_Modifier_Base`), directly
+before it or with just `U+FE0F` between the two. So `"\u{1f44d, 1f3fd}"`, a
+thumb with a skin tone, is one cluster, and `"a\u{1f3fd}"` is two, and counts
+three.
+
+In that division, an unpaired surrogate is a character whose
+`Grapheme_Cluster_Break` is `Other`, the value Unicode's data gives every
+surrogate code point, and not a control: a character before it whose value is
+`Prepend` is in its cluster, and so is each one after it whose value is
+`Extend`, `SpacingMark`, or `ZWJ`. So `"\u{d800, 301}"` is one cluster, and so
+is `"\u{d4e, d800, e33}"`, `U+0D4E` being `Prepend`, and `U+0E33`
+`SpacingMark`. Where no such character is beside it, as between two letters, an
+unpaired surrogate is a cluster of its own.
 
 A character is _invisible_ if it is default-ignorable
 (`Default_Ignorable_Code_Point`) or of the general category `Cc` (control), `Cf`
 (format), `Mn` (nonspacing mark), `Me` (enclosing mark), or `Cs` (surrogate, so
-an unpaired one). Any other character, a spacing mark (`Mc`) included, is
-_visible_.
+an unpaired one), except that a `Prepended_Concatenation_Mark` is not, though it
+is a format character: such a one is a sign which is drawn with the digits after
+it, as `U+0600`, the Arabic number sign, is. Any other character, a spacing mark
+(`Mc`) included, is _visible_.
 
 1. **Nothing visible.** A cluster with no visible character counts none. Such
    are a control character, `\r\n`, an unpaired surrogate on its own or with
@@ -414,37 +426,38 @@ _visible_.
    variation selector, or a Hangul filler on its own. The exception is `SUB`,
    which counts one.
 2. **Emoji.** A cluster counts two if the whole of it is an emoji of Unicode's
-   recommended set (`RGI_Emoji`, of
-   [UTS #51](https://www.unicode.org/reports/tr51/): single emoji, emoji
-   presentation sequences, keycaps, flags, modifier sequences, tag sequences,
-   and ZWJ sequences). So does a cluster of at most 50 UTF-16 code units (a
-   code point above `U+FFFF` being two) which is a keycap without its
-   variation selector (`0` through `9`, `#`, or `*`, then `U+20E3`), or which
-   has a zero-width joiner (`U+200D`) and two or more `Extended_Pictographic`
-   characters.
-3. **Hangul jamo.** A cluster whose first visible character is a Hangul vowel
-   or trailing jamo (`Hangul_Syllable_Type` `V` or `T`) counts one if that is
-   its only visible character, and two otherwise. (A leading jamo is wide, and
-   comes under the last rule.)
-4. **Any other cluster** counts two if its first visible character is East
-   Asian Wide or Fullwidth (`East_Asian_Width` `W` or `F`), or if a character
-   after that one is a spacing mark (`Mc`) or in the Halfwidth and Fullwidth
-   Forms block (`U+FF00` through `U+FFEF`), and one otherwise. So an East Asian
-   Ambiguous character (`A`) is narrow, as most terminals draw it.
+   recommended set (`RGI_Emoji`, of UTS #51: single emoji, emoji presentation
+   sequences, keycaps, flags, modifier sequences, tag sequences, and ZWJ
+   sequences). So does a keycap without its variation selector (`0` through `9`,
+   `#`, or `*`, then `U+20E3`), and any cluster with two or more
+   `Extended_Pictographic` characters, which only a zero-width joiner
+   (`U+200D`) makes one of.
+3. **Hangul syllables.** A cluster with two or more Hangul jamo
+   (`Hangul_Syllable_Type` `L`, `V`, or `T`) counts two, since jamo compose into
+   a syllable. A filler (`U+115F` or `U+1160`) is one of them, though it is
+   invisible: `"\u{115f, 1161}"` counts two.
+4. **Any other cluster** counts two if a visible character in it is East Asian
+   Wide or Fullwidth (`East_Asian_Width` `W` or `F`), or if a visible character
+   attaches to a visible one before it, by its `Grapheme_Cluster_Break` being
+   `Extend` or `SpacingMark`, and one otherwise. What attaches and is visible
+   takes space of its own: a spacing mark (`"\u{915, 93f}"`), the Thai and Lao
+   vowels `U+0E33` and `U+0EB3` (`"กำ"`), or a halfwidth voiced sound mark
+   (`"\u{ff76, ff9e}"`).
 
-So a wide character counts two whatever its presentation, as a watch with text
-presentation does (`"\u{231a, fe0e}"`), and a narrow one counts two as an
-emoji: `"\u{a9}"` counts one, and `"\u{a9, fe0f}"` two. An emoji presentation
-sequence outside the recommended set (`"0\u{fe0f}"`), a pair of regional
-indicators which is no flag, and a skin tone modifier after a character which
-it does not modify (`"a\u{1f3fb}"`) are not emoji by these rules, and each
-counts one, as its first character does.
+So an East Asian Ambiguous character (`A`) is narrow, as most terminals draw it.
+A leading jamo on its own counts two, being Wide, and a vowel or trailing jamo
+one.
+
+A wide character counts two whatever its presentation, as a watch with text
+presentation does (`"\u{231a, fe0e}"`), and a narrow one counts two as an emoji:
+`"\u{a9}"` counts one, and `"\u{a9, fe0f}"` two. An emoji presentation sequence
+outside the recommended set (`"0\u{fe0f}"`), and a pair of regional indicators
+which is no flag, are not emoji by these rules, and each counts one.
 
 An unpaired surrogate is invisible wherever it is, so a cluster with one in it
-counts by its other characters: `"\u{d4e, d800, e33}"` counts one, by its
-first visible character, `U+0D4E`, since `U+0E33` is a letter (`Lo`) and not
-a spacing mark; and `"\u{d800, 93f}"` counts one, by its spacing mark, its
-only visible character.
+counts by its other characters: `"\u{d4e, d800, e33}"` counts two, since
+`U+0E33` attaches, and `"\u{d800, 93f}"` counts one, by its spacing mark, its
+only visible character, which has no visible one to attach to.
 
 Each property is Unicode's, of the [version of
 Unicode](../../../../../docs/manual/runtime/implementation.md#the-unicode-version)
@@ -462,12 +475,20 @@ $ flan
 1
 > "\u{1100, 1161}".displayWidth
 2
+> "\u{115f, 1161}".displayWidth
+2
 > "\u{915, 93f}".displayWidth
 2
+> "กำ".displayWidth
+2
+> "a\u{1f3fd}".displayWidth
+3
+> "\u{600}".displayWidth
+1
 > "\u{d800, 301}".displayWidth
 0
 > "\u{d4e, d800, e33}".displayWidth
-1
+2
 ```
 
 ## What the methods share
@@ -502,13 +523,14 @@ that is not a `string`, are errors.
   and escape rules are stated in terms of.
 * For `.displayWidth`: Unicode [UAX #11](https://www.unicode.org/reports/tr11/)
   (East Asian Width), [UTS #51](https://www.unicode.org/reports/tr51/) (Unicode
-  Emoji), [UAX #29](https://www.unicode.org/reports/tr29/) (grapheme
-  clusters), and the Unicode Character Database's other properties, through
+  Emoji), [UAX #29](https://www.unicode.org/reports/tr29/) (grapheme clusters),
+  and the Unicode Character Database's other properties ([UAX
+  #44](https://www.unicode.org/reports/tr44/));
   [`string-width`](https://github.com/sindresorhus/string-width) (MIT, version
-  8) and `Intl.Segmenter`; ECMA-48 (ISO/IEC 6429) for the forms of control
-  sequences and control strings; and, for the other escape sequences and for
-  where a control string or other escape sequence ends, Paul Williams'
-  description of the DEC terminal parser
+  8), which the rules for a cluster are based on; ECMA-48 (ISO/IEC 6429) for the
+  forms of control sequences and control strings; and, for the other escape
+  sequences and for where a control string or other escape sequence ends, Paul
+  Williams' description of the DEC terminal parser
   ([vt100.net](https://vt100.net/emu/dec_ansi_parser)), xterm's
   [`ctlseqs`](https://invisible-island.net/xterm/ctlseqs/ctlseqs.html) and
   source, and the parsers of Alacritty, WezTerm, and GNOME VTE; xterm's source

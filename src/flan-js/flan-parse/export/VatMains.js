@@ -1,15 +1,14 @@
 import {
-  FabricArray, FabricPickle, FabricRecord, FabricSymbol
+  BaseFabricValue, FabricArray, FabricPickle, FabricRecord, FabricSymbol
 } from '@this/data-model';
 import { FlanAstError, FlanRuntimeError } from '@this/error';
 import {
-  Arg, Block, Call, FlanAst, FreeVariables, Function as FunctionNode, Import,
-  Literal, Program, TopLevelBlocks, UniversalPrelude, VarRef, VoidWrangler
+  Arg, Block, Call, FlanAst, Function as FunctionNode, Import, Program,
+  TopLevelBlocks, UniversalPrelude, VarRef
 } from '@this/flan-ast';
 
 import { FlanParser } from '#x/FlanParser';
 
-/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('#x/FlanParser').FlanExpression} FlanExpression */
 
 /**
@@ -24,25 +23,24 @@ import { FlanParser } from '#x/FlanParser';
 /**
  * The desugaring of a program into the form a vat is made from (see the
  * manual's page on `vats`): a program whose body evaluates to the vat's
- * _init function_, which the vat's `init` calls, once, with the vat's
- * grant (or with nothing), and which gives the vat's _face_, what the
- * outside then calls. Making a vat evaluates that body once, which runs
- * none of the program's own code. There are three kinds:
+ * _init function_, which the vat's `init` calls, once, with the arguments it
+ * is given, and which gives the vat's _face_, what the outside then calls.
+ * Making a vat evaluates that body once, which runs none of the program's own
+ * code. The program's free names stay free, for the maker of the vat to bind
+ * to the vat's grant. There are three kinds:
  *
  * * A program which declares a function `main` at its top level: its init
  *   function evaluates the program's body (its top-level code, which defines
  *   `main` and does whatever else the program does first), then calls
- *   `main` with the init function's arguments (the grant), and gives what
- *   `main` gives as the face.
+ *   `main` with the init function's arguments, and gives what `main` gives as
+ *   the face.
  * * A top-level program, as `fvi` runs one (its body a function of the emit
  *   function and, optionally, the value it runs against): its init function
- *   takes `resultFile`, `format`, and `print` from the grant, binds the
- *   program's free names from the rest of it (see {@link #withGrantOf}),
- *   and gives as the face an object whose one method, `run`, runs the
+ *   takes the keyword arguments `resultFile`, `format`, and, optionally,
+ *   `print`, and gives as the face an object whose one method, `run`, runs the
  *   program, writing each result as it is made (see {@link #faceOf}).
- * * Any other program: its init function binds the program's free names
- *   from the grant (see {@link #withGrantOf}), runs the program's body, and
- *   gives its result as the face.
+ * * Any other program: its init function takes no arguments, runs the program's
+ *   body, and gives its result as the face.
  *
  * Desugared as `Program` nodes, so that what a vat runs is an explicit AST.
  * The names the desugaring adds are not any name the program uses, however
@@ -77,17 +75,19 @@ export class VatMains {
     value:      'vatValue'
   });
 
+  /** @type {string} The name of the method which initializes a vat. */
+  static #INIT_NAME = 'init';
+
   /**
-   * @type {ReadonlyArray<string>} The keys of the grant a top-level
-   * program's init function takes for its writing of results (see {@link
-   * #faceOf}), in order: `resultFile`, `format`, and `print` (which may be
-   * absent).
+   * @type {ReadonlyArray<string>} The keyword arguments a top-level program's
+   * init function takes for its writing of results (see {@link #faceOf}), in
+   * order: `resultFile`, `format`, and `print` (which may be absent).
    */
   static #WRITING_KEYS = Object.freeze(['resultFile', 'format', 'print']);
 
   /**
-   * @type {ReadonlyArray<string>} The {@link #WRITING_KEYS} which the grant
-   * must have, in order.
+   * @type {ReadonlyArray<string>} The {@link #WRITING_KEYS} which must be
+   * given, in order.
    */
   static #REQUIRED_WRITING_KEYS = Object.freeze(['resultFile', 'format']);
 
@@ -106,8 +106,8 @@ export class VatMains {
 
   /**
    * Tells whether a program declares a function `main` at its top level,
-   * and so is initialized by calling it with the grant (see {@link
-   * #programOf}). A top-level program (as `fvi` runs one) declares none.
+   * and so is initialized by calling it (see {@link #programOf}). A top-level
+   * program (as `fvi` runs one) declares none.
    *
    * @param {Program} program The program.
    * @returns {boolean} Whether it declares `main`.
@@ -120,50 +120,45 @@ export class VatMains {
   }
 
   /**
-   * Gets the error of a grant which does not fit a program: one which is not
-   * a record, or which does not give the program a name its init function
-   * takes from it (see {@link #programOf}). The init function raises an error
-   * for exactly these grants, before any of the program's own code runs, but
-   * its error is about the desugaring's calls; this one is about the grant. So
-   * this is called only once the init function has raised an error.
+   * Gets the error of a call of a vat's `init` with arguments which its
+   * program's init function does not take (see {@link #programOf}), as an
+   * error of that call: one about the function itself would be about the
+   * desugaring, which is no part of any program's text.
    *
    * @param {Program} program The program, not desugared.
-   * @param {?BaseFabricValue} grant The grant, or `null` for none, which is
-   *   as an empty record.
+   * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments.
+   * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
+   *   arguments, or `null` for none.
    * @returns {?FlanRuntimeError} The error, with no span, about the first
-   *   thing wrong, in the order the init function takes the names; or `null`
-   *   if the grant fits, as any does a program which declares `main`.
+   *   thing wrong, in the order a function's call has them; or `null` if the
+   *   arguments fit, as any do a program which declares `main`, whose `main`
+   *   checks them.
    */
-  static grantErrorElseNull(program, grant) {
+  static initErrorElseNull(program, args, keywords) {
     if (VatMains.declaresMain(program)) {
       return null;
-    } else if ((grant !== null) && !(grant instanceof FabricRecord)) {
-      return FlanRuntimeError.partWrongClass(
-        'the vat\'s grant', 'Record', grant.className);
     }
 
     const isTopLevel = VatMains.#isTopLevel(program.body);
-    const isMissing  = (/** @type {string} */ name) =>
-      ((grant?.getElseNull(name) ?? null) === null);
+    const isTaken    = (/** @type {string} */ key) =>
+      isTopLevel && VatMains.#WRITING_KEYS.includes(key);
+    const given      = [...(keywords?.keys() ?? [])];
+    const name       = VatMains.#INIT_NAME;
 
-    if (isTopLevel) {
-      const missing = VatMains.#REQUIRED_WRITING_KEYS.find(isMissing);
-
-      if (missing !== undefined) {
-        return FlanRuntimeError.ofProblem('GrantNameMissing',
-          { name: missing });
-      }
+    if (args.length !== 0) {
+      return FlanRuntimeError.methodArgCount(name, 0, args.length);
+    } else if (!given.every(isTaken)) {
+      return FlanRuntimeError.methodNoKeyword(name,
+        BaseFabricValue.keysNotTaken(given, isTaken));
     }
 
-    for (const name of FreeVariables.of(program)) {
-      if (isTopLevel && VatMains.#WRITING_KEYS.includes(name)) {
-        return FlanRuntimeError.ofProblem('GrantNameTaken', { name });
-      } else if (isMissing(name)) {
-        return FlanRuntimeError.ofProblem('GrantNameMissing', { name });
-      }
-    }
+    const missing = isTopLevel
+      ? VatMains.#REQUIRED_WRITING_KEYS.find((key) => !given.includes(key))
+      : undefined;
 
-    return null;
+    return (missing === undefined)
+      ? null
+      : FlanRuntimeError.methodMissingKeyword(name, missing);
   }
 
   /**
@@ -187,7 +182,7 @@ export class VatMains {
     const imports = [...program.imports];
 
     if (VatMains.#isTopLevel(body)) {
-      init = VatMains.#topLevelInitOf(program,
+      init = VatMains.#topLevelInitOf(
         /** @type {FunctionNode} */ (body), fresh);
 
       // The face's class extends `Object`, which the universal prelude
@@ -197,12 +192,9 @@ export class VatMains {
           [{ key: VatMains.#OBJECT_NAME, name: VatMains.#OBJECT_NAME }]));
       }
     } else {
-      const hasMain = (body instanceof Block)
-        && VatMains.#declares(body, VatMains.MAIN_NAME);
-
-      init = hasMain
+      init = VatMains.declaresMain(program)
         ? VatMains.#mainInitOf(/** @type {Block} */ (body), fresh)
-        : VatMains.#withGrantOf(program, body, fresh);
+        : VatMains.#fnOf([], body);
     }
 
     return Program.of(imports, init, program.span, program.doc);
@@ -210,8 +202,8 @@ export class VatMains {
 
   /**
    * Makes the init function of a program which declares `main`: of any
-   * arguments (the grant), which it calls `main` with, after the program's
-   * top-level code, giving what `main` gives.
+   * arguments, which it calls `main` with, after the program's top-level
+   * code, giving what `main` gives.
    *
    * @param {Block} body The program's body.
    * @param {(base: string) => string} fresh Gives a fresh name for a base.
@@ -242,103 +234,35 @@ export class VatMains {
   }
 
   /**
-   * Makes the init function of a program which takes its grant through its
-   * free names (a top-level program, or a plain one): a function of the
-   * grant, optionally (a record; none is an empty one), which calls a
-   * function whose declared keyword arguments are the program's free names,
-   * in the
-   * order they first appear, and whose keyword rest takes the grant's other
-   * keys, with the grant's entries as its keyword arguments. So each free
-   * name is bound to the grant's entry of that key, and one the grant lacks
-   * is that call's missing keyword argument.
+   * Makes the init function of a top-level program: a function of keyword
+   * arguments, bound to fresh names, `resultFile`, the output stream the
+   * program's results are written to, `format`, the format they are written in
+   * (a data format, such as `debugger.format`, or anything with such a
+   * `write`), and, optionally, `print`, a record of the keyword arguments
+   * `write` is given; which gives the program's face (see {@link #faceOf}).
    *
-   * @param {Program} program The program, whose free names are bound.
-   * @param {FlanExpression} inner What the function of the free names
-   *   evaluates: the program's body, or a top-level program's face's
-   *   block.
-   * @param {(base: string) => string} fresh Gives a fresh name for a base.
-   * @returns {FlanExpression} The init function.
-   */
-  static #withGrantOf(program, inner, fresh) {
-    const grant = fresh('vat grant');
-    const bound = VatMains.#boundOf(program, inner, fresh);
-    const call  = Call.applyOf(bound, 'op ()',
-      Literal.of(new FabricArray([])), null,
-      VoidWrangler.of([VarRef.of(grant, null),
-        Literal.of(new FabricRecord([]))]));
-
-    return VatMains.#fnOf([Arg.of(grant, 'opt')], call);
-  }
-
-  /**
-   * Makes the function which binds a program's free names (see {@link
-   * #withGrantOf}): a function whose declared keyword arguments are the
-   * names the program uses free, in the order they first appear, and whose
-   * keyword rest takes any other keys, which evaluates what it is given.
-   *
-   * @param {Program} program The program, whose free names are bound.
-   * @param {FlanExpression} inner What the function evaluates.
-   * @param {(base: string) => string} fresh Gives a fresh name for a base.
-   * @returns {FunctionNode} The function.
-   */
-  static #boundOf(program, inner, fresh) {
-    /** @type {Array<*>} */
-    const argDecls = FreeVariables.of(program).map(
-      (name) => Arg.of(name, 'keyword', { key: name }));
-
-    argDecls.push(Arg.of(fresh('vat rest'), 'keywordRest'));
-
-    return VatMains.#fnOf(argDecls, inner);
-  }
-
-  /**
-   * Makes the init function of a top-level program: a function of the
-   * grant, optionally (a record; none is an empty one), which takes from it,
-   * under fresh names, `resultFile`, the output stream the program's
-   * results are written to, `format`, the format they are written in (a
-   * data format, such as `debugger.format`, or anything with such a
-   * `write`), and, optionally,
-   * `print`, a record of the keyword arguments `write` is given; and calls
-   * a function of the rest of the grant which binds the program's free
-   * names (see {@link #withGrantOf}) and gives the program's face (see
-   * {@link #faceOf}). A grant which lacks `resultFile` or `format` is that
-   * call's missing keyword argument.
-   *
-   * @param {Program} program The program.
    * @param {FunctionNode} topLevel The program's body: a function of the
    *   emit function and, optionally, of the value it runs against.
    * @param {(base: string) => string} fresh Gives a fresh name for a base.
    * @returns {FlanExpression} The init function.
    */
-  static #topLevelInitOf(program, topLevel, fresh) {
+  static #topLevelInitOf(topLevel, fresh) {
     const n = /** @type {FaceNames} */ (Object.fromEntries(
       Object.entries(VatMains.#FACE_NAMES)
         .map(([key, name]) => [key, fresh(name)])));
     const [resultFileKey, formatKey, printKey] = VatMains.#WRITING_KEYS;
-    const grant  = fresh('vat grant');
-    const rest   = fresh('vat rest');
-    /** @type {Array<*>} */
-    const argDecls = [
-      Arg.of(n.resultFile, 'keyword',    { key: resultFileKey }),
-      Arg.of(n.format,     'keyword',    { key: formatKey }),
-      Arg.of(n.print,      'optKeyword', { key: printKey }),
-      Arg.of(rest,         'keywordRest')
-    ];
-    const bound  = VatMains.#boundOf(program, VatMains.#faceOf(topLevel, n),
-      fresh);
-    const take   = Call.applyOf(bound, 'op ()', Literal.of(new FabricArray([])),
-      null, VarRef.of(rest, null));
-    const call   = Call.applyOf(VatMains.#fnOf(argDecls, take), 'op ()',
-      Literal.of(new FabricArray([])), null,
-      VoidWrangler.of([VarRef.of(grant, null),
-        Literal.of(new FabricRecord([]))]));
 
-    return VatMains.#fnOf([Arg.of(grant, 'opt')], call);
+    return VatMains.#fnOf(
+      [
+        Arg.of(n.resultFile, 'keyword',    { key: resultFileKey }),
+        Arg.of(n.format,     'keyword',    { key: formatKey }),
+        Arg.of(n.print,      'optKeyword', { key: printKey })
+      ],
+      VatMains.#faceOf(topLevel, n));
   }
 
   /**
-   * Makes what a top-level program's face is made by (inside the binding of
-   * its free names; see {@link #topLevelInitOf}), per the manual's page on
+   * Makes what a top-level program's face is made by, per the manual's page on
    * `vats`: a block which defines the program's body as a function, and the
    * emit function, which writes a result (unless it is `void`) with
    * `format.write(resultFile, value, ...: print)`; and a class, whose one

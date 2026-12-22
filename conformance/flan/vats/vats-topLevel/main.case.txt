@@ -1,11 +1,10 @@
 #
 # A vat made from a top-level program (`flanCode.parse(..., form:
-# @topLevel)`, a program as `fvi` runs one) writes its own results. Its
-# grant must have `resultFile`, the output stream they are written to, and
-# `format`, the format they are written in (a data format, such as
-# `debugger.format`), and may have `print`, the keyword arguments `write` is
-# given; the rest of it the program takes through the names it uses free.
-# Its face has one method, `run`, which runs the program against a value
+# @topLevel)`, a program as `fvi` runs one) writes its own results. Its `init`
+# takes the keyword arguments `resultFile`, the output stream they are written
+# to, `format`, the format they are written in (a data format, such as
+# `debugger.format`), and, optionally, `print`, the keyword arguments `write`
+# is given. Its face has one method, `run`, which runs the program against a value
 # (bound under the name `itemName:` gives) or against none, writing each
 # result as it is made, with `format.write(resultFile, value, ...: print)`,
 # and gives `void`. A statement which produces `void` writes nothing.
@@ -97,29 +96,49 @@ $ flan --eval "$(cat exit.flan)"
 ]
 --
 
-# The grant must have `resultFile` and `format`; `print` may be left out.
+# `init` requires `resultFile` and `format`, and takes nothing else but
+# `print`, which may be left out.
 
-$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("1", form: @topLevel)); => try { v.init({ resultFile: stdout }) } catch (e) { => [errors.messageOf(e), v.endReason] }'
+$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("1", form: @topLevel)); => try { v.init(resultFile: stdout) } catch (e) { => [errors.messageOf(e), v.endReason] }'
 [
-  "The vat's grant must have an entry named `format`.",
+  "Method `.init()` requires the keyword argument `format`.",
   #core.problem.VatInitFailed@1 {}
 ]
 --
 
-$ flan --eval 'vats.make(dataFormats.flanCode.parse("[\"a\", true]", form: @topLevel)).init({ resultFile: stdout, format: dataFormats.json }).run()'
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("1", form: @topLevel)).init()'
+--
+stderr:
+program:1:1-66: Method `.init()` requires the keyword argument `resultFile`.
+--
+exit 1
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("1", form: @topLevel)).init({ resultFile: stdout })'
+--
+stderr:
+program:1:1-88: Method `.init()` takes 0 arguments; got 1.
+--
+exit 1
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("1", form: @topLevel)).init(format: dataFormats.json, out: stdout)'
+--
+stderr:
+program:1:1-103: Method `.init()` takes no keyword argument `out`.
+--
+exit 1
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("[\"a\", true]", form: @topLevel)).init(resultFile: stdout, format: dataFormats.json).run()'
 [
   "a",
   true
 ]
 --
 
-# Those three entries are for the writing alone, so a program which uses one
-# of their names free is not given it, whether or not the grant has it.
+# Those are for the writing alone, and are no names of the program's: one which
+# it uses free is the grant's entry, as any other is.
 
-$ flan --eval "$(cat taken.flan)"
-["Cannot give a top-level program `format` from the vat's grant: that entry is for writing its results.",#core.problem.GrantNameTaken@1{name:@format}]
-["Cannot give a top-level program `print` from the vat's grant: that entry is for writing its results.",#core.problem.GrantNameTaken@1{name:@print}]
-["The vat's grant must have an entry named `a`.",#core.problem.GrantNameMissing@1{name:@a}]
+$ flan --eval "$(cat named.flan)"
+[@theFile,@theFormat,@thePrint]
 --
 
 # The format may be `debugger.format`, which shows objects' state.

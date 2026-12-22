@@ -1,19 +1,18 @@
 @this/util
 ==========
 
-General utilities with no knowledge of `FabricValue`s: base64url and hex
-coding of bytes, minimal two's-complement coding of `bigint`s, tag syntax
-(over `@this/text-syntax`'s identifier syntax), string escaping (over its
-escapes, a slice at a time), code point string comparison, strict UTF-8
-(`Utf8`, and `Utf8Decoder` for input in chunks), line and column counting over
-text (`LineTally`), the limits this implementation sets on the formats it reads
-(`FormatLimits`), and the correctly rounded power of two `number`s
-(`FloatPow`). Where the host has `TextDecoder`, `Utf8Decoder` decodes with it,
-in its `fatal` mode, and runs its own scan only to find where a problem is;
-without it, the scan does
-everything. `Utf8.encode()` encodes text as UTF-8 generalized to WTF-8: where
-the host has `TextEncoder`, it encodes text with no unpaired surrogate through
-it (private `HostUtf8Encoder`, which checks with
+General utilities with no knowledge of `FabricValue`s: base64url and hex coding
+of bytes, minimal two's-complement coding of `bigint`s, tag syntax (over
+`@this/text-syntax`'s identifier syntax), string escaping (over its escapes, a
+slice at a time), code point string comparison, the trimming of whitespace,
+strict UTF-8 (`Utf8`, and `Utf8Decoder` for input in chunks), line and column
+counting over text (`LineTally`), the limits this implementation sets on the
+formats it reads (`FormatLimits`), and the correctly rounded power of two
+`number`s (`FloatPow`). Where the host has `TextDecoder`, `Utf8Decoder` decodes
+with it, in its `fatal` mode, and runs its own scan only to find where a problem
+is; without it, the scan does everything. `Utf8.encode()` encodes text as UTF-8
+generalized to WTF-8: where the host has `TextEncoder`, it encodes text with no
+unpaired surrogate through it (private `HostUtf8Encoder`, which checks with
 `String.prototype.isWellFormed()` where the host has that), and otherwise
 through a loop over code units in plain ECMAScript (`PortableUtf8Encoder`), with
 exactly the same results; that loop is also `Utf8.encodeInto()`, which encodes

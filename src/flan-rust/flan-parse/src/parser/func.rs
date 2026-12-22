@@ -108,6 +108,7 @@ impl<'a> Parser<'a> {
                 self.lexer.next_token()?; // consume `:`
                 let name_tok = self.lexer.next_token()?;
                 let rest_name = self.arg_name_of(&name_tok, unused_mark.as_ref())?;
+                let name_span = rest_name.as_ref().map(|_| self.span_from(name_tok.pos));
                 let (guard, _) = self.parse_binding_guard(None, BinderKind::RestArgument)?;
                 let param_span = self.span_from(tok.pos);
                 if let Some(ref rn) = rest_name {
@@ -121,6 +122,7 @@ impl<'a> Parser<'a> {
                 }
                 params.push(ParamDecl {
                     name: rest_name,
+                    name_span,
                     kind: ParamKind::KeywordRest,
                     guard,
                     unused: unused_mark.is_some(),
@@ -136,6 +138,7 @@ impl<'a> Parser<'a> {
             // Keyword argument declaration: `:name`, `:?name`, `key: name`,
             // `key: ?name`, `key: -`, `key: ?-`.
             if let Some((key, binding, name_mark, name_pos)) = self.try_keyword_param_decl(&tok)? {
+                let name_span = binding.as_ref().map(|_| self.span_from(name_pos));
                 let (guard, opt) =
                     self.parse_binding_guard(name_mark.as_ref(), BinderKind::Argument)?;
                 let param_span = self.span_from(tok.pos);
@@ -172,6 +175,7 @@ impl<'a> Parser<'a> {
                 };
                 params.push(ParamDecl {
                     name: binding,
+                    name_span,
                     kind,
                     guard,
                     unused: unused_mark.is_some(),
@@ -201,6 +205,7 @@ impl<'a> Parser<'a> {
             };
 
             let arg_name = self.arg_name_of(&tok, unused_mark.as_ref())?;
+            let name_span = arg_name.as_ref().map(|_| self.span_from(tok.pos));
             let binder = if is_rest {
                 BinderKind::RestArgument
             } else {
@@ -251,6 +256,7 @@ impl<'a> Parser<'a> {
 
             params.push(ParamDecl {
                 name: arg_name,
+                name_span,
                 kind,
                 guard,
                 unused: unused_mark.is_some(),

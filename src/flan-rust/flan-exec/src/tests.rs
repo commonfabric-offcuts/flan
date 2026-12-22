@@ -4373,7 +4373,7 @@ class B extends A {
   unused const y
   constructor(p) { y = p }
 }
-=> try { => new B(1) } catch (e) { => [e.stack.length, e.stack[0].span.start != e.stack[1].span.start] }
+=> try { => new B(1) } catch (e) { => [e.stack.length, e.stack[0][@span][@start] != e.stack[1][@span][@start]] }
 "#,
             ParseMode::Program,
         )
