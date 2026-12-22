@@ -225,17 +225,14 @@ $ fvi --write-format=compact 'it.displayWidth' < value-10.fval
 0
 0
 0
-0
-0
 --
 
 #
 # An emoji counts two: an RGI emoji, a keycap without its variation selector,
-# and a ZWJ sequence with two or more pictographs, but for one longer than 50
-# UTF-16 code units. A character which is wide counts two whatever its
-# presentation, and an emoji presentation sequence which is no RGI emoji, an
-# invalid flag, and a misplaced skin tone modifier count as their first
-# character.
+# and a ZWJ sequence with two or more pictographs, however long. A character
+# which is wide counts two whatever its presentation, and an emoji presentation
+# sequence which is no RGI emoji and an invalid flag count one. A skin tone
+# modifier which modifies nothing is a cluster of its own.
 #
 
 $ fvi --write-format=compact 'it.displayWidth' < value-11.fval
@@ -252,16 +249,15 @@ $ fvi --write-format=compact 'it.displayWidth' < value-11.fval
 1
 1
 2
-1
+3
 2
 2
-1
 --
 
 #
-# A cluster which begins with a Hangul vowel or trailing jamo counts one if
-# that is all it shows, and otherwise two; one which begins with a leading jamo
-# is wide.
+# A cluster of two or more Hangul jamo is a syllable, which counts two, a filler
+# being one of them. A leading jamo alone is wide, and a vowel or trailing one
+# is not.
 #
 
 $ fvi --write-format=compact 'it.displayWidth' < value-12.fval
@@ -272,14 +268,14 @@ $ fvi --write-format=compact 'it.displayWidth' < value-12.fval
 1
 1
 2
-1
+2
 2
 --
 
 #
-# Any other cluster counts two if its first visible character is wide or
-# fullwidth, or if a spacing mark or a character of the Halfwidth and Fullwidth
-# Forms block comes after it, and otherwise one.
+# Any other cluster counts two if a visible character in it is wide or
+# fullwidth, or attaches to a visible one before it, as a spacing mark does, and
+# otherwise one.
 #
 
 $ fvi --write-format=compact 'it.displayWidth' < value-13.fval
@@ -294,7 +290,7 @@ $ fvi --write-format=compact 'it.displayWidth' < value-13.fval
 1
 2
 2
-1
+2
 1
 --
 
@@ -303,17 +299,18 @@ $ fvi --write-format=compact 'it.displayWidth' < value-13.fval
 # `Grapheme_Cluster_Break` `Other` is, and not as a control: a `Prepend`
 # character before it is in its cluster, as an `Extend`, `SpacingMark`, or
 # `ZWJ` one after it is. It is invisible, so its cluster counts by its other
-# characters: `\u{d4e, d800, e33}` is one cluster, which counts one, where
-# three clusters would count two.
+# characters: in `\u{d4e, d800, e33}`, which is one cluster, the last attaches
+# to the first, so it counts two; and in `\u{d800, 93f}`, the spacing mark has
+# no visible character to attach to, so it counts one.
 #
 
 $ fvi --write-format=compact 'it.displayWidth' < value-14.fval
 0
 0
-0
 1
 1
 1
+2
 2
 --
 

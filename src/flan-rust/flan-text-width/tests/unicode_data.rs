@@ -9,10 +9,11 @@
 use std::collections::HashSet;
 
 use icu_properties::props::{
-    DefaultIgnorableCodePoint, EastAsianWidth, ExtendedPictographic, GeneralCategory,
-    HangulSyllableType,
+    BinaryProperty, DefaultIgnorableCodePoint, EastAsianWidth, EmojiModifier, EmojiModifierBase,
+    ExtendedPictographic, GeneralCategory, GraphemeClusterBreak, HangulSyllableType,
+    PrependedConcatenationMark,
 };
-use icu_properties::{CodePointMapData, CodePointSetData, PropertyNamesShort};
+use icu_properties::{CodePointMapData, CodePointSetData, PropertyNamesLong, PropertyNamesShort};
 use unicode_segmentation::UnicodeSegmentation;
 
 /// How many code points there are.
@@ -176,25 +177,39 @@ fn hangul_syllable_type_is_as_in_the_files() {
 }
 
 #[test]
-fn default_ignorable_is_as_in_the_files() {
-    let set = CodePointSetData::new::<DefaultIgnorableCodePoint>();
+fn grapheme_cluster_break_is_as_in_the_files() {
+    let map = CodePointMapData::<GraphemeClusterBreak>::new();
+    let names = PropertyNamesLong::<GraphemeClusterBreak>::new();
     let expected = values_of(
-        unicode_file!("ucd/DerivedCoreProperties.txt"),
-        false,
-        |fields| (fields[0] == "Default_Ignorable_Code_Point").then_some(true),
+        unicode_file!("ucd/auxiliary/GraphemeBreakProperty.txt"),
+        "Other",
+        |fields| Some(fields[0]),
     );
 
-    check_every(&expected, |cp| set.contains32(cp));
+    check_every(&expected, |cp| names.get(map.get32(cp)).unwrap());
+}
+
+/// Checks which code points have a property, against a file which lists those
+/// which do.
+fn check_flags<P: BinaryProperty>(text: &str) {
+    let name = std::str::from_utf8(P::NAME).unwrap();
+    let expected = values_of(text, false, |fields| (fields[0] == name).then_some(true));
+
+    assert!(expected.contains(&true), "{name}");
+    check_every(&expected, |cp| CodePointSetData::new::<P>().contains32(cp));
 }
 
 #[test]
-fn extended_pictographic_is_as_in_the_files() {
-    let set = CodePointSetData::new::<ExtendedPictographic>();
-    let expected = values_of(unicode_file!("ucd/emoji/emoji-data.txt"), false, |fields| {
-        (fields[0] == "Extended_Pictographic").then_some(true)
-    });
+fn flags_are_as_in_the_files() {
+    let derived = unicode_file!("ucd/DerivedCoreProperties.txt");
+    let list = unicode_file!("ucd/PropList.txt");
+    let emoji = unicode_file!("ucd/emoji/emoji-data.txt");
 
-    check_every(&expected, |cp| set.contains32(cp));
+    check_flags::<DefaultIgnorableCodePoint>(derived);
+    check_flags::<PrependedConcatenationMark>(list);
+    check_flags::<EmojiModifier>(emoji);
+    check_flags::<EmojiModifierBase>(emoji);
+    check_flags::<ExtendedPictographic>(emoji);
 }
 
 #[test]

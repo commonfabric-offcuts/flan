@@ -27,8 +27,17 @@ export class UnicodeProperties {
   /** @type {boolean} Whether it is a `Default_Ignorable_Code_Point`. */
   #isDefaultIgnorable;
 
+  /** @type {boolean} Whether it is a `Prepended_Concatenation_Mark`. */
+  #isPrependedConcatenationMark;
+
   /** @type {boolean} Whether it is an `Emoji`. */
   #isEmoji;
+
+  /** @type {boolean} Whether it is an `Emoji_Modifier`. */
+  #isEmojiModifier;
+
+  /** @type {boolean} Whether it is an `Emoji_Modifier_Base`. */
+  #isEmojiModifierBase;
 
   /** @type {boolean} Whether it is `Extended_Pictographic`. */
   #isExtendedPictographic;
@@ -43,21 +52,30 @@ export class UnicodeProperties {
    * @param {string} indicConjunctBreak The `Indic_Conjunct_Break`.
    * @param {boolean} isDefaultIgnorable Whether it is a
    *   `Default_Ignorable_Code_Point`.
+   * @param {boolean} isPrependedConcatenationMark Whether it is a
+   *   `Prepended_Concatenation_Mark`.
    * @param {boolean} isEmoji Whether it is an `Emoji`.
+   * @param {boolean} isEmojiModifier Whether it is an `Emoji_Modifier`.
+   * @param {boolean} isEmojiModifierBase Whether it is an
+   *   `Emoji_Modifier_Base`.
    * @param {boolean} isExtendedPictographic Whether it is
    *   `Extended_Pictographic`.
    */
   constructor(generalCategory, eastAsianWidth, hangulSyllableType,
-      graphemeClusterBreak, indicConjunctBreak, isDefaultIgnorable, isEmoji,
-      isExtendedPictographic) {
-    this.#generalCategory        = generalCategory;
-    this.#eastAsianWidth         = eastAsianWidth;
-    this.#hangulSyllableType     = hangulSyllableType;
-    this.#graphemeClusterBreak   = graphemeClusterBreak;
-    this.#indicConjunctBreak     = indicConjunctBreak;
-    this.#isDefaultIgnorable     = isDefaultIgnorable;
-    this.#isEmoji                = isEmoji;
-    this.#isExtendedPictographic = isExtendedPictographic;
+      graphemeClusterBreak, indicConjunctBreak, isDefaultIgnorable,
+      isPrependedConcatenationMark, isEmoji, isEmojiModifier,
+      isEmojiModifierBase, isExtendedPictographic) {
+    this.#generalCategory              = generalCategory;
+    this.#eastAsianWidth               = eastAsianWidth;
+    this.#hangulSyllableType           = hangulSyllableType;
+    this.#graphemeClusterBreak         = graphemeClusterBreak;
+    this.#indicConjunctBreak           = indicConjunctBreak;
+    this.#isDefaultIgnorable           = isDefaultIgnorable;
+    this.#isPrependedConcatenationMark = isPrependedConcatenationMark;
+    this.#isEmoji                      = isEmoji;
+    this.#isEmojiModifier              = isEmojiModifier;
+    this.#isEmojiModifierBase          = isEmojiModifierBase;
+    this.#isExtendedPictographic       = isExtendedPictographic;
 
     Object.freeze(this);
   }
@@ -117,9 +135,30 @@ export class UnicodeProperties {
     return this.#isEmoji;
   }
 
+  /** @returns {boolean} Whether it is an `Emoji_Modifier`, a skin tone. */
+  get isEmojiModifier() {
+    return this.#isEmojiModifier;
+  }
+
+  /**
+   * @returns {boolean} Whether it is an `Emoji_Modifier_Base`, which an
+   * `Emoji_Modifier` can modify.
+   */
+  get isEmojiModifierBase() {
+    return this.#isEmojiModifierBase;
+  }
+
   /** @returns {boolean} Whether it is `Extended_Pictographic`. */
   get isExtendedPictographic() {
     return this.#isExtendedPictographic;
+  }
+
+  /**
+   * @returns {boolean} Whether it is a `Prepended_Concatenation_Mark`: a format
+   * character which is visible, as `U+0600` is.
+   */
+  get isPrependedConcatenationMark() {
+    return this.#isPrependedConcatenationMark;
   }
 
   //

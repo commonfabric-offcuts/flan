@@ -9,5 +9,5 @@
 "\u{9be}"        // A spacing mark alone: one.
 "\u{995, 9be}"   // A consonant with that spacing mark: two.
 "\u{915, 93f}"   // Another consonant with a spacing mark: two.
-"\u{e01, e33}"   // A consonant with a vowel which is a letter, not a mark: one.
+"\u{e01, e33}"   // A consonant with a vowel which is a letter, and attaches: two.
 "\u{600}1"       // An Arabic number sign before a digit, one cluster: one.
