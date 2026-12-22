@@ -3924,4 +3924,12 @@ fn arity_is_checked_before_unknown_keywords_and_arg_class() {
         eval_err_msg(r#""abc".locate(1, from: "bad")"#, ParseMode::Eval),
         "e:1:14: Argument 1 of `.locate()` must be a `String`; got a value of class `Int`."
     );
+    assert_eq!(
+        eval_err_msg("intrinsics.interpolate(zz: 1, aa: 2)", ParseMode::Eval),
+        "e:1:1-36: Method `.interpolate()` takes no keyword arguments `aa` and `zz`."
+    );
+    assert_eq!(
+        eval_err_msg("intrinsics.interpolate()", ParseMode::Eval),
+        "e:1:1-24: Method `.interpolate()` takes at least 1 argument; got 0."
+    );
 }

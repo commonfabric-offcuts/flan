@@ -3908,9 +3908,9 @@ impl<'a> Vm<'a> {
         resolve_arg_span: &dyn Fn(usize) -> Option<Span>,
         call_span: Span,
     ) -> Result<VmAction, EvalError> {
-        check_positional_count(name, 1, None, pos_args.len())
-            .map_err(|e| EvalError::Runtime(e.with_span(call_span.clone())))?;
         check_no_keywords(name, keywords)
+            .map_err(|e| EvalError::Runtime(e.with_span(call_span.clone())))?;
+        check_positional_count(name, 1, None, pos_args.len())
             .map_err(|e| EvalError::Runtime(e.with_span(call_span.clone())))?;
 
         let arg1_span = resolve_arg_span(1).unwrap_or_else(|| call_span.clone());
