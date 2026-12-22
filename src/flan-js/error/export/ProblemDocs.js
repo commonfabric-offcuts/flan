@@ -945,8 +945,13 @@ export class ProblemDocs {
 
       ['OptionUnknown', {
         doc:
-          'An option key which is not one of the options.',
-        forms: [{ subject: 'print' }, { subject: 'keyword' }]
+          'Options with keys which are not options. _keys_ are every such '
+          + 'key, in the order of a record\'s keys, as for '
+          + '[`KeywordUnknown`](#keywordunknown).',
+        forms: [
+          { subject: 'print' }, { subject: 'keyword' },
+          { subject: 'print', keys: ['j', 'k'] }
+        ]
       }],
 
       ['OptionWrongClass', {
