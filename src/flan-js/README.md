@@ -22,8 +22,13 @@ A set of packages under the umbrella name `@this`, one directory each; see the
 what a package contains and how packages import one another. In dependency
 order, each depending only on those before it:
 
+* `unicode/` (`@this/unicode`): what the implementation needs of Unicode, from
+  data of its own, of the version which the release provides:
+  `UnicodeProperties` (the properties of a character), `GraphemeCluster` (the
+  division of a text into grapheme clusters), and `RgiEmoji` (the emoji
+  recommended for general interchange).
 * `text-syntax/` (`@this/text-syntax`): the basics of Flan's text syntax
-  which the error classes need, with no dependencies of its own:
+  which the error classes need, with no dependency but `@this/unicode`:
   `IdentifierUtil` (the identifier syntax) and `StringEscapes` (a string's
   escapes).
 * `error/` (`@this/error`): the error classes, `FlanError` and its
@@ -46,15 +51,14 @@ order, each depending only on those before it:
   them.
 * `text-width/` (`@this/text-width`): the display width of text, as a
   terminal lays it out: `TextWidth`, and `TextCell`, a grapheme cluster
-  with its width, over the external `string-width`.
+  with its width.
 * `sha256/` (`@this/sha256`): `Sha256`, which picks the best available
   implementation: the host's `node:crypto` under Node (private
   `NodeHasher`, the one library file that touches a Node module, which it
   asks the host for at run time rather than importing), chosen as it loads,
-  and otherwise the pure-JS `@noble/hashes` (`NobleHasher`), one of the
-  project's two external runtime dependencies (`string-width` is the
-  other), imported on demand by `Sha256.init()` (which `Flan.init()`
-  calls).
+  and otherwise the pure-JS `@noble/hashes` (`NobleHasher`), the
+  project's one external runtime dependency, imported on demand by
+  `Sha256.init()` (which `Flan.init()` calls).
 * `lexer/` (`@this/lexer`): lexing infrastructure with no knowledge of any
   grammar: `CharStream` (a bounded-lookahead character stream over a chunk
   source, with marks), `Token`, `BaseTokenizer`, `PunctuationSet` (a

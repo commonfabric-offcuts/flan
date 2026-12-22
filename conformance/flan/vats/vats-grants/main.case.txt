@@ -1,109 +1,115 @@
 #
-# A vat's grant is what its `init` is given, from what the making vat holds:
-# data, and objects, each crossing into the vat as values cross between
-# vats (see `vats-crossing.txt`). A program which declares `main` takes it
-# as `main`'s argument; any other program takes it through the names it
-# uses free, each bound to the grant's entry of that name. (Each vat has
-# its own intrinsics, whose `intrinsics.iota()` and `intrinsics.exit` are
-# the vat's own; there is nothing to grant for them.)
+# A vat's grant is what `vats.make()` is given as `grant:`, from what the
+# making vat holds: data, and objects, each crossing into the vat as values
+# cross between vats (see `vats-crossing`). Any program takes it through the
+# names it uses free, each bound to the grant's entry of that name, one which
+# declares `main` included. (Each vat has its own intrinsics, whose
+# `intrinsics.iota()` and `intrinsics.exit` are the vat's own; there is
+# nothing to grant for them.)
 #
 
 $ flan --eval "$(cat data.flan)"
 42
 --
 
+# A program which declares `main` may use the grant's names in `main`, in its
+# other top-level code, and in its other functions.
+
 $ flan --eval "$(cat main.flan)"
-42
---
-
-# The grant's other entries are no harm, and a name the program uses free
-# which the grant lacks fails the initialization, ending the vat.
-
-$ flan --eval "$(cat extra.flan)"
-2
---
-
-$ flan --eval "$(cat missing.flan)"
 [
-  "The vat's grant must have an entry named `b`.",
-  #core.problem.VatInitFailed@1 {}
+  42,
+  25
 ]
 --
 
-# A grant which does not fit is the error of the call of `init`, located
-# there: one which lacks a name (with no grant, every name is lacking; the
-# first the program uses is the one reported), or one which is not a record.
+# What a program declares hides the grant's entry of the same name.
 
-$ flan --eval 'vats.make(dataFormats.flanCode.parse("b + a")).init()'
+$ flan --eval "$(cat hidden.flan)"
+[
+  1,
+  2,
+  30,
+  5
+]
+--
+
+# The grant's other entries are no harm, whatever their names: one may be that
+# of an import which every program has, or no name which a program can write
+# but as `#ident("...")`.
+
+$ flan --eval "$(cat extra.flan)"
+[
+  1,
+  2
+]
+--
+
+# Making the vat runs none of the program, nor any method of what it is
+# granted.
+
+$ flan --eval "$(cat noCode.flan)"
+made
+from the program: top
+from the program: main
+--
+
+# A name which the program uses free and which the grant lacks is an unbound
+# variable, an error of `make`, whatever kind of program it is. With no grant,
+# every name is lacking.
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("b + a"))'
 --
 stderr:
-program:1:1-53: The vat's grant must have an entry named `b`.
+program:1:1-46: Unbound variable: `b`.
 --
 exit 1
 
-$ flan --eval 'vats.make(dataFormats.flanCode.parse("a + 1")).init(5)'
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("it + a", form: @topLevel, itemName: @it), grant: {})'
 --
 stderr:
-program:1:1-54: The vat's grant must be a `Record`; got a value of class `Int`.
+program:1:1-90: Unbound variable: `a`.
 --
 exit 1
 
-# Its stack is the making program's, and it can be caught there. The vat has
-# ended, so it cannot be initialized again, with a grant which fits or not.
+# It is the first one, in the order in which the program first uses them,
+# located in the program by the problem's `span`.
 
-$ flan --eval "$(cat misfit.flan)"
-[#core.problem.GrantNameMissing@1{name:@a},["program@87+13","program@173+15","program@449+11"],#core.problem.VatInitFailed@1{},"The vat has ended: The vat's initialization did not complete."]
-[#core.problem.PartWrongClass@1{className:@Function,expected:[@Record],part:"the vat's grant"},["program@87+13","program@173+15","program@512+19"],#core.problem.VatInitFailed@1{},"The vat has ended: The vat's initialization did not complete."]
---
-
-# An error of a call in the vat's program is the program's own, located in
-# its text, and so is an error of its `main`, which takes the grant as its
-# argument.
-
-$ flan --eval 'vats.make(dataFormats.flanCode.parse("fn f(k: k) => k\nf()", path: "kid")).init({ a: 1 })'
---
-stderr:
-kid@16+3: Function `f` requires the keyword argument `k`.
---
-exit 1
-
-$ flan --eval 'vats.make(dataFormats.flanCode.parse("fn main(g) => g", path: "kid")).init()'
---
-stderr:
-kid@0+15: Function `main` takes 1 argument; got 0.
---
-exit 1
-
-# With `grantNames`, `make` checks the program's free names against the
-# names the grant will have: the first one not among them, in the order the
-# program first uses them, is an unbound variable now, located in the
-# program by the problem's `span`. The names are symbols or strings; a
-# program declaring `main` has no free names to check; and the check comes
-# before that of the program's imports.
-
-$ flan --eval "$(cat checked.flan)"
+$ flan --eval "$(cat unbound.flan)"
 ["Unbound variable: `c`.","kid:1:1"]
 ["Unbound variable: `d`.","kid:2:5"]
 @Vat
 ["Unbound variable: `c`.","kid:1:1"]
 --
 
+# It is found before what is wrong with an import, and after what makes the AST
+# no program of a vat.
+
 $ flan --eval "$(cat kinds.flan)"
 "Unbound variable: `x`."
-@Vat
+"Unbound variable: `x`."
+"Argument 1 of `.make()` must be a `Program`: A program which declares `main` has no result of its own."
 --
 
-$ flan --eval 'vats.make(dataFormats.flanCode.parse("1"), grantNames: @a)'
+# The grant is a record. One left out is as an empty one.
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("1"), grant: fn () => 1)'
 --
 stderr:
-program:1:1-58: Keyword argument `grantNames` must be an `Array`; got a value of class `Symbol`.
+program:1:1-61: Keyword argument `grant` must be a `Record`; got a value of class `Function`.
 --
 exit 1
 
-$ flan --eval 'vats.make(dataFormats.flanCode.parse("1"), grantNames: [@a, 1])'
+$ flan --eval '=> vats.make(dataFormats.flanCode.parse("=> 1"), grant: ?void).init()'
+1
+--
+
+# An error of a call in the vat's program is the program's own, located in
+# its text.
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("fn f(k: k) => k\nf()", path: "kid"), grant: { a: 1 }).init()'
 --
 stderr:
-program:1:1-63: Keyword argument `grantNames` must be an array of names, each a `symbol` or a `string`; got an element of class `Int`.
+kid@16+3: Function `f` requires the keyword argument `k`.
 --
 exit 1
 

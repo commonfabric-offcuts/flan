@@ -1591,16 +1591,17 @@ fn check_unbound_variables(
                 // Pop instance scope, then pop class scope.
                 stack.push(UnboundWork::PopScope);
                 stack.push(UnboundWork::PopScope);
-                // Methods, constructor, helpers in Translator.js order
-                // (helpers, constructor, methods); their param/result guards
-                // resolve in `classScope` (skipping `instanceScope`).
+                // Push in reverse of JS `FreeVariables` order:
+                // instance_vars guards -> instance_constructor -> instance_methods -> instance_funcs.
+                // Param/result guards of constructor, methods, and helpers resolve
+                // in `classScope` (skipping `instanceScope`).
+                for f in cls.instance_funcs.iter().rev() {
+                    stack.push(UnboundWork::FnDef(f, true));
+                }
                 for m in cls.instance_methods.iter().rev() {
                     stack.push(UnboundWork::FnDef(m, true));
                 }
                 stack.push(UnboundWork::FnDef(&cls.instance_constructor, true));
-                for f in cls.instance_funcs.iter().rev() {
-                    stack.push(UnboundWork::FnDef(f, true));
-                }
                 // Instance variable guards resolve in `instanceScope`.
                 for v in cls.instance_vars.iter().rev() {
                     if let Some(ref g) = v.guard {
@@ -2519,5 +2520,66 @@ mod tests {
         handle
             .join()
             .expect("1 MiB thread finished without stack overflow");
+    }
+
+    #[test]
+    fn locates_constructor_redeclarations_at_name_and_orders_unbound_vars_like_js() {
+        // Declared-name locations (#234): `const`, `let ?`, `fn`, `class`, `#ident(...)`.
+        for (src, expected_col) in [
+            ("class A { const x; constructor(a) { const x = a } }", 43),
+            (
+                "class A { const x; constructor(a) { const y = a; x = y; let ?x = a } }",
+                62,
+            ),
+            (
+                "class A { const x; constructor(a) { x = a; fn f() => 1; fn x() => f() } }",
+                60,
+            ),
+            (
+                "class A { const x = 1; constructor() { if (x == 1) { class x {} } } }",
+                60,
+            ),
+            (
+                "class A { const x = 1; constructor() { void; const #ident(\"x\") = 1 } }",
+                52,
+            ),
+        ] {
+            let err = check_eval(src).unwrap_err().to_string();
+            assert_eq!(
+                err,
+                format!(
+                    "t:1:{expected_col}: Cannot declare `x` in the constructor: it is an instance variable's name."
+                ),
+                "source: {src}"
+            );
+        }
+
+        // Unbound-variable walk order matches JS `FreeVariables`:
+        // ivar guards -> constructor (including ivar initializers) -> methods -> helpers.
+        for (src, expected_name) in [
+            ("class { unused const ?w = x; unused fn f0() { z } }", "x"),
+            ("class { unused fn f0() { z }; unused const ?w = x }", "x"),
+            ("class { unused fn f0() { z }; public m() { y } }", "y"),
+            (
+                "class { public m() { y }; unused const w :: ?G = x; unused fn f0() { z } }",
+                "G",
+            ),
+            (
+                "class { public m() { y }; unused const ?w = x; unused fn f0() { z } }",
+                "x",
+            ),
+            (
+                "class { unused fn f0() { z }; public m() :: R => y; constructor() { w } }",
+                "w",
+            ),
+        ] {
+            let err = check_eval(src)
+                .unwrap_err()
+                .format_with_source(Some(src), Some("t"));
+            assert!(
+                err.contains(&format!("Unbound variable: `{expected_name}`.")),
+                "for `{src}` expected unbound `{expected_name}`, got `{err}`"
+            );
+        }
     }
 }

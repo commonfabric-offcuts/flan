@@ -4,6 +4,7 @@ import * as repl from 'node:repl';
 import { PassThrough } from 'node:stream';
 import * as vm from 'node:vm';
 
+import { EntryHistory } from '#p/EntryHistory';
 import { ReplInputFilter } from '#p/ReplInputFilter';
 
 /**
@@ -54,6 +55,13 @@ export class NodeRepl {
    */
   static #RUN_SCRIPT = new vm.Script(
     "globalThis[Symbol.for('flan.cli-node.repl.run')]()");
+
+  /** @type {string} The keys which can end a session: Enter, Ctrl-C, Ctrl-D. */
+  static #ENDING_KEYS = '\r\n\x03\x04';
+
+  /** @type {RegExp} Matches just after each of {@link #ENDING_KEYS}. */
+  static #AFTER_ENDING_KEY_REGEX =
+    new RegExp(`(?<=[${NodeRepl.#ENDING_KEYS}])`);
 
   /** @type {string} Enable bracketed paste and xterm `modifyOtherKeys=1`. */
   static #ENABLE_TERMINAL_MODES = '\x1b[?2004h\x1b[>4;1m';
@@ -124,10 +132,24 @@ export class NodeRepl {
     const proxy       = new PassThrough();
     const realStdio   = isTTY && (input === process.stdin)
       && (output === process.stdout);
+    const history     = new EntryHistory();
     let   wantNewline  = false;
     let   inPromptMode = false;
     let   exitStatus   = 0;
     let   closed       = false;
+
+    /**
+     * @type {?Array<string>} The array which `node:repl` goes through on `Up`
+     *   and `Down`, the latest entry first, or `null` before it first gives it
+     *   to us.
+     */
+    let liveHistory = null;
+
+    /**
+     * @type {?string} The entry being submitted as `node:repl` would keep it,
+     *   or `null` for none. (Its lines are in the reverse order there.)
+     */
+    let submitted = null;
 
     /**
      * Synchronously disables terminal escape modes and raw mode if active.
@@ -190,13 +212,29 @@ export class NodeRepl {
       }
     };
 
+    /**
+     * Passes input on to `node:repl` up to the key which ends the session, if
+     * it has one, and drops the rest. `node:repl` acts on every key of a
+     * chunk, even after one which closes it, so we end a chunk at each key
+     * which can end the session, and write the next only if that one did not.
+     *
+     * @param {string} text The input.
+     */
+    const writeToRepl = (text) => {
+      for (const chunk of text.split(NodeRepl.#AFTER_ENDING_KEY_REGEX)) {
+        if (closed) {
+          return;
+        }
+
+        proxy.write(chunk);
+      }
+    };
+
     const filter = new ReplInputFilter(
-      (text) => {
-        proxy.write(text);
-      },
+      writeToRepl,
       () => {
         wantNewline = true;
-        proxy.write('\r');
+        writeToRepl('\r');
       });
 
     /**
@@ -289,6 +327,24 @@ export class NodeRepl {
     restoreTerminalInput();
 
     /**
+     * Makes the history which `node:repl` goes through the one we keep.
+     */
+    const syncHistory = () => {
+      liveHistory?.splice(0, liveHistory.length, ...history.entries);
+    };
+
+    /**
+     * Adds the entry just submitted to the history.
+     */
+    const addToHistory = () => {
+      if (submitted !== null) {
+        history.add(submitted);
+        submitted = null;
+        syncHistory();
+      }
+    };
+
+    /**
      * Evaluates one entry submitted by `node:repl`.
      *
      * @param {string} cmd The raw command text from `node:repl`.
@@ -299,9 +355,12 @@ export class NodeRepl {
     const evalEntry = (cmd, _ctx_unused, _file_unused, callback) => {
       if (wantNewline) {
         wantNewline = false;
+        submitted   = null;
         callback(new repl.Recoverable(new Error()));
         return;
       }
+
+      addToHistory();
 
       const entry = cmd
         .replaceAll('\r\n', '\n')
@@ -330,7 +389,6 @@ export class NodeRepl {
 
       if (outcome.exitStatus !== null) {
         exitStatus = outcome.exitStatus;
-        closed     = true;
         server.close();
         return;
       }
@@ -358,6 +416,16 @@ export class NodeRepl {
       eval:            evalEntry
     });
 
+    // However the session ends (an entry's exit, `Ctrl-D`, or the second
+    // `Ctrl-C`), it ends here, and at once for `writeToRepl()`: `close()`
+    // itself closes the server only on a later tick.
+    const closeServer = server.close.bind(server);
+
+    server.close = () => {
+      closed = true;
+      closeServer();
+    };
+
     // Clear all built-in Node dot commands and wrap `node:repl`'s `'line'`
     // listener so lines starting with `.` never trigger `Invalid REPL keyword`
     // and are always forwarded straight to Flan (without altering history).
@@ -366,6 +434,16 @@ export class NodeRepl {
     for (const name of Object.keys(commands)) {
       delete commands[name];
     }
+
+    // `node:repl` adds an entry to its history at each line of it, replacing
+    // what it added at the line before, which goes wrong where it did not add
+    // that one (a blank line, or one the same as the entry before). So we take
+    // back each change it makes, and add an entry once it is whole.
+    server.on('history', (/** @type {Array<string>} */ entries) => {
+      liveHistory = entries;
+      submitted   = entries[0];
+      syncHistory();
+    });
 
     let sawSigint = false;
 
@@ -413,7 +491,6 @@ export class NodeRepl {
 
     return new Promise((resolve) => {
       server.on('exit', () => {
-        closed = true;
         unregisterCrashHandlers();
         filter.dispose();
         input.off('data', onInputData);

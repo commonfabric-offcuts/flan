@@ -640,10 +640,11 @@ fn check_constructor(
         }
         if let Some(ref n) = p.name {
             if ivars.contains_key(n) {
+                let decl_span = p.name_span.as_ref().unwrap_or(&p.span);
                 return Err(syn_err(
                     source,
                     path,
-                    span_or(&p.span, span_or(&ctor.span, &node.span)),
+                    span_or(decl_span, span_or(&ctor.span, &node.span)),
                     format!(
                         "Cannot declare `{}` in the constructor: it is an instance variable's name.",
                         reference_text_of(n)
@@ -984,19 +985,23 @@ fn analyze_expr_iter<'a>(
                             // header to `shadow` before checking any guard,
                             // initializer, or function body (`ClassChecks.#analyze`).
                             for s in &statements[start..idx] {
-                                let dname = match s {
-                                    Statement::Const(c) => Some(&c.name),
-                                    Statement::Let(l) => Some(&l.name),
-                                    Statement::Fn(f) => f.name.as_ref(),
-                                    Statement::Class(c) => c.name.as_ref(),
-                                    _ => None,
+                                let (dname, dspan) = match s {
+                                    Statement::Const(c) => (Some(&c.name), &c.name_span),
+                                    Statement::Let(l) => (Some(&l.name), &l.name_span),
+                                    Statement::Fn(f) => {
+                                        (f.name.as_ref(), f.name_span.as_ref().unwrap_or(&f.span))
+                                    }
+                                    Statement::Class(c) => {
+                                        (c.name.as_ref(), c.name_span.as_ref().unwrap_or(&c.span))
+                                    }
+                                    _ => (None, block_here),
                                 };
                                 if let Some(n) = dname {
                                     if ctx.ivars.contains_key(n) {
                                         return Err(syn_err(
                                             ctx.source,
                                             ctx.path,
-                                            block_here,
+                                            span_or(dspan, block_here),
                                             format!(
                                                 "Cannot declare `{}` in the constructor: it is an instance variable's name.",
                                                 reference_text_of(n)

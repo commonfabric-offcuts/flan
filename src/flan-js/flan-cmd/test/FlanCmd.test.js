@@ -691,8 +691,8 @@ describe('FlanCmd: writing output', () => {
 
   test('ends the vats the program made, closing their files, when it ends', () => {
     const make = 'const v = vats.make(dataFormats.flanCode.parse('
-      + '"fileSystem.openWrite(\\"out.txt\\"); => 1")); '
-      + 'v.init({ :fileSystem }); ';
+      + '"fileSystem.openWrite(\\"out.txt\\"); => 1"), grant: { :fileSystem }); '
+      + 'v.init(); ';
 
     for (const end of ['', 'intrinsics.exit.break(3)', '[1][@x]']) {
       const { events } = runLogged(['--eval', `${make}${end}`]);
