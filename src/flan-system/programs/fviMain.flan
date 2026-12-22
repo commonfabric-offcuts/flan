@@ -96,8 +96,9 @@ fn main(grant :: Record) :: Object {
   const program   = { path: source[@path], text: source[@text] }
 
   ---
-  Writes an error message to `stderr`, and exits with a status. If the user's program has
-  closed `stderr`, which is this program's too, the message has nowhere to go.
+  Writes an error message to `stderr`, and exits with a status. If the user's
+  program has closed `stderr`, which is this program's too, the message has
+  nowhere to go.
 
   * args:
     * line: The message's line, without its newline.
