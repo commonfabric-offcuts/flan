@@ -218,7 +218,7 @@ flan/errors/errors-stack/main.case.txt:14
 flan/errors/errors-stack/main.case.txt:47
 flan/errors/errors-stack/main.case.txt:104
 flan/errors/errors-throw/main.case.txt:63
-flan/errors/errors-throw/main.case.txt:149
+flan/errors/errors-throw/main.case.txt:166
 flan/exit/exit-status.case.txt
 flan/functions/functions-argGuards/main.case.txt:515
 flan/functions/functions-constructionGuards/main.case.txt:20
