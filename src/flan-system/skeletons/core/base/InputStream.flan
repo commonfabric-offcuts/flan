@@ -17,7 +17,7 @@ where the evaluating context has it, or by opening a file with a
   the input, a read produces `void`, but for `.readAll()`, whose result is
   empty.
 * A read of a closed stream is the error
-  [`StreamClosed`](../../../../../docs/manual/flan/errors.md#streamclosed),
+  [`StreamClosed`](../../../../../docs/flan/errors.md#streamclosed),
   located at the call, and not the end of the input. The evaluating context may
   close a stream, as well as the program.
 

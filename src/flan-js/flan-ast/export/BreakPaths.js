@@ -1,3 +1,5 @@
+import { FabricSymbol } from '@this/data-model';
+
 import { AstWalk } from '#p/AstWalk';
 import { Block } from '#x/Block';
 
@@ -49,6 +51,12 @@ export class BreakPaths {
   #needsBreaker;
 
   /**
+   * @type {boolean} Whether the breaker is referred to other than to call its
+   * `break`.
+   */
+  #isReachable;
+
+  /**
    * Constructs an instance.
    *
    * @param {Readonly<Set<Call>>} calls The breaker's calls which can end the
@@ -56,11 +64,14 @@ export class BreakPaths {
    * @param {Readonly<Set<FlanNode>>} onPath The nodes on their paths.
    * @param {boolean} needsBreaker Whether the breaker is referred to
    *   otherwise.
+   * @param {boolean} isReachable Whether it is referred to other than to call
+   *   its `break`.
    */
-  constructor(calls, onPath, needsBreaker) {
+  constructor(calls, onPath, needsBreaker, isReachable) {
     this.#calls        = calls;
     this.#onPath       = onPath;
     this.#needsBreaker = needsBreaker;
+    this.#isReachable  = isReachable;
     Object.freeze(this);
   }
 
@@ -94,6 +105,16 @@ export class BreakPaths {
     return this.#needsBreaker;
   }
 
+  /**
+   * @returns {boolean} Whether the breaker is referred to other than to call
+   * its method `break`, as `breaker k` does and `break k` does not: if not, no
+   * program can reach the breaker, though one may be made (see
+   * {@link #needsBreaker}).
+   */
+  get isReachable() {
+    return this.#isReachable;
+  }
+
   //
   // Static members
   //
@@ -120,6 +141,9 @@ export class BreakPaths {
     // hides is to this block's breaker.
     /** @type {Set<FlanNode>} */
     const refs     = new Set();
+    // The references which are the targets of calls of `break`.
+    /** @type {Set<FlanNode>} */
+    const breaking = new Set();
     const contents = Block.of([...block.statements], block.result,
       block.span, null, [...block.vars], [...block.funcs]);
 
@@ -128,6 +152,9 @@ export class BreakPaths {
         if ((node.kind === 'varRef') && (node.name === name)
             && !(/** @type {Set<string>} */ (shadow).has(name))) {
           refs.add(node);
+        } else if ((node.kind === 'call')
+            && (BreakPaths.#methodNameElseNull(node) === 'break')) {
+          breaking.add(node.target);
         }
 
         return null;
@@ -171,8 +198,9 @@ export class BreakPaths {
     /** @type {Set<FlanNode>} */
     const targets      = new Set([...calls, ...tailCalls].map((c) => c.target));
     const needsBreaker = [...refs].some((r) => !targets.has(r));
+    const isReachable  = [...refs].some((r) => !breaking.has(r));
 
-    return new BreakPaths(calls, onPath, needsBreaker);
+    return new BreakPaths(calls, onPath, needsBreaker, isReachable);
   }
 
   /**
@@ -237,6 +265,34 @@ export class BreakPaths {
       && (/** @type {ReadonlyArray<*>} */ (node.args).length <= 1)
       && (node.target.kind === 'varRef')
       && (node.target.name === name);
+  }
+
+  /**
+   * Gets the name of the method which a call names. A call with an optional
+   * argument, as `break k ?v` is, or with a spread, has no message in the tree,
+   * but one made as it runs, by a call of the intrinsic `message`, whose first
+   * argument is the name.
+   *
+   * @param {Call} node The call.
+   * @returns {?string} The name, or `null` if the tree does not have it.
+   */
+  static #methodNameElseNull(node) {
+    if (node.staticMessage !== null) {
+      return node.name;
+    }
+
+    const message = /** @type {*} */ (node.message);
+
+    if ((message.kind !== 'call') || (message.target.kind !== 'intrinsics')
+        || (message.staticMessage === null) || (message.name !== 'message')) {
+      return null;
+    }
+
+    const [name] = message.args;
+
+    return ((name?.kind === 'literal') && (name.value instanceof FabricSymbol))
+      ? name.value.string
+      : null;
   }
 
   static {

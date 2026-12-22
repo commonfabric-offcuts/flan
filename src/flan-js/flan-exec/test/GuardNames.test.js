@@ -4,7 +4,6 @@ import { FlanRuntimeError } from '@this/error';
 import { ImportSources, Vat, VatMaker } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 
-import { Environment } from '#p/Environment';
 import { FlanModules } from '#p/FlanModules';
 
 /**
@@ -219,8 +218,7 @@ describe('immutable guard-name rule (`MutableGuard`)', () => {
 
     // Module `const` binding as a guard.
     const mod = FlanModules._testing_loadText('core', 'ok',
-      'const G = Int\nexport const n :: G = 7\nexport fn f(x :: G) :: G => x\n',
-      Environment.fromBindings(new Map(), new IotaFactory()));
+      'const G = Int\nexport const n :: G = 7\nexport fn f(x :: G) :: G => x\n');
 
     expect(mod.getElseNull('n')).toEqual(new FabricInt(7n));
   });

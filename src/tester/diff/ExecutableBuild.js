@@ -7,15 +7,18 @@ import { BaseBuild } from './BaseBuild.js';
 import { RunOutcome } from './RunOutcome.js';
 
 /**
- * An `fvi` executable (the standalone binary, the Rust CLI, or any other),
- * run as a process for each run: stdin through a pipe, stdout and stderr
- * through pipes, in a scratch directory of its own that holds the run's
- * `--read-from` files, with an environment of just `PATH` and `HOME` (the
- * scratch directory), as the conformance harness has it. Node-only.
+ * An `fvi` or `flan` executable (the standalone binary, the Rust CLI, or any
+ * other), run as a process for each run: stdin through a pipe, stdout and
+ * stderr through pipes, in a scratch directory of its own that holds the run's
+ * files, with an environment of just `PATH` and `HOME` (the scratch directory),
+ * as the conformance harness has it. Node-only.
  */
 export class ExecutableBuild extends BaseBuild {
   /** @type {string} The directory under which each run gets its own. */
   #workDir;
+
+  /** @type {?number} The most a run may take, in msec, or `null`. */
+  #timeoutMsec;
 
   /**
    * Constructs an instance.
@@ -23,10 +26,13 @@ export class ExecutableBuild extends BaseBuild {
    * @param {string} path The executable.
    * @param {string} workDir The directory under which each run gets a
    *   scratch directory of its own, removed after the run.
+   * @param {?number} [timeoutMsec] The most a run may take, in msec, after
+   *   which it is killed, or `null` for no limit.
    */
-  constructor(path, workDir) {
+  constructor(path, workDir, timeoutMsec = null) {
     super(path);
-    this.#workDir = workDir;
+    this.#workDir     = workDir;
+    this.#timeoutMsec = timeoutMsec;
     Object.freeze(this);
   }
 
@@ -46,7 +52,9 @@ export class ExecutableBuild extends BaseBuild {
 
   /**
    * A process that ends by a signal has no exit status: its outcome has the
-   * status `-1`, with the signal's name after what was written to stderr.
+   * status `-1`, with the signal's name after what was written to stderr. One
+   * which is killed at the time limit is {@link RunOutcome.TIMED_OUT}, whatever
+   * it wrote, which would depend on how fast it ran.
    *
    * @override
    */
@@ -81,11 +89,27 @@ export class ExecutableBuild extends BaseBuild {
       });
       const out = [];
       const err = [];
+      let   timedOut = false;
+      const timer    = (this.#timeoutMsec === null)
+        ? null
+        : setTimeout(() => {
+          timedOut = true;
+          child.kill('SIGKILL');
+        }, this.#timeoutMsec);
 
       child.stdout.on('data', (chunk) => out.push(chunk));
       child.stderr.on('data', (chunk) => err.push(chunk));
       child.on('error', reject);
       child.on('close', (status, signal) => {
+        if (timer !== null) {
+          clearTimeout(timer);
+        }
+
+        if (timedOut) {
+          resolve(RunOutcome.TIMED_OUT);
+          return;
+        }
+
         const stdout = ExecutableBuild.#DECODER.decode(Buffer.concat(out));
         let   stderr = ExecutableBuild.#DECODER.decode(Buffer.concat(err));
 

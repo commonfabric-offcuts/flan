@@ -42,13 +42,12 @@ the standard one from a host's facilities (`stdout`, `stderr`, `stdin`,
 `fileSystem`, `terminal`, `vats`, `debugger`, `args`, `argv`, `env`), which
 `fvi` and `flan` both use. A `Vat` is handed only a resolution, with no
 default (`ImportSources.CORE`, the `core:` sources alone, is the least). It
-makes its own built-in grant objects from the resolution's facilities (via
-`@this/std-builtins`' `BuiltIns.makeObjects()`), its own exit breaker, and
-its own intrinsics (whose `iota()` and `exit` are the vat's own), all taking
-ordinary non-negative `iota`s from the vat's `IotaFactory` in deterministic
-order before any program runs. It has the `IotaFactory` that gives the `iota`s
-made in it their sequence numbers, and its global environment, which binds
-no names. A program takes the grant through the names it uses free (see
+makes its own intrinsics (whose `iota()` and `exit` are the vat's own) and then
+its own built-in grant objects from the resolution's facilities (via
+`@this/std-builtins`' `BuiltIns.makeObjects()`), all taking the first `iota`s of
+the vat's `IotaFactory`, before any program runs. It has the `IotaFactory` that
+gives the `iota`s made in it their sequence numbers, and its global environment,
+which binds no names. A program takes the grant through the names it uses free (see
 `Vat#environmentFor()` and `VatMains`). A host catches the vat's exit's
 escape at the program's top: `Vat#exitStatusOf()` gives
 the status an escape by it carries, and `Vat#finish()` finishes it when the
@@ -61,7 +60,7 @@ AST, however it was made.
 
 ## References
 
-* The manual's `docs/manual/flan/README.md`: the evaluation rules this
+* The manual's `docs/flan/README.md`: the evaluation rules this
   package implements.
 * The manual's `docs/manual/runtime/README.md`: vats, the global
   environment, and identity-bearing objects, which `Vat` implements.

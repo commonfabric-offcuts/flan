@@ -14,7 +14,7 @@ run](#the-in-process-run), where the command is not of the shape that run reads.
 So a case pins only what the manual requires of every implementation. What the
 manual leaves to each, such as the figures of `core:implementation` which are an
 implementation's own (see the manual's
-[limits](../docs/manual/limits.md#limits-of-this-implementation)), a case pins
+[limits](../docs/limits.md#limits-of-this-implementation)), a case pins
 by its kind at most, and an implementation's own tests pin the rest.
 
 ## Layout
@@ -166,7 +166,7 @@ header, or a remark introducing a section) is bracketed by a line holding just
 ```
 
 The Flan of a case, in its command lines and its `.flan` files, follows the
-manual's [style guide](../docs/manual/flan/style.md), as the
+manual's [style guide](../docs/flan/style.md), as the
 [Flan coding guidelines](../docs/development/coding-guidelines/flan.md) say.
 A case which departs from it on purpose, because the departure is what it
 tests, says so in a comment beginning `Style departure:`, in the file's header
@@ -319,7 +319,7 @@ $ fvi --read-format=fvj1 --write-format=compact \
 This joining is the harness's and the shell's, not Flan's: it leaves no line
 break in the command's arguments, so it never ends an expression of a program
 the way a line break in Flan text does (see "Top-level programs" in the
-manual's [Flan](../docs/manual/flan/programs.md#top-level-programs) page). A
+manual's [Flan](../docs/flan/programs.md#top-level-programs) page). A
 program written one expression per line is a `.flan` file, given with
 `--load-from`. In a new case, a program too long for about two lines of a
 command line is in a `.flan` file too, unless giving it on the command line is
@@ -475,19 +475,20 @@ that run covers the whole generated suite.
 ## Running
 
 `scripts/dev-conformance` runs every case here against the built `fvi`
-implementations (see `docs/development/building.md`), through the runner
-above; <code>--only=<i>text</i></code> restricts it to the cases whose case
-file's path contains the text (so <code>/<i>area</i>-<i>what</i>.</code> selects
-one case which is a single file, and <code>/<i>area</i>-<i>what</i>/</code> one
-which is a directory), <code>--only-file=<i>path</i></code> selects the case
-files or single commands listed one per line in _path_ (an exact case file path
-or <code><i>path</i>:<i>line</i></code> for the command starting at that
-1-based `$` line, ignoring `#` comments and blank lines),
-<code>--xfail-file=<i>path</i></code> marks case files or
-<code><i>path</i>:<i>line</i></code> commands in _path_ as expected failures
-(an expected failure counts as `expected-fail` only when the command exits
-normally with an unsupported-feature diagnostic — `not supported yet` or `not
-yet implemented` on stderr, or on stdout when the command has `2>&1`, or a
+implementations (see `docs/development/building.md`), through the runner above;
+<code>--only=<i>text</i></code> restricts it to the cases whose case file's path
+contains the text (so <code>/<i>area</i>-<i>what</i>.</code> selects one case
+which is a single file, and <code>/<i>area</i>-<i>what</i>/</code> one which is
+a directory), <code>--only-file=<i>path</i></code> selects the case files or
+single commands listed one per line in _path_ (an exact case file path or
+<code><i>path</i>:<i>line</i></code> for the command starting at that 1-based
+`$` line, ignoring `#` comments and blank lines),
+<code>--xfail-file=<i>path</i></code> marks the commands listed in _path_ as
+expected failures, in the form of `src/flan-rust/conformance-xfail.txt` (see
+"The Rust `flan`" in `docs/development/building.md`), which `--xfail-update`
+writes (an expected failure counts as `expected-fail` only when the command
+exits normally with an unsupported-feature diagnostic — `not supported yet` or
+`not yet implemented` on stderr, or on stdout when the command has `2>&1`, or a
 non-zero exit with empty stderr when the command has `2>/dev/null`; abnormal
 failures such as timeouts, signal kills, or panics, wrong answers or other
 non-unsupported failures, and listed commands that pass all fail the run),
@@ -602,7 +603,7 @@ format, the entry's own fields are the format's outcome and are what is written.
 An entry with `requires` applies only to a reader that meets it
 (`value-probes.md`, "Requirements"): the converter skips one that names a size
 past the guarantee the manual's [FVJ1
-page](../docs/manual/formats/fvj1.md#implementation-guarantees) states for that
+page](../docs/formats/fvj1.md#implementation-guarantees) states for that
 measure, which the converter reads from `fvi` itself
 (`implementation.limits[@fvj1]`). Also skipped, and listed by the converter:
 entries with `patches` or `reencode`, which describe a symbol with no registry

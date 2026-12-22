@@ -112,8 +112,7 @@ ordinary return value that each expression on the path, where it may meet
 one, checks for and hands on (a block's statement, a loop's expression, a
 `try`'s `finally` expression), and that the block's `BreakerExec` takes as
 what it produces. `LocalBreakExec` evaluates both kinds of call. A block whose
-breaker nothing else refers to makes no breaker at all, and uses no `iota`
-sequence number (the manual does not promise breakers' numbers); `while`'s
+breaker nothing else refers to makes no breaker at all; `while`'s
 `break` and `continue`, and `return` from inside a loop or a `try`, so cost no
 escape thrown and caught, and no breaker made each time round. Results,
 `void`s, errors, and the order in which `finally` expressions run are the same
@@ -420,7 +419,7 @@ name-to-binding maps and the vat's `IotaFactory`.
 #### Carrying over to a bytecode
 
 This representation maps directly onto a future bytecode VM (see [A
-bytecode](../manual/future-directions/bytecode.md), a direction under
+bytecode](../future-directions/bytecode.md), a direction under
 consideration):
 
 * `frameSize` is the fixed number of local registers (or stack-frame slots)
@@ -496,26 +495,23 @@ prepare; underneath, the private `FlanRuntime` takes the resolution as its
 
 ### What a host hands a vat
 
-A `Vat` is handed one thing, its host's import resolution, which depends on
-no vat: the `core:` sources, the intrinsics, the host's facilities
-(`ImportSources#facilities`, made by `StandardImports.of()` from print sinks,
-a byte source, a file opener, a terminal facility, a vat maker, and whether
-`debugger` is granted, which `fvi` and `flan` both use), and any data
-(`args`, `argv`, `env`) or mock entries in `ImportSources#grant`. In its
-constructor, before any program, module, or desugaring runs, each `Vat`
-constructs its own built-in capability objects from those facilities via
-`BuiltIns.makeObjects()` (in `BuiltIns.NAMES` order: `stdout`, `stderr`,
-`stdin`, `fileSystem`, `terminal`, `vats`, `debugger` with `debugger.format`),
-followed by its own exit breaker (`FabricBreaker.makeExit()`) and its own copy
-of the host's intrinsics (`FabricIntrinsics#forVat()`). Every one of these
-per-vat built-in objects takes an ordinary non-negative `iota` from the vat's
-`IotaFactory`; capabilities the host did not grant are omitted and consume no
-sequence numbers. One host resolution can serve any number of vats, each with
-its own objects and sequence. A host's `grant` cannot collide with a name made
-from its facilities. A vat has no default resolution: `new Vat()` with none is
-an error (``Missing `imports`: a vat needs an import resolution.``), so every
-maker of a vat states what it grants; `ImportSources.CORE`, the `core:`
-sources alone, is the least, an empty grant with no facilities.
+A `Vat` is handed one thing, its host's import resolution, which depends on no
+vat: the `core:` sources, the intrinsics, the host's facilities
+(`ImportSources#facilities`, made by `StandardImports.of()` from print sinks, a
+byte source, a file opener, a terminal facility, a vat maker, and whether
+`debugger` is granted, which `fvi` and `flan` both use), and any data (`args`,
+`argv`, `env`) or mock entries in `ImportSources#grant`. In its constructor,
+before any program runs, each `Vat` constructs its own copy of the host's
+intrinsics, with its own exit breaker (`FabricIntrinsics#forVat()`), and then
+its own built-in capability objects from those facilities, via
+`BuiltIns.makeObjects()`; capabilities the host did not grant are omitted (see
+[sequence numbers](#sequence-numbers)). One host resolution can serve any number
+of vats, each with its own objects and sequence. A host's `grant` cannot collide
+with a name made from its facilities. A vat has no default resolution: `new
+Vat()` with none is an error (``Missing `imports`: a vat needs an import
+resolution.``), so every maker of a vat states what it grants;
+`ImportSources.CORE`, the `core:` sources alone, is the least, an empty grant
+with no facilities.
 
 A program takes its vat's grant through the names it uses free: it is
 evaluated in its vat's global environment with each of those names the grant
@@ -531,8 +527,7 @@ calls `main` with its arguments; for a top-level program, it takes the keyword
 arguments of the writing of results; and for any other, it takes none.
 `VatMains.initErrorElseNull()` checks the arguments of the last two before the
 call, so that an error of them is one of `init`'s, for its caller to locate.
-Each is an ordinary function, taking the program's sequence numbers as anything
-the program makes does. `fvi` runs its program in a vat made this way, by Flan:
+`fvi` runs its program in a vat made this way, by Flan:
 its top level is the system program `fviMain` (see [System
 Flan](#system-flan)), which makes the vat with `vats.make(program, grant:)`, so
 that a name the grant lacks is a usage error before any input is read;
@@ -621,41 +616,47 @@ program can reach: `this` in static code is the class, and the class finds
 its static methods, `super.<name>`'s, and its private static state there.
 The metaclasses of the built-in classes stay plain `FabricClass`es.
 
-## Built-in objects' sequence numbers
+## Sequence numbers
 
-Within any vat, `iota` sequence numbers fall into three ordered bands:
+The manual specifies every `iota`'s [sequence
+number](../manual/runtime/iota.md#sequence-numbers). In JS:
 
-```
-shared singletons (< 0)  <  vat built-ins (0..)  <  program / desugaring / modules
-```
-
-* **Per-vat built-in objects** (`stdout`, `stderr`, `stdin`, `fileSystem`,
-  `terminal`, `vats`, `debugger`, `debugger.format`, `exit`, and each vat's
-  `intrinsics`) take ordinary non-negative sequence numbers from the vat's
-  `IotaFactory` during `Vat` construction, in deterministic order (the grant
-  objects in `BuiltIns.NAMES` order, then `exit`, then `intrinsics`), before
-  any program, module, or desugaring runs. Absent host facilities consume no
-  sequence numbers.
-* **Shared process-wide singletons** (built-in classes, built-in metaclasses,
-  shared `core:` functions such as `core:tty`'s `modeOf`, `core:errors`'s
-  `messageOf`/`locationOf`, and `core:guards`'s constructors, the data formats
-  of `core:dataFormats`, shared guard singletons, and `core:intrinsics`'s
-  vat-independent standard set) take dynamic negative sequence numbers (`< 0`),
-  allocated downward from `-1` by `IotaFactory.makeShared(name)` at module load.
-  Every shared `iota` (including each built-in class's metaclass `iota`, even
-  though the metaclass object itself is created lazily on first `.class`) must
-  be allocated at module load (or during host setup) and never in response to
-  program execution: vats in one process share that counter, so runtime
-  allocation would let one vat observe what another did and break vat isolation.
-  Being negative guarantees shared singletons never collide with any vat's `0+`
-  sequence and lets `VatSides` identify them with a single `sequence < 0n`
-  check. There is no hand-assigned numbering registry: adding a new built-in
-  class (`FabricClass.define(name)`), shared function, data format, or shared
-  guard requires no numbering step.
+* **The vat's sequence** is its `IotaFactory`'s. `Vat`'s constructor makes its
+  intrinsics and exit breaker (`FabricIntrinsics#forVat()`) and then its grant's
+  objects (`BuiltIns.makeObjects()`, in the order of `BuiltIns.NAMES`, that of
+  the keys), or `VatMaker` crosses the grant which `vats.make()` is given into
+  the vat, before anything of the program's is made.
+* **The system's own things** are numbered by `SystemIotas`, which lists their
+  unique names. So a thing's number is known as it is made, and does not depend
+  on the order in which modules load. A new built-in class, or a new export of a
+  `core:` source, goes into the list, and a unit test compares the list with
+  what the sources export. The Rust has the same list
+  (`flan-exec/src/system_iotas.rs`), which has names in it that the Rust does
+  not support yet.
+* **What every vat shares** is told by `FabricIota#isShared`, and not by its
+  number, since a vat has things of its own which are numbered so too: a
+  function which a `core:` source written in Flan exports, and a top-level
+  program's emit function and face. Those cross between vats as any object of a
+  vat does.
+* **What no program can reach** has an internal `iota`, whose number means
+  nothing (`SystemIotas.INTERNAL`): a class's methods and constructors, a
+  breaker which a program only breaks to (`BreakPaths#isReachable`), what a
+  desugaring makes for itself, what crosses into a top-level program's vat to
+  write its results with (`VatSide#internally()`), and whatever a system Flan
+  module's code makes, whose environment has an `IotaFactory` which makes only
+  these. An `IotaPlan` gives `Translator` the few function and class nodes of
+  the system's code which are otherwise.
+* The emit function of a top-level program which a host runs directly
+  (`PreparedTopLevelProgram`) takes the vat's next number, since a host may run
+  any number of them in one vat.
+* An `Error` with an internal `iota`, thrown by a system Flan module's code (or
+  made for a call into a vat which has ended), is made again with the vat's next
+  number where one would be made of a built-in's error
+  (`ErrorValues.carrierOf()`), so that nothing tells the two apart.
 
 A built-in capability object made again in another vat, as values cross
-between vats (`VatSides`, in `@this/flan-exec`), always takes a fresh `0+`
-`iota` from the receiving vat's `IotaFactory` (except `fileSystem` and `vats`,
+between vats (`VatSides`, in `@this/flan-exec`), always takes a fresh `iota`
+from the receiving vat's `IotaFactory` (except `fileSystem` and `vats`,
 which resolve to the receiving vat's own instance when it has one over the
 same host facility). Each vat's side of crossing (`VatSide`) is found by its
 `IotaFactory`, and holds what stands in it for each object and `iota` of
@@ -667,27 +668,6 @@ elsewhere keeps none of them alive. Each map is weak in the object it is keyed
 by.
 
 The `core:` sources are records, data, and have no numbers.
-
-### Values the runtime makes
-
-Within a vat, no two `iota`s have the same number, without exception, and of
-two `iota`s a program makes, the one made first has the smaller number, which
-is the order the manual's [sequence numbers](../manual/runtime/iota.md#sequence-numbers)
-promise. A vat has one sequence, from `0` up (`IotaFactory#makeIota()`), after
-the shared singletons' negative numbers. A vat's own built-in objects take the
-first numbers of that sequence during vat setup; what a program makes takes
-the next numbers of it, and so does what the runtime makes in a vat on its own
-account: a forwarder, an `iota`'s stand-in, or a remade built-in capability,
-each made as a value crosses into the vat (see `VatSides`); `fvi`'s result
-file, and the functions `FviRunner` grants `fviMain` (`openResultFile` and
-`noteCurrentSourceFile`); the emit function `PreparedTopLevelProgram` makes,
-one for each environment it runs in; what a desugaring makes (its functions,
-and a top-level program's face and its class); and what a `core:` module
-makes, when the vat evaluates it (see the next section). So a program's own
-numbers depend on what the runtime made in its vat before them, which is why
-the manual specifies their order and not the numbers themselves. Code can see
-the numbers all the same, so they are one of the [determinism
-shortfalls](./determinism-shortfalls.md#iota-sequence-numbers).
 
 ## System Flan
 
@@ -892,7 +872,7 @@ before hashing. `Sha256.digest()` stays synchronous either way.
 ## Error messages
 
 The text of every language-level error (syntax, AST, and access) is specified in the
-manual, `docs/manual/flan/errors.md`, down to the character, including where a
+manual, `docs/flan/errors.md`, down to the character, including where a
 syntax error is located. The conformance suite checks the texts: the cases whose
 commands must fail state the expected message on stderr, and `error` access
 lines state it for a runtime error. So another implementation copies the catalog
@@ -1042,13 +1022,13 @@ is not one the text uses. That it is no identifier is no guarantee, since
 names the relevant text uses (references, declarations, and arguments,
 nested functions included) and takes a base name plus the first suffix not
 among them, as the renaming of a constructor's arguments does (`arg x`,
-then `arg x 2`; see [desugaring](../manual/flan/desugaring.md#classes)). A
+then `arg x 2`; see [desugaring](../flan/desugaring.md#classes)). A
 desugaring that makes up a name has a conformance case whose text writes the
 made-up name with `#ident`.
 
 A binding a desugaring makes is held to the rules a program's own bindings
 are: the check of
-[unused bindings](../manual/flan/declarations.md#unused-bindings), for one,
+[unused bindings](../flan/declarations.md#unused-bindings), for one,
 counts it as any other, so the desugaring makes sure the code it writes reads
 it. No analysis tells a made-up name apart, by its form or by a mark, since a
 name the text writes can have any form, and an AST read as data is checked as

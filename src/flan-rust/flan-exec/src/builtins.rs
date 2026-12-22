@@ -214,9 +214,8 @@ fn core_intrinsics_record() -> RuntimeValue {
     RuntimeValue::from_record_map(map).expect("core:intrinsics keys fit MAX_SYMBOL_LENGTH")
 }
 
-/// Builds a vat-local `core:tty` record whose `resolvePalette` and
-/// `overlayPalette` functions carry the vat's allocated iota sequence numbers.
-pub(crate) fn core_tty_record(resolve_palette_id: i64, overlay_palette_id: i64) -> RuntimeValue {
+/// Builds the `core:tty` record.
+pub(crate) fn core_tty_record() -> RuntimeValue {
     let mut palettes = BTreeMap::new();
     palettes.insert(
         Wtf8String::from("dark"),
@@ -238,11 +237,11 @@ pub(crate) fn core_tty_record(resolve_palette_id: i64, overlay_palette_id: i64) 
     );
     map.insert(
         Wtf8String::from("overlayPalette"),
-        RuntimeValue::BuiltinFn(BuiltinFn::TtyOverlayPalette(overlay_palette_id)),
+        RuntimeValue::BuiltinFn(BuiltinFn::TtyOverlayPalette),
     );
     map.insert(
         Wtf8String::from("resolvePalette"),
-        RuntimeValue::BuiltinFn(BuiltinFn::TtyResolvePalette(resolve_palette_id)),
+        RuntimeValue::BuiltinFn(BuiltinFn::TtyResolvePalette),
     );
     RuntimeValue::from_record_map(map).expect("core:tty keys fit MAX_SYMBOL_LENGTH")
 }
@@ -338,7 +337,7 @@ pub(crate) fn call_builtin_fn(
     let (min, max) = match func {
         BuiltinFn::ErrorsMessageOf | BuiltinFn::TtyModeOf => (1, 1),
         BuiltinFn::ErrorsLocationOf => (1, 2),
-        BuiltinFn::TtyOverlayPalette(_) | BuiltinFn::TtyResolvePalette(_) => (2, 2),
+        BuiltinFn::TtyOverlayPalette | BuiltinFn::TtyResolvePalette => (2, 2),
     };
     fn_check_arity(name, min, max, args.len())?;
     fn_check_no_keywords(name, keywords)?;
@@ -346,8 +345,8 @@ pub(crate) fn call_builtin_fn(
         BuiltinFn::ErrorsMessageOf => call_errors_message_of(&args[0]),
         BuiltinFn::ErrorsLocationOf => call_errors_location_of(&args[0], args.get(1)),
         BuiltinFn::TtyModeOf => call_tty_mode_of(&args[0]),
-        BuiltinFn::TtyOverlayPalette(_) => call_tty_overlay_palette(&args[0], &args[1]),
-        BuiltinFn::TtyResolvePalette(_) => call_tty_resolve_palette(&args[0], &args[1]),
+        BuiltinFn::TtyOverlayPalette => call_tty_overlay_palette(&args[0], &args[1]),
+        BuiltinFn::TtyResolvePalette => call_tty_resolve_palette(&args[0], &args[1]),
     }
 }
 

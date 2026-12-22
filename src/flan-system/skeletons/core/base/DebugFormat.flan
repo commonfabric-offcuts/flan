@@ -9,7 +9,7 @@ const WidthOrNone = union(Int, exact(@none))
 
 ---
 The class of the data format [`debug`](../dataFormats.flan#debug), which writes
-the [`debug` form](../../../../../docs/manual/formats/debug.md). The manual's
+the [`debug` form](../../../../../docs/formats/debug.md). The manual's
 page on [data formats](../../../../../docs/manual/runtime/data-formats.md)
 specifies it.
 

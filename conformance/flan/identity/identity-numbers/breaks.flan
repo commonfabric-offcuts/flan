@@ -1,0 +1,53 @@
+import { fval1 } from core:dataFormats
+
+fn next() => intrinsics.iota().sequence
+
+// How many numbers a call of a function takes, but for those of the `next()`
+// before it and the one after it.
+fn taken(f) {
+  const before = next()
+  f()
+  return next() - before - 1
+}
+
+// Each of these only breaks to its breaker, however it is written, and
+// wherever it is.
+const none = [
+  fn () { unused const x = (block k { unused const u = break k 1 }) ?? 0 },
+  fn () { unused const x = (block k { unused const u = break k ?1 }) ?? 0 },
+  fn () { unused const x = (block k { unused const u = break k ?void }) ?? 0 },
+  fn () { unused const u = return ?1 },
+  fn () { while (true) { unused const u = return ?1 } },
+  fn () { while (true) { unused const u = break } },
+  fn () { unused const x = (block k { `${(break k ?1)}` }) ?? 0 },
+  fn () {
+    unused const x = (block k { #ident("break k").break(...[1]) }) ?? 0
+  },
+  fn () {
+    unused const x = (block j {
+      unused const u = break j ?(block k { unused const v = break k ?1 })
+    }) ?? 0
+  }
+]
+
+// Each of these makes one function, and only breaks to its breaker in it.
+const nested = [
+  fn () { unused const x = (block k { (fn () { break k 1 })() }) ?? 0 },
+  fn () { unused const x = (block k { (fn () { break k ?1 })() }) ?? 0 }
+]
+
+// Each of these refers to its breaker otherwise.
+const one = [
+  fn () { unused const x = (block k { break k (breaker k) }) ?? 0 },
+  fn () { unused const x = (block k { break k ?(breaker k) }) ?? 0 },
+  fn () {
+    unused const x = (block k {
+      const m = #.break()
+      #ident("break k")(*m)
+    }) ?? 0
+  }
+]
+
+[none, nested, one].forEach(fn (-, list) {
+  fval1.write(stdout, list.map(fn (-, f) => taken(f)), layout: @compact)
+})

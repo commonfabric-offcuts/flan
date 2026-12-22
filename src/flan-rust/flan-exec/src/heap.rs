@@ -191,6 +191,13 @@ pub(crate) struct UserObjectEntry {
     pub(crate) levels: Vec<ObjectLevel>,
 }
 
+/// Deferred guard source slots for a function created in Pass 1 of a `DefRun`,
+/// resolved in Pass 2 or on demand if called before Pass 2 succeeds.
+pub(crate) struct DeferredFnGuards {
+    pub(crate) arg_sources: Vec<Option<CaptureSlot>>,
+    pub(crate) result_source: Option<Option<CaptureSlot>>,
+}
+
 /// Heap-allocated function closure referencing its shared immutable
 /// [`CodeUnit`].
 pub(crate) struct FuncEntry {
@@ -203,6 +210,8 @@ pub(crate) struct FuncEntry {
     pub(crate) arg_guards: Vec<Option<(RuntimeValue, Span)>>,
     /// Pre-evaluated result guard `(guard_val, stamped_guard_span, optional)`.
     pub(crate) result_guard: Option<(RuntimeValue, Span, bool)>,
+    /// Unresolved guard sources for a function created in Pass 1 of a `DefRun`.
+    pub(crate) deferred_guards: Option<DeferredFnGuards>,
 }
 
 /// Heap-allocated breaker entry.
@@ -694,6 +703,27 @@ impl SessionHeap {
                         }
                         if let Some((ref gv, _, _)) = func.result_guard {
                             val_stack.push(gv);
+                        }
+                        if let Some(ref dg) = func.deferred_guards {
+                            for slot in dg
+                                .arg_sources
+                                .iter()
+                                .flatten()
+                                .chain(dg.result_source.iter().flatten())
+                            {
+                                match slot {
+                                    CaptureSlot::Value(Some(v)) => val_stack.push(v),
+                                    CaptureSlot::Value(None) => {}
+                                    CaptureSlot::Cell(cid) => {
+                                        mark_cell_id(
+                                            *cid,
+                                            mark_gen,
+                                            &mut self.cell_marks,
+                                            &mut id_worklist,
+                                        );
+                                    }
+                                }
+                            }
                         }
                     }
                 }

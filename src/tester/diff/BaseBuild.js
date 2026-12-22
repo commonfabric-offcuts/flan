@@ -1,10 +1,10 @@
 /** @typedef {import('./RunOutcome.js').RunOutcome} RunOutcome */
 
 /**
- * Base class for a build of `fvi` that the diff tool runs: a built JS tree,
- * run in process (`InProcessBuild`), or an executable, run as a process
- * (`ExecutableBuild`). A run takes the arguments, the bytes of stdin, and the
- * files that `--read-from` may name, by name, and its result is a
+ * Base class for a build of `fvi`, or of `flan`, that the diff tool runs: a
+ * built JS tree, run in process (`InProcessBuild`), or an executable, run as a
+ * process (`ExecutableBuild`). A run takes the arguments, the bytes of stdin,
+ * and the files in its working directory, by name, and its result is a
  * {@link RunOutcome}.
  */
 export class BaseBuild {
@@ -46,13 +46,13 @@ export class BaseBuild {
   }
 
   /**
-   * Runs `fvi` once.
+   * Runs the tool once.
    *
    * @abstract
    * @param {ReadonlyArray<string>} args_unused The arguments.
    * @param {Uint8Array} stdin_unused The bytes of stdin.
    * @param {ReadonlyMap<string, Uint8Array>} files_unused The files
-   *   `--read-from` may name, by name.
+   *   in its working directory, by name.
    * @returns {Promise<RunOutcome>} The outcome.
    */
   _impl_run(args_unused, stdin_unused, files_unused) {
@@ -82,12 +82,12 @@ export class BaseBuild {
   }
 
   /**
-   * Runs `fvi` once.
+   * Runs the tool once.
    *
    * @param {ReadonlyArray<string>} args The arguments.
    * @param {Uint8Array} stdin The bytes of stdin.
-   * @param {ReadonlyMap<string, Uint8Array>} [files] The files `--read-from`
-   *   may name, by name.
+   * @param {ReadonlyMap<string, Uint8Array>} [files] The files in its
+   *   working directory, by name.
    * @returns {Promise<RunOutcome>} The outcome.
    */
   run(args, stdin, files = new Map()) {

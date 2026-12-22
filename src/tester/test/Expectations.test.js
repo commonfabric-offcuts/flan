@@ -139,6 +139,24 @@ describe('compare(), with a rewrite block', () => {
   });
 });
 
+describe('compare(), with `rewrite both`', () => {
+  const FILE = 'expect number\n  rewrite both: s/(#Iota\\()\\d+/$1_/g\n';
+
+  test('explains a difference which rewriting both outputs removes', () => {
+    expect(explainedBy(
+      compare(FILE, out(0, '#Iota(10)\n'), out(0, '#Iota(4)\n'))))
+      .toBe('number');
+  });
+
+  test('does not explain a run which differs in something else too', () => {
+    const verdict =
+      compare(FILE, out(0, '[#Iota(10),1]\n'), out(0, '[#Iota(4),2]\n'));
+
+    expect(verdict.kind).toBe('unexplained');
+    expect(verdict.label).toBe('stdout differs');
+  });
+});
+
 describe('compare(), with a condition block', () => {
   test.each`
     status                  | from | to   | explained
@@ -280,6 +298,7 @@ describe('parse()', () => {
     ${'expect a\n  input: /x/\n  input: /y/'}             | ${3} | ${/`input` given twice/}
     ${'expect a\n  rewrite: t/a/b/'}                      | ${2} | ${/Expected `s\/<pattern>/}
     ${'expect a\n  rewrite: s/a/b/\n  status: any'}       | ${1} | ${/has `status: same`/}
+    ${'expect a\n  rewrite both: s/a/b/\n  status: any'}  | ${1} | ${/has `status: same`/}
     ${'expect a\n  status: any\nexpect a\n  status: any'} | ${3} | ${/given to two entries/}
     ${'a: s/x/y/\nexpect a\n  status: any'}               | ${2} | ${/given to two entries/}
     ${'expect a\n  status: any\na: s/x/y/'}               | ${3} | ${/given to two entries/}

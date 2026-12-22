@@ -24,15 +24,14 @@ of itself, as values a program can read. Its bindings, as a record's shape:
   implementation) and its `version`, which names the
   [release](./README.md#determinism) of the runtime which the build is of (the
   version of the build's packages).
-* `limits`: the implementation's [limits](../limits.md):
+* `limits`: the implementation's [limits](../../limits.md):
   * `arrayLength`: the most elements an array holds, holes counted (see
-    [arrays and integers](../limits.md#arrays-and-integers)).
+    [arrays and integers](../../limits.md#arrays-and-integers)).
   * `comparisonDepth`: the most levels of nesting a comparison goes through
-    (see [nesting depth](../limits.md#nesting-depth)).
-  * `fvj1`: the implementation's FVJ1 guarantees (see
-    [implementation guarantees](../formats/fvj1.md#implementation-guarantees)):
-    how large a value it guarantees to encode and decode as FVJ1, by each
-    measure.
+    (see [nesting depth](../../limits.md#nesting-depth)).
+  * `fvj1`: the implementation's FVJ1 guarantees (see [implementation
+    guarantees](../../formats/fvj1.md#implementation-guarantees)): how large a
+    value it guarantees to encode and decode as FVJ1, by each measure.
     * `arrayLength`: an array's length, holes counted, in elements.
     * `blobLength`: a `blob`'s length, in bytes.
     * `intBits`: the bits of an `int`'s minimal two's-complement state.
@@ -42,17 +41,17 @@ of itself, as values a program can read. Its bindings, as a record's shape:
     * `symbolLength`: a symbol's length, in code points, which is also the
       format's limit.
   * `intBits`: the most bits an `int`'s magnitude has (see
-    [arrays and integers](../limits.md#arrays-and-integers)).
+    [arrays and integers](../../limits.md#arrays-and-integers)).
   * `nestingDepth`: the most levels of nesting FVAL1, FVJ1, JSON, and JSONC
     text and a program's literals are read to, and a value is written to in
-    the formats (see [nesting depth](../limits.md#nesting-depth)).
+    the formats (see [nesting depth](../../limits.md#nesting-depth)).
   * `recursionDepth`: how deep recursion, in calls of Flan functions from a
     program's top level, is guaranteed to go (see [recursion
-    depth](../limits.md#recursion-depth)).
+    depth](../../limits.md#recursion-depth)).
   * `sourceNestingDepth`: how deep nesting through Flan's expression grammar
-    is guaranteed to go (see [nesting depth](../limits.md#nesting-depth)).
+    is guaranteed to go (see [nesting depth](../../limits.md#nesting-depth)).
   * `stringLength`: the most UTF-16 code units a string holds (see
-    [sizes](../limits.md#sizes)).
+    [sizes](../../limits.md#sizes)).
   * `symbolLength`: the most code points a symbol's string has, a record
     key's included: a rule of the data model (see
     [`symbol`](../../../src/flan-system/skeletons/core/base/Symbol.flan#overview-and-semantics)).
@@ -71,7 +70,7 @@ $ flan
 Each limit but `recursionDepth`, `sourceNestingDepth`, and those in `fvj1`
 is one the implementation checks, and the figure here is the very one it checks
 against. Past it, the value or text is an error which ends the run (see [errors
-past the limits](../flan/errors.md#errors-which-end-the-run)), but for
+past the limits](../../flan/errors.md#errors-which-end-the-run)), but for
 `symbolLength`, past which it is an error that a `catch` can catch.
 `recursionDepth` and `sourceNestingDepth` are what is guaranteed, which the
 conformance suite tests: deeper may work, unchecked, until the engine's own
@@ -83,7 +82,7 @@ implementation may still handle a value, except for `fvj1[@nestingDepth]` and
 Of these figures, `stringLength` and the FVJ1 guarantees are this
 implementation's own, but for `fvj1[@nestingDepth]` and `fvj1[@symbolLength]`;
 the others are the same in every implementation, being the limits of the
-language and of the data model (see [limits](../limits.md)).
+language and of the data model (see [limits](../../limits.md)).
 
 ```console
 $ flan
@@ -121,17 +120,18 @@ by the properties which Unicode gives characters (see
 whose data decides:
 
 * Which characters a message [quotes as
-  escapes](../flan/errors.md#quoting-in-messages), by their general categories.
+  escapes](../../flan/errors.md#quoting-in-messages), by their general
+  categories.
 * A string's [display
   width](../../../src/flan-system/skeletons/core/base/String.flan#display-width):
   how the string divides into grapheme clusters, and how many columns each one
   counts, by the properties which [the width of a grapheme
   cluster](../../../src/flan-system/skeletons/core/base/String.flan#the-width-of-a-grapheme-cluster)
   names. So it decides what counts columns by display width too: a
-  [template](../flan/templates.md) hole's `minWidth` and `maxWidth`, and the
-  [layout](../formats/styled-output.md#layout) of styled output.
+  [template](../../flan/templates.md) hole's `minWidth` and `maxWidth`, and the
+  [layout](../../formats/styled-output.md#layout) of styled output.
 
 Nothing else which this manual specifies depends on the version: the escapes of
 FVAL1 and JSON, for one, are of fixed sets of code points, and a message
-[changes the case](../flan/errors.md#quoting-in-messages) of ASCII letters
+[changes the case](../../flan/errors.md#quoting-in-messages) of ASCII letters
 alone.

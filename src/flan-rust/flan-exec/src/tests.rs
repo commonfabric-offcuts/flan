@@ -727,7 +727,7 @@ fn functions_closures_params_return_and_mutual_recursion() {
     );
     assert_eq!(
         eval_debug("fn (x) => x", ParseMode::Eval).0.as_deref(),
-        Some("#Function(4)")
+        Some("#Function(10)")
     );
 
     // Optional, rest, keyword, optional keyword, keyword rest, placeholders, spreads, computed keywords.
@@ -3216,9 +3216,8 @@ try {
         Some("true")
     );
 
-    // 4. Initial iota sequence numbers match `determinism-shortfalls.md`
-    //    (`intrinsics` 0, `stdout` 1, `stderr` 2, `intrinsics.exit` 3, first
-    //    explicit `intrinsics.iota()` 4).
+    // 4. Initial iota sequence numbers are as the manual's page on `iota` has
+    //    them, whatever this implementation does not grant yet.
     assert_eq!(
         eval_debug(
             "[intrinsics.iota.sequence, stdout.iota.sequence, stderr.iota.sequence, intrinsics.exit.iota.sequence, intrinsics.iota().sequence]",
@@ -3226,7 +3225,7 @@ try {
         )
         .0
         .as_deref(),
-        Some("[0,1,2,3,4]")
+        Some("[0,7,5,1,10]")
     );
 }
 
@@ -3380,21 +3379,21 @@ fn fval1_wtf8_token_order_mixed_depth_json_diagnostics_version_tty_and_catalog()
     );
     assert_eq!(res_int_first.as_deref(), Some("7"));
 
-    // Item 5: `core:tty`'s `resolvePalette` and `overlayPalette` are per-vat
-    // (after `stdout.iota`) both via `core:tty` and via naked `core:`.
+    // Item 5: `core:tty`'s `resolvePalette` and `overlayPalette` are numbered
+    // outside the vat's sequence, both via `core:tty` and via naked `core:`.
     let (tty_direct, _) = eval_debug(
-        "import { resolvePalette, overlayPalette } from core:tty; => [stdout.iota :<: resolvePalette.iota, stdout.iota :<: overlayPalette.iota]",
+        "import { resolvePalette, overlayPalette } from core:tty; => [resolvePalette.iota :<: intrinsics.iota, overlayPalette.iota :<: intrinsics.iota]",
         ParseMode::Program,
     );
     assert_eq!(tty_direct.as_deref(), Some("[true,true]"));
 
     let (tty_naked, _) = eval_debug(
-        "import { tty } from core:; import { resolvePalette } from core:tty; => [stdout.iota :<: tty[@resolvePalette].iota, stdout.iota :<: tty[@overlayPalette].iota, tty[@resolvePalette] :==: resolvePalette]",
+        "import { tty } from core:; import { resolvePalette } from core:tty; => [tty[@resolvePalette].iota :<: intrinsics.iota, tty[@overlayPalette].iota :<: intrinsics.iota, tty[@resolvePalette] :==: resolvePalette]",
         ParseMode::Program,
     );
     assert_eq!(tty_naked.as_deref(), Some("[true,true,true]"));
 
-    // Item 7: JSON/JSONC diagnostics match `docs/manual/flan/errors.md`.
+    // Item 7: JSON/JSONC diagnostics match `docs/flan/errors.md`.
     for (input, exp_col, exp_msg) in [
         ("01", 1, "Invalid number: `01`."),
         ("\"a", 3, "Unterminated string."),

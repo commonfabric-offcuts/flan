@@ -23,9 +23,9 @@ use crate::compile::{
     MemberGuardMode, RecordStepKind, StmtId, TopLevelEntry, TopLevelSlot, VarLoc,
 };
 use crate::heap::{
-    BreakerId, CaptureSlot, CellId, CheckpointLog, ClassResolvedGuards, FuncEntry, FuncId,
-    GcMarker, ObjectLevel, ResolvedFnGuards, SessionHeap, UserClassEntry, UserClassHandle,
-    UserClassId, UserObjectHandle, UserObjectId,
+    BreakerId, CaptureSlot, CellId, CheckpointLog, ClassResolvedGuards, DeferredFnGuards,
+    FuncEntry, FuncId, GcMarker, ObjectLevel, ResolvedFnGuards, SessionHeap, UserClassEntry,
+    UserClassHandle, UserClassId, UserObjectHandle, UserObjectId,
 };
 use crate::higher_order::{CollectionIterState, IterStep};
 use crate::methods::{
@@ -40,6 +40,7 @@ use crate::runtime_value::{
 };
 use crate::session::EvalError;
 use crate::source::{SourceEntry, stamp_span};
+use crate::system_iotas;
 use crate::templates::{
     MAX_STRING_UTF16_LEN, ParsedHole, apply_widths, cook_literal_pieces, cook_pieces,
     extract_template_array_elements, parse_hole, push_checked_utf16, render_value_by_directive,
@@ -327,7 +328,7 @@ enum CoercionAfter {
 }
 
 enum DefRunCreated {
-    Fn(FuncId, FuncCodeId),
+    Fn(FuncId),
     Class(UserClassId),
 }
 
@@ -346,7 +347,7 @@ impl DefRunState {
         }
         for item in &self.created {
             match item {
-                DefRunCreated::Fn(fid, _) => marker.mark_func(*fid),
+                DefRunCreated::Fn(fid) => marker.mark_func(*fid),
                 DefRunCreated::Class(cid) => marker.mark_user_class(*cid),
             }
         }
@@ -1597,6 +1598,114 @@ impl<'a> Vm<'a> {
         Ok((gv, gspan))
     }
 
+    fn snapshot_var_loc(&self, loc: VarLoc) -> Option<CaptureSlot> {
+        let frame = self.frame();
+        match loc {
+            VarLoc::ConstVal(Some(idx)) => Some(CaptureSlot::Value(Some(
+                frame.code.const_pool[idx.0 as usize].clone(),
+            ))),
+            VarLoc::ConstVal(None) => Some(CaptureSlot::Value(None)),
+            VarLoc::TopLevelCell(cid) => Some(CaptureSlot::Cell(cid)),
+            VarLoc::LocalVal(slot) | VarLoc::LocalCell(slot) => {
+                match &frame.locals[slot as usize] {
+                    LocalSlot::Val(v) => Some(CaptureSlot::Value(v.clone())),
+                    LocalSlot::Cell(cid) => Some(CaptureSlot::Cell(*cid)),
+                }
+            }
+            VarLoc::CaptureVal(idx) | VarLoc::CaptureCell(idx) => {
+                let fid = frame.func_id.expect("Capture inside function frame");
+                Some(self.heap.func(fid).captures[idx as usize].clone())
+            }
+            VarLoc::ClassCaptureVal(idx) | VarLoc::ClassCaptureCell(idx) => {
+                let (cls_id, _, _) = frame
+                    .class_env
+                    .expect("ClassCapture inside class member frame");
+                Some(self.heap.user_class(cls_id).captures[idx as usize].clone())
+            }
+            VarLoc::LevelVal(slot) | VarLoc::LevelCell(slot) => {
+                let (_, obj_id, lvl_idx) =
+                    frame.class_env.expect("Level inside class member frame");
+                Some(
+                    self.heap.user_object(obj_id).levels[lvl_idx as usize].slots[slot as usize]
+                        .clone(),
+                )
+            }
+            VarLoc::Unbound => None,
+        }
+    }
+
+    fn eval_deferred_guard_slot(
+        &self,
+        slot: &Option<CaptureSlot>,
+        g: &CompiledGuardRef,
+        src: &Rc<SourceEntry>,
+    ) -> Result<(RuntimeValue, Span), EvalError> {
+        let gspan = stamp_span(&g.span, src);
+        let val = match slot {
+            Some(CaptureSlot::Value(v)) => v.clone(),
+            Some(CaptureSlot::Cell(cid)) => self.read_cell_val(*cid, &g.span, src)?,
+            None => {
+                return Err(EvalError::Runtime(
+                    problem_err(Problem::UnboundVariable {
+                        reference: Wtf8String::from(flan_parse::reference_text_of(&g.name)),
+                        span: Some(gspan.clone()),
+                    })
+                    .with_span(gspan),
+                ));
+            }
+        };
+        let gv = require_val(val, "the receiver of a method call", &gspan)?;
+        Ok((gv, gspan))
+    }
+
+    fn resolve_deferred_func_guards(&mut self, fid: FuncId) -> Result<(), EvalError> {
+        if self.heap.func(fid).deferred_guards.is_none() {
+            return Ok(());
+        }
+        let (code, func_idx) = {
+            let f = self.heap.func(fid);
+            (Rc::clone(&f.code), f.func_idx)
+        };
+        let fc = &code.funcs[func_idx.0 as usize];
+        let mut arg_guards = Vec::with_capacity(fc.arg_guards.len());
+        for (i, g) in fc.arg_guards.iter().enumerate() {
+            let slot = self
+                .heap
+                .func(fid)
+                .deferred_guards
+                .as_ref()
+                .expect("deferred_guards present")
+                .arg_sources[i]
+                .clone();
+            arg_guards.push(Some(self.eval_deferred_guard_slot(
+                &slot,
+                g,
+                &code.source,
+            )?));
+        }
+        let result_guard = if let Some(ref rg) = fc.result_guard {
+            let slot = self
+                .heap
+                .func(fid)
+                .deferred_guards
+                .as_ref()
+                .expect("deferred_guards present")
+                .result_source
+                .as_ref()
+                .expect("result_source present")
+                .clone();
+            let (gv, gspan) = self.eval_deferred_guard_slot(&slot, &rg.guard, &code.source)?;
+            Some((gv, gspan, rg.optional))
+        } else {
+            None
+        };
+        let f = self.heap.func_mut(fid);
+        f.arg_guards = arg_guards;
+        f.result_guard = result_guard;
+        f.deferred_guards = None;
+        Ok(())
+    }
+
     fn eval_guard_in_class(
         &self,
         cls_id: UserClassId,
@@ -1759,8 +1868,7 @@ impl<'a> Vm<'a> {
         // All argument guards passed: allocate optional return breaker and enter body.
         let fc = &st.code.funcs[st.func_code_id.0 as usize];
         let return_breaker = if let Some(rb_slot) = fc.return_breaker_slot {
-            let id = *self.next_iota_id;
-            *self.next_iota_id += 1;
+            let id = self.breaker_iota_id(fc.is_return_breaker_reachable);
             let bh = self
                 .heap
                 .alloc_breaker(id, Some(Wtf8String::from("break return")));
@@ -2017,6 +2125,7 @@ impl<'a> Vm<'a> {
             }
             CompiledExpr::Block {
                 breaker,
+                is_breaker_reachable,
                 is_break_target,
                 result,
                 ..
@@ -2030,8 +2139,7 @@ impl<'a> Vm<'a> {
                     });
                 }
                 let breaker_id = if let Some((slot, ref name)) = *breaker {
-                    let iota_id = *self.next_iota_id;
-                    *self.next_iota_id += 1;
+                    let iota_id = self.breaker_iota_id(*is_breaker_reachable);
                     let bh = self.heap.alloc_breaker(iota_id, Some(name.clone()));
                     let bid = bh.id;
                     self.frame_mut().locals[slot as usize] =
@@ -2381,12 +2489,24 @@ impl<'a> Vm<'a> {
             captures,
             arg_guards,
             result_guard,
+            deferred_guards: None,
         });
         if let Some(self_slot) = fc.self_capture_slot {
             self.heap.func_mut(handle.id).captures[self_slot as usize] =
                 CaptureSlot::Value(Some(RuntimeValue::Function(handle.clone())));
         }
         Ok(VmAction::Value(Some(RuntimeValue::Function(handle))))
+    }
+
+    /// Returns the number of a new breaker: the vat's next one, if the program
+    /// can reach it.
+    fn breaker_iota_id(&mut self, is_reachable: bool) -> i64 {
+        if !is_reachable {
+            return system_iotas::INTERNAL_ID;
+        }
+        let id = *self.next_iota_id;
+        *self.next_iota_id += 1;
+        id
     }
 
     fn eval_funcs_run(&mut self, entries: &[(u32, FuncCodeId)]) -> Result<(), EvalError> {
@@ -2406,6 +2526,7 @@ impl<'a> Vm<'a> {
                 captures: Vec::new(),
                 arg_guards: Vec::new(),
                 result_guard: None,
+                deferred_guards: None,
             });
             func_ids.push((handle.id, func_code_id));
             self.frame_mut().locals[slot as usize] =
@@ -2465,6 +2586,7 @@ impl<'a> Vm<'a> {
                         stmts,
                         result: None,
                         breaker: None,
+                        is_breaker_reachable: false,
                         is_break_target: false,
                         ..
                     } = &code.exprs[blk_id.0 as usize]
@@ -5598,7 +5720,17 @@ impl<'a> Vm<'a> {
             }
         }
 
-        // 3. Call stack depth check (`MAX_CALL_DEPTH = 512`).
+        // 3. Resolve deferred guards (if a `DefRun` function was called before
+        //    Pass 2 completed) and check call stack depth (`MAX_CALL_DEPTH = 512`).
+        let (arg_guards, result_guard) = if let Some(fid) = func_id
+            && self.heap.func(fid).deferred_guards.is_some()
+        {
+            self.resolve_deferred_func_guards(fid)?;
+            let f = self.heap.func(fid);
+            (f.arg_guards.clone(), f.result_guard.clone())
+        } else {
+            (arg_guards, result_guard)
+        };
         if self.call_stack.len() >= MAX_CALL_DEPTH {
             return Err(EvalError::Runtime(
                 problem_err(Problem::EngineFailure {
@@ -5675,8 +5807,7 @@ impl<'a> Vm<'a> {
         // 5b. Allocate the function's return breaker if its body observes
         //     `#ident("break return")` as a value or captures it in a closure.
         let return_breaker = if let Some(rb_slot) = fc.return_breaker_slot {
-            let id = *self.next_iota_id;
-            *self.next_iota_id += 1;
+            let id = self.breaker_iota_id(fc.is_return_breaker_reachable);
             let bh = self
                 .heap
                 .alloc_breaker(id, Some(Wtf8String::from("break return")));
@@ -5884,6 +6015,51 @@ impl<'a> Vm<'a> {
         super_span: Span,
         after: MakeClassAfter,
     ) -> Result<VmAction, EvalError> {
+        let made = self.build_user_class(class_code_id, super_val, super_span);
+        let allocated = match made {
+            Ok(allocated) => allocated,
+            Err(e) => {
+                if let MakeClassAfter::DefRun(st) = after {
+                    for cid in st.cells {
+                        self.heap.settle_cell(cid);
+                    }
+                }
+                return Err(e);
+            }
+        };
+
+        match after {
+            MakeClassAfter::Standalone => {
+                self.resolve_class_guards(allocated.id)?;
+                self.heap.user_class_mut(allocated.id).ready = true;
+                Ok(VmAction::Value(Some(RuntimeValue::Class(
+                    ClassObject::UserClass(allocated),
+                ))))
+            }
+            MakeClassAfter::DefRun(mut st) => {
+                let cur_idx = st.next_idx;
+                let cid = st.cells[cur_idx];
+                self.heap.settle_cell(cid);
+                self.heap.write_cell(
+                    cid,
+                    Some(RuntimeValue::Class(ClassObject::UserClass(
+                        allocated.clone(),
+                    ))),
+                    self.checkpoint.as_deref_mut(),
+                );
+                st.created.push(DefRunCreated::Class(allocated.id));
+                st.next_idx += 1;
+                self.advance_def_run(st)
+            }
+        }
+    }
+
+    fn build_user_class(
+        &mut self,
+        class_code_id: ClassCodeId,
+        super_val: Option<RuntimeValue>,
+        super_span: Span,
+    ) -> Result<UserClassHandle, EvalError> {
         let code = Rc::clone(&self.frame().code);
         let cc = &code.classes[class_code_id.0 as usize];
         let class_span = self.stamp(&cc.span);
@@ -6034,30 +6210,7 @@ impl<'a> Vm<'a> {
             }
         }
 
-        match after {
-            MakeClassAfter::Standalone => {
-                self.resolve_class_guards(allocated.id)?;
-                self.heap.user_class_mut(allocated.id).ready = true;
-                Ok(VmAction::Value(Some(RuntimeValue::Class(
-                    ClassObject::UserClass(allocated),
-                ))))
-            }
-            MakeClassAfter::DefRun(mut st) => {
-                let cur_idx = st.next_idx;
-                let cid = st.cells[cur_idx];
-                self.heap.settle_cell(cid);
-                self.heap.write_cell(
-                    cid,
-                    Some(RuntimeValue::Class(ClassObject::UserClass(
-                        allocated.clone(),
-                    ))),
-                    self.checkpoint.as_deref_mut(),
-                );
-                st.created.push(DefRunCreated::Class(allocated.id));
-                st.next_idx += 1;
-                self.advance_def_run(st)
-            }
-        }
+        Ok(allocated)
     }
 
     fn start_def_run(
@@ -6097,6 +6250,24 @@ impl<'a> Vm<'a> {
                 CompiledDef::Fn(func_code_id) => {
                     let fc = &code.funcs[func_code_id.0 as usize];
                     let captures = self.populate_captures(&fc.capture_specs);
+                    let deferred_guards = if !fc.arg_guards.is_empty() || fc.result_guard.is_some()
+                    {
+                        let arg_sources = fc
+                            .arg_guards
+                            .iter()
+                            .map(|g| self.snapshot_var_loc(g.loc))
+                            .collect();
+                        let result_source = fc
+                            .result_guard
+                            .as_ref()
+                            .map(|rg| self.snapshot_var_loc(rg.guard.loc));
+                        Some(DeferredFnGuards {
+                            arg_sources,
+                            result_source,
+                        })
+                    } else {
+                        None
+                    };
                     let iota_id = *self.next_iota_id;
                     *self.next_iota_id += 1;
                     let handle = self.heap.alloc_func(FuncEntry {
@@ -6107,6 +6278,7 @@ impl<'a> Vm<'a> {
                         captures,
                         arg_guards: Vec::new(),
                         result_guard: None,
+                        deferred_guards,
                     });
                     let cid = st.cells[st.next_idx];
                     self.heap.settle_cell(cid);
@@ -6115,7 +6287,7 @@ impl<'a> Vm<'a> {
                         Some(RuntimeValue::Function(handle.clone())),
                         self.checkpoint.as_deref_mut(),
                     );
-                    st.created.push(DefRunCreated::Fn(handle.id, func_code_id));
+                    st.created.push(DefRunCreated::Fn(handle.id));
                     st.next_idx += 1;
                 }
                 CompiledDef::Class(class_code_id) => {
@@ -6128,21 +6300,8 @@ impl<'a> Vm<'a> {
         let pass2_res = (|| -> Result<(), EvalError> {
             for item in &st.created {
                 match *item {
-                    DefRunCreated::Fn(fid, func_code_id) => {
-                        let fc = &code.funcs[func_code_id.0 as usize];
-                        let mut arg_guards = Vec::with_capacity(fc.arg_guards.len());
-                        for g in &fc.arg_guards {
-                            arg_guards.push(Some(self.eval_guard_ref(g)?));
-                        }
-                        let result_guard = if let Some(ref rg) = fc.result_guard {
-                            let (gv, gspan) = self.eval_guard_ref(&rg.guard)?;
-                            Some((gv, gspan, rg.optional))
-                        } else {
-                            None
-                        };
-                        let f = self.heap.func_mut(fid);
-                        f.arg_guards = arg_guards;
-                        f.result_guard = result_guard;
+                    DefRunCreated::Fn(fid) => {
+                        self.resolve_deferred_func_guards(fid)?;
                     }
                     DefRunCreated::Class(cls_id) => {
                         self.resolve_class_guards(cls_id)?;
@@ -6316,6 +6475,7 @@ impl<'a> Vm<'a> {
                         captures: Vec::new(),
                         arg_guards: hg.arg_guards.clone(),
                         result_guard: hg.result_guard.clone(),
+                        deferred_guards: None,
                     });
                     helper_ids.push((fh.id, *hfid));
                     self.heap.user_object_mut(obj_handle.id).levels[lvl_idx].slots
@@ -6517,6 +6677,7 @@ impl<'a> Vm<'a> {
                     .with_span(call_span),
             ));
         };
+        self.resolve_class_guards(def_cls_id)?;
         self.resolve_class_guards(def_cls_id)?;
         let lvl_idx = self
             .heap

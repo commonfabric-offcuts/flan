@@ -16,6 +16,7 @@ import { SuperConstruction } from '#p/SuperConstruction';
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 /** @typedef {import('#p/ExecFrame').CaptureSpec} CaptureSpec */
+/** @typedef {import('#p/IotaPlan').ClassIotaMakers} ClassIotaMakers */
 /** @typedef {import('#p/FunctionExec').FunctionExec} FunctionExec */
 /** @typedef {import('#p/FunctionExec').ResolvedGuards} ResolvedGuards */
 /**
@@ -263,6 +264,13 @@ export class ClassExec {
   #names;
 
   /**
+   * @type {?ClassIotaMakers} The makers of the `iota`s of the class, of its
+   * metaclass, and of its objects, or `null` for that of the vat they are made
+   * in.
+   */
+  #iotaMakers;
+
+  /**
    * Constructs an instance.
    *
    * @param {?string} name The class's name, or `null` for an anonymous class.
@@ -279,9 +287,12 @@ export class ClassExec {
    * @param {?{ instance: ReadonlyArray<string>,
    *   static: ReadonlyArray<string> }} [finals] The names of its methods and
    *   static methods declared `final`, or `null` (the default) for none.
+   * @param {?ClassIotaMakers} [iotaMakers] The makers of the `iota`s of the
+   *   class, of its metaclass, and of its objects, or `null` (the default) for
+   *   that of the vat they are made in.
    */
   constructor(name, captureSpecs, selfCaptureSlot, instance, isFinal, span,
-      superclass, statics = null, finals = null) {
+      superclass, statics = null, finals = null, iotaMakers = null) {
     this.#name              = name ?? FabricObject.ANONYMOUS_NAME;
     this.#iotaName          = name;
     this.#captureSpecs      = captureSpecs;
@@ -310,6 +321,7 @@ export class ClassExec {
     this.#staticHelpers    = statics?.helpers ?? null;
     this.#staticConstruct  = statics?.construct ?? null;
     this.#superclass       = superclass;
+    this.#iotaMakers       = iotaMakers;
 
     const helperFns = (this.#helpers === null)
       ? []
@@ -436,14 +448,16 @@ export class ClassExec {
 
     // The class's `iota`, then its metaclass's, each taking the next
     // sequence number.
-    const iota = iotaFactory.makeIota(this.#iotaName);
+    const makers = this.#iotaMakers;
+    const iota   =
+      (makers?.cls ?? iotaFactory).makeIota(this.#iotaName);
 
     try {
       const names = this.#names;
 
       cls = new FabricUserClass(iota, this.#name, names.vars, this.#final,
         construct,
-        iotaFactory.makeIota((this.#iotaName === null)
+        (makers?.metaclass ?? iotaFactory).makeIota((this.#iotaName === null)
           ? null
           : FabricClass.metaclassNameOf(this.#iotaName)),
         superclass, names.methods, makeLevel, names.finals,
@@ -588,8 +602,8 @@ export class ClassExec {
   setUpClassSide(value, captures, classGuards, iotaFactory) {
     const cls    = /** @type {FabricUserClass} */ (value);
     const levels = ClassExec.#setUpParts(cls.metaclassObject,
-      /** @type {FabricUserClass} */ (cls.metaclass), cls,
-      this.#makeStaticLevel(cls, captures, classGuards, iotaFactory, cls));
+      /** @type {FabricUserClass} */ (cls.metaclass), cls, () =>
+        this.#makeStaticLevel(cls, captures, classGuards, iotaFactory, cls));
     const runs   = [...levels.values()]
       .map((p) => /** @type {StaticLevel} */ (/** @type {*} */ (p)).run)
       .filter((r) => r !== null);
@@ -994,8 +1008,8 @@ export class ClassExec {
   #makeObject(cls, captures, classGuards, iotaFactory, args, keywords) {
     // The object's `iota` is named after its class, which is what messages
     // call it by. (`debug` writes it by its class and its sequence number.)
-    const obj     = new FabricUserObject(iotaFactory.makeIota(this.#iotaName),
-      cls);
+    const obj     = new FabricUserObject(
+      (this.#iotaMakers?.object ?? iotaFactory).makeIota(this.#iotaName), cls);
     const classes = cls.levels;
 
     if (classes.length === 1) {
@@ -1011,7 +1025,7 @@ export class ClassExec {
     }
 
     const levels = /** @type {Map<FabricUserClass, Level>} */ (
-      ClassExec.#setUpParts(obj, cls, obj,
+      ClassExec.#setUpParts(obj, cls, obj, () =>
         this.#makeLevel(cls, captures, classGuards, iotaFactory, obj)));
     const own    = /** @type {Level} */ (levels.get(cls));
 
@@ -1041,25 +1055,26 @@ export class ClassExec {
   /**
    * Makes an object's parts and methods, and gives them to it: a part of
    * each class from the topmost one defined by a class statement down to
-   * the object's (its own given, the others made by their classes for
-   * `receiver`), and its methods, flattened from the parts by its class's
-   * table.
+   * the object's, made in that order, in which the helper functions of each
+   * take their numbers (its own by the function given, the others by their
+   * classes, for `receiver`), and its methods, flattened from the parts by its
+   * class's table.
    *
    * @param {FabricUserObject} obj The object.
    * @param {FabricUserClass} cls The object's class.
    * @param {BaseFabricValue} receiver What the parts' code is bound to as
    *   `this`: the object, or, for a metaclass's object, the class it is.
-   * @param {Level|StaticLevel} own The class's own part.
+   * @param {() => (Level|StaticLevel)} makeOwn Makes the class's own part.
    * @returns {Map<FabricUserClass, Level|StaticLevel>}
    *   The parts, by class, from the topmost class's down.
    */
-  static #setUpParts(obj, cls, receiver, own) {
+  static #setUpParts(obj, cls, receiver, makeOwn) {
     /** @type {Map<FabricUserClass, Level|StaticLevel>} */
     const levels = new Map();
 
     for (const c of cls.levels) {
       levels.set(c, (c === cls)
-        ? own
+        ? makeOwn()
         : /** @type {Level|StaticLevel} */ (c.makeLevel(receiver)));
     }
 
@@ -1070,6 +1085,8 @@ export class ClassExec {
       methods.set(name, /** @type {FabricFunction} */ (
         /** @type {*} */ (levels.get(definer)).methods.get(name)));
     }
+
+    const own = /** @type {Level|StaticLevel} */ (levels.get(cls));
 
     obj.setUp(own.slots, methods, [...levels.values()]);
     return levels;

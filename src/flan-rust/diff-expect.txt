@@ -1,0 +1,27 @@
+# The differences between the Rust `flan` and the JS `flan` which are allowed, in
+# the form that `scripts/dev-diff` takes (see "Expected differences" in
+# `docs/development/building.md`). `scripts/dev-check-rust` runs with this file,
+# and fails on any other difference. An entry is for what neither is wrong
+# about, or for what is known and to be fixed, and states which. One which
+# explains nothing any more is reported as unused, and is then removed.
+
+# What the Rust does not support yet, which `conformance-xfail.txt` lists for the
+# conformance suite. As the Rust comes to support more, this explains less.
+expect not-supported-yet
+  status: any
+  tree stderr: / (is|are) not supported yet\b/
+
+# A defect of the Rust's: the manual has the JS's message for this (the entry
+# for a braced `throw`'s keyword arguments in `docs/flan/try-and-throw.md`,
+# at its end).
+expect throw-with-a-repeated-keyword-argument
+  baseline stderr: /: Cannot give the keyword argument `(cause|stack)` twice\.\n$/
+  tree stderr: /: Cannot use `(cause|stack)` in a `throw`: /
+
+# A question which the manual leaves open: which of two syntax errors is
+# reported. Where a keyword argument is given twice in a call, and the token
+# after its value and the comma is malformed (a string which does not end, say),
+# the Rust reports the first of the two in the text, and the JS the second.
+expect repeated-keyword-argument-before-a-malformed-token
+  baseline stderr: /: (Unterminated|Unexpected character|Invalid|Expected) ?.*\n$/
+  tree stderr: /: Cannot give the keyword argument `[^`]*` twice\.\n$/

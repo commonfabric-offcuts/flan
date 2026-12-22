@@ -1049,6 +1049,9 @@ fn main() -> ExitCode {
         }
         CliAction::Interactive { tty } => {
             let both_tty = stdin_is_tty && stdout_is_tty;
+            // A dumb terminal can only print, so it stays in line mode, and
+            // edits each line itself.
+            let can_edit = both_tty && env_map.get("TERM").is_none_or(|t| t != "dumb");
             let styles: Arc<dyn StyleProvider> = Arc::new(Mutex::new(StreamStyles::new(
                 tty,
                 env_map.clone(),
@@ -1056,7 +1059,7 @@ fn main() -> ExitCode {
                 stderr_facts,
                 terminal::query_background,
             )));
-            if !both_tty {
+            if !can_edit {
                 styles.warm();
                 terminal::install_session_signal_handlers();
             }
@@ -1081,8 +1084,8 @@ fn main() -> ExitCode {
                 SessionMode {
                     interactive_prompts: true,
                     both_tty,
-                    raw_input: both_tty,
-                    use_termios: both_tty,
+                    raw_input: can_edit,
+                    use_termios: can_edit,
                     filter_late_replies: stdin_is_tty,
                     timed_stdin: stdin_is_tty,
                 },

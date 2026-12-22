@@ -11,7 +11,7 @@ What a `throw` throws, and a `catch` catches. The manual's page on
 
 A program gets one by catching it, or makes one with `new`. The system makes
 those for its own errors, and a
-[`throw`](../../../../../docs/manual/flan/try-and-throw.md#errors-as-values-try-and-throw)
+[`throw`](../../../../../docs/flan/try-and-throw.md#errors-as-values-try-and-throw)
 of a pickle makes one of that pickle.
 
 An error has a [`.problem`](#problem), which is a pickle of what went wrong; a
@@ -26,7 +26,7 @@ export final class Error extends Object {
   ---
   The error which this one wraps, or `void` if it was made with none. Each read
   of it gives the [same
-  value](../../../../../docs/manual/limits.md#the-same-value), the error which
+  value](../../../../../docs/limits.md#the-same-value), the error which
   it was made with as its cause.
 
   ```console
@@ -63,7 +63,7 @@ export final class Error extends Object {
     * stack: The stack to have instead of the captured one, `[]` for none. Each
       element is a frame, as [`.stack`](#stack) has them: a record with a `span`
       and an optional `name`, where the `span` has only the fields which a
-      [span](../../../../../docs/manual/flan/ast/spans.md) does.
+      [span](../../../../../docs/flan/ast/spans.md) does.
   ---
   constructor(
     unused problem :: Pickle,
@@ -76,9 +76,9 @@ export final class Error extends Object {
   ---
   What went wrong, as data. The system's problems are tagged
   <code>core.problem.<i>Name</i>@1</code>, and the [errors
-  catalog](../../../../../docs/manual/flan/errors.md#runtime-errors) has each
+  catalog](../../../../../docs/flan/errors.md#runtime-errors) has each
   one. A program's own may have any tag. Each read of it gives the [same
-  value](../../../../../docs/manual/limits.md#the-same-value), which, for an
+  value](../../../../../docs/limits.md#the-same-value), which, for an
   error which a program made, is the pickle which it gave `new` or threw.
 
   ```console
@@ -98,7 +98,7 @@ export final class Error extends Object {
   The calls which were being evaluated where the error was made, from the
   innermost out. Each is a frame, a record of these:
 
-  * The `span` is the [span](../../../../../docs/manual/flan/ast/spans.md) of
+  * The `span` is the [span](../../../../../docs/flan/ast/spans.md) of
     what was being evaluated in the frame. In the first frame, that is where the
     error arose, and in each later one, it is the call of the frame before it.
   * The `name` is that of the function which the frame is a call of, as a
@@ -107,7 +107,7 @@ export final class Error extends Object {
 
   An error made with a stack, given to `new` or in a braced `throw`, has that
   array, so an empty one if it was made with `stack: []`. Each read of it gives
-  the [same value](../../../../../docs/manual/limits.md#the-same-value).
+  the [same value](../../../../../docs/limits.md#the-same-value).
 
   ```console
   $ flan

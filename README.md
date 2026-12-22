@@ -11,9 +11,11 @@ The Fabric Value tools implement reading, writing, access, and modification of
 programs in the language Flan. `fvi` is notionally like `jq` but for
 `FabricValue`.
 
-The [manual](https://commonfabric-offcuts.github.io/flan/manual/) and the
-[reference](https://commonfabric-offcuts.github.io/flan/reference/) are
-published on the web, with Flan highlighted.
+The manual is published [on the
+web](https://commonfabric-offcuts.github.io/flan/), with Flan highlighted. It
+begins with [the language](https://commonfabric-offcuts.github.io/flan/flan/),
+and has a [reference](https://commonfabric-offcuts.github.io/flan/core/) to the
+namespaces which a program imports from.
 
 "Flan" is short for "Flannel", a nod to the fabric theme that runs through
 the system. It is also the name of a tasty treat loved by @danfuzz, which is
@@ -27,9 +29,8 @@ taken away, and a general "pickle" type for type-tagged data. It has
 its own text syntax, the Fabric Value syntax (FVAL, files `.fval`), which
 resembles JSON and JavaScript where that is convenient and deliberately
 diverges where it isn't (see [differences from JavaScript and
-TypeScript](./docs/manual/flan/differences-from-javascript.md)). The syntax,
-the canonical output forms, and the language, Flan, are all specified in the
-[manual](./docs/manual).
+TypeScript](./docs/flan/differences-from-javascript.md)). The syntax, the
+canonical output forms, and the language, Flan, are all specified in the manual.
 
 The reference implementation is pure JavaScript (ECMAScript 2026). It provides
 the library, which runs on Node and in a browser, and the `fvi` and `flan` CLI
@@ -93,20 +94,17 @@ To build it and try it yourself, see the
 
 ## Where to look
 
-* [`docs/manual`](./docs/manual): the manual, covering the [data
-  model](./docs/manual/data-model/README.md) (its types, what they share, and
-  hashing), the formats ([FVAL1](./docs/manual/formats/fval1/README.md) with its
-  lexical structure, output forms, and grammar;
-  [FVJ1](./docs/manual/formats/fvj1.md); [JSON](./docs/manual/formats/json.md);
-  [`debug`](./docs/manual/formats/debug.md)),
-  [Flan](./docs/manual/flan/README.md) (the language), the [runtime
-  library](./docs/manual/runtime/README.md), the [`fvi` CLI
-  tool](./docs/manual/fvi/README.md), the [`flan`
-  library](./docs/manual/library.md), and the [limits](./docs/manual/limits.md)
-  of the formats, of the language, and of this implementation.
+* [`docs`](./docs/README.md): the manual, covering
+  [Flan](./docs/flan/README.md) (the language) and the [data
+  model](./docs/manual/data-model/README.md) of its values, the
+  [formats](./docs/formats/README.md) (FVAL1, FVJ1, JSON, and the `debug` form),
+  the [tools](./docs/tools/README.md) (the `flan` and `fvi` commands, and the
+  `flan` library), and the [limits](./docs/limits.md) of the formats, of the
+  language, and of this implementation. It begins with a list of all of its
+  pages.
 * [`src/flan-system`](./src/flan-system): Flan source which is part of the
-  implementation, whose doc comments are the
-  [reference](https://commonfabric-offcuts.github.io/flan/reference/) to the
+  implementation, whose doc comments are the manual's
+  [reference](https://commonfabric-offcuts.github.io/flan/core/) to the
   namespaces which a Flan program imports from, and the page of each type of the
   data model, its class's.
 * [`src/vendor`](./src/vendor): data from elsewhere which the implementations

@@ -4,7 +4,7 @@
  * package's parser and its AST.
  */
 
-import { FabricFunction, FabricInt, IotaFactory } from '@this/data-model';
+import { FabricFunction, FabricInt, FabricIota } from '@this/data-model';
 import { TopLevelBlocks } from '@this/flan-ast';
 import { FlanParser } from '@this/flan-parse';
 import { ModuleReader } from 'flan-tester/reference/ModuleReader.js';
@@ -22,7 +22,7 @@ const BODY = '{ throw #core.DocSkeleton@1 {} }';
  */
 function functionOf(arity, ...rest) {
   return new FabricFunction(
-    IotaFactory.makeShared('f'), arity, () => null, ...rest);
+    new FabricIota(-1n, 'f'), arity, () => null, ...rest);
 }
 
 /**

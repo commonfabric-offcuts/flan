@@ -15,7 +15,7 @@ packages below the umbrella on their own registers it the same way, through
 
 ## References
 
-* The manual's `docs/manual/data-model/hashing.md`: the `flan` algorithm,
+* The manual's `docs/formats/hashing.md`: the `flan` algorithm,
   which this package implements.
 * The Common Fabric [`labs`](https://github.com/commonfabric/labs) project's
   [`2-hash-byte-format.md`](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md):
