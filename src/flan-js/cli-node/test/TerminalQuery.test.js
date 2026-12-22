@@ -438,7 +438,7 @@ describe('with a terminal which answers', () => {
 
     expect(result.status).toBe(0);
     expect(result.queries).toBe(2);
-    expect(shown).toMatch(/"asked"\r+\n> 40 \+ 2\r+\n42\r+\n/);
+    expect(shown).toMatch(/"asked"\r+\n\r> 40 \+ 2\r+\n42\r+\n/);
   });
 });
 
@@ -483,7 +483,7 @@ describe('with a terminal which answers late', () => {
 
     expect(result.status).toBe(0);
     expect(result.queries).toBe(1);
-    expect(shown).toMatch(/> 3\r+\n3\r+\n> \/exit/);
+    expect(shown).toMatch(/> 3\r+\n3\r+\n\r> \/exit/);
     expect(shown).not.toContain('rgb');
   });
 

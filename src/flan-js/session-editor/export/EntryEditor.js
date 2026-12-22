@@ -1,6 +1,6 @@
 import { EntryBuffer } from '#p/EntryBuffer';
+import { EntryHistory } from '#p/EntryHistory';
 import { EntryView } from '#p/EntryView';
-import { EntryHistory } from '#x/EntryHistory';
 
 /** @typedef {import('#x/KeyReader').KeyEvent} KeyEvent */
 
