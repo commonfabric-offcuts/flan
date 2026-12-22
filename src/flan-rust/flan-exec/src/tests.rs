@@ -1687,9 +1687,11 @@ fn record_literal_stretches_match_with_and_without_semantics() {
 
 #[test]
 fn review_verify_10_pr208_spread_holes_message_identity_and_source_pruning() {
-    // Item 1: hole in a spread after other positional arguments reports whole-
-    // list index and argument-list span (`(` through `)`), while a single
-    // spread locates at the spread operand.
+    // Item 1 & review-verify-11 item 2: hole in a spread after other positional
+    // arguments reports whole-list index and argument-list span (`(` through
+    // `)`) on calls, while a single spread on a call locates at the spread
+    // operand; message literals always locate at the whole literal (as a call
+    // of `intrinsics.message(...)`).
     assert_eq!(
         eval_err_msg("{a:1}.with(@b, ...[hole])", ParseMode::Eval),
         "e:1:11-25: Arguments must not have holes; index 1 is a hole."
@@ -1700,15 +1702,23 @@ fn review_verify_10_pr208_spread_holes_message_identity_and_source_pruning() {
     );
     assert_eq!(
         eval_err_msg("#.m(1, ...[hole])", ParseMode::Eval),
-        "e:1:4-17: Arguments must not have holes; index 1 is a hole."
+        "e:1:1-17: Arguments must not have holes; index 1 is a hole."
     );
     assert_eq!(
         eval_err_msg("#.m(1, 2, ...[3, hole])", ParseMode::Eval),
-        "e:1:4-23: Arguments must not have holes; index 3 is a hole."
+        "e:1:1-23: Arguments must not have holes; index 3 is a hole."
     );
     assert_eq!(
         eval_err_msg("#.m(...[hole])", ParseMode::Eval),
-        "e:1:8-13: Arguments must not have holes; index 0 is a hole."
+        "e:1:1-14: Arguments must not have holes; index 0 is a hole."
+    );
+    assert_eq!(
+        eval_err_msg("#.(@m)(...[hole])", ParseMode::Eval),
+        "e:1:1-17: Arguments must not have holes; index 0 is a hole."
+    );
+    assert_eq!(
+        eval_err_msg("#.(@m)(1, ...[hole])", ParseMode::Eval),
+        "e:1:1-20: Arguments must not have holes; index 1 is a hole."
     );
     assert_eq!(
         eval_err_msg(
@@ -1718,13 +1728,18 @@ fn review_verify_10_pr208_spread_holes_message_identity_and_source_pruning() {
         "e:1:22-62: Arguments must not have holes; index 1 is a hole."
     );
 
-    // Item 2: `#.m(...a).args` and `#.m(...: k).keywords` preserve `a` and `k`
+    // Item 2 & review-verify-11 item 3: `#.m(...a).args`, `#.m(...a, ...[]).args`,
+    // `#.m(?void, ...a).args`, and `#.m(...: k).keywords` preserve `a` and `k`
     // themselves (same value past depth 512).
     let wrap_512 = "fn N(v, n) => (n == 0) ? v : N([v], n - 1); fn W(v) => N(N(v, 256), 256)";
     for expr in [
         "const a = [[1]]; => W(a) :==: W(#.m(...a).args)",
         "const a = [[1]]; => W(a) :==: W(#.m(...a, x: 1).args)",
+        "const a = [[1]]; => W(a) :==: W(#.m(...a, ...[]).args)",
+        "const a = [[1]]; => W(a) :==: W(#.m(?void, ...a).args)",
+        "const a = [[1]]; => W(a) :==: W(#.m(...[], ...a).args)",
         "const k = { x: [1] }; => W(k) :==: W(#.m(...: k).keywords)",
+        "const k = { x: [1] }; => W(k) :==: W(#.m(...: k, ...: {}).keywords)",
         "const k = { x: 1 }.without(@x); => W(k) :==: W(#.m(...: k).keywords)",
         "const a = [[1]]; const k = { x: [1] }; const m = #.m(...a, ...: k); => [W(a) :==: W(m.args), W(k) :==: W(m.keywords)]",
     ] {
@@ -1737,6 +1752,91 @@ fn review_verify_10_pr208_spread_holes_message_identity_and_source_pruning() {
         };
         assert_eq!(got.as_deref(), Some(expected), "failed for: {expr}");
     }
+
+    // review-verify-11 item 4: keyword arguments build as the record literal of
+    // the same entries (`record()` vs `with()`, whole-stretch evaluation order,
+    // 1,025-code-point computed key spans, and `?void` omitting length check).
+    assert_eq!(
+        eval_err_msg("#.m((@j): 3, (1): 3)", ParseMode::Eval),
+        "e:1:15: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`."
+    );
+    assert_eq!(
+        eval_err_msg("#.m(k: 1, (1): 1)", ParseMode::Eval),
+        "e:1:12: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+    );
+    assert_eq!(
+        eval_err_msg("#.m((1): 3, j: (1/0))", ParseMode::Eval),
+        "e:1:17-19: Division by zero."
+    );
+    let long_key = "a".repeat(1025);
+    assert_eq!(
+        eval_err_msg(&format!("#.m((\"{long_key}\"): 1)"), ParseMode::Eval),
+        "e:1:4-1037: `symbol` too long: more than 1024 code points."
+    );
+    assert_eq!(
+        eval_err_msg(&format!("#.m((\"{long_key}\"): 1, k: 2)"), ParseMode::Eval),
+        "e:1:5-1036: `symbol` too long: more than 1024 code points."
+    );
+    assert_eq!(
+        eval_err_msg(&format!("#.m(k: 1, (\"{long_key}\"): 1)"), ParseMode::Eval),
+        "e:1:4-1043: `symbol` too long: more than 1024 code points."
+    );
+    assert_eq!(
+        eval_err_msg(&format!("#.m((\"{long_key}\"): ?1)"), ParseMode::Eval),
+        "e:1:4-1038: `symbol` too long: more than 1024 code points."
+    );
+    assert_eq!(
+        eval_debug(&format!("#.m((\"{long_key}\"): ?void)"), ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("#.m()")
+    );
+
+    // review-verify-11 item 5 (#215 rulings): rejected optional arguments
+    // include their `?`, and adjacent literal positional arguments in dynamic
+    // calls share one literal piece span (or `args_span` when all positional
+    // arguments are literals).
+    assert_eq!(
+        eval_err_msg("{a: 1}.with(?1)", ParseMode::Eval),
+        "e:1:13-14: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+    );
+    assert_eq!(
+        eval_err_msg("{a: 1}.with(?void, 42, 2)", ParseMode::Eval),
+        "e:1:20-24: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+    );
+    assert_eq!(
+        eval_err_msg("{a: 1}.with(?void, 42)", ParseMode::Eval),
+        "e:1:20-21: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+    );
+    assert_eq!(
+        eval_err_msg("{a: 1}.with(42, 2, ...: {})", ParseMode::Eval),
+        "e:1:12-27: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+    );
+    assert_eq!(
+        eval_err_msg(
+            "const r = { n: 1 }; => {a: 1}.with(?r[@n], 2)",
+            ParseMode::Eval
+        ),
+        "e:1:36-41: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+    );
+
+    // review-verify-11 item 1: many keyword arguments build in O(N log N)
+    // without quadratic record rebuilds.
+    let many_kws: String = (0..1_000)
+        .map(|i| format!("k{i}: {i}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let (got, _) = eval_debug(&format!("#.m({many_kws}).keywords.size"), ParseMode::Eval);
+    assert_eq!(got.as_deref(), Some("1000"));
+    let many_opt_kws: String = (0..1_000)
+        .map(|i| format!("k{i}: ?{i}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let (got, _) = eval_debug(
+        &format!("fn f(...: r) => r.size; => f({many_opt_kws})"),
+        ParseMode::Eval,
+    );
+    assert_eq!(got.as_deref(), Some("1000"));
 
     // Item 6: `SourceStore.entries` drops dead `Weak` keys when error pins are
     // cleared so repeated erroring REPL entries do not accumulate dead entries.
@@ -1759,5 +1859,43 @@ fn review_verify_10_pr208_spread_holes_message_identity_and_source_pruning() {
         s.source_map_len(),
         0,
         "source map must drop dead weak entries once error pin is cleared"
+    );
+
+    // review-verify-11 item 7: reassigning/replacing functions across thousands
+    // of REPL entries keeps live heap counts and retained sources strictly
+    // bounded.
+    let (mut s2, _) = new_session();
+    s2.eval("let f = fn (x) => x", Some("entry0"), ParseMode::Repl)
+        .unwrap();
+    for i in 1..=3_000 {
+        let entry = format!("entry{i}");
+        let src = format!("f = fn (x) => x + {i}");
+        s2.eval(&src, Some(&entry), ParseMode::Repl).unwrap();
+    }
+    let (live_funcs, live_cells) = s2.live_heap_counts();
+    assert!(
+        live_funcs <= 1024,
+        "expected bounded live_funcs after 3000 redefinitions, got {live_funcs}"
+    );
+    assert_eq!(live_cells, 1);
+    assert!(
+        s2.source_map_len() <= 1024,
+        "expected bounded source_map_len after 3000 redefinitions, got {}",
+        s2.source_map_len()
+    );
+    for i in 3_001..=6_000 {
+        let entry = format!("entry{i}");
+        let src = format!("fn (x) => x + {i}");
+        s2.eval(&src, Some(&entry), ParseMode::Repl).unwrap();
+    }
+    let (live_funcs2, _) = s2.live_heap_counts();
+    assert!(
+        live_funcs2 <= 1024,
+        "expected bounded live_funcs after 3000 anon fns, got {live_funcs2}"
+    );
+    assert!(
+        s2.source_map_len() <= 1024,
+        "expected bounded source_map_len after 3000 anon fns, got {}",
+        s2.source_map_len()
     );
 }

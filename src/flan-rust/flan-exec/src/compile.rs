@@ -299,6 +299,26 @@ pub(crate) enum CompiledMessageName {
     Computed { expr: ExprId, span: Span },
 }
 
+/// Desugared step kind for a call's keyword arguments (matching
+/// `LanguageValueParser.#recordNodeOf`).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum KwStepKind {
+    Literal,
+    Pairs { method_name: &'static str },
+    Opt,
+    Overlay,
+}
+
+/// One desugared step in a call's keyword arguments, indexing into
+/// `CompiledExpr::{Call, MethodCall, MessageLiteral}::args`.
+#[derive(Clone, Debug)]
+pub(crate) struct KwStep {
+    pub(crate) kind: KwStepKind,
+    pub(crate) start: usize,
+    pub(crate) end: usize,
+    pub(crate) call_span: Span,
+}
+
 /// Compiled call argument.
 #[derive(Clone, Debug)]
 pub(crate) enum CompiledCallArg {
@@ -419,12 +439,14 @@ pub(crate) enum CompiledExpr {
         target: ExprId,
         name: Wtf8String,
         args: Vec<CompiledCallArg>,
+        kw_steps: Vec<KwStep>,
         args_span: Span,
         span: Span,
     },
     Call {
         target: ExprId,
         args: Vec<CompiledCallArg>,
+        kw_steps: Vec<KwStep>,
         args_span: Span,
         span: Span,
     },
@@ -459,6 +481,7 @@ pub(crate) enum CompiledExpr {
     MessageLiteral {
         name: CompiledMessageName,
         args: Vec<CompiledCallArg>,
+        kw_steps: Vec<KwStep>,
         args_span: Span,
         span: Span,
     },
@@ -996,8 +1019,18 @@ impl<'a> Compiler<'a> {
     fn compile_call_args(
         &mut self,
         args: &'a [CallArg],
+        args_span: &Span,
         stack: &mut Vec<CompileWork<'a>>,
-    ) -> Vec<CompiledCallArg> {
+    ) -> (Vec<CompiledCallArg>, Vec<KwStep>) {
+        let has_dynamic = args.iter().any(|arg| match arg {
+            CallArg::Positional(_) => false,
+            CallArg::Keyword(kw) => {
+                !(matches!(kw.key, RecordKey::Static(_))
+                    && matches!(kw.value, KeywordArgValue::Expr(_)))
+            }
+            _ => true,
+        });
+
         let mut out = Vec::with_capacity(args.len());
         let mut child_exprs: Vec<(&'a Expr, ExprId)> = Vec::new();
         for arg in args {
@@ -1010,11 +1043,11 @@ impl<'a> Compiler<'a> {
                     });
                     child_exprs.push((e, eid));
                 }
-                CallArg::OptionalPositional { expr: e, .. } => {
+                CallArg::OptionalPositional { expr: e, span } => {
                     let eid = self.reserve_expr();
                     out.push(CompiledCallArg::OptionalPositional {
                         expr: eid,
-                        span: exec_span(e).clone(),
+                        span: span.clone(),
                     });
                     child_exprs.push((e, eid));
                 }
@@ -1062,10 +1095,63 @@ impl<'a> Compiler<'a> {
                 }
             }
         }
+
+        // In dynamic calls whose positional arguments desugar via
+        // `_prot_arrayNodeOf`, adjacent literal positional arguments form one
+        // `Literal` array piece and share its span (or `args_span` when every
+        // positional argument is a literal).
+        if has_dynamic {
+            let pos_end = args
+                .iter()
+                .position(|a| matches!(a, CallArg::Keyword(_) | CallArg::KeywordSpread { .. }))
+                .unwrap_or(args.len());
+            let mut piece_count = 0usize;
+            let mut lit_runs: Vec<(usize, usize, Span)> = Vec::new();
+            let mut i = 0usize;
+            while i < pos_end {
+                if let CallArg::Positional(first_e) = &args[i]
+                    && matches!(first_e.as_ref(), Expr::Literal { .. })
+                {
+                    let start = i;
+                    let mut run_span = first_e.span().clone();
+                    i += 1;
+                    while i < pos_end {
+                        if let CallArg::Positional(next_e) = &args[i]
+                            && matches!(next_e.as_ref(), Expr::Literal { .. })
+                        {
+                            run_span = span_over(&run_span, next_e.span());
+                            i += 1;
+                        } else {
+                            break;
+                        }
+                    }
+                    lit_runs.push((start, i, run_span));
+                    piece_count += 1;
+                } else {
+                    piece_count += 1;
+                    i += 1;
+                }
+            }
+            for (start, end, run_span) in lit_runs {
+                let effective = if piece_count == 1 {
+                    args_span.clone()
+                } else {
+                    run_span
+                };
+                for item in &mut out[start..end] {
+                    if let CompiledCallArg::Positional { span, .. } = item {
+                        *span = effective.clone();
+                    }
+                }
+            }
+        }
+
+        let kw_steps = plan_kw_steps(args, args_span);
+
         for (ast, target_id) in child_exprs.into_iter().rev() {
             stack.push(CompileWork::Expr { ast, target_id });
         }
-        out
+        (out, kw_steps)
     }
 
     fn compile_root(&mut self, program: &'a Program) {
@@ -1776,11 +1862,12 @@ impl<'a> Compiler<'a> {
                 }
 
                 let tid = self.reserve_expr();
-                let compiled_args = self.compile_call_args(args, stack);
+                let (compiled_args, kw_steps) = self.compile_call_args(args, args_span, stack);
                 self.exprs[target_id.0 as usize] = CompiledExpr::MethodCall {
                     target: tid,
                     name: name.clone(),
                     args: compiled_args,
+                    kw_steps,
                     args_span: args_span.clone(),
                     span: span.clone(),
                 };
@@ -1796,10 +1883,11 @@ impl<'a> Compiler<'a> {
                 span,
             } => {
                 let tid = self.reserve_expr();
-                let compiled_args = self.compile_call_args(args, stack);
+                let (compiled_args, kw_steps) = self.compile_call_args(args, args_span, stack);
                 self.exprs[target_id.0 as usize] = CompiledExpr::Call {
                     target: tid,
                     args: compiled_args,
+                    kw_steps,
                     args_span: args_span.clone(),
                     span: span.clone(),
                 };
@@ -1828,11 +1916,12 @@ impl<'a> Compiler<'a> {
                 } = message.as_ref()
                 {
                     let tid = self.reserve_expr();
-                    let compiled_args = self.compile_call_args(args, stack);
+                    let (compiled_args, kw_steps) = self.compile_call_args(args, args_span, stack);
                     self.exprs[target_id.0 as usize] = CompiledExpr::MethodCall {
                         target: tid,
                         name: method_name.clone(),
                         args: compiled_args,
+                        kw_steps,
                         args_span: args_span.clone(),
                         span: span.clone(),
                     };
@@ -2021,7 +2110,7 @@ impl<'a> Compiler<'a> {
                 args_span,
                 span,
             } => {
-                let compiled_args = self.compile_call_args(args, stack);
+                let (compiled_args, kw_steps) = self.compile_call_args(args, args_span, stack);
                 let compiled_name = match name {
                     MessageName::Static { name: n, .. } => CompiledMessageName::Static(n.clone()),
                     MessageName::Computed(ne) => {
@@ -2039,6 +2128,7 @@ impl<'a> Compiler<'a> {
                 self.exprs[target_id.0 as usize] = CompiledExpr::MessageLiteral {
                     name: compiled_name,
                     args: compiled_args,
+                    kw_steps,
                     args_span: args_span.clone(),
                     span: span.clone(),
                 };
@@ -2276,6 +2366,187 @@ fn plan_record_steps(entries: &[RecordEntry], literal_span: &Span) -> Vec<Record
             end: p.end,
             call_span,
         });
+    }
+
+    steps
+}
+
+fn plan_kw_steps(args: &[CallArg], args_span: &Span) -> Vec<KwStep> {
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum PieceKind {
+        Literal,
+        Pairs,
+        Opt,
+        Records,
+    }
+    struct RawPiece {
+        kind: PieceKind,
+        start: usize,
+        end: usize,
+        span: Span,
+    }
+
+    let kw_start = args
+        .iter()
+        .position(|a| matches!(a, CallArg::Keyword(_) | CallArg::KeywordSpread { .. }))
+        .unwrap_or(args.len());
+    if kw_start == args.len() {
+        return Vec::new();
+    }
+
+    let mut pieces: Vec<RawPiece> = Vec::new();
+    for (idx, arg) in args.iter().enumerate().skip(kw_start) {
+        let (kind, span) = match arg {
+            CallArg::Keyword(kw) => {
+                let kind = match (&kw.key, &kw.value) {
+                    (RecordKey::Static(_), KeywordArgValue::Expr(ve))
+                        if matches!(ve.as_ref(), Expr::Literal { .. }) =>
+                    {
+                        PieceKind::Literal
+                    }
+                    (_, KeywordArgValue::Expr(_)) => PieceKind::Pairs,
+                    (_, KeywordArgValue::Optional { .. }) => PieceKind::Opt,
+                };
+                (kind, kw.span.clone())
+            }
+            CallArg::KeywordSpread { span, .. } => (PieceKind::Records, span.clone()),
+            _ => continue,
+        };
+        if kind != PieceKind::Opt
+            && let Some(last) = pieces.last_mut()
+            && last.kind == kind
+        {
+            last.end = idx + 1;
+            last.span = span_over(&last.span, &span);
+            continue;
+        }
+        pieces.push(RawPiece {
+            kind,
+            start: idx,
+            end: idx + 1,
+            span,
+        });
+    }
+
+    if pieces.len() == 1 {
+        let only = &pieces[0];
+        let kind = match only.kind {
+            PieceKind::Literal => KwStepKind::Literal,
+            PieceKind::Pairs => KwStepKind::Pairs {
+                method_name: "record",
+            },
+            PieceKind::Opt => KwStepKind::Opt,
+            PieceKind::Records => KwStepKind::Overlay,
+        };
+        return vec![KwStep {
+            kind,
+            start: only.start,
+            end: only.end,
+            call_span: args_span.clone(),
+        }];
+    }
+
+    let mut steps = Vec::with_capacity(pieces.len());
+    let mut chain_span: Option<Span> = None;
+    let mut next = 0usize;
+
+    match pieces[0].kind {
+        PieceKind::Literal => {
+            steps.push(KwStep {
+                kind: KwStepKind::Literal,
+                start: pieces[0].start,
+                end: pieces[0].end,
+                call_span: pieces[0].span.clone(),
+            });
+            chain_span = Some(pieces[0].span.clone());
+            next = 1;
+        }
+        PieceKind::Pairs => {
+            steps.push(KwStep {
+                kind: KwStepKind::Pairs {
+                    method_name: "record",
+                },
+                start: pieces[0].start,
+                end: pieces[0].end,
+                call_span: pieces[0].span.clone(),
+            });
+            chain_span = Some(pieces[0].span.clone());
+            next = 1;
+        }
+        PieceKind::Opt | PieceKind::Records => {}
+    }
+
+    while next < pieces.len() {
+        let p = &pieces[next];
+        match p.kind {
+            PieceKind::Opt => {
+                let combined = match &chain_span {
+                    Some(prev) => span_over(prev, &p.span),
+                    None => p.span.clone(),
+                };
+                chain_span = Some(combined.clone());
+                next += 1;
+                let call_span = if next == pieces.len() {
+                    args_span.clone()
+                } else {
+                    combined
+                };
+                steps.push(KwStep {
+                    kind: KwStepKind::Opt,
+                    start: p.start,
+                    end: p.end,
+                    call_span,
+                });
+            }
+            PieceKind::Pairs => {
+                let combined = match &chain_span {
+                    Some(prev) => span_over(prev, &p.span),
+                    None => p.span.clone(),
+                };
+                chain_span = Some(combined.clone());
+                next += 1;
+                let call_span = if next == pieces.len() {
+                    args_span.clone()
+                } else {
+                    combined
+                };
+                steps.push(KwStep {
+                    kind: KwStepKind::Pairs {
+                        method_name: "with",
+                    },
+                    start: p.start,
+                    end: p.end,
+                    call_span,
+                });
+            }
+            PieceKind::Records | PieceKind::Literal => {
+                let group_start = p.start;
+                let mut group_end = p.end;
+                while next < pieces.len()
+                    && matches!(pieces[next].kind, PieceKind::Records | PieceKind::Literal)
+                {
+                    let cur = &pieces[next];
+                    let combined = match &chain_span {
+                        Some(prev) => span_over(prev, &cur.span),
+                        None => cur.span.clone(),
+                    };
+                    chain_span = Some(combined);
+                    group_end = cur.end;
+                    next += 1;
+                }
+                let call_span = if next == pieces.len() {
+                    args_span.clone()
+                } else {
+                    chain_span.clone().expect("chain span populated")
+                };
+                steps.push(KwStep {
+                    kind: KwStepKind::Overlay,
+                    start: group_start,
+                    end: group_end,
+                    call_span,
+                });
+            }
+        }
     }
 
     steps

@@ -133,6 +133,7 @@ pub(crate) struct SessionHeap {
     mark_gen: u32,
     allocs_since_gc: usize,
     gc_threshold: usize,
+    gc_count: u64,
     #[cfg(test)]
     last_gc_trace_steps: usize,
 }
@@ -162,6 +163,7 @@ impl SessionHeap {
             mark_gen: 0,
             allocs_since_gc: 0,
             gc_threshold: GC_MIN_THRESHOLD,
+            gc_count: 0,
             #[cfg(test)]
             last_gc_trace_steps: 0,
         }
@@ -190,6 +192,11 @@ impl SessionHeap {
     /// to trigger a collection at the next safe point.
     pub(crate) fn should_gc(&self) -> bool {
         self.allocs_since_gc >= self.gc_threshold
+    }
+
+    /// Returns the total number of garbage collection cycles run so far.
+    pub(crate) fn gc_count(&self) -> u64 {
+        self.gc_count
     }
 
     /// Allocates a new mutable `let` cell at the current epoch.
@@ -460,6 +467,7 @@ impl SessionHeap {
         }
 
         self.allocs_since_gc = 0;
+        self.gc_count = self.gc_count.wrapping_add(1);
         let total_live = self.live_cells + self.live_funcs + self.live_breakers;
         self.gc_threshold = (total_live.saturating_mul(2)).max(GC_MIN_THRESHOLD);
     }
