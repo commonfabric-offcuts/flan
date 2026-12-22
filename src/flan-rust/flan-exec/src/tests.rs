@@ -3932,3 +3932,61 @@ fn arity_is_checked_before_unknown_keywords_and_arg_class() {
         "e:1:1-24: Method `.interpolate()` takes at least 1 argument; got 0."
     );
 }
+
+#[test]
+fn new_expression_and_error_construction() {
+    assert_eq!(
+        eval_debug("new Error(#a@1(1)).problem", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("#a@1(1)")
+    );
+    assert_eq!(
+        eval_debug("new Error(#a@1(1)).cause", ParseMode::Eval).0,
+        None
+    );
+    assert_eq!(
+        eval_debug("new Error(#a@1(1), stack: []).stack", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("[]")
+    );
+    assert_eq!(
+        eval_debug(
+            "const inner = new Error(#b@1(2)); => new Error(#a@1(1), cause: inner).cause.problem",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("#b@1(2)")
+    );
+    assert_eq!(
+        eval_debug(
+            "const e = new Error(#a@1(1)); => [e instanceof Error, e instanceof Object, e.class == Error]",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("[true,true,true]")
+    );
+    assert_eq!(
+        eval_err_msg("new Int()", ParseMode::Eval),
+        "e:1:1-9: Cannot make an instance of class `Int` with `new`."
+    );
+    assert_eq!(
+        eval_err_msg("new Error()", ParseMode::Eval),
+        "e:1:1-11: Method `.\"op new\"()` takes 1 argument; got 0."
+    );
+    assert_eq!(
+        eval_err_msg("new Error(1)", ParseMode::Eval),
+        "e:1:11: Argument 1 of `.\"op new\"()` must be a `Pickle`; got a value of class `Int`."
+    );
+    assert_eq!(
+        eval_err_msg("new Error(#a@1(1), cause: 1)", ParseMode::Eval),
+        "e:1:1-28: Keyword argument `cause` must be an `Error`; got a value of class `Int`."
+    );
+    assert_eq!(
+        eval_err_msg("new Error(#a@1(1), bad: 1)", ParseMode::Eval),
+        "e:1:1-26: Method `.\"op new\"()` takes no keyword argument `bad`."
+    );
+}

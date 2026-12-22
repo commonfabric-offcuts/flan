@@ -4,6 +4,7 @@
 //! `OwnDeclarationUses`, and `UnusedBindings`).
 
 mod check;
+mod class_checks;
 mod lexer;
 mod parser;
 

@@ -123,6 +123,8 @@ pub enum ParamKind {
 pub struct ParamDecl {
     /// Local binding name, or `None` for the `-` placeholder.
     pub name: Option<Wtf8String>,
+    /// Span of the local binding name token, if any.
+    pub name_span: Option<Span>,
     /// Parameter kind.
     pub kind: ParamKind,
     /// Optional type guard (`:: Guard`).
@@ -148,10 +150,72 @@ pub struct FnDef {
     pub result_opt: bool,
     /// Whether marked `unused` (valid only on function statements).
     pub unused: bool,
+    /// Whether this function binds its own name (`name` or `(anonymous)`) in
+    /// its body scope (`true` for ordinary functions, `false` for class
+    /// constructors, methods, and helper functions).
+    pub binds_own_name: bool,
     /// Body expression (a block, or an expression for `=>`).
     pub body: Box<Expr>,
     /// Whole function span.
     pub span: Span,
+}
+
+/// One instance (or static) variable declaration in a class body (`ClassVar`).
+#[derive(Clone, Debug)]
+pub struct ClassVarDecl {
+    /// Variable name.
+    pub name: Wtf8String,
+    /// Span of the variable's name token.
+    pub name_span: Span,
+    /// Whether `?` allows `void`.
+    pub optional: bool,
+    /// Whether declared with `let` (mutable) rather than `const`.
+    pub mutable: bool,
+    /// Optional type guard (`:: Guard`).
+    pub guard: Option<GuardRef>,
+    /// Whether marked `unused`.
+    pub unused: bool,
+    /// Whether this slot holds a member class.
+    pub member_class: bool,
+    /// Span of the variable declaration.
+    pub span: Span,
+}
+
+/// A class statement or expression (`[unused] [final] class [Name] { ... }`).
+pub struct ClassDef {
+    /// Class name (`None` for an anonymous class expression).
+    pub name: Option<Wtf8String>,
+    /// Span of the class name, if present.
+    pub name_span: Option<Span>,
+    /// Whether declared `final`.
+    pub is_final: bool,
+    /// Whether marked `unused` (valid only on class statements).
+    pub unused: bool,
+    /// Superclass expression (`Object` when no `extends` is written).
+    pub superclass: Box<Expr>,
+    /// Instance variable declarations in source order.
+    pub instance_vars: Vec<ClassVarDecl>,
+    /// Synthesized instance constructor (`FnDef` with no name and no result
+    /// guard).
+    pub instance_constructor: Box<FnDef>,
+    /// Public instance methods (`public name(...) ...`).
+    pub instance_methods: Vec<FnDef>,
+    /// Names of instance methods declared `final`.
+    pub final_method_names: Vec<Wtf8String>,
+    /// Private instance helper functions (`fn name(...) ...`).
+    pub instance_funcs: Vec<FnDef>,
+    /// Whole class span.
+    pub span: Span,
+}
+
+impl ClassDef {
+    /// Returns the class's own name (`name`, or `"(anonymous)"` for an
+    /// anonymous class expression).
+    pub fn own_name(&self) -> Wtf8String {
+        self.name
+            .clone()
+            .unwrap_or_else(|| Wtf8String::from("(anonymous)"))
+    }
 }
 
 /// Payload of a `const` declaration statement.
@@ -215,8 +279,11 @@ pub enum Statement {
     /// `name = expr`, `name = ?operand`, or `name op= expr`.
     Assign(Box<AssignStmt>),
     /// Function statement (`[unused] fn name(...) ...`), defining `name` in the
-    /// enclosing block's mutually-recursive function group.
+    /// enclosing block's mutually-recursive function/class run.
     Fn(Box<FnDef>),
+    /// Class statement (`[unused] [final] class Name ...`), defining `Name` in
+    /// the enclosing block's mutually-recursive function/class run.
+    Class(Box<ClassDef>),
     /// Expression statement.
     Expr(Box<Expr>),
 }
@@ -867,6 +934,15 @@ pub enum Expr {
     Throw(Box<ThrowExpr>),
     /// A function expression `fn [name](params...) ...`.
     Fn(Box<FnDef>),
+    /// A class expression `[final] class [Name] { ... }`.
+    Class(Box<ClassDef>),
+    /// A `super(...)` constructor call (synthesized or explicit).
+    SuperConstruct {
+        /// Arguments passed to the superclass constructor.
+        args: Vec<CallArg>,
+        /// Whole `super(...)` span (empty when synthesized by the parser).
+        span: Span,
+    },
     /// A template literal (`` `...` `` or `` ```...``` ``).
     Template(Box<TemplateExpr>),
 }
@@ -893,10 +969,12 @@ impl Expr {
             | Self::ApplyMessage { span, .. }
             | Self::Block { span, .. }
             | Self::If { span, .. }
-            | Self::Loop { span, .. } => span,
+            | Self::Loop { span, .. }
+            | Self::SuperConstruct { span, .. } => span,
             Self::Try(t) => &t.span,
             Self::Throw(t) => &t.span,
             Self::Fn(def) => &def.span,
+            Self::Class(def) => &def.span,
             Self::Template(t) => &t.span,
         }
     }
@@ -922,10 +1000,12 @@ impl Expr {
             | Self::ApplyMessage { span, .. }
             | Self::Block { span, .. }
             | Self::If { span, .. }
-            | Self::Loop { span, .. } => *span = new_span,
+            | Self::Loop { span, .. }
+            | Self::SuperConstruct { span, .. } => *span = new_span,
             Self::Try(t) => t.span = new_span,
             Self::Throw(t) => t.span = new_span,
             Self::Fn(def) => def.span = new_span,
+            Self::Class(def) => def.span = new_span,
             Self::Template(t) => t.span = new_span,
         }
     }
@@ -956,6 +1036,20 @@ fn take_call_arg_children(arg: CallArg, stack: &mut Vec<Expr>) {
     }
 }
 
+fn take_class_children(def: &mut ClassDef, stack: &mut Vec<Expr>) {
+    stack.push(mem::replace(def.superclass.as_mut(), dummy_expr()));
+    stack.push(mem::replace(
+        def.instance_constructor.body.as_mut(),
+        dummy_expr(),
+    ));
+    for mut m in mem::take(&mut def.instance_methods) {
+        stack.push(mem::replace(m.body.as_mut(), dummy_expr()));
+    }
+    for mut f in mem::take(&mut def.instance_funcs) {
+        stack.push(mem::replace(f.body.as_mut(), dummy_expr()));
+    }
+}
+
 fn take_stmt_children(stmt: &mut Statement, stack: &mut Vec<Expr>) {
     match stmt {
         Statement::Const(c) => {
@@ -971,6 +1065,9 @@ fn take_stmt_children(stmt: &mut Statement, stack: &mut Vec<Expr>) {
         }
         Statement::Fn(def) => {
             stack.push(mem::replace(def.body.as_mut(), dummy_expr()));
+        }
+        Statement::Class(def) => {
+            take_class_children(def, stack);
         }
         Statement::Expr(expr) => {
             stack.push(mem::replace(expr.as_mut(), dummy_expr()));
@@ -1122,6 +1219,14 @@ fn take_expr_children(expr: &mut Expr, stack: &mut Vec<Expr>) {
         Expr::Fn(def) => {
             stack.push(mem::replace(def.body.as_mut(), dummy_expr()));
         }
+        Expr::Class(def) => {
+            take_class_children(def, stack);
+        }
+        Expr::SuperConstruct { args, .. } => {
+            for arg in mem::take(args) {
+                take_call_arg_children(arg, stack);
+            }
+        }
         Expr::Template(tmpl) => {
             for mut hole in mem::take(&mut tmpl.holes) {
                 stack.push(mem::replace(hole.value.as_mut(), dummy_expr()));
@@ -1260,6 +1365,16 @@ impl Drop for FnDef {
     }
 }
 
+impl Drop for ClassDef {
+    fn drop(&mut self) {
+        let mut stack = Vec::new();
+        take_class_children(self, &mut stack);
+        while let Some(mut child) = stack.pop() {
+            take_expr_children(&mut child, &mut stack);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::mem::size_of;
@@ -1320,6 +1435,7 @@ mod tests {
                         result_guard: None,
                         result_opt: true,
                         unused: false,
+                        binds_own_name: true,
                         body: Box::new(Expr::Block {
                             breaker: None,
                             statements: vec![Statement::Expr(Box::new(Expr::Void {
