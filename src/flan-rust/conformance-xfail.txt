@@ -439,6 +439,7 @@ flan/identity/identity-numbers/main.case.txt: flan shared.flan [109af144] Import
 flan/identity/identity-numbers/main.case.txt: flan --eval 'import { arrayOf, exact, from, oneOf, union } f... [a4de307b] Import source `core:guards` is not supported yet
 flan/identity/identity-numbers/main.case.txt: flan face.flan [3373d750] Grant `vats` is not supported yet
 flan/identity/identity-numbers/main.case.txt: flan made.flan [9f7026b4] Classes are not supported yet
+flan/identity/identity-numbers/main.case.txt: flan --eval 'class C { public m() { unused const u = return... [c11b2793] needs classes
 flan/identity/identity-numbers/main.case.txt: flan errors.flan [9730d65e] Grant `vats` is not supported yet
 flan/import/import-export.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [fe67028d] needs serialized fval1: AST input
 flan/import/import-export.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [104e2664] needs serialized fval1: AST input
