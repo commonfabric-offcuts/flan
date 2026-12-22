@@ -113,7 +113,9 @@ export class HashingGenerator extends BaseGenerator {
    * @returns {string} Program text.
    */
   static #program(random) {
-    const kind = random.pick(['data', 'identity', 'nestedIdentity', 'errors']);
+    const kind = random.pick([
+      'data', 'identity', 'nestedIdentity', 'errors', 'hashUse'
+    ]);
 
     switch (kind) {
       case 'data': {
@@ -126,6 +128,10 @@ export class HashingGenerator extends BaseGenerator {
 
       case 'nestedIdentity': {
         return HashingGenerator.#nestedIdentityProgram(random);
+      }
+
+      case 'hashUse': {
+        return HashingGenerator.#hashUseProgram(random);
       }
 
       default: {
@@ -220,19 +226,63 @@ export class HashingGenerator extends BaseGenerator {
       '',
       '@fid1, @flan',
       '1, extra: 2',
-      '@fid1, extra: 2',
+      '@fid1, a: 1, b: 2',
       '...[]',
       '...[@fid1, @flan]',
       '...[1]',
       '...[hole]',
+      '...1',
+      '{}[@missing]',
       '"fid1"',
       '@unknown'
     ]);
-    const call = `(${recv}).hash(${args})`;
+    const call = random.chance(0.15)
+      ? '({}[@missing]).hash(@fid1)'
+      : `(${recv}).hash(${args})`;
 
-    return random.chance(0.5)
+    return random.chance(0.8)
       ? `=> ${call}`
       : `import { messageOf } from core:errors\n=> try { => ${call} } catch (e) { => [e.problem.tag, messageOf(e)] }`;
+  }
+
+  /**
+   * Computes a hash and uses its getters, comparisons, guards, or formats
+   * (including uncaught mistakes around the resulting `Hash`).
+   *
+   * @param {GeneratorRandom} random The source.
+   * @returns {string} Program text.
+   */
+  static #hashUseProgram(random) {
+    const val = random.pick(HashingGenerator.#DATA_EXPRS);
+    const alg = random.pick(['@fid1', '@flan', '@sha256']);
+    const src = (alg === '@sha256') ? '#0x[616263]' : val;
+    const op  = random.pick([
+      'h.tag',
+      'h.blob',
+      'h == h',
+      'h :==: h',
+      'h.hash(@fid1)',
+      'h.missing',
+      'h.missing()',
+      'h[0]',
+      'h[0..1]',
+      'h()',
+      'h as Int',
+      'h == 1',
+      'h < "a"',
+      'h instanceof 1',
+      'new Hash()',
+      'h.blob[@x]',
+      'h.blob[2..1]',
+      'h.blob.length / 0',
+      'block { const x :: Hash = 1; => x }',
+      'json.toString(h)'
+    ]);
+    const head = (op === 'json.toString(h)')
+      ? 'import { json } from core:dataFormats\n'
+      : '';
+
+    return `${head}const h = (${src}).hash(${alg})\n=> ${op}`;
   }
 
   static {
