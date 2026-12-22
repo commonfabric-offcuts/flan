@@ -106,8 +106,14 @@ impl EntryEditor {
 
     /// Draws the current entry at `size`.
     pub fn draw<W: FnMut(&str)>(&mut self, size: ScreenSize, write: &mut W) {
-        self.view
-            .draw(self.buffer.text(), self.buffer.cursor(), size, write);
+        self.view.draw(
+            self.buffer.text(),
+            self.buffer.cursor(),
+            self.buffer.clean_prefix(),
+            size,
+            write,
+        );
+        self.buffer.mark_clean();
     }
 
     /// Leaves the entire entry on screen with the cursor below it.
@@ -1094,5 +1100,101 @@ mod tests {
         assert_eq!(dec.write(b"a\xffb"), "a\u{fffd}b");
         assert_eq!(dec.write(&[0xe2, 0x80]), "");
         assert_eq!(dec.finish(), "\u{fffd}");
+    }
+
+    #[test]
+    fn large_chunked_paste_lays_out_linear_bytes_and_matches_full_layout() {
+        use super::layout::EntryLayout;
+
+        let size = ScreenSize {
+            columns: 80,
+            rows: 24,
+        };
+
+        // 1. Deterministic linear-work bound across 1 KiB chunks for single-line
+        //    ASCII, 80-column multi-line ASCII, and wide CJK text.
+        for (name, payload) in [
+            ("one-line-ascii", "x".repeat(100_000)),
+            (
+                "multiline-80col",
+                format!("{}\n", "y".repeat(79)).repeat(1250),
+            ),
+            ("cjk-wide", "漢".repeat(20_000)),
+        ] {
+            let mut editor = EntryEditor::new();
+            let mut sink = |_s: &str| {};
+            editor.draw(size, &mut sink);
+
+            let mut total_laid_out = 0usize;
+            let mut at = 0usize;
+            while at < payload.len() {
+                let mut end = (at + 1024).min(payload.len());
+                while !payload.is_char_boundary(end) {
+                    end -= 1;
+                }
+                editor.apply(KeyEvent::Paste(payload[at..end].to_string()), &mut sink);
+                editor.draw(size, &mut sink);
+                total_laid_out += editor.view.last_laid_out_bytes();
+                at = end;
+            }
+
+            // A quadratic relayout over ~100 chunks would process ~50x the
+            // payload (~5 MB for 100 KB). Incremental layout must stay O(N).
+            assert!(
+                total_laid_out <= payload.len() * 2,
+                "{name}: laid out {total_laid_out} bytes for {}-byte paste (not linear)",
+                payload.len()
+            );
+
+            // Final incremental layout must equal a fresh full layout exactly.
+            let full = EntryLayout::new(editor.buffer.text(), editor.buffer.cursor(), size.columns);
+            let inc = editor.view.layout_for_test().expect("layout present");
+            assert_eq!(
+                inc.rows, full.rows,
+                "{name}: rows diverged from full layout"
+            );
+            assert_eq!(
+                inc.cursor, full.cursor,
+                "{name}: cursor diverged from full layout"
+            );
+        }
+
+        // 2. Subtle cluster-joining and narrow-wrap boundary edits match full
+        //    layout after every single chunk and edit.
+        let narrow = ScreenSize {
+            columns: 6,
+            rows: 5,
+        };
+        let mut editor = EntryEditor::new();
+        let mut sink = |_s: &str| {};
+        editor.draw(narrow, &mut sink);
+        let steps = [
+            KeyEvent::Paste("1234e".into()),
+            KeyEvent::Paste("\u{0301}漢".into()),
+            KeyEvent::Paste("🇦".into()),
+            KeyEvent::Paste("🇺\t".into()),
+            KeyEvent::Paste("ab\ncd".into()),
+            KeyEvent::Paste("efghij".into()),
+            KeyEvent::Backspace,
+            KeyEvent::Backspace,
+            KeyEvent::Left,
+            KeyEvent::Left,
+            KeyEvent::Left,
+            KeyEvent::Paste("\u{0301}".into()),
+            KeyEvent::Delete,
+            KeyEvent::LineStart,
+            KeyEvent::Backspace,
+            KeyEvent::LineEnd,
+            KeyEvent::Paste("漢漢漢".into()),
+        ];
+        for (idx, ev) in steps.into_iter().enumerate() {
+            editor.apply(ev, &mut sink);
+            editor.draw(narrow, &mut sink);
+            let full =
+                EntryLayout::new(editor.buffer.text(), editor.buffer.cursor(), narrow.columns);
+            let inc = editor.view.layout_for_test().expect("layout present");
+            assert_eq!(inc.rows, full.rows, "step {idx}: rows diverged");
+            assert_eq!(inc.cursor, full.cursor, "step {idx}: cursor diverged");
+        }
     }
 }

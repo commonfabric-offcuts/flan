@@ -20,31 +20,36 @@ pub struct EntryCell<'a> {
     pub width: usize,
 }
 
-/// Splits a single line (containing no `\n`) into [`EntryCell`] units.
+/// Visits each [`EntryCell`] of a single line (containing no `\n`) without
+/// allocating an intermediate `Vec`.
 ///
 /// Control characters (`\p{Cc}`) become individual cells: `\t` gets the default
 /// tab width (`8`, refined by [`tab_at`] during layout) and every other control
 /// character renders as `^` followed by `(code & 0x7f) ^ 0x40`. Non-control
 /// runs are segmented into grapheme clusters with `flan::text_width::cells`.
-pub fn cells_of(line: &str) -> Vec<EntryCell<'_>> {
-    let mut result = Vec::new();
+pub fn for_each_cell<'a, F: FnMut(EntryCell<'a>)>(line: &'a str, mut f: F) {
     let mut run_start = 0usize;
 
     for (idx, ch) in line.char_indices() {
         if ch.is_control() {
             if idx > run_start {
-                push_non_control_run(&line[run_start..idx], &mut result);
+                for_each_non_control(&line[run_start..idx], &mut f);
             }
             let end = idx + ch.len_utf8();
-            result.push(cell_of_control(&line[idx..end], ch));
+            f(cell_of_control(&line[idx..end], ch));
             run_start = end;
         }
     }
 
     if run_start < line.len() {
-        push_non_control_run(&line[run_start..], &mut result);
+        for_each_non_control(&line[run_start..], &mut f);
     }
+}
 
+/// Splits a single line (containing no `\n`) into [`EntryCell`] units.
+pub fn cells_of(line: &str) -> Vec<EntryCell<'_>> {
+    let mut result = Vec::new();
+    for_each_cell(line, |cell| result.push(cell));
     result
 }
 
@@ -59,9 +64,9 @@ pub fn tab_at(column: usize, columns: usize) -> EntryCell<'static> {
     }
 }
 
-fn push_non_control_run<'a>(run: &'a str, out: &mut Vec<EntryCell<'a>>) {
+fn for_each_non_control<'a, F: FnMut(EntryCell<'a>)>(run: &'a str, f: &mut F) {
     for cell in flan::text_width::cells(run) {
-        out.push(EntryCell {
+        f(EntryCell {
             text: cell.text,
             shown: Cow::Borrowed(cell.text),
             width: cell.width,
