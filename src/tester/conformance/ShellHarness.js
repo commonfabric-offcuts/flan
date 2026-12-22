@@ -50,8 +50,8 @@ export class ShellHarness {
    * @param {number} [timeoutMs] Milliseconds before the command's process group
    *   is killed with `SIGKILL` (default:
    *   {@link ShellHarness.DEFAULT_TIMEOUT_MS}; `0` disables the timeout).
-   * @returns {Promise<{ status: ?number, stdout: Buffer, stderr: Buffer,
-   *   timedOut: boolean }>} The outcome.
+   * @returns {Promise<{ status: ?number, signal: ?string, stdout: Buffer,
+   *   stderr: Buffer, timedOut: boolean }>} The outcome.
    */
   run(commandText, cwd, timeoutMs = ShellHarness.DEFAULT_TIMEOUT_MS) {
     return new Promise((resolvePromise, reject) => {
@@ -98,10 +98,11 @@ export class ShellHarness {
         clear();
         reject(e);
       });
-      child.on('close', (status) => {
+      child.on('close', (status, signal) => {
         clear();
         resolvePromise({
           status,
+          signal:   signal ?? null,
           stdout:   Buffer.concat(out),
           stderr:   Buffer.concat(err),
           timedOut
@@ -165,6 +166,86 @@ export class ShellHarness {
     }
 
     return ms;
+  }
+
+  /**
+   * Detects abnormal process failures (timeouts, signals, crashes, panics, or
+   * shell/harness execution errors) that must never be absorbed as expected
+   * failures (`xfail`).
+   *
+   * @param {{ status: number, stderr: Buffer }} command The expected command
+   *   section.
+   * @param {{ status: ?number, signal?: ?string, stderr: Buffer,
+   *   timedOut?: boolean }} result The observed command outcome.
+   * @param {number} timeoutSeconds Timeout limit in seconds, for reporting.
+   * @returns {?string} Description of the non-xfailable failure, or `null` if
+   *   the process exited normally without crashing.
+   */
+  static unexpectedFailureOf(command, result, timeoutSeconds) {
+    if (result.timedOut) {
+      return `timed out after ${timeoutSeconds}s`;
+    }
+
+    if ((result.signal !== undefined) && (result.signal !== null)) {
+      return `terminated by signal ${result.signal}`;
+    }
+
+    if (result.status === null) {
+      return 'terminated abnormally (no exit status)';
+    }
+
+    if ((result.status >= 128) && (result.status !== command.status)) {
+      return `terminated by signal (exit status ${result.status})`;
+    }
+
+    if (((result.status === 126) || (result.status === 127))
+      && (result.status !== command.status)) {
+      return `harness command error (exit status ${result.status})`;
+    }
+
+    const stderrText = result.stderr.toString('utf8');
+
+    if (stderrText.includes('panicked at ')
+      || ((result.status === 101) && (command.status !== 101))) {
+      return `process panicked (exit status ${result.status})`;
+    }
+
+    return null;
+  }
+
+  /**
+   * Indicates whether a failing command's outcome matches an unsupported-
+   * feature diagnostic (rather than silently succeeding with a wrong answer or
+   * failing with an unrelated error). Used when judging `--xfail-file` entries
+   * so that expected-failure markers cannot mask wrong-value regressions.
+   *
+   * @param {{ text?: string }} command The `CommandSection`.
+   * @param {{ status: ?number, stdout: Buffer, stderr: Buffer }} result The
+   *   command outcome.
+   * @returns {boolean} `true` iff the outcome is an unsupported-feature
+   *   failure.
+   */
+  static isExpectedUnsupportedFailure(command, result) {
+    const cmdText = command.text ?? '';
+    const stderrText = result.stderr.toString('utf8');
+    const diagText = cmdText.includes('2>&1')
+      ? `${stderrText}\n${result.stdout.toString('utf8')}`
+      : stderrText;
+
+    if (/\bnot supported yet\b|\bnot yet implemented\b/i.test(diagText)) {
+      return true;
+    }
+
+    // Commands that explicitly discard stderr (`2>/dev/null`) hide the
+    // unsupported diagnostic; still require a non-zero exit so a wrong value
+    // exiting 0 is never masked.
+    if (cmdText.includes('2>/dev/null')
+      && (result.status !== 0)
+      && (result.stderr.length === 0)) {
+      return true;
+    }
+
+    return false;
   }
 
   /**

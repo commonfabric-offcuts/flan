@@ -1267,11 +1267,12 @@ Runs the unit tests three ways:
 * In headless Chromium, via Playwright: `out/tester/browser/build-bundle.js`
   bundles the tree's `*/test/**/*.test.js` with a small Jest-compatible harness
   (see `src/tester/README.md`), and `run.js` drives the page and reports.
-* `cargo test` in the Rust workspace.
+* `cargo test` and `cargo test --release` in the Rust workspace.
 
 `--node`, `--browser`, or `--rust` selects runs; <code>--tree=<i>name</i></code>
 (repeatable) selects JS trees; `--build` runs `scripts/dev-build --js` first,
-for the JS runs (`cargo test` builds what it tests). The same JS test files run
+for the JS runs (`cargo test` builds what it tests, in both debug and release
+profiles). The same JS test files run
 in Node and in the browser, so write them to Jest's API and stay within what the
 browser harness supports.
 
@@ -1320,9 +1321,9 @@ cannot hide in a suppressed category. A deliberate increase is recorded with
 
 <pre>
 scripts/dev-conformance [--build] [--js] [--rust] [--wasm] [--sea] \
-    [--only=<i>text</i>] [--only-file=<i>path</i>] [--flan-only] [--shell-only] \
-    [--jobs=<i>n</i>] [--timeout=<i>seconds</i>] [--fvi=<i>path</i>] [--flan=<i>path</i>] \
-    [--update]
+    [--only=<i>text</i>] [--only-file=<i>path</i>] [--xfail-file=<i>path</i>] \
+    [--flan-only] [--shell-only] [--jobs=<i>n</i>] [--timeout=<i>seconds</i>] \
+    [--fvi=<i>path</i>] [--flan=<i>path</i>] [--update]
 </pre>
 
 Runs the conformance cases in `conformance/` against the built `fvi`
@@ -1332,8 +1333,19 @@ against any other executable instead, with <code>--flan=<i>path</i></code>
 naming its `flan` binary. <code>--only=<i>text</i></code> restricts
 the run to cases whose case file's path contains the text (an area path such as
 `fval1/types/float/` or a group such as `fvj1/` is the usual choice);
-<code>--only-file=<i>path</i></code> restricts the run to the exact case file
-paths listed one per line in _path_ (`#` comments and blank lines ignored);
+<code>--only-file=<i>path</i></code> restricts the run to the case files or
+single commands listed one per line in _path_ (either an exact case file path,
+or <code><i>path</i>:<i>line</i></code> selecting the command whose `$` begins
+on that 1-based line; `#` comments and blank lines are ignored);
+<code>--xfail-file=<i>path</i></code> marks the case files or
+<code><i>path</i>:<i>line</i></code> commands listed in _path_ as expected to
+fail (an expected failure counts as `expected-fail` only when the command exits
+normally with an unsupported-feature diagnostic — `not supported yet` or `not
+yet implemented` on stderr, or on stdout when the command has `2>&1`, or a
+non-zero exit with empty stderr when the command has `2>/dev/null`; abnormal
+failures such as timeouts, signal kills, or panics, non-unsupported failures
+such as wrong answers, and listed commands that pass as `unexpected-pass` all
+fail the run);
 `--flan-only` runs only `flan` commands (by default against the JS and native
 Rust implementations, or the chosen `--js`, `--rust`, `--sea`, or `--flan`
 implementations); `--shell-only` restricts the run to the command lines

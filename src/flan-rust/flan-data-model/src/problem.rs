@@ -259,6 +259,15 @@ fn push_subject(out: &mut Wtf8Buf, callee: &Wtf8String, name: Option<&Wtf8String
     }
 }
 
+fn format_extracted_span(s: &ExtractedSpan<'_>) -> Option<String> {
+    let span = Span {
+        path: s.path.map(visible_of_wtf8),
+        start: s.start.and_then(|v| usize::try_from(v).ok()),
+        length: s.length.and_then(|v| usize::try_from(v).ok()),
+    };
+    format_span_location(None, None, &span).filter(|loc| !loc.is_empty())
+}
+
 fn unbound_hint(reference: &Wtf8String) -> &'static str {
     match reference.as_str() {
         Some("iota") => "; make an `iota` with `intrinsics.iota()`",
@@ -585,6 +594,29 @@ define_problems! {
         },
     },
 
+    /// Argument array contained a hole.
+    ArgHasHole {
+        fields: {
+            /// `"method"` or `"function"`.
+            callee: Symbol = "callee",
+            /// Method or function name.
+            name: Symbol = "name",
+            /// 1-based argument index.
+            index: Int = "index",
+            /// Zero-based index of the hole.
+            hole: Int = "hole",
+        },
+        render: |f, out| {
+            out.push_str("Argument ");
+            out.push_str(&f.index.to_string());
+            out.push_str(" of ");
+            push_call(out, f.callee, f.name);
+            out.push_str(" must not have holes; index ");
+            out.push_str(&f.hole.to_string());
+            out.push_str(" is a hole.");
+        },
+    },
+
     /// Argument count or index was negative.
     ArgNegative {
         fields: {
@@ -603,6 +635,37 @@ define_problems! {
             out.push_str(" of ");
             push_call(out, f.callee, f.name);
             out.push_str(" must not be negative; got `");
+            out.push_str(&f.value.to_string());
+            out.push_str("`.");
+        },
+    },
+
+    /// Integer argument was out of range.
+    ArgOutOfRange {
+        fields: {
+            /// `"method"` or `"function"`.
+            callee: Symbol = "callee",
+            /// Method or function name.
+            name: Symbol = "name",
+            /// 1-based argument index.
+            index: Int = "index",
+            /// Minimum permitted value.
+            min: Int = "min",
+            /// Maximum permitted value.
+            max: Int = "max",
+            /// Actual value passed.
+            value: Int = "value",
+        },
+        render: |f, out| {
+            out.push_str("Argument ");
+            out.push_str(&f.index.to_string());
+            out.push_str(" of ");
+            push_call(out, f.callee, f.name);
+            out.push_str(" must be from ");
+            out.push_str(&f.min.to_string());
+            out.push_str(" to ");
+            out.push_str(&f.max.to_string());
+            out.push_str("; got `");
             out.push_str(&f.value.to_string());
             out.push_str("`.");
         },
@@ -632,6 +695,33 @@ define_problems! {
             out.push_str("; got a value of class `");
             out.push_str(&content_of_wtf8(f.class_name));
             out.push_str("`.");
+        },
+    },
+
+    /// Argument had the wrong value.
+    ArgWrongValue {
+        fields: {
+            /// `"method"` or `"function"`.
+            callee: Symbol = "callee",
+            /// Method or function name.
+            name: Symbol = "name",
+            /// 1-based argument index.
+            index: Int = "index",
+            /// Expected value description.
+            expected: String = "expected",
+            /// Actual value description.
+            actual: String = "actual",
+        },
+        render: |f, out| {
+            out.push_str("Argument ");
+            out.push_str(&f.index.to_string());
+            out.push_str(" of ");
+            push_call(out, f.callee, f.name);
+            out.push_str(" must be ");
+            out.push_str(&visible_of_wtf8(f.expected));
+            out.push_str("; got ");
+            out.push_str(&visible_of_wtf8(f.actual));
+            out.push_char('.');
         },
     },
 
@@ -685,6 +775,67 @@ define_problems! {
             out.push_str("Array too long: more than ");
             out.push_str(&f.max.to_string());
             out.push_str(" elements.");
+        },
+    },
+
+    /// Target of `as` was not a class.
+    AsTargetNotClass {
+        fields: {
+            /// Actual target class name.
+            class_name: Symbol = "className",
+        },
+        render: |f, out| {
+            out.push_str("The target of an `as` must be a class; got a value of class `");
+            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str("`.");
+        },
+    },
+
+    /// Conversion method produced a value not of the target class.
+    AsWrongResult {
+        fields: {
+            /// Conversion method name (`op as` or `op as from`).
+            method_name: Symbol = "methodName",
+            /// Target class name.
+            to_class_name: Symbol = "toClassName",
+            /// Actual result class name.
+            class_name: Symbol = "className",
+        },
+        render: |f, out| {
+            out.push_str("The method `");
+            push_member_name(out, f.method_name);
+            out.push_str("` converting to class `");
+            out.push_str(&content_of_wtf8(f.to_class_name));
+            out.push_str("` produced a value of class `");
+            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str("`.");
+        },
+    },
+
+    /// Breaker invoked after its block/loop/function/program finished.
+    BreakerFinished {
+        fields: {
+            /// Optional breaker name (`break return`, `break break`, `break continue`, `exit`, ...).
+            breaker_name: Opt(Symbol) = "breakerName",
+        },
+        render: |f, out| {
+            match f.breaker_name.and_then(|s| s.as_str()) {
+                Some("break return") => {
+                    out.push_str("Cannot return: its function call has finished.");
+                }
+                Some("break break") => {
+                    out.push_str("Cannot `break`: its loop has finished.");
+                }
+                Some("break continue") => {
+                    out.push_str("Cannot `continue`: its loop has finished.");
+                }
+                Some("exit") => {
+                    out.push_str("Cannot exit: the program has finished.");
+                }
+                _ => {
+                    out.push_str("Cannot `break`: its block has finished.");
+                }
+            }
         },
     },
 
@@ -887,6 +1038,87 @@ define_problems! {
         },
     },
 
+    /// Required keyword argument was missing.
+    KeywordMissing {
+        fields: {
+            /// `"method"` or `"function"`.
+            callee: Symbol = "callee",
+            /// Optional method or function name.
+            name: Opt(Symbol) = "name",
+            /// Missing keyword name.
+            key: Symbol = "key",
+        },
+        render: |f, out| {
+            if !push_subject(out, f.callee, f.name) {
+                return false;
+            }
+            out.push_str(" requires the keyword argument `");
+            out.push_str(&content_of_wtf8(f.key));
+            out.push_str("`.");
+        },
+    },
+
+    /// Unexpected keyword arguments were passed.
+    KeywordUnknown {
+        fields: {
+            /// `"method"` or `"function"`.
+            callee: Symbol = "callee",
+            /// Optional method or function name.
+            name: Opt(Symbol) = "name",
+            /// Unexpected keyword names, in key order.
+            keys: Symbols = "keys",
+        },
+        render: |f, out| {
+            if !push_subject(out, f.callee, f.name) {
+                return false;
+            }
+            out.push_str(if f.keys.len() == 1 {
+                " takes no keyword argument "
+            } else {
+                " takes no keyword arguments "
+            });
+            out.push_str(&flan_util::list_of(&f.keys, "and"));
+            out.push_char('.');
+        },
+    },
+
+    /// A method returned an unexpected value or class.
+    MethodResult {
+        fields: {
+            /// Method name.
+            method_name: Symbol = "methodName",
+            /// Expected description.
+            expected: String = "expected",
+            /// Actual description.
+            actual: String = "actual",
+        },
+        render: |f, out| {
+            out.push_str("The result of `.");
+            push_member_name(out, f.method_name);
+            out.push_str("()` must be ");
+            out.push_str(&visible_of_wtf8(f.expected));
+            out.push_str("; got ");
+            out.push_str(&visible_of_wtf8(f.actual));
+            out.push_char('.');
+        },
+    },
+
+    /// A `let` variable was used as a type/value guard.
+    MutableGuard {
+        fields: {
+            /// Variable reference text.
+            reference: String = "reference",
+            /// Optional source span.
+            span: Opt(Span) = "span",
+        },
+        render: |f, out| {
+            let _ = &f.span;
+            out.push_str("Cannot use `");
+            out.push_str(&visible_of_wtf8(f.reference));
+            out.push_str("` as a guard: it is a `let` variable.");
+        },
+    },
+
     /// Negative exponent on `int ** int`.
     NegativeExponent {
         fields: {
@@ -930,6 +1162,37 @@ define_problems! {
         },
     },
 
+    /// Value was rejected by a guard (`::`).
+    NotAccepted {
+        fields: {
+            /// Guard's own name if named.
+            guard_name: Opt(Symbol) = "guardName",
+            /// Rejected value's class name.
+            class_name: Symbol = "className",
+            /// Optional guard definition span.
+            span: Opt(Span) = "span",
+        },
+        render: |f, out| {
+            if let Some(gname) = f.guard_name {
+                out.push_str("The value must be accepted by `");
+                out.push_str(&content_of_wtf8(gname));
+                out.push_str("`; got a value of class `");
+                out.push_str(&content_of_wtf8(f.class_name));
+                out.push_str("`.");
+            } else if let Some(where_loc) = f.span.as_ref().and_then(format_extracted_span) {
+                out.push_str("The value must be accepted by the guard made at `");
+                out.push_str(&where_loc);
+                out.push_str("`; got a value of class `");
+                out.push_str(&content_of_wtf8(f.class_name));
+                out.push_str("`.");
+            } else {
+                out.push_str("The value must be accepted by the guard; got a value of class `");
+                out.push_str(&content_of_wtf8(f.class_name));
+                out.push_str("`.");
+            }
+        },
+    },
+
     /// Calling a value whose class is not callable.
     NotCallable {
         fields: {
@@ -940,6 +1203,44 @@ define_problems! {
             out.push_str("Cannot call a value of class `");
             out.push_str(&content_of_wtf8(f.class_name));
             out.push_str("`.");
+        },
+    },
+
+    /// Value cannot be converted with `as`.
+    NotConvertible {
+        fields: {
+            /// Source value class name.
+            class_name: Symbol = "className",
+            /// Target class name.
+            to_class_name: Symbol = "toClassName",
+        },
+        render: |f, out| {
+            out.push_str("Cannot convert a value of class `");
+            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str("` to class `");
+            out.push_str(&content_of_wtf8(f.to_class_name));
+            out.push_str("`.");
+        },
+    },
+
+    /// Value cannot be converted exactly with `as`.
+    NotConvertibleExactly {
+        fields: {
+            /// Source value class name.
+            class_name: Symbol = "className",
+            /// Target class name.
+            to_class_name: Symbol = "toClassName",
+            /// Explanation of why conversion failed.
+            why: String = "why",
+        },
+        render: |f, out| {
+            out.push_str("Cannot convert a value of class `");
+            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str("` to class `");
+            out.push_str(&content_of_wtf8(f.to_class_name));
+            out.push_str("`: ");
+            out.push_str(&visible_of_wtf8(f.why));
+            out.push_char('.');
         },
     },
 
@@ -1287,6 +1588,14 @@ define_problems! {
         fields: {},
         render: |_f, out| {
             out.push_str("Cannot print a string with an unpaired surrogate.");
+        },
+    },
+
+    /// Non-optional function produced `void`.
+    VoidResult {
+        fields: {},
+        render: |_f, out| {
+            out.push_str("Cannot return `void` from this function.");
         },
     },
 

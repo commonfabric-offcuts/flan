@@ -22,7 +22,7 @@ use flan::exec::StreamWriteError;
 use flan::tty::{AnsiRenderer, Palette, RenderWidth, Rgb, StreamFacts, StreamStyles, TtyOptions};
 use flan::{
     EvalError, HostGrants, Layout, ParseMode, RuntimeError, RuntimeValue, Session, SyntaxLocation,
-    fval1, parse_value, stringify_runtime_debug, write_runtime_debug,
+    parse_value, stringify_runtime_debug, write_runtime_debug,
 };
 
 use crate::editor::{LineEditor, PromptInput, PromptRead, TimedRead};
@@ -413,7 +413,7 @@ fn run_batch<Q: FnMut() -> Option<Rgb>>(
                     }
                 }
                 Err(e) => {
-                    let msg = fval1::format_runtime_error(&e, Some(text), Some(source_path));
+                    let msg = session.format_runtime_error(&e, Some(text), Some(source_path));
                     match streams.write_stderr_line(&msg) {
                         Ok(()) => 1,
                         Err(code) => code,
@@ -424,7 +424,7 @@ fn run_batch<Q: FnMut() -> Option<Rgb>>(
         Ok(_) => 0,
         Err(EvalError::ReaderGone) => READER_GONE_STATUS,
         Err(e) => {
-            let msg = e.format_with_source(Some(text), Some(source_path));
+            let msg = session.format_error(&e, Some(text), Some(source_path));
             match streams.write_stderr_line(&msg) {
                 Ok(()) => 1,
                 Err(code) => code,
@@ -826,7 +826,7 @@ fn eval_session_entry<Q: FnMut() -> Option<Rgb>>(
                     }
                 }
                 Err(e) => {
-                    let msg = fval1::format_runtime_error(&e, Some(text), Some(&path));
+                    let msg = session.format_runtime_error(&e, Some(text), Some(&path));
                     write_session_error(streams, partial, &msg)
                 }
             }
@@ -834,7 +834,7 @@ fn eval_session_entry<Q: FnMut() -> Option<Rgb>>(
         Ok(None) => Ok(()),
         Err(EvalError::ReaderGone) => Err(READER_GONE_STATUS),
         Err(e) => {
-            let msg = e.format_with_source(Some(text), Some(&path));
+            let msg = session.format_error(&e, Some(text), Some(&path));
             write_session_error(streams, partial, &msg)?;
             if e.ends_run() {
                 write_session_error(
@@ -1520,6 +1520,34 @@ mod tests {
             out_text.contains("\x1b[38;5;104m11\x1b[0m"),
             "expected styled dark-palette 11, got: {out_text:?}"
         );
+    }
+
+    #[test]
+    fn session_formats_errors_in_earlier_entries_with_line_and_column() {
+        let partial = PartialLineFlag::default();
+        let (streams, state, mut session) = test_streams(false, Some(partial.clone()));
+        let mut styles = plain_styles();
+        let mut reader = Cursor::new(b"fn g() { => 1 / 0 }\ng()\n".to_vec());
+        let code = run_session(
+            &mut reader,
+            &streams,
+            &mut session,
+            &mut styles,
+            &partial,
+            SessionMode {
+                interactive_prompts: false,
+                both_tty: false,
+                raw_input: false,
+                use_termios: false,
+                filter_late_replies: false,
+                timed_stdin: false,
+            },
+            || false,
+            Vec::new,
+        );
+        assert_eq!(code, 0);
+        let err_text = String::from_utf8(state.lock().unwrap().stderr.clone()).unwrap();
+        assert_eq!(err_text, "entry1:1:13-17: Division by zero.\n");
     }
 
     #[test]

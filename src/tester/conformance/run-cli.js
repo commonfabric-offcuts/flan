@@ -5,9 +5,10 @@
  * `conformance/README.md` ("The harness").
  *
  *     node run-cli.js [--jobs=<n>] [--timeout=<seconds>] [--only=<text>] \
- *         [--only-file=<path>] [--flan-only] [--shell-only] \
- *         [--library=<index.js>] [--flan=<path>] [--flan-system=<dir>] \
- *         [--update] <conformance-dir> [<command> [<arg>...]]
+ *         [--only-file=<path>] [--xfail-file=<path>] [--flan-only] \
+ *         [--shell-only] [--library=<index.js>] [--flan=<path>] \
+ *         [--flan-system=<dir>] [--update] <conformance-dir> \
+ *         [<command> [<arg>...]]
  *
  * `<command>` plus `<arg>`s is how to run `fvi`: the runner puts a wrapper
  * named `fvi` which runs exactly that, and a `quote` wrapper, first on the
@@ -18,8 +19,11 @@
  * wrappers' directory, then this process's `PATH`) and `HOME` (the working
  * directory); its stdout and stderr are compared bytewise with the case's
  * expectations. `--only` restricts the run to cases whose case file's path
- * contains the given text; `--only-file` reads case file paths from a file
- * (one path per line, ignoring blank lines and `#` comments); `--flan-only`
+ * contains the given text; `--only-file` reads case file paths or
+ * `<path>:<line>` command selectors from a file (one per line, ignoring blank
+ * lines and `#` comments); `--xfail-file` reads expected failures
+ * (`<path>[:<line>] # <reason>`) from a file, allowing those commands to fail
+ * and flagging any that unexpectedly pass as `XPASS` (exit 1); `--flan-only`
  * runs only commands that invoke `flan` (requiring `--flan`, and making
  * `<command>` optional); `--shell-only` restricts it to the command lines
  * outside the shape `CommandLine` recognizes, the ones the in-process run (the
@@ -56,6 +60,7 @@ import { argv, exit, hrtime } from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { CaseFile } from './CaseFile.js';
+import { CaseSelector } from './CaseSelector.js';
 import { CaseUpdater } from './CaseUpdater.js';
 import { CommandLine } from './CommandLine.js';
 import { QuotedOutput } from './QuotedOutput.js';
@@ -150,15 +155,19 @@ function stdoutProblemOf(command, stdout, quoted) {
  * Checks one command's outcome against its expectations.
  *
  * @param {object} command The `CommandSection`.
- * @param {{ status: ?number, stdout: Buffer, stderr: Buffer,
+ * @param {{ status: ?number, signal?: ?string, stdout: Buffer, stderr: Buffer,
  *   timedOut?: boolean }} result The outcome.
  * @param {{ compare: Function }} quoted The comparer for `| quote` outputs.
  * @param {number} timeoutSeconds Timeout limit in seconds, for reporting.
- * @returns {?string} A problem description, or `null` if it passed.
+ * @returns {?{ text: string, unexpected: boolean }} A problem description, or
+ *   `null` if it passed.
  */
 function problemOf(command, result, quoted, timeoutSeconds) {
-  if (result.timedOut) {
-    return `timed out after ${timeoutSeconds}s`;
+  const abnormal = ShellHarness.unexpectedFailureOf(
+    command, result, timeoutSeconds);
+
+  if (abnormal !== null) {
+    return { text: abnormal, unexpected: true };
   }
 
   const problems = [];
@@ -176,7 +185,9 @@ function problemOf(command, result, quoted, timeoutSeconds) {
     problems.push('stderr differs');
   }
 
-  return (problems.length === 0) ? null : problems.join('; ');
+  return (problems.length === 0)
+    ? null
+    : { text: problems.join('; '), unexpected: false };
 }
 
 /**
@@ -274,6 +285,7 @@ async function main() {
   let   timeoutMs  = ShellHarness.DEFAULT_TIMEOUT_MS;
   let   only       = null;
   let   onlyFile   = null;
+  let   xfailFile  = null;
   let   flanOnly   = false;
   let   shellOnly  = false;
   let   library    = DEFAULT_LIBRARY;
@@ -293,6 +305,8 @@ async function main() {
       only = arg.slice('--only='.length);
     } else if (arg.startsWith('--only-file=')) {
       onlyFile = arg.slice('--only-file='.length);
+    } else if (arg.startsWith('--xfail-file=')) {
+      xfailFile = arg.slice('--xfail-file='.length);
     } else if (arg === '--flan-only') {
       flanOnly = true;
     } else if (arg === '--shell-only') {
@@ -323,15 +337,16 @@ async function main() {
       && Number.isInteger(jobs) && (jobs > 0)
       && (timeoutMs !== null))) {
     console.error('Usage: run-cli.js [--jobs=<n>] [--timeout=<seconds>] '
-      + '[--only=<text>] [--only-file=<path>] [--flan-only] [--shell-only] '
+      + '[--only=<text>] [--only-file=<path>] [--xfail-file=<path>] '
+      + '[--flan-only] [--shell-only] '
       + '[--library=<index.js>] [--flan=<path>] [--flan-system=<dir>] '
       + '[--update] <conformance-dir> '
       + '[<command> [<arg>...]]');
     return 2;
   }
 
-  /** @type {?Set<string>} */
-  let onlySet = null;
+  /** @type {?CaseSelector} */
+  let onlySelector = null;
 
   if (onlyFile !== null) {
     let text;
@@ -345,10 +360,39 @@ async function main() {
       return 2;
     }
 
-    onlySet = new Set(
-      text.split(/\r?\n/)
-        .map((line) => line.trim())
-        .filter((line) => (line !== '') && !line.startsWith('#')));
+    const parsed = CaseSelector.parse(text);
+
+    if (parsed.error !== null) {
+      console.error(`Invalid \`--only-file\` ${onlyFile}: ${parsed.error}`);
+      return 2;
+    }
+
+    onlySelector = parsed.selector;
+  }
+
+  /** @type {?CaseSelector} */
+  let xfailSelector = null;
+
+  if (xfailFile !== null) {
+    let text;
+
+    try {
+      text = await readFile(xfailFile, 'utf8');
+    } catch (e) {
+      const message = /** @type {Error} */ (e).message;
+
+      console.error(`Cannot read \`--xfail-file\` ${xfailFile}: ${message}`);
+      return 2;
+    }
+
+    const parsed = CaseSelector.parse(text, { requireReason: true });
+
+    if (parsed.error !== null) {
+      console.error(`Invalid \`--xfail-file\` ${xfailFile}: ${parsed.error}`);
+      return 2;
+    }
+
+    xfailSelector = parsed.selector;
   }
 
   const { Fval1Parser, Utf8 } =
@@ -370,24 +414,33 @@ async function main() {
     return 1;
   }
 
-  if (onlySet !== null) {
-    const known = new Set(allFiles.map((f) => f.path));
+  if (onlySelector !== null) {
+    const err = onlySelector.validateAgainst(allFiles, '--only-file');
 
-    for (const entry of onlySet) {
-      if (!known.has(entry)) {
-        console.error(`Unknown conformance case in \`--only-file\`: ${entry}`);
-        return 2;
-      }
+    if (err !== null) {
+      console.error(err);
+      return 2;
     }
   }
 
-  const selects = (cmd) =>
+  if (xfailSelector !== null) {
+    const err = xfailSelector.validateAgainst(allFiles, '--xfail-file');
+
+    if (err !== null) {
+      console.error(err);
+      return 2;
+    }
+  }
+
+  const selects = (file, cmd) =>
     (!shellOnly || (CommandLine.recognize(cmd.text) === null))
-    && (!flanOnly || FLAN_COMMAND_REGEX.test(cmd.text));
+    && (!flanOnly || FLAN_COMMAND_REGEX.test(cmd.text))
+    && ((onlySelector === null)
+      || onlySelector.matchesCommand(file.path, cmd.line));
   const files   = allFiles
     .filter((f) => (only === null) || f.path.includes(only))
-    .filter((f) => (onlySet === null) || onlySet.has(f.path))
-    .filter((f) => f.commands.some(selects));
+    .filter((f) => (onlySelector === null) || onlySelector.matchesFile(f.path))
+    .filter((f) => f.commands.some((cmd) => selects(f, cmd)));
 
   if (files.length === 0) {
     console.error(`No conformance cases found under: ${dir}`);
@@ -398,6 +451,8 @@ async function main() {
   const start     = hrtime.bigint();
   const runDir    = await mkdtemp(join(tmpdir(), 'flan-conformance-'));
   let   failed      = 0;
+  let   xfailed     = 0;
+  let   xpassed     = 0;
   let   kept        = 0;
   let   total       = 0;
   let   skippedFlan = 0;
@@ -421,7 +476,7 @@ async function main() {
 
       let left = 0;
 
-      for (const cmd of file.commands.filter(selects)) {
+      for (const cmd of file.commands.filter((c) => selects(file, c))) {
         if ((flan === null) && FLAN_COMMAND_REGEX.test(cmd.text)) {
           skippedFlan++;
           continue;
@@ -461,9 +516,28 @@ async function main() {
       kept = await updateFiles(dir, sources, results, quoted);
     } else {
       for (const { file, cmd, problem, result } of results) {
+        const xfailReason =
+          xfailSelector?.reasonFor(file.path, cmd.line) ?? null;
+
         if (problem !== null) {
-          failed++;
-          report(file.path, cmd, problem, result, quoted);
+          if ((xfailReason !== null)
+            && !problem.unexpected
+            && ShellHarness.isExpectedUnsupportedFailure(cmd, result)) {
+            xfailed++;
+          } else {
+            failed++;
+            const label = (xfailReason !== null)
+              ? `${problem.text} (xfail does not mask ${problem.unexpected ? 'abnormal' : 'non-unsupported'} failure: ${xfailReason})`
+              : problem.text;
+            report(file.path, cmd, label, result, quoted);
+          }
+        } else if (xfailReason !== null) {
+          xpassed++;
+          console.log([
+            `XPASS ${file.path}:${cmd.line}`,
+            `  reason:  ${xfailReason}`,
+            `  command: ${cmd.text}`
+          ].join('\n'));
         }
       }
     }
@@ -472,7 +546,7 @@ async function main() {
   }
 
   const seconds = Number(hrtime.bigint() - start) / 1e9;
-  const passed  = total - failed;
+  const passed  = total - failed - xfailed - xpassed;
 
   if (update) {
     console.log(`Ran ${total} command(s) in ${files.length} file(s). (${seconds.toFixed(1)}s)`);
@@ -482,13 +556,20 @@ async function main() {
     return ((failed === 0) && (kept === 0)) ? 0 : 1;
   }
 
-  console.log(`Conformance: ${total} case(s) in ${files.length} file(s); ${passed} passed, ${failed} failed. (${seconds.toFixed(1)}s)`);
+  if (xfailSelector !== null) {
+    console.log(
+      `Conformance: ${total} case(s) in ${files.length} file(s); `
+      + `${passed} passed, ${xfailed} expected-fail, ${failed} failed, `
+      + `${xpassed} unexpected-pass. (${seconds.toFixed(1)}s)`);
+  } else {
+    console.log(`Conformance: ${total} case(s) in ${files.length} file(s); ${passed} passed, ${failed} failed. (${seconds.toFixed(1)}s)`);
+  }
 
   if (skippedFlan !== 0) {
     console.log(`Skipped ${skippedFlan} \`flan\` command(s): no \`--flan\` given.`);
   }
 
-  return (failed === 0) ? 0 : 1;
+  return ((failed === 0) && (xpassed === 0)) ? 0 : 1;
 }
 
 exit(await main());

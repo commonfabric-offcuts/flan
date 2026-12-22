@@ -11,16 +11,17 @@ use std::mem;
 use std::sync::{Arc, Mutex};
 
 use flan_data_model::{
-    ArrayItem, FabricArray, FabricArrayBuilder, FabricRecord, IntraCompare, MAX_ARRAY_LENGTH,
-    MAX_COMPARE_DEPTH, Problem, RuntimeError, Value,
+    ArrayItem, FabricArray, FabricArrayBuilder, FabricMessage, FabricRecord, IntraCompare,
+    MAX_ARRAY_LENGTH, MAX_COMPARE_DEPTH, MAX_SYMBOL_LENGTH, Problem, RuntimeError, Value,
 };
 use flan_fval1::internal::{format_debug_tag, format_key, format_name, write_value_at_indent};
 use flan_fval1::{FormatMode, Layout, OutputSink, SpanKind, TextSink};
 use flan_util::Wtf8String;
 use num_bigint::BigInt;
 
-use crate::eval::EvalError;
+use crate::heap::{BreakerHandle, FuncHandle};
 use crate::problem_err;
+use crate::session::EvalError;
 
 /// An identity-bearing `Iota` value with a unique sequence number and optional
 /// name.
@@ -78,6 +79,8 @@ pub enum BuiltinClass {
     Error,
     /// `Function`
     Function,
+    /// `Breaker`
+    Breaker,
     /// `OutputStream`
     OutputStream,
     /// `Intrinsics`
@@ -119,6 +122,7 @@ impl BuiltinClass {
             Self::Iota => "Iota",
             Self::Error => "Error",
             Self::Function => "Function",
+            Self::Breaker => "Breaker",
             Self::OutputStream => "OutputStream",
             Self::Intrinsics => "Intrinsics",
             Self::Array => "Array",
@@ -153,9 +157,12 @@ impl BuiltinClass {
         match self {
             Self::Any => None,
             Self::Value | Self::Object | Self::Iota => Some(Self::Any),
-            Self::Class | Self::Error | Self::Function | Self::OutputStream | Self::Intrinsics => {
-                Some(Self::Object)
-            }
+            Self::Class
+            | Self::Error
+            | Self::Function
+            | Self::Breaker
+            | Self::OutputStream
+            | Self::Intrinsics => Some(Self::Object),
             Self::Array
             | Self::Blob
             | Self::Boolean
@@ -249,6 +256,24 @@ impl ClassObject {
             Self::Class(c) => c.id(),
             Self::Metaclass(c) => c.metaclass_id(),
         }
+    }
+
+    /// Returns whether `val` is an instance of `self` (`val instanceof self`).
+    pub const fn is_instance(self, val: &RuntimeValue) -> bool {
+        let mut cur = Some(val.class_object());
+        while let Some(c) = cur {
+            if matches!(
+                (self, c),
+                (Self::Class(a), Self::Class(b)) if a as u8 == b as u8
+            ) || matches!(
+                (self, c),
+                (Self::Metaclass(a), Self::Metaclass(b)) if a as u8 == b as u8
+            ) {
+                return true;
+            }
+            cur = c.superclass();
+        }
+        false
     }
 
     /// Returns this class's [`IotaObject`].
@@ -568,6 +593,11 @@ impl SparseRuntimeArray {
         self.len
     }
 
+    /// Returns `true` if the array has zero length.
+    pub const fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+
     /// Number of present (non-hole) elements.
     pub fn size(&self) -> usize {
         self.entries.len()
@@ -592,6 +622,7 @@ impl SparseRuntimeArray {
 /// [`FabricArray`] whenever all present elements are [`RuntimeValue::Data`].
 #[derive(Default)]
 pub(crate) struct RuntimeArrayBuilder {
+    passthrough: Option<RuntimeValue>,
     len: usize,
     entries: Vec<(usize, RuntimeValue)>,
     all_data: bool,
@@ -600,13 +631,52 @@ pub(crate) struct RuntimeArrayBuilder {
 impl RuntimeArrayBuilder {
     pub(crate) fn new() -> Self {
         Self {
+            passthrough: None,
             len: 0,
             entries: Vec::new(),
             all_data: true,
         }
     }
 
+    pub(crate) fn len(&self) -> usize {
+        self.len
+    }
+
+    pub(crate) fn values_iter(&self) -> impl Iterator<Item = &RuntimeValue> {
+        self.passthrough
+            .iter()
+            .chain(self.entries.iter().map(|(_, v)| v))
+    }
+
+    fn materialize_passthrough(&mut self) {
+        let Some(arr) = self.passthrough.take() else {
+            return;
+        };
+        match &arr {
+            RuntimeValue::Data(Value::Array(a)) => {
+                for item in a.items() {
+                    if let ArrayItem::Value { index, value } = item {
+                        self.entries
+                            .push((index, RuntimeValue::Data(value.clone())));
+                    }
+                }
+                self.len = a.len();
+            }
+            RuntimeValue::RuntimeArray(a) => {
+                for (index, val) in a.entries() {
+                    if !matches!(val, RuntimeValue::Data(_)) {
+                        self.all_data = false;
+                    }
+                    self.entries.push((*index, val.clone()));
+                }
+                self.len = a.len();
+            }
+            _ => unreachable!("passthrough holds an Array"),
+        }
+    }
+
     pub(crate) fn push(&mut self, value: RuntimeValue) -> Result<(), RuntimeError> {
+        self.materialize_passthrough();
         if self.len >= MAX_ARRAY_LENGTH {
             return Err(RuntimeError::array_too_long());
         }
@@ -619,6 +689,10 @@ impl RuntimeArrayBuilder {
     }
 
     pub(crate) fn push_holes(&mut self, count: usize) -> Result<(), RuntimeError> {
+        if count == 0 {
+            return Ok(());
+        }
+        self.materialize_passthrough();
         let new_len = self
             .len
             .checked_add(count)
@@ -629,6 +703,20 @@ impl RuntimeArrayBuilder {
     }
 
     pub(crate) fn extend_from_runtime(&mut self, arr: &RuntimeValue) -> Result<(), RuntimeError> {
+        let add_len = match arr {
+            RuntimeValue::Data(Value::Array(a)) => a.len(),
+            RuntimeValue::RuntimeArray(a) => a.len(),
+            _ => unreachable!("extend_from_runtime expects an Array"),
+        };
+        if add_len == 0 {
+            return Ok(());
+        }
+        if self.len == 0 && self.passthrough.is_none() {
+            self.passthrough = Some(arr.clone());
+            self.len = add_len;
+            return Ok(());
+        }
+        self.materialize_passthrough();
         match arr {
             RuntimeValue::Data(Value::Array(a)) => {
                 let new_len = self
@@ -676,6 +764,7 @@ impl RuntimeArrayBuilder {
         let all_data = map.values().all(|v| matches!(v, RuntimeValue::Data(_)));
         let entries: Vec<(usize, RuntimeValue)> = map.into_iter().collect();
         let builder = Self {
+            passthrough: None,
             len,
             entries,
             all_data,
@@ -683,7 +772,10 @@ impl RuntimeArrayBuilder {
         builder.finish()
     }
 
-    pub(crate) fn finish(self) -> Result<RuntimeValue, RuntimeError> {
+    pub(crate) fn finish(mut self) -> Result<RuntimeValue, RuntimeError> {
+        if let Some(arr) = self.passthrough.take() {
+            return Ok(arr);
+        }
         if self.all_data {
             let mut builder = FabricArrayBuilder::new();
             let mut cursor = 0usize;
@@ -710,12 +802,78 @@ impl RuntimeArrayBuilder {
     }
 }
 
+/// Runtime `Message` whose arguments or keywords contain at least one
+/// identity-bearing object.
+///
+/// Stores the original dense `Array` (`args`) and `Record` (`keywords`)
+/// containers so container identity is preserved through `intrinsics.message`
+/// construction and `.args`/`.keywords` reads.
+#[derive(Clone)]
+pub struct RuntimeMessageObject {
+    /// Message method name.
+    pub name: Wtf8String,
+    /// Dense positional arguments container (`Data(Value::Array)` or
+    /// `RuntimeArray`).
+    pub args: RuntimeValue,
+    /// Keyword arguments container (`Data(Value::Record)` or `RuntimeRecord`).
+    pub keywords: RuntimeValue,
+}
+
+impl RuntimeMessageObject {
+    /// Returns the number of positional arguments.
+    pub fn args_len(&self) -> usize {
+        match &self.args {
+            RuntimeValue::Data(Value::Array(a)) => a.len(),
+            RuntimeValue::RuntimeArray(a) => a.len(),
+            _ => unreachable!("RuntimeMessageObject.args is always an Array"),
+        }
+    }
+
+    /// Returns the number of keyword arguments.
+    pub fn keywords_len(&self) -> usize {
+        match &self.keywords {
+            RuntimeValue::Data(Value::Record(r)) => r.len(),
+            RuntimeValue::RuntimeRecord(r) => r.len(),
+            _ => unreachable!("RuntimeMessageObject.keywords is always a Record"),
+        }
+    }
+
+    /// Clones positional arguments into a dense `Vec<RuntimeValue>` (for
+    /// `target(*message)` dispatch).
+    pub(crate) fn args_vec(&self) -> Vec<RuntimeValue> {
+        match &self.args {
+            RuntimeValue::Data(Value::Array(a)) => a
+                .items()
+                .filter_map(|it| match it {
+                    ArrayItem::Value { value, .. } => Some(RuntimeValue::Data(value.clone())),
+                    ArrayItem::Holes { .. } => None,
+                })
+                .collect(),
+            RuntimeValue::RuntimeArray(a) => a.entries().iter().map(|(_, v)| v.clone()).collect(),
+            _ => unreachable!("RuntimeMessageObject.args is always an Array"),
+        }
+    }
+
+    /// Clones keyword arguments into a `BTreeMap` (for `target(*message)`
+    /// dispatch).
+    pub(crate) fn keywords_map(&self) -> BTreeMap<Wtf8String, RuntimeValue> {
+        match &self.keywords {
+            RuntimeValue::Data(Value::Record(r)) => r
+                .iter()
+                .map(|(k, v)| (k.clone(), RuntimeValue::Data(v.clone())))
+                .collect(),
+            RuntimeValue::RuntimeRecord(r) => (**r).clone(),
+            _ => unreachable!("RuntimeMessageObject.keywords is always a Record"),
+        }
+    }
+}
+
 /// A value produced during Flan evaluation.
 ///
 /// Pure interchange data values stay wrapped in [`RuntimeValue::Data`];
 /// containers that hold at least one identity-bearing object use the runtime
-/// container variants so `stdout`, `Int`, `intrinsics.iota()`, etc. can live
-/// inside arrays, records, and pickles.
+/// container variants so `stdout`, `Int`, `intrinsics.iota()`, functions, etc.
+/// can live inside arrays, records, pickles, and messages.
 #[derive(Clone)]
 pub enum RuntimeValue {
     /// Any pure interchange data value.
@@ -728,17 +886,38 @@ pub enum RuntimeValue {
     Intrinsics(i64),
     /// An `OutputStream` object (`stdout`, `stderr`).
     OutputStream(OutputStreamHandle),
+    /// A user-defined `Function` closure stored in the session heap.
+    Function(FuncHandle),
+    /// A `Breaker` object stored in the session heap.
+    Breaker(BreakerHandle),
     /// An array containing at least one identity-bearing object.
     RuntimeArray(Arc<SparseRuntimeArray>),
     /// A record containing at least one identity-bearing object.
     RuntimeRecord(Arc<BTreeMap<Wtf8String, RuntimeValue>>),
     /// A pickle whose payload contains at least one identity-bearing object.
     RuntimePickle(Arc<(Wtf8String, RuntimeValue)>),
+    /// A message whose arguments or keywords contain at least one
+    /// identity-bearing object.
+    RuntimeMessage(Arc<RuntimeMessageObject>),
 }
 
 impl fmt::Debug for SparseRuntimeArray {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         fmt_runtime_array_debug(self, f)
+    }
+}
+
+impl fmt::Debug for RuntimeMessageObject {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut stack = vec![
+            RuntimeDebugStep::Str(" }"),
+            RuntimeDebugStep::Val(&self.keywords),
+            RuntimeDebugStep::Str(", keywords: "),
+            RuntimeDebugStep::Val(&self.args),
+            RuntimeDebugStep::Str(", args: "),
+        ];
+        write!(f, "RuntimeMessageObject {{ name: {:?}", self.name)?;
+        drive_runtime_debug_stack(&mut stack, f)
     }
 }
 
@@ -792,6 +971,8 @@ fn drive_runtime_debug_stack(
                 RuntimeValue::Class(c) => write!(f, "Class({c:?})")?,
                 RuntimeValue::Intrinsics(id) => write!(f, "Intrinsics({id:?})")?,
                 RuntimeValue::OutputStream(s) => write!(f, "OutputStream({s:?})")?,
+                RuntimeValue::Function(fh) => write!(f, "Function({fh:?})")?,
+                RuntimeValue::Breaker(bh) => write!(f, "Breaker({bh:?})")?,
                 RuntimeValue::RuntimeArray(arr) => {
                     write!(f, "RuntimeArray(SparseRuntimeArray {{ len: {}", arr.len)?;
                     stack.push(RuntimeDebugStep::Str("] })"));
@@ -813,6 +994,18 @@ fn drive_runtime_debug_stack(
                     write!(f, "RuntimePickle(({:?}, ", inner.0)?;
                     stack.push(RuntimeDebugStep::Str("))"));
                     stack.push(RuntimeDebugStep::Val(&inner.1));
+                }
+                RuntimeValue::RuntimeMessage(msg) => {
+                    write!(
+                        f,
+                        "RuntimeMessage(RuntimeMessageObject {{ name: {:?}",
+                        msg.name
+                    )?;
+                    stack.push(RuntimeDebugStep::Str(" })"));
+                    stack.push(RuntimeDebugStep::Val(&msg.keywords));
+                    stack.push(RuntimeDebugStep::Str(", keywords: "));
+                    stack.push(RuntimeDebugStep::Val(&msg.args));
+                    stack.push(RuntimeDebugStep::Str(", args: "));
                 }
             },
             RuntimeDebugStep::ArrayEntries { entries, pos } => {
@@ -876,6 +1069,15 @@ fn drain_runtime_children(val: &mut RuntimeValue, stack: &mut Vec<RuntimeValue>)
                 stack.push(mem::replace(payload, RuntimeValue::Data(Value::Null)));
             }
         }
+        RuntimeValue::RuntimeMessage(arc) => {
+            if let Some(msg) = Arc::get_mut(arc) {
+                stack.push(mem::replace(&mut msg.args, RuntimeValue::Data(Value::Null)));
+                stack.push(mem::replace(
+                    &mut msg.keywords,
+                    RuntimeValue::Data(Value::Null),
+                ));
+            }
+        }
         _ => {}
     }
 }
@@ -916,6 +1118,84 @@ impl RuntimeValue {
         }
     }
 
+    /// Builds a message from already-validated dense `Array` (`args`) and
+    /// `Record` (`keywords`, defaulting to the empty record when `None`),
+    /// preserving the exact supplied containers (`Arc` identity) through
+    /// construction and `.args`/`.keywords` reads.
+    pub fn from_message_containers(
+        name: Wtf8String,
+        args: RuntimeValue,
+        keywords: Option<RuntimeValue>,
+    ) -> Result<Self, RuntimeError> {
+        if name.code_point_len() > MAX_SYMBOL_LENGTH {
+            return Err(RuntimeError::symbol_too_long());
+        }
+        match (&args, &keywords) {
+            (RuntimeValue::Data(Value::Array(a)), None) => {
+                let msg = FabricMessage::new_preserving_keywords(name, a.clone(), None)?;
+                Ok(Self::Data(Value::Message(msg)))
+            }
+            (RuntimeValue::Data(Value::Array(a)), Some(RuntimeValue::Data(Value::Record(r)))) => {
+                let msg = FabricMessage::new_preserving_keywords(name, a.clone(), Some(r.clone()))?;
+                Ok(Self::Data(Value::Message(msg)))
+            }
+            (RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_), kw_opt) => {
+                let kw = match kw_opt {
+                    None => RuntimeValue::Data(Value::Record(FabricMessage::shared_no_keywords())),
+                    Some(
+                        r @ (RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_)),
+                    ) => r.clone(),
+                    _ => {
+                        unreachable!("from_message_containers requires validated Array and Record")
+                    }
+                };
+                Ok(Self::RuntimeMessage(Arc::new(RuntimeMessageObject {
+                    name,
+                    args,
+                    keywords: kw,
+                })))
+            }
+            _ => unreachable!("from_message_containers requires validated Array and Record"),
+        }
+    }
+
+    /// Builds a message from name, dense positional arguments, and keyword
+    /// arguments, collapsing to `Data(Value::Message)` when every argument and
+    /// keyword value is pure data.
+    pub fn from_message(
+        name: Wtf8String,
+        args: Vec<RuntimeValue>,
+        keywords: BTreeMap<Wtf8String, RuntimeValue>,
+    ) -> Result<Self, RuntimeError> {
+        if name.code_point_len() > MAX_SYMBOL_LENGTH {
+            return Err(RuntimeError::symbol_too_long());
+        }
+        if args.len() > MAX_ARRAY_LENGTH {
+            return Err(RuntimeError::array_too_long());
+        }
+        let mut arr_builder = RuntimeArrayBuilder::new();
+        for arg in args {
+            arr_builder.push(arg)?;
+        }
+        let args_val = arr_builder.finish()?;
+        let kw_val = RuntimeValue::from_record_map(keywords)?;
+        Self::from_message_containers(name, args_val, Some(kw_val))
+    }
+
+    /// Returns `true` if this value may transitively reference heap-allocated
+    /// handles (`Function`, `Breaker`, or runtime containers).
+    pub(crate) fn needs_gc_trace(&self) -> bool {
+        matches!(
+            self,
+            Self::Function(_)
+                | Self::Breaker(_)
+                | Self::RuntimeArray(_)
+                | Self::RuntimeRecord(_)
+                | Self::RuntimePickle(_)
+                | Self::RuntimeMessage(_)
+        )
+    }
+
     /// Returns this value's class object (`get class`).
     pub const fn class_object(&self) -> ClassObject {
         match self {
@@ -924,9 +1204,12 @@ impl RuntimeValue {
             Self::Class(cls) => cls.class_of(),
             Self::Intrinsics(_) => ClassObject::Class(BuiltinClass::Intrinsics),
             Self::OutputStream(_) => ClassObject::Class(BuiltinClass::OutputStream),
+            Self::Function(_) => ClassObject::Class(BuiltinClass::Function),
+            Self::Breaker(_) => ClassObject::Class(BuiltinClass::Breaker),
             Self::RuntimeArray(_) => ClassObject::Class(BuiltinClass::Array),
             Self::RuntimeRecord(_) => ClassObject::Class(BuiltinClass::Record),
             Self::RuntimePickle(_) => ClassObject::Class(BuiltinClass::Pickle),
+            Self::RuntimeMessage(_) => ClassObject::Class(BuiltinClass::Message),
         }
     }
 
@@ -943,10 +1226,15 @@ impl RuntimeValue {
         match self {
             Self::Data(v) => BuiltinClass::from_value_type(v.value_type()).name(),
             Self::Iota(_) => "Iota",
-            Self::Class(_) | Self::Intrinsics(_) | Self::OutputStream(_) => "Object",
+            Self::Class(_)
+            | Self::Intrinsics(_)
+            | Self::OutputStream(_)
+            | Self::Function(_)
+            | Self::Breaker(_) => "Object",
             Self::RuntimeArray(_) => "Array",
             Self::RuntimeRecord(_) => "Record",
             Self::RuntimePickle(_) => "Pickle",
+            Self::RuntimeMessage(_) => "Message",
         }
     }
 
@@ -955,7 +1243,11 @@ impl RuntimeValue {
     pub const fn is_object(&self) -> bool {
         matches!(
             self,
-            Self::Class(_) | Self::Intrinsics(_) | Self::OutputStream(_)
+            Self::Class(_)
+                | Self::Intrinsics(_)
+                | Self::OutputStream(_)
+                | Self::Function(_)
+                | Self::Breaker(_)
         )
     }
 
@@ -966,6 +1258,8 @@ impl RuntimeValue {
             Self::Class(cls) => Some(Wtf8String::from(cls.name().as_ref())),
             Self::Intrinsics(_) => Some(Wtf8String::from("intrinsics")),
             Self::OutputStream(s) => Some(s.name().clone()),
+            Self::Function(f) => f.name.clone(),
+            Self::Breaker(b) => b.iota_name.clone(),
             _ => None,
         }
     }
@@ -981,6 +1275,14 @@ impl RuntimeValue {
             Self::OutputStream(s) => Some(IotaObject {
                 id: s.id(),
                 name: Some(s.name().clone()),
+            }),
+            Self::Function(f) => Some(IotaObject {
+                id: f.iota,
+                name: f.name.clone(),
+            }),
+            Self::Breaker(b) => Some(IotaObject {
+                id: b.iota,
+                name: b.iota_name.clone(),
             }),
             _ => None,
         }
@@ -1001,6 +1303,14 @@ impl RuntimeValue {
                 BuiltinClass::OutputStream.id(),
                 s.id(),
             )),
+            Self::Function(f) => Some((
+                Cow::Borrowed("Function"),
+                BuiltinClass::Function.id(),
+                f.iota,
+            )),
+            Self::Breaker(b) => {
+                Some((Cow::Borrowed("Breaker"), BuiltinClass::Breaker.id(), b.iota))
+            }
             _ => None,
         }
     }
@@ -1129,6 +1439,11 @@ enum RtEqFrame<'a> {
         b: RecordIter<'a>,
         depth: usize,
     },
+    Pair {
+        a: CmpVal<'a>,
+        b: CmpVal<'a>,
+        depth: usize,
+    },
 }
 
 fn data_equals_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<bool, RuntimeError> {
@@ -1172,6 +1487,179 @@ fn data_equals_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<bool, Runt
             ) => {
                 if x.id() != y.id() {
                     return Ok(false);
+                }
+            }
+            (
+                CmpVal::Runtime(RuntimeValue::Function(x)),
+                CmpVal::Runtime(RuntimeValue::Function(y)),
+            ) => {
+                if x.iota != y.iota {
+                    return Ok(false);
+                }
+            }
+            (
+                CmpVal::Runtime(RuntimeValue::Breaker(x)),
+                CmpVal::Runtime(RuntimeValue::Breaker(y)),
+            ) => {
+                if x.iota != y.iota {
+                    return Ok(false);
+                }
+            }
+            (
+                CmpVal::Runtime(RuntimeValue::RuntimeMessage(x)),
+                CmpVal::Runtime(RuntimeValue::RuntimeMessage(y)),
+            ) => {
+                if !Arc::ptr_eq(x, y) {
+                    let msg_depth = depth + 1;
+                    check_depth(msg_depth)?;
+                    if x.name != y.name
+                        || x.args_len() != y.args_len()
+                        || x.keywords_len() != y.keywords_len()
+                    {
+                        return Ok(false);
+                    }
+                    if x.keywords_len() > 0 {
+                        frames.push(RtEqFrame::Pair {
+                            a: CmpVal::Runtime(&x.keywords),
+                            b: CmpVal::Runtime(&y.keywords),
+                            depth: msg_depth,
+                        });
+                    }
+                    if x.args_len() > 0 {
+                        frames.push(RtEqFrame::Pair {
+                            a: CmpVal::Runtime(&x.args),
+                            b: CmpVal::Runtime(&y.args),
+                            depth: msg_depth,
+                        });
+                    }
+                }
+            }
+            (CmpVal::Data(Value::Message(x)), CmpVal::Runtime(RuntimeValue::RuntimeMessage(y))) => {
+                let msg_depth = depth + 1;
+                check_depth(msg_depth)?;
+                if x.name() != &y.name
+                    || x.args().len() != y.args_len()
+                    || x.keywords().len() != y.keywords_len()
+                {
+                    return Ok(false);
+                }
+                if y.args_len() > 0 {
+                    match &y.args {
+                        RuntimeValue::Data(Value::Array(ya)) => {
+                            if !Value::Array(x.args().clone())
+                                .data_equals_from_depth(&Value::Array(ya.clone()), msg_depth)?
+                            {
+                                return Ok(false);
+                            }
+                        }
+                        RuntimeValue::RuntimeArray(ya) => {
+                            let inner_depth = msg_depth + 1;
+                            check_depth(inner_depth)?;
+                            frames.push(RtEqFrame::Array {
+                                a: ArrayView::Data(x.args()),
+                                b: ArrayView::Runtime(ya),
+                                pos: 0,
+                                depth: inner_depth,
+                            });
+                        }
+                        _ => unreachable!(),
+                    }
+                }
+                if y.keywords_len() > 0 {
+                    match &y.keywords {
+                        RuntimeValue::Data(Value::Record(yk)) => {
+                            if !Value::Record(x.keywords().clone())
+                                .data_equals_from_depth(&Value::Record(yk.clone()), msg_depth)?
+                            {
+                                return Ok(false);
+                            }
+                        }
+                        RuntimeValue::RuntimeRecord(yk) => {
+                            let inner_depth = msg_depth + 1;
+                            check_depth(inner_depth)?;
+                            let pos = if y.args_len() > 0
+                                && matches!(&y.args, RuntimeValue::RuntimeArray(_))
+                            {
+                                frames.len() - 1
+                            } else {
+                                frames.len()
+                            };
+                            frames.insert(
+                                pos,
+                                RtEqFrame::Record {
+                                    a: RecordIter::Data(x.keywords().iter()),
+                                    b: RecordIter::Runtime(yk.iter()),
+                                    depth: inner_depth,
+                                },
+                            );
+                        }
+                        _ => unreachable!(),
+                    }
+                }
+            }
+            (CmpVal::Runtime(RuntimeValue::RuntimeMessage(x)), CmpVal::Data(Value::Message(y))) => {
+                let msg_depth = depth + 1;
+                check_depth(msg_depth)?;
+                if &x.name != y.name()
+                    || x.args_len() != y.args().len()
+                    || x.keywords_len() != y.keywords().len()
+                {
+                    return Ok(false);
+                }
+                if x.args_len() > 0 {
+                    match &x.args {
+                        RuntimeValue::Data(Value::Array(xa)) => {
+                            if !Value::Array(xa.clone()).data_equals_from_depth(
+                                &Value::Array(y.args().clone()),
+                                msg_depth,
+                            )? {
+                                return Ok(false);
+                            }
+                        }
+                        RuntimeValue::RuntimeArray(xa) => {
+                            let inner_depth = msg_depth + 1;
+                            check_depth(inner_depth)?;
+                            frames.push(RtEqFrame::Array {
+                                a: ArrayView::Runtime(xa),
+                                b: ArrayView::Data(y.args()),
+                                pos: 0,
+                                depth: inner_depth,
+                            });
+                        }
+                        _ => unreachable!(),
+                    }
+                }
+                if x.keywords_len() > 0 {
+                    match &x.keywords {
+                        RuntimeValue::Data(Value::Record(xk)) => {
+                            if !Value::Record(xk.clone()).data_equals_from_depth(
+                                &Value::Record(y.keywords().clone()),
+                                msg_depth,
+                            )? {
+                                return Ok(false);
+                            }
+                        }
+                        RuntimeValue::RuntimeRecord(xk) => {
+                            let inner_depth = msg_depth + 1;
+                            check_depth(inner_depth)?;
+                            let pos = if x.args_len() > 0
+                                && matches!(&x.args, RuntimeValue::RuntimeArray(_))
+                            {
+                                frames.len() - 1
+                            } else {
+                                frames.len()
+                            };
+                            frames.insert(
+                                pos,
+                                RtEqFrame::Record {
+                                    a: RecordIter::Runtime(xk.iter()),
+                                    b: RecordIter::Data(y.keywords().iter()),
+                                    depth: inner_depth,
+                                },
+                            );
+                        }
+                        _ => unreachable!(),
+                    }
                 }
             }
             (
@@ -1337,6 +1825,16 @@ fn data_equals_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<bool, Runt
                     }
                     frames.pop();
                 }
+                RtEqFrame::Pair {
+                    a: pa,
+                    b: pb,
+                    depth: d,
+                } => {
+                    let pair = (*pa, *pb, *d);
+                    frames.pop();
+                    next_pair = Some(pair);
+                    break;
+                }
             }
         }
 
@@ -1362,6 +1860,11 @@ enum RtCmpFrame<'a> {
     Record {
         a: RecordIter<'a>,
         b: RecordIter<'a>,
+        depth: usize,
+    },
+    Pair {
+        a: CmpVal<'a>,
+        b: CmpVal<'a>,
         depth: usize,
     },
 }
@@ -1525,6 +2028,147 @@ fn data_compare_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<Ordering,
                     depth = next;
                     continue;
                 }
+                (
+                    CmpVal::Runtime(RuntimeValue::RuntimeMessage(x)),
+                    CmpVal::Runtime(RuntimeValue::RuntimeMessage(y)),
+                ) => {
+                    if !Arc::ptr_eq(x, y) {
+                        let msg_depth = depth + 1;
+                        check_depth(msg_depth)?;
+                        let nord = x.name.cmp(&y.name);
+                        if nord != Ordering::Equal {
+                            return Ok(nord);
+                        }
+                        if x.keywords_len() > 0 || y.keywords_len() > 0 {
+                            frames.push(RtCmpFrame::Pair {
+                                a: CmpVal::Runtime(&x.keywords),
+                                b: CmpVal::Runtime(&y.keywords),
+                                depth: msg_depth,
+                            });
+                        }
+                        if x.args_len() > 0 || y.args_len() > 0 {
+                            frames.push(RtCmpFrame::Pair {
+                                a: CmpVal::Runtime(&x.args),
+                                b: CmpVal::Runtime(&y.args),
+                                depth: msg_depth,
+                            });
+                        }
+                    }
+                }
+                (
+                    CmpVal::Data(Value::Message(x)),
+                    CmpVal::Runtime(RuntimeValue::RuntimeMessage(y)),
+                ) => {
+                    let msg_depth = depth + 1;
+                    check_depth(msg_depth)?;
+                    let nord = x.name().cmp(&y.name);
+                    if nord != Ordering::Equal {
+                        return Ok(nord);
+                    }
+                    let inner_depth = msg_depth + 1;
+                    if !x.keywords().is_empty() || y.keywords_len() > 0 {
+                        match &y.keywords {
+                            RuntimeValue::Data(Value::Record(yk)) => {
+                                check_depth(inner_depth)?;
+                                frames.push(RtCmpFrame::Record {
+                                    a: RecordIter::Data(x.keywords().iter()),
+                                    b: RecordIter::Data(yk.iter()),
+                                    depth: inner_depth,
+                                });
+                            }
+                            RuntimeValue::RuntimeRecord(yk) => {
+                                check_depth(inner_depth)?;
+                                frames.push(RtCmpFrame::Record {
+                                    a: RecordIter::Data(x.keywords().iter()),
+                                    b: RecordIter::Runtime(yk.iter()),
+                                    depth: inner_depth,
+                                });
+                            }
+                            _ => unreachable!(),
+                        }
+                    }
+                    if !x.args().is_empty() || y.args_len() > 0 {
+                        match &y.args {
+                            RuntimeValue::Data(Value::Array(ya)) => {
+                                let ord = Value::Array(x.args().clone()).data_compare_from_depth(
+                                    &Value::Array(ya.clone()),
+                                    msg_depth,
+                                )?;
+                                if ord != Ordering::Equal {
+                                    return Ok(ord);
+                                }
+                            }
+                            RuntimeValue::RuntimeArray(ya) => {
+                                check_depth(inner_depth)?;
+                                frames.push(RtCmpFrame::Array {
+                                    a: ArrayView::Data(x.args()),
+                                    b: ArrayView::Runtime(ya),
+                                    pos_a: 0,
+                                    pos_b: 0,
+                                    depth: inner_depth,
+                                });
+                            }
+                            _ => unreachable!(),
+                        }
+                    }
+                }
+                (
+                    CmpVal::Runtime(RuntimeValue::RuntimeMessage(x)),
+                    CmpVal::Data(Value::Message(y)),
+                ) => {
+                    let msg_depth = depth + 1;
+                    check_depth(msg_depth)?;
+                    let nord = x.name.cmp(y.name());
+                    if nord != Ordering::Equal {
+                        return Ok(nord);
+                    }
+                    let inner_depth = msg_depth + 1;
+                    if x.keywords_len() > 0 || !y.keywords().is_empty() {
+                        match &x.keywords {
+                            RuntimeValue::Data(Value::Record(xk)) => {
+                                check_depth(inner_depth)?;
+                                frames.push(RtCmpFrame::Record {
+                                    a: RecordIter::Data(xk.iter()),
+                                    b: RecordIter::Data(y.keywords().iter()),
+                                    depth: inner_depth,
+                                });
+                            }
+                            RuntimeValue::RuntimeRecord(xk) => {
+                                check_depth(inner_depth)?;
+                                frames.push(RtCmpFrame::Record {
+                                    a: RecordIter::Runtime(xk.iter()),
+                                    b: RecordIter::Data(y.keywords().iter()),
+                                    depth: inner_depth,
+                                });
+                            }
+                            _ => unreachable!(),
+                        }
+                    }
+                    if x.args_len() > 0 || !y.args().is_empty() {
+                        match &x.args {
+                            RuntimeValue::Data(Value::Array(xa)) => {
+                                let ord = Value::Array(xa.clone()).data_compare_from_depth(
+                                    &Value::Array(y.args().clone()),
+                                    msg_depth,
+                                )?;
+                                if ord != Ordering::Equal {
+                                    return Ok(ord);
+                                }
+                            }
+                            RuntimeValue::RuntimeArray(xa) => {
+                                check_depth(inner_depth)?;
+                                frames.push(RtCmpFrame::Array {
+                                    a: ArrayView::Runtime(xa),
+                                    b: ArrayView::Data(y.args()),
+                                    pos_a: 0,
+                                    pos_b: 0,
+                                    depth: inner_depth,
+                                });
+                            }
+                            _ => unreachable!(),
+                        }
+                    }
+                }
                 _ => {
                     let ord = na.class_name().as_ref().cmp(nb.class_name().as_ref());
                     if ord != Ordering::Equal {
@@ -1588,6 +2232,16 @@ fn data_compare_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<Ordering,
                         break;
                     }
                 },
+                RtCmpFrame::Pair {
+                    a: pa,
+                    b: pb,
+                    depth: d,
+                } => {
+                    let pair = (*pa, *pb, *d);
+                    frames.pop();
+                    next_pair = Some(pair);
+                    break;
+                }
             }
         }
 
@@ -1638,6 +2292,10 @@ enum WriteTask<'a> {
         indent_level: usize,
         depth: usize,
     },
+    DataValue {
+        val: &'a Value,
+        indent_level: usize,
+    },
     Emit(SpanKind, Cow<'static, str>),
 }
 
@@ -1679,6 +2337,9 @@ pub(crate) fn write_runtime_value(
     while let Some(task) = stack.pop() {
         match task {
             WriteTask::Emit(kind, text) => sink.emit(kind, &text),
+            WriteTask::DataValue { val, indent_level } => {
+                write_value_at_indent(val, layout, child_mode, indent_level, sink)?;
+            }
             WriteTask::Value {
                 val,
                 indent_level,
@@ -1722,6 +2383,184 @@ pub(crate) fn write_runtime_value(
                         sink,
                     )?;
                 }
+                RuntimeValue::Function(f) => {
+                    write_identity_object(
+                        "Function",
+                        f.name.as_ref(),
+                        f.iota,
+                        mode,
+                        indented,
+                        sink,
+                    )?;
+                }
+                RuntimeValue::Breaker(b) => {
+                    write_identity_object(
+                        "Breaker",
+                        b.iota_name.as_ref(),
+                        b.iota,
+                        mode,
+                        indented,
+                        sink,
+                    )?;
+                }
+                RuntimeValue::RuntimeMessage(msg) => {
+                    let msg_depth = depth + 1;
+                    let args_depth = depth + 2;
+                    if check_write_depth
+                        && (msg_depth > MAX_COMPARE_DEPTH || args_depth > MAX_COMPARE_DEPTH)
+                    {
+                        return Err(problem_err(Problem::WrittenTooDeep {
+                            max: BigInt::from(MAX_COMPARE_DEPTH),
+                        }));
+                    }
+                    sink.emit(
+                        SpanKind::Type,
+                        &format!("#.{}", format_name(&msg.name, indented)),
+                    );
+                    sink.emit(SpanKind::Delimiter, "(");
+                    let total = msg.args_len() + msg.keywords_len();
+                    if total == 0 {
+                        sink.emit(SpanKind::Delimiter, ")");
+                        continue;
+                    }
+                    if indented {
+                        sink.emit(SpanKind::Whitespace, "\n");
+                    }
+                    let child_indent = if indented {
+                        "  ".repeat(indent_level + 1)
+                    } else {
+                        String::new()
+                    };
+                    let close_indent = if indented {
+                        "  ".repeat(indent_level)
+                    } else {
+                        String::new()
+                    };
+
+                    stack.push(WriteTask::Emit(SpanKind::Delimiter, Cow::Borrowed(")")));
+                    if indented {
+                        stack.push(WriteTask::Emit(SpanKind::Indent, Cow::Owned(close_indent)));
+                        stack.push(WriteTask::Emit(SpanKind::Whitespace, Cow::Borrowed("\n")));
+                    }
+                    let mut idx = total;
+                    let push_kw_prefix = |stack: &mut Vec<WriteTask<'_>>, idx: &mut usize| {
+                        *idx -= 1;
+                        if *idx + 1 < total {
+                            if indented {
+                                stack.push(WriteTask::Emit(
+                                    SpanKind::Whitespace,
+                                    Cow::Borrowed("\n"),
+                                ));
+                            }
+                            stack.push(WriteTask::Emit(SpanKind::Punctuation, Cow::Borrowed(",")));
+                        }
+                    };
+                    let push_kw_key = |stack: &mut Vec<WriteTask<'_>>, k: &Wtf8String| {
+                        if indented {
+                            stack.push(WriteTask::Emit(SpanKind::Whitespace, Cow::Borrowed(" ")));
+                        }
+                        stack.push(WriteTask::Emit(SpanKind::Punctuation, Cow::Borrowed(":")));
+                        stack.push(WriteTask::Emit(
+                            SpanKind::Key,
+                            Cow::Owned(format_key(k, indented)),
+                        ));
+                        if indented {
+                            stack.push(WriteTask::Emit(
+                                SpanKind::Indent,
+                                Cow::Owned(child_indent.clone()),
+                            ));
+                        }
+                    };
+                    match &msg.keywords {
+                        RuntimeValue::Data(Value::Record(r)) => {
+                            for (k, v) in r.iter().rev() {
+                                push_kw_prefix(&mut stack, &mut idx);
+                                stack.push(WriteTask::DataValue {
+                                    val: v,
+                                    indent_level: indent_level + 1,
+                                });
+                                push_kw_key(&mut stack, k);
+                            }
+                        }
+                        RuntimeValue::RuntimeRecord(r) => {
+                            for (k, v) in r.iter().rev() {
+                                push_kw_prefix(&mut stack, &mut idx);
+                                stack.push(WriteTask::Value {
+                                    val: v,
+                                    indent_level: indent_level + 1,
+                                    depth: args_depth,
+                                });
+                                push_kw_key(&mut stack, k);
+                            }
+                        }
+                        _ => unreachable!(),
+                    }
+                    match &msg.args {
+                        RuntimeValue::Data(Value::Array(a)) => {
+                            let vals: Vec<&Value> = a
+                                .items()
+                                .filter_map(|it| match it {
+                                    ArrayItem::Value { value, .. } => Some(value),
+                                    ArrayItem::Holes { .. } => None,
+                                })
+                                .collect();
+                            for arg in vals.into_iter().rev() {
+                                idx -= 1;
+                                if idx + 1 < total {
+                                    if indented {
+                                        stack.push(WriteTask::Emit(
+                                            SpanKind::Whitespace,
+                                            Cow::Borrowed("\n"),
+                                        ));
+                                    }
+                                    stack.push(WriteTask::Emit(
+                                        SpanKind::Punctuation,
+                                        Cow::Borrowed(","),
+                                    ));
+                                }
+                                stack.push(WriteTask::DataValue {
+                                    val: arg,
+                                    indent_level: indent_level + 1,
+                                });
+                                if indented {
+                                    stack.push(WriteTask::Emit(
+                                        SpanKind::Indent,
+                                        Cow::Owned(child_indent.clone()),
+                                    ));
+                                }
+                            }
+                        }
+                        RuntimeValue::RuntimeArray(a) => {
+                            for (_, arg) in a.entries().iter().rev() {
+                                idx -= 1;
+                                if idx + 1 < total {
+                                    if indented {
+                                        stack.push(WriteTask::Emit(
+                                            SpanKind::Whitespace,
+                                            Cow::Borrowed("\n"),
+                                        ));
+                                    }
+                                    stack.push(WriteTask::Emit(
+                                        SpanKind::Punctuation,
+                                        Cow::Borrowed(","),
+                                    ));
+                                }
+                                stack.push(WriteTask::Value {
+                                    val: arg,
+                                    indent_level: indent_level + 1,
+                                    depth: args_depth,
+                                });
+                                if indented {
+                                    stack.push(WriteTask::Emit(
+                                        SpanKind::Indent,
+                                        Cow::Owned(child_indent.clone()),
+                                    ));
+                                }
+                            }
+                        }
+                        _ => unreachable!(),
+                    }
+                }
                 RuntimeValue::RuntimeArray(arr) => {
                     let next_depth = depth + 1;
                     if check_write_depth && next_depth > MAX_COMPARE_DEPTH {
@@ -1729,7 +2568,7 @@ pub(crate) fn write_runtime_value(
                             max: BigInt::from(MAX_COMPARE_DEPTH),
                         }));
                     }
-                    if arr.len() == 0 {
+                    if arr.is_empty() {
                         sink.emit(SpanKind::Delimiter, "[]");
                         continue;
                     }

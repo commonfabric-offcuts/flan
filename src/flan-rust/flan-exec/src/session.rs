@@ -1,0 +1,512 @@
+//! Persistent Flan evaluation [`Session`], [`HostGrants`], and [`EvalError`].
+
+use std::collections::{BTreeMap, HashMap};
+use std::fmt;
+#[cfg(test)]
+use std::io::Write;
+
+use flan_data_model::{FabricArray, FabricRecord, RuntimeError, Value};
+use flan_parse::{
+    BindingInfo, BindingKind, ParseError, ParseMode, ScopeBindings, check_program, parse_program,
+};
+use flan_util::Wtf8String;
+
+use crate::compile::{CompileEnv, TopLevelEntry, TopLevelSlot, compile_program};
+use crate::heap::{CheckpointLog, SessionHeap};
+#[cfg(test)]
+use crate::runtime_value::IoStreamWriter;
+use crate::runtime_value::{
+    BuiltinClass, ClassObject, OutputStreamHandle, RuntimeValue, StreamWriter,
+};
+use crate::source::SourceStore;
+use crate::vm::{LocalSlot, Vm};
+
+/// Command-line prelude namespace names (`CommandLinePrelude.NAMESPACES`).
+const CLI_PRELUDE_NAMESPACES: &[&str] = &["base", "dataFormats", "errors", "implementation", "tty"];
+
+/// Error returned while preparing or evaluating a Flan program.
+#[derive(Clone, Debug)]
+pub enum EvalError {
+    /// Parsing or static scope-checking error.
+    Parse(ParseError),
+    /// Runtime error raised during evaluation.
+    Runtime(RuntimeError),
+    /// The reader of `stdout` or `stderr` went away (`EPIPE`): ends the run
+    /// quietly with exit status 141, bypassing `catch` and `finally`.
+    ReaderGone,
+    /// A recognized built-in method or feature outside the currently
+    /// implemented subset.
+    Unsupported(String),
+}
+
+impl EvalError {
+    /// Formats the error with its source location resolved against `text`.
+    pub fn format_with_source(&self, text: Option<&str>, default_path: Option<&str>) -> String {
+        match self {
+            Self::Parse(e) => e.format_with_source(text, default_path),
+            Self::Runtime(e) => flan_fval1::format_runtime_error(e, text, default_path),
+            Self::ReaderGone => String::new(),
+            Self::Unsupported(msg) => msg.clone(),
+        }
+    }
+
+    /// Returns whether this error ends the run.
+    pub fn ends_run(&self) -> bool {
+        match self {
+            Self::Parse(e) => e.ends_run(),
+            Self::Runtime(e) => e.ends_run(),
+            Self::ReaderGone => true,
+            Self::Unsupported(_) => false,
+        }
+    }
+}
+
+impl fmt::Display for EvalError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Parse(e) => fmt::Display::fmt(e, f),
+            Self::Runtime(e) => f.write_str(&flan_fval1::format_runtime_error(e, None, None)),
+            Self::ReaderGone => Ok(()),
+            Self::Unsupported(msg) => f.write_str(msg),
+        }
+    }
+}
+
+impl std::error::Error for EvalError {}
+
+impl From<ParseError> for EvalError {
+    fn from(e: ParseError) -> Self {
+        Self::Parse(e)
+    }
+}
+
+impl From<RuntimeError> for EvalError {
+    fn from(e: RuntimeError) -> Self {
+        Self::Runtime(e)
+    }
+}
+
+/// Host grants supplied to a [`Session`].
+pub struct HostGrants {
+    /// Writer backing the `stdout` grant.
+    pub stdout_writer: Box<dyn StreamWriter>,
+    /// Whether `stdout` targets a terminal.
+    pub stdout_is_tty: bool,
+    /// Optional terminal column width for `stdout`.
+    pub stdout_cols: Option<usize>,
+    /// Writer backing the `stderr` grant.
+    pub stderr_writer: Box<dyn StreamWriter>,
+    /// Whether `stderr` targets a terminal.
+    pub stderr_is_tty: bool,
+    /// Optional terminal column width for `stderr`.
+    pub stderr_cols: Option<usize>,
+    /// Program arguments (`args`).
+    pub args: Vec<String>,
+    /// Full process argv (`argv`).
+    pub argv: Vec<String>,
+    /// Environment variables (`env`).
+    pub env: BTreeMap<String, String>,
+}
+
+/// Persistent Flan evaluation session holding the universal prelude, host
+/// grants (`stdout`, `stderr`, `args`, `argv`, `env`), persistent REPL
+/// top-level `const`/`let`/`fn` bindings, automatic REPL `_` value, arena heap
+/// with cycle-collecting GC, earlier-entry source store, and the vat's `iota`
+/// counter.
+pub struct Session {
+    prelude: HashMap<Wtf8String, RuntimeValue>,
+    universal_prelude_scope: ScopeBindings,
+    cli_prelude_scope: ScopeBindings,
+    grants: HashMap<Wtf8String, RuntimeValue>,
+    grants_scope: ScopeBindings,
+    top_level: HashMap<Wtf8String, TopLevelEntry>,
+    top_level_scope: ScopeBindings,
+    auto_last_value: bool,
+    last_value: Option<RuntimeValue>,
+    next_iota_id: i64,
+    heap: SessionHeap,
+    sources: SourceStore,
+}
+
+impl Session {
+    /// Creates a new session with explicit host grants.
+    pub fn with_grants(host: HostGrants) -> Self {
+        let mut prelude = HashMap::new();
+        let mut universal_prelude_scope = HashMap::new();
+
+        for &cls in BuiltinClass::PRELUDE {
+            let name = Wtf8String::from(cls.name());
+            prelude.insert(name.clone(), RuntimeValue::Class(ClassObject::Class(cls)));
+            universal_prelude_scope.insert(
+                name,
+                BindingInfo {
+                    kind: BindingKind::Prelude,
+                },
+            );
+        }
+
+        // Vat-scoped built-in objects get non-negative sequence numbers
+        // starting at 0 (`intrinsics`, `stdout`, `stderr`).
+        let intrinsics_id = 0;
+        let stdout_id = 1;
+        let stderr_id = 2;
+
+        let intr_key = Wtf8String::from("intrinsics");
+        prelude.insert(intr_key.clone(), RuntimeValue::Intrinsics(intrinsics_id));
+        universal_prelude_scope.insert(
+            intr_key,
+            BindingInfo {
+                kind: BindingKind::Prelude,
+            },
+        );
+
+        let mut cli_prelude_scope = universal_prelude_scope.clone();
+        for &ns in CLI_PRELUDE_NAMESPACES {
+            cli_prelude_scope.insert(
+                Wtf8String::from(ns),
+                BindingInfo {
+                    kind: BindingKind::Namespace,
+                },
+            );
+        }
+
+        let stdout = OutputStreamHandle::with_stream_writer(
+            stdout_id,
+            "stdout",
+            host.stdout_writer,
+            host.stdout_is_tty,
+            host.stdout_cols,
+        );
+        let stderr = OutputStreamHandle::with_stream_writer(
+            stderr_id,
+            "stderr",
+            host.stderr_writer,
+            host.stderr_is_tty,
+            host.stderr_cols,
+        );
+
+        let args_val = Value::Array(
+            FabricArray::from_values(host.args.into_iter().map(Value::string).collect())
+                .expect("process args fit within array limit"),
+        );
+        let argv_val = Value::Array(
+            FabricArray::from_values(host.argv.into_iter().map(Value::string).collect())
+                .expect("process argv fits within array limit"),
+        );
+        let mut env_map = BTreeMap::new();
+        for (k, v) in host.env {
+            let wk = Wtf8String::from(k.as_str());
+            if wk.code_point_len() <= flan_data_model::MAX_SYMBOL_LENGTH {
+                env_map.insert(wk, Value::string(v));
+            }
+        }
+        let env_val = Value::Record(
+            FabricRecord::from_map(env_map).expect("env keys validated against MAX_SYMBOL_LENGTH"),
+        );
+
+        let mut grants = HashMap::new();
+        let mut grants_scope = HashMap::new();
+        for (name, val) in [
+            ("stdout", RuntimeValue::OutputStream(stdout)),
+            ("stderr", RuntimeValue::OutputStream(stderr)),
+            ("args", RuntimeValue::Data(args_val)),
+            ("argv", RuntimeValue::Data(argv_val)),
+            ("env", RuntimeValue::Data(env_val)),
+        ] {
+            let k = Wtf8String::from(name);
+            grants.insert(k.clone(), val);
+            grants_scope.insert(
+                k,
+                BindingInfo {
+                    kind: BindingKind::Grant,
+                },
+            );
+        }
+
+        Self {
+            prelude,
+            universal_prelude_scope,
+            cli_prelude_scope,
+            grants,
+            grants_scope,
+            top_level: HashMap::new(),
+            top_level_scope: HashMap::new(),
+            auto_last_value: true,
+            last_value: None,
+            next_iota_id: 3,
+            heap: SessionHeap::new(),
+            sources: SourceStore::new(),
+        }
+    }
+
+    /// Creates a new session using the provided `stdout` and `stderr` sinks
+    /// with empty `args`, `argv`, and `env`.
+    #[cfg(test)]
+    pub(crate) fn with_streams(
+        stdout_writer: Box<dyn Write + Send>,
+        stdout_is_tty: bool,
+        stdout_cols: Option<usize>,
+        stderr_writer: Box<dyn Write + Send>,
+        stderr_is_tty: bool,
+        stderr_cols: Option<usize>,
+    ) -> Self {
+        Self::with_grants(HostGrants {
+            stdout_writer: IoStreamWriter::boxed(stdout_writer),
+            stdout_is_tty,
+            stdout_cols,
+            stderr_writer: IoStreamWriter::boxed(stderr_writer),
+            stderr_is_tty,
+            stderr_cols,
+            args: Vec::new(),
+            argv: Vec::new(),
+            env: BTreeMap::new(),
+        })
+    }
+
+    /// Returns `(live_funcs, live_cells)` currently allocated in this session's
+    /// arena heap (useful for bounded-memory / cycle-collection tests).
+    #[cfg(test)]
+    pub(crate) fn live_heap_counts(&self) -> (usize, usize) {
+        self.heap.live_counts()
+    }
+
+    /// Returns the number of retained named session source entries.
+    #[cfg(test)]
+    pub(crate) fn retained_source_count(&self) -> usize {
+        self.sources.retained_count()
+    }
+
+    /// Returns the total number of entries (live or dead) in the source map.
+    #[cfg(test)]
+    pub(crate) fn source_map_len(&self) -> usize {
+        self.sources.map_len()
+    }
+
+    /// Returns `true` if a live source entry is still retained for `path`.
+    #[cfg(test)]
+    pub(crate) fn has_retained_source(&self, path: &str) -> bool {
+        self.sources.get(path).is_some()
+    }
+
+    /// Returns the number of `RuntimeValue` trace steps taken by the most
+    /// recent GC cycle.
+    #[cfg(test)]
+    pub(crate) fn last_gc_trace_steps(&self) -> usize {
+        self.heap.last_gc_trace_steps()
+    }
+
+    /// Formats a [`RuntimeError`] using recorded source text when its span
+    /// points to an earlier REPL entry (e.g. `entry1:1:13-17` while evaluating
+    /// `entry2`), falling back to `current_text` / `default_path`.
+    pub fn format_runtime_error(
+        &self,
+        err: &RuntimeError,
+        current_text: Option<&str>,
+        default_path: Option<&str>,
+    ) -> String {
+        if let Some(span_path) = err.span().and_then(|s| s.path.as_deref()) {
+            if Some(span_path) == default_path && current_text.is_some() {
+                return flan_fval1::format_runtime_error(err, current_text, default_path);
+            }
+            if let Some(entry) = self.sources.get(span_path) {
+                return flan_fval1::format_runtime_error(
+                    err,
+                    Some(entry.text.as_str()),
+                    Some(span_path),
+                );
+            }
+            return flan_fval1::format_runtime_error(err, None, Some(span_path));
+        }
+        flan_fval1::format_runtime_error(err, current_text, default_path)
+    }
+
+    /// Formats an [`EvalError`], resolving runtime error spans inside functions
+    /// defined by earlier REPL entries against this session's source store.
+    pub fn format_error(
+        &self,
+        err: &EvalError,
+        current_text: Option<&str>,
+        default_path: Option<&str>,
+    ) -> String {
+        match err {
+            EvalError::Runtime(re) => self.format_runtime_error(re, current_text, default_path),
+            other => other.format_with_source(current_text, default_path),
+        }
+    }
+
+    /// Parses, statically checks, compiles, and evaluates `source` in `mode`,
+    /// returning the program's result (`None` for `void` or a block without
+    /// `=>`).
+    ///
+    /// In [`ParseMode::Repl`], top-level `const`/`let`/`fn` declarations
+    /// persist in this [`Session`] across calls (committed only when the entry
+    /// completes without error), `_` tracks the last non-`void` result until
+    /// the user declares `_`, and `ends_run` errors roll back all mutations to
+    /// pre-existing cells by cell identity.
+    pub fn eval(
+        &mut self,
+        source: &str,
+        path: Option<&str>,
+        mode: ParseMode,
+    ) -> Result<Option<RuntimeValue>, EvalError> {
+        // `FlanRunner` recognizes serialized FVAL1 AST programs via
+        // `/^[ \t\n\r]*fval1:/` (FVAL1 whitespace only, not arbitrary Unicode
+        // whitespace such as U+00A0) in Program and Eval modes (not REPL).
+        if matches!(mode, ParseMode::Program | ParseMode::Eval)
+            && source
+                .trim_start_matches([' ', '\t', '\n', '\r'])
+                .starts_with("fval1:")
+        {
+            return Err(EvalError::Parse(ParseError::Unsupported(
+                "Serialized `fval1:` AST programs are not supported yet.".into(),
+            )));
+        }
+
+        let is_repl = mode == ParseMode::Repl;
+        let prelude_scope = match mode {
+            ParseMode::Program => &self.universal_prelude_scope,
+            ParseMode::Eval | ParseMode::Repl => &self.cli_prelude_scope,
+        };
+        let empty = HashMap::new();
+        let top_scope = if is_repl {
+            &self.top_level_scope
+        } else {
+            &empty
+        };
+
+        let program = parse_program(source, path, mode, prelude_scope, top_scope)?;
+
+        let mut grants_with_auto = self.grants_scope.clone();
+        if is_repl {
+            grants_with_auto.insert(
+                Wtf8String::from("_"),
+                BindingInfo {
+                    kind: BindingKind::Grant,
+                },
+            );
+        }
+
+        check_program(
+            &program,
+            source,
+            path,
+            mode,
+            prelude_scope,
+            &grants_with_auto,
+            top_scope,
+        )?;
+
+        self.sources.clear_error_pins();
+        let source_entry = self.sources.record(path, source, is_repl);
+        let compile_env = CompileEnv {
+            prelude: &self.prelude,
+            grants: &self.grants,
+            top_level: &self.top_level,
+            auto_last_value: self.auto_last_value,
+            last_value: self.last_value.as_ref(),
+            is_repl,
+        };
+        let code = compile_program(&program, source_entry, &compile_env);
+
+        let mut checkpoint = if is_repl {
+            let epoch = self.heap.advance_epoch();
+            Some(CheckpointLog::new(epoch))
+        } else {
+            None
+        };
+
+        let gc_before = self.heap.gc_count();
+        let run_res = Vm::run_root(
+            std::rc::Rc::clone(&code),
+            &mut self.heap,
+            &mut self.next_iota_id,
+            &self.top_level,
+            &self.last_value,
+            checkpoint.as_mut(),
+        );
+
+        match run_res {
+            Ok(root_res) => {
+                if is_repl {
+                    let underscore = Wtf8String::from("_");
+                    for spec in &code.root_top_bindings {
+                        if spec.name == underscore {
+                            self.auto_last_value = false;
+                        }
+                        self.top_level_scope
+                            .insert(spec.name.clone(), BindingInfo { kind: spec.kind });
+                        let slot = match (&root_res.root_locals[spec.slot as usize], spec.is_cell) {
+                            (LocalSlot::Cell(cid), _) => TopLevelSlot::Cell(*cid),
+                            (LocalSlot::Val(v), false) => TopLevelSlot::Val(v.clone()),
+                            _ => unreachable!("top-level binding slot matches spec"),
+                        };
+                        self.top_level
+                            .insert(spec.name.clone(), TopLevelEntry { slot });
+                    }
+                    if self.auto_last_value
+                        && let Some(ref v) = root_res.value
+                    {
+                        self.last_value = Some(v.clone());
+                    }
+                }
+                drop(code);
+                drop(checkpoint);
+                if self.heap.should_gc() {
+                    self.collect_session_roots(root_res.value.as_ref());
+                } else {
+                    if self.heap.gc_count() != gc_before {
+                        self.sources.prune();
+                    }
+                    if let Some(p) = path {
+                        self.sources.prune_if_dead(p);
+                    }
+                }
+                Ok(root_res.value)
+            }
+            Err(err) => {
+                if let EvalError::Runtime(ref re) = err
+                    && let Some(sp_path) = re.span().and_then(|s| s.path.as_deref())
+                {
+                    self.sources.pin_for_error(sp_path);
+                }
+                drop(code);
+                if is_repl && err.ends_run() {
+                    if let Some(cp) = checkpoint.take() {
+                        self.heap.rollback(cp);
+                    }
+                } else {
+                    drop(checkpoint);
+                }
+                if self.heap.should_gc() {
+                    self.collect_session_roots(None);
+                } else {
+                    if self.heap.gc_count() != gc_before {
+                        self.sources.prune();
+                    }
+                    if let Some(p) = path {
+                        self.sources.prune_if_dead(p);
+                    }
+                }
+                Err(err)
+            }
+        }
+    }
+
+    fn collect_session_roots(&mut self, keep_val: Option<&RuntimeValue>) {
+        let top_level = &self.top_level;
+        let last_value = &self.last_value;
+        self.heap.collect_garbage(|marker| {
+            for entry in top_level.values() {
+                match &entry.slot {
+                    TopLevelSlot::Val(v) => marker.mark_opt_value(v),
+                    TopLevelSlot::Cell(cid) => marker.mark_cell(*cid),
+                }
+            }
+            marker.mark_opt_value(last_value);
+            if let Some(v) = keep_val {
+                marker.mark_value(v);
+            }
+        });
+        self.sources.prune();
+    }
+}
