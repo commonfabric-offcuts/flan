@@ -529,7 +529,7 @@ impl<'a> Parser<'a> {
                 }));
             }
 
-            // Expression statement (or assignment / function statement).
+            // Expression statement (or assignment / function / class statement).
             let signed = is_signed_start(&first, self.src());
             let first_pos = first.pos;
             let first_was_paren = first.is_punct("(");
@@ -546,6 +546,11 @@ impl<'a> Parser<'a> {
                     marked_unused,
                 },
             });
+            if first.is_word(self.src(), "final")
+                || (first.is_word(self.src(), "class") && !self.lexer.peek_token()?.is_punct("."))
+            {
+                return self.start_class(&first, stack);
+            }
             return Ok(Step::Call(Task::Primary {
                 token: first,
                 closer,

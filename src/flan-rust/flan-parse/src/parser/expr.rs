@@ -1681,15 +1681,21 @@ impl<'a> Parser<'a> {
                     "class" => {
                         let peek = self.lexer.peek_token()?;
                         if peek.is_punct(".") || peek.is_punct("(") {
-                            if self.in_class {
-                                return Err(ParseError::Unsupported(
-                                    "Class-side references (`class.`) are not supported yet."
-                                        .into(),
+                            if !self.in_class {
+                                return Err(self.syn_msg(
+                                    token.pos,
+                                    "Cannot use `class.<name>` outside a class's body.",
                                 ));
                             }
-                            return Err(self.syn_msg(
-                                token.pos,
-                                "Cannot use `class.<name>` outside a class's body.",
+                            if peek.is_punct("(") {
+                                self.lexer.next_token()?;
+                                let star = self.lexer.peek_token()?;
+                                if !star.is_punct("*") {
+                                    return Err(self.mismatch(&star, "`*`"));
+                                }
+                            }
+                            return Err(ParseError::Unsupported(
+                                "Class-side references (`class.`) are not supported yet.".into(),
                             ));
                         }
                         return self.start_class(&token, stack);

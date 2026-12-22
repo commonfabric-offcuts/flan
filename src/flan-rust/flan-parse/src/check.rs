@@ -2413,5 +2413,84 @@ mod tests {
                 .to_string()
                 .contains("Unused class `A`: use it, or mark it `unused`.")
         );
+
+        // `class (` at statement level begins a class (missing name/`extends`/`{`),
+        // while expression-level `class(` parses a class-side message application.
+        for bad_stmt in [
+            "class (1)",
+            "class ( { }",
+            "class (*m)",
+            "class C { public m() { class(1) } }; => C",
+        ] {
+            let err = check_eval(bad_stmt).unwrap_err().to_string();
+            assert!(
+                err.contains("Unexpected token `(`; expected a class's name, `extends`, or `{`."),
+                "{bad_stmt}: {err}"
+            );
+        }
+        assert!(
+            check_eval("const x = class (1); => x")
+                .unwrap_err()
+                .to_string()
+                .contains("Cannot use `class.<name>` outside a class's body.")
+        );
+        assert!(
+            check_eval("class C { public m() => class(1) }; => C")
+                .unwrap_err()
+                .to_string()
+                .contains("Unexpected token `1`; expected `*`.")
+        );
+    }
+
+    #[test]
+    fn analyzes_deep_constructor_bodies_iteratively_on_1mib_stack() {
+        let handle = std::thread::Builder::new()
+            .stack_size(1024 * 1024)
+            .spawn(|| {
+                const DEPTH: usize = 20_000;
+
+                // 1. 20,000 nested `if (c) { ... }` levels.
+                let mut nested_if = String::with_capacity(DEPTH * 11 + 128);
+                nested_if.push_str("class A { const x; constructor(c) { ");
+                for _ in 0..DEPTH {
+                    nested_if.push_str("if (c) { ");
+                }
+                nested_if.push_str("x = 1 ");
+                for _ in 0..DEPTH {
+                    nested_if.push_str("} ");
+                }
+                nested_if.push_str("}; public m() => x }; => A");
+                let err = check_eval(&nested_if).unwrap_err().to_string();
+                assert!(
+                    err.contains("Instance variable `x` is not assigned on every path"),
+                    "nested if: {err}"
+                );
+
+                // 2. 20,000 nested `{ ... }` block levels.
+                let mut nested_blocks = String::with_capacity(DEPTH * 4 + 128);
+                nested_blocks.push_str("class A { const x; constructor() { ");
+                for _ in 0..DEPTH {
+                    nested_blocks.push_str("{ ");
+                }
+                nested_blocks.push_str("x = 1 ");
+                for _ in 0..DEPTH {
+                    nested_blocks.push_str("} ");
+                }
+                nested_blocks.push_str("}; public m() => x }; => A");
+                check_eval(&nested_blocks).expect("20k nested blocks should check cleanly");
+
+                // 3. 20,000-link `else if` chain.
+                let mut else_if_chain = String::with_capacity(DEPTH * 24 + 128);
+                else_if_chain.push_str("class A { const x; constructor(c) { if (c) { x = 1 } ");
+                for _ in 0..DEPTH {
+                    else_if_chain.push_str("else if (c) { x = 1 } ");
+                }
+                else_if_chain.push_str("else { x = 1 } }; public m() => x }; => A");
+                check_eval(&else_if_chain).expect("20k else-if chain should check cleanly");
+            })
+            .expect("spawn 1 MiB thread");
+        handle
+            .join()
+            .expect("1 MiB thread finished without stack overflow");
     }
 }
