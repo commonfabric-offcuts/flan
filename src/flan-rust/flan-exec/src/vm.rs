@@ -2227,10 +2227,10 @@ impl<'a> Vm<'a> {
                 }
                 let mut cause: Option<Arc<ErrorObject>> = None;
                 let mut stack: Option<ErrorStack> = None;
-                for (key, kw_val) in collected {
+                for (key, kw_val) in &collected {
                     match key.as_str() {
                         Some("cause") => {
-                            let RuntimeValue::Error(ref e) = kw_val else {
+                            let RuntimeValue::Error(e) = kw_val else {
                                 return Err(EvalError::Runtime(
                                     problem_err(Problem::ThrowCauseNotError {
                                         class_name: Wtf8String::from(kw_val.class_name().as_ref()),
@@ -2252,7 +2252,7 @@ impl<'a> Vm<'a> {
                                     .with_span(span),
                                 ));
                             }
-                            match validate_stack_array(&kw_val) {
+                            match validate_stack_array(kw_val) {
                                 Ok(arr) => stack = Some(ErrorStack::Value(arr)),
                                 Err(why) => {
                                     return Err(EvalError::Runtime(
@@ -2265,8 +2265,13 @@ impl<'a> Vm<'a> {
                             }
                         }
                         _ => {
+                            let keys: Vec<Wtf8String> = collected
+                                .keys()
+                                .filter(|k| !matches!(k.as_str(), Some("cause" | "stack")))
+                                .cloned()
+                                .collect();
                             return Err(EvalError::Runtime(
-                                problem_err(Problem::ThrowKeywordUnknown { key }).with_span(span),
+                                problem_err(Problem::ThrowKeywordUnknown { keys }).with_span(span),
                             ));
                         }
                     }
@@ -4216,19 +4221,24 @@ impl<'a> Vm<'a> {
         }
 
         // 2. Keyword checks: unknown keywords first, then missing required keywords.
-        if !fc.has_keyword_rest {
-            for k in keywords.keys() {
-                if !fc.keywords.iter().any(|dk| &dk.key == k) {
-                    return Err(EvalError::Runtime(
-                        problem_err(Problem::KeywordUnknown {
-                            callee: Wtf8String::from("function"),
-                            name: fc.name.clone(),
-                            key: k.clone(),
-                        })
-                        .with_span(call_span),
-                    ));
-                }
-            }
+        if !fc.has_keyword_rest
+            && keywords
+                .keys()
+                .any(|k| !fc.keywords.iter().any(|dk| &dk.key == k))
+        {
+            let keys: Vec<Wtf8String> = keywords
+                .keys()
+                .filter(|k| !fc.keywords.iter().any(|dk| &dk.key == *k))
+                .cloned()
+                .collect();
+            return Err(EvalError::Runtime(
+                problem_err(Problem::KeywordUnknown {
+                    callee: Wtf8String::from("function"),
+                    name: fc.name.clone(),
+                    keys,
+                })
+                .with_span(call_span),
+            ));
         }
         for dk in &fc.keywords {
             if !dk.optional && !keywords.contains_key(&dk.key) {

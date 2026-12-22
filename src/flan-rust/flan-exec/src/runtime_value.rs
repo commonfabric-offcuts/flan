@@ -1409,7 +1409,7 @@ pub fn validate_stack_array(val: &RuntimeValue) -> Result<FabricArray, String> {
         };
 
         let mut has_span = false;
-        for (key, value) in entries {
+        for (key, value) in &entries {
             match key.as_str() {
                 Some("name") => {
                     if !matches!(value.as_ref(), RuntimeValue::Data(Value::Symbol(_))) {
@@ -1437,15 +1437,28 @@ pub fn validate_stack_array(val: &RuntimeValue) -> Result<FabricArray, String> {
                             ));
                         }
                     };
-                    for (field, field_val) in span_entries {
+                    for (field, field_val) in &span_entries {
                         let expected_cls = match field.as_str() {
                             Some("length" | "start") => "Int",
                             Some("path") => "String",
                             _ => {
-                                return Err(format!(
-                                    "The `span` of its element at index {index} has an unknown key, `{}`.",
-                                    content_of_wtf8(field)
-                                ));
+                                let unknown: Vec<&Wtf8String> = span_entries
+                                    .iter()
+                                    .map(|(k, _)| *k)
+                                    .filter(|k| {
+                                        !matches!(k.as_str(), Some("length" | "path" | "start"))
+                                    })
+                                    .collect();
+                                let list = flan_util::list_of(&unknown, "and");
+                                return Err(if unknown.len() == 1 {
+                                    format!(
+                                        "The `span` of its element at index {index} has an unknown key, {list}."
+                                    )
+                                } else {
+                                    format!(
+                                        "The `span` of its element at index {index} has unknown keys, {list}."
+                                    )
+                                });
                             }
                         };
                         let actual_cls = field_val.class_name();
@@ -1461,10 +1474,17 @@ pub fn validate_stack_array(val: &RuntimeValue) -> Result<FabricArray, String> {
                     has_span = true;
                 }
                 _ => {
-                    return Err(format!(
-                        "Its element at index {index} has an unknown key, `{}`.",
-                        content_of_wtf8(key)
-                    ));
+                    let unknown: Vec<&Wtf8String> = entries
+                        .iter()
+                        .map(|(k, _)| *k)
+                        .filter(|k| !matches!(k.as_str(), Some("name" | "span")))
+                        .collect();
+                    let list = flan_util::list_of(&unknown, "and");
+                    return Err(if unknown.len() == 1 {
+                        format!("Its element at index {index} has an unknown key, {list}.")
+                    } else {
+                        format!("Its element at index {index} has unknown keys, {list}.")
+                    });
                 }
             }
         }

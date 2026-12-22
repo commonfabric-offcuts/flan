@@ -255,11 +255,11 @@ fn fn_check_no_keywords(
     name: &'static str,
     keywords: &BTreeMap<Wtf8String, RuntimeValue>,
 ) -> Result<(), EvalError> {
-    if let Some(key) = keywords.keys().next() {
+    if !keywords.is_empty() {
         return Err(EvalError::Runtime(problem_err(Problem::KeywordUnknown {
             callee: Wtf8String::from("function"),
             name: Some(Wtf8String::from(name)),
-            key: key.clone(),
+            keys: keywords.keys().cloned().collect(),
         })));
     }
     Ok(())

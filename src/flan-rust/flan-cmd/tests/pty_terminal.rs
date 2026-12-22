@@ -73,10 +73,19 @@ impl PtySession {
             .stdout(unsafe { Stdio::from_raw_fd(slave_out) })
             .stderr(unsafe { Stdio::from_raw_fd(slave_err) });
 
-        // SAFETY: `pre_exec` runs async-signal-safe `setsid` and `ioctl(TIOCSCTTY)`
-        // in the forked child so `/dev/tty` opens the PTY slave.
+        // SAFETY: `pre_exec` runs async-signal-safe signal reset, `setsid`, and
+        // `ioctl(TIOCSCTTY)` in the forked child so `/dev/tty` opens the PTY
+        // slave and signals are delivered even if the test runner inherited
+        // them ignored or blocked.
         unsafe {
             cmd.pre_exec(|| {
+                let mut set: libc::sigset_t = std::mem::zeroed();
+                libc::sigemptyset(&mut set);
+                for sig in [libc::SIGINT, libc::SIGTERM, libc::SIGHUP] {
+                    libc::signal(sig, libc::SIG_DFL);
+                    libc::sigaddset(&mut set, sig);
+                }
+                libc::sigprocmask(libc::SIG_UNBLOCK, &set, std::ptr::null_mut());
                 if libc::setsid() < 0 {
                     return Err(io::Error::last_os_error());
                 }
@@ -700,6 +709,13 @@ fn interactive_session_filters_late_da1_reply_when_stdout_is_piped() {
 
     unsafe {
         cmd.pre_exec(|| {
+            let mut set: libc::sigset_t = std::mem::zeroed();
+            libc::sigemptyset(&mut set);
+            for sig in [libc::SIGINT, libc::SIGTERM, libc::SIGHUP] {
+                libc::signal(sig, libc::SIG_DFL);
+                libc::sigaddset(&mut set, sig);
+            }
+            libc::sigprocmask(libc::SIG_UNBLOCK, &set, std::ptr::null_mut());
             if libc::setsid() < 0 {
                 return Err(io::Error::last_os_error());
             }

@@ -5,6 +5,7 @@
 //! `IdentifierUtil.nameTextOf()` in
 //! `src/flan-js/text-syntax/export/IdentifierUtil.js`.
 
+use std::borrow::Borrow;
 use std::fmt::Write as _;
 
 use icu_properties::CodePointMapData;
@@ -48,6 +49,46 @@ pub fn content_of(text: &str) -> String {
 /// Like [`content_of`], for a [`Wtf8String`] (including unpaired surrogates).
 pub fn content_of_wtf8(text: &Wtf8String) -> String {
     format_code_points(text.code_points(), true)
+}
+
+/// Formats a list of strings quoted as themselves in backticks and joined as a
+/// sentence with `last` before the final item (`MessageText.listOf`):
+/// `` `a` `` for one, `` `a` and `b` `` for two, and `` `a`, `b`, and `c` ``
+/// for three or more.
+pub fn list_of<S: Borrow<Wtf8String>>(strings: &[S], last: &str) -> String {
+    let mut out = String::new();
+    match strings.len() {
+        0 => {}
+        1 => {
+            out.push('`');
+            out.push_str(&content_of_wtf8(strings[0].borrow()));
+            out.push('`');
+        }
+        2 => {
+            out.push('`');
+            out.push_str(&content_of_wtf8(strings[0].borrow()));
+            out.push_str("` ");
+            out.push_str(last);
+            out.push_str(" `");
+            out.push_str(&content_of_wtf8(strings[1].borrow()));
+            out.push('`');
+        }
+        len => {
+            for (i, s) in strings.iter().enumerate() {
+                if i > 0 {
+                    out.push_str(", ");
+                }
+                if i + 1 == len {
+                    out.push_str(last);
+                    out.push(' ');
+                }
+                out.push('`');
+                out.push_str(&content_of_wtf8(s.borrow()));
+                out.push('`');
+            }
+        }
+    }
+    out
 }
 
 /// Formats UTF-8 text already written in a syntax (a token, a character, a

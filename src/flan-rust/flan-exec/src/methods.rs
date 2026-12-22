@@ -2160,11 +2160,11 @@ pub(crate) fn check_no_keywords(
     name: &Wtf8String,
     keywords: &BTreeMap<Wtf8String, RuntimeValue>,
 ) -> Result<(), RuntimeError> {
-    if let Some(k) = keywords.keys().next() {
+    if !keywords.is_empty() {
         return Err(problem_err(Problem::KeywordUnknown {
             callee: Wtf8String::from("method"),
             name: Some(name.clone()),
-            key: k.clone(),
+            keys: keywords.keys().cloned().collect(),
         }));
     }
     Ok(())

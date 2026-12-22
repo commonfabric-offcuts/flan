@@ -1189,7 +1189,7 @@ impl<'a> Compiler<'a> {
         stack: &mut Vec<CompileWork<'a>>,
     ) -> (Vec<CompiledCallArg>, Vec<KwStep>) {
         let has_dynamic = args.iter().any(|arg| match arg {
-            CallArg::Positional(_) => false,
+            CallArg::Positional { .. } => false,
             CallArg::Keyword(kw) => {
                 !(matches!(kw.key, RecordKey::Static(_))
                     && matches!(kw.value, KeywordArgValue::Expr(_)))
@@ -1201,7 +1201,7 @@ impl<'a> Compiler<'a> {
         let mut child_exprs: Vec<(&'a Expr, ExprId)> = Vec::new();
         for arg in args {
             match arg {
-                CallArg::Positional(e) => {
+                CallArg::Positional { expr: e, .. } => {
                     let eid = self.reserve_expr();
                     out.push(CompiledCallArg::Positional {
                         expr: eid,
@@ -1275,17 +1275,23 @@ impl<'a> Compiler<'a> {
             let mut lit_runs: Vec<(usize, usize, Span)> = Vec::new();
             let mut i = 0usize;
             while i < pos_end {
-                if let CallArg::Positional(first_e) = &args[i]
+                if let CallArg::Positional {
+                    expr: first_e,
+                    span: first_span,
+                } = &args[i]
                     && matches!(first_e.as_ref(), Expr::Literal { .. })
                 {
                     let start = i;
-                    let mut run_span = first_e.span().clone();
+                    let mut run_span = first_span.clone();
                     i += 1;
                     while i < pos_end {
-                        if let CallArg::Positional(next_e) = &args[i]
+                        if let CallArg::Positional {
+                            expr: next_e,
+                            span: next_span,
+                        } = &args[i]
                             && matches!(next_e.as_ref(), Expr::Literal { .. })
                         {
-                            run_span = span_over(&run_span, next_e.span());
+                            run_span = span_over(&run_span, next_span);
                             i += 1;
                         } else {
                             break;
@@ -2110,7 +2116,7 @@ impl<'a> Compiler<'a> {
                     if let Some(escape_kind) = local_escape {
                         let parsed_arg = match args.as_slice() {
                             [] => Some((None, true, None)),
-                            [CallArg::Positional(e)] => {
+                            [CallArg::Positional { expr: e, .. }] => {
                                 let eid = self.reserve_expr();
                                 stack.push(CompileWork::Expr {
                                     ast: e,

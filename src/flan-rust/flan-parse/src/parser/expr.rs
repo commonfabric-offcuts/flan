@@ -789,7 +789,7 @@ impl<'a> Parser<'a> {
         &mut self,
         closer: &'static str,
         mut args: Vec<CallArg>,
-        mut seen_keys: HashSet<Wtf8String>,
+        mut seen_keys: Option<HashSet<Wtf8String>>,
         mut had_keyword: bool,
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
@@ -869,7 +869,9 @@ impl<'a> Parser<'a> {
             let name = self.name_from(&name_tok, false)?;
             let key_span = self.span_from(arg_start);
             let var_ref = self.reference_of(name.clone(), name_tok.pos)?.expr;
-            if !seen_keys.insert(name.clone()) {
+            if let Some(ref mut seen) = seen_keys
+                && !seen.insert(name.clone())
+            {
                 return Err(self.syn_msg(
                     arg_start,
                     format!(
@@ -971,7 +973,7 @@ impl<'a> Parser<'a> {
         &mut self,
         closer: &'static str,
         args: Vec<CallArg>,
-        seen_keys: HashSet<Wtf8String>,
+        seen_keys: Option<HashSet<Wtf8String>>,
         had_keyword: bool,
         key: RecordKey,
         key_span: Span,
@@ -1031,7 +1033,7 @@ impl<'a> Parser<'a> {
         &mut self,
         closer: &'static str,
         mut args: Vec<CallArg>,
-        mut seen_keys: HashSet<Wtf8String>,
+        mut seen_keys: Option<HashSet<Wtf8String>>,
         mut had_keyword: bool,
         pending: ArgPending,
         ret: Ret,
@@ -1048,7 +1050,11 @@ impl<'a> Parser<'a> {
                         "Cannot put a positional argument after a keyword argument.",
                     ));
                 }
-                args.push(CallArg::Positional(Box::new(arg_pe.expr)));
+                let span = self.span_from(arg_start);
+                args.push(CallArg::Positional {
+                    expr: Box::new(arg_pe.expr),
+                    span,
+                });
             }
             ArgPending::OptionalPositional { mark_pos } => {
                 let Ret::Expr(arg_pe) = ret else {
@@ -1104,7 +1110,8 @@ impl<'a> Parser<'a> {
                     unreachable!();
                 };
                 if let RecordKey::Static(ref k) = key
-                    && !seen_keys.insert(k.clone())
+                    && let Some(ref mut seen) = seen_keys
+                    && !seen.insert(k.clone())
                 {
                     return Err(self.syn_msg(
                         key_start,
@@ -1183,7 +1190,7 @@ impl<'a> Parser<'a> {
         &mut self,
         closer: &'static str,
         args: Vec<CallArg>,
-        seen_keys: HashSet<Wtf8String>,
+        seen_keys: Option<HashSet<Wtf8String>>,
         had_keyword: bool,
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
