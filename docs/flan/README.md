@@ -33,7 +33,7 @@ methods of its class: the page of the class in the
 [reference](../../src/flan-system/skeletons/core/base.flan). The [data
 model](./values.md) chapter's overview gives the meaning of
 each method that more than one class has and the [universal
-methods](./values.md#universal-methods). The
+methods](../../src/flan-system/skeletons/core/base/Any.flan). The
 [runtime](../manual/runtime/README.md) chapter describes the objects a program
 works with, and the import sources it gets them from. How `fvi` evaluates a
 program against each value read is described in the [`fvi`

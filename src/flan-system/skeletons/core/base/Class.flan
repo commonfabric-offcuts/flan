@@ -14,7 +14,7 @@ of them](../base.flan#the-class-tree).
 Every value is of a **class**, which says what the value does, as its methods. A
 class is itself an [object](./Object.flan), so it
 has an [`iota`](./Iota.flan), is
-[equal](../../../../../docs/flan/values.md#equality) only to
+[equal](../../../../../docs/flan/comparing.md#equality) only to
 itself, and is of a class: its [metaclass](#metaclasses), a class of its own
 whose one instance it is, and which is of the class `Class`, the class of
 classes.
@@ -23,7 +23,7 @@ Each data type's values are of one class, `Int` for `int`s and so on, and an
 `iota` is of the class `Iota`; an
 [object](./Object.flan) is of one of many
 classes, and has the type `object`, whatever its class. The
-[order](../../../../../docs/flan/values.md#order) of all values
+[order](../../../../../docs/flan/comparing.md#order) of all values
 goes by class, objects' included.
 
 A class a program defines is directly under `Object`, or under another class a

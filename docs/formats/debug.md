@@ -49,7 +49,7 @@ $ flan
 ## Identity-bearing objects
 
 An [identity-bearing
-object](../manual/runtime/README.md#identity-bearing-objects) is written as `#`,
+object](../flan/values.md#identity-bearing-objects) is written as `#`,
 the name of its [class](../../src/flan-system/skeletons/core/base/Class.flan),
 and in parentheses what tells it from others of its class: the name of its
 `iota`, written as a record key is (as it is when it is an identifier, and

@@ -38,7 +38,7 @@ refer to them by name:
   its content, which every format writes and reads back, and two values
   with the same content are equal and have the same hash. What has identity
   is apart from data, as an [identity-bearing
-  object](../manual/runtime/README.md#identity-bearing-objects).
+  object](./values.md#identity-bearing-objects).
 * **Object capabilities.** Flan and its runtime are founded on the E language
   and the object-capability model (see the [references](./README.md#references)
   of the Flan chapter): a program has the authority it is handed, and no other.
@@ -71,8 +71,8 @@ case. In JavaScript, such defensive copies are common, and cost both time
 and clarity about what the code does.
 
 Defined in: [Values](./values.md#values),
-[Equality](./values.md#equality), [identity-bearing
-objects](../manual/runtime/README.md#identity-bearing-objects).
+[Equality](./comparing.md#equality), [identity-bearing
+objects](./values.md#identity-bearing-objects).
 
 ### `int` and `float` are distinct types
 
@@ -251,7 +251,7 @@ Why: so that `??` gives a default and `?` makes a test, as for any other
 absence: `s.locateSeq(t)?` is whether `s` holds `t`.
 
 Defined in: [The search
-methods](./values.md#the-search-methods).
+methods](./shared-methods.md#the-search-methods).
 
 ## Literal syntax
 
@@ -509,9 +509,9 @@ inter-type ones serve where any two values are to be compared: sorting,
 and equality as data, by which `[nan] == [nan]` too.
 
 Defined in: [Comparison operators](./operators.md#comparison-operators),
-[Equality](./values.md#equality),
-[Order](./values.md#order), [the intra-type
-comparisons](./values.md#the-intra-type-comparisons).
+[Equality](./comparing.md#equality),
+[Order](./comparing.md#order), [the intra-type
+comparisons](./comparing.md#the-intra-type-comparisons).
 
 ### Comparisons do not chain
 
@@ -649,7 +649,7 @@ elements. These methods are used a great deal, and an order which differed
 from one type to another would make for friction and mistakes.
 
 Defined in: [The visiting
-methods](./values.md#the-visiting-methods).
+methods](./shared-methods.md#the-visiting-methods).
 
 ### Slices are written with brackets
 
@@ -662,7 +662,7 @@ and the operations that make one are written to be compact and readable.
 
 Defined in: [Getter calls, method calls, bracket forms, and
 calls](./expressions.md#getter-calls-method-calls-bracket-forms-and-calls),
-[Slices](./values.md#slices).
+[Slices](./shared-methods.md#slices).
 
 ### A method call can be held as a value
 

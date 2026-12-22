@@ -35,7 +35,7 @@ Any
   model](../../../../docs/flan/values.md), so no class is under it,
   and none can be.
 * `Iota` -- [`iota`s](./base/Iota.flan), the
-  [identity-bearing](../../../../docs/manual/runtime/README.md#identity-bearing-objects)
+  [identity-bearing](../../../../docs/flan/values.md#identity-bearing-objects)
   values which are identities and nothing more.
 * `Object` -- [Objects](./base/Object.flan), the
   identity-bearing values which have an `iota` of their own: the classes of

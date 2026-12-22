@@ -19,11 +19,11 @@ the `symbol` of the Common Fabric
 [`labs`](https://github.com/commonfabric/labs) project's data model.
 
 A symbol's identity is its string: two symbols with the same string are the same
-symbol, and [equal](../../../../../docs/flan/values.md#equality).
+symbol, and [equal](../../../../../docs/flan/comparing.md#equality).
 Symbols and strings are nonetheless distinct types: `@abc` and `"abc"` are
 different values.
 
-Two symbols are [ordered](../../../../../docs/flan/values.md#order)
+Two symbols are [ordered](../../../../../docs/flan/comparing.md#order)
 as their strings are.
 
 A symbol's string is at most 1024 code points, counted as a string's length
@@ -136,7 +136,7 @@ and its string is the tag: `#(@Tag@1)(1)` is `#Tag@1(1)`.
 Every value of type `symbol` is of the
 [class](./Class.flan) `Symbol`, which is under
 `Value`. Besides the [universal
-methods](../../../../../docs/flan/values.md#universal-methods), a
+methods](./Any.flan), a
 symbol has the getter `.string`, which this page specifies. A symbol has no
 `.length`, `.size`, or bracket form; use `.string` and then access the resulting
 string.

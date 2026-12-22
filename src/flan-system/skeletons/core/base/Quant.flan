@@ -65,7 +65,7 @@ stdin: Cannot write a `quant` with the unit `epochDay` as FVJ1: expected an `Int
 ```
 
 Two `quant`s are
-[equal](../../../../../docs/flan/values.md#equality) when their
+[equal](../../../../../docs/flan/comparing.md#equality) when their
 units are equal and their values are equal, by the rules for those types: a
 `quant` with an `int` value is never equal to one with a `float` value, so
 `#quant[epochDay: 7]` and `#quant[epochDay: 7.0]` are different values, as `7`
@@ -76,7 +76,7 @@ value: like a [`hash`](./Hash.flan), it is no level of
 [nesting](../../../../../docs/limits.md#nesting-depth).
 
 The [intra-type
-comparisons](../../../../../docs/flan/values.md#the-intra-type-comparisons)
+comparisons](../../../../../docs/flan/comparing.md#the-intra-type-comparisons)
 compare two `quant`s of one unit as they compare the two values, and a `quant`
 is the one type with parts which they compare otherwise than the inter-type
 comparisons do. For `int` values that is as the values are equal and ordered.
@@ -87,7 +87,7 @@ units differ that way is an error, and so is comparing two of one unit of which
 one has an `int` value and the other a `float`.
 
 Two `quant`s are
-[ordered](../../../../../docs/flan/values.md#order) by unit, and
+[ordered](../../../../../docs/flan/comparing.md#order) by unit, and
 two of one unit by value: of those, one with a `float` value is before one with
 an `int` value, as any `float` is before any `int`.
 
@@ -208,7 +208,7 @@ entry2:1:20: Unexpected token `(`; expected a number.
 Every value of type `quant` is of the
 [class](./Class.flan) `Quant`, which is under
 `Value`. Besides the [universal
-methods](../../../../../docs/flan/values.md#universal-methods), a
+methods](./Any.flan), a
 `quant` has the getters `.unit` and `.value`, which this page specifies. A
 `quant` has no `.length`, `.size`, `.tag`, `.payload`, or bracket form.
 

@@ -77,7 +77,7 @@ Contents:
 ## Vats
 
 A **vat** is where a program runs: one thread of control, and the
-[identity-bearing objects](#identity-bearing-objects) made in it. Evaluation in
+[identity-bearing objects](../../flan/values.md#identity-bearing-objects) made in it. Evaluation in
 a vat is deterministic, and the same in every implementation of a release:
 nothing in a vat varies but its input (see [determinism](#determinism)). So the
 objects which a program makes, and their [sequence
@@ -267,62 +267,6 @@ $ flan
 > stdout.class == base.OutputStream
 true
 ```
-
-## Identity-bearing objects
-
-A value of the [data model](../../flan/values.md) is data: it is what it holds, two
-of them with the same content are [equal](../../flan/values.md#equality),
-and there is nothing else to tell them apart. An **identity-bearing object**
-is a value that is not data: it is equal only to itself. There are two kinds
-of them:
-
-* An [`iota`](../../../src/flan-system/skeletons/core/base/Iota.flan) is an
-  identity and nothing more. It has a **sequence number**, an
-  [`int`](../../../src/flan-system/skeletons/core/base/Int.flan), which
-  `.sequence` yields, and it may have a name, which `.name` yields.
-* An [`object`](../../../src/flan-system/skeletons/core/base/Object.flan) has an
-  `iota` of its own, which `.iota` yields, and the object's sequence number is
-  that `iota`'s. A
-  [function](../../../src/flan-system/skeletons/core/base/Function.flan) is an
-  object, and so are a
-  [stream](../../../src/flan-system/skeletons/core/base/OutputStream.flan), a
-  [data format](../../../src/flan-system/skeletons/core/dataFormats.flan), the
-  [intrinsics
-  object](../../../src/flan-system/skeletons/core/base/Intrinsics.flan), and a
-  [class](../../../src/flan-system/skeletons/core/base/Class.flan); which of
-  them an object is, is its class, which `.class` yields.
-
-Sequence numbers are given out by the vat, in the order in which its `iota`s are
-made, those of its built-in objects before any which a program makes (see
-[sequence
-numbers](../../../src/flan-system/skeletons/core/base/Iota.flan#sequence-numbers));
-[`intrinsics.iota()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#iota)
-is the one method that makes an `iota` alone.
-
-```console
-$ flan
-> intrinsics.iota().sequence < intrinsics.iota().sequence
-true
-> stdout.iota :<: intrinsics.iota()
-true
-```
-
-An identity-bearing object is a value like any other in most respects: it
-can be an array element, a record value, a pickle's payload, or an
-argument, `.class` yields its class, and it takes `.hash()`. It
-differs where data is required:
-
-* It cannot be written as [FVAL1](../../formats/fval1/README.md),
-  [FVJ1](../../formats/fvj1.md), or [JSON](../../formats/json.md), alone or
-  inside another value: each is a [runtime
-  error](../../flan/errors.md#fval1-encoding-errors). The [`debug`
-  form](../../formats/debug.md) writes it.
-* It has no syntax: a program gets one from the environment or from a call.
-* The [`fid1`](../../formats/hashing.md#the-fid1-algorithm) hash algorithm
-  hashes data, so hashing an identity-bearing object with it, or a value
-  with one inside, is a runtime error. The
-  [`flan`](../../formats/hashing.md#the-flan-algorithm) algorithm hashes
-  one, by its sequence number.
 
 ## References
 

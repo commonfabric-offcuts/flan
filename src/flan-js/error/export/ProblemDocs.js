@@ -311,7 +311,7 @@ export class ProblemDocs {
       ['ClassNotWritable', {
         doc:
           'Writing an [identity-bearing '
-          + 'object](../manual/runtime/README.md#identity-bearing-objects), which is '
+          + 'object](./values.md#identity-bearing-objects), which is '
           + 'not data. _className_ is `Iota` or the class of an object.'
       }],
 
@@ -826,7 +826,7 @@ export class ProblemDocs {
           '`.hash()` on a value the algorithm is not defined for, as '
           + '`sha256` is defined only for `blob`, and `fid1` only for data: '
           + '_className_ is then the class of the [identity-bearing '
-          + 'object](../manual/runtime/README.md#identity-bearing-objects) the walk '
+          + 'object](./values.md#identity-bearing-objects) the walk '
           + 'reached, which may be inside the value hashed.'
       }],
 

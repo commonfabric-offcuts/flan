@@ -142,16 +142,16 @@ for the types of their operands; the seven **intra-type** operators, written
 without colons, compare two values of one type, and two values of different
 types (or two `quant`s of different units) are an error. Past that check at the
 top, the two groups compare alike, but for `float`s and `quant`s, as [the data
-model](./values.md#the-intra-type-comparisons) and [the
+model](./comparing.md#the-intra-type-comparisons) and [the
 comparisons' page](../manual/runtime/comparison.md) say.
 
 The inter-type operators:
 
 * `a :==: b`: `true` if the two values are
-  [equal](./values.md#equality), and `false` if not.
+  [equal](./comparing.md#equality), and `false` if not.
 * `a :!=: b`: the opposite.
 * `a :<: b`: `true` if `a` is before `b` in the
-  [order](./values.md#order) of all values, and `false` if
+  [order](./comparing.md#order) of all values, and `false` if
   not.
 * `a :<=: b`: `true` if `a` is before `b` or equal to it.
 * `a :>: b`: `true` if `a` is after `b`.
@@ -170,11 +170,11 @@ The intra-type operators:
 
 * `a == b`: `true` if the two values, which must be of one type, are [equal by
   the intra-type
-  comparison](./values.md#the-intra-type-comparisons), and
+  comparison](./comparing.md#the-intra-type-comparisons), and
   `false` if not.
 * `a != b`: the opposite.
 * `a < b`: `true` if `a` is before `b` in the [intra-type
-  order](./values.md#the-intra-type-comparisons), and `false`
+  order](./comparing.md#the-intra-type-comparisons), and `false`
   if not.
 * `a <= b`: `true` if `a` is before `b` or equal to it.
 * `a > b`: `true` if `a` is after `b`.
@@ -595,7 +595,7 @@ call it is):
    (``Cannot convert a value of class `String` to class `Int`.``).
 
 Every value has the method `op as` (see [universal
-methods](./values.md#universal-methods)), and every class the
+methods](../../src/flan-system/skeletons/core/base/Any.flan)), and every class the
 method `op as from` (see
 [classes](../../src/flan-system/skeletons/core/base/Class.flan)), each giving no
 answer unless a data type's class, or a [class a program

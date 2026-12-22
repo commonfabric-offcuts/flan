@@ -254,7 +254,7 @@ each pair of their parts which it takes, it first settles what it can without
 looking into them:
 
 * Two values of different types are not equal, and are in the order of their
-  types (see [the order](./flan/values.md#order)).
+  types (see [the order](./flan/comparing.md#order)).
 * Two arrays, records, pickles, or messages which are the same value are equal.
 * Two arrays, records, pickles, or messages at the level past the limit are the
   error.
@@ -292,7 +292,7 @@ and for two `quant`s of different units, before they compare anything. Two
 arrays, records, pickles, or messages are compared as equality compares them,
 by `==` and `!=`, or as the order does, by the others: in the same order, and
 each pair of their parts by that comparison (see [the intra-type
-comparisons](./flan/values.md#the-intra-type-comparisons)).
+comparisons](./flan/comparing.md#the-intra-type-comparisons)).
 
 The methods which compare values by equality compare one pair after another,
 each as `:==:` does with the value's own element, or its value at a key, first,
@@ -306,7 +306,7 @@ and stop where the answer is settled:
   order, until one differs. `.startsWith()` and `.endsWith()` compare one
   element, and `.startsWithSeq()` and `.endsWithSeq()` the run's elements, in
   order, until one differs.
-* **[Changed copies](./flan/values.md#changed-copies).** `.with()`,
+* **[Changed copies](./flan/shared-methods.md#changed-copies).** `.with()`,
   and arrays' `.overlay()`, compare each value which they set with the one
   there, in the order in which the arguments first set its key or index, until
   one differs or has nothing there to compare with. They compare nothing where
@@ -379,7 +379,7 @@ other types, whose values a comparison never looks into, nothing is promised
 but what the first list states: which values are the same matters there only
 to `.map()`, whose result is the value itself where each result is the element
 it was called with (see [the visiting
-methods](./flan/values.md#the-visiting-methods)).
+methods](./flan/shared-methods.md#the-visiting-methods)).
 
 ### Recursion depth
 

@@ -168,7 +168,7 @@ export fn arrayOf(
 ---
 Makes a guard which accepts just one value. It accepts whatever is equal to that
 value by [data-model
-equality](../../../../docs/flan/values.md#equality) (`:==:`).
+equality](../../../../docs/flan/comparing.md#equality) (`:==:`).
 
 ```console
 $ flan

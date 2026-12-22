@@ -17,7 +17,7 @@ it is written `undefined`. It corresponds to JavaScript's `undefined`, a
 first-class value in the Common Fabric
 [`labs`](https://github.com/commonfabric/labs) project's data model, and is
 distinct from [`null`](./Null.flan). It is
-[equal](../../../../../docs/flan/values.md#equality) to itself and
+[equal](../../../../../docs/flan/comparing.md#equality) to itself and
 to no other value.
 
 Note that `undefined` is a value in its own right. In particular, a record
@@ -51,7 +51,7 @@ Flan adds nothing to the FVAL1 syntax of `undefined`.
 `undefined` is of the [class](./Class.flan)
 `Undefined`, which is under `Value`; this page lists what it inherits.
 `undefined` has only the [universal
-methods](../../../../../docs/flan/values.md#universal-methods).
+methods](./Any.flan).
 
 ## References
 

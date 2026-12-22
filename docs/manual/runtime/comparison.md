@@ -9,19 +9,19 @@ Flan calls: the method of each is named `infix ` and then its operator, so
 <code><i>a</i> :==: <i>b</i></code> is <code>intrinsics."infix :==:"(<i>a</i>,
 <i>b</i>)</code> (with the intrinsics object itself, whatever a program binds
 the name `intrinsics` to). There are two sets of them, for the two ways of
-comparing values which the [data model](../../flan/values.md#equality)
+comparing values which the [data model](../../flan/comparing.md#equality)
 defines:
 
 * **The inter-type comparisons** take any two values at all, of the same
   type or of different types, and every pair has an answer: no pair of
   values is an error to compare. `:==:` and `:!=:` say whether two values
-  are [equal](../../flan/values.md#equality), and
+  are [equal](../../flan/comparing.md#equality), and
   [the inter-type ordering comparisons](#the-inter-type-ordering-comparisons)
   `:<=>:`, `:<:`, `:<=:`, `:>:`, and `:>=:` say how two values stand in the
-  [order](../../flan/values.md#order) of all values.
+  [order](../../flan/comparing.md#order) of all values.
 * **The intra-type comparisons**, `==`, `!=`, `<`, `<=`, `>`, `>=`, and
   `<=>`, are the
-  [intra-type comparisons](../../flan/values.md#the-intra-type-comparisons)
+  [intra-type comparisons](../../flan/comparing.md#the-intra-type-comparisons)
   of the data model: they compare two values of one type, like with like,
   and two values of different types are an error to compare. Past that,
   they are the inter-type comparisons, parts and all, but for two types:
@@ -116,7 +116,7 @@ false
 true
 ```
 
-An [identity-bearing object](./README.md#identity-bearing-objects) is equal
+An [identity-bearing object](../../flan/values.md#identity-bearing-objects) is equal
 only to itself:
 
 ```console
@@ -135,7 +135,7 @@ false
 ## The inter-type ordering comparisons
 
 Each says how its two operands stand in the
-[order](../../flan/values.md#order) of all values:
+[order](../../flan/comparing.md#order) of all values:
 
 * `intrinsics."infix :<=>:"(a :: Any, b :: Any) :: Ordering` -- What
   <code><i>a</i> :&lt;=>: <i>b</i></code> calls: the **trinary compare**: the
@@ -207,7 +207,7 @@ of each of the others is a
 looks first at the types of the two values:
 
 * If the types differ, the two values are in the
-  [order](../../flan/values.md#order) of their types, and that decides
+  [order](../../flan/comparing.md#order) of their types, and that decides
   the answer: by the names of their classes, with every object after all
   the rest. So every `float` is before every `int`, whatever the two
   numbers, and every object is after `undefined`.
@@ -234,7 +234,7 @@ false
 @"<"
 ```
 
-The [data model](../../flan/values.md#order) states the order within
+The [data model](../../flan/comparing.md#order) states the order within
 each type. The values inside an array, a record, a pickle, a message, a
 `quant`, or a `hash` are ordered the same way as any two values: two of different types
 are in the order of their types, which is not an error, and two of one type
@@ -271,7 +271,7 @@ it makes them, and built-in objects' before them (see [sequence
 numbers](../../../src/flan-system/skeletons/core/base/Iota.flan#sequence-numbers)).
 An object is ordered by its class first (by the class's name, and then by the
 class's sequence number), and then by its own sequence number (see [the
-order](../../flan/values.md#order)), so a function a program makes is before
+order](../../flan/comparing.md#order)), so a function a program makes is before
 `stdout`, of the class `OutputStream`, though `stdout` is made first:
 
 ```console
@@ -296,14 +296,14 @@ true
 * `intrinsics."infix =="(a :: Any, b :: Any) :: Boolean` -- What
   <code><i>a</i> == <i>b</i></code> calls: `true` if the two values, which must
   be of one type, are [equal by the intra-type
-  comparison](../../flan/values.md#the-intra-type-comparisons), and `false`
+  comparison](../../flan/comparing.md#the-intra-type-comparisons), and `false`
   if not.
 * `intrinsics."infix !="(a :: Any, b :: Any) :: Boolean` -- What <code><i>a</i>
   != <i>b</i></code> calls: the opposite of `==` for two values which can be
   compared, and the error `==` is for two which cannot.
 
 The other five say how two values of one type stand in the
-[intra-type order](../../flan/values.md#the-intra-type-comparisons), in
+[intra-type order](../../flan/comparing.md#the-intra-type-comparisons), in
 which two values are equal, or one is before the other, or the two are
 unordered:
 
@@ -508,7 +508,7 @@ false
 true
 ```
 
-An [identity-bearing object](./README.md#identity-bearing-objects) is equal
+An [identity-bearing object](../../flan/values.md#identity-bearing-objects) is equal
 only to itself, and is ordered as the inter-type comparisons order it,
 whatever its class:
 
@@ -536,7 +536,7 @@ true
 ## The methods which they call
 
 Every value has the four methods which the comparisons call, of its [universal
-methods](../../flan/values.md#universal-methods), and the reference specifies
+methods](../../../src/flan-system/skeletons/core/base/Any.flan), and the reference specifies
 each one:
 
 * [`op :==:`](../../../src/flan-system/skeletons/core/base/Any.flan#data-model-equality-operators-x--y-and-x--y),

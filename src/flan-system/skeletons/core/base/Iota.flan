@@ -11,15 +11,15 @@ needs something which is equal to itself and to nothing else.
 ## Overview and semantics
 
 An `iota` is an [identity-bearing
-object](../../../../../docs/manual/runtime/README.md#identity-bearing-objects),
+object](../../../../../docs/flan/values.md#identity-bearing-objects),
 but not an [`Object`](./Object.flan): its class is directly under `Any`, beside
 `Value` and `Object`. Every object has an `iota`, its `.iota`, and an `iota` has
 none: it is an identity, rather than having one.
 
-An `iota` is [equal](../../../../../docs/flan/values.md#equality)
+An `iota` is [equal](../../../../../docs/flan/comparing.md#equality)
 only to itself: two `iota`s are never equal, whatever their numbers and names.
 
-Two `iota`s are [ordered](../../../../../docs/flan/values.md#order)
+Two `iota`s are [ordered](../../../../../docs/flan/comparing.md#order)
 by sequence number. Among the values of other types, an `iota` is in the place
 of its class's name, `Iota`, between `Int` and `Message`, and so before every
 object.
@@ -242,7 +242,7 @@ form](../../../../../docs/formats/debug.md#identity-bearing-objects) writes an
 `iota` as <code>#Iota(<i>name</i>)</code>, or as
 <code>#Iota(<i>sequence</i>)</code> if it has no name. The interchange formats
 do not write one (see [identity-bearing
-objects](../../../../../docs/manual/runtime/README.md#identity-bearing-objects)).
+objects](../../../../../docs/flan/values.md#identity-bearing-objects)).
 
 ```console
 $ flan

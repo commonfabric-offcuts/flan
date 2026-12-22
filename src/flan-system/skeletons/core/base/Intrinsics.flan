@@ -63,7 +63,7 @@ has an example.
 
 Like every object, the intrinsics object has an `iota` (named `intrinsics`,
 minted before anything a program makes), and is
-[equal](../../../../../docs/flan/values.md#equality) only to
+[equal](../../../../../docs/flan/comparing.md#equality) only to
 itself. Since each vat has its own, an intrinsics object passed from one vat to
 another [crosses](../../../../../docs/manual/runtime/vats.md#what-crosses) as
 any other object does, as a forwarder.

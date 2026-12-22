@@ -20,7 +20,7 @@ no format: a stream reads and writes bytes and text, and a data format reads a
 value from a stream, or writes one to it, taking the stream as an argument.
 
 A data format is an [object](./Object.flan), whose `iota` is named as the format
-is. So it is [equal](../../../../../docs/flan/values.md#equality)
+is. So it is [equal](../../../../../docs/flan/comparing.md#equality)
 only to itself, and the [`debug` form](../../../../../docs/formats/debug.md)
 alone writes it, as `#ValueFormat(json)`.
 

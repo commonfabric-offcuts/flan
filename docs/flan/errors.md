@@ -1325,7 +1325,7 @@ location only when it comes from a method call, such as a data format's `write`:
   unit :: Symbol }`, with `formatName: @fval1`.
 * `` Cannot write a value of class `<class>` as FVAL1. `` -- An
   [identity-bearing
-  object](../manual/runtime/README.md#identity-bearing-objects), which is not
+  object](./values.md#identity-bearing-objects), which is not
   data: _class_ is `Iota` or the class of an object. Its problem is
   `core.problem.ClassNotWritable@1 { formatName :: Symbol, className :: Symbol
   }`, with `formatName: @fval1`.
@@ -1343,7 +1343,7 @@ message has a location only when it comes from a method call:
   formatName :: Symbol, kind :: Symbol, tag :: Symbol }`, with `formatName:
   @fvj1` and `kind: @pickle`.
 * `` Cannot write a value of class `<class>` as FVJ1. `` -- An [identity-bearing
-  object](../manual/runtime/README.md#identity-bearing-objects), as for FVAL1
+  object](./values.md#identity-bearing-objects), as for FVAL1
   above. Its problem is `core.problem.ClassNotWritable@1 { formatName :: Symbol,
   className :: Symbol }`, with `formatName: @fvj1`.
 * ``Cannot write a pickle tagged `<tag>` as FVJ1: the tag conflicts with

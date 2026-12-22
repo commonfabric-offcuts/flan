@@ -349,7 +349,7 @@ $ flan
 
 The same visit over an array's elements (or a string's, a `blob`'s, or a
 record's properties) is the method
-[`forEach`](./values.md#the-visiting-methods), which calls a
+[`forEach`](./shared-methods.md#the-visiting-methods), which calls a
 function with each index (or key) and value, skipping holes. A `break` or
 `continue` in that function is a syntax error, since its scope stops at the
 function (to stop early, name a `block` around the call and `break` it):

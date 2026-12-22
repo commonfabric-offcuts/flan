@@ -29,15 +29,15 @@ to `FabricBytes` in the Common Fabric
 [`labs`](https://github.com/commonfabric/labs) project's data model.
 
 Two `blob`s are
-[equal](../../../../../docs/flan/values.md#equality) when they have
+[equal](../../../../../docs/flan/comparing.md#equality) when they have
 the same bytes in the same order.
 
-Two `blob`s are [ordered](../../../../../docs/flan/values.md#order)
+Two `blob`s are [ordered](../../../../../docs/flan/comparing.md#order)
 by the first byte at which they differ, and a `blob` which is the beginning of
 another is before it.
 
 The [intra-type
-comparisons](../../../../../docs/flan/values.md#the-intra-type-comparisons)
+comparisons](../../../../../docs/flan/comparing.md#the-intra-type-comparisons)
 compare any two `blob`s, as they are equal and ordered.
 
 ## FVAL1 syntax
@@ -145,7 +145,7 @@ among them is a syntax error. After an expression, `[start..end]` and
 `[start..!end]` are the [slice
 forms](../../../../../docs/flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls),
 which call the methods `op [..]` and `op [..!]` (see
-[slices](../../../../../docs/flan/values.md#slices)).
+[slices](../../../../../docs/flan/shared-methods.md#slices)).
 
 ```console
 $ flan
@@ -161,16 +161,16 @@ $ flan
 Every value of type `blob` is of the
 [class](./Class.flan) `Blob`, which is under
 `Value`. Besides the [universal
-methods](../../../../../docs/flan/values.md#universal-methods), a
+methods](./Any.flan), a
 `blob` has the ones on this page.
 
 A blob's elements are its bytes, each an `int` from 0 through 255, indexed from
 zero. The [visiting
-methods](../../../../../docs/flan/values.md#the-visiting-methods)
+methods](../../../../../docs/flan/shared-methods.md#the-visiting-methods)
 (`forEach` and `map`), the [search
-methods](../../../../../docs/flan/values.md#the-search-methods)
+methods](../../../../../docs/flan/shared-methods.md#the-search-methods)
 (`locate` and the rest), and the
-[slices](../../../../../docs/flan/values.md#slices) are those of
+[slices](../../../../../docs/flan/shared-methods.md#slices) are those of
 the array-like types, whose overview gives the rules for a function's calls,
 `from:`, the clamping of a slice's ends, and the edge cases. An item to look for
 that is not an `int` from 0 to 255, and a sequence that is not a `blob`, are
@@ -224,7 +224,7 @@ export final class Blob extends Value {
   ---
   Calls a function once for each byte, in order. The manual's section on [the
   visiting
-  methods](../../../../../docs/flan/values.md#the-visiting-methods)
+  methods](../../../../../docs/flan/shared-methods.md#the-visiting-methods)
   has the rules for the calls, such as how to stop early.
 
   ```console

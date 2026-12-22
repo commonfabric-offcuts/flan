@@ -229,7 +229,7 @@ $ flan
 `core:tty` is a [`record`](../skeletons/core/base/Record.flan) of
 `defaultPalettes` and the three functions. `defaultPalettes` and `modeOf` are
 built in, and the same in every vat, `modeOf` a [built-in
-object](../../../docs/manual/runtime/README.md#identity-bearing-objects) shared
+object](../../../docs/flan/values.md#identity-bearing-objects) shared
 by every vat. `resolvePalette` and `overlayPalette` are [written in
 Flan](../../../docs/manual/runtime/imports.md#sources-written-in-flan), and are
 each vat's own, made the first time a program of the vat imports `core:tty`.

@@ -45,14 +45,14 @@ gives no version a meaning. A pickle tagged `Bytes@1` is a pickle, not a
 never one named for its tag.
 
 Two pickles are
-[equal](../../../../../docs/flan/values.md#equality) when their
+[equal](../../../../../docs/flan/comparing.md#equality) when their
 tags are equal and their payloads are equal.
 
-Two pickles are [ordered](../../../../../docs/flan/values.md#order)
+Two pickles are [ordered](../../../../../docs/flan/comparing.md#order)
 by tag, and two of one tag by payload.
 
 The [intra-type
-comparisons](../../../../../docs/flan/values.md#the-intra-type-comparisons)
+comparisons](../../../../../docs/flan/comparing.md#the-intra-type-comparisons)
 compare two pickles as equality and the order do, payloads and all: two pickles
 of different tags are not equal, and are ordered by tag.
 
@@ -274,7 +274,7 @@ entry6:1:2: The pickle tag `widget` must be quoted: write `#"widget"`.
 Every pickle, whatever its tag, is of the
 [class](./Class.flan) `Pickle`, which is under
 `Value`. Besides the [universal
-methods](../../../../../docs/flan/values.md#universal-methods), a
+methods](./Any.flan), a
 pickle has the getters `.tag` and `.payload`, which this page specifies. A
 pickle has no `.length`, `.size`, or bracket form of its own; use `.payload` and
 then access the resulting value.

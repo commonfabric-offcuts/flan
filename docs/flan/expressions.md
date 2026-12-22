@@ -335,7 +335,7 @@ expression operator is what may follow an expression to go on with it.
   are each one token, and not operators, so an inclusive end which is a negation
   is written in parentheses (`it[0..(!x)]`). The start must be a non-negative
   `int`, and the end an `int` not less than the start; both ends are clamped to
-  the length, as the [data model](./values.md#slices) defines
+  the length, as the [data model](./shared-methods.md#slices) defines
   them. A slice form is never in a position which [accepts
   `void`](./evaluation.md#producing-void) on its own account: it has no form
   which produces `void`.

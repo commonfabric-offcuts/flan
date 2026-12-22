@@ -17,8 +17,10 @@ manual. They are in [`development`](./development/README.md).
 
 * [Overview](../README.md)
 * [The language](./flan/README.md)
-  * [Data model](./flan/values.md)
+  * [Values](./flan/values.md)
+  * [Comparing values](./flan/comparing.md)
   * [Comparisons](./manual/runtime/comparison.md)
+  * [Methods which types share](./flan/shared-methods.md)
   * [Standard pickle tags](./flan/standard-pickle-tags.md)
   * [Programs](./flan/programs.md)
   * [Imports](./flan/imports.md)

@@ -23,10 +23,10 @@ carries as `bigint`.
 `int` and [`float`](./Float.flan) are distinct types: `1` is an `int` and `1.0`
 is a `float`.
 
-Two `int`s are [equal](../../../../../docs/flan/values.md#equality)
+Two `int`s are [equal](../../../../../docs/flan/comparing.md#equality)
 when they are the same integer. An `int` is never equal to a `float`.
 
-Two `int`s are [ordered](../../../../../docs/flan/values.md#order)
+Two `int`s are [ordered](../../../../../docs/flan/comparing.md#order)
 by number. Every `float` is before every `int`, those being values of two types.
 
 ## FVAL1 syntax
@@ -118,7 +118,7 @@ $ flan
 Every value of type `int` is of the
 [class](./Class.flan) `Int`, which is under
 `Value`. Besides the [universal
-methods](../../../../../docs/flan/values.md#universal-methods), an
+methods](./Any.flan), an
 `int` has the ones on this page.
 
 Those are what the [arithmetic

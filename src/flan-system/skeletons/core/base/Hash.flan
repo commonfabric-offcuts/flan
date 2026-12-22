@@ -29,15 +29,15 @@ define (`fid1`, `sha256`) and the one Flan defines (`flan`). So any other
 algorithm's tag has a prefix, and with it a version (see [tags in
 interchange](../../../../../docs/flan/values.md#tags-in-interchange)).
 
-Two hashes are [equal](../../../../../docs/flan/values.md#equality)
+Two hashes are [equal](../../../../../docs/flan/comparing.md#equality)
 when their algorithm tags are equal and their payloads are equal.
 
 The [intra-type
-comparisons](../../../../../docs/flan/values.md#the-intra-type-comparisons)
+comparisons](../../../../../docs/flan/comparing.md#the-intra-type-comparisons)
 compare any two hashes, as they are equal and ordered. So two hashes of
 different algorithm tags are not equal, and comparing them is no error.
 
-Two hashes are [ordered](../../../../../docs/flan/values.md#order)
+Two hashes are [ordered](../../../../../docs/flan/comparing.md#order)
 by algorithm tag, and two of one tag by payload.
 
 ## FVAL1 syntax
@@ -160,7 +160,7 @@ entry2:1:5: Unexpected token `(`; expected hex digits, a tag, or `]`.
 Every value of type `hash` is of the
 [class](./Class.flan) `Hash`, which is under
 `Value`. Besides the [universal
-methods](../../../../../docs/flan/values.md#universal-methods), a
+methods](./Any.flan), a
 hash has the getters `.tag` and `.blob`, which this page specifies. A hash has
 no `.length`, `.size`, `.payload`, or bracket form; use `.blob` and then access
 the resulting `blob`.

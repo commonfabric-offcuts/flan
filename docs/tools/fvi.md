@@ -696,7 +696,7 @@ A result FVAL1 cannot write, a value with a pickle tag outside the [type tag
 syntax](../flan/values.md#tags) (such as `com.example.Draft`, which
 has no version) or a hash tag outside the [tag
 syntax](../flan/values.md#tags), or an [identity-bearing
-object](../manual/runtime/README.md#identity-bearing-objects), is a runtime
+object](../flan/values.md#identity-bearing-objects), is a runtime
 error, reported like an access error and stopping the run;
 `--write-format=debug` writes it.
 
