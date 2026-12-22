@@ -155,11 +155,13 @@ export class CaseSelector {
    * @param {object} [options] Parsing options.
    * @param {boolean} [options.requireReason] Whether every entry must carry a
    *   non-empty `# <reason>` comment.
+   * @param {?string} [options.withoutReason] A reason whose entries to leave
+   *   out, or `null` to leave out none.
    * @returns {{ selector: ?CaseSelector, error: ?string }} Parsed selector or
    *   an error message.
    */
   static parse(text, options = {}) {
-    const { requireReason = false } = options;
+    const { requireReason = false, withoutReason = null } = options;
     const entries = [];
     const lines   = text.split(/\r?\n/);
 
@@ -187,6 +189,10 @@ export class CaseSelector {
           selector: null,
           error:    `Line ${i + 1}: expected \`# <reason>\` after \`${spec}\`.`
         };
+      }
+
+      if ((withoutReason !== null) && (reason === withoutReason)) {
+        continue;
       }
 
       const lineMatch = CaseSelector.#LINE_SPEC_REGEX.exec(spec);

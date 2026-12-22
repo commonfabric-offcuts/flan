@@ -5,8 +5,8 @@
 #
 #     scripts/dev-conformance [--build] [--js] [--rust] [--wasm] [--sea] \
 #         [--only=<text>] [--only-file=<path>] [--xfail-file=<path>] \
-#         [--flan-only] [--shell-only] [--jobs=<n>] [--timeout=<seconds>] \
-#         [--fvi=<path>] [--flan=<path>] [--update]
+#         [--flan-only] [--js-fvi] [--shell-only] [--jobs=<n>] \
+#         [--timeout=<seconds>] [--fvi=<path>] [--flan=<path>] [--update]
 #
 # With none of `--js`, `--rust`, `--wasm`, `--sea`, or `--fvi`, runs against
 # the three implementations a default build makes: the JS CLI
@@ -22,7 +22,9 @@
 # `flan`. A `--flan-only` run of the native Rust build takes
 # `src/flan-rust/conformance-xfail.txt` as its `--xfail-file`, unless another is
 # given, so it fails on a command which fails and is not listed there, and on
-# one which is listed there and passes.
+# one which is listed there and passes. With `--js-fvi` too, that run has the JS
+# `fvi` beside the Rust `flan`, for the command lines which use both, and the
+# commands listed for want of the Rust `fvi` must pass.
 # `--build` runs `scripts/dev-build` first, building what the selected
 # implementations need: always `--js` (the runner is part of it), `--rust`
 # for the Rust CLIs, and `--sea` for the standalone binary.
@@ -58,6 +60,7 @@ doWasm=0
 doSea=0
 doUpdate=0
 doFlanOnly=0
+doJsFvi=0
 hasXfailFile=0
 fviPath=''
 flanPath=''
@@ -80,6 +83,7 @@ for arg in "$@"; do
             doUpdate=1
             runnerArgs+=("${arg}")
             ;;
+        --js-fvi) doJsFvi=1 ;;
         --xfail-file=*)
             hasXfailFile=1
             runnerArgs+=("${arg}")
@@ -97,6 +101,11 @@ for arg in "$@"; do
             ;;
     esac
 done
+
+if (( doJsFvi && !(doRust && doFlanOnly) )); then
+    echo '`--js-fvi` is for use with `--rust --flan-only`.' 1>&2
+    exit 2
+fi
 
 if (( doFlanOnly )); then
     if (( doWasm )); then
@@ -162,7 +171,7 @@ fi
 # The runner runs under Node.
 require-tool node
 
-if (( doJs )); then
+if (( doJs || doJsFvi )); then
     require-npm-tree flan-js
 fi
 
@@ -216,8 +225,15 @@ if (( doRust )); then
             implArgs=(--xfail-file="${srcDir}/flan-rust/conformance-xfail.txt")
         fi
     fi
-    run-against 'Rust (native)' "${rustFlan}" "${outDir}/flan-rust/fvi" \
-    || (( errors++ ))
+    if (( doJsFvi )); then
+        implArgs+=('--xfail-without=needs Rust `fvi`')
+        run-against 'Rust (native), with the JS `fvi`' "${rustFlan}" \
+            node "${outDir}/flan-js/bin/fvi.js" \
+        || (( errors++ ))
+    else
+        run-against 'Rust (native)' "${rustFlan}" "${outDir}/flan-rust/fvi" \
+        || (( errors++ ))
+    fi
     implArgs=()
 fi
 

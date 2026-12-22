@@ -1,15 +1,28 @@
 #!/bin/bash
 #
-# Checks the native Rust `flan` against the JS `flan`. See
-# `docs/development/building.md`.
+# Checks the native Rust `flan`, against the JS `flan` and over long runs, in the
+# ways which take too long for every change. See `docs/development/building.md`.
 #
-#     scripts/dev-check-rust [--build] [--seed=<n>] [--count=<n>] [--jobs=<n>]
+#     scripts/dev-check-rust [--build] [--diff] [--mixed] [--growth] \
+#         [--terminal] [--seed=<n>] [--count=<n>] [--jobs=<n>]
 #
-# Runs the programs and the values' texts of the conformance suite, and those
-# which every generator of `scripts/dev-diff` makes, through both, and compares
-# each run's exit status, stdout, and stderr, locations and all. Fails on any
-# difference which `src/flan-rust/diff-expect.txt` does not allow, and shows a
-# small input for each kind of difference.
+# With none of `--diff`, `--mixed`, `--growth`, or `--terminal`, does all four:
+#
+# * `--diff`: runs the programs and the values' texts of the conformance suite,
+#   and those which every generator of `scripts/dev-diff` makes, through both, and
+#   compares each run's exit status, stdout, and stderr, locations and all. Fails
+#   on any difference which `src/flan-rust/diff-expect.txt` does not allow, and
+#   shows a small input for each kind of difference.
+# * `--mixed`: runs the conformance suite's `flan` commands with the Rust `flan`
+#   and the JS `fvi`, `scripts/dev-conformance --rust --flan-only --js-fvi`.
+# * `--growth`: checks that the time which the Rust `flan` takes grows no faster
+#   than its input, and that the memory of a long interactive session does not
+#   grow.
+# * `--terminal`: runs the Rust tests which use a pseudo-terminal 40 times over,
+#   to find one which passes only some of the time.
+#
+# It does each part, whatever the ones before it found, and exits nonzero if any
+# failed.
 #
 # `--seed` is what the generated items are made from, and by default is today's
 # date, so that each day tries others; `--count` is how many each generator makes
@@ -17,8 +30,9 @@
 # it with the same items. `--jobs` is as for `scripts/dev-diff`. `--build` runs
 # `scripts/dev-build --js --rust-native` first.
 #
-# Reaches no network. Checks first that both builds are there, and the `npm`
-# packages of `out/flan-js`.
+# Reaches no network. Checks first that what the parts need is in place: both
+# builds, and the `npm` packages of `out/flan-js`; for `--growth`, Python; and for
+# `--terminal`, the Rust toolchain and crates.
 #
 # Runs with networking denied; `--unrestricted` opts out (see "No networking"
 # in `docs/development/building.md`).
@@ -31,16 +45,24 @@
 #
 
 doBuild=0
+doDiff=0
+doMixed=0
+doGrowth=0
+doTerminal=0
 seed="$(date -u +%Y%m%d)"
 count=1000
 diffArgs=()
 
 for arg in "$@"; do
     case "${arg}" in
-        --build)   doBuild=1 ;;
-        --seed=*)  seed="${arg#--seed=}" ;;
-        --count=*) count="${arg#--count=}" ;;
-        --jobs=*)  diffArgs+=("${arg}") ;;
+        --build)    doBuild=1 ;;
+        --diff)     doDiff=1 ;;
+        --mixed)    doMixed=1 ;;
+        --growth)   doGrowth=1 ;;
+        --terminal) doTerminal=1 ;;
+        --seed=*)   seed="${arg#--seed=}" ;;
+        --count=*)  count="${arg#--count=}" ;;
+        --jobs=*)   diffArgs+=("${arg}") ;;
         --help|-h)
             sed -n '3,/^$/p' "$0" | sed 's/^# \{0,1\}//'
             exit 0
@@ -51,6 +73,90 @@ for arg in "$@"; do
             ;;
     esac
 done
+
+if (( !doDiff && !doMixed && !doGrowth && !doTerminal )); then
+    doDiff=1
+    doMixed=1
+    doGrowth=1
+    doTerminal=1
+fi
+
+
+#
+# Helper functions
+#
+
+# How many times to run the tests which use a pseudo-terminal.
+terminalRunCount=40
+
+# Compares the Rust `flan` with the JS over the suite and generated items.
+function check-diff {
+    local repeat="scripts/dev-check-rust --diff --seed=${seed} --count=${count}"
+    echo "To repeat this: ${repeat}"
+    echo ''
+
+    "${projectDir}/scripts/dev-diff" --tool=flan \
+        --baseline="${jsTree}" --tree="${rustFlan}" \
+        --expect="${srcDir}/flan-rust/diff-expect.txt" \
+        --generate=all --seed="${seed}" --count="${count}" \
+        --show=0 --minimize=20 "${diffArgs[@]}" \
+    || {
+        echo ''
+        echo "To repeat this: ${repeat}"
+        return 1
+    }
+}
+
+# Runs the conformance suite's `flan` commands with the Rust `flan` and the JS
+# `fvi`.
+function check-mixed {
+    "${projectDir}/scripts/dev-conformance" --rust --flan-only --js-fvi
+}
+
+# Checks how the Rust `flan`'s time and memory grow.
+function check-growth {
+    local errors=0
+
+    node "${outDir}/tester/growth/check-time-growth.js" "${rustFlan}" \
+    || (( errors++ ))
+    echo ''
+    node "${outDir}/tester/growth/check-memory-growth.js" "${rustFlan}" \
+    || (( errors++ ))
+
+    return "$(( errors != 0 ))"
+}
+
+# Runs the tests which use a pseudo-terminal, over and over, and shows what each
+# run which fails writes.
+function check-terminal {
+    local testArgs=(test --package=flan-cmd --test=broken_pipe
+        --test=pty_session --test=pty_terminal)
+    local errors=0
+    local output
+
+    cargo-in-workspace "${testArgs[@]}" --no-run || return "$?"
+
+    for (( i = 1; i <= terminalRunCount; i++ )); do
+        output="$(cargo-in-workspace "${testArgs[@]}" 2>&1)" || {
+            (( errors++ ))
+            echo "Run ${i} of ${terminalRunCount} failed:"
+            echo "${output}"
+        }
+    done
+
+    echo "${errors} of ${terminalRunCount} runs failed."
+    return "$(( errors != 0 ))"
+}
+
+# Does one part, given its name and its function, and notes it if it fails.
+function run-part {
+    local started="${SECONDS}"
+
+    echo "=== $1"
+    "$2" || failedParts+=("$1")
+    echo "=== Done in $(( SECONDS - started )) s: $1"
+    echo ''
+}
 
 
 #
@@ -69,27 +175,39 @@ if ! js-is-built || [[ ! -x ${rustFlan} ]]; then
 fi
 
 require-npm-tree flan-js
+if (( doGrowth )); then
+    require-tool python3
+fi
+if (( doTerminal )); then
+    require-cargo-crates
+fi
 exit-if-missing-deps
 exit-if-not-built
 
-repeat="scripts/dev-check-rust --seed=${seed} --count=${count}"
-echo "To repeat this run: ${repeat}"
-echo ''
+failedParts=()
 
-"${projectDir}/scripts/dev-diff" --tool=flan \
-    --baseline="${jsTree}" --tree="${rustFlan}" \
-    --expect="${srcDir}/flan-rust/diff-expect.txt" \
-    --generate=all --seed="${seed}" --count="${count}" \
-    --show=0 --minimize=20 "${diffArgs[@]}"
-status="$?"
+if (( doDiff )); then
+    run-part 'The Rust `flan` against the JS' check-diff
+fi
 
-echo ''
-case "${status}" in
-    0) echo 'The Rust `flan` agrees with the JS. Yay!' ;;
-    1)
-        echo 'The Rust `flan` differs from the JS. Alas.'
-        echo "To repeat this run: ${repeat}"
-        ;;
-esac
+if (( doMixed )); then
+    run-part 'The Rust `flan` with the JS `fvi`' check-mixed
+fi
 
-exit "${status}"
+if (( doGrowth )); then
+    run-part 'Growth of time and memory' check-growth
+fi
+
+if (( doTerminal )); then
+    run-part 'The terminal tests, over and over' check-terminal
+fi
+
+if (( ${#failedParts[@]} == 0 )); then
+    echo 'No problems! Yay!'
+else
+    for part in "${failedParts[@]}"; do
+        echo "Failed: ${part}"
+    done
+    echo "${#failedParts[@]} part(s) had problems. Alas."
+    exit 1
+fi

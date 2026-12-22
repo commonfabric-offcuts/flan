@@ -83,3 +83,15 @@ describe('CaseSelector', () => {
       .toMatch(/Unknown conformance command line/);
   });
 });
+
+describe('parse(), with `withoutReason`', () => {
+  test('leaves out the entries with that reason alone', () => {
+    const { selector } = CaseSelector.parse(
+      'a.case.txt:1 # needs x\na.case.txt:2 # needs y\nb.case.txt # needs x\n',
+      { requireReason: true, withoutReason: 'needs x' });
+
+    expect(selector?.matchesCommand('a.case.txt', 1)).toBe(false);
+    expect(selector?.reasonFor('a.case.txt', 2)).toBe('needs y');
+    expect(selector?.matchesFile('b.case.txt')).toBe(false);
+  });
+});
