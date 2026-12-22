@@ -189,7 +189,9 @@ $ flan --eval "$(cat ended.flan)"
 #
 # Syntax errors: a `throw` with nothing after it; a braced `throw` which
 # does not begin with its problem, or has two; a keyword argument other than
-# `cause` and `stack`, one given twice, or a keyword spread.
+# `cause` and `stack`, one given twice, or a keyword spread. The error for a
+# keyword argument it does not take names every one, as written and in the
+# order written, and is located at the first.
 #
 
 $ fvi --no-read 'throw'
@@ -231,6 +233,13 @@ $ fvi --no-read 'throw { #a@1(1), ...: {} }'
 --
 stderr:
 program:1:18: Cannot use `...:` in a `throw`: it takes the keyword arguments `cause` and `stack`, each at most once.
+--
+exit 2
+
+$ fvi --no-read 'throw { #a@1(1), stack: [], foo: 2, ...: {}, (@x): 1, ...: {}, bar: 3 }'
+--
+stderr:
+program:1:29: Cannot use `foo`, `...:`, `(...):`, and `bar` in a `throw`: it takes the keyword arguments `cause` and `stack`, each at most once.
 --
 exit 2
 
