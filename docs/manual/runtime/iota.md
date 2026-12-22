@@ -78,8 +78,9 @@ on its own or as that of an object, takes the next one as it is made. So of two,
 the one made first has the smaller number:
 
 * First the vat's [intrinsics object](./intrinsics.md), `intrinsics`, which is
-  `0`, and its [exit breaker](./breaker.md#the-exit-breaker), `intrinsics.exit`,
-  which is `1`, in every vat.
+  `0`, and its [exit
+  breaker](../../../src/flan-system/skeletons/core/base/Breaker.flan#the-exit-breaker),
+  `intrinsics.exit`, which is `1`, in every vat.
 * Then what the vat is [granted](./vats.md#the-grant), as [below](#a-grants).
 * Then what the program makes, and what is made in the vat [as the program
   runs](#as-a-program-runs).
@@ -152,14 +153,15 @@ Each of these takes the vat's next number:
 * An object of a class which a program defines, and then each of its helper
   functions, those of its topmost class's part first, each class's in the order
   of the text, before any of its construction runs.
-* A [breaker](./breaker.md), as its block's evaluation begins, if the program
-  refers to it anywhere in the block other than to call its `break`: as `breaker
-  k` does, and `break k` does not.
-* An [`Error`](./error.md), as `new Error(...)` or a `throw` of a pickle makes
-  it. One which is made of an error which the system raises takes its number as
-  the error leaves the function it arose in, after any `finally` there, or else
-  as a `try` catches it, whether or not the `catch` names it. If it has a cause
-  which is made with it, the cause is next.
+* A [breaker](../../../src/flan-system/skeletons/core/base/Breaker.flan), as its
+  block's evaluation begins, if the program refers to it anywhere in the block
+  other than to call its `break`: as `breaker k` does, and `break k` does not.
+* An [`Error`](../../../src/flan-system/skeletons/core/base/Error.flan), as `new
+  Error(...)` or a `throw` of a pickle makes it. One which is made of an error
+  which the system raises takes its number as the error leaves the function it
+  arose in, after any `finally` there, or else as a `try` catches it, whether or
+  not the `catch` names it. If it has a cause which is made with it, the cause
+  is next.
 * An object which a built-in makes and gives the program, such as a stream which
   `fileSystem` opens, a guard, or a `Vat`, as it is made.
 * What an object or `iota` of another vat is in this one, as it [crosses into

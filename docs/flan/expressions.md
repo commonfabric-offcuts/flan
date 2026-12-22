@@ -414,7 +414,8 @@ expression operator is what may follow an expression to go on with it.
 
 Which classes make instances, and of what arguments, is a matter of the class
 (see [construction](../manual/runtime/class.md#construction)): of the built-in
-classes, today the two are [`Error`](../manual/runtime/error.md) and
+classes, today the two are
+[`Error`](../../src/flan-system/skeletons/core/base/Error.flan) and
 [`RewindableInputStream`](../manual/runtime/streams.md#rewindable-input-streams);
 and a class a program defines with a [class statement](./classes.md) makes its
 objects this way. A `new` of a class which makes none (the abstract classes, the

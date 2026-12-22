@@ -138,7 +138,7 @@ export final class Intrinsics extends Object {
 
   ---
   The vat's [exit
-  breaker](../../../../../docs/manual/runtime/breaker.md#the-exit-breaker),
+  breaker](./Breaker.flan#the-exit-breaker),
   whose `.break()` ends the run of the program. Each vat has its own.
 
   The object which [`core:intrinsics`](../intrinsics.flan) exports is of no vat,

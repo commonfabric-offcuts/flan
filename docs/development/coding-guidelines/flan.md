@@ -47,9 +47,8 @@ docs](../../flan/style.md#guards-and-their-docs), has it.
     an anchor (`./core/options.flan#parse`), and a link which is just an anchor
     (`#widthof`) is to the module's own page. The docs lint checks each.
   * There are no headings, since a page's headings are its entries, but in the
-    doc comment of a value class, which has the sections of its type's page (see
-    [skeletons of classes](#skeletons-of-classes)). There is no code block made
-    by indentation, since a fence does that.
+    doc comment of a class, which has [sections](#skeletons-of-classes). There
+    is no code block made by indentation, since a fence does that.
 * **Generated cases** (the areas under `conformance/labs/`) are as their
   generators make them.
 
@@ -119,9 +118,9 @@ Each built-in class has a file of its own,
 <code>src/flan-system/skeletons/core/<i>name</i>/<i>ClassName</i>.flan</code>,
 and a page of its own. The source's own skeleton, beside the directory, has the
 doc of the source. The docs lint reports a class with no file. The skeleton is
-where its methods are specified, and the documentation guidelines state [what
-goes there](../documentation-guidelines.md#what-goes-where), and what goes into
-the manual.
+where the class is specified, and the documentation guidelines state [what goes
+there](../documentation-guidelines.md#what-goes-where), and what goes into the
+manual.
 
 * It exports the one class, as a program declares one: `export final class
   String extends Value { ... }`. It has an `extends`, always written, but for
@@ -145,20 +144,22 @@ the manual.
 * It has a `constructor`, with its doc comment, if `new` makes instances of the
   class, and otherwise none. The class's doc states how else a program comes by
   one.
-* The doc comment is the class's, and the file has none. It summarizes what a
-  value of the class is, how a program gets one, and what applies to several of
-  its methods, and links to the manual's page. It has an example only of the
-  class as a whole, which is rare.
-* The doc comment of a value class, the class of one of the [data
-  model](../../manual/data-model/README.md)'s types, is instead the type's page
-  (see [what goes where](../documentation-guidelines.md#what-goes-where)). After
-  its introduction, a first sentence and how a program gets a value, it has the
-  sections of a type's page, each headed `##`, and `###` within one: "Overview
-  and semantics", the syntaxes, a topic of the type's own, "What the methods
-  share", and "References", which the class's page has at its end. The page puts
-  the others before the summary of the methods, and lists all of its sections
-  after the introduction. A heading's anchor may not be one which the page has
-  already, that of an entry included: the docs lint reports one which is.
+* The doc comment is the class's, and the file has none. It is the class's page
+  but for the methods (see [what goes
+  where](../documentation-guidelines.md#what-goes-where)). It begins with an
+  introduction: a first sentence which says what a value of the class is, and
+  how a program gets one.
+* After the introduction come sections, each headed `##`, and `###` within one.
+  "Overview and semantics" is the first. Then come the topics of the class's
+  own, "What the methods share", if there is anything to say there, and
+  "References", which the class's page has at its end. A class of one of the
+  [data model](../../manual/data-model/README.md)'s types has the sections of a
+  type's page, with the syntaxes after the overview. The page puts the others
+  before the summary of the methods, and lists all of its sections after the
+  introduction. A heading's anchor may not be one which the page has already,
+  that of an entry included: the docs lint reports one which is.
+* A class whose page of the manual is not merged into its own has no sections
+  yet, and its doc comment links to that page.
 * Each method, and the constructor, has an example, which ends the description
   in its doc comment. The docs lint reports one with none.
   * It is one to three entries of a session, mostly, with no more set up than

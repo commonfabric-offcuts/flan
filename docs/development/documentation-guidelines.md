@@ -28,10 +28,11 @@ govern documentation as much as code.
   [site](https://commonfabric-offcuts.github.io/flan/core/), in a local
   build of it with `scripts/dev-build-site` (see
   [building](./building.md#building-the-manual-as-a-site)), or in the `.flan`
-  files themselves, which have the same text. It is the authority on what each
-  method of a built-in class does, the constructor included. The manual is the
+  files themselves, which have the same text. It is the authority on each
+  built-in class, its methods and its constructor included. The manual is the
   authority on the rest of what the reference covers. [What goes
-  where](#what-goes-where) has the rule for each kind of statement.
+  where](#what-goes-where) has the rule for each kind of statement, and which
+  classes' pages are not yet so.
 * The manual's [`README.md`](../README.md) is the one list of its pages, those
   of the reference included, in the order to read them in, which the site's
   navigation is made from (see
@@ -61,44 +62,41 @@ govern documentation as much as code.
 
 ### What goes where
 
-A type or a built-in class has a page in the manual, or a section of one, and its
-class has a page in the reference. Each statement is in one of them:
+A built-in class has one page, its page in the reference, which is made from the
+doc comments of its
+[skeleton](./coding-guidelines/flan.md#skeletons-of-classes). They are the one
+source of what is true of the class, and, for one of the [data
+model](../manual/data-model/README.md)'s, of the type. Each statement is in one
+place there, or in the manual:
 
-* **The reference's entry for a method** has all that is about that method
-  alone: which form calls it, its arguments and their limits, its result, when it
-  is an error, and whatever it does differently from what its name suggests.
-* **The manual** has what is about the type as a whole: what a value of it is,
-  its equality and order, its syntax, its output forms, how a program gets one,
-  and whatever happens to it other than by a method. It also has a rule which
-  several methods share, or which several types do, and an entry which relies on
-  one does not repeat it but for its gist.
-* **The manual's "Methods" section** for the type names the class, states the
-  rules its methods share, and links to the class's page in the reference. It has
-  no entries.
-* **A topic too long for an entry** is a section of the manual, outside
-  "Methods", named for the topic. The entry has the gist, and links to it, as
-  that of `.displayWidth` does to [display
+* **The entry for a method** has all that is about that method alone: which form
+  calls it, its arguments and their limits, its result, when it is an error, and
+  whatever it does differently from what its name suggests.
+* **The introduction of the class's doc comment** says what a value of the class
+  is, in its first sentence, and how a program gets one.
+* **The sections of the class's doc comment** have what is about the class as a
+  whole: what a value of it is, its equality and order, its syntax, its output
+  forms, and whatever happens to it other than by a method. "Overview and
+  semantics" is the first. "What the methods share" has the rules which several
+  of its methods do, and "References" is the last. A class of the data model's
+  has the sections of a type's page.
+* **A topic of the class's own,** or one too long for an entry, is a section
+  named for the topic. The entry has the gist, and links to it, as that of
+  `.displayWidth` does to [display
   width](../../src/flan-system/skeletons/core/base/String.flan#display-width).
-* **The reference's description of the class** is a summary for a reader who
-  has only that page, with a link to the manual's page, which specifies what it
-  summarizes. Nothing is stated there alone.
+* **The manual** has a rule which several classes share, and a topic which is
+  not one class's. An entry which relies on one does not repeat it but for its
+  gist.
 * **An example** is with what it shows: of a method, in its entry, and of the
-  type or of a topic, in the manual. Every entry of the reference for a class's
-  member has one (see [skeletons of
-  classes](./coding-guidelines/flan.md#skeletons-of-classes)).
-* **A link** about a method is to its entry in the reference. One about the
-  type, or a rule, is to the manual.
+  class or of a topic, in its section. Every entry for a class's member has one.
+* **A link** about a method is to its entry, and one about the class is to its
+  page, or to a section there.
 
-The value types, those of the [data model](../manual/data-model/README.md), have
-no page in the manual: the doc comments of their classes' skeletons are the one
-source of what is true of each, and each class's page in the reference is the
-type's page (see [skeletons of
-classes](./coding-guidelines/flan.md#skeletons-of-classes)). The doc comment
-begins with the summary which a class's description is, and then has the
-sections of a type's page, from "Overview and semantics" to "References", the
-manual's "Methods" being "What the methods share". What the rules above give the
-manual's page is on the class's, but for a rule which several types share, which
-the data model's chapter has.
+The pages of the [runtime library](../manual/runtime/README.md) which are about
+a class, or about a namespace, are to be merged into its page so. Until one is,
+it is the authority on what is about the class as a whole, and the class's doc
+comment is a summary, which links to it. The page's "Methods" section names the
+class, states the rules its methods share, and links to the class's page.
 
 A link to the reference, in any of the docs, is to the `.flan` file which the
 page is made from, the module or the skeleton, with the entry's anchor:
@@ -117,10 +115,12 @@ a link to the page, and on GitHub it leads to the file, which has the same text.
   about: "The source of the [tty policy
   module](../../src/flan-system/ttyPolicy.flan)".
 
-A method which no built-in class has is in the manual, its entry in the
-[same shape](#form): one which an object has in place of its class's, as `exit`
-does, or one of an object whose class no program can name, as the face of a
-[top-level program](../manual/runtime/vats.md#run) is.
+A method which no built-in class has gets an entry of the [same shape](#form)
+elsewhere. One which an object has in place of its class's is in a section of
+the class's page, as that of
+[`exit`](../../src/flan-system/skeletons/core/base/Breaker.flan#break-of-exit)
+is. One of an object whose class no program can name, as the face of a
+[top-level program](../manual/runtime/vats.md#run) is, is in the manual.
 
 ## Live documentation
 
@@ -354,14 +354,14 @@ named, with no attribution of its own.
     method (`."op /"(other :: Int) :: Int`).
   * **One method per entry,** in the order the page has them, with no
     other per-entry variation.
-  * **Whose a method is.** In the manual, where a method is an object's own, in
-    place of its class's, the heading of its entry adds whose it is: `.break()`
-    of `exit`. So does each of two on a page which have one name, so that an
-    entry's anchor (`#break-of-exit`) never depends on the entries before it, as
-    the numbered anchor of a repeated heading does.
+  * **Whose a method is.** Where a method is an object's own, in place of its
+    class's, the heading of its entry adds whose it is: `.break()` of `exit`. So
+    does each of two on a page which have one name, so that an entry's anchor
+    (`#break-of-exit`) never depends on the entries before it, as the numbered
+    anchor of a repeated heading does.
   * **What is not an entry.** What applies to several of a type's methods (which
     other methods it has, shared rules, the order a method visits in) is stated
-    once, in the opening paragraphs of the manual's "Methods" section. Where a
+    once, in the section "What the methods share" of the class's page. Where a
     section of the manual has entries, its examples follow them, under an
     "Examples" heading.
   * **Functions and constants** which a namespace exports, in the
@@ -401,10 +401,9 @@ named, with no attribution of its own.
     alphabetical order of the words), and its "Methods" (the rest, getters among
     them, in alphabetical order). A method's entry has the shape of a
     function's, and a getter's that of a constant's, since its description is of
-    its value. Each has an example. A class whose description has the sections
-    of its type's page has them after its introduction, which a list of the
-    page's sections follows, and before the summary; but its "References" end
-    the page.
+    its value. Each has an example. A class whose description has sections has
+    them after its introduction, which a list of the page's sections follows,
+    and before the summary; but its "References" end the page.
 * The Flan in an example follows the manual's
   [style guide](../flan/style.md). An example which departs from it
   on purpose says why, in the prose around it or in a Flan comment (see the

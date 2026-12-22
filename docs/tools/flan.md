@@ -77,15 +77,15 @@ program from a file (or `-`, stdin), or given as an AST, has only the universal
 prelude.
 
 The program runs once, binding only what it
-[imports](../flan/imports.md#imports) from the
-[import sources](../manual/runtime/imports.md) `flan` offers, the `core:` ones,
-the prelude's imports included, and what its vat
+[imports](../flan/imports.md#imports) from the [import
+sources](../manual/runtime/imports.md) `flan` offers, the `core:` ones, the
+prelude's imports included, and what its vat
 [grants](../manual/runtime/imports.md#the-grant) it, which it uses by name (the
 [global environment](../manual/runtime/README.md#the-global-environment) binds
 nothing, and there is no `it`): the vat's capabilities (its streams,
 `fileSystem`, `terminal`, `vats`, and
-[`debugger`](../manual/runtime/debugger.md)) and the run's
-[`args`, `argv`, and `env`](../manual/runtime/args.md):
+[`debugger`](../../src/flan-system/skeletons/core/base/Debugger.flan)) and the
+run's [`args`, `argv`, and `env`](../manual/runtime/args.md):
 
 * `args` is the arguments after the program, each a `string`.
 * `argv` is the raw arguments, the command as the host names it first, then
@@ -99,10 +99,11 @@ program's value. What the program prints to `stdout` and `stderr` (see
 file prints nothing more. With `--eval`, the program's value, if it has one, is
 printed to `stdout` as the program's own <code>debugger.inspectTo(<i>value</i>,
 stdout)</code> would print it with no options (see
-[`debugger`](../manual/runtime/debugger.md)): an object of a [class the program
-defines](../flan/classes.md#output-forms) is printed with its instance variables
-(`#P(2) { x: 1 }`). It is the value of the one expression, or of the block's
-`=>` statement. A block with no `=>` statement, or whose result [produces
+[`debugger`](../../src/flan-system/skeletons/core/base/Debugger.flan)): an
+object of a [class the program defines](../flan/classes.md#output-forms) is
+printed with its instance variables (`#P(2) { x: 1 }`). It is the value of the
+one expression, or of the block's `=>` statement. A block with no `=>`
+statement, or whose result [produces
 `void`](../flan/evaluation.md#producing-void) (as one marked `=> ?` may), prints
 nothing, so `--eval 'a; b'` prints nothing where `--eval 'a; => b'` prints `b`'s
 value, and `--eval '{ a: 1 }[@b]'` prints nothing.
@@ -122,11 +123,11 @@ input. `flan` writes the program's output in batches, and before each read of
 that a prompt the program writes comes out before the program waits for input.
 
 The program opens files through `fileSystem`, the [file
-system](../manual/runtime/file-system.md), which `flan` binds always: to read
-(<code>fileSystem.openRead(<i>path</i>)</code>) or to write
-(<code>fileSystem.openWrite(<i>path</i>)</code>, emptying the file first, or
-adding to it with `append: true`), each file a stream. A path is relative to the
-current directory. `flan` closes the files still open when the program ends,
+system](../../src/flan-system/skeletons/core/base/FileSystem.flan), which `flan`
+binds always: to read (<code>fileSystem.openRead(<i>path</i>)</code>) or to
+write (<code>fileSystem.openWrite(<i>path</i>)</code>, emptying the file first,
+or adding to it with `append: true`), each file a stream. A path is relative to
+the current directory. `flan` closes the files still open when the program ends,
 however it ends.
 
 The program makes vats through `vats`, the [capability to make
@@ -136,13 +137,13 @@ program in a vat of its own, with only the capabilities it is granted.
 ends, as the vats a vat made end with it (see
 [ending](../manual/runtime/vats.md#ending)).
 
-The program reaches the controlling terminal through `terminal`, the
-[terminal object](../manual/runtime/terminal.md): whether there is one
-(`terminal.isPresent`), and its background color
+The program reaches the controlling terminal through `terminal`, the [terminal
+object](../../src/flan-system/skeletons/core/base/Terminal.flan): whether there
+is one (`terminal.isPresent`), and its background color
 (`terminal.queryBackground()`).
 
-The program ends early with `intrinsics.exit`, its vat's
-[exit breaker](../manual/runtime/breaker.md#the-exit-breaker):
+The program ends early with `intrinsics.exit`, its vat's [exit
+breaker](../../src/flan-system/skeletons/core/base/Breaker.flan#the-exit-breaker):
 <code>intrinsics.exit.break(<i>status</i>)</code> ends the program at once,
 wherever it is called (inside functions, loops, and blocks), and `flan`
 exits with that status, an `int` from 0 to 255; `intrinsics.exit.break()`
@@ -326,20 +327,22 @@ that `RewindableInputStream`; reuse one wrapper and reader across entries if you
 want subsequent reads to consume it.
 
 What is typed ahead of a prompt appears at it, as in a shell, also where the
-terminal is [asked](../manual/runtime/terminal.md#asking-the-terminal) for its
-background color in the meantime, as the session asks as it starts and an entry
-may with `terminal.queryBackground()`. The input which the asking reads is kept
-for stdin, which the session reads at its prompt, so that what an entry does not
-read of it from `stdin` appears at the next prompt.
+terminal is
+[asked](../../src/flan-system/skeletons/core/base/Terminal.flan#asking-the-terminal)
+for its background color in the meantime, as the session asks as it starts and
+an entry may with `terminal.queryBackground()`. The input which the asking reads
+is kept for stdin, which the session reads at its prompt, so that what an entry
+does not read of it from `stdin` appears at the next prompt.
 
 A reply which the terminal sends after the asking has stopped waiting for it is
 left on the terminal's input (see [asking the
-terminal](../manual/runtime/terminal.md#asking-the-terminal)), and the session
-drops it at the prompt: what the prompt reads has each such reply taken out of
-it whole, wherever it falls, so that what is typed before and after it reaches
-the entry as it was typed. A reply is either of the two which the asking waits
-for, `ESC ] 11 ;` through the `BEL` or `ESC \` which ends it, or `ESC [ ?`,
-digits and `;`, and then `c`. These are not dropped, and are read as typed:
+terminal](../../src/flan-system/skeletons/core/base/Terminal.flan#asking-the-terminal)),
+and the session drops it at the prompt: what the prompt reads has each such
+reply taken out of it whole, wherever it falls, so that what is typed before and
+after it reaches the entry as it was typed. A reply is either of the two which
+the asking waits for, `ESC ] 11 ;` through the `BEL` or `ESC \` which ends it,
+or `ESC [ ?`, digits and `;`, and then `c`. These are not dropped, and are read
+as typed:
 
 * A reply inside a bracketed paste, which is pasted text.
 * A reply longer than 64 characters, or which comes in pieces more than 25
@@ -416,10 +419,10 @@ whatever reads the terminal next.
 Terminal modes are also restored on `SIGTERM`, `SIGHUP`, and unexpected crashes,
 but for a signal which arrives while the session asks the terminal for its
 background color, as it starts, which leaves the terminal as [asking the
-terminal](../manual/runtime/terminal.md#asking-the-terminal) states. On macOS,
-the terminal a session leaves behind can also have its `PENDIN` flag set,
-depending on timing, as where input was typed ahead; the shell's next read of
-the terminal clears it.
+terminal](../../src/flan-system/skeletons/core/base/Terminal.flan#asking-the-terminal)
+states. On macOS, the terminal a session leaves behind can also have its
+`PENDIN` flag set, depending on timing, as where input was typed ahead; the
+shell's next read of the terminal clears it.
 
 ### Checkpoints
 
