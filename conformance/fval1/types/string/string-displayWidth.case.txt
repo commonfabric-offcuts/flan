@@ -1,0 +1,27 @@
+#
+# A string's display width goes by the release's version of Unicode, 18.0,
+# whatever runs the program. Each of these is different as of that version: a
+# mark which is unassigned before it, and so was visible, and a virama which
+# joins the letter after it to the letter before, one cluster and not two.
+#
+
+$ fvi --no-read '"\u{1ade}".displayWidth'
+0
+--
+
+$ fvi --no-read '"a\u{94d,924}".displayWidth'
+1
+--
+
+#
+# A Hangul jamo is by `Hangul_Syllable_Type`. The vowel signs of Kirat Rai join
+# as vowel jamo do, but are not jamo.
+#
+
+$ fvi --no-read '"\u{16d63,16d67}".displayWidth'
+1
+--
+
+$ fvi --no-read '"\u{1161,1162}".displayWidth'
+2
+--

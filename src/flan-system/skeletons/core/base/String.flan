@@ -503,9 +503,9 @@ that is not a `string`, are errors.
 * For `.displayWidth`: Unicode [UAX #11](https://www.unicode.org/reports/tr11/)
   (East Asian Width), [UTS #51](https://www.unicode.org/reports/tr51/) (Unicode
   Emoji), [UAX #29](https://www.unicode.org/reports/tr29/) (grapheme
-  clusters), and the Unicode Character Database's other properties, through
+  clusters), and the Unicode Character Database's other properties;
   [`string-width`](https://github.com/sindresorhus/string-width) (MIT, version
-  8) and `Intl.Segmenter`; ECMA-48 (ISO/IEC 6429) for the forms of control
+  8), whose rules for a cluster these are; ECMA-48 (ISO/IEC 6429) for the forms of control
   sequences and control strings; and, for the other escape sequences and for
   where a control string or other escape sequence ends, Paul Williams'
   description of the DEC terminal parser

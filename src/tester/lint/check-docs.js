@@ -1,7 +1,7 @@
 /**
  * Checks that the manual restates code exactly where it quotes it. Usage:
  *
- *     node check-docs.js <project-dir>
+ *     node check-docs.js <project-dir> <unicode-data-dir>
  *
  * Today that is:
  *
@@ -13,15 +13,21 @@
  *   `src/flan-js/flan-ast/export/ReservedWords.js` must be exactly the
  *   words in the table of the "Reserved words" section of
  *   `docs/manual/flan/grammar.md`, in the same order.
+ * * The version of Unicode: the one which the `README.md` of the directory of
+ *   Unicode's data files states must be the one in "This release provides
+ *   Unicode <version>" in `docs/manual/runtime/implementation.md`, which
+ *   leaves out an update of `0`.
  *
- * The code is the single source; this check keeps the manual honest when it
- * changes.
+ * The code, or the data, is the single source; this check keeps the manual
+ * honest when it changes.
  *
  * Exits 0 if all is well, 1 with a report if not, 2 on usage problems.
  */
 
 import { readFileSync } from 'node:fs';
 import { argv, exit } from 'node:process';
+
+import { UnicodeDataDir } from '../unicode/UnicodeDataDir.js';
 
 /**
  * Extracts a template-literal constant's text from the palette source.
@@ -112,15 +118,34 @@ function reservedWordsInDocs(manual) {
 }
 
 /**
+ * Extracts the version of Unicode which the manual states that the release
+ * provides.
+ *
+ * @param {string} manual The manual page's text.
+ * @returns {string} The version, as written.
+ */
+function unicodeVersionInDocs(manual) {
+  const match =
+    /This\s+release\s+provides\s+Unicode\s+(\d+(?:\.\d+)+)/.exec(manual);
+
+  if (!match) {
+    throw new Error('No "This release provides Unicode ..." in the manual.');
+  }
+
+  return match[1];
+}
+
+/**
  * Runs the check.
  *
  * @returns {number} The exit status.
  */
 function main() {
-  const projectDir = argv[2];
+  const [projectDir, unicodeDataDir] = argv.slice(2);
 
-  if (!projectDir || (argv.length !== 3)) {
-    console.error('Usage: node check-docs.js <project-dir>');
+  if (!(projectDir && unicodeDataDir) || (argv.length !== 4)) {
+    console.error(
+      'Usage: node check-docs.js <project-dir> <unicode-data-dir>');
     return 2;
   }
 
@@ -154,6 +179,17 @@ function main() {
       + 'from `ReservedWords.WORDS`.');
     console.error(`  code: ${wordsInCode.join(' ')}`);
     console.error(`  docs: ${wordsInDocs.join(' ')}`);
+  }
+
+  const unicodeInData = UnicodeDataDir.versionIn(
+    readFileSync(`${unicodeDataDir}/README.md`, 'utf-8')).replace(/\.0$/, '');
+  const unicodeInDocs = unicodeVersionInDocs(readFileSync(
+    `${projectDir}/docs/manual/runtime/implementation.md`, 'utf-8'));
+
+  if (unicodeInData !== unicodeInDocs) {
+    problems++;
+    console.error('docs/manual/runtime/implementation.md: the release\'s version '
+      + `of Unicode is ${unicodeInDocs}, but that of its data is ${unicodeInData}.`);
   }
 
   console.log(problems ? `${problems} doc/code mismatch(es).` : 'Docs match code OK.');
