@@ -264,7 +264,9 @@ $ flan
 Methods take keyword arguments too: a method call's arguments are written
 as a function call's are, and each method's description says which
 keywords it takes. A keyword a function or a method does not take is a
-runtime error, located at the call.
+runtime error, located at the call, which names every keyword of the call
+that the callee does not take, in the order of a record's keys (see
+[`KeywordUnknown`](./errors.md#keywordunknown)).
 
 A **`return`** ends a call of the innermost function around it at once:
 `return` alone with `void`, <code>return <i>expression</i></code> with the
