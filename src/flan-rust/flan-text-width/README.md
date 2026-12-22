@@ -4,9 +4,11 @@ flan-text-width
 Pure-Rust monospace display-width measurement for Flan strings and terminal
 output, with no OS I/O (builds cleanly for `wasm32-wasip2`).
 
-Measures UAX #29 extended grapheme clusters against maintained Unicode property
-crates (`Default_Ignorable_Code_Point`, general categories `Cc`/`Cf`/`Mn`/`Me`/
-`Mc`, East Asian Width, `Extended_Pictographic`, Hangul syllable type, RGI
+Measures UAX #29 extended grapheme clusters (but for a skin tone modifier with
+nothing to modify, which is a cluster of its own) against maintained Unicode
+property crates (`Default_Ignorable_Code_Point`, general categories
+`Cc`/`Cf`/`Mn`/`Me`, `Prepended_Concatenation_Mark`, East Asian Width,
+`Grapheme_Cluster_Break`, `Extended_Pictographic`, Hangul syllable type, RGI
 emoji sequences, and `SUB`), skipping standard terminal escape sequences and
 control strings (CSI, OSC, DCS, SOS, PM, APC, and short `ESC` forms). Exposes
 `display_width`, `display_width_wtf8` (segmenting lone surrogates as break
@@ -18,8 +20,10 @@ and `is_printable_ascii`.
 * `unicode-segmentation` (1.14.0, `MIT OR Apache-2.0`, Unicode 18.0.0): UAX #29
   extended grapheme cluster segmentation.
 * `icu_properties` (2.4.0, `Unicode-3.0`, Unicode 18.0.0):
-  `General_Category`, `Default_Ignorable_Code_Point`, `East_Asian_Width`,
-  `Extended_Pictographic`, and `Hangul_Syllable_Type`.
+  `General_Category`, `Default_Ignorable_Code_Point`,
+  `Prepended_Concatenation_Mark`, `East_Asian_Width`, `Grapheme_Cluster_Break`,
+  `Emoji_Modifier`, `Emoji_Modifier_Base`, `Extended_Pictographic`, and
+  `Hangul_Syllable_Type`.
 * `emojis` (0.9.1, `(MIT OR Apache-2.0) AND Unicode-3.0`, Unicode 18.0.0):
   fully qualified `RGI_Emoji` sequences.
 
@@ -36,8 +40,7 @@ grapheme clusters. So a change of version of either side alone fails there.
 * `src/flan-js/text-width/`: JavaScript reference implementation
   (`TextWidth.js`, `TextCell.js`).
 * [`string-width`](https://github.com/sindresorhus/string-width) (Sindre
-  Sorhus, MIT): the per-cluster width rules whose shape `cluster_width`
-  follows.
+  Sorhus, MIT): what the rules for a cluster's width are based on.
 * Unicode [UAX #29](https://www.unicode.org/reports/tr29/) (Text Segmentation),
   [UAX #11](https://www.unicode.org/reports/tr11/) (East Asian Width), and
   [UTS #51](https://www.unicode.org/reports/tr51/) (Unicode Emoji).

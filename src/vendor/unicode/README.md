@@ -24,12 +24,14 @@ here, checks them.
 * `ucd/extracted/DerivedGeneralCategory.txt`: `General_Category`.
 * `ucd/DerivedCoreProperties.txt`: `Default_Ignorable_Code_Point` and
   `Indic_Conjunct_Break`, among others.
+* `ucd/PropList.txt`: `Prepended_Concatenation_Mark`, among others.
 * `ucd/EastAsianWidth.txt`: `East_Asian_Width`.
 * `ucd/HangulSyllableType.txt`: `Hangul_Syllable_Type`.
 * `ucd/auxiliary/GraphemeBreakProperty.txt`: `Grapheme_Cluster_Break`.
 * `ucd/auxiliary/GraphemeBreakTest.txt`: Unicode's test of an implementation of
   grapheme clusters.
-* `ucd/emoji/emoji-data.txt`: `Emoji` and `Extended_Pictographic`, among others.
+* `ucd/emoji/emoji-data.txt`: `Emoji`, `Emoji_Modifier`, `Emoji_Modifier_Base`,
+  and `Extended_Pictographic`, among others.
 * `emoji/emoji-sequences.txt` and `emoji/emoji-zwj-sequences.txt`: together,
   `RGI_Emoji`, the emoji which are recommended for general interchange.
 

@@ -4,9 +4,7 @@
 "\u{d800}"       // An unpaired surrogate.
 "\u{301}"        // A nonspacing mark with no base before it.
 "\u{20dd}"       // An enclosing mark with no base before it.
-"\u{600}"        // An Arabic number sign, a format character.
-"\u{605}"        // Another.
-"\u{ad}"         // A soft hyphen, another.
+"\u{ad}"         // A soft hyphen, a format character.
 "\u{200b, 200d}" // A zero-width space and a zero-width joiner.
 "\u{fe0f}"       // A variation selector, default-ignorable.
 "\u{115f}"       // The Hangul choseong filler, another.

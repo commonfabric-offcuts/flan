@@ -1,6 +1,6 @@
 import { FlanArgError } from '@this/error';
-import { GraphemeCluster } from '@this/unicode';
 
+import { ClusterWalker } from '#p/ClusterWalker';
 import { ClusterWidth } from '#p/ClusterWidth';
 import { TextCell } from '#x/TextCell';
 
@@ -9,7 +9,7 @@ import { TextCell } from '#x/TextCell';
  * string takes, and the cells it takes them in. This is the one place the
  * project measures width; the renderer pads, borders, and wraps by it.
  *
- * The unit is the grapheme cluster (UAX #29, by `GraphemeCluster`), so a base
+ * The unit is the grapheme cluster (UAX #29, by `ClusterWalker`), so a base
  * character with its combining marks, a flag, a keycap, or an emoji ZWJ
  * sequence is one cell, whose width `ClusterWidth` has the rules for. What a
  * particular terminal draws can still differ; this is the implementation's
@@ -171,12 +171,12 @@ export class TextWidth {
       return;
     }
 
-    for (let at = 0; at < run.length; /*at*/) {
-      const end     = GraphemeCluster.endAt(run, at);
-      const cluster = run.slice(at, end);
+    const walker  = new ClusterWalker(run);
+    let   cluster = walker.next();
 
+    while (cluster !== null) {
       yield new TextCell(cluster, ClusterWidth.of(cluster));
-      at = end;
+      cluster = walker.next();
     }
   }
 
@@ -196,13 +196,13 @@ export class TextWidth {
       return run.length;
     }
 
-    let result = 0;
+    const walker  = new ClusterWalker(run);
+    let   cluster = walker.next();
+    let   result  = 0;
 
-    for (let at = 0; at < run.length; /*at*/) {
-      const end = GraphemeCluster.endAt(run, at);
-
-      result += ClusterWidth.of(run.slice(at, end));
-      at      = end;
+    while (cluster !== null) {
+      result += ClusterWidth.of(cluster);
+      cluster = walker.next();
     }
 
     return result;
