@@ -256,7 +256,7 @@ export class FabricGuards {
    * @returns {FabricGuard} The guard.
    */
   static #from(predicate, keywords) {
-    const caller = FabricObject.callerForArg('from', 1, predicate);
+    const caller = FabricObject.callerForLater('from', 1, predicate);
     const { name, span } = FabricGuards.#parseKeywords(keywords);
 
     return FabricGuard.from(

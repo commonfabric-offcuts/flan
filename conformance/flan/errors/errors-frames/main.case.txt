@@ -7,18 +7,18 @@
 # built in, and `(none)` for one with no name.
 #
 
-$ flan --eval 'try { => [1].hash(1) } catch (e) { => e.stack }'
+$ flan --eval 'try { => [1].with(@a, 1) } catch (e) { => e.stack }'
 [
   {
     builtIn: true,
-    name: @hash,
+    name: @with,
     span: {
       path: "core:base"
     }
   },
   {
     span: {
-      length: 11,
+      length: 15,
       path: "program",
       start: 9
     }
@@ -33,30 +33,31 @@ $ flan --eval 'try { => [1].hash(1) } catch (e) { => e.stack }'
 #
 
 $ flan own.flan
-argument: own.flan@767+15: *with, (none)
-keyword argument: own.flan@818+23: *locate, (none)
-other: own.flan@877+15: *hash, (none)
+argument: own.flan@806+15: *with, (none)
+keyword argument: own.flan@857+23: *locate, (none)
+other: own.flan@916+21: *write, (none)
 syntax error: nowhere: *parse, (none)
-breaker: own.flan@980+17: *break, (none)
-function: own.flan@1033+9: *modeOf, (none)
-constructor: own.flan@1078+12: *op new, (none)
-no instance: own.flan@1126+10: *op new, (none)
-operator: own.flan@1172+5: *infix /, (none)
-operand: own.flan@1213+7: *infix +, (none)
-operand's class: own.flan@1256+8: *infix +, (none)
-index: own.flan@1300+7: *op [], (none)
-slice: own.flan@1343+9: *op [..], (none)
-as: own.flan@1388+10: *infix as, (none)
-instanceof: own.flan@1434+14: *infix instanceof, (none)
-spread: own.flan@1488+1: *infix as, (none)
-argument spread: own.flan@1536+1: *infix as, (none)
-computed key: own.flan@1574+10: *record, (none)
-hole count: own.flan@1620+12: *emptyArray, (none)
-template: own.flan@1668+10: *interpolate, (none)
-pickle: own.flan@1714+7: *pickle, (none)
-message: own.flan@1757+14: *message, (none)
-applied message: own.flan@1807+19: *with, (none)
-guard's method: own.flan@1862+22: *assertAccepts, (none)
+breaker: own.flan@1025+17: *break, (none)
+function: own.flan@1078+9: *modeOf, (none)
+its keyword: own.flan@1123+41: *from, (none)
+constructor: own.flan@1200+12: *op new, (none)
+no instance: own.flan@1248+10: *op new, (none)
+operator: own.flan@1294+5: *infix /, (none)
+operand: own.flan@1335+7: *infix +, (none)
+operand's class: own.flan@1378+8: *infix +, (none)
+index: own.flan@1422+7: *op [], (none)
+slice: own.flan@1465+9: *op [..], (none)
+as: own.flan@1510+10: *infix as, (none)
+instanceof: own.flan@1556+14: *infix instanceof, (none)
+spread: own.flan@1610+1: *infix as, (none)
+argument spread: own.flan@1658+1: *infix as, (none)
+computed key: own.flan@1696+10: *record, (none)
+hole count: own.flan@1742+12: *emptyArray, (none)
+template: own.flan@1790+10: *interpolate, (none)
+pickle: own.flan@1836+7: *pickle, (none)
+message: own.flan@1879+14: *message, (none)
+applied message: own.flan@1929+19: *with, (none)
+guard's method: own.flan@1984+22: *assertAccepts, (none)
 --
 
 $ flan callers.flan
@@ -67,12 +68,12 @@ no getter: callers.flan@859+6: (none)
 no operator: callers.flan@900+2: (none)
 not callable: callers.flan@937+3: (none)
 not a class: callers.flan@975+9: (none)
-count: callers.flan@1019+10: (none)
-variadic count: callers.flan@1064+17: (none)
-record count: callers.flan@1116+21: (none)
-function count: callers.flan@1172+8: (none)
-own count: callers.flan@1215+7: (none)
-unknown keyword: callers.flan@1257+21: (none)
+count: callers.flan@1019+12: (none)
+variadic count: callers.flan@1066+17: (none)
+record count: callers.flan@1118+21: (none)
+function count: callers.flan@1174+8: (none)
+own count: callers.flan@1217+7: (none)
+unknown keyword: callers.flan@1259+19: (none)
 missing keyword: callers.flan@1313+3: (none)
 arguments' hole: callers.flan@1356+6: (none)
 argument guard: callers.flan@1398+6: (none)

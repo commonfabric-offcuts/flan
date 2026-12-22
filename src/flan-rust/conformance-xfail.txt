@@ -153,9 +153,6 @@ flan/docComments/docComments-attachment/main.case.txt: flan --debug-ast nested.f
 flan/docComments/docComments-sections/main.case.txt: flan --debug-ast=docs sections.flan | fvi --write-format=com... [cba8528d] needs --debug-ast
 flan/docComments/docComments-sections/main.case.txt: flan --debug-ast=docs stubs.flan | fvi --write-format=compac... [8db79bbc] needs --debug-ast
 flan/docComments/docComments-sections/main.case.txt: flan --debug-ast=docs optional.flan | fvi --write-format=com... [b08e2135] needs --debug-ast
-flan/errors/errors-frames/main.case.txt: flan --eval 'try { => [1].hash(1) } catch (e) { => e.stack }... [d00438c0] Method `hash` is not supported yet
-flan/errors/errors-frames/main.case.txt: flan own.flan [282961cb] Method `hash` is not supported yet
-flan/errors/errors-frames/main.case.txt: flan callers.flan [3bad77ef] Method `hash` is not supported yet
 flan/errors/errors-frames/main.case.txt: flan vat.flan [c45ddf7e] Grant `vats` is not supported yet
 flan/errors/errors-throw/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [668de34f] needs serialized fval1: AST input
 flan/errors/errors-throw/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [c0ff60eb] needs serialized fval1: AST input

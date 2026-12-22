@@ -1,5 +1,6 @@
 import { locationOf } from core:errors
-import { fval1 } from core:dataFormats
+import { fval1, json } from core:dataFormats
+import { from } from core:guards
 import { modeOf } from core:tty
 
 ---
@@ -24,10 +25,11 @@ const finished = block b { => breaker b }
 
 show("argument",         fn () => [1].with(@a, 1))
 show("keyword argument", fn () => [1].locate(1, from: @a))
-show("other",            fn () => "x".hash(@none))
+show("other",            fn () => json.write(stdout, 1))
 show("syntax error",     fn () => fval1.parse("["))
 show("breaker",          fn () => finished.break(1))
 show("function",         fn () => modeOf(5))
+show("its keyword",      fn () => from(fn (-) => true, span: { start: -1 }))
 show("constructor",      fn () => new Error(5))
 show("no instance",      fn () => new Int(5))
 show("operator",         fn () => 1 / 0)

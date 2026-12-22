@@ -49,6 +49,14 @@ describe('Frames', () => {
     })).toBe(SITE);
   });
 
+  test('has none of a function which gets the caller of an argument for later', () => {
+    const func = new FabricFunction(
+      new IotaFactory().makeIota('f'), 0, () => null);
+
+    expect(siteAfter(SITE, () => FabricObject.callerForLater('from', 1, func)))
+      .toBe(SITE);
+  });
+
   test('registers the note once and for all', () => {
     expect(() => FabricObject.registerCallbackNote(() => { /* None. */ }))
       .toThrow(FlanArgError);
