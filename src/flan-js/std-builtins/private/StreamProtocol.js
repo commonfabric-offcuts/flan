@@ -1,9 +1,11 @@
 import {
-  FabricBlob, FabricInt, FabricRecord
+  FabricBlob, FabricInt, FabricRecord, FabricSymbol
 } from '@this/data-model';
-import { FlanError, FlanRuntimeError, FlanSyntaxError } from '@this/error';
 import {
-  FabricForwarder, FabricInputStream, FabricRewindableInputStream,
+  FlanError, FlanRuntimeError, FlanSyntaxError, ProblemCatalog
+} from '@this/error';
+import {
+  FabricError, FabricForwarder, FabricInputStream, FabricRewindableInputStream,
   FabricStreamMark
 } from '@this/std-core';
 import { MessageText } from '@this/text-syntax';
@@ -151,9 +153,7 @@ export class StreamProtocol {
 
       return StreamProtocol.#validateLocation(raw);
     } catch (e) {
-      if ((e instanceof FlanRuntimeError)
-          && ((e.problem?.name === 'ClassLacksMethod')
-            || (e.problem?.name === 'ObjectLacksMethod'))) {
+      if (StreamProtocol.#isLackOfLocation(e)) {
         return { byte: 0, line: 1, column: 1, afterCR: false };
       }
 
@@ -365,6 +365,39 @@ export class StreamProtocol {
     return (value === null)
       ? '`void`'
       : `a value of class \`${MessageText.contentOf(value.className)}\``;
+  }
+
+  /**
+   * Indicates whether an error of a forwarder's `get location` says that the
+   * forwarded object lacks that getter. It is an `Error`, made again in the
+   * calling vat, and one which the getter's own code raised is no such one.
+   *
+   * @param {*} error The error.
+   * @returns {boolean} `true` if it does.
+   */
+  static #isLackOfLocation(error) {
+    const value = (error instanceof FlanRuntimeError) ? error.value : null;
+
+    if (!(value instanceof FabricError)) {
+      return false;
+    }
+
+    const { payload, tag } = value.problem;
+    const problemName      = ProblemCatalog.nameOfTag(tag.string);
+    const factOf           = (/** @type {string} */ name) => {
+      const fact = (payload instanceof FabricRecord)
+        ? payload.getElseNull(name)
+        : null;
+
+      return (fact instanceof FabricSymbol) ? fact.string : null;
+    };
+
+    // An object of a built-in class lacks it by the one, and any other by the
+    // other.
+    return ((problemName === 'ClassLacksMethod')
+        && (factOf('name') === 'get location'))
+      || ((problemName === 'ObjectLacksMethod')
+        && (factOf('form') === 'getter') && (factOf('name') === 'location'));
   }
 
   /**

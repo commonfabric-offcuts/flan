@@ -1,13 +1,13 @@
 import {
-  FabricArray, FabricBlob, FabricBoolean, FabricInt, FabricRecord, FabricString,
-  FabricSymbol, IotaFactory
+  FabricArray, FabricBlob, FabricBoolean, FabricInt, FabricPickle, FabricRecord,
+  FabricString, FabricSymbol, IotaFactory
 } from '@this/data-model';
-import { FlanRuntimeError, FlanSyntaxError } from '@this/error';
+import { FlanRuntimeError, FlanSyntaxError, ProblemCatalog } from '@this/error';
 import {
   FabricDataFormat, FabricDataFormats, FabricFormatReader
 } from '@this/std-builtins';
 import {
-  FabricForwarder, FabricInputStream, FabricRewindableInputStream,
+  FabricError, FabricForwarder, FabricInputStream, FabricRewindableInputStream,
   FabricStreamMark
 } from '@this/std-core';
 import { Utf8 } from '@this/util';
@@ -116,6 +116,26 @@ const rewindableStream = (
 };
 
 /**
+ * Makes what a forwarder throws for a method which the forwarded object lacks:
+ * as for any error of a cross-vat call, the carrier of an `Error`, made again
+ * in the calling vat.
+ *
+ * @param {string} methodName The method's name.
+ * @param {string} className The object's class's name.
+ * @returns {FlanRuntimeError} The error.
+ */
+const lackOfMethod = (methodName, className) => {
+  const { name, facts } = /** @type {*} */ (
+    FlanRuntimeError.unsupportedMethod(methodName, className).problem);
+  const payload         = new FabricRecord(Object.entries(facts)
+    .map(([k, v]) => [k, new FabricSymbol(v)]));
+  const problem         = new FabricPickle(
+    new FabricSymbol(ProblemCatalog.tagOf(name)), payload);
+
+  return new FabricError(TEST_IOTAS.makeIota(), problem, null, []).carrier;
+};
+
+/**
  * Wraps any `FabricObject` (a stream or mark) in a `FabricForwarder` that
  * dispatches public methods through `_model_<name>`, crossing returned
  * `FabricStreamMark`s as `FabricForwarder`s too.
@@ -131,7 +151,7 @@ const forwardTo = (target, name = 'test') => new FabricForwarder(
     const fn = target[`_model_${methodName}`];
 
     if (typeof fn !== 'function') {
-      throw FlanRuntimeError.unsupportedMethod(methodName, target.className);
+      throw lackOfMethod(methodName, target.className);
     }
 
     const result = (keywords.size === 0)
@@ -160,7 +180,7 @@ const customForwarder = (handlers, name = 'custom') => new FabricForwarder(
     const fn = handlers[methodName];
 
     if (typeof fn !== 'function') {
-      throw FlanRuntimeError.unsupportedMethod(methodName, 'FakeStream');
+      throw lackOfMethod(methodName, 'FakeStream');
     }
 
     return fn(args, keywords);
