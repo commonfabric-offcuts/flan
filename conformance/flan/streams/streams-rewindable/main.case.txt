@@ -86,6 +86,13 @@ program:1:76: Argument 1 of `."op new"()` must be an `InputStream`; got a value 
 --
 exit 1
 
+$ flan --eval 'import { RewindableInputStream } from core:base; new RewindableInputStream(stdin, z: 1, a: 2)' < empty.txt
+--
+stderr:
+program:1:50-93: Method `."op new"()` takes no keyword arguments `a` and `z`.
+--
+exit 1
+
 #
 # Wrapping partly-read `stdin` with bounded format fallback and mixed reads.
 #

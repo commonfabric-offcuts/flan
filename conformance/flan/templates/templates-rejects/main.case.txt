@@ -189,6 +189,13 @@ program:1:4-15: A template hole without a directive takes no keyword argument `f
 --
 exit 1
 
+$ fvi --no-read '`a ${1, k: 2, minWidth: 3, j: 4} b`'
+--
+stderr:
+program:1:4-32: A template hole without a directive takes no keyword arguments `j` and `k`.
+--
+exit 1
+
 $ fvi --no-read '`a ${1, minWidth: "x"} b`'
 --
 stderr:

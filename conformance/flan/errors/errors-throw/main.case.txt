@@ -144,6 +144,23 @@ program:1:7-12: Cannot throw a value of class `OutputStream`: a `throw` takes an
 --
 exit 1
 
+# Only a `Throw` made otherwise than by parsing has a keyword other than
+# `cause` and `stack`; every one is named, in key order.
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Throw@1 { problem: #core.flan.ast.Literal@1 { value: #a@1(1) }, keywords: #core.flan.ast.Literal@1 { value: { zz: 1 } } } }'
+--
+stderr:
+Cannot use keyword `zz` in a `throw`: it takes only `cause` and `stack`.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Throw@1 { problem: #core.flan.ast.Literal@1 { value: #a@1(1) }, keywords: #core.flan.ast.Literal@1 { value: { zz: 1, stack: [], aa: 2 } } } }'
+--
+stderr:
+Cannot use keywords `aa` and `zz` in a `throw`: it takes only `cause` and `stack`.
+--
+exit 1
+
 # Ending the run, it passes through a `catch`, and runs no `finally`.
 
 $ flan --eval 'try { throw 5 } catch (unused e) { => @caught } finally { stdout.printStr("finally\n") }'

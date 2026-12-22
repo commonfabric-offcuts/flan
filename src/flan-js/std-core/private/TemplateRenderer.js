@@ -229,7 +229,7 @@ export class TemplateRenderer {
           && PrintFormat.FORMATS.includes(name)) {
         options.push([key, keywordValue]);
       } else {
-        throw TemplateRenderer.#keywordError(name, key, index);
+        throw TemplateRenderer.#keywordError(name, keywords, index);
       }
     }
 
@@ -450,21 +450,36 @@ export class TemplateRenderer {
   }
 
   /**
-   * Gets the error for a keyword a hole's directive does not take: an
-   * unknown directive's error, if the directive is unknown.
+   * Gets the error for a hole with a keyword its directive does not take:
+   * an unknown directive's error, if the directive is unknown, and otherwise
+   * the error which names every keyword of the hole which its directive does
+   * not take.
    *
    * @param {?string} name The directive, or `null` for none.
-   * @param {string} key The keyword.
+   * @param {ReadonlyArray<[string, BaseFabricValue]>} keywords The hole's
+   *   keyword arguments.
    * @param {number} index Which argument of `interpolate` the hole is.
    * @returns {FlanRuntimeError} The error.
    */
-  static #keywordError(name, key, index) {
+  static #keywordError(name, keywords, index) {
     if ((name !== null) && (name !== TemplateRenderer.#QUOTE)
         && !PrintFormat.FORMATS.includes(name)) {
       return FlanRuntimeError.templateUnknownDirective(name, index);
     }
 
-    return FlanRuntimeError.templateKeyword(name, key, index);
+    // The directive is known. Every hole takes the widths and `array`, and
+    // one with a data format's directive takes that format's keywords, as
+    // `#render()` takes them.
+    const format = (name !== null) && (name !== TemplateRenderer.#QUOTE);
+    const takes  = (/** @type {string} */ key) =>
+      (key === TemplateRenderer.#MIN_WIDTH)
+        || (key === TemplateRenderer.#MAX_WIDTH)
+        || (key === TemplateRenderer.#ARRAY)
+        || (format && TemplateRenderer.#FORMAT_KEYWORDS.has(key));
+
+    return FlanRuntimeError.templateKeyword(name,
+      BaseFabricValue.keywordsNotTaken(keywords.map(([key]) => key), takes),
+      index);
   }
 
   /**

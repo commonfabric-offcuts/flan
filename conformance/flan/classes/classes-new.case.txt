@@ -152,6 +152,13 @@ program:1:1-27: Method `."op new"()` takes no keyword argument `what`.
 --
 exit 1
 
+$ fvi --no-read 'new Error(#p@1(1), what: 3, stack: [], aa: 4)'
+--
+stderr:
+program:1:1-45: Method `."op new"()` takes no keyword arguments `aa` and `what`.
+--
+exit 1
+
 $ fvi --no-read --write-format=compact 'try { new Error(1) } catch (e) { => e.problem }'
 #core.problem.ArgWrongClass@1{callee:@method,className:@Int,expected:[@Pickle],index:1,name:@"op new"}
 --

@@ -368,6 +368,12 @@ export class ProblemCatalog {
         : `${quoted.slice(0, -1).join(', ')}, ${last} ${quoted.at(-1)}`;
     };
 
+    // A list of keywords, after the word for one of them, made plural for
+    // more than one: ``keyword argument `k` `` for one, ``keyword arguments
+    // `j` and `k` `` for two.
+    const keywords = (keys, word) => `${word}${(keys.length === 1) ? '' : 's'}`
+      + ` ${wordList(keys, 'and')}`;
+
     // What an option message says of its option: its start (`Print
     // option`), its noun (`print option`), and the word for what the options
     // are of (`print `), by the problem's `subject`.
@@ -654,10 +660,11 @@ export class ProblemCatalog {
           : `${subject(f)} requires the keyword argument`
             + ` \`${text(f.key)}\`.`],
 
-      ['KeywordUnknown', 'callee:symbol name?:symbol key:symbol',
+      ['KeywordUnknown', 'callee:symbol name?:symbol keys:symbols+',
         (f) => (subject(f) === null)
           ? null
-          : `${subject(f)} takes no keyword argument \`${text(f.key)}\`.`],
+          : `${subject(f)} takes no`
+            + ` ${keywords(f.keys, 'keyword argument')}.`],
 
       ['MarkLimitExceeded', 'limit:int',
         (f) => `Cannot read past a mark's limit of ${f.limit} `
@@ -953,13 +960,13 @@ export class ProblemCatalog {
         (f) => `Template piece ${f.piece} has an invalid escape:`
           + ` ${shown(f.why)}`],
 
-      ['TemplateKeywordUnknown', 'directive?:symbol key:symbol',
+      ['TemplateKeywordUnknown', 'directive?:symbol keys:symbols+',
         (f) => {
           const what = (f.directive === null)
             ? 'A template hole without a directive'
             : `Template directive \`${text(f.directive)}\``;
 
-          return `${what} takes no keyword argument \`${text(f.key)}\`.`;
+          return `${what} takes no ${keywords(f.keys, 'keyword argument')}.`;
         }],
 
       ['TemplateMaxBelowMin', 'min:int max:int',
@@ -980,9 +987,9 @@ export class ProblemCatalog {
         (f) => `The \`cause\` of a \`throw\` must be an \`Error\`; got`
           + ` ${value(f)}.`],
 
-      ['ThrowKeywordUnknown', 'key:symbol',
-        (f) => `Cannot use keyword \`${text(f.key)}\` in a \`throw\`: it`
-          + ' takes only `cause` and `stack`.'],
+      ['ThrowKeywordUnknown', 'keys:symbols+',
+        (f) => `Cannot use ${keywords(f.keys, 'keyword')} in a \`throw\`:`
+          + ' it takes only `cause` and `stack`.'],
 
       ['ThrowStackNotArray', 'className:symbol',
         (f) => `The \`stack\` of a \`throw\` must be an \`Array\`; got`

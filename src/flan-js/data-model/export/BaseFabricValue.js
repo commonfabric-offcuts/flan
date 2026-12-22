@@ -1,4 +1,5 @@
 import { FlanArgError, FlanInternalError, FlanRuntimeError } from '@this/error';
+import { StringUtil } from '@this/util';
 
 /**
  * @typedef {new (...args: any[]) => BaseFabricValue} ValueClass A concrete
@@ -961,6 +962,29 @@ export class BaseFabricValue {
    */
   static keywordArgsOf(method) {
     return BaseFabricValue.#keywordMethods.get(method);
+  }
+
+  /**
+   * Gets the keywords of a call which its callee does not take, for the
+   * error which reports them: every one of them, not only the first which a
+   * check of the call finds, in key order (that of a record's keys), so that
+   * the error is the same whatever the order of the keywords given, and
+   * however the call was written. Only the code which makes that error calls
+   * this, once a check has found a keyword which the callee does not take.
+   *
+   * @param {Iterable<string>} keys The keywords the call gives, each once.
+   * @param {?(key: string) => boolean} [takes] Whether the callee takes a
+   *   keyword, or `null` (the default) for a callee which takes none.
+   * @returns {ReadonlyArray<string>} The keywords it does not take, in key
+   *   order.
+   */
+  static keywordsNotTaken(keys, takes = null) {
+    const notTaken = (takes === null)
+      ? [...keys]
+      : [...keys].filter((key) => !takes(key));
+
+    return Object.freeze(
+      notTaken.sort((a, b) => StringUtil.compareStrings(a, b)));
   }
 
   /**

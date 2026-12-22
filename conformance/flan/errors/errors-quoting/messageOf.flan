@@ -3,7 +3,7 @@ import { messageOf } from core:errors
 [
   messageOf(#core.problem.KeywordUnknown@1 {
     callee: @method,
-    key: @"\e\u{9b,2028,feff}\t\u{d800}",
+    keys: [@"\e\u{9b,2028,feff}\t\u{d800}", @"a b"],
     name: @map
   }),
   messageOf(#my.Oops@1 { why: "\e\u{9b,2028,feff}\t\u{d800}" })

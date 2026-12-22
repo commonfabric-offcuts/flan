@@ -181,11 +181,12 @@ export class MethodCaller {
 
     if (accepted === undefined) {
       throw this.#noKeyword(receiver,
-        /** @type {string} */ (keywords.keys().next().value));
+        BaseFabricValue.keywordsNotTaken(keywords.keys()));
     } else if (accepted !== null) {
       for (const key of keywords.keys()) {
         if (!accepted.includes(key)) {
-          throw this.#noKeyword(receiver, key);
+          throw this.#noKeyword(receiver, BaseFabricValue.keywordsNotTaken(
+            keywords.keys(), (k) => accepted.includes(k)));
         }
       }
     }
@@ -323,27 +324,27 @@ export class MethodCaller {
   }
 
   /**
-   * Makes the error for a keyword argument the method does not take.
+   * Makes the error for keyword arguments the method does not take.
    *
    * @param {BaseFabricValue} receiver The receiver.
-   * @param {string} key The keyword.
+   * @param {ReadonlyArray<string>} keys The keywords it does not take, in key
+   *   order.
    * @returns {FlanRuntimeError} The error.
    */
-  #noKeyword(receiver, key) {
+  #noKeyword(receiver, keys) {
     const form = MethodCaller.#formOf(this.#name);
 
     if (form === 'call') {
       // Only a function is called with this form; its error names it.
       return FlanRuntimeError.functionNoKeyword(
-        /** @type {*} */ (receiver).name ?? null, key);
+        /** @type {*} */ (receiver).name ?? null, keys);
     }
 
     const name = (form === 'getter')
       ? this.#name.slice(Call.GETTER_PREFIX.length)
       : this.#name;
 
-    return FlanRuntimeError.methodNoKeyword(
-      name, key);
+    return FlanRuntimeError.methodNoKeyword(name, keys);
   }
 
   /**

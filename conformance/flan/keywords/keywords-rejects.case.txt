@@ -46,6 +46,100 @@ program:1:17-26: Function `zero` takes no keyword argument `k`.
 exit 1
 
 #
+# The error names every keyword the callee does not take, not only the first,
+# in key order (the order of a record's keys), whatever order they are written
+# in and however the call is made: with its keyword arguments written out,
+# after a spread, with a computed keyword, a keyword spread, or an optional
+# keyword; of a function a program makes, a built-in function, and a built-in
+# method; and with keys which the message quotes with escapes, in the order of
+# their code points (`\u{ffff}` before `😀`).
+#
+
+$ fvi --no-read 'fn f() => 1; f(k: 1, j: 2)'
+--
+stderr:
+program:1:14-26: Function `f` takes no keyword arguments `j` and `k`.
+--
+exit 1
+
+$ fvi --no-read 'fn f() => 1; f(z: 1, k: 2, a: 3)'
+--
+stderr:
+program:1:14-32: Function `f` takes no keyword arguments `a`, `k`, and `z`.
+--
+exit 1
+
+$ fvi --no-read 'fn f(a: x) => x; f(k: 1, a: 1, j: 2)'
+--
+stderr:
+program:1:18-36: Function `f` takes no keyword arguments `j` and `k`.
+--
+exit 1
+
+$ fvi --no-read 'fn f() => 1; f(...[], k: 1, j: 2)'
+--
+stderr:
+program:1:14-33: Function `f` takes no keyword arguments `j` and `k`.
+--
+exit 1
+
+$ fvi --no-read 'fn f() => 1; f((@k): 1, j: 2)'
+--
+stderr:
+program:1:14-29: Function `f` takes no keyword arguments `j` and `k`.
+--
+exit 1
+
+$ fvi --no-read 'fn f() => 1; f(k: 1, ...: { j: 2 })'
+--
+stderr:
+program:1:14-35: Function `f` takes no keyword arguments `j` and `k`.
+--
+exit 1
+
+$ fvi --no-read 'fn f() => 1; f(k: ?1, j: 2, i: ?void)'
+--
+stderr:
+program:1:14-37: Function `f` takes no keyword arguments `j` and `k`.
+--
+exit 1
+
+$ fvi --no-read '(fn () => 1)(k: 1, j: 2)'
+--
+stderr:
+program:1:1-24: Function takes no keyword arguments `j` and `k`.
+--
+exit 1
+
+$ fvi --no-read 'import { messageOf } from core:errors; messageOf(#a@1{}, k: 1, j: 2)'
+--
+stderr:
+program:1:40-68: Function `messageOf` takes no keyword arguments `j` and `k`.
+--
+exit 1
+
+$ fvi --no-read '[1].concat(k: 1, j: 2)'
+--
+stderr:
+program:1:1-22: Method `.concat()` takes no keyword arguments `j` and `k`.
+--
+exit 1
+
+$ fvi --no-read '"abc".locate("b", zz: 1, from: 0, aa: 2)'
+--
+stderr:
+program:1:1-40: Method `.locate()` takes no keyword arguments `aa` and `zz`.
+--
+exit 1
+
+$ fvi --no-read 'fn f() => 1; f("b\tc": 1, "a b": 2, "😀": 3, "\u{ffff}": 4)'
+--
+stderr:
+program:1:14-58: Function `f` takes no keyword arguments `a b`, `b\tc`, `\u{ffff}`, and `😀`.
+--
+exit 1
+
+#
 # A required keyword argument left out with `?` is missing.
 #
 
