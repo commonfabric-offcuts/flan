@@ -533,7 +533,14 @@ exit 1
 $ flan --eval 'class A { static const x; static { const x = 1 } }'
 --
 stderr:
-program:1:34: Cannot declare `x` in a static block: it is a static variable's name.
+program:1:42: Cannot declare `x` in a static block: it is a static variable's name.
+--
+exit 1
+
+$ flan --eval 'class A { static const x; static { x = 1; const y = x; const x = y } }'
+--
+stderr:
+program:1:62: Cannot declare `x` in a static block: it is a static variable's name.
 --
 exit 1
 

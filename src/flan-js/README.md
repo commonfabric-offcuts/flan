@@ -51,15 +51,14 @@ order, each depending only on those before it:
   them.
 * `text-width/` (`@this/text-width`): the display width of text, as a
   terminal lays it out: `TextWidth`, and `TextCell`, a grapheme cluster
-  with its width, over the external `string-width`.
+  with its width.
 * `sha256/` (`@this/sha256`): `Sha256`, which picks the best available
   implementation: the host's `node:crypto` under Node (private
   `NodeHasher`, the one library file that touches a Node module, which it
   asks the host for at run time rather than importing), chosen as it loads,
-  and otherwise the pure-JS `@noble/hashes` (`NobleHasher`), one of the
-  project's two external runtime dependencies (`string-width` is the
-  other), imported on demand by `Sha256.init()` (which `Flan.init()`
-  calls).
+  and otherwise the pure-JS `@noble/hashes` (`NobleHasher`), the
+  project's one external runtime dependency, imported on demand by
+  `Sha256.init()` (which `Flan.init()` calls).
 * `lexer/` (`@this/lexer`): lexing infrastructure with no knowledge of any
   grammar: `CharStream` (a bounded-lookahead character stream over a chunk
   source, with marks), `Token`, `BaseTokenizer`, `PunctuationSet` (a

@@ -11,19 +11,10 @@
 "\u{1f1fa, 1f1fa}"     // A pair of regional indicators which is no flag: one.
 "\u{1f1fa}"            // A regional indicator alone: one.
 "\u{1f44d, 1f3fd}"     // An emoji with a skin tone modifier: two.
-"a\u{1f3fb}"           // A skin tone modifier after a letter: one.
+"a\u{1f3fb}"           // A letter and a skin tone, a swatch by itself: three.
 "\u{263a, 200d, 263a}" // A ZWJ sequence, no RGI emoji: two.
 
-// A ZWJ sequence of 17 thermometers, 50 UTF-16 code units: two.
-"""
-\u{1f321, 200d, 1f321, 200d, 1f321, 200d, 1f321, 200d, 1f321, 200d}\
-\u{1f321, 200d, 1f321, 200d, 1f321, 200d, 1f321, 200d, 1f321, 200d}\
-\u{1f321, 200d, 1f321, 200d, 1f321, 200d, 1f321, 200d, 1f321, 200d}\
-\u{1f321, 200d, 1f321}
--"""
-
-// One of 18, 53 code units, past the bound: one, the first thermometer's
-// width.
+// A ZWJ sequence of 18 thermometers, each narrow by itself: two.
 """
 \u{1f321, 200d, 1f321, 200d, 1f321, 200d, 1f321, 200d, 1f321, 200d}\
 \u{1f321, 200d, 1f321, 200d, 1f321, 200d, 1f321, 200d, 1f321, 200d}\

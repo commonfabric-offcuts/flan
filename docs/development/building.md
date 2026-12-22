@@ -1130,7 +1130,7 @@ literally, so a distribution that renames it is a mechanical rewrite.
 
 ### Dependencies
 
-The library has two external runtime dependencies. One is `@noble/hashes`,
+The library has one external runtime dependency, `@noble/hashes`,
 which `@this/sha256` falls back on for SHA-256 where the host has no
 implementation of its own (under Node it uses `node:crypto`). It is allowed
 because cryptographic code should come from a well-tested, widely trusted
@@ -1139,10 +1139,10 @@ the same shape, which is that of `base/content-hash` in the Common Fabric
 [`labs`](https://github.com/commonfabric/labs) project: a module that picks
 the best implementation available as it loads (the host's, such as
 `node:crypto` under Node) and otherwise falls back on the matching Noble
-package (`@noble/hashes`, `@noble/ed25519`, and so on). The other is
-`string-width`, which `@this/text-width` takes a grapheme cluster's display
-width from, as a terminal lays it out (that package's `README.md` states
-why that module). The project otherwise keeps to the ECMAScript built-ins.
+package (`@noble/hashes`, `@noble/ed25519`, and so on). The project otherwise
+keeps to the ECMAScript built-ins, and to data of its own for what those would
+take from the host's version of Unicode (see "Runtime neutrality" in the
+[JavaScript guidelines](./coding-guidelines/javascript.md#runtime-neutrality)).
 
 Each package's `package.json` declares its own external dependencies, the tree
 manifest collects them, and the typechecker's install in `out/typecheck/` has
@@ -1220,9 +1220,7 @@ host platform and architecture. So the binary is the same whatever Node the
 dev scripts run on; one build of Node both prepares the application (with its
 code cache) and holds it, as Node requires; and it is a build compiled with
 SEA support, which the Homebrew build of Node is not. The running Node only
-bundles the CLI and starts that `node`. The binary's Unicode data is that
-`node`'s, then, which can differ from the running Node's (see [determinism
-shortfalls](./determinism-shortfalls.md#unicode-data)).
+bundles the CLI and starts that `node`.
 
 `src/tester/build/SeaNodeRelease.js` names the version and holds the SHA-256
 of its archive for each platform the standalone build supports: macOS and
@@ -1546,11 +1544,17 @@ command to run. It takes a few seconds, and the same input makes the same files.
   each default palette, as colored text, which the built `fvi` writes (a value
   as FVAL1, with its prefix, and a program's value in `debug` form) at the depth
   `rgb` and the width 80, with the palette's `default` given a background which
-  suits it (see `StyleDemo.js`). The navigation lists a directory's pages in the
-  order in which its `index.html` does. A directory with no `index.html` needs a
-  label, in `SiteNav.js`. An `index.html` which lists a whole page of another
-  part of the site, as the data model's lists the pages of its types, their
-  classes' pages, has a link to it there too, labeled with the link's text.
+  suits it (see `StyleDemo.js`).
+* **Navigation.** The site has one list of its pages, those of the manual and of
+  the reference alike, [`docs/contents.md`](../contents.md). The navigation at
+  the side of each page is made from it, with its labels, and so are the links at
+  the page's end to the previous page and the next. A new page needs an entry
+  there, as does a new module or built-in class, which has a page of the
+  reference: the script exits with status 1 if a page has no entry, or more than
+  one, or if an entry's page is not there. An item is a link alone, for the
+  page; or "See" and a link, for a page whose own entry is elsewhere in the list,
+  as the data model has for the pages of its types; or text alone, for a group
+  of pages which has no page of its own.
 * **Links.** A link from one page to another is relative, so that the site can
   be served from any path, and a link to any other file is to that file on
   GitHub, on `main`. A link to the `.flan` file of a module or a skeleton, in
