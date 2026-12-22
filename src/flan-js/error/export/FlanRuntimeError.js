@@ -2032,7 +2032,7 @@ export class FlanRuntimeError extends FlanError {
    * Gets the location a message begins with, for a span:
    * `<path>@<start>+<length>`, or as much of that as the span has (no
    * `+<length>` for a length which is absent or `0`), or `null` if it has
-   * neither a path nor a start. The path is as it is but for the
+   * no start, and no path or an empty one. The path is as it is but for the
    * characters which are not graphic (see `MessageText.visibleOf()`).
    *
    * @param {ErrorSpan} span The span.
@@ -2045,7 +2045,7 @@ export class FlanRuntimeError extends FlanError {
     const length = span.length ?? 0;
 
     if (start === null) {
-      return path;
+      return (path === '') ? null : path;
     }
 
     const where = `${path ?? ''}@${start}`;
