@@ -6,14 +6,17 @@ use std::fmt;
 use std::io::Write;
 use std::sync::Arc;
 
-use flan_data_model::{FabricArray, FabricRecord, RuntimeError, Value};
+use flan_data_model::{FabricArray, FabricRecord, Problem, RuntimeError, Value};
 use flan_parse::{
     BindingInfo, BindingKind, ParseError, ParseMode, ScopeBindings, check_program, parse_program,
+    reference_text_of,
 };
-use flan_util::Wtf8String;
+use flan_util::{Span, Wtf8String, name_text_of_wtf8};
 
+use crate::builtins::{core_tty_record, is_known_core_source, resolve_core_binding};
 use crate::compile::{CompileEnv, TopLevelEntry, TopLevelSlot, compile_program};
 use crate::heap::{BreakerId, CheckpointLog, SessionHeap};
+use crate::problem_err;
 #[cfg(test)]
 use crate::runtime_value::IoStreamWriter;
 use crate::runtime_value::{
@@ -127,14 +130,17 @@ pub struct Session {
     prelude: HashMap<Wtf8String, RuntimeValue>,
     universal_prelude_scope: ScopeBindings,
     cli_prelude_scope: ScopeBindings,
+    cli_prelude_namespaces: HashMap<Wtf8String, Wtf8String>,
     grants: HashMap<Wtf8String, RuntimeValue>,
     grants_scope: ScopeBindings,
     top_level: HashMap<Wtf8String, TopLevelEntry>,
     top_level_scope: ScopeBindings,
+    top_level_namespaces: HashMap<Wtf8String, Wtf8String>,
     auto_last_value: bool,
     last_value: Option<RuntimeValue>,
     next_iota_id: i64,
     exit_breaker_id: BreakerId,
+    core_tty_cache: Option<RuntimeValue>,
     heap: SessionHeap,
     sources: SourceStore,
 }
@@ -172,7 +178,7 @@ impl Session {
             intr_key.clone(),
             RuntimeValue::Intrinsics {
                 id: intrinsics_id,
-                exit: exit_breaker,
+                exit: Some(exit_breaker),
             },
         );
         universal_prelude_scope.insert(
@@ -183,6 +189,7 @@ impl Session {
         );
 
         let mut cli_prelude_scope = universal_prelude_scope.clone();
+        let mut cli_prelude_namespaces = HashMap::new();
         for &ns in CLI_PRELUDE_NAMESPACES {
             cli_prelude_scope.insert(
                 Wtf8String::from(ns),
@@ -190,6 +197,8 @@ impl Session {
                     kind: BindingKind::Namespace,
                 },
             );
+            cli_prelude_namespaces
+                .insert(Wtf8String::from(ns), Wtf8String::from(format!("core:{ns}")));
         }
 
         let stdout = OutputStreamHandle::with_stream_writer(
@@ -249,17 +258,33 @@ impl Session {
             prelude,
             universal_prelude_scope,
             cli_prelude_scope,
+            cli_prelude_namespaces,
             grants,
             grants_scope,
             top_level: HashMap::new(),
             top_level_scope: HashMap::new(),
+            top_level_namespaces: HashMap::new(),
             auto_last_value: true,
             last_value: None,
             next_iota_id: 4,
             exit_breaker_id,
+            core_tty_cache: None,
             heap,
             sources: SourceStore::new(),
         }
+    }
+
+    fn resolve_core_tty(&mut self) -> RuntimeValue {
+        if let Some(cached) = &self.core_tty_cache {
+            return cached.clone();
+        }
+        let resolve_id = self.next_iota_id;
+        self.next_iota_id += 1;
+        let overlay_id = self.next_iota_id;
+        self.next_iota_id += 1;
+        let record = core_tty_record(resolve_id, overlay_id);
+        self.core_tty_cache = Some(record.clone());
+        record
     }
 
     /// Creates a new session using the provided `stdout` and `stderr` sinks
@@ -384,6 +409,12 @@ impl Session {
         path: Option<&str>,
         mode: ParseMode,
     ) -> Result<Option<RuntimeValue>, EvalError> {
+        if flan_util::exceeds_utf16_len(source.as_bytes(), flan_data_model::MAX_STRING_LENGTH) {
+            return Err(EvalError::Runtime(problem_err(Problem::TextTooLong {
+                max: num_bigint::BigInt::from(flan_data_model::MAX_STRING_LENGTH),
+            })));
+        }
+
         // `FlanRunner` recognizes serialized FVAL1 AST programs via
         // `/^[ \t\n\r]*fval1:/` (FVAL1 whitespace only, not arbitrary Unicode
         // whitespace such as U+00A0) in Program and Eval modes (not REPL).
@@ -432,8 +463,145 @@ impl Session {
         )?;
 
         self.sources.clear_error_pins();
+
+        let mut resolved_imports: HashMap<Wtf8String, RuntimeValue> = HashMap::new();
+        let attach_path = |sp: &Span| -> Span {
+            Span {
+                path: sp.path.clone().or_else(|| path.map(str::to_string)),
+                start: sp.start,
+                length: sp.length,
+            }
+        };
+
+        // Resolve prelude and prior-REPL namespace references BEFORE the
+        // program's own `import` declarations, matching JS (`FlanRunner` /
+        // `FlanRepl` prepending `CommandLinePrelude.IMPORTS` ahead of the
+        // program's imports).
+        for r in &program.namespace_refs {
+            let src = if is_repl {
+                self.top_level_namespaces
+                    .get(&r.namespace)
+                    .or_else(|| self.cli_prelude_namespaces.get(&r.namespace))
+            } else {
+                self.cli_prelude_namespaces.get(&r.namespace)
+            }
+            .cloned()
+            .expect("namespace ref belongs to known namespace");
+            let ref_span = attach_path(&r.span);
+            if src.as_str() == Some("core:options")
+                || (src.as_str() == Some("core:") && r.key.as_str() == Some("options"))
+            {
+                return Err(EvalError::Unsupported(
+                    "Import source `core:options` is not supported yet.".to_string(),
+                ));
+            }
+            if src.as_str() == Some("core:guards")
+                || (src.as_str() == Some("core:") && r.key.as_str() == Some("guards"))
+            {
+                return Err(EvalError::Unsupported(
+                    "Import source `core:guards` is not supported yet.".to_string(),
+                ));
+            }
+            if !is_known_core_source(&src) {
+                return Err(EvalError::Runtime(
+                    problem_err(Problem::ImportNoSource {
+                        source: src,
+                        span: Some(ref_span.clone()),
+                    })
+                    .with_span(ref_span),
+                ));
+            }
+            if src.as_str() == Some("core:tty") {
+                let _ = self.resolve_core_tty();
+            }
+            let val = resolve_core_binding(&src, &r.key, &mut || self.resolve_core_tty());
+            let Some(val) = val else {
+                let reference = format!(
+                    "{}.{}",
+                    reference_text_of(&r.namespace),
+                    name_text_of_wtf8(&r.key)
+                );
+                return Err(EvalError::Runtime(
+                    problem_err(Problem::ImportNoNamespaceName {
+                        reference: Wtf8String::from(reference),
+                        name: r.key.clone(),
+                        source: src,
+                        span: Some(ref_span.clone()),
+                    })
+                    .with_span(ref_span),
+                ));
+            };
+            resolved_imports.insert(r.name.clone(), val);
+        }
+
+        for imp in &program.imports {
+            let imp_span = attach_path(&imp.span);
+            if imp.source.as_str() == Some("core:options") {
+                return Err(EvalError::Unsupported(
+                    "Import source `core:options` is not supported yet.".to_string(),
+                ));
+            }
+            if imp.source.as_str() == Some("core:guards") {
+                return Err(EvalError::Unsupported(
+                    "Import source `core:guards` is not supported yet.".to_string(),
+                ));
+            }
+            if !is_known_core_source(&imp.source) {
+                return Err(EvalError::Runtime(
+                    problem_err(Problem::ImportNoSource {
+                        source: imp.source.clone(),
+                        span: Some(imp_span.clone()),
+                    })
+                    .with_span(imp_span),
+                ));
+            }
+            if imp.source.as_str() == Some("core:tty") {
+                let _ = self.resolve_core_tty();
+            }
+            for b in &imp.bindings {
+                if imp.source.as_str() == Some("core:") && b.key.as_str() == Some("options") {
+                    return Err(EvalError::Unsupported(
+                        "Import source `core:options` is not supported yet.".to_string(),
+                    ));
+                }
+                if imp.source.as_str() == Some("core:") && b.key.as_str() == Some("guards") {
+                    return Err(EvalError::Unsupported(
+                        "Import source `core:guards` is not supported yet.".to_string(),
+                    ));
+                }
+                let val =
+                    resolve_core_binding(&imp.source, &b.key, &mut || self.resolve_core_tty());
+                let Some(val) = val else {
+                    if let Some(ref ns) = imp.namespace {
+                        let ref_span = attach_path(&b.span);
+                        let reference =
+                            format!("{}.{}", reference_text_of(ns), name_text_of_wtf8(&b.key));
+                        return Err(EvalError::Runtime(
+                            problem_err(Problem::ImportNoNamespaceName {
+                                reference: Wtf8String::from(reference),
+                                name: b.key.clone(),
+                                source: imp.source.clone(),
+                                span: Some(ref_span.clone()),
+                            })
+                            .with_span(ref_span),
+                        ));
+                    }
+                    return Err(EvalError::Runtime(
+                        problem_err(Problem::ImportNoName {
+                            name: b.key.clone(),
+                            source: imp.source.clone(),
+                            span: Some(imp_span.clone()),
+                        })
+                        .with_span(imp_span),
+                    ));
+                };
+                resolved_imports.insert(b.name.clone(), val);
+            }
+        }
+
         let source_entry = self.sources.record(path, source, is_repl);
         let compile_env = CompileEnv {
+            imports: &resolved_imports,
             prelude: &self.prelude,
             grants: &self.grants,
             top_level: &self.top_level,
@@ -465,6 +633,41 @@ impl Session {
             Ok(root_res) => {
                 if is_repl {
                     let underscore = Wtf8String::from("_");
+                    for imp in &program.imports {
+                        if let Some(ref ns) = imp.namespace {
+                            if ns == &underscore {
+                                self.auto_last_value = false;
+                            }
+                            self.top_level_scope.insert(
+                                ns.clone(),
+                                BindingInfo {
+                                    kind: BindingKind::Namespace,
+                                },
+                            );
+                            self.top_level_namespaces
+                                .insert(ns.clone(), imp.source.clone());
+                        } else {
+                            for b in &imp.bindings {
+                                if b.name == underscore {
+                                    self.auto_last_value = false;
+                                }
+                                self.top_level_scope.insert(
+                                    b.name.clone(),
+                                    BindingInfo {
+                                        kind: BindingKind::Import,
+                                    },
+                                );
+                                self.top_level.insert(
+                                    b.name.clone(),
+                                    TopLevelEntry {
+                                        slot: TopLevelSlot::Val(
+                                            resolved_imports.get(&b.name).cloned(),
+                                        ),
+                                    },
+                                );
+                            }
+                        }
+                    }
                     for spec in &code.root_top_bindings {
                         if spec.name == underscore {
                             self.auto_last_value = false;

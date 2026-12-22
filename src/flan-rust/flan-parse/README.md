@@ -19,11 +19,12 @@ for the Flan programming language, based on the JS reference's
   forms, `unused` declarations, functions, parameter lists, guards (`:: G`,
   `:: ?G`, `:: void`), `return`, named `block` / `breaker` / `break` /
   `continue`, `while`, `try` / `catch` / `finally`, `throw` (unbraced and
-  braced), keyword/spread call arguments, message literals, `target(*message)`,
-  and `=>` placement rules.
+  braced), top-of-program named and namespace `import` declarations,
+  `<namespace>.<key>` references, keyword/spread call arguments, message
+  literals, `target(*message)`, and `=>` placement rules.
 * `check`: validates loop/named-block breaks (`LoopBreaks`), ignored results,
-  self-referencing initializers, unused bindings, immutable guard names
-  (`MutableGuard`), and unbound variables before evaluation.
+  self-referencing initializers, unused bindings and imports, immutable guard
+  names (`MutableGuard`), and unbound variables before evaluation.
 
 ## References
 

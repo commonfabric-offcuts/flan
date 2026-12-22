@@ -9,8 +9,11 @@
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use flan_data_model::{MAX_INT_BITS, MAX_SYMBOL_LENGTH};
-use flan_util::{MAX_IDENTIFIER_LENGTH, Wtf8Buf, Wtf8String, is_unquoted_tag};
+use flan_data_model::{MAX_INT_BITS, MAX_STRING_LENGTH, MAX_SYMBOL_LENGTH};
+use flan_util::{
+    MAX_IDENTIFIER_LENGTH, Wtf8Buf, Wtf8String, decode_wtf8_next, exceeds_utf16_len,
+    is_unquoted_tag, is_wtf8_boundary,
+};
 use num_bigint::{BigInt, Sign};
 
 use crate::syntax_error::{SyntaxError, SyntaxLocation};
@@ -129,10 +132,11 @@ pub struct LexerMark {
     tag_expected: bool,
 }
 
-/// Streaming cursor and tokenizers over an FVAL1 source `&str`.
+/// Streaming cursor and tokenizers over an FVAL1 source `&str` or WTF-8
+/// [`Wtf8String`].
 pub struct Lexer<'a> {
     id: u64,
-    src: &'a str,
+    src: Option<&'a str>,
     bytes: &'a [u8],
     path: Option<&'a str>,
     pos: usize,
@@ -141,11 +145,25 @@ pub struct Lexer<'a> {
 }
 
 impl<'a> Lexer<'a> {
-    /// Creates a new lexer over `src` with optional `path`.
+    /// Creates a new lexer over UTF-8 `src` with optional `path`.
     pub fn new(src: &'a str, path: Option<&'a str>) -> Self {
         Self {
             id: NEXT_LEXER_ID.fetch_add(1, Ordering::Relaxed),
-            src,
+            src: Some(src),
+            bytes: src.as_bytes(),
+            path,
+            pos: 0,
+            tag_position: None,
+            tag_expected: false,
+        }
+    }
+
+    /// Creates a new lexer over a WTF-8 [`Wtf8String`] with optional `path`,
+    /// reading code points in token order without prescanning ahead.
+    pub(crate) fn new_wtf8(src: &'a Wtf8String, path: Option<&'a str>) -> Self {
+        Self {
+            id: NEXT_LEXER_ID.fetch_add(1, Ordering::Relaxed),
+            src: src.as_str(),
             bytes: src.as_bytes(),
             path,
             pos: 0,
@@ -166,14 +184,11 @@ impl<'a> Lexer<'a> {
     }
 
     /// Restores the lexer's position and tag-place state from `mark` if it
-    /// belongs to this lexer and points to a valid UTF-8 character boundary.
+    /// belongs to this lexer and points to a valid WTF-8 code-point boundary.
     /// Returns `false` without changing the cursor otherwise.
     #[inline]
     pub fn reset(&mut self, mark: LexerMark) -> bool {
-        if mark.lexer_id == self.id
-            && mark.pos <= self.bytes.len()
-            && self.src.is_char_boundary(mark.pos)
-        {
+        if mark.lexer_id == self.id && is_wtf8_boundary(self.bytes, mark.pos) {
             self.pos = mark.pos;
             self.tag_position = mark.tag_position;
             self.tag_expected = mark.tag_expected;
@@ -183,12 +198,12 @@ impl<'a> Lexer<'a> {
         }
     }
 
-    /// Rewinds or moves the byte cursor to `pos` if `pos` is a valid UTF-8
-    /// character boundary in the source text, returning `false` without
+    /// Rewinds or moves the byte cursor to `pos` if `pos` is a valid WTF-8
+    /// code-point boundary in the source text, returning `false` without
     /// changing the cursor otherwise.
     #[inline]
     pub fn try_set_pos(&mut self, pos: usize) -> bool {
-        if pos <= self.bytes.len() && self.src.is_char_boundary(pos) {
+        if is_wtf8_boundary(self.bytes, pos) {
             self.pos = pos;
             true
         } else {
@@ -196,10 +211,26 @@ impl<'a> Lexer<'a> {
         }
     }
 
-    /// Returns the full source text.
+    /// Returns the full UTF-8 source text.
+    ///
+    /// Panics if this lexer was constructed over non-UTF-8 WTF-8 input.
     #[inline]
     pub fn src(&self) -> &'a str {
-        self.src
+        self.src.expect("Lexer::src requires UTF-8 input")
+    }
+
+    /// Returns a UTF-8 slice for `start..end`, or `None` if out of bounds or
+    /// containing unpaired surrogates.
+    #[inline]
+    pub(crate) fn slice_utf8(&self, start: usize, end: usize) -> Option<&'a str> {
+        let slice = self.bytes.get(start..end)?;
+        std::str::from_utf8(slice).ok()
+    }
+
+    /// Returns the raw WTF-8 byte slice for `start..end`.
+    #[inline]
+    pub(crate) fn slice_bytes(&self, start: usize, end: usize) -> &'a [u8] {
+        self.bytes.get(start..end).unwrap_or(&[])
     }
 
     /// Returns the optional source path.
@@ -214,15 +245,15 @@ impl<'a> Lexer<'a> {
         self.pos
     }
 
-    /// Advances the byte offset by `n` if `self.pos + n` is a valid UTF-8
-    /// character boundary in the source text, returning `false` without
+    /// Advances the byte offset by `n` if `self.pos + n` is a valid WTF-8
+    /// code-point boundary in the source text, returning `false` without
     /// changing the cursor otherwise.
     #[inline]
     pub fn try_advance(&mut self, n: usize) -> bool {
         let Some(next) = self.pos.checked_add(n) else {
             return false;
         };
-        if next <= self.bytes.len() && self.src.is_char_boundary(next) {
+        if is_wtf8_boundary(self.bytes, next) {
             self.pos = next;
             true
         } else {
@@ -234,8 +265,9 @@ impl<'a> Lexer<'a> {
     /// the cursor on a character boundary.
     #[inline]
     pub fn advance_char(&mut self) -> Option<char> {
-        let ch = self.src[self.pos..].chars().next()?;
-        self.pos += ch.len_utf8();
+        let (cp, next) = decode_wtf8_next(self.bytes, self.pos)?;
+        let ch = char::from_u32(cp)?;
+        self.pos = next;
         Some(ch)
     }
 
@@ -262,7 +294,10 @@ impl<'a> Lexer<'a> {
     /// Computes a [`SyntaxLocation`] for `byte_offset` in the source text.
     #[cold]
     pub fn location_at(&self, byte_offset: usize) -> SyntaxLocation {
-        SyntaxLocation::from_offset(self.src, self.path, byte_offset)
+        match self.src {
+            Some(utf8) => SyntaxLocation::from_offset(utf8, self.path, byte_offset),
+            None => SyntaxLocation::from_wtf8_offset(self.bytes, self.path, byte_offset),
+        }
     }
 
     /// Marks the next token scanned as being in a tag's place (such as a
@@ -432,7 +467,7 @@ impl<'a> Lexer<'a> {
         while self.pos < self.bytes.len() && is_word_byte(self.bytes[self.pos]) {
             self.pos += 1;
         }
-        &self.src[start..self.pos]
+        std::str::from_utf8(&self.bytes[start..self.pos]).expect("word bytes are ASCII")
     }
 
     /// Scans one ordinary value token at the current cursor position (without
@@ -476,9 +511,10 @@ impl<'a> Lexer<'a> {
                 })
             }
             _ => {
-                let ch = self.src[start..].chars().next().expect("non-empty slice");
-                Err(SyntaxError::unexpected_character(
-                    ch,
+                let (cp, _) =
+                    decode_wtf8_next(self.bytes, start).expect("non-empty valid WTF-8 slice");
+                Err(SyntaxError::unexpected_code_point(
+                    cp,
                     self.location_at(start),
                 ))
             }
@@ -690,7 +726,8 @@ impl<'a> Lexer<'a> {
         }
 
         let is_run = self.scan_word_rest(true);
-        let name = &self.src[name_pos..self.pos];
+        let name =
+            std::str::from_utf8(&self.bytes[name_pos..self.pos]).expect("symbol name is ASCII");
         if is_run && is_ident_start_byte(first) && name.len() <= MAX_IDENTIFIER_LENGTH {
             return Ok(Token {
                 kind: TokenKind::Symbol(Wtf8String::from(name)),
@@ -722,7 +759,8 @@ impl<'a> Lexer<'a> {
         }
         self.scan_number_run();
 
-        let text_so_far = &self.src[start..self.pos];
+        let text_so_far =
+            std::str::from_utf8(&self.bytes[start..self.pos]).expect("number run is ASCII");
         if matches!(text_so_far.as_bytes().last(), Some(b'e' | b'E'))
             && matches!(self.peek_byte(), Some(b'+' | b'-'))
             && matches_to_exponent(text_so_far)
@@ -735,7 +773,9 @@ impl<'a> Lexer<'a> {
         let val = if is_tag {
             NumberValue::Deferred
         } else {
-            self.classify_number(&self.src[start..end], start)?
+            let num_text =
+                std::str::from_utf8(&self.bytes[start..end]).expect("number token is ASCII");
+            self.classify_number(num_text, start)?
         };
         Ok(Token {
             kind: TokenKind::Number(val),
@@ -899,10 +939,11 @@ impl<'a> Lexer<'a> {
 
     fn read_string(&mut self) -> Result<Wtf8String, SyntaxError> {
         debug_assert_eq!(self.peek_byte(), Some(b'"'));
+        let token_start = self.pos;
         self.pos += 1;
 
         if self.peek_byte() == Some(b'"') && self.peek_byte_at(1) == Some(b'"') {
-            return self.read_multiline_string();
+            return self.read_multiline_string(token_start);
         }
 
         let mut buf = Wtf8Buf::new();
@@ -911,17 +952,35 @@ impl<'a> Lexer<'a> {
             while self.pos < self.bytes.len() && is_single_line_string_byte(self.bytes[self.pos]) {
                 self.pos += 1;
             }
+            if exceeds_utf16_len(&self.bytes[token_start..self.pos], MAX_STRING_LENGTH) {
+                return Err(SyntaxError::token_too_long(
+                    MAX_STRING_LENGTH,
+                    self.location_at(token_start),
+                ));
+            }
             if self.pos > run_start {
-                buf.push_str(&self.src[run_start..self.pos]);
+                push_wtf8_run(&mut buf, &self.bytes[run_start..self.pos]);
             }
 
             match self.peek_byte() {
                 Some(b'"') => {
                     self.pos += 1;
+                    if exceeds_utf16_len(&self.bytes[token_start..self.pos], MAX_STRING_LENGTH) {
+                        return Err(SyntaxError::token_too_long(
+                            MAX_STRING_LENGTH,
+                            self.location_at(token_start),
+                        ));
+                    }
                     return Ok(buf.into_string());
                 }
                 Some(b'\\') => {
                     self.scan_escape(&mut buf)?;
+                    if exceeds_utf16_len(&self.bytes[token_start..self.pos], MAX_STRING_LENGTH) {
+                        return Err(SyntaxError::token_too_long(
+                            MAX_STRING_LENGTH,
+                            self.location_at(token_start),
+                        ));
+                    }
                 }
                 None | Some(b'\n' | b'\r') => {
                     return Err(SyntaxError::unterminated_string(self.location_at(self.pos)));
@@ -936,7 +995,7 @@ impl<'a> Lexer<'a> {
         }
     }
 
-    fn read_multiline_string(&mut self) -> Result<Wtf8String, SyntaxError> {
+    fn read_multiline_string(&mut self, token_start: usize) -> Result<Wtf8String, SyntaxError> {
         let mut count = 1usize;
         while self.peek_byte() == Some(b'"') {
             self.pos += 1;
@@ -956,6 +1015,12 @@ impl<'a> Lexer<'a> {
 
         let content_start = self.pos;
         let indentation = self.scan_to_closing_run(count);
+        if exceeds_utf16_len(&self.bytes[token_start..self.pos], MAX_STRING_LENGTH) {
+            return Err(SyntaxError::token_too_long(
+                MAX_STRING_LENGTH,
+                self.location_at(token_start),
+            ));
+        }
         self.pos = content_start;
 
         let mut buf = Wtf8Buf::new();
@@ -1007,7 +1072,8 @@ impl<'a> Lexer<'a> {
                 has_lead_quotes = true;
             }
             let lead_text = if has_lead_quotes {
-                &self.src[lead_quotes_start..self.pos]
+                std::str::from_utf8(&self.bytes[lead_quotes_start..self.pos])
+                    .expect("leading quotes are ASCII")
             } else {
                 ""
             };
@@ -1080,7 +1146,7 @@ impl<'a> Lexer<'a> {
                 self.pos += 1;
             }
             if self.pos > run_start {
-                buf.push_str(&self.src[run_start..self.pos]);
+                push_wtf8_run(buf, &self.bytes[run_start..self.pos]);
             }
 
             match self.peek_byte() {
@@ -1114,7 +1180,7 @@ impl<'a> Lexer<'a> {
         while self.pos < self.bytes.len() && matches!(self.bytes[self.pos], b' ' | b'\t') {
             self.pos += 1;
         }
-        &self.src[start..self.pos]
+        std::str::from_utf8(&self.bytes[start..self.pos]).expect("indent bytes are ASCII")
     }
 
     fn consume_line_break(&mut self) -> bool {
@@ -1226,11 +1292,12 @@ impl<'a> Lexer<'a> {
                 Err(SyntaxError::unterminated_string(self.location_at(esc_pos)))
             }
             Some(_) => {
-                let ch = self.src[self.pos..]
-                    .chars()
-                    .next()
-                    .expect("non-empty slice");
-                Err(SyntaxError::invalid_escape(ch, self.location_at(esc_pos)))
+                let (cp, _) =
+                    decode_wtf8_next(self.bytes, self.pos).expect("non-empty valid WTF-8 slice");
+                Err(SyntaxError::invalid_escape_code_point(
+                    cp,
+                    self.location_at(esc_pos),
+                ))
             }
         }
     }
@@ -1240,7 +1307,7 @@ impl<'a> Lexer<'a> {
         while self.pos < self.bytes.len() && self.bytes[self.pos].is_ascii_hexdigit() {
             self.pos += 1;
         }
-        &self.src[start..self.pos]
+        std::str::from_utf8(&self.bytes[start..self.pos]).expect("hex digits are ASCII")
     }
 
     fn push_unicode_hex(
@@ -1411,6 +1478,21 @@ fn is_float_body(s: &str) -> bool {
         has_dot_or_exp = true;
     }
     has_dot_or_exp && i == bytes.len()
+}
+
+fn push_wtf8_run(buf: &mut Wtf8Buf, slice: &[u8]) {
+    if let Ok(s) = std::str::from_utf8(slice) {
+        buf.push_str(s);
+        return;
+    }
+    let mut pos = 0usize;
+    while pos < slice.len() {
+        let Some((cp, next)) = decode_wtf8_next(slice, pos) else {
+            break;
+        };
+        let _ = buf.push_code_point(cp);
+        pos = next;
+    }
 }
 
 #[cfg(test)]

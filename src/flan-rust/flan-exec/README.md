@@ -31,11 +31,23 @@ desugared calls; reading or writing serialized ASTs is not yet supported.
 * `session`: `Session`, `HostGrants`, `EvalError`, and REPL checkpoint commit
   and rollback.
 * `runtime_value`: `RuntimeValue` combining all 14 `flan-data-model` types with
-  identity-bearing runtime objects (`Iota`, built-in `Class` and metaclass
-  objects, `Function`, `Breaker`, `Error`, `Intrinsics`, `OutputStream`),
-  sparse runtime arrays, runtime messages, `StreamWriter` error propagation
-  (`ReaderGone` / `StreamWriteFailed`), iterative drop and `debug`/FVAL1
-  rendering, and comparison semantics.
+  identity-bearing runtime objects (`Iota`, all 41 built-in `Class` and
+  metaclass objects, `Function`, `BuiltinFn`, `Breaker`, `Error`, `DataFormat`,
+  `Intrinsics`, `OutputStream`), sparse runtime arrays, runtime messages,
+  `StreamWriter` error propagation (`ReaderGone` / `StreamWriteFailed`),
+  iterative drop and `debug`/FVAL1 rendering, and comparison semantics.
+* `builtins`: `core:base`, `core:dataFormats`, `core:errors`,
+  `core:implementation`, `core:intrinsics` (shared standard intrinsics without
+  `.iota()` or `.exit`), `core:tty` (with vat-local `overlayPalette` and
+  `resolvePalette`), and naked `core:` namespace records, plus built-in
+  functions (`locationOf`, `messageOf`, `modeOf`, `overlayPalette`,
+  `resolvePalette`).
+* `formats`: host `DataFormat` dispatch (`formats/mod.rs`) over pure iterative
+  JSON/JSONC (`formats/json.rs`) and FVJ1 (`formats/fvj1.rs`) codecs
+  (including `KeyPair@1` and `Unavailable@1` validation), `PrintFormat`
+  options (`layout`, `indent`, `tty` via `flan-tty`), incremental write and
+  output-bound early stopping, WTF-8 text/path preservation, and strict UTF-8
+  `Blob` decoding.
 * `methods`: arithmetic (including correctly rounded `flan_util::float_pow` and
   ECMA-262 `Math.round`), bitwise operators, `as` coercions, `instanceof`,
   comparison, indexing, getters, `Class.accepts`/`assertAccepts`, and core
@@ -55,11 +67,15 @@ with `cause` and `stack`), `Error` and `Breaker` runtime values,
 recursive `fn` statement runs, flat closures, optional/rest/keyword/
 keyword-rest/placeholder parameters, call spreads and keyword arguments,
 argument and result guards `:: G` / `:: ?G` / `:: void`, and `return`),
-`target(*message)`, getters, indexing, core built-in methods, and `Program`,
-`Eval`, and persistent `Repl` modes (with `_`, implicit top-level `let`,
+`target(*message)`, getters, indexing, core built-in methods, named and
+namespace `import` declarations (`core:base`, `core:dataFormats`, `core:errors`,
+`core:implementation`, `core:intrinsics`, `core:tty`, and naked `core:`),
+`DataFormat` parsing and writing, and `Program`, `Eval`, and persistent `Repl`
+modes (with `_`, implicit top-level `let`, persistent imports/namespaces,
 earlier-entry source lookup, and cell-identity checkpoint rollback on
-`ends_run` errors). `import`, templates, array/record spreads, classes, slices,
-and serialized AST input are outside this slice.
+`ends_run` errors). `core:options`, `core:guards`, `flanCode.parse`, templates,
+array/record spreads, classes, slices, and serialized AST input are outside this
+slice.
 
 ## References
 
@@ -69,6 +85,11 @@ and serialized AST input are outside this slice.
   `FuncsExec` runs, and guard evaluation order.
 * `docs/manual/limits.md`: comparison depth, call depth, and same-value rules.
 * `docs/manual/runtime/`: built-in classes, functions, comparisons, `iota`,
-  `intrinsics`, and streams.
-* `docs/manual/formats/debug.md`: `debug` formatting of identity-bearing
-  objects.
+  `intrinsics`, `imports.md`, `implementation.md`, `data-formats.md`, `tty.md`,
+  and streams.
+* `docs/manual/formats/`: `debug.md`, `json.md`, and `fvj1.md` (and
+  `docs/manual/data-model/standard-pickle-tags.md`).
+* JS reference sources: `src/flan-js/codec-json/`, `src/flan-js/codec-fvj1/`,
+  `src/flan-js/standard-pickles/`, `src/flan-js/error/export/ProblemCatalog.js`,
+  `src/flan-js/std-builtins/`, `src/flan-js/std-print/`, and
+  `src/flan-system/core/tty.flan`.

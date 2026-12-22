@@ -120,6 +120,13 @@ pub trait OutputSink {
     /// Emits a line break followed by `indent` (if non-empty, as
     /// [`SpanKind::Indent`]).
     fn newline(&mut self, indent: &str);
+
+    /// Returns `true` when the sink has stopped accepting output (for example,
+    /// after an I/O write error or output length limit), allowing writers to
+    /// halt traversal immediately.
+    fn should_stop(&self) -> bool {
+        false
+    }
 }
 
 /// An [`OutputSink`] that collects plain unstyled text into a [`String`].

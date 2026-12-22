@@ -3247,6 +3247,20 @@ impl<'a> Vm<'a> {
         if is_function_call && let RuntimeValue::Function(ref fh) = recv {
             return self.invoke_user_function(fh.id, pos_args, keywords, span);
         }
+        if is_function_call && let RuntimeValue::BuiltinFn(bf) = recv {
+            return match crate::builtins::call_builtin_fn(bf, &pos_args, &keywords) {
+                Ok(val) => Ok(VmAction::Value(val)),
+                Err(EvalError::Runtime(re)) => {
+                    let err_with_span = if re.is_self_located() {
+                        re
+                    } else {
+                        re.with_span(span)
+                    };
+                    Err(EvalError::Runtime(err_with_span))
+                }
+                Err(other) => Err(other),
+            };
+        }
 
         if let RuntimeValue::Breaker(ref bh) = recv
             && method_name.as_ref().and_then(|n| n.as_str()) == Some("break")

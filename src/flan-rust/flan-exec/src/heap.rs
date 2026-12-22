@@ -616,9 +616,12 @@ fn trace_runtime_value<'a>(
                 cur = arc.cause.as_ref();
             }
         }
-        RuntimeValue::Intrinsics { exit, .. } => {
+        RuntimeValue::Intrinsics {
+            exit: Some(exit), ..
+        } => {
             mark_breaker_id(exit.id, mark_gen, breaker_marks);
         }
+        RuntimeValue::Intrinsics { exit: None, .. } => {}
         RuntimeValue::RuntimeArray(arr) => {
             if seen_containers.insert(Arc::as_ptr(arr) as usize) {
                 for (_, elem) in arr.entries() {
@@ -647,6 +650,8 @@ fn trace_runtime_value<'a>(
         RuntimeValue::Data(_)
         | RuntimeValue::Iota(_)
         | RuntimeValue::Class(_)
-        | RuntimeValue::OutputStream(_) => {}
+        | RuntimeValue::OutputStream(_)
+        | RuntimeValue::DataFormat(_)
+        | RuntimeValue::BuiltinFn(_) => {}
     }
 }

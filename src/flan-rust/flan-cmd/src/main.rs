@@ -17,9 +17,11 @@ use std::env;
 use std::fs::File;
 use std::io::{self, IsTerminal, Read, Write};
 use std::process::ExitCode;
+use std::sync::{Arc, Mutex};
 
+use flan::data_model::MAX_STRING_LENGTH;
 use flan::exec::StreamWriteError;
-use flan::tty::{AnsiRenderer, Palette, RenderWidth, Rgb, StreamFacts, StreamStyles, TtyOptions};
+use flan::tty::{AnsiRenderer, Palette, RenderWidth, StreamFacts, StreamStyles, TtyOptions};
 use flan::{
     EvalError, HostGrants, Layout, ParseMode, RuntimeError, RuntimeValue, Session, SyntaxLocation,
     parse_value, stringify_runtime_debug, write_runtime_debug,
@@ -27,7 +29,8 @@ use flan::{
 
 use crate::editor::{LineEditor, PromptInput, PromptRead, TimedRead};
 use crate::streams::{
-    PartialLineFlag, READER_GONE_STATUS, RunStatus, StandardStreams, WRITE_FAILED_STATUS,
+    PartialLineFlag, READER_GONE_STATUS, RunStatus, StandardStreams, StyleProvider,
+    WRITE_FAILED_STATUS,
 };
 use crate::usage::{SESSION_HELP, SIGINT_HINT, VERSION, usage_text};
 
@@ -295,31 +298,32 @@ fn errno_code_of(err: &io::Error) -> String {
     }
 }
 
-/// Reads all bytes from standard input without swallowing OS errors such as
-/// `EBADF` (Rust's `std::io::stdin()` on Unix maps `EBADF` to EOF).
-fn read_all_stdin(out: &mut Vec<u8>) -> io::Result<()> {
-    #[cfg(unix)]
-    {
-        let mut buf = [0u8; 8192];
-        loop {
-            // SAFETY: `buf` is valid for `buf.len()` writable bytes.
-            let n = unsafe { libc::read(libc::STDIN_FILENO, buf.as_mut_ptr().cast(), buf.len()) };
-            if n == 0 {
-                return Ok(());
-            }
-            if n < 0 {
+/// `Read` adapter over `STDIN_FILENO` on Unix so OS errors such as `EBADF`
+/// are returned instead of mapped to EOF by `std::io::stdin()`.
+struct RawStdin;
+
+impl Read for RawStdin {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        #[cfg(unix)]
+        {
+            loop {
+                // SAFETY: `buf` is valid for `buf.len()` writable bytes.
+                let n =
+                    unsafe { libc::read(libc::STDIN_FILENO, buf.as_mut_ptr().cast(), buf.len()) };
+                if n >= 0 {
+                    return Ok(n as usize);
+                }
                 let err = io::Error::last_os_error();
                 if err.kind() == io::ErrorKind::Interrupted {
                     continue;
                 }
                 return Err(err);
             }
-            out.extend_from_slice(&buf[..n as usize]);
         }
-    }
-    #[cfg(not(unix))]
-    {
-        io::stdin().read_to_end(out).map(|_| ())
+        #[cfg(not(unix))]
+        {
+            io::stdin().read(buf)
+        }
     }
 }
 
@@ -337,30 +341,55 @@ fn decode_source_utf8(bytes: Vec<u8>, path: &str) -> Result<String, String> {
     }
 }
 
-fn read_program_file(path: &str) -> Result<(String, String), String> {
-    if path == "-" {
-        let mut bytes = Vec::new();
-        read_all_stdin(&mut bytes)
-            .map_err(|e| format!("stdin: Cannot read: {}.", errno_code_of(&e)))?;
-        let text = decode_source_utf8(bytes, "stdin")?;
-        Ok((text, "stdin".to_string()))
-    } else {
-        let mut file = File::open(path).map_err(|e| {
-            format!(
-                "flan: {}: Cannot open file: {}.",
-                flan::util::visible_of(path),
-                errno_code_of(&e)
-            )
-        })?;
-        let mut bytes = Vec::new();
-        file.read_to_end(&mut bytes).map_err(|e| {
+fn read_bounded_utf8_limit<R: Read>(
+    mut reader: R,
+    path: &str,
+    max_units: usize,
+) -> Result<String, String> {
+    let mut bytes = Vec::new();
+    let mut chunk = [0u8; 64 * 1024];
+    let mut utf16_units = 0usize;
+    loop {
+        let n = reader.read(&mut chunk).map_err(|e| {
             format!(
                 "{}: Cannot read: {}.",
                 flan::util::visible_of(path),
                 errno_code_of(&e)
             )
         })?;
-        let text = decode_source_utf8(bytes, path)?;
+        if n == 0 {
+            break;
+        }
+        let slice = &chunk[..n];
+        for &b in slice {
+            if (b & 0xc0) != 0x80 {
+                utf16_units += 1 + usize::from(b >= 0xf0);
+            }
+        }
+        if utf16_units > max_units {
+            return Err(format!(
+                "{}: Text too long: more than {max_units} UTF-16 code units.",
+                flan::util::visible_of(path)
+            ));
+        }
+        bytes.extend_from_slice(slice);
+    }
+    decode_source_utf8(bytes, path)
+}
+
+fn read_program_file(path: &str) -> Result<(String, String), String> {
+    if path == "-" {
+        let text = read_bounded_utf8_limit(RawStdin, "stdin", MAX_STRING_LENGTH)?;
+        Ok((text, "stdin".to_string()))
+    } else {
+        let file = File::open(path).map_err(|e| {
+            format!(
+                "flan: {}: Cannot open file: {}.",
+                flan::util::visible_of(path),
+                errno_code_of(&e)
+            )
+        })?;
+        let text = read_bounded_utf8_limit(file, path, MAX_STRING_LENGTH)?;
         Ok((text, path.to_string()))
     }
 }
@@ -386,9 +415,9 @@ fn render_runtime_value(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn run_batch<Q: FnMut() -> Option<Rgb>>(
+fn run_batch(
     session: &mut Session,
-    styles: &mut StreamStyles<Q>,
+    styles: &dyn StyleProvider,
     text: &str,
     source_path: &str,
     mode: ParseMode,
@@ -598,11 +627,11 @@ struct SessionMode {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn run_session<R: Read, Q: FnMut() -> Option<Rgb>, F: FnMut() -> bool, P: FnMut() -> Vec<u8>>(
+fn run_session<R: Read, F: FnMut() -> bool, P: FnMut() -> Vec<u8>>(
     stdin: &mut R,
     streams: &StandardStreams,
     session: &mut Session,
-    styles: &mut StreamStyles<Q>,
+    styles: &dyn StyleProvider,
     partial: &PartialLineFlag,
     mode: SessionMode,
     mut check_sigint: F,
@@ -805,9 +834,9 @@ fn run_session<R: Read, Q: FnMut() -> Option<Rgb>, F: FnMut() -> bool, P: FnMut(
     exit_code
 }
 
-fn eval_session_entry<Q: FnMut() -> Option<Rgb>>(
+fn eval_session_entry(
     session: &mut Session,
-    styles: &mut StreamStyles<Q>,
+    styles: &dyn StyleProvider,
     text: &str,
     entry_num: usize,
     streams: &StandardStreams,
@@ -859,15 +888,16 @@ fn stdio_session(
     stdout_facts: StreamFacts,
     stderr_facts: StreamFacts,
     streams: &StandardStreams,
+    styles: Arc<dyn StyleProvider>,
     args: Vec<String>,
     argv: Vec<String>,
     env: BTreeMap<String, String>,
 ) -> Session {
     Session::with_grants(HostGrants {
-        stdout_writer: streams.stdout_grant(),
+        stdout_writer: streams.stdout_grant_styled(Arc::clone(&styles)),
         stdout_is_tty: stdout_facts.is_terminal,
         stdout_cols: stdout_facts.columns,
-        stderr_writer: streams.stderr_grant(),
+        stderr_writer: streams.stderr_grant_styled(styles),
         stderr_is_tty: stderr_facts.is_terminal,
         stderr_cols: stderr_facts.columns,
         args,
@@ -954,24 +984,25 @@ fn main() -> ExitCode {
         }
         CliAction::Eval { program, args, tty } => {
             let streams = StandardStreams::process(true, None);
-            let mut styles = StreamStyles::new(
+            let styles: Arc<dyn StyleProvider> = Arc::new(Mutex::new(StreamStyles::new(
                 tty,
                 env_map.clone(),
                 stdout_facts,
                 stderr_facts,
                 terminal::query_background,
-            );
+            )));
             let mut session = stdio_session(
                 stdout_facts,
                 stderr_facts,
                 &streams,
+                Arc::clone(&styles),
                 args,
                 raw_argv,
                 env_map,
             );
             run_batch(
                 &mut session,
-                &mut styles,
+                styles.as_ref(),
                 &program,
                 "program",
                 ParseMode::Eval,
@@ -983,24 +1014,25 @@ fn main() -> ExitCode {
             let streams = StandardStreams::process(true, None);
             match read_program_file(&path) {
                 Ok((text, source_path)) => {
-                    let mut styles = StreamStyles::new(
+                    let styles: Arc<dyn StyleProvider> = Arc::new(Mutex::new(StreamStyles::new(
                         tty,
                         env_map.clone(),
                         stdout_facts,
                         stderr_facts,
                         terminal::query_background,
-                    );
+                    )));
                     let mut session = stdio_session(
                         stdout_facts,
                         stderr_facts,
                         &streams,
+                        Arc::clone(&styles),
                         args,
                         raw_argv,
                         env_map,
                     );
                     run_batch(
                         &mut session,
-                        &mut styles,
+                        styles.as_ref(),
                         &text,
                         &source_path,
                         ParseMode::Program,
@@ -1016,13 +1048,13 @@ fn main() -> ExitCode {
         }
         CliAction::Interactive { tty } => {
             let both_tty = stdin_is_tty && stdout_is_tty;
-            let mut styles = StreamStyles::new(
+            let styles: Arc<dyn StyleProvider> = Arc::new(Mutex::new(StreamStyles::new(
                 tty,
                 env_map.clone(),
                 stdout_facts,
                 stderr_facts,
                 terminal::query_background,
-            );
+            )));
             if !both_tty {
                 styles.warm();
                 terminal::install_session_signal_handlers();
@@ -1033,6 +1065,7 @@ fn main() -> ExitCode {
                 stdout_facts,
                 stderr_facts,
                 &streams,
+                Arc::clone(&styles),
                 Vec::new(),
                 raw_argv,
                 env_map,
@@ -1042,7 +1075,7 @@ fn main() -> ExitCode {
                 &mut stdin,
                 &streams,
                 &mut session,
-                &mut styles,
+                styles.as_ref(),
                 &partial,
                 SessionMode {
                     interactive_prompts: true,
@@ -1073,8 +1106,8 @@ mod tests {
 
     use super::{
         CliAction, PartialLineFlag, SESSION_HELP, SIGINT_HINT, SessionMode, StandardStreams,
-        VERSION, decode_source_utf8, js_trim, parse_cli, parse_slash_command, parse_tty_option,
-        read_program_file, run_batch, run_session,
+        StyleProvider, VERSION, decode_source_utf8, js_trim, parse_cli, parse_slash_command,
+        parse_tty_option, read_bounded_utf8_limit, read_program_file, run_batch, run_session,
     };
     use crate::streams::RawFdIo;
 
@@ -1102,14 +1135,36 @@ mod tests {
         args.iter().map(|x| (*x).to_string()).collect()
     }
 
-    fn plain_styles() -> StreamStyles<impl FnMut() -> Option<flan::tty::Rgb>> {
-        StreamStyles::new(
+    fn plain_styles() -> Arc<dyn StyleProvider> {
+        Arc::new(Mutex::new(StreamStyles::new(
             TtyOptions::none(),
             BTreeMap::new(),
             StreamFacts::default(),
             StreamFacts::default(),
             || None,
-        )
+        )))
+    }
+
+    fn test_streams_with_styles(
+        hold_stdout: bool,
+        partial: Option<PartialLineFlag>,
+        styles: Arc<dyn StyleProvider>,
+    ) -> (StandardStreams, Arc<Mutex<SharedIoState>>, Session) {
+        let state = Arc::new(Mutex::new(SharedIoState::default()));
+        let streams =
+            StandardStreams::with_io(Box::new(SharedIo(state.clone())), hold_stdout, partial);
+        let session = Session::with_grants(HostGrants {
+            stdout_writer: streams.stdout_grant_styled(Arc::clone(&styles)),
+            stdout_is_tty: false,
+            stdout_cols: None,
+            stderr_writer: streams.stderr_grant_styled(styles),
+            stderr_is_tty: false,
+            stderr_cols: None,
+            args: Vec::new(),
+            argv: s(&["flan"]),
+            env: BTreeMap::new(),
+        });
+        (streams, state, session)
     }
 
     fn test_streams(
@@ -1205,11 +1260,11 @@ mod tests {
 
     #[test]
     fn runs_eval_program_and_reports_utf8_and_directory_read_errors() {
-        let mut styles = plain_styles();
+        let styles = plain_styles();
         let (streams, state, mut session) = test_streams(true, None);
         let code = run_batch(
             &mut session,
-            &mut styles,
+            styles.as_ref(),
             "const n = [1, 2, 3].length; => [n, n]",
             "program",
             ParseMode::Eval,
@@ -1230,6 +1285,14 @@ mod tests {
             "bad.flan:1:3: Invalid UTF-8 byte sequence at byte 2."
         );
 
+        // Bounded UTF-8 program reader stops early when exceeding the string-length limit.
+        let too_long_err =
+            read_bounded_utf8_limit(Cursor::new(b"abcdef"), "big.flan", 5).unwrap_err();
+        assert_eq!(
+            too_long_err,
+            "big.flan: Text too long: more than 5 UTF-16 code units."
+        );
+
         // Reading a directory succeeds at open() and fails at read() with EISDIR.
         #[cfg(unix)]
         {
@@ -1244,17 +1307,18 @@ mod tests {
     #[test]
     fn renders_styled_eval_output_with_tty_option() {
         let tty = parse_tty_option("{ color: @ansi16, colorMode: @light, width: 50 }").unwrap();
-        let mut styles = StreamStyles::new(
+        let styles: Arc<dyn StyleProvider> = Arc::new(Mutex::new(StreamStyles::new(
             tty,
             BTreeMap::new(),
             StreamFacts::default(),
             StreamFacts::default(),
             || None,
-        );
-        let (streams, state, mut session) = test_streams(true, None);
+        )));
+        let (streams, state, mut session) =
+            test_streams_with_styles(true, None, Arc::clone(&styles));
         let code = run_batch(
             &mut session,
-            &mut styles,
+            styles.as_ref(),
             "{ a: 1, b: \"hi\" }",
             "program",
             ParseMode::Eval,
@@ -1266,6 +1330,68 @@ mod tests {
         assert!(rendered.contains("\x1b[1;31ma\x1b[0m"));
         assert!(rendered.contains("\x1b[34m1\x1b[0m"));
         assert!(rendered.contains("\x1b[32m\"hi\"\x1b[0m"));
+
+        // Program's own `debug.write` to stdout/stderr inherits `--tty` color
+        // and width when omitted, and respects explicit `palette: {}` or `width: @none`.
+        let long = "0123456789".repeat(7);
+        for (tty_str, prog, check_stderr, expected) in [
+            (
+                "{ color: @ansi16 }",
+                "import { debug } from core:dataFormats; debug.write(stdout, [1, \"x\"], layout: @compact); stdout.printStr(\"s\\n\")",
+                false,
+                "[\x1b[34m1\x1b[0m,\x1b[32m\"x\"\x1b[0m]\ns\n".to_string(),
+            ),
+            (
+                "{ color: @ansi16 }",
+                "import { debug } from core:dataFormats; debug.write(stderr, [1, \"x\"], layout: @compact)",
+                true,
+                "[\x1b[34m1\x1b[0m,\x1b[32m\"x\"\x1b[0m]\n".to_string(),
+            ),
+            (
+                "{ color: @ansi16, width: 50 }",
+                &format!(
+                    "import {{ debug }} from core:dataFormats; debug.write(stdout, \"{long}\", palette: {{}})"
+                ),
+                false,
+                "\"012345678901234567890123456789012345678901234567\\\n8901234567890123456789\"\n"
+                    .to_string(),
+            ),
+            (
+                "{ color: @ansi16, width: 50 }",
+                &format!(
+                    "import {{ debug }} from core:dataFormats; debug.write(stdout, \"{long}\", width: @none)"
+                ),
+                false,
+                format!("\x1b[32m\"{long}\"\x1b[0m\n"),
+            ),
+        ] {
+            let tty = parse_tty_option(tty_str).unwrap();
+            let st: Arc<dyn StyleProvider> = Arc::new(Mutex::new(StreamStyles::new(
+                tty,
+                BTreeMap::new(),
+                StreamFacts::default(),
+                StreamFacts::default(),
+                || None,
+            )));
+            let (streams, state, mut session) =
+                test_streams_with_styles(true, None, Arc::clone(&st));
+            let code = run_batch(
+                &mut session,
+                st.as_ref(),
+                prog,
+                "program",
+                ParseMode::Eval,
+                true,
+                &streams,
+            );
+            assert_eq!(code, 0, "prog={prog}");
+            let got = if check_stderr {
+                String::from_utf8(state.lock().unwrap().stderr.clone()).unwrap()
+            } else {
+                String::from_utf8(state.lock().unwrap().stdout.clone()).unwrap()
+            };
+            assert_eq!(got, expected, "prog={prog}");
+        }
     }
 
     #[test]
@@ -1278,7 +1404,7 @@ mod tests {
         assert_eq!(parse_slash_command("/123"), None);
 
         let partial = PartialLineFlag::default();
-        let mut styles = plain_styles();
+        let styles = plain_styles();
         let (streams, state, mut session) = test_streams(false, Some(partial.clone()));
 
         let mut script = Vec::new();
@@ -1300,7 +1426,7 @@ mod tests {
             &mut input,
             &streams,
             &mut session,
-            &mut styles,
+            styles.as_ref(),
             &partial,
             SessionMode {
                 interactive_prompts: true,
@@ -1347,14 +1473,14 @@ mod tests {
         }
 
         let partial = PartialLineFlag::default();
-        let mut styles = plain_styles();
+        let styles = plain_styles();
         let (streams, state, mut session) = test_streams(false, Some(partial.clone()));
         let mut reader = SigintReader { step: 0 };
         let code = run_session(
             &mut reader,
             &streams,
             &mut session,
-            &mut styles,
+            styles.as_ref(),
             &partial,
             SessionMode {
                 interactive_prompts: true,
@@ -1401,14 +1527,14 @@ mod tests {
         script.extend_from_slice(b"\x04"); // empty Ctrl-D -> exit 0
 
         let partial = PartialLineFlag::default();
-        let mut styles = plain_styles();
+        let styles = plain_styles();
         let (streams, state, mut session) = test_streams(false, Some(partial.clone()));
         let mut reader = Cursor::new(script);
         let code = run_session(
             &mut reader,
             &streams,
             &mut session,
-            &mut styles,
+            styles.as_ref(),
             &partial,
             SessionMode {
                 interactive_prompts: true,
@@ -1440,14 +1566,14 @@ mod tests {
         // Non-TTY stdout (`both_tty = false`): no newline before prompt after
         // partial line, and no trailing newline on EOF.
         let partial2 = PartialLineFlag::default();
-        let mut styles2 = plain_styles();
+        let styles2 = plain_styles();
         let (streams2, state2, mut session2) = test_streams(false, Some(partial2.clone()));
         let mut reader2 = Cursor::new(b"stdout.printStr(\"hi\")\n".to_vec());
         let code2 = run_session(
             &mut reader2,
             &streams2,
             &mut session2,
-            &mut styles2,
+            styles2.as_ref(),
             &partial2,
             SessionMode {
                 interactive_prompts: true,
@@ -1477,7 +1603,7 @@ mod tests {
         let state_for_query = state.clone();
         let mut env = BTreeMap::new();
         env.insert("TERM".to_string(), "xterm-256color".to_string());
-        let mut styles = StreamStyles::new(
+        let styles: Arc<dyn StyleProvider> = Arc::new(Mutex::new(StreamStyles::new(
             TtyOptions::default(),
             env,
             StreamFacts {
@@ -1501,13 +1627,13 @@ mod tests {
                     .extend_from_slice(b"10 * ");
                 Some(flan::tty::Rgb::new(0x10, 0x10, 0x10))
             },
-        );
+        )));
         let mut reader = Cursor::new(b"1 + 1\r/exit\r".to_vec());
         let code = run_session(
             &mut reader,
             &streams,
             &mut session,
-            &mut styles,
+            styles.as_ref(),
             &partial,
             SessionMode {
                 interactive_prompts: true,
@@ -1535,13 +1661,13 @@ mod tests {
     fn session_formats_errors_in_earlier_entries_with_line_and_column() {
         let partial = PartialLineFlag::default();
         let (streams, state, mut session) = test_streams(false, Some(partial.clone()));
-        let mut styles = plain_styles();
+        let styles = plain_styles();
         let mut reader = Cursor::new(b"fn g() { => 1 / 0 }\ng()\n".to_vec());
         let code = run_session(
             &mut reader,
             &streams,
             &mut session,
-            &mut styles,
+            styles.as_ref(),
             &partial,
             SessionMode {
                 interactive_prompts: false,
@@ -1582,11 +1708,11 @@ mod tests {
 
     #[test]
     fn explicit_exit_141_flushes_buffered_stdout_and_finally_output() {
-        let mut styles = plain_styles();
+        let styles = plain_styles();
         let (streams, state, mut session) = test_streams(true, None);
         let code = run_batch(
             &mut session,
-            &mut styles,
+            styles.as_ref(),
             "stdout.printStr(\"before\"); intrinsics.exit.break(141)",
             "program",
             ParseMode::Eval,
@@ -1603,7 +1729,7 @@ mod tests {
         let (streams2, state2, mut session2) = test_streams(true, None);
         let code2 = run_batch(
             &mut session2,
-            &mut styles,
+            styles.as_ref(),
             "try { intrinsics.exit.break(141) } finally { stdout.printStr(\"F\") }",
             "program",
             ParseMode::Eval,

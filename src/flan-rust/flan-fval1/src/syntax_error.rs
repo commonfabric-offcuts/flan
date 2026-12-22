@@ -3,7 +3,10 @@
 use std::fmt;
 
 use flan_data_model::{Problem, ProblemError, RuntimeError};
-use flan_util::{LineTally, Wtf8String, content_of_wtf8, visible_of};
+use flan_util::{
+    LineTally, Wtf8String, content_of_wtf8, decode_wtf8_next, is_wtf8_boundary, visible_of,
+    visible_of_wtf8_bytes,
+};
 use num_bigint::BigInt;
 
 /// Maximum nesting depth accepted by the FVAL1 reader and writer.
@@ -36,6 +39,47 @@ impl SyntaxLocation {
             path: path.map(str::to_string),
             line: Some(pos.line),
             column: Some(pos.column),
+        }
+    }
+
+    /// Computes the 1-based line and column of `byte_offset` in a well-formed
+    /// WTF-8 byte slice `bytes` (which may contain unpaired surrogates).
+    /// Clamps out-of-bounds offsets to `bytes.len()` and aligns mid-code-point
+    /// offsets down to the containing WTF-8 boundary.
+    pub fn from_wtf8_offset(bytes: &[u8], path: Option<&str>, byte_offset: usize) -> Self {
+        let mut end = byte_offset.min(bytes.len());
+        while end > 0 && !is_wtf8_boundary(bytes, end) {
+            end -= 1;
+        }
+        if let Ok(utf8) = std::str::from_utf8(&bytes[..end]) {
+            let mut tally = LineTally::new();
+            tally.add_str(utf8);
+            let pos = tally.position();
+            return Self {
+                path: path.map(str::to_string),
+                line: Some(pos.line),
+                column: Some(pos.column),
+            };
+        }
+        let mut tally = LineTally::new();
+        let mut pos = 0usize;
+        while pos < end {
+            let Some((cp, next)) = decode_wtf8_next(bytes, pos) else {
+                break;
+            };
+            pos = next;
+            if let Some(ch) = char::from_u32(cp) {
+                tally.add_char(ch);
+            } else {
+                // Lone surrogate is one non-line-break code point.
+                tally.add_char('\u{FFFD}');
+            }
+        }
+        let lc = tally.position();
+        Self {
+            path: path.map(str::to_string),
+            line: Some(lc.line),
+            column: Some(lc.column),
         }
     }
 }
@@ -92,10 +136,28 @@ impl SyntaxError {
         &self,
         format_name: Option<&str>,
     ) -> Result<RuntimeError, ProblemError> {
+        self.into_runtime_error_with_path(format_name, None)
+    }
+
+    /// Converts this syntax error into a [`RuntimeError`] carrying
+    /// `core.problem.NotWellFormed@1`, overriding `path` with a raw
+    /// [`Wtf8String`] when supplied so unpaired surrogates in the path are
+    /// preserved in the problem's payload and only escaped for display.
+    ///
+    /// Returns [`ProblemError::SymbolTooLong`] if `format_name` exceeds
+    /// [`MAX_SYMBOL_LENGTH`](flan_data_model::MAX_SYMBOL_LENGTH) code points.
+    pub fn into_runtime_error_with_path(
+        &self,
+        format_name: Option<&str>,
+        raw_path: Option<&Wtf8String>,
+    ) -> Result<RuntimeError, ProblemError> {
+        let path = raw_path
+            .cloned()
+            .or_else(|| self.location.path.as_deref().map(Wtf8String::from));
         let err = RuntimeError::try_new(Problem::NotWellFormed {
             format_name: format_name.map(Wtf8String::from),
             message: Wtf8String::from(self.message.as_str()),
-            path: self.location.path.as_deref().map(Wtf8String::from),
+            path,
             line: self.location.line.map(BigInt::from),
             column: self.location.column.map(BigInt::from),
         })?;
@@ -119,7 +181,7 @@ impl SyntaxError {
         Self::new(format!("Expected {what}."), location)
     }
 
-    pub(crate) fn no_value(location: SyntaxLocation) -> Self {
+    pub fn no_value(location: SyntaxLocation) -> Self {
         Self::new("Expected a value; found none.", location)
     }
 
@@ -135,6 +197,22 @@ impl SyntaxError {
         )
     }
 
+    /// Unexpected token (possibly containing unpaired surrogates in WTF-8)
+    /// where `what` was expected.
+    pub(crate) fn unexpected_token_bytes(
+        token_bytes: &[u8],
+        what: &str,
+        location: SyntaxLocation,
+    ) -> Self {
+        Self::new(
+            format!(
+                "Unexpected token `{}`; expected {what}.",
+                visible_of_wtf8_bytes(token_bytes)
+            ),
+            location,
+        )
+    }
+
     /// Unexpected token after `what`.
     #[doc(hidden)]
     pub fn unexpected_token_after(token_text: &str, what: &str, location: SyntaxLocation) -> Self {
@@ -142,6 +220,22 @@ impl SyntaxError {
             format!(
                 "Unexpected token `{}` after {what}.",
                 visible_of(token_text)
+            ),
+            location,
+        )
+    }
+
+    /// Unexpected token (possibly containing unpaired surrogates in WTF-8)
+    /// after `what`.
+    pub(crate) fn unexpected_token_after_bytes(
+        token_bytes: &[u8],
+        what: &str,
+        location: SyntaxLocation,
+    ) -> Self {
+        Self::new(
+            format!(
+                "Unexpected token `{}` after {what}.",
+                visible_of_wtf8_bytes(token_bytes)
             ),
             location,
         )
@@ -160,6 +254,13 @@ impl SyntaxError {
             format!("Unexpected word: `{}`.", visible_of(word)),
             location,
         )
+    }
+
+    pub(crate) fn unexpected_code_point(cp: u32, location: SyntaxLocation) -> Self {
+        match char::from_u32(cp) {
+            Some(ch) => Self::unexpected_character(ch, location),
+            None => Self::new(format!("Unexpected character: `\\u{{{cp:x}}}`."), location),
+        }
     }
 
     pub(crate) fn unexpected_character(ch: char, location: SyntaxLocation) -> Self {
@@ -187,6 +288,13 @@ impl SyntaxError {
             format!("Control character `\\u{{{cp:x}}}` in a string must be escaped."),
             location,
         )
+    }
+
+    pub(crate) fn invalid_escape_code_point(cp: u32, location: SyntaxLocation) -> Self {
+        match char::from_u32(cp) {
+            Some(ch) => Self::invalid_escape(ch, location),
+            None => Self::new(format!("Invalid escape: `\\\\u{{{cp:x}}}`."), location),
+        }
     }
 
     pub(crate) fn invalid_escape(ch: char, location: SyntaxLocation) -> Self {
@@ -435,7 +543,16 @@ impl SyntaxError {
         )
     }
 
-    pub(crate) fn int_too_large(max: u64, location: SyntaxLocation) -> Self {
+    /// Token too long (past string-length limit).
+    #[doc(hidden)]
+    pub fn token_too_long(max: usize, location: SyntaxLocation) -> Self {
+        Self::past_limit(
+            format!("Token too long: more than {max} UTF-16 code units."),
+            location,
+        )
+    }
+
+    pub fn int_too_large(max: u64, location: SyntaxLocation) -> Self {
         Self::past_limit(format!("`int` too large: more than {max} bits."), location)
     }
 

@@ -27,6 +27,80 @@ const SURROGATE_END: u32 = 0xdfff;
 /// Highest valid Unicode code point (`U+10FFFF`).
 pub const MAX_CODE_POINT: u32 = 0x10_ffff;
 
+/// Returns the number of UTF-16 code units encoded in a well-formed UTF-8 or
+/// WTF-8 byte slice (1 per 1..=3-byte sequence, 2 per 4-byte sequence).
+pub fn wtf8_utf16_len(bytes: &[u8]) -> usize {
+    let mut units = 0usize;
+    for &b in bytes {
+        if (b & 0xc0) != 0x80 {
+            units += 1 + usize::from(b >= 0xf0);
+        }
+    }
+    units
+}
+
+/// Returns `true` if a well-formed UTF-8 or WTF-8 byte slice encodes more than
+/// `max` UTF-16 code units, with an O(1) short-circuit whenever `bytes.len() <= max`
+/// (since UTF-16 length never exceeds WTF-8 byte length).
+pub fn exceeds_utf16_len(bytes: &[u8], max: usize) -> bool {
+    bytes.len() > max && wtf8_utf16_len(bytes) > max
+}
+
+/// Returns `true` if `pos` is a valid WTF-8 code-point boundary in `bytes`.
+#[inline]
+pub fn is_wtf8_boundary(bytes: &[u8], pos: usize) -> bool {
+    pos <= bytes.len() && (pos == bytes.len() || (bytes[pos] & 0xc0) != 0x80)
+}
+
+/// Decodes one well-formed WTF-8 code point starting at byte offset `pos`,
+/// returning `(code_point, next_byte_offset)` or `None` if `pos` is at/past
+/// the end of `bytes` or does not begin a valid WTF-8 sequence.
+#[inline]
+pub fn decode_wtf8_next(bytes: &[u8], pos: usize) -> Option<(u32, usize)> {
+    let b0 = *bytes.get(pos)?;
+    if b0 < 0x80 {
+        return Some((u32::from(b0), pos + 1));
+    }
+    if (0xc2..=0xdf).contains(&b0) {
+        let b1 = *bytes.get(pos + 1)?;
+        if (b1 & 0xc0) != 0x80 {
+            return None;
+        }
+        let cp = ((u32::from(b0 & 0x1f)) << 6) | u32::from(b1 & 0x3f);
+        return Some((cp, pos + 2));
+    }
+    if (0xe0..=0xef).contains(&b0) {
+        let b1 = *bytes.get(pos + 1)?;
+        let b2 = *bytes.get(pos + 2)?;
+        if (b1 & 0xc0) != 0x80 || (b2 & 0xc0) != 0x80 {
+            return None;
+        }
+        if b0 == 0xe0 && b1 < 0xa0 {
+            return None;
+        }
+        let cp =
+            ((u32::from(b0 & 0x0f)) << 12) | ((u32::from(b1 & 0x3f)) << 6) | u32::from(b2 & 0x3f);
+        return Some((cp, pos + 3));
+    }
+    if (0xf0..=0xf4).contains(&b0) {
+        let b1 = *bytes.get(pos + 1)?;
+        let b2 = *bytes.get(pos + 2)?;
+        let b3 = *bytes.get(pos + 3)?;
+        if (b1 & 0xc0) != 0x80 || (b2 & 0xc0) != 0x80 || (b3 & 0xc0) != 0x80 {
+            return None;
+        }
+        if (b0 == 0xf0 && b1 < 0x90) || (b0 == 0xf4 && b1 >= 0x90) {
+            return None;
+        }
+        let cp = ((u32::from(b0 & 0x07)) << 18)
+            | ((u32::from(b1 & 0x3f)) << 12)
+            | ((u32::from(b2 & 0x3f)) << 6)
+            | u32::from(b3 & 0x3f);
+        return Some((cp, pos + 4));
+    }
+    None
+}
+
 /// Error returned when a `u32` exceeds [`MAX_CODE_POINT`].
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct InvalidCodePoint(pub u32);
@@ -226,11 +300,30 @@ impl Wtf8String {
         }
     }
 
+    /// Returns an iterator over the string's Unicode code points starting at
+    /// `byte_offset`, or `None` if `byte_offset` is not a valid code-point
+    /// boundary.
+    pub fn code_points_from(&self, byte_offset: usize) -> Option<Wtf8CodePoints<'_>> {
+        if !is_wtf8_boundary(&self.bytes, byte_offset) {
+            return None;
+        }
+        Some(Wtf8CodePoints {
+            bytes: &self.bytes,
+            pos: byte_offset,
+        })
+    }
+
     /// Returns the number of Unicode code points in the string.
     pub fn code_point_len(&self) -> usize {
         // Every code point starts with a byte that is not a UTF-8 continuation
         // byte (`10xxxxxx`, i.e., `0x80..=0xbf`).
         self.bytes.iter().filter(|&&b| (b & 0xc0) != 0x80).count()
+    }
+
+    /// Returns the number of UTF-16 code units in the string (1 for BMP code
+    /// points and unpaired surrogates, 2 for supplementary scalar values).
+    pub fn utf16_len(&self) -> usize {
+        wtf8_utf16_len(&self.bytes)
     }
 
     /// Returns the code point at the given 0-based code-point index, or `None`

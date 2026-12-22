@@ -563,6 +563,50 @@ fn eval_does_not_echo_input_typed_as_reply_ends() {
 }
 
 #[test]
+fn program_writes_query_terminal_and_apply_stream_styles_in_batch_and_session() {
+    // Batch `--eval`: program's own `debug.write(stdout, ...)` triggers the
+    // OSC 11 query and styles its output with the detected dark palette.
+    let mut pty = PtySession::spawn(&[
+        "--eval",
+        "import { debug } from core:dataFormats; debug.write(stdout, [1, \"x\"], layout: @compact)",
+    ]);
+    pty.read_until(TERMINAL_QUERY, Duration::from_secs(5));
+    pty.write_all(b"\x1b]11;rgb:1010/1010/1010\x1b\\\x1b[?62;c");
+    let (status, out) = pty.wait_exit(Duration::from_secs(5));
+    assert!(
+        status.success(),
+        "batch program write failed: {status:?}, out={out:?}"
+    );
+    assert!(
+        out.contains("[\x1b[38;5;104m1\x1b[0m,\x1b[38;5;2m\"x\"\x1b[0m]"),
+        "expected styled program write output, got: {out:?}"
+    );
+
+    // Interactive session: `dataFormats.debug.write(stdout, ...)` reuses the
+    // warmed dark palette without re-querying.
+    let mut repl = PtySession::spawn(&[]);
+    repl.read_until(TERMINAL_QUERY, Duration::from_secs(5));
+    repl.write_all(b"\x1b]11;rgb:1010/1010/1010\x1b\\\x1b[?62;c");
+    repl.read_until(b"> ", Duration::from_secs(5));
+    repl.write_all(b"dataFormats.debug.write(stdout, [1, \"x\"], layout: @compact)\r");
+    repl.read_until(
+        b"[\x1b[38;5;104m1\x1b[0m,\x1b[38;5;2m\"x\"\x1b[0m]",
+        Duration::from_secs(5),
+    );
+    repl.write_all(b"/exit\r");
+    let (status, out) = repl.wait_exit(Duration::from_secs(5));
+    assert!(
+        status.success(),
+        "session program write failed: {status:?}, out={out:?}"
+    );
+    assert_eq!(
+        out.matches("\x1b]11;?").count(),
+        1,
+        "session should query terminal only once, got: {out:?}"
+    );
+}
+
+#[test]
 fn eval_query_restores_exact_termios_without_pendin() {
     let mut pty = PtySession::spawn(&["--eval", "1"]);
     pty.read_until(TERMINAL_QUERY, Duration::from_secs(5));

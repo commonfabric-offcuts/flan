@@ -30,15 +30,14 @@ cli/flan/flan-ast/main.case.txt:299 # needs serialized fval1: AST input
 cli/flan/flan-ast/main.case.txt:306 # needs serialized fval1: AST input
 cli/flan/flan-ast/main.case.txt:316 # needs serialized fval1: AST input
 cli/flan/flan-debugAst/main.case.txt # needs --debug-ast
-cli/flan/flan-errors/main.case.txt:38 # needs import statements
 cli/flan/flan-errors/main.case.txt:81 # needs classes
-cli/flan/flan-files/main.case.txt:16 # needs import statements
+cli/flan/flan-files/main.case.txt:16 # needs grant `fileSystem`
 cli/flan/flan-files/main.case.txt:26 # needs grant `fileSystem`
 cli/flan/flan-files/main.case.txt:39 # needs grant `fileSystem`
-cli/flan/flan-files/main.case.txt:43 # needs import statements
+cli/flan/flan-files/main.case.txt:43 # needs classes / `new`
 cli/flan/flan-files/main.case.txt:62 # needs grant `fileSystem`
 cli/flan/flan-files/main.case.txt:67 # needs grant `fileSystem`
-cli/flan/flan-files/main.case.txt:73 # needs import statements
+cli/flan/flan-files/main.case.txt:73 # needs grant `fileSystem`
 cli/flan/flan-files/main.case.txt:87 # needs grant `fileSystem`
 cli/flan/flan-files/main.case.txt:93 # needs grant `fileSystem`
 cli/flan/flan-files/main.case.txt:103 # needs grant `fileSystem`
@@ -51,84 +50,72 @@ cli/flan/flan-files/main.case.txt:153 # needs grant `fileSystem`
 cli/flan/flan-files/main.case.txt:165 # needs grant `fileSystem`
 cli/flan/flan-files/main.case.txt:189 # needs grant `fileSystem`
 cli/flan/flan-files/main.case.txt:193 # needs grant `fileSystem`
-cli/flan/flan-running/main.case.txt:12 # needs import statements
-cli/flan/flan-running/main.case.txt:17 # needs import statements
-cli/flan/flan-running/main.case.txt:33 # needs import statements
-cli/flan/flan-running/main.case.txt:45 # needs import statements
 cli/flan/flan-running/main.case.txt:50 # needs `Record.filter`
-cli/flan/flan-running/main.case.txt:61 # needs import statements
-cli/flan/flan-running/main.case.txt:82 # needs import statements
-cli/flan/flan-running/main.case.txt:86 # needs import statements
 cli/flan/flan-running/main.case.txt:151 # needs Rust `fvi`
-cli/flan/flan-running/main.case.txt:169 # needs import statements
-cli/flan/flan-running/main.case.txt:175 # needs import statements
-cli/flan/flan-running/main.case.txt:184 # needs import statements
-cli/flan/flan-running/main.case.txt:191 # needs import statements
-cli/flan/flan-running/main.case.txt:200 # needs import statements
-cli/flan/flan-running/main.case.txt:209 # needs import statements
+cli/flan/flan-running/main.case.txt:169 # needs Rust `fvi`
+cli/flan/flan-running/main.case.txt:175 # needs Rust `fvi`
+cli/flan/flan-running/main.case.txt:184 # needs Rust `fvi`
+cli/flan/flan-running/main.case.txt:191 # needs Rust `fvi`
+cli/flan/flan-running/main.case.txt:200 # needs Rust `fvi`
 cli/flan/flan-stdin/main.case.txt:22 # needs grant `stdin`
 cli/flan/flan-stdin/main.case.txt:36 # needs grant `stdin`
 cli/flan/flan-stdin/main.case.txt:46 # needs grant `stdin`
 cli/flan/flan-stdin/main.case.txt:56 # needs grant `stdin`
 cli/flan/flan-stdin/main.case.txt:65 # needs grant `stdin`
 cli/flan/flan-stdin/main.case.txt:73 # needs grant `stdin`
-cli/flan/flan-stdin/main.case.txt:81 # needs import statements
-cli/flan/flan-stdin/main.case.txt:92 # needs import statements
-cli/flan/flan-stdin/main.case.txt:104 # needs import statements
-cli/flan/flan-stdin/main.case.txt:111 # needs import statements
+cli/flan/flan-stdin/main.case.txt:81 # needs grant `stdin`
+cli/flan/flan-stdin/main.case.txt:92 # needs classes / `new`
+cli/flan/flan-stdin/main.case.txt:104 # needs grant `stdin`
+cli/flan/flan-stdin/main.case.txt:111 # needs grant `stdin`
 cli/flan/flan-stdin/main.case.txt:119 # needs grant `stdin`
 cli/flan/flan-stdin/main.case.txt:126 # needs grant `stdin`
 cli/flan/flan-stdin/main.case.txt:133 # needs grant `stdin`
-cli/flan/flan-stdin/main.case.txt:147 # needs import statements
-cli/flan/flan-stdin/main.case.txt:163 # needs import statements
-cli/flan/flan-stdin/main.case.txt:172 # needs import statements
-cli/flan/flan-stdin/main.case.txt:179 # needs import statements
-cli/flan/flan-stdin/main.case.txt:190 # needs import statements
-cli/flan/flan-stdin/main.case.txt:203 # needs import statements
-cli/flan/flan-stdin/main.case.txt:229 # needs import statements
-cli/flan/flan-stdin/main.case.txt:239 # needs import statements
-cli/flan/flan-stdin/main.case.txt:254 # needs import statements
-cli/flan/flan-stdin/main.case.txt:263 # needs import statements
-cli/flan/flan-stdin/main.case.txt:271 # needs import statements
-cli/flan/flan-stdin/main.case.txt:278 # needs import statements
-cli/flan/flan-stdin/main.case.txt:292 # needs import statements
-cli/flan/flan-stdin/main.case.txt:302 # needs import statements
-cli/flan/flan-stdin/main.case.txt:306 # needs import statements
-cli/flan/flan-stdin/main.case.txt:318 # needs import statements
-cli/flan/flan-stdin/main.case.txt:329 # needs import statements
-cli/flan/flan-stdin/main.case.txt:333 # needs import statements
-cli/flan/flan-stdin/main.case.txt:340 # needs import statements
-cli/flan/flan-stdin/main.case.txt:347 # needs import statements
-cli/flan/flan-stdin/main.case.txt:364 # needs import statements
-cli/flan/flan-stdin/main.case.txt:372 # needs import statements
-cli/flan/flan-stdin/main.case.txt:385 # needs import statements
-cli/flan/flan-stdin/main.case.txt:393 # needs import statements
-cli/flan/flan-stdin/main.case.txt:414 # needs import statements
-cli/flan/flan-stdin/main.case.txt:421 # needs import statements
-cli/flan/flan-stdin/main.case.txt:428 # needs import statements
-cli/flan/flan-stdin/main.case.txt:435 # needs import statements
-cli/flan/flan-stdin/main.case.txt:442 # needs import statements
-cli/flan/flan-stdin/main.case.txt:454 # needs import statements
-cli/flan/flan-stdin/main.case.txt:461 # needs import statements
-cli/flan/flan-stdin/main.case.txt:468 # needs import statements
-cli/flan/flan-stdin/main.case.txt:475 # needs import statements
-cli/flan/flan-stdin/main.case.txt:482 # needs import statements
-cli/flan/flan-stdin/main.case.txt:489 # needs import statements
-cli/flan/flan-stdin/main.case.txt:496 # needs import statements
-cli/flan/flan-stdin/main.case.txt:500 # needs import statements
-cli/flan/flan-stdin/main.case.txt:507 # needs import statements
+cli/flan/flan-stdin/main.case.txt:147 # needs classes / `new`
+cli/flan/flan-stdin/main.case.txt:163 # needs classes / `new`
+cli/flan/flan-stdin/main.case.txt:172 # needs classes / `new`
+cli/flan/flan-stdin/main.case.txt:179 # needs classes / `new`
+cli/flan/flan-stdin/main.case.txt:190 # needs classes / `new`
+cli/flan/flan-stdin/main.case.txt:203 # needs classes / `new`
+cli/flan/flan-stdin/main.case.txt:229 # needs classes / `new`
+cli/flan/flan-stdin/main.case.txt:239 # needs classes / `new`
+cli/flan/flan-stdin/main.case.txt:254 # needs classes / `new`
+cli/flan/flan-stdin/main.case.txt:263 # needs classes / `new`
+cli/flan/flan-stdin/main.case.txt:271 # needs classes / `new`
+cli/flan/flan-stdin/main.case.txt:278 # needs classes / `new`
+cli/flan/flan-stdin/main.case.txt:292 # needs classes / `new`
+cli/flan/flan-stdin/main.case.txt:302 # needs grant `stdin`
+cli/flan/flan-stdin/main.case.txt:306 # needs classes / `new`
+cli/flan/flan-stdin/main.case.txt:318 # needs classes / `new`
+cli/flan/flan-stdin/main.case.txt:329 # needs grant `stdin`
+cli/flan/flan-stdin/main.case.txt:333 # needs grant `stdin`
+cli/flan/flan-stdin/main.case.txt:340 # needs grant `stdin`
+cli/flan/flan-stdin/main.case.txt:347 # needs classes / `new`
+cli/flan/flan-stdin/main.case.txt:364 # needs classes / `new`
+cli/flan/flan-stdin/main.case.txt:372 # needs classes / `new`
+cli/flan/flan-stdin/main.case.txt:385 # needs classes / `new`
+cli/flan/flan-stdin/main.case.txt:393 # needs classes / `new`
+cli/flan/flan-stdin/main.case.txt:414 # needs classes / `new`
+cli/flan/flan-stdin/main.case.txt:421 # needs classes / `new`
+cli/flan/flan-stdin/main.case.txt:428 # needs classes / `new`
+cli/flan/flan-stdin/main.case.txt:435 # needs classes / `new`
+cli/flan/flan-stdin/main.case.txt:442 # needs classes / `new`
+cli/flan/flan-stdin/main.case.txt:454 # needs grant `stdin`
+cli/flan/flan-stdin/main.case.txt:461 # needs grant `stdin`
+cli/flan/flan-stdin/main.case.txt:468 # needs grant `stdin`
+cli/flan/flan-stdin/main.case.txt:475 # needs grant `stdin`
+cli/flan/flan-stdin/main.case.txt:482 # needs grant `stdin`
+cli/flan/flan-stdin/main.case.txt:489 # needs grant `stdin`
+cli/flan/flan-stdin/main.case.txt:496 # needs classes / `new`
+cli/flan/flan-stdin/main.case.txt:500 # needs grant `stdin`
+cli/flan/flan-stdin/main.case.txt:507 # needs classes / `new`
 cli/flan/flan-stdin/main.case.txt:515 # needs grant `stdin`
 cli/flan/flan-stdin/main.case.txt:523 # needs grant `stdin`
 cli/prelude/prelude-bindings/main.case.txt:30 # needs grant `stdin`
-cli/prelude/prelude-bindings/main.case.txt:50 # needs import statements
-cli/prelude/prelude-bindings/main.case.txt:69 # needs import statements
-cli/prelude/prelude-bindings/main.case.txt:134 # needs import statements
 cli/prelude/prelude-bindings/main.case.txt:153 # needs --debug-ast
 cli/prelude/prelude-bindings/main.case.txt:246 # needs serialized fval1: AST input
 cli/prelude/prelude-bindings/main.case.txt:253 # needs serialized fval1: AST input
-cli/prelude/prelude-universal/main.case.txt:23 # needs import statements
-cli/prelude/prelude-universal/main.case.txt:27 # needs import statements
-cli/prelude/prelude-universal/main.case.txt:44 # needs import statements
+cli/prelude/prelude-universal/main.case.txt:23 # needs classes / `new`
+cli/prelude/prelude-universal/main.case.txt:27 # needs classes / `new`
 cli/prelude/prelude-universal/main.case.txt:118 # needs --debug-ast
 cli/prelude/prelude-universal/main.case.txt:170 # needs serialized fval1: AST input
 cli/prelude/prelude-universal/main.case.txt:173 # needs serialized fval1: AST input
@@ -137,7 +124,6 @@ cli/prelude/prelude-universal/main.case.txt:181 # needs serialized fval1: AST in
 cli/prelude/prelude-universal/main.case.txt:192 # needs --debug-ast
 flan/arguments/arguments-optional.case.txt:88 # needs --debug-ast
 flan/blocks/blocks-definitions.case.txt:72 # needs --debug-ast
-flan/blocks/blocks-unusedResults.case.txt:140 # needs import statements
 flan/classes/classes-instanceof.case.txt # needs --debug-ast
 flan/classes/classes-new.case.txt # needs --debug-ast
 flan/coercion/coercion-results/main.case.txt:65 # needs classes
@@ -147,29 +133,37 @@ flan/coercion/coercion-spreads.case.txt:159 # needs --debug-ast
 flan/coercion/coercion-spreads.case.txt:209 # needs --debug-ast
 flan/coercion/coercion-spreads.case.txt:269 # needs --debug-ast
 flan/computedValues/computedValues-evaluationErrors.case.txt:169 # needs indexed array entries
-flan/conditional/conditional-results/main.case.txt:104 # needs import statements
-flan/coreOptions/coreOptions-descriptions/main.case.txt # needs import statements
-flan/coreOptions/coreOptions-parsing/main.case.txt # needs import statements
-flan/coreOptions/coreOptions-problems/main.case.txt # needs import statements
-flan/coreOptions/coreOptions-stopping/main.case.txt # needs import statements
-flan/dataFormats/dataFormats-flanCode/main.case.txt # needs import statements
-flan/dataFormats/dataFormats-indent/main.case.txt:10 # needs prelude `dataFormats`
-flan/dataFormats/dataFormats-indent/main.case.txt:19 # needs prelude `dataFormats`
-flan/dataFormats/dataFormats-indent/main.case.txt:27 # needs prelude `dataFormats`
-flan/dataFormats/dataFormats-indent/main.case.txt:35 # needs prelude `dataFormats`
-flan/dataFormats/dataFormats-indent/main.case.txt:47 # needs import statements
+flan/coreOptions/coreOptions-descriptions/main.case.txt # needs import `core:options`
+flan/coreOptions/coreOptions-parsing/main.case.txt # needs import `core:options`
+flan/coreOptions/coreOptions-problems/main.case.txt # needs import `core:options`
+flan/coreOptions/coreOptions-stopping/main.case.txt # needs import `core:options`
+flan/dataFormats/dataFormats-flanCode/main.case.txt:10 # needs grant `stdin`
+flan/dataFormats/dataFormats-flanCode/main.case.txt:82 # needs grant `fileSystem`
+flan/dataFormats/dataFormats-flanCode/main.case.txt:91 # needs grant `stdin`
+flan/dataFormats/dataFormats-flanCode/main.case.txt:106 # needs grant `stdin`
+flan/dataFormats/dataFormats-flanCode/main.case.txt:113 # needs grant `stdin`
+flan/dataFormats/dataFormats-flanCode/main.case.txt:125 # needs classes / `new`
+flan/dataFormats/dataFormats-flanCode/main.case.txt:137 # needs grant `stdin`
+flan/dataFormats/dataFormats-flanCode/main.case.txt:220 # needs grant `fileSystem`
+flan/dataFormats/dataFormats-indent/main.case.txt:35 # needs grant `stdin`
 flan/dataFormats/dataFormats-indent/main.case.txt:60 # needs template literals
 flan/dataFormats/dataFormats-indent/main.case.txt:70 # needs template literals
-flan/dataFormats/dataFormats-indent/main.case.txt:78 # needs prelude `dataFormats`
-flan/dataFormats/dataFormats-indent/main.case.txt:85 # needs prelude `dataFormats`
-flan/dataFormats/dataFormats-indent/main.case.txt:92 # needs prelude `dataFormats`
-flan/dataFormats/dataFormats-indent/main.case.txt:99 # needs prelude `dataFormats`
-flan/dataFormats/dataFormats-indent/main.case.txt:106 # needs prelude `dataFormats`
 flan/dataFormats/dataFormats-indent/main.case.txt:113 # needs template literals
-flan/dataFormats/dataFormats-indent/main.case.txt:124 # needs prelude `dataFormats`
-flan/dataFormats/dataFormats-objects.case.txt # needs import statements
-flan/dataFormats/dataFormats-parse.case.txt # needs import statements
-flan/debugger/debugger-basics/main.case.txt:8 # needs prelude `base`
+flan/dataFormats/dataFormats-objects.case.txt:81 # needs grant `debugger`
+flan/dataFormats/dataFormats-objects.case.txt:121 # needs grant `stdin`
+flan/dataFormats/dataFormats-objects.case.txt:128 # needs grant `stdin`
+flan/dataFormats/dataFormats-objects.case.txt:135 # needs grant `stdin`
+flan/dataFormats/dataFormats-objects.case.txt:182 # needs grant `stdin`
+flan/dataFormats/dataFormats-objects.case.txt:189 # needs grant `stdin`
+flan/dataFormats/dataFormats-objects.case.txt:208 # needs grant `stdin`
+flan/dataFormats/dataFormats-objects.case.txt:226 # needs grant `stdin`
+flan/dataFormats/dataFormats-objects.case.txt:233 # needs classes / `new`
+flan/dataFormats/dataFormats-objects.case.txt:245 # needs grant `stdin`
+flan/dataFormats/dataFormats-objects.case.txt:251 # needs classes / `new`
+flan/dataFormats/dataFormats-parse.case.txt:51 # needs `FlanCodeFormat.parse`
+flan/dataFormats/dataFormats-parse.case.txt:58 # needs `FlanCodeFormat.parse`
+flan/dataFormats/dataFormats-parse.case.txt:69 # needs `FlanCodeFormat.parse`
+flan/debugger/debugger-basics/main.case.txt:8 # needs grant `debugger`
 flan/debugger/debugger-basics/main.case.txt:22 # needs grant `debugger`
 flan/debugger/debugger-basics/main.case.txt:35 # needs classes
 flan/debugger/debugger-basics/main.case.txt:45 # needs classes
@@ -184,16 +178,16 @@ flan/debugger/debugger-basics/main.case.txt:126 # needs grant `debugger`
 flan/debugger/debugger-basics/main.case.txt:134 # needs grant `debugger`
 flan/debugger/debugger-basics/main.case.txt:141 # needs grant `debugger`
 flan/debugger/debugger-basics/main.case.txt:148 # needs grant `debugger`
-flan/debugger/debugger-basics/main.case.txt:161 # needs prelude `base`
+flan/debugger/debugger-basics/main.case.txt:161 # needs grant `debugger`
 flan/debugger/debugger-basics/main.case.txt:171 # needs classes
 flan/debugger/debugger-basics/main.case.txt:176 # needs grant `debugger`
 flan/debugger/debugger-basics/main.case.txt:183 # needs grant `debugger`
 flan/debugger/debugger-basics/main.case.txt:190 # needs grant `debugger`
 flan/debugger/debugger-basics/main.case.txt:197 # needs grant `debugger`
-flan/debugger/debugger-basics/main.case.txt:209 # needs prelude `dataFormats`
-flan/debugger/debugger-basics/main.case.txt:220 # needs prelude `dataFormats`
-flan/debugger/debugger-basics/main.case.txt:227 # needs prelude `dataFormats`
-flan/debugger/debugger-basics/main.case.txt:236 # needs prelude `dataFormats`
+flan/debugger/debugger-basics/main.case.txt:209 # needs grant `vats`
+flan/debugger/debugger-basics/main.case.txt:220 # needs grant `vats`
+flan/debugger/debugger-basics/main.case.txt:227 # needs grant `vats`
+flan/debugger/debugger-basics/main.case.txt:236 # needs grant `vats`
 flan/declarations/declarations-constGuards/main.case.txt:226 # needs --debug-ast
 flan/declarations/declarations-constGuards/main.case.txt:284 # needs serialized fval1: AST input
 flan/declarations/declarations-constGuards/main.case.txt:288 # needs serialized fval1: AST input
@@ -212,8 +206,6 @@ flan/declarations/declarations-letGuards/main.case.txt:376 # needs serialized fv
 flan/declarations/declarations-letGuards/main.case.txt:383 # needs serialized fval1: AST input
 flan/declarations/declarations-rejects/main.case.txt # needs serialized fval1: AST input
 flan/declarations/declarations-unused.case.txt:28 # needs classes
-flan/declarations/declarations-unused.case.txt:49 # needs import statements
-flan/declarations/declarations-unused.case.txt:56 # needs import statements
 flan/declarations/declarations-unused.case.txt:63 # needs classes
 flan/declarations/declarations-unused.case.txt:70 # needs classes
 flan/declarations/declarations-unused.case.txt:77 # needs classes
@@ -270,20 +262,16 @@ flan/docComments/docComments-sections/main.case.txt:106 # needs doc comments
 flan/docComments/docComments-sections/main.case.txt:113 # needs doc comments
 flan/docComments/docComments-sections/main.case.txt:120 # needs doc comments
 flan/docComments/docComments-sections/main.case.txt:127 # needs doc comments
-flan/equality/equality-limit/main.case.txt # needs import statements
-flan/errors/errors-problems/main.case.txt # needs import statements
-flan/errors/errors-stack/main.case.txt:14 # needs import statements
-flan/errors/errors-stack/main.case.txt:47 # needs import statements
-flan/errors/errors-stack/main.case.txt:79 # needs import statements
+flan/equality/equality-limit/main.case.txt # needs classes / `new`
+flan/errors/errors-problems/main.case.txt # needs classes / `new`
+flan/errors/errors-stack/main.case.txt:79 # needs `Array.map`
 flan/errors/errors-throw/main.case.txt:150 # needs serialized fval1: AST input
 flan/errors/errors-throw/main.case.txt:157 # needs serialized fval1: AST input
-flan/errors/errors-throw/main.case.txt:176 # needs prelude `dataFormats`
+flan/errors/errors-throw/main.case.txt:176 # needs grant `vats`
 flan/errors/errors-throw/main.case.txt:251 # needs --debug-ast
 flan/errors/errors-throw/main.case.txt:274 # needs --debug-ast
 flan/errors/errors-try.case.txt # needs --debug-ast
-flan/exit/exit-status.case.txt:25 # needs import statements
-flan/exit/exit-status.case.txt:66 # needs import statements
-flan/functions/functions-argGuards/main.case.txt:154 # needs prelude `dataFormats`
+flan/functions/functions-argGuards/main.case.txt:154 # needs grant `vats`
 flan/functions/functions-argGuards/main.case.txt:189 # needs --debug-ast
 flan/functions/functions-argGuards/main.case.txt:294 # needs serialized fval1: AST input
 flan/functions/functions-argGuards/main.case.txt:298 # needs serialized fval1: AST input
@@ -291,7 +279,6 @@ flan/functions/functions-argGuards/main.case.txt:305 # needs serialized fval1: A
 flan/functions/functions-argGuards/main.case.txt:312 # needs serialized fval1: AST input
 flan/functions/functions-argGuards/main.case.txt:316 # needs serialized fval1: AST input
 flan/functions/functions-argGuards/main.case.txt:323 # needs serialized fval1: AST input
-flan/functions/functions-argGuards/main.case.txt:515 # needs import statements
 flan/functions/functions-constructionGuards/main.case.txt:94 # needs classes
 flan/functions/functions-constructionGuards/main.case.txt:127 # needs classes
 flan/functions/functions-constructionGuards/main.case.txt:134 # needs classes
@@ -327,9 +314,7 @@ flan/functions/functions-resultGuards/main.case.txt:378 # needs serialized fval1
 flan/functions/functions-resultGuards/main.case.txt:385 # needs serialized fval1: AST input
 flan/functions/functions-resultGuards/main.case.txt:392 # needs serialized fval1: AST input
 flan/functions/functions-resultGuards/main.case.txt:399 # needs serialized fval1: AST input
-flan/functions/functions-resultGuards/main.case.txt:418 # needs import statements
-flan/functions/functions-results/main.case.txt:131 # needs import statements
-flan/functions/functions-results/main.case.txt:232 # needs import statements
+flan/functions/functions-results/main.case.txt:131 # needs classes / `new`
 flan/functions/functions-voidResult/main.case.txt:184 # needs --debug-ast
 flan/functions/functions-voidResult/main.case.txt:242 # needs serialized fval1: AST input
 flan/functions/functions-voidResult/main.case.txt:246 # needs serialized fval1: AST input
@@ -345,120 +330,57 @@ flan/import/import-export.case.txt:59 # needs serialized fval1: AST input
 flan/import/import-export.case.txt:66 # needs serialized fval1: AST input
 flan/import/import-export.case.txt:73 # needs serialized fval1: AST input
 flan/import/import-export.case.txt:80 # needs serialized fval1: AST input
-flan/import/import-sources/main.case.txt:14 # needs import statements
-flan/import/import-sources/main.case.txt:21 # needs import statements
-flan/import/import-sources/main.case.txt:37 # needs import statements
-flan/import/import-sources/main.case.txt:47 # needs import statements
-flan/import/import-sources/main.case.txt:61 # needs import statements
-flan/import/import-sources/main.case.txt:71 # needs import statements
-flan/import/import-sources/main.case.txt:86 # needs import statements
-flan/import/import-sources/main.case.txt:94 # needs import statements
-flan/import/import-sources/main.case.txt:106 # needs import statements
-flan/import/import-sources/main.case.txt:115 # needs import statements
-flan/import/import-sources/main.case.txt:119 # needs import statements
-flan/import/import-sources/main.case.txt:131 # needs import statements
 flan/import/import-sources/main.case.txt:138 # needs grant `terminal`
-flan/import/import-sources/main.case.txt:158 # needs import statements
-flan/import/import-sources/main.case.txt:165 # needs import statements
-flan/import/import-sources/main.case.txt:178 # needs import statements
-flan/import/import-sources/main.case.txt:185 # needs import statements
-flan/import/import-sources/main.case.txt:192 # needs import statements
-flan/import/import-sources/main.case.txt:199 # needs import statements
-flan/import/import-sources/main.case.txt:206 # needs import statements
-flan/import/import-sources/main.case.txt:219 # needs import statements
-flan/import/import-sources/main.case.txt:245 # needs import statements
-flan/import/import-sources/main.case.txt:252 # needs import statements
-flan/import/import-sources/main.case.txt:259 # needs import statements
-flan/import/import-sources/main.case.txt:266 # needs import statements
-flan/import/import-sources/main.case.txt:294 # needs import statements
-flan/import/import-sources/main.case.txt:302 # needs import statements
-flan/import/import-sources/main.case.txt:309 # needs import statements
-flan/import/import-sources/main.case.txt:313 # needs import statements
-flan/import/import-sources/main.case.txt:327 # needs import statements
-flan/import/import-sources/main.case.txt:333 # needs import statements
-flan/import/import-sources/main.case.txt:339 # needs prelude `dataFormats`
-flan/import/import-sources/main.case.txt:348 # needs import statements
-flan/import/import-sources/main.case.txt:355 # needs import statements
-flan/import/import-sources/main.case.txt:370 # needs import statements
-flan/import/import-sources/main.case.txt:379 # needs import statements
-flan/import/import-sources/main.case.txt:386 # needs import statements
-flan/import/import-sources/main.case.txt:393 # needs import statements
-flan/import/import-sources/main.case.txt:400 # needs import statements
-flan/import/import-sources/main.case.txt:407 # needs import statements
-flan/import/import-syntax/main.case.txt:12 # needs import statements
-flan/import/import-syntax/main.case.txt:25 # needs import statements
-flan/import/import-syntax/main.case.txt:34 # needs import statements
-flan/import/import-syntax/main.case.txt:41 # needs import statements
-flan/import/import-syntax/main.case.txt:48 # needs import statements
-flan/import/import-syntax/main.case.txt:55 # needs import statements
-flan/import/import-syntax/main.case.txt:62 # needs import statements
-flan/import/import-syntax/main.case.txt:69 # needs import statements
-flan/import/import-syntax/main.case.txt:76 # needs import statements
-flan/import/import-syntax/main.case.txt:132 # needs import statements
-flan/import/import-syntax/main.case.txt:149 # needs import statements
-flan/import/import-syntax/main.case.txt:191 # needs import statements
-flan/import/import-syntax/main.case.txt:198 # needs import statements
+flan/import/import-sources/main.case.txt:294 # needs import `core:options`
+flan/import/import-sources/main.case.txt:302 # needs import `core:options`
+flan/import/import-sources/main.case.txt:309 # needs import `core:options`
+flan/import/import-sources/main.case.txt:313 # needs import `core:options`
+flan/import/import-sources/main.case.txt:327 # needs import `core:options`
+flan/import/import-sources/main.case.txt:333 # needs import `core:options`
+flan/import/import-sources/main.case.txt:339 # needs grant `vats`
+flan/import/import-sources/main.case.txt:348 # needs import `core:options`
+flan/import/import-sources/main.case.txt:370 # needs doc comments
 flan/import/import-syntax/main.case.txt:210 # needs --debug-ast
-flan/import/import-syntax/main.case.txt:279 # needs import statements
-flan/import/import-syntax/main.case.txt:283 # needs import statements
-flan/import/import-syntax/main.case.txt:290 # needs import statements
-flan/import/import-syntax/main.case.txt:296 # needs import statements
-flan/import/import-syntax/main.case.txt:303 # needs import statements
-flan/import/import-syntax/main.case.txt:310 # needs import statements
-flan/import/import-syntax/main.case.txt:317 # needs import statements
-flan/import/import-syntax/main.case.txt:324 # needs import statements
-flan/import/import-syntax/main.case.txt:331 # needs import statements
-flan/import/import-syntax/main.case.txt:338 # needs import statements
-flan/import/import-syntax/main.case.txt:345 # needs import statements
-flan/import/import-syntax/main.case.txt:352 # needs import statements
-flan/import/import-syntax/main.case.txt:359 # needs import statements
-flan/import/import-syntax/main.case.txt:385 # needs import statements
-flan/import/import-syntax/main.case.txt:392 # needs import statements
 flan/import/import-syntax/main.case.txt:405 # needs --debug-ast
-flan/keywords/keywords-rest-rejects.case.txt:88 # needs import statements
 flan/keywords/keywords-rest.case.txt # needs --debug-ast
 flan/keywords/keywords-results.case.txt # needs --debug-ast
-flan/literals/literals-symbolLength/main.case.txt:8 # needs prelude `implementation`
-flan/literals/literals-symbolLength/main.case.txt:35 # needs import statements
-flan/literals/literals-symbolLength/main.case.txt:159 # needs import statements
-flan/namedBreak/namedBreak-results/main.case.txt:123 # needs import statements
-flan/namedBreak/namedBreak-results/main.case.txt:172 # needs import statements
+flan/literals/literals-symbolLength/main.case.txt:159 # needs template literals
 flan/namedBreak/namedBreak-results/main.case.txt:211 # needs serialized fval1: AST input
-flan/ordering/ordering-intraLimit/main.case.txt # needs import statements
-flan/ordering/ordering-limit/main.case.txt # needs import statements
+flan/ordering/ordering-intraLimit/main.case.txt # needs classes / `new`
+flan/ordering/ordering-limit/main.case.txt # needs classes / `new`
 flan/producesVoid/producesVoid-builtAsts/main.case.txt # needs serialized fval1: AST input
 flan/slices/slices-results.case.txt # needs --debug-ast
-flan/streams/streams-rewindable/main.case.txt:35 # needs import statements
-flan/streams/streams-rewindable/main.case.txt:54 # needs import statements
-flan/streams/streams-rewindable/main.case.txt:61 # needs import statements
-flan/streams/streams-rewindable/main.case.txt:68 # needs import statements
-flan/streams/streams-rewindable/main.case.txt:75 # needs import statements
-flan/streams/streams-rewindable/main.case.txt:82 # needs import statements
-flan/streams/streams-rewindable/main.case.txt:89 # needs import statements
-flan/streams/streams-rewindable/main.case.txt:100 # needs import statements
-flan/streams/streams-rewindable/main.case.txt:120 # needs import statements
-flan/streams/streams-rewindable/main.case.txt:139 # needs import statements
-flan/streams/streams-rewindable/main.case.txt:196 # needs import statements
-flan/streams/streams-rewindable/main.case.txt:210 # needs import statements
-flan/streams/streams-rewindable/main.case.txt:221 # needs import statements
-flan/streams/streams-rewindable/main.case.txt:228 # needs import statements
-flan/streams/streams-rewindable/main.case.txt:240 # needs import statements
-flan/streams/streams-rewindable/main.case.txt:258 # needs import statements
-flan/streams/streams-rewindable/main.case.txt:279 # needs import statements
+flan/streams/streams-rewindable/main.case.txt:35 # needs classes / `new`
+flan/streams/streams-rewindable/main.case.txt:54 # needs classes
+flan/streams/streams-rewindable/main.case.txt:61 # needs classes
+flan/streams/streams-rewindable/main.case.txt:68 # needs classes
+flan/streams/streams-rewindable/main.case.txt:75 # needs classes / `new`
+flan/streams/streams-rewindable/main.case.txt:82 # needs classes / `new`
+flan/streams/streams-rewindable/main.case.txt:89 # needs classes / `new`
+flan/streams/streams-rewindable/main.case.txt:100 # needs classes / `new`
+flan/streams/streams-rewindable/main.case.txt:120 # needs classes / `new`
+flan/streams/streams-rewindable/main.case.txt:139 # needs classes / `new`
+flan/streams/streams-rewindable/main.case.txt:196 # needs classes / `new`
+flan/streams/streams-rewindable/main.case.txt:210 # needs classes / `new`
+flan/streams/streams-rewindable/main.case.txt:221 # needs classes / `new`
+flan/streams/streams-rewindable/main.case.txt:228 # needs classes / `new`
+flan/streams/streams-rewindable/main.case.txt:240 # needs classes / `new`
+flan/streams/streams-rewindable/main.case.txt:258 # needs classes / `new`
+flan/streams/streams-rewindable/main.case.txt:279 # needs classes / `new`
 flan/streams/streams-rewindable/main.case.txt:298 # needs grant `stdin`
 flan/streams/streams-rewindable/main.case.txt:305 # needs grant `stdin`
 flan/streams/streams-rewindable/main.case.txt:312 # needs grant `stdin`
-flan/streams/streams-rewindable/main.case.txt:319 # needs import statements
-flan/streams/streams-rewindable/main.case.txt:327 # needs import statements
-flan/streams/streams-rewindable/main.case.txt:344 # needs import statements
-flan/streams/streams-rewindable/main.case.txt:370 # needs import statements
-flan/streams/streams-rewindable/main.case.txt:391 # needs import statements
-flan/streams/streams-rewindable/main.case.txt:407 # needs import statements
-flan/streams/streams-rewindable/main.case.txt:421 # needs import statements
-flan/streams/streams-rewindable/main.case.txt:428 # needs import statements
-flan/streams/streams-rewindable/main.case.txt:435 # needs import statements
-flan/systemFlan/systemFlan-fviErrors/main.case.txt # needs import statements
-flan/systemFlan/systemFlan-ttyPolicy/main.case.txt # needs import statements
+flan/streams/streams-rewindable/main.case.txt:319 # needs grant `stdin`
+flan/streams/streams-rewindable/main.case.txt:327 # needs classes / `new`
+flan/streams/streams-rewindable/main.case.txt:344 # needs classes / `new`
+flan/streams/streams-rewindable/main.case.txt:370 # needs grant `vats`
+flan/streams/streams-rewindable/main.case.txt:391 # needs classes / `new`
+flan/streams/streams-rewindable/main.case.txt:407 # needs classes / `new`
+flan/streams/streams-rewindable/main.case.txt:421 # needs grant `stdin`
+flan/streams/streams-rewindable/main.case.txt:428 # needs grant `stdin`
+flan/streams/streams-rewindable/main.case.txt:435 # needs classes
+flan/systemFlan/systemFlan-fviErrors/main.case.txt # differs: Record spreads (`...`) are not supported yet.
+flan/systemFlan/systemFlan-ttyPolicy/main.case.txt # differs: Record shorthand (`:name`) is not supported yet.
 flan/templates/templates-array.case.txt # needs template literals
 flan/templates/templates-ast.case.txt # needs --debug-ast
 flan/templates/templates-escapes/main.case.txt:47 # needs template literals
@@ -506,7 +428,7 @@ flan/userClasses/userClasses-classReady/main.case.txt:121 # needs classes
 flan/userClasses/userClasses-classReady/main.case.txt:128 # needs classes
 flan/userClasses/userClasses-classReady/main.case.txt:132 # needs classes
 flan/userClasses/userClasses-classReady/main.case.txt:139 # needs classes
-flan/userClasses/userClasses-classReady/main.case.txt:146 # needs import statements
+flan/userClasses/userClasses-classReady/main.case.txt:146 # needs `Array.map`
 flan/userClasses/userClasses-constMemberGuards/main.case.txt:55 # needs classes
 flan/userClasses/userClasses-constMemberGuards/main.case.txt:62 # needs classes
 flan/userClasses/userClasses-constMemberGuards/main.case.txt:69 # needs classes
@@ -534,8 +456,7 @@ flan/userClasses/userClasses-constMemberGuards/main.case.txt:282 # needs --debug
 flan/userClasses/userClasses-constMemberGuards/main.case.txt:409 # needs serialized fval1: AST input
 flan/userClasses/userClasses-constMemberGuards/main.case.txt:413 # needs serialized fval1: AST input
 flan/userClasses/userClasses-constMemberGuards/main.case.txt:420 # needs serialized fval1: AST input
-flan/userClasses/userClasses-debug/main.case.txt:10 # needs import statements
-flan/userClasses/userClasses-debug/main.case.txt:15 # needs classes
+flan/userClasses/userClasses-debug/main.case.txt # needs classes
 flan/userClasses/userClasses-definitions/main.case.txt # needs classes
 flan/userClasses/userClasses-docComments/main.case.txt:9 # needs --debug-ast
 flan/userClasses/userClasses-docComments/main.case.txt:18 # needs --debug-ast
@@ -683,10 +604,7 @@ flan/userClasses/userClasses-members/main.case.txt:207 # needs serialized fval1:
 flan/userClasses/userClasses-members/main.case.txt:211 # needs serialized fval1: AST input
 flan/userClasses/userClasses-members/main.case.txt:218 # needs serialized fval1: AST input
 flan/userClasses/userClasses-members/main.case.txt:225 # needs serialized fval1: AST input
-flan/userClasses/userClasses-metaclassSurfaces.case.txt:9 # needs import statements
-flan/userClasses/userClasses-metaclassSurfaces.case.txt:50 # needs classes
-flan/userClasses/userClasses-metaclassSurfaces.case.txt:57 # needs classes
-flan/userClasses/userClasses-metaclassSurfaces.case.txt:64 # needs classes
+flan/userClasses/userClasses-metaclassSurfaces.case.txt # needs classes
 flan/userClasses/userClasses-ready/main.case.txt # needs classes
 flan/userClasses/userClasses-rejects.case.txt:36 # needs classes
 flan/userClasses/userClasses-rejects.case.txt:39 # needs classes
@@ -752,7 +670,7 @@ flan/userClasses/userClasses-statics/main.case.txt:188 # needs classes
 flan/userClasses/userClasses-statics/main.case.txt:196 # needs classes
 flan/userClasses/userClasses-statics/main.case.txt:203 # needs classes
 flan/userClasses/userClasses-statics/main.case.txt:207 # needs classes
-flan/userClasses/userClasses-statics/main.case.txt:220 # needs import statements
+flan/userClasses/userClasses-statics/main.case.txt:220 # needs classes
 flan/userClasses/userClasses-statics/main.case.txt:236 # needs classes
 flan/userClasses/userClasses-statics/main.case.txt:248 # needs classes
 flan/userClasses/userClasses-statics/main.case.txt:270 # needs classes
@@ -820,64 +738,110 @@ flan/variables/variables-assign-rejects.case.txt:77 # needs serialized fval1: AS
 flan/variables/variables-assign-rejects.case.txt:84 # needs serialized fval1: AST input
 flan/variables/variables-assign-rejects.case.txt:91 # needs serialized fval1: AST input
 flan/variables/variables-assign-rejects.case.txt:98 # needs serialized fval1: AST input
-flan/variables/variables-let.case.txt:75 # needs array spreads
-flan/vats/vats-callbacks/main.case.txt # needs prelude `dataFormats`
-flan/vats/vats-calls/main.case.txt # needs prelude `dataFormats`
-flan/vats/vats-children/main.case.txt # needs prelude `dataFormats`
-flan/vats/vats-crossing/main.case.txt:15 # needs prelude `dataFormats`
-flan/vats/vats-crossing/main.case.txt:37 # needs prelude `dataFormats`
-flan/vats/vats-crossing/main.case.txt:48 # needs prelude `dataFormats`
-flan/vats/vats-crossing/main.case.txt:65 # needs prelude `dataFormats`
-flan/vats/vats-crossing/main.case.txt:83 # needs prelude `dataFormats`
-flan/vats/vats-crossing/main.case.txt:106 # needs prelude `dataFormats`
-flan/vats/vats-crossing/main.case.txt:131 # needs prelude `dataFormats`
-flan/vats/vats-crossing/main.case.txt:148 # needs prelude `dataFormats`
-flan/vats/vats-crossing/main.case.txt:159 # needs prelude `dataFormats`
-flan/vats/vats-crossing/main.case.txt:169 # needs prelude `dataFormats`
-flan/vats/vats-crossing/main.case.txt:185 # needs prelude `dataFormats`
-flan/vats/vats-crossing/main.case.txt:205 # needs prelude `dataFormats`
-flan/vats/vats-crossing/main.case.txt:215 # needs import statements
-flan/vats/vats-crossing/main.case.txt:224 # needs import statements
-flan/vats/vats-crossing/main.case.txt:237 # needs import statements
-flan/vats/vats-crossing/main.case.txt:248 # needs import statements
-flan/vats/vats-crossing/main.case.txt:255 # needs import statements
-flan/vats/vats-crossing/main.case.txt:262 # needs prelude `dataFormats`
-flan/vats/vats-crossing/main.case.txt:279 # needs prelude `dataFormats`
-flan/vats/vats-crossing/main.case.txt:283 # needs prelude `dataFormats`
-flan/vats/vats-crossing/main.case.txt:290 # needs prelude `dataFormats`
-flan/vats/vats-crossing/main.case.txt:300 # needs prelude `dataFormats`
-flan/vats/vats-crossing/main.case.txt:310 # needs prelude `dataFormats`
-flan/vats/vats-crossing/main.case.txt:327 # needs import statements
-flan/vats/vats-crossing/main.case.txt:342 # needs import statements
-flan/vats/vats-crossing/main.case.txt:372 # needs import statements
-flan/vats/vats-crossing/main.case.txt:426 # needs prelude `dataFormats`
-flan/vats/vats-crossing/main.case.txt:437 # needs prelude `dataFormats`
-flan/vats/vats-crossing/main.case.txt:451 # needs prelude `dataFormats`
-flan/vats/vats-crossing/main.case.txt:467 # needs prelude `dataFormats`
-flan/vats/vats-crossing/main.case.txt:499 # needs prelude `dataFormats`
-flan/vats/vats-crossing/main.case.txt:503 # needs prelude `dataFormats`
-flan/vats/vats-driver/main.case.txt # needs import statements
-flan/vats/vats-ending/main.case.txt # needs prelude `dataFormats`
-flan/vats/vats-errors/main.case.txt:11 # needs prelude `dataFormats`
-flan/vats/vats-errors/main.case.txt:24 # needs prelude `dataFormats`
-flan/vats/vats-errors/main.case.txt:39 # needs prelude `dataFormats`
-flan/vats/vats-errors/main.case.txt:51 # needs prelude `dataFormats`
-flan/vats/vats-errors/main.case.txt:67 # needs prelude `dataFormats`
-flan/vats/vats-errors/main.case.txt:85 # needs prelude `dataFormats`
-flan/vats/vats-errors/main.case.txt:104 # needs prelude `dataFormats`
-flan/vats/vats-errors/main.case.txt:113 # needs prelude `dataFormats`
+flan/variables/variables-let.case.txt:75 # differs: Array spreads (`...`) are not supported yet.
+flan/vats/vats-callbacks/main.case.txt:12 # needs template literals
+flan/vats/vats-callbacks/main.case.txt:58 # needs grant `vats`
+flan/vats/vats-calls/main.case.txt:13 # needs grant `vats`
+flan/vats/vats-calls/main.case.txt:19 # needs grant `fileSystem`
+flan/vats/vats-calls/main.case.txt:31 # differs: Record shorthand (`:name`) is not supported yet.
+flan/vats/vats-calls/main.case.txt:43 # needs grant `vats`
+flan/vats/vats-calls/main.case.txt:59 # needs grant `vats`
+flan/vats/vats-calls/main.case.txt:68 # needs grant `vats`
+flan/vats/vats-calls/main.case.txt:80 # differs: Record shorthand (`:name`) is not supported yet.
+flan/vats/vats-calls/main.case.txt:91 # differs: Record shorthand (`:name`) is not supported yet.
+flan/vats/vats-calls/main.case.txt:98 # needs grant `vats`
+flan/vats/vats-calls/main.case.txt:105 # needs grant `vats`
+flan/vats/vats-calls/main.case.txt:114 # needs grant `vats`
+flan/vats/vats-calls/main.case.txt:120 # needs grant `vats`
+flan/vats/vats-calls/main.case.txt:130 # needs grant `vats`
+flan/vats/vats-calls/main.case.txt:138 # needs grant `vats`
+flan/vats/vats-children/main.case.txt:14 # differs: Record shorthand (`:name`) is not supported yet.
+flan/vats/vats-children/main.case.txt:25 # differs: Record shorthand (`:name`) is not supported yet.
+flan/vats/vats-children/main.case.txt:38 # differs: Record shorthand (`:name`) is not supported yet.
+flan/vats/vats-children/main.case.txt:51 # differs: Record shorthand (`:name`) is not supported yet.
+flan/vats/vats-children/main.case.txt:62 # needs grant `vats`
+flan/vats/vats-children/main.case.txt:70 # differs: Record shorthand (`:name`) is not supported yet.
+flan/vats/vats-children/main.case.txt:82 # needs grant `vats`
+flan/vats/vats-crossing/main.case.txt:15 # needs grant `vats`
+flan/vats/vats-crossing/main.case.txt:37 # needs grant `vats`
+flan/vats/vats-crossing/main.case.txt:48 # needs grant `vats`
+flan/vats/vats-crossing/main.case.txt:65 # needs classes
+flan/vats/vats-crossing/main.case.txt:83 # needs grant `vats`
+flan/vats/vats-crossing/main.case.txt:106 # needs grant `vats`
+flan/vats/vats-crossing/main.case.txt:131 # needs classes
+flan/vats/vats-crossing/main.case.txt:148 # needs grant `vats`
+flan/vats/vats-crossing/main.case.txt:159 # needs grant `vats`
+flan/vats/vats-crossing/main.case.txt:169 # needs grant `vats`
+flan/vats/vats-crossing/main.case.txt:185 # needs grant `vats`
+flan/vats/vats-crossing/main.case.txt:205 # needs grant `vats`
+flan/vats/vats-crossing/main.case.txt:215 # differs: Record shorthand (`:name`) is not supported yet.
+flan/vats/vats-crossing/main.case.txt:224 # needs classes / `new`
+flan/vats/vats-crossing/main.case.txt:237 # needs classes / `new`
+flan/vats/vats-crossing/main.case.txt:248 # needs classes / `new`
+flan/vats/vats-crossing/main.case.txt:255 # needs classes / `new`
+flan/vats/vats-crossing/main.case.txt:262 # needs grant `vats`
+flan/vats/vats-crossing/main.case.txt:279 # needs grant `vats`
+flan/vats/vats-crossing/main.case.txt:283 # needs grant `vats`
+flan/vats/vats-crossing/main.case.txt:290 # differs: Record shorthand (`:name`) is not supported yet.
+flan/vats/vats-crossing/main.case.txt:300 # needs grant `vats`
+flan/vats/vats-crossing/main.case.txt:310 # needs grant `vats`
+flan/vats/vats-crossing/main.case.txt:327 # needs grant `vats`
+flan/vats/vats-crossing/main.case.txt:342 # differs: Record shorthand (`:name`) is not supported yet.
+flan/vats/vats-crossing/main.case.txt:372 # differs: Record shorthand (`:name`) is not supported yet.
+flan/vats/vats-crossing/main.case.txt:426 # needs grant `vats`
+flan/vats/vats-crossing/main.case.txt:437 # needs grant `vats`
+flan/vats/vats-crossing/main.case.txt:451 # needs grant `vats`
+flan/vats/vats-crossing/main.case.txt:467 # needs classes / `new`
+flan/vats/vats-crossing/main.case.txt:499 # needs grant `vats`
+flan/vats/vats-crossing/main.case.txt:503 # needs grant `vats`
+flan/vats/vats-driver/main.case.txt # needs classes / `new`
+flan/vats/vats-ending/main.case.txt # needs grant `vats`
+flan/vats/vats-errors/main.case.txt:11 # needs grant `vats`
+flan/vats/vats-errors/main.case.txt:24 # needs grant `vats`
+flan/vats/vats-errors/main.case.txt:39 # needs grant `vats`
+flan/vats/vats-errors/main.case.txt:51 # needs grant `fileSystem`
+flan/vats/vats-errors/main.case.txt:67 # needs grant `vats`
+flan/vats/vats-errors/main.case.txt:85 # needs grant `vats`
+flan/vats/vats-errors/main.case.txt:104 # needs grant `vats`
+flan/vats/vats-errors/main.case.txt:113 # needs grant `vats`
 flan/vats/vats-errors/main.case.txt:127 # needs grant `vats`
-flan/vats/vats-errors/main.case.txt:134 # needs prelude `dataFormats`
-flan/vats/vats-errors/main.case.txt:141 # needs prelude `dataFormats`
-flan/vats/vats-errors/main.case.txt:148 # needs prelude `dataFormats`
-flan/vats/vats-errors/main.case.txt:159 # needs prelude `dataFormats`
-flan/vats/vats-errors/main.case.txt:180 # needs prelude `dataFormats`
-flan/vats/vats-errors/main.case.txt:192 # needs prelude `dataFormats`
-flan/vats/vats-grants/main.case.txt # needs prelude `dataFormats`
-flan/vats/vats-iotas/main.case.txt:12 # needs prelude `dataFormats`
-flan/vats/vats-iotas/main.case.txt:32 # needs prelude `dataFormats`
-flan/vats/vats-iotas/main.case.txt:39 # needs prelude `dataFormats`
-flan/vats/vats-iotas/main.case.txt:56 # needs import statements
-flan/vats/vats-topLevel/main.case.txt # needs prelude `dataFormats`
-flan/while/while-results.case.txt:52 # needs import statements
-flan/while/while-results.case.txt:64 # needs import statements
+flan/vats/vats-errors/main.case.txt:134 # needs grant `vats`
+flan/vats/vats-errors/main.case.txt:141 # needs grant `vats`
+flan/vats/vats-errors/main.case.txt:148 # needs grant `vats`
+flan/vats/vats-errors/main.case.txt:159 # needs grant `vats`
+flan/vats/vats-errors/main.case.txt:180 # needs grant `vats`
+flan/vats/vats-errors/main.case.txt:192 # needs grant `vats`
+flan/vats/vats-grants/main.case.txt:11 # needs grant `vats`
+flan/vats/vats-grants/main.case.txt:15 # needs grant `vats`
+flan/vats/vats-grants/main.case.txt:22 # needs grant `vats`
+flan/vats/vats-grants/main.case.txt:26 # needs grant `vats`
+flan/vats/vats-grants/main.case.txt:37 # needs grant `vats`
+flan/vats/vats-grants/main.case.txt:44 # needs grant `vats`
+flan/vats/vats-grants/main.case.txt:54 # needs grant `vats`
+flan/vats/vats-grants/main.case.txt:63 # needs grant `vats`
+flan/vats/vats-grants/main.case.txt:70 # needs grant `vats`
+flan/vats/vats-grants/main.case.txt:84 # needs grant `vats`
+flan/vats/vats-grants/main.case.txt:91 # needs grant `vats`
+flan/vats/vats-grants/main.case.txt:96 # needs grant `vats`
+flan/vats/vats-grants/main.case.txt:103 # needs grant `vats`
+flan/vats/vats-grants/main.case.txt:114 # needs grant `vats`
+flan/vats/vats-grants/main.case.txt:128 # differs: Record shorthand (`:name`) is not supported yet.
+flan/vats/vats-iotas/main.case.txt:12 # needs grant `fileSystem`
+flan/vats/vats-iotas/main.case.txt:32 # needs grant `vats`
+flan/vats/vats-iotas/main.case.txt:39 # needs grant `fileSystem`
+flan/vats/vats-iotas/main.case.txt:56 # needs grant `vats`
+flan/vats/vats-topLevel/main.case.txt:20 # differs: Record shorthand (`:name`) is not supported yet.
+flan/vats/vats-topLevel/main.case.txt:37 # differs: Record shorthand (`:name`) is not supported yet.
+flan/vats/vats-topLevel/main.case.txt:49 # differs: Record shorthand (`:name`) is not supported yet.
+flan/vats/vats-topLevel/main.case.txt:55 # differs: Record shorthand (`:name`) is not supported yet.
+flan/vats/vats-topLevel/main.case.txt:62 # differs: Record shorthand (`:name`) is not supported yet.
+flan/vats/vats-topLevel/main.case.txt:73 # differs: Record shorthand (`:name`) is not supported yet.
+flan/vats/vats-topLevel/main.case.txt:88 # needs grant `vats`
+flan/vats/vats-topLevel/main.case.txt:102 # needs grant `vats`
+flan/vats/vats-topLevel/main.case.txt:109 # needs grant `vats`
+flan/vats/vats-topLevel/main.case.txt:119 # needs grant `vats`
+flan/vats/vats-topLevel/main.case.txt:127 # needs Rust `fvi`
+flan/vats/vats-topLevel/main.case.txt:140 # differs: Record shorthand (`:name`) is not supported yet.
+flan/vats/vats-topLevel/main.case.txt:150 # needs grant `vats`
+flan/while/while-results.case.txt:52 # needs classes / `new`
+flan/while/while-results.case.txt:64 # needs classes / `new`

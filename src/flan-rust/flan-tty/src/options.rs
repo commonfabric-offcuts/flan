@@ -400,6 +400,39 @@ impl<Q: FnMut() -> Option<Rgb>> StreamStyles<Q> {
         self.stream_style(true)
     }
 
+    /// Resolves the stream's default `(Option<Palette>, RenderWidth)` for
+    /// `stdout` (`is_stdout == true`) or `stderr` (`is_stdout == false`),
+    /// computing only the settings left unspecified by the caller (matching
+    /// `StreamStyles.formatFor`).
+    ///
+    /// When the resulting width is unlimited and the stream's default palette
+    /// contains `border`, `border` is stripped so stream defaults alone never
+    /// raise `BorderWithoutWidth`.
+    pub fn defaults_for(
+        &mut self,
+        is_stdout: bool,
+        explicit_palette: bool,
+        explicit_width: Option<RenderWidth>,
+    ) -> (Option<Palette>, RenderWidth) {
+        let width = match explicit_width {
+            Some(w) => w,
+            None => self.width_of(is_stdout),
+        };
+        let palette = if explicit_palette {
+            None
+        } else {
+            self.palette_of(is_stdout).map(|p| {
+                let border = PaletteKey::Kind(SpanKind::Border);
+                if width.is_unlimited() && p.has(border) {
+                    p.without(border)
+                } else {
+                    p
+                }
+            })
+        };
+        (palette, width)
+    }
+
     /// Returns the resolved `(Option<Palette>, RenderWidth)` for stderr,
     /// stripping `border` if width is unlimited.
     #[cfg(test)]

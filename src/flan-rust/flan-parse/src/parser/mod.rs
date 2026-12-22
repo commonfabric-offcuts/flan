@@ -19,13 +19,14 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 
 use flan_ast::{
-    ArrayItem, BlockResult, CallArg, CatchBinding, CompoundOp, Expr, GuardRef, MessageName,
-    ParamDecl, PickleTag, Program, RecordKey, RecordValue, ResultGuard, Statement,
+    ArrayItem, BlockResult, CallArg, CatchBinding, CompoundOp, Expr, GuardRef, ImportBinding,
+    ImportDecl, MessageName, NamespaceRefUse, ParamDecl, PickleTag, Program, RecordKey,
+    RecordValue, ResultGuard, Statement,
 };
 use flan_data_model::{MAX_SYMBOL_LENGTH, RuntimeError, Value};
 use flan_fval1::internal::word_form_ahead;
 use flan_fval1::{SyntaxError, SyntaxLocation};
-use flan_util::{Span, Wtf8String, content_of_wtf8, is_identifier};
+use flan_util::{Span, Wtf8Buf, Wtf8String, content_of_wtf8, is_identifier};
 
 use crate::check::{BindingKind, ScopeBindings};
 use crate::lexer::{FlanToken, FlanTokenKind, LineModeState, StatementLexer};
@@ -226,6 +227,8 @@ pub fn parse_program(
     Ok(Program {
         path: path.map(str::to_string),
         is_single_expr,
+        imports: parser.imports,
+        namespace_refs: parser.outer_namespace_refs,
         statements,
         result,
     })
@@ -246,7 +249,7 @@ enum DeclKind {
 impl DeclKind {
     fn from_binding_kind(kind: BindingKind) -> Option<Self> {
         match kind {
-            BindingKind::Prelude => Some(Self::Import),
+            BindingKind::Prelude | BindingKind::Import => Some(Self::Import),
             BindingKind::Namespace => Some(Self::Namespace),
             BindingKind::Const => Some(Self::Const),
             BindingKind::Let { optional: false } => Some(Self::Let),
@@ -798,6 +801,10 @@ struct Parser<'a> {
     prelude_declared: Vec<(Wtf8String, DeclKind)>,
     declared: HashMap<Wtf8String, DeclKind>,
     outer_scopes: Vec<HashMap<Wtf8String, DeclKind>>,
+    imports: Vec<ImportDecl>,
+    outer_namespace_refs: Vec<NamespaceRefUse>,
+    ns_import_index: HashMap<Wtf8String, usize>,
+    namespace_refs: HashSet<Wtf8String>,
     block_names: Vec<Wtf8String>,
     imports_open: bool,
     return_uses: Vec<ReturnContext>,
@@ -853,6 +860,10 @@ impl<'a> Parser<'a> {
             prelude_declared,
             declared: HashMap::new(),
             outer_scopes: Vec::new(),
+            imports: Vec::new(),
+            outer_namespace_refs: Vec::new(),
+            ns_import_index: HashMap::new(),
+            namespace_refs: HashSet::new(),
             block_names: Vec::new(),
             imports_open: true,
             return_uses: Vec::new(),
@@ -1001,15 +1012,56 @@ impl<'a> Parser<'a> {
                     ),
                 ));
             }
-            return Err(ParseError::Unsupported(format!(
-                "Command-line prelude namespace `{}` is not supported yet.",
-                name.to_string_lossy()
-            )));
+            self.lexer.next_token()?;
+            let (key, _) = self.parse_member_name()?;
+            return Ok(self.namespace_ref_of(name, key, start));
         }
         Ok(PrimaryResult::plain(Expr::Var {
             name,
             span: self.span_from(start),
         }))
+    }
+
+    fn namespace_ref_of(
+        &mut self,
+        namespace: Wtf8String,
+        key: Wtf8String,
+        start: usize,
+    ) -> PrimaryResult {
+        let mut combined_buf = Wtf8Buf::new();
+        combined_buf.push_wtf8(&namespace);
+        combined_buf.push_str(".");
+        combined_buf.push_wtf8(&key);
+        let combined = combined_buf.into_string();
+        let span = self.span_from(start);
+
+        self.namespace_refs.insert(combined.clone());
+        if let Some(&idx) = self.ns_import_index.get(&namespace) {
+            let bindings = &mut self.imports[idx].bindings;
+            if !bindings.iter().any(|b| b.key == key) {
+                bindings.push(ImportBinding {
+                    key,
+                    name: combined.clone(),
+                    span: span.clone(),
+                });
+            }
+        } else if !self
+            .outer_namespace_refs
+            .iter()
+            .any(|r| r.namespace == namespace && r.key == key)
+        {
+            self.outer_namespace_refs.push(NamespaceRefUse {
+                namespace,
+                key,
+                name: combined.clone(),
+                span: span.clone(),
+            });
+        }
+
+        PrimaryResult::plain(Expr::Var {
+            name: combined,
+            span,
+        })
     }
 
     /// Lookahead telling whether `{` (just consumed) begins a block rather than
@@ -2293,13 +2345,60 @@ mod tests {
         assert!(parse_eval("try { => 1 } catch (e) { => e } finally { 2 }").is_ok());
         assert!(parse_eval("throw { #a@1(1), cause: ?c, stack: [] }").is_ok());
 
-        // PR C/D/class features remain cleanly unsupported.
+        // Slice 3 import forms parse cleanly.
+        let imp_prog = parse_eval("import { Breaker: B, Int } from core:base; B")
+            .expect("named import with alias");
+        assert!(imp_prog.is_single_expr);
+        assert_eq!(imp_prog.imports.len(), 1);
+        assert_eq!(imp_prog.imports[0].source.as_str(), Some("core:base"));
+        assert_eq!(imp_prog.imports[0].bindings.len(), 2);
+        assert_eq!(
+            imp_prog.imports[0].bindings[0].key.as_str(),
+            Some("Breaker")
+        );
+        assert_eq!(imp_prog.imports[0].bindings[0].name.as_str(), Some("B"));
+
+        let ns_prog =
+            parse_eval("import fmts from core:dataFormats; [fmts.json, fmts.\"fval1\", fmts.json]")
+                .expect("namespace import");
+        assert!(ns_prog.is_single_expr);
+        assert_eq!(ns_prog.imports.len(), 1);
+        assert_eq!(
+            ns_prog.imports[0]
+                .namespace
+                .as_ref()
+                .and_then(|s| s.as_str()),
+            Some("fmts")
+        );
+        assert_eq!(ns_prog.imports[0].bindings.len(), 2);
+        assert_eq!(ns_prog.imports[0].bindings[0].key.as_str(), Some("json"));
+        assert_eq!(ns_prog.imports[0].bindings[1].key.as_str(), Some("fval1"));
+
+        let naked =
+            parse_eval("import { intrinsics: ns } from core:; ns").expect("naked scheme source");
+        assert_eq!(naked.imports[0].source.as_str(), Some("core:"));
+
+        let assign_ns = parse_eval("import fmts from core:dataFormats; fmts.json = 1")
+            .expect_err("cannot assign namespace ref");
+        assert!(
+            assign_ns
+                .to_string()
+                .contains("Cannot bind import `fmts.json`."),
+            "got: {assign_ns}"
+        );
+
+        let ns_as_val = parse_eval("import fmts from core:dataFormats; fmts")
+            .expect_err("cannot use namespace as value");
+        assert!(
+            ns_as_val
+                .to_string()
+                .contains("Cannot use namespace `fmts` as a value"),
+            "got: {ns_as_val}"
+        );
+
+        // PR D/class features remain cleanly unsupported.
         assert!(matches!(
             parse_eval("class C {}"),
-            Err(ParseError::Unsupported(_))
-        ));
-        assert!(matches!(
-            parse_eval("import { a } from core:base"),
             Err(ParseError::Unsupported(_))
         ));
         assert!(matches!(

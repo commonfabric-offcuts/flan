@@ -11,7 +11,7 @@ use std::hash::Hash;
 use flan_ast::{BinaryOp, UnaryOp};
 use flan_data_model::{
     ArrayItem, FabricArray, FabricArrayBuilder, IntraCompare, MAX_ARRAY_LENGTH, MAX_INT_BITS,
-    Problem, QuantNumber, RuntimeError, Value,
+    MAX_STRING_LENGTH, Problem, QuantNumber, RuntimeError, Value,
 };
 use flan_util::{Span, Wtf8Buf, Wtf8String};
 use num_bigint::{BigInt, Sign};
@@ -138,10 +138,7 @@ fn unsupported_builtin_method(target: &RuntimeValue, name: &Wtf8String) -> Optio
             matches!(s, "filter" | "forEach" | "map")
         }
         RuntimeValue::Class(_) => s == "op new",
-        RuntimeValue::Intrinsics { .. } => matches!(
-            s,
-            "get FileSystem" | "get InputStream" | "get Terminal" | "interpolate"
-        ),
+        RuntimeValue::Intrinsics { .. } => s == "interpolate",
         _ => false,
     };
     if is_known {
@@ -502,6 +499,7 @@ pub(crate) fn eval_op_as(
         ) => {
             let (len, map) = array_sparse_map(val);
             let mut buf = Wtf8Buf::new();
+            let mut utf16_len = 0usize;
             for i in 0..len {
                 let Some(elem) = map.get(&i) else {
                     return Err(array_as_err("String", format!("element {i} is a hole")));
@@ -518,6 +516,13 @@ pub(crate) fn eval_op_as(
                         format!("element {i} is not a one-code-point `string`"),
                     ));
                 }
+                let add = s.utf16_len();
+                if utf16_len + add > MAX_STRING_LENGTH {
+                    return Err(problem_err(Problem::TextTooLong {
+                        max: BigInt::from(MAX_STRING_LENGTH),
+                    }));
+                }
+                utf16_len += add;
                 buf.push_wtf8(s);
             }
             Ok(Some(RuntimeValue::Data(Value::String(buf.into_string()))))
@@ -1057,8 +1062,14 @@ pub(crate) fn eval_getter(
         (RuntimeValue::Intrinsics { .. }, Some("Error")) => Ok(Some(RuntimeValue::Class(
             ClassObject::Class(BuiltinClass::Error),
         ))),
+        (RuntimeValue::Intrinsics { .. }, Some("FileSystem")) => Ok(Some(RuntimeValue::Class(
+            ClassObject::Class(BuiltinClass::FileSystem),
+        ))),
         (RuntimeValue::Intrinsics { .. }, Some("Function")) => Ok(Some(RuntimeValue::Class(
             ClassObject::Class(BuiltinClass::Function),
+        ))),
+        (RuntimeValue::Intrinsics { .. }, Some("InputStream")) => Ok(Some(RuntimeValue::Class(
+            ClassObject::Class(BuiltinClass::InputStream),
         ))),
         (RuntimeValue::Intrinsics { .. }, Some("Intrinsics")) => Ok(Some(RuntimeValue::Class(
             ClassObject::Class(BuiltinClass::Intrinsics),
@@ -1069,9 +1080,21 @@ pub(crate) fn eval_getter(
         (RuntimeValue::Intrinsics { .. }, Some("Record")) => Ok(Some(RuntimeValue::Class(
             ClassObject::Class(BuiltinClass::Record),
         ))),
-        (RuntimeValue::Intrinsics { exit, .. }, Some("exit")) => {
-            Ok(Some(RuntimeValue::Breaker(exit.clone())))
-        }
+        (RuntimeValue::Intrinsics { .. }, Some("Terminal")) => Ok(Some(RuntimeValue::Class(
+            ClassObject::Class(BuiltinClass::Terminal),
+        ))),
+        (
+            RuntimeValue::Intrinsics {
+                exit: Some(exit), ..
+            },
+            Some("exit"),
+        ) => Ok(Some(RuntimeValue::Breaker(exit.clone()))),
+        (RuntimeValue::DataFormat(df), Some("name")) => Ok(Some(RuntimeValue::Data(
+            Value::symbol(df.name()).expect("data format name fits MAX_SYMBOL_LENGTH"),
+        ))),
+        (RuntimeValue::BuiltinFn(bf), Some("name")) => Ok(Some(RuntimeValue::Data(
+            Value::symbol(bf.name()).expect("builtin function name fits MAX_SYMBOL_LENGTH"),
+        ))),
         (RuntimeValue::Error(e), Some("problem")) => Ok(Some(e.problem.clone())),
         (RuntimeValue::Error(e), Some("cause")) => Ok(e
             .cause
@@ -1305,8 +1328,21 @@ pub(crate) fn eval_method_call(
             Ok(None)
         }
 
+        // DataFormat methods.
+        (RuntimeValue::DataFormat(df), _) => {
+            if let Some(res) =
+                crate::formats::eval_data_format_method(*df, name, args, keywords, at_arg)
+            {
+                return res;
+            }
+            if let Some(msg) = unsupported_builtin_method(target, name) {
+                return Err(EvalError::Unsupported(msg));
+            }
+            Err(EvalError::Runtime(missing_method_error(target, name)))
+        }
+
         // Intrinsics methods.
-        (RuntimeValue::Intrinsics { .. }, Some("iota")) => {
+        (RuntimeValue::Intrinsics { exit: Some(_), .. }, Some("iota")) => {
             check_arg_count(name, 0, Some(0), args.len())?;
             let id = *next_iota_id;
             *next_iota_id += 1;
