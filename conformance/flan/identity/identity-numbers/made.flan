@@ -1,0 +1,36 @@
+import { fval1 } from core:dataFormats
+
+fn next() => intrinsics.iota().sequence
+
+class Outer {
+  const n = 1
+  public get() => n
+  fn helper() => 2
+  public helperNumber() => helper.iota.sequence
+}
+class Inner extends Outer {
+  fn another() => 3
+  static fn shared() => 4
+  static public sharedNumber() => shared.iota.sequence
+  public anotherNumber() => another.iota.sequence
+}
+
+const a = next.iota.sequence
+const o = new Inner()
+const b = next()
+o.get()
+block k { [1].forEach(fn (-, unused x) { break k }) }
+const c = next()
+block k { unused const it = breaker k }
+const d = next()
+fval1.write(stdout, [
+  [Outer, Outer.class, Inner, Inner.class]
+    .map(fn (-, x) => x.iota.sequence - a),
+  Inner.sharedNumber() - a,
+  o.iota.sequence - a,
+  o.helperNumber() - a,
+  o.anotherNumber() - a,
+  b - a,
+  c - b,
+  d - c
+], layout: @compact)

@@ -1,0 +1,34 @@
+import {
+  base, dataFormats, errors, guards, intrinsics: std, options, tty
+} from core:
+
+// Every thing which has an `iota` and is numbered outside the vat's sequence,
+// by its unique name. A record's keys are in order.
+let things = {}
+
+fn note(name, thing) {
+  if (thing instanceof Object) {
+    things = { ...things, (name): thing }
+    if (thing instanceof base[@Class]) {
+      things = { ...things, (`${name}.class`): thing.class }
+    }
+  }
+}
+
+const sources = {
+  :base, :dataFormats, :errors, :guards, intrinsics: std, :options, :tty
+}
+
+sources.forEach(fn (source, exports) {
+  exports.forEach(fn (name, thing) {
+    note(`core:${source.string}.${name.string}`, thing)
+  })
+})
+
+// The four last ones are of a top-level program's vat.
+const names = things.keys()
+const count = names.length + 4
+const wrong = names.filter(
+  fn (i, name) => things[name].iota.sequence != (i - count))
+
+dataFormats[@fval1].write(stdout, [names.length, wrong], layout: @compact)

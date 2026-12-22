@@ -1,4 +1,4 @@
-import { FabricIota } from '@this/data-model';
+import { FabricIota, FabricRecord } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 import { FabricDebugger, FabricDebuggerFormat } from '@this/std-builtins';
 import {
@@ -103,6 +103,28 @@ export class VatSide {
   }
 
   /**
+   * Calls a function which crosses values into this vat for the system's own
+   * use in it, which no program in the vat can reach. What stands for an object
+   * of theirs takes no number of the vat's sequence, and is apart from what
+   * stands for it if it crosses into the vat otherwise.
+   *
+   * @template T
+   * @param {() => T} func The function.
+   * @returns {T} What it returns.
+   */
+  internally(func) {
+    const locals = this.#locals;
+
+    this.#locals = new WeakMap();
+
+    try {
+      return this.#iotaFactory.internally(func);
+    } finally {
+      this.#locals = locals;
+    }
+  }
+
+  /**
    * Gets what stands in this vat for a value of another vat, if anything
    * does yet.
    *
@@ -182,9 +204,8 @@ export class VatSide {
  *   and writes interleave in order and closing either closes both.
  * * The built-in objects every vat shares (built-in classes, metaclasses,
  *   shared `core:` functions, the data formats of `core:dataFormats`, and
- *   `core:intrinsics`'s standard set, identified by `sequence < 0n`) cross as
- *   themselves. A vat's own intrinsics take an
- *   ordinary `0+` `iota` and cross as a forwarder.
+ *   `core:intrinsics`'s standard set, whose `iota`s say so:
+ *   `FabricIota#isShared`) cross as themselves.
  * * Any other object (an exit breaker or a block's breaker among them)
  *   becomes a forwarder (`FabricForwarder`) in the receiving vat, and any
  *   other `iota` a stand-in `iota`, each with a
@@ -242,19 +263,15 @@ export class VatSides {
     const handle     = originSide.handle;
 
     if (handle?.ended) {
-      throw handle.endedErrorFor(callerSide.iotaFactory);
+      throw handle.endedError();
     }
 
     // The object's vat has not ended, so it still holds the object.
     const origin = /** @type {BaseFabricValue} */
       (originSide.originElseNull(forwarder));
 
-    const inArgs     =
-      args.map((a) => VatSides.cross(a, callerSide, originSide));
-    const inKeywords = (keywords.size === 0)
-      ? keywords
-      : new Map([...keywords].map(([k, v]) =>
-        [k, VatSides.cross(v, callerSide, originSide)]));
+    const [inArgs, inKeywords] =
+      VatSides.crossArgs(args, keywords, callerSide, originSide);
 
     // The call starts at the top of its vat's program, as far as stack
     // traces go, and leaves the state as it found it.
@@ -270,7 +287,8 @@ export class VatSides {
     let result;
 
     try {
-      result = new MethodCaller(name).invoke(origin, inArgs, inKeywords);
+      result = new MethodCaller(name).invoke(origin, inArgs,
+        /** @type {ReadonlyMap<string, BaseFabricValue>} */ (inKeywords));
     } catch (e) {
       state.top         = top;
       state.callSite    = callSite;
@@ -305,6 +323,32 @@ export class VatSides {
     return IdentityWalk.mapped(value, (v) => (v instanceof FabricIota)
       ? VatSides.#iotaFor(v, from, to)
       : VatSides.#objectFor(v, from, to));
+  }
+
+  /**
+   * Crosses the arguments of a call from one vat into another: the positional
+   * ones, in order, and then the keyword ones, in the order of their keywords,
+   * as a message's do.
+   *
+   * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments.
+   * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
+   *   arguments, or `null` for none.
+   * @param {VatSide} from The vat they are of.
+   * @param {VatSide} to The vat they cross into.
+   * @returns {[Array<BaseFabricValue>, ?ReadonlyMap<string, BaseFabricValue>]}
+   *   What each is in `to`.
+   */
+  static crossArgs(args, keywords, from, to) {
+    const inArgs = args.map((a) => VatSides.cross(a, from, to));
+
+    if ((keywords === null) || (keywords.size === 0)) {
+      return [inArgs, keywords];
+    }
+
+    const record = /** @type {FabricRecord} */ (
+      VatSides.cross(new FabricRecord([...keywords]), from, to));
+
+    return [inArgs, new Map(record.entries())];
   }
 
   /**
@@ -424,7 +468,7 @@ export class VatSides {
         : VatSides.#iotaFor(standIn.origin, standIn.side, to);
     }
 
-    if (iota.sequence < 0n) {
+    if (iota.isShared) {
       // A built-in every vat shares.
       return iota;
     }
@@ -478,12 +522,15 @@ export class VatSides {
     let local;
 
     if (object instanceof FabricError) {
-      const cause = (object.cause === null)
+      // It takes its number before what it holds does, and its problem's
+      // objects before its cause's, and its stack's last.
+      const errorIota = to.iotaFactory.makeIota();
+      const problem   = VatSides.cross(object.problem, from, to);
+      const cause     = (object.cause === null)
         ? null
         : VatSides.remade(object.cause, from, to);
 
-      local = new FabricError(to.iotaFactory.makeIota(),
-        VatSides.cross(object.problem, from, to), cause,
+      local = new FabricError(errorIota, problem, cause,
         /** @type {FabricArray} */ (VatSides.cross(object.stack, from, to)));
     } else if ((object instanceof FabricOutputStream)
         || ((object instanceof FabricInputStream)
@@ -532,7 +579,7 @@ export class VatSides {
       local = new FabricVats(
         to.iotaFactory.makeIota(iota.name), to.iotaFactory, object.maker);
       to.addExtra(/** @type {FabricVats} */ (local));
-    } else if (iota.sequence < 0n) {
+    } else if (iota.isShared) {
       // A built-in every vat shares.
       return object;
     } else {

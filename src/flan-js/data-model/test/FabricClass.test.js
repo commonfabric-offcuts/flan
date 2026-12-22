@@ -1,7 +1,7 @@
 import {
   BaseFabricValue, FabricArray, FabricBoolean, FabricClass, FabricFunction,
   FabricInt, FabricIota, FabricNull, FabricObject, FabricPickle,
-  FabricRecord, FabricString, FabricSymbol, IotaFactory
+  FabricRecord, FabricString, FabricSymbol, SystemIotas
 } from '@this/data-model';
 import { FlanArgError, FlanInternalError } from '@this/error';
 
@@ -174,32 +174,25 @@ describe('FabricClass', () => {
     expect(FabricClass.typeClassForNameElseNull('Nope')).toBeNull();
   });
 
-  test('`define()` makes a class whose superclass is `Object`, with its own negative `iota` and lazy metaclass', () => {
+  test('`define()` makes a class whose superclass is `Object`, with a metaclass', () => {
     const one = FabricClass.define('ThingOne');
-    const two = FabricClass.define('ThingTwo');
 
     expect(one.classNameString).toBe('ThingOne');
     expect(one.superclass).toBe(FabricClass.OBJECT);
-    expect(one.iota.sequence).toBeLessThan(0n);
-    expect(two.iota.sequence).toBeLessThan(0n);
-    expect(one.iota.sequence).not.toBe(two.iota.sequence);
+    expect(one.iota.isShared).toBe(true);
     expect(one.iota.name).toBe('ThingOne');
     expect(one.metaclass.classNameString).toBe('metaclass ThingOne');
-    expect(one.metaclass.iota.sequence).toBeLessThan(0n);
-    expect(one.metaclass.iota.sequence).not.toBe(one.iota.sequence);
+    expect(one.metaclass.iota.isShared).toBe(true);
     expect(one.metaclass.superclass).toBe(FabricClass.OBJECT.metaclass);
   });
 
-  test('using a built-in class\'s metaclass takes no new shared `iota`', () => {
-    const cls    = FabricClass.define('LazyMetaCheck');
-    const before = IotaFactory.makeShared('beforeMeta');
-    const meta   = cls.metaclass;
-    const after  = IotaFactory.makeShared('afterMeta');
+  test('a built-in class and its metaclass are numbered by their unique names', () => {
+    const cls = FabricClass.OBJECT;
 
-    expect(meta.classNameString).toBe('metaclass LazyMetaCheck');
-    expect(meta.iota.sequence).toBeLessThan(0n);
-    expect(meta.iota.sequence).not.toBe(cls.iota.sequence);
-    expect(after.sequence).toBe(before.sequence - 1n);
+    expect(cls.iota.sequence)
+      .toBe(SystemIotas.sharedIota('core:base.Object', 'x').sequence);
+    expect(cls.metaclass.iota.sequence)
+      .toBe(SystemIotas.sharedIota('core:base.Object.class', 'x').sequence);
   });
 
   test.each([1, null, undefined])('`define(%p)` is an argument error', (className) => {

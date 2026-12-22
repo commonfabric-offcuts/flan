@@ -5,7 +5,7 @@ import { FabricBoolean } from '#x/FabricBoolean';
 import { FabricIota } from '#x/FabricIota';
 import { FabricObject } from '#x/FabricObject';
 import { FabricSymbol } from '#x/FabricSymbol';
-import { IotaFactory } from '#x/IotaFactory';
+import { SystemIotas } from '#x/SystemIotas';
 
 /** @typedef {import('#x/BaseFabricValue').BaseFabricValue} BaseFabricValue */
 
@@ -18,10 +18,9 @@ import { IotaFactory } from '#x/IotaFactory';
  * by their contents) and `Object` (the classes of identity-bearing values:
  * `Iota` and the object classes).
  *
- * The built-in classes are made once and shared by every vat: each takes a
- * negative sequence number from {@link IotaFactory.makeShared} (see
- * "Built-in objects' sequence numbers" in
- * `docs/development/implementation-notes.md`). A class of objects is made
+ * The built-in classes are made once and shared by every vat: each, and its
+ * metaclass, has a shared `iota`, numbered by its name (see `SystemIotas`). A
+ * class of objects is made
  * with {@link FabricClass.define} by the JS class of its objects, as that
  * class's static `CLASS`. The class of each data type's values, and of
  * `iota`s, is made here, and registered with `BaseFabricValue` by type name
@@ -33,11 +32,8 @@ import { IotaFactory } from '#x/IotaFactory';
  * metaclass of `C` is named `metaclass C`, and its superclass is the metaclass
  * of `C`'s superclass, or `Class` for the root's. A metaclass is itself a
  * class, of the class `Class`, and has no metaclass. A built-in class's
- * metaclass reserves its shared negative `iota` from
- * {@link IotaFactory.makeShared} when the class is constructed (so no program
- * action can advance the shared counter), while the metaclass object itself is
- * made lazily when first asked for; a user-defined class's is made with the
- * class, with an `iota` from the vat which made the class.
+ * metaclass is made when first asked for; a user-defined class's is made with
+ * the class, with an `iota` from the vat which made the class.
  */
 export class FabricClass extends FabricObject {
   /** @type {string} The class's name. */
@@ -479,9 +475,8 @@ export class FabricClass extends FabricObject {
   }
 
   /**
-   * Makes a built-in class and reserves its metaclass's shared `iota` up
-   * front, so that all built-in class and metaclass numbers are settled at
-   * module load while the metaclass object itself is still created lazily.
+   * Makes a built-in class, and its metaclass's `iota`, though the metaclass
+   * itself is made when first asked for.
    *
    * @param {string} className The class's name.
    * @param {?FabricClass} superclass The superclass, or `null` for the root.
@@ -489,12 +484,13 @@ export class FabricClass extends FabricObject {
    * @returns {FabricClass} The class.
    */
   static #makeBuiltIn(className, superclass, sealed = false) {
-    const cls = new FabricClass(
-      IotaFactory.makeShared(className), className, superclass);
+    const uniqueName = SystemIotas.classNameOf(className);
+    const cls        = new FabricClass(
+      SystemIotas.sharedIota(uniqueName, className), className, superclass);
 
     cls.#sealed        = sealed;
-    cls.#metaclassIota = IotaFactory.makeShared(
-      FabricClass.metaclassNameOf(className));
+    cls.#metaclassIota = SystemIotas.sharedIota(
+      SystemIotas.classOf(uniqueName), FabricClass.metaclassNameOf(className));
 
     return cls;
   }

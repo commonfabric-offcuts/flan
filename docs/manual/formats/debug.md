@@ -84,7 +84,6 @@ given with `--eval`, or of an entry of an interactive session.
 What a program writes in this form with `core:dataFormats`' `debug`, which
 is data anyone can have, never shows state.
 
-<!-- examples: skip: exact sequence numbers are not specified -->
 ```console
 $ flan
 > stdout

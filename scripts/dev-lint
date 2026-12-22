@@ -22,24 +22,24 @@
 # `src/vendor/unicode/` are as its list has them, and of the version of Unicode
 # which it states.
 #
-# Docs: the checks in `src/tester/lint/` over the project's Markdown files,
-# the example files beside them, the doc comments of the system Flan modules
-# and skeletons, which the reference is made from, and the entries of the
-# manual's catalog of runtime errors, which are made from the code:
-# `check-reference.js` (the reference can be made from the doc comments, and
-# each skeleton declares what is built in), `check-docs.js` (the manual
-# restates code exactly where it quotes it), `check-changelog.js`
-# (`CHANGELOG.md` has no section for unreleased changes), `check-links.js`
-# (every relative link and anchor resolves), `check-examples.js` (every command
-# example not marked to skip shows what the command does, an interactive
-# session included, which takes Python to run, and `fvi` takes every example
-# file under `docs/`, a `.fval` value or a `.flan` program; run against the
-# built JS CLI, `out/flan-js/bin/fvi.js`, so build first, with
-# `scripts/dev-build --js`). The modules, and the problems and their docs
-# which the manual's catalog of runtime errors is made from, are as the built
-# JS tree has them. Also, that each conformance case's files are in their
-# places, as `scripts/dev-tidy-conformance --check` does (`--fix` puts them
-# there). See "Linting" in `docs/development/building.md`.
+# Docs: the checks in `src/tester/lint/` over the project's Markdown files, the
+# example files beside them, the doc comments of the system Flan modules and
+# skeletons, which the reference is made from, and the entries of the manual's
+# catalog of runtime errors, which are made from the code: `check-reference.js`
+# (the reference can be made from the doc comments, and each skeleton declares
+# what is built in), `check-docs.js` (the manual restates code exactly where it
+# quotes it), `check-changelog.js` (`CHANGELOG.md` has no section for unreleased
+# changes), `check-links.js` (every relative link and anchor resolves),
+# `check-doc-paths.js` (every path of a doc which any file names in plain text
+# exists), `check-examples.js` (every command example not marked to skip shows
+# what the command does, an interactive session included, which takes Python to
+# run, and `fvi` takes every example file under `docs/`, a `.fval` value or a
+# `.flan` program; run against the built JS CLI, `out/flan-js/bin/fvi.js`, so
+# build first, with `scripts/dev-build --js`). The modules, and the problems and
+# their docs which the manual's catalog of runtime errors is made from, are as
+# the built JS tree has them. Also, that each conformance case's files are in
+# their places, as `scripts/dev-tidy-conformance --check` does (`--fix` puts
+# them there). See "Linting" in `docs/development/building.md`.
 #
 # Rust: `cargo fmt --check` and `cargo clippy` (warnings are errors) over the
 # workspace. `--fix` runs `cargo fmt` instead of checking.
@@ -333,7 +333,11 @@ if (( doDocs )); then
     # The changelog has a section for released versions only.
     node "${srcDir}/tester/lint/check-changelog.js" "${projectDir}" \
     || (( errors++ ))
+    # Every relative link must lead somewhere.
     node "${srcDir}/tester/lint/check-links.js" "${projectDir}" \
+    || (( errors++ ))
+    # So must the paths of docs which comments and the like name.
+    node "${srcDir}/tester/lint/check-doc-paths.js" "${projectDir}" \
     || (( errors++ ))
     node "${srcDir}/tester/lint/check-examples.js" \
         --flan="${outDir}/flan-js/bin/flan.js" "${projectDir}" \

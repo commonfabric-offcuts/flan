@@ -1,8 +1,8 @@
 /**
- * One item of the diff tool's corpus: a text in one of the formats `fvi`
- * reads values from, with where it came from. Its bytes are the whole of
- * what a run reads, which may be any number of values (a series) or not
- * well-formed at all.
+ * One item of the diff tool's corpus, with where it came from: a text in one of
+ * the formats `fvi` reads values from, or a Flan program. Its bytes are the
+ * whole of what a run reads, which may be any number of values (a series) or
+ * not well-formed at all.
  */
 export class CorpusItem {
   /** @type {string} Where it came from, for the report. */
@@ -10,7 +10,7 @@ export class CorpusItem {
 
   /**
    * @type {string} The format it is read in: `fval1`, `fvj1`, `json`, or
-   * `jsonc`.
+   * `jsonc`; or `flan` for a program.
    */
   #format;
 
@@ -36,7 +36,7 @@ export class CorpusItem {
    * @param {?string} [claim] What its source states it to be, or `null`.
    */
   constructor(source, format, bytes, claim = null) {
-    if (!CorpusItem.FORMATS.includes(format)) {
+    if (!Object.hasOwn(CorpusItem.#EXTENSIONS, format)) {
       throw new Error(`Not a format of the corpus: ${format}`);
     }
 
@@ -72,6 +72,11 @@ export class CorpusItem {
     return this.#format;
   }
 
+  /** @returns {boolean} Whether it is a Flan program. */
+  get isProgram() {
+    return this.#format === CorpusItem.PROGRAM_FORMAT;
+  }
+
   /**
    * @returns {string} The key under which two items are the same: the format
    * and the bytes.
@@ -100,23 +105,27 @@ export class CorpusItem {
   // Static members
   //
 
-  /** @type {ReadonlyArray<string>} The formats a corpus item is read in. */
+  /** @type {string} The format of an item which is a Flan program. */
+  static PROGRAM_FORMAT = 'flan';
+
+  /** @type {ReadonlyArray<string>} The formats of values. */
   static FORMATS = Object.freeze(['fval1', 'fvj1', 'json', 'jsonc']);
 
   /** @type {Readonly<Record<string, string>>} Each format's extension. */
   static #EXTENSIONS = Object.freeze({
-    fval1: 'fval', fvj1: 'fvj1', json: 'json', jsonc: 'jsonc'
+    fval1: 'fval', fvj1: 'fvj1', json: 'json', jsonc: 'jsonc', flan: 'flan'
   });
 
   /**
-   * Gets the format a file name extension (without its dot) stands for.
+   * Gets the format of values which a file name extension (without its dot)
+   * stands for.
    *
    * @param {string} extension The extension.
    * @returns {?string} The format, or `null` if it stands for none.
    */
   static formatOfExtension(extension) {
     for (const [format, ext] of Object.entries(CorpusItem.#EXTENSIONS)) {
-      if (ext === extension) {
+      if ((ext === extension) && (format !== CorpusItem.PROGRAM_FORMAT)) {
         return format;
       }
     }

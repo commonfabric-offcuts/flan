@@ -123,6 +123,34 @@ pub struct HostGrants {
     pub env: BTreeMap<String, String>,
 }
 
+/// What `flan` grants which has an `iota`, in the order in which a vat numbers
+/// them: that of the grant's keys, with an object's own after it. Those which are
+/// not supported yet are here, so that the numbers of the others are right.
+const GRANTED_NAMES: [&str; 8] = [
+    "debugger",
+    "debugger.format",
+    "fileSystem",
+    "stderr",
+    "stdin",
+    "stdout",
+    "terminal",
+    "vats",
+];
+
+/// The number of the first of [`GRANTED_NAMES`], after those of the vat's
+/// intrinsics object and exit breaker.
+const FIRST_GRANTED_ID: i64 = 2;
+
+/// Returns the number of one of [`GRANTED_NAMES`].
+fn granted_id(name: &str) -> i64 {
+    let at = GRANTED_NAMES
+        .iter()
+        .position(|&n| n == name)
+        .expect("a granted name");
+
+    FIRST_GRANTED_ID + at as i64
+}
+
 /// Persistent Flan evaluation session holding the universal prelude, host
 /// grants (`stdout`, `stderr`, `args`, `argv`, `env`), persistent REPL
 /// top-level `const`/`let`/`fn` bindings, automatic REPL `_` value, arena heap
@@ -164,12 +192,12 @@ impl Session {
             );
         }
 
-        // Vat-scoped built-in objects get non-negative sequence numbers
-        // starting at 0 (`intrinsics`, `stdout`, `stderr`, `exit`).
+        // The vat's sequence starts with its intrinsics object and its exit
+        // breaker, and goes on with what it is granted.
         let intrinsics_id = 0;
-        let stdout_id = 1;
-        let stderr_id = 2;
-        let exit_id = 3;
+        let exit_id = 1;
+        let stdout_id = granted_id("stdout");
+        let stderr_id = granted_id("stderr");
 
         let mut heap = SessionHeap::new();
         let exit_breaker = heap.alloc_exit_breaker(exit_id);
@@ -268,7 +296,7 @@ impl Session {
             top_level_namespaces: HashMap::new(),
             auto_last_value: true,
             last_value: None,
-            next_iota_id: 4,
+            next_iota_id: FIRST_GRANTED_ID + GRANTED_NAMES.len() as i64,
             exit_breaker_id,
             core_tty_cache: None,
             heap,
@@ -280,11 +308,7 @@ impl Session {
         if let Some(cached) = &self.core_tty_cache {
             return cached.clone();
         }
-        let resolve_id = self.next_iota_id;
-        self.next_iota_id += 1;
-        let overlay_id = self.next_iota_id;
-        self.next_iota_id += 1;
-        let record = core_tty_record(resolve_id, overlay_id);
+        let record = core_tty_record();
         self.core_tty_cache = Some(record.clone());
         record
     }

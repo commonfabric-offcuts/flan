@@ -114,9 +114,8 @@ Its `init` takes these keyword arguments, and nothing else:
 
 * `resultFile` -- The [output stream](./streams.md) the results are written
   to.
-* `format` -- The [data format](./data-formats.md) they are written in,
-  such as [`debugger.format`](./debugger.md#debuggerformat), which shows objects'
-  state.
+* `format` -- The [data format](./data-formats.md) they are written in, such as
+  [`debugger.format`](./debugger.md#debuggerformat), which shows objects' state.
 * `print` (optional) -- A record of the keyword arguments of the writing,
   such as `layout`; none if it is left out.
 
@@ -132,12 +131,13 @@ before it staying written; the error reaches `run`'s caller, catchable as
 any error of a vat's, and the vat lives on for the next run. An error in
 writing a result is the writing's, located by none of the program's text.
 
-The face and its class are the program's, made by its
-[desugaring](../flan/desugaring.md#programs-and-imports), and take the
-vat's sequence numbers, before any the program's own text takes.
-[`fvi`](../fvi/README.md#expressions) runs its program this way, in a vat of its
-own, granted the capabilities its page lists, and initialized with its result
-file and the format `--write-format` names.
+The emit function, the face, and the face's class are made by the program's
+[desugaring](../flan/desugaring.md#programs-and-imports), and are the vat's own,
+though they take none of the numbers of its sequence (see [sequence
+numbers](./iota.md#the-systems-own)). Nor do the arguments of `init`, which the
+program cannot reach. [`fvi`](../fvi/README.md#expressions) runs its program
+this way, in a vat of its own, granted the capabilities its page lists, and
+initialized with its result file and the format `--write-format` names.
 
 #### `.run()`
 
@@ -221,29 +221,32 @@ for it there is the receiving vat's own:
   does, with its cause made again too. So an error from another vat is an
   `Error` like any other, which `instanceof Error` and `catch` take as one,
   and which may be the `cause` of a new one.
-* **A built-in capability object** is made again in the receiving vat:
-  an object of the same class, bound to the same thing outside the vats.
-  A stream (the standard streams `stdin`, `stdout`, and `stderr` included, as
-  well as one a file system opened) is another stream of the same underlying
-  input or output; a `fileSystem` or `vats` is the vat's own where it has one
-  (else another, over the same host facility, so that the streams the one opens
-  are the receiving vat's objects, and the vats the other makes are that vat's
-  children); a terminal object is another reaching the same terminal; and a
-  `debugger`'s `format` is the `format` of its `debugger` made again. An output stream made again writes through the
-  same output in order with the original, with the same `.isTerminal` and
-  `.columns` getters. An input stream made again (a plain `InputStream`; a
-  [`RewindableInputStream`](./streams.md#rewindable-input-streams) crosses as
-  a forwarder instead) shares its source, its buffered bytes, and its position
+* **A built-in capability object** is made again in the receiving vat: an object
+  of the same class, bound to the same thing outside the vats. A stream (the
+  standard streams `stdin`, `stdout`, and `stderr` included, as well as one a
+  file system opened) is another stream of the same underlying input or output;
+  a `fileSystem` or `vats` is the vat's own where it has one (else another, over
+  the same host facility, so that the streams the one opens are the receiving
+  vat's objects, and the vats the other makes are that vat's children); a
+  terminal object is another reaching the same terminal; and a `debugger`'s
+  `format` is the `format` of its `debugger` made again. An output stream made
+  again writes through the same output in order with the original, with the same
+  `.isTerminal` and `.columns` getters. An input stream made again (a plain
+  `InputStream`; a
+  [`RewindableInputStream`](./streams.md#rewindable-input-streams) crosses as a
+  forwarder instead) shares its source, its buffered bytes, and its position
   with the original, so reads interleaved across vats take from the one stream
-  in order. Either kind of stream made
-  again is closed with its original: closing either one (or the evaluating
-  context closing it, or ending the vat which opened the file) closes both, and
-  a later read or write through the other is the error of a closed stream.
+  in order. Either kind of stream made again is closed with its original:
+  closing either one (or the evaluating context closing it, or ending the vat
+  which opened the file) closes both, and a later read or write through the
+  other is the error of a closed stream.
 * **A built-in every vat shares** (a built-in class, a [data
-  format](./data-formats.md) of `core:dataFormats`, a function of `core:tty`,
-  `core:errors`, or `core:guards`) crosses as itself: it is the same in every
-  vat already. The intrinsics object is not one: each vat has its own, whose
-  `iota()` makes that vat's `iota`s, so it crosses as any other object does.
+  format](./data-formats.md) of `core:dataFormats`, a built-in function of
+  `core:tty`, `core:errors`, or `core:guards`) crosses as itself: it is the same
+  in every vat already. (A function of a `core:` source which is [written in
+  Flan](./imports.md#sources-written-in-flan) is each vat's own.) The intrinsics
+  object is not one: each vat has its own, whose `iota()` makes that vat's
+  `iota`s, so it crosses as any other object does.
 * **Any other object**, such as a function, an object of a class a program
   defines, a [`RewindableInputStream`](./streams.md#rewindable-input-streams),
   a [`StreamMark`](./streams.md#streammark), a

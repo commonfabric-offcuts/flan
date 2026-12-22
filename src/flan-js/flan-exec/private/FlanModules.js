@@ -1,4 +1,4 @@
-import { FabricRecord, FabricSymbol } from '@this/data-model';
+import { FabricRecord, FabricSymbol, IotaFactory } from '@this/data-model';
 import {
   FlanArgError, FlanInternalError, FlanRuntimeError
 } from '@this/error';
@@ -12,10 +12,11 @@ import { FabricIntrinsics } from '@this/std-core';
 
 import { CORE_FLAN_SOURCES } from '#generated/core-sources';
 import { SYS_FLAN_SOURCES } from '#generated/sys-sources';
+import { Environment } from '#p/Environment';
 import { FlanRuntime } from '#p/FlanRuntime';
+import { IotaPlan } from '#p/IotaPlan';
 import { ImportSources } from '#x/ImportSources';
 
-/** @typedef {import('#p/Environment').Environment} Environment */
 /** @typedef {import('#x/ImportSources').ModuleSet} ModuleSet */
 /** @typedef {import('#x/ImportSources').SourceRecord} SourceRecord */
 /**
@@ -84,15 +85,22 @@ import { ImportSources } from '#x/ImportSources';
  * in every vat, and what it makes as it runs (its functions) takes its
  * identity from the environment it runs in. It is evaluated once per vat,
  * the first time the vat asks for it (each module whose exports it imports
- * first, likewise), in the vat's global environment, so that what it makes
- * is the vat's own, taking the vat's next `iota` numbers then. A module is
+ * first, likewise), so that what it makes is the vat's own, though it takes no
+ * number of the vat's sequence: what it exports has numbers of its own (see
+ * `IotaPlan`), and what else its code makes, as it loads or later, has
+ * internal ones, from the environment's maker of `iota`s, since no program can
+ * reach it. An `Error` which leaves the module's code is the exception, and is
+ * numbered then (see `ErrorValues.carrierOf()`). A module is
  * the implementation's own code, so one which fails to load (or which
  * exports a name its source has built in, or whose imports form a cycle) is
  * a bug: a `FlanInternalError`.
  */
 export class FlanModules {
-  /** @type {Environment} The environment the modules are evaluated in. */
-  #environment;
+  /**
+   * @type {Environment} The environment the modules are evaluated in: one which
+   * binds no names, whose maker of `iota`s makes internal ones.
+   */
+  #environment = Environment.fromBindings(new Map(), new IotaFactory(true));
 
   /** @type {ModuleLibrary} The modules' texts, and those prepared. */
   #library;
@@ -115,19 +123,16 @@ export class FlanModules {
   /**
    * Constructs an instance.
    *
-   * @param {Environment} environment The environment the modules are
-   *   evaluated in: the vat's global environment.
    * @param {?ModuleTexts} [texts] For testing only: modules' texts, by
    *   scheme and by name, to load beside the embedded ones (in place of one
    *   of the same name), prepared for this instance alone; or `null` (the
    *   default) for the embedded ones alone, prepared once per process.
    */
-  constructor(environment, texts = null) {
-    this.#environment = environment;
-    this.#library     = (texts === null)
+  constructor(texts = null) {
+    this.#library = (texts === null)
       ? FlanModules.#EMBEDDED
       : FlanModules.#libraryWith(texts);
-    this.#sets        = Object.freeze(Object.fromEntries(
+    this.#sets    = Object.freeze(Object.fromEntries(
       Object.keys(FlanModules.#SOURCES).map((scheme) =>
         [scheme, this.#makeSet(scheme)])));
     Object.freeze(this);
@@ -328,7 +333,6 @@ export class FlanModules {
    * @param {string} name The module's name, for its spans and messages, and
    *   the source whose built-in record it joins, if there is one.
    * @param {string} text The module's text.
-   * @param {Environment} environment The environment to evaluate it in.
    * @param {ModuleTexts} [others] Other modules' texts, by scheme and by
    *   name, which it may import from, beside the embedded ones (in place of
    *   one of the same name); none by default.
@@ -336,13 +340,13 @@ export class FlanModules {
    *   its built-in record's, if any.
    * @throws {FlanInternalError} Thrown if the module fails to load.
    */
-  static _testing_loadText(scheme, name, text, environment, others = {}) {
+  static _testing_loadText(scheme, name, text, others = {}) {
     const texts = {
       ...others,
       [scheme]: { ...others[scheme], [name]: text }
     };
 
-    return /** @type {FabricRecord} */ (new FlanModules(environment, texts)
+    return /** @type {FabricRecord} */ (new FlanModules(texts)
       .setOf(scheme)
       .recordElseNull(name, FlanModules.#builtInOf(scheme, name)));
   }
@@ -435,6 +439,18 @@ export class FlanModules {
           Object.freeze({ ...embedded, ...texts[scheme] })]))),
       prepared: new Map()
     });
+  }
+
+  /**
+   * Gets the function and class statements which a module exports.
+   *
+   * @param {Program} program The module's program.
+   * @returns {Array<*>} The statements' nodes.
+   */
+  static #exportedDefinitionsOf(program) {
+    return TopLevelBlocks.definitionsOf(/** @type {*} */ (program.body))
+      .filter((node) => (node.kind !== 'varDef')
+        && program.exports.includes(/** @type {string} */ (node.name)));
   }
 
   /**
@@ -535,7 +551,11 @@ export class FlanModules {
       return Object.freeze({
         prepared: FlanRuntime.prepareProgram(
           FlanModules.#withExportsRecord(program, kept),
-          { sources: ImportSources.CORE }),
+          {
+            sources:  ImportSources.CORE,
+            iotaPlan: IotaPlan.forModule(path,
+              FlanModules.#exportedDefinitionsOf(program))
+          }),
         exports:  program.exports,
         imports
       });

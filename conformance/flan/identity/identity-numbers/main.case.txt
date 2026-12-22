@@ -1,0 +1,219 @@
+#
+# The sequence number of each `iota` which a program can reach. A vat numbers
+# its intrinsics object `0` and its exit breaker `1`; then what crosses into it
+# as its grant, in the order of the keys; and then what the program makes. The
+# system's own things are numbered below `0`, by their unique names.
+#
+
+#
+# `flan`'s vat: its intrinsics, its exit breaker, the grant's objects, and then
+# the program's own. The number of a thing which `flan` grants does not depend
+# on what the program uses.
+#
+
+$ flan --eval '=> [intrinsics, intrinsics.exit, debugger, debugger.format, fileSystem, stderr, stdin, stdout, terminal, vats, fn () => 1].map(fn (-, x) => `${x.iota.name ?? "-"} ${x.iota.sequence}`)'
+[
+  "intrinsics 0",
+  "exit 1",
+  "debugger 2",
+  "debuggerFormat 3",
+  "fileSystem 4",
+  "stderr 5",
+  "stdin 6",
+  "stdout 7",
+  "terminal 8",
+  "vats 9",
+  "- 10"
+]
+--
+
+$ flan --eval '[intrinsics.iota.sequence, intrinsics.exit.iota.sequence, stderr.iota.sequence, stdout.iota.sequence]'
+[
+  0,
+  1,
+  5,
+  7
+]
+--
+
+$ flan --eval 'intrinsics.iota().sequence'
+10
+--
+
+#
+# `fvi`'s, which has no `vats`. The program's first is the same whatever its
+# results are written to, and as what, and the count goes on from one value to
+# the next.
+#
+
+$ fvi --no-read '[intrinsics, intrinsics.exit, debugger, debugger.format, fileSystem, stderr, stdin, stdout, terminal, fn () => 1].map(fn (-, x) => `${x.iota.name ?? "-"} ${x.iota.sequence}`)'
+[
+  "intrinsics 0",
+  "exit 1",
+  "debugger 2",
+  "debuggerFormat 3",
+  "fileSystem 4",
+  "stderr 5",
+  "stdin 6",
+  "stdout 7",
+  "terminal 8",
+  "- 9"
+]
+--
+
+$ fvi 'intrinsics.iota().sequence' < two.fval
+9
+10
+--
+
+$ fvi --no-read --write-format=debug 'intrinsics.iota().sequence'
+9
+--
+
+$ fvi --no-read --write-to=out.fval 'intrinsics.iota().sequence' && cat out.fval
+9
+--
+
+#
+# A vat which `vats.make()` makes with no grant.
+#
+
+$ flan --eval '=> vats.make(dataFormats.flanCode.parse("=> [intrinsics.iota.sequence, intrinsics.exit.iota.sequence, intrinsics.iota().sequence]")).init()'
+[
+  0,
+  1,
+  2
+]
+--
+
+#
+# With one, and arguments to its `init`: the grant's objects in the order of the
+# keys, and depth first, those the program does not use included; then, once it
+# is initialized, the positional arguments, and the keyword arguments in the
+# order of their keywords. An object which crosses again keeps its number. The
+# program's own come after: here, `main`, and the function of each `map` before
+# the last `iota`.
+#
+
+$ flan crossing.flan
+[[0,1,2,3,4,5,6],7,[9,2],{k:10,z:11},16]
+--
+
+#
+# Importing from a `core:` source changes no number of the program's, whether
+# the source is built in or written in Flan, and nor does calling what it
+# exports.
+#
+
+$ flan --eval 'import { dataFormats: d } from core:; => [d[@json].name, intrinsics.iota().sequence]'
+[
+  @json,
+  10
+]
+--
+
+$ flan --eval 'import { parse } from core:options; import { resolvePalette } from core:tty; parse({ options: { a: { long: "a" } } }, ["--a"]); resolvePalette({}, @rgb); => intrinsics.iota().sequence'
+10
+--
+
+$ flan --eval 'import c from core:; => [c.options.size, c.tty.size > 0, intrinsics.iota().sequence]'
+[
+  1,
+  true,
+  10
+]
+--
+
+#
+# The system's own things are numbered by their unique names, up to `-1`: what
+# each `core:` source exports, and each class's metaclass. The four last ones
+# are of the vat of a top-level program: `vat:emit`, `vat:face`, and the face's
+# class and metaclass.
+#
+
+$ flan shared.flan
+[101,[]]
+--
+
+$ flan --eval '[Any, Any.class, Array, Int, Value].map(fn (-, x) => x.iota.sequence)'
+[
+  -105,
+  -104,
+  -103,
+  -65,
+  -31
+]
+--
+
+$ flan --eval 'import { intrinsics: std } from core:intrinsics; => [base.Vats.class, dataFormats.debug, dataFormats.string, errors.locationOf, errors.messageOf, std, tty.modeOf, tty.overlayPalette, tty.resolvePalette].map(fn (-, x) => x.iota.sequence)'
+[
+  -24,
+  -23,
+  -17,
+  -16,
+  -15,
+  -9,
+  -7,
+  -6,
+  -5
+]
+--
+
+$ flan --eval 'import { arrayOf, exact, from, oneOf, union } from core:guards; import { parse } from core:options; => [arrayOf, exact, from, oneOf, union, parse].map(fn (-, x) => x.iota.sequence)'
+[
+  -14,
+  -13,
+  -12,
+  -11,
+  -10,
+  -8
+]
+--
+
+$ fvi --no-read '#ident("emit result").iota.sequence'
+-4
+--
+
+# The face, passed back into its own vat, and its class, and metaclass. In the
+# vat which made that one, what stands for it takes that vat's next number.
+
+$ flan face.flan
+-3
+-2
+-1
+-4
+2
+1
+--
+
+#
+# What the program makes takes a number as it is made: a function, a class and
+# then its metaclass, and an object and then its helper functions, those of the
+# topmost class first, in the order of the text. A method takes none, being
+# nothing which the program can reach, and nor does a breaker unless the
+# program refers to it other than to `break` it.
+#
+
+$ flan made.flan
+[[1,2,3,4],5,6,7,8,9,2,2]
+--
+
+#
+# An error which the system raises becomes an `Error`, with a number of its own,
+# where a `catch` catches it, named or not, or as it leaves the function it
+# arises in, after that function's `finally`. An error of a source written in
+# Flan is as one of a built-in function. One with a cause takes its number
+# before the cause does.
+#
+
+$ flan errors.flan
+[1,2,2,3,1,2,1,2,3]
+--
+
+#
+# An `iota` with no name is written with its number, as is each object.
+#
+
+$ flan --eval '=> `${intrinsics.iota()} ${fn () => 1}`'
+"#Iota(10) #Function(11)"
+--

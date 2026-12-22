@@ -127,6 +127,13 @@ export class ShellHarness {
   static MAX_TIMEOUT_MS = 2_147_483_647;
 
   /**
+   * @type {RegExp} Matcher for a diagnostic of something not supported yet: its
+   * location, if any, and what it says up to that.
+   */
+  static #UNSUPPORTED_REGEX =
+    /^(?:\S+?:\d+:\d+(?:-[\d:]+)?: )?(.*?\bnot (?:supported yet|yet implemented)\b)/i;
+
+  /**
    * Parses a `--timeout=<seconds>` value into milliseconds for {@link #run}.
    * `0` disables the timeout; positive values must round to an integer in
    * `1..=MAX_TIMEOUT_MS` (rejecting sub-millisecond positives that would round
@@ -227,12 +234,8 @@ export class ShellHarness {
    */
   static isExpectedUnsupportedFailure(command, result) {
     const cmdText = command.text ?? '';
-    const stderrText = result.stderr.toString('utf8');
-    const diagText = cmdText.includes('2>&1')
-      ? `${stderrText}\n${result.stdout.toString('utf8')}`
-      : stderrText;
 
-    if (/\bnot supported yet\b|\bnot yet implemented\b/i.test(diagText)) {
+    if (ShellHarness.unsupportedReasonOf(command, result) !== null) {
       return true;
     }
 
@@ -246,6 +249,33 @@ export class ShellHarness {
     }
 
     return false;
+  }
+
+  /**
+   * Gets what a command says is not supported, from the diagnostic it wrote (on
+   * stderr, or on stdout where the command sends that there).
+   *
+   * @param {{ text?: string }} command The `CommandSection`.
+   * @param {{ stdout: Buffer, stderr: Buffer }} result The command outcome.
+   * @returns {?string} The sentence which says so, without its location and its
+   *   period, or `null` if it wrote none.
+   */
+  static unsupportedReasonOf(command, result) {
+    const streams = (command.text ?? '').includes('2>&1')
+      ? [result.stderr, result.stdout]
+      : [result.stderr];
+
+    const lines   = streams.flatMap((s) => s.toString('utf8').split('\n'));
+
+    for (const line of lines) {
+      const found = ShellHarness.#UNSUPPORTED_REGEX.exec(line);
+
+      if (found !== null) {
+        return found[1];
+      }
+    }
+
+    return null;
   }
 
   /**

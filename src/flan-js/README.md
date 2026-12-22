@@ -75,10 +75,10 @@ order, each depending only on those before it:
   `FabricUndefined`. Beside them are the identity-bearing objects:
   `FabricObject`, their base; `FabricIota`; `FabricFunction`; `FabricClass`,
   the class of classes, with `FabricUserClass` for a class a program defines
-  and `FabricUserObject` for its instances; and `IotaFactory`, the maker of a
-  vat's `iota`s. The base also holds the registry of hash algorithms that `hash()`
-  looks up by name; `registerHashAlgorithm()` fills it. `JsValueUtil`
-  converts between plain JS values and Fabric values, for the
+  and `FabricUserObject` for its instances; `IotaFactory`, the maker of a vat's
+  `iota`s; and `SystemIotas`, those which are numbered outside a vat's sequence.
+  The base also holds the registry of hash algorithms that `hash()` looks up by
+  name; `registerHashAlgorithm()` fills it. `JsValueUtil` converts between plain JS values and Fabric values, for the
   implementation's JS code which hands data to Flan code and takes it back.
 * `fval-syntax/` (`@this/fval-syntax`): `BaseParser` (recursive descent over
   tokens) and `BaseValueParser`, the abstract base of the value grammars: every
@@ -269,6 +269,9 @@ order, each depending only on those before it:
   (`SpanLocations`), output batching (`OutputBuffer`), and the terminal
   background query's replies (`TerminalReply`, `ColorMode`).
   Runtime-neutral.
+* `session-editor/` (`@this/session-editor`): the editor of an interactive
+  `flan` session's entries: the keys a terminal sends (`KeyReader`), and the
+  entry which they edit and how it is drawn (`EntryEditor`). Runtime-neutral.
 * `cli-node/` (`@this/cli-node`): the Node side of the tools, `NodeIo` and
   `TerminalQuery`, which only the tools' `bin/` entries use. The one
   Node-only package; the browser test run leaves out its tests.

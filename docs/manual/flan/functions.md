@@ -278,8 +278,8 @@ Its value follows it as a `break`'s does (see [`while`](./blocks.md#while)), so
 a `return` followed by a line break returns `void`, as in JS. A `return` refers
 to the innermost function written around it, never to one which only calls the
 function it is in; with no function around it, it is a syntax error. A function
-whose body uses `return` makes the breaker `return` invokes (taking the next
-sequence number) on each call; one whose body does not makes none.
+whose body uses `return` makes the [breaker](../runtime/breaker.md) `return`
+invokes on each call; one whose body does not makes none.
 
 ```console
 $ flan
@@ -616,7 +616,7 @@ function, as a named function's body binds its name, so an anonymous
 function can call itself as `#ident("(anonymous)")`, as an anonymous [class
 expression](./classes.md#class-expressions)'s code reaches the class. Its
 `iota` has no name, so its written form shows its sequence number
-(`#Function(0)`).
+(`#Function(10)`).
 
 ```console
 $ flan

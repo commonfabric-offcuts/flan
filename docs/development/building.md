@@ -82,6 +82,8 @@ script states exactly what it needs of them:
 * `scripts/dev-check`: everything of `--sea`, `--browser`, `--rust`, and
   `--editors`, checked before its first step; `--full` adds the
   `wasm32-wasip2` target and `wasm-tools`.
+* `scripts/dev-check-rust`: Node, and the library tree; Python, for
+  `--growth`; the Rust toolchain and the crates, for `--terminal`.
 * `scripts/dev-build-site`: Node, `npm`, and the `npm` trees of the tester and
   of the library, and everything of `--editors`.
 * The others (`scripts/dev-typecheck`, `scripts/dev-bench`,
@@ -489,7 +491,9 @@ package.
 
 `scripts/dev-lint --docs` requires it for one thing: running the examples
 which are interactive `flan` sessions (see "Interactive sessions" below).
-`flan` starts a session only when stdin is a terminal, so the check needs a
+`scripts/dev-check-rust --growth` requires it for another like it: running a
+session over many entries (`src/tester/growth/run-long-session.py`).
+`flan` starts a session only when stdin is a terminal, so each needs a
 pseudo-terminal to run one in. Node has no way to make one by itself, and
 Python's standard library does (the `pty` module). The unit tests of
 `NodeRepl` and of `TerminalQuery` use Python for the same reason where it is
@@ -693,6 +697,9 @@ calls for a local run before the merge:
   `scripts/dev-sync-labs-fixtures --recorded`.
 * What of the Rust tree could behave differently in its WASM builds:
   `scripts/dev-build --rust`, since that CI builds only the native ones.
+* What the Rust `flan` does, beyond what the conformance suite has: the
+  comparison with the JS, `scripts/dev-check-rust --diff`; and for a change
+  which could affect how its time or its memory grows, `--growth`.
 * The bench cases, or a limit that their inputs could exceed:
   `scripts/dev-bench --time=1`.
 * What runs only on macOS (listed under "Continuous integration"): the script
@@ -730,13 +737,15 @@ is in place (see "Scopes"), so that one message lists anything missing.
   --sea` and `--update --js`), and regenerates the cases made from the `labs`
   fixtures at the `labs` commit the last import recorded
   (`scripts/dev-sync-labs-fixtures --recorded`, as CI runs it; see "Syncing the
-  labs fixtures" below), and runs every in-process bench case for a moment
-  (`scripts/dev-bench --time=1`; see "Benchmarks in CI" below). An update must
-  change nothing under `conformance/`: one which exits 0 and changes nothing is
-  a run in which every case passed and the updater has nothing to update, so it
-  says all that a plain run does, and more. The fixture sync reads the sibling
-  `labs` checkout, and is skipped, with a note saying so, where that checkout is
-  absent or lacks the recorded commit.
+  labs fixtures" below), checks the Rust `flan` against the JS and over long
+  runs (`scripts/dev-check-rust`; see "Checking the Rust `flan` at length"
+  below), and runs every in-process bench case for a moment (`scripts/dev-bench
+  --time=1`; see "Benchmarks in CI" below). An update must change nothing under
+  `conformance/`: one which exits 0 and changes nothing is a run in which every
+  case passed and the updater has nothing to update, so it says all that a plain
+  run does, and more. The fixture sync reads the sibling `labs` checkout, and is
+  skipped, with a note saying so, where that checkout is absent or lacks the
+  recorded commit.
 
 ### Checking the editor grammars
 
@@ -826,6 +835,14 @@ steps, with networking denied as it is locally:
 * Conformance update (JS build), daily: the whole suite as an update,
   `scripts/dev-conformance --update --js`. The job fails if the update
   changes a file.
+* Rust against JS, daily: `scripts/dev-check-rust --diff --mixed` (see "Checking
+  the Rust `flan` at length" below), after `scripts/dev-build --js
+  --rust-native`. Its seed is the number of the workflow's run, so that each
+  day's run tries other programs, and running a failed job again tries the same
+  ones. The job's log has the command which repeats the run.
+* Rust, long runs, daily: `scripts/dev-check-rust --growth --terminal`
+  (likewise), after the same build, in a job of its own so that nothing else
+  runs beside what it times.
 * Bench smoke run, daily: every in-process bench case, each run for a
   moment, `scripts/dev-bench --time=1` (see "Benchmarks in CI" below).
 
@@ -947,7 +964,7 @@ are the listed ones, all of one version (see "Checks" in the
 Rust: `cargo fmt --check` and `cargo clippy` with warnings as errors, and the
 same check of each `TODO`.
 
-Docs: five checks over the project's Markdown files (every `*.md` outside `out/`
+Docs: six checks over the project's Markdown files (every `*.md` outside `out/`
 and `archive/labs/`, whose files are copies of another project's), the example
 files the manual ships beside them, and the doc comments of the system Flan
 modules in `src/flan-system/` and of the skeletons there, which the reference is
@@ -987,6 +1004,13 @@ made from, each a script in `src/tester/lint/`:
   page with its entries, and a problem in an entry is reported at its problem's
   name and the line of `ProblemDocs.js` where its docs begin. Links inside code
   spans and fenced code are not links.
+* `check-doc-paths.js`: every path of a doc which a file of the project names in
+  plain text, as a comment does (`docs/development/building.md`), is that of a
+  file or a directory which exists. This one reads every tracked file, whatever
+  kind it is, but for the archive, the changelog, and the unit tests of the test
+  tooling, whose paths are mostly made up. A path is one from the top of the
+  project, or from the directory of the file. The few docs of `labs` which the
+  project refers to by path are listed in the script.
 * `check-examples.js`: the command examples, in the Markdown files, in those doc
   comments, and in the entries of the catalog, show what the commands do (see
   "Command examples" below), and `fvi` takes each example file under `docs/`: a
@@ -1332,43 +1356,41 @@ cannot hide in a suppressed category. A deliberate increase is recorded with
 <pre>
 scripts/dev-conformance [--build] [--js] [--rust] [--wasm] [--sea] \
     [--only=<i>text</i>] [--only-file=<i>path</i>] [--xfail-file=<i>path</i>] \
-    [--flan-only] [--shell-only] [--jobs=<i>n</i>] [--timeout=<i>seconds</i>] \
-    [--fvi=<i>path</i>] [--flan=<i>path</i>] [--update]
+    [--xfail-update] [--flan-only] [--js-fvi] [--shell-only] [--jobs=<i>n</i>] \
+    [--timeout=<i>seconds</i>] [--fvi=<i>path</i>] [--flan=<i>path</i>] [--update]
 </pre>
 
 Runs the conformance cases in `conformance/` against the built `fvi`
-implementations, by default all three: the JS CLI, the native Rust CLI, and
-the Rust `wasip2` CLI under `wasmtime`. <code>--fvi=<i>path</i></code> runs
-against any other executable instead, with <code>--flan=<i>path</i></code>
-naming its `flan` binary. <code>--only=<i>text</i></code> restricts
-the run to cases whose case file's path contains the text (an area path such as
-`fval1/types/float/` or a group such as `fvj1/` is the usual choice);
+implementations, by default all three: the JS CLI, the native Rust CLI, and the
+Rust `wasip2` CLI under `wasmtime`. <code>--fvi=<i>path</i></code> runs against
+any other executable instead, with <code>--flan=<i>path</i></code> naming its
+`flan` binary. <code>--only=<i>text</i></code> restricts the run to cases whose
+case file's path contains the text (an area path such as `fval1/types/float/` or
+a group such as `fvj1/` is the usual choice);
 <code>--only-file=<i>path</i></code> restricts the run to the case files or
 single commands listed one per line in _path_ (either an exact case file path,
 or <code><i>path</i>:<i>line</i></code> selecting the command whose `$` begins
 on that 1-based line; `#` comments and blank lines are ignored);
-<code>--xfail-file=<i>path</i></code> marks the case files or
-<code><i>path</i>:<i>line</i></code> commands listed in _path_ as expected to
-fail (an expected failure counts as `expected-fail` only when the command exits
-normally with an unsupported-feature diagnostic — `not supported yet` or `not
-yet implemented` on stderr, or on stdout when the command has `2>&1`, or a
-non-zero exit with empty stderr when the command has `2>/dev/null`; abnormal
-failures such as timeouts, signal kills, or panics, non-unsupported failures
-such as wrong answers, and listed commands that pass as `unexpected-pass` all
-fail the run);
-`--flan-only` runs only `flan` commands (by default against the JS and native
-Rust implementations, or the chosen `--js`, `--rust`, `--sea`, or `--flan`
-implementations); `--shell-only` restricts the run to the command lines
+<code>--xfail-file=<i>path</i></code> marks the commands listed in _path_ as
+expected to fail, in the form which "The Rust `flan`" below describes (an
+expected failure counts as `expected-fail` only when the command exits normally
+with an unsupported-feature diagnostic — `not supported yet` or `not yet
+implemented` on stderr, or on stdout when the command has `2>&1`, or a non-zero
+exit with empty stderr when the command has `2>/dev/null`; abnormal failures
+such as timeouts, signal kills, or panics, non-unsupported failures such as
+wrong answers, and listed commands that pass as `unexpected-pass` all fail the
+run); `--flan-only` runs only `flan` commands (by default against the JS and
+native Rust implementations, or the chosen `--js`, `--rust`, `--sea`, or
+`--flan` implementations); `--shell-only` restricts the run to the command lines
 that the in-process run (see below) skips, which only a real shell checks;
-<code>--jobs=<i>n</i></code> sets how many processes run at once (by default,
-as many as Node's `os.availableParallelism()` reports); and
+<code>--jobs=<i>n</i></code> sets how many processes run at once (by default, as
+many as Node's `os.availableParallelism()` reports); and
 <code>--timeout=<i>seconds</i></code> sets the per-command timeout before the
 command's process group is killed and reported as timed out (default `60`; `0`
-disables the timeout; positive values must round to at least `1` ms and fit in
-a 32-bit signed millisecond timer, i.e., `0.0005` to `2147483.647` seconds).
-`--build` runs `scripts/dev-build` first, with `--js`
-(the runner is part of the JS build), and `--rust` and `--sea` as the chosen
-implementations need.
+disables the timeout; positive values must round to at least `1` ms and fit in a
+32-bit signed millisecond timer, i.e., `0.0005` to `2147483.647` seconds).
+`--build` runs `scripts/dev-build` first, with `--js` (the runner is part of the
+JS build), and `--rust` and `--sea` as the chosen implementations need.
 
 The runner is `src/tester/conformance/run-cli.js`; it runs each case's
 command line through a real shell under the harness contract that
@@ -1405,11 +1427,41 @@ which it fails on for that reason, with the first thing the command needs that
 is missing. `scripts/dev-conformance --rust --flan-only` takes that file as its
 `--xfail-file` unless it is given another, and so fails on a command which
 fails and is not listed, on a listed one which fails in any other way than by
-reporting something as not supported yet, and on a listed one which passes. A
-change to the Rust which makes commands pass removes them from the list, and a
-change to the suite which moves a listed command, or adds one which the Rust
-cannot run yet, updates it. The run takes a few seconds, and is part of both
-sets of `scripts/dev-check`.
+reporting something as not supported yet, and on a listed one which passes. The
+run takes a few seconds, and is part of both sets of `scripts/dev-check`.
+
+Each entry is a line:
+
+<pre>
+<i>case file</i>: <i>start of the command</i> &#91;<i>id</i>&#93; <i>reason</i>
+</pre>
+
+The id is made from the whole text of the command (with `.2` and so on after it
+where the file has the same command again), so an entry stays as it is when the
+case file changes around the command. The start of the command is for a reader.
+
+Entries are not written by hand. After a change to the Rust which makes commands
+pass, or one to the suite which adds or changes commands that the Rust cannot
+run yet, this writes the list again from a run:
+
+```
+scripts/dev-conformance --rust --flan-only --xfail-update
+```
+
+A command which passes leaves the list, and so does one which the suite no
+longer has. One which fails by reporting something as not supported yet joins
+it, with that as its reason, and one already there keeps the reason it has. Any
+other failure is reported as ever, and is not added. With
+<code>--only=<i>text</i></code>, the entries of what the run leaves out stay as
+they are. The review is `git diff`.
+
+A merge conflict in the list is resolved by the same command, run with the
+conflict in place, once the Rust is built from the merged source: it takes the
+entries of both sides, and keeps those which still hold.
+
+A few commands pipe what `flan` writes through the suite's `quote`, which is an
+`fvi`, and so are listed for want of the Rust `fvi`. With `--js-fvi` as well,
+the JS `fvi` stands in for it, and those commands must pass.
 
 ### Tidying the cases' files
 
@@ -1925,14 +1977,16 @@ for short inputs, which the backend table shows. The runner is
 
 <pre>
 scripts/dev-diff --baseline=<i>build</i> [--tree=<i>build</i>] [--build] \
+    [--tool=fvi|flan] \
     [--corpus-from=<i>dir</i>|none] [--corpus=<i>dir</i>] [--read-format=<i>format</i>] \
     [--generate=<i>kind</i>[,<i>kind</i>...]|all] [--seed=<i>n</i>] [--count=<i>n</i>] \
     [--only=<i>mode</i>[,<i>mode</i>...]] [--program=<i>text</i>]... [--programs=<i>file</i>] \
     [--expect=<i>file</i>] [--via=fvj1|fval1 | --map=<i>side</i>:<i>file</i>...] \
-    [--show=<i>n</i>|all] [--out=<i>dir</i>] [--jobs=<i>n</i>]
+    [--show=<i>n</i>|all] [--minimize=<i>n</i>] [--out=<i>dir</i>] [--jobs=<i>n</i>]
 </pre>
 
-Runs a corpus through two builds of `fvi`, compares what they do, and
+Runs a corpus through two builds of `fvi` (or of `flan`: see "Comparing two
+builds of `flan`" below), compares what they do, and
 reports where they differ. A change to syntax, to types, or to output is
 checked this way, against a build made before the change: save a copy of
 `out/flan-js` first (<code>cp -R out/flan-js <i>dir</i>/</code>), make the
@@ -2041,6 +2095,9 @@ The keys:
 * `rewrite`: a substitution,
   <code>s/<i>pattern</i>/<i>replacement</i>/<i>flags</i></code>, as in a rewrite
   rule; there may be several.
+* `rewrite both`: a substitution which rewrites the tree's output as well as the
+  baseline's, for a part of it which each build chooses for itself (a number,
+  say), so that the rest is still compared; there may be several.
 
 A pattern is written <code>/<i>pattern</i>/<i>flags</i></code>, with `/` inside
 it written as `\/`, and is matched anywhere in the text unless it is anchored
@@ -2049,12 +2106,12 @@ mode is one of the block's `modes` and its item matches the block's `input` and
 `source` patterns, each that the block has; the block applies to a run in its
 scope whose outcomes meet its `status` and its output patterns.
 
-A block with `rewrite` lines is a rewrite block, a rewrite rule with a scope
-and conditions: its status is `same`. A block without them is a condition
-block: it states that the outputs of the runs it applies to may differ in any
-way its patterns allow. So these state, in turn, that an error became a
-success, that a hash changed while staying a hash, and that both builds fail
-with the tree giving a message of its own:
+A block with `rewrite` or `rewrite both` lines is a rewrite block, a rewrite
+rule with a scope and conditions: its status is `same`. A block without them is
+a condition block: it states that the outputs of the runs it applies to may
+differ in any way its patterns allow. So these state, in turn, that an error
+became a success, that a hash changed while staying a hash, and that both builds
+fail with the tree giving a message of its own:
 
 ```
 expect state-in-the-new-form-now-reads
@@ -2096,6 +2153,87 @@ anyway, which shows a scope that is wider than it needs to be. An entry that
 explained nothing is marked `unused`, and the unused entries are listed
 together: a file that has gone stale, or whose scopes reach none of the
 inputs it was written for, shows there.
+
+### Comparing two builds of `flan`
+
+With `--tool=flan`, the builds compared are of `flan`: a built JS tree, whose
+`FlanCmd.run()` is run in process, or a `flan` executable (the Rust CLI, or
+`out/node-sea/flan`). It differs in these ways from the comparison of `fvi`:
+
+* The corpus has Flan programs too: those of the conformance suite (every
+  `.flan` file, and every argument of its recognized commands which could be a
+  program), the `.flan` files under `--corpus`, those which `--program` and
+  `--programs` give, and those which these generators make, which `--generate`
+  names, or takes with the others as `all`: `calls` (calls and messages, with
+  arguments of every form), `functions` (functions of every form, and calls of
+  them), `control` (nested blocks, loops, `try`s, `throw`s, and imports),
+  `collections` (templates, spreads, slices, and the collections' methods), and
+  `malformed-programs` (programs of the others with one token changed).
+* A program is run in three modes, `eval` (as the argument of `--eval`),
+  `stdin`, and `file`. A value's text is run in one, `data-formats`: a program
+  which holds the text reads it, and writes the value with each data format.
+* A run of an executable has a time limit of 10 seconds. Two which both reach
+  it count as identical.
+* Where the baseline is a JS tree, a difference which nothing explains is
+  confirmed by running the program again with the tree's own runner,
+  `bin/flan.js`, and is reported only if it is there too, since a run in process
+  has no files of its own.
+* `--via` does not apply.
+
+### Small inputs
+
+<code>--minimize=<i>n</i></code> (default 0) finds a small input for each of the
+first _n_ kinds of unexplained difference, and shows each as `--show` does.
+Differences are of one kind when they are of one class, and the first lines in
+which the outputs differ are the same but for numbers, locations, and what is
+quoted. The search leaves out lines, stretches of tokens, and bracketed groups,
+and cuts strings, for as long as the difference is still of that kind, and takes
+at most about half a minute for each.
+
+### Checking the Rust `flan` at length
+
+<pre>
+scripts/dev-check-rust [--build] [--diff] [--mixed] [--growth] [--terminal] \
+    [--seed=<i>n</i>] [--count=<i>n</i>] [--jobs=<i>n</i>]
+</pre>
+
+Checks the native Rust `flan` in the ways which take too long for every change.
+It does the parts named, or all four, and fails if any did:
+
+* `--diff` compares it with the JS `flan`: see below. It takes about a minute.
+* `--mixed` runs the conformance suite's `flan` commands with the JS `fvi`
+  beside the Rust `flan` (see "The Rust `flan`" above), in a few seconds.
+* `--growth` checks how its time and its memory grow, in about a minute:
+  * Time: each of a few dozen programs (`src/tester/growth/TimeCase.js`) is run
+    at one size and at 4 times that, and fails if the larger takes more than 8
+    times as long. Where the time is in proportion to the size, it takes 4
+    times as long, and where it is to the square of the size, 16.
+  * Memory: for each of several kinds of entry
+    (`src/tester/growth/SessionCase.js`), an interactive session is run over
+    4,000 of them, and another over 44,000, and the check fails if the most that
+    the second holds is over 1 MiB more than the most that the first does.
+
+  Each limit is far from what is measured where nothing is wrong, and from what
+  a defect gives (`src/tester/growth/GrowthLimits.js` has the figures). A time
+  is the least of several, and what goes past a limit is measured again, and
+  fails only if it does so each time.
+* `--terminal` runs the Rust tests which use a pseudo-terminal 40 times over, in
+  a minute or two, and fails if any run does. It finds a test, or a `flan`,
+  which goes wrong only some of the time.
+
+The comparison runs `scripts/dev-diff --tool=flan` with the JS `flan` as the
+baseline and the Rust `flan` as the tree, over the conformance suite and every
+generator, `--count` items from each (default 1000). `--seed` is by default
+today's date. The run states the command which repeats it.
+
+`src/flan-rust/diff-expect.txt` is its file of expected differences: what the
+Rust does not support yet, and any known defect of either which is still to be
+fixed. The check fails on any other difference. A
+difference which it finds is settled by what the manual says: whichever `flan`
+departs from it is fixed, or, if that is to come later, the difference gets an
+entry in the file, as narrow as can be, which states which one is wrong. If the
+manual does not say, the answer goes into the manual, with a conformance case.
+An entry which the report marks `unused` is removed once its reason is gone.
 
 ### Example expectation files
 

@@ -115,9 +115,9 @@ naked `core:` (`import { options } from core:`, or a namespace import of
 `core:` with a reference to `options`), or the first time another module
 which imports what it exports is made (see [Modules](#modules)), so that
 the module's functions are objects of the vat which calls them, and a vat
-which never imports them never makes them. What the module makes then
-takes the vat's next [sequence numbers](./iota.md#sequence-numbers), as
-anything made in the vat does. They are pure all the same, as every
+which never imports them never makes them. Their [sequence
+numbers](./iota.md#the-systems-own) are as a built-in member's are, though, and
+making them changes no others. They are pure all the same, as every
 `core:` member is: a module imports only from the `core:` sources and the
 implementation's internal modules ([`sys:`](#sys)), and is granted nothing,
 so its functions are functions of their arguments, conveying no authority.

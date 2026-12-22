@@ -1,5 +1,5 @@
+/** @typedef {import('./BaseMode.js').BaseMode} BaseMode */
 /** @typedef {import('./CorpusItem.js').CorpusItem} CorpusItem */
-/** @typedef {import('./Mode.js').Mode} Mode */
 /** @typedef {import('./RunOutcome.js').RunOutcome} RunOutcome */
 
 /**
@@ -19,7 +19,7 @@ export class Difference {
   /** @type {CorpusItem} The input the tree read. */
   #treeInput;
 
-  /** @type {Mode} The mode. */
+  /** @type {BaseMode} The mode. */
   #mode;
 
   /** @type {ReadonlyArray<string>} The baseline's arguments. */
@@ -44,7 +44,7 @@ export class Difference {
    * @param {CorpusItem} parts.item The corpus item.
    * @param {CorpusItem} parts.baselineInput The input the baseline read.
    * @param {CorpusItem} parts.treeInput The input the tree read.
-   * @param {Mode} parts.mode The mode.
+   * @param {BaseMode} parts.mode The mode.
    * @param {ReadonlyArray<string>} parts.baselineArgs The baseline's
    *   arguments.
    * @param {ReadonlyArray<string>} parts.treeArgs The tree's arguments.
@@ -67,6 +67,10 @@ export class Difference {
     this.#className     = className;
     Object.freeze(this);
   }
+
+  //
+  // Instance members
+  //
 
   /** @returns {RunOutcome} The baseline's outcome. */
   get baseline() {
@@ -93,7 +97,29 @@ export class Difference {
     return this.#item;
   }
 
-  /** @returns {Mode} The mode. */
+  /**
+   * @returns {string} The kind: the class, with the first line in which each
+   * output differs, but for the name and the numbers of a location, any other
+   * numbers, and what is quoted. Two differences of one kind are likely to have
+   * one cause, whatever modes they are in.
+   */
+  get kind() {
+    const parts = [
+      this.#className,
+      ...Difference.#firstDifferingLines(
+        this.#baseline.stderr, this.#tree.stderr),
+      ...Difference.#firstDifferingLines(
+        this.#baseline.stdout, this.#tree.stdout)
+    ];
+
+    return parts.map((p) => p
+      .replace(/^[\w.]+(?=:\d+:\d+)/, '_')
+      .replace(/`[^`]*`/g, '`_`')
+      .replace(/-?\d+/g, '0')
+      .slice(0, 200)).join('\n');
+  }
+
+  /** @returns {BaseMode} The mode. */
   get mode() {
     return this.#mode;
   }
@@ -111,6 +137,31 @@ export class Difference {
   /** @returns {CorpusItem} The input the tree read. */
   get treeInput() {
     return this.#treeInput;
+  }
+
+  //
+  // Static members
+  //
+
+  /**
+   * Gets the first line in which two texts differ.
+   *
+   * @param {string} a The one text.
+   * @param {string} b The other.
+   * @returns {Array<string>} The line of each, or nothing if the texts are
+   *   the same.
+   */
+  static #firstDifferingLines(a, b) {
+    const aLines = a.split('\n');
+    const bLines = b.split('\n');
+
+    for (let i = 0; i < Math.max(aLines.length, bLines.length); i++) {
+      if (aLines[i] !== bLines[i]) {
+        return [aLines[i] ?? '', bLines[i] ?? ''];
+      }
+    }
+
+    return [];
   }
 
   static {

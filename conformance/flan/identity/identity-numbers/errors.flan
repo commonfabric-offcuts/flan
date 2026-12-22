@@ -1,0 +1,35 @@
+import { flanCode, fval1 } from core:dataFormats
+import { messageOf } from core:errors
+import { resolvePalette } from core:tty
+
+fn next() => intrinsics.iota().sequence
+fn fails() => [1][@x]
+fn failsAndGoesOn() {
+  try { [1][@x] } finally { next() }
+}
+
+const vat = vats.make(
+  flanCode.parse("fn main() => fn () => intrinsics.exit.break()"))
+const end = vat.init()
+
+const a = next()
+const e = try { => messageOf(1) } catch (e) { => e }
+const b = next()
+try { fails() } catch { }
+const c = next()
+try { failsAndGoesOn() } catch { }
+const d = next()
+const f = try { => resolvePalette(1, @rgb) } catch (e) { => e }
+const g = next()
+const h = try { => end() } catch (e) { => e }
+fval1.write(stdout, [
+  e.iota.sequence - a,
+  b - a,
+  c - b,
+  d - c,
+  f.iota.sequence - d,
+  g - d,
+  h.iota.sequence - g,
+  h.cause.iota.sequence - g,
+  next() - g
+], layout: @compact)
