@@ -124,10 +124,24 @@ program:1:1-54: Keyword argument `stack` must be an `array` of stack frames: Its
 --
 exit 1
 
+$ fvi --no-read 'new Error(#p@1(1), stack: [{ span: {}, out: stdout, aa: 1 }])'
+--
+stderr:
+program:1:1-61: Keyword argument `stack` must be an `array` of stack frames: Its element at index 0 has unknown keys, `aa` and `out`.
+--
+exit 1
+
 $ fvi --no-read 'new Error(#p@1(1), stack: [{ span: { at: stdout } }])'
 --
 stderr:
 program:1:1-53: Keyword argument `stack` must be an `array` of stack frames: The `span` of its element at index 0 has an unknown key, `at`.
+--
+exit 1
+
+$ fvi --no-read 'new Error(#p@1(1), stack: [{ span: { zz: 1, at: stdout } }])'
+--
+stderr:
+program:1:1-60: Keyword argument `stack` must be an `array` of stack frames: The `span` of its element at index 0 has unknown keys, `at` and `zz`.
 --
 exit 1
 
@@ -149,6 +163,13 @@ $ fvi --no-read 'new Error(#p@1(1), what: 3)'
 --
 stderr:
 program:1:1-27: Method `."op new"()` takes no keyword argument `what`.
+--
+exit 1
+
+$ fvi --no-read 'new Error(#p@1(1), what: 3, stack: [], aa: 4)'
+--
+stderr:
+program:1:1-45: Method `."op new"()` takes no keyword arguments `aa` and `what`.
 --
 exit 1
 

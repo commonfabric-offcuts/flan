@@ -86,6 +86,13 @@ program:1:76: Argument 1 of `."op new"()` must be an `InputStream`; got a value 
 --
 exit 1
 
+$ flan --eval 'import { RewindableInputStream } from core:base; new RewindableInputStream(stdin, z: 1, a: 2)' < empty.txt
+--
+stderr:
+program:1:50-93: Method `."op new"()` takes no keyword arguments `a` and `z`.
+--
+exit 1
+
 #
 # Wrapping partly-read `stdin` with bounded format fallback and mixed reads.
 #
@@ -309,7 +316,7 @@ program:1:16-32: Cannot read from `stdin`: it is closed.
 --
 exit 1
 
-$ mkfifo in2 p2 && { (trap 'kill $(jobs -p) 2>/dev/null' TERM EXIT; printf 'hi'; cat p2 >/dev/null & wait $! && printf 'there') >in2 & wp=$!; flan slowPipe.flan <in2; s=$?; kill $wp 2>/dev/null; wait $wp 2>/dev/null; exit $s; }
+$ mkfifo in2 p2 && { (trap 'kill $(jobs -p) 2>/dev/null; exit' TERM; trap 'kill $(jobs -p) 2>/dev/null' EXIT; printf 'hi'; cat p2 >/dev/null & wait $! && printf 'there') >in2 & wp=$!; flan slowPipe.flan <in2; s=$?; kill $wp 2>/dev/null; wait $wp 2>/dev/null; exit $s; }
 [
   #0x[6869],
   #0x[74686572 65],
@@ -317,7 +324,7 @@ $ mkfifo in2 p2 && { (trap 'kill $(jobs -p) 2>/dev/null' TERM EXIT; printf 'hi';
 ]
 --
 
-$ mkfifo in3 p3 && { (trap 'kill $(jobs -p) 2>/dev/null' TERM EXIT; printf 'hi'; cat p3 >/dev/null & wait $! && printf 'there') >in3 & wp=$!; flan slowPipeRewind.flan <in3; s=$?; kill $wp 2>/dev/null; wait $wp 2>/dev/null; exit $s; }
+$ mkfifo in3 p3 && { (trap 'kill $(jobs -p) 2>/dev/null; exit' TERM; trap 'kill $(jobs -p) 2>/dev/null' EXIT; printf 'hi'; cat p3 >/dev/null & wait $! && printf 'there') >in3 & wp=$!; flan slowPipeRewind.flan <in3; s=$?; kill $wp 2>/dev/null; wait $wp 2>/dev/null; exit $s; }
 [
   #0x[6869],
   #0x[6869],
@@ -381,7 +388,7 @@ $ flan plainCrossVat.flan < nums.txt
 # as it has ended, both directly and through a `Forwarder`.
 #
 
-$ mkfifo in4 p4 p5 && { (trap 'kill $(jobs -p) 2>/dev/null' TERM EXIT; printf '123 '; cat p4 >/dev/null & wait $! || exit 0; printf '456 '; cat p5 >/dev/null & wait $! && printf '789') >in4 & wp=$!; flan slowValuePipe.flan <in4; s=$?; kill $wp 2>/dev/null; wait $wp 2>/dev/null; exit $s; }
+$ mkfifo in4 p4 p5 && { (trap 'kill $(jobs -p) 2>/dev/null; exit' TERM; trap 'kill $(jobs -p) 2>/dev/null' EXIT; printf '123 '; cat p4 >/dev/null & wait $! || exit 0; printf '456 '; cat p5 >/dev/null & wait $! && printf '789') >in4 & wp=$!; flan slowValuePipe.flan <in4; s=$?; kill $wp 2>/dev/null; wait $wp 2>/dev/null; exit $s; }
 [
   123,
   456,

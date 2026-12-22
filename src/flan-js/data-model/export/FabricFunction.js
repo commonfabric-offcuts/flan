@@ -244,7 +244,7 @@ export class FabricFunction extends FabricObject {
   #bodyWithoutKeywords(args, keywords) {
     if ((keywords !== null) && (keywords.size !== 0)) {
       throw FlanRuntimeError.functionNoKeyword(this.name,
-        /** @type {string} */ (keywords.keys().next().value));
+        BaseFabricValue.keysNotTaken(keywords.keys()));
     }
 
     return this.#body(...args);
@@ -271,7 +271,9 @@ export class FabricFunction extends FabricObject {
     if (!this.#hasKeywordRest) {
       for (const key of given.keys()) {
         if (!argDecls.some((a) => (a.key === key))) {
-          throw FlanRuntimeError.functionNoKeyword(this.name, key);
+          throw FlanRuntimeError.functionNoKeyword(this.name,
+            BaseFabricValue.keysNotTaken(given.keys(),
+              (k) => argDecls.some((a) => (a.key === k))));
         }
       }
     }

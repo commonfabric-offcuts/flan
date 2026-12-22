@@ -112,12 +112,13 @@ describe('errors about a method argument', () => {
       .toThrow('`"x"`: Argument 1 of `.hash()` must be a `Symbol`; got a value of class `String`.');
   });
 
-  test('with a spread among the arguments, are located at the arguments', () => {
-    // The call's message is made as it runs, its arguments one expression.
+  test('with a spread among the arguments, are located at the argument, or at the spread\'s operand', () => {
+    // The call's message is made as it runs, its arguments one expression,
+    // of which each argument or spread is a piece.
     expect(() => run('[1].concat([2], ...[[3], 4])'))
-      .toThrow('`([2], ...[[3], 4])`: Argument 3 of `.concat()` must be an `Array`; got a value of class `Int`.');
+      .toThrow('`[[3], 4]`: Argument 3 of `.concat()` must be an `Array`; got a value of class `Int`.');
     expect(() => run('[1].concat(...[[2]], 5)'))
-      .toThrow('`(...[[2]], 5)`: Argument 2 of `.concat()` must be an `Array`; got a value of class `Int`.');
+      .toThrow('`5`: Argument 2 of `.concat()` must be an `Array`; got a value of class `Int`.');
     expect(() => run('[1].concat(...[5])'))
       .toThrow('`[5]`: Argument 1 of `.concat()` must be an `Array`; got a value of class `Int`.');
   });

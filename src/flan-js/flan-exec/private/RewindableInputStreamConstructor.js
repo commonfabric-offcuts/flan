@@ -1,4 +1,4 @@
-import { FabricClass } from '@this/data-model';
+import { BaseFabricValue, FabricClass } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { Call } from '@this/flan-ast';
 import {
@@ -6,8 +6,6 @@ import {
 } from '@this/std-core';
 
 import { Frames } from '#p/Frames';
-
-/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 
 /**
  * Registers the Flan constructor (`op new`) for `RewindableInputStream`:
@@ -53,8 +51,9 @@ export class RewindableInputStreamConstructor {
       throw FlanRuntimeError.methodArgCount(method, 1, args.length);
     }
 
-    for (const [key] of keywords) {
-      throw FlanRuntimeError.methodNoKeyword(method, key);
+    if (keywords.size !== 0) {
+      throw FlanRuntimeError.methodNoKeyword(method,
+        BaseFabricValue.keysNotTaken(keywords.keys()));
     }
 
     const stream = args[0];

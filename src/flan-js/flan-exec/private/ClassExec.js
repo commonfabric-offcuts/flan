@@ -1,5 +1,6 @@
 import {
-  FabricClass, FabricObject, FabricUserClass, FabricUserObject
+  BaseFabricValue, FabricClass, FabricObject, FabricUserClass,
+  FabricUserObject
 } from '@this/data-model';
 import { FlanArgError, FlanInternalError, FlanRuntimeError } from '@this/error';
 import { Class } from '@this/flan-ast';
@@ -10,7 +11,6 @@ import { FuncsExec } from '#p/FuncsExec';
 import { GuardedCell } from '#p/GuardedCell';
 import { SuperConstruction } from '#p/SuperConstruction';
 
-/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricFunction} FabricFunction */
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
@@ -935,7 +935,7 @@ export class ClassExec {
     // It takes no arguments, as `super()` gives none.
     if (keywords.size !== 0) {
       throw FlanRuntimeError.methodNoKeyword(SuperConstruction.NEW_METHOD,
-        /** @type {string} */ (keywords.keys().next().value));
+        BaseFabricValue.keysNotTaken(keywords.keys()));
     } else if (args.length !== 0) {
       throw FlanRuntimeError.methodArgCount(SuperConstruction.NEW_METHOD, 0,
         args.length);

@@ -64,6 +64,25 @@ export class MessageText {
   }
 
   /**
+   * Gets the text a message shows for a list of strings, each of which it
+   * quotes as itself: each string's text (see {@link #contentOf}) between
+   * backticks, the texts joined as a sentence lists them, with the given
+   * word before the last one: `` `a` `` for one, `` `a` and `b` `` for two,
+   * and `` `a`, `b`, and `c` `` for more.
+   *
+   * @param {ReadonlyArray<string>} strings The strings, at least one.
+   * @param {string} last The word before the last one, such as `and`.
+   * @returns {string} The text.
+   */
+  static listOf(strings, last) {
+    const quoted = strings.map((s) => `\`${MessageText.contentOf(s)}\``);
+
+    return (quoted.length <= 2)
+      ? quoted.join(` ${last} `)
+      : `${quoted.slice(0, -1).join(', ')}, ${last} ${quoted.at(-1)}`;
+  }
+
+  /**
    * Gets the text a message shows for text which is written in a syntax
    * already (a token, a character, or a name as a program writes it, or a
    * phrase of a message): the text itself, with each run of characters which

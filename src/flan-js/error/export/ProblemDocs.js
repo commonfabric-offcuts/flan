@@ -650,11 +650,23 @@ export class ProblemDocs {
 
       ['KeywordUnknown', {
         doc:
-          'A call of a [function](../runtime/function.md) with a [keyword '
-          + 'argument](./functions.md#keyword-arguments) the function does '
-          + 'not declare, when it has no keyword rest argument (`Function '
-          + 'takes ...` for a function with no name). Located at the call.',
-        forms: [{}, { callee: 'function' }]
+          'A call with [keyword arguments](./functions.md#keyword-arguments) '
+          + 'which its callee does not take: a '
+          + '[function](../runtime/function.md) a program makes, which does '
+          + 'not declare them and has no keyword rest argument, or a built-in '
+          + 'function or method (`op new` among them) which does not take '
+          + 'them (`Function takes ...` for a function with no name). _keys_ '
+          + 'are every keyword of the call which the callee does not take, not '
+          + 'only the first, in the order of a '
+          + '[record](../../../src/flan-system/skeletons/core/base/Record.flan#what-the-methods-share)\'s '
+          + 'keys (that of their names\' code points), whatever order the call '
+          + 'writes them in, and whether or not its message is [made as it '
+          + 'runs](./ast/CallAst.md#calls-whose-message-is-made-as-they-run): '
+          + 'of a function `f` which takes none, `f(k: 1, j: 2)` and '
+          + '`f(...[], k: 1, j: 2)` are each ``Function `f` takes no keyword '
+          + 'arguments `j` and `k`.``, and three keywords are listed as '
+          + '`` `a`, `j`, and `k` ``. Located at the call.',
+        forms: [{}, { callee: 'function' }, { keys: ['j', 'k'] }]
       }],
 
       ['MarkLimitExceeded', {
@@ -933,8 +945,13 @@ export class ProblemDocs {
 
       ['OptionUnknown', {
         doc:
-          'An option key which is not one of the options.',
-        forms: [{ subject: 'print' }, { subject: 'keyword' }]
+          'Options with keys which are not options. _keys_ are every such '
+          + 'key, in the order of a record\'s keys, as for '
+          + '[`KeywordUnknown`](#keywordunknown).',
+        forms: [
+          { subject: 'print' }, { subject: 'keyword' },
+          { subject: 'print', keys: ['j', 'k'] }
+        ]
       }],
 
       ['OptionWrongClass', {
@@ -1157,10 +1174,12 @@ export class ProblemDocs {
 
       ['TemplateKeywordUnknown', {
         doc:
-          'A template hole given a keyword argument which its directive does '
-          + 'not take; _directive_ is absent for a hole without one. Located '
-          + 'at the hole.',
-        forms: [{}, { directive: null }]
+          'A template hole given keyword arguments which its directive does '
+          + 'not take; _directive_ is absent for a hole without one. _keys_ '
+          + 'are every keyword of the hole which its directive does not take, '
+          + 'in the order of a record\'s keys, as for '
+          + '[`KeywordUnknown`](#keywordunknown). Located at the hole.',
+        forms: [{}, { directive: null }, { keys: ['j', 'k'] }]
       }],
 
       ['TemplateMaxBelowMin', {
@@ -1226,9 +1245,12 @@ export class ProblemDocs {
 
       ['ThrowKeywordUnknown', {
         doc:
-          'A `Throw` whose `keywords` record has a _key_ other than `cause` '
-          + 'and `stack`, which only an AST built by other means than '
-          + 'parsing can give it. Located at the `throw`.'
+          'A `Throw` whose `keywords` record has keys other than `cause` and '
+          + '`stack`, which only an AST built by other means than parsing can '
+          + 'give it. _keys_ are every one of them, in the order of a '
+          + 'record\'s keys, as for [`KeywordUnknown`](#keywordunknown). '
+          + 'Located at the `throw`.',
+        forms: [{}, { keys: ['j', 'k'] }]
       }],
 
       ['ThrowStackNotArray', {

@@ -1,12 +1,12 @@
-import { FabricClass, FabricString, IotaFactory } from '@this/data-model';
+import {
+  BaseFabricValue, FabricClass, FabricString, IotaFactory
+} from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 import { PrintFormat } from '@this/std-print';
 
 import { WholeStreamReader } from '#p/WholeStreamReader';
 import { FabricDataFormat } from '#x/FabricDataFormat';
 import { FabricFormatReader } from '#x/FabricFormatReader';
-
-/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 
 /**
  * The format `string`, as a data format, of class `StringFormat`: text, read as
@@ -68,7 +68,10 @@ export class FabricStringFormat extends FabricDataFormat {
             throw FlanRuntimeError.unknownReadSplit(split);
           }
         } else {
-          throw FlanRuntimeError.unknownOption(key, 'keyword');
+          throw FlanRuntimeError.unknownOption(
+            BaseFabricValue.keysNotTaken(keywords.keys(),
+              (k) => (k === 'split')),
+            'keyword');
         }
       }
     }

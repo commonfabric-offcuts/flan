@@ -665,6 +665,7 @@ describe('reading values through a data format', () => {
     options                                  | message
     ${'{ format: @string, split: @comma }'}  | ${'Unknown read split: `comma`.'}
     ${'{ format: @string, formats: @json }'} | ${'Unknown keyword argument: `formats`.'}
+    ${'{ format: @string, zz: 1, aa: 2 }'}   | ${'Unknown keyword arguments: `aa` and `zz`.'}
   `('checks `string.reader()` keyword arguments: $options', ({ options, message }) => {
     const stream = streamOfText('1');
 

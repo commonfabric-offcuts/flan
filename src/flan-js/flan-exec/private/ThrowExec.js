@@ -1,11 +1,12 @@
-import { FabricArray, FabricPickle, FabricRecord } from '@this/data-model';
+import {
+  BaseFabricValue, FabricArray, FabricPickle, FabricRecord
+} from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { FabricError } from '@this/std-core';
 
 import { ErrorValues } from '#p/ErrorValues';
 import { Evaluation } from '#p/Evaluation';
 
-/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('#p/ExecFrame').ExecFrame} ExecFrame */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
@@ -121,7 +122,9 @@ export class ThrowExec {
           }
           stack = kwValue;
         } else {
-          throw FlanRuntimeError.throwKeyword(key);
+          throw FlanRuntimeError.throwKeyword(
+            BaseFabricValue.keysNotTaken(record.keys(),
+              (k) => ((k === 'cause') || (k === 'stack'))));
         }
       }
     }

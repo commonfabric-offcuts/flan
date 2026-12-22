@@ -826,14 +826,14 @@ steps, with networking denied as it is locally:
 * Bench smoke run, daily: every in-process bench case, each run for a
   moment, `scripts/dev-bench --time=1` (see "Benchmarks in CI" below).
 
-Each job runs on one of GitHub's standard Linux runners, except that the
-three longest jobs a pull request waits for (Lint, Unit tests (JS), and
-Conformance (standalone binary), in the everyday set), and the conformance
-update through the JS build in every set (51 minutes on a standard runner),
-run on the runner that the repository variable `FLAN_CI_PR_HEAVY_RUNNER`
-names, when it is set: a larger runner, which the organization provides. It
-is billed by the minute, so every job for a pull request from a fork runs on a
-standard runner.
+Each job runs on one of GitHub's standard Linux runners, except that the job
+a pull request waits for longest (Unit tests (JS), in the everyday set), and
+the conformance update through the JS build in every set (51 minutes on a
+standard runner), run on the runner that the repository variable
+`FLAN_CI_PR_HEAVY_RUNNER` names, when it is set: a larger runner, which the
+organization provides. It is billed by the minute, where the standard runners
+cost a public repository nothing, so the other jobs keep to the standard ones,
+and every job for a pull request from a fork runs on a standard runner.
 
 Node is of the release line that the standalone binary holds (see "The
 Node of the standalone build" below), the Rust toolchain is `rustup`'s

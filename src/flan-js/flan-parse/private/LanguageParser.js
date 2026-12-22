@@ -4998,9 +4998,7 @@ export class LanguageParser extends LanguageValueParser {
 
         if ((key === null) || !Throw.KEYWORD_NAMES.includes(key)
             || seen.has(key)) {
-          throw FlanSyntaxError.throwKeyword(
-            key ?? ((arg.computedKey === null) ? '...:' : '(...):'),
-            this._prot_stream.locationAt(arg.positions.keyStart));
+          throw this.#throwKeywordError(args.slice(i), seen);
         }
 
         seen.add(key);
@@ -5032,6 +5030,49 @@ export class LanguageParser extends LanguageValueParser {
     this.#bareForms.set(node, keyword);
 
     return node;
+  }
+
+  /**
+   * Makes the error for a braced `throw` with a keyword argument it does not
+   * take (a keyword other than `cause` and `stack`, one given twice, a
+   * keyword spread, or a computed keyword): the error names every such one,
+   * each once and as it is written (`...:` for a spread, `(...):` for a
+   * computed keyword), in the order written, and is located at the first.
+   *
+   * @param {Array<FlanExpression|SpreadItem|OptItem|KeywordItem>} rest The
+   *   arguments from the first such one on.
+   * @param {Set<string>} seen The keywords taken before it.
+   * @returns {FlanSyntaxError} The error.
+   */
+  #throwKeywordError(rest, seen) {
+    const first = /** @type {KeywordItem} */ (rest[0]);
+    const taken = new Set(seen);
+    /** @type {Array<string>} */
+    const named = [];
+
+    for (const arg of rest) {
+      if (!(arg instanceof KeywordItem)) {
+        continue;
+      }
+
+      const key = arg.key;
+
+      if ((key !== null) && Throw.KEYWORD_NAMES.includes(key)
+          && !taken.has(key)) {
+        taken.add(key);
+        continue;
+      }
+
+      const written =
+        key ?? ((arg.computedKey === null) ? '...:' : '(...):');
+
+      if (!named.includes(written)) {
+        named.push(written);
+      }
+    }
+
+    return FlanSyntaxError.throwKeyword(named,
+      this._prot_stream.locationAt(first.positions.keyStart));
   }
 
   /**

@@ -240,14 +240,17 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * A `throw` with a keyword argument it does not take (only `cause` and
-   * `stack`), which only an AST built by other means than parsing can have.
+   * A `throw` with keyword arguments it does not take (it takes only `cause`
+   * and `stack`), which only an AST built by other means than parsing can
+   * have.
    *
-   * @param {string} key The keyword.
+   * @param {ReadonlyArray<string>} keys The keywords it does not take, every
+   *   one it is given, in key order (see
+   *   `BaseFabricValue.keysNotTaken()`).
    * @returns {FlanRuntimeError} The error.
    */
-  static throwKeyword(key) {
-    return FlanRuntimeError.ofProblem('ThrowKeywordUnknown', { key });
+  static throwKeyword(keys) {
+    return FlanRuntimeError.ofProblem('ThrowKeywordUnknown', { keys });
   }
 
   /**
@@ -515,17 +518,19 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * A template hole with a keyword argument its directive (or, with none,
-   * the default rendering) does not take.
+   * A template hole with keyword arguments its directive (or, with none, the
+   * default rendering) does not take.
    *
    * @param {?string} directive The hole's directive name, or `null` for none.
-   * @param {string} key The keyword.
+   * @param {ReadonlyArray<string>} keys The keywords it does not take, every
+   *   one the hole gives, in key order (see
+   *   `BaseFabricValue.keysNotTaken()`).
    * @param {number} index Which argument of `interpolate` the hole is.
    * @returns {FlanRuntimeError} The error, about that argument.
    */
-  static templateKeyword(directive, key, index) {
+  static templateKeyword(directive, keys, index) {
     return FlanRuntimeError.ofProblem('TemplateKeywordUnknown',
-      { directive, key },
+      { directive, keys },
       { method: FlanRuntimeError.#INTERPOLATE, index });
   }
 
@@ -966,15 +971,17 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * A function called with a keyword argument that it does not declare.
+   * A function called with keyword arguments that it does not declare.
    *
    * @param {?string} name The function's name, or `null` if it has none.
-   * @param {string} key The keyword.
+   * @param {ReadonlyArray<string>} keys The keywords it does not declare,
+   *   every one the call gives, in key order (see
+   *   `BaseFabricValue.keysNotTaken()`).
    * @returns {FlanRuntimeError} The error.
    */
-  static functionNoKeyword(name, key) {
+  static functionNoKeyword(name, keys) {
     return FlanRuntimeError.ofProblem('KeywordUnknown',
-      { callee: 'function', name, key });
+      { callee: 'function', name, keys });
   }
 
   /**
@@ -1019,16 +1026,18 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * A method called with a keyword argument which it does not take.
+   * A method called with keyword arguments which it does not take.
    *
    * @param {string} name The method's bare name (without the dot, and not
    *   quoted; the message quotes it if it is not an identifier).
-   * @param {string} key The keyword.
+   * @param {ReadonlyArray<string>} keys The keywords it does not take, every
+   *   one the call gives, in key order (see
+   *   `BaseFabricValue.keysNotTaken()`).
    * @returns {FlanRuntimeError} The error.
    */
-  static methodNoKeyword(name, key) {
+  static methodNoKeyword(name, keys) {
     return FlanRuntimeError.ofProblem('KeywordUnknown',
-      { callee: 'method', name, key });
+      { callee: 'method', name, keys });
   }
 
   /**
@@ -1411,16 +1420,17 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * An option (print, `--tty`, or a keyword argument) which is not one there
-   * is.
+   * Options (print, `--tty`, or keyword arguments) which are not ones there
+   * are.
    *
-   * @param {string} key The key given.
+   * @param {ReadonlyArray<string>} keys The keys given which are not options,
+   *   every one, in key order (see `BaseFabricValue.keysNotTaken()`).
    * @param {string} subject What the options are of (see
    *   {@link FlanRuntimeError.optionClass}).
    * @returns {FlanRuntimeError} The error.
    */
-  static unknownOption(key, subject) {
-    return FlanRuntimeError.ofProblem('OptionUnknown', { subject, key });
+  static unknownOption(keys, subject) {
+    return FlanRuntimeError.ofProblem('OptionUnknown', { subject, keys });
   }
 
   /**
