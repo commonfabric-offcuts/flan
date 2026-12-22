@@ -1,17 +1,92 @@
 ---
-The built-in classes, each by its name. Every value is of one of them, or of a
-class which a program defines with a [class
-statement](../../../../docs/flan/classes.md), but for a class itself,
+The built-in classes, each by its name.
+
+Every value is of one of them, or of a class which a program defines with a
+[class statement](../../../../docs/flan/classes.md), but for a class itself,
 which is of its
 [metaclass](../../../../docs/manual/runtime/class.md#metaclasses). What a value
-does is its class's methods, with those of the classes over it. The manual's
-page on [classes](../../../../docs/manual/runtime/class.md) has the whole tree
-of them.
+does is its class's methods, with those of the classes over it.
 
 Every program has some of the classes without importing them, from the
-[universal prelude](../../../../docs/manual/runtime/imports.md#the-universal-prelude):
+[universal
+prelude](../../../../docs/manual/runtime/imports.md#the-universal-prelude):
 `Any`, `Value`, `Object`, `Error`, `Function`, and the classes of the data
 types. Its import of any other is on that class's page.
+
+## The class tree
+
+```
+Any
+├── Value     Array, Blob, Boolean, Float, Hash, Int, Message, Null,
+│             Pickle, Quant, Record, String, Symbol, Undefined
+├── Iota
+└── Object    Breaker, Class, DataFormat (DebugFormat, DebuggerFormat,
+              FlanCodeFormat, StringFormat, ValueFormat), Debugger,
+              Error, FileSystem, FormatReader, Forwarder, Function,
+              Guard, InputStream (RewindableInputStream), Intrinsics,
+              OutputStream, StreamMark, Terminal, Vat, Vats
+```
+
+* `Any` -- The root: every class is under it, and it has no superclass.
+* `Value` -- The values without identity, which are
+  [compared](../../../../docs/manual/runtime/comparison.md) by their contents:
+  the classes of the data types are under it. Each of those is named for its
+  type, capitalized, and is closed: what its values do is fixed by the [data
+  model](../../../../docs/manual/data-model/README.md), so no class is under it,
+  and none can be.
+* `Iota` -- [`iota`s](../../../../docs/manual/runtime/iota.md), the
+  [identity-bearing](../../../../docs/manual/runtime/README.md#identity-bearing-objects)
+  values which are identities and nothing more.
+* `Object` -- [Objects](../../../../docs/manual/runtime/object.md), the
+  identity-bearing values which have an `iota` of their own: the classes of
+  objects are under it, those which a program defines among them.
+
+`Value`, `Object`, and `DataFormat` are abstract: no value's class is any of
+them. `Any`, `Value`, `DataFormat`, and `InputStream` are **sealed**: their
+subclasses are the built-in classes alone, and a class statement may not extend
+them (see [subclasses](../../../../docs/flan/classes.md#subclasses)). A class
+statement extends `Object`, or a class under it.
+
+```console
+$ flan
+> (1).class
+#Class(Int)
+> "a".class
+#Class(String)
+> {}.class
+#Class(Record)
+> #t@1(1).class
+#Class(Pickle)
+> intrinsics.iota().class
+#Class(Iota)
+> stdout.class
+#Class(OutputStream)
+
+$ flan
+> import { Class } from core:base
+> errors.messageOf.class == Function
+true
+> Function.name
+@Function
+> Function.class.class == Class
+true
+> Function.superclass == Object
+true
+> stdout instanceof Any
+true
+> stdout instanceof Function
+false
+> Function instanceof Class
+true
+> 1 instanceof Int
+true
+> 1 instanceof Value
+true
+> 1 instanceof Any
+true
+> 1 instanceof Object
+false
+```
 ---
 
 // This is a skeleton, not code which runs: it declares what is built in for the

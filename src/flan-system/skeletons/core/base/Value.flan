@@ -5,15 +5,15 @@
 The class of the values which have no identity, and are compared by their
 contents. The classes of the types of the [data
 model](../../../../../docs/manual/data-model/README.md) are under it, and no
-others. No value's own class is `Value`. The manual's section on [the class
-tree](../../../../../docs/manual/runtime/class.md#the-class-tree) specifies it.
+others. No value's own class is `Value`. See [the class
+tree](../base.flan#the-class-tree).
 
 A program uses it to tell such a value from an [`Object`](./Object.flan) or an
 [`Iota`](./Iota.flan), as in `x instanceof Value`, or as a
 [guard](../../../../../docs/flan/guards.md).
 
-A `Value` is not always pure data. A record which holds `stdout` is one, though
-`stdout` has an identity:
+`Value` means "compared by contents", not "pure data". A record which holds
+`stdout` is one, though `stdout` has an identity:
 
 ```console
 $ flan

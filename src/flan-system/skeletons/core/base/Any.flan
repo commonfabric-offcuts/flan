@@ -8,9 +8,8 @@ const Ordering = oneOf(@"<", @"==", @">")
 
 ---
 The class which every other class is under, so that every value is an instance
-of it. No value's own class is `Any`. The manual's section on [the class
-tree](../../../../../docs/manual/runtime/class.md#the-class-tree) has the place
-of every built-in class.
+of it. No value's own class is `Any`. [The class
+tree](../base.flan#the-class-tree) has the place of every built-in class.
 
 Its methods are the [universal
 methods](../../../../../docs/manual/data-model/README.md#universal-methods),
