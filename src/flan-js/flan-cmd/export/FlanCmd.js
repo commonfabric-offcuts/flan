@@ -4,7 +4,7 @@ import { FlanArgError } from '@this/error';
 import { FlanRunner } from '#p/FlanRunner';
 
 /**
- * The `flan` command-line tool, per `docs/manual/flan-cmd/README.md`:
+ * The `flan` command-line tool, per `docs/tools/flan.md`:
  * `flan [<option> ...] [--] <program-path> [<arg> ...]` reads a Flan program
  * and runs it with the arguments as `args` (granted); `--eval` takes the
  * program text in place of the path; `--debug-ast` writes the program's AST

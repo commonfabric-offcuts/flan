@@ -7,7 +7,7 @@ import { TagSyntax } from '@this/util';
 
 /**
  * Parser for FVAL1, the strict interchange syntax, per the manual's FVAL1
- * chapter (`docs/manual/formats/fval1/`) and the type pages of its data model
+ * chapter (`docs/formats/fval1/`) and the type pages of its data model
  * chapter (`docs/manual/data-model/`). Use the static methods
  * {@link #parseOne} and {@link #parseStream}; an instance is the state of one
  * parse.

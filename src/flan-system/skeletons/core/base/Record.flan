@@ -86,8 +86,8 @@ recordKey ::= tag | wholeNumber | string
   syntax, and the empty name.
 * A key may appear only once, however it is written: `{ a: 1, a: 2 }` and
   `{ 10: 1, "10": 2 }` are syntax errors, as a duplicate key is in
-  [FVJ1](../../../../../docs/manual/formats/fvj1.md) and
-  [JSON](../../../../../docs/manual/formats/json.md) text.
+  [FVJ1](../../../../../docs/formats/fvj1.md) and
+  [JSON](../../../../../docs/formats/json.md) text.
 
 Examples:
 
@@ -106,8 +106,8 @@ Examples:
 * A key is written as its name: unquoted if the name fits either unquoted
   syntax (the tag syntax or a minimal whole number), and quoted otherwise. A key that was quoted on
   input but didn't need to be is unquoted on output, so a key read from
-  [JSON](../../../../../docs/manual/formats/json.md) or
-  [FVJ1](../../../../../docs/manual/formats/fvj1.md) as `"x@1"` is written
+  [JSON](../../../../../docs/formats/json.md) or
+  [FVJ1](../../../../../docs/formats/fvj1.md) as `"x@1"` is written
   `x@1`.
 * In compact form, there are no spaces: `{a:[1,2],b:undefined}`.
 * In indented form, `{` ends its line, each property starts a new line
@@ -135,11 +135,11 @@ $ fvi --write-format=compact <<<'{ "Tag@1": 1, "a.b@1": 2, "a.b": 3 }'
 ## Flan syntax
 
 In Flan, a property's value is a [value
-position](../../../../../docs/manual/flan/expressions.md#expressions), holding
+position](../../../../../docs/flan/expressions.md#expressions), holding
 an expression, and its key is a key position, holding a literal key or a part; a
 value may also be `delete`, or optional, an entry may be a shorthand for a
 variable of the key's name, and an entry may be a [spread
-entry](../../../../../docs/manual/flan/expressions.md#expressions):
+entry](../../../../../docs/flan/expressions.md#expressions):
 
 ```
 property ::= (recordKey | part) ":" (expression | "delete" | "?" operand)
@@ -166,14 +166,14 @@ spread   ::= "..." expression
   array, and is not an expression: it is a syntax error anywhere else
   (``Unexpected word: `delete`.``), and so is `{ a: delete ?? 1 }`. The
   [expression
-  `void`](../../../../../docs/manual/flan/evaluation.md#producing-void) is an
+  `void`](../../../../../docs/flan/evaluation.md#producing-void) is an
   ordinary expression there, so `{ a: void }` is the runtime error for a record
   value which produces none, and `{ a: ?void }` adds nothing. The `delete` entry
   is Flan's alone: in FVAL1, a record either has a property or does not, and
   neither `delete` nor `void` is a value there.
 * A value may be `?` and one operand, `{ a: ?x }`, an
   [**optional
-  entry**](../../../../../docs/manual/flan/expressions.md#expressions): the
+  entry**](../../../../../docs/flan/expressions.md#expressions): the
   property where the operand produces a value, and no entry at all where it
   produces `void`, which removes nothing (unlike a `delete` entry):
   `{ a: 1, a: ?void }` is `{ a: 1 }`.
@@ -181,9 +181,9 @@ spread   ::= "..." expression
   <code>:?<i>name</i></code>, for <code><i>name</i>: <i>name</i></code> and
   <code><i>name</i>: ?<i>name</i></code>, a variable as the entry of its own
   name, as a [keyword argument's
-  shorthand](../../../../../docs/manual/flan/functions.md#keyword-arguments) is:
+  shorthand](../../../../../docs/flan/functions.md#keyword-arguments) is:
   `{ :a, :?b, c: 1 }`. The name is a
-  [`name`](../../../../../docs/manual/flan/grammar.md#productions) (an
+  [`name`](../../../../../docs/flan/grammar.md#productions) (an
   identifier which is not a reserved word, or `#ident(...)`), and is the key:
   `{ :#ident("a b") }` is `{ "a b": #ident("a b") }`. A name alone, `{ a }`, is
   not an entry; that form is reserved, and is a syntax error
@@ -191,7 +191,7 @@ spread   ::= "..." expression
 * An entry may be a spread entry, `{ ...it, a: 1 }`, which takes a
   `record` and stands for its properties, each a property at the spread
   entry's place. A value of another class is converted to a record by
-  [`as`](../../../../../docs/manual/flan/operators.md#spreads-and-as) first, the
+  [`as`](../../../../../docs/flan/operators.md#spreads-and-as) first, the
   spread's own conversion (`intrinsics."infix as"(x, intrinsics.Record)`), so a
   spread of an array of `{ key, value }` pairs places their properties; one
   which does not convert (a pickle with a record payload included) is that
@@ -221,7 +221,7 @@ spread   ::= "..." expression
   `{ a: 1 }.with(@b, x).overlay(r).without(@c)`, and `{ (k): v }` is
   `intrinsics.record(k, v)`. Its errors are those methods' own, located at the
   argument; see [arrays and
-  records](../../../../../docs/manual/flan/ast/from-text.md#records) on the page
+  records](../../../../../docs/flan/ast/from-text.md#records) on the page
   on Flan AST types.
 
 ```console
@@ -392,7 +392,7 @@ export final class Record extends Value {
       is called as [`.forEach()`](#foreach) calls it. A result of `void` leaves
       the key out, and a function gives `void` only by an explicit `?`, as in
       `=> ?keep[k]` (see [producing
-      `void`](../../../../../docs/manual/flan/evaluation.md#producing-void)).
+      `void`](../../../../../docs/flan/evaluation.md#producing-void)).
   * returns: The record, with each result the value of its property's key. Where
     every result is the value it was called with, it is this record itself.
   ---
@@ -425,9 +425,9 @@ export final class Record extends Value {
 
   ---
   Converts the record to an array of its properties. The [coercion
-  operator](../../../../../docs/manual/flan/operators.md#the-coercion-operator-as)
+  operator](../../../../../docs/flan/operators.md#the-coercion-operator-as)
   calls this, as `x as Array`, and so does a
-  [spread](../../../../../docs/manual/flan/operators.md#spreads-and-as) of a
+  [spread](../../../../../docs/flan/operators.md#spreads-and-as) of a
   record in an array. Such an array converts back with
   [`as Record`](./Array.flan#coercion-operator-x-as-c).
 
@@ -473,7 +473,7 @@ export final class Record extends Value {
     * records: The records to lay over this one, any number of them, in order.
       Where two have one key, the later one's value is in the result. Anything
       but a record is an error. Unlike a
-      [spread](../../../../../docs/manual/flan/operators.md#spreads-and-as),
+      [spread](../../../../../docs/flan/operators.md#spreads-and-as),
       this converts nothing.
   * returns: The record. Where just one of the records, this one among them,
     has properties, it is that record itself, and where none has, this one.

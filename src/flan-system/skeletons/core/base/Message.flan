@@ -22,11 +22,11 @@ and the arguments to call it with, as data. It has three parts:
   [`record`](./Record.flan), each of whose keys is a keyword, with its value.
 
 The two kinds of argument are kept apart, as a call keeps them (see [keyword
-arguments](../../../../../docs/manual/flan/functions.md#keyword-arguments)): a
+arguments](../../../../../docs/flan/functions.md#keyword-arguments)): a
 message holds what a call of the method it names hands the method, and a message
 with no keyword arguments has the empty record. A message holds no `void`, which
 is no value: an [optional
-argument](../../../../../docs/manual/flan/evaluation.md#producing-void) which is
+argument](../../../../../docs/flan/evaluation.md#producing-void) which is
 left out is absent from the message, as it is from the call.
 
 A message is applied to a value with
@@ -58,16 +58,16 @@ $ flan
 ```
 
 A message is a level of
-[nesting](../../../../../docs/manual/limits.md#nesting-depth), and its arguments
+[nesting](../../../../../docs/limits.md#nesting-depth), and its arguments
 are another, as the elements of an array and the values of a record within it:
 `#.m([1])` is three levels deep, and so is its FVJ1 form.
 
 The Common Fabric [`labs`](https://github.com/commonfabric/labs) project's data
 model reserves the forms a message takes in its interchange formats, as it
 reserves one for a [`quant`](./Quant.flan), though `labs` itself makes no
-message: the [FVJ1](../../../../../docs/manual/formats/fvj1.md) standard type
+message: the [FVJ1](../../../../../docs/formats/fvj1.md) standard type
 `Message@1`, and the
-[hash](../../../../../docs/manual/data-model/hashing.md#messages) tag byte `13`.
+[hash](../../../../../docs/formats/hashing.md#messages) tag byte `13`.
 An implementation without messages reads a `Message@1` as a value of a type it
 does not know, which it hashes as an instance, so that its hash is not the
 message's.
@@ -159,11 +159,11 @@ message ::= "#." (memberName | part) "(" args? ")"
 ```
 
 * The name may be a
-  [part](../../../../../docs/manual/flan/expressions.md#expressions), a
+  [part](../../../../../docs/flan/expressions.md#expressions), a
   parenthesized expression written right after the `.`, which must produce a
   `symbol`, any symbol: `#.(name)(1)`.
 * The arguments are written as a
-  [call's](../../../../../docs/manual/flan/functions.md#keyword-arguments) are,
+  [call's](../../../../../docs/flan/functions.md#keyword-arguments) are,
   and hold expressions, so a message is made each time it is evaluated: argument
   spreads (`...xs`), optional arguments (`?e`), keyword spreads (`...: opts`),
   optional keyword arguments (`k: ?e`), the shorthands `:k` and `:?k`, and
@@ -171,14 +171,14 @@ message ::= "#." (memberName | part) "(" args? ")"
   into the call.
 * A message whose name is written as a `memberName` and whose arguments are
   plain (no spread, optional argument, computed keyword, or keyword spread) is
-  core: the AST's [`Message`](../../../../../docs/manual/flan/ast/MessageAst.md)
+  core: the AST's [`Message`](../../../../../docs/flan/ast/MessageAst.md)
   node, which makes the message of its name and its arguments' values, the
   arguments evaluated in order. Any other is the call of the [intrinsics
   object](../../../../../docs/manual/runtime/intrinsics.md)'s method
   [`.message()`](./Intrinsics.flan#message) with its name, its positional
   arguments as an array, and its keyword arguments, if it has any, as a record,
   each of the last two the [array or record
-  literal](../../../../../docs/manual/flan/desugaring.md) of the same items:
+  literal](../../../../../docs/flan/desugaring.md) of the same items:
   `#.m(a, ...xs, k: b)` means `intrinsics.message(@m, [a, ...xs], { k: b })`,
   but with the intrinsics object itself, whatever a program binds the name
   `intrinsics` to. Either way its name is evaluated first, then its arguments,
@@ -251,10 +251,10 @@ Every form which applies to a value is the application of a message: the
 method call <code>t.<i>name</i>(<i>arguments</i>)</code> is
 <code>t(&#42;#.<i>name</i>(<i>arguments</i>))</code>, and the two parse to the
 same node (see
-[desugaring](../../../../../docs/manual/flan/desugaring.md#the-core)). In a
+[desugaring](../../../../../docs/flan/desugaring.md#the-core)). In a
 class's code, `this(*msg)` and `class(*msg)` apply a message to the object and
 to the class, by the [class's
-rules](../../../../../docs/manual/flan/classes.md#class-side-references). A
+rules](../../../../../docs/flan/classes.md#class-side-references). A
 message applied to `super` is a syntax error: a method of the superclass is
 called by its name, <code>super.<i>name</i>(...)</code>.
 

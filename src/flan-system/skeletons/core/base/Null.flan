@@ -6,7 +6,7 @@ The one value `null`, which is the `null` of JSON and JavaScript.
 
 A program writes it as `null`. It is equal to itself and to nothing else:
 [`undefined`](./Undefined.flan) is a different value, and
-[`void`](../../../../../docs/manual/flan/evaluation.md#producing-void) is no
+[`void`](../../../../../docs/flan/evaluation.md#producing-void) is no
 value at all.
 
 ## Overview and semantics

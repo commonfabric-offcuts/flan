@@ -94,8 +94,8 @@ neither of those depends on the other, and this package depends on neither.
 
 ## References
 
-* The manual's `docs/manual/flan/README.md`: the syntax of the programs and
+* The manual's `docs/flan/README.md`: the syntax of the programs and
   expressions this package represents.
-* The manual's `docs/manual/flan/ast/README.md`: the Flan AST types, as values.
+* The manual's `docs/flan/ast/README.md`: the Flan AST types, as values.
 * `docs/development/implementation-notes.md`, "Flan's parsed form and its
   evaluation".

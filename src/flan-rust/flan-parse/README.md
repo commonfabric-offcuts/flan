@@ -32,8 +32,8 @@ for the Flan programming language, based on the JS reference's
 
 ## References
 
-* `docs/manual/flan/grammar.md`: Flan grammar and reserved words.
-* `docs/manual/flan/operators.md`: operator clusters and precedence.
-* `docs/manual/flan/declarations.md`, `blocks.md`, `functions.md`, and
+* `docs/flan/grammar.md`: Flan grammar and reserved words.
+* `docs/flan/operators.md`: operator clusters and precedence.
+* `docs/flan/declarations.md`, `blocks.md`, `functions.md`, and
   `guards.md`: scoping, declarations, assignments, blocks, functions, and
   guards.

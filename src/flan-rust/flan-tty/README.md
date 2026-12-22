@@ -34,8 +34,8 @@ JavaScript/Flan reference implementations below; the external standards and
 projects listed after them are the upstream specifications and prior art cited
 by those implementations.
 
-* `docs/manual/formats/styled-output.md`, `docs/manual/runtime/tty.md`, and
-  `docs/manual/terminal-output.md`: styled output, palettes, layout, and `--tty`
+* `docs/formats/styled-output.md`, `docs/manual/runtime/tty.md`, and
+  `docs/tools/terminal-output.md`: styled output, palettes, layout, and `--tty`
   policy specifications.
 * `src/flan-js/std-tty/`, `src/flan-js/cli-common/`,
   `src/flan-system/ttyPolicy.flan`, and `src/flan-system/core/tty.flan`:

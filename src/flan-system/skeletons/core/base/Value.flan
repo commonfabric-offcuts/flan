@@ -10,7 +10,7 @@ tree](../../../../../docs/manual/runtime/class.md#the-class-tree) specifies it.
 
 A program uses it to tell such a value from an [`Object`](./Object.flan) or an
 [`Iota`](./Iota.flan), as in `x instanceof Value`, or as a
-[guard](../../../../../docs/manual/flan/guards.md).
+[guard](../../../../../docs/flan/guards.md).
 
 A `Value` is not always pure data. A record which holds `stdout` is one, though
 `stdout` has an identity:

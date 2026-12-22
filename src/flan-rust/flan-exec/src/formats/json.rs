@@ -650,7 +650,7 @@ impl<'a> JsonScanner<'a> {
             }
             if b < 0x20 {
                 // Match `JsonStringTokenizer.#scanChars` and
-                // `docs/manual/flan/errors.md:784`.
+                // `docs/flan/errors.md:784`.
                 return Err(SyntaxError::new(
                     "Control character in a string must be escaped.",
                     self.loc(),

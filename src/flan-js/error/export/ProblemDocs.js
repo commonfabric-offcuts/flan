@@ -11,7 +11,7 @@ import { ProblemCatalog } from '#x/ProblemCatalog';
 /**
  * The documentation of the problems in {@link ProblemCatalog}, from which the
  * site makes the entries of the manual's catalog of runtime errors, on the page
- * `docs/manual/flan/errors.md` (by the tester's `site/ErrorCatalog.js`). The
+ * `docs/flan/errors.md` (by the tester's `site/ErrorCatalog.js`). The
  * docs lint checks the links and the examples in it. Nothing at run time loads
  * this module: the package's entry point does not export it.
  */
@@ -119,7 +119,7 @@ export class ProblemDocs {
     const entries = [
       ['ArgCount', {
         doc:
-          'A call of a [function](../runtime/function.md) with the wrong '
+          'A call of a [function](../manual/runtime/function.md) with the wrong '
           + 'number of arguments. _name_ is the function\'s name, and the rest '
           + 'is as for a method: `` Function `f` takes 0 arguments; got 1. '
           + '`` For a function with no name (one a function expression made '
@@ -162,7 +162,7 @@ export class ProblemDocs {
           'A method argument of the right class which is not well-formed as '
           + 'what the method takes, where what is wrong with it is a sentence '
           + 'of its own, _why_. The palettes and colors of '
-          + '[`core:tty`](../runtime/tty.md) are such arguments: '
+          + '[`core:tty`](../manual/runtime/tty.md) are such arguments: '
           + '`modeOf("nope")` is `` Argument 1 of `modeOf()` must be a color: '
           + 'Invalid color: `"nope"` is not a standard color name, an '
           + '`xterm<N>` index, or an RGB value (`#` and three or six hex '
@@ -264,14 +264,14 @@ export class ProblemDocs {
 
       ['BreakerFinished', {
         doc:
-          'A call of a [breaker](../runtime/breaker.md)\'s method `break` '
+          'A call of a [breaker](../manual/runtime/breaker.md)\'s method `break` '
           + 'once the `block` which made it has finished. Located at the call. '
           + 'The wording follows only the name the breaker is bound to: for '
           + '`return`\'s, ``Cannot return: its function call has finished.``; '
           + 'for `break`\'s and `continue`\'s, ``Cannot `break`: its loop has '
           + 'finished.`` and ``Cannot `continue`: its loop has finished.`` '
           + '(whatever loop form made them); and for the [exit '
-          + 'breaker](../runtime/breaker.md#the-exit-breaker)\'s, `exit`, '
+          + 'breaker](../manual/runtime/breaker.md#the-exit-breaker)\'s, `exit`, '
           + '``Cannot exit: the program has finished.``',
         forms: [
           { breakerName: 'break return' },
@@ -309,7 +309,7 @@ export class ProblemDocs {
       ['ClassNotWritable', {
         doc:
           'Writing an [identity-bearing '
-          + 'object](../runtime/README.md#identity-bearing-objects), which is '
+          + 'object](../manual/runtime/README.md#identity-bearing-objects), which is '
           + 'not data. _className_ is `Iota` or the class of an object.'
       }],
 
@@ -325,7 +325,7 @@ export class ProblemDocs {
         doc:
           'A command-line option which takes a value, given none, or given '
           + 'an empty one which it does not take (see '
-          + '[`core:options`](../runtime/options.md#problems)). _option_ is '
+          + '[`core:options`](../manual/runtime/options.md#problems)). _option_ is '
           + 'the option as the argument spells it; _needs_ is what it '
           + 'takes, as its description words it (`a path`).'
       }],
@@ -333,7 +333,7 @@ export class ProblemDocs {
       ['CommandOptionNotAChoice', {
         doc:
           'A command-line option given a value which is not one of its '
-          + '_choices_ (see [`core:options`](../runtime/options.md#problems)). '
+          + '_choices_ (see [`core:options`](../manual/runtime/options.md#problems)). '
           + '_value_ is the value given.',
         forms: [
           { choices: ['ZQchoiceQZ'] },
@@ -346,14 +346,14 @@ export class ProblemDocs {
         doc:
           'A command-line option given more than once, which its '
           + 'description does not allow (see '
-          + '[`core:options`](../runtime/options.md#problems)).'
+          + '[`core:options`](../manual/runtime/options.md#problems)).'
       }],
 
       ['CommandOptionTakesNoValue', {
         doc:
           'A command-line option which takes no value, given one; or one '
           + 'whose value is optional, given a value which is not one of its '
-          + '_choices_ (see [`core:options`](../runtime/options.md#problems)).',
+          + '_choices_ (see [`core:options`](../manual/runtime/options.md#problems)).',
         forms: [
           { choices: null },
           { choices: ['ZQchoiceQZ'] },
@@ -364,7 +364,7 @@ export class ProblemDocs {
       ['CommandOptionUnknown', {
         doc:
           'A command-line option word which names no option (see '
-          + '[`core:options`](../runtime/options.md#problems)). _arg_ is the '
+          + '[`core:options`](../manual/runtime/options.md#problems)). _arg_ is the '
           + 'word, value and all (`--bogus=1`), or, in a cluster of short '
           + 'options, the one unknown (`-x`).'
       }],
@@ -373,7 +373,7 @@ export class ProblemDocs {
         doc:
           'Two command-line options given together which the description '
           + 'says conflict (see '
-          + '[`core:options`](../runtime/options.md#problems)), each named '
+          + '[`core:options`](../manual/runtime/options.md#problems)), each named '
           + 'by its long name (`--write-to`), or its short name if it has '
           + 'no long one.'
       }],
@@ -394,7 +394,7 @@ export class ProblemDocs {
       ['ComparedClassesDiffer', {
         doc:
           'An [intra-type '
-          + 'comparison](../runtime/comparison.md#the-intra-type-comparisons) '
+          + 'comparison](../manual/runtime/comparison.md#the-intra-type-comparisons) '
           + '(`==`, `!=`, `<`, `<=`, `>`, `>=`, or `<=>`, which call the '
           + 'intrinsics object\'s methods of those names with `infix ` before '
           + 'them, or the method `op ==` or `op <=>` of a value) of two values '
@@ -416,7 +416,7 @@ export class ProblemDocs {
       ['ComparedUnitsDiffer', {
         doc:
           'An intra-type comparison of two '
-          + '[`quant`](../../../src/flan-system/skeletons/core/base/Quant.flan)s '
+          + '[`quant`](../../src/flan-system/skeletons/core/base/Quant.flan)s '
           + 'whose units differ, the first '
           + 'value\'s unit named first. So `#quant[m: 1.0] == #quant[s: 1.0]` '
           + 'reports ``Cannot compare quants of different units: `m`, `s`.`` '
@@ -441,7 +441,7 @@ export class ProblemDocs {
 
       ['EndedByController', {
         doc:
-          'A [vat](../runtime/vats.md) ended by its controller: by a call of '
+          'A [vat](../manual/runtime/vats.md) ended by its controller: by a call of '
           + 'its `end()`, or because the vat which made it ended. It is seen '
           + 'as a vat\'s `endReason`, and as the cause of a `VatEnded` '
           + 'error.'
@@ -451,13 +451,13 @@ export class ProblemDocs {
         doc:
           'An error the engine raised, not the language (in JS, a '
           + '`RangeError` such as a stack overflow), in the program of a '
-          + '[vat](../runtime/vats.md): it ends that vat, no `catch` or '
+          + '[vat](../manual/runtime/vats.md): it ends that vat, no `catch` or '
           + '`finally` in it running on the way (see [errors which end the '
           + 'run](#errors-which-end-the-run)). It is seen as the cause of a '
           + '`VatEnded` error, in the vat that called it, where a `catch` can '
           + 'catch that error; '
-          + '[`fvi`](../fvi/README.md#errors-and-exit-status) and '
-          + '[`flan`](../flan-cmd/README.md#errors-and-exit-status) report it '
+          + '[`fvi`](../tools/fvi.md#errors-and-exit-status) and '
+          + '[`flan`](../tools/flan.md#errors-and-exit-status) report it '
           + 'as the failure of the program they run, whether it arose in '
           + 'parsing the program, its arguments, or its input, in evaluating '
           + 'the program, or in writing its value or its AST. _kind_ is '
@@ -473,14 +473,14 @@ export class ProblemDocs {
 
       ['Exited', {
         doc:
-          'A [vat](../runtime/vats.md)\'s program calling `exit`, which ends '
+          'A [vat](../manual/runtime/vats.md)\'s program calling `exit`, which ends '
           + 'that vat. It is seen only as the cause of a `VatEnded` error, '
           + 'in the vat that called it.'
       }],
 
       ['FileOpenFailed', {
         doc:
-          'A file the [file system](../runtime/file-system.md) cannot open. '
+          'A file the [file system](../manual/runtime/file-system.md) cannot open. '
           + '_why_ is the host\'s error code (`ENOENT`, say), absent when the '
           + 'host gave none.',
         forms: [{}, { why: null }]
@@ -489,7 +489,7 @@ export class ProblemDocs {
       ['Fvj1PayloadInvalid', {
         doc:
           'Writing as FVJ1 a pickle whose tag is one of the [standard pickle '
-          + 'tags](../data-model/standard-pickle-tags.md), and whose payload '
+          + 'tags](./standard-pickle-tags.md), and whose payload '
           + 'is not one the tag takes. _detail_ is the [payload '
           + 'problem](#payload-problems), as the message reads it.'
       }],
@@ -513,7 +513,7 @@ export class ProblemDocs {
         doc:
           'Writing as FVJ1 a pickle whose tag is FVJ1\'s tag of one of the '
           + '[standard quant '
-          + 'units](../../../src/flan-system/skeletons/core/base/Quant.flan#overview-and-semantics) '
+          + 'units](../../src/flan-system/skeletons/core/base/Quant.flan#overview-and-semantics) '
           + '(`EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, and '
           + '`DurationDay@1`), which reads back as a `quant`. _unit_ is the '
           + 'unit whose tag it is.'
@@ -569,7 +569,7 @@ export class ProblemDocs {
           + 'bind, found when the program is prepared, before any of it is '
           + 'evaluated. _name_ is the source\'s binding\'s name, as the '
           + 'import writes it before any renaming. _span_, present where '
-          + '[`vats.make()`](../../../src/flan-system/skeletons/core/base/Vats.flan#make) '
+          + '[`vats.make()`](../../src/flan-system/skeletons/core/base/Vats.flan#make) '
           + 'raises it, is the import\'s span in the program the vat is made '
           + 'of.'
       }],
@@ -583,7 +583,7 @@ export class ProblemDocs {
           + '<code><i>namespace</i>.<i>name</i></code>, and _name_ the '
           + 'source\'s binding\'s name, as the reference writes it. Located at '
           + 'the first such reference. _span_, present where '
-          + '[`vats.make()`](../../../src/flan-system/skeletons/core/base/Vats.flan#make) '
+          + '[`vats.make()`](../../src/flan-system/skeletons/core/base/Vats.flan#make) '
           + 'raises it, is that reference\'s span in the program the vat is '
           + 'made of.'
       }],
@@ -592,10 +592,10 @@ export class ProblemDocs {
         doc:
           'An [import](./imports.md#imports) from a source which the context '
           + 'the program is prepared in does not offer (see [import '
-          + 'sources](../runtime/imports.md)): one no context has, or one '
+          + 'sources](../manual/runtime/imports.md)): one no context has, or one '
           + 'this one leaves out, such as `sys:` in a user program. '
           + '_span_, present where '
-          + '[`vats.make()`](../../../src/flan-system/skeletons/core/base/Vats.flan#make) '
+          + '[`vats.make()`](../../src/flan-system/skeletons/core/base/Vats.flan#make) '
           + 'raises it, is the import\'s span in the program the vat is made '
           + 'of.'
       }],
@@ -632,13 +632,13 @@ export class ProblemDocs {
         doc:
           'A call with [keyword arguments](./functions.md#keyword-arguments) '
           + 'which its callee does not take: a '
-          + '[function](../runtime/function.md) a program makes, which does '
+          + '[function](../manual/runtime/function.md) a program makes, which does '
           + 'not declare them and has no keyword rest argument, or a built-in '
           + 'function or method (`op new` among them) which does not take '
           + 'them (`Function takes ...` for a function with no name). _keys_ '
           + 'are every keyword of the call which the callee does not take, not '
           + 'only the first, in the order of a '
-          + '[record](../../../src/flan-system/skeletons/core/base/Record.flan#what-the-methods-share)\'s '
+          + '[record](../../src/flan-system/skeletons/core/base/Record.flan#what-the-methods-share)\'s '
           + 'keys (that of their names\' code points), whatever order the call '
           + 'writes them in, and whether or not its message is [made as it '
           + 'runs](./ast/CallAst.md#calls-whose-message-is-made-as-they-run): '
@@ -652,16 +652,16 @@ export class ProblemDocs {
       ['MarkLimitExceeded', {
         doc:
           'A read of a '
-          + '[`RewindableInputStream`](../runtime/streams.md#rewindable-input-streams) '
+          + '[`RewindableInputStream`](../manual/runtime/streams.md#rewindable-input-streams) '
           + 'that would look past an active '
-          + '[`StreamMark`](../runtime/streams.md#streammark)\'s `maxBytes` '
+          + '[`StreamMark`](../manual/runtime/streams.md#streammark)\'s `maxBytes` '
           + 'limit (_limit_). Live marks stay intact and rewindable.'
       }],
 
       ['MarkReleased', {
         doc:
-          '[`.rewind()`](../../../src/flan-system/skeletons/core/base/StreamMark.flan#rewind) '
-          + 'on a [`StreamMark`](../runtime/streams.md#streammark) that has '
+          '[`.rewind()`](../../src/flan-system/skeletons/core/base/StreamMark.flan#rewind) '
+          + 'on a [`StreamMark`](../manual/runtime/streams.md#streammark) that has '
           + 'already been released or invalidated by rewinding to an earlier '
           + 'mark.'
       }],
@@ -679,7 +679,7 @@ export class ProblemDocs {
         doc:
           'A result of a protocol method (such as a custom guard\'s '
           + '`.accepts()` called by a built-in guard from '
-          + '[`core:guards`](../runtime/guards.md)), which is not what the '
+          + '[`core:guards`](../manual/runtime/guards.md)), which is not what the '
           + 'protocol requires. _actual_ is `` `void` `` or ``a value of class '
           + '`<class>` ``. Located where the guard is used (at `.accepts()`, '
           + '`.assertAccepts()`, or the guarded call, result guard, '
@@ -694,7 +694,7 @@ export class ProblemDocs {
           + 'instance or static variable). Found when the program is '
           + 'prepared, before any of it is evaluated. Located at the guard '
           + 'name. _span_, present where '
-          + '[`vats.make()`](../../../src/flan-system/skeletons/core/base/Vats.flan#make) '
+          + '[`vats.make()`](../../src/flan-system/skeletons/core/base/Vats.flan#make) '
           + 'raises it, is that reference\'s span in the program the vat is '
           + 'made of.'
       }],
@@ -709,7 +709,7 @@ export class ProblemDocs {
       ['NotAClass', {
         doc:
           'A [`new`](./expressions.md#construction-new) of a value which is '
-          + 'not a [class](../runtime/class.md), so has no method `op new`; an '
+          + 'not a [class](../manual/runtime/class.md), so has no method `op new`; an '
           + '[`instanceof`](./operators.md#the-instance-test-operator-instanceof) '
           + 'whose right-hand side is not one, so does not answer `op '
           + 'instanceof from` (located there); or a class statement\'s '
@@ -723,12 +723,12 @@ export class ProblemDocs {
       ['NotAccepted', {
         doc:
           'A guard\'s `assertAccepts()` given an item it does not accept (see '
-          + '[classes](../runtime/class.md#methods) and '
-          + '[guards](../runtime/guards.md)): _guardName_ is the guard\'s name '
+          + '[classes](../manual/runtime/class.md#methods) and '
+          + '[guards](../manual/runtime/guards.md)): _guardName_ is the guard\'s name '
           + '(for a class, the class\'s name; for an unnamed built-in guard '
           + 'with no `span:`, its neutral kind name); _span_, used when a '
           + 'built-in guard was given a `span:` and no `name:`, is rendered '
-          + 'in its without-text [location form](../runtime/errors.md) '
+          + 'in its without-text [location form](../manual/runtime/errors.md) '
           + '(`<path>@<start>+<length>`).',
         forms: [
           { span: null },
@@ -759,14 +759,14 @@ export class ProblemDocs {
           + '[`ClassLacksMethod`](#classlacksmethod) instead.) An argument '
           + 'which a built-in method calls, as `forEach` calls its function, '
           + 'is reported so too if it cannot be called, located at the '
-          + 'argument (see [callables](../runtime/function.md#callables)): '
+          + 'argument (see [callables](../manual/runtime/function.md#callables)): '
           + '`[1].forEach(5)` is `` Cannot call a value of class `Int`. ``'
       }],
 
       ['NotConstructable', {
         doc:
           'A `new` of a class which makes no instances that way (see '
-          + '[construction](../runtime/class.md#construction)): an abstract '
+          + '[construction](../manual/runtime/class.md#construction)): an abstract '
           + 'class (`Any`, `Value`, `Object`), a data type\'s class, a class '
           + 'of objects only the system makes, or a metaclass.'
       }],
@@ -793,7 +793,7 @@ export class ProblemDocs {
 
       ['NotAChildVat', {
         doc:
-          'A [vat](../runtime/vats.md)\'s `reap()` given a vat which is not '
+          'A [vat](../manual/runtime/vats.md)\'s `reap()` given a vat which is not '
           + 'one of its `children`: not made by it, or already reaped.'
       }],
 
@@ -813,7 +813,7 @@ export class ProblemDocs {
           '`.hash()` on a value the algorithm is not defined for, as '
           + '`sha256` is defined only for `blob`, and `fid1` only for data: '
           + '_className_ is then the class of the [identity-bearing '
-          + 'object](../runtime/README.md#identity-bearing-objects) the walk '
+          + 'object](../manual/runtime/README.md#identity-bearing-objects) the walk '
           + 'reached, which may be inside the value hashed.'
       }],
 
@@ -844,7 +844,7 @@ export class ProblemDocs {
 
       ['ObjectLacksMethod', {
         doc:
-          'When the receiver is an [`object`](../runtime/object.md), a '
+          'When the receiver is an [`object`](../manual/runtime/object.md), a '
           + 'method it lacks is reported of the object, by its name (where '
           + 'any other value\'s is reported of its class): `` Cannot get '
           + '`.<name>` of `<objectName>`: it has no such getter. ``, `` '
@@ -952,7 +952,7 @@ export class ProblemDocs {
         doc:
           'A part of a construct whose result is of a class it does not '
           + 'take. A call whose message is made as it runs, and the [method '
-          + '`message`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#message), '
+          + '`message`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#message), '
           + 'report positional arguments which are not an `array` as '
           + '`Arguments`, and keyword arguments which are not a `record` as '
           + '`Keyword arguments`, at that expression (or the call); and an '
@@ -975,11 +975,11 @@ export class ProblemDocs {
           + 'reports `` Argument 1 of `.record()` must be a `Symbol` or a '
           + '`String`; got a value of class `Int`. ``, at the argument.) The '
           + '[method '
-          + '`pickle`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#pickle) '
+          + '`pickle`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#pickle) '
           + 'reports a tag which is not a `symbol` the same way, as `Pickle '
           + 'tag`, at the call: `#(1)(2)` reports `` Pickle tag must be a '
           + '`Symbol`; got a value of class `Int`. `` So does the [method '
-          + '`message`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#message) '
+          + '`message`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#message) '
           + 'a name which is not a `symbol`, as `Message name`: `#.(1)()` '
           + 'reports `` Message name must be a `Symbol`; got a value of class '
           + '`Int`. `` An [`if`](./blocks.md#if)\'s test which produces a '
@@ -1043,12 +1043,12 @@ export class ProblemDocs {
       ['StreamClosed', {
         doc:
           'A read of an input stream, a rewind of one to a '
-          + '[`StreamMark`](../../../src/flan-system/skeletons/core/base/StreamMark.flan#rewind), '
+          + '[`StreamMark`](../../src/flan-system/skeletons/core/base/StreamMark.flan#rewind), '
           + 'or a print or write to an output stream, where the stream is '
-          + '[closed](../../../src/flan-system/skeletons/core/base/OutputStream.flan#close): '
+          + '[closed](../../src/flan-system/skeletons/core/base/OutputStream.flan#close): '
           + 'by the program, or by the evaluating context, as a tool closes '
           + 'stdin once it has read it itself (see [input '
-          + 'streams](../runtime/streams.md#input-streams)). Located at the '
+          + 'streams](../manual/runtime/streams.md#input-streams)). Located at the '
           + 'method call.',
         forms: [
           { kind: 'input' },
@@ -1059,10 +1059,10 @@ export class ProblemDocs {
 
       ['StreamNotRewindable', {
         doc:
-          'A [data format](../runtime/data-formats.md) `.reader()` given a '
-          + 'plain [`InputStream`](../runtime/streams.md#input-streams) '
+          'A [data format](../manual/runtime/data-formats.md) `.reader()` given a '
+          + 'plain [`InputStream`](../manual/runtime/streams.md#input-streams) '
           + 'instead of a '
-          + '[`RewindableInputStream`](../runtime/streams.md#rewindable-input-streams). '
+          + '[`RewindableInputStream`](../manual/runtime/streams.md#rewindable-input-streams). '
           + 'Wrap the stream with `new RewindableInputStream(stream)`, or use '
           + '`.readToEnd()` to read the whole rest of the input. Located at '
           + 'the call.'
@@ -1071,7 +1071,7 @@ export class ProblemDocs {
       ['StreamReadFailed', {
         doc:
           'A read from an [input '
-          + 'stream](../runtime/streams.md#input-streams) which failed in the '
+          + 'stream](../manual/runtime/streams.md#input-streams) which failed in the '
           + 'host. _objectName_ is the stream\'s name, absent for one with '
           + 'none; _why_ is the host\'s error code.',
         forms: [{}, { objectName: null }]
@@ -1080,10 +1080,10 @@ export class ProblemDocs {
       ['StreamReadStopped', {
         doc:
           'A read of a '
-          + '[`FormatReader`](../runtime/data-formats.md#formatreader) or '
-          + '[`RewindableInputStream`](../runtime/streams.md#rewindable-input-streams) '
+          + '[`FormatReader`](../manual/runtime/data-formats.md#formatreader) or '
+          + '[`RewindableInputStream`](../manual/runtime/streams.md#rewindable-input-streams) '
           + 'which an [interactive '
-          + 'session](../flan-cmd/README.md#interactive-session) closed because '
+          + 'session](../tools/flan.md#interactive-session) closed because '
           + 'an earlier read of it was stopped partway by a crash or `Ctrl-C`. '
           + 'It can only come up in an interactive session; the underlying '
           + 'stream (such as `stdin`) stays open, so making a new wrapper or '
@@ -1102,7 +1102,7 @@ export class ProblemDocs {
         doc:
           'A print or write to an output stream which failed where the '
           + 'output goes, as a write does to a full disk (see [writes which '
-          + 'fail](../runtime/streams.md#writes-which-fail)). _objectName_ is '
+          + 'fail](../manual/runtime/streams.md#writes-which-fail)). _objectName_ is '
           + 'the stream\'s name, absent for one with none; _why_ is the '
           + 'host\'s error code. Located at the call which found it; one in '
           + 'writing out what a tool held back of `stdout` at the end of a '
@@ -1240,7 +1240,7 @@ export class ProblemDocs {
         doc:
           'A braced `throw` whose keyword argument `stack` is an `array` '
           + 'which is not one of stack frames, as an `Error`\'s '
-          + '[`stack`](../runtime/error.md) is. _why_ is what is wrong, a '
+          + '[`stack`](../manual/runtime/error.md) is. _why_ is what is wrong, a '
           + 'sentence of its own. Located at the `throw`.'
       }],
 
@@ -1261,7 +1261,7 @@ export class ProblemDocs {
           + 'statement](./functions.md#function-statements) in the run it is '
           + 'in), and none in the environment, nor an import (the '
           + '[command-line '
-          + 'prelude](../runtime/imports.md#the-command-line-prelude)\'s '
+          + 'prelude](../manual/runtime/imports.md#the-command-line-prelude)\'s '
           + 'included, if the program has it). (`fvi` finds this before '
           + 'evaluating anything and reports it as a usage error instead, '
           + 'located where the variable first appears.) _reference_ is the '
@@ -1276,8 +1276,8 @@ export class ProblemDocs {
           + '`exit`, ``; use the vat\'s own, '
           + '`intrinsics.exit` ``. (A name the vat grants, such as `stdout`, '
           + 'is never unbound: see [the '
-          + 'grant](../runtime/vats.md#the-grant).) _span_, present where '
-          + '[`vats.make()`](../../../src/flan-system/skeletons/core/base/Vats.flan#make) '
+          + 'grant](../manual/runtime/vats.md#the-grant).) _span_, present where '
+          + '[`vats.make()`](../../src/flan-system/skeletons/core/base/Vats.flan#make) '
           + 'raises it, is the variable\'s span in the program the vat is made '
           + 'of.'
       }],
@@ -1289,7 +1289,7 @@ export class ProblemDocs {
 
       ['VatEnded', {
         doc:
-          'A call of a [vat](../runtime/vats.md) which has ended, or the '
+          'A call of a [vat](../manual/runtime/vats.md) which has ended, or the '
           + 'call that ended it: its program called `exit`, or raised an '
           + 'error which ends the run, or the engine failed. The error\'s '
           + '`cause` is an `Error` of the problem which ended the vat (with '
@@ -1299,13 +1299,13 @@ export class ProblemDocs {
 
       ['VatAlreadyInitialized', {
         doc:
-          'A [vat](../runtime/vats.md)\'s `init()` called again: a vat is '
+          'A [vat](../manual/runtime/vats.md)\'s `init()` called again: a vat is '
           + 'initialized once.'
       }],
 
       ['VatInitFailed', {
         doc:
-          'What ends a [vat](../runtime/vats.md) whose `init()` raised an '
+          'What ends a [vat](../manual/runtime/vats.md) whose `init()` raised an '
           + 'error: its initialization did not complete, so it is in no state '
           + 'to run. The `init()` raises the error itself; later calls of the '
           + 'vat raise `VatEnded`.'
@@ -1313,7 +1313,7 @@ export class ProblemDocs {
 
       ['VatNotEnded', {
         doc:
-          'A [vat](../runtime/vats.md)\'s `reap()` given a child which has '
+          'A [vat](../manual/runtime/vats.md)\'s `reap()` given a child which has '
           + 'not ended: its controller ends it first (`end()`), so that ending '
           + 'and reaping stay two acts.'
       }],
@@ -1371,7 +1371,7 @@ export class ProblemDocs {
           + 'literal\'s elements, spreads\' operands, and hole counts, and a '
           + 'record literal\'s computed keys and values and spreads\' operands '
           + 'are method arguments: see '
-          + '[`intrinsics`](../runtime/intrinsics.md), '
+          + '[`intrinsics`](../manual/runtime/intrinsics.md), '
           + '[arrays](./ast/from-text.md#arrays), and [records](./ast/from-text.md#records).) '
           + 'The form named is the one whose method the call calls, by the '
           + 'method\'s name (see [access '

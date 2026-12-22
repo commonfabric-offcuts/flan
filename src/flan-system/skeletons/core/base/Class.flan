@@ -8,7 +8,7 @@ itself. The manual's page on
 tree of the built-in ones.
 
 A program makes one with a [class
-statement](../../../../../docs/manual/flan/classes.md), or a class expression.
+statement](../../../../../docs/flan/classes.md), or a class expression.
 Every class is an instance of `Class`, and each but a metaclass is the one
 instance of its own
 [metaclass](../../../../../docs/manual/runtime/class.md#metaclasses).
@@ -16,7 +16,7 @@ instance of its own
 The methods here are those of every class. A class may have others, such as the
 static methods which its class statement defines.
 
-A class is a [guard](../../../../../docs/manual/flan/guards.md) which accepts
+A class is a [guard](../../../../../docs/flan/guards.md) which accepts
 its own instances, so one can stand after `::`, as in `x :: Int`. `.accepts()`
 and `.assertAccepts()` are the two methods which make an object a guard.
 
@@ -25,7 +25,7 @@ A class is equal only to itself.
 export final class Class extends Object {
   ---
   Tells whether the class, as a
-  [guard](../../../../../docs/manual/flan/guards.md), accepts an item, which is
+  [guard](../../../../../docs/flan/guards.md), accepts an item, which is
   whether the item is an instance of it. `C.accepts(x)` is always the same as
   `x instanceof C`.
 
@@ -49,9 +49,9 @@ export final class Class extends Object {
 
   ---
   Checks that the class, as a
-  [guard](../../../../../docs/manual/flan/guards.md), accepts an item. If it
+  [guard](../../../../../docs/flan/guards.md), accepts an item. If it
   does not, this is the error
-  [`NotAccepted`](../../../../../docs/manual/flan/errors.md#notaccepted).
+  [`NotAccepted`](../../../../../docs/flan/errors.md#notaccepted).
 
   ```console
   $ flan
@@ -89,12 +89,12 @@ export final class Class extends Object {
   ---
   Converts a value to the class, if the class has a conversion from it. This is
   the class's side of the [coercion
-  operator](../../../../../docs/manual/flan/operators.md#the-coercion-operator-as)
+  operator](../../../../../docs/flan/operators.md#the-coercion-operator-as)
   `as`, which calls it when the value's own `op as` gives no answer.
 
   By default, there is no conversion, and the result is always `void`. A [class
   which a program
-  defines](../../../../../docs/manual/flan/classes.md#getters-and-operators) may
+  defines](../../../../../docs/flan/classes.md#getters-and-operators) may
   have one, as a static method.
 
   ```console
@@ -122,7 +122,7 @@ export final class Class extends Object {
   ---
   Tells whether a value is an instance of the class: whether the value's own
   class is this one, or one under it. The [instance-test
-  operator](../../../../../docs/manual/flan/operators.md#the-instance-test-operator-instanceof)
+  operator](../../../../../docs/flan/operators.md#the-instance-test-operator-instanceof)
   `instanceof` calls this, and is how the test is usually written.
 
   ```console
@@ -145,11 +145,11 @@ export final class Class extends Object {
 
   ---
   Makes an instance of the class. The
-  [`new`](../../../../../docs/manual/flan/expressions.md#construction-new) form
+  [`new`](../../../../../docs/flan/expressions.md#construction-new) form
   calls this. The classes which can make one are [`Error`](./Error.flan),
   [`RewindableInputStream`](./RewindableInputStream.flan), and any which a
   program defines. For any other, this is the error
-  [`NotConstructable`](../../../../../docs/manual/flan/errors.md#notconstructable).
+  [`NotConstructable`](../../../../../docs/flan/errors.md#notconstructable).
   The manual's section on
   [construction](../../../../../docs/manual/runtime/class.md#construction) has
   the details.

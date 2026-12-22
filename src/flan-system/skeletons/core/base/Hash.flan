@@ -20,7 +20,7 @@ Fabric [`labs`](https://github.com/commonfabric/labs) project's data model.
 
 The data model attaches no meaning to a tag as such: a hash with any tag is a
 value. The tags of the algorithms that
-[hashing](../../../../../docs/manual/data-model/hashing.md) defines, `fid1`,
+[hashing](../../../../../docs/formats/hashing.md) defines, `fid1`,
 `flan`, and `sha256`, are what it produces; for any other tag, it is up to the
 producer and consumer of a value to agree on what it denotes. By convention a
 tag with no prefix is reserved for the data model and for
@@ -94,7 +94,7 @@ stdin:1:9: Cannot use the hash tag `"abc def"` in FVAL1: it is not a valid tag.
 * The algorithm tag is written as it is. FVAL1 writes a hash only if its tag
   is in the tag syntax, none of which needs quoting; writing any other is an
   error (``Cannot write the hash tag `<tag>` as FVAL1.``), and the
-  [`debug` form](../../../../../docs/manual/formats/debug.md) writes it, quoted
+  [`debug` form](../../../../../docs/formats/debug.md) writes it, quoted
   where the unquoted syntax does not fit.
 * The payload is always base64, whichever base it was written in, so the
   base is always `base64`.
@@ -143,7 +143,7 @@ tag  ::= (component ".")* component ("@" version)? | string
   a hash is a value like any other, but FVAL1 cannot write it.
 * Nothing in a hash literal is a value position: neither the tag nor the
   digits may be a
-  [part](../../../../../docs/manual/flan/expressions.md#expressions), and a `(`
+  [part](../../../../../docs/flan/expressions.md#expressions), and a `(`
   in either place is a syntax error. Flan has no form that makes a hash from a
   tag or bytes computed by an expression.
 
@@ -181,12 +181,12 @@ the resulting `blob`.
 * The same project's
   [`2-hash-byte-format.md`](../../../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md):
   the `fid1` algorithm (see the
-  [hashing](../../../../../docs/manual/data-model/hashing.md) page).
+  [hashing](../../../../../docs/formats/hashing.md) page).
 * [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: the base64url
   payload form.
 * [FIPS 180-4](https://csrc.nist.gov/pubs/fips/180-4/upd1/final): SHA-256,
   the digest of the `sha256` algorithm (see the
-  [hashing](../../../../../docs/manual/data-model/hashing.md) page).
+  [hashing](../../../../../docs/formats/hashing.md) page).
 ---
 export final class Hash extends Value {
   ---

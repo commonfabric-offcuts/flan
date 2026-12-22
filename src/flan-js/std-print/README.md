@@ -19,5 +19,5 @@ nothing more to decide.
 * The manual's `docs/manual/runtime/data-formats.md`: the keyword arguments of a
   data format's `write()`, which `PrintFormat` and `PrintStyle` represent;
   `docs/manual/runtime/streams.md`: the style of `printStr()`, which
-  `PrintTextStyle` represents; and `docs/manual/formats/styled-output.md`: what
+  `PrintTextStyle` represents; and `docs/formats/styled-output.md`: what
   styled and laid out text is.

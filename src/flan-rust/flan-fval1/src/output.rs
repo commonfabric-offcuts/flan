@@ -1,7 +1,7 @@
 //! Span-based output stream shared by the FVAL1 and `debug` writers.
 
 /// Classification of an emitted output token, matching the kinds defined in
-/// `docs/manual/formats/styled-output.md`.
+/// `docs/formats/styled-output.md`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub enum SpanKind {
     /// `,`, `:`, or `*` in `hole * N`.

@@ -6,9 +6,9 @@ import { MarkdownReader } from 'flan-tester/site/MarkdownReader.js';
 
 /** The page for each path of a made-up project which has one. */
 const PAGES = new Map([
-  ['docs/manual/a/b.md', 'b.html'],
-  ['docs/manual/a/c.md', 'c.html'],
-  ['docs/manual/d', 'd.html']
+  ['docs/flan/a/b.md', 'b.html'],
+  ['docs/flan/a/c.md', 'c.html'],
+  ['docs/flan/d', 'd.html']
 ]);
 
 /**
@@ -19,7 +19,7 @@ const PAGES = new Map([
  * @returns {{ nodes: Array<DocNode>, problems: Array<string> }} The blocks
  *   after the title, and the problems.
  */
-function read(text, path = 'docs/manual/x.md') {
+function read(text, path = 'docs/flan/x.md') {
   const reader = new MarkdownReader(
     new MarkdownDoc(path, `Title\n=====\n\n${text}\n`),
     (each) => PAGES.get(each) ?? null);
@@ -89,10 +89,10 @@ describe('read()', () => {
     ${'#z'}               | ${{ page: 'b.html', anchor: 'z' }}
     ${'./c.md'}           | ${{ page: 'c.html', anchor: null }}
     ${'../d/#%C3%A9'}     | ${{ page: 'd.html', anchor: 'é' }}
-    ${'../README.md#q'}   | ${{ path: 'docs/manual/README.md', anchor: 'q' }}
+    ${'../README.md#q'}   | ${{ path: 'docs/flan/README.md', anchor: 'q' }}
     ${'../../../src/'}    | ${{ path: 'src', anchor: null }}
   `('resolves the link `$destination`', ({ destination, expected }) => {
-    const { nodes } = read(`[a](${destination})`, 'docs/manual/a/b.md');
+    const { nodes } = read(`[a](${destination})`, 'docs/flan/a/b.md');
     const link      = nodes[0].children[0];
 
     for (const name of ['url', 'page', 'path', 'anchor']) {
@@ -105,7 +105,7 @@ describe('read()', () => {
       read('a <img src="a.png" width="50%" alt="A &quot;b&quot;">');
     const image     = nodes[0].children[1];
 
-    expect(image.get('path')).toBe('docs/manual/a.png');
+    expect(image.get('path')).toBe('docs/flan/a.png');
     expect(image.get('alt')).toBe('A "b"');
     expect(image.get('width')).toBe('50%');
   });
@@ -154,23 +154,23 @@ describe('problems', () => {
     const { nodes, problems } = read('* a <code>b\n  >= c</code> d');
 
     expect(problems).toStrictEqual([
-      'docs/manual/x.md:4: `<code>` is not closed before the end of its paragraph.',
-      'docs/manual/x.md:5: A line which begins with `>` is a quotation: >= c</code> d',
-      'docs/manual/x.md:5: No such element is open: </code>'
+      'docs/flan/x.md:4: `<code>` is not closed before the end of its paragraph.',
+      'docs/flan/x.md:5: A line which begins with `>` is a quotation: >= c</code> d',
+      'docs/flan/x.md:5: No such element is open: </code>'
     ]);
     expect(nodes[0].plainText).toBe('a b= c d');
   });
 
   test('has a backtick which is not a code span\'s', () => {
     expect(read('`a`\nb `c \\`d\\`.` e').problems).toStrictEqual(
-      ['docs/manual/x.md:5: A backtick here is not a code span\'s: .` e']);
+      ['docs/flan/x.md:5: A backtick here is not a code span\'s: .` e']);
   });
 
   test('has a `|` in a code span in a table, which ends the cell', () => {
     const { problems } = read('| a | b |\n|---|---|\n| c | d |\n| `|` | e |');
 
     expect(problems.length).not.toBe(0);
-    expect(problems[0]).toMatch(/^docs\/manual\/x\.md:7: /);
+    expect(problems[0]).toMatch(/^docs\/flan\/x\.md:7: /);
     expect(read('| a | b |\n|---|---|\n| `\\|` | e |').problems)
       .toStrictEqual([]);
   });
@@ -178,14 +178,14 @@ describe('problems', () => {
   test('has a tag which the docs do not use, with the line of each', () => {
     expect(read('a `<b>` <i>c</i>\n\n* d <b>\n* e\n  <b>').problems)
       .toStrictEqual([
-        'docs/manual/x.md:6: The docs do not use this HTML tag: <b>',
-        'docs/manual/x.md:8: The docs do not use this HTML tag: <b>'
+        'docs/flan/x.md:6: The docs do not use this HTML tag: <b>',
+        'docs/flan/x.md:8: The docs do not use this HTML tag: <b>'
       ]);
   });
 
   test('has a second title', () => {
     expect(read('# b').problems)
-      .toStrictEqual(['docs/manual/x.md:4: A page has one title: # b']);
+      .toStrictEqual(['docs/flan/x.md:4: A page has one title: # b']);
   });
 });
 
@@ -209,6 +209,6 @@ describe('what it does not read', () => {
     ${'an absolute link'}       | ${'[a](/b)'}
     ${'a character reference'}  | ${'&eacute;'}
   `('throws for $what', ({ text }) => {
-    expect(() => read(text)).toThrow(/^docs\/manual\/x\.md:\d+: /);
+    expect(() => read(text)).toThrow(/^docs\/flan\/x\.md:\d+: /);
   });
 });

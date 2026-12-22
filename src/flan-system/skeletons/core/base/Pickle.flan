@@ -20,14 +20,14 @@ The name says what a pickle is for: pickled, that is preserved, state. A
 pickle is inert data, the counterpart to a live
 [object](../../../../../docs/manual/runtime/object.md) or a component of one. In
 [errors as
-values](../../../../../docs/manual/flan/try-and-throw.md#errors-as-values-try-and-throw),
+values](../../../../../docs/flan/try-and-throw.md#errors-as-values-try-and-throw),
 for example, an error is a live object, and the problem it carries, its data
 component, is a pickle. That is the intended use, not a rule: a pickle takes any
 tag and any payload, and a program may use one however it likes.
 
 The word means something else in Python, whose `pickle` module makes a pickle
 of an object as the bytes it serializes to. A Flan pickle is a value, not an
-encoding of one; its [FVAL1](../../../../../docs/manual/formats/fval1/README.md)
+encoding of one; its [FVAL1](../../../../../docs/formats/fval1/README.md)
 text is what Python would call the pickle.
 
 A pickle corresponds to `FabricInstance` in the Common Fabric
@@ -57,7 +57,7 @@ compare two pickles as equality and the order do, payloads and all: two pickles
 of different tags are not equal, and are ordered by tag.
 
 Two tags of the `labs` data model, the [standard pickle
-tags](../../../../../docs/manual/data-model/standard-pickle-tags.md) `KeyPair@1`
+tags](../../../../../docs/flan/standard-pickle-tags.md) `KeyPair@1`
 and `Unavailable@1`, name kinds of value for which FVJ1 has forms of its own. A
 pickle under one of them is a pickle like any other, and only FVJ1 treats its
 tag specially, as that page states. FVJ1's tags of the temporal values
@@ -75,10 +75,10 @@ The system makes pickles of two kinds under such tags, each with a record as its
 payload:
 
 * A node of a Flan AST, under a tag in the `core.flan.ast` namespace: see [Flan
-  AST types](../../../../../docs/manual/flan/ast/README.md).
+  AST types](../../../../../docs/flan/ast/README.md).
 * A problem, which states what an error is about, under a tag in the
   `core.problem` namespace: see the [runtime error
-  catalog](../../../../../docs/manual/flan/errors.md#runtime-error-catalog).
+  catalog](../../../../../docs/flan/errors.md#runtime-error-catalog).
 
 The `core.` convention is only that. Such a pickle is of the class `Pickle`,
 with its methods and no others, and is hashed and compared like any other. One
@@ -150,7 +150,7 @@ stdin:1:2: Cannot use the pickle tag `widget` in FVAL1: it is not a valid type t
 * The type tag is written as it is. FVAL1 writes a pickle only if its tag
   is a type tag, none of which needs quoting; writing any other is an error
   (``Cannot write the pickle tag `<tag>` as FVAL1.``), and the
-  [`debug` form](../../../../../docs/manual/formats/debug.md) writes it, quoted
+  [`debug` form](../../../../../docs/formats/debug.md) writes it, quoted
   where the unquoted syntax does not fit.
 * The `#` and the tag are written together, followed by the payload: an
   array or a record (empty or not) with its own brackets, and any other value
@@ -215,7 +215,7 @@ tag         ::= (component ".")+ component ("@" version)?
   (``The pickle tag `widget` must be quoted: write `#"widget"`.``). Such a
   tag is written quoted: `#"widget"(1)`.
 * The tag may be a
-  [part](../../../../../docs/manual/flan/expressions.md#expressions), a
+  [part](../../../../../docs/flan/expressions.md#expressions), a
   parenthesized expression, followed by the payload in either form: `#(t)(1)` or
   `#(t) [1]`. The parentheses are required, since a word there is the tag
   itself. It takes a [`symbol`](./Symbol.flan), whose string is the tag, and any

@@ -313,8 +313,11 @@ export class ReferencePages {
   // Static members
   //
 
-  /** @type {string} The path of the index. */
-  static #INDEX_PAGE = 'reference/index.html';
+  /**
+   * @type {string} The path of the index, which is beside the namespaces that
+   * any program can import from.
+   */
+  static #INDEX_PAGE = 'core/index.html';
 
   /** @type {string} The path of the manual's page on import sources. */
   static #IMPORTS_PATH = 'docs/manual/runtime/imports.md';
@@ -374,7 +377,7 @@ export class ReferencePages {
    * @returns {string} The path.
    */
   static #placeOf({ scheme, name }) {
-    return `reference/${scheme}/${name}.html`;
+    return `${scheme}/${name}.html`;
   }
 
   /**
