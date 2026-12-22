@@ -91,16 +91,17 @@ $ flan
 @none
 ```
 
-**The stack** is captured when an error is made, as JS does it: the frames
-from the innermost out, each a record `{ span, name?, builtIn? }`: the span of
-what was being evaluated in the frame (in the first, where the error arose; in
-each later one, the call of the frame inside it); the name of the function or
-method the frame is a call of, as a symbol (absent at the top of the program,
-for an anonymous function, and for a class's own code, below); and `builtIn`,
-which is `true` for a frame of [what is built in](#frames-of-what-is-built-in),
-and absent for any other. What runs once the error has arisen, such as a `finally` on its way out, changes
-none of it. Making an error, with its stack, takes time in proportion to the
-depth of the calls; throwing an error already made does not.
+**The stack** is captured when an error is made, as JS does it: the frames from
+the innermost out, each a record `{ span, name?, builtIn? }`: the span of what
+was being evaluated in the frame (in the first, where the error arose; in each
+later one, the call of the frame inside it); the name of the function or method
+the frame is a call of, as a symbol (absent at the top of the program, for an
+anonymous function, and for a class's own code, below); and `builtIn`, which is
+`true` for a frame of [what is built in](#frames-of-what-is-built-in), and
+absent for any other. What runs once the error has arisen, such as a `finally`
+on its way out, changes none of it. Making an error, with its stack, takes time
+in proportion to the depth of the calls; throwing an error already made does
+not.
 
 ```console
 $ flan
@@ -251,17 +252,18 @@ As that shows, the frame is in one of two places:
   another count of arguments, is one which the built-in itself finds.
 
 A form which means a call of a method is one: an operator is a call of the
-[intrinsics object](./ast/intrinsics-object.md)'s, `"infix +"` say, a template is
-one of its `interpolate`, and an array or record literal with an expression in it
-is one or more. What a built-in does without the program's code, such as an
-operator's use of an `Int`'s own method, has no frame.
+[intrinsics object](./ast/intrinsics-object.md)'s, `"infix +"` say, a template
+is one of its `interpolate`, and an array or record literal with an expression
+in it is one or more. What a built-in does without the program's code, such as
+an operator's use of an `Int`'s own method, has no frame.
 
-An error in the call itself arises in the caller's frame, before there is one for
-what is called. That is so of:
+An error in the call itself arises in the caller's frame, before there is one
+for what is called. That is so of:
 
-* An argument or a receiver which produces `void`, or arguments which have a hole.
-* A method or getter which the receiver does not have, or a call of what can't be
-  called.
+* An argument or a receiver which produces `void`, or arguments which have a
+  hole.
+* A method or getter which the receiver does not have, or a call of what can't
+  be called.
 * A wrong count of arguments, or a keyword which is unknown or missing, whatever
   is called.
 * An argument which its [guard](./functions.md#argument-guards) does not accept.

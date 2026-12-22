@@ -940,8 +940,8 @@ manual's `try` and `throw`).
     the frame of the built-in with the span. If the site recorded is not the
     call's, the call was not made yet, so the error is the caller's own and has
     no such frame. If the problem is one about how a call was made
-    (`ProblemCatalog.isOfCall()`), it has none either, since some built-ins check
-    their own counts and keywords, and which ones do is not to show.
+    (`ProblemCatalog.isOfCall()`), it has none either, since some built-ins
+    check their own counts and keywords, and which ones do is not to show.
   * A built-in which is about to call a program's code says so
     (`FabricObject.noteCallback()`, which `Frames` registers itself for, as
     `data-model` can't depend on it). That replaces the recorded site with one
@@ -952,10 +952,10 @@ manual's `try` and `throw`).
     (`Frames.state.isCheckingArg`), rather than make a site for each check.
   * A built-in function's error is given the function's name and source where it
     is reworded (`forFunction()`), since the call's method is only `op ()`.
-  * An activation of system Flan is told from a program's by its maker of `iota`s,
-    which is no vat's. An error which ends the run is no `Error`, so it's given
-    the location of the first other frame as it leaves such a function
-    (`FlanRuntimeError.relocated()`).
+  * An activation of system Flan is told from a program's by its maker of
+    `iota`s, which is no vat's. An error which ends the run is no `Error`, so
+    it's given the location of the first other frame as it leaves such a
+    function (`FlanRuntimeError.relocated()`).
 * **Construction** (`new C(args)`, the class's method `op new`) is
   `FabricClass`'s member `_model_op new`, which takes any arguments and
   keyword arguments and calls the constructor registered for the class

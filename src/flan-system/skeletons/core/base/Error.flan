@@ -126,8 +126,8 @@ export final class Error extends Object {
     * cause: The error which this one wraps; by default, none.
     * stack: The stack to have instead of the captured one, `[]` for none. Each
       element is a frame, as [`.stack`](#stack) has them: a record with a `span`
-      and, each optional, a `name` and a `builtIn`, where the `span` has only the
-      fields which a [span](../../../../../docs/flan/ast/spans.md) does.
+      and, each optional, a `name` and a `builtIn`, where the `span` has only
+      the fields which a [span](../../../../../docs/flan/ast/spans.md) does.
   ---
   constructor(
     unused problem :: Pickle,
@@ -165,9 +165,9 @@ export final class Error extends Object {
   * The `span` is the [span](../../../../../docs/flan/ast/spans.md) of
     what was being evaluated in the frame. In the first frame, that is where the
     error arose, and in each later one, it is the call of the frame before it.
-  * The `name` is that of the function or method which the frame is a call of, as
-    a symbol. It is absent at the top of the program, for an anonymous function,
-    and for a class's own code, such as its constructor.
+  * The `name` is that of the function or method which the frame is a call of,
+    as a symbol. It is absent at the top of the program, for an anonymous
+    function, and for a class's own code, such as its constructor.
   * The `builtIn` is `true` for a frame of [what is built
     in](../../../../../docs/flan/try-and-throw.md#frames-of-what-is-built-in),
     and absent for any other. The `span` of such a frame may be only the import
