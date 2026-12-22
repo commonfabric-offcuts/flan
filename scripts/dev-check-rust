@@ -1,7 +1,8 @@
 #!/bin/bash
 #
-# Checks the native Rust `flan`, against the JS `flan` and over long runs, in the
-# ways which take too long for every change. See `docs/development/building.md`.
+# Checks the native Rust `flan`, against the JS `flan` and over long runs, in
+# the ways which take too long for every change. See
+# `docs/development/building.md`.
 #
 #     scripts/dev-check-rust [--build] [--diff] [--mixed] [--growth] \
 #         [--terminal] [--seed=<n>] [--count=<n>] [--jobs=<n>]
@@ -9,10 +10,10 @@
 # With none of `--diff`, `--mixed`, `--growth`, or `--terminal`, does all four:
 #
 # * `--diff`: runs the programs and the values' texts of the conformance suite,
-#   and those which every generator of `scripts/dev-diff` makes, through both, and
-#   compares each run's exit status, stdout, and stderr, locations and all. Fails
-#   on any difference which `src/flan-rust/diff-expect.txt` does not allow, and
-#   shows a small input for each kind of difference.
+#   and those which every generator of `scripts/dev-diff` makes, through both,
+#   and compares each run's exit status, stdout, and stderr, locations and all.
+#   Fails on any difference which `src/flan-rust/diff-expect.txt` does not
+#   allow, and shows a small input for each kind of difference.
 # * `--mixed`: runs the conformance suite's `flan` commands with the Rust `flan`
 #   and the JS `fvi`, `scripts/dev-conformance --rust --flan-only --js-fvi`.
 # * `--growth`: checks that the time which the Rust `flan` takes grows no faster
@@ -25,14 +26,14 @@
 # failed.
 #
 # `--seed` is what the generated items are made from, and by default is today's
-# date, so that each day tries others; `--count` is how many each generator makes
-# (default 1000). The run says at its start, and again if it fails, how to repeat
-# it with the same items. `--jobs` is as for `scripts/dev-diff`. `--build` runs
-# `scripts/dev-build --js --rust-native` first.
+# date, so that each day tries others; `--count` is how many each generator
+# makes (default 1000). The run says at its start, and again if it fails, how to
+# repeat it with the same items. `--jobs` is as for `scripts/dev-diff`.
+# `--build` runs `scripts/dev-build --js --rust-native` first.
 #
 # Reaches no network. Checks first that what the parts need is in place: both
-# builds, and the `npm` packages of `out/flan-js`; for `--growth`, Python; and for
-# `--terminal`, the Rust toolchain and crates.
+# builds, and the `npm` packages of `out/flan-js`; for `--growth`, Python; and
+# for `--terminal`, the Rust toolchain and crates.
 #
 # Runs with networking denied; `--unrestricted` opts out (see "No networking"
 # in `docs/development/building.md`).
