@@ -1,6 +1,6 @@
 import {
   BaseFabricValue, FabricFunction, FabricInt, FabricPickle, FabricRecord,
-  FabricString, IotaFactory
+  FabricString, SystemIotas
 } from '@this/data-model';
 import { FlanRuntimeError, SpanText } from '@this/error';
 
@@ -117,7 +117,8 @@ export class FabricErrors {
    * @returns {FabricFunction} The function.
    */
   static #functionOf(name, arity, optCount, impl) {
-    return new FabricFunction(IotaFactory.makeShared(name), arity,
+    return new FabricFunction(
+      SystemIotas.sharedExport('core:errors', name), arity,
       (/** @type {Array<BaseFabricValue>} */ ...args) => {
         try {
           return impl(...args);

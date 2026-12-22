@@ -1,7 +1,8 @@
 import {
   BaseFabricValue, FabricArray, FabricBoolean, FabricClass, FabricFunction,
   FabricInt, FabricMessage, FabricObject, FabricPickle, FabricRecord,
-  FabricSymbol, FabricUserClass, FabricUserObject, IotaFactory
+  FabricSymbol, FabricUserClass, FabricUserObject, IotaFactory,
+  SystemIotas
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 
@@ -40,7 +41,7 @@ import { FabricTerminal } from '#x/FabricTerminal';
  *
  * The standard set itself ({@link FabricIntrinsics.INSTANCE}) is of no
  * vat, and has no `iota()` to make (a `core:` module is evaluated with it);
- * its `iota` is a shared built-in `iota` (`< 0`). Each vat has its own copy
+ * its `iota` is a shared one (see `SystemIotas`). Each vat has its own copy
  * of the set it is given ({@link #forVat}), whose `iota` is minted from the
  * vat's own `IotaFactory` and whose `iota()` makes the vat's `iota`s.
  */
@@ -99,25 +100,24 @@ export class FabricIntrinsics extends FabricObject {
   /**
    * Makes a vat's own copy of this set of intrinsics, which a vat evaluates
    * its programs with: the same methods, with `iota()` making `iota`s with
-   * the vat's own maker, and `exit` the vat's own exit breaker. Its `iota`
-   * is minted from `iotaFactory`, named `intrinsics`.
+   * the vat's own maker, and `exit` the vat's own exit breaker, which this
+   * makes. Their `iota`s are minted from `iotaFactory`: the set's, named
+   * `intrinsics`, and then the breaker's.
    *
    * @param {IotaFactory} iotaFactory The maker of the vat's `iota`s.
-   * @param {FabricBreaker} exit The vat's exit breaker.
    * @returns {FabricIntrinsics} The vat's own set.
    */
-  forVat(iotaFactory, exit) {
+  forVat(iotaFactory) {
     if (!(iotaFactory instanceof IotaFactory)) {
       throw FlanArgError.mustBe('iotaFactory', 'IotaFactory');
-    } else if (!((exit instanceof FabricBreaker) && exit.isExit)) {
-      throw FlanArgError.mustBe('exit', 'an exit breaker');
     }
 
     const Cls    = /** @type {typeof FabricIntrinsics} */ (this.constructor);
     const result = new Cls(iotaFactory.makeIota(FabricIntrinsics.NAME));
 
     result.#vatIotas      = iotaFactory;
-    result.#vatExit       = exit;
+    result.#vatExit       = FabricBreaker.makeExit(
+      iotaFactory.makeIota(FabricBreaker.EXIT_NAME));
     result.#standardOfVat = this.isStandard;
 
     return result;
@@ -217,7 +217,7 @@ export class FabricIntrinsics extends FabricObject {
       }
     };
 
-    return new Derived(IotaFactory.makeShared(FabricIntrinsics.NAME));
+    return new Derived(FabricIntrinsics.#standardIota());
   }
 
   /**
@@ -861,8 +861,7 @@ export class FabricIntrinsics extends FabricObject {
   static NAME = 'intrinsics';
 
   /** @type {FabricIntrinsics} The intrinsics object, the standard set. */
-  static INSTANCE = new FabricIntrinsics(
-    IotaFactory.makeShared(FabricIntrinsics.NAME));
+  static INSTANCE = new FabricIntrinsics(FabricIntrinsics.#standardIota());
 
   /**
    * @type {FabricIntrinsics} The standard set of intrinsics: the one
@@ -941,6 +940,15 @@ export class FabricIntrinsics extends FabricObject {
     return Number.isNaN(order)
       ? null
       : new FabricSymbol(BaseFabricValue.ORDER_NAMES[order + 1]);
+  }
+
+  /**
+   * Makes the `iota` of the standard set, or of one which stands in its place.
+   *
+   * @returns {import('@this/data-model').FabricIota} The `iota`.
+   */
+  static #standardIota() {
+    return SystemIotas.sharedExport('core:intrinsics', FabricIntrinsics.NAME);
   }
 
   static {

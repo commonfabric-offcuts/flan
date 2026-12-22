@@ -21,5 +21,7 @@ export { FabricUserClass } from '#x/FabricUserClass';
 export { FabricUserObject } from '#x/FabricUserObject';
 export { IotaFactory } from '#x/IotaFactory';
 export { JsValueUtil } from '#x/JsValueUtil';
+export { SystemIotas } from '#x/SystemIotas';
 
 /** @typedef {import('#x/FabricObject').Caller} Caller */
+/** @typedef {import('#x/SystemIotas').IotaMaker} IotaMaker */

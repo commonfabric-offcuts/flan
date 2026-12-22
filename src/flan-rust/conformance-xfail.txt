@@ -430,6 +430,16 @@ flan/functions/functions-voidResult/main.case.txt: flan --eval 'fval1: #core.fla
 flan/functions/functions-voidResult/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [9cc5df83] needs serialized fval1: AST input
 flan/functions/functions-voidResult/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [50cb8245] needs serialized fval1: AST input
 flan/functions/functions-voidResult/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [2d908c9b] needs serialized fval1: AST input
+flan/identity/identity-numbers/main.case.txt: flan --eval '=> [intrinsics, intrinsics.exit, debugger, debu... [0eb55414] Grant `debugger` is not supported yet
+flan/identity/identity-numbers/main.case.txt: flan --eval '=> vats.make(dataFormats.flanCode.parse("=> [in... [2d054829] Grant `vats` is not supported yet
+flan/identity/identity-numbers/main.case.txt: flan crossing.flan [03705313] Grant `vats` is not supported yet
+flan/identity/identity-numbers/main.case.txt: flan --eval 'import { parse } from core:options; import { re... [9aefe845] Import source `core:options` is not supported yet
+flan/identity/identity-numbers/main.case.txt: flan --eval 'import c from core:; => [c.options.size, c.tty.... [4df29b15] Import source `core:options` is not supported yet
+flan/identity/identity-numbers/main.case.txt: flan shared.flan [109af144] Import source `core:guards` is not supported yet
+flan/identity/identity-numbers/main.case.txt: flan --eval 'import { arrayOf, exact, from, oneOf, union } f... [a4de307b] Import source `core:guards` is not supported yet
+flan/identity/identity-numbers/main.case.txt: flan face.flan [3373d750] Grant `vats` is not supported yet
+flan/identity/identity-numbers/main.case.txt: flan made.flan [9f7026b4] Classes are not supported yet
+flan/identity/identity-numbers/main.case.txt: flan errors.flan [9730d65e] Grant `vats` is not supported yet
 flan/import/import-export.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [fe67028d] needs serialized fval1: AST input
 flan/import/import-export.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [104e2664] needs serialized fval1: AST input
 flan/import/import-export.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [b869c7e9] needs serialized fval1: AST input

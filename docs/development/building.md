@@ -2220,8 +2220,8 @@ generator, `--count` items from each (default 1000). `--seed` is by default
 today's date. The run states the command which repeats it.
 
 `src/flan-rust/diff-expect.txt` is its file of expected differences: what the
-Rust does not support yet, the numbers of `iota`s, and any known defect of
-either which is still to be fixed. The check fails on any other difference. A
+Rust does not support yet, and any known defect of either which is still to be
+fixed. The check fails on any other difference. A
 difference which it finds is settled by what the manual says: whichever `flan`
 departs from it is fixed, or, if that is to come later, the difference gets an
 entry in the file, as narrow as can be, which states which one is wrong. If the

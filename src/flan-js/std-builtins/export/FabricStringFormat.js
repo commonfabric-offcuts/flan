@@ -1,5 +1,5 @@
 import {
-  BaseFabricValue, FabricClass, FabricString, IotaFactory
+  BaseFabricValue, FabricClass, FabricString, SystemIotas
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 import { PrintFormat } from '@this/std-print';
@@ -18,7 +18,8 @@ export class FabricStringFormat extends FabricDataFormat {
    * Constructs an instance.
    */
   constructor() {
-    super(IotaFactory.makeShared(FabricStringFormat.NAME));
+    super(SystemIotas.sharedExport(
+      FabricDataFormat.SOURCE, FabricStringFormat.NAME));
   }
 
   //

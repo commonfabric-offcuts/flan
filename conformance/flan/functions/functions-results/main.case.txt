@@ -236,8 +236,7 @@ $ flan returnsVoid.flan
 #
 # A function whose body does not use `return` takes no sequence number per
 # call; one whose body takes its breaker as a value takes one per call (for
-# the breaker). (Whether a breaker nothing can observe is made, and takes a
-# number, is not promised.)
+# the breaker).
 #
 
 $ flan --eval 'const f = fn () => 1; const g = fn () { unused const r = #ident("break return"); return 1 }; const a = intrinsics.iota().sequence; f(); f(); const b = intrinsics.iota().sequence; g(); g(); const c = intrinsics.iota().sequence; => [b - a, c - b]'

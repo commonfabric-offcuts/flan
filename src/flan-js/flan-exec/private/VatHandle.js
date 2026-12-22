@@ -1,3 +1,4 @@
+import { SystemIotas } from '@this/data-model';
 import {
   FlanRuntimeError, FlanSyntaxError, ProblemCatalog
 } from '@this/error';
@@ -190,12 +191,10 @@ export class VatHandle {
    * Makes the error a call into this vat raises once it has ended:
    * `VatEnded`, an `Error` of the calling vat.
    *
-   * @param {IotaFactory} callerIotas The factory of the calling vat's
-   *   identities.
    * @returns {FlanRuntimeError} The error's carrier.
    */
-  endedErrorFor(callerIotas) {
-    return this.#endedError(callerIotas);
+  endedError() {
+    return this.#endedError();
   }
 
   /**
@@ -269,7 +268,7 @@ export class VatHandle {
     this.#checkInterruptedInit();
 
     if (this.#ending !== null) {
-      throw this.#endedError(callerIotas);
+      throw this.#endedError();
     } else if (this.#init === null) {
       throw FlanRuntimeError.ofProblem('VatAlreadyInitialized', {});
     }
@@ -288,7 +287,8 @@ export class VatHandle {
         throw argError;
       }
 
-      const result = this.#invoke(init, args, keywords, callerIotas);
+      const result = this.#invoke(init, args, keywords, callerIotas,
+        VatMains.isTopLevel(program));
 
       this.#initializing = false;
       return result;
@@ -347,16 +347,19 @@ export class VatHandle {
    *   arguments, or `null` for none.
    * @param {IotaFactory} callerIotas The factory of the calling vat's
    *   identities.
+   * @param {boolean} isInternal Whether the arguments are for the system's use
+   *   in the vat, and no program there can reach them.
    * @returns {?BaseFabricValue} The result, or `null` for `void`.
    */
-  #invoke(init, args, keywords, callerIotas) {
+  #invoke(init, args, keywords, callerIotas, isInternal) {
     const side       = this.#side;
     const callerSide = VatSides.of(callerIotas);
-    const inArgs     = args.map((a) => VatSides.cross(a, callerSide, side));
-    const inKeywords = (keywords === null)
-      ? null
-      : new Map([...keywords].map(([k, v]) =>
-        [k, VatSides.cross(v, callerSide, side)]));
+    const crossed    = () => VatSides.crossArgs(
+      args, keywords, callerSide, side);
+
+    const [inArgs, inKeywords] = isInternal
+      ? side.internally(crossed)
+      : crossed();
 
     // The call starts at the top of the vat's program, as far as stack
     // traces go (see `Frames`), and leaves the state as it found it.
@@ -432,7 +435,7 @@ export class VatHandle {
 
     if (ending !== null) {
       this.#end(/** @type {Ending} */ (ending));
-      return this.#endedError(callerIotas);
+      return this.#endedError();
     }
 
     // An error which ends the call: as an `Error` of this vat, then made
@@ -501,20 +504,21 @@ export class VatHandle {
    * Makes the error a call of the ended vat raises: `VatEnded`, an `Error`
    * of the calling vat, whose cause is an `Error` of the problem which
    * ended the vat, with the stack of the error which ended it, if an error
-   * did.
+   * did. Each has an internal `iota`, and is given the calling vat's next ones
+   * where the calling code can reach it (see `ErrorValues.carrierOf()`), as
+   * any error which a built-in raises there is.
    *
-   * @param {IotaFactory} iotas The factory of the calling vat's identities.
    * @returns {FlanRuntimeError} The error's carrier.
    */
-  #endedError(iotas) {
+  #endedError() {
     const ending = /** @type {Ending} */ (this.#ending);
     const { name, facts } = ending;
     const stack  = Frames.capture(Frames.state.callSite);
-    const cause  = new FabricError(iotas.makeIota(),
+    const cause  = new FabricError(SystemIotas.INTERNAL.makeIota(),
       ErrorValues.problemValueOf(name, facts), null, ending.stack ?? []);
     const reason = ProblemCatalog.messageOf(name, facts) ?? name;
 
-    return new FabricError(iotas.makeIota(),
+    return new FabricError(SystemIotas.INTERNAL.makeIota(),
       ErrorValues.problemValueOf('VatEnded', { reason }), cause, stack)
       .carrier;
   }

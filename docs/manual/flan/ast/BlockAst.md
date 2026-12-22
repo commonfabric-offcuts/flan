@@ -28,8 +28,7 @@ expression).
 A block may have a **breaker**, as a
 [<code>block <i>name</i> { ... }</code>](../blocks.md#named-blocks-and-break)
 does: then evaluating it first makes a new breaker (an
-[identity-bearing object](../../runtime/breaker.md), so it takes the next
-`iota` sequence number), bound under the `breakerName` in the block's
+[identity-bearing object](../../runtime/breaker.md)), bound under the `breakerName` in the block's
 scope (its definitions, its statements, and its result). If the breaker's
 method `break` is called while the block is being evaluated, the block
 produces at once what that call gives it, a value or `void`; otherwise it

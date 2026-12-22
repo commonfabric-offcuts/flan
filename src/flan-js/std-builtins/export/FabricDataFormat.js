@@ -133,6 +133,9 @@ export class FabricDataFormat extends FabricObject {
   static CLASS = FabricClass.define(
     'DataFormat', FabricClass.OBJECT, { sealed: true });
 
+  /** @type {string} The import source which exports the data formats. */
+  static SOURCE = 'core:dataFormats';
+
   /** @type {FabricRecord} No options, as an options record. */
   static #NO_OPTIONS = new FabricRecord([]);
 

@@ -75,10 +75,10 @@ order, each depending only on those before it:
   `FabricUndefined`. Beside them are the identity-bearing objects:
   `FabricObject`, their base; `FabricIota`; `FabricFunction`; `FabricClass`,
   the class of classes, with `FabricUserClass` for a class a program defines
-  and `FabricUserObject` for its instances; and `IotaFactory`, the maker of a
-  vat's `iota`s. The base also holds the registry of hash algorithms that `hash()`
-  looks up by name; `registerHashAlgorithm()` fills it. `JsValueUtil`
-  converts between plain JS values and Fabric values, for the
+  and `FabricUserObject` for its instances; `IotaFactory`, the maker of a vat's
+  `iota`s; and `SystemIotas`, those which are numbered outside a vat's sequence.
+  The base also holds the registry of hash algorithms that `hash()` looks up by
+  name; `registerHashAlgorithm()` fills it. `JsValueUtil` converts between plain JS values and Fabric values, for the
   implementation's JS code which hands data to Flan code and takes it back.
 * `fval-syntax/` (`@this/fval-syntax`): `BaseParser` (recursive descent over
   tokens) and `BaseValueParser`, the abstract base of the value grammars: every
