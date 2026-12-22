@@ -11,8 +11,8 @@ cli/flan/flan-ast/main.case.txt:125 # needs serialized fval1: AST input
 cli/flan/flan-ast/main.case.txt:129 # needs serialized fval1: AST input
 cli/flan/flan-ast/main.case.txt:143 # needs serialized fval1: AST input
 cli/flan/flan-ast/main.case.txt:147 # needs serialized fval1: AST input
-cli/flan/flan-ast/main.case.txt:184 # needs Rust `fvi`
-cli/flan/flan-ast/main.case.txt:191 # needs Rust `fvi`
+cli/flan/flan-ast/main.case.txt:184 # needs serialized fval1: AST input
+cli/flan/flan-ast/main.case.txt:191 # needs serialized fval1: AST input
 cli/flan/flan-ast/main.case.txt:204 # needs serialized fval1: AST input
 cli/flan/flan-ast/main.case.txt:211 # needs serialized fval1: AST input
 cli/flan/flan-ast/main.case.txt:218 # needs serialized fval1: AST input
@@ -165,7 +165,7 @@ flan/dataFormats/dataFormats-parse.case.txt:58 # needs `FlanCodeFormat.parse`
 flan/dataFormats/dataFormats-parse.case.txt:69 # needs `FlanCodeFormat.parse`
 flan/debugger/debugger-basics/main.case.txt:8 # needs grant `debugger`
 flan/debugger/debugger-basics/main.case.txt:22 # needs grant `debugger`
-flan/debugger/debugger-basics/main.case.txt:35 # needs Rust `fvi`
+flan/debugger/debugger-basics/main.case.txt:35 # needs classes
 flan/debugger/debugger-basics/main.case.txt:45 # needs classes
 flan/debugger/debugger-basics/main.case.txt:63 # needs template literals
 flan/debugger/debugger-basics/main.case.txt:75 # needs grant `debugger`
@@ -235,7 +235,7 @@ flan/docComments/docComments-attachment/main.case.txt:310 # needs --debug-ast
 flan/docComments/docComments-attachment/main.case.txt:324 # needs serialized fval1: AST input
 flan/docComments/docComments-attachment/main.case.txt:339 # needs doc comments
 flan/docComments/docComments-attachment/main.case.txt:343 # needs --debug-ast
-flan/docComments/docComments-attachment/main.case.txt:347 # needs Rust `fvi`
+flan/docComments/docComments-attachment/main.case.txt:347 # needs --debug-ast
 flan/docComments/docComments-rejects/main.case.txt:7 # needs doc comments
 flan/docComments/docComments-rejects/main.case.txt:14 # needs doc comments
 flan/docComments/docComments-rejects/main.case.txt:21 # needs doc comments
@@ -408,7 +408,7 @@ flan/userClasses/userClasses-ast/main.case.txt:223 # needs serialized fval1: AST
 flan/userClasses/userClasses-ast/main.case.txt:230 # needs serialized fval1: AST input
 flan/userClasses/userClasses-ast/main.case.txt:237 # needs serialized fval1: AST input
 flan/userClasses/userClasses-ast/main.case.txt:244 # needs serialized fval1: AST input
-flan/userClasses/userClasses-ast/main.case.txt:255 # needs Rust `fvi`
+flan/userClasses/userClasses-ast/main.case.txt:255 # needs serialized fval1: AST input
 flan/userClasses/userClasses-classParts.case.txt # needs classes
 flan/userClasses/userClasses-classReady/main.case.txt:22 # needs classes
 flan/userClasses/userClasses-classReady/main.case.txt:33 # needs classes
@@ -494,29 +494,33 @@ flan/userClasses/userClasses-extends/main.case.txt:215 # needs classes
 flan/userClasses/userClasses-extends/main.case.txt:222 # needs classes
 flan/userClasses/userClasses-extends/main.case.txt:229 # needs classes
 flan/userClasses/userClasses-extends/main.case.txt:236 # needs classes
-flan/userClasses/userClasses-extends/main.case.txt:254 # needs classes
-flan/userClasses/userClasses-extends/main.case.txt:261 # needs classes
-flan/userClasses/userClasses-extends/main.case.txt:268 # needs classes
-flan/userClasses/userClasses-extends/main.case.txt:271 # needs classes
-flan/userClasses/userClasses-extends/main.case.txt:278 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:245 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:252 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:259 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:266 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:284 # needs classes
 flan/userClasses/userClasses-extends/main.case.txt:291 # needs classes
-flan/userClasses/userClasses-extends/main.case.txt:295 # needs classes
-flan/userClasses/userClasses-extends/main.case.txt:302 # needs classes
-flan/userClasses/userClasses-extends/main.case.txt:309 # needs classes
-flan/userClasses/userClasses-extends/main.case.txt:322 # needs classes
-flan/userClasses/userClasses-extends/main.case.txt:329 # needs classes
-flan/userClasses/userClasses-extends/main.case.txt:336 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:298 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:301 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:308 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:321 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:325 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:332 # needs classes
 flan/userClasses/userClasses-extends/main.case.txt:339 # needs classes
-flan/userClasses/userClasses-extends/main.case.txt:342 # needs classes
-flan/userClasses/userClasses-extends/main.case.txt:351 # needs classes
-flan/userClasses/userClasses-extends/main.case.txt:354 # needs classes
-flan/userClasses/userClasses-extends/main.case.txt:380 # needs --debug-ast
-flan/userClasses/userClasses-extends/main.case.txt:553 # needs serialized fval1: AST input
-flan/userClasses/userClasses-extends/main.case.txt:557 # needs serialized fval1: AST input
-flan/userClasses/userClasses-extends/main.case.txt:564 # needs serialized fval1: AST input
-flan/userClasses/userClasses-extends/main.case.txt:571 # needs serialized fval1: AST input
+flan/userClasses/userClasses-extends/main.case.txt:352 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:359 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:366 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:369 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:372 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:381 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:384 # needs classes
+flan/userClasses/userClasses-extends/main.case.txt:410 # needs --debug-ast
 flan/userClasses/userClasses-extends/main.case.txt:583 # needs serialized fval1: AST input
-flan/userClasses/userClasses-extends/main.case.txt:590 # needs serialized fval1: AST input
+flan/userClasses/userClasses-extends/main.case.txt:587 # needs serialized fval1: AST input
+flan/userClasses/userClasses-extends/main.case.txt:594 # needs serialized fval1: AST input
+flan/userClasses/userClasses-extends/main.case.txt:601 # needs serialized fval1: AST input
+flan/userClasses/userClasses-extends/main.case.txt:613 # needs serialized fval1: AST input
+flan/userClasses/userClasses-extends/main.case.txt:620 # needs serialized fval1: AST input
 flan/userClasses/userClasses-final/main.case.txt:7 # needs classes
 flan/userClasses/userClasses-final/main.case.txt:14 # needs classes
 flan/userClasses/userClasses-final/main.case.txt:18 # needs classes
