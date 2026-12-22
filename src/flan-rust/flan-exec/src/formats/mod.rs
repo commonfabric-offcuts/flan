@@ -25,7 +25,7 @@ use crate::problem_err;
 use crate::runtime_value::{
     DataFormatKind, OutputStreamHandle, RuntimeValue, write_runtime_value_with_indent_step,
 };
-use crate::session::EvalError;
+use crate::session::{EvalError, InterruptSource};
 
 use self::fvj1::{parse_fvj1_value, write_fvj1_value};
 use self::json::{parse_json_value, write_json_value};
@@ -60,6 +60,7 @@ pub(crate) fn eval_data_format_method(
     args: &[RuntimeValue],
     keywords: &BTreeMap<Wtf8String, RuntimeValue>,
     next_iota_id: &mut i64,
+    interrupt: Option<&InterruptSource>,
     at_arg: impl Fn(RuntimeError, usize) -> EvalError,
 ) -> Option<Result<Option<RuntimeValue>, EvalError>> {
     match (df, method_name.as_str()) {
@@ -71,7 +72,14 @@ pub(crate) fn eval_data_format_method(
             | DataFormatKind::Json
             | DataFormatKind::Jsonc,
             Some("write"),
-        ) => Some(eval_write(df, method_name, args, keywords, &at_arg)),
+        ) => Some(eval_write(
+            df,
+            method_name,
+            args,
+            keywords,
+            interrupt,
+            &at_arg,
+        )),
 
         // `.parse(text, path:)`
         (
@@ -266,7 +274,7 @@ fn eval_read_to_end(
             "Method `readToEnd` on `FlanCodeFormat` is not supported yet.".into(),
         )),
         DataFormatKind::String => {
-            let text = read_whole_text(stream).map_err(EvalError::Runtime)?;
+            let text = read_whole_text(stream)?;
             Ok(Some(RuntimeValue::Data(Value::String(Wtf8String::from(
                 text,
             )))))
@@ -275,7 +283,7 @@ fn eval_read_to_end(
         | DataFormatKind::Fvj1
         | DataFormatKind::Json
         | DataFormatKind::Jsonc => {
-            let val = read_whole_value(df, stream).map_err(EvalError::Runtime)?;
+            let val = read_whole_value(df, stream)?;
             Ok(Some(RuntimeValue::Data(val)))
         }
         DataFormatKind::Debug => unreachable!(),
@@ -717,6 +725,7 @@ fn eval_write(
     method_name: &Wtf8String,
     args: &[RuntimeValue],
     keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    interrupt: Option<&InterruptSource>,
     at_arg: &impl Fn(RuntimeError, usize) -> EvalError,
 ) -> Result<Option<RuntimeValue>, EvalError> {
     check_method_arity(method_name, 2, args.len())?;
@@ -732,7 +741,7 @@ fn eval_write(
     let opts = parse_write_options(df, keywords)?;
     let (explicit_palette, explicit_width) = parse_explicit_style(&opts, "print")?;
     let renderer = build_stream_renderer(stream, explicit_palette, explicit_width, "print")?;
-    write_formatted_to_stream(df, stream, &args[1], &opts, renderer.as_ref())?;
+    write_formatted_to_stream(df, stream, &args[1], &opts, renderer.as_ref(), interrupt)?;
     Ok(None)
 }
 
@@ -756,7 +765,7 @@ pub(crate) fn render_value_in_format(
     let opts = parse_write_options(df, &all)?;
     let (explicit_palette, explicit_width) = parse_explicit_style(&opts, "print")?;
     let renderer = build_standalone_renderer(explicit_palette, explicit_width, "print")?;
-    let text = render_formatted_string(df, value, &opts, renderer.as_ref())?;
+    let text = render_formatted_string(df, value, &opts, renderer.as_ref(), None)?;
     Ok(Wtf8String::from(text))
 }
 
@@ -765,23 +774,28 @@ fn render_formatted_string(
     value: &RuntimeValue,
     opts: &WriteOptions<'_>,
     renderer: Option<&AnsiRenderer>,
+    interrupt: Option<&InterruptSource>,
 ) -> Result<String, EvalError> {
     let stopped = Rc::new(Cell::new(false));
-    let mut bounded = BoundedTextSink::new(MAX_STRING_LENGTH, Rc::clone(&stopped));
+    let mut bounded = BoundedTextSink::new(MAX_STRING_LENGTH, Rc::clone(&stopped), interrupt);
     if let Some(r) = renderer {
         let mut rendering = r.start_rendering(|chunk| bounded.push_str(chunk));
         let mut sink = StoppableSink {
             inner: &mut rendering,
             stopped: Rc::clone(&stopped),
+            interrupt,
         };
         emit_value_in_format(df, value, opts, &mut sink)?;
-        if !stopped.get() {
+        if !stopped.get() && !interrupt.is_some_and(InterruptSource::is_set) {
             rendering.finish();
         }
     } else {
         emit_value_in_format(df, value, opts, &mut bounded)?;
     }
 
+    if bounded.interrupted || interrupt.is_some_and(InterruptSource::is_set) {
+        return Err(EvalError::Interrupted);
+    }
     if bounded.overflow {
         return Err(EvalError::Runtime(problem_err(Problem::WrittenTooLong {
             max: BigInt::from(MAX_STRING_LENGTH),
@@ -798,20 +812,39 @@ struct IncrementalTextSink<'a> {
     buf: String,
     write_err: Option<EvalError>,
     stopped: Rc<Cell<bool>>,
+    interrupt: Option<&'a InterruptSource>,
 }
 
 impl<'a> IncrementalTextSink<'a> {
-    fn new(stream: &'a OutputStreamHandle, stopped: Rc<Cell<bool>>) -> Self {
+    fn new(
+        stream: &'a OutputStreamHandle,
+        stopped: Rc<Cell<bool>>,
+        interrupt: Option<&'a InterruptSource>,
+    ) -> Self {
         Self {
             stream,
             buf: String::new(),
             write_err: None,
             stopped,
+            interrupt,
+        }
+    }
+
+    fn check_interrupt(&mut self) -> bool {
+        if self.interrupt.is_some_and(InterruptSource::is_set) {
+            if self.write_err.is_none() {
+                self.write_err = Some(EvalError::Interrupted);
+            }
+            self.stopped.set(true);
+            self.buf.clear();
+            true
+        } else {
+            false
         }
     }
 
     fn push_str(&mut self, text: &str) {
-        if self.write_err.is_some() {
+        if self.write_err.is_some() || self.check_interrupt() {
             return;
         }
         self.buf.push_str(text);
@@ -821,7 +854,7 @@ impl<'a> IncrementalTextSink<'a> {
     }
 
     fn flush(&mut self) {
-        if self.write_err.is_some() || self.buf.is_empty() {
+        if self.write_err.is_some() || self.check_interrupt() || self.buf.is_empty() {
             return;
         }
         if let Err(e) = self.stream.print_str(self.buf.as_bytes()) {
@@ -843,34 +876,47 @@ impl OutputSink for IncrementalTextSink<'_> {
     }
 
     fn should_stop(&self) -> bool {
-        self.stopped.get()
+        self.stopped.get() || self.interrupt.is_some_and(InterruptSource::is_set)
     }
 }
 
 /// Sink that collects non-incremental output while checking [`MAX_STRING_LENGTH`]
 /// (in UTF-16 code units) on every chunk so oversized writes halt traversal
 /// immediately without allocating past the limit.
-struct BoundedTextSink {
+struct BoundedTextSink<'a> {
     text: String,
     utf16_units: usize,
     max_units: usize,
     overflow: bool,
+    interrupted: bool,
     stopped: Rc<Cell<bool>>,
+    interrupt: Option<&'a InterruptSource>,
 }
 
-impl BoundedTextSink {
-    fn new(max_units: usize, stopped: Rc<Cell<bool>>) -> Self {
+impl<'a> BoundedTextSink<'a> {
+    fn new(
+        max_units: usize,
+        stopped: Rc<Cell<bool>>,
+        interrupt: Option<&'a InterruptSource>,
+    ) -> Self {
         Self {
             text: String::new(),
             utf16_units: 0,
             max_units,
             overflow: false,
+            interrupted: false,
             stopped,
+            interrupt,
         }
     }
 
     fn push_str(&mut self, chunk: &str) {
-        if self.overflow {
+        if self.overflow || self.interrupted {
+            return;
+        }
+        if self.interrupt.is_some_and(InterruptSource::is_set) {
+            self.interrupted = true;
+            self.stopped.set(true);
             return;
         }
         let add = wtf8_utf16_len(chunk.as_bytes());
@@ -885,7 +931,7 @@ impl BoundedTextSink {
     }
 }
 
-impl OutputSink for BoundedTextSink {
+impl OutputSink for BoundedTextSink<'_> {
     fn emit(&mut self, _kind: SpanKind, text: &str) {
         self.push_str(text);
     }
@@ -896,7 +942,7 @@ impl OutputSink for BoundedTextSink {
     }
 
     fn should_stop(&self) -> bool {
-        self.stopped.get()
+        self.stopped.get() || self.interrupt.is_some_and(InterruptSource::is_set)
     }
 }
 
@@ -906,23 +952,26 @@ impl OutputSink for BoundedTextSink {
 struct StoppableSink<'a, S: OutputSink> {
     inner: &'a mut S,
     stopped: Rc<Cell<bool>>,
+    interrupt: Option<&'a InterruptSource>,
 }
 
 impl<S: OutputSink> OutputSink for StoppableSink<'_, S> {
     fn emit(&mut self, kind: SpanKind, text: &str) {
-        if !self.stopped.get() {
+        if !self.should_stop() {
             self.inner.emit(kind, text);
         }
     }
 
     fn newline(&mut self, indent: &str) {
-        if !self.stopped.get() {
+        if !self.should_stop() {
             self.inner.newline(indent);
         }
     }
 
     fn should_stop(&self) -> bool {
-        self.stopped.get() || self.inner.should_stop()
+        self.stopped.get()
+            || self.interrupt.is_some_and(InterruptSource::is_set)
+            || self.inner.should_stop()
     }
 }
 
@@ -932,33 +981,38 @@ fn write_formatted_to_stream(
     value: &RuntimeValue,
     opts: &WriteOptions<'_>,
     renderer: Option<&AnsiRenderer>,
+    interrupt: Option<&InterruptSource>,
 ) -> Result<(), EvalError> {
     if opts.incremental_writes {
         let stopped = Rc::new(Cell::new(false));
         if let Some(r) = renderer {
-            let mut batch = IncrementalTextSink::new(stream, Rc::clone(&stopped));
+            let mut batch = IncrementalTextSink::new(stream, Rc::clone(&stopped), interrupt);
             let res = {
                 let mut rendering = r.start_rendering(|chunk| batch.push_str(chunk));
                 let mut sink = StoppableSink {
                     inner: &mut rendering,
                     stopped: Rc::clone(&stopped),
+                    interrupt,
                 };
                 let r = emit_value_in_format(df, value, opts, &mut sink);
-                if r.is_ok() && !stopped.get() {
+                if r.is_ok() && !stopped.get() && !interrupt.is_some_and(InterruptSource::is_set) {
                     rendering.finish();
                 }
                 r
             };
-            if res.is_ok() && !stopped.get() {
+            if res.is_ok() && !stopped.get() && !interrupt.is_some_and(InterruptSource::is_set) {
                 batch.push_str("\n");
             }
             batch.flush();
             if let Some(write_err) = batch.write_err {
                 return Err(write_err);
             }
+            if interrupt.is_some_and(InterruptSource::is_set) {
+                return Err(EvalError::Interrupted);
+            }
             return res.map_err(EvalError::Runtime);
         }
-        let mut sink = IncrementalTextSink::new(stream, stopped);
+        let mut sink = IncrementalTextSink::new(stream, stopped, interrupt);
         let res = emit_value_in_format(df, value, opts, &mut sink);
         if res.is_ok() && !sink.should_stop() {
             sink.push_str("\n");
@@ -967,10 +1021,13 @@ fn write_formatted_to_stream(
         if let Some(write_err) = sink.write_err {
             return Err(write_err);
         }
+        if interrupt.is_some_and(InterruptSource::is_set) {
+            return Err(EvalError::Interrupted);
+        }
         return res.map_err(EvalError::Runtime);
     }
 
-    let mut text = render_formatted_string(df, value, opts, renderer)?;
+    let mut text = render_formatted_string(df, value, opts, renderer, interrupt)?;
     text.push('\n');
     stream.print_str(text.as_bytes())
 }
@@ -1035,7 +1092,7 @@ mod tests {
             .unwrap(),
         ));
         let stopped = Rc::new(Cell::new(false));
-        let mut sink = BoundedTextSink::new(250, Rc::clone(&stopped));
+        let mut sink = BoundedTextSink::new(250, Rc::clone(&stopped), None);
         write_json_value(&arr, Layout::Compact, 2, &mut sink).unwrap();
         assert!(sink.overflow);
         assert!(sink.should_stop());

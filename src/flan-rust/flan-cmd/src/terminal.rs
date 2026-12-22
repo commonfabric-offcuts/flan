@@ -6,12 +6,16 @@
 //! `NodeRepl.js`.
 
 #[cfg(unix)]
-use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
+use std::sync::atomic::AtomicI32;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use flan::tty::Rgb;
 
-#[cfg(unix)]
+use crate::editor::{DISABLE_TERMINAL_MODES, ENABLE_TERMINAL_MODES};
+
 static SIGINT_RECEIVED: AtomicBool = AtomicBool::new(false);
+
+static INTERRUPT_IO_ACTIVE: AtomicBool = AtomicBool::new(false);
 
 #[cfg(unix)]
 static SESSION_HANDLERS_INSTALLED: AtomicBool = AtomicBool::new(false);
@@ -21,6 +25,21 @@ static FATAL_HANDLERS_INSTALLED: AtomicBool = AtomicBool::new(false);
 
 #[cfg(unix)]
 static RAW_MODE_ACTIVE: AtomicBool = AtomicBool::new(false);
+
+#[cfg(unix)]
+static TERMINAL_MODES_ACTIVE: AtomicBool = AtomicBool::new(false);
+
+#[cfg(unix)]
+static SIGWINCH_PIPE_READ: AtomicI32 = AtomicI32::new(-1);
+
+#[cfg(unix)]
+static SIGWINCH_PIPE_WRITE: AtomicI32 = AtomicI32::new(-1);
+
+#[cfg(unix)]
+static SIGCONT_PIPE_READ: AtomicI32 = AtomicI32::new(-1);
+
+#[cfg(unix)]
+static SIGCONT_PIPE_WRITE: AtomicI32 = AtomicI32::new(-1);
 
 #[cfg(unix)]
 static mut SAVED_TERMIOS: libc::termios = unsafe { std::mem::zeroed() };
@@ -58,6 +77,10 @@ extern "C" fn handle_fatal(sig: libc::c_int) {
             if fd >= 0 {
                 libc::tcsetattr(fd, libc::TCSAFLUSH, std::ptr::addr_of!(QUERY_SAVED_TERMIOS));
             }
+        }
+        if TERMINAL_MODES_ACTIVE.swap(false, Ordering::AcqRel) {
+            let bytes = DISABLE_TERMINAL_MODES.as_bytes();
+            let _ = libc::write(libc::STDOUT_FILENO, bytes.as_ptr().cast(), bytes.len());
         }
         if RAW_MODE_ACTIVE.swap(false, Ordering::AcqRel) {
             libc::tcsetattr(
@@ -180,13 +203,53 @@ pub fn restore_cooked_mode() {
 }
 
 #[cfg(unix)]
+fn write_all_stdout_raw(mut bytes: &[u8]) {
+    while !bytes.is_empty() {
+        // SAFETY: `bytes.as_ptr()` is valid for `bytes.len()` bytes.
+        let n = unsafe { libc::write(libc::STDOUT_FILENO, bytes.as_ptr().cast(), bytes.len()) };
+        if n > 0 {
+            bytes = &bytes[n as usize..];
+        } else if n < 0 && std::io::Error::last_os_error().raw_os_error() == Some(libc::EINTR) {
+            continue;
+        } else {
+            break;
+        }
+    }
+}
+
+/// Enables bracketed paste and xterm `modifyOtherKeys=1` on `stdout` while
+/// waiting at the raw-mode prompt.
+pub fn enable_terminal_modes() {
+    #[cfg(unix)]
+    {
+        if !TERMINAL_MODES_ACTIVE.swap(true, Ordering::AcqRel) {
+            write_all_stdout_raw(ENABLE_TERMINAL_MODES.as_bytes());
+        }
+    }
+}
+
+/// Disables bracketed paste and xterm `modifyOtherKeys` on `stdout` if active.
+pub fn disable_terminal_modes() {
+    #[cfg(unix)]
+    {
+        if TERMINAL_MODES_ACTIVE.swap(false, Ordering::AcqRel) {
+            write_all_stdout_raw(DISABLE_TERMINAL_MODES.as_bytes());
+        }
+    }
+}
+
+#[cfg(unix)]
 fn restore_cooked_mode_with_hook(after_swap_hook: impl FnOnce()) {
     let block_set = fatal_signal_set();
     let mut old_mask: libc::sigset_t = unsafe { std::mem::zeroed() };
-    // SAFETY: Mask fatal signals across clearing `RAW_MODE_ACTIVE` and calling
-    // `tcsetattr` so a signal arriving at the handoff cannot skip restoration.
+    // SAFETY: Mask fatal signals across clearing `TERMINAL_MODES_ACTIVE`,
+    // `RAW_MODE_ACTIVE`, and calling `tcsetattr` so a signal arriving at the
+    // handoff cannot skip restoration.
     unsafe {
         libc::sigprocmask(libc::SIG_BLOCK, &block_set, &mut old_mask);
+    }
+    if TERMINAL_MODES_ACTIVE.swap(false, Ordering::AcqRel) {
+        write_all_stdout_raw(DISABLE_TERMINAL_MODES.as_bytes());
     }
     if RAW_MODE_ACTIVE.swap(false, Ordering::AcqRel) {
         after_swap_hook();
@@ -231,6 +294,19 @@ pub fn finalize_session_termios() {
                 }
             }
         }
+    }
+}
+
+/// Returns the `(columns, rows)` dimensions of `stdout`, defaulting to
+/// `(80, 24)` when unavailable or zero.
+pub fn stdout_size() -> (usize, usize) {
+    #[cfg(unix)]
+    {
+        terminal_size(libc::STDOUT_FILENO).unwrap_or((80, 24))
+    }
+    #[cfg(not(unix))]
+    {
+        (80, 24)
     }
 }
 
@@ -288,17 +364,111 @@ pub fn take_terminal_input() -> Vec<u8> {
     }
 }
 
-/// Waits up to `timeout` for `stdin` (`fd = 0`) to become readable, returning
-/// `true` if bytes are ready (or EOF is ready) and `false` on timeout or error.
-pub fn wait_stdin_readable(timeout: std::time::Duration) -> bool {
+/// Outcome of waiting for input, a window resize, `SIGINT`, or a timeout at
+/// the interactive prompt.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum WaitPromptEvent {
+    Readable,
+    Resize,
+    Sigint,
+    Timeout,
+    Error,
+}
+
+/// Installs a race-free self-pipe `SIGWINCH` handler so window resizes wake
+/// [`wait_prompt_event`] immediately.
+pub fn install_sigwinch_handler() {
     #[cfg(unix)]
     {
-        unix::wait_fd_readable(libc::STDIN_FILENO, timeout)
+        if SIGWINCH_PIPE_WRITE.load(Ordering::Acquire) >= 0 {
+            return;
+        }
+        let mut fds = [-1 as libc::c_int; 2];
+        // SAFETY: `pipe` writes two valid fds into `fds` on success.
+        if unsafe { libc::pipe(fds.as_mut_ptr()) } != 0 {
+            return;
+        }
+        for &fd in &fds {
+            // SAFETY: Configure both pipe ends non-blocking and close-on-exec.
+            unsafe {
+                let fl = libc::fcntl(fd, libc::F_GETFL);
+                if fl >= 0 {
+                    libc::fcntl(fd, libc::F_SETFL, fl | libc::O_NONBLOCK);
+                }
+                let fd_fl = libc::fcntl(fd, libc::F_GETFD);
+                if fd_fl >= 0 {
+                    libc::fcntl(fd, libc::F_SETFD, fd_fl | libc::FD_CLOEXEC);
+                }
+            }
+        }
+        SIGWINCH_PIPE_READ.store(fds[0], Ordering::Release);
+        SIGWINCH_PIPE_WRITE.store(fds[1], Ordering::Release);
+
+        extern "C" fn handle_sigwinch(_sig: libc::c_int) {
+            let fd = SIGWINCH_PIPE_WRITE.load(Ordering::Acquire);
+            if fd >= 0 {
+                let byte: u8 = b'w';
+                // SAFETY: `libc::write` of 1 byte to a non-blocking pipe is
+                // async-signal-safe.
+                unsafe {
+                    let _ = libc::write(fd, (&raw const byte).cast(), 1);
+                }
+            }
+        }
+
+        let mut sa: libc::sigaction = unsafe { std::mem::zeroed() };
+        sa.sa_sigaction = handle_sigwinch as *const () as usize;
+        sa.sa_flags = 0;
+        // SAFETY: Installing an async-signal-safe `SIGWINCH` handler.
+        unsafe {
+            libc::sigemptyset(&mut sa.sa_mask);
+            libc::sigaction(libc::SIGWINCH, &sa, std::ptr::null_mut());
+        }
+    }
+}
+
+/// Drains any pending `SIGWINCH` notifications, returning `true` if at least one
+/// resize occurred.
+pub fn drain_sigwinch() -> bool {
+    #[cfg(unix)]
+    {
+        let fd = SIGWINCH_PIPE_READ.load(Ordering::Acquire);
+        if fd < 0 {
+            return false;
+        }
+        let mut got = false;
+        let mut buf = [0u8; 64];
+        loop {
+            // SAFETY: `fd` is non-blocking and `buf` is valid.
+            let n = unsafe { libc::read(fd, buf.as_mut_ptr().cast(), buf.len()) };
+            if n > 0 {
+                got = true;
+            } else {
+                break;
+            }
+        }
+        got
     }
     #[cfg(not(unix))]
     {
-        let _ = timeout;
-        true
+        false
+    }
+}
+
+/// Waits for `stdin` readability, a `SIGWINCH` resize (when `watch_sigwinch`
+/// is true), a `SIGINT` signal, or an optional `timeout`.
+pub fn wait_prompt_event(
+    timeout: Option<std::time::Duration>,
+    watch_sigwinch: bool,
+) -> WaitPromptEvent {
+    #[cfg(unix)]
+    {
+        unix::wait_prompt_event(timeout, watch_sigwinch)
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = (timeout, watch_sigwinch);
+        WaitPromptEvent::Readable
     }
 }
 
@@ -379,17 +549,56 @@ pub fn install_session_signal_handlers(catch_interrupts: bool) {
     }
 }
 
+/// Returns the static `SIGINT` atomic flag shared with [`flan::exec::InterruptSource`].
+pub fn sigint_flag() -> &'static AtomicBool {
+    &SIGINT_RECEIVED
+}
+
+/// Returns `true` if `SIGINT` arrived while an interruptible interactive
+/// evaluation or result print is in progress.
+pub fn is_io_interrupted() -> bool {
+    INTERRUPT_IO_ACTIVE.load(Ordering::Relaxed) && SIGINT_RECEIVED.load(Ordering::Relaxed)
+}
+
+/// RAII scope that activates `SIGINT` interruption of blocking reads/writes
+/// during an interactive entry's evaluation and result printing, clearing any
+/// stale or trailing `SIGINT` at both boundaries.
+pub struct InterruptScope {
+    active: bool,
+}
+
+impl InterruptScope {
+    pub fn enter(enabled: bool) -> Self {
+        if enabled {
+            SIGINT_RECEIVED.store(false, Ordering::SeqCst);
+            INTERRUPT_IO_ACTIVE.store(true, Ordering::SeqCst);
+        }
+        Self { active: enabled }
+    }
+}
+
+impl Drop for InterruptScope {
+    fn drop(&mut self) {
+        if self.active {
+            INTERRUPT_IO_ACTIVE.store(false, Ordering::SeqCst);
+            SIGINT_RECEIVED.store(false, Ordering::SeqCst);
+        }
+    }
+}
+
 /// Returns `true` if a `SIGINT` has arrived since the last call, clearing the
 /// flag.
 pub fn take_sigint() -> bool {
+    SIGINT_RECEIVED.swap(false, Ordering::SeqCst)
+}
+
+/// Suspends the process group with `SIGTSTP` (after the caller has left raw
+/// mode and disabled terminal escape modes) and waits for `SIGCONT` — or up to
+/// 100 ms when no job-control shell stops the process group, matching
+/// `NodeRepl.#SUSPEND_TIMEOUT_MSEC`.
+pub fn suspend_process() {
     #[cfg(unix)]
-    {
-        SIGINT_RECEIVED.swap(false, Ordering::SeqCst)
-    }
-    #[cfg(not(unix))]
-    {
-        false
-    }
+    unix::suspend_process();
 }
 
 #[cfg(unix)]
@@ -407,6 +616,28 @@ fn terminal_columns(fd: libc::c_int) -> Option<usize> {
 }
 
 #[cfg(unix)]
+fn terminal_size(fd: libc::c_int) -> Option<(usize, usize)> {
+    let mut ws: libc::winsize = unsafe { std::mem::zeroed() };
+    // SAFETY: `ioctl(TIOCGWINSZ)` writes a `libc::winsize` into `ws`.
+    let rc = unsafe { libc::ioctl(fd, libc::TIOCGWINSZ, &mut ws) };
+    if rc == 0 {
+        let cols = if ws.ws_col > 0 {
+            usize::from(ws.ws_col)
+        } else {
+            80
+        };
+        let rows = if ws.ws_row > 0 {
+            usize::from(ws.ws_row)
+        } else {
+            24
+        };
+        Some((cols, rows))
+    } else {
+        None
+    }
+}
+
+#[cfg(unix)]
 mod unix {
     use std::ffi::CStr;
     use std::mem::MaybeUninit;
@@ -418,8 +649,119 @@ mod unix {
 
     use super::{
         FATAL_HANDLERS_INSTALLED, QUERY_FD, QUERY_SAVED_TERMIOS, QUERY_TERMIOS_ACTIVE,
-        SESSION_HANDLERS_INSTALLED, SIGINT_RECEIVED, fatal_signal_set, handle_fatal,
+        SESSION_HANDLERS_INSTALLED, SIGCONT_PIPE_READ, SIGCONT_PIPE_WRITE, SIGINT_RECEIVED,
+        SIGWINCH_PIPE_READ, WaitPromptEvent, drain_sigwinch, fatal_signal_set, handle_fatal,
     };
+
+    const SUSPEND_TIMEOUT: Duration = Duration::from_millis(100);
+
+    fn ensure_sigcont_pipe() -> Option<libc::c_int> {
+        let existing = SIGCONT_PIPE_READ.load(Ordering::Acquire);
+        if existing >= 0 {
+            return Some(existing);
+        }
+        let mut fds = [-1 as libc::c_int; 2];
+        // SAFETY: `pipe` writes two valid fds into `fds` on success.
+        if unsafe { libc::pipe(fds.as_mut_ptr()) } != 0 {
+            return None;
+        }
+        for &fd in &fds {
+            // SAFETY: Configure both pipe ends non-blocking and close-on-exec.
+            unsafe {
+                let fl = libc::fcntl(fd, libc::F_GETFL);
+                if fl >= 0 {
+                    libc::fcntl(fd, libc::F_SETFL, fl | libc::O_NONBLOCK);
+                }
+                let fd_fl = libc::fcntl(fd, libc::F_GETFD);
+                if fd_fl >= 0 {
+                    libc::fcntl(fd, libc::F_SETFD, fd_fl | libc::FD_CLOEXEC);
+                }
+            }
+        }
+        SIGCONT_PIPE_READ.store(fds[0], Ordering::Release);
+        SIGCONT_PIPE_WRITE.store(fds[1], Ordering::Release);
+        Some(fds[0])
+    }
+
+    fn drain_sigcont(fd: libc::c_int) -> bool {
+        let mut got = false;
+        let mut buf = [0u8; 64];
+        loop {
+            // SAFETY: `fd` is non-blocking and `buf` is valid.
+            let n = unsafe { libc::read(fd, buf.as_mut_ptr().cast(), buf.len()) };
+            if n > 0 {
+                got = true;
+            } else {
+                break;
+            }
+        }
+        got
+    }
+
+    pub(super) fn suspend_process() {
+        extern "C" fn handle_sigcont(_sig: libc::c_int) {
+            let fd = SIGCONT_PIPE_WRITE.load(Ordering::Acquire);
+            if fd >= 0 {
+                let byte: u8 = b'c';
+                // SAFETY: `libc::write` of 1 byte to a non-blocking pipe is
+                // async-signal-safe.
+                unsafe {
+                    let _ = libc::write(fd, (&raw const byte).cast(), 1);
+                }
+            }
+        }
+
+        let pipe_rd = ensure_sigcont_pipe();
+        if let Some(fd) = pipe_rd {
+            let _ = drain_sigcont(fd);
+        }
+
+        let mut sa: libc::sigaction = unsafe { std::mem::zeroed() };
+        sa.sa_sigaction = handle_sigcont as *const () as usize;
+        sa.sa_flags = 0;
+        let mut old_sa: libc::sigaction = unsafe { std::mem::zeroed() };
+        let installed = unsafe {
+            libc::sigemptyset(&mut sa.sa_mask);
+            libc::sigaction(libc::SIGCONT, &sa, &mut old_sa) == 0
+        };
+
+        // SAFETY: Raising `SIGTSTP` to the current process group stops the
+        // process under a job-control shell and is ignored by POSIX for an
+        // orphaned process group.
+        unsafe {
+            libc::kill(0, libc::SIGTSTP);
+        }
+
+        if let Some(fd) = pipe_rd {
+            let deadline = Instant::now() + SUSPEND_TIMEOUT;
+            loop {
+                if drain_sigcont(fd) {
+                    break;
+                }
+                let Some(rem) = deadline.checked_duration_since(Instant::now()) else {
+                    break;
+                };
+                match wait_fd(fd, false, rem) {
+                    WaitResult::Ready => {
+                        let _ = drain_sigcont(fd);
+                        break;
+                    }
+                    WaitResult::Interrupted => continue,
+                    WaitResult::Timeout | WaitResult::Error => break,
+                }
+            }
+        }
+
+        if installed {
+            // SAFETY: Restoring previous `SIGCONT` disposition saved above.
+            unsafe {
+                libc::sigaction(libc::SIGCONT, &old_sa, std::ptr::null_mut());
+            }
+        }
+        if let Some(fd) = pipe_rd {
+            let _ = drain_sigcont(fd);
+        }
+    }
 
     const TIMEOUT: Duration = Duration::from_millis(1000);
     const DEV_TTY: &CStr = c"/dev/tty";
@@ -668,21 +1010,93 @@ mod unix {
         Error,
     }
 
-    pub(super) fn wait_fd_readable(fd: libc::c_int, timeout: Duration) -> bool {
-        let deadline = Instant::now() + timeout;
+    pub(super) fn wait_prompt_event(
+        timeout: Option<Duration>,
+        watch_sigwinch: bool,
+    ) -> WaitPromptEvent {
+        let deadline = timeout.map(|t| Instant::now() + t);
+        let winch_fd = if watch_sigwinch {
+            let fd = SIGWINCH_PIPE_READ.load(Ordering::Acquire);
+            if fd >= 0 && (fd as usize) < libc::FD_SETSIZE {
+                Some(fd)
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+
         loop {
-            let Some(rem) = deadline.checked_duration_since(Instant::now()) else {
-                return false;
+            if SIGINT_RECEIVED.load(Ordering::SeqCst) {
+                return WaitPromptEvent::Sigint;
+            }
+            if watch_sigwinch && drain_sigwinch() {
+                return WaitPromptEvent::Resize;
+            }
+
+            let mut fds = MaybeUninit::<libc::fd_set>::zeroed();
+            // SAFETY: `STDIN_FILENO` and any `winch_fd` are in `0..FD_SETSIZE`.
+            let fds = unsafe {
+                let ptr = fds.as_mut_ptr();
+                libc::FD_ZERO(ptr);
+                libc::FD_SET(libc::STDIN_FILENO, ptr);
+                if let Some(wfd) = winch_fd {
+                    libc::FD_SET(wfd, ptr);
+                }
+                fds.assume_init_mut()
             };
-            match wait_fd(fd, false, rem) {
-                WaitResult::Ready => return true,
-                WaitResult::Interrupted => {
+            let max_fd = winch_fd.map_or(libc::STDIN_FILENO, |wfd| wfd.max(libc::STDIN_FILENO));
+
+            let mut tv = libc::timeval {
+                tv_sec: 0,
+                tv_usec: 0,
+            };
+            let tv_ptr = if let Some(dl) = deadline {
+                let Some(rem) = dl.checked_duration_since(Instant::now()) else {
+                    return WaitPromptEvent::Timeout;
+                };
+                tv.tv_sec = rem.as_secs().min(libc::time_t::MAX as u64) as libc::time_t;
+                tv.tv_usec = rem.subsec_micros() as libc::suseconds_t;
+                &raw mut tv
+            } else {
+                std::ptr::null_mut()
+            };
+
+            // SAFETY: `fds` is initialized, `max_fd + 1 <= FD_SETSIZE`, and
+            // `tv_ptr` is either null or points to a valid `timeval`.
+            let rc = unsafe {
+                libc::select(
+                    max_fd + 1,
+                    fds as *mut libc::fd_set,
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                    tv_ptr,
+                )
+            };
+            if rc < 0 {
+                if std::io::Error::last_os_error().raw_os_error() == Some(libc::EINTR) {
                     if SIGINT_RECEIVED.load(Ordering::SeqCst) {
-                        return false;
+                        return WaitPromptEvent::Sigint;
+                    }
+                    if watch_sigwinch && drain_sigwinch() {
+                        return WaitPromptEvent::Resize;
                     }
                     continue;
                 }
-                WaitResult::Timeout | WaitResult::Error => return false,
+                return WaitPromptEvent::Error;
+            }
+            if rc == 0 {
+                return WaitPromptEvent::Timeout;
+            }
+            // SAFETY: Both fds are valid in `fds`.
+            if let Some(wfd) = winch_fd
+                && unsafe { libc::FD_ISSET(wfd, fds) }
+            {
+                let _ = drain_sigwinch();
+                return WaitPromptEvent::Resize;
+            }
+            if unsafe { libc::FD_ISSET(libc::STDIN_FILENO, fds) } {
+                return WaitPromptEvent::Readable;
             }
         }
     }

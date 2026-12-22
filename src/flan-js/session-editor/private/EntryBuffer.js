@@ -161,7 +161,11 @@ export class EntryBuffer {
       return false;
     }
 
-    this.#moveToColumn(this.#text.lastIndexOf('\n', start - 2) + 1);
+    // Not `lastIndexOf()` from `start - 2`, as for `#lineStart()`: where the
+    // line above is the first, and empty, that would find its own end.
+    const above = this.#text.slice(0, start - 1);
+
+    this.#moveToColumn(above.lastIndexOf('\n') + 1);
     return true;
   }
 

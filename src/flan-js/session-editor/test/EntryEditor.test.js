@@ -129,6 +129,15 @@ describe('EntryEditor: editing', () => {
     expect(bench.type(DOWN).shown).toBe('> abcdef\n| 中文\n| x▏');
   });
 
+  test('moves up to an empty line, the first one included', () => {
+    const bench = new Bench().type(paste('\n\nab'));
+
+    expect(bench.type(UP).shown).toBe('>\n| ▏\n| ab');
+    expect(bench.type(UP).shown).toBe('> ▏\n|\n| ab');
+    expect(new Bench().type(paste('\nab'), UP, 'X').shown)
+      .toBe('> X▏\n| ab');
+  });
+
   test('keeps a tab and other control characters which are pasted', () => {
     const bench = new Bench().type(paste('a\tb\x1b[A\x07'));
 

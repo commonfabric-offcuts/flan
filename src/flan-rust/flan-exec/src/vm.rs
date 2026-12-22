@@ -40,7 +40,7 @@ use crate::runtime_value::{
     BuiltinClass, BuiltinFn, ClassObject, ErrorObject, ErrorStack, RawStackFrame,
     RuntimeArrayBuilder, RuntimeValue, validate_stack_array,
 };
-use crate::session::EvalError;
+use crate::session::{EvalError, InterruptSource};
 use crate::source::{SourceEntry, stamp_span};
 use crate::system_iotas;
 use crate::templates::{
@@ -1479,6 +1479,7 @@ pub(crate) struct Vm<'a> {
     last_value: &'a Option<RuntimeValue>,
     extra_gc_roots: &'a [RuntimeValue],
     checkpoint: Option<&'a mut CheckpointLog>,
+    interrupt: Option<&'a InterruptSource>,
     call_stack: Vec<CallFrame>,
     cont_stack: Vec<Cont>,
 }
@@ -1494,6 +1495,7 @@ impl<'a> Vm<'a> {
         last_value: &'a Option<RuntimeValue>,
         extra_gc_roots: &'a [RuntimeValue],
         checkpoint: Option<&'a mut CheckpointLog>,
+        interrupt: Option<&'a InterruptSource>,
     ) -> Result<RootRunResult, EvalError> {
         let root_locals = vec![LocalSlot::Val(None); code.root_frame_size as usize];
         let is_single = code.root_is_single_expr;
@@ -1507,6 +1509,7 @@ impl<'a> Vm<'a> {
             last_value,
             extra_gc_roots,
             checkpoint,
+            interrupt,
             call_stack: vec![CallFrame {
                 code,
                 func_id: None,
@@ -2446,8 +2449,19 @@ impl<'a> Vm<'a> {
         }
     }
 
+    #[inline]
+    fn is_interrupted(&self) -> bool {
+        self.interrupt.is_some_and(InterruptSource::is_set)
+    }
+
     fn run_loop(&mut self, mut action: VmAction) -> Result<Option<RuntimeValue>, EvalError> {
+        let mut steps: u32 = 0;
         loop {
+            if (steps & 1023) == 0 && self.is_interrupted() {
+                self.finish_all_active_breakers();
+                return Err(EvalError::Interrupted);
+            }
+            steps = steps.wrapping_add(1);
             let step_res = match action {
                 VmAction::Eval(expr_id) => self.step_expr(expr_id),
                 VmAction::Value(val) => {
@@ -5516,6 +5530,7 @@ impl<'a> Vm<'a> {
                 &keywords,
                 &resolve_arg_span,
                 self.next_iota_id,
+                self.interrupt,
             )
             .map_err(|e| attach_span_stamped(e, &span))?;
             Ok(VmAction::Value(out))
@@ -7887,6 +7902,7 @@ impl<'a> Vm<'a> {
                         &keywords,
                         &resolve_arg_span,
                         self.next_iota_id,
+                        self.interrupt,
                     )
                     .map_err(|e| attach_span_stamped(e, &call_span))?;
                     return Ok(VmAction::Value(out));
@@ -7975,6 +7991,7 @@ impl<'a> Vm<'a> {
                         &keywords,
                         &resolve_arg_span,
                         self.next_iota_id,
+                        self.interrupt,
                     )
                     .map_err(|e| attach_span_stamped(e, &call_span))?;
                     return Ok(VmAction::Value(out));

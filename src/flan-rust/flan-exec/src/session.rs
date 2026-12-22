@@ -5,6 +5,7 @@ use std::fmt;
 #[cfg(test)]
 use std::io::Write;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use flan_data_model::{FabricArray, FabricRecord, Problem, RuntimeError, Value};
 use flan_fval1::{FormatMode, Layout, OutputSink, TextSink};
@@ -34,6 +35,28 @@ use crate::vm::{LocalSlot, Vm};
 /// Command-line prelude namespace names (`CommandLinePrelude.NAMESPACES`).
 const CLI_PRELUDE_NAMESPACES: &[&str] = &["base", "dataFormats", "errors", "implementation", "tty"];
 
+/// Cooperative interrupt source polled during [`Session::eval`] so the host
+/// (such as an interactive session's `SIGINT` handler) can stop long-running
+/// evaluation cleanly.
+#[derive(Clone, Debug)]
+pub enum InterruptSource {
+    /// Static atomic flag (suited to async-signal-safe POSIX signal handlers).
+    Static(&'static AtomicBool),
+    /// Shared heap atomic flag (suited to tests and embedders).
+    Shared(Arc<AtomicBool>),
+}
+
+impl InterruptSource {
+    /// Returns `true` if an interrupt has been signaled.
+    #[inline]
+    pub fn is_set(&self) -> bool {
+        match self {
+            Self::Static(flag) => flag.load(Ordering::Relaxed),
+            Self::Shared(flag) => flag.load(Ordering::Relaxed),
+        }
+    }
+}
+
 /// Error returned while preparing or evaluating a Flan program.
 #[derive(Clone, Debug)]
 pub enum EvalError {
@@ -47,6 +70,10 @@ pub enum EvalError {
     /// The reader of `stdout` or `stderr` went away (`EPIPE`): ends the run
     /// quietly with exit status 141, bypassing `catch` and `finally`.
     ReaderGone,
+    /// Evaluation was interrupted by the host (for example, `Ctrl-C` in an
+    /// interactive session): ends the run and restores the REPL checkpoint,
+    /// bypassing `catch` and `finally`.
+    Interrupted,
     /// The program called `intrinsics.exit.break([status])`, ending the run
     /// with the given exit status `0..=255` after running enclosing `finally`
     /// blocks.
@@ -63,6 +90,7 @@ impl EvalError {
             Self::Parse(e) => e.format_with_source(text, default_path),
             Self::Runtime(e) => flan_fval1::format_runtime_error(e, text, default_path),
             Self::Thrown(e) => e.format_uncaught(text, default_path),
+            Self::Interrupted => "Interrupted.".to_string(),
             Self::ReaderGone | Self::Exit(_) => String::new(),
             Self::Unsupported(msg) => msg.clone(),
         }
@@ -73,7 +101,7 @@ impl EvalError {
         match self {
             Self::Parse(e) => e.ends_run(),
             Self::Runtime(e) => e.ends_run(),
-            Self::ReaderGone => true,
+            Self::ReaderGone | Self::Interrupted => true,
             Self::Thrown(_) | Self::Exit(_) | Self::Unsupported(_) => false,
         }
     }
@@ -85,6 +113,7 @@ impl fmt::Display for EvalError {
             Self::Parse(e) => fmt::Display::fmt(e, f),
             Self::Runtime(e) => f.write_str(&flan_fval1::format_runtime_error(e, None, None)),
             Self::Thrown(e) => f.write_str(&e.format_uncaught(None, None)),
+            Self::Interrupted => f.write_str("Interrupted."),
             Self::ReaderGone | Self::Exit(_) => Ok(()),
             Self::Unsupported(msg) => f.write_str(msg),
         }
@@ -186,6 +215,7 @@ pub struct Session {
     system_modules: SystemModules,
     heap: SessionHeap,
     sources: SourceStore,
+    interrupt_source: Option<InterruptSource>,
 }
 
 impl Session {
@@ -325,7 +355,14 @@ impl Session {
             system_modules: SystemModules::new(),
             heap,
             sources: SourceStore::new(),
+            interrupt_source: None,
         }
+    }
+
+    /// Configures an optional cooperative interrupt source polled during
+    /// [`Session::eval`].
+    pub fn set_interrupt_source(&mut self, source: Option<InterruptSource>) {
+        self.interrupt_source = source;
     }
 
     /// Closes every stream opened through this session's `fileSystem` grant.
@@ -743,6 +780,7 @@ impl Session {
             &self.last_value,
             &extra_roots,
             checkpoint.as_mut(),
+            self.interrupt_source.as_ref(),
         );
 
         match run_res {

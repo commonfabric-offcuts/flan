@@ -360,7 +360,7 @@ fn interactive_session_warms_before_banner_styles_output_and_keeps_typeahead() {
     );
     // Send typed-ahead `"10 * "` interleaved with dark OSC 11 + DA1 replies.
     pty.write_all(b"10 * \x1b]11;rgb:1010/1010/1010\x1b\\\x1b[?62;c");
-    pty.read_until(b"> 10 * ", Duration::from_secs(5));
+    pty.read_until(b"> \x1b[K10 * ", Duration::from_secs(5));
 
     // Finish the expression and submit.
     pty.write_all(b"1 + 1\r");
@@ -683,14 +683,18 @@ fn interactive_session_follows_late_terminal_reply_rule() {
     std::thread::sleep(Duration::from_millis(5));
     pty.write_all(b"\x1b[?62;c1 + 1\r");
     pty.read_until_from(mark_ok, DARK_INT_11.as_bytes(), Duration::from_secs(5));
-    pty.read_until_from(mark_ok, b"\r\n> ", Duration::from_secs(5));
+    pty.read_until_from(mark_ok, b"\r> \x1b[K", Duration::from_secs(5));
 
     // Over-64-char late reply is read as typed (appears in prompt echo / syntax error).
     let over64 = format!("\x1b]11;{}\x07\r", "a".repeat(59));
     let mark_over = pty.buf.len();
     pty.write_all(over64.as_bytes());
     pty.read_until_from(mark_over, b"]11;", Duration::from_secs(5));
-    pty.read_until_from(mark_over, b"\r\n> ", Duration::from_secs(5));
+    pty.read_until_from(
+        mark_over,
+        b"\x1b[?2004h\x1b[>4;1m\r> \x1b[K",
+        Duration::from_secs(5),
+    );
 
     // Late reply with a gap > 25 ms (60 ms) is read as typed.
     let mark_slow = pty.buf.len();
@@ -698,7 +702,11 @@ fn interactive_session_follows_late_terminal_reply_rule() {
     std::thread::sleep(Duration::from_millis(60));
     pty.write_all(b"ffff/ffff/ffff\x07\r");
     pty.read_until_from(mark_slow, b"rgb:ffff", Duration::from_secs(5));
-    pty.read_until_from(mark_slow, b"\r\n> ", Duration::from_secs(5));
+    pty.read_until_from(
+        mark_slow,
+        b"\x1b[?2004h\x1b[>4;1m\r> \x1b[K",
+        Duration::from_secs(5),
+    );
 
     // Late reply immediately followed by `/exit` exits 0.
     pty.write_all(b"\x1b]11;rgb:1010/1010/1010\x07\x1b[?62;c/exit\r");

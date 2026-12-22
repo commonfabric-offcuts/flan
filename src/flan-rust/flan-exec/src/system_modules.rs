@@ -451,6 +451,7 @@ impl SystemModules {
             last_value,
             &extra_roots,
             None,
+            None,
         )
         .map_err(|e| {
             system_flan_error(

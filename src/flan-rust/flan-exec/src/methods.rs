@@ -20,7 +20,7 @@ use crate::problem_err;
 use crate::runtime_value::{
     BuiltinClass, ClassObject, IotaObject, RuntimeArrayBuilder, RuntimeValue,
 };
-use crate::session::EvalError;
+use crate::session::{EvalError, InterruptSource};
 
 /// Returns the missing-method error for `target` and method `name`, matching
 /// `MethodCaller.#missingMethod` (producing `ObjectLacksMethod` for `Object`s
@@ -1165,6 +1165,7 @@ pub(crate) fn eval_method_call(
     keywords: &BTreeMap<Wtf8String, RuntimeValue>,
     resolve_arg_span: &dyn Fn(usize) -> Option<Span>,
     next_iota_id: &mut i64,
+    interrupt: Option<&InterruptSource>,
 ) -> Result<Option<RuntimeValue>, EvalError> {
     let at_arg = |err: RuntimeError, idx_1based: usize| -> EvalError {
         let is_arg_error = matches!(
@@ -1329,6 +1330,7 @@ pub(crate) fn eval_method_call(
                 args,
                 keywords,
                 next_iota_id,
+                interrupt,
                 at_arg,
             ) {
                 return res;
