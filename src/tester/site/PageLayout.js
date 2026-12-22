@@ -9,8 +9,8 @@ import { SitePaths } from './SitePaths.js';
 
 /**
  * The layout which every page of the site has: a header, with a link to the
- * project's repository, the navigation, the document, and a link to what it is
- * made from. Runtime-neutral.
+ * project's repository, the navigation, the document, links to the pages before
+ * and after it, and a link to what it is made from. Runtime-neutral.
  *
  * There is no script. Where the window is too narrow for the navigation to
  * stand beside the document, it is a popover, which the header's button opens,
@@ -89,13 +89,36 @@ export class PageLayout {
 <nav id="site:nav" popover aria-label="Contents">
 ${this.#nav.htmlFor(doc, hrefOf)}</nav>
 <main id="site:main" tabindex="-1">
-${this.#trailOf(above, hrefOf)}${renderer.render(doc.blocks)}</main>
+${this.#trailOf(above, hrefOf)}${renderer.render(doc.blocks)
+}${this.#neighborsOf(doc, hrefOf)}</main>
 <footer>
 ${this.#sourcesOf(doc)}
 </footer>
 </body>
 </html>
 `;
+  }
+
+  /**
+   * Renders the links to the pages before and after a page. Each has the page's
+   * title, since the navigation's label for it can rely on what it is under.
+   *
+   * @param {SiteDoc} doc The document.
+   * @param {(page: string) => string} hrefOf Function which gets the link to
+   *   another page.
+   * @returns {string} The HTML, empty if there are none.
+   */
+  #neighborsOf(doc, hrefOf) {
+    const { previous, next } = this.#nav.neighborsOf(doc.page);
+    const linkTo = (other, rel, name) => other
+      ? `<a rel="${rel}" href="${HtmlUtil.escape(hrefOf(other.page))}"><span>${name}</span> ${HtmlRenderer.labelOf(other.title.children)}</a>\n`
+      : '';
+    const links  =
+      `${linkTo(previous, 'prev', 'Previous')}${linkTo(next, 'next', 'Next')}`;
+
+    return (links === '')
+      ? ''
+      : `<nav class="neighbors" aria-label="Previous and next pages">\n${links}</nav>\n`;
   }
 
   /**

@@ -1538,11 +1538,17 @@ command to run. It takes a few seconds, and the same input makes the same files.
   each default palette, as colored text, which the built `fvi` writes (a value
   as FVAL1, with its prefix, and a program's value in `debug` form) at the depth
   `rgb` and the width 80, with the palette's `default` given a background which
-  suits it (see `StyleDemo.js`). The navigation lists a directory's pages in the
-  order in which its `index.html` does. A directory with no `index.html` needs a
-  label, in `SiteNav.js`. An `index.html` which lists a whole page of another
-  part of the site, as the data model's lists the pages of its types, their
-  classes' pages, has a link to it there too, labeled with the link's text.
+  suits it (see `StyleDemo.js`).
+* **Navigation.** The site has one list of its pages, those of the manual and of
+  the reference alike, [`docs/contents.md`](../contents.md). The navigation at
+  the side of each page is made from it, with its labels, and so are the links at
+  the page's end to the previous page and the next. A new page needs an entry
+  there, as does a new module or built-in class, which has a page of the
+  reference: the script exits with status 1 if a page has no entry, or more than
+  one, or if an entry's page is not there. An item is a link alone, for the
+  page; or "See" and a link, for a page whose own entry is elsewhere in the list,
+  as the data model has for the pages of its types; or text alone, for a group
+  of pages which has no page of its own.
 * **Links.** A link from one page to another is relative, so that the site can
   be served from any path, and a link to any other file is to that file on
   GitHub, on `main`. A link to the `.flan` file of a module or a skeleton, in

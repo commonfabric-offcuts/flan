@@ -243,13 +243,14 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
     `AnsiText.js` makes HTML of the colored text it writes, by `SgrState.js`
     (the style which SGR sequences set) and `XtermColors.js` (the xterm color
     table). `docs/render-ansi-png.js` uses `AnsiText.js` too.
-  * Rendering: `HtmlRenderer.js` renders nodes, and `PageLayout.js` a whole page.
-    `SitePaths.js` finds where a link leads, on the site or on GitHub, over
-    `RelativeLink.js`, and `SiteNav.js` makes the navigation, of `NavNode.js`s,
-    from the pages' paths and the contents they list. `Highlighter.js` (Node)
-    runs the Tree-sitter CLI, whose output `HighlightedCode.js` holds, and
-    `TypeNotation.js` is how the Flan grammar highlights a signature or a type.
-    `HtmlUtil.js` is what they share, and `style.css` the style sheet.
+  * Rendering: `HtmlRenderer.js` renders nodes, and `PageLayout.js` a whole
+    page. `SitePaths.js` finds where a link leads, on the site or on GitHub,
+    over `RelativeLink.js`, and `SiteNav.js` makes the navigation and the order
+    of the pages, of `NavNode.js`s, from the list in `docs/contents.md`.
+    `Highlighter.js` (Node) runs the Tree-sitter CLI, whose output
+    `HighlightedCode.js` holds, and `TypeNotation.js` is how the Flan grammar
+    highlights a signature or a type. `HtmlUtil.js` is what they share, and
+    `style.css` the style sheet.
 
   `SiteChecker.js` then checks the links of the built pages.
 * `bench/`: the generic benchmark plumbing; the cases themselves live in
