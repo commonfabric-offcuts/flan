@@ -1,12 +1,16 @@
 Rust implementation of `flan` / `fvi`
 =====================================
 
-A Cargo workspace (`Cargo.toml` here) of four crates:
+A Cargo workspace (`Cargo.toml` here) of five crates:
 
 * `flan-util/`: pure-Rust shared utilities with no OS I/O (WTF-8 strings,
   identifier and tag syntax predicates, source spans and line/column tracking,
   and strict hex and unpadded base64url codecs).
-* `flan/`: the umbrella library crate, which re-exports `flan-util`.
+* `flan-data-model/`: all 14 interchange `FabricValue` types, iterative
+  data-model equality, total order, and container drop, intra-type comparisons,
+  structured catalog problems, and ECMA-262 `float` formatting.
+* `flan/`: the umbrella library crate, which re-exports `flan-util` and
+  `flan-data-model`.
 * `fvi/`: a placeholder CLI binary, built both natively and for
   `wasm32-wasip2`. It is intended to run the system Flan program
   `src/flan-system/programs/fviMain.flan`.
@@ -14,8 +18,8 @@ A Cargo workspace (`Cargo.toml` here) of four crates:
   with `wit-bindgen`). It only builds for `wasm32-wasip2`, so it is not a
   default workspace member: plain `cargo build` and `cargo test` skip it.
 
-The data model, FVAL1 codec, Flan parser and evaluator, terminal styling, and
-the `flan` binary are intended work, not yet implemented.
+The FVAL1 codec, Flan parser and evaluator, terminal display width and styling,
+and the `flan` binary are intended work, not yet implemented.
 
 ## Layout and build output
 

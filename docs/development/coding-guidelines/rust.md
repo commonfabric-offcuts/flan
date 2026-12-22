@@ -26,7 +26,9 @@ bottom of the module. Integration tests, when there are any, go in a crate's
 
 ## Current scope
 
-The workspace currently provides `flan-util` (re-exported through `flan`) for
-WTF-8 strings, identifier and tag validation, source locations, and hex and
-base64url codecs. The `fvi` CLI and the WASM component are placeholders, yet
-to be built out.
+The workspace currently provides `flan-util` (WTF-8 strings, identifier and
+tag syntax predicates, source spans, and byte codecs) and `flan-data-model`
+(the 14 interchange data model types, comparisons, catalog problems, and
+ECMA-262 float formatting), re-exported through `flan`. The `fvi` CLI and
+`flan-wasm` component remain placeholders. More guidelines will follow as the
+implementation grows.
