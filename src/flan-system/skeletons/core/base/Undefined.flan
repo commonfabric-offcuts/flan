@@ -7,7 +7,7 @@ The one value `undefined`, which is the `undefined` of JavaScript.
 A program writes it as `undefined`. It is equal to itself and to nothing else:
 [`null`](./Null.flan) is a different value. A record's property or an array's
 element may be `undefined`, and is still there. It is not
-[`void`](../../../../../docs/manual/flan/evaluation.md#producing-void), which is
+[`void`](../../../../../docs/flan/evaluation.md#producing-void), which is
 no value at all.
 
 ## Overview and semantics

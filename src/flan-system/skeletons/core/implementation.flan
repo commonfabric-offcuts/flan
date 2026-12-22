@@ -31,7 +31,7 @@ export const build :: Record = throw #core.DocSkeleton@1 {}
 
 ---
 The implementation's limits. The manual's page on
-[limits](../../../../docs/manual/limits.md) covers them all.
+[limits](../../../../docs/limits.md) covers them all.
 
 Most are checked, each against the very figure here, and to go past one is an
 error. The others are guarantees, and the implementation may handle more:
@@ -42,7 +42,7 @@ error. The others are guarantees, and the implementation may handle more:
 * `comparisonDepth :: Int`: The most levels of nesting a comparison of two
   values goes through.
 * `fvj1 :: Record`: How large a value is guaranteed to be written and read as
-  [FVJ1](../../../../docs/manual/formats/fvj1.md#implementation-guarantees), by
+  [FVJ1](../../../../docs/formats/fvj1.md#implementation-guarantees), by
   each measure.
   * `arrayLength :: Int`: The length of an array, in elements, with holes
     counted.

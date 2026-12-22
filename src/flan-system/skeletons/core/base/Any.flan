@@ -60,7 +60,7 @@ export class Any {
   Makes the value's hash, with an algorithm which the call names. Values which
   are [equal](../../../../../docs/manual/data-model/README.md#equality) have the
   same hash. The manual's page on
-  [hashing](../../../../../docs/manual/data-model/hashing.md) specifies the
+  [hashing](../../../../../docs/formats/hashing.md) specifies the
   algorithms, and which values each one can hash.
 
   ```console
@@ -189,14 +189,14 @@ export class Any {
   ---
   Converts the value to a class, if the value's own class has a conversion to
   it. This is the value's side of the [coercion
-  operator](../../../../../docs/manual/flan/operators.md#the-coercion-operator-as)
+  operator](../../../../../docs/flan/operators.md#the-coercion-operator-as)
   `as`, which asks the class it converts to if this gives no answer, and which
   needs neither for a value which is of that class already.
 
   By default, there is no conversion, and the result is always `void`. The
   classes `Array`, `Blob`, `Float`, `Int`, `Record`, and `String` each have a
   method of their own, and a [class which a program
-  defines](../../../../../docs/manual/flan/classes.md#getters-and-operators) may
+  defines](../../../../../docs/flan/classes.md#getters-and-operators) may
   have one.
 
   ```console

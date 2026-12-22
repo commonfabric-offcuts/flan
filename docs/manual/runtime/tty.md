@@ -4,9 +4,9 @@ Runtime library: terminal palettes
 `core:tty` holds what a program needs to choose a palette for a terminal: two
 default palettes, one for each color mode, light and dark, and the steps which
 make of one the palette that suits a terminal. `flan` and `fvi` choose theirs by
-the same steps (see [terminal output](../terminal-output.md)). What a palette
-is, and what it does to a value's text, is in [styled
-output](../formats/styled-output.md), and a program prints by one with a data
+the same steps (see [terminal output](../../tools/terminal-output.md)). What a
+palette is, and what it does to a value's text, is in [styled
+output](../../formats/styled-output.md), and a program prints by one with a data
 format's [`write`](./data-formats.md#the-style-keyword-arguments).
 
 * `defaultPalettes`: the [default palettes](#the-default-palettes),
@@ -39,7 +39,7 @@ $ flan --eval 'import { modeOf } from core:tty; modeOf(terminal.queryBackground(
 ```
 
 Its color depth is for the program to decide, as the tools do from [the
-environment](../terminal-output.md#color-and-depth). A program has the
+environment](../../tools/terminal-output.md#color-and-depth). A program has the
 environment's variables as [`env`](./args.md).
 
 ## The value
@@ -82,13 +82,13 @@ the most:
 * `@xterm256`: the 256-color palette xterm defined.
 * `@rgb`: 24-bit color.
 
-Each of the forms of a [color](../formats/styled-output.md#colors) is that of
+Each of the forms of a [color](../../formats/styled-output.md#colors) is that of
 one depth: a standard color's name, an <code>xterm<i>N</i></code> index, and an
 RGB string. A palette here is as [styled
-output](../formats/styled-output.md#palettes) has it, but that a color may also
-be a record which gives it per depth, with any of the keys `ansi16` (a name),
-`xterm256` (an <code>xterm<i>N</i></code> string), and `rgb` (an RGB string). A
-data format's `write` does not take such a color.
+output](../../formats/styled-output.md#palettes) has it, but that a color may
+also be a record which gives it per depth, with any of the keys `ansi16` (a
+name), `xterm256` (an <code>xterm<i>N</i></code> string), and `rgb` (an RGB
+string). A data format's `write` does not take such a color.
 
 `resolvePalette` makes a palette which `write` takes: the same one, with each
 `color` and each `background` replaced by the one color it is at the depth, in
@@ -201,7 +201,7 @@ built:
 A smaller companion, [`style-demo-debug.flan`](./style-demo-debug.flan), is a
 Flan program whose value holds forms that FVAL1 cannot write: hashes and pickles
 whose tags are outside the FVAL1 tag syntaxes. Its renderings are in
-[`debug`](../formats/debug.md) form:
+[`debug`](../../formats/debug.md) form:
 
 [`style-demo-debug.flan`, in each default palette](./style-demo-debug.flan)
 
@@ -233,8 +233,8 @@ keys bold in the terminal's own color.
 A color is taken whole, one color or one per depth, so laying over and then
 resolving for a depth gives what resolving each and then laying over would. The
 per-mode records which the tools'
-[`paletteOverrides`](../terminal-output.md#palette-overrides) may be are not
-taken here: the caller picks the palette for its mode.
+[`paletteOverrides`](../../tools/terminal-output.md#palette-overrides) may be
+are not taken here: the caller picks the palette for its mode.
 
 ```console
 $ flan
@@ -279,7 +279,7 @@ $ flan
 ## Errors
 
 Each function's arguments are checked, and a wrong one is a [runtime
-error](../flan/errors.md#runtime-error-catalog): a palette which is not a
+error](../../flan/errors.md#runtime-error-catalog): a palette which is not a
 record, or a depth which is not a symbol, or a color which is neither a string
 nor a record, is the error of an argument of the wrong class; a depth which is
 not one of the three is the error of an argument which is not a value the

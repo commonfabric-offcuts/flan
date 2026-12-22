@@ -193,7 +193,7 @@ pub fn encode_base64url(bytes: &[u8]) -> String {
 ///
 /// A caller implementing the FVAL1 reader checks for `+`, `/`, and `=` before
 /// length so that inputs like `AAAA=` report padding or standard-base64 errors
-/// per `docs/manual/flan/errors.md`.
+/// per `docs/flan/errors.md`.
 pub fn decode_base64url(text: &str) -> Result<Vec<u8>, Base64UrlError> {
     let bytes = text.as_bytes();
     let (chunks, remainder) = bytes.as_chunks::<4>();

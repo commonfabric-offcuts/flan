@@ -17,7 +17,7 @@ const Callable = from(fn (-) { throw #core.DocSkeleton@1 {} })
 A `string`, a sequence of zero or more Unicode code points.
 
 A program writes one as a literal, `"like this"`, or makes one with a
-[template](../../../../../docs/manual/flan/templates.md), or of an array of
+[template](../../../../../docs/flan/templates.md), or of an array of
 one-code-point strings with `as String`.
 
 ## Overview and semantics
@@ -54,7 +54,7 @@ at the start of the next become one code point: escapes side by side
 (`"\u{d83d}\u{de00}"` and `"\u{d83d, de00}"` are both `"😀"`), a line of a
 multi-line string and the next, which a `\` at its end joins to it, an array's
 elements joined by [`as String`](./Array.flan#coercion-operator-x-as-c), a
-[template](../../../../../docs/manual/flan/templates.md)'s pieces and holes, and
+[template](../../../../../docs/flan/templates.md)'s pieces and holes, and
 the results of [`.map()`](#map). A trail followed by a lead is two code points
 still.
 
@@ -99,7 +99,7 @@ case.
 
 Everything between the quotes is content (whitespace included), and the
 closing quote is on the line of the opening one: a [line
-break](../../../../../docs/manual/formats/fval1/README.md#tokens-whitespace-and-comments)
+break](../../../../../docs/formats/fval1/README.md#tokens-whitespace-and-comments)
 before it is a syntax error, with a `\` before the line break or without. Each
 `stringChar` is one of:
 
@@ -125,7 +125,7 @@ before it is a syntax error, with a `\` before the line break or without. Each
   `\u{1b }`, `\u{1b,}`, and `\u{1b,,5b}` are syntax errors.
 * An unpaired surrogate can be written _only_ in a `\u{...}` escape: text is
   carried as UTF-8 (see [text
-  encoding](../../../../../docs/manual/formats/fval1/README.md#text-encoding)),
+  encoding](../../../../../docs/formats/fval1/README.md#text-encoding)),
   which cannot hold one. On output, an unpaired surrogate is always written in
   such an escape.
 
@@ -318,7 +318,7 @@ $ fvi --write-format=compact <<<'["x\n", "y"]'
 A string literal in a program is FVAL1's, in either form, a single token, and
 its text is never a value position: a string has no interpolation, and a `(`
 inside the quotes is just a character. Flan's interpolation is the
-[template](../../../../../docs/manual/flan/templates.md#templates), written in
+[template](../../../../../docs/flan/templates.md#templates), written in
 backticks, whose text is raw and whose holes hold expressions
 (`` `n is ${n}` ``): an expression whose value is a `string`, not a literal, and
 not written where a string literal is required. No format writes a `string` as a
@@ -331,7 +331,7 @@ string's content as what is meant: a quoted member name after a `.`
 
 After an expression, `[start..end]` and `[start..!end]` are the
 [slice
-forms](../../../../../docs/manual/flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls),
+forms](../../../../../docs/flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls),
 which slice a string by code points (see
 [slices](../../../../../docs/manual/data-model/README.md#slices)).
 
@@ -350,7 +350,7 @@ $ flan
 A string's display width, its
 [`.displayWidth`](#displaywidth), is the number of monospace cells the string
 occupies when written on one line. It is also what the columns of [styled
-output](../../../../../docs/manual/formats/styled-output.md#layout) are counted
+output](../../../../../docs/formats/styled-output.md#layout) are counted
 by. Where `.length` counts code points, `.displayWidth` counts cells: `"é"` is
 `1` whether written as one code point or as `e` plus a combining accent.
 
@@ -798,7 +798,7 @@ export final class String extends Value {
 
   ---
   Gets a slice which leaves out its end. The [slice
-  form](../../../../../docs/manual/flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
+  form](../../../../../docs/flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
   `x[start..!end]` calls this.
 
   ```console
@@ -821,7 +821,7 @@ export final class String extends Value {
 
   ---
   Gets a slice which includes its end. The [slice
-  form](../../../../../docs/manual/flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
+  form](../../../../../docs/flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
   `x[start..end]` calls this, and so does `x[start..]`, which has no end.
 
   ```console
@@ -846,9 +846,9 @@ export final class String extends Value {
 
   ---
   Converts the string to an array of its code points. The [coercion
-  operator](../../../../../docs/manual/flan/operators.md#the-coercion-operator-as)
+  operator](../../../../../docs/flan/operators.md#the-coercion-operator-as)
   calls this, as `x as Array`, and so does a
-  [spread](../../../../../docs/manual/flan/operators.md#spreads-and-as) of a
+  [spread](../../../../../docs/flan/operators.md#spreads-and-as) of a
   string. An array of one-code-point strings converts back with
   [`as String`](./Array.flan#coercion-operator-x-as-c).
 

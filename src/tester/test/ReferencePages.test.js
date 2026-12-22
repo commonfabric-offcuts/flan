@@ -297,7 +297,7 @@ describe('the entry of a constant of a class with a page', () => {
   ]).htmlAt('core/m.html');
 
   test('lists the methods which the class defines, each a link', () => {
-    const page     = 'reference/core/n/C.html';
+    const page     = 'core/n/C.html';
     const equality = `${page}#intra-type-equality-operators-x--y-and-x--y`;
 
     expect(entryOf(
@@ -333,22 +333,22 @@ describe('the index', () => {
       sourcePath: `src/${scheme}/n.flan`,
       doc:        `About ${scheme}, see [it](#f). And more.`
     })));
-    const html  = pages.htmlAt('index.html');
+    const html  = pages.htmlAt('core/index.html');
 
-    expect(pages.docAt('index.html').sources).toStrictEqual(['src/flan-system']);
+    expect(pages.docAt('core/index.html').sources).toStrictEqual(['src/flan-system']);
     expect(html).toMatch(
-      /^<h1 id="reference">[^]*<a href="imports\.html">import sources<\/a>[^]*^<h2 id="core">[^]*^<li><a href="reference\/core\/n\.html">[^]*^<h2 id="sys">[^]*Internal:[^]*^<li><a href="reference\/sys\/n\.html">/m);
+      /^<h1 id="reference">[^]*<a href="imports\.html">import sources<\/a>[^]*^<h2 id="core">[^]*^<li><a href="core\/n\.html">[^]*^<h2 id="sys">[^]*Internal:[^]*^<li><a href="sys\/n\.html">/m);
     expect(html).toContain('<code>core:n</code></a>: About core, see '
-      + '<a href="reference/core/n.html#f">it</a>.</li>');
+      + '<a href="core/n.html#f">it</a>.</li>');
   });
 
   test('names every class, as the namespace\'s page does', () => {
     const { htmlAt } = render([namespaceOf(
       { isSkeleton: true, classes: [classOf('b'), classOf('A'), classOf('Any')] })]);
     const linkTo     = (name) =>
-      `<a href="reference/core/n/${name}.html"><code>${name}</code></a>`;
+      `<a href="core/n/${name}.html"><code>${name}</code></a>`;
 
-    expect(htmlAt('index.html')).toContain(
+    expect(htmlAt('core/index.html')).toContain(
       `<ul>\n<li>Classes: ${linkTo('A')}, ${linkTo('Any')}, ${linkTo('b')}</li>\n</ul>`);
     expect(htmlAt('core/n.html')).toContain('import n from core:n\n');
     expect(htmlAt('core/n.html')).not.toContain('id="summary"');
@@ -372,11 +372,11 @@ test('pagesOf() has each page, by each thing it is made from', () => {
   const docs       = new ReferencePages(namespaces, () => null).render();
 
   expect([...result]).toStrictEqual([
-    ['src/flan-system', 'reference/index.html'],
-    ['src/n.flan', 'reference/core/n.html'],
-    ['src/skel/n.flan', 'reference/core/n.html'],
-    ['src/n/Any.flan', 'reference/core/n/Any.html'],
-    ['src/m.flan', 'reference/sys/n.html']
+    ['src/flan-system', 'core/index.html'],
+    ['src/n.flan', 'core/n.html'],
+    ['src/skel/n.flan', 'core/n.html'],
+    ['src/n/Any.flan', 'core/n/Any.html'],
+    ['src/m.flan', 'sys/n.html']
   ]);
   expect(docs.flatMap(({ page, sources }) =>
     sources.map((source) => [source, page]))).toStrictEqual([...result]);

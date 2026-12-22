@@ -24,7 +24,7 @@ core:dataFormats`.
 
 Text in this format is any text at all, so the only text which is not
 well-formed is a `blob` or an input which is not UTF-8. That is the error
-[`NotWellFormed`](../../../../../docs/manual/flan/errors.md#notwellformed). There
+[`NotWellFormed`](../../../../../docs/flan/errors.md#notwellformed). There
 is no `.write()`: a program writes a string to a stream with the stream's
 [`.printStr()`](./OutputStream.flan#printstr).
 ---
@@ -80,7 +80,7 @@ export final class StringFormat extends DataFormat {
   * args:
     * stream: The stream, or a [forwarder](./Forwarder.flan) to one. A
       plain `InputStream` is the error
-      [`StreamNotRewindable`](../../../../../docs/manual/flan/errors.md#streamnotrewindable).
+      [`StreamNotRewindable`](../../../../../docs/flan/errors.md#streamnotrewindable).
     * split: How the text is divided:
       * `@newlineSeparated`, the default, and `@nullSeparated`: a string is what
         is before the next separator, or the end, without the separator. So text

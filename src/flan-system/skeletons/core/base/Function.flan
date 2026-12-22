@@ -6,7 +6,7 @@ A function, which is an object that a program can call. The manual's page on
 [functions](../../../../../docs/manual/runtime/function.md) specifies it.
 
 A program makes one with a [function
-expression](../../../../../docs/manual/flan/functions.md#functions) or a
+expression](../../../../../docs/flan/functions.md#functions) or a
 function statement, each time it is evaluated. Others are built in, such as
 those of [`core:tty`](../tty.flan).
 
@@ -37,10 +37,10 @@ export final class Function extends Object {
 
   ---
   Calls the function. A
-  [call](../../../../../docs/manual/flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls),
+  [call](../../../../../docs/flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls),
   `f(x)`, calls this. As in any call, the arguments may include spreads, as in
   `f(...xs, ...: options)`, and [arguments marked with
-  `?`](../../../../../docs/manual/flan/evaluation.md#producing-void).
+  `?`](../../../../../docs/flan/evaluation.md#producing-void).
 
   ```console
   $ flan
@@ -60,7 +60,7 @@ export final class Function extends Object {
       takes](../../../../../docs/manual/runtime/function.md#the-value). Any
       other number is an error.
     * keywords: Its [keyword
-      arguments](../../../../../docs/manual/flan/functions.md#keyword-arguments).
+      arguments](../../../../../docs/flan/functions.md#keyword-arguments).
       To leave out a required one is an error, and so is to give one which it
       does not take.
   * returns: The function's result, which may be `void`.

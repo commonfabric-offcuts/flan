@@ -41,14 +41,14 @@ test('a class\'s page has the whole layout', () => {
 <h1 id="c"><a href="#c"><code>C</code></a></h1>
 <pre><code>import { C } from core:n
 </code></pre>
-<p>A class of <a href="reference/core/n.html"><code>core:n</code></a>.</p>
+<p>A class of <a href="core/n.html"><code>core:n</code></a>.</p>
 <ul>
-<li><strong>Superclass:</strong> <a href="reference/core/n/B.html"><code>B</code></a></li>
+<li><strong>Superclass:</strong> <a href="core/n/B.html"><code>B</code></a></li>
 <li><strong>Subclasses:</strong> None. It is <code>final</code>.</li>
 <li><strong>Constructor:</strong> <a href="#constructor"><code>new C(i)</code></a></li>
 </ul>
 <p>Source: built in, and declared for these docs by a <a href="file:src/n/C.flan">skeleton</a></p>
-<p>A C, not a <a href="reference/core/n/B.html#close">B</a>.</p>
+<p>A C, not a <a href="core/n/B.html#close">B</a>.</p>
 <pre><code><span class="prompt">$ </span>x
 </code></pre>
 <h2 id="summary"><a href="#summary">Summary</a></h2>
@@ -57,8 +57,8 @@ test('a class\'s page has the whole layout', () => {
 <li><a href="#alpha"><code>.Alpha</code></a>: Doc of get Alpha.</li>
 <li><a href="#zap"><code>.zap()</code></a>: Doc of zap.</li>
 </ul>
-<p><strong>Inherited from <a href="reference/core/n/B.html"><code>B</code></a>:</strong> <a href="reference/core/n/B.html#close"><code>.close()</code></a></p>
-<p><strong>Inherited from <a href="reference/core/n/Any.html"><code>Any</code></a>:</strong> <a href="reference/core/n/Any.html#intra-type-equality-operators-x--y-and-x--y"><code>x == y</code></a>, <a href="reference/core/n/Any.html#class"><code>.class</code></a>, <a href="reference/core/n/Any.html#hash"><code>.hash()</code></a></p>
+<p><strong>Inherited from <a href="core/n/B.html"><code>B</code></a>:</strong> <a href="core/n/B.html#close"><code>.close()</code></a></p>
+<p><strong>Inherited from <a href="core/n/Any.html"><code>Any</code></a>:</strong> <a href="core/n/Any.html#intra-type-equality-operators-x--y-and-x--y"><code>x == y</code></a>, <a href="core/n/Any.html#class"><code>.class</code></a>, <a href="core/n/Any.html#hash"><code>.hash()</code></a></p>
 <h2 id="constructor"><a href="#constructor">Constructor</a></h2>
 <pre><code>new C(i :: Int)
 </code></pre>
@@ -153,8 +153,8 @@ describe('what a class\'s page begins with', () => {
     expect(html).toContain(
       '<strong>Superclass:</strong> None. Every class is under this one.');
     expect(html).toContain('<strong>Subclasses:</strong> '
-      + '<a href="reference/core/n/D.html"><code>D</code></a>, '
-      + '<a href="reference/core/n/E.html"><code>E</code></a>. It is sealed:');
+      + '<a href="core/n/D.html"><code>D</code></a>, '
+      + '<a href="core/n/E.html"><code>E</code></a>. It is sealed:');
   });
 
   test('is right for a class which a program can extend', () => {

@@ -26,11 +26,11 @@ form with FVAL1's layout.
 
 ## References
 
-* The manual's `docs/manual/formats/fval1/README.md` and the per-type pages
-  under `docs/manual/data-model/` (each one's "Canonical output syntax"): the
-  output forms (compact and indented), the line layout of `blob` and
-  `hash` values, record key order and quoting, and string escaping, which
-  this package implements.
+* The manual's `docs/formats/fval1/README.md` and the pages of the types'
+  classes, in `src/flan-system/skeletons/core/base/` (each one's "Canonical
+  output syntax"): the output forms (compact and indented), the line layout of
+  `blob` and `hash` values, record key order and quoting, and string escaping,
+  which this package implements.
 * ECMA-262 [`Number::toString(x, 10)`
   ](https://tc39.es/ecma262/#sec-numeric-types-number-tostring): the float
   digits, to which the writer adds a trailing `.` for a whole number, per the

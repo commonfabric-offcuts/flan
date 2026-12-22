@@ -5,10 +5,10 @@
 #
 #     scripts/dev-build-site
 #
-# Renders the Markdown of `docs/manual/`, with the top-level `README.md` as the
-# front page, and the doc comments of the system Flan modules and skeletons in
-# `src/flan-system/`, which are the reference, into `out/site/`, with
-# `src/tester/site/build-site.js`. That reads the modules with the built JS
+# Renders the Markdown of the manual, in `docs/`, with the top-level `README.md`
+# as the front page, and the doc comments of the system Flan modules and
+# skeletons in `src/flan-system/`, which are the reference, into `out/site/`,
+# with `src/tester/site/build-site.js`. That reads the modules with the built JS
 # tree, and Flan and FVAL1 are highlighted by the editor tooling's Tree-sitter
 # grammars, so this builds the tree (`scripts/dev-build --js`) and the grammars
 # first. Then checks the links of what it built, and exits nonzero if one is

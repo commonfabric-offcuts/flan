@@ -24,18 +24,18 @@ function paragraphOf(path, anchor = null, rest = []) {
 
 describe('pathOf()', () => {
   test('is the path of the demo which a paragraph of just a link is', () => {
-    expect(StyleDemo.pathOf(paragraphOf('docs/manual/a/b.fval')))
-      .toBe('docs/manual/a/b.fval');
-    expect(StyleDemo.pathOf(paragraphOf('docs/manual/c.flan')))
-      .toBe('docs/manual/c.flan');
+    expect(StyleDemo.pathOf(paragraphOf('docs/flan/a/b.fval')))
+      .toBe('docs/flan/a/b.fval');
+    expect(StyleDemo.pathOf(paragraphOf('docs/flan/c.flan')))
+      .toBe('docs/flan/c.flan');
   });
 
   test.each`
     what                            | block
     ${'a file not in the manual'}   | ${paragraphOf('src/x.flan')}
-    ${'a file which is no demo'}    | ${paragraphOf('docs/manual/x.md')}
-    ${'a link with an anchor'}      | ${paragraphOf('docs/manual/x.fval', 'y')}
-    ${'a paragraph with more in it'} | ${paragraphOf('docs/manual/x.fval', null, [DocNode.text('.')])}
+    ${'a file which is no demo'}    | ${paragraphOf('docs/flan/x.md')}
+    ${'a link with an anchor'}      | ${paragraphOf('docs/flan/x.fval', 'y')}
+    ${'a paragraph with more in it'} | ${paragraphOf('docs/flan/x.fval', null, [DocNode.text('.')])}
     ${'a page\'s link'}             | ${new DocNode('paragraph', {}, [new DocNode('link', { page: 'x.html', anchor: null }, [])])}
   `('is `null` for $what', ({ block }) => {
     expect(StyleDemo.pathOf(block)).toBeNull();
@@ -59,7 +59,7 @@ describe('blocksOf()', () => {
   });
 
   test('is an error for a file which `fvi` does not take', () => {
-    expect(() => StyleDemo.blocksOf(PROJECT_DIR, 'docs/manual/nope.fval'))
-      .toThrow(/^docs\/manual\/nope\.fval: The style demo, which `fvi` does not take: /);
+    expect(() => StyleDemo.blocksOf(PROJECT_DIR, 'docs/flan/nope.fval'))
+      .toThrow(/^docs\/flan\/nope\.fval: The style demo, which `fvi` does not take: /);
   });
 });

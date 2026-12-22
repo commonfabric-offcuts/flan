@@ -5,7 +5,7 @@
 A guard which a function of [`core:guards`](../guards.flan) made, such as
 `union()`. The manual's section on [the `Guard`
 class](../../../../../docs/manual/runtime/guards.md#the-guard-class) specifies
-it, and its page on [guards](../../../../../docs/manual/flan/guards.md) covers
+it, and its page on [guards](../../../../../docs/flan/guards.md) covers
 what a guard is for, and where a program writes one.
 
 Not every guard is a `Guard`. Every class is a guard too, and so is an object of
@@ -38,7 +38,7 @@ export final class Guard extends Object {
 
   ---
   Checks that the guard accepts an item. If it does not, this is the error
-  [`NotAccepted`](../../../../../docs/manual/flan/errors.md#notaccepted), whose
+  [`NotAccepted`](../../../../../docs/flan/errors.md#notaccepted), whose
   message has the guard's name, or, for one which is named by its `span`, the
   location.
 

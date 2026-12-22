@@ -92,16 +92,16 @@ classes, doc comments, and serialized AST input are outside this slice.
 
 ## References
 
-* `docs/manual/flan/evaluation.md`, `functions.md`, `guards.md`, and
+* `docs/flan/evaluation.md`, `functions.md`, `guards.md`, and
   `operators.md`: evaluation, functions, guards, operators, and `void` rules.
 * `docs/development/implementation-notes.md`: lexical addressing, flat closures,
   `FuncsExec` runs, and guard evaluation order.
-* `docs/manual/limits.md`: comparison depth, call depth, and same-value rules.
+* `docs/limits.md`: comparison depth, call depth, and same-value rules.
 * `docs/manual/runtime/`: built-in classes, functions, comparisons, `iota`,
   `intrinsics`, `imports.md`, `implementation.md`, `data-formats.md`, `tty.md`,
   and streams.
-* `docs/manual/formats/`: `debug.md`, `json.md`, and `fvj1.md` (and
-  `docs/manual/data-model/standard-pickle-tags.md`).
+* `docs/formats/`: `debug.md`, `json.md`, and `fvj1.md` (and
+  `docs/flan/standard-pickle-tags.md`).
 * JS reference sources: `src/flan-js/codec-json/`, `src/flan-js/codec-fvj1/`,
   `src/flan-js/standard-pickles/`, `src/flan-js/error/export/ProblemCatalog.js`,
   `src/flan-js/std-builtins/`, `src/flan-js/std-print/`,
