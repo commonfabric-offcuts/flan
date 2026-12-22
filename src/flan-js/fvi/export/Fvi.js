@@ -46,25 +46,26 @@ export class Fvi {
    *   `{ r, g, b }` or `null`, which `fvi` itself does for colored output to a
    *   terminal, and at most once; without it, there is no terminal to ask);
    *   `write(fd, text)` (writes to stdout, `1`, or stderr, `2`, or throws an
-   *   `Error` whose message is the host's error code if it cannot: `EPIPE` for a
-   *   reader gone); `writeBytes(fd, bytes)` (optional: writes a `Uint8Array` as
-   *   it is, failing as `write` does; without it, bytes a program writes to
+   *   `Error` whose message is the host's error code if it cannot: `EPIPE` for
+   *   a reader gone); `writeBytes(fd, bytes)` (optional: writes a `Uint8Array`
+   *   as it is, failing as `write` does; without it, bytes a program writes to
    *   `stdout` or `stderr` go as text, and must be UTF-8); `exit(status)`
    *   (optional: ends the process at once with the status, which a write that
    *   finds the reader of stdout or stderr gone calls; without it, such a write
-   *   fails as any other does, see `StandardStreams`); `openSource(path)`, which
-   *   opens an input (`-` for stdin) as `{ read(buffer), close() }`, `read`
-   *   filling the start of a `Uint8Array` and returning how many bytes it read
-   *   (`0` at the end), or throws an `Error` whose message says why it could not
-   *   be opened, and whose `code`, if it has one, is the host's error code, such
-   *   as `ENOENT`; and `openOutput(path, append)`, which opens a file for the
-   *   results of `--write-to` (emptied first) or, with `append`, `--append-to`
-   *   (its contents kept), creating it if absent, as `{ write(text),
-   *   writeBytes(bytes), close(), isTTY, columns }` (`writeBytes` optional, as
-   *   for `io`, and both failing as `write` does; the last two as for stdout,
-   *   both optional, for a file that is no terminal), or throws an `Error` as
-   *   `openSource()` does. The output is written in batches, each `write()`
-   *   carrying many results, and all of it before `run()` returns or throws.
+   *   fails as any other does, see `StandardStreams`); `openSource(path)`,
+   *   which opens an input (`-` for stdin) as `{ read(buffer), close() }`,
+   *   `read` filling the start of a `Uint8Array` and returning how many bytes
+   *   it read (`0` at the end), or throws an `Error` whose message says why it
+   *   could not be opened, and whose `code`, if it has one, is the host's error
+   *   code, such as `ENOENT`; and `openOutput(path, append)`, which opens a
+   *   file for the results of `--write-to` (emptied first) or, with `append`,
+   *   `--append-to` (its contents kept), creating it if absent, as `{
+   *   write(text), writeBytes(bytes), close(), isTTY, columns }` (`writeBytes`
+   *   optional, as for `io`, and both failing as `write` does; the last two as
+   *   for stdout, both optional, for a file that is no terminal), or throws an
+   *   `Error` as `openSource()` does. The output is written in batches, each
+   *   `write()` carrying many results, and all of it before `run()` returns or
+   *   throws.
    * @returns {number} The exit status.
    */
   static run(args, io) {
