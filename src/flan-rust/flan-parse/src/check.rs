@@ -2840,7 +2840,7 @@ mod tests {
             "class C { static const K = 1; static let n = 0; static { n += K }; static fn h() => n; static public get() => h(); public read() => [class.K, class.n, class.get(), class.h(), class(*#.get())] }; => C.get()",
             "class Base { static const K = 1; static final public id() => K; static public m() => K }; class Sub extends Base { static public m() => super.m() + 1 }; => Sub.m()",
             "class Outer { const x = 1; static const S = 2; class Inner { public f() => [x, Outer.S] }; static class SInner { static public g() => Outer.S }; public make() => new Inner().f(); static public smake() => SInner.g() }; => [new Outer().make(), Outer.smake()]",
-            "class Outer { final class A {}; static final class B {}; public f() => [A, B] }; => new Outer().f()",
+            "class Outer { final class A {}; static final class B {}; public f() => [A, class.B] }; => new Outer().f()",
         ] {
             check_eval(ok).unwrap_or_else(|e| panic!("expected ok for `{ok}`, got `{e}`"));
         }
@@ -2880,11 +2880,11 @@ mod tests {
             ),
             (
                 "class A { let x = 1; static public m() => x }",
-                "Cannot refer to instance variable `x` from static code.",
+                "Cannot use instance variable `x` in the class's static code.",
             ),
             (
                 "class A { static let k = 1; public m() => k }",
-                "Cannot refer to static variable `k` from instance code.",
+                "Cannot use static variable `k` outside the class's static code.",
             ),
             (
                 "class A { static let n = 0; public m() { class.n = 1 } }",

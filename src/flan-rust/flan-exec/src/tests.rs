@@ -4604,7 +4604,7 @@ const s = new Sub()
     let err = s.eval(bad, Some("p"), ParseMode::Eval).unwrap_err();
     assert_eq!(
         s.format_error(&err, Some(bad), Some("p")),
-        "p:1:43-95: Cannot override `static final` method `m` of class `A`."
+        "p:1:50-93: Cannot override final static method `m` of class `A` in class `B`."
     );
 }
 
