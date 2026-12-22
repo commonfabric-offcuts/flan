@@ -358,13 +358,17 @@ is restored, and what is not.
 Leaving the session via `Ctrl-D`, double `Ctrl-C`, or `/exit` closes open
 files, ends child vats, restores terminal modes, and exits with status 0.
 Calling <code>intrinsics.exit.break(<i>status</i>)</code> does the same and
-exits with _status_. Terminal modes are also restored on `SIGTERM`, `SIGHUP`,
-and unexpected crashes, but for a signal which arrives while the session asks
-the terminal for its background color, as it starts, which leaves the terminal
-as [asking the terminal](../runtime/terminal.md#asking-the-terminal) states. On
-macOS, the terminal a session leaves behind can also have its `PENDIN` flag
-set, depending on timing, as where input was typed ahead; the shell's next
-read of the terminal clears it.
+exits with _status_. Nothing typed after what ends the session is evaluated:
+what the session has read of it by then is dropped, and the rest is left for
+whatever reads the terminal next.
+
+Terminal modes are also restored on `SIGTERM`, `SIGHUP`, and unexpected crashes,
+but for a signal which arrives while the session asks the terminal for its
+background color, as it starts, which leaves the terminal as [asking the
+terminal](../runtime/terminal.md#asking-the-terminal) states. On macOS, the
+terminal a session leaves behind can also have its `PENDIN` flag set, depending
+on timing, as where input was typed ahead; the shell's next read of the terminal
+clears it.
 
 ### Checkpoints
 

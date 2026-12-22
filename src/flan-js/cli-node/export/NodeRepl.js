@@ -55,6 +55,13 @@ export class NodeRepl {
   static #RUN_SCRIPT = new vm.Script(
     "globalThis[Symbol.for('flan.cli-node.repl.run')]()");
 
+  /** @type {string} The keys which can end a session: Enter, Ctrl-C, Ctrl-D. */
+  static #ENDING_KEYS = '\r\n\x03\x04';
+
+  /** @type {RegExp} Matches just after each of {@link #ENDING_KEYS}. */
+  static #AFTER_ENDING_KEY_REGEX =
+    new RegExp(`(?<=[${NodeRepl.#ENDING_KEYS}])`);
+
   /** @type {string} Enable bracketed paste and xterm `modifyOtherKeys=1`. */
   static #ENABLE_TERMINAL_MODES = '\x1b[?2004h\x1b[>4;1m';
 
@@ -190,13 +197,29 @@ export class NodeRepl {
       }
     };
 
+    /**
+     * Passes input on to `node:repl` up to the key which ends the session, if
+     * it has one, and drops the rest. `node:repl` acts on every key of a
+     * chunk, even after one which closes it, so we end a chunk at each key
+     * which can end the session, and write the next only if that one did not.
+     *
+     * @param {string} text The input.
+     */
+    const writeToRepl = (text) => {
+      for (const chunk of text.split(NodeRepl.#AFTER_ENDING_KEY_REGEX)) {
+        if (closed) {
+          return;
+        }
+
+        proxy.write(chunk);
+      }
+    };
+
     const filter = new ReplInputFilter(
-      (text) => {
-        proxy.write(text);
-      },
+      writeToRepl,
       () => {
         wantNewline = true;
-        proxy.write('\r');
+        writeToRepl('\r');
       });
 
     /**
@@ -330,7 +353,6 @@ export class NodeRepl {
 
       if (outcome.exitStatus !== null) {
         exitStatus = outcome.exitStatus;
-        closed     = true;
         server.close();
         return;
       }
@@ -357,6 +379,16 @@ export class NodeRepl {
       completer:       () => [[], ''],
       eval:            evalEntry
     });
+
+    // However the session ends (an entry's exit, `Ctrl-D`, or the second
+    // `Ctrl-C`), it ends here, and at once for `writeToRepl()`: `close()`
+    // itself closes the server only on a later tick.
+    const closeServer = server.close.bind(server);
+
+    server.close = () => {
+      closed = true;
+      closeServer();
+    };
 
     // Clear all built-in Node dot commands and wrap `node:repl`'s `'line'`
     // listener so lines starting with `.` never trigger `Invalid REPL keyword`
@@ -413,7 +445,6 @@ export class NodeRepl {
 
     return new Promise((resolve) => {
       server.on('exit', () => {
-        closed = true;
         unregisterCrashHandlers();
         filter.dispose();
         input.off('data', onInputData);
