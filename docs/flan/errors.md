@@ -934,11 +934,12 @@ against `[1]` each report ``Index must be an `Int`; got a value of class
 An error which a built-in method or function finds, such as an argument which it
 does not take, is located at the call of it, all of its text, and not at the
 argument (its stack [begins in the
-built-in](./try-and-throw.md#frames-of-what-is-built-in)). The message says which argument it is, by number, in the callee's own
-terms: ``Argument 1 of `.hash()` must be …``. The number is among the arguments
-which the callee is given. So an optional argument which produces `void` is not
-counted, and each element of a spread is: `{}.with(?void, 1, 2)` reports its
-argument 1, which is the `1`, at all of its text.
+built-in](./try-and-throw.md#frames-of-what-is-built-in)). The message says
+which argument it is, by number, in the callee's own terms: ``Argument 1 of
+`.hash()` must be …``. The number is among the arguments which the callee is
+given. So an optional argument which produces `void` is not counted, and each
+element of a spread is: `{}.with(?void, 1, 2)` reports its argument 1, which is
+the `1`, at all of its text.
 
 The same goes for each form which means a call of a built-in method:
 
