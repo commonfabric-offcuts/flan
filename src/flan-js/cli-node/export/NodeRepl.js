@@ -4,6 +4,7 @@ import * as repl from 'node:repl';
 import { PassThrough } from 'node:stream';
 import * as vm from 'node:vm';
 
+import { EntryHistory } from '#p/EntryHistory';
 import { ReplInputFilter } from '#p/ReplInputFilter';
 
 /**
@@ -147,10 +148,24 @@ export class NodeRepl {
     const proxy       = new PassThrough();
     const realStdio   = isTTY && (input === process.stdin)
       && (output === process.stdout);
+    const history     = new EntryHistory();
     let   wantNewline  = false;
     let   inPromptMode = false;
     let   exitStatus   = 0;
     let   closed       = false;
+
+    /**
+     * @type {?Array<string>} The array which `node:repl` goes through on `Up`
+     *   and `Down`, the latest entry first, or `null` before it first gives it
+     *   to us.
+     */
+    let liveHistory = null;
+
+    /**
+     * @type {?string} The entry being submitted as `node:repl` would keep it,
+     *   or `null` for none. (Its lines are in the reverse order there.)
+     */
+    let submitted = null;
 
     /**
      * Synchronously disables terminal escape modes and raw mode if active.
@@ -339,6 +354,24 @@ export class NodeRepl {
     restoreTerminalInput();
 
     /**
+     * Makes the history which `node:repl` goes through the one we keep.
+     */
+    const syncHistory = () => {
+      liveHistory?.splice(0, liveHistory.length, ...history.entries);
+    };
+
+    /**
+     * Adds the entry just submitted to the history.
+     */
+    const addToHistory = () => {
+      if (submitted !== null) {
+        history.add(submitted);
+        submitted = null;
+        syncHistory();
+      }
+    };
+
+    /**
      * Evaluates one entry submitted by `node:repl`.
      *
      * @param {string} cmd The raw command text from `node:repl`.
@@ -349,9 +382,12 @@ export class NodeRepl {
     const evalEntry = (cmd, _ctx_unused, _file_unused, callback) => {
       if (wantNewline) {
         wantNewline = false;
+        submitted   = null;
         callback(new repl.Recoverable(new Error()));
         return;
       }
+
+      addToHistory();
 
       const entry = cmd
         .replaceAll('\r\n', '\n')
@@ -425,6 +461,16 @@ export class NodeRepl {
     for (const name of Object.keys(commands)) {
       delete commands[name];
     }
+
+    // `node:repl` adds an entry to its history at each line of it, replacing
+    // what it added at the line before, which goes wrong where it did not add
+    // that one (a blank line, or one the same as the entry before). So we take
+    // back each change it makes, and add an entry once it is whole.
+    server.on('history', (/** @type {Array<string>} */ entries) => {
+      liveHistory = entries;
+      submitted   = entries[0];
+      syncHistory();
+    });
 
     let sawSigint = false;
 
