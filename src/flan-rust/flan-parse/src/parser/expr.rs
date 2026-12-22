@@ -972,7 +972,11 @@ impl<'a> Parser<'a> {
                         "Cannot put a positional argument after a keyword argument.",
                     ));
                 }
-                args.push(CallArg::Positional(Box::new(arg_pe.expr)));
+                let span = self.span_from(arg_start);
+                args.push(CallArg::Positional {
+                    expr: Box::new(arg_pe.expr),
+                    span,
+                });
             }
             ArgPending::OptionalPositional { mark_pos } => {
                 let Ret::Expr(arg_pe) = ret else {

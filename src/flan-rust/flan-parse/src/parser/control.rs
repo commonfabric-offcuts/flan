@@ -608,7 +608,7 @@ impl<'a> Parser<'a> {
         self.lexer
             .restore_line_mode(saved_line_mode, open_brace_pos);
         let mut iter = args.into_iter();
-        let Some(CallArg::Positional(problem)) = iter.next() else {
+        let Some(CallArg::Positional { expr: problem, .. }) = iter.next() else {
             return Err(self.syn_msg(kw_pos, "A braced `throw` must begin with its problem."));
         };
         let mut keywords = Vec::new();
@@ -652,7 +652,7 @@ impl<'a> Parser<'a> {
                         "Cannot use `...:` in a `throw`: it takes the keyword arguments `cause` and `stack`, each at most once.",
                     ));
                 }
-                CallArg::Positional(_)
+                CallArg::Positional { .. }
                 | CallArg::OptionalPositional { .. }
                 | CallArg::Spread { .. } => {
                     return Err(self.syn_msg(
