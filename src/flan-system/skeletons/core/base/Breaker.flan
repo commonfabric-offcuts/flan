@@ -6,7 +6,7 @@ What ends the evaluation of a block early. The manual's page on
 [breakers](../../../../../docs/manual/runtime/breaker.md) specifies it.
 
 Each evaluation of a
-[`block`](../../../../../docs/manual/flan/blocks.md#named-blocks-and-break)
+[`block`](../../../../../docs/flan/blocks.md#named-blocks-and-break)
 makes a new one, which `breaker name` gives as a value inside the block named
 `name`. `break name` is a call of its one method. A `while` is made of such
 blocks too, and so is a function which uses `return`, and it is their breakers
@@ -26,7 +26,7 @@ export final class Breaker extends Object {
   produces the value. The call never returns: whatever was being evaluated
   inside that `block`, however deeply, is abandoned, including any inner
   `block`. If the breaker is finished, the call is the error
-  [`BreakerFinished`](../../../../../docs/manual/flan/errors.md#breakerfinished),
+  [`BreakerFinished`](../../../../../docs/flan/errors.md#breakerfinished),
   located at the call.
 
   ```console

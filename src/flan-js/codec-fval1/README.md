@@ -26,7 +26,7 @@ form with FVAL1's layout.
 
 ## References
 
-* The manual's `docs/manual/formats/fval1/README.md` and the per-type pages
+* The manual's `docs/formats/fval1/README.md` and the per-type pages
   under `docs/manual/data-model/` (each one's "Canonical output syntax"): the
   output forms (compact and indented), the line layout of `blob` and
   `hash` values, record key order and quoting, and string escaping, which

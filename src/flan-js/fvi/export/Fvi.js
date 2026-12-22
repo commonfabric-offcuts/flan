@@ -4,7 +4,7 @@ import { FlanArgError } from '@this/error';
 import { FviRunner } from '#p/FviRunner';
 
 /**
- * The `fvi` command-line tool, per `docs/manual/fvi/README.md`, as a function
+ * The `fvi` command-line tool, per `docs/tools/fvi.md`, as a function
  * of its arguments and an I/O environment: {@link Fvi.run} parses the
  * arguments, reads the sources, evaluates, writes, and returns the exit status,
  * doing all its I/O through the object it is given, so that the same code runs

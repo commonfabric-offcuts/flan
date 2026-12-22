@@ -64,7 +64,7 @@ A float is a token: no whitespace is allowed inside it.
   follows is never part of a number, so `5.` is `5` and then a `.`, and
   each of `1.class` and `1..2` is the number `1` and then what the dots
   begin: in Flan, a [getter
-  call](../../../../../docs/manual/flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
+  call](../../../../../docs/flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
   or the `..` of a slice form (`it[0..3]`), and in FVAL1, a syntax error.
 * `eNNN`, `e+NNN`, or `e-NNN` for exponents. `e` and `E` are both accepted. The
   exponent digits are required (`1e` and `1e+` are syntax errors).
@@ -80,7 +80,7 @@ A float is a token: no whitespace is allowed inside it.
   value would round to an infinity (`1e400`, `-1e309`,
   `1.7976931348623159e308`), or a nonzero one whose value would round to zero
   (`1e-400`), is a syntax error,
-  [`Number out of range`](../../../../../docs/manual/flan/errors.md#json-syntax-errors).
+  [`Number out of range`](../../../../../docs/flan/errors.md#json-syntax-errors).
   Subnormal values are in range (`5e-324`, `1e-320`), and a literal with no
   nonzero digit before its exponent is zero whatever the exponent
   (`0.000e-400`).
@@ -168,7 +168,7 @@ $ fvi <<<'-0.0'
 A float literal in a program is FVAL1's, a single token, its sign
 included: a `+` or `-` directly before the number is part of the literal,
 and any other is a [prefix
-operator](../../../../../docs/manual/flan/operators.md#prefix-operators). So
+operator](../../../../../docs/flan/operators.md#prefix-operators). So
 `-infinity` is a literal in a program as in FVAL1, and `-nan` is an invalid
 number in both, while `- nan` is `-` applied to `nan`.
 
@@ -263,11 +263,11 @@ methods](../../../../../docs/manual/data-model/README.md#universal-methods), a
 `float` has the ones on this page.
 
 Those are what the [arithmetic
-operators](../../../../../docs/manual/flan/operators.md#arithmetic-operators),
+operators](../../../../../docs/flan/operators.md#arithmetic-operators),
 the [prefix
-operators](../../../../../docs/manual/flan/operators.md#prefix-operators) `+`
+operators](../../../../../docs/flan/operators.md#prefix-operators) `+`
 and `-`, and the [coercion
-operator](../../../../../docs/manual/flan/operators.md#the-coercion-operator-as)
+operator](../../../../../docs/flan/operators.md#the-coercion-operator-as)
 call, and four which round. These rules are shared by several of them:
 
 * **One class.** The argument of each binary operator's method must be a
@@ -368,7 +368,7 @@ export final class Float extends Value {
   ---
   Gives the remainder of dividing the value by another, as JavaScript's `%`
   does. The [arithmetic
-  operator](../../../../../docs/manual/flan/operators.md#arithmetic-operators)
+  operator](../../../../../docs/flan/operators.md#arithmetic-operators)
   `%` calls this, as `x % y`.
 
   ```console
@@ -394,7 +394,7 @@ export final class Float extends Value {
 
   ---
   Multiplies the value by another. The [arithmetic
-  operator](../../../../../docs/manual/flan/operators.md#arithmetic-operators)
+  operator](../../../../../docs/flan/operators.md#arithmetic-operators)
   `*` calls this, as `x * y`.
 
   ```console
@@ -415,7 +415,7 @@ export final class Float extends Value {
 
   ---
   Raises the value to a power. The [arithmetic
-  operator](../../../../../docs/manual/flan/operators.md#arithmetic-operators)
+  operator](../../../../../docs/flan/operators.md#arithmetic-operators)
   `**` calls this, as `x ** y`.
 
   ```console
@@ -444,9 +444,9 @@ export final class Float extends Value {
 
   ---
   Adds another to the value, or gives the value itself. The [arithmetic
-  operator](../../../../../docs/manual/flan/operators.md#arithmetic-operators)
+  operator](../../../../../docs/flan/operators.md#arithmetic-operators)
   `+` calls this with an argument, as `x + y`, and the [prefix
-  operator](../../../../../docs/manual/flan/operators.md#prefix-operators) `+`
+  operator](../../../../../docs/flan/operators.md#prefix-operators) `+`
   with none, as `+x`.
 
   ```console
@@ -468,9 +468,9 @@ export final class Float extends Value {
 
   ---
   Subtracts another from the value, or negates the value. The [arithmetic
-  operator](../../../../../docs/manual/flan/operators.md#arithmetic-operators)
+  operator](../../../../../docs/flan/operators.md#arithmetic-operators)
   `-` calls this with an argument, as `x - y`, and the [prefix
-  operator](../../../../../docs/manual/flan/operators.md#prefix-operators) `-`
+  operator](../../../../../docs/flan/operators.md#prefix-operators) `-`
   with none, as `-x`.
 
   ```console
@@ -494,7 +494,7 @@ export final class Float extends Value {
 
   ---
   Divides the value by another. The [arithmetic
-  operator](../../../../../docs/manual/flan/operators.md#arithmetic-operators)
+  operator](../../../../../docs/flan/operators.md#arithmetic-operators)
   `/` calls this, as `x / y`.
 
   ```console
@@ -517,7 +517,7 @@ export final class Float extends Value {
 
   ---
   Converts the value to an `int`, exactly. The [coercion
-  operator](../../../../../docs/manual/flan/operators.md#the-coercion-operator-as)
+  operator](../../../../../docs/flan/operators.md#the-coercion-operator-as)
   calls this, as `x as Int`.
 
   A value which is not a whole number is an error, and so are `nan` and the

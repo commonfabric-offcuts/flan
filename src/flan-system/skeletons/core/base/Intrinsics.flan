@@ -13,7 +13,7 @@ const Strings          = arrayOf(String)
 The object whose methods the operators call, as do the other forms of Flan which
 are not calls of a value's own methods. The manual's page on [the intrinsics
 object](../../../../../docs/manual/runtime/intrinsics.md) specifies it, and
-[desugaring](../../../../../docs/manual/flan/desugaring.md#binary-operators-and-the-intrinsics-object)
+[desugaring](../../../../../docs/flan/desugaring.md#binary-operators-and-the-intrinsics-object)
 has the call which each form is.
 
 Every program has it as `intrinsics`, without an import. Most of it is for the
@@ -49,7 +49,7 @@ export final class Intrinsics extends Object {
 
   ---
   The class [`Array`](./Array.flan), for the calls which parsing generates. The
-  [spreads](../../../../../docs/manual/flan/operators.md#spreads-and-as) which
+  [spreads](../../../../../docs/flan/operators.md#spreads-and-as) which
   make an array convert with it.
 
   ```console
@@ -129,7 +129,7 @@ export final class Intrinsics extends Object {
 
   * args:
     * length: How many holes, from `0` through the [most elements which an array
-      may have](../../../../../docs/manual/limits.md#arrays-and-integers).
+      may have](../../../../../docs/limits.md#arrays-and-integers).
   * returns: The array.
   ---
   public emptyArray(unused length :: Int) :: Array {
@@ -206,7 +206,7 @@ export final class Intrinsics extends Object {
 
   ---
   Calls the first value's method `op %` with the second. The [arithmetic
-  operator](../../../../../docs/manual/flan/operators.md#arithmetic-operators)
+  operator](../../../../../docs/flan/operators.md#arithmetic-operators)
   `%` calls this.
 
   ```console
@@ -226,7 +226,7 @@ export final class Intrinsics extends Object {
 
   ---
   Calls the first value's method `op &` with the second. The [bitwise
-  operator](../../../../../docs/manual/flan/operators.md#bitwise-operators) `&`
+  operator](../../../../../docs/flan/operators.md#bitwise-operators) `&`
   calls this.
 
   ```console
@@ -246,7 +246,7 @@ export final class Intrinsics extends Object {
 
   ---
   Calls the first value's method `op *` with the second. The [arithmetic
-  operator](../../../../../docs/manual/flan/operators.md#arithmetic-operators)
+  operator](../../../../../docs/flan/operators.md#arithmetic-operators)
   `*` calls this.
 
   ```console
@@ -266,7 +266,7 @@ export final class Intrinsics extends Object {
 
   ---
   Calls the first value's method `op **` with the second. The [arithmetic
-  operator](../../../../../docs/manual/flan/operators.md#arithmetic-operators)
+  operator](../../../../../docs/flan/operators.md#arithmetic-operators)
   `**` calls this.
 
   ```console
@@ -286,7 +286,7 @@ export final class Intrinsics extends Object {
 
   ---
   Calls the first value's method `op +` with the second. The [arithmetic
-  operator](../../../../../docs/manual/flan/operators.md#arithmetic-operators)
+  operator](../../../../../docs/flan/operators.md#arithmetic-operators)
   `+` calls this.
 
   ```console
@@ -308,7 +308,7 @@ export final class Intrinsics extends Object {
 
   ---
   Calls the first value's method `op -` with the second. The [arithmetic
-  operator](../../../../../docs/manual/flan/operators.md#arithmetic-operators)
+  operator](../../../../../docs/flan/operators.md#arithmetic-operators)
   `-` calls this.
 
   ```console
@@ -328,7 +328,7 @@ export final class Intrinsics extends Object {
 
   ---
   Calls the first value's method `op /` with the second. The [arithmetic
-  operator](../../../../../docs/manual/flan/operators.md#arithmetic-operators)
+  operator](../../../../../docs/flan/operators.md#arithmetic-operators)
   `/` calls this.
 
   ```console
@@ -526,7 +526,7 @@ export final class Intrinsics extends Object {
 
   ---
   Calls the first value's method `op <<` with the second. The [bitwise
-  operator](../../../../../docs/manual/flan/operators.md#bitwise-operators) `<<`
+  operator](../../../../../docs/flan/operators.md#bitwise-operators) `<<`
   calls this.
 
   ```console
@@ -663,7 +663,7 @@ export final class Intrinsics extends Object {
 
   ---
   Calls the first value's method `op >>` with the second. The [bitwise
-  operator](../../../../../docs/manual/flan/operators.md#bitwise-operators) `>>`
+  operator](../../../../../docs/flan/operators.md#bitwise-operators) `>>`
   calls this.
 
   ```console
@@ -683,7 +683,7 @@ export final class Intrinsics extends Object {
 
   ---
   Calls the first value's method `op ^` with the second. The [bitwise
-  operator](../../../../../docs/manual/flan/operators.md#bitwise-operators) `^`
+  operator](../../../../../docs/flan/operators.md#bitwise-operators) `^`
   calls this.
 
   ```console
@@ -703,7 +703,7 @@ export final class Intrinsics extends Object {
 
   ---
   Converts a value to a class. The [coercion
-  operator](../../../../../docs/manual/flan/operators.md#the-coercion-operator-as)
+  operator](../../../../../docs/flan/operators.md#the-coercion-operator-as)
   `as` calls this, and its section of the manual specifies the conversion. A
   value which is an instance of the class is the result itself. Otherwise the
   value's method `op as` is called with the class, and if that gives `void`, the
@@ -730,7 +730,7 @@ export final class Intrinsics extends Object {
 
   ---
   Tells whether a value is an instance of a class. The [instance-test
-  operator](../../../../../docs/manual/flan/operators.md#the-instance-test-operator-instanceof)
+  operator](../../../../../docs/flan/operators.md#the-instance-test-operator-instanceof)
   `instanceof` calls this, which calls the class's method `op instanceof from`
   with the value.
 
@@ -754,7 +754,7 @@ export final class Intrinsics extends Object {
 
   ---
   Calls the first value's method `op |` with the second. The [bitwise
-  operator](../../../../../docs/manual/flan/operators.md#bitwise-operators) `|`
+  operator](../../../../../docs/flan/operators.md#bitwise-operators) `|`
   calls this.
 
   ```console
@@ -788,7 +788,7 @@ export final class Intrinsics extends Object {
 
   ---
   Makes the text of a
-  [template](../../../../../docs/manual/flan/templates.md#templates), which
+  [template](../../../../../docs/flan/templates.md#templates), which
   calls this. The text is the pieces, with each hole's text between the two
   around it.
 
@@ -808,7 +808,7 @@ export final class Intrinsics extends Object {
     * holes: The holes, each a record with just these keys, all optional. A hole
       which cannot be rendered is an error.
       * `value`: The hole's value, left out for a [`?`
-        hole](../../../../../docs/manual/flan/templates.md#templates) whose
+        hole](../../../../../docs/flan/templates.md#templates) whose
         expression produced `void`.
       * `name`: The name of its directive, a symbol.
       * `keywords`: The directive's keyword arguments, a record.
@@ -918,7 +918,7 @@ export final class Intrinsics extends Object {
 
   ---
   The class [`Record`](./Record.flan), for the calls which parsing generates.
-  The [spreads](../../../../../docs/manual/flan/operators.md#spreads-and-as)
+  The [spreads](../../../../../docs/flan/operators.md#spreads-and-as)
   which make a record convert with it.
 
   ```console

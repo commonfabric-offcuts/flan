@@ -3394,7 +3394,7 @@ fn fval1_wtf8_token_order_mixed_depth_json_diagnostics_version_tty_and_catalog()
     );
     assert_eq!(tty_naked.as_deref(), Some("[true,true,true]"));
 
-    // Item 7: JSON/JSONC diagnostics match `docs/manual/flan/errors.md`.
+    // Item 7: JSON/JSONC diagnostics match `docs/flan/errors.md`.
     for (input, exp_col, exp_msg) in [
         ("01", 1, "Invalid number: `01`."),
         ("\"a", 3, "Unterminated string."),

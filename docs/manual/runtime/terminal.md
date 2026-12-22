@@ -32,7 +32,7 @@ them.
 
 Nothing about the terminal itself is an error: where there is no terminal, or one
 which does not answer, `.queryBackground()` [produces
-`void`](../flan/evaluation.md#producing-void).
+`void`](../../flan/evaluation.md#producing-void).
 
 Run with no controlling terminal:
 
@@ -46,7 +46,7 @@ $ flan --eval 'import { modeOf } from core:tty
 ## Asking the terminal
 
 `.queryBackground()` asks by the exchange which `fvi` and `flan` use for their
-own palettes, where their [color mode](../terminal-output.md#the-color-mode) is
+own palettes, where their [color mode](../../tools/terminal-output.md#the-color-mode) is
 detected. It puts the terminal in raw mode, and restores it after, whatever
 comes of it, but for a signal which ends the process during the exchange,
 which the exchange cannot act on: `SIGINT` or `SIGTERM` leaves the terminal in
@@ -72,7 +72,7 @@ answer is not understood, has given no color.
   neither is waited for up to one second. A reply which arrives after the
   waiting has stopped is left on the terminal's input, for whatever reads it
   next to read as typed, but for an interactive `flan` session's prompt, which
-  [drops it](../flan-cmd/README.md#printing-errors-and-leaving).
+  [drops it](../../tools/flan.md#printing-errors-and-leaving).
 
 The replies come back mixed with whatever the user has typed at the terminal and
 no program has read yet, and reading them reads that too. Input that arrives

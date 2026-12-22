@@ -15,41 +15,41 @@ Contents:
 * [Data model](./data-model/README.md): the types of `FabricValue`s and what
   they share, with a link to each type's page, which has its FVAL1 syntax,
   canonical output, Flan syntax, and methods.
-  * [Hashing](./data-model/hashing.md): `.hash()` and the hash
+  * [Hashing](../formats/hashing.md): `.hash()` and the hash
     algorithms.
 * Formats, the syntaxes in which values are read and written:
-  * [FVAL1](./formats/fval1/README.md): the native text format of the data
+  * [FVAL1](../formats/fval1/README.md): the native text format of the data
     model, its lexical structure, its output forms, and its grammar.
-  * [FVJ1](./formats/fvj1.md): the JSON-based wire format, and how values map
+  * [FVJ1](../formats/fvj1.md): the JSON-based wire format, and how values map
     onto it.
-  * [JSON and JSONC](./formats/json.md): plain JSON, with and without
+  * [JSON and JSONC](../formats/json.md): plain JSON, with and without
     comments, and how values map onto it.
-  * [The `debug` output form](./formats/debug.md): a way to write any value at
+  * [The `debug` output form](../formats/debug.md): a way to write any value at
     all, for a person to read.
-  * [Styled output](./formats/styled-output.md): text in any of the formats,
+  * [Styled output](../formats/styled-output.md): text in any of the formats,
     colored with ANSI escape sequences, and laid out to a width.
-* [Flan](./flan/README.md): the language, its programs and expressions,
+* [Flan](../flan/README.md): the language, its programs and expressions,
   and how it extends FVAL1.
-  * [Errors](./flan/errors.md): every syntax error and runtime error, of
+  * [Errors](../flan/errors.md): every syntax error and runtime error, of
     the formats and Flan alike, and the exact text of each.
-  * [Flan AST types](./flan/ast/README.md): what parsing a program produces, as
+  * [Flan AST types](../flan/ast/README.md): what parsing a program produces, as
     values of the data model.
-  * [Code style](./flan/style.md): how to lay out and name Flan code.
+  * [Code style](../flan/style.md): how to lay out and name Flan code.
   * [Differences from JavaScript and
-    TypeScript](./flan/differences-from-javascript.md): where Flan and FVAL1
+    TypeScript](../flan/differences-from-javascript.md): where Flan and FVAL1
     depart from those languages on purpose, and why.
 * [Runtime library](./runtime/README.md): what an evaluating context provides
   beyond Flan itself, such as the `core:` import sources, and what a vat is
   granted.
-* [`fvi` CLI tool](./fvi/README.md)
-* [`flan` command](./flan-cmd/README.md): running a Flan program, as a script or
+* [`fvi` CLI tool](../tools/fvi.md)
+* [`flan` command](../tools/flan.md): running a Flan program, as a script or
   interactively.
-* [Terminal output](./terminal-output.md): how `fvi` and `flan` color and lay
+* [Terminal output](../tools/terminal-output.md): how `fvi` and `flan` color and lay
   out what they write to a terminal, and their `--tty` option.
-* [`flan` library](./library.md)
-* [Limits](./limits.md): the limits of the data model and formats, of the
+* [`flan` library](../tools/README.md)
+* [Limits](../limits.md): the limits of the data model and formats, of the
   language, and of this implementation, collected in one place.
-* [Future directions](./future-directions/README.md): directions under
+* [Future directions](../future-directions/README.md): directions under
   consideration, not commitments.
 
 ## References

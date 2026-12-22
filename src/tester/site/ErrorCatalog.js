@@ -28,7 +28,7 @@ import { SitePaths } from './SitePaths.js';
  * one for each problem of `ProblemCatalog`, in the order of their names, with
  * its tag and fields, the templates of its message, and its description from
  * `ProblemDocs`, as Markdown. The description is written relative to the page
- * of the catalog, `docs/manual/flan/errors.md`, and so is everything else in
+ * of the catalog, `docs/flan/errors.md`, and so is everything else in
  * an entry. Runtime-neutral: the caller hands in the two classes of the built
  * library, and the text of `ProblemDocs.js`, where the line of each problem's
  * docs is found.
@@ -162,7 +162,7 @@ export class ErrorCatalog {
   //
 
   /** @type {string} The path of the page of the catalog. */
-  static PAGE = 'docs/manual/flan/errors.md';
+  static PAGE = 'docs/flan/errors.md';
 
   /**
    * @type {string} The path of the code which has the problems, their fields,

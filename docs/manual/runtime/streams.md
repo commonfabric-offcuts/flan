@@ -22,7 +22,7 @@ An output stream is an [object](./object.md) of the [class](./class.md)
 `OutputStream`, which `.class` yields, and has what every object has. What
 it prints goes where the evaluating context says its stream is. In `fvi`,
 `stdout` and `stderr` are the standard output and standard error of the
-process, whatever [output options](../fvi/README.md#printing) are given. A
+process, whatever [output options](../../tools/fvi.md#printing) are given. A
 program embedding the library gives a vat its streams when it makes the vat;
 a stream it gives none for is not bound. A stream a
 [file system](./file-system.md) opens to write writes to its file.
@@ -34,7 +34,7 @@ an output stream has the methods which the class's [reference
 page](../../../src/flan-system/skeletons/core/base/OutputStream.flan) specifies:
 `.printStr()` and `.writeBytes()`, `.close()`, and the getters `.isTerminal` and
 `.columns`. Every method but the getters produces
-[`void`](../flan/evaluation.md#producing-void): a call of one is for what it
+[`void`](../../flan/evaluation.md#producing-void): a call of one is for what it
 does.
 
 The getters are facts about where the output goes, which the evaluating context
@@ -73,13 +73,13 @@ which it may be given or not, is:
 
 In detail:
 
-* **`style`** is a [style record](../formats/styled-output.md#style-records), as
+* **`style`** is a [style record](../../formats/styled-output.md#style-records), as
   an entry of a palette is: any of `bold` and `dim` (booleans), `color` (the
   foreground), and `background`, each color exactly [one
-  color](../formats/styled-output.md#colors).
+  color](../../formats/styled-output.md#colors).
 
 The whole string is printed in the style: each line of it begins with the
-style's [escape sequence](../formats/styled-output.md#how-a-span-is-written) and
+style's [escape sequence](../../formats/styled-output.md#how-a-span-is-written) and
 ends reset, with the newline between two lines written bare, so that the style
 never runs past a line's end or into what is printed next. Nothing else changes:
 nothing is added, the text is not wrapped or padded (there is no width), and an
@@ -99,7 +99,7 @@ program:1:1-59: Method `.printStr()` takes no keyword argument `color`.
 
 A keyword other than `style`, a value of the wrong class, or a record which
 is not a well-formed style record is a
-[runtime error](../flan/errors.md#runtime-error-catalog), and nothing of the
+[runtime error](../../flan/errors.md#runtime-error-catalog), and nothing of the
 string is printed.
 
 ## Writes which fail
@@ -108,14 +108,14 @@ A print or a write to an output stream can fail where the output goes: a disk
 fills up, say, or the standard output is a file opened only to read. In `flan`
 and `fvi`, and for a stream which a [file system](./file-system.md) opens, the
 failure is the runtime error
-[`StreamWriteFailed`](../flan/errors.md#streamwritefailed),
+[`StreamWriteFailed`](../../flan/errors.md#streamwritefailed),
 <code>Cannot write to &#96;<i>stream</i>&#96;: <i>code</i>.</code>, where
 _code_ is the host's error code alone, such as `ENOSPC` or `EBADF`, located at
 the call which found it. `flan` and `fvi` write the standard output in batches,
 writing out what they hold back of it before each read and before anything else
 is written to either standard stream, and otherwise once it reaches a size which
-is not specified (see [`flan`](../flan-cmd/README.md#running) and
-[`fvi`](../fvi/README.md#reading-a-series-of-values-the-default)), so a failure
+is not specified (see [`flan`](../../tools/flan.md#running) and
+[`fvi`](../../tools/fvi.md#reading-a-series-of-values-the-default)), so a failure
 of `stdout` can come to light at a later call: a later print to `stdout`, a
 print to `stderr`, or a read of `stdin` or of a file. What they still hold back
 when the program ends is written out then, and a failure in writing it, which no
@@ -155,13 +155,13 @@ An input stream is an [object](./object.md) of the [class](./class.md)
 where the evaluating context says its input is, each read waiting until the
 bytes are there or the input has ended. In `flan` and `fvi`, `stdin` is the
 standard input of the process, which the tool shares with the program where
-it reads stdin itself: see [`flan`](../flan-cmd/README.md#running) and
-[`fvi`](../fvi/README.md#expressions). A program embedding the library gives
+it reads stdin itself: see [`flan`](../../tools/flan.md#running) and
+[`fvi`](../../tools/fvi.md#expressions). A program embedding the library gives
 a vat its `stdin`, if any, as a source of bytes when it makes the vat. A
 stream a [file system](./file-system.md) opens to read reads from its file.
 
 At the end of the input, a read produces `void`, so that
-[`??`](../flan/operators.md#the-void-wrangler) gives what to use instead.
+[`??`](../../flan/operators.md#the-void-wrangler) gives what to use instead.
 
 A stream may be closed by the evaluating context as well as by the program:
 a tool which reads stdin itself, as `flan` reads a program given as `-` and
@@ -197,7 +197,7 @@ be there to look at, or the input must end; it is not taken. A newline after a
 value is left for the next read: a value read skips it as whitespace, and a
 byte read gives it.
 
-When a value read fails with a [syntax error](../flan/errors.md#syntax-errors)
+When a value read fails with a [syntax error](../../flan/errors.md#syntax-errors)
 (an invalid UTF-8 byte sequence included), how much of the input it took is
 unspecified, so what a later read of the stream gives is unspecified as well
 until the stream is rewound.
@@ -206,7 +206,7 @@ A plain `InputStream` does not count lines and columns: `.readToEnd()` on a
 plain stream locates its syntax errors from where that read began. A
 `RewindableInputStream` counts lines and columns over all the bytes taken from
 where it started, by reads of either kind, as the
-[errors page](../flan/errors.md#location) counts them over text: a line break
+[errors page](../../flan/errors.md#location) counts them over text: a line break
 is the byte `\n` or `\r`, or the two together (even when two reads split them),
 and every byte but a UTF-8 continuation byte (`0x80` through `0xbf`) is a
 column, so a character is one. In `@newlineTerminated` string reads a bare `\r`
@@ -310,7 +310,7 @@ not constructable with `new`) is a handle returned by
 Within the limit a mark is given, `maxBytes: n`, byte reads (`readByte()`,
 `readBytes()`) are exact: all _n_ bytes may be read, and reading past _n_ when
 input remains fails with
-[`MarkLimitExceeded`](../flan/errors.md#marklimitexceeded) (`{ limit }`).
+[`MarkLimitExceeded`](../../flan/errors.md#marklimitexceeded) (`{ limit }`).
 `readSome()` obeys marks and their limits the same way. `maxBytes: 0` is
 allowed: 0-byte and end-of-input reads succeed, and any byte read when input
 remains fails with `MarkLimitExceeded { limit: 0 }`. Multiple marks may be live

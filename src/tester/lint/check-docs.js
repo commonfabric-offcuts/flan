@@ -12,7 +12,7 @@
  * * Flan's reserved words: the words of `WORDS` in
  *   `src/flan-js/flan-ast/export/ReservedWords.js` must be exactly the
  *   words in the table of the "Reserved words" section of
- *   `docs/manual/flan/grammar.md`, in the same order.
+ *   `docs/flan/grammar.md`, in the same order.
  * * The version of Unicode: the one which the `README.md` of the directory of
  *   Unicode's data files states must be the one in "This release provides
  *   Unicode <version>" in `docs/manual/runtime/implementation.md`, which
@@ -171,11 +171,11 @@ function main() {
   const wordsInCode = reservedWordsInCode(readFileSync(
     `${projectDir}/src/flan-js/flan-ast/export/ReservedWords.js`, 'utf-8'));
   const wordsInDocs = reservedWordsInDocs(readFileSync(
-    `${projectDir}/docs/manual/flan/grammar.md`, 'utf-8'));
+    `${projectDir}/docs/flan/grammar.md`, 'utf-8'));
 
   if (wordsInCode.join(' ') !== wordsInDocs.join(' ')) {
     problems++;
-    console.error('docs/manual/flan/grammar.md: the reserved-word table differs '
+    console.error('docs/flan/grammar.md: the reserved-word table differs '
       + 'from `ReservedWords.WORDS`.');
     console.error(`  code: ${wordsInCode.join(' ')}`);
     console.error(`  docs: ${wordsInDocs.join(' ')}`);

@@ -5,7 +5,7 @@ Runtime library: making vats
 program in a vat of its own, with its own identities and only the
 capabilities it is granted, and to call it. It is the [`object`](./object.md)
 a program has as `vats` where the evaluating context grants it:
-[`flan`](../flan-cmd/README.md) does, and `fvi` does not. A program which is
+[`flan`](../../tools/flan.md) does, and `fvi` does not. A program which is
 not granted it cannot make vats.
 
 A vat made this way is one program, fixed when the vat is made, and so is its
@@ -43,12 +43,12 @@ declared around the whole program is, so what the program declares hides an
 entry of the same name.
 
 * A free name which the grant has no entry for is an [unbound
-  variable](../flan/errors.md#unboundvariable), an error of `vats.make()`,
+  variable](../../flan/errors.md#unboundvariable), an error of `vats.make()`,
   whatever kind of program it is.
 * The grant is a record, and anything else is an error of `vats.make()`. One
   which is left out is the same as an empty one.
 * An entry's key may be any string, since [any string may be a
-  name](../flan/expressions.md#expressions). One which no free name of the
+  name](../../flan/expressions.md#expressions). One which no free name of the
   program has is no harm, and the program cannot reach its value.
 
 All of the grant's entries, the ones the program does not use included, cross
@@ -102,7 +102,7 @@ entry4:1:1-9: Method `.init()` takes 0 arguments; got 1.
 ```
 
 A program is made into the form a vat runs by
-[desugaring](../flan/desugaring.md): its body becomes a function, the
+[desugaring](../../flan/desugaring.md): its body becomes a function, the
 **init function**, which `vat.init(...)` calls, and which gives the face.
 
 ### Top-level programs
@@ -133,9 +133,9 @@ any error of a vat's, and the vat lives on for the next run. An error in
 writing a result is the writing's, located by none of the program's text.
 
 The face and its class are the program's, made by its
-[desugaring](../flan/desugaring.md#programs-and-imports), and take the
+[desugaring](../../flan/desugaring.md#programs-and-imports), and take the
 vat's sequence numbers, before any the program's own text takes.
-[`fvi`](../fvi/README.md#expressions) runs its program this way, in a vat of its
+[`fvi`](../../tools/fvi.md#expressions) runs its program this way, in a vat of its
 own, granted the capabilities its page lists, and initialized with its result
 file and the format `--write-format` names.
 
@@ -174,7 +174,7 @@ $ flan
 
 Besides [an object's](../../../src/flan-system/skeletons/core/base/Object.flan),
 `vats` has one method, `.make()`, which makes a vat of a program's AST, a
-[`ProgramAst`](../flan/ast/ProgramAst.md), with a [grant](#the-grant). The class
+[`ProgramAst`](../../flan/ast/ProgramAst.md), with a [grant](#the-grant). The class
 `Vats`' [reference
 page](../../../src/flan-system/skeletons/core/base/Vats.flan) specifies it.
 
@@ -298,9 +298,9 @@ there: a vat which passes its own `exit` lets the receiver end it, and a
     of its own.
   * An unbound variable, the first name which the program uses free and which
     its grant has no entry for (see
-    [`UnboundVariable`](../flan/errors.md#unboundvariable)).
+    [`UnboundVariable`](../../flan/errors.md#unboundvariable)).
   * An import of what is not there (see
-    [`ImportNoName`](../flan/errors.md#importnoname) and its kin).
+    [`ImportNoName`](../../flan/errors.md#importnoname) and its kin).
 
   The last two are located in the given program, not the caller's, by the fact
   `span` of their problems, a record as a stack frame's `span` is, which
@@ -312,13 +312,13 @@ there: a vat which passes its own `exit` lets the receiver end it, and a
   catch it. The vat lives on, unless the call was `init`: a vat whose
   initialization did not complete ends, with the problem `VatInitFailed`.
 * The vat itself **ends** when its program calls `exit`, raises an error
-  which [ends the run](../flan/errors.md#errors-which-end-the-run) (one past
+  which [ends the run](../../flan/errors.md#errors-which-end-the-run) (one past
   the implementation's limits, say), or meets a failure of the engine (such
   as running out of stack). The call raises a catchable `VatEnded` error in
   the calling vat, and so does every later call: <code>The vat has ended:
   <i>reason</i></code>, whose `cause` is an `Error` of the problem which
   ended it (`Exited { status }` for `exit`,
-  [`EngineFailure`](../flan/errors.md#enginefailure) for a failure of the
+  [`EngineFailure`](../../flan/errors.md#enginefailure) for a failure of the
   engine). For an error which ended it, the cause has that error's stack, as
   an error made again in the calling vat does, so that the controller can say
   where in the vat's program the error arose; for any other ending, its stack

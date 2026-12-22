@@ -7,9 +7,9 @@ arguments of the invocation, and the environment variables. A vat's
 [grant](./imports.md#the-grant) holds them, as `args`, `argv`, and `env`,
 and a program uses those it wants by name.
 `fvi` provides all three, in every mode, and the
-[`fvi` manual](../fvi/README.md#expressions) states what it puts there; so
+[`fvi` manual](../../tools/fvi.md#expressions) states what it puts there; so
 does `flan`, for the program it runs (see the
-[`flan` command](../flan-cmd/README.md#running)). A program embedding the
+[`flan` command](../../tools/flan.md#running)). A program embedding the
 library provides its own.
 
 ## The values
@@ -18,7 +18,7 @@ library provides its own.
   [`array`](../../../src/flan-system/skeletons/core/base/Array.flan) of values.
   Which arguments those are, and how each raw argument became a value, is the
   host's business: in `fvi`, they are the command-line arguments after the
-  expression, each translated per [`--arg-format`](../fvi/README.md#arguments);
+  expression, each translated per [`--arg-format`](../../tools/fvi.md#arguments);
   in `flan`, the arguments after the program, each a `string`.
 * `argv :: [...String]` -- The raw arguments of the invocation, as an array of
   [`string`](../../../src/flan-system/skeletons/core/base/String.flan)s: the
@@ -47,7 +47,7 @@ variables of the process, which are bytes:
   each of their bytes.
 * What `fvi` and `flan` read from their arguments, they read from that text: an
   option and its value, a program, an argument which `fvi`'s
-  [`--arg-format`](../fvi/README.md#arguments) parses, and a path, which then
+  [`--arg-format`](../../tools/fvi.md#arguments) parses, and a path, which then
   names the file whose name is that text in UTF-8 (so a file whose name is not
   well-formed UTF-8 cannot be named).
 * A variable whose name is not well-formed UTF-8, or is longer than a record key

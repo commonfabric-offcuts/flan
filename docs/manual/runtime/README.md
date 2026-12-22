@@ -1,8 +1,8 @@
 Runtime library
 ===============
 
-The [data model](../data-model) defines values, [Flan](../flan), built on the
-[FVAL1](../formats/fval1) value syntax, defines the programs that compute with
+The [data model](../data-model) defines values, [Flan](../../flan), built on the
+[FVAL1](../../formats/fval1) value syntax, defines the programs that compute with
 them, and the **language runtime** is what evaluates those. A context that
 invokes the runtime, such as the `fvi` or `flan` tool or a program embedding the
 `flan` library, provides more than Flan: the bindings a program starts from,
@@ -90,7 +90,7 @@ names, as its `build`'s `version`. Given the same input, every implementation of
 a release which complies behaves as they specify, and nothing which the code can
 see differs from one such implementation to another, or from one run to
 another. So two implementations of a release can evaluate a vat in step, and a
-vat can be [replayed](../future-directions/replaying-a-vat.md) on any
+vat can be [replayed](../../future-directions/replaying-a-vat.md) on any
 implementation which complies, of the release which the vat ran on. This is
 about a single vat: what can happen in it, and what it can observe. It makes no
 claim that a network of vats is replayable together.
@@ -120,23 +120,23 @@ replay gives a vat its input again, from a log. The input is:
   streams, as spans' `path`s hold them (`program`, a file's path, `stdin`).
 * What [`core:implementation`](./implementation.md) holds: the build's name and
   version, and the figures of the implementation's own limits.
-* In an [interactive session](../flan-cmd/README.md#interactive-session), each
+* In an [interactive session](../../tools/flan.md#interactive-session), each
   entry, as it is typed.
 
 An implementation which complies departs from the specification in one way
 alone: by failing. An **engine failure** is a failure of what runs the
 program, not of the program: the engine running out of stack, or failing
 otherwise, which is the problem
-[`EngineFailure`](../flan/errors.md#enginefailure), or running out of memory,
+[`EngineFailure`](../../flan/errors.md#enginefailure), or running out of memory,
 which ends the process. An error past one of the implementation's [own
-limits](../limits.md#limits-of-this-implementation) (its bound on strings,
+limits](../../limits.md#limits-of-this-implementation) (its bound on strings,
 say) is a failure of the same kind. Each is outside the specification by
 definition: where one implementation fails, another need not. What keeps the
 vat in which one happens from observing that divergence is the rule that no
 code in a vat can catch such a failure: it ends the run at once (or, in a vat
 which a program made, that vat), and no `catch` or `finally` in the vat runs
 on its way out (see [errors which end the
-run](../flan/errors.md#errors-which-end-the-run)). Without that rule, a
+run](../../flan/errors.md#errors-which-end-the-run)). Without that rule, a
 program could catch the failure and go on, and its behavior could turn on
 where one implementation's limits fall.
 
@@ -161,8 +161,8 @@ These are gaps in the specification, which it has yet to close:
 
 * The exact [sequence numbers](./iota.md#sequence-numbers) of `iota`s are not
   specified, but code can observe them: by `.sequence`, in the [`debug`
-  form](../formats/debug.md#identity-bearing-objects), and in a [`flan`
-  hash](../data-model/hashing.md#the-flan-algorithm).
+  form](../../formats/debug.md#identity-bearing-objects), and in a [`flan`
+  hash](../../formats/hashing.md#the-flan-algorithm).
 * After a read fails, how much of the input it took is not specified, and so
   neither is what a later read of the stream gives (see [mixing
   reads](./streams.md#mixing-reads)).
@@ -171,25 +171,25 @@ These are gaps in the specification, which it has yet to close:
   finds a failure in writing it, which code can catch (see [writes which
   fail](./streams.md#writes-which-fail)).
 * Past one of an implementation's [FVJ1
-  guarantees](../formats/fvj1.md#implementation-guarantees), nothing is
+  guarantees](../../formats/fvj1.md#implementation-guarantees), nothing is
   promised of what becomes of a value.
 * Of a few kinds of value, it is not specified whether two are the [same
-  value](../limits.md#the-same-value): what one literal gives each time it is
+  value](../../limits.md#the-same-value): what one literal gives each time it is
   evaluated, the keyword arguments of messages which have none, the records
   which `intrinsics.record()` makes of no arguments, and a value which crosses
   into another vat, and what it is there. A [comparison past the
-  limit](../limits.md#comparisons-past-the-limit) on depth of such values is
+  limit](../../limits.md#comparisons-past-the-limit) on depth of such values is
   an error, which ends the run, or not, as they are the same value or not, and
   so whether the code after it runs is not specified either.
 
 An interactive session departs from all of this on purpose: after a failure
 which ends the run, it goes on in the same vat, which may keep traces of the
-entry which failed (see [checkpoints](../flan-cmd/README.md#checkpoints)).
+entry which failed (see [checkpoints](../../tools/flan.md#checkpoints)).
 
 ## The global environment
 
 A program's **global environment** binds no names: a program
-[imports](../flan/imports.md#imports) what it uses from the
+[imports](../../flan/imports.md#imports) what it uses from the
 [import sources](./imports.md), the system's namespaces from `core:`; it
 takes its vat's capabilities through the names it uses free, as its vat's
 [grant](./imports.md#the-grant) hands them over; and an evaluating context
@@ -202,7 +202,7 @@ program given on a command line has the
 of the `core:` namespaces `base`, `dataFormats`, `errors`,
 `implementation`, and `tty`. A program
 binds names of its own with
-[`const` declarations](../flan/declarations.md#const-declarations).
+[`const` declarations](../../flan/declarations.md#const-declarations).
 
 Every vat has its **built-in objects**, which its grant holds, each under
 its name (beside `args`, `argv`, and `env`; see
@@ -224,7 +224,7 @@ standard set, the same in every vat.)
 The comparison, arithmetic, and bitwise operators, messages, and the
 pickle, array, and record literals with expressions in them call its
 methods without any name being looked up (see
-[Flan AST types](../flan/ast/intrinsics-object.md)), so a program's
+[Flan AST types](../../flan/ast/intrinsics-object.md)), so a program's
 binding of the name `intrinsics` does not change what they do. The vat's
 own intrinsics hold the vat's [exit breaker](./breaker.md#the-exit-breaker),
 `intrinsics.exit`, too, which is not in its grant.
@@ -282,16 +282,16 @@ can be an array element, a record value, a pickle's payload, or an
 argument, `.class` yields its class, and it takes `.hash()`. It
 differs where data is required:
 
-* It cannot be written as [FVAL1](../formats/fval1/README.md),
-  [FVJ1](../formats/fvj1.md), or [JSON](../formats/json.md), alone or inside
+* It cannot be written as [FVAL1](../../formats/fval1/README.md),
+  [FVJ1](../../formats/fvj1.md), or [JSON](../../formats/json.md), alone or inside
   another value: each is a
-  [runtime error](../flan/errors.md#fval1-encoding-errors). The
-  [`debug` form](../formats/debug.md) writes it.
+  [runtime error](../../flan/errors.md#fval1-encoding-errors). The
+  [`debug` form](../../formats/debug.md) writes it.
 * It has no syntax: a program gets one from the environment or from a call.
-* The [`fid1`](../data-model/hashing.md#the-fid1-algorithm) hash algorithm
+* The [`fid1`](../../formats/hashing.md#the-fid1-algorithm) hash algorithm
   hashes data, so hashing an identity-bearing object with it, or a value
   with one inside, is a runtime error. The
-  [`flan`](../data-model/hashing.md#the-flan-algorithm) algorithm hashes
+  [`flan`](../../formats/hashing.md#the-flan-algorithm) algorithm hashes
   one, by its sequence number.
 
 ## References

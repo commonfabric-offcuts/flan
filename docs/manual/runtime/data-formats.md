@@ -12,17 +12,17 @@ writes one to it, taking the stream as an argument. The formats are in
 
 | Name       | Format                                                    | Read | Written |
 |:-----------|:----------------------------------------------------------|:----:|:-------:|
-| `debug`    | The [`debug` form](../formats/debug.md)                   |      | yes     |
-| `flanCode` | [Flan](../flan/README.md) code, read as its AST           | yes  |         |
-| `fval1`    | [FVAL1](../formats/fval1/README.md)                       | yes  | yes     |
-| `fvj1`     | [FVJ1](../formats/fvj1.md)                                | yes  | yes     |
-| `json`     | [JSON](../formats/json.md)                                | yes  | yes     |
+| `debug`    | The [`debug` form](../../formats/debug.md)                   |      | yes     |
+| `flanCode` | [Flan](../../flan/README.md) code, read as its AST           | yes  |         |
+| `fval1`    | [FVAL1](../../formats/fval1/README.md)                       | yes  | yes     |
+| `fvj1`     | [FVJ1](../../formats/fvj1.md)                                | yes  | yes     |
+| `json`     | [JSON](../../formats/json.md)                                | yes  | yes     |
 | `jsonc`    | JSON with comments                                        | yes  | yes     |
 | `string`   | Text, as [`string`](../../../src/flan-system/skeletons/core/base/String.flan) values       | yes  |         |
 
 These are the formats of `fvi`'s
-[`--read-format`](../fvi/README.md#the-read-format-and-its-variants) and
-[`--write-format`](../fvi/README.md#output),
+[`--read-format`](../../tools/fvi.md#the-read-format-and-its-variants) and
+[`--write-format`](../../tools/fvi.md#output),
 under the same names (`flanCode` is `flan-code` there): `fvi` reads its
 input and writes its results with the same formats. A format a direction does not go has no method for it, so
 calling it is the usual error of a missing method.
@@ -49,7 +49,7 @@ $ printf '[1, 2] {"a": 3}' | flan --eval 'import { RewindableInputStream } from 
 
 A data format is an [object](./object.md), whose `iota` is named as the format
 is. So it is [equal](../data-model/README.md#equality) only to itself, and the
-[`debug` form](../formats/debug.md) alone writes it, as `#ValueFormat(json)`.
+[`debug` form](../../formats/debug.md) alone writes it, as `#ValueFormat(json)`.
 
 Its [class](./class.md) is under `DataFormat`, so <code><i>x</i> instanceof
 DataFormat</code> holds of every data format, and `:: DataFormat` is the guard
@@ -146,7 +146,7 @@ In detail:
   where the format has them) before the value, and the value. The value needs
   no delimiting from what follows it beyond what the syntax requires.
 * `string.reader(stream, split: ?split)` splits text into strings as `fvi`'s
-  [`string` variants](../fvi/README.md#reading-strings) do, where `split` is
+  [`string` variants](../../tools/fvi.md#reading-strings) do, where `split` is
   `@newlineSeparated` (the default), `@newlineTerminated`, `@nullSeparated`, or
   `@nullTerminated`. A newline is `\n`, `\r`, or `\r\n`; a null is the byte
   `0x00`:
@@ -181,7 +181,7 @@ In detail:
 
 <code>format.readToEnd(<i>stream</i>)</code> reads the whole rest of an
 `InputStream` (or forwarder) as one value, as `fvi`'s
-[`whole-file` variant](../fvi/README.md#reading-exactly-one-value) reads a
+[`whole-file` variant](../../tools/fvi.md#reading-exactly-one-value) reads a
 whole input, and leaves the stream at its end on success.
 
 * In a value format (`fval1`, `fvj1`, `json`, `jsonc`), the rest of the input
@@ -196,17 +196,17 @@ whole input, and leaves the stream at its end on success.
   [reading Flan code](#reading-flan-code).
 
 The input is decoded as UTF-8 (see [Text
-encoding](../formats/fval1/README.md#text-encoding)). Input which is not
+encoding](../../formats/fval1/README.md#text-encoding)). Input which is not
 well-formed in the format, an invalid byte sequence included, is a [syntax
-error](../flan/errors.md#syntax-errors), whose location begins with the
+error](../../flan/errors.md#syntax-errors), whose location begins with the
 stream's name (``stdin:2:5: Unmatched `]`.``) and is counted from the stream's
 `.location` on a `RewindableInputStream`, or from where the read began on a
 plain `InputStream`. After a read fails with a syntax error, how much of the
 input it took is unspecified, so what a later read of that stream gives is
 unspecified as well. Giving a plain `InputStream` to `.reader()` raises
-[`StreamNotRewindable`](../flan/errors.md#streamnotrewindable); any other wrong
+[`StreamNotRewindable`](../../flan/errors.md#streamnotrewindable); any other wrong
 first argument or invalid keyword argument is a
-[runtime error](../flan/errors.md#runtime-errors), as is a read which the
+[runtime error](../../flan/errors.md#runtime-errors), as is a read which the
 source of the bytes fails, such as with an I/O error, reported by the host's
 error code alone: `` Cannot read from `stdin`: EIO. ``
 
@@ -274,8 +274,8 @@ while (true) {
 
 <code>flanCode.readToEnd(<i>stream</i>)</code> reads the whole rest of the
 input as the text of a Flan program, a block without its braces as a
-[`flan` program file](../flan-cmd/README.md) is, and produces its
-[AST](../flan/ast/README.md), the [`ProgramAst`](../flan/ast/ProgramAst.md) the
+[`flan` program file](../../tools/flan.md) is, and produces its
+[AST](../../flan/ast/README.md), the [`ProgramAst`](../../flan/ast/ProgramAst.md) the
 text parses to (its imports, and its body, a `Block`), as a value, with the
 spans of its nodes counted from where the read starts and its own span's
 `path` the stream's name, which the nodes inside it inherit. Like other
@@ -284,7 +284,7 @@ input at its end on success; a syntax error may be reported before the end of
 the input, and how much of the input a failed read took is unspecified.
 `flanCode` has no `.reader()` method: a program is never one of a series. Text
 which is not a well-formed program is a
-[syntax error](../flan/errors.md#syntax-errors), located in the input as a
+[syntax error](../../flan/errors.md#syntax-errors), located in the input as a
 whole, as a value format's is.
 
 ```console
@@ -302,7 +302,7 @@ stdin:2:5: Unmatched `]`.
 exactly one value of the format, as `.readToEnd()` reads the rest of a stream:
 _text_ is a `string`, or a `blob`, which is decoded as UTF-8 under the usual
 rules (an invalid sequence being a
-[syntax error](../flan/errors.md#syntax-errors)). Text holding no value, or
+[syntax error](../../flan/errors.md#syntax-errors)). Text holding no value, or
 more than one, is an error, as for `readToEnd`; for `string`, the result is the
 text itself (so <code>string.parse(<i>blob</i>)</code> decodes a blob); and for
 `flanCode`, it is the program's AST, as from
@@ -339,7 +339,7 @@ A syntax error which `parse`, `readToEnd`, or a reader's `read` raises is one a
 program can catch, as
 the problem `core.problem.NotWellFormed@1`, with the format's name, the
 error's message, and where in the text it is (see [syntax
-errors](../flan/errors.md#syntax-errors)):
+errors](../../flan/errors.md#syntax-errors)):
 
 ```console
 $ flan
@@ -401,7 +401,7 @@ In detail:
   made of a value before it is found that the format cannot write it is
   written before the error. Nothing else decides it: not the stream, and
   not the host's own options (`fvi`'s
-  [`--incremental-writes`](../fvi/README.md#incremental-writing) is about
+  [`--incremental-writes`](../../tools/fvi.md#incremental-writing) is about
   the results `fvi` writes, which it prints with this keyword argument).
 
 The defaults are these, and not those of `fvi`'s `--write-format` option,
@@ -411,7 +411,7 @@ A keyword which is neither one of these four nor a
 [style keyword argument](#the-style-keyword-arguments) (`format` included)
 is the runtime error of a keyword the method does not take; a value of the
 wrong class, or a symbol which names no layout, is a
-[runtime error](../flan/errors.md#runtime-error-catalog) too.
+[runtime error](../../flan/errors.md#runtime-error-catalog) too.
 
 The format and the keyword arguments say what `--write-format` says. A word
 of the option is the symbol of the same name: `compact` is `@compact`.
@@ -458,14 +458,14 @@ $ flan --eval 'import { json } from core:dataFormats; json.write(stdout, [1.5, 2
 
 Two more of `write`'s keyword arguments have the value's text styled, which is
 to say colored with ANSI escape sequences, and laid out to a width. They are for
-every format, and [styled output](../formats/styled-output.md) specifies what
+every format, and [styled output](../../formats/styled-output.md) specifies what
 each does to the text.
 
-* `palette :: ?Record`: the [palette](../formats/styled-output.md#palettes) to
+* `palette :: ?Record`: the [palette](../../formats/styled-output.md#palettes) to
   style the text by. Without it, the host's palette for the stream, if it has
   one; else the text is plain.
 * `width :: ?Int | @none`: the number of columns, from 50 through 10000, to [lay
-  the text out](../formats/styled-output.md#layout) to; or `@none`, for no
+  the text out](../../formats/styled-output.md#layout) to; or `@none`, for no
   limit, with which it is not laid out at all. Without it, the host's width for
   the stream, if it has one; else `@none`.
 
@@ -479,7 +479,7 @@ What a program leaves out, the host decides, for `stdout` and `stderr`, and for
 each by itself:
 
 * `flan` and `fvi` work a palette and a width out from where the stream goes,
-  and from their [`--tty` option](../terminal-output.md). So a stream which is
+  and from their [`--tty` option](../../tools/terminal-output.md). So a stream which is
   not a terminal is plain, and not laid out, unless that option says otherwise.
 * A host with no such settings prints the value plain, and not laid out. No host
   has any for a stream which a [file system](./file-system.md) opens, which is
@@ -508,5 +508,5 @@ A style keyword argument of the wrong class, a symbol which names no width, a
 width outside the range, a record which is not a well-formed palette (one with a
 color which is not exactly one color among them), or a `border` with no width of
 a number of columns is a [runtime
-error](../flan/errors.md#runtime-error-catalog), and nothing of the value is
+error](../../flan/errors.md#runtime-error-catalog), and nothing of the value is
 printed.

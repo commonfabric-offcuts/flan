@@ -978,7 +978,7 @@ made from, each a script in `src/tester/lint/`:
   source, and the fenced records in `docs/manual/runtime/tty.md` must match them
   byte for byte; and the reserved words of
   `src/flan-js/flan-ast/export/ReservedWords.js` must be those of the table in
-  `docs/manual/flan/grammar.md`, in the same order; and the version of Unicode
+  `docs/flan/grammar.md`, in the same order; and the version of Unicode
   which [the manual](../manual/runtime/implementation.md#the-unicode-version)
   states must be that of the data files in `src/vendor/unicode/`.
 * `check-changelog.js`: every section of `CHANGELOG.md` is a release's,
@@ -993,7 +993,7 @@ made from, each a script in `src/tester/lint/`:
   target's headings make, by GitHub's rules. An anchor on the `.flan` file of a
   module or a skeleton must be that of an entry of something which the file
   declares, or of a section, on the reference's page which is made from it. The
-  anchors of the catalog's page, `docs/manual/flan/errors.md`, are those of the
+  anchors of the catalog's page, `docs/flan/errors.md`, are those of the
   page with its entries, and a problem in an entry is reported at its problem's
   name and the line of `ProblemDocs.js` where its docs begin. Links inside code
   spans and fenced code are not links.
@@ -1086,7 +1086,7 @@ examples it ran and skipped.
 
 An example whose command is just `flan` is a transcript of an interactive
 session (see "Interactive session" in the
-[`flan` page](../manual/flan-cmd/README.md#interactive-session)):
+[`flan` page](../tools/flan.md#interactive-session)):
 
 ```console
 $ flan
@@ -1550,7 +1550,7 @@ command to run. It takes a few seconds, and the same input makes the same files.
   the [skeletons](./coding-guidelines/flan.md#skeletons): one for each import
   source, one for each built-in class, and an index. The repository has none of
   those pages. The entries of the manual's [catalog of runtime
-  errors](../manual/flan/errors.md#runtime-error-catalog) are made from the
+  errors](../flan/errors.md#runtime-error-catalog) are made from the
   built code too, `ProblemCatalog` and `ProblemDocs` (in
   `src/flan-js/error/export/`), by `ErrorCatalog.js`, and are put on their page
   in place of the paragraph which links to them on the site, by its URL; the
@@ -1739,7 +1739,7 @@ the heap's peak growth while it was read, in bytes per character of its
 text. Those are texts of one long token, about 8 million characters (a
 string literal of each kind, runs of hex and base64 digits, a hex `int`
 literal, and FVJ1 states), each within the implementation's
-[limits](../manual/limits.md): the `int` literal is mostly leading zeros,
+[limits](../limits.md): the `int` literal is mostly leading zeros,
 before the most digits the `int` limit allows, and the FVJ1 `BigInt@1`
 state, which is minimal and so has no leading zeros, is at that limit, about
 87 thousand characters. They are read as `fvi` reads them, in 64 KiB chunks

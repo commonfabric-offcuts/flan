@@ -47,11 +47,11 @@ data model that counts time, which a `quant` here holds with an `int` value:
   the difference between two days, each negative for a span running
   backwards.
 
-[FVJ1](../../../../../docs/manual/formats/fvj1.md) writes a `quant` under one of
+[FVJ1](../../../../../docs/formats/fvj1.md) writes a `quant` under one of
 these units with an `int` value as the `labs` value of that kind
 (`{"/EpochDay@1":...}`), and reads that form as such a `quant`; FVJ1 has no form
 for any other `quant`. The
-[`fid1`](../../../../../docs/manual/data-model/hashing.md#the-fid1-algorithm)
+[`fid1`](../../../../../docs/formats/hashing.md#the-fid1-algorithm)
 hash of such a `quant` is the hash `labs` gives the value. Only these four
 units, exactly as written here, are standard: another case (`EpochDay`), a
 version (`epochDay@1`), or a prefix is a unit like any other.
@@ -73,7 +73,7 @@ and `7.0` are; and the values `nan` are equal to each other, and `-0.0` is not
 equal to `0.0`, as for any `float`. A `quant` is not equal to a value of any
 other type, the pickle `#EpochDay@1(7)` included. A `quant` contains no other
 value: like a [`hash`](./Hash.flan), it is no level of
-[nesting](../../../../../docs/manual/limits.md#nesting-depth).
+[nesting](../../../../../docs/limits.md#nesting-depth).
 
 The [intra-type
 comparisons](../../../../../docs/manual/data-model/README.md#the-intra-type-comparisons)
@@ -159,7 +159,7 @@ stdin:1:8: Cannot use the quant unit `"a b"` in FVAL1: it is not a valid tag.
 * FVAL1 writes a `quant` only if its unit is in the tag syntax, none of which
   needs quoting; writing any other is an error
   (``Cannot write the quant unit `<unit>` as FVAL1.``), and the
-  [`debug` form](../../../../../docs/manual/formats/debug.md) writes it, quoted
+  [`debug` form](../../../../../docs/formats/debug.md) writes it, quoted
   where the unquoted syntax does not fit.
 * In compact form there is no whitespace: `#quant[epochDay:7]`.
 * In indented form, nothing comes between the `quant` and the `[`, and
@@ -189,7 +189,7 @@ tag   ::= (component ".")* component ("@" version)? | string
   [`string`](./String.flan) (`"abc def"`, `""`), whose content is the unit. Such
   a `quant` is a value like any other, but FVAL1 cannot write it.
 * Nothing in a `quant` is a value position: neither the unit nor the value
-  may be a [part](../../../../../docs/manual/flan/expressions.md#expressions),
+  may be a [part](../../../../../docs/flan/expressions.md#expressions),
   and a `(` in either place is a syntax error. The value is a number literal, a
   single token, so `#quant[si.meter@1: -5]` is the number `-5`, not an operation
   on `5`. Flan has no form that makes a `quant` from a unit or a number computed

@@ -7,7 +7,7 @@ the path its spans name (`program` for a program given on the command
 line, else the file it was loaded from), and `text`, its source text. A line
 which names a source shows the name as it is but for the characters which are
 not graphic, as a location shows its path (see [quoting in
-messages](../../docs/manual/flan/errors.md#quoting-in-messages)).
+messages](../../docs/flan/errors.md#quoting-in-messages)).
 ---
 
 import { locationOf, messageOf } from core:errors

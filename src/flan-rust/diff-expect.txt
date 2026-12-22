@@ -19,7 +19,7 @@ expect sequence-numbers
   rewrite both: s/(#[A-Z]\w*\()-?\d+(?=[,)])/$1_/g
 
 # A defect of the Rust's: the manual has the JS's message for this (the entry
-# for a braced `throw`'s keyword arguments in `docs/manual/flan/try-and-throw.md`,
+# for a braced `throw`'s keyword arguments in `docs/flan/try-and-throw.md`,
 # at its end).
 expect throw-with-a-repeated-keyword-argument
   baseline stderr: /: Cannot give the keyword argument `(cause|stack)` twice\.\n$/
@@ -27,7 +27,7 @@ expect throw-with-a-repeated-keyword-argument
 
 # A defect of the JS's: it names half of a character outside the Basic
 # Multilingual Plane after a backslash in a template, where the manual has the
-# whole character ("Invalid escape" in `docs/manual/flan/errors.md`).
+# whole character ("Invalid escape" in `docs/flan/errors.md`).
 expect template-escape-of-an-astral-character
   baseline stderr: /: Invalid escape: `\\\\u\{d[89ab][0-9a-f]{2}\}`\.\n$/
   tree stderr: /: Invalid escape: `\\[^\0-\uffff]`\.\n$/u
@@ -35,7 +35,7 @@ expect template-escape-of-an-astral-character
 # A defect of the JS's: in a block with a declaration after another statement,
 # which a `break` with no value is in, it locates the result which produces `void`
 # from partway through the declaration. The manual has it located at the result
-# (`docs/manual/flan/ast/BlockAst.md`).
+# (`docs/flan/ast/BlockAst.md`).
 # An example: `block b { stdout.printStr(""); unused const u = break b; => 1 }`.
 expect location-of-a-void-result-after-a-declaration
   input: /\b(const|let)\b/

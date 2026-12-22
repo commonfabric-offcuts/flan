@@ -3,11 +3,11 @@ Runtime library: `intrinsics`
 
 The **intrinsics object** is the [object](./object.md) whose methods the forms
 of Flan which are not calls of a value's own methods are defined as: each
-[comparison](../flan/operators.md#comparison-operators),
-[arithmetic](../flan/operators.md#arithmetic-operators), and [bitwise
-operator](../flan/operators.md#bitwise-operators), and the [coercion
-operator](../flan/operators.md#the-coercion-operator-as) `as`, is a call of one
-of its methods, and so is each [template](../flan/templates.md#templates), each
+[comparison](../../flan/operators.md#comparison-operators),
+[arithmetic](../../flan/operators.md#arithmetic-operators), and [bitwise
+operator](../../flan/operators.md#bitwise-operators), and the [coercion
+operator](../../flan/operators.md#the-coercion-operator-as) `as`, is a call of one
+of its methods, and so is each [template](../../flan/templates.md#templates), each
 [pickle
 literal](../../../src/flan-system/skeletons/core/base/Pickle.flan#flan-syntax)
 with an expression in it, each
@@ -91,7 +91,7 @@ specifies:
 
 Each argument of a method must be a value. A call with a number of arguments
 which the method does not take is a [runtime
-error](../flan/errors.md#runtime-error-catalog).
+error](../../flan/errors.md#runtime-error-catalog).
 
 ```console
 $ flan
@@ -105,8 +105,8 @@ The operators' methods are named for them with `infix ` before them, not `op `,
 because every value, this object included, already has methods named `op :==:`,
 `op ==`, `op :<=>:`, and `op <=>`, each of one argument: the receiver's own
 comparison with another value. (The method of an
-[arithmetic](../flan/operators.md#arithmetic-operators) or a
-[bitwise](../flan/operators.md#bitwise-operators) operator calls the operand's
+[arithmetic](../../flan/operators.md#arithmetic-operators) or a
+[bitwise](../../flan/operators.md#bitwise-operators) operator calls the operand's
 method named with `op `.)
 
 ## The operators call it directly
@@ -117,7 +117,7 @@ looking up any variable, so what a program binds the name `intrinsics` to
 in an inner scope (or any other name) has no bearing on what the operator
 does. (At a program's top, `intrinsics` is the prelude's, and may not be
 declared again.) In a program's
-[AST](../flan/ast/IntrinsicsAst.md), the target of such a call is an
+[AST](../../flan/ast/IntrinsicsAst.md), the target of such a call is an
 `Intrinsics` node, which stands for the object itself.
 
 ```console

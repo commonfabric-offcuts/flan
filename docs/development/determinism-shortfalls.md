@@ -108,7 +108,7 @@ run it replays.
 What falls short is the record's way in: a vat imports it, rather than being
 granted it, so a log of what crosses a vat's boundary does not hold it (an
 open question of [replaying a
-vat](../manual/future-directions/replaying-a-vat.md)). Closing that takes a
+vat](../future-directions/replaying-a-vat.md)). Closing that takes a
 replay to give the vat the logged record in place of its own.
 
 ## Reads after a failed read
@@ -153,7 +153,7 @@ as a reader's going away does.
 ## The same value
 
 The manual leaves it open whether some values are the [same
-value](../manual/limits.md#the-same-value), and the JS makes each the same:
+value](../limits.md#the-same-value), and the JS makes each the same:
 
 * What one literal gives each time it is evaluated, and one message whose
   arguments are all literals: the parser reads a literal with no expression in
@@ -173,7 +173,7 @@ value](../manual/limits.md#the-same-value), and the JS makes each the same:
   it: it crosses as itself.
 
 Code observes this by a [comparison past the
-limit](../manual/limits.md#comparisons-past-the-limit) on depth, which is
+limit](../limits.md#comparisons-past-the-limit) on depth, which is
 equal for the same value without looking into it: with `f` a function which
 returns a literal of 512 levels, `[f()] :==: [f()]` is `true` in the JS,
 where an implementation which made the value again for each evaluation would
@@ -187,7 +187,7 @@ each, whether the values are the same.
 ## Past the implementation's limits
 
 Past each of its own limits, which
-[limits](../manual/limits.md#limits-of-this-implementation) lists, the JS ends
+[limits](../limits.md#limits-of-this-implementation) lists, the JS ends
 the run, or the vat, with no code in it able to catch that, as the manual
 requires: the stack, with `EngineFailure`; the heap, by the end of the process
 (status `134`); its bound on strings, with `TextTooLong`, `WrittenTooLong`,
@@ -197,7 +197,7 @@ holds, 2^24, the most a V8 `Map` holds, with `EngineFailure` of the kind
 exceeded`). None is a shortfall in itself. But past an FVJ1 guarantee the JS
 handles the value, while the manual promises nothing of what an implementation
 does there (see [implementation
-guarantees](../manual/formats/fvj1.md#implementation-guarantees)), so one
+guarantees](../formats/fvj1.md#implementation-guarantees)), so one
 which refused it with an error which a `catch` could catch would diverge.
 
 The Rust implementation (`src/flan-rust`) uses explicit heap stacks for parsing
@@ -214,7 +214,7 @@ After an entry which a failure of the engine, an error which ends the run, or
 `Ctrl-C` stopped, a session restores a checkpoint and goes on in the same vat,
 which keeps the count of `iota`s, the positions of streams, and the state of
 child vats as the entry left them (see
-[checkpoints](../manual/flan-cmd/README.md#checkpoints)). So a later entry can
+[checkpoints](../tools/flan.md#checkpoints)). So a later entry can
 see how far the failed one got: after an entry whose recursion, making an
 `iota` a call, ran out of stack at about 680 calls, the next `iota` is
 `#Iota(690)`. This is the session's departure, by design, and not to be closed
@@ -234,7 +234,7 @@ but by starting a new session.
   terminal query's, whose answer, or none, is input.
 * **Case and locale.** The changes of case are of ASCII letters alone, a
   message's among them (see [quoting in
-  messages](../manual/flan/errors.md#quoting-in-messages)), and nothing
+  messages](../flan/errors.md#quoting-in-messages)), and nothing
   compares or formats by locale.
 * **Unicode data.** Which characters a message shows as escapes, and a string's
   display width, go by the release's [version of

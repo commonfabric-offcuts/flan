@@ -2,7 +2,7 @@
 Constructors of guards, the values which a program names after `::` to check an
 argument, a result, or a variable. The manual's page on [the
 constructors](../../../../docs/manual/runtime/guards.md) specifies them, and its
-page on [guards](../../../../docs/manual/flan/guards.md) covers where a guard is
+page on [guards](../../../../docs/flan/guards.md) covers where a guard is
 written and when it is checked.
 
 What follows a `::` is a bare name, so a guard made here is bound with `const`
@@ -15,7 +15,7 @@ a forwarder, or an object whose class defines both `.accepts()` and
 `.assertAccepts()`.
 
 **Naming a guard.** A `Guard` has a name, its `.name`, which is in the message
-of the [`NotAccepted`](../../../../docs/manual/flan/errors.md#notaccepted) error
+of the [`NotAccepted`](../../../../docs/flan/errors.md#notaccepted) error
 for a value it does not accept. Each function takes the keyword arguments `name`
 and `span`, to set it. The name is the first of these which there is:
 
@@ -78,7 +78,7 @@ false
   * element: The guard for the elements.
   * name: The guard's name.
   * span: Where the guard is made, a record with the fields of a
-    [`Span`](../../../../docs/manual/flan/ast/spans.md).
+    [`Span`](../../../../docs/flan/ast/spans.md).
 * returns: The guard.
 ---
 export fn arrayOf(
@@ -110,7 +110,7 @@ false
   * value: The value.
   * name: The guard's name.
   * span: Where the guard is made, a record with the fields of a
-    [`Span`](../../../../docs/manual/flan/ast/spans.md).
+    [`Span`](../../../../docs/flan/ast/spans.md).
 * returns: The guard.
 ---
 export fn exact(
@@ -123,7 +123,7 @@ export fn exact(
 Makes a guard which accepts the values for which a function returns `true`. To
 check a value, the guard calls the function with it. An error which the function
 throws is thrown by the check, and a result which is not a `boolean` is a
-[`GivenFunctionResult`](../../../../docs/manual/flan/errors.md#givenfunctionresult)
+[`GivenFunctionResult`](../../../../docs/flan/errors.md#givenfunctionresult)
 error.
 
 ```console
@@ -142,7 +142,7 @@ true
     [callable](../../../../docs/manual/runtime/function.md#callables).
   * name: The guard's name.
   * span: Where the guard is made, a record with the fields of a
-    [`Span`](../../../../docs/manual/flan/ast/spans.md).
+    [`Span`](../../../../docs/flan/ast/spans.md).
 * returns: The guard.
 ---
 export fn from(
@@ -171,7 +171,7 @@ true
   * more: Any other values.
   * name: The guard's name.
   * span: Where the guard is made, a record with the fields of a
-    [`Span`](../../../../docs/manual/flan/ast/spans.md).
+    [`Span`](../../../../docs/flan/ast/spans.md).
 * returns: The guard.
 ---
 export fn oneOf(
@@ -218,7 +218,7 @@ false
   * more: Any other guards.
   * name: The guard's name.
   * span: Where the guard is made, a record with the fields of a
-    [`Span`](../../../../docs/manual/flan/ast/spans.md).
+    [`Span`](../../../../docs/flan/ast/spans.md).
 * returns: The guard. It is a `Guard`, unless it is a lone member which is some
   other kind of guard.
 ---

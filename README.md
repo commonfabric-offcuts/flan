@@ -27,7 +27,7 @@ taken away, and a general "pickle" type for type-tagged data. It has
 its own text syntax, the Fabric Value syntax (FVAL, files `.fval`), which
 resembles JSON and JavaScript where that is convenient and deliberately
 diverges where it isn't (see [differences from JavaScript and
-TypeScript](./docs/manual/flan/differences-from-javascript.md)). The syntax,
+TypeScript](./docs/flan/differences-from-javascript.md)). The syntax,
 the canonical output forms, and the language, Flan, are all specified in the
 [manual](./docs/manual).
 
@@ -95,14 +95,14 @@ To build it and try it yourself, see the
 
 * [`docs/manual`](./docs/manual): the manual, covering the [data
   model](./docs/manual/data-model/README.md) (its types, what they share, and
-  hashing), the formats ([FVAL1](./docs/manual/formats/fval1/README.md) with its
+  hashing), the formats ([FVAL1](./docs/formats/fval1/README.md) with its
   lexical structure, output forms, and grammar;
-  [FVJ1](./docs/manual/formats/fvj1.md); [JSON](./docs/manual/formats/json.md);
-  [`debug`](./docs/manual/formats/debug.md)),
-  [Flan](./docs/manual/flan/README.md) (the language), the [runtime
+  [FVJ1](./docs/formats/fvj1.md); [JSON](./docs/formats/json.md);
+  [`debug`](./docs/formats/debug.md)),
+  [Flan](./docs/flan/README.md) (the language), the [runtime
   library](./docs/manual/runtime/README.md), the [`fvi` CLI
-  tool](./docs/manual/fvi/README.md), the [`flan`
-  library](./docs/manual/library.md), and the [limits](./docs/manual/limits.md)
+  tool](./docs/tools/fvi.md), the [`flan`
+  library](./docs/tools/README.md), and the [limits](./docs/limits.md)
   of the formats, of the language, and of this implementation.
 * [`src/flan-system`](./src/flan-system): Flan source which is part of the
   implementation, whose doc comments are the

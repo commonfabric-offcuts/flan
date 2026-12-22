@@ -15,7 +15,7 @@ and `fvi` grant the process's own.
   which is relative from the current directory. Nothing in a path is expanded,
   and `-` is just the name of a file.
 * A file which cannot be opened is the error
-  [`FileOpenFailed`](../../../../../docs/manual/flan/errors.md#fileopenfailed),
+  [`FileOpenFailed`](../../../../../docs/flan/errors.md#fileopenfailed),
   located at the call, with the host's code for why.
 * Each stream opened is a new object, named by its path, and is never a
   terminal. The program closes it with its `.close()`, and the evaluating

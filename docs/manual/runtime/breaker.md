@@ -2,7 +2,7 @@ Runtime library: breakers
 =========================
 
 A breaker is the [`object`](./object.md) that a
-[`block`](../flan/blocks.md#named-blocks-and-break) makes for the evaluation
+[`block`](../../flan/blocks.md#named-blocks-and-break) makes for the evaluation
 of its block: calling its method `break` ends that evaluation at once, and
 the `block` produces what the call gives it. <code>break <i>name</i>
 <i>expression</i></code> and <code>break <i>name</i></code> are such
@@ -67,7 +67,7 @@ its own.
 
 Ends the program, with the status, from 0 to 255, or 0 if none is given. A
 status of another class, or outside that range, is a [runtime
-error](../flan/errors.md#runtime-error-catalog), located at the argument, and
+error](../../flan/errors.md#runtime-error-catalog), located at the argument, and
 ends nothing.
 
 ### Examples

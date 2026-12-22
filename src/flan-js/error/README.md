@@ -9,5 +9,5 @@ but for `FlanAstError`, whose factories live in `flan-ast`'s
 
 ## References
 
-* The manual's `docs/manual/flan/errors.md`: every language-level message
+* The manual's `docs/flan/errors.md`: every language-level message
   this package produces, verbatim.

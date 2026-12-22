@@ -21,7 +21,7 @@ has a name, which is the object's: the name a vat's grant holds the object
 under
 (`stdout`, `stdin`, and so on). An `iota` that a program makes has none. A
 name says what an `iota` is the `iota` of, and is no part of its identity: it has no
-bearing on equality or on [hashing](../data-model/hashing.md#the-flan-algorithm).
+bearing on equality or on [hashing](../../formats/hashing.md#the-flan-algorithm).
 
 ```console
 $ flan
@@ -95,7 +95,7 @@ true
 
 ## Output forms
 
-The [`debug` form](../formats/debug.md#identity-bearing-objects) writes an
+The [`debug` form](../../formats/debug.md#identity-bearing-objects) writes an
 `iota` as <code>#Iota(<i>name</i>)</code>, or as
 <code>#Iota(<i>sequence</i>)</code> if it has no name. The interchange formats
 do not write one (see [identity-bearing

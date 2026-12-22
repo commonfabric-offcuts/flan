@@ -30,7 +30,7 @@ Gives the location of a span, as an error report writes it.
 
 The path is left out where the span has none, and is as it is but for the
 characters which are not graphic (see [quoting in
-messages](../../../../docs/manual/flan/errors.md#quoting-in-messages)). Where
+messages](../../../../docs/flan/errors.md#quoting-in-messages)). Where
 the span has no `start`, the location is the path alone.
 
 ```console
@@ -44,7 +44,7 @@ $ flan
 
 * args:
   * span: The span, a record with the fields of a
-    [`Span`](../../../../docs/manual/flan/ast/spans.md), such as the `span` of a
+    [`Span`](../../../../docs/flan/ast/spans.md), such as the `span` of a
     frame of an error's stack.
   * text: The text of the source which the span is in.
 * returns: The location, or `void` for a span with neither a path nor a `start`.
@@ -58,14 +58,14 @@ Gives the message of a problem, or of the problem an `Error` has.
 
 * For a system problem, tagged <code>core.problem.<i>Name</i>@1</code>, it is the
   message which the [errors
-  catalog](../../../../docs/manual/flan/errors.md#runtime-errors) has for it,
+  catalog](../../../../docs/flan/errors.md#runtime-errors) has for it,
   made from the problem's facts.
 * For any other pickle, and for a system problem whose facts the catalog cannot
   make its message from (see [a problem's
   facts](../../../../docs/manual/runtime/errors.md#a-problems-facts)), it is the
-  pickle in the compact [`debug`](../../../../docs/manual/formats/debug.md)
+  pickle in the compact [`debug`](../../../../docs/formats/debug.md)
   form, but for the characters which are not graphic (see [quoting in
-  messages](../../../../docs/manual/flan/errors.md#quoting-in-messages)).
+  messages](../../../../docs/flan/errors.md#quoting-in-messages)).
 
 ```console
 $ flan

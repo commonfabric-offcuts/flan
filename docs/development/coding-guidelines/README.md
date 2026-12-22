@@ -35,7 +35,7 @@ settled that way, the `lactoserv` form stands.
 * **Versioned formats and tags.** The formats and tags carry version numbers
   (`fval1`, `fvj1`, `Bytes@1`), where `labs` designs formats and protocols
   without them: FVAL names a family of formats, of which
-  [FVAL1](../../manual/formats/fval1/README.md) is the current version, and
+  [FVAL1](../../formats/fval1/README.md) is the current version, and
   the version every type tag carries is the data model's convention for
   evolving the agreement on a
   [`pickle`](../../../src/flan-system/skeletons/core/base/Pickle.flan) payload
@@ -84,7 +84,7 @@ settled that way, the `lactoserv` form stands.
 * **An FVJ1 hole count as written.** The FVJ1 reader here takes a `/hole` count
   only as a positive integer in digits alone, and reads `2.0`, `2e0`, or
   `4294967295.0000001` there as a syntax error (see
-  [FVJ1](../../manual/formats/fvj1.md)). The `labs` specification states "a
+  [FVJ1](../../formats/fvj1.md)). The `labs` specification states "a
   positive integer" (in [section
   3](../../../archive/labs/docs/specs/space-model-formal-spec/3-json-encoding.md#3-standard-type-encodings)
   of
@@ -263,7 +263,7 @@ The manual specifies the syntaxes, the semantics, and `fvi`'s options (see
 [documentation guidelines](../documentation-guidelines.md#where-things-are-stated)).
 Its divergences from JSON, from JavaScript (collected, with their reasons, in
 [differences from JavaScript and
-TypeScript](../../manual/flan/differences-from-javascript.md)), and from the
+TypeScript](../../flan/differences-from-javascript.md)), and from the
 `labs` data model's `value-debug` rendering are deliberate, so resemblance to
 one of them is never by itself a reason for a change; and where the manual
 does not cover a point or contradicts itself, an implementer does not fill
@@ -275,7 +275,7 @@ JavaScript's behavior is the starting default; see the priority
 
 * **New Flan syntax.** Flan has a small core syntax, and every other form is
   defined by a transformation into it (see
-  [desugaring](../../manual/flan/desugaring.md)).
+  [desugaring](../../flan/desugaring.md)).
   New syntax is added the same way: as a stated rewrite into the core syntax,
   documented as that rewrite, not as a new primitive. A form is core syntax
   only where no rewrite can say what it means, as the `void` wrangler `??`
@@ -316,7 +316,7 @@ JavaScript's behavior is the starting default; see the priority
   environment current at evaluation does so only where that environment
   holds exactly the bindings in scope at that place in the text.
 * **Line breaks.** The manual's rule for a
-  [line break](../../manual/formats/fval1/README.md#tokens-whitespace-and-comments)
+  [line break](../../formats/fval1/README.md#tokens-whitespace-and-comments)
   (`\n`, `\r`, or `\r\n`, each counting as one) applies wherever the project
   reads a raw line break, and a line break that is content, in any string
   form, is a single newline (`U+000A`), as it is in a
@@ -385,7 +385,7 @@ A new message takes the form of its kind. Many a problem can be said as
 either of the first two (a thing done wrongly is also the right thing not
 done): either serves, and the one which reads more naturally is the one to
 write. Where a problem is none of the last four kinds, it is one of the first
-two. The manual's [errors page](../../manual/flan/errors.md) holds the texts
+two. The manual's [errors page](../../flan/errors.md) holds the texts
 themselves and the conventions of their writing.
 
 ## Work and data that exist for the sake of an error
@@ -436,7 +436,7 @@ through, and an implementation-specific error is an acceptable outcome. The one
 place where an engine's failure is given a form is the host which runs a program
 (see [recursion depth](#recursion-depth)). Tests and documentation likewise
 neither pin nor promise the exact failure beyond a limit; the manual's
-[limits](../../manual/limits.md) page states what is promised.
+[limits](../../limits.md) page states what is promised.
 
 Within the stated limits the reverse holds: an engine error, heap exhaustion,
 or a wrong or unhelpful message on input the guarantee covers is a defect, and
@@ -475,7 +475,7 @@ iterative, parsing first. Catching and translating the overflow is not one.
   for its controller) reports an engine's failure, such as a stack overflow, in
   parsing the program, its arguments, or its input, in evaluating the program,
   or in writing its value or its AST, as the problem `EngineFailure`, whose
-  [entry](../../manual/flan/errors.md#enginefailure) in the manual states what
+  [entry](../../flan/errors.md#enginefailure) in the manual states what
   is promised of it. Nothing below the host makes an error which a program can
   catch of one. Code which catches every error to put its own state in order (to
   release a stream's mark, say) throws it again as it is, and code which reports

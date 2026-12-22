@@ -99,4 +99,4 @@ Hello, Ben!
 ```
 
 From here, the [manual](../manual/README.md) covers the language and its
-library, and its [`flan` page](../manual/flan-cmd/README.md) the command.
+library, and its [`flan` page](../tools/flan.md) the command.

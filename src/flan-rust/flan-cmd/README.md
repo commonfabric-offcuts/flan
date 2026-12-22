@@ -40,7 +40,7 @@ The interactive session does not yet implement:
 
 ## References
 
-* `docs/manual/flan-cmd/README.md`: `flan` CLI specification.
+* `docs/tools/flan.md`: `flan` CLI specification.
 * `docs/manual/runtime/streams.md`: "Writes which fail" specification.
 * `src/flan-js/flan-cmd/`: JavaScript reference implementation (`FlanCmd.js`,
   `FlanRunner.js`, `FlanRepl.js`).

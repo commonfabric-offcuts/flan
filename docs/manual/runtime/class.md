@@ -47,7 +47,7 @@ Any
 them. `Any`, `Value`, `DataFormat`, and `InputStream` are **sealed**: their
 subclasses are the built-in classes alone, and a class statement may not extend
 them (see
-[subclasses](../flan/classes.md#subclasses)). A class statement extends
+[subclasses](../../flan/classes.md#subclasses)). A class statement extends
 `Object`, or a class under it.
 
 The classes under `Value`, one per data type, each its type's name
@@ -62,9 +62,9 @@ capitalized:
 
 The classes under `Object`:
 
-* A class a program defines with a [class statement](../flan/classes.md)
+* A class a program defines with a [class statement](../../flan/classes.md)
   -- each is directly under `Object`, or under another class a program
-  defines, its superclass (see [subclasses](../flan/classes.md#subclasses)),
+  defines, its superclass (see [subclasses](../../flan/classes.md#subclasses)),
   and is no built-in object: it has a
   name, its `iota` named after it, and its `iota` takes the next sequence
   number when the statement is evaluated, which makes a new class each
@@ -163,7 +163,7 @@ any which are its [metaclass](#metaclasses)'s own.
 and
 [`.assertAccepts()`](../../../src/flan-system/skeletons/core/base/Class.flan#assertaccepts)
 are the **guard protocol**. An object with these two methods (a
-[`Forwarder`](./vats.md#what-crosses) included) is a [guard](../flan/guards.md),
+[`Forwarder`](./vats.md#what-crosses) included) is a [guard](../../flan/guards.md),
 and can stand after `::`. The manual's fuller [type
 notation](../../development/documentation-guidelines.md#form) keeps the word
 "type" for programmer familiarity and precedent with TypeScript, though it is
@@ -198,13 +198,13 @@ a class a program defines, as the instance of its metaclass, has a part of
 each class over it defined by a program, each holding that class's static
 variables: a subclass has its own copies of its superclass's, made by the
 superclass's static constructor as the subclass is made (see [class
-initialization](../flan/initialization.md#class-initialization)).
+initialization](../../flan/initialization.md#class-initialization)).
 
 So a class is an instance of its metaclass, of the metaclasses above it,
 of `Class`, and of `Object` and `Any`, and of nothing else: `Int
 instanceof Class` and `Int instanceof Int.class` are `true`, and `Int
 instanceof Value` is `false`, as `Int` is an object. A class's own
-methods, the ones which [static methods](../flan/classes.md#static-methods)
+methods, the ones which [static methods](../../flan/classes.md#static-methods)
 define for a class a program defines, are its metaclass's. A metaclass
 makes no instance with `new`: its one instance already exists.
 
@@ -212,18 +212,18 @@ The metaclass of a class a program defines is a class of the same kind,
 defined by the class's text: its instance variables are the class's static
 variables, its methods the class's static methods, and its constructor the
 class's static constructor (see [class
-initialization](../flan/initialization.md#class-initialization)). The class
+initialization](../../flan/initialization.md#class-initialization)). The class
 is made as any object of a class a program defines is: its parts, its
 methods flattened from them, and its readiness, by the same rules (see
-[readiness](../flan/initialization.md#readiness)).
+[readiness](../../flan/initialization.md#readiness)).
 
 Each built-in class's metaclass is a built-in object, the same in every
 vat, as its class is. A class a program defines has its metaclass made with
 it, whose `iota` takes the sequence number after the class's. An anonymous
-[class expression](../flan/classes.md#class-expressions)'s class is named
+[class expression](../../flan/classes.md#class-expressions)'s class is named
 `(anonymous)`, and its metaclass `metaclass (anonymous)`; their `iota`s have
 no name, so their written forms show their sequence numbers. A [member
-class](../flan/classes.md#member-classes) is named the name it is declared
+class](../../flan/classes.md#member-classes) is named the name it is declared
 with, and one is made for each object of its outer class, each with an
 `iota` of its own.
 
@@ -259,7 +259,7 @@ class's. `Class` has `.name`, `.superclass`, `op instanceof from`,
 has `op new` too (its metaclass's own, for a class which makes instances,
 and otherwise `Class`'s), which
 [<code>new
-<i>class</i>(<i>arguments</i>)</code>](../flan/expressions.md#construction-new)
+<i>class</i>(<i>arguments</i>)</code>](../../flan/expressions.md#construction-new)
 calls to make an instance: `new C(a)` is `C."op new"(a)`, a method call like any
 other, which may be written out.
 
@@ -269,7 +269,7 @@ other, which may be written out.
   stream](./streams.md#rewindable-input-streams) from the stream it wraps:
   `new RewindableInputStream(stream)`.
 * A class a program defines makes an object, of the arguments its
-  constructor takes (see [classes](../flan/classes.md#objects)).
+  constructor takes (see [classes](../../flan/classes.md#objects)).
 * Every other class makes no instance this way, and its `op new` is an
   error, ``Cannot make an instance of class `<class>` with `new`.``:
   `Any`, `Value`, and `Object`, which are abstract; the classes of the data
@@ -280,7 +280,7 @@ other, which may be written out.
   `new` with <value>: it is not a class.``, as is an `instanceof` whose
   right-hand side does not answer it (``Cannot use `instanceof` with …``).
 
-Each is a catchable [problem](../flan/errors.md#runtime-errors),
+Each is a catchable [problem](../../flan/errors.md#runtime-errors),
 `core.problem.NotConstructable@1 { className }` and
 `core.problem.NotAClass@1 { className, operator }`.
 
@@ -327,15 +327,15 @@ may not be called, but the methods every class has (`op new`, `op
 instanceof from`, `.accepts()`, `.assertAccepts()`, `.name`, and
 `.superclass`) and the methods every value has, but for `op as`, work, so
 `new` of the class in its own static initialization makes an object. See
-[class readiness](../flan/initialization.md#class-readiness).
+[class readiness](../../flan/initialization.md#class-readiness).
 
 ## Output forms
 
-The [`debug` form](../formats/debug.md#identity-bearing-objects) writes a
+The [`debug` form](../../formats/debug.md#identity-bearing-objects) writes a
 class as <code>#Class(<i>name</i>)</code>, whatever its metaclass, and an
 object by its class's name, as <code>#<i>class</i>(...)</code>: so an
 object of a class a program defines as `#Point(7)`, with its sequence
-number (see [classes](../flan/classes.md#output-forms)). The interchange
+number (see [classes](../../flan/classes.md#output-forms)). The interchange
 formats do not write either, and the written form of a data value never
 mentions its class.
 

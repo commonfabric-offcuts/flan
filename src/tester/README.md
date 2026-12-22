@@ -156,7 +156,7 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   * `check-docs.js`: the manual restates code exactly where it quotes it:
     the two default palette texts in `DefaultPalette.js` must appear verbatim
     in `docs/manual/runtime/tty.md`, and the reserved words of
-    `ReservedWords.js` must be those of `docs/manual/flan/grammar.md`'s
+    `ReservedWords.js` must be those of `docs/flan/grammar.md`'s
     table; and the version of Unicode which the manual states must be that of
     the data in `src/vendor/unicode/`.
   * `check-changelog.js`: `CHANGELOG.md` has a section for released
@@ -248,7 +248,7 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
     * The catalog of runtime errors: `ErrorCatalog.js` makes the entries of the
       manual's catalog from the library's `ProblemCatalog` and `ProblemDocs`, as
       Markdown, and puts them in the text of their page,
-      `docs/manual/flan/errors.md`, in place of the paragraph which links to
+      `docs/flan/errors.md`, in place of the paragraph which links to
       them on the site. `ErrorCatalogReader.js` (Node) loads the two from the
       built JS tree. The docs lint checks the entries' links and examples by it.
   * The style demos: `StyleDemo.js` (Node) runs the built `fvi` on each demo
