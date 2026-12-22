@@ -1,8 +1,9 @@
 #
 # Runtime errors of messages: a computed name which is not a `symbol`, an
-# argument which produces `void`, a spread which does not convert, and the
-# intrinsics object's method `message` called with parts of the wrong classes,
-# or positional arguments with a hole.
+# argument which produces `void`, a spread which does not convert, positional
+# arguments with a hole, located at the whole message, and the intrinsics
+# object's method `message` called with parts of the wrong classes, or
+# positional arguments with a hole.
 #
 
 $ fvi --no-read '#.(1)()'
@@ -51,6 +52,34 @@ $ fvi --no-read '#.m((1): 2)'
 --
 stderr:
 program:1:6: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
+--
+exit 1
+
+$ fvi --no-read '#.m(1, ...[hole])'
+--
+stderr:
+program:1:1-17: Arguments must not have holes; index 1 is a hole.
+--
+exit 1
+
+$ fvi --no-read '#.m(...[hole])'
+--
+stderr:
+program:1:1-14: Arguments must not have holes; index 0 is a hole.
+--
+exit 1
+
+$ fvi --no-read '#.(@m)(1, ...[hole])'
+--
+stderr:
+program:1:1-20: Arguments must not have holes; index 1 is a hole.
+--
+exit 1
+
+$ fvi --no-read '#.(@m)(...[hole])'
+--
+stderr:
+program:1:1-17: Arguments must not have holes; index 0 is a hole.
 --
 exit 1
 
