@@ -905,8 +905,10 @@ as it runs](./ast/CallAst.md#calls-whose-message-is-made-as-they-run),
 literal arguments written next to each other are one `Literal`, as an array
 literal's literal elements are, and so are located together, as a part with
 no span of its own is (below): `{}.with(?void, 1, 2)` reports its argument 1
-at `1, 2`);
-an [`if`](./blocks.md#if)'s test which
+at `1, 2`); for an error about one of a [built-in
+function](../runtime/function.md)'s arguments, such as
+`` Argument 1 of `messageOf()` must be … ``, the call, as for its other
+errors; an [`if`](./blocks.md#if)'s test which
 produces `void` or a value other than a `boolean`, all of it; a variable with no
 binding; or the expression of a `const` declaration which produces `void`. The parts of an
 [array literal](./ast/from-text.md#arrays) are arguments of the calls it desugars to,
