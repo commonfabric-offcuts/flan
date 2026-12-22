@@ -7,17 +7,20 @@
 #     scripts/dev-check [--full] [--unrestricted]
 #
 # Without `--full`, runs the everyday set, which takes about two and a half
-# minutes on an otherwise idle machine: builds the JS trees and the
-# standalone binary, then lints, typechecks, runs the unit tests (which run
-# the conformance suite in-process, but for the command lines only a shell
-# can run), checks the editor tooling's grammars against the repository
+# minutes on an otherwise idle machine: builds the JS trees, the standalone
+# binary, and the native Rust CLIs, then lints, typechecks, runs the unit tests
+# (which run the conformance suite in-process, but for the command lines only a
+# shell can run), checks the editor tooling's grammars against the repository
 # (`dev-check-editors`, a few seconds), builds the manual and the reference as
 # a site, which checks their Markdown and their links (`dev-build-site`, a few
-# seconds), and runs through the standalone binary the conformance suite's
-# `cli/` area and those command lines (`dev-conformance --shell-only`).
+# seconds), runs through the standalone binary the conformance suite's `cli/`
+# area and those command lines (`dev-conformance --shell-only`), and runs the
+# suite's `flan` commands through the Rust `flan`, which must fail on exactly
+# those listed as not supported yet (`dev-conformance --rust --flan-only`, a
+# few seconds).
 #
 # `--full` runs the whole set, which takes about twenty minutes: it builds
-# everything (the Rust tree included), runs the whole conformance suite
+# everything (the Rust WASM builds included), runs the whole conformance suite
 # against the standalone binary and against the JS build, each as an update,
 # which must change nothing (so every case passes, and the updater has nothing
 # to update), and regenerates the cases made from the `labs` fixtures at the
@@ -149,7 +152,7 @@ run-step dev-check-network
 if (( doFull )); then
     run-step dev-build --js --sea --rust
 else
-    run-step dev-build --js --sea
+    run-step dev-build --js --sea --rust-native
 fi
 run-step dev-lint
 run-step dev-typecheck
@@ -166,6 +169,7 @@ else
     run-step dev-conformance --sea --only=cli/
     run-step dev-conformance --sea --shell-only
 fi
+run-step dev-conformance --rust --flan-only
 
 if (( doFull )); then
     run-update-step dev-conformance --update --js

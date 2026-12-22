@@ -17,9 +17,12 @@
 # with `--flan` naming that implementation's `flan`, if it has one. The JS and
 # standalone builds have a `flan` (`out/flan-js/bin/flan.js`,
 # `out/node-sea/flan`); the native Rust build has a partial `flan`
-# (`out/flan-rust/flan`, run under `--flan-only` against
-# `src/flan-rust/conformance-cases.txt` while full-suite `--rust` runs skip
-# `flan` commands), and the Rust WASM build has no `flan`.
+# (`out/flan-rust/flan`), which runs only under `--flan-only`, while
+# full-suite `--rust` runs skip `flan` commands; and the Rust WASM build has no
+# `flan`. A `--flan-only` run of the native Rust build takes
+# `src/flan-rust/conformance-xfail.txt` as its `--xfail-file`, unless another is
+# given, so it fails on a command which fails and is not listed there, and on
+# one which is listed there and passes.
 # `--build` runs `scripts/dev-build` first, building what the selected
 # implementations need: always `--js` (the runner is part of it), `--rust`
 # for the Rust CLIs, and `--sea` for the standalone binary.
@@ -55,6 +58,7 @@ doWasm=0
 doSea=0
 doUpdate=0
 doFlanOnly=0
+hasXfailFile=0
 fviPath=''
 flanPath=''
 runnerArgs=()
@@ -76,7 +80,11 @@ for arg in "$@"; do
             doUpdate=1
             runnerArgs+=("${arg}")
             ;;
-        --only=*|--only-file=*|--xfail-file=*|--shell-only|--jobs=*|--timeout=*)
+        --xfail-file=*)
+            hasXfailFile=1
+            runnerArgs+=("${arg}")
+            ;;
+        --only=*|--only-file=*|--shell-only|--jobs=*|--timeout=*)
             runnerArgs+=("${arg}")
             ;;
         --help|-h)
@@ -165,6 +173,9 @@ fi
 exit-if-missing-deps
 exit-if-not-built
 
+# Arguments to the runner for one implementation alone, beside `runnerArgs`.
+implArgs=()
+
 # Runs the runner against one implementation, given a label, the path of its
 # `flan` (empty for none), and its `fvi` command.
 function run-against {
@@ -178,7 +189,7 @@ function run-against {
     fi
 
     echo "=== ${label}"
-    node "${runner}" "${runnerArgs[@]}" "${flanArgs[@]}" \
+    node "${runner}" "${runnerArgs[@]}" "${implArgs[@]}" "${flanArgs[@]}" \
         --flan-system="${srcDir}/flan-system" "${projectDir}/conformance" "$@"
 }
 
@@ -200,9 +211,14 @@ if (( doRust )); then
     rustFlan=''
     if (( doFlanOnly )); then
         rustFlan="${outDir}/flan-rust/flan"
+
+        if (( !hasXfailFile && !doUpdate )); then
+            implArgs=(--xfail-file="${srcDir}/flan-rust/conformance-xfail.txt")
+        fi
     fi
     run-against 'Rust (native)' "${rustFlan}" "${outDir}/flan-rust/fvi" \
     || (( errors++ ))
+    implArgs=()
 fi
 
 if (( doWasm )); then

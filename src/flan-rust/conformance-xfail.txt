@@ -1,7 +1,7 @@
 # Expected failures for `out/flan-rust/flan` across `conformance/`, each with
-# its first missing prerequisite. Any command listed here that begins passing
-# is flagged as XPASS (exit 1) so it is promoted into
-# `src/flan-rust/conformance-cases.txt`.
+# its first missing prerequisite, which `scripts/dev-conformance --rust
+# --flan-only` checks. Any command listed here that begins passing is flagged
+# as XPASS, which fails the run, so that it is removed from the list.
 
 cli/flan/flan-ast/main.case.txt:16 # needs serialized fval1: AST input
 cli/flan/flan-ast/main.case.txt:28 # needs --debug-ast
