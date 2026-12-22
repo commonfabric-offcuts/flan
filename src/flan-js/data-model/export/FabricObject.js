@@ -170,10 +170,10 @@ export class FabricObject extends BaseFabricValue {
   static TYPE_NAME = 'object';
 
   /**
-   * @type {() => void} What {@link #noteCallback} calls, which does nothing
-   * where no language runtime has registered one.
+   * @type {?() => void} What {@link #noteCallback} calls, or `null` where no
+   * language runtime has registered it.
    */
-  static #callbackNote = () => { /* Nothing to note it for. */ };
+  static #callbackNote = null;
 
   /**
    * @type {string} The name an anonymous function or class has: what its
@@ -220,18 +220,20 @@ export class FabricObject extends BaseFabricValue {
    * once for a run of such calls.
    */
   static noteCallback() {
-    FabricObject.#callbackNote();
+    FabricObject.#callbackNote?.();
   }
 
   /**
-   * Registers what {@link #noteCallback} calls, as the language runtime does
-   * once.
+   * Registers what {@link #noteCallback} calls, as the language runtime does.
+   * It is registered once.
    *
    * @param {() => void} note The function.
    */
   static registerCallbackNote(note) {
     if (typeof note !== 'function') {
       throw FlanArgError.mustBe('note', 'function');
+    } else if (FabricObject.#callbackNote !== null) {
+      throw FlanArgError.mustBe('note', 'the only one registered');
     }
 
     FabricObject.#callbackNote = note;
