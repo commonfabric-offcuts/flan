@@ -117,6 +117,20 @@ program:1:4-37: Template directive `fval1` takes no keyword argument `incrementa
 --
 exit 1
 
+$ fvi --no-read '`a $quote{"x", zz: 1, layout: @compact, aa: 2} b`'
+--
+stderr:
+program:1:4-46: Template directive `quote` takes no keyword arguments `aa`, `layout`, and `zz`.
+--
+exit 1
+
+$ fvi --no-read '`a $fval1{1, zz: 1, layout: @compact, minWidth: 2, aa: 2} b`'
+--
+stderr:
+program:1:4-57: Template directive `fval1` takes no keyword arguments `aa` and `zz`.
+--
+exit 1
+
 $ fvi --no-read '`a $quote{5} b`'
 --
 stderr:

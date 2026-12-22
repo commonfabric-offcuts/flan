@@ -182,7 +182,14 @@ message ::= "#." (memberName | part) "(" args? ")"
   `#.m(a, ...xs, k: b)` means `intrinsics.message(@m, [a, ...xs], { k: b })`,
   but with the intrinsics object itself, whatever a program binds the name
   `intrinsics` to. Either way its name is evaluated first, then its arguments,
-  in order, and a runtime error in any is located as a call's is.
+  in order, and a runtime error in any is located as a call's is. What
+  `.message()` itself rejects, a name which is not a `symbol` or positional
+  arguments with a hole, is an error of the call of it, and so is located at
+  the whole message, as the call written out,
+  `intrinsics.message(@m, [1, hole])`, locates it at the whole call: `#.(1)()`,
+  `#.m(1, ...[hole])`, and `#.(@m)(...[hole])` each report theirs at all of
+  their text, where a call, `f(1, ...[hole])`, reports its hole at its
+  argument list.
 * A message is never a literal by itself: even one whose arguments are all
   literals is made as it is evaluated, wherever it is written, an array
   element or a record value included.
@@ -210,6 +217,8 @@ $ flan
 #.m()
 > #.(1)()
 entry8:1:1-7: Message name must be a `Symbol`; got a value of class `Int`.
+> #.m(1, ...[hole])
+entry9:1:1-17: Arguments must not have holes; index 1 is a hole.
 ```
 
 ## Applying a message

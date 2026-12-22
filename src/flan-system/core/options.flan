@@ -99,7 +99,8 @@ fn checkClass(value, cls :: Class, what :: String) :: void {
 }
 
 ---
-Checks that a record of the description has only the keys it may have.
+Checks that a record of the description has only the keys it may have: the
+error for one which it may not have names every such key, in key order.
 
 * args:
   * record: The record.
@@ -109,7 +110,16 @@ Checks that a record of the description has only the keys it may have.
 fn checkKeys(record :: Record, allowed :: Array, what :: String) :: void {
   record.keys().forEach(fn (-, key) {
     if (!allowed.locate(key)?) {
-      badDescription(`${what} has an unknown key, ${code(key.string)}.`)
+      const unknown = record.keys().filter(fn (-, k) => !allowed.locate(k)?)
+      const noun    = (unknown.length == 1) ? "an unknown key" : "unknown keys"
+      const list    = {
+        lastSep: ", and ",
+        map:     fn (-, k) => code(k.string),
+        pairSep: " and ",
+        sep:     ", "
+      }
+
+      badDescription(`${what} has ${noun}, ${unknown, array: list}.`)
     }
   })
 }

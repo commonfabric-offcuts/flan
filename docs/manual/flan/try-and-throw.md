@@ -181,6 +181,10 @@ The syntax errors of `try` and `throw`, each with where it is located. See
   Located at the `throw`.
 * ``Cannot use `<key>` in a `throw`: it takes the keyword arguments `cause`
   and `stack`, each at most once.`` -- A braced `throw`'s keyword argument
-  other than `cause` and `stack`, or a keyword spread (_key_ `...:`).
-  Located at the keyword. (One given twice is the general ``Cannot give the
-  keyword argument `<key>` twice.``)
+  other than `cause` and `stack`, a keyword spread (_key_ `...:`), or a
+  computed keyword (_key_ `(...):`). The message names every such keyword
+  argument of the `throw`, each once, as written and in the order written,
+  so that `throw { #a@1(1), foo: 1, ...: {}, bar: 2 }` is ``Cannot use
+  `foo`, `...:`, and `bar` in a `throw`: ...`` Located at the first of
+  them. (One given twice is the general ``Cannot give the keyword argument
+  `<key>` twice.``)

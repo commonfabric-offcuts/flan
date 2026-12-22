@@ -121,14 +121,14 @@ describe('calls with optional keyword arguments', () => {
   // The expected messages and locations are those of the general path (the
   // keyword arguments as a record), checked against a build without the list
   // (where `flan --eval` reports `41-43` and so on, with the source text at
-  // hand). An unknown keyword is named in the order of a record's keys.
+  // hand). The unknown keywords are named in the order of a record's keys.
   test.each`
     text                                     | message
     ${'g(k: v(), j: ?1)'}                    | ${'@40+3: Cannot use an expression which produces `void` as a method argument.'}
     ${'g(j: ?1, k: v())'}                    | ${'@47+3: Cannot use an expression which produces `void` as a method argument.'}
     ${'g(k: ?{}[@a].class)'}                 | ${'@48+12: Cannot use an expression which produces `void` as the receiver of a getter call.'}
     ${'g(k: ?(1 + "a"))'}                    | ${'@49+7: Cannot add a value of class `Int` and one of class `String`.'}
-    ${'fn h(x) => x; h(1, zz: ?2, aa: 3)'}   | ${'@63+19: Function `h` takes no keyword argument `aa`.'}
+    ${'fn h(x) => x; h(1, zz: ?2, aa: 3)'}   | ${'@63+19: Function `h` takes no keyword arguments `aa` and `zz`.'}
     ${'[1].locate(1, from: ?"x")'}           | ${'@49+25: Keyword argument `from` must be an `Int`; got a value of class `String`.'}
   `('reports errors as before: $text', ({ text, message }) => {
     expect(messageOf(`${errorPreludeFor(text)}${text}`))

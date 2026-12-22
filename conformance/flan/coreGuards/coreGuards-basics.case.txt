@@ -251,6 +251,13 @@ program:1:36-62: Keyword argument `span` must be a span record: It has an unknow
 --
 exit 1
 
+$ fvi --no-read 'import { exact } from core:guards; exact(1, span: { line: 3, column: 4 })'
+--
+stderr:
+program:1:36-73: Keyword argument `span` must be a span record: It has unknown keys, `column` and `line`.
+--
+exit 1
+
 $ fvi --no-read 'import { exact } from core:guards; exact(1, name: @One, span: { start: -1 })'
 --
 stderr:

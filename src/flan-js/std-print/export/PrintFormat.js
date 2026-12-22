@@ -467,7 +467,7 @@ export class PrintFormat {
         case PrintFormat.KEY_FORMAT: {
           if (fixed) {
             // The format is the data format whose `write()` was called.
-            throw FlanRuntimeError.unknownOption(key, subject);
+            throw PrintFormat.#unknownOptions(options, fixed, subject);
           }
 
           name = PrintFormat.symbolOption(key, value, subject);
@@ -530,7 +530,7 @@ export class PrintFormat {
         }
 
         default: {
-          throw FlanRuntimeError.unknownOption(key, subject);
+          throw PrintFormat.#unknownOptions(options, fixed, subject);
         }
       }
     }
@@ -670,6 +670,30 @@ export class PrintFormat {
    */
   static #takesPrefix(format) {
     return (format === PrintFormat.FVAL1) || (format === PrintFormat.JSONC);
+  }
+
+  /**
+   * Makes the error for options which have a key that is not an option (see
+   * {@link PrintFormat.fromOptions}), naming every such key.
+   *
+   * @param {BaseFabricValue} options The options, a `record` value.
+   * @param {boolean} fixed Whether the format is given apart from the
+   *   options, so that `format` is not an option.
+   * @param {string} subject What the options are of, for the error (see
+   *   `FlanRuntimeError.optionClass()`).
+   * @returns {FlanRuntimeError} The error.
+   */
+  static #unknownOptions(options, fixed, subject) {
+    const known = [
+      PrintFormat.KEY_LAYOUT, PrintFormat.KEY_PREFIXED, PrintFormat.KEY_INDENT,
+      PrintFormat.KEY_INCREMENTAL_WRITES, PrintStyle.KEY_PALETTE,
+      PrintFormat.KEY_WIDTH, ...(fixed ? [] : [PrintFormat.KEY_FORMAT])
+    ];
+
+    return FlanRuntimeError.unknownOption(
+      BaseFabricValue.keysNotTaken(/** @type {*} */ (options).keys(),
+        (k) => known.includes(k)),
+      subject);
   }
 
   static {

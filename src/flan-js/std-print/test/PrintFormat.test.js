@@ -214,6 +214,7 @@ describe('PrintFormat', () => {
   test.each`
     text                                         | message
     ${'{ florp: 1 }'}                            | ${'Unknown print option: `florp`.'}
+    ${'{ zork: 1, layout: @compact, florp: 1 }'} | ${'Unknown print options: `florp` and `zork`.'}
     ${'{ format: "json" }'}                      | ${'Print option `format` must be a `Symbol`; got a value of class `String`.'}
     ${'{ layout: 1 }'}                           | ${'Print option `layout` must be a `Symbol`; got a value of class `Int`.'}
     ${'{ prefixed: @yes }'}                      | ${'Print option `prefixed` must be a `Boolean`; got a value of class `Symbol`.'}
@@ -288,6 +289,10 @@ describe('PrintFormat', () => {
     expect(() => PrintFormat.fromOptions(
       Fval1Parser.parseOne('{ format: @fval1 }'), 'fval1', 'print'))
       .toThrow('Unknown print option: `format`.');
+    expect(() => PrintFormat.fromOptions(
+      Fval1Parser.parseOne('{ zz: 1, format: @fval1, layout: @compact }'),
+      'fval1', 'print'))
+      .toThrow('Unknown print options: `format` and `zz`.');
   });
 
   test('with a format given, checks options against it', () => {

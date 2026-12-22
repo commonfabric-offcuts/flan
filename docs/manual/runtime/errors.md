@@ -101,7 +101,8 @@ $ flan
 
 ## Errors
 
-A wrong argument is a runtime error, located at the argument:
+A wrong argument is a runtime error, located at the call, as a built-in
+function's error is (see [runtime errors](../flan/errors.md#runtime-errors)):
 
 ```console
 $ flan
