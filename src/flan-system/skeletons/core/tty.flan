@@ -18,9 +18,8 @@ const Mode = oneOf(@light, @dark)
 ---
 The default palettes of `fvi` and `flan`, one for each color mode. Each is a
 palette record which is not yet resolved: some of its colors are given per
-depth. The manual has
-[both](../../../../docs/manual/runtime/tty.md#the-default-palettes)
-in full.
+depth. The page has
+[both](#the-default-palettes) in full.
 
 * `dark :: Record`: The palette for a terminal with a dark background.
 * `light :: Record`: The palette for one with a light background.

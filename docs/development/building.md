@@ -982,7 +982,7 @@ made from, each a script in `src/tester/lint/`:
   `scripts/dev-build --js`; the skeletons are read from `src/`.
 * `check-docs.js`: the manual quotes code exactly where it does so. The
   default palettes in `src/flan-js/std-tty/export/DefaultPalette.js` are the
-  source, and the fenced records in `docs/manual/runtime/tty.md` must match them
+  source, and the fenced records in `src/flan-system/core/tty.flan` must match them
   byte for byte; and the reserved words of
   `src/flan-js/flan-ast/export/ReservedWords.js` must be those of the table in
   `docs/flan/grammar.md`, in the same order; and the version of Unicode

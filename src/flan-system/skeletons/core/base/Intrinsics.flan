@@ -11,10 +11,7 @@ const Strings          = arrayOf(String)
 
 ---
 The object whose methods the operators call, as do the other forms of Flan which
-are not calls of a value's own methods. The manual's page on [the intrinsics
-object](../../../../../docs/manual/runtime/intrinsics.md) specifies it, and
-[desugaring](../../../../../docs/flan/desugaring.md#binary-operators-and-the-intrinsics-object)
-has the call which each form is.
+are not calls of a value's own methods.
 
 Every program has it as `intrinsics`, without an import. Most of it is for the
 calls which parsing generates, and a program mostly writes the form instead:
@@ -24,14 +21,124 @@ call:
 * [`.iota()`](#iota), which makes an `iota`.
 * [`.exit`](#exit), the breaker which ends the program's run.
 
-The getters for the classes are for those same calls. A program names a class
-from the universal prelude, or from [`core:base`](../base.flan).
+## Overview and semantics
 
-A method of an operator is named `infix `, and then the operator. The object has
-other methods which are named `op ` and the operator, such as `op ==`, and those
-compare the object itself with another value, as for any value.
+The **intrinsics object** is the [object](./Object.flan) whose methods the forms
+of Flan which are not calls of a value's own methods are defined as: each
+[comparison](../../../../../docs/flan/operators.md#comparison-operators),
+[arithmetic](../../../../../docs/flan/operators.md#arithmetic-operators), and
+[bitwise operator](../../../../../docs/flan/operators.md#bitwise-operators), and
+the [coercion
+operator](../../../../../docs/flan/operators.md#the-coercion-operator-as) `as`,
+is a call of one of its methods, and so is each
+[template](../../../../../docs/flan/templates.md#templates), each [pickle
+literal](./Pickle.flan#flan-syntax) with an expression in it, each
+[message](./Message.flan#flan-syntax), and each array and record literal with an
+expression, a spread, or a `delete` entry in it begins with a call of its
+methods that make arrays and records.
+[Desugaring](../../../../../docs/flan/desugaring.md#binary-operators-and-the-intrinsics-object)
+has the call which each form is. The object is a [built-in
+object](../../../../../docs/manual/runtime/README.md#the-global-environment):
+apart from `iota` and `exit`, it is the system's object for the calls that
+parsing generates, not for general use. What is for general use is in the
+[`core:` sources](../../../../../docs/manual/runtime/imports.md#core).
 
-Each vat has an intrinsics object of its own.
+The intrinsics are an **option of evaluation**: whatever prepares a program for
+evaluation gives them, and every form above calls the ones it gives, bound when
+the program is prepared, never looked up by name. A vat which `fvi` or `flan`
+makes has the **standard set**, the one this page describes; a program embedding
+the `flan` library may prepare with another, derived from the standard set with
+some methods replaced. Each vat has its own intrinsics object, made with the vat
+from the set it is given: the same methods, with an `iota` that makes the vat's
+own `iota`s, and an `exit` that is the vat's own exit breaker. A program gets
+the ones it is prepared with as the value `intrinsics`, which the [universal
+prelude](../../../../../docs/manual/runtime/imports.md#the-universal-prelude)
+binds for every program, directly, with no import. The [import
+source](../../../../../docs/manual/runtime/imports.md) `core:intrinsics` holds
+the standard set itself, as `intrinsics`, the same in every vat, which the
+`core:` sources' own code is evaluated with. It is of no vat, so it has no
+`iota` to make, and no `exit`: a call of either is the error for a method or a
+getter which the object lacks. Its [page](../intrinsics.flan)
+has an example.
+
+Like every object, the intrinsics object has an `iota` (named `intrinsics`,
+minted before anything a program makes), and is
+[equal](../../../../../docs/manual/data-model/README.md#equality) only to
+itself. Since each vat has its own, an intrinsics object passed from one vat to
+another [crosses](../../../../../docs/manual/runtime/vats.md#what-crosses) as
+any other object does, as a forwarder.
+
+```console
+$ flan
+> intrinsics instanceof Object
+true
+> intrinsics.class.name
+@Intrinsics
+> intrinsics.iota.name
+"intrinsics"
+> intrinsics :==: intrinsics
+true
+```
+
+## The operators call it directly
+
+An operator, a template, a spread, or a pickle, array, or record literal with an
+expression in it, calls the intrinsics object's method without looking up any
+variable, so what a program binds the name `intrinsics` to in an inner scope (or
+any other name) has no bearing on what the operator does. (At a program's top,
+`intrinsics` is the prelude's, and may not be declared again.) In a program's
+[AST](../../../../../docs/flan/ast/IntrinsicsAst.md), the target of such a call
+is an `Intrinsics` node, which stands for the object itself.
+
+```console
+$ flan
+> fn f(intrinsics) => `${intrinsics}, ${1 :<: 2}, ${1 == 1}`
+> f(5)
+"5, true, true"
+```
+
+## What the methods share
+
+The methods are of these kinds:
+
+* One for each binary operator of these sorts: comparison, arithmetic, bitwise,
+  coercion, and instance-test. The [comparisons'
+  page](../../../../../docs/manual/runtime/comparison.md) has what the
+  comparison methods do.
+* What the other forms call: [`.interpolate()`](#interpolate),
+  [`.pickle()`](#pickle), [`.message()`](#message), [`.array()`](#array-1),
+  [`.emptyArray()`](#emptyarray), and [`.record()`](#record-1).
+* A getter for each of some built-in classes, by the class's name, for the forms
+  that parsing generates. A program reaches the classes through
+  [`core:base`](../../../../../docs/manual/runtime/imports.md#core) instead.
+* [`.iota()`](#iota) and [`.exit`](#exit).
+
+Each argument of a method must be a value. A call with a number of arguments
+which the method does not take is a [runtime
+error](../../../../../docs/flan/errors.md#runtime-error-catalog).
+
+```console
+$ flan
+> intrinsics."infix =="("a", "a")
+true
+> intrinsics."infix =="(1)
+entry2:1:1-24: Method `."infix =="()` takes 2 arguments; got 1.
+```
+
+The operators' methods are named for them with `infix ` before them, not `op `,
+because every value, this object included, already has methods named `op :==:`,
+`op ==`, `op :<=>:`, and `op <=>`, each of one argument: the receiver's own
+comparison with another value. (The method of an
+[arithmetic](../../../../../docs/flan/operators.md#arithmetic-operators) or a
+[bitwise](../../../../../docs/flan/operators.md#bitwise-operators) operator
+calls the operand's method named with `op `.)
+
+## References
+
+* ECMA-262 (ECMAScript), section 6.1.7.4, [Well-Known Intrinsic
+  Objects](https://tc39.es/ecma262/#sec-well-known-intrinsic-objects): the term,
+  for the built-in objects that the specification's own algorithms refer to
+  explicitly.
 ---
 export final class Intrinsics extends Object {
   ---

@@ -231,6 +231,30 @@ $ flan
 }
 ```
 
+## The demo renderings
+
+[`style-demo.fval`](./style-demo.fval) holds a value with every kind in it, for
+trying a palette. Its renderings in the two [default
+palettes](../../src/flan-system/core/tty.flan#the-default-palettes), as FVAL1
+with its prefix, with a `default` background added, are made from it when the
+site is built:
+
+[`style-demo.fval`, in each default palette](./style-demo.fval)
+
+A smaller companion, [`style-demo-debug.flan`](./style-demo-debug.flan), is a
+Flan program whose value holds forms that FVAL1 cannot write: hashes and pickles
+whose tags are outside the FVAL1 tag syntaxes. Its renderings are in
+[`debug`](./debug.md) form:
+
+[`style-demo-debug.flan`, in each default palette](./style-demo-debug.flan)
+
+To see the two in a terminal, in the directory which has them:
+
+```
+flan --eval 'dataFormats.fval1.write(stdout, dataFormats.fval1.readToEnd(stdin), prefixed: true)' < style-demo.fval
+flan --eval "$(cat style-demo-debug.flan)"
+```
+
 ## References
 
 * [ECMA-48](https://ecma-international.org/publications-and-standards/standards/ecma-48/)

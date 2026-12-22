@@ -1,33 +1,111 @@
 ---
 Constructors of guards, the values which a program names after `::` to check an
-argument, a result, or a variable. The manual's page on [the
-constructors](../../../../docs/manual/runtime/guards.md) specifies them, and its
-page on [guards](../../../../docs/flan/guards.md) covers where a guard is
-written and when it is checked.
+argument, a result, or a variable. The page on
+[guards](../../../../docs/flan/guards.md) covers where a guard is written and
+when it is checked.
 
-What follows a `::` is a bare name, so a guard made here is bound with `const`
-and then named there. Except for some results of [`union()`](#union), it is an
-object of the class [`Guard`](./base/Guard.flan), whose `.accepts()` and
-`.assertAccepts()` check a value directly.
+A guard after `::` is a bare name, so a guard made here is bound with `const`
+and then named in an [argument
+guard](../../../../docs/flan/functions.md#argument-guards), [result
+guard](../../../../docs/flan/functions.md#result-guards), or [declaration
+guard](../../../../docs/flan/guards.md#where-a-guard-is-written). Except for
+some results of [`union()`](#union), it is an object of the class
+[`Guard`](./base/Guard.flan), whose `.accepts()` and `.assertAccepts()` check a
+value directly.
+
+## Naming
+
+Built-in guards are named by where they are made or by a name the program gives,
+never synthesized from values or member guards. Every constructor takes:
+
+* `name: name :: ?Symbol | String` -- an explicit name for the guard.
+* `span: span :: ?Span` -- a [`Span`](../../../../docs/flan/ast/spans.md) record
+  (`{ path :: ?String, start :: ?Int, length :: ?Int }`, with `start` and
+  `length` in their range and no other keys) naming where the guard was made.
+  `span:` exists for code that constructs guards and for guard syntax, whose
+  parser will pass each annotation's span to the constructors it desugars to.
+
+A guard's `.name` (and its `iota`'s name and
+[`NotAccepted`](../../../../docs/flan/errors.md#notaccepted) errors) are chosen
+in order:
+
+1. `name:`, if given (`iota` takes that name; `NotAccepted` carries
+   `{ guardName, className }`).
+2. `span:`, if given and it has a location (`path` or `start`), formatted in the
+   without-text [location form](../../../../docs/manual/runtime/errors.md)
+   (`<path>@<start>+<length>`, `<path>@<start>`, `@<start>+<length>`, or
+   `<path>`): `.name` and `iota.name` take that location, and `NotAccepted`
+   carries `{ span, className }` and reports ``The value must be accepted by the
+   guard made at `<span>`; got <value>.`` A span with no location (such as `{}`
+   or `{ length: 3 }`) is valid and falls through to the next rule.
+3. For `from()` alone, the function's own name if `predicate` is a named
+   `Function` (`iota` takes that name; `NotAccepted` carries
+   `{ guardName, className }`).
+4. Otherwise, a neutral name by kind: `(exact guard)` (from `exact()` and
+   single-value `oneOf()`), `(union guard)` (from `union()` and multi-value
+   `oneOf()`), `(array guard)` (from `arrayOf()`), or `(predicate guard)` (from
+   `from()` with an anonymous function or other callable). Its `iota` has no
+   name, and `NotAccepted` carries `{ guardName, className }`.
+
+Uniqueness of guard names is a guideline, not a guarantee: code that makes
+multiple guards at one site (such as a loop or a helper function) can pass
+`name:` or `span:` to make them distinguishable in error messages.
+
+```console
+$ flan
+> import guards from core:guards
+> const Mode = guards.oneOf(@light, @dark, name: @Mode)
+> Mode.name
+@Mode
+> Mode.accepts(@auto)
+false
+> const site = { path: "app.flan", start: 10, length: 12 }
+> const IntOrStr = guards.union(Int, String, span: site)
+> IntOrStr.name
+@"app.flan@10+12"
+> const Ints = guards.arrayOf(Int)
+> Ints.name
+@"(array guard)"
+> Ints.accepts([1, hole, 2])
+false
+> const Pos = guards.from(
+|   fn (n) => (n instanceof Int) && (n > 0),
+|   name: @Positive
+| )
+> Pos.name
+@Positive
+> Pos.accepts(-1)
+false
+> fn show(m :: Mode, v :: IntOrStr, xs :: Ints, n :: Pos) :: IntOrStr => (
+|   `${m}, ${v}, ${xs}, ${n}`
+| )
+> show(@light, "ok", [1, 2], 3)
+"@light, ok, [1,2], 3"
+```
+
+## What the functions share
 
 Where a function here takes a guard, it takes any of these: a class, a `Guard`,
-a forwarder, or an object whose class defines both `.accepts()` and
-`.assertAccepts()`.
+a [`Forwarder`](../../../../docs/manual/runtime/vats.md#what-crosses), or an
+object whose class defines both `.accepts()` and `.assertAccepts()`.
 
-**Naming a guard.** A `Guard` has a name, its `.name`, which is in the message
-of the [`NotAccepted`](../../../../docs/flan/errors.md#notaccepted) error
-for a value it does not accept. Each function takes the keyword arguments `name`
-and `span`, to set it. The name is the first of these which there is:
+Each function is a built-in object, the same in every vat.
 
-* The `name` given.
-* The location of the `span` given, in the form which
-  [`locationOf()`](./errors.flan#locationof) gives without the source text, such
-  as `app.flan@10+12`. A span with neither a `path` nor a `start` has no
-  location.
-* For a guard made by `from()`, the name of the function given, if that is a
-  `Function` which has one.
-* A neutral name for its kind: `(array guard)`, `(exact guard)`, `(predicate
-  guard)`, or `(union guard)`.
+A non-guard argument to `union()` or `arrayOf()`, a non-callable predicate to
+`from()`, an invalid `name:` or `span:` keyword to any constructor, a predicate
+returning a non-`Boolean`, or a custom guard whose `.accepts()` returns a
+non-`Boolean` is a runtime error:
+
+```console
+$ flan
+> import { exact, from, union } from core:guards
+> union(Int, 42)
+entry2:1:1-14: Argument 2 of `union()` must be a guard; got a value of class `Int`.
+> exact(1, span: { start: -1 })
+entry3:1:1-29: Keyword argument `span` must be a span record: `start` must be an `int`, not negative.
+> from(fn (-) => 1).accepts(0)
+entry4:1:1-28: The result of the function given to `from()` must be a `Boolean`; got a value of class `Int`.
+```
 ---
 
 // This is a skeleton, not code which runs: it declares the built-in functions
@@ -153,7 +231,8 @@ export fn from(
 
 ---
 Makes a guard which accepts any of the values given. It is a union of a guard
-for each, made as [`exact()`](#exact) makes one, without the duplicates. For
+for each, made as [`exact()`](#exact) makes one, but that of any which are equal,
+only the first has one. For
 just one value, it is the exact guard itself.
 
 ```console
