@@ -11,10 +11,8 @@ The class which every other class is under, so that every value is an instance
 of it. No value's own class is `Any`. [The class
 tree](../base.flan#the-class-tree) has the place of every built-in class.
 
-Its methods are the [universal
-methods](./Any.flan),
-which every value has. They give a value's class and its hash, and compare it
-with another value. An object of a class which a program defines has them too,
+Its methods are the **universal methods**, which every value has. They give a
+value's class and its hash, and compare it with another value. An object of a class which a program defines has them too,
 and the class can define just one of them anew, `op as`.
 
 **Comparing.** There are two ways to compare values, and a pair of methods for
