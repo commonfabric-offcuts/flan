@@ -250,7 +250,10 @@ These keys edit it:
   `Note: Checkpoint restored from before this entry.`, and returns to the
   prompt; while a result is being printed, stops printing, prints
   `Interrupted while printing.`, and keeps the completed entry's bindings and
-  `_` (without restoring a checkpoint).
+  `_` (without restoring a checkpoint). This is where stdout is a terminal.
+  Where it is not, as in `flan > results.txt`, `Ctrl-C` ends the session, at any
+  point, as it ends other programs: by the signal `SIGINT`, which a shell shows
+  as the status `130`.
 * `Ctrl-D`: on an empty entry, exits the session with status 0. In an entry
   with anything in it, a line break or a space included, it deletes the
   character after the cursor, as Delete does, or does nothing with the cursor
@@ -537,12 +540,13 @@ and whatever the program or session gives
 
 A signal which `flan` was started with ignored stays ignored, as is the
 convention on Unix: so `nohup flan` runs on after a `SIGHUP`, and a run which a
-shell script started with `&` runs on after a `Ctrl-C` meant for the script. The
-JavaScript implementation, `src/flan-js`, cannot do this: Node gives a signal,
-such as `SIGINT`, `SIGTERM`, `SIGHUP`, or `SIGQUIT`, its default action as it
-starts, and a program cannot learn what it was, so there each has its usual
-effect. In an [interactive session](#keys-and-editing), `Ctrl-C` does the same
-either way.
+shell script started with `&` runs on after a `Ctrl-C` meant for the script.
+This is so as far as what an implementation runs on lets it be: one which cannot
+learn that a signal was ignored gives it its usual effect. The JavaScript
+implementation, `src/flan-js`, is one, since Node gives a signal, such as
+`SIGINT`, `SIGTERM`, `SIGHUP`, or `SIGQUIT`, its default action as it starts. In
+an [interactive session](#keys-and-editing) whose stdout is a terminal, `Ctrl-C`
+does the same either way.
 
 A usage error is reported before anything is run, writes nothing to stdout,
 and is two lines on stderr:
