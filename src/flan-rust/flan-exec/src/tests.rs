@@ -4412,3 +4412,98 @@ class B extends A { unused const ?x = void }
         format!("#B({seq2}) {{\"A.x\":1}}")
     );
 }
+
+#[test]
+fn missing_operators_on_user_objects_and_classes_match_js_problems() {
+    // Binary operators (and compound assignments and `intrinsics."infix ..."`)
+    // go through `FabricIntrinsics.#callBinary`, which reports `ClassLacksMethod`
+    // ("on a value of class `C`"), whereas direct method/getter/unary/bracket/
+    // slice/call forms go through `MethodCaller`, which reports `ObjectLacksMethod`
+    // ("on `C`: it has no such method").
+    let src = r#"
+import { messageOf } from core:errors
+class C {}
+const o = new C()
+=> [
+  try { => o + 1 } catch (e) { => messageOf(e) },
+  try { => o - 1 } catch (e) { => messageOf(e) },
+  try { => o * 1 } catch (e) { => messageOf(e) },
+  try { => o / 1 } catch (e) { => messageOf(e) },
+  try { => o % 1 } catch (e) { => messageOf(e) },
+  try { => o ** 1 } catch (e) { => messageOf(e) },
+  try { => o << 1 } catch (e) { => messageOf(e) },
+  try { => o >> 1 } catch (e) { => messageOf(e) },
+  try { => o & 1 } catch (e) { => messageOf(e) },
+  try { => o ^ 1 } catch (e) { => messageOf(e) },
+  try { => o | 1 } catch (e) { => messageOf(e) },
+  try { let x = o; x += 1 } catch (e) { => messageOf(e) },
+  try { => intrinsics."infix +"(o, 1) } catch (e) { => messageOf(e) },
+  try { => C + 1 } catch (e) { => messageOf(e) },
+  try { => C << 1 } catch (e) { => messageOf(e) },
+  try { => o."op +"(1) } catch (e) { => messageOf(e) },
+  try { => -o } catch (e) { => messageOf(e) },
+  try { => !o } catch (e) { => messageOf(e) },
+  try { => ~o } catch (e) { => messageOf(e) },
+  try { => +o } catch (e) { => messageOf(e) },
+  try { => o[1] } catch (e) { => messageOf(e) },
+  try { => o[0..1] } catch (e) { => messageOf(e) },
+  try { => o() } catch (e) { => messageOf(e) },
+  try { => -C } catch (e) { => messageOf(e) },
+  try { => C[1] } catch (e) { => messageOf(e) },
+  try { => C() } catch (e) { => messageOf(e) }
+]
+"#;
+    let (res, _) = eval_debug(src, ParseMode::Program);
+    let expected = concat!(
+        "[",
+        r#""Cannot call `.\"op +\"()` on a value of class `C`.","#,
+        r#""Cannot call `.\"op -\"()` on a value of class `C`.","#,
+        r#""Cannot call `.\"op *\"()` on a value of class `C`.","#,
+        r#""Cannot call `.\"op /\"()` on a value of class `C`.","#,
+        r#""Cannot call `.\"op %\"()` on a value of class `C`.","#,
+        r#""Cannot call `.\"op **\"()` on a value of class `C`.","#,
+        r#""Cannot call `.\"op <<\"()` on a value of class `C`.","#,
+        r#""Cannot call `.\"op >>\"()` on a value of class `C`.","#,
+        r#""Cannot call `.\"op &\"()` on a value of class `C`.","#,
+        r#""Cannot call `.\"op ^\"()` on a value of class `C`.","#,
+        r#""Cannot call `.\"op |\"()` on a value of class `C`.","#,
+        r#""Cannot call `.\"op +\"()` on a value of class `C`.","#,
+        r#""Cannot call `.\"op +\"()` on a value of class `C`.","#,
+        r#""Cannot call `.\"op +\"()` on a value of class `metaclass C`.","#,
+        r#""Cannot call `.\"op <<\"()` on a value of class `metaclass C`.","#,
+        r#""Cannot call `.\"op +\"()` on `C`: it has no such method.","#,
+        r#""Cannot call `.\"op -\"()` on `C`: it has no such method.","#,
+        r#""Cannot call `.\"op !\"()` on `C`: it has no such method.","#,
+        r#""Cannot call `.\"op ~\"()` on `C`: it has no such method.","#,
+        r#""Cannot call `.\"op +\"()` on `C`: it has no such method.","#,
+        r#""Cannot index `C`: it has no method `op []`.","#,
+        r#""Cannot slice `C`: it has no method `op [..]`.","#,
+        r#""Cannot call `C`: it has no method `op ()`.","#,
+        r#""Cannot call `.\"op -\"()` on `C`: it has no such method.","#,
+        r#""Cannot index `C`: it has no method `op []`.","#,
+        r#""Cannot call `C`: it has no method `op ()`.""#,
+        "]"
+    );
+    assert_eq!(res.as_deref(), Some(expected));
+
+    // `intrinsics."infix +"` and `intrinsics."infix as"` dispatch to user-defined
+    // `op +` and `op as` methods when present.
+    assert_eq!(
+        eval_debug(
+            r#"
+class Box {
+  const n
+  constructor(n) {}
+  public "op +"(x) => n + x
+  public "op as"(cls) => ?((cls == Int) ? n : void)
+}
+const b = new Box(10)
+=> [intrinsics."infix +"(b, 5), intrinsics."infix as"(b, Int)]
+"#,
+            ParseMode::Program,
+        )
+        .0
+        .as_deref(),
+        Some("[15,10]")
+    );
+}
