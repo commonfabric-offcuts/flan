@@ -1,10 +1,10 @@
 Unicode Data
 ============
 
-The files of Unicode's data which this project is built from, exactly as
-Unicode publishes them. They are what decides [everything in the
-manual](../../docs/manual/runtime/implementation.md#the-unicode-version) which
-depends on the properties that Unicode gives characters.
+The files of Unicode's data which this project is built from, exactly as Unicode
+publishes them. They are what decides everything in the manual which depends on
+the properties that Unicode gives characters (see [the Unicode
+version](../../../docs/manual/runtime/implementation.md#the-unicode-version)).
 
 The version of Unicode is:
 
@@ -33,7 +33,7 @@ here, checks them.
 * `emoji/emoji-sequences.txt` and `emoji/emoji-zwj-sequences.txt`: together,
   `RGI_Emoji`, the emoji which are recommended for general interchange.
 
-One more is from elsewhere:
+One more is not under that directory:
 
 * [`license.txt`](./license.txt), from <https://www.unicode.org/license.txt>:
   the license of the files, Unicode License V3. It requires its notice to go
@@ -50,9 +50,9 @@ the manual states the same version (`src/tester/lint/check-docs.js`).
 
 ## Changing the version
 
-* Fetch each file from under the new version's directory into its place here, and
-  the license if it has changed. Change the version above, and make `SHA256SUMS`
-  again:
+* Fetch each file from under the new version's directory into its place here,
+  and the license if it has changed. Change the version above, and make
+  `SHA256SUMS` again:
 
   ```
   find . -name '*.txt' | sed 's,^\./,,' | LC_ALL=C sort \

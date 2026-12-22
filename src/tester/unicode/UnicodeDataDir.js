@@ -3,7 +3,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 
 /**
- * The directory of Unicode's data files (`src/unicode-data/`), loaded and
+ * The directory of Unicode's data files (`src/vendor/unicode/`), loaded and
  * checked: its `README.md` states the version of Unicode, once; its
  * `SHA256SUMS` lists every file of Unicode's, with its digest; and each file
  * of data states, in its heading, the version it is of. Node-only.

@@ -18,8 +18,9 @@
 # their sections) and its import-section check alone over the test tooling
 # and the lint configuration; `src/tester/lint/package-graph.js --check`,
 # that `docs/development/packages.dot` is what the package manifests make; and
-# `src/tester/lint/check-unicode-data.js`, that the files of `src/unicode-data/`
-# are as its list has them, and of the version of Unicode which it states.
+# `src/tester/lint/check-unicode-data.js`, that the files of
+# `src/vendor/unicode/` are as its list has them, and of the version of Unicode
+# which it states.
 #
 # Docs: the checks in `src/tester/lint/` over the project's Markdown files,
 # the example files beside them, the doc comments of the system Flan modules

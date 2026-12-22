@@ -19,7 +19,7 @@ rustTargetDir="${outDir}/rust-target"
 
 # Unicode's data files, which the build and the checks take their Unicode data
 # from. See the directory's `README.md`.
-unicodeDataDir="${srcDir}/unicode-data"
+unicodeDataDir="${srcDir}/vendor/unicode"
 
 # Where the standalone build keeps the official Node it builds with. See
 # `src/tester/build/sea-node.js`.
