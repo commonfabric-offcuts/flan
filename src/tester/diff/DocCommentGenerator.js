@@ -208,7 +208,7 @@ export class DocCommentGenerator extends BaseGenerator {
 
     const open  = `${indent}${'-'.repeat(dashes)}`;
     const body  = docLines.map((l) => ((l === '') ? '' : `${indent}${l}`));
-    const doc   = (close === null)
+    const doc   = (close === '')
       ? `${open}\n${body.join('\n')}`
       : `${open}\n${body.join('\n')}\n${indent}${close}`;
     const sig   = paramSpecs.map((p) => p.decl).join(', ');
@@ -467,8 +467,8 @@ export class DocCommentGenerator extends BaseGenerator {
    * @param {boolean} isVoid Whether the function always produces `void`.
    * @param {number} dashes Opening dash count.
    * @param {string} indent Indentation string.
-   * @returns {{docLines: Array<string>, gap: string, close: ?string}} Mutated
-   *   doc pieces.
+   * @returns {{docLines: Array<string>, gap: string, close: string}} Mutated
+   *   doc pieces; empty `close` omits the closing fence.
    */
   static #mutateDoc(random, docLines, named, isVoid, dashes, indent) {
     const lines = [...docLines];
@@ -494,7 +494,7 @@ export class DocCommentGenerator extends BaseGenerator {
       }
 
       case 'unterminated': {
-        close = null;
+        close = '';
         break;
       }
 
