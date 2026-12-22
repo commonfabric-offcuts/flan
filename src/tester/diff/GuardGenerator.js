@@ -55,12 +55,12 @@ export class GuardGenerator extends BaseGenerator {
     // `span:` naming forms and empty span fallthrough.
     'import { exact, union } from core:guards\nconst S1 = exact(1, span: { path: "a.flan", start: 4, length: 5 })\nconst S2 = exact(1, span: { path: "a.flan", start: 4 })\nconst S3 = exact(1, span: { start: 4, length: 5 })\nconst S4 = exact(1, span: { path: "a.flan" })\nconst S5 = exact(1, span: {})\nconst S6 = union(Int, String, span: { length: 3 })\n=> [S1.name, S2.name, S3.name, S4.name, S5.name, S6.name]',
     // `NotAccepted` errors for named, spanned, fn-named, and anon guards.
-    'import { exact, from } from core:guards\nfn isEven(n) => (n instanceof Int) && ((n % 2) == 0)\nconst gs = [exact(1), exact(1, name: "One"), exact(1, span: { path: "x.flan", start: 2, length: 3 }), from(isEven)]\n=> gs.map(fn (-, g) => try { g.assertAccepts("no"); => @ok } catch (e) { => [e.problem.tag, e.problem.payload] })',
+    'import { messageOf } from core:errors\nimport { exact, from } from core:guards\nfn isEven(n) => (n instanceof Int) && ((n % 2) == 0)\nconst gs = [exact(1), exact(1, name: "One"), exact(1, span: { path: "x.flan", start: 2, length: 3 }), from(isEven)]\n=> gs.map(fn (-, g) => try { g.assertAccepts("no"); => @ok } catch (e) { => [e.problem.tag, messageOf(e), e.stack] })',
     // Namespace import and annotations on vars, fns, and class members.
     'import guards from core:guards\nconst Mode = guards.oneOf(@a, @b, name: @Mode)\nconst Nums = guards.arrayOf(Int, name: @Nums)\nconst m :: Mode = @a\nlet xs :: ?Nums\nxs = [1, 2]\nfn f(x :: Mode, y :: ?Nums) :: Mode => (y? ? x : @b)\nclass Box { const v :: Mode; let opt :: ?Nums; constructor(v) {}; public read() => [v, opt ?? []] }\n=> [f(m, xs), new Box(@b).read()]',
     // Custom guard class inside `union` and `arrayOf`.
     'import { arrayOf, union } from core:guards\nclass Tag { const t; constructor(t) {}; public accepts(v) => v == t; public assertAccepts(v) :: void { if (v != t) { throw #my.NotTag@1(v) } } }\nconst G = arrayOf(union(new Tag(@a), new Tag(@b)), name: @Tags)\n=> [G.accepts([@a, @b]), G.accepts([@a, @c])]',
-    // Runtime errors: bad args, non-Boolean predicate, bad spans, let guard.
+    // Runtime and static errors across constructors, spans, `instanceof`, `as`.
     'import { union } from core:guards\n=> union(Int, 42)',
     'import { arrayOf } from core:guards\n=> arrayOf(42)',
     'import { from } from core:guards\n=> from(42)',
@@ -70,6 +70,8 @@ export class GuardGenerator extends BaseGenerator {
     'import { exact } from core:guards\n=> exact(1, name: 123)',
     'import { oneOf } from core:guards\n=> oneOf()',
     'import { union } from core:guards\n=> union()',
+    'import { exact } from core:guards\n=> 1 instanceof exact(1)',
+    'import { exact } from core:guards\n=> 1 as exact(1)',
     'import { exact } from core:guards\nlet G = exact(1)\nconst x :: G = 1\n=> x'
   ]);
 
@@ -86,6 +88,59 @@ export class GuardGenerator extends BaseGenerator {
     '#T@1(1)'
   ]);
 
+  /** @type {ReadonlyArray<string>} Expressions exercising specific mistakes. */
+  static #MISTAKE_EXPRS = Object.freeze([
+    // Wrong argument counts on constructors and methods.
+    'exact()',
+    'exact(1, 2)',
+    'oneOf()',
+    'union()',
+    'arrayOf()',
+    'arrayOf(Int, String)',
+    'from()',
+    'from(isSmall, 1)',
+    'exact(1).accepts()',
+    'exact(1).assertAccepts()',
+    'exact(1).accepts(1, 2)',
+    // Unknown keywords.
+    'exact(1, bogus: 1)',
+    'oneOf(1, extra: @x)',
+    'union(Int, bogus: true)',
+    'arrayOf(Int, extra: 0)',
+    'from(isSmall, bogus: "a")',
+    'exact(1).accepts(1, extra: 2)',
+    // Wrong `name:`.
+    'exact(1, name: 7)',
+    'union(Int, String, name: [])',
+    'arrayOf(Int, name: true)',
+    // `span:` wrong in each way (non-record, bad path/start/length, unknown).
+    'exact(1, span: 42)',
+    'exact(1, span: { path: 123 })',
+    'exact(1, span: { start: -1 })',
+    'exact(1, span: { start: "a" })',
+    'exact(1, span: { length: -2 })',
+    'exact(1, span: { length: "a" })',
+    'exact(1, span: { extra: 0 })',
+    // Non-guard passed to `union` or `arrayOf`.
+    'union(Int, 42)',
+    'union("nope", Int)',
+    'arrayOf(42)',
+    'arrayOf({})',
+    // Non-callable or bad callback passed to `from`.
+    'from(42)',
+    'from("hi")',
+    'from(fn (-) => 1).accepts(0)',
+    'from(fn (-) => "yes").assertAccepts(0)',
+    'from(fn () => true).accepts(0)',
+    // Guard used with `instanceof` and `as`.
+    '1 instanceof exact(1)',
+    '[1] instanceof arrayOf(Int)',
+    '1 instanceof union(Int, String)',
+    '1 as exact(1)',
+    '"hi" as oneOf("hi", "lo")',
+    '[1] as arrayOf(Int)'
+  ]);
+
   /**
    * Builds optional `name:` and `span:` keyword arguments for a guard call.
    *
@@ -94,24 +149,48 @@ export class GuardGenerator extends BaseGenerator {
    */
   static #opts(random) {
     const parts = [];
+    let hasName = false;
+    let hasSpan = false;
 
     if (random.chance(0.35)) {
+      hasName = true;
       parts.push(random.pick([
-        'name: @G', 'name: "Named"', 'name: ?void', 'name: 7'
+        'name: @G', 'name: "Named"', 'name: ?void'
       ]));
     }
 
     if (random.chance(0.35)) {
+      hasSpan = true;
       parts.push(random.pick([
         'span: { path: "p.flan", start: 0, length: 5 }',
         'span: { path: "p.flan", start: 2 }',
         'span: { start: 1, length: 4 }',
         'span: { path: "p.flan" }',
         'span: {}',
-        'span: { length: 2 }',
-        'span: { start: -1 }',
-        'span: { extra: 0 }'
+        'span: { length: 2 }'
       ]));
+    }
+
+    if (random.chance(0.08)) {
+      const bad = ['bogus: 1'];
+
+      if (!hasName) {
+        bad.push('name: 7');
+      }
+
+      if (!hasSpan) {
+        bad.push(
+          'span: 42',
+          'span: { path: 1 }',
+          'span: { start: -1 }',
+          'span: { start: "x" }',
+          'span: { length: -1 }',
+          'span: { length: "x" }',
+          'span: { extra: 0 }'
+        );
+      }
+
+      parts.push(random.pick(bad));
     }
 
     return (parts.length > 0) ? `, ${parts.join(', ')}` : '';
@@ -160,40 +239,65 @@ export class GuardGenerator extends BaseGenerator {
   }
 
   /**
+   * Formats an expression or block either directly (uncaught) or wrapped in
+   * `show(...)` to compare `messageOf(e)` and `e.stack`.
+   *
+   * @param {string} expr Expression or block body (after `=>` or `{ ... }`).
+   * @param {boolean} uncaught Whether to leave errors uncaught.
+   * @param {boolean} isBlock Whether `expr` is a block body rather than an
+   *   expression.
+   * @returns {string} Statement or expression text.
+   */
+  static #wrap(expr, uncaught, isBlock = false) {
+    const body = isBlock ? `{ ${expr} }` : expr;
+
+    return uncaught ? body : `show(fn () => ${body})`;
+  }
+
+  /**
    * Builds one seeded program constructing and testing `core:guards`.
    *
    * @param {GeneratorRandom} random The source.
    * @returns {string} Program text.
    */
   static #program(random) {
-    const g1   = GuardGenerator.#guardExpr(random, 0);
-    const g2   = GuardGenerator.#guardExpr(random, 0);
-    const v1   = random.chance(0.3)
+    const uncaught = random.chance(0.5);
+    const g1       = GuardGenerator.#guardExpr(random, 0);
+    const g2       = GuardGenerator.#guardExpr(random, 0);
+    const v1       = random.chance(0.3)
       ? ProgramValues.pick(random)
       : random.pick(GuardGenerator.#TEST_VALUES);
-    const v2   = random.pick(GuardGenerator.#TEST_VALUES);
-    const mode = random.pick(['methods', 'fn', 'vars', 'class', 'identity']);
+    const v2       = random.pick(GuardGenerator.#TEST_VALUES);
+    const mode     = random.pick([
+      'methods', 'fn', 'vars', 'class', 'identity', 'ops', 'mistake', 'mistake'
+    ]);
     let body;
 
     if (mode === 'methods') {
-      body = `const G = ${g1}\n`
-        + `const r1 = try { => G.accepts(${v1}) } catch (e) { => e.problem.tag }\n`
-        + `const r2 = try { G.assertAccepts(${v2}); => @ok } catch (e) { => [e.problem.tag, e.problem.payload] }\n`
-        + '=> [G.name, r1, r2]';
+      const r1 = GuardGenerator.#wrap(`G.accepts(${v1})`, uncaught);
+      const r2 = GuardGenerator.#wrap(
+        `G.assertAccepts(${v2}); => @ok`, uncaught, true);
+
+      body = `const G = ${g1}\nconst r1 = ${r1}\nconst r2 = ${r2}\n=> [G.name, r1, r2]`;
     } else if (mode === 'fn') {
       const opt = random.chance(0.4) ? '?' : '';
+      const a   = GuardGenerator.#wrap(`check(${v1}) ?? @void`, uncaught);
+      const b   = GuardGenerator.#wrap(`check(${v2}) ?? @void`, uncaught);
 
       body = `const G1 = ${g1}\nconst G2 = ${g2}\n`
         + `fn check(x :: ${opt}G1) :: ${opt}G2 => x\n`
-        + `const a = try { => check(${v1}) ?? @void } catch (e) { => e.problem.tag }\n`
-        + `const b = try { => check(${v2}) ?? @void } catch (e) { => e.problem.tag }\n`
-        + '=> [a, b]';
+        + `const a = ${a}\nconst b = ${b}\n=> [a, b]`;
     } else if (mode === 'vars') {
-      body = `const G = ${g1}\n`
-        + `const a = try { const x :: G = ${v1}; => x } catch (e) { => e.problem.tag }\n`
-        + `const b = try { let y :: ?G; y = ${v2}; => y ?? @void } catch (e) { => e.problem.tag }\n`
-        + '=> [a, b]';
+      const a = GuardGenerator.#wrap(
+        `const x :: G = ${v1}; => x`, uncaught, true);
+      const b = GuardGenerator.#wrap(
+        `let y :: ?G; y = ${v2}; => y ?? @void`, uncaught, true);
+
+      body = `const G = ${g1}\nconst a = ${a}\nconst b = ${b}\n=> [a, b]`;
     } else if (mode === 'class') {
+      const a = GuardGenerator.#wrap(`new Holder(${v1}).get()`, uncaught);
+      const b = GuardGenerator.#wrap(`Holder.set(${v2}) ?? @void`, uncaught);
+
       body = `const G = ${g1}\n`
         + 'class Holder {\n'
         + '  const x :: G\n'
@@ -202,23 +306,51 @@ export class GuardGenerator extends BaseGenerator {
         + '  public get() :: G => x\n'
         + '  static public set(v) { s = v; => ?s }\n'
         + '}\n'
-        + `const a = try { => new Holder(${v1}).get() } catch (e) { => e.problem.tag }\n`
-        + `const b = try { => Holder.set(${v2}) ?? @void } catch (e) { => e.problem.tag }\n`
-        + '=> [a, b]';
-    } else {
-      // `identity`: compare union dedup & flattening against direct guards.
+        + `const a = ${a}\nconst b = ${b}\n=> [a, b]`;
+    } else if (mode === 'identity') {
       body = `const G1 = ${g1}\nconst G2 = ${g2}\n`
         + 'const U = union(G1, G2)\n'
         + 'const Udup = union(G1, G2, G1)\n'
         + `=> [G1.name, G2.name, U.name, U == Udup, U.accepts(${v1}), U.accepts(${v2})]`;
+    } else if (mode === 'ops') {
+      const a = GuardGenerator.#wrap(`${v1} instanceof G`, uncaught);
+      const b = GuardGenerator.#wrap(`${v2} as G`, uncaught);
+
+      body = `const G = ${g1}\nconst a = ${a}\nconst b = ${b}\n=> [a, b]`;
+    } else {
+      // `mistake`: targeted invalid guard calls, spans, `instanceof`/`as`,
+      // and declaration/annotation errors.
+      const sub = random.below(10);
+
+      if (sub === 0) {
+        body = `let G = ${g1}\nconst x :: G = ${v1}\n=> x`;
+      } else if (sub === 1) {
+        body = `const G = 42\nconst x :: G = ${v1}\n=> x`;
+      } else {
+        const expr = random.pick(GuardGenerator.#MISTAKE_EXPRS);
+
+        body = `=> ${GuardGenerator.#wrap(expr, uncaught)}`;
+      }
     }
 
     const usedImports = ['arrayOf', 'exact', 'from', 'oneOf', 'union']
       .filter((name) => new RegExp(`\\b${name}\\(`).test(body));
     const preamble    = [];
 
+    if (/\bshow\(/.test(body)) {
+      preamble.push('import { messageOf } from core:errors');
+    }
+
     if (usedImports.length > 0) {
       preamble.push(`import { ${usedImports.join(', ')} } from core:guards`);
+    }
+
+    if (/\bshow\(/.test(body)) {
+      preamble.push(
+        'fn show(f) => try { => f() ?? @void } catch (e) {\n'
+        + '  => [e.problem.tag, messageOf(e), e.stack]\n'
+        + '}'
+      );
     }
 
     if (/\bisSmall\b/.test(body)) {
