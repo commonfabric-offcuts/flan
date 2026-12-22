@@ -34,13 +34,14 @@ Input:
 * <code>--read-format=<i>format</i>&#91;:<i>variants</i>&#93;</code>: How the
   input is written, and how it is read. The formats are `fval1` (the default;
   FVAL, the value syntax, at its current version), `fvj1` (the FVJ1 encoding),
-  `json` and `jsonc` (JSON, without and with comments), and `string` (the input
-  as text, each item one string value). The variants, comma-separated, are
-  `multi` (the default: a series of items) or `whole-file` (the whole input as
-  exactly one item), and for `string` with `multi` one of `newline-separated`
-  (the default), `newline-terminated`, `null-separated`, and `null-terminated`,
-  saying how the text splits into strings. A variant never stands alone here:
-  a format is always named. See [Input](#input).
+  `json` and `jsonc` (JSON, without and with comments), `string` (the input as
+  text, each item one string value), and `flan-code` (the whole input as a Flan
+  program, whose AST is the value). The variants, comma-separated, are `multi`
+  (the default: a series of items) or `whole-file` (the whole input as exactly
+  one item, as `flan-code` always reads it), and for `string` with `multi` one
+  of `newline-separated` (the default), `newline-terminated`, `null-separated`,
+  and `null-terminated`, saying how the text splits into strings. A variant
+  never stands alone here: a format is always named. See [Input](#input).
 * <code>--read-from=<i>path</i></code>: Read from this file instead of stdin;
   `-` means stdin. May be repeated, but only with the `multi` variant (whether
   explicit or implied). Cannot be combined with `--no-read`.
@@ -1118,6 +1119,8 @@ A usage error (status `2`) is any of:
   format.
 * The expression mentions a variable it neither imports nor declares, other
   than `it`, or `it` with `--no-read`, where no value is read.
+* The expression imports from a source which is not there, or a name which its
+  source does not have.
 * The expression cannot be parsed. The expression is part of the command
   line (or named by it, with `--load-from`), so a malformed one is a usage
   error even though the message is a language-level syntax error.
@@ -1145,10 +1148,10 @@ is reported at the input, as <code><i>source</i>: Cannot read:
 alone, such as `EIO`; a file an option names, as that option's usage error
 (<code>fvi: --load-from: <i>path</i>: Cannot read: <i>code</i>.</code>).
 
-Three of the usage errors above have a position to cite: an argument that
-does not parse, a variable `fvi` does not bind, and an expression that cannot
-be parsed. Each is reported as one line on stderr, which begins with that
-position, with no `fvi:` and no pointer to `--help`:
+Four of the usage errors above have a position to cite: an argument that does
+not parse, a variable `fvi` does not bind, an import of what is not there, and
+an expression that cannot be parsed. Each is reported as one line on stderr,
+which begins with that position, with no `fvi:` and no pointer to `--help`:
 
 <pre>
 argument #<i>N</i>:<i>line</i>:<i>column</i>: <i>message</i>        (an argument that does not
@@ -1157,10 +1160,13 @@ argument #<i>N</i>: <i>message</i>                    (one which the engine fail
                                                  in parsing)
 <i>program</i>:<i>line</i>:<i>column</i>: <i>message</i>            (a syntax error in the
                                                  expression)
-<i>program</i>:<i>line</i>:<i>column</i>-<i>endColumn</i>: <i>message</i> (an unbound variable)
+<i>program</i>:<i>line</i>:<i>column</i>-<i>endColumn</i>: <i>message</i> (an unbound variable,
+                                                 or an import of what
+                                                 is not there)
 </pre>
 
-where an unbound variable is located by its extent at its first appearance.
+where an unbound variable is located by its extent at its first appearance, and
+an import by the extent of its statement.
 
 `fvi:` begins only the messages which have nothing to locate. An error with
 a position to cite begins with that position instead. So a language-level

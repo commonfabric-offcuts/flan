@@ -4,7 +4,7 @@ in a vat of its own after it has read its command line. It parses the
 user's program, makes a vat of it and initializes it, reads the input, and
 runs the program against each value read, the program writing each result
 itself; and it reports what goes wrong, as `fvi` does (the manual's
-`fvi/README.md`), with `sys:fviErrors`' lines and the exit statuses `fvi`
+`docs/tools/fvi.md`), with `sys:fviErrors`' lines and the exit statuses `fvi`
 gives: `2` for an error in the program found before any input is read,
 `1` for an error in reading the input or in running the program, and a
 status the program gives with `exit`.

@@ -708,11 +708,11 @@ so that, as a built-in function's, the error is located at the call; the
 
 Those modules are internal: each is the import source
 <code>sys:<i>name</i></code>, which only a vat of system Flan serves to its
-programs (the manual's "`sys:`" in `runtime/imports.md`), so that system
+programs (the manual's "`sys:`" in `docs/flan/imports.md`), so that system
 programs may import them and no user program can; any vat's modules may. The
 modules in `src/flan-system/core/` are public: each gives the import source
 <code>core:<i>name</i></code> its exports (the manual's "Sources written in
-Flan" in `runtime/imports.md`), joining the source's built-in members, if it
+Flan" in `docs/flan/imports.md`), joining the source's built-in members, if it
 has any. The first is `core:options`, the parsing of a command's arguments
 against a description of its options, for programs and for `fvi`'s own
 command line (later, `flan`'s). `FlanModules` parses a module with
