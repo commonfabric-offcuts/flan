@@ -207,10 +207,11 @@ set), and each built-in class's metaclass.
 * A metaclass's is its class's, and then `.class`: `core:base.Int.class`.
 * A vat made of a [top-level
   program](../../../../../docs/flan/vats.md#top-level-programs), as
-  `fvi`'s is, has four things more, named as though a source `vat:` exported
-  them. They sort last, and so are `-4` through `-1`: `vat:emit`, the emit
-  function; and `vat:face`, `vat:face.class`, and `vat:face.class.class`, the
-  vat's face, its class, and its metaclass. Each such vat has its own.
+  `fvi`'s is, has four things more, which no source exports, so their names have
+  a space in place of one. They sort last, and so are `-4` through `-1`:
+  `vat emit`, the emit function; and `vat face`, `vat face.class`, and
+  `vat face.class.class`, the vat's face, its class, and its metaclass. Each such
+  vat has its own.
 
 It makes no difference whether a source is built in or written in Flan, or
 whether, or when, a program imports it: no import changes the number of anything

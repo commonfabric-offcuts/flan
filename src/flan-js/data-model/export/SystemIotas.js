@@ -76,10 +76,10 @@ export class SystemIotas {
    * @type {string} The unique name of the emit function of a top-level
    * program in a vat.
    */
-  static EMIT = 'vat:emit';
+  static EMIT = 'vat emit';
 
   /** @type {string} The unique name of the face of a top-level program. */
-  static FACE = 'vat:face';
+  static FACE = 'vat face';
 
   /**
    * @type {ReadonlyArray<string>} The unique names, in order: by code point,
