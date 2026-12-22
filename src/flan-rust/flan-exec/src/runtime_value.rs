@@ -3852,7 +3852,8 @@ pub(crate) fn write_runtime_value_with_indent_step_and_state(
                                 return Err(problem_err(Problem::EngineFailure {
                                     kind: Wtf8String::from("stackOverflow"),
                                     message: None,
-                                }));
+                                })
+                                .ending_run());
                             }
                             let mut entries: BTreeMap<Wtf8String, &RuntimeValue> = BTreeMap::new();
                             for (i, lvl) in cls_entry.static_levels.iter().enumerate() {
@@ -4087,7 +4088,8 @@ pub(crate) fn write_runtime_value_with_indent_step_and_state(
                             return Err(problem_err(Problem::EngineFailure {
                                 kind: Wtf8String::from("stackOverflow"),
                                 message: None,
-                            }));
+                            })
+                            .ending_run());
                         }
                         let obj = heap.user_object(oh.id);
                         let mut entries: BTreeMap<Wtf8String, &RuntimeValue> = BTreeMap::new();

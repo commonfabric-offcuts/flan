@@ -8461,7 +8461,11 @@ fn arg_use_desc(method_name: Option<&Wtf8String>) -> &'static str {
 
 fn attach_span_stamped(err: EvalError, fallback: &Span) -> EvalError {
     match err {
-        EvalError::Runtime(e) if e.span().is_none() => {
+        EvalError::Runtime(e)
+            if e.span().is_none()
+                && !(e.ends_run()
+                    && e.problem().tag().as_str() == Some("core.problem.EngineFailure@1")) =>
+        {
             EvalError::Runtime(e.with_span(fallback.clone()))
         }
         other => other,

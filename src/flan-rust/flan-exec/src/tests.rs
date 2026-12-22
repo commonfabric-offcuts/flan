@@ -5700,4 +5700,76 @@ fn debugger_terminal_and_print_str_style_behavior_and_error_order() {
             "]"
         )
     );
+
+    // Cyclic object and class state in `debugger` raises an uncatchable
+    // `EngineFailure` (`ends_run`), while shared non-cyclic objects succeed.
+    let (mut cyc_sess, _) = new_session();
+    let obj_cycle_err = cyc_sess
+        .eval(
+            r#"
+            class H { let held = null; public set(h) { held = h; => [held].length } }
+            const h = new H()
+            unused const n = h.set(h)
+            => try { => debugger.inspect(h) } catch (unused e) { => @caught }
+            "#,
+            Some("obj-cycle.flan"),
+            ParseMode::Program,
+        )
+        .unwrap_err();
+    let EvalError::Runtime(err) = obj_cycle_err else {
+        panic!("expected Runtime error for cyclic object, got {obj_cycle_err:?}");
+    };
+    assert!(err.ends_run(), "EngineFailure must end the run: {err:?}");
+    assert!(
+        err.span().is_none(),
+        "EngineFailure stackOverflow must be unlocated: {err:?}"
+    );
+    assert_eq!(
+        err.problem().tag().as_str(),
+        Some("core.problem.EngineFailure@1")
+    );
+
+    let cls_cycle_err = cyc_sess
+        .eval(
+            r#"
+            class C { static let self = null; static public set(c) { self = c; => [self].length } }
+            unused const n = C.set(C)
+            => try { => debugger.inspect(C) } catch (unused e) { => @caught }
+            "#,
+            Some("cls-cycle.flan"),
+            ParseMode::Program,
+        )
+        .unwrap_err();
+    let EvalError::Runtime(err) = cls_cycle_err else {
+        panic!("expected Runtime error for cyclic class, got {cls_cycle_err:?}");
+    };
+    assert!(err.ends_run(), "EngineFailure must end the run: {err:?}");
+    assert!(
+        err.span().is_none(),
+        "EngineFailure stackOverflow must be unlocated: {err:?}"
+    );
+    assert_eq!(
+        err.problem().tag().as_str(),
+        Some("core.problem.EngineFailure@1")
+    );
+
+    let dag_val = cyc_sess
+        .eval(
+            r#"
+            class Leaf { unused const v; constructor(v) {} }
+            class Pair { unused const a; unused const b; constructor(a, b) {} }
+            const leaf = new Leaf(9)
+            const pair = new Pair(leaf, leaf)
+            => debugger.inspect([pair, leaf, { x: pair }], layout: @compact)
+            "#,
+            Some("dag.flan"),
+            ParseMode::Program,
+        )
+        .unwrap()
+        .unwrap();
+    let dag_str = stringify_runtime_debug(&dag_val, Layout::Compact).unwrap();
+    assert!(
+        dag_str.matches("{v:9}").count() == 5,
+        "expected shared leaf state at all 5 occurrences, got: {dag_str}"
+    );
 }

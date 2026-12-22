@@ -58,7 +58,16 @@ export class GrantOutputGenerator extends BaseGenerator {
     'import { messageOf } from core:errors\n=> [try { stdout.printStr("x", style: "bold"); => @ok } catch (e) { => messageOf(e) }, try { stdout.printStr("x", style: null); => @ok } catch (e) { => messageOf(e) }, try { stdout.printStr("x", color: @ansi16, style: { bold: true }); => @ok } catch (e) { => messageOf(e) }, try { stdout.printStr("x", style: { florp: 1 }); => @ok } catch (e) { => messageOf(e) }, try { stdout.printStr("x", style: { florp: stdout }); => @ok } catch (e) { => messageOf(e) }, try { stdout.printStr("x", style: { bold: "yes" }); => @ok } catch (e) { => messageOf(e) }, try { stdout.printStr("x", style: { bold: stdout }); => @ok } catch (e) { => messageOf(e) }, try { stdout.printStr("x", style: { color: "reddish" }); => @ok } catch (e) { => messageOf(e) }, try { stdout.printStr("x", style: { color: { rgb: "#c00" } }); => @ok } catch (e) { => messageOf(e) }, try { stdout.printStr("x", style: { color: stdout }); => @ok } catch (e) { => messageOf(e) }, try { stdout.printStr("a\\u{d800}b", style: { bold: true }); => @ok } catch (e) { => messageOf(e) }]',
     // Closed-stream error precedence across `printStr`, `debugger.inspectTo`,
     // and `debugger.format.write`.
-    'import { messageOf } from core:errors\nstdout.close()\n=> [try { stdout.printStr("x", style: { florp: 1 }); => @ok } catch (e) { => messageOf(e) }, try { stdout.printStr(123, style: "bad"); => @ok } catch (e) { => messageOf(e) }, try { debugger.inspectTo(1, stdout, width: 10); => @ok } catch (e) { => messageOf(e) }, try { debugger.inspectTo(1, stdout, layout: @compact, indent: 2); => @ok } catch (e) { => messageOf(e) }, try { debugger.format.write(stdout, 1, palette: { bogus: {} }); => @ok } catch (e) { => messageOf(e) }, try { debugger.format.write(stdout, 1, prefixed: false); => @ok } catch (e) { => messageOf(e) }]'
+    'import { messageOf } from core:errors\nstdout.close()\n=> [try { stdout.printStr("x", style: { florp: 1 }); => @ok } catch (e) { => messageOf(e) }, try { stdout.printStr(123, style: "bad"); => @ok } catch (e) { => messageOf(e) }, try { debugger.inspectTo(1, stdout, width: 10); => @ok } catch (e) { => messageOf(e) }, try { debugger.inspectTo(1, stdout, layout: @compact, indent: 2); => @ok } catch (e) { => messageOf(e) }, try { debugger.format.write(stdout, 1, palette: { bogus: {} }); => @ok } catch (e) { => messageOf(e) }, try { debugger.format.write(stdout, 1, prefixed: false); => @ok } catch (e) { => messageOf(e) }]',
+    // Shared (non-cyclic DAG) objects rendered by `debugger.inspect`,
+    // `debugger.inspectTo`, and `debugger.format.write`.
+    'class Leaf { unused const v; constructor(v) {} }\nclass Pair { unused const a; unused const b; constructor(a, b) {} }\nconst leaf = new Leaf(1)\nconst pair = new Pair(leaf, leaf)\ndebugger.inspectTo(pair, stdout, layout: @compact)\ndebugger.format.write(stdout, [pair, { leaf: leaf }], layout: @indented, indent: 2)\n=> debugger.inspect({ p1: pair, p2: pair, l: leaf }, layout: @compact)',
+    // Cyclic user object in `debugger.inspect` ends the run (not catchable).
+    'class H { let held = null; public set(h) { held = h; => [held].length } }\nconst h = new H()\nunused const n = h.set(h)\n=> try { => debugger.inspect(h) } catch (unused e) { => @caught }',
+    // Two-object mutual cycle in `debugger.inspectTo` ends the run.
+    'class Node { let next = null; public link(o) { next = o; => [next].length } }\nconst a = new Node()\nconst b = new Node()\nunused const n1 = a.link(b)\nunused const n2 = b.link(a)\n=> try { debugger.inspectTo(a, stdout); => @ok } catch (unused e) { => @caught }',
+    // Cyclic static class state in `debugger.format.write` ends the run.
+    'class C { static let self = null; static public set(c) { self = c; => [self].length } }\nunused const n = C.set(C)\n=> try { debugger.format.write(stdout, C); => @ok } catch (unused e) { => @caught }'
   ]);
 
   /** @type {ReadonlyArray<string>} Valid and invalid color literals. */
@@ -169,17 +178,12 @@ export class GrantOutputGenerator extends BaseGenerator {
    * @returns {string} Program text.
    */
   static #inspectProgram(random) {
-    const useClass = random.chance(0.5);
-    const val      = useClass
-      ? 'new Item(1, "ok")'
-      : ProgramValues.pick(random);
-    const kws      = GrantOutputGenerator.#pickKeywords(random, 0, 3);
-    const call     = (kws.length === 0)
-      ? `debugger.inspect(${val})`
-      : `debugger.inspect(${val}, ${kws.join(', ')})`;
-    const header   = useClass
-      ? 'class Item { unused const a; unused let b; constructor(a, b) {} }\n'
-      : '';
+    const shape  = random.pick(['value', 'object', 'shared', 'cycle']);
+    const kws    = GrantOutputGenerator.#pickKeywords(random, 0, 3);
+    const { header, expr } = GrantOutputGenerator.#targetValue(random, shape);
+    const call   = (kws.length === 0)
+      ? `debugger.inspect(${expr})`
+      : `debugger.inspect(${expr}, ${kws.join(', ')})`;
 
     return random.chance(0.5)
       ? `${header}=> ${call}`
@@ -194,20 +198,20 @@ export class GrantOutputGenerator extends BaseGenerator {
    * @returns {string} Program text.
    */
   static #writeProgram(random, inspectTo) {
-    const useClass  = random.chance(0.5);
-    const close     = random.chance(0.15);
-    const wrongArg  = random.chance(0.15);
-    const stream    = wrongArg ? '42' : random.pick(['stdout', 'stderr']);
-    const val       = useClass ? 'new Item(7)' : ProgramValues.pick(random);
-    const kws       = GrantOutputGenerator.#pickKeywords(random, 0, 3);
-    const kwTail    = (kws.length === 0) ? '' : `, ${kws.join(', ')}`;
-    const call      = inspectTo
-      ? `debugger.inspectTo(${val}, ${stream}${kwTail})`
-      : `debugger.format.write(${stream}, ${val}${kwTail})`;
-    const lines     = [];
+    const shape    = random.pick(['value', 'object', 'shared', 'cycle']);
+    const close    = random.chance(0.15);
+    const wrongArg = random.chance(0.15);
+    const stream   = wrongArg ? '42' : random.pick(['stdout', 'stderr']);
+    const { header, expr } = GrantOutputGenerator.#targetValue(random, shape);
+    const kws      = GrantOutputGenerator.#pickKeywords(random, 0, 3);
+    const kwTail   = (kws.length === 0) ? '' : `, ${kws.join(', ')}`;
+    const call     = inspectTo
+      ? `debugger.inspectTo(${expr}, ${stream}${kwTail})`
+      : `debugger.format.write(${stream}, ${expr}${kwTail})`;
+    const lines    = [];
 
-    if (useClass) {
-      lines.push('class Item { unused const n; constructor(n) {} }');
+    if (header !== '') {
+      lines.push(header.trimEnd());
     }
 
     if (close && !wrongArg) {
@@ -223,6 +227,63 @@ export class GrantOutputGenerator extends BaseGenerator {
     }
 
     return lines.join('\n');
+  }
+
+  /**
+   * Builds setup lines and an expression for a `debugger` target value.
+   *
+   * @param {GeneratorRandom} random The source.
+   * @param {string} shape One of `'value'`, `'object'`, `'shared'`, `'cycle'`.
+   * @returns {{ header: string, expr: string }} Setup header and value expr.
+   */
+  static #targetValue(random, shape) {
+    switch (shape) {
+      case 'object': {
+        return {
+          header: 'class Item { unused const a; unused let b; constructor(a, b) {} }\n',
+          expr:   'new Item(1, "ok")'
+        };
+      }
+
+      case 'shared': {
+        return {
+          header: [
+            'class Leaf { unused const v; constructor(v) {} }',
+            'class Pair { unused const a; unused const b; constructor(a, b) {} }',
+            'const leaf = new Leaf(7)',
+            'const pair = new Pair(leaf, leaf)'
+          ].join('\n') + '\n',
+          expr: random.pick([
+            'pair', '[pair, leaf]', '{ x: pair, y: leaf }'
+          ])
+        };
+      }
+
+      case 'cycle': {
+        if (random.chance(0.5)) {
+          return {
+            header: [
+              'class H { let held = null; public set(h) { held = h; => [held].length } }',
+              'const h = new H()',
+              'unused const n = h.set(h)'
+            ].join('\n') + '\n',
+            expr: 'h'
+          };
+        } else {
+          return {
+            header: [
+              'class C { static let self = null; static public set(c) { self = c; => [self].length } }',
+              'unused const n = C.set(C)'
+            ].join('\n') + '\n',
+            expr: 'C'
+          };
+        }
+      }
+
+      default: {
+        return { header: '', expr: ProgramValues.pick(random) };
+      }
+    }
   }
 
   /**
