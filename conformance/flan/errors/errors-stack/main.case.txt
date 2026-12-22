@@ -144,6 +144,54 @@ $ flan inClasses.flan
 --
 
 #
+# A constructor has a frame whatever is in it. Each of these is in one with
+# nothing else in it (`...Only`), in one which does more (`...More`), and in a
+# class which has none written (`...None`, and `NoneWritten`), whose
+# initializers have a frame just the same, and whose passing on of the
+# arguments has none:
+#
+# * a superclass's constructor which throws, called by `super()`, or by a
+#   constructor which does not say it (whose call site is all of it);
+# * a wrong count of arguments for a superclass's constructor;
+# * the guard of an instance variable;
+# * an initializer which fails, and one which calls a function which does; and
+# * an `Error` made in an initializer (or, for `MadeLast`, assigned after the
+#   `super()`), which is thrown later, by `make()`.
+#
+# `Under` is a static block run on the part of a class under the one it is
+# written in, which that class's definition calls. Each line shows the frames
+# as far out as the function which uses the class, `make()` or
+# `defineUnder()`.
+#
+
+$ flan --eval "$(cat constructors.flan)"
+[
+  "SuperOnly program:2:13-25 program:4:33-38 program:7:51-57 program:58:20-26",
+  "SuperMore program:2:13-25 program:4:33-38 program:8:51-57 program:58:20-26",
+  "ImpliedOnly program:2:13-25 program:4:33-38 program:9:37-53 program:58:20-26",
+  "ImpliedMore program:2:13-25 program:4:33-38 program:10:37-60 program:58:20-26",
+  "NoneWritten program:2:13-25 program:4:33-38 program:58:20-26",
+  "ArgsOnly program:12:48-54 program:58:20-26",
+  "ArgsMore program:13:56-62 program:58:20-26",
+  "ArgsNone program:58:20-26",
+  "GuardOnly program:16:37-39 program:58:20-26",
+  "GuardMore program:17:37-39 program:58:20-26",
+  "GuardNone program:18:37-39 program:58:20-26",
+  "InitOnly program:20:35-41 program:58:20-26",
+  "InitMore program:21:35-41 program:58:20-26",
+  "InitNone program:22:35-41 program:58:20-26",
+  "CallOnly program:2:13-25 program:23:35-40 program:58:20-26",
+  "CallMore program:2:13-25 program:24:35-40 program:58:20-26",
+  "CallNone program:2:13-25 program:25:35-40 program:58:20-26",
+  "MadeOnly program:28:13-30 program:58:20-26",
+  "MadeMore program:33:13-30 program:58:20-26",
+  "MadeNone program:38:13-30 program:58:20-26",
+  "MadeLast program:43:23-40 program:58:20-26",
+  "Under program:2:13-25 program:48:39-44 program:51:3-32"
+]
+--
+
+#
 # An uncaught index error inside functions is reported where it arose, as
 # before.
 #

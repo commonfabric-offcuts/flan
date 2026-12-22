@@ -292,7 +292,8 @@ describe('`const` class member guards', () => {
     const missingBeforeThrow = errorOf(
       'class C { const x :: Missing = throw #my.Boom@1 {}; public get() => x }\n=> new C()');
 
-    expect(missingBeforeThrow.problem?.name).toBe('UnboundVariable');
+    expect(missingBeforeThrow.value.problem.tag.string)
+      .toBe('core.problem.UnboundVariable@1');
     expect(missingBeforeThrow.span).toEqual({ path: 'p', start: 21, length: 7 });
 
     // Non-guard value (`42`) evaluates cleanly before initializer, so

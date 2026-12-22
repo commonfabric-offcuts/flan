@@ -909,10 +909,12 @@ manual's `try` and `throw`).
   site (`CallExec`, `ApplyExec`, `SendExec`) records its span just before it
   calls, for
   the callee to take as its call site. A class statement does so before each
-  static constructor it calls; and a constructor which is run with no function
-  called, so with no frame, puts back the call site it found before the
-  superclass's construction, its initializers' calls having replaced it. The
-  pop restores the call site too,
+  static constructor it calls. A constructor simple enough to run with no
+  function made (`ClassExec`'s `SimpleConstructor`) pushes a frame just the
+  same, since one shows in a stack whatever the constructor does, but for one
+  which could not: one which only assigns constants, and calls no superclass's
+  constructor. A `super()` which the parser wrote in has no span, so its call
+  site is the constructor's. The pop restores the call site too,
   for a native method which calls a Flan function more than once (`map`'s
   callback has `map`'s call as its call site each time). Capture walks the
   chain, copying each frame's span and name; the `stack` value is made from
