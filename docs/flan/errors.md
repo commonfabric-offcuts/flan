@@ -1092,7 +1092,8 @@ Some objects' methods raise several of these, as follows:
   text and named by the `path` keyword argument (`text` without it), as
   `text:1:3:` (see
   [parsing text](../manual/runtime/data-formats.md#parsing-text)).
-* The messages of the [file system](../../src/flan-system/skeletons/core/base/FileSystem.flan)'s methods:
+* The messages of the [file
+  system](../../src/flan-system/skeletons/core/base/FileSystem.flan)'s methods:
   <code>Cannot open file: <i>code</i>.</code> for a file which cannot be opened,
   with the host's error code alone, such as `ENOENT` (or `Cannot open file.` if
   the host gives none); and for the keyword argument of `openWrite`, besides

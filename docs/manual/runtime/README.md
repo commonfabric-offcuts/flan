@@ -26,16 +26,17 @@ Contents:
 * [Functions](./function.md): the objects that can be called.
 * [Streams](./streams.md): the objects `stdout` and `stderr`, which a program
   prints to, and `stdin`, which it reads from.
-* [`debugger`](../../../src/flan-system/skeletons/core/base/Debugger.flan): the object which renders a value in the
-  `debug` form showing objects' state, a capability a host may grant.
+* [`debugger`](../../../src/flan-system/skeletons/core/base/Debugger.flan): the
+  object which renders a value in the `debug` form showing objects' state, a
+  capability a host may grant.
 * [Data formats](./data-formats.md): `core:dataFormats`, the formats a
   program reads values from a stream in, and prints them to one in.
 * [Terminal palettes](./tty.md): `core:tty`, the default palettes, and what a
   program needs to choose a palette for a terminal.
-* [Breakers](../../../src/flan-system/skeletons/core/base/Breaker.flan): the objects a `block` makes, whose `break`
-  ends it early.
-* [Errors](../../../src/flan-system/skeletons/core/base/Error.flan): the objects a `throw` throws and a `catch` catches,
-  of the class `Error`.
+* [Breakers](../../../src/flan-system/skeletons/core/base/Breaker.flan): the
+  objects a `block` makes, whose `break` ends it early.
+* [Errors](../../../src/flan-system/skeletons/core/base/Error.flan): the objects
+  a `throw` throws and a `catch` catches, of the class `Error`.
 * [Rendering errors](./errors.md): `core:errors`, the functions which render
   an error's problem and location as text.
 * [Guards](./guards.md): `core:guards`, the built-in guard constructors, and
@@ -45,10 +46,12 @@ Contents:
   a program; and the version of Unicode which the release provides.
 * [Command-line options](./options.md): `core:options`, which parses a
   command's arguments against a description of its options.
-* [The file system](../../../src/flan-system/skeletons/core/base/FileSystem.flan): the object through which a program
-  opens files, as streams.
-* [The terminal](../../../src/flan-system/skeletons/core/base/Terminal.flan): the object through which a program reaches
-  the controlling terminal: whether there is one, and its background color.
+* [The file
+  system](../../../src/flan-system/skeletons/core/base/FileSystem.flan): the
+  object through which a program opens files, as streams.
+* [The terminal](../../../src/flan-system/skeletons/core/base/Terminal.flan):
+  the object through which a program reaches the controlling terminal: whether
+  there is one, and its background color.
 * [Making vats](./vats.md): `vats`, the object through which a program runs
   another program in a vat of its own, and calls it.
 * [`intrinsics`](./intrinsics.md): the object whose methods the
@@ -218,15 +221,15 @@ its name (beside `args`, `argv`, and `env`; see
 | `vats`       | An object: [the capability to make vats](./vats.md), where the context grants it |
 | `debugger`   | An object: [the capability which shows objects' state](../../../src/flan-system/skeletons/core/base/Debugger.flan), where the context grants it |
 
-The [intrinsics object](./intrinsics.md), which each vat has its own of, is
-what every program has as `intrinsics`. (`core:intrinsics` holds the
-standard set, the same in every vat.)
-The comparison, arithmetic, and bitwise operators, messages, and the
-pickle, array, and record literals with expressions in them call its
-methods without any name being looked up (see
-[Flan AST types](../../flan/ast/intrinsics-object.md)), so a program's
-binding of the name `intrinsics` does not change what they do. The vat's
-own intrinsics hold the vat's [exit breaker](../../../src/flan-system/skeletons/core/base/Breaker.flan#the-exit-breaker),
+The [intrinsics object](./intrinsics.md), which each vat has its own of, is what
+every program has as `intrinsics`. (`core:intrinsics` holds the standard set,
+the same in every vat.) The comparison, arithmetic, and bitwise operators,
+messages, and the pickle, array, and record literals with expressions in them
+call its methods without any name being looked up (see [Flan AST
+types](../../flan/ast/intrinsics-object.md)), so a program's binding of the name
+`intrinsics` does not change what they do. The vat's own intrinsics hold the
+vat's [exit
+breaker](../../../src/flan-system/skeletons/core/base/Breaker.flan#the-exit-breaker),
 `intrinsics.exit`, too, which is not in its grant.
 
 The system's namespaces, for general use (what a program reaches for by

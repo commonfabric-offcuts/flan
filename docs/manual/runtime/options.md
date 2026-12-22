@@ -196,17 +196,17 @@ $ flan
 
 ## Problems
 
-Arguments which are not as described are an error of the command's user,
-thrown as an [`Error`](../../../src/flan-system/skeletons/core/base/Error.flan) with one of these problems, of the
-system's (in the [errors catalog](../../flan/errors.md#runtime-error-catalog)),
-whose messages are the ones `fvi` and `flan` print for the same mistakes. The
-first is thrown as the arguments are read, in order; once every argument has
-been read (unless an option [stopped the
-parsing](#options-which-stop-the-parsing)), the conflicts are checked, in the
-order the description gives them. The error is located at the call of `parse()`, as a built-in
-function's is. An option is named in a problem as the argument spells it,
-`--out` or `-o`, but in a conflict, where it is named by its long name if
-it has one.
+Arguments which are not as described are an error of the command's user, thrown
+as an [`Error`](../../../src/flan-system/skeletons/core/base/Error.flan) with
+one of these problems, of the system's (in the [errors
+catalog](../../flan/errors.md#runtime-error-catalog)), whose messages are the
+ones `fvi` and `flan` print for the same mistakes. The first is thrown as the
+arguments are read, in order; once every argument has been read (unless an
+option [stopped the parsing](#options-which-stop-the-parsing)), the conflicts
+are checked, in the order the description gives them. The error is located at
+the call of `parse()`, as a built-in function's is. An option is named in a
+problem as the argument spells it, `--out` or `-o`, but in a conflict, where it
+is named by its long name if it has one.
 
 | Problem | Message | When |
 |:--------|:--------|:-----|

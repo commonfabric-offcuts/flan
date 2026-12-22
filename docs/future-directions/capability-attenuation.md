@@ -3,11 +3,10 @@ Capability attenuation and revocation
 
 Making least-privilege delegation short to write. Today a
 [capability](../manual/runtime/imports.md#the-grant) is handed on whole:
-[`fileSystem`](../../src/flan-system/skeletons/core/base/FileSystem.flan) opens any file
-the process can, and a vat can give another one directory of it, or a
-read-only view, only by writing a class which forwards to it; and a
-capability once handed on is withdrawn only by ending a vat. Two pieces
-would change that:
+[`fileSystem`](../../src/flan-system/skeletons/core/base/FileSystem.flan) opens
+any file the process can, and a vat can give another one directory of it, or a
+read-only view, only by writing a class which forwards to it; and a capability
+once handed on is withdrawn only by ending a vat. Two pieces would change that:
 
 * **Attenuation**: methods which make a narrower capability from a wider
   one, such as `fileSystem.subDirectory(path)` and `fileSystem.readOnly()`.

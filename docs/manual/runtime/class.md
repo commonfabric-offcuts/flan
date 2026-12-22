@@ -81,20 +81,24 @@ The classes under `Object`:
 * `StreamMark` -- [Stream marks](./streams.md#streammark) placed on a
   `RewindableInputStream`.
 * `Intrinsics` -- The [intrinsics object](./intrinsics.md).
-* `Breaker` -- [Breakers](../../../src/flan-system/skeletons/core/base/Breaker.flan).
-* `FileSystem` -- The [file system](../../../src/flan-system/skeletons/core/base/FileSystem.flan).
-* `Terminal` -- The [terminal object](../../../src/flan-system/skeletons/core/base/Terminal.flan).
+* `Breaker` --
+  [Breakers](../../../src/flan-system/skeletons/core/base/Breaker.flan).
+* `FileSystem` -- The [file
+  system](../../../src/flan-system/skeletons/core/base/FileSystem.flan).
+* `Terminal` -- The [terminal
+  object](../../../src/flan-system/skeletons/core/base/Terminal.flan).
 * `Error` -- [Errors](../../../src/flan-system/skeletons/core/base/Error.flan).
 * `Vats` -- [`vats`](./vats.md), the capability to make vats.
 * `Vat` -- [Vats](./vats.md) made with it.
 * `Forwarder` -- What stands in one vat for an object of another (see
   [what crosses](./vats.md#what-crosses)).
-* `Debugger` -- [`debugger`](../../../src/flan-system/skeletons/core/base/Debugger.flan), the capability which shows
-  objects' state.
+* `Debugger` --
+  [`debugger`](../../../src/flan-system/skeletons/core/base/Debugger.flan), the
+  capability which shows objects' state.
 * `DataFormat` -- [Data formats](./data-formats.md), each of which is of a class
   under it (sealed): `DebugFormat`, `DebuggerFormat`
-  ([`debugger.format`](../../../src/flan-system/skeletons/core/base/DebuggerFormat.flan)), `FlanCodeFormat`,
-  `StringFormat`, or `ValueFormat`.
+  ([`debugger.format`](../../../src/flan-system/skeletons/core/base/DebuggerFormat.flan)),
+  `FlanCodeFormat`, `StringFormat`, or `ValueFormat`.
 * `FormatReader` -- A [format reader](./data-formats.md#formatreader) returned
   by `format.reader(...)` to read a series of values or strings from a
   `RewindableInputStream`.
@@ -263,8 +267,9 @@ and otherwise `Class`'s), which
 calls to make an instance: `new C(a)` is `C."op new"(a)`, a method call like any
 other, which may be written out.
 
-* `Error` makes an error from a problem, with an optional cause and stack:
-  `new Error(problem, cause: c, stack: s)` (see [`Error`](../../../src/flan-system/skeletons/core/base/Error.flan#how-errors-are-made)).
+* `Error` makes an error from a problem, with an optional cause and stack: `new
+  Error(problem, cause: c, stack: s)` (see
+  [`Error`](../../../src/flan-system/skeletons/core/base/Error.flan#how-errors-are-made)).
 * `RewindableInputStream` makes a [rewindable input
   stream](./streams.md#rewindable-input-streams) from the stream it wraps:
   `new RewindableInputStream(stream)`.

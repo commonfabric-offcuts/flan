@@ -757,7 +757,8 @@ carry its state from one time round to the next.
 
 * A terminal that answers neither query is waited for up to one second, by
   `queryBackground()`, and by `fvi` and `flan` where the color mode is detected:
-  see [asking the terminal](../src/flan-system/skeletons/core/base/Terminal.flan#asking-the-terminal).
+  see [asking the
+  terminal](../src/flan-system/skeletons/core/base/Terminal.flan#asking-the-terminal).
 
 ## References
 

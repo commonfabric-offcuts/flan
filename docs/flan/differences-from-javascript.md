@@ -685,9 +685,9 @@ message](../../src/flan-system/skeletons/core/base/Message.flan#applying-a-messa
 ### What is thrown is an `Error`, whose problem is data
 
 JavaScript throws any value. Flan throws an
-[`Error`](../../src/flan-system/skeletons/core/base/Error.flan): `throw` takes an `Error`, or a pickle,
-which becomes the problem of a new one, and anything else is an error. An
-error's problem is a
+[`Error`](../../src/flan-system/skeletons/core/base/Error.flan): `throw` takes
+an `Error`, or a pickle, which becomes the problem of a new one, and anything
+else is an error. An error's problem is a
 [pickle](../../src/flan-system/skeletons/core/base/Pickle.flan), data which says
 what went wrong: the system's own are tagged
 <code>core.problem.<i>Name</i>@1</code>. `try` is an expression.
@@ -855,7 +855,8 @@ as a `string`.
 Why: object capabilities. An object's state is its own, so a value which
 reveals it is authority, which a program has only as it is granted it.
 
-Defined in: [`debugger`](../../src/flan-system/skeletons/core/base/Debugger.flan).
+Defined in:
+[`debugger`](../../src/flan-system/skeletons/core/base/Debugger.flan).
 
 ### Imports are at the top of a program
 
