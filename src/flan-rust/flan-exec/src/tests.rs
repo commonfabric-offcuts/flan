@@ -2031,6 +2031,772 @@ fn data_format_incremental_writes_messages_core_guards_and_string_limit() {
 }
 
 #[test]
+fn array_spreads_and_indexed_entries() {
+    assert_eq!(
+        eval_debug("[...[1, 2], ...[3, hole, 4]]", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("[1,2,3,hole,4]")
+    );
+    assert_eq!(
+        eval_debug("[...\"a😀\", ...#0x[01ff]]", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("[\"a\",\"😀\",1,255]")
+    );
+    assert_eq!(
+        eval_debug("[...{ b: 2, a: 1 }]", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("[{key:@a,value:1},{key:@b,value:2}]")
+    );
+    assert_eq!(
+        eval_debug("[1, 2, 0: 10, (1 + 2): 40]", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("[10,2,hole,40]")
+    );
+    assert_eq!(
+        eval_debug("[1, 2, 3, 1: hole, 2: ?void, (0): ?9]", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("[9,hole,3]")
+    );
+}
+
+#[test]
+fn array_and_record_spreads_preserve_same_value_identity() {
+    let src = r#"
+        fn nest(value, n) {
+            let result = value
+            let i = 0
+            while (i < n) {
+                result = [result]
+                i += 1
+            }
+            => result
+        }
+        fn same(v, w) => nest(v, 512) :==: nest(w, 512)
+        const a = [1, hole, 2]
+        const r = { a: 1, b: 2 }
+        => [
+            same(a, [...a]),
+            same(a, [...a, ...[]]),
+            same(a, [...[], ...a]),
+            same(a, [...a, ?void]),
+            same(r, { ...r }),
+            same(r, { ...r, ...{} }),
+            same(r, { ...{}, ...r }),
+            same(r, { ...r, c: ?void }),
+            same(r, { ...r, c: delete })
+        ]
+    "#;
+    assert_eq!(
+        eval_debug(src, ParseMode::Eval).0.as_deref(),
+        Some("[true,true,true,true,true,true,true,true,true]")
+    );
+}
+
+#[test]
+fn spread_conversion_and_void_errors_locate_operand() {
+    let (mut s, _) = new_session();
+
+    let src1 = "[...5]";
+    let err1 = s.eval(src1, Some("program"), ParseMode::Eval).unwrap_err();
+    assert_eq!(
+        s.format_error(&err1, Some(src1), Some("program")),
+        "program:1:5: Cannot convert a value of class `Int` to class `Array`."
+    );
+
+    let src2 = "{ ...\"x\" }";
+    let err2 = s.eval(src2, Some("program"), ParseMode::Eval).unwrap_err();
+    assert_eq!(
+        s.format_error(&err2, Some(src2), Some("program")),
+        "program:1:6-8: Cannot convert a value of class `String` to class `Record`."
+    );
+
+    let src3 = "[...void]";
+    let err3 = s.eval(src3, Some("program"), ParseMode::Eval).unwrap_err();
+    assert_eq!(
+        s.format_error(&err3, Some(src3), Some("program")),
+        "program:1:5-8: Cannot use an expression which produces `void` as a method argument."
+    );
+
+    let src4 = "{ ...void }";
+    let err4 = s.eval(src4, Some("program"), ParseMode::Eval).unwrap_err();
+    assert_eq!(
+        s.format_error(&err4, Some(src4), Some("program")),
+        "program:1:6-9: Cannot use an expression which produces `void` as a method argument."
+    );
+}
+
+#[test]
+fn record_spreads_and_shorthand() {
+    assert_eq!(
+        eval_debug(
+            "const a = 1; const ?b = void; const r = { a: 0, c: 3 }; => { ...r, :a, :?b, d: 4 }",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("{a:1,c:3,d:4}")
+    );
+    assert_eq!(
+        eval_debug("const a = 1; const ?b = 2; => { :a, :?b }", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("{a:1,b:2}")
+    );
+}
+
+#[test]
+fn array_string_and_blob_slices_and_bound_errors() {
+    assert_eq!(
+        eval_debug("[10, 20, 30, 40][1..2]", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("[20,30]")
+    );
+    assert_eq!(
+        eval_debug("[10, 20, 30, 40][1..!3]", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("[20,30]")
+    );
+    assert_eq!(
+        eval_debug("[10, 20, 30, 40][..1]", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("[10,20]")
+    );
+    assert_eq!(
+        eval_debug("[10, 20, 30, 40][..!2]", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("[10,20]")
+    );
+    assert_eq!(
+        eval_debug("[10, 20, 30, 40][2..]", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("[30,40]")
+    );
+    assert_eq!(
+        eval_debug("[10, 20, 30, 40][2..!]", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("[30,40]")
+    );
+    assert_eq!(
+        eval_debug("[1, hole * 3, 2][1..4]", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("[hole*3,2]")
+    );
+    assert_eq!(
+        eval_debug("[1, 2][5..10]", ParseMode::Eval).0.as_deref(),
+        Some("[]")
+    );
+    assert_eq!(
+        eval_debug("\"a😀b\"[1..2]", ParseMode::Eval).0.as_deref(),
+        Some("\"😀b\"")
+    );
+    assert_eq!(
+        eval_debug("\"a😀b\"[..!2]", ParseMode::Eval).0.as_deref(),
+        Some("\"a😀\"")
+    );
+    assert_eq!(
+        eval_debug("\"a\\u{d800}b\"[1..!2]", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("\"\\u{d800}\"")
+    );
+    assert_eq!(
+        eval_debug("#0x[0a0b0c0d][1..2]", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("#0x[0b0c]")
+    );
+    assert_eq!(
+        eval_debug("#0x[0a0b0c0d][..!2]", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("#0x[0a0b]")
+    );
+    assert_eq!(
+        eval_debug("#0x[0a0b0c0d][2..]", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("#0x[0c0d]")
+    );
+
+    let (mut s, _) = new_session();
+    let s1 = "[1, 2][\"a\"..1]";
+    let e1 = s.eval(s1, Some("program"), ParseMode::Eval).unwrap_err();
+    assert_eq!(
+        s.format_error(&e1, Some(s1), Some("program")),
+        "program:1:8-10: Slice start must be an `Int`; got a value of class `String`."
+    );
+    let s2 = "[1, 2][-1..1]";
+    let e2 = s.eval(s2, Some("program"), ParseMode::Eval).unwrap_err();
+    assert_eq!(
+        s.format_error(&e2, Some(s2), Some("program")),
+        "program:1:8-9: Slice start must not be negative; got `-1`."
+    );
+    let s3 = "[1, 2][2..1]";
+    let e3 = s.eval(s3, Some("program"), ParseMode::Eval).unwrap_err();
+    assert_eq!(
+        s.format_error(&e3, Some(s3), Some("program")),
+        "program:1:11: Slice end must not be less than its start (`2`); got `1`."
+    );
+}
+
+#[test]
+fn string_search_and_split_code_point_semantics() {
+    assert_eq!(
+        eval_debug("\"a😀b\".startsWith(\"a\")", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("true")
+    );
+    assert_eq!(
+        eval_debug("\"a😀b\".endsWith(\"b\")", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("true")
+    );
+    assert_eq!(
+        eval_debug("\"😀\".startsWith(\"\\u{d83d}\")", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("false")
+    );
+    assert_eq!(
+        eval_debug("\"a😀b😀c\".locate(\"😀\")", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("1")
+    );
+    assert_eq!(
+        eval_debug("\"a😀b😀c\".locate(\"😀\", from: 2)", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("3")
+    );
+    assert_eq!(
+        eval_debug("\"a😀b😀c\".locateLast(\"😀\", from: 2)", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("1")
+    );
+    assert_eq!(
+        eval_debug("\"a😀b\".locateSeq(\"😀b\")", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("1")
+    );
+    assert_eq!(
+        eval_debug("\"abc\".locateSeq(\"\", from: 2)", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("2")
+    );
+    assert_eq!(
+        eval_debug("\"abc\".locateLastSeq(\"bc\", from: 1)", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("1")
+    );
+    assert_eq!(
+        eval_debug("\"a,b,,c\".split(\",\")", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("[\"a\",\"b\",\"\",\"c\"]")
+    );
+    assert_eq!(
+        eval_debug("\"a😀b\".split(\"\")", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("[\"a\",\"😀\",\"b\"]")
+    );
+    assert_eq!(
+        eval_debug("\"\".split(\"\")", ParseMode::Eval).0.as_deref(),
+        Some("[]")
+    );
+}
+
+#[test]
+fn blob_and_array_search_methods() {
+    assert_eq!(
+        eval_debug("#0x[01020302].startsWith(1)", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("true")
+    );
+    assert_eq!(
+        eval_debug("#0x[01020302].endsWith(2)", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("true")
+    );
+    assert_eq!(
+        eval_debug("#0x[01020302].startsWithSeq(#0x[0102])", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("true")
+    );
+    assert_eq!(
+        eval_debug("#0x[01020302].endsWithSeq(#0x[0302])", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("true")
+    );
+    assert_eq!(
+        eval_debug("#0x[01020302].locate(2)", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("1")
+    );
+    assert_eq!(
+        eval_debug("#0x[01020302].locate(2, from: 2)", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("3")
+    );
+    assert_eq!(
+        eval_debug("#0x[01020302].locateLast(2, from: 2)", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("1")
+    );
+    assert_eq!(
+        eval_debug("#0x[01020302].locateSeq(#0x[0203])", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("1")
+    );
+    assert_eq!(
+        eval_debug(
+            "#0x[01020302].locateLastSeq(#0x[0203], from: 1)",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("1")
+    );
+    assert_eq!(
+        eval_debug("[1, hole, 2, 1].startsWith(1)", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("true")
+    );
+    assert_eq!(
+        eval_debug("[hole, 1].startsWith(1)", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("false")
+    );
+    assert_eq!(
+        eval_debug(
+            "[1, 2, 3, 2, 3].locateSeq([2, 3], from: 2)",
+            ParseMode::Eval
+        )
+        .0
+        .as_deref(),
+        Some("3")
+    );
+    assert_eq!(
+        eval_debug(
+            "[1, 2, 3, 2, 3].locateLastSeq([2, 3], from: 2)",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("1")
+    );
+    assert_eq!(
+        eval_debug("[1, hole, 2].locate(2)", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("2")
+    );
+    assert_eq!(
+        eval_debug("[1, hole, 2, 1].locateLast(1, from: 2)", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("0")
+    );
+}
+
+#[test]
+fn collection_foreach_map_filter_and_nonlocal_escapes() {
+    assert_eq!(
+        eval_debug(
+            "let sum = 0; [10, hole, 30].forEach(fn (i, v) { sum += i + v }); => sum",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("42")
+    );
+    assert_eq!(
+        eval_debug(
+            "[1, hole, 3, 4].map(fn (i, v) => ?(v == 3 ? void : i + v))",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("[1,hole*2,7]")
+    );
+    assert_eq!(
+        eval_debug(
+            "[1, hole, 2, 3, 4].filter(fn (-, v) => (v % 2) == 0)",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("[2,4]")
+    );
+    assert_eq!(
+        eval_debug(
+            "{ a: 1, b: 2, c: 3 }.map(fn (k, v) => ?(k == @b ? void : v * 10))",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("{a:10,c:30}")
+    );
+    assert_eq!(
+        eval_debug(
+            "{ a: 1, b: 2, c: 3 }.filter(fn (-, v) => v != 2)",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("{a:1,c:3}")
+    );
+    assert_eq!(
+        eval_debug(
+            "\"ab\".map(fn (i, -) => i == 0 ? \"\\u{d83d}\" : \"\\u{de00}\")",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("\"😀\"")
+    );
+    assert_eq!(
+        eval_debug("#0x[010203].map(fn (i, b) => b + i)", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("#0x[010305]")
+    );
+    assert_eq!(
+        eval_debug(
+            "block done { [1, 2, 3, 4].forEach(fn (i, v) { if (v == 3) { break done i } }); => -1 }",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("2")
+    );
+    assert_eq!(
+        eval_debug(
+            "try { [1, 7, 9].forEach(fn (-, v) { if (v > 5) { throw #test.Found@1(v) } }); => 0 } catch (e) { => e.problem.payload }",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("7")
+    );
+}
+
+#[test]
+fn collection_callback_validation_errors() {
+    let (mut s, _) = new_session();
+
+    let s1 = "[1].map(5)";
+    let e1 = s.eval(s1, Some("program"), ParseMode::Eval).unwrap_err();
+    assert_eq!(
+        s.format_error(&e1, Some(s1), Some("program")),
+        "program:1:9: Cannot call a value of class `Int`."
+    );
+
+    let s2 = "[1].filter(fn (-, -) => 1)";
+    let e2 = s.eval(s2, Some("program"), ParseMode::Eval).unwrap_err();
+    assert_eq!(
+        s.format_error(&e2, Some(s2), Some("program")),
+        "program:1:1-26: The result of the function given to `.filter()` must be a `Boolean`; got a value of class `Int`."
+    );
+
+    let s3 = "\"a\".map(fn (-, -) => \"ab\")";
+    let e3 = s.eval(s3, Some("program"), ParseMode::Eval).unwrap_err();
+    assert_eq!(
+        s.format_error(&e3, Some(s3), Some("program")),
+        "program:1:1-26: The result of the function given to `.map()` must be a one-code-point `string`; got a `string` of 2 code points."
+    );
+
+    let s4 = "#0x[01].map(fn (-, -) => 256)";
+    let e4 = s.eval(s4, Some("program"), ParseMode::Eval).unwrap_err();
+    assert_eq!(
+        s.format_error(&e4, Some(s4), Some("program")),
+        "program:1:1-29: The result of the function given to `.map()` must be an `int` from 0 to 255; got `256`."
+    );
+}
+
+#[test]
+fn string_map_enforces_max_string_length_utf16_bound() {
+    let max = flan_data_model::MAX_STRING_LENGTH;
+    let span = flan_util::Span::default();
+    // 134,217,720 emoji = 268,435,440 UTF-16 code units fits exactly.
+    assert_eq!(
+        crate::higher_order::check_string_map_utf16_bound(max - 2, 0x1F600, &span).unwrap(),
+        max
+    );
+    // One more emoji (268,435,442 UTF-16 code units) fails with `TextTooLong` (`ends_run`).
+    let err = crate::higher_order::check_string_map_utf16_bound(max, 0x1F600, &span).unwrap_err();
+    assert!(err.ends_run());
+    assert_eq!(
+        err.format_with_source(None, None),
+        "Text too long: more than 268435440 UTF-16 code units."
+    );
+}
+
+#[test]
+fn template_literals_multiline_and_non_ascii_text() {
+    assert_eq!(eval_debug("``", ParseMode::Eval).0.as_deref(), Some("\"\""));
+    assert_eq!(
+        eval_debug("`é`", ParseMode::Eval).0.as_deref(),
+        Some("\"é\"")
+    );
+    assert_eq!(
+        eval_debug("`café 😀 ${\"日本語\"} — ß`", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("\"café 😀 日本語 — ß\"")
+    );
+    assert_eq!(
+        eval_debug("```\n  é 日本語 ${1}\n  😀 café\n  -```", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("\"é 日本語 1\\n😀 café\"")
+    );
+    assert_eq!(
+        eval_debug("const x = 42; => `val=${x}, $$ and $`ok`", ParseMode::Eval,)
+            .0
+            .as_deref(),
+        Some("\"val=42, $ and `ok\"")
+    );
+    assert_eq!(
+        eval_debug(
+            "{ const intrinsics = 1; => `n=${intrinsics}` }",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("\"n=1\"")
+    );
+    assert_eq!(
+        eval_debug("`[${?void}]`", ParseMode::Eval).0.as_deref(),
+        Some("\"[]\"")
+    );
+    assert_eq!(
+        eval_debug("```\n  line ${1}\n  line 2\n  -```", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("\"line 1\\nline 2\"")
+    );
+    assert_eq!(
+        eval_debug("```$$\n  $literal $${1 + 1}\n  -```", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("\"$literal 2\"")
+    );
+}
+
+#[test]
+fn template_directives_widths_and_wtf8_truncation() {
+    assert_eq!(
+        eval_debug("`$quote{\"a\\nb\"}`", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("\"\\\"a\\\\nb\\\"\"")
+    );
+    assert_eq!(
+        eval_debug("`$json{{ a: 1.5 }}`", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("\"{\\\"a\\\":1.5}\"")
+    );
+    assert_eq!(
+        eval_debug("`$fval1{[1, 2], indent: 2}`", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("\"[\\n  1,\\n  2\\n]\"")
+    );
+    assert_eq!(
+        eval_debug("`${\"hi\", minWidth: 5}`", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("\"hi   \"")
+    );
+    assert_eq!(
+        eval_debug("`${\"a字b\", maxWidth: 2}`", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("\"a\"")
+    );
+    assert_eq!(
+        eval_debug(
+            "const s = \"\\u{1f469}\\u{200d}\\u{1f680}x\\u{d800}\"; => `${s, maxWidth: 2}`",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("\"\u{1f469}\u{200d}\u{1f680}\"")
+    );
+    assert_eq!(
+        eval_debug(
+            "const s = \"\\e]0;\\u{d800}\\u{7}ab\\e[31mcd\"; => `${s, maxWidth: 2}`",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("\"\\e]0;\\u{d800,7}ab\\e[31m\"")
+    );
+}
+
+#[test]
+fn template_array_keyword_spread_and_interpolate() {
+    assert_eq!(
+        eval_debug(
+            "`${[1, 2, 3], array: { sep: \", \", lastSep: \" and \", open: \"[\", close: \"]\", map: fn (i, v) => `${i}=${v}` }}`",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("\"[0=1, 1=2 and 2=3]\"")
+    );
+    assert_eq!(
+        eval_debug(
+            "`${[], array: { sep: \",\", empty: \"none\" }}`",
+            ParseMode::Eval
+        )
+        .0
+        .as_deref(),
+        Some("\"none\"")
+    );
+    assert_eq!(
+        eval_debug(
+            "const kw = { minWidth: 4, maxWidth: 4 }; => `${\"abcdef\", ...: kw}`",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("\"abcd\"")
+    );
+    assert_eq!(
+        eval_debug(
+            "import { intrinsics: std } from core:intrinsics; => std.interpolate([\"a=\", \"!\"], { value: 7 })",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("\"a=7!\"")
+    );
+    assert_eq!(
+        eval_debug("intrinsics.interpolate([\"a\"])", ParseMode::Eval)
+            .0
+            .as_deref(),
+        Some("\"a\"")
+    );
+}
+
+#[test]
+fn template_directive_and_print_option_errors() {
+    let (mut s, _) = new_session();
+
+    let s1 = "`${\"x\", minWidth: 5, maxWidth: 2}`";
+    let e1 = s.eval(s1, Some("program"), ParseMode::Eval).unwrap_err();
+    assert_eq!(
+        s.format_error(&e1, Some(s1), Some("program")),
+        "program:1:2-33: Keyword argument `maxWidth` must not be less than `minWidth` (`5`); got `2`."
+    );
+
+    let s2 = "`$bogus{1}`";
+    let e2 = s.eval(s2, Some("program"), ParseMode::Eval).unwrap_err();
+    assert_eq!(
+        s.format_error(&e2, Some(s2), Some("program")),
+        "program:1:2-10: Unknown template directive: `bogus`."
+    );
+
+    let s3 = "`${1, nope: 2}`";
+    let e3 = s.eval(s3, Some("program"), ParseMode::Eval).unwrap_err();
+    assert_eq!(
+        s.format_error(&e3, Some(s3), Some("program")),
+        "program:1:2-14: A template hole without a directive takes no keyword argument `nope`."
+    );
+
+    let s4 = "`$quote{1}`";
+    let e4 = s.eval(s4, Some("program"), ParseMode::Eval).unwrap_err();
+    assert_eq!(
+        s.format_error(&e4, Some(s4), Some("program")),
+        "program:1:2-10: Template directive `quote` needs a `String`; got a value of class `Int`."
+    );
+
+    let s5 = "`a $fval1{1, width: 4} b`";
+    let e5 = s.eval(s5, Some("program"), ParseMode::Eval).unwrap_err();
+    assert_eq!(
+        s.format_error(&e5, Some(s5), Some("program")),
+        "program:1:4-22: Print option `width` must be an integer from 50 through 10000, or `@none`; got 4."
+    );
+}
+
+#[test]
+fn runs_nested_higher_order_and_template_map_callbacks_iteratively_on_1mib_stack() {
+    let handle = std::thread::Builder::new()
+        .stack_size(1024 * 1024)
+        .spawn(|| {
+            let (mut s, _) = new_session();
+            // Nested `Array.map` inside template `array: { map }` inside `while`
+            // loop across thousands of iterations: exercises O(1) native stack
+            // continuation dispatch and bounded GC heap collection.
+            let src = r#"
+                let total = 0
+                let i = 0
+                while (i < 500) {
+                    const xs = [1, 2, 3, 4].map(fn (idx, v) => v + (idx * 2))
+                    const ys = xs.filter(fn (-, v) => (v % 2) == 0)
+                    const text = `${ys, array: { sep: ",", map: fn (-, v) => `${v * 2}` }}`
+                    total += text.length
+                    i += 1
+                }
+                => total
+            "#;
+            let res = s
+                .eval(src, Some("program"), ParseMode::Eval)
+                .expect("iterative higher-order + template loop succeeds")
+                .unwrap();
+            assert_eq!(
+                stringify_runtime_debug(&res, Layout::Compact).unwrap(),
+                "2000"
+            );
+            let (live_funcs, live_cells) = s.live_heap_counts();
+            assert!(
+                live_funcs < 2048,
+                "expected bounded live_funcs after GC, got {live_funcs}"
+            );
+            assert!(
+                live_cells < 2048,
+                "expected bounded live_cells after GC, got {live_cells}"
+            );
+        })
+        .expect("spawn 1 MiB thread");
+    handle
+        .join()
+        .expect("1 MiB thread ran higher-order + template callbacks cleanly");
+}
+
+#[test]
 fn call_spread_arg_errors_locate_operand_span() {
     let (mut s, _) = new_session();
     let src = "intrinsics.\"infix instanceof\"(...[1, 2])";
@@ -2688,6 +3454,92 @@ fn fval1_wtf8_token_order_mixed_depth_json_diagnostics_version_tty_and_catalog()
 }
 
 #[test]
+fn codex_review_2_pr212_regressions() {
+    let wrap_512 = "fn N(v) { let x = v; let i = 0; while (i < 512) { x = [x]; i += 1 }; => x }";
+
+    // Item 1: `map` preserves container identity for every value kind (nested
+    // data containers, `intrinsics`, `OutputStream`, `Message`, `Pickle`,
+    // `Blob`, `Quant`), without ever performing a structural comparison.
+    for expr in [
+        "const a = [[1]]; => N(a) :==: N(a.map(fn (-, v) => v))",
+        "const a = [intrinsics]; => N(a) :==: N(a.map(fn (-, v) => v))",
+        "const r = { k: [1] }; => N(r) :==: N(r.map(fn (-, v) => v))",
+        "const a = [stdout]; => N(a) :==: N(a.map(fn (-, v) => v))",
+        "const a = [#.foo(1), #t@1(1), #0x[aa], #quant[m: 1]]; => N(a) :==: N(a.map(fn (-, v) => v))",
+        "const d = N(1); const a = [d]; => N(a) :==: N(a.map(fn (-, v) => v))",
+    ] {
+        let src = format!("{wrap_512}; {expr}");
+        let (got, _) = eval_debug(&src, ParseMode::Eval);
+        assert_eq!(got.as_deref(), Some("true"), "failed for: {expr}");
+    }
+
+    // Returning a freshly built equal element MUST allocate a new outer
+    // container (so comparing inside `N(...)` hits `ComparedTooDeep`), while
+    // `map` itself never raises `ComparedTooDeep` even for 512-deep elements.
+    for expr in [
+        "const a = [[1]]; => N(a) :==: N(a.map(fn (-, -) => [1]))",
+        "const r = { k: [1] }; => N(r) :==: N(r.map(fn (-, -) => [1]))",
+    ] {
+        let src = format!("{wrap_512}; {expr}");
+        let err = eval_err_msg(&src, ParseMode::Eval);
+        assert!(
+            err.contains("Cannot compare the values: nesting too deep: more than 512 levels."),
+            "expected ComparedTooDeep for {expr}, got: {err}"
+        );
+    }
+    let (deep_mapped, _) = eval_debug(
+        &format!("{wrap_512}; const a = [N(1)]; const b = a.map(fn (-, -) => N(1)); => b.length"),
+        ParseMode::Eval,
+    );
+    assert_eq!(deep_mapped.as_deref(), Some("1"));
+
+    // Item 2: record literal spreads and stretches share `.overlay()`, `.with()`,
+    // and `.without()` semantics (identity reuse and deep comparison).
+    for expr in [
+        "const r = { a: 1 }; const v = 1; const b = { ...r, a: v }; => N(r) :==: N(b)",
+        "const r = { a: 1 }; const b = { ...r }; => N(r) :==: N(b)",
+    ] {
+        let src = format!("{wrap_512}; {expr}");
+        let (got, _) = eval_debug(&src, ParseMode::Eval);
+        assert_eq!(got.as_deref(), Some("true"), "failed for: {expr}");
+    }
+    for expr in [
+        "const r = { a: 1 }; const b = { ...r, a: 1 }; => N(r) :==: N(b)",
+        "const r = { a: 1 }; const b = { ...r, ...r }; => N(r) :==: N(b)",
+        "const x = N(0); const y = N(0); => { a: [x], a: ?[y] }.size",
+        "const x = N(0); const y = N(0); => { a: [x], b: delete, a: [y] }.size",
+    ] {
+        let src = format!("{wrap_512}; {expr}");
+        let err = eval_err_msg(&src, ParseMode::Eval);
+        assert!(
+            err.contains("Cannot compare the values: nesting too deep: more than 512 levels."),
+            "expected ComparedTooDeep for {expr}, got: {err}"
+        );
+    }
+
+    // Item 3: `cook_pieces` must not preallocate from sparse logical `len`.
+    let sparse_err = eval_err_msg(
+        "intrinsics.interpolate(intrinsics.emptyArray(4294967295), {})",
+        ParseMode::Eval,
+    );
+    assert_eq!(
+        sparse_err,
+        "e:1:24-56: Argument 1 of `.interpolate()` must be an array of `string`s; got a hole at index 0."
+    );
+
+    // Item 4 (`js-rulings-4.md` item 3): unknown hole keys use `content_of_wtf8`
+    // so ESC renders as `\e` rather than `\u{1b}`.
+    let esc_key_err = eval_err_msg(
+        r#"intrinsics.interpolate(["", ""], { "\u{1b}": 1 })"#,
+        ParseMode::Eval,
+    );
+    assert!(
+        esc_key_err.contains(r#"a record with the key `\e`"#),
+        "expected \\e escape in unknown hole key error, got: {esc_key_err}"
+    );
+}
+
+#[test]
 fn review_verify_10_pr208_spread_holes_message_identity_and_source_pruning() {
     // Item 1 & review-verify-11 item 2: hole in a spread after other positional
     // arguments reports whole-list index and argument-list span (`(` through
@@ -2887,6 +3739,45 @@ fn review_verify_10_pr208_spread_holes_message_identity_and_source_pruning() {
         ),
         r#"e:1:14-58: Function `f` takes no keyword arguments `a b`, `b\tc`, `\u{ffff}`, and `😀`."#
     );
+    assert_eq!(
+        eval_err_msg(
+            r#""abc".locate("b", zz: 1, from: 0, aa: 2)"#,
+            ParseMode::Eval
+        ),
+        "e:1:1-40: Method `.locate()` takes no keyword arguments `aa` and `zz`."
+    );
+    assert_eq!(
+        eval_err_msg(r#"`${1, zz: 1, minWidth: 2, aa: 3}`"#, ParseMode::Eval),
+        "e:1:2-32: A template hole without a directive takes no keyword arguments `aa` and `zz`."
+    );
+    assert_eq!(
+        eval_err_msg(
+            r#"`$quote{1, zz: 1, layout: @compact, aa: 2}`"#,
+            ParseMode::Eval
+        ),
+        "e:1:2-42: Template directive `quote` takes no keyword arguments `aa`, `layout`, and `zz`."
+    );
+    assert_eq!(
+        eval_err_msg(
+            r#"`$json{1, zz: 1, layout: @compact, aa: 2}`"#,
+            ParseMode::Eval
+        ),
+        "e:1:2-41: Template directive `json` takes no keyword arguments `aa` and `zz`."
+    );
+    assert_eq!(
+        eval_err_msg(
+            r#"`${[1, 2], array: {sep: ",", zz: 1, aa: 2}}`"#,
+            ParseMode::Eval,
+        ),
+        "e:1:2-43: Keyword argument `array` must be a record of how to render an array: It has unknown keys, `aa` and `zz`."
+    );
+    assert_eq!(
+        eval_err_msg(
+            r#"intrinsics.interpolate(["", ""], {value: 1, zz: 2, aa: 3})"#,
+            ParseMode::Eval,
+        ),
+        "e:1:34-57: Argument 2 of `.interpolate()` must be a record of a hole's `value`, `name`, and `keywords`; got a record with the keys `aa` and `zz`."
+    );
 
     // review-verify-11 item 1: many keyword arguments build in O(N log N)
     // without quadratic record rebuilds.
@@ -2981,5 +3872,56 @@ fn nonexistent_methods_report_method_missing() {
     assert_eq!(
         eval_err_msg(r#"intrinsics.template("a")"#, ParseMode::Eval),
         "e:1:1-24: Cannot call `.template()` on `intrinsics`: it has no such method."
+    );
+}
+
+#[test]
+fn arity_is_checked_before_unknown_keywords_and_arg_class() {
+    assert_eq!(
+        eval_err_msg(
+            "import { messageOf } from core:errors; => messageOf(k: 1, j: 2)",
+            ParseMode::Eval,
+        ),
+        "e:1:43-63: Function `messageOf` takes 1 argument; got 0."
+    );
+    assert_eq!(
+        eval_err_msg(
+            "import { locationOf } from core:errors; => locationOf(k: 1)",
+            ParseMode::Eval,
+        ),
+        "e:1:44-59: Function `locationOf` takes 1 or 2 arguments; got 0."
+    );
+    assert_eq!(
+        eval_err_msg(
+            "import { modeOf } from core:tty; => modeOf(1, 2, k: 1)",
+            ParseMode::Eval,
+        ),
+        "e:1:37-54: Function `modeOf` takes 1 argument; got 2."
+    );
+    assert_eq!(
+        eval_err_msg(
+            "import { overlayPalette } from core:tty; => overlayPalette(k: 1)",
+            ParseMode::Eval,
+        ),
+        "e:1:45-64: Function `overlayPalette` takes 2 arguments; got 0."
+    );
+    assert_eq!(
+        eval_err_msg(
+            "import { resolvePalette } from core:tty; => resolvePalette(k: 1)",
+            ParseMode::Eval,
+        ),
+        "e:1:45-64: Function `resolvePalette` takes 2 arguments; got 0."
+    );
+    assert_eq!(
+        eval_err_msg("block b { (breaker b).break(1, 2, k: 1) }", ParseMode::Eval),
+        "e:1:11-39: Method `.break()` takes 0 or 1 arguments; got 2."
+    );
+    assert_eq!(
+        eval_err_msg(r#""abc".locate(1, zz: 2)"#, ParseMode::Eval),
+        "e:1:1-22: Method `.locate()` takes no keyword argument `zz`."
+    );
+    assert_eq!(
+        eval_err_msg(r#""abc".locate(1, from: "bad")"#, ParseMode::Eval),
+        "e:1:14: Argument 1 of `.locate()` must be a `String`; got a value of class `Int`."
     );
 }

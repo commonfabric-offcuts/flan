@@ -6,10 +6,11 @@ use flan_data_model::Value;
 use flan_util::{Span, Wtf8String};
 
 use crate::{
-    ArrayItem, AssignStmt, BinaryOp, BlockResult, CallArg, CatchBinding, CompoundOp, ConstDecl,
-    Expr, FnDef, GuardRef, ImportDecl, KeywordArg, KeywordArgValue, LetDecl, MessageName,
-    NamespaceRefUse, ParamDecl, PickleTag, Program, RecordEntry, RecordKey, RecordValue,
-    ResultGuard, Statement, ThrowExpr, ThrowKeyword, TryExpr, UnaryOp,
+    ArrayIndexedEntry, ArrayIndexedValue, ArrayItem, AssignStmt, BinaryOp, BlockResult, CallArg,
+    CatchBinding, CompoundOp, ConstDecl, Expr, FnDef, GuardRef, ImportDecl, KeywordArg,
+    KeywordArgValue, LetDecl, MessageName, NamespaceRefUse, ParamDecl, PickleTag, Program,
+    RecordEntry, RecordKey, RecordPair, RecordValue, ResultGuard, Statement, TemplateExpr,
+    TemplateHole, ThrowExpr, ThrowKeyword, TryExpr, UnaryOp,
 };
 
 enum AstDebugTask<'a> {
@@ -23,12 +24,19 @@ enum AstDebugTask<'a> {
     ConstDecl(&'a ConstDecl),
     LetDecl(&'a LetDecl),
     AssignStmt(&'a AssignStmt),
+    ArrayIndexedValue(&'a ArrayIndexedValue),
+    ArrayIndexedEntry(&'a ArrayIndexedEntry),
     ArrayItem(&'a ArrayItem),
     ArrayItemSlice(std::slice::Iter<'a, ArrayItem>, bool),
     RecordKey(&'a RecordKey),
     RecordValue(&'a RecordValue),
+    RecordPair(&'a RecordPair),
     RecordEntry(&'a RecordEntry),
     RecordEntrySlice(std::slice::Iter<'a, RecordEntry>, bool),
+    TemplateHole(&'a TemplateHole),
+    TemplateHoleSlice(std::slice::Iter<'a, TemplateHole>, bool),
+    TemplateExpr(&'a TemplateExpr),
+    Wtf8Slice(&'a [Wtf8String]),
     PickleTag(&'a PickleTag),
     MessageName(&'a MessageName),
     KeywordArg(&'a KeywordArg),
@@ -78,6 +86,7 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
             AstDebugTask::Imports(i) => fmt::Debug::fmt(&i, f)?,
             AstDebugTask::NamespaceRefs(n) => fmt::Debug::fmt(&n, f)?,
             AstDebugTask::Wtf8(s) => fmt::Debug::fmt(s, f)?,
+            AstDebugTask::Wtf8Slice(s) => fmt::Debug::fmt(s, f)?,
             AstDebugTask::Span(s) => fmt::Debug::fmt(s, f)?,
             AstDebugTask::Value(v) => fmt::Debug::fmt(v, f)?,
             AstDebugTask::Bool(b) => fmt::Debug::fmt(&b, f)?,
@@ -311,7 +320,47 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
                     stack.push(AstDebugTask::Str(", span: "));
                     stack.push(AstDebugTask::Expr(count));
                 }
+                ArrayItem::Spread { expr, span } => {
+                    f.write_str("Spread { expr: ")?;
+                    stack.push(AstDebugTask::Str(" }"));
+                    stack.push(AstDebugTask::Span(span));
+                    stack.push(AstDebugTask::Str(", span: "));
+                    stack.push(AstDebugTask::Expr(expr));
+                }
+                ArrayItem::Indexed(entry) => {
+                    f.write_str("Indexed(")?;
+                    stack.push(AstDebugTask::Str(")"));
+                    stack.push(AstDebugTask::ArrayIndexedEntry(entry));
+                }
             },
+            AstDebugTask::ArrayIndexedValue(val) => match val {
+                ArrayIndexedValue::Expr(e) => {
+                    f.write_str("Expr(")?;
+                    stack.push(AstDebugTask::Str(")"));
+                    stack.push(AstDebugTask::Expr(e));
+                }
+                ArrayIndexedValue::Optional { expr, span } => {
+                    f.write_str("Optional { expr: ")?;
+                    stack.push(AstDebugTask::Str(" }"));
+                    stack.push(AstDebugTask::Span(span));
+                    stack.push(AstDebugTask::Str(", span: "));
+                    stack.push(AstDebugTask::Expr(expr));
+                }
+                ArrayIndexedValue::Hole(s) => {
+                    f.write_str("Hole(")?;
+                    stack.push(AstDebugTask::Str(")"));
+                    stack.push(AstDebugTask::Span(s));
+                }
+            },
+            AstDebugTask::ArrayIndexedEntry(entry) => {
+                f.write_str("ArrayIndexedEntry { index: ")?;
+                stack.push(AstDebugTask::Str(" }"));
+                stack.push(AstDebugTask::Span(&entry.span));
+                stack.push(AstDebugTask::Str(", span: "));
+                stack.push(AstDebugTask::ArrayIndexedValue(&entry.value));
+                stack.push(AstDebugTask::Str(", value: "));
+                stack.push(AstDebugTask::Expr(&entry.index));
+            }
             AstDebugTask::RecordKey(k) => match k {
                 RecordKey::Static(s) => {
                     f.write_str("Static(")?;
@@ -350,14 +399,61 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
                     stack.push(AstDebugTask::RecordEntry(entry));
                 }
             }
-            AstDebugTask::RecordEntry(entry) => {
-                f.write_str("RecordEntry { key: ")?;
+            AstDebugTask::RecordPair(pair) => {
+                f.write_str("RecordPair { key: ")?;
                 stack.push(AstDebugTask::Str(" }"));
-                stack.push(AstDebugTask::Span(&entry.span));
+                stack.push(AstDebugTask::Span(&pair.span));
                 stack.push(AstDebugTask::Str(", span: "));
-                stack.push(AstDebugTask::RecordValue(&entry.value));
+                stack.push(AstDebugTask::RecordValue(&pair.value));
                 stack.push(AstDebugTask::Str(", value: "));
-                stack.push(AstDebugTask::RecordKey(&entry.key));
+                stack.push(AstDebugTask::RecordKey(&pair.key));
+            }
+            AstDebugTask::RecordEntry(entry) => match entry {
+                RecordEntry::Pair(pair) => {
+                    f.write_str("Pair(")?;
+                    stack.push(AstDebugTask::Str(")"));
+                    stack.push(AstDebugTask::RecordPair(pair));
+                }
+                RecordEntry::Spread { expr, span } => {
+                    f.write_str("Spread { expr: ")?;
+                    stack.push(AstDebugTask::Str(" }"));
+                    stack.push(AstDebugTask::Span(span));
+                    stack.push(AstDebugTask::Str(", span: "));
+                    stack.push(AstDebugTask::Expr(expr));
+                }
+            },
+            AstDebugTask::TemplateHoleSlice(mut it, first) => {
+                if let Some(hole) = it.next() {
+                    if !first {
+                        f.write_str(", ")?;
+                    }
+                    stack.push(AstDebugTask::TemplateHoleSlice(it, false));
+                    stack.push(AstDebugTask::TemplateHole(hole));
+                }
+            }
+            AstDebugTask::TemplateHole(hole) => {
+                f.write_str("TemplateHole { name: ")?;
+                stack.push(AstDebugTask::Str(" }"));
+                stack.push(AstDebugTask::Span(&hole.span));
+                stack.push(AstDebugTask::Str("], span: "));
+                stack.push(AstDebugTask::CallArgSlice(hole.keywords.iter(), true));
+                stack.push(AstDebugTask::Str(", keywords: ["));
+                stack.push(AstDebugTask::Span(&hole.value_span));
+                stack.push(AstDebugTask::Str(", value_span: "));
+                stack.push(AstDebugTask::Bool(hole.optional));
+                stack.push(AstDebugTask::Str(", optional: "));
+                stack.push(AstDebugTask::Expr(&hole.value));
+                stack.push(AstDebugTask::Str(", value: "));
+                stack.push(AstDebugTask::OptWtf8(hole.name.as_ref()));
+            }
+            AstDebugTask::TemplateExpr(tmpl) => {
+                f.write_str("TemplateExpr { pieces: ")?;
+                stack.push(AstDebugTask::Str(" }"));
+                stack.push(AstDebugTask::Span(&tmpl.span));
+                stack.push(AstDebugTask::Str("], span: "));
+                stack.push(AstDebugTask::TemplateHoleSlice(tmpl.holes.iter(), true));
+                stack.push(AstDebugTask::Str(", holes: ["));
+                stack.push(AstDebugTask::Wtf8Slice(&tmpl.pieces));
             }
             AstDebugTask::PickleTag(tag) => match tag {
                 PickleTag::Static(s) => {
@@ -677,6 +773,11 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
                     stack.push(AstDebugTask::Str(")"));
                     stack.push(AstDebugTask::FnDef(def));
                 }
+                Expr::Template(tmpl) => {
+                    f.write_str("Template(")?;
+                    stack.push(AstDebugTask::Str(")"));
+                    stack.push(AstDebugTask::TemplateExpr(tmpl));
+                }
             },
         }
     }
@@ -719,6 +820,18 @@ impl fmt::Debug for FnDef {
     }
 }
 
+impl fmt::Debug for ArrayIndexedValue {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        run_ast_debug(f, AstDebugTask::ArrayIndexedValue(self))
+    }
+}
+
+impl fmt::Debug for ArrayIndexedEntry {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        run_ast_debug(f, AstDebugTask::ArrayIndexedEntry(self))
+    }
+}
+
 impl fmt::Debug for ArrayItem {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         run_ast_debug(f, AstDebugTask::ArrayItem(self))
@@ -737,9 +850,27 @@ impl fmt::Debug for RecordValue {
     }
 }
 
+impl fmt::Debug for RecordPair {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        run_ast_debug(f, AstDebugTask::RecordPair(self))
+    }
+}
+
 impl fmt::Debug for RecordEntry {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         run_ast_debug(f, AstDebugTask::RecordEntry(self))
+    }
+}
+
+impl fmt::Debug for TemplateHole {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        run_ast_debug(f, AstDebugTask::TemplateHole(self))
+    }
+}
+
+impl fmt::Debug for TemplateExpr {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        run_ast_debug(f, AstDebugTask::TemplateExpr(self))
     }
 }
 

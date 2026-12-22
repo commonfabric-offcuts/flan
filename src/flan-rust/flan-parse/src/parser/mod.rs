@@ -21,7 +21,7 @@ use std::fmt;
 use flan_ast::{
     ArrayItem, BlockResult, CallArg, CatchBinding, CompoundOp, Expr, GuardRef, ImportBinding,
     ImportDecl, MessageName, NamespaceRefUse, ParamDecl, PickleTag, Program, RecordKey,
-    RecordValue, ResultGuard, Statement,
+    RecordValue, ResultGuard, Statement, TemplateHole,
 };
 use flan_data_model::{MAX_SYMBOL_LENGTH, RuntimeError, Value};
 use flan_fval1::internal::word_form_ahead;
@@ -29,7 +29,9 @@ use flan_fval1::{SyntaxError, SyntaxLocation};
 use flan_util::{Span, Wtf8Buf, Wtf8String, content_of_wtf8, is_identifier};
 
 use crate::check::{BindingKind, ScopeBindings};
-use crate::lexer::{FlanToken, FlanTokenKind, LineModeState, StatementLexer};
+use crate::lexer::{
+    FlanToken, FlanTokenKind, LineModeState, StatementLexer, TemplateHoleStart, TemplateState,
+};
 
 use expr::{expression_ends, is_signed_start};
 
@@ -354,11 +356,17 @@ enum RecEntryVal {
     Computed(RecordValue),
 }
 
-struct RecEntry {
-    key: RecordKey,
-    key_pos: usize,
-    val: RecEntryVal,
-    span: Span,
+enum RecEntry {
+    Pair {
+        key: RecordKey,
+        key_pos: usize,
+        val: RecEntryVal,
+        span: Span,
+    },
+    Spread {
+        expr: Expr,
+        span: Span,
+    },
 }
 
 enum ValueItem {
@@ -517,6 +525,10 @@ enum CallKind {
 
 enum PostfixPending {
     Index,
+    SliceEnd {
+        method: &'static str,
+        start_expr: Box<Expr>,
+    },
     CallArgs {
         call_kind: CallKind,
         args_open_pos: usize,
@@ -563,9 +575,25 @@ enum MessageLitState {
 }
 
 enum ArrayState {
-    Item { item_start: usize },
+    Item {
+        item_start: usize,
+    },
     Continued,
-    HoleCount { entry_start: usize },
+    HoleCount {
+        entry_start: usize,
+    },
+    Spread {
+        spread_pos: usize,
+    },
+    IndexedVal {
+        index: Box<Expr>,
+        entry_start: usize,
+    },
+    IndexedOptVal {
+        index: Box<Expr>,
+        entry_start: usize,
+        mark_pos: usize,
+    },
 }
 
 enum RecordState {
@@ -581,6 +609,9 @@ enum RecordState {
     Continued {
         key: RecordKey,
         key_pos: usize,
+    },
+    Spread {
+        spread_pos: usize,
     },
 }
 
@@ -676,6 +707,14 @@ enum ParseFrame {
     MessageLiteral {
         hash_pos: usize,
         state: MessageLitState,
+    },
+    Template {
+        start_pos: usize,
+        state: TemplateState,
+        pieces: Vec<String>,
+        holes: Vec<TemplateHole>,
+        current_hole: TemplateHoleStart,
+        saved_line_mode: LineModeState,
     },
     ArgList {
         closer: &'static str,
@@ -1101,7 +1140,7 @@ impl<'a> Parser<'a> {
     fn colon_after_parentheses(&mut self) -> Result<bool, SyntaxError> {
         let mut depth = 1usize;
         while depth > 0 {
-            let tok = self.lexer.next_token()?;
+            let tok = self.lexer.next_past_template()?;
             if tok.kind == FlanTokenKind::End {
                 return Ok(false);
             } else if tok.is_punct("(") {
@@ -1466,6 +1505,24 @@ impl<'a> Parser<'a> {
             ParseFrame::MessageLiteral { hash_pos, state } => {
                 self.resume_message_literal(hash_pos, state, ret, stack)
             }
+
+            ParseFrame::Template {
+                start_pos,
+                state,
+                pieces,
+                holes,
+                current_hole,
+                saved_line_mode,
+            } => self.resume_template(
+                start_pos,
+                state,
+                pieces,
+                holes,
+                current_hole,
+                saved_line_mode,
+                ret,
+                stack,
+            ),
 
             ParseFrame::ArgList {
                 closer,
@@ -2396,14 +2453,77 @@ mod tests {
             "got: {ns_as_val}"
         );
 
-        // PR D/class features remain cleanly unsupported.
+        // Class features remain cleanly unsupported.
         assert!(matches!(
             parse_eval("class C {}"),
             Err(ParseError::Unsupported(_))
         ));
+    }
+
+    #[test]
+    fn parses_templates_spreads_indexed_arrays_record_shorthand_and_slices() {
+        let slice_prog = parse_eval("a[0..1]").expect("slice parses");
+        let Some(Statement::Expr(e)) = slice_prog.statements.first() else {
+            panic!("expected expr");
+        };
         assert!(matches!(
-            parse_eval("a[0..1]"),
-            Err(ParseError::Unsupported(_))
+            e.as_ref(),
+            Expr::MethodCall { name, args, .. } if name.as_str() == Some("op [..]") && args.len() == 2
         ));
+
+        assert!(parse_eval("a[..1]").is_ok());
+        assert!(parse_eval("a[..!1]").is_ok());
+        assert!(parse_eval("a[1..]").is_ok());
+        assert!(parse_eval("a[1..!]").is_ok());
+        assert!(parse_eval("[...xs, 0: 1, (k): ?v, 2: hole]").is_ok());
+        assert!(parse_eval("{ ...r, :a, :?b, c: 1 }").is_ok());
+        assert!(parse_eval("`hello ${x, minWidth: 3} $quote{y}`").is_ok());
+        assert!(parse_eval("```\n  hi ${x}\n  -```").is_ok());
+        assert!(parse_eval("```$$\n  $notahole $${x}\n  ```").is_ok());
+
+        let after_idx = parse_eval("[0: 1, 2]").expect_err("element after indexed entry");
+        assert!(
+            after_idx
+                .to_string()
+                .contains("Cannot use an element after an indexed entry"),
+            "got: {after_idx}"
+        );
+        let no_val = parse_eval("`${}`").expect_err("hole needs value");
+        assert!(
+            no_val
+                .to_string()
+                .contains("A template hole must begin with its value."),
+            "got: {no_val}"
+        );
+    }
+
+    #[test]
+    fn parses_non_ascii_single_and_multiline_templates() {
+        assert!(parse_eval("`é`").is_ok());
+        assert!(parse_eval("`héllo 😀 日本語 ${x} ß`").is_ok());
+        assert!(parse_eval("```\n  é 日本語 😀\n  ${x} — café\n  -```").is_ok());
+    }
+
+    #[test]
+    fn reports_exact_columns_after_non_ascii_and_optional_as_spread() {
+        let idx_err = parse_eval("const a = \"😀\"; => [a, [1: 5, true]]")
+            .expect_err("element after indexed entry");
+        assert_eq!(
+            idx_err.to_string(),
+            "test:1:30: Cannot use an element after an indexed entry; indexed entries come last in an array literal."
+        );
+
+        let hole_spread_err = parse_eval("const a = \"😀\"; => `${...a}`")
+            .expect_err("spread as template hole value");
+        assert_eq!(
+            hole_spread_err.to_string(),
+            "test:1:22: Cannot use a spread as a template hole's value."
+        );
+
+        let opt_after_idx = parse_eval("[1: 5, ?x]").expect_err("optional after indexed entry");
+        assert_eq!(
+            opt_after_idx.to_string(),
+            "test:1:8: Cannot use a spread after an indexed entry; indexed entries come last in an array literal."
+        );
     }
 }

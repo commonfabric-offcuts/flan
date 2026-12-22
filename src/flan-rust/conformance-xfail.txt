@@ -50,7 +50,6 @@ cli/flan/flan-files/main.case.txt:153 # needs grant `fileSystem`
 cli/flan/flan-files/main.case.txt:165 # needs grant `fileSystem`
 cli/flan/flan-files/main.case.txt:189 # needs grant `fileSystem`
 cli/flan/flan-files/main.case.txt:193 # needs grant `fileSystem`
-cli/flan/flan-running/main.case.txt:50 # needs `Record.filter`
 cli/flan/flan-running/main.case.txt:151 # needs Rust `fvi`
 cli/flan/flan-running/main.case.txt:169 # needs Rust `fvi`
 cli/flan/flan-running/main.case.txt:175 # needs Rust `fvi`
@@ -132,7 +131,6 @@ flan/coercion/coercion-spreads.case.txt:100 # needs --debug-ast
 flan/coercion/coercion-spreads.case.txt:159 # needs --debug-ast
 flan/coercion/coercion-spreads.case.txt:209 # needs --debug-ast
 flan/coercion/coercion-spreads.case.txt:269 # needs --debug-ast
-flan/computedValues/computedValues-evaluationErrors.case.txt:169 # needs indexed array entries
 flan/coreOptions/coreOptions-descriptions/main.case.txt # needs import `core:options`
 flan/coreOptions/coreOptions-parsing/main.case.txt # needs import `core:options`
 flan/coreOptions/coreOptions-problems/main.case.txt # needs import `core:options`
@@ -146,9 +144,6 @@ flan/dataFormats/dataFormats-flanCode/main.case.txt:125 # needs classes / `new`
 flan/dataFormats/dataFormats-flanCode/main.case.txt:137 # needs grant `stdin`
 flan/dataFormats/dataFormats-flanCode/main.case.txt:220 # needs grant `fileSystem`
 flan/dataFormats/dataFormats-indent/main.case.txt:35 # needs grant `stdin`
-flan/dataFormats/dataFormats-indent/main.case.txt:60 # needs template literals
-flan/dataFormats/dataFormats-indent/main.case.txt:70 # needs template literals
-flan/dataFormats/dataFormats-indent/main.case.txt:113 # needs template literals
 flan/dataFormats/dataFormats-objects.case.txt:81 # needs grant `debugger`
 flan/dataFormats/dataFormats-objects.case.txt:121 # needs grant `stdin`
 flan/dataFormats/dataFormats-objects.case.txt:128 # needs grant `stdin`
@@ -167,7 +162,7 @@ flan/debugger/debugger-basics/main.case.txt:8 # needs grant `debugger`
 flan/debugger/debugger-basics/main.case.txt:22 # needs grant `debugger`
 flan/debugger/debugger-basics/main.case.txt:35 # needs classes
 flan/debugger/debugger-basics/main.case.txt:45 # needs classes
-flan/debugger/debugger-basics/main.case.txt:63 # needs template literals
+flan/debugger/debugger-basics/main.case.txt:63 # needs grant `debugger`
 flan/debugger/debugger-basics/main.case.txt:75 # needs grant `debugger`
 flan/debugger/debugger-basics/main.case.txt:82 # needs grant `debugger`
 flan/debugger/debugger-basics/main.case.txt:89 # needs grant `debugger`
@@ -212,7 +207,6 @@ flan/declarations/declarations-unused.case.txt:77 # needs classes
 flan/declarations/declarations-unused.case.txt:84 # needs classes
 flan/declarations/declarations-unused.case.txt:91 # needs classes
 flan/declarations/declarations-unused.case.txt:123 # needs classes
-flan/declarations/declarations-unused.case.txt:135 # needs `Array.map`
 flan/declarations/declarations-unused.case.txt:142 # needs classes
 flan/declarations/declarations-unused.case.txt:152 # needs classes
 flan/declarations/declarations-unused.case.txt:156 # needs classes
@@ -264,7 +258,6 @@ flan/docComments/docComments-sections/main.case.txt:120 # needs doc comments
 flan/docComments/docComments-sections/main.case.txt:127 # needs doc comments
 flan/equality/equality-limit/main.case.txt # needs classes / `new`
 flan/errors/errors-problems/main.case.txt # needs classes / `new`
-flan/errors/errors-stack/main.case.txt:79 # needs `Array.map`
 flan/errors/errors-throw/main.case.txt:150 # needs serialized fval1: AST input
 flan/errors/errors-throw/main.case.txt:157 # needs serialized fval1: AST input
 flan/errors/errors-throw/main.case.txt:176 # needs grant `vats`
@@ -344,7 +337,6 @@ flan/import/import-syntax/main.case.txt:210 # needs --debug-ast
 flan/import/import-syntax/main.case.txt:405 # needs --debug-ast
 flan/keywords/keywords-rest.case.txt # needs --debug-ast
 flan/keywords/keywords-results.case.txt # needs --debug-ast
-flan/literals/literals-symbolLength/main.case.txt:159 # needs template literals
 flan/namedBreak/namedBreak-results/main.case.txt:211 # needs serialized fval1: AST input
 flan/ordering/ordering-intraLimit/main.case.txt # needs classes / `new`
 flan/ordering/ordering-limit/main.case.txt # needs classes / `new`
@@ -379,27 +371,9 @@ flan/streams/streams-rewindable/main.case.txt:407 # needs classes / `new`
 flan/streams/streams-rewindable/main.case.txt:421 # needs grant `stdin`
 flan/streams/streams-rewindable/main.case.txt:428 # needs grant `stdin`
 flan/streams/streams-rewindable/main.case.txt:435 # needs classes
-flan/systemFlan/systemFlan-fviErrors/main.case.txt # differs: Record spreads (`...`) are not supported yet.
-flan/systemFlan/systemFlan-ttyPolicy/main.case.txt # differs: Record shorthand (`:name`) is not supported yet.
-flan/templates/templates-array.case.txt # needs template literals
+flan/systemFlan/systemFlan-ttyPolicy/main.case.txt # needs import `core:guards`
 flan/templates/templates-ast.case.txt # needs --debug-ast
-flan/templates/templates-escapes/main.case.txt:47 # needs template literals
-flan/templates/templates-escapes/main.case.txt:61 # needs template literals
-flan/templates/templates-escapes/main.case.txt:68 # needs template literals
-flan/templates/templates-escapes/main.case.txt:78 # needs template literals
-flan/templates/templates-escapes/main.case.txt:85 # needs template literals
-flan/templates/templates-escapes/main.case.txt:92 # needs template literals
-flan/templates/templates-escapes/main.case.txt:99 # needs template literals
-flan/templates/templates-escapes/main.case.txt:106 # needs template literals
-flan/templates/templates-escapes/main.case.txt:113 # needs template literals
-flan/templates/templates-escapes/main.case.txt:120 # needs template literals
-flan/templates/templates-escapes/main.case.txt:127 # needs template literals
-flan/templates/templates-escapes/main.case.txt:134 # needs template literals
-flan/templates/templates-escapes/main.case.txt:141 # needs template literals
 flan/templates/templates-escapes/main.case.txt:152 # needs --debug-ast
-flan/templates/templates-escapes/main.case.txt:156 # needs `Intrinsics.interpolate`
-flan/templates/templates-escapes/main.case.txt:163 # needs `Intrinsics.interpolate`
-flan/templates/templates-escapes/main.case.txt:170 # needs `Intrinsics.interpolate`
 flan/terminal/terminal-object.case.txt # needs grant `terminal`
 flan/userClasses/userClasses-ast/main.case.txt:8 # needs --debug-ast
 flan/userClasses/userClasses-ast/main.case.txt:178 # needs serialized fval1: AST input
@@ -428,7 +402,6 @@ flan/userClasses/userClasses-classReady/main.case.txt:121 # needs classes
 flan/userClasses/userClasses-classReady/main.case.txt:128 # needs classes
 flan/userClasses/userClasses-classReady/main.case.txt:132 # needs classes
 flan/userClasses/userClasses-classReady/main.case.txt:139 # needs classes
-flan/userClasses/userClasses-classReady/main.case.txt:146 # needs `Array.map`
 flan/userClasses/userClasses-constMemberGuards/main.case.txt:55 # needs classes
 flan/userClasses/userClasses-constMemberGuards/main.case.txt:62 # needs classes
 flan/userClasses/userClasses-constMemberGuards/main.case.txt:69 # needs classes
@@ -738,30 +711,22 @@ flan/variables/variables-assign-rejects.case.txt:77 # needs serialized fval1: AS
 flan/variables/variables-assign-rejects.case.txt:84 # needs serialized fval1: AST input
 flan/variables/variables-assign-rejects.case.txt:91 # needs serialized fval1: AST input
 flan/variables/variables-assign-rejects.case.txt:98 # needs serialized fval1: AST input
-flan/variables/variables-let.case.txt:75 # differs: Array spreads (`...`) are not supported yet.
-flan/vats/vats-callbacks/main.case.txt:12 # needs template literals
-flan/vats/vats-callbacks/main.case.txt:58 # needs grant `vats`
+flan/vats/vats-callbacks/main.case.txt # needs grant `vats`
 flan/vats/vats-calls/main.case.txt:13 # needs grant `vats`
 flan/vats/vats-calls/main.case.txt:19 # needs grant `fileSystem`
-flan/vats/vats-calls/main.case.txt:31 # differs: Record shorthand (`:name`) is not supported yet.
+flan/vats/vats-calls/main.case.txt:31 # needs grant `fileSystem`
 flan/vats/vats-calls/main.case.txt:43 # needs grant `vats`
 flan/vats/vats-calls/main.case.txt:59 # needs grant `vats`
 flan/vats/vats-calls/main.case.txt:68 # needs grant `vats`
-flan/vats/vats-calls/main.case.txt:80 # differs: Record shorthand (`:name`) is not supported yet.
-flan/vats/vats-calls/main.case.txt:91 # differs: Record shorthand (`:name`) is not supported yet.
+flan/vats/vats-calls/main.case.txt:80 # needs grant `fileSystem`
+flan/vats/vats-calls/main.case.txt:91 # needs grant `vats`
 flan/vats/vats-calls/main.case.txt:98 # needs grant `vats`
 flan/vats/vats-calls/main.case.txt:105 # needs grant `vats`
 flan/vats/vats-calls/main.case.txt:114 # needs grant `vats`
 flan/vats/vats-calls/main.case.txt:120 # needs grant `vats`
 flan/vats/vats-calls/main.case.txt:130 # needs grant `vats`
 flan/vats/vats-calls/main.case.txt:138 # needs grant `vats`
-flan/vats/vats-children/main.case.txt:14 # differs: Record shorthand (`:name`) is not supported yet.
-flan/vats/vats-children/main.case.txt:25 # differs: Record shorthand (`:name`) is not supported yet.
-flan/vats/vats-children/main.case.txt:38 # differs: Record shorthand (`:name`) is not supported yet.
-flan/vats/vats-children/main.case.txt:51 # differs: Record shorthand (`:name`) is not supported yet.
-flan/vats/vats-children/main.case.txt:62 # needs grant `vats`
-flan/vats/vats-children/main.case.txt:70 # differs: Record shorthand (`:name`) is not supported yet.
-flan/vats/vats-children/main.case.txt:82 # needs grant `vats`
+flan/vats/vats-children/main.case.txt # needs grant `vats`
 flan/vats/vats-crossing/main.case.txt:15 # needs grant `vats`
 flan/vats/vats-crossing/main.case.txt:37 # needs grant `vats`
 flan/vats/vats-crossing/main.case.txt:48 # needs grant `vats`
@@ -774,7 +739,7 @@ flan/vats/vats-crossing/main.case.txt:159 # needs grant `vats`
 flan/vats/vats-crossing/main.case.txt:169 # needs grant `vats`
 flan/vats/vats-crossing/main.case.txt:185 # needs grant `vats`
 flan/vats/vats-crossing/main.case.txt:205 # needs grant `vats`
-flan/vats/vats-crossing/main.case.txt:215 # differs: Record shorthand (`:name`) is not supported yet.
+flan/vats/vats-crossing/main.case.txt:215 # needs grant `vats`
 flan/vats/vats-crossing/main.case.txt:224 # needs classes / `new`
 flan/vats/vats-crossing/main.case.txt:237 # needs classes / `new`
 flan/vats/vats-crossing/main.case.txt:248 # needs classes / `new`
@@ -782,12 +747,12 @@ flan/vats/vats-crossing/main.case.txt:255 # needs classes / `new`
 flan/vats/vats-crossing/main.case.txt:262 # needs grant `vats`
 flan/vats/vats-crossing/main.case.txt:279 # needs grant `vats`
 flan/vats/vats-crossing/main.case.txt:283 # needs grant `vats`
-flan/vats/vats-crossing/main.case.txt:290 # differs: Record shorthand (`:name`) is not supported yet.
+flan/vats/vats-crossing/main.case.txt:290 # needs grant `fileSystem`
 flan/vats/vats-crossing/main.case.txt:300 # needs grant `vats`
 flan/vats/vats-crossing/main.case.txt:310 # needs grant `vats`
 flan/vats/vats-crossing/main.case.txt:327 # needs grant `vats`
-flan/vats/vats-crossing/main.case.txt:342 # differs: Record shorthand (`:name`) is not supported yet.
-flan/vats/vats-crossing/main.case.txt:372 # differs: Record shorthand (`:name`) is not supported yet.
+flan/vats/vats-crossing/main.case.txt:342 # needs grant `stdin`
+flan/vats/vats-crossing/main.case.txt:372 # needs grant `stdin`
 flan/vats/vats-crossing/main.case.txt:426 # needs grant `vats`
 flan/vats/vats-crossing/main.case.txt:437 # needs grant `vats`
 flan/vats/vats-crossing/main.case.txt:451 # needs grant `vats`
@@ -811,37 +776,11 @@ flan/vats/vats-errors/main.case.txt:148 # needs grant `vats`
 flan/vats/vats-errors/main.case.txt:159 # needs grant `vats`
 flan/vats/vats-errors/main.case.txt:180 # needs grant `vats`
 flan/vats/vats-errors/main.case.txt:192 # needs grant `vats`
-flan/vats/vats-grants/main.case.txt:11 # needs grant `vats`
-flan/vats/vats-grants/main.case.txt:15 # needs grant `vats`
-flan/vats/vats-grants/main.case.txt:22 # needs grant `vats`
-flan/vats/vats-grants/main.case.txt:26 # needs grant `vats`
-flan/vats/vats-grants/main.case.txt:37 # needs grant `vats`
-flan/vats/vats-grants/main.case.txt:44 # needs grant `vats`
-flan/vats/vats-grants/main.case.txt:54 # needs grant `vats`
-flan/vats/vats-grants/main.case.txt:63 # needs grant `vats`
-flan/vats/vats-grants/main.case.txt:70 # needs grant `vats`
-flan/vats/vats-grants/main.case.txt:84 # needs grant `vats`
-flan/vats/vats-grants/main.case.txt:91 # needs grant `vats`
-flan/vats/vats-grants/main.case.txt:96 # needs grant `vats`
-flan/vats/vats-grants/main.case.txt:103 # needs grant `vats`
-flan/vats/vats-grants/main.case.txt:114 # needs grant `vats`
-flan/vats/vats-grants/main.case.txt:128 # differs: Record shorthand (`:name`) is not supported yet.
+flan/vats/vats-grants/main.case.txt # needs grant `vats`
 flan/vats/vats-iotas/main.case.txt:12 # needs grant `fileSystem`
 flan/vats/vats-iotas/main.case.txt:32 # needs grant `vats`
 flan/vats/vats-iotas/main.case.txt:39 # needs grant `fileSystem`
 flan/vats/vats-iotas/main.case.txt:56 # needs grant `vats`
-flan/vats/vats-topLevel/main.case.txt:20 # differs: Record shorthand (`:name`) is not supported yet.
-flan/vats/vats-topLevel/main.case.txt:37 # differs: Record shorthand (`:name`) is not supported yet.
-flan/vats/vats-topLevel/main.case.txt:49 # differs: Record shorthand (`:name`) is not supported yet.
-flan/vats/vats-topLevel/main.case.txt:55 # differs: Record shorthand (`:name`) is not supported yet.
-flan/vats/vats-topLevel/main.case.txt:62 # differs: Record shorthand (`:name`) is not supported yet.
-flan/vats/vats-topLevel/main.case.txt:73 # differs: Record shorthand (`:name`) is not supported yet.
-flan/vats/vats-topLevel/main.case.txt:88 # needs grant `vats`
-flan/vats/vats-topLevel/main.case.txt:102 # needs grant `vats`
-flan/vats/vats-topLevel/main.case.txt:109 # needs grant `vats`
-flan/vats/vats-topLevel/main.case.txt:119 # needs grant `vats`
-flan/vats/vats-topLevel/main.case.txt:127 # needs Rust `fvi`
-flan/vats/vats-topLevel/main.case.txt:140 # differs: Record shorthand (`:name`) is not supported yet.
-flan/vats/vats-topLevel/main.case.txt:150 # needs grant `vats`
+flan/vats/vats-topLevel/main.case.txt # needs grant `vats`
 flan/while/while-results.case.txt:52 # needs classes / `new`
 flan/while/while-results.case.txt:64 # needs classes / `new`

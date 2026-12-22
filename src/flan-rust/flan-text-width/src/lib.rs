@@ -11,7 +11,7 @@
 //! `0`, `1`, or `2` monospace columns. Escape sequences are emitted as
 //! zero-width cells so a renderer can round-trip them intact.
 
-use flan_util::Wtf8String;
+use flan_util::{Wtf8Buf, Wtf8String};
 use icu_properties::props::{
     DefaultIgnorableCodePoint, EastAsianWidth, ExtendedPictographic, GeneralCategory,
     HangulSyllableType,
@@ -95,6 +95,126 @@ pub fn display_width_wtf8(text: &Wtf8String) -> usize {
     }
 
     result + width_of_wtf8_run(&bytes[run_start..])
+}
+
+/// Truncates a [`Wtf8String`] to at most `max_width` display columns on a
+/// grapheme-cluster boundary, keeping zero-width ECMA-48 escape sequences and
+/// never splitting a grapheme cluster or control string when lone surrogates
+/// appear anywhere in `text`.
+pub fn truncate_wtf8_to_width(text: &Wtf8String, max_width: usize) -> Wtf8String {
+    if let Some(s) = text.as_str() {
+        if display_width(s) <= max_width {
+            return text.clone();
+        }
+        let mut out = String::new();
+        let mut width = 0usize;
+        for cell in cells(s) {
+            if width + cell.width > max_width {
+                break;
+            }
+            out.push_str(cell.text);
+            width += cell.width;
+        }
+        return Wtf8String::from(out);
+    }
+
+    if display_width_wtf8(text) <= max_width {
+        return text.clone();
+    }
+
+    let bytes = text.as_bytes();
+    let mut width = 0usize;
+    let mut cut_byte = 0usize;
+    let mut run_start = 0usize;
+    let mut i = 0usize;
+    let mut stopped = false;
+
+    while i < bytes.len() {
+        if bytes[i] == 0x1b {
+            let esc_len = escape_length_at_wtf8(bytes, i);
+            if esc_len > 0 {
+                if i > run_start {
+                    let (used, stopped_here, run_cut) =
+                        truncate_wtf8_run(&bytes[run_start..i], width, max_width);
+                    width = used;
+                    cut_byte = run_start + run_cut;
+                    if stopped_here {
+                        stopped = true;
+                        break;
+                    }
+                }
+                // Escape sequences have zero display width and are kept whole.
+                i += esc_len;
+                cut_byte = i;
+                run_start = i;
+                continue;
+            }
+        }
+        i += 1;
+    }
+
+    if !stopped && run_start < bytes.len() {
+        let (_, _, run_cut) = truncate_wtf8_run(&bytes[run_start..], width, max_width);
+        cut_byte = run_start + run_cut;
+    }
+
+    wtf8_prefix_bytes(text, cut_byte)
+}
+
+/// Walks a WTF-8 run without escape sequences, accumulating cluster widths up
+/// to `max_width`. Returns `(final_width, hit_limit, byte_len_kept)`.
+fn truncate_wtf8_run(bytes: &[u8], mut width: usize, max_width: usize) -> (usize, bool, usize) {
+    let mut sanitized = Vec::with_capacity(bytes.len());
+    let mut has_surrogate = false;
+    let mut i = 0usize;
+    while i < bytes.len() {
+        if is_wtf8_surrogate_at(bytes, i) {
+            sanitized.extend_from_slice(&[0xef, 0xbf, 0xbd]);
+            has_surrogate = true;
+            i += 3;
+        } else {
+            sanitized.push(bytes[i]);
+            i += 1;
+        }
+    }
+
+    let text = std::str::from_utf8(&sanitized).expect(
+        "well-formed WTF-8 with every 3-byte lone surrogate replaced by U+FFFD is valid UTF-8",
+    );
+
+    let mut kept = 0usize;
+    for (offset, cluster) in text.grapheme_indices(true) {
+        let w = if has_surrogate {
+            cluster_width(cluster, Some(&bytes[offset..offset + cluster.len()]))
+        } else {
+            cluster_width(cluster, None)
+        };
+        if width + w > max_width {
+            return (width, true, kept);
+        }
+        width += w;
+        kept = offset + cluster.len();
+    }
+    (width, false, kept)
+}
+
+/// Rebuilds the prefix of `text` spanning `cut_byte` WTF-8 bytes (which is
+/// guaranteed to fall on a code-point boundary).
+fn wtf8_prefix_bytes(text: &Wtf8String, cut_byte: usize) -> Wtf8String {
+    if cut_byte == 0 {
+        return Wtf8String::empty();
+    }
+    if cut_byte >= text.byte_len() {
+        return text.clone();
+    }
+    let mut buf = Wtf8Buf::with_capacity(cut_byte);
+    for cp in text.code_points() {
+        let _ = buf.push_code_point(cp);
+        if buf.byte_len() >= cut_byte {
+            break;
+        }
+    }
+    buf.into_string()
 }
 
 /// Returns a streaming iterator over the [`TextCell`]s of `text` in order.
@@ -548,7 +668,10 @@ fn is_non_rgi_double_width_emoji(cluster: &str) -> bool {
 mod tests {
     use flan_util::{Wtf8Buf, Wtf8String};
 
-    use super::{TextCell, cells, display_width, display_width_wtf8, is_printable_ascii};
+    use super::{
+        TextCell, cells, display_width, display_width_wtf8, is_printable_ascii,
+        truncate_wtf8_to_width,
+    };
 
     #[test]
     fn measures_single_cells_and_string_flan_examples() {
@@ -692,5 +815,41 @@ mod tests {
         assert_eq!(display_width_wtf8(&Wtf8String::from("hello")), 5);
         assert!(is_printable_ascii("hello ~"));
         assert!(!is_printable_ascii("hello\n"));
+    }
+
+    #[test]
+    fn truncates_wtf8_at_grapheme_and_control_string_boundaries() {
+        // Lone surrogate past the cut must not split a preceding ZWJ emoji cluster.
+        let mut astro = Wtf8Buf::new();
+        astro.push_str("\u{1f469}\u{200d}\u{1f680}x");
+        astro.push_code_point(0xd800).unwrap();
+        let astro = astro.into_string();
+        assert_eq!(
+            truncate_wtf8_to_width(&astro, 2),
+            Wtf8String::from("\u{1f469}\u{200d}\u{1f680}")
+        );
+        assert_eq!(truncate_wtf8_to_width(&astro, 1), Wtf8String::empty());
+
+        // Control string across the cut stays intact and zero-width.
+        let mut ctrl = Wtf8Buf::new();
+        ctrl.push_str("\x1b]0;");
+        ctrl.push_code_point(0xd800).unwrap();
+        ctrl.push_str("\x07ab\x1b[31mcd");
+        let ctrl = ctrl.into_string();
+        let mut expected = Wtf8Buf::new();
+        expected.push_str("\x1b]0;");
+        expected.push_code_point(0xd800).unwrap();
+        expected.push_str("\x07ab\x1b[31m");
+        assert_eq!(truncate_wtf8_to_width(&ctrl, 2), expected.into_string());
+
+        // Wide CJK cluster that would exceed max_width is omitted whole.
+        assert_eq!(
+            truncate_wtf8_to_width(&Wtf8String::from("a字b"), 2),
+            Wtf8String::from("a")
+        );
+        assert_eq!(
+            truncate_wtf8_to_width(&Wtf8String::from("a字b"), 3),
+            Wtf8String::from("a字")
+        );
     }
 }

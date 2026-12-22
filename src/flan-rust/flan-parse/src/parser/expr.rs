@@ -3,12 +3,16 @@
 
 use std::collections::HashSet;
 
-use flan_ast::{BinaryOp, CallArg, Expr, KeywordArg, KeywordArgValue, RecordKey, UnaryOp};
+use flan_ast::{
+    BinaryOp, CallArg, Expr, KeywordArg, KeywordArgValue, RecordKey, TemplateExpr, TemplateHole,
+    UnaryOp,
+};
+use flan_data_model::{FabricInt, Value};
 use flan_fval1::SyntaxError;
 use flan_fval1::internal::word_form_ahead;
 use flan_util::{Span, Wtf8String, content_of_wtf8, visible_of};
 
-use crate::lexer::{FlanToken, FlanTokenKind};
+use crate::lexer::{FlanToken, FlanTokenKind, LineModeState, TemplateHoleStart, TemplateState};
 
 use super::{
     ArgPending, BinaryOpInfo, CallKind, GivenPrimary, IfState, OpCluster, ParseError, ParseFrame,
@@ -377,7 +381,7 @@ impl<'a> Parser<'a> {
         let res = (|| -> Result<bool, SyntaxError> {
             let mut depth = 0usize;
             loop {
-                let tok = self.lexer.next_token()?;
+                let tok = self.lexer.next_past_template()?;
                 if tok.kind == FlanTokenKind::End {
                     return Ok(depth > 0);
                 }
@@ -473,6 +477,7 @@ impl<'a> Parser<'a> {
                 }
                 if is_slice_token(&first) {
                     let sep = self.lexer.next_token()?;
+                    let method = slice_method_of(&sep);
                     if self.lexer.peek_token()?.is_punct("]") {
                         let s = sep.text(self.src());
                         return Err(self.syn_msg(
@@ -482,9 +487,28 @@ impl<'a> Parser<'a> {
                             ),
                         ));
                     }
-                    return Err(ParseError::Unsupported(
-                        "Slice forms (`..`, `..!`) are not supported yet.".into(),
-                    ));
+                    let zero = Expr::Literal {
+                        value: Value::Int(FabricInt::from(0)),
+                        span: Span::default(),
+                    };
+                    stack.push(ParseFrame::OperandPostfix {
+                        in_list,
+                        closer,
+                        comma_ends,
+                        start,
+                        signed,
+                        node,
+                        pending: PostfixPending::SliceEnd {
+                            method,
+                            start_expr: Box::new(zero),
+                        },
+                    });
+                    return Ok(Step::Call(Task::Expr {
+                        in_list: false,
+                        closer: Some("]"),
+                        comma_ends: false,
+                        given: None,
+                    }));
                 }
                 stack.push(ParseFrame::OperandPostfix {
                     in_list,
@@ -645,12 +669,76 @@ impl<'a> Parser<'a> {
                         in_list, closer, comma_ends, start, signed, new_node, None, None, stack,
                     )
                 } else if is_slice_token(&after) {
-                    Err(ParseError::Unsupported(
-                        "Slice forms (`..`, `..!`) are not supported yet.".into(),
-                    ))
+                    let method = slice_method_of(&after);
+                    if self.lexer.peek_token()?.is_punct("]") {
+                        self.lexer.next_token()?;
+                        let span = self.span_from(start);
+                        let arg_span = key_pe.expr.span().clone();
+                        let new_node = Expr::MethodCall {
+                            target: Box::new(node),
+                            name: Wtf8String::from(method),
+                            name_span: span.clone(),
+                            args: vec![CallArg::Positional {
+                                expr: Box::new(key_pe.expr),
+                                span: arg_span,
+                            }],
+                            args_span: span.clone(),
+                            span,
+                        };
+                        return self.continue_postfix(
+                            in_list, closer, comma_ends, start, signed, new_node, None, None, stack,
+                        );
+                    }
+                    stack.push(ParseFrame::OperandPostfix {
+                        in_list,
+                        closer,
+                        comma_ends,
+                        start,
+                        signed,
+                        node,
+                        pending: PostfixPending::SliceEnd {
+                            method,
+                            start_expr: Box::new(key_pe.expr),
+                        },
+                    });
+                    Ok(Step::Call(Task::Expr {
+                        in_list: false,
+                        closer: Some("]"),
+                        comma_ends: false,
+                        given: None,
+                    }))
                 } else {
                     Err(self.mismatch(&after, "`]`"))
                 }
+            }
+            PostfixPending::SliceEnd { method, start_expr } => {
+                let Ret::Expr(end_pe) = ret else {
+                    unreachable!();
+                };
+                self.expect_punct("]", None)?;
+                let span = self.span_from(start);
+                let start_span = start_expr.span().clone();
+                let end_span = end_pe.expr.span().clone();
+                let new_node = Expr::MethodCall {
+                    target: Box::new(node),
+                    name: Wtf8String::from(method),
+                    name_span: span.clone(),
+                    args: vec![
+                        CallArg::Positional {
+                            expr: start_expr,
+                            span: start_span,
+                        },
+                        CallArg::Positional {
+                            expr: Box::new(end_pe.expr),
+                            span: end_span,
+                        },
+                    ],
+                    args_span: span.clone(),
+                    span,
+                };
+                self.continue_postfix(
+                    in_list, closer, comma_ends, start, signed, new_node, None, None, stack,
+                )
             }
             PostfixPending::CallArgs {
                 call_kind,
@@ -1460,10 +1548,20 @@ impl<'a> Parser<'a> {
 
         match &token.kind {
             FlanTokenKind::End => return Err(self.mismatch(&token, what)),
-            FlanTokenKind::TemplateOpen => {
-                return Err(ParseError::Unsupported(
-                    "Template literals are not supported yet.".into(),
-                ));
+            FlanTokenKind::TemplateOpen(opener) => {
+                if opener.empty {
+                    self.lexer.mark_operand_end();
+                    let span = self.span_from(token.pos);
+                    return Ok(Step::Done(Ret::Primary(PrimaryResult::plain(
+                        Expr::Template(Box::new(TemplateExpr {
+                            pieces: vec![Wtf8String::empty()],
+                            holes: Vec::new(),
+                            span,
+                        })),
+                    ))));
+                }
+                let state = TemplateState::new(*opener);
+                return self.advance_template(token.pos, state, Vec::new(), Vec::new(), stack);
             }
             FlanTokenKind::DocComment => {
                 return Err(ParseError::Unsupported(
@@ -1689,6 +1787,120 @@ impl<'a> Parser<'a> {
         }))
     }
 
+    // -----------------------------------------------------------------------
+    // Templates (`LanguageParser.#parseTemplateRest` + `#parseTemplateHole`)
+    // -----------------------------------------------------------------------
+
+    fn advance_template(
+        &mut self,
+        start_pos: usize,
+        mut state: TemplateState,
+        mut pieces: Vec<String>,
+        holes: Vec<TemplateHole>,
+        stack: &mut Vec<ParseFrame>,
+    ) -> Result<Step, ParseError> {
+        let piece = self.lexer.read_template_piece(&mut state)?;
+        pieces.push(piece.text);
+
+        if let Some(close) = piece.close {
+            if state.opener.multi_line {
+                self.lexer
+                    .finish_multi_line_template(&mut pieces, &state, &close)?;
+            }
+            self.lexer.mark_operand_end();
+            let span = self.span_from(start_pos);
+            let wtf8_pieces = pieces.into_iter().map(Wtf8String::from).collect();
+            return Ok(Step::Done(Ret::Primary(PrimaryResult::plain(
+                Expr::Template(Box::new(TemplateExpr {
+                    pieces: wtf8_pieces,
+                    holes,
+                    span,
+                })),
+            ))));
+        }
+
+        let current_hole = piece
+            .hole
+            .expect("template piece ends with either close or hole");
+        let saved_line_mode = self.lexer.suspend_line_mode();
+        stack.push(ParseFrame::Template {
+            start_pos,
+            state,
+            pieces,
+            holes,
+            current_hole,
+            saved_line_mode,
+        });
+        Ok(Step::Call(Task::ArgList { closer: "}" }))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn resume_template(
+        &mut self,
+        start_pos: usize,
+        state: TemplateState,
+        pieces: Vec<String>,
+        mut holes: Vec<TemplateHole>,
+        current_hole: TemplateHoleStart,
+        saved_line_mode: LineModeState,
+        ret: Ret,
+        stack: &mut Vec<ParseFrame>,
+    ) -> Result<Step, ParseError> {
+        let Ret::ArgList(args) = ret else {
+            unreachable!();
+        };
+        self.lexer.unsuspend_line_mode(saved_line_mode);
+
+        let hole_span = self.span_from(current_hole.start);
+        let mut iter = args.into_iter();
+        let (value, optional, value_span) = match iter.next() {
+            None | Some(CallArg::Keyword(_) | CallArg::KeywordSpread { .. }) => {
+                return Err(self.syn_msg(
+                    current_hole.start,
+                    "A template hole must begin with its value.",
+                ));
+            }
+            Some(CallArg::Spread { span, .. }) => {
+                let msg = "Cannot use a spread as a template hole's value.";
+                return Err(match span.start {
+                    Some(cp) => self.syn_msg_cp(cp, msg),
+                    None => self.syn_msg(current_hole.start, msg),
+                });
+            }
+            Some(CallArg::Positional { expr, .. }) => {
+                let sp = expr.span().clone();
+                (expr, false, sp)
+            }
+            Some(CallArg::OptionalPositional { expr, span }) => (expr, true, span),
+        };
+
+        let mut keywords = Vec::new();
+        for arg in iter {
+            match arg {
+                CallArg::Keyword(_) | CallArg::KeywordSpread { .. } => keywords.push(arg),
+                CallArg::Positional { .. }
+                | CallArg::OptionalPositional { .. }
+                | CallArg::Spread { .. } => {
+                    return Err(self.syn_msg(
+                        current_hole.start,
+                        "A template hole holds one value, then any keyword arguments.",
+                    ));
+                }
+            }
+        }
+
+        holes.push(TemplateHole {
+            name: current_hole.name.map(Wtf8String::from),
+            value,
+            optional,
+            value_span,
+            keywords,
+            span: hole_span,
+        });
+
+        self.advance_template(start_pos, state, pieces, holes, stack)
+    }
+
     #[cold]
     fn after_operand_error(
         &self,
@@ -1872,6 +2084,14 @@ pub(super) fn is_slice_token(token: &FlanToken) -> bool {
     matches!(token.kind, FlanTokenKind::Punct(".." | "..!"))
 }
 
+fn slice_method_of(token: &FlanToken) -> &'static str {
+    if token.is_punct("..!") {
+        "op [..!]"
+    } else {
+        "op [..]"
+    }
+}
+
 pub(super) fn is_signed_start(token: &FlanToken, src: &str) -> bool {
     match token.kind {
         FlanTokenKind::Punct("!" | "~" | "+" | "-") => true,
@@ -1894,7 +2114,10 @@ pub(super) fn begins_expression_at(token: &FlanToken, pos: ValuePosition) -> boo
         return true;
     }
     match token.kind {
-        FlanTokenKind::Word { .. } | FlanTokenKind::String(_) | FlanTokenKind::Symbol(_) => true,
+        FlanTokenKind::Word { .. }
+        | FlanTokenKind::String(_)
+        | FlanTokenKind::Symbol(_)
+        | FlanTokenKind::TemplateOpen(_) => true,
         FlanTokenKind::Punct(p) => matches!(p, "(" | "[" | "{" | "#" | "!" | "~" | "+" | "-"),
         _ => false,
     }

@@ -514,6 +514,7 @@ fn parse_write_options<'a>(
 
 fn parse_explicit_style(
     opts: &WriteOptions<'_>,
+    subject: &str,
 ) -> Result<(Option<Palette>, Option<RenderWidth>), EvalError> {
     let explicit_width = match &opts.width {
         None => None,
@@ -526,7 +527,7 @@ fn parse_explicit_style(
                         "an integer from {MIN_WIDTH} through {MAX_WIDTH}, or `@none`"
                     )),
                     actual: Wtf8String::from(bi.to_string()),
-                    subject: Wtf8String::from("print"),
+                    subject: Wtf8String::from(subject),
                 })));
             }
             let cols = usize::try_from(bi).expect("MIN_WIDTH..=MAX_WIDTH fits usize");
@@ -541,7 +542,7 @@ fn parse_explicit_style(
                 key: Wtf8String::from("palette"),
                 expected: Wtf8String::from("a palette record"),
                 why: Wtf8String::from(why),
-                subject: Wtf8String::from("print"),
+                subject: Wtf8String::from(subject),
             }))
         })?),
         Some(RuntimeValue::RuntimeRecord(_)) => {
@@ -550,7 +551,7 @@ fn parse_explicit_style(
                     key: Wtf8String::from("palette"),
                     expected: Wtf8String::from("a palette record"),
                     why: Wtf8String::from("`style` must be a `Record` or a `Null`."),
-                    subject: Wtf8String::from("print"),
+                    subject: Wtf8String::from(subject),
                 },
             )));
         }
@@ -570,10 +571,41 @@ fn parse_explicit_style(
     Ok((explicit_palette, explicit_width))
 }
 
+fn build_standalone_renderer(
+    explicit_palette: Option<Palette>,
+    explicit_width: Option<RenderWidth>,
+    subject: &str,
+) -> Result<Option<AnsiRenderer>, EvalError> {
+    let width = explicit_width.unwrap_or(RenderWidth::Unlimited);
+    if width == RenderWidth::Unlimited
+        && explicit_palette
+            .as_ref()
+            .is_some_and(|p| p.has(PaletteKey::Kind(SpanKind::Border)))
+    {
+        return Err(EvalError::Runtime(problem_err(
+            Problem::BorderWithoutWidth {},
+        )));
+    }
+    if explicit_palette.is_none() && width.is_unlimited() {
+        return Ok(None);
+    }
+    let renderer =
+        AnsiRenderer::new(explicit_palette.unwrap_or_default(), width).map_err(|why| {
+            EvalError::Runtime(problem_err(Problem::OptionNotWellFormed {
+                key: Wtf8String::from("palette"),
+                expected: Wtf8String::from("a palette record"),
+                why: Wtf8String::from(why),
+                subject: Wtf8String::from(subject),
+            }))
+        })?;
+    Ok(Some(renderer))
+}
+
 fn build_stream_renderer(
     stream: &OutputStreamHandle,
     explicit_palette: Option<Palette>,
     explicit_width: Option<RenderWidth>,
+    subject: &str,
 ) -> Result<Option<AnsiRenderer>, EvalError> {
     let (default_palette, width) =
         stream.resolve_default_style(explicit_palette.is_some(), explicit_width)?;
@@ -598,7 +630,7 @@ fn build_stream_renderer(
             key: Wtf8String::from("palette"),
             expected: Wtf8String::from("a palette record"),
             why: Wtf8String::from(why),
-            subject: Wtf8String::from("print"),
+            subject: Wtf8String::from(subject),
         }))
     })?;
     Ok(Some(renderer))
@@ -622,10 +654,64 @@ fn eval_write(
     };
 
     let opts = parse_write_options(df, keywords)?;
-    let (explicit_palette, explicit_width) = parse_explicit_style(&opts)?;
-    let renderer = build_stream_renderer(stream, explicit_palette, explicit_width)?;
+    let (explicit_palette, explicit_width) = parse_explicit_style(&opts, "print")?;
+    let renderer = build_stream_renderer(stream, explicit_palette, explicit_width, "print")?;
     write_formatted_to_stream(df, stream, &args[1], &opts, renderer.as_ref())?;
     Ok(None)
+}
+
+/// Renders `value` to text in `df` with template hole `options` (defaulting to
+/// `@compact` unless `layout` or `indent` is present or `df` is `Fvj1`),
+/// matching `TemplateRenderer.#print`.
+pub(crate) fn render_value_in_format(
+    df: DataFormatKind,
+    value: &RuntimeValue,
+    options: &BTreeMap<Wtf8String, RuntimeValue>,
+) -> Result<Wtf8String, EvalError> {
+    let mut all = options.clone();
+    let has_layout = all.contains_key(&Wtf8String::from("layout"));
+    let has_indent = all.contains_key(&Wtf8String::from("indent"));
+    if df != DataFormatKind::Fvj1 && !has_layout && !has_indent {
+        all.insert(
+            Wtf8String::from("layout"),
+            RuntimeValue::Data(Value::symbol(Wtf8String::from("compact"))?),
+        );
+    }
+    let opts = parse_write_options(df, &all)?;
+    let (explicit_palette, explicit_width) = parse_explicit_style(&opts, "print")?;
+    let renderer = build_standalone_renderer(explicit_palette, explicit_width, "print")?;
+    let text = render_formatted_string(df, value, &opts, renderer.as_ref())?;
+    Ok(Wtf8String::from(text))
+}
+
+fn render_formatted_string(
+    df: DataFormatKind,
+    value: &RuntimeValue,
+    opts: &WriteOptions<'_>,
+    renderer: Option<&AnsiRenderer>,
+) -> Result<String, EvalError> {
+    let stopped = Rc::new(Cell::new(false));
+    let mut bounded = BoundedTextSink::new(MAX_STRING_LENGTH, Rc::clone(&stopped));
+    if let Some(r) = renderer {
+        let mut rendering = r.start_rendering(|chunk| bounded.push_str(chunk));
+        let mut sink = StoppableSink {
+            inner: &mut rendering,
+            stopped: Rc::clone(&stopped),
+        };
+        emit_value_in_format(df, value, opts, &mut sink)?;
+        if !stopped.get() {
+            rendering.finish();
+        }
+    } else {
+        emit_value_in_format(df, value, opts, &mut bounded)?;
+    }
+
+    if bounded.overflow {
+        return Err(EvalError::Runtime(problem_err(Problem::WrittenTooLong {
+            max: BigInt::from(MAX_STRING_LENGTH),
+        })));
+    }
+    Ok(bounded.text)
 }
 
 /// Batching threshold for incremental text writes (matching `TextPassSink`).
@@ -808,28 +894,7 @@ fn write_formatted_to_stream(
         return res.map_err(EvalError::Runtime);
     }
 
-    let stopped = Rc::new(Cell::new(false));
-    let mut bounded = BoundedTextSink::new(MAX_STRING_LENGTH, Rc::clone(&stopped));
-    if let Some(r) = renderer {
-        let mut rendering = r.start_rendering(|chunk| bounded.push_str(chunk));
-        let mut sink = StoppableSink {
-            inner: &mut rendering,
-            stopped: Rc::clone(&stopped),
-        };
-        emit_value_in_format(df, value, opts, &mut sink)?;
-        if !stopped.get() {
-            rendering.finish();
-        }
-    } else {
-        emit_value_in_format(df, value, opts, &mut bounded)?;
-    }
-
-    if bounded.overflow {
-        return Err(EvalError::Runtime(problem_err(Problem::WrittenTooLong {
-            max: BigInt::from(MAX_STRING_LENGTH),
-        })));
-    }
-    let mut text = bounded.text;
+    let mut text = render_formatted_string(df, value, opts, renderer)?;
     text.push('\n');
     stream.print_str(text.as_bytes())
 }

@@ -359,6 +359,50 @@ impl Value {
         self.value_type().class_name()
     }
 
+    /// Returns `true` if `self` and `other` have the exact same value identity
+    /// without traversing container contents.
+    ///
+    /// Used by identity-preserving `.map()` implementations so returning an
+    /// element unchanged reuses the original container handle (avoiding
+    /// unnecessary copies and never performing a structural comparison that
+    /// could fail with `ComparedTooDeep`).
+    pub fn same_identity(&self, other: &Self) -> bool {
+        match self {
+            Self::Null => matches!(other, Self::Null),
+            Self::Undefined => matches!(other, Self::Undefined),
+            Self::Boolean(x) => matches!(other, Self::Boolean(y) if x == y),
+            Self::Int(x) => matches!(other, Self::Int(y) if x == y),
+            Self::Float(x) => matches!(other, Self::Float(y) if float_data_equals(*x, *y)),
+            Self::String(x) => matches!(other, Self::String(y) if x == y),
+            Self::Symbol(x) => matches!(other, Self::Symbol(y) if x == y),
+            Self::Blob(x) => matches!(other, Self::Blob(y) if Arc::ptr_eq(x, y)),
+            Self::Hash {
+                tag: t1,
+                payload: p1,
+            } => matches!(
+                other,
+                Self::Hash {
+                    tag: t2,
+                    payload: p2,
+                } if t1 == t2 && Arc::ptr_eq(p1, p2)
+            ),
+            Self::Quant {
+                unit: u1,
+                value: v1,
+            } => matches!(
+                other,
+                Self::Quant {
+                    unit: u2,
+                    value: v2,
+                } if u1 == u2 && v1.data_equals(v2)
+            ),
+            Self::Array(x) => matches!(other, Self::Array(y) if x.ptr_eq(y)),
+            Self::Record(x) => matches!(other, Self::Record(y) if x.ptr_eq(y)),
+            Self::Pickle(x) => matches!(other, Self::Pickle(y) if x.ptr_eq(y)),
+            Self::Message(x) => matches!(other, Self::Message(y) if x.ptr_eq(y)),
+        }
+    }
+
     /// Data-model equality (`:==:`).
     ///
     /// Never fails for values of different types (`false`), treats `nan` as

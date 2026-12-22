@@ -335,28 +335,19 @@ pub(crate) fn call_builtin_fn(
     keywords: &BTreeMap<Wtf8String, RuntimeValue>,
 ) -> Result<Option<RuntimeValue>, EvalError> {
     let name = func.name();
+    let (min, max) = match func {
+        BuiltinFn::ErrorsMessageOf | BuiltinFn::TtyModeOf => (1, 1),
+        BuiltinFn::ErrorsLocationOf => (1, 2),
+        BuiltinFn::TtyOverlayPalette(_) | BuiltinFn::TtyResolvePalette(_) => (2, 2),
+    };
+    fn_check_arity(name, min, max, args.len())?;
     fn_check_no_keywords(name, keywords)?;
     match func {
-        BuiltinFn::ErrorsMessageOf => {
-            fn_check_arity(name, 1, 1, args.len())?;
-            call_errors_message_of(&args[0])
-        }
-        BuiltinFn::ErrorsLocationOf => {
-            fn_check_arity(name, 1, 2, args.len())?;
-            call_errors_location_of(&args[0], args.get(1))
-        }
-        BuiltinFn::TtyModeOf => {
-            fn_check_arity(name, 1, 1, args.len())?;
-            call_tty_mode_of(&args[0])
-        }
-        BuiltinFn::TtyOverlayPalette(_) => {
-            fn_check_arity(name, 2, 2, args.len())?;
-            call_tty_overlay_palette(&args[0], &args[1])
-        }
-        BuiltinFn::TtyResolvePalette(_) => {
-            fn_check_arity(name, 2, 2, args.len())?;
-            call_tty_resolve_palette(&args[0], &args[1])
-        }
+        BuiltinFn::ErrorsMessageOf => call_errors_message_of(&args[0]),
+        BuiltinFn::ErrorsLocationOf => call_errors_location_of(&args[0], args.get(1)),
+        BuiltinFn::TtyModeOf => call_tty_mode_of(&args[0]),
+        BuiltinFn::TtyOverlayPalette(_) => call_tty_overlay_palette(&args[0], &args[1]),
+        BuiltinFn::TtyResolvePalette(_) => call_tty_resolve_palette(&args[0], &args[1]),
     }
 }
 

@@ -15,6 +15,9 @@ so that the crate compiles cleanly for both native hosts and `wasm32-wasip2`:
 * `message_text`: error-message quoting rules (`visible_of`, `content_of`,
   `name_text_of_wtf8`, and `is_non_graphic`) for strings, syntax tokens, and
   Flan member names.
+* `string_escapes`: backslash escape cooking (`cook_str_escapes`,
+  `cook_string_escapes`) for string literals and template pieces, preserving
+  surrogate-pair merging across boundaries.
 * `float_pow`: correctly rounded binary64 power (`float_pow(x, y)`), ported
   from CORE-MATH's `cr_pow()` in three phases (double-double fast path,
   128-bit `Dint`, and 256-bit `Qint`) using Rust's native fused multiply-add
@@ -31,10 +34,11 @@ so that the crate compiles cleanly for both native hosts and `wasm32-wasip2`:
 
 ## References
 
-* `src/flan-js/text-syntax/export/MessageText.js` (`MessageText`) and
-  `src/flan-js/text-syntax/export/IdentifierUtil.js` (`IdentifierUtil`): the
-  error-message quoting and member-name formatting rules ported in
-  `message_text`.
+* `src/flan-js/text-syntax/export/MessageText.js` (`MessageText`),
+  `src/flan-js/text-syntax/export/IdentifierUtil.js` (`IdentifierUtil`), and
+  `src/flan-js/text-syntax/export/StringEscapes.js` (`StringEscapes`): the
+  error-message quoting, member-name formatting, and backslash-escape cooking
+  rules ported in `message_text` and `string_escapes`.
 * Simon Sapin, [The WTF-8 encoding](https://wtf-8.codeberg.page/): the
   well-formedness and surrogate-pair concatenation rules followed by
   `Wtf8String` and `Wtf8Buf`.

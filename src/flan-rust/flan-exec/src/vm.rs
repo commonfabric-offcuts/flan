@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 use flan_ast::{BinaryOp, CompoundOp, UnaryOp};
 use flan_data_model::{FabricRecord, Problem, RuntimeError, Value};
-use flan_util::{Span, Wtf8String};
+use flan_util::{Span, Wtf8Buf, Wtf8String};
 use num_bigint::{BigInt, Sign};
 
 use crate::compile::{
@@ -24,6 +24,7 @@ use crate::compile::{
 use crate::heap::{
     BreakerId, CaptureSlot, CellId, CheckpointLog, FuncEntry, FuncId, GcMarker, SessionHeap,
 };
+use crate::higher_order::{CollectionIterState, IterStep};
 use crate::methods::{
     OrderedChanges, check_dense_array_args, check_no_keywords, check_positional_count, eval_as,
     eval_binary, eval_getter, eval_index, eval_method_call, eval_unary, extract_dense_array_args,
@@ -36,6 +37,11 @@ use crate::runtime_value::{
 };
 use crate::session::EvalError;
 use crate::source::{SourceEntry, stamp_span};
+use crate::templates::{
+    MAX_STRING_UTF16_LEN, ParsedHole, apply_widths, cook_literal_pieces, cook_pieces,
+    extract_template_array_elements, parse_hole, push_checked_utf16, render_value_by_directive,
+    sep_before, utf16_len, validate_hole_parts,
+};
 
 /// Maximum nested function call depth (`Problem::EngineFailure { kind: "stackOverflow" }`).
 pub(crate) const MAX_CALL_DEPTH: usize = 512;
@@ -409,12 +415,54 @@ impl CallArgsAcc {
 enum ArrayPendingPart {
     Elem(RuntimeValue),
     Holes(usize),
+    Spread(RuntimeValue),
+    IndexedPair {
+        index: RuntimeValue,
+        index_span: Span,
+        val: RuntimeValue,
+    },
+    IndexedHole {
+        index: RuntimeValue,
+        index_span: Span,
+    },
+    IndexedOpt {
+        index: RuntimeValue,
+        index_span: Span,
+        val: Option<RuntimeValue>,
+    },
 }
 
 enum ArrayCurKind {
     Element(Span),
     Optional,
-    HoleCount { count_span: Span, hole_span: Span },
+    HoleCount {
+        count_span: Span,
+        hole_span: Span,
+    },
+    Spread {
+        expr_span: Span,
+    },
+    IndexedPairIdx {
+        index_span: Span,
+        val_expr: ExprId,
+        val_span: Span,
+    },
+    IndexedPairVal {
+        index: RuntimeValue,
+        index_span: Span,
+        val_span: Span,
+    },
+    IndexedOptIdx {
+        index_span: Span,
+        val_expr: ExprId,
+    },
+    IndexedOptVal {
+        index: RuntimeValue,
+        index_span: Span,
+    },
+    IndexedHoleIdx {
+        index_span: Span,
+    },
 }
 
 enum PendingRecordKey {
@@ -441,6 +489,9 @@ enum RecordCurState {
     },
     OptVal {
         key: PendingRecordKey,
+    },
+    Spread {
+        expr_span: Span,
     },
 }
 
@@ -627,6 +678,7 @@ enum Cont {
         state: RecordCurState,
         pending_pairs: Vec<(PendingRecordKey, RuntimeValue)>,
         pending_keys: Vec<PendingRecordKey>,
+        pending_overlays: Vec<RuntimeValue>,
         record: RuntimeValue,
         span: Span,
     },
@@ -651,6 +703,79 @@ enum Cont {
         func_id: FuncId,
         return_breaker: Option<BreakerId>,
     },
+    /// Iterative higher-order collection method (`forEach`, `map`, `filter` on
+    /// `Array`, `Record`, `String`, `Blob`).
+    CollectionIter(Box<CollectionIterState>),
+    /// Evaluating hole values and keywords of a compiled template expression.
+    TemplateEval(Box<TemplateEvalState>),
+    /// Running template interpolation (including iterative `array: { map: fn }`
+    /// callbacks on the VM continuation stack).
+    Interpolate(Box<InterpolateState>),
+}
+
+struct EvaluatedTemplateHole {
+    value: Option<RuntimeValue>,
+    name: Option<Wtf8String>,
+    keywords: BTreeMap<Wtf8String, RuntimeValue>,
+    span: Span,
+}
+
+enum TemplateEvalWait {
+    HoleValue {
+        optional: bool,
+        val_span: Span,
+    },
+    KeywordComputedKey {
+        key_span: Span,
+        val_expr: ExprId,
+        val_span: Span,
+        optional: bool,
+        kw_span: Span,
+    },
+    KeywordVal {
+        key: PendingRecordKey,
+        val_span: Span,
+        optional: bool,
+        kw_span: Span,
+    },
+    KeywordSpread {
+        expr_span: Span,
+    },
+}
+
+struct TemplateEvalState {
+    expr_id: ExprId,
+    hole_idx: usize,
+    kw_idx: usize,
+    cur_value: Option<RuntimeValue>,
+    cur_keywords: BTreeMap<Wtf8String, RuntimeValue>,
+    wait: TemplateEvalWait,
+    evaluated: Vec<EvaluatedTemplateHole>,
+    span: Span,
+}
+
+enum InterpolateHoles {
+    FromTemplate(Vec<EvaluatedTemplateHole>),
+    FromCall(Vec<(RuntimeValue, Span)>),
+}
+
+struct ActiveArrayMap {
+    parsed: ParsedHole,
+    hole_span: Span,
+    elements: Vec<RuntimeValue>,
+    elem_idx: usize,
+    buf: Wtf8Buf,
+    buf_u16_len: usize,
+}
+
+struct InterpolateState {
+    cooked_pieces: Vec<Wtf8String>,
+    holes: InterpolateHoles,
+    hole_idx: usize,
+    result: Wtf8Buf,
+    result_u16_len: usize,
+    call_span: Span,
+    active_array: Option<ActiveArrayMap>,
 }
 
 impl Cont {
@@ -687,11 +812,31 @@ impl Cont {
                 marker.mark_value(receiver);
             }
             Self::Array {
-                pending, builder, ..
+                cur_kind,
+                pending,
+                builder,
+                ..
             } => {
+                match cur_kind {
+                    ArrayCurKind::IndexedPairVal { index, .. }
+                    | ArrayCurKind::IndexedOptVal { index, .. } => marker.mark_value(index),
+                    _ => {}
+                }
                 for p in pending {
-                    if let ArrayPendingPart::Elem(v) = p {
-                        marker.mark_value(v);
+                    match p {
+                        ArrayPendingPart::Elem(v) | ArrayPendingPart::Spread(v) => {
+                            marker.mark_value(v);
+                        }
+                        ArrayPendingPart::IndexedPair { index, val, .. } => {
+                            marker.mark_value(index);
+                            marker.mark_value(val);
+                        }
+                        ArrayPendingPart::IndexedHole { index, .. } => marker.mark_value(index),
+                        ArrayPendingPart::IndexedOpt { index, val, .. } => {
+                            marker.mark_value(index);
+                            marker.mark_opt_value(val);
+                        }
+                        ArrayPendingPart::Holes(_) => {}
                     }
                 }
                 for v in builder.values_iter() {
@@ -702,6 +847,7 @@ impl Cont {
                 state,
                 pending_pairs,
                 pending_keys,
+                pending_overlays,
                 record,
                 ..
             } => {
@@ -725,6 +871,9 @@ impl Cont {
                     if let PendingRecordKey::Computed { val, .. } = k {
                         marker.mark_value(val);
                     }
+                }
+                for ov in pending_overlays {
+                    marker.mark_value(ov);
                 }
                 marker.mark_value(record);
             }
@@ -757,6 +906,55 @@ impl Cont {
                 marker.mark_func(*func_id);
                 if let Some(bid) = return_breaker {
                     marker.mark_breaker(*bid);
+                }
+            }
+            Self::CollectionIter(state) => state.mark_gc(marker),
+            Self::TemplateEval(state) => {
+                marker.mark_opt_value(&state.cur_value);
+                for v in state.cur_keywords.values() {
+                    marker.mark_value(v);
+                }
+                if let TemplateEvalWait::KeywordVal {
+                    key: PendingRecordKey::Computed { val, .. },
+                    ..
+                } = &state.wait
+                {
+                    marker.mark_value(val);
+                }
+                for hole in &state.evaluated {
+                    marker.mark_opt_value(&hole.value);
+                    for v in hole.keywords.values() {
+                        marker.mark_value(v);
+                    }
+                }
+            }
+            Self::Interpolate(state) => {
+                match &state.holes {
+                    InterpolateHoles::FromTemplate(holes) => {
+                        for hole in holes {
+                            marker.mark_opt_value(&hole.value);
+                            for v in hole.keywords.values() {
+                                marker.mark_value(v);
+                            }
+                        }
+                    }
+                    InterpolateHoles::FromCall(holes) => {
+                        for (v, _) in holes {
+                            marker.mark_value(v);
+                        }
+                    }
+                }
+                if let Some(arr) = &state.active_array {
+                    marker.mark_opt_value(&arr.parsed.value);
+                    for v in arr.parsed.format_options.values() {
+                        marker.mark_value(v);
+                    }
+                    if let Some(spec) = &arr.parsed.array_spec {
+                        marker.mark_opt_value(&spec.map);
+                    }
+                    for v in &arr.elements {
+                        marker.mark_value(v);
+                    }
                 }
             }
             Self::Block { .. }
@@ -1363,6 +1561,7 @@ impl<'a> Vm<'a> {
                     0,
                     Vec::new(),
                     Vec::new(),
+                    Vec::new(),
                     RuntimeValue::Data(Value::Record(FabricRecord::empty())),
                     stamped,
                 )
@@ -1457,6 +1656,21 @@ impl<'a> Vm<'a> {
                         val: None,
                     })
                 }
+            }
+            CompiledExpr::Template {
+                pieces,
+                holes,
+                span,
+            } => {
+                let stamped = self.stamp(span);
+                if holes.is_empty() {
+                    let cooked = cook_literal_pieces(pieces, &stamped)?;
+                    let single = cooked.into_iter().next().unwrap_or_default();
+                    return Ok(VmAction::Value(Some(RuntimeValue::Data(Value::String(
+                        single,
+                    )))));
+                }
+                self.advance_template_eval(expr_id, 0, Vec::new(), stamped)
             }
         }
     }
@@ -2637,6 +2851,79 @@ impl<'a> Vm<'a> {
                         };
                         pending.push(ArrayPendingPart::Holes(n));
                     }
+                    ArrayCurKind::Spread { expr_span } => {
+                        let v = require_val(val, "a method argument", &expr_span)?;
+                        let arr_cls = RuntimeValue::Class(ClassObject::Class(BuiltinClass::Array));
+                        let arr = eval_as(&v, &arr_cls)
+                            .map_err(|e| EvalError::Runtime(e.with_span(expr_span)))?;
+                        pending.push(ArrayPendingPart::Spread(arr));
+                    }
+                    ArrayCurKind::IndexedPairIdx {
+                        index_span,
+                        val_expr,
+                        val_span,
+                    } => {
+                        let iv = require_val(val, "a method argument", &index_span)?;
+                        self.cont_stack.push(Cont::Array {
+                            expr_id,
+                            step_idx,
+                            item_idx,
+                            cur_kind: ArrayCurKind::IndexedPairVal {
+                                index: iv,
+                                index_span,
+                                val_span,
+                            },
+                            pending,
+                            builder,
+                            span,
+                        });
+                        return Ok(VmAction::Eval(val_expr));
+                    }
+                    ArrayCurKind::IndexedPairVal {
+                        index,
+                        index_span,
+                        val_span,
+                    } => {
+                        let v = require_val(val, "a method argument", &val_span)?;
+                        pending.push(ArrayPendingPart::IndexedPair {
+                            index,
+                            index_span,
+                            val: v,
+                        });
+                    }
+                    ArrayCurKind::IndexedOptIdx {
+                        index_span,
+                        val_expr,
+                    } => {
+                        let iv = require_val(val, "a method argument", &index_span)?;
+                        self.cont_stack.push(Cont::Array {
+                            expr_id,
+                            step_idx,
+                            item_idx,
+                            cur_kind: ArrayCurKind::IndexedOptVal {
+                                index: iv,
+                                index_span,
+                            },
+                            pending,
+                            builder,
+                            span,
+                        });
+                        return Ok(VmAction::Eval(val_expr));
+                    }
+                    ArrayCurKind::IndexedOptVal { index, index_span } => {
+                        pending.push(ArrayPendingPart::IndexedOpt {
+                            index,
+                            index_span,
+                            val,
+                        });
+                    }
+                    ArrayCurKind::IndexedHoleIdx { index_span } => {
+                        let iv = require_val(val, "a method argument", &index_span)?;
+                        pending.push(ArrayPendingPart::IndexedHole {
+                            index: iv,
+                            index_span,
+                        });
+                    }
                 }
                 self.advance_array(expr_id, step_idx, item_idx, pending, builder, span)
             }
@@ -2647,6 +2934,7 @@ impl<'a> Vm<'a> {
                 state,
                 mut pending_pairs,
                 mut pending_keys,
+                mut pending_overlays,
                 mut record,
                 span,
             } => match state {
@@ -2666,6 +2954,7 @@ impl<'a> Vm<'a> {
                         },
                         pending_pairs,
                         pending_keys,
+                        pending_overlays,
                         record,
                         span,
                     });
@@ -2680,6 +2969,7 @@ impl<'a> Vm<'a> {
                         entry_idx,
                         pending_pairs,
                         pending_keys,
+                        pending_overlays,
                         record,
                         span,
                     )
@@ -2693,6 +2983,7 @@ impl<'a> Vm<'a> {
                         entry_idx,
                         pending_pairs,
                         pending_keys,
+                        pending_overlays,
                         record,
                         span,
                     )
@@ -2708,6 +2999,7 @@ impl<'a> Vm<'a> {
                         },
                         pending_pairs,
                         pending_keys,
+                        pending_overlays,
                         record,
                         span,
                     });
@@ -2721,8 +3013,14 @@ impl<'a> Vm<'a> {
                         unreachable!();
                     };
                     let step = &steps[step_idx];
-                    let entry = &entries[step.start];
-                    let entry_span = self.stamp(&entry.span);
+                    let CompiledRecordEntry::Pair {
+                        span: entry_raw_span,
+                        ..
+                    } = &entries[step.start]
+                    else {
+                        unreachable!("opt piece has Pair entry");
+                    };
+                    let entry_span = self.stamp(entry_raw_span);
                     let call_span = self.stamp(&step.call_span);
                     let k = match key {
                         PendingRecordKey::Static(s) => s,
@@ -2744,6 +3042,24 @@ impl<'a> Vm<'a> {
                         next_entry,
                         pending_pairs,
                         pending_keys,
+                        pending_overlays,
+                        record,
+                        span,
+                    )
+                }
+                RecordCurState::Spread { expr_span } => {
+                    let v = require_val(val, "a method argument", &expr_span)?;
+                    let rec_cls = RuntimeValue::Class(ClassObject::Class(BuiltinClass::Record));
+                    let rec = eval_as(&v, &rec_cls)
+                        .map_err(|e| EvalError::Runtime(e.with_span(expr_span)))?;
+                    pending_overlays.push(rec);
+                    self.advance_record(
+                        expr_id,
+                        step_idx,
+                        entry_idx,
+                        pending_pairs,
+                        pending_keys,
+                        pending_overlays,
                         record,
                         span,
                     )
@@ -2803,6 +3119,12 @@ impl<'a> Vm<'a> {
                 }
                 self.unwind(UnwindReason::Return(val))
             }
+            Cont::CollectionIter(state) => {
+                let step = state.resume(val)?;
+                self.run_collection_iter_step(step)
+            }
+            Cont::TemplateEval(state) => self.resume_template_eval(state, val),
+            Cont::Interpolate(state) => self.resume_interpolate(state, val),
             Cont::FnReturn {
                 func_id,
                 return_breaker,
@@ -3266,9 +3588,9 @@ impl<'a> Vm<'a> {
             && method_name.as_ref().and_then(|n| n.as_str()) == Some("break")
         {
             let break_name = Wtf8String::from("break");
-            check_no_keywords(&break_name, &keywords)
-                .map_err(|e| EvalError::Runtime(e.with_span(span.clone())))?;
             check_positional_count(&break_name, 0, Some(1), pos_args.len())
+                .map_err(|e| EvalError::Runtime(e.with_span(span.clone())))?;
+            check_no_keywords(&break_name, &keywords)
                 .map_err(|e| EvalError::Runtime(e.with_span(span.clone())))?;
             let entry = self.heap.breaker(bh.id);
             if !entry.active {
@@ -3330,6 +3652,33 @@ impl<'a> Vm<'a> {
             let resolve_arg_span = |idx_1based: usize| -> Option<Span> {
                 resolve_call_arg_span(&caller_code, span_expr_id, pos_origins, idx_1based)
             };
+
+            // Iterative higher-order collection methods on the VM stack.
+            if let Some(step) = CollectionIterState::try_start(
+                &recv,
+                &name,
+                &pos_args,
+                &keywords,
+                &resolve_arg_span,
+                &span,
+            )? {
+                return self.run_collection_iter_step(step);
+            }
+
+            // Built-in `intrinsics.interpolate(pieces, ...holes)` (iterative
+            // for `array: { map: fn }` callbacks).
+            if matches!(recv, RuntimeValue::Intrinsics { .. })
+                && name.as_str() == Some("interpolate")
+            {
+                return self.start_interpolate_call(
+                    &name,
+                    pos_args,
+                    &keywords,
+                    &resolve_arg_span,
+                    span,
+                );
+            }
+
             let out = eval_method_call(
                 &recv,
                 &name,
@@ -3345,6 +3694,499 @@ impl<'a> Vm<'a> {
                 missing_method_error(&recv, &Wtf8String::from("op ()")).with_span(span),
             ))
         }
+    }
+
+    fn run_collection_iter_step(&mut self, step: IterStep) -> Result<VmAction, EvalError> {
+        match step {
+            IterStep::Done(val) => Ok(VmAction::Value(val)),
+            IterStep::Call {
+                callback,
+                args,
+                call_span,
+                state,
+            } => {
+                self.cont_stack.push(Cont::CollectionIter(state));
+                self.dispatch_call(callback, None, args, BTreeMap::new(), None, None, call_span)
+            }
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Templates (`CompiledExpr::Template` + `intrinsics.interpolate`)
+    // -----------------------------------------------------------------------
+
+    fn advance_template_eval(
+        &mut self,
+        expr_id: ExprId,
+        hole_idx: usize,
+        evaluated: Vec<EvaluatedTemplateHole>,
+        span: Span,
+    ) -> Result<VmAction, EvalError> {
+        let code = Rc::clone(&self.frame().code);
+        let CompiledExpr::Template { pieces, holes, .. } = &code.exprs[expr_id.0 as usize] else {
+            unreachable!();
+        };
+        if hole_idx >= holes.len() {
+            let cooked = cook_literal_pieces(pieces, &span)?;
+            return self.start_interpolate(cooked, InterpolateHoles::FromTemplate(evaluated), span);
+        }
+        let hole = &holes[hole_idx];
+        let val_expr = hole.value;
+        let optional = hole.optional;
+        let val_span = self.stamp(&hole.value_span);
+        self.cont_stack
+            .push(Cont::TemplateEval(Box::new(TemplateEvalState {
+                expr_id,
+                hole_idx,
+                kw_idx: 0,
+                cur_value: None,
+                cur_keywords: BTreeMap::new(),
+                wait: TemplateEvalWait::HoleValue { optional, val_span },
+                evaluated,
+                span,
+            })));
+        Ok(VmAction::Eval(val_expr))
+    }
+
+    fn advance_template_hole_keywords(
+        &mut self,
+        mut state: Box<TemplateEvalState>,
+    ) -> Result<VmAction, EvalError> {
+        let code = Rc::clone(&self.frame().code);
+        let CompiledExpr::Template { holes, .. } = &code.exprs[state.expr_id.0 as usize] else {
+            unreachable!();
+        };
+        let hole = &holes[state.hole_idx];
+        if state.kw_idx >= hole.keywords.len() {
+            let hole_span = self.stamp(&hole.span);
+            let hole_name = hole.name.clone();
+            let next_hole = state.hole_idx + 1;
+            let mut evaluated = state.evaluated;
+            evaluated.push(EvaluatedTemplateHole {
+                value: state.cur_value,
+                name: hole_name,
+                keywords: state.cur_keywords,
+                span: hole_span,
+            });
+            return self.advance_template_eval(state.expr_id, next_hole, evaluated, state.span);
+        }
+
+        let arg = &hole.keywords[state.kw_idx];
+        state.kw_idx += 1;
+        match arg {
+            CompiledCallArg::Keyword {
+                key,
+                value_expr,
+                value_span,
+                optional,
+                span: kw_raw_span,
+            } => {
+                let vsp = self.stamp(value_span);
+                let kwsp = self.stamp(kw_raw_span);
+                let ve = *value_expr;
+                let opt = *optional;
+                match key {
+                    CompiledRecordKey::Static(k) => {
+                        state.wait = TemplateEvalWait::KeywordVal {
+                            key: PendingRecordKey::Static(k.clone()),
+                            val_span: vsp,
+                            optional: opt,
+                            kw_span: kwsp,
+                        };
+                        self.cont_stack.push(Cont::TemplateEval(state));
+                        Ok(VmAction::Eval(ve))
+                    }
+                    CompiledRecordKey::Computed {
+                        expr: ke,
+                        span: kspan,
+                    } => {
+                        let ksp = self.stamp(kspan);
+                        let ke = *ke;
+                        state.wait = TemplateEvalWait::KeywordComputedKey {
+                            key_span: ksp,
+                            val_expr: ve,
+                            val_span: vsp,
+                            optional: opt,
+                            kw_span: kwsp,
+                        };
+                        self.cont_stack.push(Cont::TemplateEval(state));
+                        Ok(VmAction::Eval(ke))
+                    }
+                }
+            }
+            CompiledCallArg::KeywordSpread { expr, expr_span } => {
+                let esp = self.stamp(expr_span);
+                let eid = *expr;
+                state.wait = TemplateEvalWait::KeywordSpread { expr_span: esp };
+                self.cont_stack.push(Cont::TemplateEval(state));
+                Ok(VmAction::Eval(eid))
+            }
+            _ => unreachable!("template hole keywords only hold Keyword / KeywordSpread"),
+        }
+    }
+
+    fn resume_template_eval(
+        &mut self,
+        mut state: Box<TemplateEvalState>,
+        val: Option<RuntimeValue>,
+    ) -> Result<VmAction, EvalError> {
+        let wait = std::mem::replace(
+            &mut state.wait,
+            TemplateEvalWait::HoleValue {
+                optional: true,
+                val_span: Span::default(),
+            },
+        );
+        match wait {
+            TemplateEvalWait::HoleValue { optional, val_span } => {
+                state.cur_value = if optional {
+                    val
+                } else {
+                    Some(require_val(val, "a method argument", &val_span)?)
+                };
+            }
+            TemplateEvalWait::KeywordComputedKey {
+                key_span,
+                val_expr,
+                val_span,
+                optional,
+                kw_span,
+            } => {
+                let kv = require_val(val, "a method argument", &key_span)?;
+                state.wait = TemplateEvalWait::KeywordVal {
+                    key: PendingRecordKey::Computed { val: kv, key_span },
+                    val_span,
+                    optional,
+                    kw_span,
+                };
+                self.cont_stack.push(Cont::TemplateEval(state));
+                return Ok(VmAction::Eval(val_expr));
+            }
+            TemplateEvalWait::KeywordVal {
+                key,
+                val_span,
+                optional,
+                kw_span,
+            } => {
+                let k = match key {
+                    PendingRecordKey::Static(s) => s,
+                    PendingRecordKey::Computed { val: kv, key_span } => {
+                        let k = expect_record_key_val(&kv, "record", 1, &key_span)?;
+                        if k.code_point_len() > flan_data_model::MAX_SYMBOL_LENGTH {
+                            return Err(EvalError::Runtime(
+                                RuntimeError::symbol_too_long().with_span(kw_span),
+                            ));
+                        }
+                        k
+                    }
+                };
+                if optional {
+                    if let Some(v) = val {
+                        state.cur_keywords.insert(k, v);
+                    }
+                } else {
+                    let v = require_val(val, "a method argument", &val_span)?;
+                    state.cur_keywords.insert(k, v);
+                }
+            }
+            TemplateEvalWait::KeywordSpread { expr_span } => {
+                let v = require_val(val, "a method argument", &expr_span)?;
+                let rec_cls = RuntimeValue::Class(ClassObject::Class(BuiltinClass::Record));
+                let rec = eval_as(&v, &rec_cls)
+                    .map_err(|e| EvalError::Runtime(e.with_span(expr_span)))?;
+                state.cur_keywords.extend(record_map(&rec));
+            }
+        }
+        self.advance_template_hole_keywords(state)
+    }
+
+    fn start_interpolate_call(
+        &mut self,
+        name: &Wtf8String,
+        pos_args: Vec<RuntimeValue>,
+        keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+        resolve_arg_span: &dyn Fn(usize) -> Option<Span>,
+        call_span: Span,
+    ) -> Result<VmAction, EvalError> {
+        check_positional_count(name, 1, None, pos_args.len())
+            .map_err(|e| EvalError::Runtime(e.with_span(call_span.clone())))?;
+        check_no_keywords(name, keywords)
+            .map_err(|e| EvalError::Runtime(e.with_span(call_span.clone())))?;
+
+        let arg1_span = resolve_arg_span(1).unwrap_or_else(|| call_span.clone());
+        let mut iter = pos_args.into_iter();
+        let pieces_val = iter.next().expect("checked min 1 arg");
+        let cooked = cook_pieces(&pieces_val, &arg1_span)?;
+
+        let mut holes = Vec::with_capacity(iter.len());
+        for (i, hv) in iter.enumerate() {
+            let hspan = resolve_arg_span(i + 2).unwrap_or_else(|| call_span.clone());
+            holes.push((hv, hspan));
+        }
+
+        if cooked.len() != holes.len() + 1 {
+            return Err(EvalError::Runtime(
+                problem_err(Problem::TemplateHoleCount {
+                    pieces: BigInt::from(cooked.len()),
+                    holes: BigInt::from(holes.len()),
+                })
+                .with_span(arg1_span),
+            ));
+        }
+
+        self.start_interpolate(cooked, InterpolateHoles::FromCall(holes), call_span)
+    }
+
+    fn start_interpolate(
+        &mut self,
+        cooked_pieces: Vec<Wtf8String>,
+        holes: InterpolateHoles,
+        call_span: Span,
+    ) -> Result<VmAction, EvalError> {
+        let mut result = Wtf8Buf::new();
+        let mut result_u16_len = 0usize;
+        if let Some(first) = cooked_pieces.first() {
+            push_checked_utf16(&mut result, &mut result_u16_len, first, &call_span)?;
+        }
+        let state = Box::new(InterpolateState {
+            cooked_pieces,
+            holes,
+            hole_idx: 0,
+            result,
+            result_u16_len,
+            call_span,
+            active_array: None,
+        });
+        self.advance_interpolate(state)
+    }
+
+    fn advance_interpolate(
+        &mut self,
+        mut state: Box<InterpolateState>,
+    ) -> Result<VmAction, EvalError> {
+        loop {
+            if let Some(ref mut arr) = state.active_array {
+                if arr.elem_idx < arr.elements.len() {
+                    let idx = arr.elem_idx;
+                    let elem = arr.elements[idx].clone();
+                    let map_fn = arr
+                        .parsed
+                        .array_spec
+                        .as_ref()
+                        .expect("active_array has array_spec")
+                        .map
+                        .as_ref()
+                        .expect("active_array has map")
+                        .clone();
+                    let call_span = state.call_span.clone();
+                    self.cont_stack.push(Cont::Interpolate(state));
+                    return self.dispatch_call(
+                        map_fn,
+                        None,
+                        vec![RuntimeValue::Data(Value::int(idx)), elem],
+                        BTreeMap::new(),
+                        None,
+                        None,
+                        call_span,
+                    );
+                }
+
+                // Active array finished: close, apply widths, append to result.
+                let arr = state.active_array.take().expect("checked Some");
+                let spec = arr
+                    .parsed
+                    .array_spec
+                    .as_ref()
+                    .expect("active_array has array_spec");
+                let mut buf = arr.buf;
+                let mut buf_u16_len = arr.buf_u16_len;
+                push_checked_utf16(&mut buf, &mut buf_u16_len, &spec.close, &arr.hole_span)?;
+                let rendered = apply_widths(
+                    buf.into_string(),
+                    arr.parsed.min_width.as_ref(),
+                    arr.parsed.max_width.as_ref(),
+                    &arr.hole_span,
+                )?;
+                let call_span = state.call_span.clone();
+                push_checked_utf16(
+                    &mut state.result,
+                    &mut state.result_u16_len,
+                    &rendered,
+                    &call_span,
+                )?;
+                let next_piece = &state.cooked_pieces[state.hole_idx + 1];
+                push_checked_utf16(
+                    &mut state.result,
+                    &mut state.result_u16_len,
+                    next_piece,
+                    &call_span,
+                )?;
+                state.hole_idx += 1;
+                continue;
+            }
+
+            let num_holes = match &state.holes {
+                InterpolateHoles::FromTemplate(h) => h.len(),
+                InterpolateHoles::FromCall(h) => h.len(),
+            };
+            if state.hole_idx >= num_holes {
+                return Ok(VmAction::Value(Some(RuntimeValue::Data(Value::String(
+                    state.result.into_string(),
+                )))));
+            }
+
+            let (parsed, hole_span) = match &state.holes {
+                InterpolateHoles::FromTemplate(holes) => {
+                    let h = &holes[state.hole_idx];
+                    let parsed = validate_hole_parts(
+                        h.value.clone(),
+                        h.name.clone(),
+                        h.keywords.clone(),
+                        &h.span,
+                    )?;
+                    (parsed, h.span.clone())
+                }
+                InterpolateHoles::FromCall(holes) => {
+                    let (hv, hspan) = &holes[state.hole_idx];
+                    let parsed = parse_hole(hv, state.hole_idx + 2, hspan)?;
+                    (parsed, hspan.clone())
+                }
+            };
+
+            let raw_text = if let Some(ref spec) = parsed.array_spec {
+                match &parsed.value {
+                    None => Wtf8String::empty(),
+                    Some(val) => {
+                        let elements = extract_template_array_elements(val, &hole_span)?;
+                        if elements.is_empty() {
+                            spec.empty.clone()
+                        } else if spec.map.is_some() {
+                            let mut buf = Wtf8Buf::new();
+                            let mut buf_u16_len = 0usize;
+                            push_checked_utf16(&mut buf, &mut buf_u16_len, &spec.open, &hole_span)?;
+                            state.active_array = Some(ActiveArrayMap {
+                                parsed,
+                                hole_span,
+                                elements,
+                                elem_idx: 0,
+                                buf,
+                                buf_u16_len,
+                            });
+                            continue;
+                        } else {
+                            let mut buf = Wtf8Buf::new();
+                            let mut buf_u16_len = 0usize;
+                            push_checked_utf16(&mut buf, &mut buf_u16_len, &spec.open, &hole_span)?;
+                            let count = elements.len();
+                            for (i, elem) in elements.iter().enumerate() {
+                                let sep = sep_before(i, count, spec);
+                                let item_text = render_value_by_directive(
+                                    Some(elem),
+                                    parsed.directive.as_ref(),
+                                    &parsed.format_options,
+                                    &hole_span,
+                                )?;
+                                push_checked_utf16(&mut buf, &mut buf_u16_len, sep, &hole_span)?;
+                                push_checked_utf16(
+                                    &mut buf,
+                                    &mut buf_u16_len,
+                                    &item_text,
+                                    &hole_span,
+                                )?;
+                            }
+                            push_checked_utf16(
+                                &mut buf,
+                                &mut buf_u16_len,
+                                &spec.close,
+                                &hole_span,
+                            )?;
+                            buf.into_string()
+                        }
+                    }
+                }
+            } else {
+                render_value_by_directive(
+                    parsed.value.as_ref(),
+                    parsed.directive.as_ref(),
+                    &parsed.format_options,
+                    &hole_span,
+                )?
+            };
+
+            let rendered = apply_widths(
+                raw_text,
+                parsed.min_width.as_ref(),
+                parsed.max_width.as_ref(),
+                &hole_span,
+            )?;
+            let call_span = state.call_span.clone();
+            push_checked_utf16(
+                &mut state.result,
+                &mut state.result_u16_len,
+                &rendered,
+                &call_span,
+            )?;
+            let next_piece = &state.cooked_pieces[state.hole_idx + 1];
+            push_checked_utf16(
+                &mut state.result,
+                &mut state.result_u16_len,
+                next_piece,
+                &call_span,
+            )?;
+            state.hole_idx += 1;
+        }
+    }
+
+    fn resume_interpolate(
+        &mut self,
+        mut state: Box<InterpolateState>,
+        val: Option<RuntimeValue>,
+    ) -> Result<VmAction, EvalError> {
+        let arr = state
+            .active_array
+            .as_mut()
+            .expect("resume_interpolate called with active_array");
+        let idx = arr.elem_idx;
+        let Some(mapped) = val else {
+            return Err(EvalError::Runtime(
+                problem_err(Problem::TemplateArrayMapVoid {
+                    index: BigInt::from(idx),
+                })
+                .with_span(arr.hole_span.clone()),
+            ));
+        };
+        let count = arr.elements.len();
+        let spec = arr
+            .parsed
+            .array_spec
+            .as_ref()
+            .expect("active_array has array_spec");
+        let sep = sep_before(idx, count, spec);
+        let item_text = render_value_by_directive(
+            Some(&mapped),
+            arr.parsed.directive.as_ref(),
+            &arr.parsed.format_options,
+            &arr.hole_span,
+        )?;
+        let hole_span = arr.hole_span.clone();
+        if arr
+            .buf_u16_len
+            .saturating_add(utf16_len(sep))
+            .saturating_add(utf16_len(&item_text))
+            > MAX_STRING_UTF16_LEN
+        {
+            return Err(EvalError::Runtime(
+                problem_err(Problem::TextTooLong {
+                    max: BigInt::from(MAX_STRING_UTF16_LEN),
+                })
+                .ending_run()
+                .with_span(hole_span),
+            ));
+        }
+        push_checked_utf16(&mut arr.buf, &mut arr.buf_u16_len, sep, &hole_span)?;
+        push_checked_utf16(&mut arr.buf, &mut arr.buf_u16_len, &item_text, &hole_span)?;
+        arr.elem_idx += 1;
+        self.advance_interpolate(state)
     }
 
     fn invoke_user_function(
@@ -3594,10 +4436,90 @@ impl<'a> Vm<'a> {
                         });
                         return Ok(VmAction::Eval(*cid));
                     }
+                    CompiledArrayItem::Spread {
+                        expr: eid,
+                        expr_span,
+                    } => {
+                        let esp = self.stamp(expr_span);
+                        self.cont_stack.push(Cont::Array {
+                            expr_id,
+                            step_idx,
+                            item_idx,
+                            cur_kind: ArrayCurKind::Spread { expr_span: esp },
+                            pending,
+                            builder,
+                            span,
+                        });
+                        return Ok(VmAction::Eval(*eid));
+                    }
+                    CompiledArrayItem::IndexedPair {
+                        index: iid,
+                        index_span,
+                        value: vid,
+                        value_span,
+                        ..
+                    } => {
+                        let isp = self.stamp(index_span);
+                        let vsp = self.stamp(value_span);
+                        self.cont_stack.push(Cont::Array {
+                            expr_id,
+                            step_idx,
+                            item_idx,
+                            cur_kind: ArrayCurKind::IndexedPairIdx {
+                                index_span: isp,
+                                val_expr: *vid,
+                                val_span: vsp,
+                            },
+                            pending,
+                            builder,
+                            span,
+                        });
+                        return Ok(VmAction::Eval(*iid));
+                    }
+                    CompiledArrayItem::IndexedOpt {
+                        index: iid,
+                        index_span,
+                        value: vid,
+                        ..
+                    } => {
+                        let isp = self.stamp(index_span);
+                        self.cont_stack.push(Cont::Array {
+                            expr_id,
+                            step_idx,
+                            item_idx,
+                            cur_kind: ArrayCurKind::IndexedOptIdx {
+                                index_span: isp,
+                                val_expr: *vid,
+                            },
+                            pending,
+                            builder,
+                            span,
+                        });
+                        return Ok(VmAction::Eval(*iid));
+                    }
+                    CompiledArrayItem::IndexedHole {
+                        index: iid,
+                        index_span,
+                        ..
+                    } => {
+                        let isp = self.stamp(index_span);
+                        self.cont_stack.push(Cont::Array {
+                            expr_id,
+                            step_idx,
+                            item_idx,
+                            cur_kind: ArrayCurKind::IndexedHoleIdx { index_span: isp },
+                            pending,
+                            builder,
+                            span,
+                        });
+                        return Ok(VmAction::Eval(*iid));
+                    }
                 }
             }
 
             let call_span = self.stamp(&step.call_span);
+            let mut pair_idx = 0usize;
+            let mut hole_idx = 0usize;
             for part in pending.drain(..) {
                 match part {
                     ArrayPendingPart::Elem(v) => {
@@ -3609,6 +4531,50 @@ impl<'a> Vm<'a> {
                         builder
                             .push_holes(n)
                             .map_err(|e| EvalError::Runtime(e.with_span(call_span.clone())))?;
+                    }
+                    ArrayPendingPart::Spread(arr) => {
+                        builder
+                            .extend_from_runtime(&arr)
+                            .map_err(|e| EvalError::Runtime(e.with_span(call_span.clone())))?;
+                    }
+                    ArrayPendingPart::IndexedPair {
+                        index,
+                        index_span,
+                        val,
+                    } => {
+                        let pos = pair_idx * 2 + 1;
+                        pair_idx += 1;
+                        let i =
+                            expect_array_index_val("with", pos, &index, &index_span, &call_span)?;
+                        builder
+                            .set_at(i, Some(val))
+                            .map_err(|e| EvalError::Runtime(e.with_span(call_span.clone())))?;
+                    }
+                    ArrayPendingPart::IndexedHole { index, index_span } => {
+                        let pos = hole_idx + 1;
+                        hole_idx += 1;
+                        let i = expect_array_index_val(
+                            "without",
+                            pos,
+                            &index,
+                            &index_span,
+                            &call_span,
+                        )?;
+                        builder
+                            .set_at(i, None)
+                            .map_err(|e| EvalError::Runtime(e.with_span(call_span.clone())))?;
+                    }
+                    ArrayPendingPart::IndexedOpt {
+                        index,
+                        index_span,
+                        val,
+                    } => {
+                        let i = expect_array_index_val("with", 1, &index, &index_span, &call_span)?;
+                        if let Some(v) = val {
+                            builder
+                                .set_at(i, Some(v))
+                                .map_err(|e| EvalError::Runtime(e.with_span(call_span.clone())))?;
+                        }
                     }
                 }
             }
@@ -3633,6 +4599,7 @@ impl<'a> Vm<'a> {
         mut entry_idx: usize,
         mut pending_pairs: Vec<(PendingRecordKey, RuntimeValue)>,
         mut pending_keys: Vec<PendingRecordKey>,
+        mut pending_overlays: Vec<RuntimeValue>,
         mut record: RuntimeValue,
         span: Span,
     ) -> Result<VmAction, EvalError> {
@@ -3648,11 +4615,13 @@ impl<'a> Vm<'a> {
                     let call_span = self.stamp(&step.call_span);
                     let mut lit_map = BTreeMap::new();
                     for entry in &entries[step.start..step.end] {
-                        let CompiledRecordKey::Static(ref k) = entry.key else {
-                            unreachable!("literal piece has static key");
-                        };
-                        let CompiledRecordValue::Lit(ref v) = entry.value else {
-                            unreachable!("literal piece has literal value");
+                        let CompiledRecordEntry::Pair {
+                            key: CompiledRecordKey::Static(k),
+                            value: CompiledRecordValue::Lit(v),
+                            ..
+                        } = entry
+                        else {
+                            unreachable!("literal piece has static key and literal value");
                         };
                         lit_map.insert(k.clone(), v.clone());
                     }
@@ -3667,17 +4636,21 @@ impl<'a> Vm<'a> {
                 }
                 RecordStepKind::Pairs { method_name } => {
                     if entry_idx < step.end {
-                        let entry: &CompiledRecordEntry = &entries[entry_idx];
-                        entry_idx += 1;
-                        let CompiledRecordValue::Expr {
-                            expr: ve,
-                            span: vspan,
-                        } = &entry.value
+                        let CompiledRecordEntry::Pair {
+                            key: entry_key,
+                            value:
+                                CompiledRecordValue::Expr {
+                                    expr: ve,
+                                    span: vspan,
+                                },
+                            ..
+                        } = &entries[entry_idx]
                         else {
-                            unreachable!("pairs piece has Expr value");
+                            unreachable!("pairs piece has Pair with Expr value");
                         };
+                        entry_idx += 1;
                         let vsp = self.stamp(vspan);
-                        match &entry.key {
+                        match entry_key {
                             CompiledRecordKey::Static(k) => {
                                 self.cont_stack.push(Cont::Record {
                                     expr_id,
@@ -3689,6 +4662,7 @@ impl<'a> Vm<'a> {
                                     },
                                     pending_pairs,
                                     pending_keys,
+                                    pending_overlays,
                                     record,
                                     span,
                                 });
@@ -3710,6 +4684,7 @@ impl<'a> Vm<'a> {
                                     },
                                     pending_pairs,
                                     pending_keys,
+                                    pending_overlays,
                                     record,
                                     span,
                                 });
@@ -3753,9 +4728,12 @@ impl<'a> Vm<'a> {
                 }
                 RecordStepKind::Removals => {
                     while entry_idx < step.end {
-                        let entry = &entries[entry_idx];
+                        let CompiledRecordEntry::Pair { key: entry_key, .. } = &entries[entry_idx]
+                        else {
+                            unreachable!("removals piece has Pair entry");
+                        };
                         entry_idx += 1;
-                        match &entry.key {
+                        match entry_key {
                             CompiledRecordKey::Static(k) => {
                                 pending_keys.push(PendingRecordKey::Static(k.clone()));
                             }
@@ -3771,6 +4749,7 @@ impl<'a> Vm<'a> {
                                     state: RecordCurState::RemovalKey { key_span: ksp },
                                     pending_pairs,
                                     pending_keys,
+                                    pending_overlays,
                                     record,
                                     span,
                                 });
@@ -3796,11 +4775,16 @@ impl<'a> Vm<'a> {
                 RecordStepKind::Opt => {
                     let step_start = step.start;
                     let step_end = step.end;
-                    let entry = &entries[step_start];
-                    let CompiledRecordValue::Optional { expr: ve } = entry.value else {
-                        unreachable!("opt piece has Optional value");
+                    let CompiledRecordEntry::Pair {
+                        key: entry_key,
+                        value: CompiledRecordValue::Optional { expr: ve },
+                        ..
+                    } = &entries[step_start]
+                    else {
+                        unreachable!("opt piece has Pair with Optional value");
                     };
-                    match &entry.key {
+                    let ve = *ve;
+                    match entry_key {
                         CompiledRecordKey::Static(k) => {
                             self.cont_stack.push(Cont::Record {
                                 expr_id,
@@ -3811,6 +4795,7 @@ impl<'a> Vm<'a> {
                                 },
                                 pending_pairs,
                                 pending_keys,
+                                pending_overlays,
                                 record,
                                 span,
                             });
@@ -3831,12 +4816,71 @@ impl<'a> Vm<'a> {
                                 },
                                 pending_pairs,
                                 pending_keys,
+                                pending_overlays,
                                 record,
                                 span,
                             });
                             return Ok(VmAction::Eval(*ke));
                         }
                     }
+                }
+                RecordStepKind::Overlay => {
+                    let call_span = self.stamp(&step.call_span);
+                    while entry_idx < step.end {
+                        match &entries[entry_idx] {
+                            CompiledRecordEntry::Pair {
+                                key: CompiledRecordKey::Static(_),
+                                value: CompiledRecordValue::Lit(_),
+                                ..
+                            } => {
+                                // Group maximal consecutive literal entries into a
+                                // single literal record argument to `.overlay(...)`.
+                                let mut lit_map = BTreeMap::new();
+                                while entry_idx < step.end {
+                                    let CompiledRecordEntry::Pair {
+                                        key: CompiledRecordKey::Static(k),
+                                        value: CompiledRecordValue::Lit(v),
+                                        ..
+                                    } = &entries[entry_idx]
+                                    else {
+                                        break;
+                                    };
+                                    lit_map.insert(k.clone(), v.clone());
+                                    entry_idx += 1;
+                                }
+                                let lit_rec =
+                                    RuntimeValue::from_record_map(lit_map).map_err(|e| {
+                                        EvalError::Runtime(e.with_span(call_span.clone()))
+                                    })?;
+                                pending_overlays.push(lit_rec);
+                            }
+                            CompiledRecordEntry::Spread {
+                                expr: se,
+                                expr_span,
+                            } => {
+                                entry_idx += 1;
+                                let esp = self.stamp(expr_span);
+                                self.cont_stack.push(Cont::Record {
+                                    expr_id,
+                                    step_idx,
+                                    entry_idx,
+                                    state: RecordCurState::Spread { expr_span: esp },
+                                    pending_pairs,
+                                    pending_keys,
+                                    pending_overlays,
+                                    record,
+                                    span,
+                                });
+                                return Ok(VmAction::Eval(*se));
+                            }
+                            _ => {
+                                unreachable!("overlay piece only contains Literal pairs or Spreads")
+                            }
+                        }
+                    }
+                    record = record_overlay(&record, &pending_overlays)
+                        .map_err(|e| EvalError::Runtime(e.with_span(call_span)))?;
+                    pending_overlays.clear();
                 }
             }
 
@@ -3959,6 +5003,47 @@ fn require_bool(
                 class_name: Wtf8String::from(other.class_name().as_ref()),
             })
             .with_span(span.clone()),
+        )),
+    }
+}
+
+fn expect_array_index_val(
+    method_name: &str,
+    pos: usize,
+    iv: &RuntimeValue,
+    index_span: &Span,
+    call_span: &Span,
+) -> Result<usize, EvalError> {
+    match iv {
+        RuntimeValue::Data(Value::Int(n)) => {
+            if n.sign() == Sign::Minus {
+                return Err(EvalError::Runtime(
+                    problem_err(Problem::ArgNegative {
+                        callee: Wtf8String::from("method"),
+                        name: Wtf8String::from(method_name),
+                        index: BigInt::from(pos),
+                        value: n.as_bigint().clone(),
+                    })
+                    .with_span(index_span.clone()),
+                ));
+            }
+            let max_len = BigInt::from(flan_data_model::MAX_ARRAY_LENGTH);
+            if n.as_bigint() >= &max_len {
+                return Err(EvalError::Runtime(
+                    RuntimeError::array_too_long().with_span(call_span.clone()),
+                ));
+            }
+            Ok(usize::try_from(n.as_bigint()).expect("fits in MAX_ARRAY_LENGTH"))
+        }
+        other => Err(EvalError::Runtime(
+            problem_err(Problem::ArgWrongClass {
+                callee: Wtf8String::from("method"),
+                name: Wtf8String::from(method_name),
+                index: BigInt::from(pos),
+                expected: vec![Wtf8String::from("Int")],
+                class_name: Wtf8String::from(other.class_name().as_ref()),
+            })
+            .with_span(index_span.clone()),
         )),
     }
 }
