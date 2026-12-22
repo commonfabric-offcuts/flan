@@ -1,7 +1,7 @@
 import {
   FabricBlob, FabricInt, FabricRecord
 } from '@this/data-model';
-import { FlanRuntimeError, FlanSyntaxError } from '@this/error';
+import { FlanError, FlanRuntimeError, FlanSyntaxError } from '@this/error';
 import {
   FabricForwarder, FabricInputStream, FabricRewindableInputStream,
   FabricStreamMark
@@ -333,6 +333,26 @@ export class StreamProtocol {
     }
 
     return raw.value;
+  }
+
+  /**
+   * Releases a mark, on the way out of a read. If the read failed, its error is
+   * the one to go on, and an error in the release is dropped, except for one
+   * which is no error of the language, such as a failure of the engine, where
+   * the read's is one: a failure which ends a vat is never dropped.
+   *
+   * @param {PublicMark} mark The mark.
+   * @param {*} failure What the read threw, or `null` if it did not fail.
+   */
+  static release(mark, failure) {
+    try {
+      mark.release();
+    } catch (e) {
+      if ((failure === null)
+          || ((failure instanceof FlanError) && !(e instanceof FlanError))) {
+        throw e;
+      }
+    }
   }
 
   /**

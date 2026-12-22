@@ -88,7 +88,7 @@ export class ValueStreamReader {
     /** @type {?{ mark: PublicMark, bytes: Uint8Array }} */
     let pendingFirst = null;
     let reader       = null;
-    let failed       = false;
+    let failure      = null;
 
     const releaseBeforeFloor = (/** @type {number} */ floor) => {
       let drop = 0;
@@ -122,23 +122,11 @@ export class ValueStreamReader {
 
         pendingFirst = null;
 
-        try {
-          firstMark.release();
-        } catch (e) {
-          if (!failed) {
-            throw e;
-          }
-        }
+        StreamProtocol.release(firstMark, failure);
       }
 
       for (const c of chunks) {
-        try {
-          c.mark.release();
-        } catch (e) {
-          if (!failed) {
-            throw e;
-          }
-        }
+        StreamProtocol.release(c.mark, failure);
       }
 
       chunks.length = 0;
@@ -174,12 +162,7 @@ export class ValueStreamReader {
           try {
             bytes = StreamProtocol.readSome(stream, piece);
           } catch (e) {
-            try {
-              mark.release();
-            } catch {
-              // Preserve the original read error.
-            }
-
+            StreamProtocol.release(mark, e);
             throw e;
           }
         }
@@ -240,12 +223,7 @@ export class ValueStreamReader {
         firstBytes = StreamProtocol.readSome(
           stream, StreamProtocol.FIRST_PIECE_SIZE);
       } catch (e) {
-        try {
-          firstMark.release();
-        } catch {
-          // Preserve the original read error.
-        }
-
+        StreamProtocol.release(firstMark, e);
         throw e;
       }
 
@@ -293,7 +271,7 @@ export class ValueStreamReader {
 
       return value;
     } catch (e) {
-      failed = true;
+      failure = e;
       throw e;
     } finally {
       releaseRemaining();

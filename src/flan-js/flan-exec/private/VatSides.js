@@ -268,7 +268,10 @@ export class VatSides {
     const originSide = /** @type {VatSide} */ (forwarder.originSide);
     const handle     = originSide.handle;
 
-    if (handle?.ended) {
+    if (callerSide.ended) {
+      // A built-in's cleanup, on the way out of the ended vat, calls nothing.
+      throw new VatUnwind(null);
+    } else if (handle?.ended) {
       throw handle.endedError();
     }
 
