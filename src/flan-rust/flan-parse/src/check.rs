@@ -1000,7 +1000,7 @@ fn push_call_args_children<'a, T>(
 ) {
     for arg in args.iter().rev() {
         match arg {
-            CallArg::Positional(e)
+            CallArg::Positional { expr: e, .. }
             | CallArg::OptionalPositional { expr: e, .. }
             | CallArg::Spread { expr: e, .. }
             | CallArg::KeywordSpread { expr: e, .. } => stack.push(wrap(e)),

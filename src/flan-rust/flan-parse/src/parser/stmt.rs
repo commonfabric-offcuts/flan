@@ -907,7 +907,11 @@ impl<'a> Parser<'a> {
                 span: self.span_from(opt_pos),
             }
         } else {
-            CallArg::Positional(Box::new(val_pe.expr))
+            let span = val_pe.expr.span().clone();
+            CallArg::Positional {
+                expr: Box::new(val_pe.expr),
+                span,
+            }
         };
         let span = self.span_from(kw_pos);
         let call = Expr::MethodCall {

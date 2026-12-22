@@ -2128,7 +2128,7 @@ mod tests {
             panic!("expected Expr::Call");
         };
         assert_eq!(args.len(), 9);
-        assert!(matches!(args[0], CallArg::Positional(_)));
+        assert!(matches!(args[0], CallArg::Positional { .. }));
         assert!(matches!(args[1], CallArg::OptionalPositional { .. }));
         assert!(matches!(args[2], CallArg::Spread { .. }));
         assert!(matches!(args[3], CallArg::Keyword(_)));

@@ -490,15 +490,15 @@ normally with an unsupported-feature diagnostic — `not supported yet` or `not
 yet implemented` on stderr, or on stdout when the command has `2>&1`, or a
 non-zero exit with empty stderr when the command has `2>/dev/null`; abnormal
 failures such as timeouts, signal kills, or panics, wrong answers or other
-non-unsupported failures, and listed commands that pass all fail the run), `--flan-only` runs only `flan`
-commands (by default against the JS and native Rust implementations, or the
-chosen `--js`, `--rust`, `--sea`, or `--flan` implementations), `--shell-only`
-restricts the run to the command lines that the in-process run skips, and
-<code>--timeout=<i>seconds</i></code> sets the per-command timeout before the
-command's process group is killed and the case fails as timed out (default
-`60`; `0` disables the timeout; positive values must round to at least `1` ms
-and fit in a 32-bit signed millisecond timer, i.e., `0.0005` to `2147483.647`
-seconds).
+non-unsupported failures, and listed commands that pass all fail the run),
+`--flan-only` runs only `flan` commands (by default against the JS and native
+Rust implementations, or the chosen `--js`, `--rust`, `--sea`, or `--flan`
+implementations), `--shell-only` restricts the run to the command lines that the
+in-process run skips, and <code>--timeout=<i>seconds</i></code> sets the
+per-command timeout before the command's process group is killed and the case
+fails as timed out (default `60`; `0` disables the timeout; positive values must
+round to at least `1` ms and fit in a 32-bit signed millisecond timer, i.e.,
+`0.0005` to `2147483.647` seconds).
 
 ### Updating expectations
 

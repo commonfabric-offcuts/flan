@@ -2732,19 +2732,24 @@ impl<'a> Vm<'a> {
         }
 
         // 2. Keyword checks: unknown keywords first, then missing required keywords.
-        if !fc.has_keyword_rest {
-            for k in keywords.keys() {
-                if !fc.keywords.iter().any(|dk| &dk.key == k) {
-                    return Err(EvalError::Runtime(
-                        problem_err(Problem::KeywordUnknown {
-                            callee: Wtf8String::from("function"),
-                            name: fc.name.clone(),
-                            key: k.clone(),
-                        })
-                        .with_span(call_span),
-                    ));
-                }
-            }
+        if !fc.has_keyword_rest
+            && keywords
+                .keys()
+                .any(|k| !fc.keywords.iter().any(|dk| &dk.key == k))
+        {
+            let keys: Vec<Wtf8String> = keywords
+                .keys()
+                .filter(|k| !fc.keywords.iter().any(|dk| &dk.key == *k))
+                .cloned()
+                .collect();
+            return Err(EvalError::Runtime(
+                problem_err(Problem::KeywordUnknown {
+                    callee: Wtf8String::from("function"),
+                    name: fc.name.clone(),
+                    keys,
+                })
+                .with_span(call_span),
+            ));
         }
         for dk in &fc.keywords {
             if !dk.optional && !keywords.contains_key(&dk.key) {

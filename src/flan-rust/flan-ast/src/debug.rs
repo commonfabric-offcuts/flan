@@ -355,10 +355,10 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
                 }
             }
             AstDebugTask::CallArg(arg) => match arg {
-                CallArg::Positional(e) => {
+                CallArg::Positional { expr, .. } => {
                     f.write_str("Positional(")?;
                     stack.push(AstDebugTask::Str(")"));
-                    stack.push(AstDebugTask::Expr(e));
+                    stack.push(AstDebugTask::Expr(expr));
                 }
                 CallArg::OptionalPositional { expr, span } => {
                     f.write_str("OptionalPositional { expr: ")?;
