@@ -2953,6 +2953,13 @@ fn lookup_catalog(tag: &Wtf8String) -> Option<&'static CatalogEntry> {
     CATALOG.iter().find(|entry| entry.name == name)
 }
 
+/// Returns whether `tag` names a catalog problem whose message carries its own
+/// location (for example `core.problem.NotWellFormed@1`), so an error report
+/// omits any outer span location.
+pub fn is_self_located_tag(tag: &Wtf8String) -> bool {
+    lookup_catalog(tag).is_some_and(|e| e.self_located)
+}
+
 /// Renders a problem pickle's catalog message from its payload facts, in WTF-8
 /// (preserving unpaired surrogates).
 ///
@@ -3046,6 +3053,14 @@ impl RuntimeError {
         self
     }
 
+    /// Replaces this error's span with `span` (for relocating an error that
+    /// arose inside system Flan to the program's call site, or clearing it if
+    /// there is no non-built-in frame).
+    pub fn with_replaced_span(mut self, span: Option<Span>) -> Self {
+        self.inner.span = span;
+        self
+    }
+
     /// Creates a `SymbolTooLong` error for [`MAX_SYMBOL_LENGTH`].
     pub fn symbol_too_long() -> Self {
         Self::try_new(Problem::SymbolTooLong {
@@ -3089,6 +3104,18 @@ impl RuntimeError {
     /// so no outer span should be prefixed when reporting it.
     pub fn is_self_located(&self) -> bool {
         lookup_catalog(self.inner.problem.tag()).is_some_and(|e| e.self_located)
+    }
+
+    /// Returns whether this error's catalog problem is about how a call was
+    /// made (`ArgCount`, `ArgsUnpaired`, `KeywordMissing`, or
+    /// `KeywordUnknown`), matching JS `ProblemCatalog.isOfCall()`.
+    pub fn is_of_call(&self) -> bool {
+        lookup_catalog(self.inner.problem.tag()).is_some_and(|e| {
+            matches!(
+                e.name,
+                "ArgCount" | "ArgsUnpaired" | "KeywordMissing" | "KeywordUnknown"
+            )
+        })
     }
 
     /// Renders this error's catalog message from its pickle payload in WTF-8,

@@ -87,9 +87,17 @@ enum CollectionIterKind {
 
 /// Active continuation state for a higher-order collection method call.
 pub(crate) struct CollectionIterState {
+    method_name: &'static str,
     callback: RuntimeValue,
     call_span: Span,
     kind: CollectionIterKind,
+}
+
+impl CollectionIterState {
+    /// Returns the built-in method name (`"forEach"`, `"map"`, or `"filter"`).
+    pub(crate) fn method_name(&self) -> &'static str {
+        self.method_name
+    }
 }
 
 /// One step of advancing a [`CollectionIterState`]: either finished with a
@@ -98,6 +106,7 @@ pub(crate) struct CollectionIterState {
 pub(crate) enum IterStep {
     Done(Option<RuntimeValue>),
     Call {
+        method_name: &'static str,
         callback: RuntimeValue,
         args: Vec<RuntimeValue>,
         call_span: Span,
@@ -293,7 +302,14 @@ impl CollectionIterState {
             _ => unreachable!(),
         };
 
+        let method_name: &'static str = match m {
+            Some("forEach") => "forEach",
+            Some("map") => "map",
+            Some("filter") => "filter",
+            _ => unreachable!(),
+        };
         let state = Box::new(Self {
+            method_name,
             callback,
             call_span: call_span.clone(),
             kind,
@@ -572,9 +588,11 @@ impl CollectionIterState {
         };
 
         let args = next_args.expect("early-returned when done");
+        let method_name = self.method_name;
         let callback = self.callback.clone();
         let call_span = self.call_span.clone();
         Ok(IterStep::Call {
+            method_name,
             callback,
             args,
             call_span,
