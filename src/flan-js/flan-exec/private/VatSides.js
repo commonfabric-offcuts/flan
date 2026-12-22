@@ -11,6 +11,7 @@ import { ErrorValues } from '#p/ErrorValues';
 import { Frames } from '#p/Frames';
 import { IdentityWalk } from '#p/IdentityWalk';
 import { MethodCaller } from '#p/MethodCaller';
+import { VatUnwind } from '#p/VatUnwind';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricArray} FabricArray */
@@ -82,6 +83,11 @@ export class VatSide {
   /** @returns {IotaFactory} The vat's maker of `iota`s. */
   get iotaFactory() {
     return this.#iotaFactory;
+  }
+
+  /** @returns {boolean} Whether the vat has ended. */
+  get ended() {
+    return this.handle?.ended ?? false;
   }
 
   /**
@@ -295,8 +301,7 @@ export class VatSides {
       state.top         = top;
       state.callSite    = callSite;
       state.iotaFactory = iotaFactory;
-      state.vatCall     = vatCall;
-      throw VatSides.#errorFor(e, originSide, callerSide);
+      throw VatSides.errorFor(e, originSide, callerSide);
     } finally {
       state.top         = top;
       state.callSite    = callSite;
@@ -304,9 +309,7 @@ export class VatSides {
       state.vatCall     = vatCall;
     }
 
-    return (result === null)
-      ? null
-      : VatSides.cross(result, originSide, callerSide);
+    return VatSides.resultFor(result, originSide, callerSide);
   }
 
   /**
@@ -356,6 +359,62 @@ export class VatSides {
   }
 
   /**
+   * Gets what a call from one vat into another throws in the calling vat, for
+   * what its code threw in the called one. What ends the called vat ends it
+   * here, and every vat beneath it. Then no more of an ended vat's code runs:
+   * if the calling vat has ended (being beneath the called one, or having been
+   * ended during the call), that is a {@link VatUnwind}, which its code cannot
+   * catch. So the first code to observe an ending is that of the nearest caller
+   * which has not itself ended, as `VatEnded`; and for a vat which a host made
+   * itself, that is the host, which gets the failure as it is.
+   *
+   * @param {*} thrown What was thrown.
+   * @param {VatSide} originSide The called vat.
+   * @param {VatSide} callerSide The calling vat.
+   * @returns {*} What to throw.
+   */
+  static errorFor(thrown, originSide, callerSide) {
+    const { handle } = originSide;
+    let   passing    = null;
+
+    if (thrown instanceof VatUnwind) {
+      passing = thrown.passing;
+    } else if (handle?.endFor(thrown)) {
+      // It ended the called vat, and goes no further.
+    } else if (ErrorValues.endsVat(thrown)
+        || (FabricBreaker.escapeBreakerElseNull(thrown) !== null)) {
+      passing = thrown;
+    }
+
+    const breaker = FabricBreaker.escapeBreakerElseNull(passing);
+
+    if ((passing !== null) && (breaker === null)) {
+      // A failure of a vat which a host made itself, on its way to the host.
+      // Every vat is beneath that one, so each on the way ends.
+      callerSide.handle?.end();
+    }
+
+    if (callerSide.ended) {
+      return new VatUnwind(passing);
+    } else if ((passing !== null) && (breaker?.active ?? true)) {
+      return passing;
+    } else if (handle?.ended) {
+      return handle.endedError();
+    }
+
+    // An error which ends the call: as an `Error` of the called vat, then made
+    // again in the calling one.
+    const carrier = ErrorValues.carrierOf(thrown, originSide.iotaFactory);
+    const error   = (carrier instanceof FlanRuntimeError)
+      ? carrier.value
+      : null;
+
+    return (error instanceof FabricError)
+      ? VatSides.remade(error, originSide, callerSide).carrier
+      : thrown;
+  }
+
+  /**
    * Gets the side of the vat a maker of `iota`s is of, making it if need be.
    *
    * @param {IotaFactory} iotaFactory The maker.
@@ -387,40 +446,24 @@ export class VatSides {
   }
 
   /**
-   * Gets the error a cross-vat call raises for an error its call raised in
-   * the object's vat.
+   * Gets what a call from one vat into another gives in the calling vat, for
+   * what it gave in the called one.
    *
-   * @param {*} e The error.
-   * @param {VatSide} originSide The object's vat.
+   * @param {?BaseFabricValue} result The result, or `null` for `void`.
+   * @param {VatSide} originSide The called vat.
    * @param {VatSide} callerSide The calling vat.
-   * @returns {*} What to throw.
+   * @returns {?BaseFabricValue} What it is in the calling vat.
+   * @throws {VatUnwind} Thrown if the calling vat was ended during the call,
+   *   so that no more of its code runs.
    */
-  static #errorFor(e, originSide, callerSide) {
-    if ((FabricBreaker.escapeBreakerElseNull(e) !== null)
-        && ((originSide.vat?.exitStatusOf(e) ?? null) === null)) {
-      // A breaker's escape, other than the object's vat's own `exit` (which
-      // ends that vat, below), goes on as it is, through the calling vat's
-      // code, to the block, or the vat, it ends.
-      return e;
+  static resultFor(result, originSide, callerSide) {
+    if (callerSide.ended) {
+      throw new VatUnwind(null);
     }
 
-    const handle = originSide.handle;
-
-    if (handle !== null) {
-      return handle.errorForCaller(e, callerSide.iotaFactory);
-    } else if (ErrorValues.endsVat(e)) {
-      // What ends a vat a host made itself goes on as it is, to its host.
-      return e;
-    }
-
-    const carrier = ErrorValues.carrierOf(e, originSide.iotaFactory);
-    const error   = (carrier instanceof FlanRuntimeError)
-      ? carrier.value
-      : null;
-
-    return (error instanceof FabricError)
-      ? VatSides.remade(error, originSide, callerSide).carrier
-      : e;
+    return (result === null)
+      ? null
+      : VatSides.cross(result, originSide, callerSide);
   }
 
   /**

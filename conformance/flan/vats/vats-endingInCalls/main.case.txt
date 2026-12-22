@@ -1,0 +1,149 @@
+#
+# A vat which ends in the middle of calls between vats: no more of its code
+# runs, nor of the vats beneath it, and the first code to observe it is that of
+# the nearest caller which has not ended. The top vat T makes M and A, and M
+# makes G. T calls the first vat of the path, which calls the next, and so on;
+# the last does what is given. Each prints as it is called, and what becomes of
+# its call, with its place in the path; then the vats which ended are listed.
+#
+
+# An error past a limit, in a child and in a sibling of the caller.
+
+$ flan --eval "$(cat name.flan vat.flan arrange.flan)" '@limit' '[@M]'
+T: T1 M2 T1:caught[@core.problem.IntTooLarge@1] T1:finally
+@G: @core.problem.EndedByController@1
+@M: @core.problem.IntTooLarge@1
+--
+
+$ flan --eval "$(cat name.flan vat.flan arrange.flan)" '@limit' '[@A, @M]'
+T: T1 A2 M3 A2:caught[@core.problem.IntTooLarge@1] A2:finally T1:returned T1:finally
+@G: @core.problem.EndedByController@1
+@M: @core.problem.IntTooLarge@1
+--
+
+# In a vat called back by one beneath it: they both end.
+
+$ flan --eval "$(cat name.flan vat.flan arrange.flan)" '@limit' '[@M, @G, @M]'
+T: T1 M2 G3 M4 T1:caught[@core.problem.IntTooLarge@1] T1:finally
+@G: @core.problem.EndedByController@1
+@M: @core.problem.IntTooLarge@1
+--
+
+$ flan --eval "$(cat name.flan vat.flan arrange.flan)" '@limit' '[@M, @A, @G, @M]'
+T: T1 M2 A3 G4 M5 A3:caught[@core.problem.EndedByController@1] A3:finally T1:caught[@core.problem.IntTooLarge@1] T1:finally
+@G: @core.problem.EndedByController@1
+@M: @core.problem.IntTooLarge@1
+--
+
+# In the top vat, called back by one beneath it: the run ends.
+
+$ flan --eval "$(cat name.flan vat.flan arrange.flan)" '@limit' '[@M, @T]'
+T: T1 M2 T3
+-- no-newline
+stderr:
+program:8:32-42: `int` too large: more than 524288 bits.
+--
+exit 1
+
+$ flan --eval "$(cat name.flan vat.flan arrange.flan)" '@limit' '[@M, @G, @T]'
+T: T1 M2 G3 T4
+-- no-newline
+stderr:
+program:8:32-42: `int` too large: more than 524288 bits.
+--
+exit 1
+
+# In a vat called back by one which is not beneath it: that one observes it, and
+# goes on, but what it returns to has ended.
+
+$ flan --eval "$(cat name.flan vat.flan arrange.flan)" '@limit' '[@M, @T, @M]'
+T: T1 M2 T3 M4 T3:caught[@core.problem.IntTooLarge@1] T3:finally T1:caught[@core.problem.IntTooLarge@1] T1:finally
+@G: @core.problem.EndedByController@1
+@M: @core.problem.IntTooLarge@1
+--
+
+$ flan --eval "$(cat name.flan vat.flan arrange.flan)" '@limit' '[@M, @A, @M]'
+T: T1 M2 A3 M4 A3:caught[@core.problem.IntTooLarge@1] A3:finally T1:caught[@core.problem.IntTooLarge@1] T1:finally
+@G: @core.problem.EndedByController@1
+@M: @core.problem.IntTooLarge@1
+--
+
+# A failure of the engine does the same.
+
+$ flan --eval "$(cat name.flan vat.flan arrange.flan)" '@overflow' '[@M]'
+T: T1 M2 T1:caught[@core.problem.EngineFailure@1] T1:finally
+@G: @core.problem.EndedByController@1
+@M: @core.problem.EngineFailure@1
+--
+
+$ flan --eval "$(cat name.flan vat.flan arrange.flan)" '@overflow' '[@M, @G, @M]'
+T: T1 M2 G3 M4 T1:caught[@core.problem.EngineFailure@1] T1:finally
+@G: @core.problem.EndedByController@1
+@M: @core.problem.EngineFailure@1
+--
+
+$ flan --eval "$(cat name.flan vat.flan arrange.flan)" '@overflow' '[@M, @A, @M]'
+T: T1 M2 A3 M4 A3:caught[@core.problem.EngineFailure@1] A3:finally T1:caught[@core.problem.EngineFailure@1] T1:finally
+@G: @core.problem.EndedByController@1
+@M: @core.problem.EngineFailure@1
+--
+
+# `.end()`, by code which goes on, of a vat which is waiting for it.
+
+$ flan --eval "$(cat name.flan vat.flan arrange.flan)" '{ end: @M }' '[@M, @T]'
+T: T1 M2 T3 T3:returned T3:finally T1:caught[@core.problem.EndedByController@1] T1:finally
+@G: @core.problem.EndedByController@1
+@M: @core.problem.EndedByController@1
+--
+
+$ flan --eval "$(cat name.flan vat.flan arrange.flan)" '{ end: @M }' '[@M, @G, @T]'
+T: T1 M2 G3 T4 T4:returned T4:finally T1:caught[@core.problem.EndedByController@1] T1:finally
+@G: @core.problem.EndedByController@1
+@M: @core.problem.EndedByController@1
+--
+
+$ flan --eval "$(cat name.flan vat.flan arrange.flan)" '{ end: @M }' '[@M, @A, @T]'
+T: T1 M2 A3 T4 T4:returned T4:finally A3:returned A3:finally T1:caught[@core.problem.EndedByController@1] T1:finally
+@G: @core.problem.EndedByController@1
+@M: @core.problem.EndedByController@1
+--
+
+$ flan --eval "$(cat name.flan vat.flan arrange.flan)" '{ end: @G }' '[@M, @G, @T]'
+T: T1 M2 G3 T4 T4:returned T4:finally M2:caught[@core.problem.EndedByController@1] M2:finally T1:returned T1:finally
+@G: @core.problem.EndedByController@1
+--
+
+$ flan --eval "$(cat name.flan vat.flan arrange.flan)" '{ end: @G }' '[@M, @G, @M]'
+T: T1 M2 G3 M4 M4:returned M4:finally M2:caught[@core.problem.EndedByController@1] M2:finally T1:returned T1:finally
+@G: @core.problem.EndedByController@1
+--
+
+# `.end()` of the vat which asks for it.
+
+$ flan --eval "$(cat name.flan vat.flan arrange.flan)" '{ end: @M }' '[@M]'
+T: T1 M2 T1:caught[@core.problem.EndedByController@1] T1:finally
+@G: @core.problem.EndedByController@1
+@M: @core.problem.EndedByController@1
+--
+
+$ flan --eval "$(cat name.flan vat.flan arrange.flan)" '{ end: @M }' '[@M, @G, @M]'
+T: T1 M2 G3 M4 T1:caught[@core.problem.EndedByController@1] T1:finally
+@G: @core.problem.EndedByController@1
+@M: @core.problem.EndedByController@1
+--
+
+# An uncaught error ends no vat.
+
+$ flan --eval "$(cat name.flan vat.flan arrange.flan)" '@throw' '[@M, @G, @M]'
+T: T1 M2 G3 M4 M4:caught[@app.Failed@1] M4:finally G3:returned G3:finally M2:returned M2:finally T1:returned T1:finally
+--
+
+# A breaker's escape goes on past a vat which has ended, and none of that vat's
+# code runs.
+
+$ flan --eval "$(cat escape.flan)"
+[
+  @escaped,
+  true
+]
+--
