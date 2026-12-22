@@ -10,7 +10,9 @@
  *
  * * `PROPERTY_ROWS` and `PROPERTY_RUNS`: the properties of every code point, as
  *   `PropertyTable` has them. A row's values are the arguments of the
- *   constructor of `UnicodeProperties`, in order.
+ *   constructor of `UnicodeProperties`, in order. The runs are numbers in one
+ *   string, separated by spaces, since a bundler may lay an array out with a
+ *   line for each element.
  * * `RGI_EMOJI`: every string which has the property `RGI_Emoji`, in one
  *   string, separated by spaces.
  *
@@ -75,12 +77,10 @@ function dataModuleOf(data) {
     ']);',
     '',
     '/**',
-    ' * @type {ReadonlyArray<number>} The runs of code points with the same',
-    ' *   properties: the length of each, and then the index of its row.',
+    ' * @type {string} The runs of code points with the same properties: the',
+    ' *   length of each, and then the index of its row.',
     ' */',
-    'export const PROPERTY_RUNS = Object.freeze([',
-    wrappedList(table.runs),
-    ']);',
+    `export const PROPERTY_RUNS = ${JSON.stringify(table.runs.join(' '))};`,
     '',
     '/** @type {string} The emoji of `RGI_Emoji`, separated by spaces. */',
     `export const RGI_EMOJI = ${JSON.stringify(rgiEmoji.join(' '))};`
@@ -130,22 +130,6 @@ function testModuleOf(data) {
     tests.map((clusters) => `  ${JSON.stringify(clusters)}`).join(',\n'),
     ']);'
   ]);
-}
-
-/**
- * Lays out a list of numbers as the elements of an array.
- *
- * @param {ReadonlyArray<number>} numbers The numbers.
- * @returns {string} The text, on lines of 20 numbers each.
- */
-function wrappedList(numbers) {
-  const lines = [];
-
-  for (let at = 0; at < numbers.length; at += 20) {
-    lines.push(`  ${numbers.slice(at, at + 20).join(',')}`);
-  }
-
-  return lines.join(',\n');
 }
 
 /**

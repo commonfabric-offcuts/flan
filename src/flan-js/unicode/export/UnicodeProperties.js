@@ -139,7 +139,8 @@ export class UnicodeProperties {
    *   one. Most blocks are of characters which all have the same properties,
    *   and those with the same ones share an array.
    */
-  static #BLOCKS = UnicodeProperties.#blocksFromRuns(PROPERTY_RUNS);
+  static #BLOCKS =
+    UnicodeProperties.#blocksFromRuns(PROPERTY_RUNS.split(' ').map(Number));
 
   /**
    * Gets the properties of a character.
