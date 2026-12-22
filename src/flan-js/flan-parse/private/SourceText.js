@@ -96,6 +96,16 @@ export class SourceText {
   }
 
   /**
+   * Gets the text from a position on.
+   *
+   * @param {number} position The position, in UTF-16 code units.
+   * @returns {string} The text.
+   */
+  textFrom(position) {
+    return this.#text.slice(position);
+  }
+
+  /**
    * Counts the code points before a position.
    *
    * @param {number} position The position, in UTF-16 code units.
