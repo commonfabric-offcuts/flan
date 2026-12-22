@@ -1337,6 +1337,9 @@ fn trace_runtime_value<'a>(
         | RuntimeValue::RewindableInputStream(_)
         | RuntimeValue::StreamMark(_)
         | RuntimeValue::FileSystem(_)
+        | RuntimeValue::Debugger(_)
+        | RuntimeValue::DebuggerFormat(_)
+        | RuntimeValue::Terminal(_)
         | RuntimeValue::FormatReader(_)
         | RuntimeValue::DataFormat(_)
         | RuntimeValue::BuiltinFn(_) => {}

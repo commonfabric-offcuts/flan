@@ -871,3 +871,26 @@ fn interactive_session_filters_late_da1_reply_when_stdout_is_piped() {
         "late DA1 reply leaked into cooked prompt stderr: {pty_text:?}"
     );
 }
+
+#[test]
+fn terminal_grant_queries_pty_background_and_forwards_typed_ahead_to_dev_tty() {
+    let program = r#"
+const p = terminal.isPresent
+const bg = terminal.queryBackground() ?? @none
+const dev = fileSystem.openRead("/dev/tty")
+const typed = dev.readBytes(3)
+dev.close()
+=> [p, bg, typed]
+"#;
+    let mut sess = PtySession::spawn(&["--tty={ color: @none }", "--eval", program]);
+    sess.read_until(TERMINAL_QUERY, Duration::from_secs(5));
+    // Reply with OSC 11 background color, interleaved user input "hi\n", and DA1 sentinel.
+    sess.write_all(b"\x1b]11;rgb:1e00/2f00/3a00\x07hi\n\x1b[?62;c");
+
+    let (status, out) = sess.wait_exit(Duration::from_secs(5));
+    assert!(status.success(), "expected exit 0, got {status:?}: {out:?}");
+    assert!(
+        out.contains("true") && out.contains("\"#1e2f3a\"") && out.contains("#0x[68690a]"),
+        "expected [true, \"#1e2f3a\", #0x[68690a]] in output, got: {out:?}"
+    );
+}

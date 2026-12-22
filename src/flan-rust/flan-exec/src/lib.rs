@@ -26,9 +26,10 @@ mod vm;
 pub use formats::reader::FormatReaderHandle;
 pub use heap::{BreakerHandle, FuncHandle};
 pub use runtime_value::{
-    BuiltinClass, BuiltinFn, ClassObject, DataFormatKind, IoStreamWriter, IotaObject,
-    OutputStreamHandle, RuntimeMessageObject, RuntimeValue, SparseRuntimeArray, StreamWriteError,
-    StreamWriter, io_error_to_stream_error, stringify_runtime_debug, stringify_runtime_fval1,
+    BuiltinClass, BuiltinFn, ClassObject, DataFormatKind, DebuggerFormatHandle, DebuggerHandle,
+    IoStreamWriter, IotaObject, NoTerminalFacility, OutputStreamHandle, RuntimeMessageObject,
+    RuntimeValue, SparseRuntimeArray, StreamWriteError, StreamWriter, TerminalFacility,
+    TerminalHandle, io_error_to_stream_error, stringify_runtime_debug, stringify_runtime_fval1,
     write_runtime_debug,
 };
 pub use session::{EvalError, HostGrants, InterruptSource, Session};

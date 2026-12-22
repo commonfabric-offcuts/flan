@@ -5530,6 +5530,7 @@ impl<'a> Vm<'a> {
                 &keywords,
                 &resolve_arg_span,
                 self.next_iota_id,
+                self.heap,
                 self.interrupt,
             )
             .map_err(|e| attach_span_stamped(e, &span))?;
@@ -7902,6 +7903,7 @@ impl<'a> Vm<'a> {
                         &keywords,
                         &resolve_arg_span,
                         self.next_iota_id,
+                        self.heap,
                         self.interrupt,
                     )
                     .map_err(|e| attach_span_stamped(e, &call_span))?;
@@ -7991,6 +7993,7 @@ impl<'a> Vm<'a> {
                         &keywords,
                         &resolve_arg_span,
                         self.next_iota_id,
+                        self.heap,
                         self.interrupt,
                     )
                     .map_err(|e| attach_span_stamped(e, &call_span))?;

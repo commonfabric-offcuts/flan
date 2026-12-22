@@ -1029,6 +1029,15 @@ pub(crate) fn eval_getter(
         (RuntimeValue::DataFormat(df), Some("name")) => Ok(Some(RuntimeValue::Data(
             Value::symbol(df.name()).expect("data format name fits MAX_SYMBOL_LENGTH"),
         ))),
+        (RuntimeValue::Debugger(d), Some("format")) => {
+            Ok(Some(RuntimeValue::DebuggerFormat(d.format())))
+        }
+        (RuntimeValue::DebuggerFormat(_), Some("name")) => Ok(Some(RuntimeValue::Data(
+            Value::symbol("debuggerFormat").expect("debuggerFormat fits MAX_SYMBOL_LENGTH"),
+        ))),
+        (RuntimeValue::Terminal(t), Some("isPresent")) => {
+            Ok(Some(RuntimeValue::Data(Value::Boolean(t.is_present()))))
+        }
         (RuntimeValue::BuiltinFn(bf), Some("name")) => Ok(Some(RuntimeValue::Data(
             Value::symbol(bf.name()).expect("builtin function name fits MAX_SYMBOL_LENGTH"),
         ))),
@@ -1158,6 +1167,7 @@ pub(crate) fn eval_getter(
 /// Evaluates a built-in method call `target.name(args..., keywords...)`,
 /// locating argument errors lazily via `resolve_arg_span` (avoiding per-call
 /// span `Vec` allocations on the non-error path).
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn eval_method_call(
     target: &RuntimeValue,
     name: &Wtf8String,
@@ -1165,6 +1175,7 @@ pub(crate) fn eval_method_call(
     keywords: &BTreeMap<Wtf8String, RuntimeValue>,
     resolve_arg_span: &dyn Fn(usize) -> Option<Span>,
     next_iota_id: &mut i64,
+    heap: &crate::heap::SessionHeap,
     interrupt: Option<&InterruptSource>,
 ) -> Result<Option<RuntimeValue>, EvalError> {
     let at_arg = |err: RuntimeError, idx_1based: usize| -> EvalError {
@@ -1482,13 +1493,7 @@ pub(crate) fn eval_method_call(
         // OutputStream methods (`stdout`, `stderr`).
         (RuntimeValue::OutputStream(stream), Some("printStr")) => {
             check_positional_count(name, 1, Some(1), args.len())?;
-            if keywords.contains_key(&Wtf8String::from("style")) {
-                return Err(EvalError::Unsupported(
-                    "Keyword argument `style` on `OutputStream.printStr` is not supported yet."
-                        .to_string(),
-                ));
-            }
-            check_no_keywords(name, keywords)?;
+            check_allowed_keywords(name, keywords, &["style"])?;
             stream.check_open()?;
             match &args[0] {
                 RuntimeValue::Data(Value::String(s)) => {
@@ -1498,7 +1503,12 @@ pub(crate) fn eval_method_call(
                             1,
                         ));
                     };
-                    stream.print_str(utf8.as_bytes())?;
+                    if let Some(style_val) = keywords.get(&Wtf8String::from("style")) {
+                        let rendered = crate::formats::render_styled_print_str(utf8, style_val)?;
+                        stream.print_str(rendered.as_bytes())?;
+                    } else {
+                        stream.print_str(utf8.as_bytes())?;
+                    }
                     Ok(None)
                 }
                 other => Err(at_arg(
@@ -1690,6 +1700,29 @@ pub(crate) fn eval_method_call(
         (RuntimeValue::FormatReader(reader), Some("read")) => {
             check_arg_count(name, 0, Some(0), args.len())?;
             Ok(reader.read()?.map(RuntimeValue::Data))
+        }
+
+        // Debugger methods (`debugger`).
+        (RuntimeValue::Debugger(_), Some("inspect")) => {
+            crate::formats::eval_debugger_inspect(name, args, keywords, heap, interrupt)
+        }
+        (RuntimeValue::Debugger(_), Some("inspectTo")) => {
+            crate::formats::eval_debugger_inspect_to(name, args, keywords, heap, interrupt, &at_arg)
+        }
+
+        // DebuggerFormat methods (`debugger.format`).
+        (RuntimeValue::DebuggerFormat(_), Some("write")) => {
+            crate::formats::eval_debugger_format_write(
+                name, args, keywords, heap, interrupt, &at_arg,
+            )
+        }
+
+        // Terminal methods (`terminal`).
+        (RuntimeValue::Terminal(term), Some("queryBackground")) => {
+            check_arg_count(name, 0, Some(0), args.len())?;
+            Ok(term
+                .query_background()
+                .map(|color| RuntimeValue::Data(Value::string(color))))
         }
 
         // Int methods.

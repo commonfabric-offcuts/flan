@@ -1521,7 +1521,7 @@ fn return_breaker_is_a_breaker_and_stack_overflow_is_unlocated() {
 }
 
 #[test]
-fn reports_void_used_descriptions_error_extents_and_unsupported_print_str_style() {
+fn reports_void_used_descriptions_error_extents_and_styled_print_str() {
     let (mut s, _) = new_session();
 
     for (src, expected) in [
@@ -1676,18 +1676,13 @@ fn reports_void_used_descriptions_error_extents_and_unsupported_print_str_style(
         );
     }
 
-    // `printStr(..., style:)` reports unsupported rather than `KeywordUnknown`.
-    let err = s
-        .eval(
-            "stdout.printStr(\"hi\", style: {})",
-            Some("program"),
-            ParseMode::Eval,
-        )
-        .unwrap_err();
-    assert!(
-        matches!(err, EvalError::Unsupported(_)),
-        "expected Unsupported for printStr style:, got {err:?}"
+    // `printStr(..., style:)` writes plain text for `{}` and SGR sequences for styled text.
+    let (res, out) = eval_debug(
+        "stdout.printStr(\"hi\", style: {}); stdout.printStr(\"!\", style: { bold: true })",
+        ParseMode::Eval,
     );
+    assert_eq!(res, None);
+    assert_eq!(out, "hi\x1b[1m!\x1b[0m");
 }
 
 #[test]
@@ -4940,6 +4935,7 @@ fn session_with_stdin(
         stderr_writer: crate::IoStreamWriter::boxed(Box::new(Vec::<u8>::new())),
         stderr_is_tty: false,
         stderr_cols: None,
+        terminal: None,
         args: Vec::new(),
         argv: Vec::new(),
         env: std::collections::BTreeMap::new(),
@@ -5209,6 +5205,7 @@ fn file_system_open_read_write_and_repl_ends_run_rollback() {
         stderr_writer: crate::IoStreamWriter::boxed(Box::new(Vec::<u8>::new())),
         stderr_is_tty: false,
         stderr_cols: None,
+        terminal: None,
         args: Vec::new(),
         argv: Vec::new(),
         env: std::collections::BTreeMap::new(),
@@ -5325,6 +5322,7 @@ fn interrupt_source_stops_infinite_loop_bypasses_try_finally_and_restores_checkp
         stderr_writer: crate::IoStreamWriter::boxed(Box::new(Vec::<u8>::new())),
         stderr_is_tty: false,
         stderr_cols: None,
+        terminal: None,
         args: Vec::new(),
         argv: Vec::new(),
         env: std::collections::BTreeMap::new(),
@@ -5418,6 +5416,7 @@ fn interrupted_stream_read_aborts_rewindable_and_reader_while_keeping_plain_stdi
         stderr_writer: crate::IoStreamWriter::boxed(Box::new(Vec::<u8>::new())),
         stderr_is_tty: false,
         stderr_cols: None,
+        terminal: None,
         args: Vec::new(),
         argv: Vec::new(),
         env: std::collections::BTreeMap::new(),
@@ -5519,4 +5518,186 @@ fn interrupted_stream_read_aborts_rewindable_and_reader_while_keeping_plain_stdi
         .unwrap()
         .unwrap();
     assert_eq!(stringify_runtime_debug(&z, Layout::Compact).unwrap(), "122");
+}
+
+#[test]
+fn debugger_terminal_and_print_str_style_behavior_and_error_order() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct MockTerminal {
+        present: bool,
+        present_calls: Arc<AtomicUsize>,
+        query_calls: Arc<AtomicUsize>,
+        colors: std::sync::Mutex<std::collections::VecDeque<Option<(u8, u8, u8)>>>,
+    }
+
+    impl crate::TerminalFacility for MockTerminal {
+        fn is_present(&self) -> bool {
+            self.present_calls.fetch_add(1, Ordering::SeqCst);
+            self.present
+        }
+
+        fn query_background(&self) -> Option<(u8, u8, u8)> {
+            self.query_calls.fetch_add(1, Ordering::SeqCst);
+            self.colors.lock().unwrap().pop_front().flatten()
+        }
+    }
+
+    let present_calls = Arc::new(AtomicUsize::new(0));
+    let query_calls = Arc::new(AtomicUsize::new(0));
+    let term = Arc::new(MockTerminal {
+        present: true,
+        present_calls: Arc::clone(&present_calls),
+        query_calls: Arc::clone(&query_calls),
+        colors: std::sync::Mutex::new(std::collections::VecDeque::from([
+            Some((0x01, 0x0a, 0xff)),
+            None,
+        ])),
+    });
+    let stdout_buf = Arc::new(std::sync::Mutex::new(Vec::<u8>::new()));
+    struct SharedBuf(Arc<std::sync::Mutex<Vec<u8>>>);
+    impl crate::StreamWriter for SharedBuf {
+        fn write_text(&mut self, bytes: &[u8]) -> Result<(), crate::StreamWriteError> {
+            self.0.lock().unwrap().extend_from_slice(bytes);
+            Ok(())
+        }
+        fn flush(&mut self) -> Result<(), crate::StreamWriteError> {
+            Ok(())
+        }
+    }
+
+    let mut sess = Session::with_grants(crate::HostGrants {
+        stdin_source: Box::new(crate::EmptyByteSource),
+        stdin_is_tty: false,
+        stdin_closed: false,
+        file_opener: Arc::new(crate::NoFileOpener),
+        stdout_writer: Box::new(SharedBuf(Arc::clone(&stdout_buf))),
+        stdout_is_tty: false,
+        stdout_cols: None,
+        stderr_writer: crate::IoStreamWriter::boxed(Box::new(Vec::<u8>::new())),
+        stderr_is_tty: false,
+        stderr_cols: None,
+        terminal: Some(term),
+        args: Vec::new(),
+        argv: Vec::new(),
+        env: std::collections::BTreeMap::new(),
+    });
+
+    // Terminal presence is cached; each queryBackground() asks anew and formats hex.
+    let term_res = sess
+        .eval(
+            "=> [terminal.isPresent, terminal.isPresent, terminal.queryBackground(), terminal.queryBackground() ?? @none, terminal.iota.sequence, debugger.iota.sequence, debugger.format.iota.sequence, debugger.format.name]",
+            Some("t"),
+            ParseMode::Program,
+        )
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        stringify_runtime_debug(&term_res, Layout::Compact).unwrap(),
+        "[true,true,\"#010aff\",@none,8,2,3,@debuggerFormat]"
+    );
+    assert_eq!(present_calls.load(Ordering::SeqCst), 1);
+    assert_eq!(query_calls.load(Ordering::SeqCst), 2);
+
+    // Absent terminal never calls query_background().
+    let absent_present = Arc::new(AtomicUsize::new(0));
+    let absent_query = Arc::new(AtomicUsize::new(0));
+    let mut absent_sess = Session::with_grants(crate::HostGrants {
+        stdin_source: Box::new(crate::EmptyByteSource),
+        stdin_is_tty: false,
+        stdin_closed: false,
+        file_opener: Arc::new(crate::NoFileOpener),
+        stdout_writer: crate::IoStreamWriter::boxed(Box::new(Vec::<u8>::new())),
+        stdout_is_tty: false,
+        stdout_cols: None,
+        stderr_writer: crate::IoStreamWriter::boxed(Box::new(Vec::<u8>::new())),
+        stderr_is_tty: false,
+        stderr_cols: None,
+        terminal: Some(Arc::new(MockTerminal {
+            present: false,
+            present_calls: Arc::clone(&absent_present),
+            query_calls: Arc::clone(&absent_query),
+            colors: std::sync::Mutex::new(std::collections::VecDeque::from([Some((1, 2, 3))])),
+        })),
+        args: Vec::new(),
+        argv: Vec::new(),
+        env: std::collections::BTreeMap::new(),
+    });
+    let absent_res = absent_sess
+        .eval(
+            "=> [terminal.queryBackground() ?? @none, terminal.isPresent]",
+            Some("t"),
+            ParseMode::Program,
+        )
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        stringify_runtime_debug(&absent_res, Layout::Compact).unwrap(),
+        "[@none,false]"
+    );
+    assert_eq!(absent_present.load(Ordering::SeqCst), 1);
+    assert_eq!(absent_query.load(Ordering::SeqCst), 0);
+
+    // Debugger shows user-defined object state while dataFormats.debug omits it.
+    let dbg_res = sess
+        .eval(
+            r#"
+            import { debug } from core:dataFormats
+            class Box {
+              unused const v
+              constructor(v) {}
+            }
+            const b = new Box(42)
+            const s = debugger.inspect(b, layout: @compact)
+            debugger.inspectTo(b, stdout, layout: @compact)
+            debugger.format.write(stdout, b, layout: @compact, incrementalWrites: true)
+            debug.write(stdout, b, layout: @compact)
+            => [s, b.iota.sequence]
+            "#,
+            Some("t"),
+            ParseMode::Program,
+        )
+        .unwrap()
+        .unwrap();
+    let dbg_str = stringify_runtime_debug(&dbg_res, Layout::Compact).unwrap();
+    assert!(dbg_str.contains("#Box(") && dbg_str.contains("{v:42}"));
+    let out_str = String::from_utf8(stdout_buf.lock().unwrap().clone()).unwrap();
+    let lines: Vec<&str> = out_str.lines().collect();
+    assert_eq!(lines.len(), 3);
+    assert_eq!(lines[0], lines[1]);
+    assert!(lines[0].contains("{v:42}"));
+    assert!(!lines[2].contains("{v:42}"));
+
+    // printStr(style:) handles RuntimeRecord errors and closed-stream precedence.
+    let style_err = sess
+        .eval(
+            r#"
+            import { messageOf } from core:errors
+            const r1 = try { stdout.printStr("x", style: { florp: stdout }); => @ok } catch (e) { => messageOf(e) }
+            const r2 = try { stdout.printStr("x", style: { color: stdout }); => @ok } catch (e) { => messageOf(e) }
+            const r3 = try { stdout.printStr("x", style: { bold: stdout }); => @ok } catch (e) { => messageOf(e) }
+            stdout.close()
+            const r4 = try { stdout.printStr("x", style: { florp: 1 }); => @ok } catch (e) { => messageOf(e) }
+            const r5 = try { debugger.inspectTo(1, stdout, width: 10); => @ok } catch (e) { => messageOf(e) }
+            const r6 = try { debugger.format.write(stdout, 1, layout: @compact, indent: 4); => @ok } catch (e) { => messageOf(e) }
+            => [r1, r2, r3, r4, r5, r6]
+            "#,
+            Some("t"),
+            ParseMode::Program,
+        )
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        stringify_runtime_debug(&style_err, Layout::Compact).unwrap(),
+        concat!(
+            "[",
+            "\"Print option `style` must be a style record: `style` has unrecognized option `florp`.\",",
+            "\"Print option `style` must be a style record: Invalid color: must be one color, as a string; got a value of class `OutputStream`.\",",
+            "\"Print option `style` must be a style record: `bold` must be a `Boolean` or a `Null`.\",",
+            "\"Cannot write to `stdout`: it is closed.\",",
+            "\"Cannot write to `stdout`: it is closed.\",",
+            "\"Cannot use the keyword argument `indent` with `layout: @compact`.\"",
+            "]"
+        )
+    );
 }

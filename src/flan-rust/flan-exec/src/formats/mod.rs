@@ -17,13 +17,17 @@ use flan_data_model::{MAX_STRING_LENGTH, Problem, RuntimeError, Value};
 use flan_fval1::{
     FormatMode, Layout, OutputSink, SpanKind, SyntaxError, SyntaxLocation, parse_value_wtf8,
 };
-use flan_tty::{AnsiRenderer, MAX_WIDTH, MIN_WIDTH, Palette, PaletteKey, RenderWidth};
-use flan_util::{LineTally, Wtf8String, exceeds_utf16_len, wtf8_utf16_len};
+use flan_tty::{
+    AnsiRenderer, Color, MAX_WIDTH, MIN_WIDTH, Palette, PaletteKey, RESET, RenderWidth, Style,
+};
+use flan_util::{LineTally, Wtf8String, content_of_wtf8, exceeds_utf16_len, wtf8_utf16_len};
 use num_bigint::BigInt;
 
+use crate::heap::SessionHeap;
 use crate::problem_err;
 use crate::runtime_value::{
     DataFormatKind, OutputStreamHandle, RuntimeValue, write_runtime_value_with_indent_step,
+    write_runtime_value_with_indent_step_and_state,
 };
 use crate::session::{EvalError, InterruptSource};
 
@@ -41,7 +45,7 @@ const MAX_INDENT: usize = 16;
 /// JSONC prefix comment line (`JsonStringifier.JSONC_PREFIX`).
 const JSONC_PREFIX: &str = "// -*- jsonc -*-";
 
-/// Allowed keyword arguments for `.write()`.
+/// Allowed keyword arguments for `.write()` and `debugger.inspectTo()`.
 const WRITE_KEYWORDS: &[&str] = &[
     "layout",
     "indent",
@@ -50,6 +54,9 @@ const WRITE_KEYWORDS: &[&str] = &[
     "palette",
     "width",
 ];
+
+/// Allowed keyword arguments for `debugger.inspect()`.
+const INSPECT_KEYWORDS: &[&str] = &["layout", "indent", "width"];
 
 /// Evaluates a method call on a built-in [`DataFormatKind`] object, or returns
 /// `None` when the format does not support `method_name` so the caller reports
@@ -394,6 +401,7 @@ struct WriteOptions<'a> {
     indent: usize,
     prefixed: bool,
     incremental_writes: bool,
+    state_heap: Option<&'a SessionHeap>,
     palette: Option<&'a RuntimeValue>,
     width: Option<WidthSpec>,
 }
@@ -591,6 +599,7 @@ fn parse_write_options<'a>(
         indent: indent.unwrap_or(DEFAULT_INDENT),
         prefixed: prefixed.unwrap_or(false),
         incremental_writes,
+        state_heap: None,
         palette,
         width,
     })
@@ -739,10 +748,204 @@ fn eval_write(
     };
 
     let opts = parse_write_options(df, keywords)?;
+    stream.check_open()?;
     let (explicit_palette, explicit_width) = parse_explicit_style(&opts, "print")?;
     let renderer = build_stream_renderer(stream, explicit_palette, explicit_width, "print")?;
     write_formatted_to_stream(df, stream, &args[1], &opts, renderer.as_ref(), interrupt)?;
     Ok(None)
+}
+
+/// Evaluates `debugger.inspect(value, layout:, indent:, width:)`, returning
+/// the plain `debug` rendering of `value` with user-object state and no
+/// trailing newline.
+pub(crate) fn eval_debugger_inspect(
+    method_name: &Wtf8String,
+    args: &[RuntimeValue],
+    keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    heap: &SessionHeap,
+    interrupt: Option<&InterruptSource>,
+) -> Result<Option<RuntimeValue>, EvalError> {
+    check_method_arity(method_name, 1, args.len())?;
+    check_allowed_keywords(method_name, keywords, INSPECT_KEYWORDS)?;
+
+    let mut opts = parse_write_options(DataFormatKind::Debug, keywords)?;
+    opts.state_heap = Some(heap);
+    let (explicit_palette, explicit_width) = parse_explicit_style(&opts, "print")?;
+    let renderer = build_standalone_renderer(explicit_palette, explicit_width, "print")?;
+    let text = render_formatted_string(
+        DataFormatKind::Debug,
+        &args[0],
+        &opts,
+        renderer.as_ref(),
+        interrupt,
+    )?;
+    Ok(Some(RuntimeValue::Data(Value::String(Wtf8String::from(
+        text,
+    )))))
+}
+
+/// Evaluates `debugger.inspectTo(value, stream, ...)` (value first, stream
+/// second), writing `value` in `debug` form with user-object state to `stream`.
+pub(crate) fn eval_debugger_inspect_to(
+    method_name: &Wtf8String,
+    args: &[RuntimeValue],
+    keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    heap: &SessionHeap,
+    interrupt: Option<&InterruptSource>,
+    at_arg: &impl Fn(RuntimeError, usize) -> EvalError,
+) -> Result<Option<RuntimeValue>, EvalError> {
+    write_with_state_to(method_name, 2, args, keywords, heap, interrupt, at_arg)
+}
+
+/// Evaluates `debugger.format.write(stream, value, ...)` (stream first, value
+/// second), writing `value` in `debug` form with user-object state to `stream`.
+pub(crate) fn eval_debugger_format_write(
+    method_name: &Wtf8String,
+    args: &[RuntimeValue],
+    keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    heap: &SessionHeap,
+    interrupt: Option<&InterruptSource>,
+    at_arg: &impl Fn(RuntimeError, usize) -> EvalError,
+) -> Result<Option<RuntimeValue>, EvalError> {
+    write_with_state_to(method_name, 1, args, keywords, heap, interrupt, at_arg)
+}
+
+fn write_with_state_to(
+    method_name: &Wtf8String,
+    stream_arg_index: usize,
+    args: &[RuntimeValue],
+    keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    heap: &SessionHeap,
+    interrupt: Option<&InterruptSource>,
+    at_arg: &impl Fn(RuntimeError, usize) -> EvalError,
+) -> Result<Option<RuntimeValue>, EvalError> {
+    check_method_arity(method_name, 2, args.len())?;
+    check_allowed_keywords(method_name, keywords, WRITE_KEYWORDS)?;
+
+    let (stream_arg, value_arg) = if stream_arg_index == 1 {
+        (&args[0], &args[1])
+    } else {
+        (&args[1], &args[0])
+    };
+    let RuntimeValue::OutputStream(stream) = stream_arg else {
+        return Err(at_arg(
+            method_arg_class(method_name, stream_arg_index, &["OutputStream"], stream_arg),
+            stream_arg_index,
+        ));
+    };
+
+    let mut opts = parse_write_options(DataFormatKind::Debug, keywords)?;
+    opts.state_heap = Some(heap);
+    stream.check_open()?;
+    let (explicit_palette, explicit_width) = parse_explicit_style(&opts, "print")?;
+    let renderer = build_stream_renderer(stream, explicit_palette, explicit_width, "print")?;
+    write_formatted_to_stream(
+        DataFormatKind::Debug,
+        stream,
+        value_arg,
+        &opts,
+        renderer.as_ref(),
+        interrupt,
+    )?;
+    Ok(None)
+}
+
+/// Validates the `style:` keyword argument of `OutputStream.printStr` and
+/// renders `text` with each non-empty `\n`-separated line wrapped in the
+/// style's SGR sequence and reset (`ValueFormatter.printedStringOf`).
+pub(crate) fn render_styled_print_str(
+    text: &str,
+    style_val: &RuntimeValue,
+) -> Result<String, EvalError> {
+    if !matches!(
+        style_val,
+        RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_)
+    ) {
+        return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
+            key: Wtf8String::from("style"),
+            expected: vec![Wtf8String::from("Record")],
+            class_name: Wtf8String::from(style_val.class_name().as_ref()),
+            subject: Wtf8String::from("keyword"),
+        })));
+    }
+
+    let span_style = parse_style_runtime_value(style_val).map_err(|why| {
+        EvalError::Runtime(problem_err(Problem::OptionNotWellFormed {
+            key: Wtf8String::from("style"),
+            expected: Wtf8String::from("a style record"),
+            why: Wtf8String::from(why),
+            subject: Wtf8String::from("print"),
+        }))
+    })?;
+
+    if span_style.is_empty() || text.is_empty() {
+        return Ok(text.to_string());
+    }
+
+    let seq = AnsiRenderer::sequence_for(span_style);
+    let mut out = String::with_capacity(text.len() + seq.len() + RESET.len());
+    for (index, line) in text.split('\n').enumerate() {
+        if index != 0 {
+            out.push('\n');
+        }
+        if !line.is_empty() {
+            out.push_str(&seq);
+            out.push_str(line);
+            out.push_str(RESET);
+        }
+    }
+    Ok(out)
+}
+
+fn parse_style_runtime_value(val: &RuntimeValue) -> Result<Style, String> {
+    match val {
+        RuntimeValue::Data(v) => Style::from_value(v),
+        RuntimeValue::RuntimeRecord(map) => {
+            let mut data_entries = BTreeMap::new();
+            for (key, member) in map.iter() {
+                match key.as_str() {
+                    Some("bold" | "dim") => match member {
+                        RuntimeValue::Data(v @ (Value::Null | Value::Boolean(_))) => {
+                            data_entries.insert(key.clone(), v.clone());
+                        }
+                        _ => {
+                            return Err(format!(
+                                "`{}` must be a `Boolean` or a `Null`.",
+                                key.as_str().unwrap_or("")
+                            ));
+                        }
+                    },
+                    Some("color" | "background") => match member {
+                        RuntimeValue::Data(Value::Null) => {
+                            data_entries.insert(key.clone(), Value::Null);
+                        }
+                        RuntimeValue::Data(v) => {
+                            Color::from_value(v)?;
+                            data_entries.insert(key.clone(), v.clone());
+                        }
+                        other => {
+                            return Err(format!(
+                                "Invalid color: must be one color, as a string; got a value of class `{}`.",
+                                other.class_name()
+                            ));
+                        }
+                    },
+                    _ => {
+                        return Err(format!(
+                            "`style` has unrecognized option `{}`.",
+                            content_of_wtf8(key)
+                        ));
+                    }
+                }
+            }
+            let rec = Value::Record(
+                flan_data_model::FabricRecord::from_map(data_entries)
+                    .expect("validated style keys fit MAX_SYMBOL_LENGTH"),
+            );
+            Style::from_value(&rec)
+        }
+        _ => Err("`style` must be a `Record` or a `Null`.".to_string()),
+    }
 }
 
 /// Renders `value` to text in `df` with template hole `options` (defaulting to
@@ -1039,11 +1242,12 @@ fn emit_value_in_format(
     sink: &mut dyn OutputSink,
 ) -> Result<(), RuntimeError> {
     match df {
-        DataFormatKind::Debug => write_runtime_value_with_indent_step(
+        DataFormatKind::Debug => write_runtime_value_with_indent_step_and_state(
             value,
             opts.layout,
             FormatMode::Debug,
             opts.indent,
+            opts.state_heap,
             sink,
         ),
         DataFormatKind::Fval1 => write_runtime_value_with_indent_step(

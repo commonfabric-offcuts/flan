@@ -1725,6 +1725,143 @@ impl BuiltinFn {
     }
 }
 
+/// A `Debugger` grant object (`debugger`), rendering values in `debug` form
+/// with user-defined objects' instance state.
+#[derive(Clone, Debug)]
+pub struct DebuggerHandle {
+    id: i64,
+    format_id: i64,
+}
+
+impl DebuggerHandle {
+    /// Creates a new `Debugger` handle with its own iota ID and its format's
+    /// iota ID.
+    pub const fn new(id: i64, format_id: i64) -> Self {
+        Self { id, format_id }
+    }
+
+    /// Returns this debugger's iota sequence ID.
+    pub const fn id(&self) -> i64 {
+        self.id
+    }
+
+    /// Returns this debugger's [`DebuggerFormatHandle`] (always the same
+    /// identity for a given `Debugger`).
+    pub const fn format(&self) -> DebuggerFormatHandle {
+        DebuggerFormatHandle {
+            id: self.format_id,
+            debugger_id: self.id,
+        }
+    }
+}
+
+/// A `DebuggerFormat` object (`debugger.format`), a `DataFormat` whose
+/// `.write()` renders values in `debug` form with object state.
+#[derive(Clone, Debug)]
+pub struct DebuggerFormatHandle {
+    id: i64,
+    debugger_id: i64,
+}
+
+impl DebuggerFormatHandle {
+    /// Returns this format's iota sequence ID.
+    pub const fn id(&self) -> i64 {
+        self.id
+    }
+
+    /// Returns the iota sequence ID of the `Debugger` this format belongs to.
+    pub const fn debugger_id(&self) -> i64 {
+        self.debugger_id
+    }
+}
+
+/// Host capability backing the `terminal` grant (`TerminalFacility` in JS).
+///
+/// Neither method ever fails: no controlling terminal, no reply, or an
+/// unintelligible reply simply yields `false` / `None`.
+pub trait TerminalFacility: Send + Sync {
+    /// Returns whether the process has a controlling terminal (e.g. `/dev/tty`
+    /// can be opened).
+    fn is_present(&self) -> bool;
+
+    /// Queries the controlling terminal for its background color as 8-bit
+    /// `(r, g, b)` components, or `None` if unavailable or unanswered.
+    fn query_background(&self) -> Option<(u8, u8, u8)>;
+}
+
+/// Default [`TerminalFacility`] when no controlling terminal is provided.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct NoTerminalFacility;
+
+impl TerminalFacility for NoTerminalFacility {
+    fn is_present(&self) -> bool {
+        false
+    }
+
+    fn query_background(&self) -> Option<(u8, u8, u8)> {
+        None
+    }
+}
+
+struct TerminalInner {
+    id: i64,
+    facility: Option<Arc<dyn TerminalFacility>>,
+    present: std::sync::OnceLock<bool>,
+}
+
+/// A `Terminal` grant object (`terminal`), giving access to the controlling
+/// terminal's presence and background-color query.
+#[derive(Clone)]
+pub struct TerminalHandle {
+    inner: Arc<TerminalInner>,
+}
+
+impl fmt::Debug for TerminalHandle {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("TerminalHandle")
+            .field("id", &self.inner.id)
+            .finish()
+    }
+}
+
+impl TerminalHandle {
+    /// Creates a new `Terminal` handle with its iota sequence ID and optional
+    /// host [`TerminalFacility`].
+    pub fn new(id: i64, facility: Option<Arc<dyn TerminalFacility>>) -> Self {
+        Self {
+            inner: Arc::new(TerminalInner {
+                id,
+                facility,
+                present: std::sync::OnceLock::new(),
+            }),
+        }
+    }
+
+    /// Returns this terminal object's iota sequence ID.
+    pub fn id(&self) -> i64 {
+        self.inner.id
+    }
+
+    /// Returns whether there is a controlling terminal, found the first time
+    /// this is called and cached for the rest of the vat's life.
+    pub fn is_present(&self) -> bool {
+        *self
+            .inner
+            .present
+            .get_or_init(|| self.inner.facility.as_ref().is_some_and(|f| f.is_present()))
+    }
+
+    /// Asks the controlling terminal for its background color as `"#rrggbb"`
+    /// (lowercase hex), or `None` (`void`) when absent or unanswered.
+    pub fn query_background(&self) -> Option<String> {
+        if !self.is_present() {
+            return None;
+        }
+        let (r, g, b) = self.inner.facility.as_ref()?.query_background()?;
+        Some(format!("#{r:02x}{g:02x}{b:02x}"))
+    }
+}
+
 /// A value produced during Flan evaluation.
 ///
 /// Pure interchange data values stay wrapped in [`RuntimeValue::Data`];
@@ -1765,6 +1902,12 @@ pub enum RuntimeValue {
     StreamMark(StreamMarkHandle),
     /// A `FileSystem` grant object (`fileSystem`).
     FileSystem(FileSystemHandle),
+    /// A `Debugger` grant object (`debugger`).
+    Debugger(DebuggerHandle),
+    /// A `DebuggerFormat` object (`debugger.format`).
+    DebuggerFormat(DebuggerFormatHandle),
+    /// A `Terminal` grant object (`terminal`).
+    Terminal(TerminalHandle),
     /// A `FormatReader` object created by `DataFormat.reader()`.
     FormatReader(FormatReaderHandle),
     /// A user-defined `Function` closure stored in the session heap.
@@ -1838,6 +1981,11 @@ impl RuntimeValue {
             }
             Self::StreamMark(x) => matches!(other, Self::StreamMark(y) if x.id() == y.id()),
             Self::FileSystem(x) => matches!(other, Self::FileSystem(y) if x.id() == y.id()),
+            Self::Debugger(x) => matches!(other, Self::Debugger(y) if x.id() == y.id()),
+            Self::DebuggerFormat(x) => {
+                matches!(other, Self::DebuggerFormat(y) if x.id() == y.id())
+            }
+            Self::Terminal(x) => matches!(other, Self::Terminal(y) if x.id() == y.id()),
             Self::FormatReader(x) => matches!(other, Self::FormatReader(y) if x.id() == y.id()),
             Self::Function(x) => matches!(other, Self::Function(y) if x.id == y.id),
             Self::Breaker(x) => matches!(other, Self::Breaker(y) if x.id == y.id),
@@ -1913,6 +2061,9 @@ fn drive_runtime_debug_stack(
                 }
                 RuntimeValue::StreamMark(m) => write!(f, "StreamMark({m:?})")?,
                 RuntimeValue::FileSystem(fs) => write!(f, "FileSystem({fs:?})")?,
+                RuntimeValue::Debugger(d) => write!(f, "Debugger({d:?})")?,
+                RuntimeValue::DebuggerFormat(df) => write!(f, "DebuggerFormat({df:?})")?,
+                RuntimeValue::Terminal(t) => write!(f, "Terminal({t:?})")?,
                 RuntimeValue::FormatReader(r) => write!(f, "FormatReader({r:?})")?,
                 RuntimeValue::Function(fh) => write!(f, "Function({fh:?})")?,
                 RuntimeValue::Breaker(bh) => write!(f, "Breaker({bh:?})")?,
@@ -2199,6 +2350,9 @@ impl RuntimeValue {
             }
             Self::StreamMark(_) => ClassObject::Class(BuiltinClass::StreamMark),
             Self::FileSystem(_) => ClassObject::Class(BuiltinClass::FileSystem),
+            Self::Debugger(_) => ClassObject::Class(BuiltinClass::Debugger),
+            Self::DebuggerFormat(_) => ClassObject::Class(BuiltinClass::DebuggerFormat),
+            Self::Terminal(_) => ClassObject::Class(BuiltinClass::Terminal),
             Self::FormatReader(_) => ClassObject::Class(BuiltinClass::FormatReader),
             Self::Function(_) => ClassObject::Class(BuiltinClass::Function),
             Self::Breaker(_) => ClassObject::Class(BuiltinClass::Breaker),
@@ -2239,6 +2393,9 @@ impl RuntimeValue {
             | Self::RewindableInputStream(_)
             | Self::StreamMark(_)
             | Self::FileSystem(_)
+            | Self::Debugger(_)
+            | Self::DebuggerFormat(_)
+            | Self::Terminal(_)
             | Self::FormatReader(_)
             | Self::Function(_)
             | Self::Breaker(_)
@@ -2266,6 +2423,9 @@ impl RuntimeValue {
                 | Self::RewindableInputStream(_)
                 | Self::StreamMark(_)
                 | Self::FileSystem(_)
+                | Self::Debugger(_)
+                | Self::DebuggerFormat(_)
+                | Self::Terminal(_)
                 | Self::FormatReader(_)
                 | Self::Function(_)
                 | Self::Breaker(_)
@@ -2287,6 +2447,9 @@ impl RuntimeValue {
             Self::InputStream(s) => Some(s.name().clone()),
             Self::RewindableInputStream(s) => Some(s.name().clone()),
             Self::FileSystem(_) => Some(Wtf8String::from("fileSystem")),
+            Self::Debugger(_) => Some(Wtf8String::from("debugger")),
+            Self::DebuggerFormat(_) => Some(Wtf8String::from("debuggerFormat")),
+            Self::Terminal(_) => Some(Wtf8String::from("terminal")),
             Self::Function(f) => f.name.clone(),
             Self::Breaker(b) => b.iota_name.clone(),
             Self::UserObject(oh) => oh.class.iota_name.clone(),
@@ -2330,6 +2493,18 @@ impl RuntimeValue {
             Self::FileSystem(fs) => Some(IotaObject {
                 id: fs.id(),
                 name: Some(Wtf8String::from("fileSystem")),
+            }),
+            Self::Debugger(d) => Some(IotaObject {
+                id: d.id(),
+                name: Some(Wtf8String::from("debugger")),
+            }),
+            Self::DebuggerFormat(df) => Some(IotaObject {
+                id: df.id(),
+                name: Some(Wtf8String::from("debuggerFormat")),
+            }),
+            Self::Terminal(t) => Some(IotaObject {
+                id: t.id(),
+                name: Some(Wtf8String::from("terminal")),
             }),
             Self::FormatReader(r) => Some(IotaObject {
                 id: r.id(),
@@ -2407,6 +2582,21 @@ impl RuntimeValue {
                 Wtf8String::from("FileSystem"),
                 BuiltinClass::FileSystem.id(),
                 fs.id(),
+            )),
+            Self::Debugger(d) => Some((
+                Wtf8String::from("Debugger"),
+                BuiltinClass::Debugger.id(),
+                d.id(),
+            )),
+            Self::DebuggerFormat(df) => Some((
+                Wtf8String::from("DebuggerFormat"),
+                BuiltinClass::DebuggerFormat.id(),
+                df.id(),
+            )),
+            Self::Terminal(t) => Some((
+                Wtf8String::from("Terminal"),
+                BuiltinClass::Terminal.id(),
+                t.id(),
             )),
             Self::FormatReader(r) => Some((
                 Wtf8String::from("FormatReader"),
@@ -2647,6 +2837,30 @@ fn data_equals_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<bool, Runt
             (
                 CmpVal::Runtime(RuntimeValue::FileSystem(x)),
                 CmpVal::Runtime(RuntimeValue::FileSystem(y)),
+            ) => {
+                if x.id() != y.id() {
+                    return Ok(false);
+                }
+            }
+            (
+                CmpVal::Runtime(RuntimeValue::Debugger(x)),
+                CmpVal::Runtime(RuntimeValue::Debugger(y)),
+            ) => {
+                if x.id() != y.id() {
+                    return Ok(false);
+                }
+            }
+            (
+                CmpVal::Runtime(RuntimeValue::DebuggerFormat(x)),
+                CmpVal::Runtime(RuntimeValue::DebuggerFormat(y)),
+            ) => {
+                if x.id() != y.id() {
+                    return Ok(false);
+                }
+            }
+            (
+                CmpVal::Runtime(RuntimeValue::Terminal(x)),
+                CmpVal::Runtime(RuntimeValue::Terminal(y)),
             ) => {
                 if x.id() != y.id() {
                     return Ok(false);
@@ -3803,6 +4017,25 @@ pub(crate) fn write_runtime_value_with_indent_step_and_state(
                         indented,
                         sink,
                     )?;
+                }
+                RuntimeValue::Debugger(d) => {
+                    let name = Wtf8String::from("debugger");
+                    write_identity_object("Debugger", Some(&name), d.id(), mode, indented, sink)?;
+                }
+                RuntimeValue::DebuggerFormat(df) => {
+                    let name = Wtf8String::from("debuggerFormat");
+                    write_identity_object(
+                        "DebuggerFormat",
+                        Some(&name),
+                        df.id(),
+                        mode,
+                        indented,
+                        sink,
+                    )?;
+                }
+                RuntimeValue::Terminal(t) => {
+                    let name = Wtf8String::from("terminal");
+                    write_identity_object("Terminal", Some(&name), t.id(), mode, indented, sink)?;
                 }
                 RuntimeValue::FormatReader(r) => {
                     write_identity_object("FormatReader", None, r.id(), mode, indented, sink)?;
