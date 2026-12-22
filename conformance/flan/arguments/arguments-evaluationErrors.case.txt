@@ -368,3 +368,31 @@ stderr:
 stdin: program:1:20-25: Argument 3 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
+
+#
+# Literal arguments written next to each other are one literal of the
+# arguments' expression, so one of them which is rejected is located at all
+# of them: at the argument list, where every positional argument is a
+# literal. An optional argument is located with its `?`.
+#
+
+$ fvi '{a: 1}.with(?void, 42, 2)' < value.fval
+--
+stderr:
+stdin: program:1:20-24: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
+--
+exit 1
+
+$ fvi '{a: 1}.with(42, 2, ...: {})' < value.fval
+--
+stderr:
+stdin: program:1:12-27: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
+--
+exit 1
+
+$ fvi '{a: 1}.with(?it[@n], 2)' < value.fval
+--
+stderr:
+stdin: program:1:13-19: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
+--
+exit 1

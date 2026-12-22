@@ -896,10 +896,17 @@ it, from its first operand, or for a
 `!it[0]`; the argument a method rejects
 (an error about one of a method's arguments, such as
 `` Argument 1 of `.hash()` must be … ``, is located at that argument, inside
-any parentheses, or at the spread's operand among whose elements it
-is: so an array or record literal's computed key, spread, or hole count of
-the wrong class is located there, since the literal desugars to method
-calls; see [arrays](./ast/from-text.md#arrays) and [records](./ast/from-text.md#records)); an [`if`](./blocks.md#if)'s test which
+any parentheses, an optional one with its `?`, or at the spread's operand
+among whose elements it is: so an array or record literal's computed key,
+spread, or hole count of the wrong class is located there, since the literal
+desugars to method calls; see [arrays](./ast/from-text.md#arrays) and
+[records](./ast/from-text.md#records); and in a call whose message is [made
+as it runs](./ast/CallAst.md#calls-whose-message-is-made-as-they-run),
+literal arguments written next to each other are one `Literal`, as an array
+literal's literal elements are, and so are located together, as a part with
+no span of its own is (below): `{}.with(?void, 1, 2)` reports its argument 1
+at `1, 2`);
+an [`if`](./blocks.md#if)'s test which
 produces `void` or a value other than a `boolean`, all of it; a variable with no
 binding; or the expression of a `const` declaration which produces `void`. The parts of an
 [array literal](./ast/from-text.md#arrays) are arguments of the calls it desugars to,
