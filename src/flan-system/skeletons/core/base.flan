@@ -29,7 +29,7 @@ Any
 
 * `Any` -- The root: every class is under it, and it has no superclass.
 * `Value` -- The values without identity, which are
-  [compared](../../../../docs/manual/runtime/comparison.md) by their contents:
+  [compared](../../../../docs/flan/comparing.md) by their contents:
   the classes of the data types are under it. Each of those is named for its
   type, capitalized, and is closed: what its values do is fixed by the [data
   model](../../../../docs/flan/values.md), so no class is under it,

@@ -13,13 +13,13 @@ program gives (the standard set, for `fvi` and `flan`), bound once when the
 program is prepared. The methods the forms call are the AST's **intrinsics**:
 
 * `infix :==:`, `infix :!=:`: the [inter-type equality
-  comparisons](../../manual/runtime/comparison.md#the-inter-type-equality-comparisons).
+  comparisons](../comparing.md#equality).
 * `infix :<:`, `infix :<=:`, `infix :>:`, `infix :>=:`, `infix :<=>:`: the
   [inter-type ordering
-  comparisons](../../manual/runtime/comparison.md#the-inter-type-ordering-comparisons).
+  comparisons](../comparing.md#order).
 * `infix ==`, `infix !=`, `infix <`, `infix <=`, `infix >`, `infix >=`,
   `infix <=>`: the [intra-type
-  comparisons](../../manual/runtime/comparison.md#the-intra-type-comparisons).
+  comparisons](../comparing.md#the-intra-type-comparisons).
 * `infix +`, `infix -`, `infix *`, `infix /`, `infix %`, `infix **`: the
   [arithmetic operators](../operators.md#arithmetic-operators)' methods.
 * `infix <<`, `infix >>`, `infix &`, `infix ^`, `infix |`: the

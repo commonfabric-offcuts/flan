@@ -292,7 +292,7 @@ export final class Intrinsics extends Object {
   ---
   Tells whether two values of one type are not equal. The operator `!=` calls
   this, one of the [intra-type
-  comparisons](../../../../../docs/manual/runtime/comparison.md#the-intra-type-comparisons).
+  comparisons](../../../../../docs/flan/comparing.md#the-intra-type-comparisons).
 
   ```console
   $ flan
@@ -456,7 +456,7 @@ export final class Intrinsics extends Object {
   ---
   Tells whether two values are not equal. The operator `:!=:` calls this, one of
   the [inter-type equality
-  comparisons](../../../../../docs/manual/runtime/comparison.md#the-inter-type-equality-comparisons).
+  comparisons](../../../../../docs/flan/comparing.md#equality).
 
   ```console
   $ flan
@@ -478,7 +478,7 @@ export final class Intrinsics extends Object {
   ---
   Tells whether one value is before another in the order of all values. The
   operator `:<:` calls this, one of the [inter-type ordering
-  comparisons](../../../../../docs/manual/runtime/comparison.md#the-inter-type-ordering-comparisons).
+  comparisons](../../../../../docs/flan/comparing.md#order).
 
   ```console
   $ flan
@@ -500,7 +500,7 @@ export final class Intrinsics extends Object {
   ---
   Tells whether one value is before another, or equal to it, in the order of all
   values. The operator `:<=:` calls this, one of the [inter-type ordering
-  comparisons](../../../../../docs/manual/runtime/comparison.md#the-inter-type-ordering-comparisons).
+  comparisons](../../../../../docs/flan/comparing.md#order).
 
   ```console
   $ flan
@@ -522,7 +522,7 @@ export final class Intrinsics extends Object {
   ---
   Tells how two values stand in the order of all values. This is the trinary
   compare. The operator `:<=>:` calls this, one of the [inter-type ordering
-  comparisons](../../../../../docs/manual/runtime/comparison.md#the-inter-type-ordering-comparisons).
+  comparisons](../../../../../docs/flan/comparing.md#order).
 
   ```console
   $ flan
@@ -545,7 +545,7 @@ export final class Intrinsics extends Object {
   ---
   Tells whether two values are equal. The operator `:==:` calls this, one of the
   [inter-type equality
-  comparisons](../../../../../docs/manual/runtime/comparison.md#the-inter-type-equality-comparisons).
+  comparisons](../../../../../docs/flan/comparing.md#equality).
 
   ```console
   $ flan
@@ -567,7 +567,7 @@ export final class Intrinsics extends Object {
   ---
   Tells whether one value is after another in the order of all values. The
   operator `:>:` calls this, one of the [inter-type ordering
-  comparisons](../../../../../docs/manual/runtime/comparison.md#the-inter-type-ordering-comparisons).
+  comparisons](../../../../../docs/flan/comparing.md#order).
 
   ```console
   $ flan
@@ -589,7 +589,7 @@ export final class Intrinsics extends Object {
   ---
   Tells whether one value is after another, or equal to it, in the order of all
   values. The operator `:>=:` calls this, one of the [inter-type ordering
-  comparisons](../../../../../docs/manual/runtime/comparison.md#the-inter-type-ordering-comparisons).
+  comparisons](../../../../../docs/flan/comparing.md#order).
 
   ```console
   $ flan
@@ -611,7 +611,7 @@ export final class Intrinsics extends Object {
   ---
   Tells whether one value is before another of its type in that type's order.
   The operator `<` calls this, one of the [intra-type
-  comparisons](../../../../../docs/manual/runtime/comparison.md#the-intra-type-comparisons).
+  comparisons](../../../../../docs/flan/comparing.md#the-intra-type-comparisons).
 
   ```console
   $ flan
@@ -654,7 +654,7 @@ export final class Intrinsics extends Object {
   ---
   Tells whether one value is before another of its type, or equal to it, in that
   type's order. The operator `<=` calls this, one of the [intra-type
-  comparisons](../../../../../docs/manual/runtime/comparison.md#the-intra-type-comparisons).
+  comparisons](../../../../../docs/flan/comparing.md#the-intra-type-comparisons).
 
   ```console
   $ flan
@@ -677,7 +677,7 @@ export final class Intrinsics extends Object {
   ---
   Tells how two values of one type stand in that type's order. This is the
   quaternary compare. The operator `<=>` calls this, one of the [intra-type
-  comparisons](../../../../../docs/manual/runtime/comparison.md#the-intra-type-comparisons).
+  comparisons](../../../../../docs/flan/comparing.md#the-intra-type-comparisons).
 
   ```console
   $ flan
@@ -701,7 +701,7 @@ export final class Intrinsics extends Object {
   ---
   Tells whether two values of one type are equal. The operator `==` calls this,
   one of the [intra-type
-  comparisons](../../../../../docs/manual/runtime/comparison.md#the-intra-type-comparisons).
+  comparisons](../../../../../docs/flan/comparing.md#the-intra-type-comparisons).
 
   ```console
   $ flan
@@ -725,7 +725,7 @@ export final class Intrinsics extends Object {
   ---
   Tells whether one value is after another of its type in that type's order. The
   operator `>` calls this, one of the [intra-type
-  comparisons](../../../../../docs/manual/runtime/comparison.md#the-intra-type-comparisons).
+  comparisons](../../../../../docs/flan/comparing.md#the-intra-type-comparisons).
 
   ```console
   $ flan
@@ -748,7 +748,7 @@ export final class Intrinsics extends Object {
   ---
   Tells whether one value is after another of its type, or equal to it, in that
   type's order. The operator `>=` calls this, one of the [intra-type
-  comparisons](../../../../../docs/manual/runtime/comparison.md#the-intra-type-comparisons).
+  comparisons](../../../../../docs/flan/comparing.md#the-intra-type-comparisons).
 
   ```console
   $ flan

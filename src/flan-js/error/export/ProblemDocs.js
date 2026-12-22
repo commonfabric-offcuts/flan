@@ -398,7 +398,7 @@ export class ProblemDocs {
       ['ComparedClassesDiffer', {
         doc:
           'An [intra-type '
-          + 'comparison](../manual/runtime/comparison.md#the-intra-type-comparisons) '
+          + 'comparison](./comparing.md#the-intra-type-comparisons) '
           + '(`==`, `!=`, `<`, `<=`, `>`, `>=`, or `<=>`, which call the '
           + 'intrinsics object\'s methods of those names with `infix ` before '
           + 'them, or the method `op ==` or `op <=>` of a value) of two values '
