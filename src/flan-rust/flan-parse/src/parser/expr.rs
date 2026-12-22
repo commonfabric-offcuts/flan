@@ -1617,8 +1617,10 @@ impl<'a> Parser<'a> {
                             return Err(self
                                 .syn_msg(token.pos, "Cannot use `this` outside a class's code."));
                         }
+                        let this_name = Wtf8String::from("this");
+                        self.record_var_ref(&this_name, token.pos);
                         return Ok(Step::Done(Ret::Primary(PrimaryResult::plain(Expr::Var {
-                            name: Wtf8String::from("this"),
+                            name: this_name,
                             span: self.span_of(token.pos, token.end),
                         }))));
                     }
@@ -1630,10 +1632,10 @@ impl<'a> Parser<'a> {
                         if peek.is_punct(".") || peek.is_punct("(") {
                             return self.start_class_side_ref(&token, stack);
                         }
-                        return self.start_class(&token, stack);
+                        return Ok(Step::Call(Task::Class { first: token }));
                     }
                     "final" => {
-                        return self.start_class(&token, stack);
+                        return Ok(Step::Call(Task::Class { first: token }));
                     }
                     "public" => {
                         return Err(self.syn_msg(

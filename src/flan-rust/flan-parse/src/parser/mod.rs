@@ -187,7 +187,10 @@ pub fn parse_program(
     prior_bindings: &ScopeBindings,
 ) -> Result<Program, ParseError> {
     let mut parser = Parser::new(source, path, mode, prelude, prior_bindings);
-    let body = parser.parse_root()?;
+    let mut body = parser.parse_root()?;
+    if parser.has_class_with_statics {
+        class::rewrite_all_state_refs(&mut body.statements, &mut body.result);
+    }
 
     let (is_single_expr, statements, result) = match mode {
         ParseMode::Program | ParseMode::Module => (false, body.statements, body.result),
@@ -425,6 +428,9 @@ enum Task {
     },
     ArgList {
         closer: &'static str,
+    },
+    Class {
+        first: FlanToken,
     },
 }
 
@@ -900,6 +906,97 @@ enum ParseFrame {
     },
 }
 
+/// Undo-log lexical declaration scope stack with O(1) push, O(1) lookup, and
+/// O(scope declarations) pop (avoids scanning every enclosing scope on each
+/// identifier reference in deeply nested classes or blocks).
+struct DeclScopes {
+    depth: usize,
+    stacks: HashMap<Wtf8String, Vec<(usize, DeclKind)>>,
+    undo: Vec<Wtf8String>,
+    marks: Vec<usize>,
+}
+
+impl DeclScopes {
+    fn new() -> Self {
+        Self {
+            depth: 0,
+            stacks: HashMap::new(),
+            undo: Vec::new(),
+            marks: Vec::new(),
+        }
+    }
+
+    #[inline]
+    fn depth(&self) -> usize {
+        self.depth
+    }
+
+    #[inline]
+    fn push_scope(&mut self) {
+        self.marks.push(self.undo.len());
+        self.depth += 1;
+    }
+
+    fn pop_scope(&mut self) {
+        let mark = self.marks.pop().expect("balanced declaration scope stack");
+        while self.undo.len() > mark {
+            let name = self.undo.pop().expect("undo length > mark");
+            if let Some(stack) = self.stacks.get_mut(&name) {
+                stack.pop();
+                if stack.is_empty() {
+                    self.stacks.remove(&name);
+                }
+            }
+        }
+        self.depth -= 1;
+    }
+
+    #[inline]
+    fn insert(&mut self, name: Wtf8String, kind: DeclKind) {
+        let depth = self.depth;
+        if let Some(stack) = self.stacks.get_mut(&name)
+            && let Some(last) = stack.last_mut()
+            && last.0 == depth
+        {
+            last.1 = kind;
+            return;
+        }
+        self.stacks
+            .entry(name.clone())
+            .or_default()
+            .push((depth, kind));
+        self.undo.push(name);
+    }
+
+    #[inline]
+    fn insert_if_absent_in_current(&mut self, name: Wtf8String, kind: DeclKind) {
+        if !self.contains_in_current(&name) {
+            self.insert(name, kind);
+        }
+    }
+
+    #[inline]
+    fn contains_in_current(&self, name: &Wtf8String) -> bool {
+        self.stacks
+            .get(name)
+            .and_then(|s| s.last())
+            .is_some_and(|&(d, _)| d == self.depth)
+    }
+
+    #[inline]
+    fn contains_any(&self, name: &Wtf8String) -> bool {
+        self.stacks.contains_key(name)
+    }
+
+    #[inline]
+    fn get(&self, name: &Wtf8String) -> Option<DeclKind> {
+        self.stacks
+            .get(name)
+            .and_then(|s| s.last())
+            .map(|&(_, k)| k)
+    }
+}
+
 struct Parser<'a> {
     lexer: StatementLexer<'a>,
     /// Precomputed byte-offset -> code-point-offset table for non-ASCII source
@@ -907,8 +1004,15 @@ struct Parser<'a> {
     cp_offsets: Option<Vec<usize>>,
     mode: ParseMode,
     prelude_declared: Vec<(Wtf8String, DeclKind)>,
-    declared: HashMap<Wtf8String, DeclKind>,
-    outer_scopes: Vec<HashMap<Wtf8String, DeclKind>>,
+    decl_scopes: DeclScopes,
+    /// Code-point offsets where each identifier name appeared as a `Var` or
+    /// `GuardRef`, in ascending order per name, used by `check_initializer_names`
+    /// to skip walking nested subtrees that cannot reference outer constructor
+    /// arguments.
+    var_ref_positions: HashMap<Wtf8String, Vec<usize>>,
+    /// Whether any parsed class had static members (gating the single post-parse
+    /// `rewrite_all_state_refs` pass).
+    has_class_with_statics: bool,
     imports: Vec<ImportDecl>,
     exports: Vec<Wtf8String>,
     outer_namespace_refs: Vec<NamespaceRefUse>,
@@ -982,8 +1086,9 @@ impl<'a> Parser<'a> {
             cp_offsets,
             mode,
             prelude_declared,
-            declared: HashMap::new(),
-            outer_scopes: Vec::new(),
+            decl_scopes: DeclScopes::new(),
+            var_ref_positions: HashMap::new(),
+            has_class_with_statics: false,
             imports: Vec::new(),
             exports: Vec::new(),
             outer_namespace_refs: Vec::new(),
@@ -1152,16 +1257,35 @@ impl<'a> Parser<'a> {
         Ok(after)
     }
 
+    #[inline]
     fn declaration_of(&self, name: &Wtf8String) -> Option<DeclKind> {
-        if let Some(&k) = self.declared.get(name) {
-            return Some(k);
-        }
-        for scope in self.outer_scopes.iter().rev() {
-            if let Some(&k) = scope.get(name) {
-                return Some(k);
+        self.decl_scopes.get(name)
+    }
+
+    #[inline]
+    pub(super) fn record_var_ref(&mut self, name: &Wtf8String, byte_pos: usize) {
+        let cp = self.byte_to_cp(byte_pos);
+        self.var_ref_positions
+            .entry(name.clone())
+            .or_default()
+            .push(cp);
+    }
+
+    pub(super) fn any_var_ref_in_cp_range(
+        &self,
+        names: &HashSet<&Wtf8String>,
+        start_cp: usize,
+        end_cp: usize,
+    ) -> bool {
+        for &name in names {
+            if let Some(positions) = self.var_ref_positions.get(name) {
+                let idx = positions.partition_point(|&p| p < start_cp);
+                if positions.get(idx).is_some_and(|&p| p < end_cp) {
+                    return true;
+                }
             }
         }
-        None
+        false
     }
 
     fn consume_format_prefix(&mut self, token: &FlanToken) -> Result<Option<String>, ParseError> {
@@ -1195,6 +1319,7 @@ impl<'a> Parser<'a> {
             let (key, _) = self.parse_member_name()?;
             return Ok(self.namespace_ref_of(name, key, start));
         }
+        self.record_var_ref(&name, start);
         Ok(PrimaryResult::plain(Expr::Var {
             name,
             span: self.span_from(start),
@@ -1443,14 +1568,13 @@ impl<'a> Parser<'a> {
     fn start_task(&mut self, task: Task, stack: &mut Vec<ParseFrame>) -> Result<Step, ParseError> {
         match task {
             Task::BlockBody { closer, no_result } => {
-                let prev_declared = std::mem::take(&mut self.declared);
-                self.outer_scopes.push(prev_declared);
+                self.decl_scopes.push_scope();
                 self.nesting += 1;
 
-                let at_top = closer.is_none() && self.outer_scopes.len() == 1;
+                let at_top = closer.is_none() && self.decl_scopes.depth() == 1;
                 if at_top {
                     for (name, kind) in &self.prelude_declared {
-                        self.declared.insert(name.clone(), *kind);
+                        self.decl_scopes.insert(name.clone(), *kind);
                     }
                 }
                 self.advance_block_body(closer, no_result, at_top, Vec::new(), false, stack)
@@ -1540,6 +1664,7 @@ impl<'a> Parser<'a> {
                 }
                 self.start_next_arg(closer, Vec::new(), ArgRules::new(kind), stack)
             }
+            Task::Class { first } => self.start_class(&first, stack),
         }
     }
 

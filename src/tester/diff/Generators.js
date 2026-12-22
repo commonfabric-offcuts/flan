@@ -4,9 +4,11 @@ import { CallGenerator } from './CallGenerator.js';
 import { ClassGenerator } from './ClassGenerator.js';
 import { CollectionGenerator } from './CollectionGenerator.js';
 import { ControlGenerator } from './ControlGenerator.js';
+import { DocCommentGenerator } from './DocCommentGenerator.js';
 import { DocumentGenerator } from './DocumentGenerator.js';
 import { FloatGenerator } from './FloatGenerator.js';
 import { FunctionGenerator } from './FunctionGenerator.js';
+import { GuardGenerator } from './GuardGenerator.js';
 import { HashGenerator } from './HashGenerator.js';
 import { IntGenerator } from './IntGenerator.js';
 import { MalformedGenerator } from './MalformedGenerator.js';
@@ -54,6 +56,8 @@ export class Generators {
     new ControlGenerator(),
     new CollectionGenerator(),
     new ClassGenerator(),
+    new DocCommentGenerator(),
+    new GuardGenerator(),
     new MalformedProgramGenerator()
   ]);
 

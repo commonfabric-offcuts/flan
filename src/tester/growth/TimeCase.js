@@ -70,6 +70,22 @@ export class TimeCase {
       `${TimeCase.#list(n, (i) => `const x${i} = ${i}`, '\n')}\n=> [${TimeCase.#list(n, (i) => `x${i}`)}].length`),
     new TimeCase('functions', 2000, (n) =>
       `${TimeCase.#list(n, (i) => `fn f${i}() => ${i}`, '\n')}\n=> [${TimeCase.#list(n, (i) => `f${i}`)}].length`),
+    new TimeCase('nested classes', 400, (n) => {
+      const open = TimeCase.#list(n, (i) => `unused static class C${i} {`, ' ');
+
+      return `unused fn f() { unused class Root { ${open} unused static const x = 1 ${'}'.repeat(n + 1)} }`;
+    }),
+    new TimeCase('class members', 150, (n) => {
+      const members = TimeCase.#list(n, (i) =>
+        `unused const c${i} = ${i}\nunused let l${i} = ${i}\n`
+        + `public m${i}() => ${i}\nunused fn f${i}() => ${i}\n`
+        + `unused class MC${i} {}\n`
+        + `unused static const sc${i} = ${i}\nunused static let sl${i} = ${i}\n`
+        + `static public sm${i}() => ${i}\nunused static fn sf${i}() => ${i}\n`
+        + `unused static class SMC${i} {}`, '\n');
+
+      return `class Wide {\n${members}\n}\n=> new Wide().m0()`;
+    }),
     new TimeCase('operators', 6000, (n) => TimeCase.#list(n, () => '1', ' + ')),
     new TimeCase('a chain of calls', 4000,
       (n) => `[1]${'.concat([])'.repeat(n)}.length`),

@@ -149,4 +149,20 @@ describe('the edge cases', () => {
     expect(textsOf(Generators.named('malformed'), 1, 0)).toStrictEqual([]);
     expect(textsOf(Generators.named('malformed'), 1, 20).length).toBe(20);
   });
+
+  test('`doc-comments` has valid doc comments and section edge cases', () => {
+    const texts = textsNamed('doc-comments').join('\n');
+
+    expect(texts).toContain('* args:');
+    expect(texts).toContain('* returns:');
+    expect(texts).toContain('----');
+  });
+
+  test('`guards` covers each `core:guards` constructor', () => {
+    const texts = textsNamed('guards').join('\n');
+
+    for (const fnName of ['arrayOf(', 'exact(', 'from(', 'oneOf(', 'union(']) {
+      expect(texts).toContain(fnName);
+    }
+  });
 });
