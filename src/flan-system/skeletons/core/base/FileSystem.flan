@@ -7,7 +7,7 @@ import { InputStream, OutputStream } from core:base
 The capability to open files, by path, each as a stream.
 
 A program has one, as `fileSystem`, only where its
-[grant](../../../../../docs/manual/runtime/imports.md#the-grant) has it. `flan`
+[grant](../../../../../docs/flan/grant.md#the-grant) has it. `flan`
 and `fvi` grant one which opens the files of the process's file system.
 
 ## Overview and semantics
@@ -29,7 +29,7 @@ open files when it makes the vat.
   a file which is not there.
 * **The stream.** Each one opened is a new object, which takes the next `iota`
   sequence number of its
-  [vat](../../../../../docs/manual/runtime/README.md#vats), and whose `iota` has
+  [vat](../../../../../docs/flan/vats.md), and whose `iota` has
   the path as its name, which messages name the stream by. The program closes it
   with its `.close()`, and the evaluating context closes any which is still open
   when the program ends.

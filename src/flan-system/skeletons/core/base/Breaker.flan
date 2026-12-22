@@ -17,7 +17,7 @@ function that uses `return` are made of have breakers too, which a plain
 A breaker is an [object](./Object.flan), and has
 what every object has. The one which each evaluation of a `block` makes takes
 the next `iota` sequence number of its
-[vat](../../../../../docs/manual/runtime/README.md#vats), as any object a
+[vat](../../../../../docs/flan/vats.md), as any object a
 program makes does, if the program can reach it: if it refers to the breaker
 somewhere in the `block` other than to call its `break`, as `breaker k` does
 (and `break k`, `return`, `break`, and `continue` do not). A breaker which
@@ -39,7 +39,7 @@ true
 
 ## The exit breaker
 
-Every [vat](../../../../../docs/manual/runtime/vats.md) has its own **exit
+Every [vat](../../../../../docs/flan/vats.md) has its own **exit
 breaker**: the breaker of the program as a whole, made when the vat is, which
 the vat's [intrinsics](./Intrinsics.flan) hold as
 `exit`, so that a program reaches it as `intrinsics.exit`. A top-level program,
@@ -51,8 +51,8 @@ from wherever it is called, and the context ends with an exit status.
 The context then does what it does when the program ends otherwise: what was
 written stays written, and the files the program left open are closed. In a vat
 another vat made, the vat ends, and a call into it raises `VatEnded` (see
-[vats](../../../../../docs/manual/runtime/vats.md#errors)). It is not in a vat's
-[grant](../../../../../docs/manual/runtime/imports.md#the-grant), and no context
+[vats](../../../../../docs/flan/vats.md#errors)). It is not in a vat's
+[grant](../../../../../docs/flan/grant.md#the-grant), and no context
 grants it: a vat's exit is its own.
 
 ### `.break()` of `exit`

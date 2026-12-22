@@ -1,7 +1,7 @@
 Determinism Shortfalls
 ======================
 
-The manual's [determinism](../manual/runtime/README.md#determinism) is the
+The manual's [determinism](../flan/vats.md#determinism) is the
 goal: code in a vat never observes a divergence from the specified behavior, so
 that implementations can evaluate a vat in step, and replay one, on any of
 them. This page lists what the implementations here do which falls short of
@@ -37,7 +37,7 @@ top level, about 2,000 from there once the engine has compiled the code, 1,693
 from 300 calls deep in the maker, and 1,393 from 600.
 
 By the cases of [what a vat observes of another's
-failure](../manual/runtime/README.md#determinism), a child which the system ran
+failure](../flan/vats.md#determinism), a child which the system ran
 for its maker would not have this shortfall: its failure would be input to the
 maker. A child run entirely inside its maker would have to fail where the
 specification fixes, as at a depth of calls which the implementation counts, or

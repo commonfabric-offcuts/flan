@@ -55,7 +55,7 @@ A **callable** is a value which can be called: one which has the method `op ()`.
 A function is one; so is an object of a class which defines `op ()`, or a class
 with a static `op ()` (see [getters and
 operators](../../../../../docs/flan/classes.md#getters-and-operators)); and so
-is a [forwarder](../../../../../docs/manual/runtime/vats.md#what-crosses), whose
+is a [forwarder](../../../../../docs/flan/vats.md#what-crosses), whose
 call is a cross-vat call, as its other methods' are. No value of a data type is
 one.
 

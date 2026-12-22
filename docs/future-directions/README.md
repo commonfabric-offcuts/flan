@@ -23,6 +23,7 @@ Contents:
 * [Void contagion](./void-contagion.md)
 * [Stack traces and vats](./stack-traces-and-vats.md)
 * [Eliding large things](./eliding-large-things.md)
+* [A test for pure data](./pure-data.md)
 * [Cheap equality](./cheap-equality.md)
 * [Cheaper loops over values](./cheaper-loops-over-values.md)
 * [Lazy AST payloads](./lazy-ast-payloads.md)

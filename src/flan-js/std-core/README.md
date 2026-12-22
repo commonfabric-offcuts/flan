@@ -49,11 +49,11 @@ and the function `modeOf`. Its other members, `overlayPalette` and
 
 ## References
 
-* The manual's `docs/manual/runtime/README.md`,
+* The manual's `docs/flan/grant.md`,
   `src/flan-system/skeletons/core/base/Intrinsics.flan`,
   `docs/flan/comparing.md`,
-  `src/flan-system/skeletons/core/base/OutputStream.flan`, and
-  `docs/manual/runtime/args.md`: the built-in objects, the intrinsics object and
+  and `src/flan-system/skeletons/core/base/OutputStream.flan`: the built-in
+  objects, the intrinsics object and
   its comparison methods, the `stream` object's methods, and the run's `args`,
   `argv`, and `env`; `src/flan-system/skeletons/core/base.flan`: the classes and
   `core:base`; and `src/flan-system/core/tty.flan`: `core:tty`.

@@ -71,7 +71,7 @@ export final class FlanCodeFormat extends DataFormat {
       * `@program`, the default: a program as a file which `flan` runs is. Its
         body is a `Block`, and an empty text is a program too.
       * `@topLevel`: a [top-level
-        program](../../../../../docs/manual/runtime/vats.md#top-level-programs), as
+        program](../../../../../docs/flan/vats.md#top-level-programs), as
         `fvi` runs one, which writes its own results.
       * `@expression`: a program whose body is one expression. Text of statements
         is an error.

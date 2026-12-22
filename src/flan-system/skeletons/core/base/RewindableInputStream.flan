@@ -104,7 +104,7 @@ $ printf '42\n#0x[ff]' | flan --eval 'import { RewindableInputStream } from core
 ## Crossing between vats
 
 Unlike a plain `InputStream`, a `RewindableInputStream` crosses between vats as
-a [`Forwarder`](../../../../../docs/manual/runtime/vats.md#what-crosses),
+a [`Forwarder`](../../../../../docs/flan/vats.md#what-crosses),
 keeping its rewindable state private to the vat that created it:
 
 * In the receiving vat, its class is `Forwarder`, so `instanceof InputStream`,

@@ -98,7 +98,7 @@ classes, doc comments, and serialized AST input are outside this slice.
   `FuncsExec` runs, and guard evaluation order.
 * `docs/limits.md`: comparison depth, and call depth.
 * `docs/flan/comparing.md`: comparisons, and same-value rules; and
-  `docs/manual/runtime/imports.md`.
+  `docs/flan/imports.md`.
 * `src/flan-system/skeletons/core/`: the built-in classes, `iota`, the streams,
   and `intrinsics` among them; the data formats; and `core:implementation`.
 * `src/flan-system/core/tty.flan`: `core:tty`.

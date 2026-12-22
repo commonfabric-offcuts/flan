@@ -52,11 +52,11 @@ Input:
   bound. `--read-format` is still accepted alongside
   `--no-read`.
 * <code>--arg-format=<i>format</i></code>: How each argument after the
-  expression becomes a value of [`args`](../manual/runtime/args.md): `string`
-  (the default; each argument is one string, as given), `fval1`, `fvj1`, `json`,
-  or `jsonc` (each argument is parsed as exactly one value of that format), or
-  `flan-code` (each argument is parsed as a program, whose AST is the value).
-  Takes no variants. See [Arguments](#arguments).
+  expression becomes a value of [`args`](../flan/grant.md#args-argv-and-env):
+  `string` (the default; each argument is one string, as given), `fval1`,
+  `fvj1`, `json`, or `jsonc` (each argument is parsed as exactly one value of
+  that format), or `flan-code` (each argument is parsed as a program, whose AST
+  is the value). Takes no variants. See [Arguments](#arguments).
 
 Evaluation:
 
@@ -373,7 +373,7 @@ $ fvi --read-value='"blorp"' --read-value='"bloop"'
 Every command-line argument after the expression argument (with `--load-from`,
 every argument from the first non-option on), options included, is an
 argument for the expression rather than for `fvi`, and the expression sees
-them as [`args`](../manual/runtime/args.md), which it is granted (see
+them as [`args`](../flan/grant.md#args-argv-and-env), which it is granted (see
 [Expressions](#expressions) below): an array with one value per argument, in
 order. With no expression argument (and no `--load-from`) there are no
 arguments.
@@ -500,14 +500,14 @@ included) carries over to the next. A top-level program has no result of
 its own, so a `=>` statement, which ends a
 [block](../flan/blocks.md#blocks), is a syntax error in it.
 Expressions are evaluated in an environment of variable bindings. The
-[global environment](../manual/runtime/README.md#the-global-environment) binds
+[global environment](../flan/grant.md) binds
 none; the program's argument is `it`, the value that was read (not bound
 with `--no-read`, where the program has no such argument; see
 [Reading nothing](#reading-nothing)). One run of `fvi` runs the program
-in one [vat](../manual/runtime/README.md#vats), whatever it reads.
+in one [vat](../flan/vats.md), whatever it reads.
 
 That vat is the program's own, made from it as a
-[top-level program](../manual/runtime/vats.md#top-level-programs) (as
+[top-level program](../flan/vats.md#top-level-programs) (as
 `flanCode.parse(text, form: @topLevel, itemName: @it)` makes one, `itemName`
 left out with `--no-read`), and granted the capabilities listed below. `fvi`
 calls the vat's `init` once, before reading any input, with its result file, the
@@ -525,11 +525,11 @@ its call of `run`, and its `exit.break(...)` ends its vat; either way,
 `fvi` ends as it says.
 
 Every program has the [universal
-prelude](../manual/runtime/imports.md#the-universal-prelude): imports of the
+prelude](../flan/imports.md#the-universal-prelude): imports of the
 classes `Any`, `Value`, `Object`, the data types' classes, `Error`, and
 `Function`, so that `it as Float` needs no import. A program given on the
 command line (not loaded with `--load-from`) has the [command-line
-prelude](../manual/runtime/imports.md#the-command-line-prelude) too: imports it
+prelude](../flan/imports.md#the-command-line-prelude) too: imports it
 has without writing them, of the namespaces `base`, `dataFormats`, `errors`,
 `implementation`, and `tty` (so `dataFormats.json`). A prelude's imports are the
 first of the program's, and their names are declared as any import's are, so the
@@ -540,20 +540,21 @@ breaker](../../src/flan-system/skeletons/core/base/Breaker.flan#exit-in-a-top-le
 if it uses the name without binding it.
 
 The program [imports](../flan/imports.md#imports), before its other statements,
-what else it uses, from every [import source](../manual/runtime/imports.md)
-`fvi` offers, the `core:` ones; and it uses by name what its vat
-[grants](../manual/runtime/imports.md#the-grant) it, the vat's capabilities (the
-streams `stdin`, `stdout`, and `stderr`, the [file
+what else it uses, from every [import source](../flan/imports.md) `fvi` offers,
+the `core:` ones; and it uses by name what its vat
+[grants](../flan/grant.md#the-grant) it, the vat's capabilities (the streams
+`stdin`, `stdout`, and `stderr`, the [file
 system](../../src/flan-system/skeletons/core/base/FileSystem.flan) `fileSystem`,
 the [terminal object](../../src/flan-system/skeletons/core/base/Terminal.flan)
 `terminal`, which reaches the controlling terminal, and
 [`debugger`](../../src/flan-system/skeletons/core/base/Debugger.flan)) and the
-run's [`args`, `argv`, and `env`](../manual/runtime/args.md): `env` is a record
-of the environment variables, `argv` an array of the raw command-line arguments
-(the program as the host names it, then every argument exactly as given), and
-`args` the arguments after the expression, translated per `--arg-format`. An
-import of a source or a name which is not there is a usage error, located at the
-import and found before any input is read, as an unbound variable is.
+run's [`args`, `argv`, and `env`](../flan/grant.md#args-argv-and-env): `env` is
+a record of the environment variables, `argv` an array of the raw command-line
+arguments (the program as the host names it, then every argument exactly as
+given), and `args` the arguments after the expression, translated per
+`--arg-format`. An import of a source or a name which is not there is a usage
+error, located at the import and found before any input is read, as an unbound
+variable is.
 
 The program reads stdin through `stdin`, an [input
 stream](../../src/flan-system/skeletons/core/base/InputStream.flan), as a

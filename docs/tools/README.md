@@ -13,7 +13,7 @@ What runs Flan: two commands, and the library which they are built on.
 
 The `flan` library reads, writes, and hashes the values of the [data
 model](../flan/values.md), and runs [Flan](../flan/README.md)
-programs in [vats](../manual/runtime/vats.md). It is a JavaScript package,
+programs in [vats](../flan/vats.md). It is a JavaScript package,
 `@this/flan`, whose [README](../../src/flan-js/flan/README.md#the-public-api)
 lists its public API, grouped by use. Each class documents itself in its source.
 

@@ -38,7 +38,7 @@ $ flan --eval 'import { modeOf } from core:tty; modeOf(terminal.queryBackground(
 Its color depth is for the program to decide, as the tools do from [the
 environment](../../../docs/tools/terminal-output.md#color-and-depth). A program
 has the environment's variables as
-[`env`](../../../docs/manual/runtime/args.md).
+[`env`](../../../docs/flan/grant.md#args-argv-and-env).
 
 ## Colors per depth
 
@@ -231,7 +231,7 @@ $ flan
 built in, and the same in every vat, `modeOf` a [built-in
 object](../../../docs/flan/values.md#identity-bearing-objects) shared
 by every vat. `resolvePalette` and `overlayPalette` are [written in
-Flan](../../../docs/manual/runtime/imports.md#sources-written-in-flan), and are
+Flan](../../../docs/flan/imports.md#sources-written-in-flan), and are
 each vat's own, made the first time a program of the vat imports `core:tty`.
 
 ```console

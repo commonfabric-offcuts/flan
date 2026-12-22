@@ -25,7 +25,7 @@ of its class's name, `Iota`, between `Int` and `Message`, and so before every
 object.
 
 The `iota` of a [built-in
-object](../../../../../docs/manual/runtime/README.md#the-global-environment) has
+object](../../../../../docs/flan/grant.md) has
 a name, which is the object's: the name a vat's grant holds the object under
 (`stdout`, `stdin`, and so on). An `iota` that a program makes has none. A name
 says what an `iota` is the `iota` of, and is no part of its identity: it has no
@@ -46,7 +46,7 @@ true
 ## Making one
 
 [`intrinsics.iota()`](./Intrinsics.flan#iota) makes an `iota`, with the next
-sequence number of the [vat](../../../../../docs/manual/runtime/README.md#vats)
+sequence number of the [vat](../../../../../docs/flan/vats.md)
 it is evaluated in, as making an object there takes one, and is the one method
 which makes an `iota` alone. Each vat has an [intrinsics
 object](./Intrinsics.flan) of its own, which makes the vat's `iota`s, and which
@@ -83,7 +83,7 @@ the one made first has the smaller number:
   is `0`, and its [exit breaker](./Breaker.flan#the-exit-breaker),
   `intrinsics.exit`, which is `1`, in every vat.
 * Then what the vat is
-  [granted](../../../../../docs/manual/runtime/vats.md#the-grant), as
+  [granted](../../../../../docs/flan/grant.md#the-grant), as
   [below](#a-grants).
 * Then what the program makes, and what is made in the vat [as the program
   runs](#as-a-program-runs).
@@ -139,7 +139,7 @@ One which is not granted takes no number. So the first `iota` that a program
 makes is `10` in `flan`, whether the program is from a file, on the command
 line, or typed in an interactive session; `9` in
 [`fvi`](../../../../../docs/tools/fvi.md), which does not grant `vats`; and `2`
-in a vat which [`vats.make()`](../../../../../docs/manual/runtime/vats.md) makes
+in a vat which [`vats.make()`](../../../../../docs/flan/vats.md) makes
 with no grant.
 
 ### As a program runs
@@ -168,7 +168,7 @@ Each of these takes the vat's next number:
 * An object which a built-in makes and gives the program, such as a stream which
   `fileSystem` opens, a guard, or a `Vat`, as it is made.
 * What an object or `iota` of another vat is in this one, as it [crosses into
-  it](../../../../../docs/manual/runtime/vats.md#what-crosses): the arguments of
+  it](../../../../../docs/flan/vats.md#what-crosses): the arguments of
   the vat's `init` or of a call, the positional ones in order and then the
   keyword ones in the order of their keywords, or a result, each depth first, as
   a grant is. An `Error` is before the objects in its problem, its cause, and
@@ -197,7 +197,7 @@ $ flan
 What the system has the same in every vat is numbered below `0`, in the order of
 its **unique names** (by code point, as a record's keys are), so that the last
 is `-1`. That is everything which a `core:`
-[source](../../../../../docs/manual/runtime/imports.md) exports and which has an
+[source](../../../../../docs/flan/imports.md) exports and which has an
 `iota` (a class, a function, a data format, and `core:intrinsics`' standard
 set), and each built-in class's metaclass.
 
@@ -206,7 +206,7 @@ set), and each built-in class's metaclass.
   `core:errors.messageOf`, `core:intrinsics.intrinsics`, `core:options.parse`.
 * A metaclass's is its class's, and then `.class`: `core:base.Int.class`.
 * A vat made of a [top-level
-  program](../../../../../docs/manual/runtime/vats.md#top-level-programs), as
+  program](../../../../../docs/flan/vats.md#top-level-programs), as
   `fvi`'s is, has four things more, named as though a source `vat:` exported
   them. They sort last, and so are `-4` through `-1`: `vat:emit`, the emit
   function; and `vat:face`, `vat:face.class`, and `vat:face.class.class`, the
@@ -274,7 +274,7 @@ export final class Iota extends Any {
 
   ---
   The sequence number. No other `iota` of the
-  [vat](../../../../../docs/manual/runtime/README.md#vats) has the same one. Of
+  [vat](../../../../../docs/flan/vats.md) has the same one. Of
   two which a program makes, the one made first has the smaller number. See
   [sequence numbers](#sequence-numbers) for exactly which one each has.
 

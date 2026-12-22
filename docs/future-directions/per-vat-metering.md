@@ -1,7 +1,7 @@
 Deterministic per-vat metering
 ==============================
 
-Bounding what a [vat](../manual/runtime/vats.md) may spend, in steps and in
+Bounding what a [vat](../flan/vats.md) may spend, in steps and in
 memory, the same way in every implementation. Today nothing bounds either,
 beyond the [limits](../limits.md) on single values: a loop which never ends runs
 until the process is stopped, and one which keeps more and more values runs

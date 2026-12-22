@@ -2,7 +2,7 @@ Capability attenuation and revocation
 =====================================
 
 Making least-privilege delegation short to write. Today a
-[capability](../manual/runtime/imports.md#the-grant) is handed on whole:
+[capability](../flan/grant.md#the-grant) is handed on whole:
 [`fileSystem`](../../src/flan-system/skeletons/core/base/FileSystem.flan) opens
 any file the process can, and a vat can give another one directory of it, or a
 read-only view, only by writing a class which forwards to it; and a capability
@@ -16,7 +16,7 @@ once handed on is withdrawn only by ending a vat. Two pieces would change that:
 
 Decided so far: nothing beyond the direction. Both rest on the boundary where
 values cross between vats (see [what
-crosses](../manual/runtime/vats.md#what-crosses)), and are best designed with
+crosses](../flan/vats.md#what-crosses)), and are best designed with
 it, as is [replaying a vat](./replaying-a-vat.md).
 
 Open: which capabilities have narrowed forms, and which; and what a revoked

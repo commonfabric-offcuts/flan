@@ -5,7 +5,7 @@
 A place which a program prints to, such as `stdout`, the standard output.
 
 A program gets one from its
-[grant](../../../../../docs/manual/runtime/imports.md#the-grant), as `stdout`
+[grant](../../../../../docs/flan/grant.md#the-grant), as `stdout`
 and `stderr`, where the evaluating context has them, or by opening a file with a
 [`FileSystem`](./FileSystem.flan).
 

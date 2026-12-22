@@ -5,7 +5,7 @@
 A place which a program reads bytes from, such as `stdin`, the standard input.
 
 A program gets one from its
-[grant](../../../../../docs/manual/runtime/imports.md#the-grant), as `stdin`,
+[grant](../../../../../docs/flan/grant.md#the-grant), as `stdin`,
 where the evaluating context has it, or by opening a file with a
 [`FileSystem`](./FileSystem.flan).
 

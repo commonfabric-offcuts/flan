@@ -4,10 +4,10 @@
 import { Class } from core:base
 
 ---
-What stands in one [vat](../../../../../docs/manual/runtime/README.md#vats) for
+What stands in one [vat](../../../../../docs/flan/vats.md) for
 an object of another, and passes on the calls made to it. The manual's section
 on [what crosses between
-vats](../../../../../docs/manual/runtime/vats.md#what-crosses) specifies it,
+vats](../../../../../docs/flan/vats.md#what-crosses) specifies it,
 with the objects which cross some other way.
 
 A program gets one when an object, such as a function, comes to its vat from

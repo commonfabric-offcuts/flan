@@ -34,7 +34,7 @@ the next sequence number when the statement is evaluated, which makes a new
 class each time. Its objects' `iota`s are named after it too.
 
 The built-in classes are built-in objects shared by every
-[vat](../../../../../docs/manual/runtime/README.md#vats): each has a name, and
+[vat](../../../../../docs/flan/vats.md): each has a name, and
 its `iota` has the same
 [number](./Iota.flan#the-systems-own) in every
 vat.
@@ -68,7 +68,7 @@ true
 
 [`.accepts()`](#accepts) and [`.assertAccepts()`](#assertaccepts) are the
 **guard protocol**. An object with these two methods (a
-[`Forwarder`](../../../../../docs/manual/runtime/vats.md#what-crosses) included)
+[`Forwarder`](../../../../../docs/flan/vats.md#what-crosses) included)
 is a [guard](../../../../../docs/flan/guards.md), and can stand after `::`. The
 manual's fuller [type
 notation](../../../../../docs/development/documentation-guidelines.md#form)
