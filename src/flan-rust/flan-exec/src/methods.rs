@@ -86,11 +86,7 @@ fn unsupported_builtin_method(target: &RuntimeValue, name: &Wtf8String) -> Optio
     if s == "hash" {
         return Some(format!("Method `{s}` is not supported yet."));
     }
-    let is_known = match target {
-        RuntimeValue::Class(_) => s == "op new",
-        RuntimeValue::OutputStream(_) => matches!(s, "print" | "printValue"),
-        _ => false,
-    };
+    let is_known = matches!(target, RuntimeValue::Class(_)) && s == "op new";
     if is_known {
         Some(format!(
             "Method `{s}` on `{}` is not supported yet.",
