@@ -3,7 +3,7 @@
 # is flagged as XPASS (exit 1) so it is promoted into
 # `src/flan-rust/conformance-cases.txt`.
 
-cli/flan/flan-ast/main.case.txt:16 # needs Rust `fvi`
+cli/flan/flan-ast/main.case.txt:16 # needs serialized fval1: AST input
 cli/flan/flan-ast/main.case.txt:28 # needs --debug-ast
 cli/flan/flan-ast/main.case.txt:72 # needs --debug-ast
 cli/flan/flan-ast/main.case.txt:121 # needs serialized fval1: AST input
@@ -31,7 +31,7 @@ cli/flan/flan-ast/main.case.txt:306 # needs serialized fval1: AST input
 cli/flan/flan-ast/main.case.txt:316 # needs serialized fval1: AST input
 cli/flan/flan-debugAst/main.case.txt # needs --debug-ast
 cli/flan/flan-errors/main.case.txt:38 # needs import statements
-cli/flan/flan-errors/main.case.txt:81 # differs (exit 1 vs 1)
+cli/flan/flan-errors/main.case.txt:81 # needs classes
 cli/flan/flan-files/main.case.txt:16 # needs import statements
 cli/flan/flan-files/main.case.txt:26 # needs grant `fileSystem`
 cli/flan/flan-files/main.case.txt:39 # needs grant `fileSystem`
@@ -190,9 +190,9 @@ flan/debugger/debugger-basics/main.case.txt:176 # needs grant `debugger`
 flan/debugger/debugger-basics/main.case.txt:183 # needs grant `debugger`
 flan/debugger/debugger-basics/main.case.txt:190 # needs grant `debugger`
 flan/debugger/debugger-basics/main.case.txt:197 # needs grant `debugger`
-flan/debugger/debugger-basics/main.case.txt:209 # needs Rust `fvi`
-flan/debugger/debugger-basics/main.case.txt:220 # needs Rust `fvi`
-flan/debugger/debugger-basics/main.case.txt:227 # needs Rust `fvi`
+flan/debugger/debugger-basics/main.case.txt:209 # needs prelude `dataFormats`
+flan/debugger/debugger-basics/main.case.txt:220 # needs prelude `dataFormats`
+flan/debugger/debugger-basics/main.case.txt:227 # needs prelude `dataFormats`
 flan/debugger/debugger-basics/main.case.txt:236 # needs prelude `dataFormats`
 flan/declarations/declarations-constGuards/main.case.txt:226 # needs --debug-ast
 flan/declarations/declarations-constGuards/main.case.txt:284 # needs serialized fval1: AST input
@@ -243,7 +243,7 @@ flan/docComments/docComments-attachment/main.case.txt:310 # needs --debug-ast
 flan/docComments/docComments-attachment/main.case.txt:324 # needs serialized fval1: AST input
 flan/docComments/docComments-attachment/main.case.txt:339 # needs doc comments
 flan/docComments/docComments-attachment/main.case.txt:343 # needs --debug-ast
-flan/docComments/docComments-attachment/main.case.txt:347 # needs Rust `fvi`
+flan/docComments/docComments-attachment/main.case.txt:347 # needs --debug-ast
 flan/docComments/docComments-rejects/main.case.txt:7 # needs doc comments
 flan/docComments/docComments-rejects/main.case.txt:14 # needs doc comments
 flan/docComments/docComments-rejects/main.case.txt:21 # needs doc comments
@@ -256,7 +256,7 @@ flan/docComments/docComments-rejects/main.case.txt:63 # needs doc comments
 flan/docComments/docComments-rejects/main.case.txt:84 # needs classes
 flan/docComments/docComments-sections/main.case.txt:20 # needs doc comments
 flan/docComments/docComments-sections/main.case.txt:24 # needs --debug-ast
-flan/docComments/docComments-sections/main.case.txt:33 # needs Rust `fvi`
+flan/docComments/docComments-sections/main.case.txt:33 # needs --debug-ast
 flan/docComments/docComments-sections/main.case.txt:42 # needs --debug-ast
 flan/docComments/docComments-sections/main.case.txt:50 # needs doc comments
 flan/docComments/docComments-sections/main.case.txt:57 # needs doc comments
@@ -275,9 +275,11 @@ flan/errors/errors-problems/main.case.txt # needs import statements
 flan/errors/errors-stack/main.case.txt:14 # needs import statements
 flan/errors/errors-stack/main.case.txt:47 # needs import statements
 flan/errors/errors-stack/main.case.txt:79 # needs import statements
-flan/errors/errors-throw/main.case.txt:159 # needs prelude `dataFormats`
-flan/errors/errors-throw/main.case.txt:225 # needs --debug-ast
-flan/errors/errors-throw/main.case.txt:248 # needs --debug-ast
+flan/errors/errors-throw/main.case.txt:150 # needs serialized fval1: AST input
+flan/errors/errors-throw/main.case.txt:157 # needs serialized fval1: AST input
+flan/errors/errors-throw/main.case.txt:176 # needs prelude `dataFormats`
+flan/errors/errors-throw/main.case.txt:251 # needs --debug-ast
+flan/errors/errors-throw/main.case.txt:274 # needs --debug-ast
 flan/errors/errors-try.case.txt # needs --debug-ast
 flan/exit/exit-status.case.txt:25 # needs import statements
 flan/exit/exit-status.case.txt:66 # needs import statements
@@ -533,7 +535,7 @@ flan/userClasses/userClasses-constMemberGuards/main.case.txt:409 # needs seriali
 flan/userClasses/userClasses-constMemberGuards/main.case.txt:413 # needs serialized fval1: AST input
 flan/userClasses/userClasses-constMemberGuards/main.case.txt:420 # needs serialized fval1: AST input
 flan/userClasses/userClasses-debug/main.case.txt:10 # needs import statements
-flan/userClasses/userClasses-debug/main.case.txt:15 # needs Rust `fvi`
+flan/userClasses/userClasses-debug/main.case.txt:15 # needs classes
 flan/userClasses/userClasses-definitions/main.case.txt # needs classes
 flan/userClasses/userClasses-docComments/main.case.txt:9 # needs --debug-ast
 flan/userClasses/userClasses-docComments/main.case.txt:18 # needs --debug-ast
@@ -818,7 +820,7 @@ flan/variables/variables-assign-rejects.case.txt:77 # needs serialized fval1: AS
 flan/variables/variables-assign-rejects.case.txt:84 # needs serialized fval1: AST input
 flan/variables/variables-assign-rejects.case.txt:91 # needs serialized fval1: AST input
 flan/variables/variables-assign-rejects.case.txt:98 # needs serialized fval1: AST input
-flan/variables/variables-let.case.txt:75 # differs: Array spreads (`...`) are not supported yet.
+flan/variables/variables-let.case.txt:75 # needs array spreads
 flan/vats/vats-callbacks/main.case.txt # needs prelude `dataFormats`
 flan/vats/vats-calls/main.case.txt # needs prelude `dataFormats`
 flan/vats/vats-children/main.case.txt # needs prelude `dataFormats`
@@ -876,18 +878,6 @@ flan/vats/vats-iotas/main.case.txt:12 # needs prelude `dataFormats`
 flan/vats/vats-iotas/main.case.txt:32 # needs prelude `dataFormats`
 flan/vats/vats-iotas/main.case.txt:39 # needs prelude `dataFormats`
 flan/vats/vats-iotas/main.case.txt:56 # needs import statements
-flan/vats/vats-topLevel/main.case.txt:20 # needs prelude `dataFormats`
-flan/vats/vats-topLevel/main.case.txt:37 # needs prelude `dataFormats`
-flan/vats/vats-topLevel/main.case.txt:49 # needs prelude `dataFormats`
-flan/vats/vats-topLevel/main.case.txt:55 # needs prelude `dataFormats`
-flan/vats/vats-topLevel/main.case.txt:62 # needs prelude `dataFormats`
-flan/vats/vats-topLevel/main.case.txt:73 # needs prelude `dataFormats`
-flan/vats/vats-topLevel/main.case.txt:88 # needs prelude `dataFormats`
-flan/vats/vats-topLevel/main.case.txt:102 # needs prelude `dataFormats`
-flan/vats/vats-topLevel/main.case.txt:109 # needs prelude `dataFormats`
-flan/vats/vats-topLevel/main.case.txt:119 # needs prelude `dataFormats`
-flan/vats/vats-topLevel/main.case.txt:127 # needs Rust `fvi`
-flan/vats/vats-topLevel/main.case.txt:140 # needs prelude `dataFormats`
-flan/vats/vats-topLevel/main.case.txt:150 # needs prelude `dataFormats`
+flan/vats/vats-topLevel/main.case.txt # needs prelude `dataFormats`
 flan/while/while-results.case.txt:52 # needs import statements
 flan/while/while-results.case.txt:64 # needs import statements

@@ -190,7 +190,7 @@ flan/docComments/docComments-rejects/main.case.txt:136
 flan/errors/errors-ignoredResults.case.txt
 flan/errors/errors-stack/main.case.txt:104
 flan/errors/errors-throw/main.case.txt:63
-flan/errors/errors-throw/main.case.txt:149
+flan/errors/errors-throw/main.case.txt:166
 flan/exit/exit-status.case.txt:33
 flan/exit/exit-status.case.txt:37
 flan/exit/exit-status.case.txt:40
