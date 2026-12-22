@@ -349,6 +349,15 @@ describe('a block with a breaker', () => {
         .toBe(1n);
     });
 
+    test('a breaker which a nested function breaks to is made, but takes no `iota`, since no program can reach it', () => {
+      expect(run('{ const before = intrinsics.iota().sequence; unused const x = block k { (fn () { break k 1 })() }; => intrinsics.iota().sequence - before }'))
+        .toBe(2n);
+      expect(run('{ const before = intrinsics.iota().sequence; unused const x = block k { (fn () { (breaker k).break(1) })() }; => intrinsics.iota().sequence - before }'))
+        .toBe(2n);
+      expect(run('{ const before = intrinsics.iota().sequence; unused const x = block k { => (fn () { => breaker k })().class }; => intrinsics.iota().sequence - before }'))
+        .toBe(3n);
+    });
+
     test('a block with no breaker takes no `iota`', () => {
       expect(run('{ const before = intrinsics.iota().sequence; => { => intrinsics.iota().sequence - before } }')).toBe(1n);
       expect(run('{ const before = intrinsics.iota().sequence; => { unused const a = { => 1 }; => intrinsics.iota().sequence - before } }'))

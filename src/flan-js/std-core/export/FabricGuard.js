@@ -1,6 +1,6 @@
 import {
   BaseFabricValue, FabricArray, FabricBoolean, FabricClass, FabricFunction,
-  FabricObject, FabricSymbol, FabricUserObject
+  FabricObject, FabricSymbol, FabricUserObject, SystemIotas
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError, SpanText } from '@this/error';
 import { MessageText } from '@this/text-syntax';
@@ -10,6 +10,7 @@ import { FabricForwarder } from '#x/FabricForwarder';
 /** @typedef {import('@this/data-model').Caller} Caller */
 /** @typedef {import('@this/data-model').FabricIota} FabricIota */
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
+/** @typedef {import('@this/data-model').IotaMaker} IotaMaker */
 /** @typedef {{ path?: string, start?: number, length?: number }} ErrorSpan */
 
 /**
@@ -266,7 +267,8 @@ export class FabricGuard extends FabricObject {
    * Makes an exact-value guard accepting only values equal to `value` by
    * `:==:`.
    *
-   * @param {IotaFactory} iotaFactory The vat's `iota` factory.
+   * @param {IotaMaker} iotaFactory The vat's `iota` factory, or
+   *   `SystemIotas.INTERNAL` for a guard which no program can reach.
    * @param {BaseFabricValue} value The expected value.
    * @param {?string} [explicitName] Explicit name from `name:`, or `null`.
    * @param {?ErrorSpan} [span] Span from `span:`, or `null`.
@@ -403,7 +405,9 @@ export class FabricGuard extends FabricObject {
       return FabricGuard.exact(iotaFactory, unique[0], explicitName, span);
     }
 
-    const exacts = unique.map((v) => FabricGuard.exact(iotaFactory, v));
+    // No program can reach these: it has only the union.
+    const exacts = unique.map((v) =>
+      FabricGuard.exact(SystemIotas.INTERNAL, v));
 
     return /** @type {FabricGuard} */ (
       FabricGuard.union(iotaFactory, exacts, explicitName, span));

@@ -18,11 +18,12 @@ A breaker is an [object](../../../../../docs/manual/runtime/object.md), and has
 what every object has. The one which each evaluation of a `block` makes takes
 the next `iota` sequence number of its
 [vat](../../../../../docs/manual/runtime/README.md#vats), as any object a
-program makes does. An implementation need not make a breaker which nothing can
-observe (one whose `block`'s only uses of it are calls of its `break` there, as
-`return`, `break`, and `continue` make): so which sequence numbers breakers
-take, and how many, is not promised, and the numbers of other `iota`s made after
-a `block` runs may differ from one implementation to another.
+program makes does, if the program can reach it: if it refers to the breaker
+somewhere in the `block` other than to call its `break`, as `breaker k` does
+(and `break k`, `return`, `break`, and `continue` do not). A breaker which
+nothing can observe takes no
+[number](../../../../../docs/manual/runtime/iota.md#as-a-program-runs), and an
+implementation need not make it.
 
 A breaker is live while the `block` which made it is being evaluated, and
 finished once that `block` has produced its result, whether by a `break` or not.

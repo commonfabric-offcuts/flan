@@ -18,6 +18,7 @@
 
   "dependencies": {
     "@this/cli-common": "*",
-    "@this/error": "*"
+    "@this/error": "*",
+    "@this/session-editor": "*"
   }
 }

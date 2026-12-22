@@ -85,7 +85,6 @@ how [`flan`](../tools/flan.md) prints the value of a program given with
 this form with `core:dataFormats`' `debug`, which is data anyone can have, never
 shows state.
 
-<!-- examples: skip: exact sequence numbers are not specified -->
 ```console
 $ flan
 > stdout

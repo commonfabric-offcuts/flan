@@ -223,12 +223,12 @@ describe('Vat', () => {
     expect(out1.iota.sequence).toBe(out2.iota.sequence);
   });
 
-  test('mints per-vat built-ins in deterministic `0+` order, omitting absent capabilities', () => {
+  test('numbers its intrinsics, its exit breaker, and its grant\'s objects, in order', () => {
     const bare = new Vat(ImportSources.CORE);
 
+    expect(bare.intrinsics.iota.sequence).toBe(0n);
     expect(/** @type {FabricBreaker} */ (bare.intrinsics.vatExit).iota.sequence)
-      .toBe(0n);
-    expect(bare.intrinsics.iota.sequence).toBe(1n);
+      .toBe(1n);
     expect(bare.makeIota().sequence).toBe(2n);
 
     const opener = Object.freeze({
@@ -242,11 +242,12 @@ describe('Vat', () => {
     const dbg  = /** @type {FabricDebugger} */ (
       full.capabilityElseNull('debugger'));
     const seqs = [
-      ...BuiltIns.NAMES.map((name) =>
-        /** @type {*} */ (full.capabilityElseNull(name)).iota.sequence),
-      dbg.format.iota.sequence,
-      /** @type {FabricBreaker} */ (full.intrinsics.vatExit).iota.sequence,
       full.intrinsics.iota.sequence,
+      /** @type {FabricBreaker} */ (full.intrinsics.vatExit).iota.sequence,
+      dbg.iota.sequence,
+      dbg.format.iota.sequence,
+      ...BuiltIns.NAMES.slice(1).map((name) =>
+        /** @type {*} */ (full.capabilityElseNull(name)).iota.sequence),
       full.makeIota().sequence
     ];
 

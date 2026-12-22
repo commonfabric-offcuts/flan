@@ -49,12 +49,9 @@ describe('BuiltIns', () => {
       fileSystem: NO_FILES, vats: VatMaker.STANDARD, debugger: true
     }));
 
-    const derived = FabricIntrinsics.INSTANCE.withOverrides({});
-
     expect(FabricTty.RECORD.size).toBeGreaterThan(0);
     expect(FabricErrors.RECORD.size).toBeGreaterThan(0);
     expect(FabricGuards.RECORD.size).toBeGreaterThan(0);
-    expect(derived).toBeDefined();
 
     const classes = [
       FabricClass.ANY, FabricClass.VALUE, FabricClass.OBJECT, FabricClass.CLASS,
@@ -80,8 +77,7 @@ describe('BuiltIns', () => {
         (cls) => [cls.iota.sequence, cls.metaclass.iota.sequence]),
       ...sharedObjects.map(
         (obj) => /** @type {FabricObject} */ (obj).iota.sequence),
-      FabricIntrinsics.INSTANCE.iota.sequence,
-      derived.iota.sequence
+      FabricIntrinsics.INSTANCE.iota.sequence
     ];
 
     for (const seq of sharedSeqs) {
@@ -111,8 +107,8 @@ describe('BuiltIns', () => {
 
   test('`NAMES` lists the built-in grant objects, and `NO_FACILITIES` asks for none', () => {
     expect(BuiltIns.NAMES).toStrictEqual([
-      'stdout', 'stderr', 'stdin', 'fileSystem', 'terminal', 'vats',
-      'debugger'
+      'debugger', 'fileSystem', 'stderr', 'stdin', 'stdout', 'terminal',
+      'vats'
     ]);
     expect(Object.isFrozen(BuiltIns.NAMES)).toBe(true);
     expect(Object.isFrozen(BuiltIns.NO_FACILITIES)).toBe(true);
@@ -146,14 +142,14 @@ describe('BuiltIns', () => {
     expect(dbg.format).toBeInstanceOf(FabricDebuggerFormat);
 
     const expected = [
-      [bindings.get('stdout'), 0n, 'stdout'],
-      [bindings.get('stderr'), 1n, 'stderr'],
-      [bindings.get('stdin'), 2n, 'stdin'],
-      [bindings.get('fileSystem'), 3n, 'fileSystem'],
-      [bindings.get('terminal'), 4n, 'terminal'],
-      [bindings.get('vats'), 5n, 'vats'],
-      [dbg, 6n, 'debugger'],
-      [dbg.format, 7n, 'debuggerFormat']
+      [dbg, 0n, 'debugger'],
+      [dbg.format, 1n, 'debuggerFormat'],
+      [bindings.get('fileSystem'), 2n, 'fileSystem'],
+      [bindings.get('stderr'), 3n, 'stderr'],
+      [bindings.get('stdin'), 4n, 'stdin'],
+      [bindings.get('stdout'), 5n, 'stdout'],
+      [bindings.get('terminal'), 6n, 'terminal'],
+      [bindings.get('vats'), 7n, 'vats']
     ];
 
     for (const [value, seq, name] of expected) {
@@ -174,11 +170,11 @@ describe('BuiltIns', () => {
     const out      = /** @type {FabricOutputStream} */ (bindings.get('stdout'));
     const dbg      = /** @type {FabricDebugger} */ (bindings.get('debugger'));
 
-    expect([...bindings.keys()]).toStrictEqual(['stdout', 'debugger']);
-    expect(BuiltIns.namesOf(facilities)).toStrictEqual(['stdout', 'debugger']);
-    expect(out.iota.sequence).toBe(0n);
-    expect(dbg.iota.sequence).toBe(1n);
-    expect(dbg.format.iota.sequence).toBe(2n);
+    expect([...bindings.keys()]).toStrictEqual(['debugger', 'stdout']);
+    expect(BuiltIns.namesOf(facilities)).toStrictEqual(['debugger', 'stdout']);
+    expect(dbg.iota.sequence).toBe(0n);
+    expect(dbg.format.iota.sequence).toBe(1n);
+    expect(out.iota.sequence).toBe(2n);
     expect(factory.makeIota().sequence).toBe(3n);
   });
 

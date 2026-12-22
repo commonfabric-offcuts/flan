@@ -69,13 +69,13 @@ program:1:72-83: Cannot return: its function call has finished.
 exit 1
 
 #
-# Which `iota` sequence numbers breakers take is not promised (an
-# implementation need not make a breaker nothing can observe), but `iota`s
-# made before and after a call are still in order.
+# A `return` refers to its breaker only to `break` it, so the breaker takes no
+# `iota` sequence number, and what is made before and after a call is numbered
+# as though there were none. Here, `f` takes the one between.
 #
 
-$ flan --eval 'const a = intrinsics.iota(); fn f() { return 1 }; f(); const b = intrinsics.iota(); => (a < b)'
-true
+$ flan --eval 'const a = intrinsics.iota(); fn f() { return 1 }; f(); const b = intrinsics.iota(); => b.sequence - a.sequence'
+2
 --
 
 #

@@ -83,6 +83,15 @@ a: 1 [${ONE}] needs z
   });
 });
 
+describe('parse(), with `withoutReason`', () => {
+  test('leaves out the entries with that reason alone', () => {
+    const list = ExpectedFailures.parse(LIST, { withoutReason: 'needs x' });
+
+    expect(list.reasonFor('a/a-one.case.txt', ONE)).toBeNull();
+    expect(list.reasonFor('a/a-one.case.txt', ONE_AGAIN)).toBe('needs y');
+  });
+});
+
 describe('unknownIn()', () => {
   test('gives `null` where the suite has every command', () => {
     expect(ExpectedFailures.parse(LIST).unknownIn(FILES)).toBeNull();

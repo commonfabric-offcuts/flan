@@ -1,3 +1,4 @@
+import { SystemIotas } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { FabricBreaker } from '@this/std-core';
 
@@ -24,8 +25,8 @@ import { BreakSignal } from '#p/BreakSignal';
  * comes back as the expression's value and is taken as what the block
  * produces, a breaking value for another block being handed on. When every
  * reference to the breaker is such a call, no breaker is made: no local slot
- * is allocated, and no `iota` sequence number is used (the manual does not
- * promise breakers' numbers).
+ * is allocated. One which is made, and is referred to only to call its `break`,
+ * no program can reach, so it takes no `iota` sequence number either.
  */
 export class BreakerExec {
   /** @type {string} The name the breaker carries for errors. */
@@ -49,6 +50,9 @@ export class BreakerExec {
    */
   #target;
 
+  /** @type {boolean} Whether no program can reach the breaker. */
+  #isInternal;
+
   /**
    * Constructs an instance.
    *
@@ -60,13 +64,16 @@ export class BreakerExec {
    *   (the default) if no breaker is made.
    * @param {?object} [target] The target which this block's breaking values
    *   carry (see `BreakSignal.newTarget()`), or `null` if none are given.
+   * @param {boolean} [isInternal] Whether no program can reach the breaker,
+   *   which then takes no number of the vat's (`false` by default).
    */
-  constructor(name, expr, span, slot = -1, target = null) {
-    this.#name   = name;
-    this.#slot   = slot;
-    this.#expr   = expr;
-    this.#span   = span;
-    this.#target = target;
+  constructor(name, expr, span, slot = -1, target = null, isInternal = false) {
+    this.#name       = name;
+    this.#slot       = slot;
+    this.#expr       = expr;
+    this.#span       = span;
+    this.#target     = target;
+    this.#isInternal = isInternal;
     Object.freeze(this);
   }
 
@@ -80,11 +87,12 @@ export class BreakerExec {
 
   /**
    * Makes a new breaker (when {@link #slot} is non-negative), with the next
-   * `iota` of the frame's vat, stores it in `frame.locals`, and evaluates the
-   * expression. An escape by this breaker, while the expression is being
-   * evaluated, ends that evaluation; anything else thrown, an error or an
-   * escape by another breaker, goes on out. A breaking value for this block
-   * is taken as what it produces. Once this returns, the breaker is finished.
+   * `iota` of the frame's vat unless no program can reach it, stores it in
+   * `frame.locals`, and evaluates the expression. An escape by this breaker,
+   * while the expression is being evaluated, ends that evaluation; anything
+   * else thrown, an error or an escape by another breaker, goes on out. A
+   * breaking value for this block is taken as what it produces. Once this
+   * returns, the breaker is finished.
    *
    * @param {ExecFrame} frame The activation frame.
    * @returns {?BaseFabricValue} What the escape or the breaking value gives,
@@ -110,7 +118,9 @@ export class BreakerExec {
       throw FlanArgError.mustBe('frame', 'a frame of a vat');
     }
 
-    const breaker = new FabricBreaker(iotaFactory.makeIota(), this.#name);
+    const breaker = new FabricBreaker(
+      (this.#isInternal ? SystemIotas.INTERNAL : iotaFactory).makeIota(),
+      this.#name);
 
     frame.locals[this.#slot] = breaker;
 

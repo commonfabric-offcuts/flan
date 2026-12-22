@@ -69,9 +69,9 @@ A **vat** is where a program runs: one thread of control, and the
 [identity-bearing objects](#identity-bearing-objects) made in it. Evaluation
 in a vat is deterministic, and the same in every implementation of a release:
 nothing in a vat varies but its input (see [determinism](#determinism)). So the
-order in which a program makes its objects is the same in every run and in every
-implementation, and so is the order of their
-[sequence numbers](./iota.md#sequence-numbers).
+objects which a program makes, and their [sequence
+numbers](./iota.md#sequence-numbers), are the same in every run and in every
+implementation.
 
 One run of `fvi` is one vat, however many values it reads. A program
 embedding the library makes a vat (`Vat`) and evaluates in environments made
@@ -162,10 +162,6 @@ things:
 
 These are gaps in the specification, which it has yet to close:
 
-* The exact [sequence numbers](./iota.md#sequence-numbers) of `iota`s are not
-  specified, but code can observe them: by `.sequence`, in the [`debug`
-  form](../../formats/debug.md#identity-bearing-objects), and in a [`flan`
-  hash](../../formats/hashing.md#the-flan-algorithm).
 * After a read fails, how much of the input it took is not specified, and so
   neither is what a later read of the stream gives (see [mixing
   reads](./streams.md#mixing-reads)).
@@ -266,8 +262,8 @@ of them:
   [class](./class.md); which of them an object is, is its class, which `.class`
   yields.
 
-Sequence numbers are given out by the vat, in the order user code makes its
-`iota`s, with built-in objects' numbers before any a program makes (see
+Sequence numbers are given out by the vat, in the order in which its `iota`s are
+made, those of its built-in objects before any which a program makes (see
 [sequence numbers](./iota.md#sequence-numbers));
 [`intrinsics.iota()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#iota)
 is the one method that makes an `iota` alone.
