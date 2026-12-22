@@ -14,7 +14,7 @@ use flan_fval1::internal::word_form_ahead;
 use flan_util::{Span, Wtf8Buf, Wtf8String};
 
 use crate::check::push_expr_children;
-use crate::class_checks::{CLASS_METHOD_NAMES, ShadowScope};
+use crate::class_checks::CLASS_METHOD_NAMES;
 use crate::lexer::{FlanToken, FlanTokenKind, LineModeState};
 
 use super::{
@@ -144,8 +144,10 @@ impl<'a> Parser<'a> {
         }
 
         // With no `extends`, the superclass is an unspanned reference to `Object`.
+        let obj_name = Wtf8String::from("Object");
+        self.record_var_ref(&obj_name, first_pos);
         let superclass = Box::new(Expr::Var {
-            name: Wtf8String::from("Object"),
+            name: obj_name,
             span: Span::default(),
         });
 
@@ -204,11 +206,9 @@ impl<'a> Parser<'a> {
         let own_name = name
             .clone()
             .unwrap_or_else(|| Wtf8String::from("(anonymous)"));
-        let prev_declared = std::mem::take(&mut self.declared);
-        self.outer_scopes.push(prev_declared);
-        self.declared.insert(own_name, DeclKind::Class);
-        let own_scope = std::mem::take(&mut self.declared);
-        self.outer_scopes.push(own_scope);
+        self.decl_scopes.push_scope();
+        self.decl_scopes.insert(own_name, DeclKind::Class);
+        self.decl_scopes.push_scope();
 
         let outer_this = self.this_allowed;
         let outer_in_class = self.in_class;
@@ -296,7 +296,7 @@ impl<'a> Parser<'a> {
                 } else {
                     DeclKind::InstanceVar
                 };
-                self.declared.insert(var.name.clone(), decl_kind);
+                self.decl_scopes.insert(var.name.clone(), decl_kind);
                 let assign = AssignStmt {
                     name: var.name.clone(),
                     name_span: var.name_span.clone(),
@@ -375,7 +375,7 @@ impl<'a> Parser<'a> {
                 };
                 let mut func = take_fn_def(&mut pr.expr);
                 let fname = func.name.clone().expect("helper function has name");
-                self.declared.insert(fname, DeclKind::Function);
+                self.decl_scopes.insert(fname, DeclKind::Function);
                 func.unused = marked_unused;
                 if is_static {
                     state.static_funcs.push(func);
@@ -401,7 +401,7 @@ impl<'a> Parser<'a> {
                     );
                 };
                 let cls_name_span = cls.name_span.clone();
-                if self.declared.contains_key(&member_name) {
+                if self.decl_scopes.contains_in_current(&member_name) {
                     return Err(self.syn_msg(
                         kw_pos,
                         format!(
@@ -410,7 +410,8 @@ impl<'a> Parser<'a> {
                         ),
                     ));
                 }
-                self.declared.insert(member_name.clone(), DeclKind::Class);
+                self.decl_scopes
+                    .insert(member_name.clone(), DeclKind::Class);
                 let span = self.span_from(member_start);
                 let name_span = cls_name_span.unwrap_or_else(|| span.clone());
                 let var = ClassVarDecl {
@@ -523,7 +524,7 @@ impl<'a> Parser<'a> {
                     self.check_static_not_after(word_str, &name_tok)?;
                     let var_name = self.name_from(&name_tok, true)?;
                     self.check_not_block_name(&var_name, name_tok.pos)?;
-                    if self.declared.contains_key(&var_name) {
+                    if self.decl_scopes.contains_in_current(&var_name) {
                         return Err(self.syn_msg(
                             name_tok.pos,
                             format!("Cannot declare `{}` twice.", reference_text_of(&var_name)),
@@ -568,7 +569,7 @@ impl<'a> Parser<'a> {
                     } else {
                         DeclKind::InstanceVar
                     };
-                    self.declared.insert(var_name.clone(), decl_kind);
+                    self.decl_scopes.insert(var_name.clone(), decl_kind);
 
                     if mutable && opt {
                         // `let ?x` (or `let x :: ?G`) starts holding `void` via
@@ -615,7 +616,7 @@ impl<'a> Parser<'a> {
                             self.check_static_not_after(word_str, &name_tok)?;
                             let var_name = self.name_from(&name_tok, true)?;
                             self.check_not_block_name(&var_name, name_tok.pos)?;
-                            if self.declared.contains_key(&var_name) {
+                            if self.decl_scopes.contains_in_current(&var_name) {
                                 return Err(self.syn_msg(
                                     name_tok.pos,
                                     format!(
@@ -660,7 +661,7 @@ impl<'a> Parser<'a> {
                             } else {
                                 DeclKind::InstanceVar
                             };
-                            self.declared.insert(var_name.clone(), decl_kind);
+                            self.decl_scopes.insert(var_name.clone(), decl_kind);
                             if mutable && opt {
                                 state.static_init_from.get_or_insert(member_start);
                                 state.static_inits.push(AssignStmt {
@@ -777,7 +778,7 @@ impl<'a> Parser<'a> {
                                 is_static: true,
                             };
                             stack.push(ParseFrame::ClassBody(Box::new(state)));
-                            return self.start_class(&next, stack);
+                            return Ok(Step::Call(Task::Class { first: next }));
                         }
                         Some("final") => {
                             if let Some(pos) = marked_unused {
@@ -796,7 +797,7 @@ impl<'a> Parser<'a> {
                                     is_static: true,
                                 };
                                 stack.push(ParseFrame::ClassBody(Box::new(state)));
-                                return self.start_class(&next, stack);
+                                return Ok(Step::Call(Task::Class { first: next }));
                             } else if after_fin.is_word(self.src(), "public") {
                                 let pub_tok = self.lexer.next_token()?;
                                 self.lexer.end_at_line_breaks();
@@ -962,7 +963,7 @@ impl<'a> Parser<'a> {
                         is_static: false,
                     };
                     stack.push(ParseFrame::ClassBody(Box::new(state)));
-                    return self.start_class(&token, stack);
+                    return Ok(Step::Call(Task::Class { first: token }));
                 }
                 _ => {
                     return Err(self.mismatch(
@@ -980,11 +981,8 @@ impl<'a> Parser<'a> {
         self.nesting -= 1;
         self.this_allowed = state.outer_this;
         self.in_class = state.outer_in_class;
-        self.declared = self
-            .outer_scopes
-            .pop()
-            .expect("balanced class member scope");
-        self.declared = self.outer_scopes.pop().expect("balanced class name scope");
+        self.decl_scopes.pop_scope();
+        self.decl_scopes.pop_scope();
 
         // Drop implicit `let ?x` initializers when a constructor parameter binds `x`.
         if !state.implicit_inits.is_empty()
@@ -1044,7 +1042,7 @@ impl<'a> Parser<'a> {
         let static_constructor =
             build_static_constructor(state.static_block, state.static_inits, static_span);
 
-        let mut def = ClassDef {
+        let def = ClassDef {
             name: state.name,
             name_span: state.name_span,
             is_final: state.is_final,
@@ -1063,7 +1061,7 @@ impl<'a> Parser<'a> {
             span: class_span,
         };
         if def.has_statics() {
-            rewrite_state_refs(&mut def);
+            self.has_class_with_statics = true;
         }
 
         Ok(Step::Done(Ret::Primary(PrimaryResult {
@@ -1125,9 +1123,22 @@ impl<'a> Parser<'a> {
             }
         }
 
+        let ivar_arg_decls: HashSet<&Wtf8String> = arg_decls
+            .iter()
+            .copied()
+            .filter(|n| ivar_names.contains(*n))
+            .collect();
+
         for init in inits {
             let is_member = matches!(init.value, Expr::Class(_));
-            if let Some((ref_name, ref_span)) = first_free_occurrence_in(&init.value, &arg_decls) {
+            let maybe_has_arg_ref = match (init.span.start, init.span.length) {
+                (Some(s), Some(l)) => self.any_var_ref_in_cp_range(&arg_decls, s, s + l),
+                _ => true,
+            };
+            if maybe_has_arg_ref
+                && let Some((ref_name, ref_span)) =
+                    first_free_occurrence_in(&init.value, &arg_decls)
+            {
                 if !ivar_names.contains(&ref_name) {
                     let shown = reference_text_of(&ref_name);
                     let where_text = if is_member {
@@ -1154,7 +1165,10 @@ impl<'a> Parser<'a> {
                 }
             }
 
-            if let Expr::Class(ref mcls) = init.value {
+            if !ivar_arg_decls.is_empty()
+                && maybe_has_arg_ref
+                && let Expr::Class(ref mcls) = init.value
+            {
                 let own_name = mcls.own_name();
                 let own_static: HashSet<&Wtf8String> = mcls
                     .static_vars
@@ -1167,8 +1181,7 @@ impl<'a> Parser<'a> {
                  -> Result<(), ParseError> {
                     for p in &f.params {
                         if let Some(ref g) = p.guard
-                            && arg_decls.contains(&g.name)
-                            && ivar_names.contains(&g.name)
+                            && ivar_arg_decls.contains(&g.name)
                             && g.name != own_name
                             && (!skip_own_static || !own_static.contains(&g.name))
                         {
@@ -1191,8 +1204,7 @@ impl<'a> Parser<'a> {
                             ResultGuard::Void(_) => None,
                         };
                         if let Some(g) = g
-                            && arg_decls.contains(&g.name)
-                            && ivar_names.contains(&g.name)
+                            && ivar_arg_decls.contains(&g.name)
                             && g.name != own_name
                             && (!skip_own_static || !own_static.contains(&g.name))
                         {
@@ -1220,8 +1232,8 @@ impl<'a> Parser<'a> {
 
                 // Superclass and static constructor run as the member class is made.
                 let mut make_targets: HashSet<&Wtf8String> = HashSet::new();
-                for &n in &arg_decls {
-                    if ivar_names.contains(n) && n != &own_name && !own_static.contains(n) {
+                for &n in &ivar_arg_decls {
+                    if n != &own_name && !own_static.contains(n) {
                         make_targets.insert(n);
                     }
                 }
@@ -1830,51 +1842,71 @@ fn build_static_constructor(
     }
 }
 
-/// Rewrites `class.<name>` and `<C>.<name>` references inside `def` that reach
-/// its private static variables, static member classes, or static helper
-/// functions into `Expr::StaticRef` (and helper calls into `Expr::Call` of
-/// `Expr::StaticRef`), mirroring JS `LanguageParser.#withStateRefs` and
-/// `ClassRefs.stateRefsOf`. Iterative so arbitrarily deep ASTs stay safe on a
-/// 1 MiB stack.
-fn rewrite_state_refs(def: &mut ClassDef) {
-    let own_name = def.own_name();
-    let name_hidden = def.instance_vars.iter().any(|v| v.name == own_name)
-        || def
-            .instance_funcs
-            .iter()
-            .any(|f| f.name.as_ref() == Some(&own_name))
-        || def.static_vars.iter().any(|v| v.name == own_name)
-        || def
-            .static_funcs
-            .iter()
-            .any(|f| f.name.as_ref() == Some(&own_name));
+/// Single-pass top-down rewrite of `class.<name>` and `<C>.<name>` references
+/// across an entire parsed program into `Expr::StaticRef` (and helper calls
+/// into `Expr::Call` of `Expr::StaticRef`), mirroring JS
+/// `LanguageParser.#withStateRefs` and `ClassRefs.stateRefsOf`. Iterative and
+/// O(N) even for arbitrarily deeply nested classes.
+pub(super) fn rewrite_all_state_refs(
+    statements: &mut [Statement],
+    result: &mut Option<BlockResult>,
+) {
+    struct ClassStaticInfo {
+        cvars: HashSet<Wtf8String>,
+        static_funcs: HashSet<Wtf8String>,
+        static_methods: HashSet<Wtf8String>,
+    }
 
-    let cvars: HashSet<Wtf8String> = def.static_vars.iter().map(|v| v.name.clone()).collect();
-    let static_funcs: HashSet<Wtf8String> = def
-        .static_funcs
-        .iter()
-        .filter_map(|f| f.name.clone())
-        .collect();
-    let static_methods: HashSet<Wtf8String> = def
-        .static_methods
-        .iter()
-        .filter_map(|m| m.name.clone())
-        .collect();
+    struct TargetBindings {
+        stacks: HashMap<Wtf8String, Vec<Option<usize>>>,
+        undo: Vec<Wtf8String>,
+    }
+
+    impl TargetBindings {
+        fn new() -> Self {
+            Self {
+                stacks: HashMap::new(),
+                undo: Vec::new(),
+            }
+        }
+
+        #[inline]
+        fn mark(&self) -> usize {
+            self.undo.len()
+        }
+
+        #[inline]
+        fn push(&mut self, name: Wtf8String, val: Option<usize>) {
+            self.stacks.entry(name.clone()).or_default().push(val);
+            self.undo.push(name);
+        }
+
+        fn restore(&mut self, mark: usize) {
+            while self.undo.len() > mark {
+                let name = self.undo.pop().expect("undo length > mark");
+                if let Some(stack) = self.stacks.get_mut(&name) {
+                    stack.pop();
+                    if stack.is_empty() {
+                        self.stacks.remove(&name);
+                    }
+                }
+            }
+        }
+
+        #[inline]
+        fn get(&self, name: &Wtf8String) -> Option<usize> {
+            self.stacks
+                .get(name)
+                .and_then(|s| s.last().copied().flatten())
+        }
+    }
 
     let this_name = Wtf8String::from("this");
     let class_kw = Wtf8String::from("class");
     let super_kw = Wtf8String::from("super");
 
-    let target_matches = |target: &Expr, shadow: &ShadowScope| -> bool {
-        let Expr::Var { name, .. } = target else {
-            return false;
-        };
-        if name == &class_kw {
-            !shadow.contains(&this_name) && !shadow.contains(&class_kw)
-        } else {
-            name == &own_name && !name_hidden && !shadow.contains(&own_name)
-        }
-    };
+    let mut infos: Vec<ClassStaticInfo> = Vec::new();
+    let mut bindings = TargetBindings::new();
 
     enum MutWork<'a> {
         Expr(&'a mut Expr),
@@ -1882,37 +1914,76 @@ fn rewrite_state_refs(def: &mut ClassDef) {
         FnDef(&'a mut FnDef),
         ClassDef(&'a mut ClassDef),
         CallArg(&'a mut CallArg),
-        RestoreShadow(usize),
-        PushShadow(Wtf8String),
+        Restore(usize),
+        Shadow(Wtf8String),
+        Bind(Wtf8String, Option<usize>),
     }
 
-    let mut shadow = ShadowScope::new();
+    fn push_block_stmts<'a>(stmts: &'a mut [Statement], stack: &mut Vec<MutWork<'a>>) {
+        let mut i = stmts.len();
+        let mut runs: Vec<(usize, usize)> = Vec::new();
+        while i > 0 {
+            i -= 1;
+            if matches!(stmts[i], Statement::Fn(_) | Statement::Class(_)) {
+                let end = i + 1;
+                while i > 0 && matches!(stmts[i - 1], Statement::Fn(_) | Statement::Class(_)) {
+                    i -= 1;
+                }
+                runs.push((i, end));
+            } else {
+                runs.push((i, i + 1));
+            }
+        }
+        let mut rest = stmts;
+        for (start, _end) in runs {
+            let (head, tail) = rest.split_at_mut(start);
+            rest = head;
+            let is_run = matches!(tail.first(), Some(Statement::Fn(_) | Statement::Class(_)));
+            let run_names: Vec<Wtf8String> = if is_run {
+                tail.iter()
+                    .filter_map(|s| match s {
+                        Statement::Fn(f) => f.name.clone(),
+                        Statement::Class(c) => c.name.clone(),
+                        _ => None,
+                    })
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            for s in tail.iter_mut().rev() {
+                stack.push(MutWork::Stmt(s));
+            }
+            for n in run_names {
+                stack.push(MutWork::Shadow(n));
+            }
+        }
+    }
+
     let mut stack: Vec<MutWork<'_>> = Vec::new();
-    for f in def.static_funcs.iter_mut().rev() {
-        stack.push(MutWork::FnDef(f));
+    if let Some(res) = result {
+        stack.push(MutWork::Expr(res.expr.as_mut()));
     }
-    for m in def.static_methods.iter_mut().rev() {
-        stack.push(MutWork::FnDef(m));
-    }
-    stack.push(MutWork::FnDef(def.static_constructor.as_mut()));
-    for f in def.instance_funcs.iter_mut().rev() {
-        stack.push(MutWork::FnDef(f));
-    }
-    for m in def.instance_methods.iter_mut().rev() {
-        stack.push(MutWork::FnDef(m));
-    }
-    stack.push(MutWork::FnDef(def.instance_constructor.as_mut()));
+    push_block_stmts(statements, &mut stack);
 
     while let Some(item) = stack.pop() {
         match item {
-            MutWork::RestoreShadow(mark) => shadow.restore(mark),
-            MutWork::PushShadow(n) => shadow.push(n),
+            MutWork::Restore(mark) => bindings.restore(mark),
+            MutWork::Shadow(n) => {
+                if n == this_name || n == class_kw {
+                    bindings.push(class_kw.clone(), None);
+                }
+                bindings.push(n, None);
+            }
+            MutWork::Bind(n, val) => bindings.push(n, val),
             MutWork::FnDef(f) => {
-                let mark = shadow.mark();
-                stack.push(MutWork::RestoreShadow(mark));
+                let mark = bindings.mark();
+                stack.push(MutWork::Restore(mark));
                 for p in &f.params {
                     if let Some(ref n) = p.name {
-                        shadow.push(n.clone());
+                        if n == &this_name || n == &class_kw {
+                            bindings.push(class_kw.clone(), None);
+                        }
+                        bindings.push(n.clone(), None);
                     }
                 }
                 if f.binds_own_name {
@@ -1920,37 +1991,57 @@ fn rewrite_state_refs(def: &mut ClassDef) {
                         .name
                         .clone()
                         .unwrap_or_else(|| Wtf8String::from("(anonymous)"));
-                    shadow.push(own);
+                    if own == this_name || own == class_kw {
+                        bindings.push(class_kw.clone(), None);
+                    }
+                    bindings.push(own, None);
                 }
                 stack.push(MutWork::Expr(f.body.as_mut()));
             }
             MutWork::ClassDef(c) => {
-                // Nested class: `superclass` is in outer scope; class body shadows
-                // `this`/`class`/`super`/own_name/members.
-                let mut shadows: Vec<Wtf8String> = Vec::new();
+                // `superclass` evaluates in the outer scope; the class body
+                // enters `c`'s own static-ref scope and shadows outer classes.
+                let cid = if c.has_statics() {
+                    let id = infos.len();
+                    infos.push(ClassStaticInfo {
+                        cvars: c.static_vars.iter().map(|v| v.name.clone()).collect(),
+                        static_funcs: c
+                            .static_funcs
+                            .iter()
+                            .filter_map(|f| f.name.clone())
+                            .collect(),
+                        static_methods: c
+                            .static_methods
+                            .iter()
+                            .filter_map(|m| m.name.clone())
+                            .collect(),
+                    });
+                    Some(id)
+                } else {
+                    None
+                };
+
+                let mut member_shadows: Vec<Wtf8String> = Vec::new();
                 for f in &c.static_funcs {
                     if let Some(ref n) = f.name {
-                        shadows.push(n.clone());
+                        member_shadows.push(n.clone());
                     }
                 }
                 for v in &c.static_vars {
-                    shadows.push(v.name.clone());
+                    member_shadows.push(v.name.clone());
                 }
                 for f in &c.instance_funcs {
                     if let Some(ref n) = f.name {
-                        shadows.push(n.clone());
+                        member_shadows.push(n.clone());
                     }
                 }
                 for v in &c.instance_vars {
-                    shadows.push(v.name.clone());
+                    member_shadows.push(v.name.clone());
                 }
-                shadows.push(c.own_name());
-                shadows.push(this_name.clone());
-                shadows.push(class_kw.clone());
-                shadows.push(super_kw.clone());
+                let own_name = c.own_name();
 
-                let mark = shadow.mark();
-                stack.push(MutWork::RestoreShadow(mark));
+                let mark = bindings.mark();
+                stack.push(MutWork::Restore(mark));
                 for f in c.static_funcs.iter_mut().rev() {
                     stack.push(MutWork::FnDef(f));
                 }
@@ -1965,18 +2056,27 @@ fn rewrite_state_refs(def: &mut ClassDef) {
                     stack.push(MutWork::FnDef(m));
                 }
                 stack.push(MutWork::FnDef(c.instance_constructor.as_mut()));
-                for n in shadows {
-                    stack.push(MutWork::PushShadow(n));
+                // Push in reverse of execution order so that after `superclass`:
+                // 1. `own_name` -> `cid` (or `None` if no statics)
+                // 2. all members + `this` + `super` -> `None` (which also hides
+                //    `own_name` if a member shares `own_name`, matching `name_hidden`)
+                // 3. `class` -> `cid` (so `class.<x>` inside `c` always targets `c`).
+                stack.push(MutWork::Bind(class_kw.clone(), cid));
+                stack.push(MutWork::Bind(super_kw.clone(), None));
+                stack.push(MutWork::Bind(this_name.clone(), None));
+                for n in member_shadows {
+                    stack.push(MutWork::Bind(n, None));
                 }
+                stack.push(MutWork::Bind(own_name, cid));
                 stack.push(MutWork::Expr(c.superclass.as_mut()));
             }
             MutWork::Stmt(stmt) => match stmt {
                 Statement::Const(c) => {
-                    stack.push(MutWork::PushShadow(c.name.clone()));
+                    stack.push(MutWork::Shadow(c.name.clone()));
                     stack.push(MutWork::Expr(&mut c.value));
                 }
                 Statement::Let(l) => {
-                    stack.push(MutWork::PushShadow(l.name.clone()));
+                    stack.push(MutWork::Shadow(l.name.clone()));
                     if let Some(ref mut v) = l.value {
                         stack.push(MutWork::Expr(v));
                     }
@@ -2006,54 +2106,38 @@ fn rewrite_state_refs(def: &mut ClassDef) {
                 // First check if this expression itself should be rewritten to `StaticRef`
                 // or `Call(StaticRef, args)`.
                 let should_rewrite = match expr {
-                    Expr::Get { target, name, .. } if target_matches(target, &shadow) => {
-                        let mut getter_buf = Wtf8Buf::new();
-                        getter_buf.push_str("get ");
-                        getter_buf.push_wtf8(name);
-                        let getter_name = getter_buf.into_string();
-                        let is_class_meth = static_methods.contains(&getter_name)
-                            || getter_name
-                                .as_str()
-                                .is_some_and(|s| CLASS_METHOD_NAMES.contains(&s));
-                        if !is_class_meth && (cvars.contains(name) || static_funcs.contains(name)) {
-                            Some(1u8) // Get -> StaticRef
+                    Expr::Get { target, name, .. } => {
+                        if let Expr::Var { name: tname, .. } = target.as_ref()
+                            && let Some(cid) = bindings.get(tname)
+                        {
+                            let info = &infos[cid];
+                            let mut getter_buf = Wtf8Buf::new();
+                            getter_buf.push_str("get ");
+                            getter_buf.push_wtf8(name);
+                            let getter_name = getter_buf.into_string();
+                            let is_class_meth = info.static_methods.contains(&getter_name)
+                                || getter_name
+                                    .as_str()
+                                    .is_some_and(|s| CLASS_METHOD_NAMES.contains(&s));
+                            if !is_class_meth
+                                && (info.cvars.contains(name) || info.static_funcs.contains(name))
+                            {
+                                Some(1u8)
+                            } else {
+                                None
+                            }
                         } else {
                             None
                         }
                     }
                     Expr::MethodCall {
                         target, name, args, ..
-                    } if target_matches(target, &shadow) => {
-                        let is_class_meth = static_methods.contains(name)
-                            || name
-                                .as_str()
-                                .is_some_and(|s| CLASS_METHOD_NAMES.contains(&s))
-                            || name.as_bytes().starts_with(b"op ");
-                        if is_class_meth {
-                            None
-                        } else if name.as_bytes().starts_with(b"get ") && args.is_empty() {
-                            let member = name.slice_code_points(4, name.code_point_len());
-                            if cvars.contains(&member) || static_funcs.contains(&member) {
-                                Some(2u8) // MethodCall("get x", []) -> StaticRef
-                            } else {
-                                None
-                            }
-                        } else if static_funcs.contains(name) {
-                            Some(3u8) // MethodCall("h", args) -> Call(StaticRef("h"), args)
-                        } else {
-                            None
-                        }
-                    }
-                    Expr::ApplyMessage {
-                        target, message, ..
-                    } if target_matches(target, &shadow) => {
-                        if let Expr::MessageLiteral {
-                            name: MessageName::Static { name, .. },
-                            args,
-                            ..
-                        } = message.as_ref()
+                    } => {
+                        if let Expr::Var { name: tname, .. } = target.as_ref()
+                            && let Some(cid) = bindings.get(tname)
                         {
-                            let is_class_meth = static_methods.contains(name)
+                            let info = &infos[cid];
+                            let is_class_meth = info.static_methods.contains(name)
                                 || name
                                     .as_str()
                                     .is_some_and(|s| CLASS_METHOD_NAMES.contains(&s))
@@ -2062,12 +2146,51 @@ fn rewrite_state_refs(def: &mut ClassDef) {
                                 None
                             } else if name.as_bytes().starts_with(b"get ") && args.is_empty() {
                                 let member = name.slice_code_points(4, name.code_point_len());
-                                if cvars.contains(&member) || static_funcs.contains(&member) {
+                                if info.cvars.contains(&member)
+                                    || info.static_funcs.contains(&member)
+                                {
+                                    Some(2u8)
+                                } else {
+                                    None
+                                }
+                            } else if info.static_funcs.contains(name) {
+                                Some(3u8)
+                            } else {
+                                None
+                            }
+                        } else {
+                            None
+                        }
+                    }
+                    Expr::ApplyMessage {
+                        target, message, ..
+                    } => {
+                        if let Expr::Var { name: tname, .. } = target.as_ref()
+                            && let Some(cid) = bindings.get(tname)
+                            && let Expr::MessageLiteral {
+                                name: MessageName::Static { name, .. },
+                                args,
+                                ..
+                            } = message.as_ref()
+                        {
+                            let info = &infos[cid];
+                            let is_class_meth = info.static_methods.contains(name)
+                                || name
+                                    .as_str()
+                                    .is_some_and(|s| CLASS_METHOD_NAMES.contains(&s))
+                                || name.as_bytes().starts_with(b"op ");
+                            if is_class_meth {
+                                None
+                            } else if name.as_bytes().starts_with(b"get ") && args.is_empty() {
+                                let member = name.slice_code_points(4, name.code_point_len());
+                                if info.cvars.contains(&member)
+                                    || info.static_funcs.contains(&member)
+                                {
                                     Some(4u8)
                                 } else {
                                     None
                                 }
-                            } else if static_funcs.contains(name) {
+                            } else if info.static_funcs.contains(name) {
                                 Some(5u8)
                             } else {
                                 None
@@ -2303,60 +2426,18 @@ fn rewrite_state_refs(def: &mut ClassDef) {
                         result,
                         ..
                     } => {
-                        let mark = shadow.mark();
-                        stack.push(MutWork::RestoreShadow(mark));
+                        let mark = bindings.mark();
+                        stack.push(MutWork::Restore(mark));
                         if let Some(b) = breaker {
-                            shadow.push(b.clone());
+                            if b == &this_name || b == &class_kw {
+                                bindings.push(class_kw.clone(), None);
+                            }
+                            bindings.push(b.clone(), None);
                         }
                         if let Some(res) = result {
                             stack.push(MutWork::Expr(res.expr.as_mut()));
                         }
-                        let mut i = statements.len();
-                        let mut runs: Vec<(usize, usize)> = Vec::new();
-                        while i > 0 {
-                            i -= 1;
-                            if matches!(statements[i], Statement::Fn(_) | Statement::Class(_)) {
-                                let end = i + 1;
-                                while i > 0
-                                    && matches!(
-                                        statements[i - 1],
-                                        Statement::Fn(_) | Statement::Class(_)
-                                    )
-                                {
-                                    i -= 1;
-                                }
-                                runs.push((i, end));
-                            } else {
-                                runs.push((i, i + 1));
-                            }
-                        }
-                        // `runs` is already in reverse order; split `statements` from the back.
-                        let mut rest = statements.as_mut_slice();
-                        for (start, _end) in runs {
-                            let (head, tail) = rest.split_at_mut(start);
-                            rest = head;
-                            let is_run = matches!(
-                                tail.first(),
-                                Some(Statement::Fn(_) | Statement::Class(_))
-                            );
-                            let run_names: Vec<Wtf8String> = if is_run {
-                                tail.iter()
-                                    .filter_map(|s| match s {
-                                        Statement::Fn(f) => f.name.clone(),
-                                        Statement::Class(c) => c.name.clone(),
-                                        _ => None,
-                                    })
-                                    .collect()
-                            } else {
-                                Vec::new()
-                            };
-                            for s in tail.iter_mut().rev() {
-                                stack.push(MutWork::Stmt(s));
-                            }
-                            for n in run_names {
-                                stack.push(MutWork::PushShadow(n));
-                            }
-                        }
+                        push_block_stmts(statements, &mut stack);
                     }
                     Expr::If {
                         test,
@@ -2376,11 +2457,11 @@ fn rewrite_state_refs(def: &mut ClassDef) {
                             stack.push(MutWork::Expr(fin));
                         }
                         if let Some(ref mut h) = t.handler {
-                            let hmark = shadow.mark();
-                            stack.push(MutWork::RestoreShadow(hmark));
+                            let hmark = bindings.mark();
+                            stack.push(MutWork::Restore(hmark));
                             stack.push(MutWork::Expr(h));
                             if let Some(ref cb) = t.catch_binding {
-                                stack.push(MutWork::PushShadow(cb.name.clone()));
+                                stack.push(MutWork::Shadow(cb.name.clone()));
                             }
                         }
                         stack.push(MutWork::Expr(&mut t.body));

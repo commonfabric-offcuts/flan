@@ -286,18 +286,18 @@ impl<'a> Parser<'a> {
             constructor_pos: is_constructor.then_some(kw_pos),
             static_block_pos: None,
         });
-        let prev_declared = std::mem::take(&mut self.declared);
-        self.outer_scopes.push(prev_declared);
+        self.decl_scopes.push_scope();
         for p in &params {
             if let Some(ref n) = p.name {
-                self.declared.insert(n.clone(), DeclKind::Argument);
+                self.decl_scopes.insert(n.clone(), DeclKind::Argument);
             }
         }
         if binds_own_name {
             let own_name = name
                 .clone()
                 .unwrap_or_else(|| Wtf8String::from("(anonymous)"));
-            self.declared.entry(own_name).or_insert(DeclKind::Function);
+            self.decl_scopes
+                .insert_if_absent_in_current(own_name, DeclKind::Function);
         }
         self.nesting += 1;
 
@@ -325,7 +325,7 @@ impl<'a> Parser<'a> {
             if is_void_result {
                 self.nesting -= 1;
                 self.return_uses.pop();
-                self.declared = self.outer_scopes.pop().expect("balanced fn scope");
+                self.decl_scopes.pop_scope();
                 return Err(self.syn_msg(body_tok.pos, "Cannot give a result in this function."));
             }
             if in_list {
@@ -363,7 +363,7 @@ impl<'a> Parser<'a> {
         } else {
             self.nesting -= 1;
             self.return_uses.pop();
-            self.declared = self.outer_scopes.pop().expect("balanced fn scope");
+            self.decl_scopes.pop_scope();
             Err(self.mismatch(&body_tok, "`{` or `=>`"))
         }
     }
@@ -409,7 +409,7 @@ impl<'a> Parser<'a> {
         };
         self.nesting -= 1;
         let ret_ctx = self.return_uses.pop().expect("balanced return_uses");
-        self.declared = self.outer_scopes.pop().expect("balanced fn scope");
+        self.decl_scopes.pop_scope();
 
         if let Some(open_pos) = open_brace_pos_opt
             && matches!(result_guard, Some(ResultGuard::Guard(_)))
@@ -611,7 +611,7 @@ impl<'a> Parser<'a> {
     ) -> Result<(), ParseError> {
         let is_member = self.member_start == Some(first_pos);
         if (is_member || self.statement_start == Some(first_pos))
-            && self.declared.contains_key(name)
+            && self.decl_scopes.contains_in_current(name)
         {
             return Err(self.syn_msg(
                 if is_member { first_pos } else { name_pos },

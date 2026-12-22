@@ -25,7 +25,7 @@ pub(super) fn breaker_name_of(plain: &Wtf8String) -> Wtf8String {
 
 impl<'a> Parser<'a> {
     pub(super) fn is_variable_in_scope(&self, name: &Wtf8String) -> bool {
-        self.declared.contains_key(name) || self.outer_scopes.iter().any(|s| s.contains_key(name))
+        self.decl_scopes.contains_any(name)
     }
 
     pub(super) fn check_not_block_name(
@@ -422,9 +422,8 @@ impl<'a> Parser<'a> {
                     let open = self.expect_punct("{", None)?;
                     let saved = self.lexer.save_line_mode();
                     if let Some(ref cb) = catch_binding {
-                        let prev = std::mem::take(&mut self.declared);
-                        self.outer_scopes.push(prev);
-                        self.declared.insert(cb.name.clone(), DeclKind::Catch);
+                        self.decl_scopes.push_scope();
+                        self.decl_scopes.insert(cb.name.clone(), DeclKind::Catch);
                     }
                     stack.push(ParseFrame::Try {
                         in_list,
@@ -478,7 +477,7 @@ impl<'a> Parser<'a> {
                     unreachable!();
                 };
                 if catch_binding.is_some() {
-                    self.declared = self.outer_scopes.pop().expect("balanced catch scope");
+                    self.decl_scopes.pop_scope();
                 }
                 self.lexer
                     .restore_line_mode(saved_line_mode, open_brace_pos);

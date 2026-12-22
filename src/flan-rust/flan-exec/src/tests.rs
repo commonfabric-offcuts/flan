@@ -5261,3 +5261,26 @@ fn file_system_open_read_write_and_repl_ends_run_rollback() {
             .contains(&"keep.txt".to_string())
     );
 }
+
+#[test]
+fn deeply_nested_static_classes_fail_orderly_with_stack_overflow() {
+    let depth = 600usize;
+    let mut src = String::from("unused class Root { ");
+    for i in 0..depth {
+        src.push_str(&format!("unused static class C{i} {{ "));
+    }
+    src.push_str("unused class Leaf {}");
+    for _ in 0..=depth {
+        src.push_str(" }");
+    }
+    let (mut s, _) = new_session();
+    let err = s
+        .eval(&src, Some("deep.flan"), ParseMode::Program)
+        .expect_err("600 nested static classes overflow call stack cleanly");
+    assert!(
+        err.format_with_source(Some(&src), Some("deep.flan"))
+            .contains("The engine failed: the stack overflowed."),
+        "expected stack overflow failure, got: {}",
+        err.format_with_source(Some(&src), Some("deep.flan"))
+    );
+}

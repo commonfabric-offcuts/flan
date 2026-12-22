@@ -261,7 +261,7 @@ pub(crate) struct ClassCode {
     pub(crate) ctor_is_default_pass: bool,
     pub(crate) ctor_is_simple_zero_arg: bool,
     pub(crate) methods: Vec<(Wtf8String, FuncCodeId)>,
-    pub(crate) final_method_names: Vec<Wtf8String>,
+    pub(crate) final_method_names: HashSet<Wtf8String>,
     pub(crate) helpers: Vec<(Wtf8String, FuncCodeId, u32)>,
     pub(crate) has_statics: bool,
     pub(crate) static_level_slot_count: u32,
@@ -270,7 +270,7 @@ pub(crate) struct ClassCode {
     pub(crate) static_vars: Vec<CompiledClassVar>,
     pub(crate) static_ctor: Option<FuncCodeId>,
     pub(crate) static_methods: Vec<(Wtf8String, FuncCodeId)>,
-    pub(crate) static_final_method_names: Vec<Wtf8String>,
+    pub(crate) static_final_method_names: HashSet<Wtf8String>,
     pub(crate) static_helpers: Vec<(Wtf8String, FuncCodeId, u32)>,
     /// Optional fixed `(class_iota, metaclass_iota)` from a system module's
     /// `IotaPlan`.
@@ -296,7 +296,7 @@ impl ClassCode {
             ctor_is_default_pass: false,
             ctor_is_simple_zero_arg: false,
             methods: Vec::new(),
-            final_method_names: Vec::new(),
+            final_method_names: HashSet::new(),
             helpers: Vec::new(),
             has_statics: false,
             static_level_slot_count: 0,
@@ -305,7 +305,7 @@ impl ClassCode {
             static_vars: Vec::new(),
             static_ctor: None,
             static_methods: Vec::new(),
-            static_final_method_names: Vec::new(),
+            static_final_method_names: HashSet::new(),
             static_helpers: Vec::new(),
             iota_override: None,
         }
@@ -994,18 +994,19 @@ impl Boundary {
         });
     }
 
-    fn pop_block(&mut self) {
-        if let Some(scope) = self.block_stack.pop() {
-            self.next_slot = scope.saved_next_slot;
-        }
+    fn pop_block(&mut self) -> Option<BlockScope> {
+        let scope = self.block_stack.pop()?;
+        self.next_slot = scope.saved_next_slot;
+        Some(scope)
     }
 
-    fn insert_binding(&mut self, name: Wtf8String, binding: LocalBinding) {
+    fn insert_binding(&mut self, name: Wtf8String, binding: LocalBinding) -> bool {
         self.block_stack
             .last_mut()
             .expect("boundary has at least one block scope")
             .bindings
-            .insert(name, binding);
+            .insert(name, binding)
+            .is_none()
     }
 
     fn lookup_local_mut(&mut self, name: &Wtf8String) -> Option<&mut LocalBinding> {
@@ -1070,10 +1071,10 @@ enum CompileFnKind<'a> {
         static_member_guards: Vec<StaticMemberGuardSpec<'a>>,
     },
     StaticMethod {
-        static_member_names: HashSet<Wtf8String>,
+        static_member_names: Rc<HashSet<Wtf8String>>,
     },
     StaticHelper {
-        static_member_names: HashSet<Wtf8String>,
+        static_member_names: Rc<HashSet<Wtf8String>>,
     },
 }
 
@@ -1148,6 +1149,10 @@ struct Compiler<'a> {
     funcs: Vec<FuncCode>,
     classes: Vec<ClassCode>,
     boundaries: Vec<Boundary>,
+    /// Reference count of active local/breaker/`self_name` bindings across all
+    /// open boundaries, letting `resolve_in_boundary` skip boundary scans in
+    /// O(1) for prelude and external names.
+    bound_names: HashMap<Wtf8String, usize>,
     /// The references, not compiled yet, which are targets of calls of `break`.
     break_targets: HashSet<ExprId>,
     root_is_single_expr: bool,
@@ -1171,6 +1176,7 @@ impl<'a> Compiler<'a> {
             funcs: Vec::new(),
             classes: Vec::new(),
             boundaries: vec![Boundary::new(None)],
+            bound_names: HashMap::new(),
             break_targets: HashSet::new(),
             root_is_single_expr: false,
             root_expr: None,
@@ -1239,6 +1245,82 @@ impl<'a> Compiler<'a> {
         let id = u32::try_from(self.classes.len()).expect("class arena fits in u32");
         self.classes.push(ClassCode::placeholder());
         ClassCodeId(id)
+    }
+
+    #[inline]
+    fn note_bound(&mut self, name: &Wtf8String) {
+        *self.bound_names.entry(name.clone()).or_insert(0) += 1;
+    }
+
+    #[inline]
+    fn unnote_bound(&mut self, name: &Wtf8String) {
+        if let Some(c) = self.bound_names.get_mut(name) {
+            if *c <= 1 {
+                self.bound_names.remove(name);
+            } else {
+                *c -= 1;
+            }
+        }
+    }
+
+    fn push_boundary(&mut self, b: Boundary) {
+        if let Some(ref sn) = b.self_name {
+            self.note_bound(sn);
+        }
+        self.boundaries.push(b);
+    }
+
+    fn pop_boundary(&mut self) -> Boundary {
+        let b = self.boundaries.pop().expect("balanced boundary stack");
+        if let Some(ref sn) = b.self_name {
+            self.unnote_bound(sn);
+        }
+        for scope in &b.block_stack {
+            for k in scope.bindings.keys() {
+                self.unnote_bound(k);
+            }
+            if let Some(ref brk) = scope.breaker {
+                self.unnote_bound(&brk.name);
+            }
+        }
+        b
+    }
+
+    fn push_block(&mut self, breaker_spec: Option<(ExprId, Wtf8String)>) {
+        if let Some((_, ref bname)) = breaker_spec {
+            self.note_bound(bname);
+        }
+        self.boundaries
+            .last_mut()
+            .expect("active boundary")
+            .push_block(breaker_spec);
+    }
+
+    fn pop_block(&mut self) {
+        if let Some(scope) = self
+            .boundaries
+            .last_mut()
+            .expect("active boundary")
+            .pop_block()
+        {
+            for k in scope.bindings.keys() {
+                self.unnote_bound(k);
+            }
+            if let Some(ref brk) = scope.breaker {
+                self.unnote_bound(&brk.name);
+            }
+        }
+    }
+
+    fn insert_binding(&mut self, name: Wtf8String, binding: LocalBinding) {
+        let is_new = self
+            .boundaries
+            .last_mut()
+            .expect("active boundary")
+            .insert_binding(name.clone(), binding);
+        if is_new {
+            self.note_bound(&name);
+        }
     }
 
     fn is_top_level_scope(&self) -> bool {
@@ -1382,6 +1464,13 @@ impl<'a> Compiler<'a> {
         name: &Wtf8String,
         site_for_current: Option<PromotableSite>,
     ) -> VarLoc {
+        if name.as_str() != Some("break return") && !self.bound_names.contains_key(name) {
+            return match self.resolve_external(name) {
+                ResolvedOuter::Const(c) => VarLoc::ConstVal(c),
+                ResolvedOuter::TopLevelCell(cid) => VarLoc::TopLevelCell(cid),
+                ResolvedOuter::Unbound => VarLoc::Unbound,
+            };
+        }
         // 1. Check local scopes and block breakers in `start_idx`.
         let start_kind = self.boundaries[start_idx].kind;
         if let Some(found) = self.boundaries[start_idx].lookup_local_or_breaker(name) {
@@ -1899,30 +1988,21 @@ impl<'a> Compiler<'a> {
         while let Some(work) = stack.pop() {
             match work {
                 CompileWork::PushBlockScope(breaker_spec) => {
-                    self.boundaries
-                        .last_mut()
-                        .expect("active boundary")
-                        .push_block(breaker_spec);
+                    self.push_block(breaker_spec);
                 }
                 CompileWork::PopBlockScope => {
-                    self.boundaries
-                        .last_mut()
-                        .expect("active boundary")
-                        .pop_block();
+                    self.pop_block();
                 }
                 CompileWork::BindCatch { name, slot } => {
-                    self.boundaries
-                        .last_mut()
-                        .expect("active boundary")
-                        .insert_binding(
-                            name,
-                            LocalBinding {
-                                slot,
-                                is_mutable: false,
-                                is_cell: false,
-                                promotables: Vec::new(),
-                            },
-                        );
+                    self.insert_binding(
+                        name,
+                        LocalBinding {
+                            slot,
+                            is_mutable: false,
+                            is_cell: false,
+                            promotables: Vec::new(),
+                        },
+                    );
                 }
                 CompileWork::BindConst {
                     name,
@@ -1937,18 +2017,15 @@ impl<'a> Compiler<'a> {
                             is_cell: false,
                         });
                     }
-                    self.boundaries
-                        .last_mut()
-                        .expect("active boundary")
-                        .insert_binding(
-                            name,
-                            LocalBinding {
-                                slot,
-                                is_mutable: false,
-                                is_cell: false,
-                                promotables: Vec::new(),
-                            },
-                        );
+                    self.insert_binding(
+                        name,
+                        LocalBinding {
+                            slot,
+                            is_mutable: false,
+                            is_cell: false,
+                            promotables: Vec::new(),
+                        },
+                    );
                 }
                 CompileWork::BindLet {
                     name,
@@ -1971,18 +2048,15 @@ impl<'a> Compiler<'a> {
                     } else {
                         vec![PromotableSite::LetStmt(let_stmt_id)]
                     };
-                    self.boundaries
-                        .last_mut()
-                        .expect("active boundary")
-                        .insert_binding(
-                            name,
-                            LocalBinding {
-                                slot,
-                                is_mutable: true,
-                                is_cell,
-                                promotables,
-                            },
-                        );
+                    self.insert_binding(
+                        name,
+                        LocalBinding {
+                            slot,
+                            is_mutable: true,
+                            is_cell,
+                            promotables,
+                        },
+                    );
                 }
                 CompileWork::FnRun { run, target_id } => {
                     let is_top_repl = self.is_top_level_repl_scope();
@@ -2010,18 +2084,15 @@ impl<'a> Compiler<'a> {
                                         is_cell: false,
                                     });
                                 }
-                                self.boundaries
-                                    .last_mut()
-                                    .expect("active boundary")
-                                    .insert_binding(
-                                        name.clone(),
-                                        LocalBinding {
-                                            slot,
-                                            is_mutable: false,
-                                            is_cell: false,
-                                            promotables: Vec::new(),
-                                        },
-                                    );
+                                self.insert_binding(
+                                    name.clone(),
+                                    LocalBinding {
+                                        slot,
+                                        is_mutable: false,
+                                        is_cell: false,
+                                        promotables: Vec::new(),
+                                    },
+                                );
                             }
                             entries.push((slot, func_code_id));
                             defs.push((fn_def, func_code_id));
@@ -2067,18 +2138,15 @@ impl<'a> Compiler<'a> {
                                         });
                                     }
                                     if fn_def.name.is_some() {
-                                        self.boundaries
-                                            .last_mut()
-                                            .expect("active boundary")
-                                            .insert_binding(
-                                                name.clone(),
-                                                LocalBinding {
-                                                    slot,
-                                                    is_mutable: false,
-                                                    is_cell: true,
-                                                    promotables: Vec::new(),
-                                                },
-                                            );
+                                        self.insert_binding(
+                                            name.clone(),
+                                            LocalBinding {
+                                                slot,
+                                                is_mutable: false,
+                                                is_cell: true,
+                                                promotables: Vec::new(),
+                                            },
+                                        );
                                     }
                                     entries.push((slot, name, CompiledDef::Fn(func_code_id)));
                                     pending_work.push(CompileWork::CompileFn {
@@ -2104,18 +2172,15 @@ impl<'a> Compiler<'a> {
                                         });
                                     }
                                     if class_def.name.is_some() {
-                                        self.boundaries
-                                            .last_mut()
-                                            .expect("active boundary")
-                                            .insert_binding(
-                                                name.clone(),
-                                                LocalBinding {
-                                                    slot,
-                                                    is_mutable: false,
-                                                    is_cell: true,
-                                                    promotables: Vec::new(),
-                                                },
-                                            );
+                                        self.insert_binding(
+                                            name.clone(),
+                                            LocalBinding {
+                                                slot,
+                                                is_mutable: false,
+                                                is_cell: true,
+                                                promotables: Vec::new(),
+                                            },
+                                        );
                                     }
                                     entries.push((slot, name, CompiledDef::Class(class_code_id)));
                                     pending_work.push(CompileWork::CompileClass {
@@ -2155,7 +2220,10 @@ impl<'a> Compiler<'a> {
                         }
                         | CompileFnKind::StaticHelper {
                             static_member_names,
-                        } => (self.boundaries.len() - 2, Some(static_member_names)),
+                        } => (
+                            self.boundaries.len() - 2,
+                            Some(static_member_names.as_ref()),
+                        ),
                     };
                     let mut arg_guards = Vec::new();
                     let mut param_guard_indices: Vec<Option<u32>> =
@@ -2217,8 +2285,7 @@ impl<'a> Compiler<'a> {
                         | CompileFnKind::StaticCtor { .. }
                         | CompileFnKind::StaticMethod { .. } => (BoundaryKind::ClassMemberFn, None),
                     };
-                    self.boundaries
-                        .push(Boundary::with_kind(boundary_kind, self_name));
+                    self.push_boundary(Boundary::with_kind(boundary_kind, self_name));
 
                     let mut required_slots = Vec::new();
                     let mut opt_slots = Vec::new();
@@ -2236,18 +2303,15 @@ impl<'a> Compiler<'a> {
                                 .last_mut()
                                 .expect("fn boundary")
                                 .alloc_slot();
-                            self.boundaries
-                                .last_mut()
-                                .expect("fn boundary")
-                                .insert_binding(
-                                    pname.clone(),
-                                    LocalBinding {
-                                        slot: s,
-                                        is_mutable: false,
-                                        is_cell: false,
-                                        promotables: Vec::new(),
-                                    },
-                                );
+                            self.insert_binding(
+                                pname.clone(),
+                                LocalBinding {
+                                    slot: s,
+                                    is_mutable: false,
+                                    is_cell: false,
+                                    promotables: Vec::new(),
+                                },
+                            );
                             Some(s)
                         } else if gidx_opt.is_some() {
                             // Guarded placeholder needs a temporary local slot for
@@ -2392,7 +2456,7 @@ impl<'a> Compiler<'a> {
                     }
                 }
                 CompileWork::FinishFn { func_code_id } => {
-                    let boundary = self.boundaries.pop().expect("fn boundary");
+                    let boundary = self.pop_boundary();
                     let fc = &mut self.funcs[func_code_id.0 as usize];
                     fc.frame_size = boundary.max_slot;
                     fc.capture_specs = boundary.captures;
@@ -2445,13 +2509,15 @@ impl<'a> Compiler<'a> {
                     };
                     let mut outer_b = Boundary::with_kind(BoundaryKind::ClassOuter, self_name);
                     outer_b.class_own_name = Some((own_name, name_hidden));
-                    self.boundaries.push(outer_b);
-                    self.boundaries
-                        .push(Boundary::with_kind(BoundaryKind::InstanceLevel, None));
+                    self.push_boundary(outer_b);
+                    self.push_boundary(Boundary::with_kind(BoundaryKind::InstanceLevel, None));
 
-                    let inst_b = self.boundaries.last_mut().expect("instance level boundary");
-                    let this_slot = inst_b.alloc_slot();
-                    inst_b.insert_binding(
+                    let this_slot = self
+                        .boundaries
+                        .last_mut()
+                        .expect("instance level boundary")
+                        .alloc_slot();
+                    self.insert_binding(
                         Wtf8String::from("this"),
                         LocalBinding {
                             slot: this_slot,
@@ -2460,8 +2526,12 @@ impl<'a> Compiler<'a> {
                             promotables: Vec::new(),
                         },
                     );
-                    let class_slot = inst_b.alloc_slot();
-                    inst_b.insert_binding(
+                    let class_slot = self
+                        .boundaries
+                        .last_mut()
+                        .expect("instance level boundary")
+                        .alloc_slot();
+                    self.insert_binding(
                         Wtf8String::from("class"),
                         LocalBinding {
                             slot: class_slot,
@@ -2478,18 +2548,15 @@ impl<'a> Compiler<'a> {
                             .last_mut()
                             .expect("instance level boundary")
                             .alloc_slot();
-                        self.boundaries
-                            .last_mut()
-                            .expect("instance level boundary")
-                            .insert_binding(
-                                v.name.clone(),
-                                LocalBinding {
-                                    slot,
-                                    is_mutable: true,
-                                    is_cell: true,
-                                    promotables: Vec::new(),
-                                },
-                            );
+                        self.insert_binding(
+                            v.name.clone(),
+                            LocalBinding {
+                                slot,
+                                is_mutable: true,
+                                is_cell: true,
+                                promotables: Vec::new(),
+                            },
+                        );
                         vars.push(CompiledClassVar {
                             name: v.name.clone(),
                             level_slot: slot,
@@ -2508,18 +2575,15 @@ impl<'a> Compiler<'a> {
                             .name
                             .clone()
                             .unwrap_or_else(|| Wtf8String::from("(anonymous)"));
-                        self.boundaries
-                            .last_mut()
-                            .expect("instance level boundary")
-                            .insert_binding(
-                                fname.clone(),
-                                LocalBinding {
-                                    slot,
-                                    is_mutable: false,
-                                    is_cell: false,
-                                    promotables: Vec::new(),
-                                },
-                            );
+                        self.insert_binding(
+                            fname.clone(),
+                            LocalBinding {
+                                slot,
+                                is_mutable: false,
+                                is_cell: false,
+                                promotables: Vec::new(),
+                            },
+                        );
                         let fid = self.reserve_func();
                         helpers.push((fname, fid, slot));
                     }
@@ -2556,7 +2620,7 @@ impl<'a> Compiler<'a> {
                         ctor_is_default_pass,
                         ctor_is_simple_zero_arg,
                         methods: methods.clone(),
-                        final_method_names: class_def.final_method_names.clone(),
+                        final_method_names: class_def.final_method_names.iter().cloned().collect(),
                         helpers: helpers.clone(),
                         has_statics,
                         static_level_slot_count: 0,
@@ -2565,7 +2629,11 @@ impl<'a> Compiler<'a> {
                         static_vars: Vec::new(),
                         static_ctor: None,
                         static_methods: Vec::new(),
-                        static_final_method_names: class_def.static_final_method_names.clone(),
+                        static_final_method_names: class_def
+                            .static_final_method_names
+                            .iter()
+                            .cloned()
+                            .collect(),
                         static_helpers: Vec::new(),
                         iota_override: None,
                     };
@@ -2606,17 +2674,19 @@ impl<'a> Compiler<'a> {
                     class_def,
                     class_code_id,
                 } => {
-                    let instance_b = self.boundaries.pop().expect("instance level boundary");
+                    let instance_b = self.pop_boundary();
                     self.classes[class_code_id.0 as usize].level_slot_count = instance_b.max_slot;
                     if !class_def.has_statics() {
                         continue;
                     }
 
-                    self.boundaries
-                        .push(Boundary::with_kind(BoundaryKind::StaticLevel, None));
-                    let static_b = self.boundaries.last_mut().expect("static level boundary");
-                    let static_this_slot = static_b.alloc_slot();
-                    static_b.insert_binding(
+                    self.push_boundary(Boundary::with_kind(BoundaryKind::StaticLevel, None));
+                    let static_this_slot = self
+                        .boundaries
+                        .last_mut()
+                        .expect("static level boundary")
+                        .alloc_slot();
+                    self.insert_binding(
                         Wtf8String::from("this"),
                         LocalBinding {
                             slot: static_this_slot,
@@ -2625,8 +2695,12 @@ impl<'a> Compiler<'a> {
                             promotables: Vec::new(),
                         },
                     );
-                    let static_class_slot = static_b.alloc_slot();
-                    static_b.insert_binding(
+                    let static_class_slot = self
+                        .boundaries
+                        .last_mut()
+                        .expect("static level boundary")
+                        .alloc_slot();
+                    self.insert_binding(
                         Wtf8String::from("class"),
                         LocalBinding {
                             slot: static_class_slot,
@@ -2645,18 +2719,15 @@ impl<'a> Compiler<'a> {
                             .last_mut()
                             .expect("static level boundary")
                             .alloc_slot();
-                        self.boundaries
-                            .last_mut()
-                            .expect("static level boundary")
-                            .insert_binding(
-                                v.name.clone(),
-                                LocalBinding {
-                                    slot,
-                                    is_mutable: true,
-                                    is_cell: true,
-                                    promotables: Vec::new(),
-                                },
-                            );
+                        self.insert_binding(
+                            v.name.clone(),
+                            LocalBinding {
+                                slot,
+                                is_mutable: true,
+                                is_cell: true,
+                                promotables: Vec::new(),
+                            },
+                        );
                         static_member_names.insert(v.name.clone());
                         static_vars.push(CompiledClassVar {
                             name: v.name.clone(),
@@ -2676,18 +2747,15 @@ impl<'a> Compiler<'a> {
                             .name
                             .clone()
                             .unwrap_or_else(|| Wtf8String::from("(anonymous)"));
-                        self.boundaries
-                            .last_mut()
-                            .expect("static level boundary")
-                            .insert_binding(
-                                fname.clone(),
-                                LocalBinding {
-                                    slot,
-                                    is_mutable: false,
-                                    is_cell: false,
-                                    promotables: Vec::new(),
-                                },
-                            );
+                        self.insert_binding(
+                            fname.clone(),
+                            LocalBinding {
+                                slot,
+                                is_mutable: false,
+                                is_cell: false,
+                                promotables: Vec::new(),
+                            },
+                        );
                         let fid = self.reserve_func();
                         static_helpers.push((fname, fid, slot));
                     }
@@ -2804,6 +2872,7 @@ impl<'a> Compiler<'a> {
                         cc.static_helpers = static_helpers.clone();
                     }
 
+                    let static_member_names = Rc::new(static_member_names);
                     for (m, &(_, mid)) in class_def
                         .static_methods
                         .iter()
@@ -2814,7 +2883,7 @@ impl<'a> Compiler<'a> {
                             fn_def: m,
                             func_code_id: mid,
                             kind: CompileFnKind::StaticMethod {
-                                static_member_names: static_member_names.clone(),
+                                static_member_names: Rc::clone(&static_member_names),
                             },
                         });
                     }
@@ -2838,7 +2907,7 @@ impl<'a> Compiler<'a> {
                             fn_def: f,
                             func_code_id: fid,
                             kind: CompileFnKind::StaticHelper {
-                                static_member_names: static_member_names.clone(),
+                                static_member_names: Rc::clone(&static_member_names),
                             },
                         });
                     }
@@ -2848,11 +2917,11 @@ impl<'a> Compiler<'a> {
                     has_statics,
                 } => {
                     if has_statics {
-                        let static_b = self.boundaries.pop().expect("static level boundary");
+                        let static_b = self.pop_boundary();
                         self.classes[class_code_id.0 as usize].static_level_slot_count =
                             static_b.max_slot;
                     }
-                    let outer_b = self.boundaries.pop().expect("class outer boundary");
+                    let outer_b = self.pop_boundary();
                     let cc = &mut self.classes[class_code_id.0 as usize];
                     cc.capture_specs = outer_b.captures;
                     cc.self_capture_slot = outer_b.self_capture_slot;

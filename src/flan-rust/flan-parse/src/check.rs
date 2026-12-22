@@ -175,13 +175,100 @@ enum LoopBreakWork<'a> {
     LeaveFn(usize, bool),
 }
 
+/// Undo-log lexical scope stack with O(1) push, O(1) lookup, and O(decls) pop.
+struct UndoScopeMap<V> {
+    depth: usize,
+    stacks: HashMap<Wtf8String, Vec<(usize, V)>>,
+    undo: Vec<Wtf8String>,
+    marks: Vec<usize>,
+}
+
+impl<V: Copy> UndoScopeMap<V> {
+    fn new() -> Self {
+        Self {
+            depth: 0,
+            stacks: HashMap::new(),
+            undo: Vec::new(),
+            marks: Vec::new(),
+        }
+    }
+
+    #[inline]
+    fn push_scope(&mut self) {
+        self.marks.push(self.undo.len());
+        self.depth += 1;
+    }
+
+    fn pop_scope(&mut self) {
+        let mark = self.marks.pop().expect("balanced scope stack");
+        while self.undo.len() > mark {
+            let name = self.undo.pop().expect("undo length > mark");
+            if let Some(stack) = self.stacks.get_mut(&name) {
+                stack.pop();
+                if stack.is_empty() {
+                    self.stacks.remove(&name);
+                }
+            }
+        }
+        self.depth -= 1;
+    }
+
+    #[inline]
+    fn insert(&mut self, name: Wtf8String, val: V) {
+        let depth = self.depth;
+        if let Some(stack) = self.stacks.get_mut(&name)
+            && let Some(last) = stack.last_mut()
+            && last.0 == depth
+        {
+            last.1 = val;
+            return;
+        }
+        self.stacks
+            .entry(name.clone())
+            .or_default()
+            .push((depth, val));
+        self.undo.push(name);
+    }
+
+    #[inline]
+    fn get(&self, name: &Wtf8String) -> Option<V> {
+        self.stacks
+            .get(name)
+            .and_then(|s| s.last())
+            .map(|&(_, v)| v)
+    }
+
+    #[inline]
+    fn get_with_depth(&self, name: &Wtf8String) -> Option<(usize, V)> {
+        self.stacks.get(name).and_then(|s| s.last().copied())
+    }
+
+    /// Looks up `name`, optionally skipping any entry declared in the innermost
+    /// scope (used for class member guards resolving in the enclosing class scope).
+    #[inline]
+    fn get_skip_innermost(&self, name: &Wtf8String, skip_innermost: bool) -> Option<V> {
+        let stack = self.stacks.get(name)?;
+        if skip_innermost && self.depth > 1 {
+            for &(d, v) in stack.iter().rev() {
+                if d < self.depth {
+                    return Some(v);
+                }
+            }
+            None
+        } else {
+            stack.last().map(|&(_, v)| v)
+        }
+    }
+}
+
 fn check_loop_breaks(
     program: &Program,
     source: &str,
     path: Option<&str>,
 ) -> Result<(), ParseError> {
-    let mut scopes: Vec<HashSet<Wtf8String>> = vec![HashSet::new()];
-    let mut fn_boundary: usize = 0;
+    let mut scopes: UndoScopeMap<()> = UndoScopeMap::new();
+    scopes.push_scope();
+    let mut fn_boundary: usize = 1;
     let mut loop_outside = false;
     let mut stack: Vec<LoopBreakWork<'_>> = Vec::new();
 
@@ -195,24 +282,22 @@ fn check_loop_breaks(
         LoopBreakWork::FnRun,
     );
 
-    let loop_in_current_fn =
-        |name: &Wtf8String, scopes: &[HashSet<Wtf8String>], boundary: usize| {
-            scopes[boundary..].iter().any(|s| s.contains(name))
-        };
-    let any_loop_in_current_fn = |scopes: &[HashSet<Wtf8String>], boundary: usize| {
-        let bb = Wtf8String::from("break break");
-        let bc = Wtf8String::from("break continue");
-        scopes[boundary..]
-            .iter()
-            .any(|s| s.contains(&bb) || s.contains(&bc))
+    let bb = Wtf8String::from("break break");
+    let bc = Wtf8String::from("break continue");
+    let loop_in_current_fn = |name: &Wtf8String, scopes: &UndoScopeMap<()>, boundary: usize| {
+        scopes
+            .get_with_depth(name)
+            .is_some_and(|(d, _)| d >= boundary)
     };
-    let in_any_scope =
-        |name: &Wtf8String, scopes: &[HashSet<Wtf8String>]| scopes.iter().any(|s| s.contains(name));
+    let any_loop_in_current_fn = |scopes: &UndoScopeMap<()>, boundary: usize| {
+        loop_in_current_fn(&bb, scopes, boundary) || loop_in_current_fn(&bc, scopes, boundary)
+    };
+    let in_any_scope = |name: &Wtf8String, scopes: &UndoScopeMap<()>| scopes.get(name).is_some();
 
     let make_err = |ref_name: &Wtf8String,
                     span: &Span,
                     loop_outside: bool,
-                    scopes: &[HashSet<Wtf8String>],
+                    scopes: &UndoScopeMap<()>,
                     args: &[CallArg]|
      -> ParseError {
         let word = if ref_name.as_str() == Some("break break") {
@@ -250,23 +335,17 @@ fn check_loop_breaks(
 
     while let Some(item) = stack.pop() {
         match item {
-            LoopBreakWork::PushScope => scopes.push(HashSet::new()),
-            LoopBreakWork::PopScope => {
-                scopes.pop();
-            }
-            LoopBreakWork::Declare(name) => {
-                if let Some(top) = scopes.last_mut() {
-                    top.insert(name);
-                }
-            }
+            LoopBreakWork::PushScope => scopes.push_scope(),
+            LoopBreakWork::PopScope => scopes.pop_scope(),
+            LoopBreakWork::Declare(name) => scopes.insert(name, ()),
             LoopBreakWork::EnterFn => {
                 let here = any_loop_in_current_fn(&scopes, fn_boundary);
                 loop_outside = loop_outside || here;
-                scopes.push(HashSet::new());
-                fn_boundary = scopes.len() - 1;
+                scopes.push_scope();
+                fn_boundary = scopes.depth;
             }
             LoopBreakWork::LeaveFn(prev_boundary, prev_outside) => {
-                scopes.pop();
+                scopes.pop_scope();
                 fn_boundary = prev_boundary;
                 loop_outside = prev_outside;
             }
@@ -277,10 +356,8 @@ fn check_loop_breaks(
                         Statement::Class(c) => c.name.as_ref(),
                         _ => None,
                     };
-                    if let Some(n) = name
-                        && let Some(top) = scopes.last_mut()
-                    {
-                        top.insert(n.clone());
+                    if let Some(n) = name {
+                        scopes.insert(n.clone(), ());
                     }
                 }
                 for stmt in run.iter().rev() {
@@ -1159,7 +1236,8 @@ fn check_unused_bindings(
 ) -> Result<(), ParseError> {
     let exported_names: HashSet<&Wtf8String> = program.exports.iter().collect();
     let mut tracked: Vec<TrackedBinding> = Vec::new();
-    let mut scopes: Vec<HashMap<Wtf8String, Option<usize>>> = vec![HashMap::new()];
+    let mut scopes: UndoScopeMap<Option<usize>> = UndoScopeMap::new();
+    scopes.push_scope();
     let mut class_stack: Vec<(Wtf8String, HashMap<Wtf8String, usize>)> = Vec::new();
     let mut stack: Vec<UnusedWork<'_>> = Vec::new();
 
@@ -1182,7 +1260,7 @@ fn check_unused_bindings(
                     marked_unused: false,
                     used: mode == ParseMode::Repl,
                 });
-                scopes[0].insert(b.name.clone(), Some(idx));
+                scopes.insert(b.name.clone(), Some(idx));
             }
         }
     }
@@ -1198,15 +1276,10 @@ fn check_unused_bindings(
     );
 
     let mark_used = |name: &Wtf8String,
-                     scopes: &[HashMap<Wtf8String, Option<usize>>],
+                     scopes: &UndoScopeMap<Option<usize>>,
                      tracked: &mut [TrackedBinding]| {
-        for scope in scopes.iter().rev() {
-            if let Some(&entry) = scope.get(name) {
-                if let Some(idx) = entry {
-                    tracked[idx].used = true;
-                }
-                break;
-            }
+        if let Some(Some(idx)) = scopes.get(name) {
+            tracked[idx].used = true;
         }
     };
 
@@ -1218,10 +1291,8 @@ fn check_unused_bindings(
             UnusedWork::PopClass => {
                 class_stack.pop();
             }
-            UnusedWork::PushScope => scopes.push(HashMap::new()),
-            UnusedWork::PopScope => {
-                scopes.pop();
-            }
+            UnusedWork::PushScope => scopes.push_scope(),
+            UnusedWork::PopScope => scopes.pop_scope(),
             UnusedWork::DeclareStatic {
                 name,
                 what,
@@ -1239,9 +1310,7 @@ fn check_unused_bindings(
                 if let Some((_, statics)) = class_stack.last_mut() {
                     statics.insert(name.clone(), idx);
                 }
-                if let Some(top) = scopes.last_mut() {
-                    top.insert(name, Some(idx));
-                }
+                scopes.insert(name, Some(idx));
             }
             UnusedWork::Declare {
                 name,
@@ -1263,9 +1332,7 @@ fn check_unused_bindings(
                 } else {
                     None
                 };
-                if let Some(top) = scopes.last_mut() {
-                    top.insert(name, entry);
-                }
+                scopes.insert(name, entry);
             }
             UnusedWork::GuardRef(g) => {
                 mark_used(&g.name, &scopes, &mut tracked);
@@ -1288,9 +1355,7 @@ fn check_unused_bindings(
                                     marked_unused: f.unused,
                                     used: pre_used,
                                 });
-                                if let Some(top) = scopes.last_mut() {
-                                    top.insert(name.clone(), Some(idx));
-                                }
+                                scopes.insert(name.clone(), Some(idx));
                             }
                         }
                         Statement::Class(c) => {
@@ -1305,9 +1370,7 @@ fn check_unused_bindings(
                                     marked_unused: c.unused,
                                     used: pre_used,
                                 });
-                                if let Some(top) = scopes.last_mut() {
-                                    top.insert(name.clone(), Some(idx));
-                                }
+                                scopes.insert(name.clone(), Some(idx));
                             }
                         }
                         _ => {}
@@ -1616,27 +1679,27 @@ fn check_unbound_variables(
     grants: &ScopeBindings,
     top_level: &ScopeBindings,
 ) -> Result<(), ParseError> {
-    let mut base: HashMap<Wtf8String, bool> = HashMap::new();
+    let mut scopes: UndoScopeMap<bool> = UndoScopeMap::new();
+    scopes.push_scope();
     for k in grants.keys() {
-        base.insert(k.clone(), false);
+        scopes.insert(k.clone(), false);
     }
     for k in prelude.keys() {
-        base.insert(k.clone(), false);
+        scopes.insert(k.clone(), false);
     }
     for (k, info) in top_level {
         let is_mut = matches!(info.kind, BindingKind::Let { .. });
-        base.insert(k.clone(), is_mut);
+        scopes.insert(k.clone(), is_mut);
     }
-    let mut top = HashMap::new();
+    scopes.push_scope();
     for imp in &program.imports {
         for b in &imp.bindings {
-            top.insert(b.name.clone(), false);
+            scopes.insert(b.name.clone(), false);
         }
     }
     for r in &program.namespace_refs {
-        top.insert(r.name.clone(), false);
+        scopes.insert(r.name.clone(), false);
     }
-    let mut scopes: Vec<HashMap<Wtf8String, bool>> = vec![base, top];
     let mut stack: Vec<UnboundWork<'_>> = Vec::new();
 
     if let Some(res) = &program.result {
@@ -1648,15 +1711,6 @@ fn check_unbound_variables(
         UnboundWork::Stmt,
         UnboundWork::FnRun,
     );
-
-    let lookup = |name: &Wtf8String, scopes: &[HashMap<Wtf8String, bool>]| -> Option<bool> {
-        for scope in scopes.iter().rev() {
-            if let Some(&is_mut) = scope.get(name) {
-                return Some(is_mut);
-            }
-        }
-        None
-    };
 
     let unbound_err = |name: &Wtf8String, span: &Span| -> ParseError {
         if let Some(s) = name.as_str()
@@ -1678,22 +1732,11 @@ fn check_unbound_variables(
 
     while let Some(item) = stack.pop() {
         match item {
-            UnboundWork::PushScope => scopes.push(HashMap::new()),
-            UnboundWork::PopScope => {
-                scopes.pop();
-            }
-            UnboundWork::Declare { name, is_mutable } => {
-                if let Some(top) = scopes.last_mut() {
-                    top.insert(name, is_mutable);
-                }
-            }
+            UnboundWork::PushScope => scopes.push_scope(),
+            UnboundWork::PopScope => scopes.pop_scope(),
+            UnboundWork::Declare { name, is_mutable } => scopes.insert(name, is_mutable),
             UnboundWork::GuardRef(g, skip_innermost) => {
-                let slice = if skip_innermost && scopes.len() > 1 {
-                    &scopes[..scopes.len() - 1]
-                } else {
-                    &scopes[..]
-                };
-                match lookup(&g.name, slice) {
+                match scopes.get_skip_innermost(&g.name, skip_innermost) {
                     None => return Err(unbound_err(&g.name, &g.span)),
                     Some(true) => {
                         if first_mutable_guard.is_none() {
@@ -1717,10 +1760,8 @@ fn check_unbound_variables(
                         Statement::Class(c) => c.name.as_ref(),
                         _ => None,
                     };
-                    if let Some(n) = name
-                        && let Some(top) = scopes.last_mut()
-                    {
-                        top.insert(n.clone(), false);
+                    if let Some(n) = name {
+                        scopes.insert(n.clone(), false);
                     }
                 }
                 for stmt in run.iter().rev() {
@@ -1880,7 +1921,7 @@ fn check_unbound_variables(
             UnboundWork::Expr(expr) => match expr {
                 Expr::Literal { .. } | Expr::Void { .. } => {}
                 Expr::Var { name, span } => {
-                    if lookup(name, &scopes).is_none() {
+                    if scopes.get(name).is_none() {
                         return Err(unbound_err(name, span));
                     }
                 }
@@ -3073,5 +3114,28 @@ export class Box {
                 "for `{src}` expected `{expected}`, got `{err}`"
             );
         }
+    }
+
+    #[test]
+    fn parses_and_checks_deeply_nested_static_classes_iteratively_on_1mib_stack() {
+        let handle = std::thread::Builder::new()
+            .stack_size(1024 * 1024)
+            .spawn(|| {
+                let depth = 1_000usize;
+                let mut src = String::from("unused class Root { ");
+                for i in 0..depth {
+                    src.push_str(&format!("unused static class C{i} {{ "));
+                }
+                src.push_str("unused class Leaf {}");
+                for _ in 0..=depth {
+                    src.push_str(" }");
+                }
+                check_eval(&src)
+                    .expect("1000 nested static classes parse and check on 1 MiB stack");
+            })
+            .expect("spawn 1 MiB thread");
+        handle
+            .join()
+            .expect("1 MiB thread finished without stack overflow");
     }
 }

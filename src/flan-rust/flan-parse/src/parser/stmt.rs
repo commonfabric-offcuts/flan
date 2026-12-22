@@ -23,7 +23,7 @@ impl<'a> Parser<'a> {
         separated: bool,
     ) -> ParsedBody {
         self.nesting -= 1;
-        self.declared = self.outer_scopes.pop().expect("balanced scope stack");
+        self.decl_scopes.pop_scope();
         ParsedBody {
             statements,
             result,
@@ -110,7 +110,7 @@ impl<'a> Parser<'a> {
                 } else {
                     DeclKind::Const
                 };
-                self.declared.insert(name.clone(), decl_kind);
+                self.decl_scopes.insert(name.clone(), decl_kind);
                 let unused = marked_unused.is_some();
                 let stmt = if is_let {
                     Statement::Let(Box::new(LetDecl {
@@ -153,7 +153,7 @@ impl<'a> Parser<'a> {
                     return Err(self.doc_comment_not_expected(pos));
                 }
                 let span = self.span_from(first_pos);
-                self.declared.insert(name.clone(), DeclKind::Let);
+                self.decl_scopes.insert(name.clone(), DeclKind::Let);
                 statements.push(Statement::Let(Box::new(LetDecl {
                     name,
                     name_span,
@@ -305,7 +305,7 @@ impl<'a> Parser<'a> {
                     let fn_name = def.name.as_ref().expect("checked Some").clone();
                     // That the name is not declared already was checked when it
                     // was read (see `start_fn()`).
-                    self.declared.insert(fn_name.clone(), DeclKind::Function);
+                    self.decl_scopes.insert(fn_name.clone(), DeclKind::Function);
                     def.unused = marked_unused.is_some();
                     if exported.is_some() {
                         self.exports.push(fn_name);
@@ -365,7 +365,7 @@ impl<'a> Parser<'a> {
                     // That the name is not declared already was checked when it
                     // was read (see `start_class()`).
                     let cls_name = def.name.as_ref().expect("checked Some").clone();
-                    self.declared.insert(cls_name.clone(), DeclKind::Class);
+                    self.decl_scopes.insert(cls_name.clone(), DeclKind::Class);
                     def.unused = marked_unused.is_some();
                     if exported.is_some() {
                         self.exports.push(cls_name);
@@ -540,7 +540,7 @@ impl<'a> Parser<'a> {
                 self.check_not_block_name(&name, name_tok.pos)?;
                 let name_span = self.span_of(name_tok.pos, name_tok.end);
 
-                if self.declared.contains_key(&name) {
+                if self.decl_scopes.contains_in_current(&name) {
                     return Err(self.syn_msg(
                         name_tok.pos,
                         format!("Cannot declare `{}` twice.", reference_text_of(&name)),
@@ -575,7 +575,7 @@ impl<'a> Parser<'a> {
                             "Cannot export a `let`: an import binds a `const`.",
                         ));
                     }
-                    self.declared.insert(name.clone(), DeclKind::LetOpt);
+                    self.decl_scopes.insert(name.clone(), DeclKind::LetOpt);
                     statements.push(Statement::Let(Box::new(LetDecl {
                         name,
                         name_span,
@@ -649,7 +649,7 @@ impl<'a> Parser<'a> {
             if first.is_word(self.src(), "final")
                 || (first.is_word(self.src(), "class") && !self.lexer.peek_token().is_punct("."))
             {
-                return self.start_class(&first, stack);
+                return Ok(Step::Call(Task::Class { first }));
             }
             return Ok(Step::Call(Task::Primary {
                 token: first,
@@ -687,7 +687,7 @@ impl<'a> Parser<'a> {
         // At a REPL entry's top level, plain `x = expr` on an undeclared name
         // declares `x` as a `let`.
         if self.mode == ParseMode::Repl
-            && self.outer_scopes.len() == 1
+            && self.decl_scopes.depth() == 1
             && kind.is_none()
             && peek.is_punct("=")
         {
@@ -927,6 +927,7 @@ impl<'a> Parser<'a> {
                 ),
             ));
         }
+        self.record_var_ref(&name, tok.pos);
         Ok(GuardRef {
             name,
             span: self.span_from(tok.pos),
@@ -961,7 +962,7 @@ impl<'a> Parser<'a> {
             let name = self.name_from(&name_tok, true)?;
             let key = key.unwrap_or_else(|| name.clone());
 
-            if self.declared.contains_key(&name) || declared.contains(&name) {
+            if self.decl_scopes.contains_in_current(&name) || declared.contains(&name) {
                 return Err(self.syn_msg(
                     name_tok.pos,
                     format!("Cannot declare `{}` twice.", reference_text_of(&name)),
@@ -1002,7 +1003,7 @@ impl<'a> Parser<'a> {
         }
 
         for name in declared {
-            self.declared.insert(name, DeclKind::Import);
+            self.decl_scopes.insert(name, DeclKind::Import);
         }
 
         Ok(ImportDecl {
@@ -1020,7 +1021,7 @@ impl<'a> Parser<'a> {
         let name_tok = self.lexer.next_token()?;
         let name = self.name_from(&name_tok, true)?;
 
-        if self.declared.contains_key(&name) {
+        if self.decl_scopes.contains_in_current(&name) {
             return Err(self.syn_msg(
                 name_tok.pos,
                 format!("Cannot declare `{}` twice.", reference_text_of(&name)),
@@ -1038,7 +1039,7 @@ impl<'a> Parser<'a> {
             return Err(self.mismatch(&end, "end of statement"));
         }
 
-        self.declared.insert(name.clone(), DeclKind::Namespace);
+        self.decl_scopes.insert(name.clone(), DeclKind::Namespace);
         let idx = self.imports.len();
         self.ns_import_index.insert(name.clone(), idx);
 
