@@ -48,17 +48,17 @@ $ fvi --no-read --write-format=compact --load-from=quants.flan
 # of two types, though the `float` is `nan`: they are not unordered.
 #
 
-$ flan --eval '=> #quant[m: nan] <=> #quant[m: 1]'
+$ fvi --no-read '#quant[m: nan] <=> #quant[m: 1]'
 --
 stderr:
-program:1:4-34: Cannot compare a value of class `Float` with one of class `Int`.
+program:1:1-31: Cannot compare a value of class `Float` with one of class `Int`.
 --
 exit 1
 
-$ flan --eval '=> #quant[m: 1] < #quant[m: nan]'
+$ fvi --no-read '#quant[m: 1] < #quant[m: nan]'
 --
 stderr:
-program:1:4-32: Cannot compare a value of class `Int` with one of class `Float`.
+program:1:1-29: Cannot compare a value of class `Int` with one of class `Float`.
 --
 exit 1
 
