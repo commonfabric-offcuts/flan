@@ -125,7 +125,7 @@ exit 1
 $ fvi --no-read 'intrinsics.interpolate(["", ""], { "\e\u{9b,2028,feff}\t\u{d800}": 1 })'
 --
 stderr:
-program:1:34-70: Argument 2 of `.interpolate()` must be a record of a hole's `value`, `name`, and `keywords`; got a record with the key `\e\u{9b,2028,feff}\t\u{d800}`.
+program:1:1-71: Argument 2 of `.interpolate()` must be a record of a hole's `value`, `name`, and `keywords`; got a record with the key `\e\u{9b,2028,feff}\t\u{d800}`.
 --
 exit 1
 

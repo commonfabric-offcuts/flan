@@ -651,10 +651,10 @@ export class BaseFabricValue {
    */
   _prot_sliceRange(name, start, end, length) {
     const startValue = BaseFabricValue.#intKeyValueOf(start,
-      () => FlanRuntimeError.sliceNotInt(name, 1, start.className));
+      () => FlanRuntimeError.sliceNotInt(1, start.className));
 
     if (startValue < 0n) {
-      throw FlanRuntimeError.sliceStartNegative(name, startValue);
+      throw FlanRuntimeError.sliceStartNegative(startValue);
     }
 
     const bigLength = BigInt(length);
@@ -665,11 +665,10 @@ export class BaseFabricValue {
     }
 
     const endValue = BaseFabricValue.#intKeyValueOf(end,
-      () => FlanRuntimeError.sliceNotInt(name, 2, end.className));
+      () => FlanRuntimeError.sliceNotInt(2, end.className));
 
     if (endValue < startValue) {
-      throw FlanRuntimeError.sliceEndBeforeStart(
-        name, startValue, endValue);
+      throw FlanRuntimeError.sliceEndBeforeStart(startValue, endValue);
     }
 
     // The exclusive end, then clamped to the length.

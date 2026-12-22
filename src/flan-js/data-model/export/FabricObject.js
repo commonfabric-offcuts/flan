@@ -1,4 +1,5 @@
 import { FlanArgError, FlanRuntimeError } from '@this/error';
+import { MessageText } from '@this/text-syntax';
 import { StringUtil } from '@this/util';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
@@ -179,8 +180,7 @@ export class FabricObject extends BaseFabricValue {
    * Gets what calls a method argument which the method calls (as `map` calls
    * the function it is given), as a call `f(...)` of it does: any value
    * which can be called, which is an object with the method `op ()` (see
-   * {@link #callerElseNull}). One which cannot is the error a call of it
-   * raises, about the argument, so that the method's call places it there.
+   * {@link #callerElseNull}).
    *
    * @param {string} method The method name, without the dot.
    * @param {number} index Which argument (1-based).
@@ -190,18 +190,17 @@ export class FabricObject extends BaseFabricValue {
    */
   static callerForArg(method, index, value) {
     // A program's value, so checked: what it is is not known by construction.
-    const isObject = (value instanceof FabricObject);
-    const caller   = isObject ? value.callerElseNull() : null;
+    const caller = (value instanceof FabricObject)
+      ? value.callerElseNull()
+      : null;
 
-    if (caller !== null) {
-      return caller;
+    if (caller === null) {
+      throw FlanRuntimeError.methodArgValue(method, index,
+        'a value which can be called',
+        `a value of class \`${MessageText.contentOf(value.className)}\``);
     }
 
-    const error = isObject
-      ? FlanRuntimeError.objectLacksMethod('call', value.name, null)
-      : FlanRuntimeError.notCallable(value.className);
-
-    throw FlanRuntimeError.forArg(error, method, index);
+    return caller;
   }
 
   static {

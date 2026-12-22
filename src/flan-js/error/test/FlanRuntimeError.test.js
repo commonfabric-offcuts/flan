@@ -115,12 +115,11 @@ describe('FlanRuntimeError', () => {
       .toBe('Cannot open file.');
   });
 
-  test('`methodArgRange()` says the range and locates the argument', () => {
+  test('`methodArgRange()` says which argument it is, and the range', () => {
     const error = FlanRuntimeError.methodArgRange('break', 1, 0n, 255n, 256n);
 
     expect(error.message)
       .toBe('Argument 1 of `.break()` must be from 0 to 255; got `256`.');
-    expect(error.arg).toStrictEqual({ method: 'break', index: 1 });
   });
 
   test.each([

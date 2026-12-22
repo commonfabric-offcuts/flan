@@ -183,7 +183,7 @@ $ flan --eval 'import { flanCode } from core:dataFormats; flanCode.readToEnd(std
 $ flan --eval 'import { flanCode } from core:dataFormats; flanCode.readToEnd(stdout)'
 --
 stderr:
-program:1:63-68: Argument 1 of `.readToEnd()` must be an `InputStream`; got a value of class `OutputStream`.
+program:1:44-69: Argument 1 of `.readToEnd()` must be an `InputStream`; got a value of class `OutputStream`.
 --
 exit 1
 
