@@ -51,17 +51,9 @@ pub const SESSION_HELP: &str = "\
 
 Keys:
   Enter           Evaluate the entry
-  Left / Right    Move cursor within the entry
-  Home / End      Move to start or end of entry (Ctrl-A / Ctrl-E)
-  Up / Down       Move through entry history
-  Backspace / Del Delete character before or at cursor
-  Ctrl-K / Ctrl-U Kill to end or start of line
-  Ctrl-W          Kill previous word
-  Ctrl-L          Redraw the screen
+  Opt-Enter       Add a new line to the entry
+  Up / Down       Move within a multi-line entry, or through history
   Ctrl-C          Clear entry, or press twice to exit
-                  (does not yet interrupt evaluation)
-  Ctrl-D          Delete character at cursor, or exit on an empty line
-
-Not yet supported: Opt-Enter multi-line editing and bracketed paste.";
+  Ctrl-D          Exit the session (on an empty line)";
 
 pub const SIGINT_HINT: &str = "(To exit, press Ctrl+C again or Ctrl+D or type /exit)\n";

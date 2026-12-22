@@ -14,14 +14,18 @@ session.
   batch mode, quiet exit `141` on `EPIPE` after delivering any waiting write to
   the other healthy stream, and catchable `StreamWriteFailed` or unlocated exit
   `1` on other write/flush failures).
-* `editor`: raw-mode single-line terminal editor supporting cursor movement,
-  `Home`/`End`, `Ctrl-A`/`E`/`K`/`U`/`W`/`L`, `Backspace`/`Delete`, `Ctrl-D`,
-  `Up`/`Down` entry history, CRLF deduplication, full-line redraw for wide
-  characters and combining marks, and safe dropping of unrecognized escape
-  sequences.
-* `terminal`: `TIOCGWINSZ` column width, OSC 11 / DA1 background-color query,
-  raw-mode termios management (restoring exact `c_lflag` without leaving
-  `PENDIN` set), and async-signal-safe terminal restoration.
+* `editor`: raw-mode multi-line terminal editor (`EntryEditor`, `KeyReader`)
+  and canonical line-mode reader (`LineEntry`, `LineReader`) ported from
+  `src/flan-js/session-editor/`, supporting `Opt-Enter` / `Shift-Enter`,
+  bracketed paste, sliding viewports for entries taller than the terminal,
+  grapheme-cluster editing and display width via `flan-text-width`, manual word
+  movement and `Opt-Backspace` / `Ctrl-W`, tab-stop and `^X` control rendering,
+  window-resize reflow (`SIGWINCH`), bounded entry history, and late OSC 11 /
+  DA1 reply filtering.
+* `terminal`: `TIOCGWINSZ` screen size, OSC 11 / DA1 background-color query,
+  raw-mode termios and terminal escape-mode management (restoring exact
+  `c_lflag` without leaving `PENDIN` set), `SIGWINCH` self-pipe notification,
+  and async-signal-safe terminal restoration.
 * `usage`: CLI `--help`, version, and interactive `/help` text.
 
 ## Interactive session behavior and limitations
@@ -38,16 +42,8 @@ terminal in line mode and reads whole lines.
 
 The interactive session does not yet implement:
 
-* Multi-line editing with `Opt-Enter` or bracketed paste.
 * Interrupting a running evaluation or printing with `Ctrl-C`.
-* `Ctrl-Z`, and `Opt-Backspace`.
-* Moving over and deleting a grapheme cluster as one character: it takes each code
-  point of one by itself.
-* Words as the manual has them: it takes a word to be anything between white
-  space.
-* Doing nothing for `Tab`, which it inserts, and showing a tab at its width.
-* Showing part of an entry of more rows than the terminal has, and following a
-  change of the terminal's size.
+* `Ctrl-Z` suspension and resuming on `SIGCONT`.
 
 ## References
 

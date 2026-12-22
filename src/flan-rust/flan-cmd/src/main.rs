@@ -12,12 +12,13 @@ mod streams;
 mod terminal;
 mod usage;
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::BTreeMap;
 use std::env;
 use std::fs::File;
-use std::io::{self, IsTerminal, Read, Write};
+use std::io::{self, IsTerminal, Read};
 use std::process::ExitCode;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use flan::data_model::MAX_STRING_LENGTH;
 use flan::exec::{EmptyByteSource, StreamWriteError};
@@ -27,7 +28,10 @@ use flan::{
     parse_value,
 };
 
-use crate::editor::{LineEditor, PromptInput, PromptRead, TimedRead};
+use crate::editor::{
+    EntryEditor, InputReader, KeyAction, KeyEvent, KeyReader, LineEntry, LineReader, ScreenSize,
+    SessionEntry, Utf8StreamDecoder, js_trim,
+};
 use crate::streams::{
     OsFileOpener, PartialLineFlag, ProcessStdinSource, READER_GONE_STATUS, RunStatus,
     StandardStreams, StyleProvider, WRITE_FAILED_STATUS,
@@ -487,52 +491,6 @@ fn parse_slash_command(trimmed: &str) -> Option<&str> {
     }
 }
 
-/// Trims leading and trailing ECMA-262 `WhiteSpace` and `LineTerminator` code
-/// points, matching JS `String.prototype.trim()` (which trims U+FEFF and does
-/// not trim U+0085).
-fn js_trim(s: &str) -> &str {
-    s.trim_matches(|c: char| {
-        matches!(
-            c,
-            '\u{0009}'
-                | '\u{000A}'
-                | '\u{000B}'
-                | '\u{000C}'
-                | '\u{000D}'
-                | '\u{0020}'
-                | '\u{00A0}'
-                | '\u{1680}'
-                | '\u{2000}'
-                ..='\u{200A}'
-                    | '\u{2028}'
-                    | '\u{2029}'
-                    | '\u{202F}'
-                    | '\u{205F}'
-                    | '\u{3000}'
-                    | '\u{FEFF}'
-        )
-    })
-}
-
-/// Thin `Write` adapter over `StandardStreams` (fd 1) for prompt echoing.
-struct StdoutEcho<'a>(&'a StandardStreams);
-
-impl Write for StdoutEcho<'_> {
-    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        match self.0.write_stdout_text(buf) {
-            Ok(()) => Ok(buf.len()),
-            Err(StreamWriteError::ReaderGone) => {
-                Err(io::Error::new(io::ErrorKind::BrokenPipe, "EPIPE"))
-            }
-            Err(StreamWriteError::Failed { why, .. }) => Err(io::Error::other(why)),
-        }
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        Ok(())
-    }
-}
-
 fn write_session_error(
     streams: &StandardStreams,
     partial: &PartialLineFlag,
@@ -551,81 +509,214 @@ fn write_session_error(
     }
 }
 
-/// Reader that delivers any pending bytes captured from `/dev/tty` during a
-/// background-color query before reading from the underlying `stdin` stream.
-struct PendingReader<'a, R: Read, P: FnMut() -> Vec<u8>> {
-    inner: &'a mut R,
-    pending: VecDeque<u8>,
-    take_pending: P,
-    /// When `true`, `read_byte_timeout` waits on real `stdin` (`fd = 0`) using
-    /// `terminal::wait_stdin_readable` so late OSC 11 / DA1 replies enforce
-    /// the 25 ms inter-byte limit.
-    timed_stdin: bool,
-    /// When `true` (cooked mode), propagate `EINTR` so the prompt loop checks
-    /// `SIGINT`; in raw mode `ISIG` is off and `EINTR` is retried.
-    propagate_eintr: bool,
-}
+/// How long to wait for the rest of a partial escape sequence or late reply
+/// before flushing it as typed input.
+const ESC_FLUSH_TIMEOUT: Duration = Duration::from_millis(25);
 
-impl<'a, R: Read, P: FnMut() -> Vec<u8>> PendingReader<'a, R, P> {
-    fn new(inner: &'a mut R, take_pending: P, timed_stdin: bool, propagate_eintr: bool) -> Self {
-        Self {
-            inner,
-            pending: VecDeque::new(),
-            take_pending,
-            timed_stdin,
-            propagate_eintr,
-        }
-    }
-
-    fn pull_pending(&mut self) {
-        let extra = (self.take_pending)();
-        if !extra.is_empty() {
-            self.pending.extend(extra);
-        }
-    }
-}
-
-impl<R: Read, P: FnMut() -> Vec<u8>> PromptInput for PendingReader<'_, R, P> {
-    fn read_byte(&mut self) -> io::Result<Option<u8>> {
-        self.pull_pending();
-        if let Some(b) = self.pending.pop_front() {
-            return Ok(Some(b));
-        }
-        let mut b = [0u8; 1];
-        loop {
-            match self.inner.read(&mut b) {
-                Ok(0) => return Ok(None),
-                Ok(_) => return Ok(Some(b[0])),
-                Err(e) if e.kind() == io::ErrorKind::Interrupted && !self.propagate_eintr => {
-                    continue;
-                }
-                Err(e) => return Err(e),
-            }
-        }
-    }
-
-    fn read_byte_timeout(&mut self, timeout: std::time::Duration) -> io::Result<TimedRead> {
-        self.pull_pending();
-        if let Some(b) = self.pending.pop_front() {
-            return Ok(TimedRead::Byte(b));
-        }
-        if self.timed_stdin && !terminal::wait_stdin_readable(timeout) {
-            return Ok(TimedRead::Timeout);
-        }
-        match self.read_byte()? {
-            Some(b) => Ok(TimedRead::Byte(b)),
-            None => Ok(TimedRead::Eof),
-        }
-    }
-}
-
+#[derive(Clone, Copy)]
 struct SessionMode {
     interactive_prompts: bool,
     both_tty: bool,
-    raw_input: bool,
+    is_dumb: bool,
+    can_edit: bool,
     use_termios: bool,
-    filter_late_replies: bool,
     timed_stdin: bool,
+}
+
+struct SessionDriver<'a> {
+    streams: &'a StandardStreams,
+    session: &'a mut Session,
+    styles: &'a dyn StyleProvider,
+    partial: &'a PartialLineFlag,
+    mode: SessionMode,
+    raw_guard: Option<terminal::RawModeGuard>,
+    reader: InputReader,
+    entry: SessionEntry,
+    decoder: Utf8StreamDecoder,
+    pending_bytes: Vec<u8>,
+    entry_num: usize,
+    saw_sigint: bool,
+    exit_code: Option<u8>,
+}
+
+impl<'a> SessionDriver<'a> {
+    fn screen_size(&self) -> ScreenSize {
+        if self.mode.use_termios {
+            let (columns, rows) = terminal::stdout_size();
+            ScreenSize { columns, rows }
+        } else {
+            ScreenSize::default()
+        }
+    }
+
+    fn write_text(&mut self, text: &str) {
+        if self.exit_code.is_some() || text.is_empty() {
+            return;
+        }
+        if matches!(
+            self.streams.write_stdout_text(text.as_bytes()),
+            Err(StreamWriteError::ReaderGone)
+        ) {
+            self.exit_code = Some(READER_GONE_STATUS);
+        }
+    }
+
+    fn enter_prompt_mode(&mut self) {
+        if self.mode.use_termios && self.mode.can_edit && self.exit_code.is_none() {
+            if self.raw_guard.is_none() {
+                self.raw_guard = Some(terminal::enter_raw_mode());
+            }
+            terminal::enable_terminal_modes();
+        }
+    }
+
+    fn leave_prompt_mode(&mut self) {
+        if self.mode.use_termios && self.mode.can_edit {
+            terminal::disable_terminal_modes();
+            self.raw_guard = None;
+        }
+    }
+
+    fn draw_entry(&mut self) {
+        if !self.mode.interactive_prompts || self.exit_code.is_some() {
+            return;
+        }
+        let size = self.screen_size();
+        let mut out = String::new();
+        self.entry.draw(size, &mut |s| out.push_str(s));
+        self.write_text(&out);
+    }
+
+    fn finish_entry(&mut self, is_sent: bool) -> String {
+        let size = self.screen_size();
+        let mut out = String::new();
+        let text = self.entry.next(is_sent, size, &mut |s| out.push_str(s));
+        if self.mode.interactive_prompts {
+            self.write_text(&out);
+        }
+        text
+    }
+
+    fn pull_pending<P: FnMut() -> Vec<u8>>(&mut self, take_pending: &mut P) {
+        let extra = take_pending();
+        if !extra.is_empty() {
+            self.pending_bytes.extend_from_slice(&extra);
+        }
+    }
+
+    fn evaluate_entry<P: FnMut() -> Vec<u8>>(&mut self, take_pending: &mut P) {
+        let text = self.finish_entry(true);
+        if self.exit_code.is_some() {
+            return;
+        }
+
+        self.saw_sigint = false;
+        self.leave_prompt_mode();
+
+        self.partial.reset();
+        let trimmed = js_trim(&text);
+        if !trimmed.is_empty() {
+            if let Some(cmd) = parse_slash_command(trimmed) {
+                match cmd {
+                    "exit" => {
+                        self.exit_code = Some(0);
+                        return;
+                    }
+                    "help" => {
+                        let help = format!("{SESSION_HELP}\n");
+                        self.write_text(&help);
+                        if self.exit_code.is_some() {
+                            return;
+                        }
+                    }
+                    other => {
+                        if write_session_error(
+                            self.streams,
+                            self.partial,
+                            &format!("Unknown command: `/{other}`. Try `/help`."),
+                        )
+                        .is_err()
+                        {
+                            self.exit_code = Some(READER_GONE_STATUS);
+                            return;
+                        }
+                    }
+                }
+            } else {
+                self.entry_num += 1;
+                if let Err(code) = eval_session_entry(
+                    self.session,
+                    self.styles,
+                    &text,
+                    self.entry_num,
+                    self.streams,
+                    self.partial,
+                ) {
+                    self.exit_code = Some(code);
+                    return;
+                }
+            }
+        }
+
+        self.enter_prompt_mode();
+        self.pull_pending(take_pending);
+        if self.mode.both_tty && self.partial.is_partial() {
+            self.write_text("\n");
+            self.partial.reset();
+        }
+    }
+
+    fn interrupt_entry(&mut self) {
+        let is_hinted = self.saw_sigint;
+        self.saw_sigint = self.entry.is_empty();
+        let _ = self.finish_entry(false);
+        if self.exit_code.is_some() || !self.saw_sigint {
+            return;
+        }
+        if is_hinted {
+            self.exit_code = Some(0);
+        } else {
+            self.write_text(SIGINT_HINT);
+        }
+    }
+
+    fn on_keys<P: FnMut() -> Vec<u8>>(&mut self, keys: Vec<KeyEvent>, take_pending: &mut P) {
+        for key in keys {
+            let mut out = String::new();
+            let action = self.entry.apply(key, &mut |s| out.push_str(s));
+            if self.mode.interactive_prompts {
+                self.write_text(&out);
+            }
+            if self.exit_code.is_some() {
+                return;
+            }
+            match action {
+                Some(KeyAction::End) => {
+                    let _ = self.finish_entry(false);
+                    if self.exit_code.is_none() {
+                        self.exit_code = Some(0);
+                    }
+                }
+                Some(KeyAction::Enter) => {
+                    self.evaluate_entry(take_pending);
+                }
+                Some(KeyAction::Interrupt) => {
+                    self.interrupt_entry();
+                }
+                Some(KeyAction::Suspend) | None => {}
+            }
+            if self.exit_code.is_some() {
+                return;
+            }
+        }
+        self.draw_entry();
+    }
+
+    fn on_bytes<P: FnMut() -> Vec<u8>>(&mut self, bytes: &[u8], take_pending: &mut P) {
+        let decoded = self.decoder.write(bytes);
+        let keys = self.reader.read(&decoded);
+        self.on_keys(keys, take_pending);
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -637,201 +728,169 @@ fn run_session<R: Read, F: FnMut() -> bool, P: FnMut() -> Vec<u8>>(
     partial: &PartialLineFlag,
     mode: SessionMode,
     mut check_sigint: F,
-    take_pending: P,
+    mut take_pending: P,
 ) -> u8 {
-    let SessionMode {
-        interactive_prompts,
-        both_tty,
-        raw_input,
-        use_termios,
-        filter_late_replies,
-        timed_stdin,
-    } = mode;
-
     // Install fatal termios restoration handlers before entering raw mode so
     // any terminating signal arriving before, during, or right after
     // `styles.warm()` still restores `stdin` (and `/dev/tty` if a query is in
     // flight) with no unguarded window. Enter raw mode before `styles.warm()`
     // so the controlling terminal never briefly returns to `ECHO` between the
     // OSC 11 query finishing and the first prompt.
-    let mut raw_guard = if use_termios && both_tty {
+    let raw_guard = if mode.use_termios && mode.can_edit {
         terminal::install_fatal_termios_handlers();
-        Some(terminal::enter_raw_mode())
+        let guard = terminal::enter_raw_mode();
+        terminal::install_sigwinch_handler();
+        Some(guard)
     } else {
         None
     };
 
     styles.warm();
-    if use_termios {
+    if mode.use_termios {
         terminal::install_session_signal_handlers();
     }
 
-    if interactive_prompts {
-        let banner = format!("flan {VERSION} (/help for help, /exit to exit)\n");
+    if mode.interactive_prompts {
+        let new_line_hint = if mode.can_edit {
+            "Opt-Enter for a new line, "
+        } else {
+            ""
+        };
+        let banner = format!("flan {VERSION} ({new_line_hint}/exit to exit)\n");
         if matches!(
             streams.write_stdout_text(banner.as_bytes()),
             Err(StreamWriteError::ReaderGone)
         ) {
             drop(raw_guard);
-            if use_termios && both_tty {
+            if mode.use_termios && mode.can_edit {
                 terminal::finalize_session_termios();
             }
             return READER_GONE_STATUS;
         }
     }
 
-    let mut pending_stdin = PendingReader::new(stdin, take_pending, timed_stdin, !raw_input);
-    let mut entry_num = 0usize;
-    let mut saw_sigint = false;
-    let mut raw_buf = Vec::new();
-    let mut editor = LineEditor::new();
-    let prompt = "> ";
-
-    let exit_code = loop {
-        if use_termios && both_tty && raw_guard.is_none() {
-            raw_guard = Some(terminal::enter_raw_mode());
-        }
-        if interactive_prompts
-            && matches!(
-                streams.write_stdout_text(prompt.as_bytes()),
-                Err(StreamWriteError::ReaderGone)
-            )
-        {
-            break READER_GONE_STATUS;
-        }
-
-        let read_res = if raw_input {
-            let mut echo = StdoutEcho(streams);
-            let cols = if use_termios {
-                terminal::stdout_columns().unwrap_or(80)
-            } else {
-                80
-            };
-            editor.read_raw_line(&mut pending_stdin, &mut echo, prompt, cols)
-        } else {
-            editor.read_cooked_line(
-                &mut pending_stdin,
-                &mut raw_buf,
-                filter_late_replies,
-                &mut check_sigint,
-            )
-        };
-
-        let bytes = match read_res {
-            PromptRead::Line(b) => {
-                saw_sigint = false;
-                b
-            }
-            PromptRead::Eof => {
-                if both_tty
-                    && matches!(
-                        streams.write_stdout_text(b"\n"),
-                        Err(StreamWriteError::ReaderGone)
-                    )
-                {
-                    break READER_GONE_STATUS;
-                }
-                break 0;
-            }
-            PromptRead::ClearLine => {
-                saw_sigint = false;
-                if !raw_input && both_tty {
-                    let _ = streams.write_stdout_text(b"\n");
-                }
-                continue;
-            }
-            PromptRead::EmptyCtrlC => {
-                if saw_sigint {
-                    if !raw_input && both_tty {
-                        let _ = streams.write_stdout_text(b"\n");
-                    }
-                    break 0;
-                }
-                saw_sigint = true;
-                if !raw_input && both_tty {
-                    let _ = streams.write_stdout_text(b"\n");
-                }
-                if matches!(
-                    streams.write_stdout_text(SIGINT_HINT.as_bytes()),
-                    Err(StreamWriteError::ReaderGone)
-                ) {
-                    break READER_GONE_STATUS;
-                }
-                continue;
-            }
-            PromptRead::IoError(e) => {
-                if streams.write_stderr_line(&format!("flan: {e}")) == Err(READER_GONE_STATUS) {
-                    break READER_GONE_STATUS;
-                }
-                break 1;
-            }
-        };
-
-        // Restore line mode while evaluating the entry so child operations,
-        // `stdin` reads, and `Ctrl-C` see normal terminal settings.
-        raw_guard = None;
-
-        let decoded = String::from_utf8_lossy(&bytes);
-        let entry = decoded
-            .strip_suffix('\n')
-            .unwrap_or(&decoded)
-            .strip_suffix('\r')
-            .unwrap_or_else(|| decoded.strip_suffix('\n').unwrap_or(&decoded));
-
-        partial.reset();
-
-        let trimmed = js_trim(entry);
-        if trimmed.is_empty() {
-            continue;
-        }
-        if raw_input {
-            editor.push_history(entry);
-        }
-        if let Some(cmd) = parse_slash_command(trimmed) {
-            match cmd {
-                "exit" => break 0,
-                "help" => {
-                    let help = format!("{SESSION_HELP}\n");
-                    if matches!(
-                        streams.write_stdout_text(help.as_bytes()),
-                        Err(StreamWriteError::ReaderGone)
-                    ) {
-                        break READER_GONE_STATUS;
-                    }
-                }
-                other => {
-                    if write_session_error(
-                        streams,
-                        partial,
-                        &format!("Unknown command: `/{other}`. Try `/help`."),
-                    )
-                    .is_err()
-                    {
-                        break READER_GONE_STATUS;
-                    }
-                }
-            }
-            continue;
-        }
-
-        entry_num += 1;
-        if let Err(code) = eval_session_entry(session, styles, entry, entry_num, streams, partial) {
-            break code;
-        }
-        if both_tty && partial.is_partial() {
-            if matches!(
-                streams.write_stdout_text(b"\n"),
-                Err(StreamWriteError::ReaderGone)
-            ) {
-                break READER_GONE_STATUS;
-            }
-            partial.reset();
-        }
+    let reader = if mode.can_edit {
+        InputReader::Raw(KeyReader::new())
+    } else {
+        InputReader::Line(LineReader::new())
+    };
+    let entry = if mode.can_edit {
+        SessionEntry::Raw(EntryEditor::new())
+    } else {
+        SessionEntry::Line(LineEntry::new(!mode.is_dumb))
     };
 
-    session.close_opened_files();
-    drop(raw_guard);
-    if use_termios && both_tty {
+    let mut driver = SessionDriver {
+        streams,
+        session,
+        styles,
+        partial,
+        mode,
+        raw_guard,
+        reader,
+        entry,
+        decoder: Utf8StreamDecoder::new(),
+        pending_bytes: Vec::new(),
+        entry_num: 0,
+        saw_sigint: false,
+        exit_code: None,
+    };
+
+    driver.enter_prompt_mode();
+    driver.draw_entry();
+    driver.pull_pending(&mut take_pending);
+
+    let mut buf = [0u8; 4096];
+    while driver.exit_code.is_none() {
+        if !driver.pending_bytes.is_empty() {
+            let bytes = std::mem::take(&mut driver.pending_bytes);
+            driver.on_bytes(&bytes, &mut take_pending);
+            continue;
+        }
+
+        if mode.timed_stdin {
+            let timeout = if driver.reader.is_waiting() {
+                Some(ESC_FLUSH_TIMEOUT)
+            } else {
+                None
+            };
+            match terminal::wait_prompt_event(timeout, mode.can_edit) {
+                terminal::WaitPromptEvent::Timeout => {
+                    let flushed = driver.reader.flush();
+                    driver.on_keys(flushed, &mut take_pending);
+                    continue;
+                }
+                terminal::WaitPromptEvent::Resize => {
+                    if mode.can_edit {
+                        driver.draw_entry();
+                    }
+                    continue;
+                }
+                terminal::WaitPromptEvent::Sigint => {
+                    if check_sigint() && !mode.can_edit {
+                        driver.interrupt_entry();
+                        if driver.exit_code.is_none() {
+                            driver.draw_entry();
+                        }
+                    }
+                    continue;
+                }
+                terminal::WaitPromptEvent::Readable | terminal::WaitPromptEvent::Error => {}
+            }
+        }
+
+        match stdin.read(&mut buf) {
+            Ok(0) => {
+                let tail = driver.decoder.finish();
+                if !tail.is_empty() {
+                    let keys = driver.reader.read(&tail);
+                    driver.on_keys(keys, &mut take_pending);
+                }
+                if driver.exit_code.is_none() {
+                    let flushed = driver.reader.flush();
+                    driver.on_keys(flushed, &mut take_pending);
+                }
+                if driver.exit_code.is_none() && !driver.entry.is_empty() {
+                    driver.evaluate_entry(&mut take_pending);
+                }
+                if driver.exit_code.is_none() {
+                    if mode.both_tty {
+                        let _ = driver.finish_entry(false);
+                    }
+                    if driver.exit_code.is_none() {
+                        driver.exit_code = Some(0);
+                    }
+                }
+                break;
+            }
+            Ok(n) => {
+                driver.on_bytes(&buf[..n], &mut take_pending);
+            }
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => {
+                if check_sigint() && !mode.can_edit {
+                    driver.interrupt_entry();
+                    if driver.exit_code.is_none() {
+                        driver.draw_entry();
+                    }
+                } else if mode.can_edit && terminal::drain_sigwinch() {
+                    driver.draw_entry();
+                }
+            }
+            Err(e) => {
+                if streams.write_stderr_line(&format!("flan: {e}")) == Err(READER_GONE_STATUS) {
+                    driver.exit_code = Some(READER_GONE_STATUS);
+                } else {
+                    driver.exit_code = Some(1);
+                }
+                break;
+            }
+        }
+    }
+
+    let exit_code = driver.exit_code.unwrap_or(0);
+    driver.leave_prompt_mode();
+    driver.session.close_opened_files();
+    if mode.use_termios && mode.can_edit {
         terminal::finalize_session_termios();
     }
     exit_code
@@ -1075,7 +1134,8 @@ fn main() -> ExitCode {
             let both_tty = stdin_is_tty && stdout_is_tty;
             // A dumb terminal can only print, so it stays in line mode, and
             // edits each line itself.
-            let can_edit = both_tty && env_map.get("TERM").is_none_or(|t| t != "dumb");
+            let is_dumb = both_tty && env_map.get("TERM").is_some_and(|t| t == "dumb");
+            let can_edit = both_tty && !is_dumb;
             let styles: Arc<dyn StyleProvider> = Arc::new(Mutex::new(StreamStyles::new(
                 tty,
                 env_map.clone(),
@@ -1110,9 +1170,9 @@ fn main() -> ExitCode {
                 SessionMode {
                     interactive_prompts: true,
                     both_tty,
-                    raw_input: can_edit,
+                    is_dumb,
+                    can_edit,
                     use_termios: can_edit,
-                    filter_late_replies: stdin_is_tty,
                     timed_stdin: stdin_is_tty,
                 },
                 terminal::take_sigint,
@@ -1469,9 +1529,9 @@ mod tests {
             SessionMode {
                 interactive_prompts: true,
                 both_tty: true,
-                raw_input: false,
+                is_dumb: false,
+                can_edit: false,
                 use_termios: false,
-                filter_late_replies: false,
                 timed_stdin: false,
             },
             || false,
@@ -1523,9 +1583,9 @@ mod tests {
             SessionMode {
                 interactive_prompts: true,
                 both_tty: true,
-                raw_input: false,
+                is_dumb: false,
+                can_edit: false,
                 use_termios: false,
-                filter_late_replies: false,
                 timed_stdin: false,
             },
             || true,
@@ -1541,7 +1601,7 @@ mod tests {
     fn raw_prompt_handles_long_lines_ctrl_c_ctrl_d_backspace_typeahead_js_trim_and_non_tty_stdout()
     {
         // Banner and /help stay within 80 columns.
-        let banner = format!("flan {VERSION} (/help for help, /exit to exit)");
+        let banner = format!("flan {VERSION} (Opt-Enter for a new line, /exit to exit)");
         assert!(banner.chars().count() <= 80, "banner len={}", banner.len());
         for line in SESSION_HELP.lines() {
             assert!(
@@ -1577,9 +1637,9 @@ mod tests {
             SessionMode {
                 interactive_prompts: true,
                 both_tty: true,
-                raw_input: true,
+                is_dumb: false,
+                can_edit: true,
                 use_termios: false,
-                filter_late_replies: true,
                 timed_stdin: false,
             },
             || false,
@@ -1589,11 +1649,15 @@ mod tests {
         let out_text = String::from_utf8(state.lock().unwrap().stdout.clone()).unwrap();
         let err_text = String::from_utf8(state.lock().unwrap().stderr.clone()).unwrap();
         assert!(err_text.is_empty(), "unexpected stderr: {err_text:?}");
-        let pos_one = out_text.find("1\n> 2\n").expect("expected 1 before > 2");
+        assert!(out_text.starts_with(&format!("{banner}\n")));
+        let pos_one = out_text.find("1\n").expect("expected 1");
         let pos_two = out_text[pos_one..].find("2\n").unwrap();
         assert!(pos_two > 0);
         // Ctrl-C leaves `> 12` and `> ` on screen instead of erasing in place.
-        assert!(out_text.contains("> 12\n> \n"));
+        assert!(
+            out_text.contains("> 12\x1b[K\r\n") || out_text.contains("> 12\r\n"),
+            "expected > 12 preserved on screen: {out_text:?}"
+        );
         assert!(!out_text.contains("\r\x1b[2K"));
         assert_eq!(out_text.matches(SIGINT_HINT).count(), 1);
         assert!(!out_text.contains("^C"));
@@ -1616,9 +1680,9 @@ mod tests {
             SessionMode {
                 interactive_prompts: true,
                 both_tty: false,
-                raw_input: false,
+                is_dumb: false,
+                can_edit: false,
                 use_termios: false,
-                filter_late_replies: false,
                 timed_stdin: false,
             },
             || false,
@@ -1676,9 +1740,9 @@ mod tests {
             SessionMode {
                 interactive_prompts: true,
                 both_tty: true,
-                raw_input: true,
+                is_dumb: false,
+                can_edit: true,
                 use_termios: false,
-                filter_late_replies: true,
                 timed_stdin: false,
             },
             || false,
@@ -1710,9 +1774,9 @@ mod tests {
             SessionMode {
                 interactive_prompts: false,
                 both_tty: false,
-                raw_input: false,
+                is_dumb: false,
+                can_edit: false,
                 use_termios: false,
-                filter_late_replies: false,
                 timed_stdin: false,
             },
             || false,
