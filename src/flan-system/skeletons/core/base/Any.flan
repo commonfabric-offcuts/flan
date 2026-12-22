@@ -28,8 +28,8 @@ each:
   as IEEE 754 does: `op ==` and `op <=>`.
 
 A program mostly compares with the operators, such as `==` and `:<:`. The
-manual's page on [comparisons](../../../../../docs/manual/runtime/comparison.md)
-specifies them, with how each one uses these methods.
+manual's page on [comparing values](../../../../../docs/flan/comparing.md)
+specifies both ways, with how each operator uses these methods.
 ---
 export class Any {
   ---

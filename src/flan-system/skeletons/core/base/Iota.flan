@@ -68,7 +68,7 @@ entry5:1:1-4: Unbound variable: `iota`; make an `iota` with `intrinsics.iota()`.
 
 A program can observe the sequence numbers: by `.sequence`, in the [`debug`
 form](../../../../../docs/formats/debug.md#identity-bearing-objects), in the
-[order](../../../../../docs/manual/runtime/comparison.md) of `iota`s and
+[order](../../../../../docs/flan/comparing.md) of `iota`s and
 objects, and in a [`flan`
 hash](../../../../../docs/formats/hashing.md#the-flan-algorithm). So each number
 which a program can observe is specified here, and is the same in every

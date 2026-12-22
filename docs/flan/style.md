@@ -399,7 +399,7 @@ $ flan
 
 * **`==` and the other intra-type comparisons by default.** Comparing two
   values of different types with them is an error, which catches a mistake;
-  [`:==:`](../manual/runtime/comparison.md) and the other inter-type comparisons
+  [`:==:`](./comparing.md) and the other inter-type comparisons
   are for a value whose class may vary on purpose, such as one which is an
   `int` or a symbol (`width :!=: @auto`).
 * **Parentheses around a comparison** which is the operand of `&&` or `||`,

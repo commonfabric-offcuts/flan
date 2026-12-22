@@ -70,7 +70,7 @@ and arrays' only. They share these rules:
   is an error. For `.filter()`, it is an error.
 * **No change.** Where every result of `.map()` is the element it was called
   with (for an array or a record, the [same
-  value](../limits.md#the-same-value), and for a string or a `blob`, an equal
+  value](./comparing.md#the-same-value), and for a string or a `blob`, an equal
   one), or `.filter()` leaves nothing out (and there are no holes), the result
   is the value itself.
 
@@ -99,7 +99,7 @@ value's own. They share these rules:
   it sets with the one there, by the data model's
   [equality](./comparing.md#equality), so that on values nested past the limit
   on nesting, such a call may be a comparison's error ([comparisons past the
-  limit](../limits.md#comparisons-past-the-limit) has the order in which it
+  limit](./comparing.md#comparisons-past-the-limit) has the order in which it
   compares them).
 
 ## The search methods

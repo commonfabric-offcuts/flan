@@ -68,11 +68,6 @@ Contents:
   the object whose methods the comparison, arithmetic, and bitwise operators,
   messages, and the pickle, array, and record literals with expressions in them
   call.
-* [Comparisons](./comparison.md): the intrinsics object's comparison
-  methods, which the comparison operators call: `:==:` and `:!=:`, which say
-  whether two values are equal; `:<=>:`, `:<:`, `:<=:`, `:>:`, and `:>=:`,
-  which say how two values are ordered; and `==`, `!=`, `<`, `<=`, `>`,
-  `>=`, and `<=>`, which compare two values of one type.
 
 ## Vats
 
@@ -188,13 +183,13 @@ These are gaps in the specification, which it has yet to close:
   guarantees](../../formats/fvj1.md#implementation-guarantees), nothing is
   promised of what becomes of a value.
 * Of a few kinds of value, it is not specified whether two are the [same
-  value](../../limits.md#the-same-value): what one literal gives each time it is
-  evaluated, the keyword arguments of messages which have none, the records
-  which `intrinsics.record()` makes of no arguments, and a value which crosses
-  into another vat, and what it is there. A [comparison past the
-  limit](../../limits.md#comparisons-past-the-limit) on depth of such values is
-  an error, which ends the run, or not, as they are the same value or not, and
-  so whether the code after it runs is not specified either.
+  value](../../flan/comparing.md#the-same-value): what one literal gives each
+  time it is evaluated, the keyword arguments of messages which have none, the
+  records which `intrinsics.record()` makes of no arguments, and a value which
+  crosses into another vat, and what it is there. A [comparison past the
+  limit](../../flan/comparing.md#comparisons-past-the-limit) on depth of such
+  values is an error, which ends the run, or not, as they are the same value or
+  not, and so whether the code after it runs is not specified either.
 
 An interactive session departs from all of this on purpose: after a failure
 which ends the run, it goes on in the same vat, which may keep traces of the

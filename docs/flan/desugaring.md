@@ -151,9 +151,9 @@ on the AST page).
   of the same operator with the second, and that method is its class's (see
   [`Int`](../../src/flan-system/skeletons/core/base/Int.flan#operators) and
   [`Float`](../../src/flan-system/skeletons/core/base/Float.flan#operators)).
-* A comparison's method compares the two values itself, as [the comparisons'
-  page](../manual/runtime/comparison.md) describes; the values' methods it uses
-  are `op :==:`, `op :<=>:`, `op ==`, and `op <=>`, which every value has.
+* A comparison's method answers from one of the first value's methods
+  `op :==:`, `op :<=>:`, `op ==`, and `op <=>`, which every value has (see [what
+  an operator does](./comparing.md#what-an-operator-does)).
 * `as` asks the value's side first and the class's side second, by
   [the coercion protocol](./operators.md#the-coercion-operator-as).
 * `instanceof` is answered by `C`'s method `op instanceof from`, a class's

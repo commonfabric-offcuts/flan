@@ -391,14 +391,14 @@ export class ProblemDocs {
           + 'pickle, and message a level (a message\'s arguments being an '
           + 'array and a record within it): a '
           + '[limit](../limits.md#nesting-depth) of the language. [Comparisons '
-          + 'past the limit](../limits.md#comparisons-past-the-limit) has which '
+          + 'past the limit](./comparing.md#comparisons-past-the-limit) has which '
           + 'comparisons of deeper values go that far down.'
       }],
 
       ['ComparedClassesDiffer', {
         doc:
           'An [intra-type '
-          + 'comparison](../manual/runtime/comparison.md#the-intra-type-comparisons) '
+          + 'comparison](./comparing.md#the-intra-type-comparisons) '
           + '(`==`, `!=`, `<`, `<=`, `>`, `>=`, or `<=>`, which call the '
           + 'intrinsics object\'s methods of those names with `infix ` before '
           + 'them, or the method `op ==` or `op <=>` of a value) of two values '
