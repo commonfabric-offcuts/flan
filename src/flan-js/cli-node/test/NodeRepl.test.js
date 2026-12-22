@@ -315,6 +315,26 @@ describe('NodeRepl (in-process)', () => {
     expect(result.entries).toEqual(['1 + 2', '[1,\n 2]', '   ', '2 + 3']);
   });
 
+  test.each([
+    ['an entry which exits',     'exit\r',          7, ['exit']],
+    ['`Ctrl-D`',                 '\x04',            0, []],
+    ['a second `Ctrl-C`',        '\x03\x03',        0, []],
+    ['an entry then `Ctrl-D`',   '1\r\x04',         0, ['1']]
+  ])('evaluates nothing after %s in the same read', async (label_unused, ending, status, entries) => {
+    const onEval = (/** @type {string} */ entry) => ({
+      exitStatus: (entry === 'exit') ? 7 : null, wrotePartialLine: false
+    });
+
+    for (const rest of ['2\r', '2\x1b\r3\r', '\x1b[200~2\n3\x1b[201~\r', '\x04', '\x03\x03']) {
+      const result = await driveRepl([`${ending}${rest}`], {
+        onEval, keepInputOpen: true
+      });
+
+      expect(result.status).toBe(status);
+      expect(result.entries).toEqual(entries);
+    }
+  });
+
   test('propagates `exitStatus` from `session.evaluate()`', async () => {
     const result = await driveRepl(['exit\r'], {
       onEval: () => ({ exitStatus: 42, wrotePartialLine: false })
@@ -322,6 +342,39 @@ describe('NodeRepl (in-process)', () => {
 
     expect(result.status).toBe(42);
     expect(result.entries).toEqual(['exit']);
+  });
+
+  test('goes back through every entry kept, single-line and multi-line', async () => {
+    // Each round goes further back, and runs what it finds there, which is then
+    // the latest entry.
+    const result = await driveRepl([
+      '1\r', '2\x1b\r3\r', '1\r', '1\x1b\r5\r', '\x1b[200~\n4\x1b[201~\r',
+      '\x10\r', '\x10\x10\r', '\x10\x10\x10\x10\r',
+      '\x10\x10\x10\x10\x10\x10\r', '\x04'
+    ]);
+
+    expect(result.entries).toEqual([
+      '1', '2\n3', '1', '1\n5', '\n4', '\n4', '1\n5', '1', '2\n3'
+    ]);
+  });
+
+  test('keeps nothing of an entry which `Ctrl-C` cleared', async () => {
+    const result = await driveRepl([
+      '1\r', '2\x1b\r3', '\x03', '\r', '\x10\r', '\x04'
+    ]);
+
+    expect(result.entries).toEqual(['1', '', '1']);
+  });
+
+  test('keeps the latest 1,000 entries', async () => {
+    const entries = Array.from({ length: 1001 }, (_unused, i) => `${i}`);
+    const result  = await driveRepl([
+      ...entries.map((e) => `${e}\r`),
+      `${'\x10'.repeat(1000)}\r`,
+      '\x04'
+    ]);
+
+    expect(result.entries).toEqual([...entries, '1']);
   });
 });
 
@@ -352,6 +405,24 @@ describe('NodeRepl (real PTY end-to-end)', () => {
     expect(res.output).toContain('30\r\n');
     expect(res.output).toContain('[\r\n  1,\r\n  2\r\n]');
     expect(res.output).toContain('[\r\n  1,\r\n  20\r\n]');
+  });
+
+  test('ends cleanly, with the status asked for, whatever is typed after what ends the session', () => {
+    for (const [ending, status] of [
+      ['/exit\r', 0],
+      ['intrinsics.exit.break(3)\r', 3],
+      ['\x04', 0],
+      ['\x03\x03', 0]
+    ]) {
+      const res = runFlanPty(['--tty=none'], [
+        { send: `${ending}1000 + 234\r` }
+      ]);
+
+      expect(res.status).toBe(status);
+      expect(res.ttyRestored).toBe(true);
+      expect(res.output).not.toContain('1234');
+      expect(res.output).not.toContain('Error');
+    }
   });
 
   test('handles slash commands, dot lines, multi-line `/exit`, history, and Ctrl-C hint', () => {

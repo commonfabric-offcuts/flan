@@ -283,6 +283,12 @@ const freezeBlockSelector =
 // The library reports every problem through its own error classes (see the
 // coding guidelines, "Errors"): never a bare host error.
 const hostErrorSelector = 'NewExpression[callee.name=/^(Error|TypeError|RangeError)$/]';
+// The library takes nothing which depends on the version of Unicode from its
+// host (see the coding guidelines, "Runtime neutrality"): no `Intl`, and no
+// Unicode property in a regular expression, but for `Cc` and `Cs`, which are
+// the same in every version.
+const hostUnicodeSelector =
+  ':matches(Identifier[name="Intl"], Literal[regex.pattern=/\\\\[pP][{](?!C[cs][}])/])';
 
 const disallowedSyntaxLibrary = {
   'no-restricted-syntax': [
@@ -295,6 +301,10 @@ const disallowedSyntaxLibrary = {
     {
       selector: hostErrorSelector,
       message:  'Throw a `Flan*Error` from `@this/error` (via a factory), not a host error.'
+    },
+    {
+      selector: hostUnicodeSelector,
+      message:  'Use `@this/unicode`, whose data is of the release\'s version of Unicode, not the host\'s.'
     }
   ]
 };
