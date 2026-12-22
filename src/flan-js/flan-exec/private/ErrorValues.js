@@ -1,6 +1,6 @@
 import {
-  FabricArray, FabricBoolean, FabricClass, FabricInt, FabricPickle,
-  FabricRecord, FabricString, FabricSymbol
+  BaseFabricValue, FabricArray, FabricBoolean, FabricClass, FabricInt,
+  FabricPickle, FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
 import {
   FlanArgError, FlanRuntimeError, FlanSyntaxError, ProblemCatalog
@@ -11,7 +11,6 @@ import { MessageText } from '@this/text-syntax';
 
 import { Frames } from '#p/Frames';
 
-/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 /** @typedef {import('#p/Frames').RawFrame} RawFrame */
@@ -352,7 +351,9 @@ export class ErrorValues {
         }
         stack = value;
       } else {
-        throw FlanRuntimeError.methodNoKeyword(method, key);
+        throw FlanRuntimeError.methodNoKeyword(method,
+          BaseFabricValue.keysNotTaken(keywords.keys(),
+            (k) => ((k === 'cause') || (k === 'stack'))));
       }
     }
 

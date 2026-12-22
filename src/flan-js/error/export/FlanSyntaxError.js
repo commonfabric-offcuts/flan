@@ -1034,17 +1034,20 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * A braced `throw` with a keyword argument it does not take, a keyword
-   * spread, or one keyword given twice.
+   * A braced `throw` with keyword arguments it does not take: keywords other
+   * than `cause` and `stack`, one given twice, keyword spreads, or computed
+   * keywords.
    *
-   * @param {string} key The keyword, as written, or `...` for a spread.
-   * @param {object} location Where the keyword argument is.
+   * @param {ReadonlyArray<string>} keys Every one of them, each once and as
+   *   written (a keyword, `...:` for a spread, or `(...):` for a computed
+   *   keyword), in the order written.
+   * @param {object} location Where the first of them is.
    * @returns {FlanSyntaxError} The error.
    */
-  static throwKeyword(key, location) {
+  static throwKeyword(keys, location) {
     return new FlanSyntaxError(
-      `Cannot use \`${MessageText.contentOf(key)}\` in a \`throw\`: it takes the keyword arguments `
-      + '`cause` and `stack`, each at most once.',
+      `Cannot use ${MessageText.listOf(keys, 'and')} in a \`throw\`: it`
+      + ' takes the keyword arguments `cause` and `stack`, each at most once.',
       location);
   }
 

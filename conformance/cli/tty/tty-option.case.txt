@@ -105,8 +105,9 @@ $ NO_COLOR= COLORTERM=truecolor fvi --tty=none < a-list.fval
 
 #
 # What is a usage error: no value, a second `--tty`, text which is not one
-# value, a value which is not a record, an unknown key, a value of the
-# wrong type, a name the key does not take, and a width out of range.
+# value, a value which is not a record, unknown keys (each one named), a
+# value of the wrong type, a name the key does not take, and a width out of
+# range.
 #
 
 $ fvi --tty < a-list.fval
@@ -169,6 +170,14 @@ $ fvi --tty='{ palette: {} }' < a-list.fval
 --
 stderr:
 fvi: --tty: Unknown tty option: `palette`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --tty='{ palette: {}, width: 80, colour: @ansi16 }' < a-list.fval
+--
+stderr:
+fvi: --tty: Unknown tty options: `colour` and `palette`.
 Try `fvi --help`.
 --
 exit 2

@@ -28,13 +28,15 @@ impl PtySession {
         ws.ws_col = 80;
 
         // SAFETY: `openpty` writes valid file descriptors into `master`/`slave`.
+        // Pass a raw pointer because `winp` is `*mut winsize` on macOS and
+        // `*const winsize` on Linux.
         let rc = unsafe {
             libc::openpty(
                 &mut master,
                 &mut slave,
                 std::ptr::null_mut(),
                 std::ptr::null_mut(),
-                &mut ws,
+                &raw mut ws,
             )
         };
         assert_eq!(rc, 0, "openpty failed: {}", io::Error::last_os_error());
@@ -675,12 +677,13 @@ fn interactive_session_filters_late_da1_reply_when_stdout_is_piped() {
     ws.ws_col = 80;
     assert_eq!(
         unsafe {
+            // `winp` is `*mut winsize` on macOS and `*const winsize` on Linux.
             libc::openpty(
                 &mut master,
                 &mut slave,
                 std::ptr::null_mut(),
                 std::ptr::null_mut(),
-                &mut ws,
+                &raw mut ws,
             )
         },
         0

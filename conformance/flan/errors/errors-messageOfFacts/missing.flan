@@ -3,7 +3,7 @@ import { messageOf } from core:errors
 messageOf(#core.problem.SliceEndBeforeStart@1 { start: 5 })
 messageOf(#core.problem.ArgCount@1 { callee: @method, min: 1, actual: 2 })
 messageOf(#core.problem.ArgCount@1 { callee: @function, min: 1, actual: 2 })
-messageOf(#core.problem.KeywordUnknown@1 { callee: @method, key: @k })
+messageOf(#core.problem.KeywordUnknown@1 { callee: @method, keys: [@k] })
 messageOf(#core.problem.ObjectLacksMethod@1 { form: @getter, objectName: @o })
 messageOf(#core.problem.ObjectLacksMethod@1 { form: @call, objectName: @o })
 messageOf(#core.problem.NotWellFormed@1 { message: "Oops.", line: 1 })
