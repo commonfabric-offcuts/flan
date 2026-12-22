@@ -135,6 +135,13 @@ export class TtyOptions {
    * @returns {?Palette} The palette, or `null` for none.
    */
   paletteFor(facts) {
+    // Most output is not colored, and so does not need the `ttyOptions` module
+    // loaded, which takes time.
+    if (TtyOptions.#callPolicy('depthOf', this.#options, facts)
+        === Symbol.for(TtyOptions.NONE_NAME)) {
+      return null;
+    }
+
     const color   = TtyOptions.#callPolicy(
       'needsBackground', this.#options, facts)
       ? facts.queryBackground()
@@ -268,7 +275,10 @@ export class TtyOptions {
    */
   static INCREMENTAL_WRITES_MODES = Object.freeze(['off', 'on', 'auto']);
 
-  /** @type {string} The option's own shorthand for no terminal. */
+  /**
+   * @type {string} The option's own shorthand for no terminal, and the name of
+   * the depth of output which is not colored.
+   */
   static NONE_NAME = 'none';
 
   /**
