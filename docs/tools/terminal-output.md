@@ -130,7 +130,9 @@ nothing else:
 
 These rules, and what `fvi`'s `--incremental-writes=auto` comes to, are written
 in Flan, as a system Flan module which every implementation shares:
-[`src/flan-system/ttyPolicy.flan`](../../src/flan-system/ttyPolicy.flan).
+[`src/flan-system/ttyPolicy.flan`](../../src/flan-system/ttyPolicy.flan). So
+are the checks of the option's record and the making of the palette, in
+[`src/flan-system/ttyOptions.flan`](../../src/flan-system/ttyOptions.flan).
 
 ### Whether the output is a terminal
 

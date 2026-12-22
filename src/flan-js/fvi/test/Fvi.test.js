@@ -1,7 +1,7 @@
 /* global TextEncoder */
 
 import {
-  Exit, PaletteOverride, TtyOptions, WriteFormat
+  Exit, TtyOptions, WriteFormat
 } from '@this/cli-common';
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import { FabricBoolean } from '@this/data-model';
@@ -1228,38 +1228,31 @@ describe('results and a data format\'s `write()`', () => {
   const FORMATS = ['fval1', 'fval1:compact', 'fval1:prefixed',
     'fval1:compact,prefixed', 'fvj1', 'debug', 'debug:compact'];
   /**
-   * @type {Array<[string, TtyOptions, string,
+   * @type {Array<[string, string,
    * { isTTY: boolean, columns: ?number }]>}
    */
   const CASES   = [
-    ['defaults off a terminal', new TtyOptions(), '--tty={}',
+    ['defaults off a terminal', '{}',
       { isTTY: false, columns: null }],
-    ['defaults on a terminal', new TtyOptions(), '--tty={}',
+    ['defaults on a terminal', '{}',
       { isTTY: true, columns: 64 }],
     ['plain at a width',
-      new TtyOptions({ color: 'none', width: 50 }),
-      '--tty={ color: @none, width: 50 }', { isTTY: false, columns: null }],
+      '{ color: @none, width: 50 }', { isTTY: false, columns: null }],
     ['a depth and a width',
-      new TtyOptions({ color: 'rgb', colorMode: 'dark', width: 50 }),
-      '--tty={ color: @rgb, colorMode: @dark, width: 50 }',
+      '{ color: @rgb, colorMode: @dark, width: 50 }',
       { isTTY: false, columns: null }],
     ['overrides with a border and a right margin',
-      new TtyOptions({
-        color:            'xterm256',
-        width:            56,
-        paletteOverrides: PaletteOverride.fromValue(Fval1Parser.parseOne(
-          '{ border: { background: "white" }, '
-          + 'rightMargin: { background: "#eee" }, string: null, '
-          + 'key: { bold: null, color: "red" } }'))
-      }),
-      '--tty={ color: @xterm256, width: 56, paletteOverrides: { '
+      '{ color: @xterm256, width: 56, paletteOverrides: { '
         + 'border: { background: "white" }, '
         + 'rightMargin: { background: "#eee" }, string: null, '
         + 'key: { bold: null, color: "red" } } }',
       { isTTY: false, columns: null }]
   ];
 
-  for (const [what, options, ttyArg, terminal] of CASES) {
+  for (const [what, tty, terminal] of CASES) {
+    const options = TtyOptions.fromValue(Fval1Parser.parseOne(tty));
+    const ttyArg  = `--tty=${tty}`;
+
     describe(what, () => {
       test.each(FORMATS)('prints `%s` results as a data format\'s `write()` would', (format) => {
         for (const mode of ['on', 'off']) {
@@ -1280,7 +1273,8 @@ describe('results and a data format\'s `write()`', () => {
     const files = { 'in.json': '{"a": [1.5, "x", null, true]} "two\\nlines"' };
 
     for (const format of ['json', 'json:compact', 'jsonc', 'jsonc:prefixed']) {
-      const options = new TtyOptions({ color: 'ansi16', width: 50 });
+      const options = TtyOptions.fromValue(
+        Fval1Parser.parseOne('{ color: @ansi16, width: 50 }'));
       const record  =
         resolved(format, options, 'auto', { isTTY: false, columns: null });
       const common  = ['--read-format=json', '--read-from=in.json'];

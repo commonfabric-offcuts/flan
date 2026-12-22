@@ -1,10 +1,11 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
+import { FabricSymbol } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { Flan } from '@this/flan';
+import { SystemFlan } from '@this/flan-system';
 import { PrintFormat } from '@this/std-print';
 import { AnsiRenderer, Color, DefaultPalette, Palette } from '@this/std-tty';
 
-import { PaletteOverride } from '#x/PaletteOverride';
 import { TtyOptions } from '#x/TtyOptions';
 import { WriteFormat } from '#x/WriteFormat';
 
@@ -51,55 +52,42 @@ beforeAll(async () => {
 });
 
 /**
- * Gets a default palette, resolved for a depth as `TtyOptions` resolves it.
+ * Resolves a palette record for a depth, as `core:tty`'s `resolvePalette()`
+ * does.
+ *
+ * @param {*} record The record.
+ * @param {string} depth The depth.
+ * @returns {Palette} The palette.
+ */
+const resolve = (record, depth) => {
+  const func = /** @type {*} */ (
+    SystemFlan.coreSource('tty').getElseNull('resolvePalette'));
+
+  return Palette.fromValue(func.call([record, new FabricSymbol(depth)]));
+};
+
+/**
+ * Gets a default palette, resolved for a depth.
  *
  * @param {string} mode The color mode.
  * @param {string} depth The depth.
- * @returns {*} The palette.
+ * @returns {Palette} The palette.
  */
 const defaultPaletteFor = (mode, depth) =>
-  PaletteOverride.paletteOf(DefaultPalette.recordForMode(mode), depth);
+  resolve(DefaultPalette.recordForMode(mode), depth);
 
 describe('TtyOptions', () => {
-  test('has defaults, which detect everything', () => {
-    const options = new TtyOptions();
-
-    expect(options.color).toBe('auto');
-    expect(options.colorMode).toBe('auto');
-    expect(options.width).toBeNull();
-    expect(options.paletteOverrides).toBeNull();
-    expect(TtyOptions.DEFAULT.color).toBe('auto');
-    expect(TtyOptions.NONE.color).toBe('none');
-    expect(TtyOptions.NONE.width).toBe(Infinity);
-    expect(options.notTerminal).toBe(false);
-    expect(TtyOptions.NONE.notTerminal).toBe(true);
-    expect(TtyOptions.COLORS)
-      .toStrictEqual(['auto', 'none', 'ansi16', 'xterm256', 'rgb']);
-  });
-
-  test('checks constructor arguments', () => {
-    expect(() => new TtyOptions({ color: 'on' })).toThrow(FlanArgError);
-    expect(() => new TtyOptions({ color: 'off' }))
-      .toThrow(FlanArgError);
-    expect(() => new TtyOptions({ colorMode: 'dim' }))
-      .toThrow(FlanArgError);
-    expect(() => new TtyOptions({ width: 49 })).toThrow(FlanArgError);
-    expect(() => new TtyOptions({ width: 80.5 }))
-      .toThrow(FlanArgError);
-    expect(() => new TtyOptions({ paletteOverrides: {} }))
-      .toThrow(FlanArgError);
-    expect(() => new TtyOptions({ notTerminal: 1 }))
-      .toThrow(FlanArgError);
-    expect(new TtyOptions({ width: 50 }).width).toBe(50);
-    expect(new TtyOptions({ width: Infinity }).width).toBe(Infinity);
+  test('checks its constructor\'s argument', () => {
+    // @ts-expect-error: not a `FabricRecord`, on purpose
+    expect(() => new TtyOptions({ color: 'rgb' })).toThrow(FlanArgError);
   });
 
   describe('isTerminal()', () => {
     test('is whether the output is a terminal, whatever the record says', () => {
       for (const options of [
-        new TtyOptions(),
-        new TtyOptions({ color: 'none', width: Infinity }),
-        new TtyOptions({ color: 'rgb', colorMode: 'dark', width: 60 })
+        TtyOptions.DEFAULT,
+        fromText('{ color: @none, width: @none }'),
+        fromText('{ color: @rgb, colorMode: @dark, width: 60 }')
       ]) {
         expect(options.isTerminal({ isTTY: true })).toBe(true);
         expect(options.isTerminal({ isTTY: false })).toBe(false);
@@ -112,97 +100,31 @@ describe('TtyOptions', () => {
     });
 
     test('is what the detection goes by', () => {
-      const options = new TtyOptions({ notTerminal: true });
-      const found   = {
-        isTTY: true, columns: 120, env: { COLORTERM: 'truecolor' }
+      const found = {
+        isTTY: true, columns: 120, env: { COLORTERM: 'truecolor' },
+        queryBackground: () => null
       };
 
-      expect(options.depthFor(found)).toBeNull();
-      expect(options.widthFor(found)).toBe(Infinity);
-      expect(new TtyOptions().depthFor(found)).toBe('rgb');
-      expect(new TtyOptions().widthFor(found)).toBe(120);
-    });
-  });
-
-  describe('depthFor()', () => {
-    test('`none` is never color', () => {
-      const options = new TtyOptions({ color: 'none' });
-
-      expect(options.depthFor(facts(true, { COLORTERM: 'truecolor' })))
-        .toBeNull();
-      expect(options.depthFor(facts(false))).toBeNull();
-    });
-
-    test.each(['ansi16', 'xterm256', 'rgb'])(
-      'a depth (`%s`) is always color, at that depth', (depth) => {
-        const options = new TtyOptions({ color: depth });
-
-        expect(options.depthFor(facts(false))).toBe(depth);
-        expect(options.depthFor(facts(true, { COLORTERM: 'truecolor' })))
-          .toBe(depth);
-        expect(options.depthFor(facts(true, { NO_COLOR: '1', TERM: 'dumb' })))
-          .toBe(depth);
-      });
-
-    test('`auto` is color exactly on a terminal which is not `dumb`, with no `NO_COLOR`', () => {
-      const options = new TtyOptions();
-
-      expect(options.depthFor(facts(false, { COLORTERM: 'truecolor' })))
-        .toBeNull();
-      expect(options.depthFor(facts(true, { TERM: 'dumb' }))).toBeNull();
-      expect(options.depthFor(facts(true, { NO_COLOR: '1' }))).toBeNull();
-      expect(options.depthFor(facts(true, { NO_COLOR: '' }))).toBe('ansi16');
-      expect(options.depthFor(facts(true))).toBe('ansi16');
-    });
-
-    test('`auto` detects the depth from the environment', () => {
-      const options = new TtyOptions();
-
-      expect(options.depthFor(facts(true, { COLORTERM: 'truecolor' })))
-        .toBe('rgb');
-      expect(options.depthFor(facts(true, { COLORTERM: '24bit' }))).toBe('rgb');
-      expect(options.depthFor(facts(true, { TERM: 'xterm-256color' })))
-        .toBe('xterm256');
-      expect(options.depthFor(facts(true, { TERM: 'xterm' }))).toBe('ansi16');
-    });
-
-    test('`auto` takes the variables exactly as they are', () => {
-      const options = new TtyOptions();
-
-      expect(options.depthFor(facts(true, { COLORTERM: 'TRUECOLOR' })))
-        .toBe('ansi16');
-      expect(options.depthFor(facts(true, { TERM: 'screen-256color-bce' })))
-        .toBe('xterm256');
-      expect(options.depthFor(facts(true, { TERM: 'dumb-ish' })))
-        .toBe('ansi16');
-      expect(options.depthFor(facts(true, { TERM: 'xterm', NO_COLOR: '0' })))
-        .toBeNull();
-    });
-
-    test('`auto` reads only `TERM`, `COLORTERM`, and `NO_COLOR`', () => {
-      const options = new TtyOptions();
-
-      expect(options.depthFor(facts(true, {
-        COLORTERM: 'truecolor', HOME: '/home/x', NOT_COLOR: '1', PATH: '/bin'
-      }))).toBe('rgb');
-      expect(options.depthFor(facts(true, { COLORTERM: undefined })))
-        .toBe('ansi16');
-      expect(options.depthFor({ isTTY: true })).toBe('ansi16');
-      expect(options.depthFor({ isTTY: false })).toBeNull();
+      expect(TtyOptions.NONE.paletteFor(found)).toBeNull();
+      expect(TtyOptions.NONE.widthFor(found)).toBe(Infinity);
+      expect(TtyOptions.DEFAULT.paletteFor(found)
+        ?.toValue().equals(defaultPaletteFor('light', 'rgb').toValue()))
+        .toBe(true);
+      expect(TtyOptions.DEFAULT.widthFor(found)).toBe(120);
     });
   });
 
   describe('widthFor()', () => {
     test('is the option when it gives one, whatever the output', () => {
-      expect(new TtyOptions({ width: 60 }).widthFor(facts(true, {}, 200)))
+      expect(fromText('{ width: 60 }').widthFor(facts(true, {}, 200)))
         .toBe(60);
-      expect(new TtyOptions({ width: 60 }).widthFor(facts(false))).toBe(60);
-      expect(new TtyOptions({ width: Infinity }).widthFor(facts(true, {}, 80)))
+      expect(fromText('{ width: 60 }').widthFor(facts(false))).toBe(60);
+      expect(fromText('{ width: @none }').widthFor(facts(true, {}, 80)))
         .toBe(Infinity);
     });
 
     test('is a terminal\'s column count, clamped, or 80 with none reported', () => {
-      const options = new TtyOptions();
+      const options = TtyOptions.DEFAULT;
 
       expect(options.widthFor(facts(true, {}, 120))).toBe(120);
       expect(options.widthFor(facts(true, {}, 20))).toBe(50);
@@ -212,11 +134,11 @@ describe('TtyOptions', () => {
     });
 
     test('is no limit off a terminal', () => {
-      expect(new TtyOptions().widthFor(facts(false, {}, 120))).toBe(Infinity);
+      expect(TtyOptions.DEFAULT.widthFor(facts(false, {}, 120))).toBe(Infinity);
     });
 
     test('takes a column count which is not a positive integer as none', () => {
-      const options = new TtyOptions();
+      const options = TtyOptions.DEFAULT;
 
       expect(options.widthFor(facts(true, {}, -5))).toBe(80);
       expect(options.widthFor(facts(true, {}, 120.5))).toBe(80);
@@ -225,7 +147,7 @@ describe('TtyOptions', () => {
     test('clamps to the renderer\'s range, and defaults to its default', () => {
       // The policy is in Flan, with its own constants: they must be the
       // renderer's.
-      const options = new TtyOptions();
+      const options = TtyOptions.DEFAULT;
 
       expect(options.widthFor(facts(true, {}, 1)))
         .toBe(AnsiRenderer.MIN_WIDTH);
@@ -238,8 +160,8 @@ describe('TtyOptions', () => {
     test('does not depend on color', () => {
       const env = { NO_COLOR: '1', TERM: 'dumb' };
 
-      for (const color of TtyOptions.COLORS) {
-        expect(new TtyOptions({ color }).widthFor(facts(true, env, 77)))
+      for (const color of ['auto', 'none', 'rgb']) {
+        expect(fromText(`{ color: @${color} }`).widthFor(facts(true, env, 77)))
           .toBe(77);
       }
     });
@@ -257,13 +179,13 @@ describe('TtyOptions', () => {
       ${'auto'} | ${false} | ${false}    | ${false}
       ${'auto'} | ${true}  | ${true}     | ${false}
     `('decides `$mode` on a terminal $isTTY, `notTerminal` $notTerminal: $incremental', ({ mode, isTTY, notTerminal, incremental }) => {
-      const options = new TtyOptions({ notTerminal });
+      const options = notTerminal ? TtyOptions.NONE : TtyOptions.DEFAULT;
 
       expect(options.incrementalWritesFor(mode, { isTTY })).toBe(incremental);
     });
 
     test('checks the mode', () => {
-      const options = new TtyOptions();
+      const options = TtyOptions.DEFAULT;
 
       expect(() => options.incrementalWritesFor('always', { isTTY: true }))
         .toThrow(FlanArgError);
@@ -272,7 +194,7 @@ describe('TtyOptions', () => {
 
   describe('printOptions()', () => {
     test('gives the format, the layout, the prefix, and the width', () => {
-      const options = new TtyOptions();
+      const options = TtyOptions.DEFAULT;
 
       expect(resolved(options, 'fval1', facts(false))).toBe(
         '{format:@fval1,layout:@indented,width:@none}');
@@ -285,24 +207,24 @@ describe('TtyOptions', () => {
     });
 
     test('gives no layout for `fvj1`', () => {
-      expect(resolved(new TtyOptions(), 'fvj1', facts(false)))
+      expect(resolved(TtyOptions.DEFAULT, 'fvj1', facts(false)))
         .toBe('{format:@fvj1,width:@none}');
     });
 
     test('gives a terminal\'s width with or without color', () => {
-      const plain = new TtyOptions({ color: 'none' });
+      const plain = fromText('{ color: @none }');
 
       expect(resolved(plain, 'fval1:compact', facts(true, {}, 72))).toBe(
         '{format:@fval1,layout:@compact,width:72}');
-      expect(resolved(new TtyOptions(), 'fval1:compact',
+      expect(resolved(TtyOptions.DEFAULT, 'fval1:compact',
         facts(true, { NO_COLOR: '1' }, 72))).toBe(
         '{format:@fval1,layout:@compact,width:72}');
     });
 
     test('gives, for color, the whole palette of the mode, resolved for the depth', () => {
-      const light = new TtyOptions({ color: 'rgb', colorMode: 'light' })
+      const light = fromText('{ color: @rgb, colorMode: @light }')
         .printOptions(WriteFormat.DEFAULT, facts(false));
-      const dark  = new TtyOptions({ color: 'ansi16', colorMode: 'dark' })
+      const dark  = fromText('{ color: @ansi16, colorMode: @dark }')
         .printOptions(WriteFormat.DEFAULT, facts(false));
 
       expect(member(light, 'color')).toBeNull();
@@ -316,12 +238,10 @@ describe('TtyOptions', () => {
     });
 
     test.each(['ansi16', 'xterm256', 'rgb'])('gives a palette whose every color is one color, of the form of depth %s', (depth) => {
-      const overrides = PaletteOverride.fromValue(Fval1Parser.parseOne(
-        '{ string: { color: { ansi16: "red", rgb: "#ee4444" } }, '
-        + 'rightMargin: { background: "xterm28" } }'));
-      const record  = new TtyOptions({
-        color: depth, colorMode: 'dark', paletteOverrides: overrides
-      }).printOptions(WriteFormat.DEFAULT, facts(false));
+      const record  = fromText(
+        `{ color: @${depth}, colorMode: @dark, paletteOverrides: { `
+        + 'string: { color: { ansi16: "red", rgb: "#ee4444" } }, '
+        + 'rightMargin: { background: "xterm28" } } }').printOptions(WriteFormat.DEFAULT, facts(false));
       const palette = member(record, 'palette');
       const colors  = [];
 
@@ -345,17 +265,14 @@ describe('TtyOptions', () => {
     });
 
     test('lays the overrides of the mode over its default palette', () => {
-      const overrides = PaletteOverride.fromValue(Fval1Parser.parseOne(
-        '{ light: { string: null, key: { color: "blue" } }, '
-        + 'dark: { int: { bold: true } } }'));
-      const options = new TtyOptions({
-        color: 'ansi16', colorMode: 'light', paletteOverrides: overrides
-      });
+      const options = fromText('{ color: @ansi16, colorMode: @light, '
+        + 'paletteOverrides: { light: { string: null, key: { color: "blue" } '
+        + '}, dark: { int: { bold: true } } } }');
       const palette = member(
         options.printOptions(WriteFormat.DEFAULT, facts(false)), 'palette');
       const base    = defaultPaletteFor('light', 'ansi16');
-      const want    = base.withOverrides(
-        /** @type {Palette} */ (overrides.forMode('light', 'ansi16')));
+      const want    = base.withOverrides(Palette.fromValue(
+        Fval1Parser.parseOne('{ string: null, key: { color: "blue" } }')));
 
       expect(palette.equals(want.toValue())).toBe(true);
       expect(member(palette, 'string')).toBeNull();
@@ -364,7 +281,7 @@ describe('TtyOptions', () => {
 
     test('judges mode `auto` by the terminal\'s background, asked for only when coloring a terminal', () => {
       let   asked   = 0;
-      const options = new TtyOptions({ color: 'ansi16' });
+      const options = fromText('{ color: @ansi16 }');
       const asking  = (isTTY, answer) => ({
         isTTY, env: {}, columns: 80, queryBackground: () => {
           asked++;
@@ -394,19 +311,17 @@ describe('TtyOptions', () => {
       // Not a terminal: nothing to ask. And no color: no palette to pick.
       expect(paletteOf(asking(false, { r: 0, g: 0, b: 0 }))
         .equals(defaultPaletteFor('light', 'ansi16').toValue())).toBe(true);
-      new TtyOptions({ color: 'none' })
+      fromText('{ color: @none }')
         .printOptions(WriteFormat.DEFAULT, asking(true, null));
-      new TtyOptions({ color: 'ansi16', colorMode: 'dark' })
+      fromText('{ color: @ansi16, colorMode: @dark }')
         .printOptions(WriteFormat.DEFAULT, asking(true, null));
       TtyOptions.NONE.printOptions(WriteFormat.DEFAULT, asking(true, null));
       expect(asked).toBe(5);
     });
 
     test('refuses a border with no width to draw it at', () => {
-      const overrides = PaletteOverride.fromValue(
-        Fval1Parser.parseOne('{ border: {} }'));
-      const options   =
-        new TtyOptions({ color: 'ansi16', paletteOverrides: overrides });
+      const options = fromText(
+        '{ color: @ansi16, paletteOverrides: { border: {} } }');
 
       expect(() => options.printOptions(WriteFormat.DEFAULT, facts(false)))
         .toThrow(new FlanRuntimeError(
@@ -418,7 +333,8 @@ describe('TtyOptions', () => {
         'width').value).toBe(80n);
 
       // Without color the palette is not used, so neither is its border.
-      const plain = new TtyOptions({ color: 'none', paletteOverrides: overrides });
+      const plain = fromText(
+        '{ color: @none, paletteOverrides: { border: {} } }');
 
       expect(resolved(plain, 'fvj1', facts(false)))
         .toBe('{format:@fvj1,width:@none}');
@@ -426,7 +342,7 @@ describe('TtyOptions', () => {
 
     test('checks its argument', () => {
       // @ts-expect-error: a string for a `WriteFormat`, on purpose
-      expect(() => new TtyOptions().printOptions('fval1', facts(false)))
+      expect(() => TtyOptions.DEFAULT.printOptions('fval1', facts(false)))
         .toThrow(FlanArgError);
     });
   });
@@ -435,19 +351,14 @@ describe('TtyOptions', () => {
     test('reads each option', () => {
       const options = fromText(
         '{ color: @xterm256, colorMode: @dark, width: 120, '
-        + 'paletteOverrides: { int: { bold: true } } }');
+        + 'paletteOverrides: { int: { color: "red" } } }');
+      const palette = options.paletteFor(facts(false));
 
-      expect(options.color).toBe('xterm256');
-      expect(options.colorMode).toBe('dark');
-      expect(options.width).toBe(120);
-      expect(options.paletteOverrides?.hasForMode('light', 'int')).toBe(true);
-    });
-
-    test('reads the detecting and the "none" values', () => {
-      expect(fromText('{ color: @auto, colorMode: @auto, width: @auto }'))
-        .toStrictEqual(new TtyOptions());
-      expect(fromText('{ color: @none, width: @none }').width).toBe(Infinity);
-      expect(fromText('{}').width).toBeNull();
+      expect(options.widthFor(facts(false))).toBe(120);
+      expect(palette?.toValue().equals(defaultPaletteFor('dark', 'xterm256')
+        .withOverrides(resolve(
+          Fval1Parser.parseOne('{ int: { color: "red" } }'), 'xterm256'))
+        .toValue())).toBe(true);
     });
 
     test.each`
@@ -478,13 +389,14 @@ describe('TtyOptions', () => {
         expect(() => fromText(
           `{ color: @none, width: @none, paletteOverrides: ${overrides} }`))
           .toThrow(new FlanRuntimeError(message));
-        expect(fromText(`{ paletteOverrides: ${overrides} }`).width).toBeNull();
-        expect(fromText(`{ width: 60, paletteOverrides: ${overrides} }`).width)
-          .toBe(60);
+        expect(() => fromText(`{ paletteOverrides: ${overrides} }`))
+          .not.toThrow();
+        expect(() => fromText(
+          `{ width: 60, paletteOverrides: ${overrides} }`)).not.toThrow();
       }
 
-      expect(fromText('{ width: @none, paletteOverrides: { border: null } }')
-        .width).toBe(Infinity);
+      expect(() => fromText(
+        '{ width: @none, paletteOverrides: { border: null } }')).not.toThrow();
     });
   });
 });

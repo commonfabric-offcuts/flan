@@ -3,9 +3,7 @@ import { FlanArgError } from '@this/error';
 import { ColorMode } from '#x/ColorMode';
 
 describe('ColorMode', () => {
-  test('names the modes and the option values', () => {
-    expect(ColorMode.MODES).toStrictEqual(['light', 'dark']);
-    expect(ColorMode.OPTION_VALUES).toStrictEqual(['light', 'dark', 'auto']);
+  test('has the query', () => {
     expect(ColorMode.QUERY).toBe('\x1b]11;?\x07');
   });
 

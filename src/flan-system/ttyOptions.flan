@@ -1,0 +1,324 @@
+---
+The `--tty` option of `fvi` and `flan`: the check of its record, and the
+palette which it and the facts about an output come to. What the option takes is
+in the manual's page on [terminal
+output](../../docs/tools/terminal-output.md#the---tty-option).
+
+`tty`, the options, is the record which [`optionsOf()`](#optionsof) gives, and
+`facts`, the facts about an output, is a record, each as
+[`sys:ttyPolicy`](./ttyPolicy.flan), which makes the decisions, takes them.
+
+What is wrong with the options is thrown as the problem
+`sys.problem.BadTtyOptions@1`, whose `why` is the message about it, a sentence.
+---
+
+import { messageOf } from core:errors
+import { oneOf } from core:guards
+import { defaultPalettes, overlayPalette, resolvePalette } from core:tty
+import { shownContentOf } from sys:moduleErrors
+import { colorModeOf, depthOf, widthOf } from sys:ttyPolicy
+
+---
+The values of `color`.
+---
+const COLORS = [@auto, @none, @ansi16, @xterm256, @rgb]
+
+---
+The values of `colorMode`.
+---
+const COLOR_MODES = [@auto, @light, @dark]
+
+---
+The color modes, which are the keys of overrides given for each mode.
+---
+const MODES = [@light, @dark]
+
+---
+The least `width`, but for `@none` and `@auto`.
+---
+const MIN_WIDTH = 50
+
+---
+The greatest `width`.
+---
+const MAX_WIDTH = 10000
+
+---
+A color mode.
+---
+const Mode = oneOf(@light, @dark, name: @Mode)
+
+---
+Throws the problem of the options.
+
+* args:
+  * why: The message.
+---
+fn bad(why :: String) :: void {
+  throw #sys.problem.BadTtyOptions@1 { :why }
+}
+
+---
+Throws the problem of an option whose value is of the wrong class.
+
+* args:
+  * key: The option's key.
+  * value: Its value.
+  * expected: The names of the classes it may be of.
+---
+fn badClass(key :: Symbol, value, expected :: Array) :: void {
+  bad(messageOf(#core.problem.OptionWrongClass@1 {
+    className: value.class.name,
+    :expected,
+    :key,
+    subject:   @tty
+  }))
+}
+
+---
+Checks the value of `color`.
+
+* args:
+  * value: The value.
+---
+fn checkColor(value) :: void {
+  if (!(value instanceof Symbol)) {
+    badClass(@color, value, [@Symbol])
+  } else if (!COLORS.locate(value)?) {
+    bad(messageOf(#core.problem.ColorUnknown@1 { name: value, subject: @tty }))
+  }
+}
+
+---
+Checks the value of `colorMode`.
+
+* args:
+  * value: The value.
+---
+fn checkColorMode(value) :: void {
+  if (!(value instanceof Symbol)) {
+    badClass(@colorMode, value, [@Symbol])
+  } else if (!COLOR_MODES.locate(value)?) {
+    const shown = shownContentOf(value.string)
+
+    bad(`Unknown tty color mode: $`${shown}$`.`)
+  }
+}
+
+---
+Checks the value of `width`.
+
+* args:
+  * value: The value.
+---
+fn checkWidth(value) :: void {
+  if (value instanceof Int) {
+    if ((value < MIN_WIDTH) || (value > MAX_WIDTH)) {
+      bad(messageOf(#core.problem.OptionWrongValue@1 {
+        actual:   `${value}`,
+        expected: `an integer from ${MIN_WIDTH} through ${MAX_WIDTH}, $`@none$`, or $`@auto$``,
+        key:      @width,
+        subject:  @tty
+      }))
+    }
+  } else if (!(value instanceof Symbol)) {
+    badClass(@width, value, [@Int, @Symbol])
+  } else if ((value != @auto) && (value != @none)) {
+    bad(messageOf(#core.problem.WidthUnknown@1 { name: value, subject: @tty }))
+  }
+}
+
+---
+Says what is wrong with a palette, if anything is.
+
+* args:
+  * palette: The palette, which may be any value.
+* returns: What is wrong, a sentence, or `void` for nothing.
+---
+fn paletteFault(palette) :: ?String {
+  if (!(palette instanceof Record)) {
+    return "`palette` must be a `Record`."
+  }
+
+  // What is wrong with a palette is so at any depth.
+  try {
+    resolvePalette(palette, @rgb)
+  } catch (e) {
+    return e.problem.payload[@why]
+  }
+
+  return ?void
+}
+
+---
+Says what is wrong with the palettes given for each color mode, if anything is.
+
+* args:
+  * palettes: The record of them, which has at least one mode's.
+* returns: What is wrong, a sentence, or `void` for nothing.
+---
+fn perModeFault(palettes :: Record) :: ?String {
+  const ?stray = palettes.without(...MODES).keys()[0]
+
+  if (stray?) {
+    const shown = shownContentOf(stray.string)
+
+    return `A per-mode palette record may only have the keys $`light$` and $`dark$`; got $`${shown}$`.`
+  }
+
+  let ?result
+
+  palettes.forEach(fn (mode, palette) {
+    const ?why = paletteFault(palette)
+
+    if (why? && !result?) {
+      result = `In $`${mode.string}$`: ${why}`
+    }
+  })
+
+  return ?result
+}
+
+---
+Checks the value of `paletteOverrides`, and gives the overrides of each mode.
+
+* args:
+  * value: The value.
+* returns: A record from a color mode to the palette laid over the default one
+  of that mode, with no entry for a mode which has none.
+---
+fn overridesOf(value) :: Record {
+  if (!(value instanceof Record)) {
+    badClass(@paletteOverrides, value, [@Record])
+  }
+
+  const isPerMode = value[@light]? || value[@dark]?
+  const ?why      = isPerMode ? perModeFault(value) : paletteFault(value)
+
+  if (why?) {
+    bad(messageOf(#core.problem.OptionNotWellFormed@1 {
+      expected: "a palette record or a per-mode record",
+      key:      @paletteOverrides,
+      subject:  @tty,
+      :why
+    }))
+  }
+
+  return isPerMode ? value : { dark: value, light: value }
+}
+
+---
+Whether the overrides of any mode give a `border`.
+
+* args:
+  * tty: The options.
+* returns: Whether they do.
+---
+fn hasBorder(tty :: Record) :: Boolean {
+  const overrides = tty[@paletteOverrides] ?? {}
+
+  return MODES.filter(fn (-, mode) {
+    const border = (overrides[mode] ?? {})[@border] ?? null
+
+    return border :!=: null
+  }).length != 0
+}
+
+---
+Checks the value of a `--tty` option, but for `none`.
+
+* args:
+  * value: The value, which may be any.
+* returns: The options: the record as it is, but that `paletteOverrides`, if
+  there are any, is a record from each color mode which has overrides to them.
+---
+export fn optionsOf(value) :: Record {
+  if (!(value instanceof Record)) {
+    bad(messageOf(#core.problem.PartWrongClass@1 {
+      className: value.class.name,
+      expected:  [@Record],
+      part:      "the tty options"
+    }))
+  }
+
+  let result = value
+
+  value.forEach(fn (key, member) {
+    if (key == @color) {
+      checkColor(member)
+    } else if (key == @colorMode) {
+      checkColorMode(member)
+    } else if (key == @paletteOverrides) {
+      result = { ...result, paletteOverrides: overridesOf(member) }
+    } else if (key == @width) {
+      checkWidth(member)
+    } else {
+      const known = [@color, @colorMode, @paletteOverrides, @width]
+
+      bad(messageOf(#core.problem.OptionUnknown@1 {
+        keys:    value.without(...known).keys(),
+        subject: @tty
+      }))
+    }
+  })
+
+  if (((result[@width] ?? @auto) :==: @none) && hasBorder(result)) {
+    bad("Cannot use a `border` palette entry without a tty option `width` of a number of columns or `@auto`.")
+  }
+
+  return result
+}
+
+---
+Checks that a tool's own output can be drawn as the options have it: a palette
+with a `border` needs a width which is a number of columns. (For a program's
+streams, the border is left out instead.)
+
+* args:
+  * tty: The options.
+  * facts: The facts about the output.
+---
+export fn checkBorder(tty :: Record, facts :: Record) :: void {
+  if ((depthOf(tty, facts) != @none)
+    && (widthOf(tty, facts) :==: @none)
+    && hasBorder(tty)) {
+    bad("Cannot use a `border` palette entry without a tty option `width` of a number of columns when the output is not a terminal.")
+  }
+}
+
+---
+The palette of a color mode at a depth: the default one, with the overrides of
+the mode laid over it.
+
+* args:
+  * tty: The options.
+  * mode: The color mode.
+  * depth: The depth.
+* returns: The palette record, each color in it the one it is at the depth.
+---
+fn paletteFor(tty :: Record, mode :: Mode, depth :: Symbol) :: Record {
+  const base       = resolvePalette(defaultPalettes[mode], depth)
+  const ?overrides = (tty[@paletteOverrides] ?? {})[mode]
+
+  return (overrides?
+    ? overlayPalette(base, resolvePalette(overrides, depth))
+    : base)
+}
+
+---
+The palette which what is printed to an output is styled by. Whether the facts
+need the terminal's background color, for the color mode, is for `ttyPolicy`'s
+[`needsBackground()`](./ttyPolicy.flan) to say.
+
+* args:
+  * tty: The options.
+  * facts: The facts about the output.
+* returns: The palette record, or `void` if the output is not colored.
+---
+export fn paletteOf(tty :: Record, facts :: Record) :: ?Record {
+  const depth = depthOf(tty, facts)
+
+  return ?((depth == @none)
+    ? void
+    : paletteFor(tty, colorModeOf(tty, facts), depth))
+}

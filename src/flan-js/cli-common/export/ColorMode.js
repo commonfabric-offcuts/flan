@@ -1,14 +1,11 @@
 import { FlanArgError } from '@this/error';
-import { ColorLuma } from '@this/std-tty';
 
 /**
- * The color mode, `light` or `dark`: which of the two default palettes `fvi`
- * colors with, named for the terminal background each suits. The `colorMode`
- * of the `--tty` option gives one, or `auto`, which has the CLI ask the
- * terminal for its background color and judge it by its luma. This class is
- * the color part of that: the query, and the parsing of its reply; the
- * judgment is the `ttyPolicy` system Flan module's (see `TtyOptions`), by
- * `core:tty`'s `modeOf()`, which is `@this/std-tty`'s `ColorLuma`.
+ * The color part of asking a terminal for its background color, by which the
+ * color mode `auto` of the `--tty` option picks one of the two default
+ * palettes: the query, and the parsing of its reply. The judgment of the color
+ * is the `ttyPolicy` system Flan module's (see `TtyOptions`), by `core:tty`'s
+ * `modeOf()`, which is `@this/std-tty`'s `ColorLuma`.
  * `TerminalReply` sorts the replies from the rest of what is read back, and
  * `@this/cli-node`'s `TerminalQuery` does the terminal I/O.
  */
@@ -16,23 +13,6 @@ export class ColorMode {
   //
   // Static members
   //
-
-  /** @type {string} Mode: for a light background. */
-  static LIGHT = ColorLuma.LIGHT;
-
-  /** @type {string} Mode: for a dark background. */
-  static DARK = ColorLuma.DARK;
-
-  /** @type {string} Option value: detect the terminal background. */
-  static AUTO = 'auto';
-
-  /** @type {ReadonlyArray<string>} The two modes. */
-  static MODES = Object.freeze([ColorMode.LIGHT, ColorMode.DARK]);
-
-  /** @type {ReadonlyArray<string>} The option values: the modes and `auto`. */
-  static OPTION_VALUES = Object.freeze([
-    ColorMode.LIGHT, ColorMode.DARK, ColorMode.AUTO
-  ]);
 
   /** @type {string} The escape character. */
   static #ESC = '\x1b';
