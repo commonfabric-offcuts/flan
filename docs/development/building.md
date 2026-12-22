@@ -937,8 +937,8 @@ also checks that each `TODO` in the shell scripts under `scripts/` names its
 person, as ESLint does in the JavaScript (see "`TODO` comments" in the coding
 guidelines), and that the package diagram's source,
 `docs/development/packages.dot`, is what the package manifests make (see
-"Rendering the package diagram" below), and that Unicode's data files are the
-listed ones, all of one version (see "Checks" in the
+"Rendering the package diagram" below). And it checks that Unicode's data files
+are the listed ones, all of one version (see "Checks" in the
 [README](../../src/vendor/unicode/README.md#checks) of `src/vendor/unicode`).
 
 Rust: `cargo fmt --check` and `cargo clippy` with warnings as errors, and the
