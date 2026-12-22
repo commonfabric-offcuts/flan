@@ -3588,9 +3588,9 @@ impl<'a> Vm<'a> {
             && method_name.as_ref().and_then(|n| n.as_str()) == Some("break")
         {
             let break_name = Wtf8String::from("break");
-            check_no_keywords(&break_name, &keywords)
-                .map_err(|e| EvalError::Runtime(e.with_span(span.clone())))?;
             check_positional_count(&break_name, 0, Some(1), pos_args.len())
+                .map_err(|e| EvalError::Runtime(e.with_span(span.clone())))?;
+            check_no_keywords(&break_name, &keywords)
                 .map_err(|e| EvalError::Runtime(e.with_span(span.clone())))?;
             let entry = self.heap.breaker(bh.id);
             if !entry.active {

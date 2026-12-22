@@ -3874,3 +3874,54 @@ fn nonexistent_methods_report_method_missing() {
         "e:1:1-24: Cannot call `.template()` on `intrinsics`: it has no such method."
     );
 }
+
+#[test]
+fn arity_is_checked_before_unknown_keywords_and_arg_class() {
+    assert_eq!(
+        eval_err_msg(
+            "import { messageOf } from core:errors; => messageOf(k: 1, j: 2)",
+            ParseMode::Eval,
+        ),
+        "e:1:43-63: Function `messageOf` takes 1 argument; got 0."
+    );
+    assert_eq!(
+        eval_err_msg(
+            "import { locationOf } from core:errors; => locationOf(k: 1)",
+            ParseMode::Eval,
+        ),
+        "e:1:44-59: Function `locationOf` takes 1 or 2 arguments; got 0."
+    );
+    assert_eq!(
+        eval_err_msg(
+            "import { modeOf } from core:tty; => modeOf(1, 2, k: 1)",
+            ParseMode::Eval,
+        ),
+        "e:1:37-54: Function `modeOf` takes 1 argument; got 2."
+    );
+    assert_eq!(
+        eval_err_msg(
+            "import { overlayPalette } from core:tty; => overlayPalette(k: 1)",
+            ParseMode::Eval,
+        ),
+        "e:1:45-64: Function `overlayPalette` takes 2 arguments; got 0."
+    );
+    assert_eq!(
+        eval_err_msg(
+            "import { resolvePalette } from core:tty; => resolvePalette(k: 1)",
+            ParseMode::Eval,
+        ),
+        "e:1:45-64: Function `resolvePalette` takes 2 arguments; got 0."
+    );
+    assert_eq!(
+        eval_err_msg("block b { (breaker b).break(1, 2, k: 1) }", ParseMode::Eval),
+        "e:1:11-39: Method `.break()` takes 0 or 1 arguments; got 2."
+    );
+    assert_eq!(
+        eval_err_msg(r#""abc".locate(1, zz: 2)"#, ParseMode::Eval),
+        "e:1:1-22: Method `.locate()` takes no keyword argument `zz`."
+    );
+    assert_eq!(
+        eval_err_msg(r#""abc".locate(1, from: "bad")"#, ParseMode::Eval),
+        "e:1:14: Argument 1 of `.locate()` must be a `String`; got a value of class `Int`."
+    );
+}

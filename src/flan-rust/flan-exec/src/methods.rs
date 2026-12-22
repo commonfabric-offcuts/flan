@@ -1640,30 +1640,34 @@ pub(crate) fn eval_method_call(
         }
         (RuntimeValue::Data(Value::String(s)), Some("locate")) => {
             check_positional_count(name, 1, Some(1), args.len())?;
+            check_search_keywords(name, keywords)?;
             let item = expect_string_item_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
             let cp_len = s.code_point_len();
-            let from = parse_search_from(name, keywords, cp_len, 0)?;
+            let from = parse_search_from(keywords, cp_len, 0)?;
             Ok(string_locate(s, item, from).map(|i| RuntimeValue::Data(Value::int(i))))
         }
         (RuntimeValue::Data(Value::String(s)), Some("locateLast")) => {
             check_positional_count(name, 1, Some(1), args.len())?;
+            check_search_keywords(name, keywords)?;
             let item = expect_string_item_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
             let cp_len = s.code_point_len();
-            let from = parse_search_from(name, keywords, cp_len, cp_len)?;
+            let from = parse_search_from(keywords, cp_len, cp_len)?;
             Ok(string_locate_last(s, item, from).map(|i| RuntimeValue::Data(Value::int(i))))
         }
         (RuntimeValue::Data(Value::String(s)), Some("locateSeq")) => {
             check_positional_count(name, 1, Some(1), args.len())?;
+            check_search_keywords(name, keywords)?;
             let seq = expect_string_search_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
             let cp_len = s.code_point_len();
-            let from = parse_search_from(name, keywords, cp_len, 0)?;
+            let from = parse_search_from(keywords, cp_len, 0)?;
             Ok(string_locate(s, seq, from).map(|i| RuntimeValue::Data(Value::int(i))))
         }
         (RuntimeValue::Data(Value::String(s)), Some("locateLastSeq")) => {
             check_positional_count(name, 1, Some(1), args.len())?;
+            check_search_keywords(name, keywords)?;
             let seq = expect_string_search_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
             let cp_len = s.code_point_len();
-            let from = parse_search_from(name, keywords, cp_len, cp_len)?;
+            let from = parse_search_from(keywords, cp_len, cp_len)?;
             Ok(string_locate_last(s, seq, from).map(|i| RuntimeValue::Data(Value::int(i))))
         }
         (RuntimeValue::Data(Value::String(s)), Some("split")) => {
@@ -1724,16 +1728,18 @@ pub(crate) fn eval_method_call(
         }
         (RuntimeValue::Data(Value::Blob(bytes)), Some("locate")) => {
             check_positional_count(name, 1, Some(1), args.len())?;
+            check_search_keywords(name, keywords)?;
             let b = expect_byte_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
-            let from = parse_search_from(name, keywords, bytes.len(), 0)?;
+            let from = parse_search_from(keywords, bytes.len(), 0)?;
             let found = bytes[from..].iter().position(|&x| x == b).map(|i| from + i);
             Ok(found.map(|i| RuntimeValue::Data(Value::int(i))))
         }
         (RuntimeValue::Data(Value::Blob(bytes)), Some("locateLast")) => {
             check_positional_count(name, 1, Some(1), args.len())?;
+            check_search_keywords(name, keywords)?;
             let b = expect_byte_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
             let len = bytes.len();
-            let from = parse_search_from(name, keywords, len, len)?;
+            let from = parse_search_from(keywords, len, len)?;
             let found = if len == 0 {
                 None
             } else {
@@ -1744,8 +1750,9 @@ pub(crate) fn eval_method_call(
         }
         (RuntimeValue::Data(Value::Blob(bytes)), Some("locateSeq")) => {
             check_positional_count(name, 1, Some(1), args.len())?;
+            check_search_keywords(name, keywords)?;
             let seq = expect_blob_search_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
-            let from = parse_search_from(name, keywords, bytes.len(), 0)?;
+            let from = parse_search_from(keywords, bytes.len(), 0)?;
             let found = if seq.is_empty() {
                 Some(from)
             } else {
@@ -1755,9 +1762,10 @@ pub(crate) fn eval_method_call(
         }
         (RuntimeValue::Data(Value::Blob(bytes)), Some("locateLastSeq")) => {
             check_positional_count(name, 1, Some(1), args.len())?;
+            check_search_keywords(name, keywords)?;
             let seq = expect_blob_search_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
             let len = bytes.len();
-            let from = parse_search_from(name, keywords, len, len)?;
+            let from = parse_search_from(keywords, len, len)?;
             let found = if seq.is_empty() {
                 Some(from)
             } else {
@@ -1824,8 +1832,9 @@ pub(crate) fn eval_method_call(
         }
         (RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_), Some("locate")) => {
             check_positional_count(name, 1, Some(1), args.len())?;
+            check_search_keywords(name, keywords)?;
             let len = array_len(target);
-            let from = parse_search_from(name, keywords, len, 0)?;
+            let from = parse_search_from(keywords, len, 0)?;
             let found = array_locate(target, &args[0], from)?;
             Ok(found.map(|i| RuntimeValue::Data(Value::int(i))))
         }
@@ -1834,8 +1843,9 @@ pub(crate) fn eval_method_call(
             Some("locateLast"),
         ) => {
             check_positional_count(name, 1, Some(1), args.len())?;
+            check_search_keywords(name, keywords)?;
             let len = array_len(target);
-            let from = parse_search_from(name, keywords, len, len)?;
+            let from = parse_search_from(keywords, len, len)?;
             let found = array_locate_last(target, &args[0], from)?;
             Ok(found.map(|i| RuntimeValue::Data(Value::int(i))))
         }
@@ -1844,9 +1854,10 @@ pub(crate) fn eval_method_call(
             Some("locateSeq"),
         ) => {
             check_positional_count(name, 1, Some(1), args.len())?;
+            check_search_keywords(name, keywords)?;
             let seq = expect_dense_array_seq_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
             let len = array_len(target);
-            let from = parse_search_from(name, keywords, len, 0)?;
+            let from = parse_search_from(keywords, len, 0)?;
             let found = array_locate_seq(target, &seq, from)?;
             Ok(found.map(|i| RuntimeValue::Data(Value::int(i))))
         }
@@ -1855,9 +1866,10 @@ pub(crate) fn eval_method_call(
             Some("locateLastSeq"),
         ) => {
             check_positional_count(name, 1, Some(1), args.len())?;
+            check_search_keywords(name, keywords)?;
             let seq = expect_dense_array_seq_arg(name, &args[0]).map_err(|e| at_arg(e, 1))?;
             let len = array_len(target);
-            let from = parse_search_from(name, keywords, len, len)?;
+            let from = parse_search_from(keywords, len, len)?;
             let found = array_locate_last_seq(target, &seq, from)?;
             Ok(found.map(|i| RuntimeValue::Data(Value::int(i))))
         }
@@ -2346,30 +2358,31 @@ fn compute_slice_range(
     Ok((from, to))
 }
 
-fn parse_search_from(
+fn check_search_keywords(
     method_name: &Wtf8String,
+    keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+) -> Result<(), RuntimeError> {
+    if keywords.keys().any(|k| k.as_str() != Some("from")) {
+        let keys: Vec<Wtf8String> = keywords
+            .keys()
+            .filter(|key| key.as_str() != Some("from"))
+            .cloned()
+            .collect();
+        return Err(problem_err(Problem::KeywordUnknown {
+            callee: Wtf8String::from("method"),
+            name: Some(method_name.clone()),
+            keys,
+        }));
+    }
+    Ok(())
+}
+
+fn parse_search_from(
     keywords: &BTreeMap<Wtf8String, RuntimeValue>,
     length: usize,
     absent: usize,
 ) -> Result<usize, RuntimeError> {
-    let mut from_val: Option<&RuntimeValue> = None;
-    for (k, v) in keywords {
-        if k.as_str() == Some("from") {
-            from_val = Some(v);
-        } else {
-            let keys: Vec<Wtf8String> = keywords
-                .keys()
-                .filter(|key| key.as_str() != Some("from"))
-                .cloned()
-                .collect();
-            return Err(problem_err(Problem::KeywordUnknown {
-                callee: Wtf8String::from("method"),
-                name: Some(method_name.clone()),
-                keys,
-            }));
-        }
-    }
-    let Some(fv) = from_val else {
+    let Some(fv) = keywords.get(&Wtf8String::from("from")) else {
         return Ok(absent);
     };
     let RuntimeValue::Data(Value::Int(n)) = fv else {
