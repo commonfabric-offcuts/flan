@@ -182,7 +182,7 @@ break <i>name</i> <i>expression</i>
 </pre>
 
 A `block` makes a new breaker, an object of class `Breaker` (see
-[breakers](../manual/runtime/breaker.md)), binds it for the block, and evaluates
+[breakers](../../src/flan-system/skeletons/core/base/Breaker.flan)), binds it for the block, and evaluates
 the block. While the block is being evaluated, <code>break <i>name</i></code>
 ends it at once with `void`, and <code>break <i>name</i>
 <i>expression</i></code> ends it at once with the expression's value, which
@@ -297,7 +297,7 @@ A `while` is made of a [loop](./ast/LoopAst.md), which repeats forever, inside a
 [`block`](#named-blocks-and-break) which `break` ends, and around one which
 `continue` ends (see [desugaring](./desugaring.md#escapes-and-loops)). Since
 each time round evaluates the inner `block`, each may make a new breaker (see
-[breakers](../manual/runtime/breaker.md) on which are made, and their `iota`
+[breakers](../../src/flan-system/skeletons/core/base/Breaker.flan) on which are made, and their `iota`
 sequence numbers). To end an outer `while` from an inner one, name a `block`
 around it: there is no other syntax for it.
 

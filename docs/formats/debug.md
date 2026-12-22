@@ -75,7 +75,7 @@ A class's name is written as it is when it is an identifier, and quoted as
 a string otherwise: an object of an anonymous class is
 `#"(anonymous)"(7)`.
 
-Written with [`debugger`](../manual/runtime/debugger.md), the capability a
+Written with [`debugger`](../../src/flan-system/skeletons/core/base/Debugger.flan), the capability a
 host may grant, an object of a class a program defines has its state after
 it, a record of its instance variables: `#Point(7) { x: 3, y: 4 }`.
 That is how [`fvi`](../tools/fvi.md#debug) writes its results in this

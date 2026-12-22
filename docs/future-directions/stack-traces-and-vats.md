@@ -1,7 +1,7 @@
 Stack traces and vats
 =====================
 
-An [`Error`](../manual/runtime/error.md)'s stack trace is visible to whatever
+An [`Error`](../../src/flan-system/skeletons/core/base/Error.flan)'s stack trace is visible to whatever
 code catches the error, so code can learn about the frames of the code it called
 (or that called it). In object-capability terms that is a leak: knowledge of
 another component's internals, given out without anyone granting it.

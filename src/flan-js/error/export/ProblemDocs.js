@@ -264,14 +264,14 @@ export class ProblemDocs {
 
       ['BreakerFinished', {
         doc:
-          'A call of a [breaker](../manual/runtime/breaker.md)\'s method `break` '
+          'A call of a [breaker](../../src/flan-system/skeletons/core/base/Breaker.flan)\'s method `break` '
           + 'once the `block` which made it has finished. Located at the call. '
           + 'The wording follows only the name the breaker is bound to: for '
           + '`return`\'s, ``Cannot return: its function call has finished.``; '
           + 'for `break`\'s and `continue`\'s, ``Cannot `break`: its loop has '
           + 'finished.`` and ``Cannot `continue`: its loop has finished.`` '
           + '(whatever loop form made them); and for the [exit '
-          + 'breaker](../manual/runtime/breaker.md#the-exit-breaker)\'s, `exit`, '
+          + 'breaker](../../src/flan-system/skeletons/core/base/Breaker.flan#the-exit-breaker)\'s, `exit`, '
           + '``Cannot exit: the program has finished.``',
         forms: [
           { breakerName: 'break return' },
@@ -480,7 +480,7 @@ export class ProblemDocs {
 
       ['FileOpenFailed', {
         doc:
-          'A file the [file system](../manual/runtime/file-system.md) cannot open. '
+          'A file the [file system](../../src/flan-system/skeletons/core/base/FileSystem.flan) cannot open. '
           + '_why_ is the host\'s error code (`ENOENT`, say), absent when the '
           + 'host gave none.',
         forms: [{}, { why: null }]
@@ -1240,7 +1240,7 @@ export class ProblemDocs {
         doc:
           'A braced `throw` whose keyword argument `stack` is an `array` '
           + 'which is not one of stack frames, as an `Error`\'s '
-          + '[`stack`](../manual/runtime/error.md) is. _why_ is what is wrong, a '
+          + '[`stack`](../../src/flan-system/skeletons/core/base/Error.flan) is. _why_ is what is wrong, a '
           + 'sentence of its own. Located at the `throw`.'
       }],
 

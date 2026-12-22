@@ -8,7 +8,7 @@ has them: `stdout`, the standard output, and `stderr`, the standard error.
 An **input stream** is one it reads from; there is one, `stdin`, the
 standard input, which the grant likewise holds where the context has it (see
 [input streams](#input-streams)). A program which has a
-[file system](./file-system.md) opens files as streams of both kinds.
+[file system](../../../src/flan-system/skeletons/core/base/FileSystem.flan) opens files as streams of both kinds.
 
 ```console
 $ flan
@@ -25,7 +25,7 @@ it prints goes where the evaluating context says its stream is. In `fvi`,
 process, whatever [output options](../../tools/fvi.md#printing) are given. A
 program embedding the library gives a vat its streams when it makes the vat;
 a stream it gives none for is not bound. A stream a
-[file system](./file-system.md) opens to write writes to its file.
+[file system](../../../src/flan-system/skeletons/core/base/FileSystem.flan) opens to write writes to its file.
 
 ## Methods
 
@@ -40,7 +40,7 @@ does.
 The getters are facts about where the output goes, which the evaluating context
 gives the stream; they are readable whether or not the stream is closed. In
 `fvi` and `flan`, `stdout`'s and `stderr`'s are those of the process's standard
-output and standard error. A stream a [file system](./file-system.md) opens is
+output and standard error. A stream a [file system](../../../src/flan-system/skeletons/core/base/FileSystem.flan) opens is
 never a terminal: its `isTerminal` is `false`, and its `columns` is `void`.
 
 The stream knows no format: a program prints a value to it with a
@@ -106,7 +106,7 @@ string is printed.
 
 A print or a write to an output stream can fail where the output goes: a disk
 fills up, say, or the standard output is a file opened only to read. In `flan`
-and `fvi`, and for a stream which a [file system](./file-system.md) opens, the
+and `fvi`, and for a stream which a [file system](../../../src/flan-system/skeletons/core/base/FileSystem.flan) opens, the
 failure is the runtime error
 [`StreamWriteFailed`](../../flan/errors.md#streamwritefailed),
 <code>Cannot write to &#96;<i>stream</i>&#96;: <i>code</i>.</code>, where
@@ -158,7 +158,7 @@ standard input of the process, which the tool shares with the program where
 it reads stdin itself: see [`flan`](../../tools/flan.md#running) and
 [`fvi`](../../tools/fvi.md#expressions). A program embedding the library gives
 a vat its `stdin`, if any, as a source of bytes when it makes the vat. A
-stream a [file system](./file-system.md) opens to read reads from its file.
+stream a [file system](../../../src/flan-system/skeletons/core/base/FileSystem.flan) opens to read reads from its file.
 
 At the end of the input, a read produces `void`, so that
 [`??`](../../flan/operators.md#the-void-wrangler) gives what to use instead.

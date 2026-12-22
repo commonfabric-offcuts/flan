@@ -21,7 +21,7 @@ These are the outputs which a tool works out settings for:
 
 * **The program's `stdout` and `stderr`,** in both tools, for a value which the
   program prints there without saying how. A program says how with the keyword
-  arguments of `write`, or of the [`debugger`](../manual/runtime/debugger.md)'s
+  arguments of `write`, or of the [`debugger`](../../src/flan-system/skeletons/core/base/Debugger.flan)'s
   `inspectTo`: a `palette` or a `width` which it gives is used as it is given,
   and the one which it leaves out is the stream's. In `flan`, the value which
   `--eval` prints, or an entry of an [interactive
@@ -191,7 +191,7 @@ There is a [default palette](../manual/runtime/tty.md#the-default-palettes) for
 each of two color modes: `@light`, for a light terminal background, and `@dark`,
 for a dark one. The `colorMode` option picks the mode. With `@auto`, the
 default, it is detected: when the output is a terminal and is colored, the tool
-[asks the terminal](../manual/runtime/terminal.md#asking-the-terminal) for its
+[asks the terminal](../../src/flan-system/skeletons/core/base/Terminal.flan#asking-the-terminal) for its
 background color, which is [judged](../manual/runtime/tty.md#light-or-dark)
 light or dark. When the terminal does not answer with a color, or the output is
 not a terminal, the mode is `@light`.
@@ -211,7 +211,7 @@ follows:
 * **How often.** Once in a run, whatever number of outputs need the answer.
 * **What the user has typed.** Input waiting at the terminal is kept for
   whatever reads the terminal, or lost, as when [the terminal object
-  asks](../manual/runtime/terminal.md#asking-the-terminal), whichever output the
+  asks](../../src/flan-system/skeletons/core/base/Terminal.flan#asking-the-terminal), whichever output the
   answer is for. In `flan`'s [interactive
   session](./flan.md#interactive-session), it appears at the prompt.
 

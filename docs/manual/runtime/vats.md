@@ -115,7 +115,7 @@ Its `init` takes these keyword arguments, and nothing else:
 * `resultFile` -- The [output stream](./streams.md) the results are written
   to.
 * `format` -- The [data format](./data-formats.md) they are written in,
-  such as [`debugger.format`](./debugger.md#debuggerformat), which shows objects'
+  such as [`debugger.format`](../../../src/flan-system/skeletons/core/base/DebuggerFormat.flan), which shows objects'
   state.
 * `print` (optional) -- A record of the keyword arguments of the writing,
   such as `layout`; none if it is left out.
@@ -216,7 +216,7 @@ for it there is the receiving vat's own:
   an array's element, a record's value, a pickle's payload, or a message's
   argument, at any depth) crosses as a copy, in which each of those crosses
   as follows.
-* **An [`Error`](./error.md)** is made again in the receiving vat: an
+* **An [`Error`](../../../src/flan-system/skeletons/core/base/Error.flan)** is made again in the receiving vat: an
   `Error` of that vat, of the same problem and stack, which cross as data
   does, with its cause made again too. So an error from another vat is an
   `Error` like any other, which `instanceof Error` and `catch` take as one,

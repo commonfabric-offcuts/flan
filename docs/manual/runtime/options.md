@@ -197,7 +197,7 @@ $ flan
 ## Problems
 
 Arguments which are not as described are an error of the command's user,
-thrown as an [`Error`](./error.md) with one of these problems, of the
+thrown as an [`Error`](../../../src/flan-system/skeletons/core/base/Error.flan) with one of these problems, of the
 system's (in the [errors catalog](../../flan/errors.md#runtime-error-catalog)),
 whose messages are the ones `fvi` and `flan` print for the same mistakes. The
 first is thrown as the arguments are read, in order; once every argument has

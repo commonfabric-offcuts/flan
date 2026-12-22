@@ -51,7 +51,7 @@ of what it does with it: `#ident("emit result")(5)` emits `5`, as the statement
 `5` would. An expression statement which produces `void` emits nothing.
 
 A top-level program has one name of the **top-level form's prelude**:
-`exit`, its vat's [exit breaker](../manual/runtime/breaker.md#the-exit-breaker),
+`exit`, its vat's [exit breaker](../../src/flan-system/skeletons/core/base/Breaker.flan#the-exit-breaker),
 `intrinsics.exit`, when it uses the name without declaring or importing it.
 Its body then begins with `const exit = intrinsics.exit`, which the program
 does not write. A program which binds `exit` itself refers to its own.

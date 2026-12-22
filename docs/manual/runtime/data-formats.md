@@ -60,7 +60,7 @@ for one. The classes under `DataFormat` differ in their methods:
 * `FlanCodeFormat` -- `flanCode`.
 * `StringFormat` -- `string`.
 * `DebugFormat` -- `debug`.
-* `DebuggerFormat` -- [`debugger.format`](./debugger.md#debuggerformat), which
+* `DebuggerFormat` -- [`debugger.format`](../../../src/flan-system/skeletons/core/base/DebuggerFormat.flan), which
   writes the `debug` form showing objects' state.
 
 All of them are in [`core:base`](./imports.md#core). None is constructable with
@@ -483,7 +483,7 @@ each by itself:
   which is not a terminal is plain, and not laid out, unless that option says
   otherwise.
 * A host with no such settings prints the value plain, and not laid out. No host
-  has any for a stream which a [file system](./file-system.md) opens, which is
+  has any for a stream which a [file system](../../../src/flan-system/skeletons/core/base/FileSystem.flan) opens, which is
   never a terminal.
 
 A palette which names `border` needs a width which is a number of columns, and

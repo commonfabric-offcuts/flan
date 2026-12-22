@@ -249,7 +249,7 @@ escapes (see [escaping](./templates.md#escaping)), so that `` `a\n` `` is
 ## Escapes and loops
 
 `break`, `continue`, and `return` are each a call of the method `break` of a
-[breaker](../manual/runtime/breaker.md):
+[breaker](../../src/flan-system/skeletons/core/base/Breaker.flan):
 
 * A [named block](./blocks.md#named-blocks-and-break), `block k { ... }`,
   binds a breaker under the name `break k`, and `break k v` is

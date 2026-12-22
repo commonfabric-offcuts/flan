@@ -3,7 +3,7 @@ Capability attenuation and revocation
 
 Making least-privilege delegation short to write. Today a
 [capability](../manual/runtime/imports.md#the-grant) is handed on whole:
-[`fileSystem`](../manual/runtime/file-system.md) opens any file
+[`fileSystem`](../../src/flan-system/skeletons/core/base/FileSystem.flan) opens any file
 the process can, and a vat can give another one directory of it, or a
 read-only view, only by writing a class which forwards to it; and a
 capability once handed on is withdrawn only by ending a vat. Two pieces
