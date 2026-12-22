@@ -1,6 +1,7 @@
 import { MessageText } from '@this/text-syntax';
 
 import { FlanError } from '#x/FlanError';
+import { FlanSyntaxError } from '#x/FlanSyntaxError';
 import { ProblemCatalog } from '#x/ProblemCatalog';
 
 /** @typedef {import('#x/ProblemCatalog').Problem} Problem */
@@ -1983,14 +1984,18 @@ export class FlanRuntimeError extends FlanError {
    * already (the span of where it arose, which no outer part replaces), if
    * its location is settled as none (see {@link #unlocated}), or if there is
    * no span to give it, or if it is not a runtime error; and otherwise a new
-   * one with the same message, the span, and the error as its `cause`.
+   * one with the same message, the span, and the error as its `cause`. A
+   * syntax error, whose location is in the text it is about, notes the span
+   * as its call's (see `FlanSyntaxError.withCallSpan()`).
    *
    * @param {*} error The error.
    * @param {?ErrorSpan} span The span, or `null` for none.
    * @returns {*} The error to throw.
    */
   static withSpan(error, span) {
-    if ((span === null) || !(error instanceof FlanRuntimeError)
+    if (error instanceof FlanSyntaxError) {
+      return FlanSyntaxError.withCallSpan(error, span);
+    } else if ((span === null) || !(error instanceof FlanRuntimeError)
         || (error.span !== null) || (error.value !== null)
         || FlanRuntimeError.#UNLOCATED.has(error)) {
       // An error which carries a Flan `Error` has its location from the
