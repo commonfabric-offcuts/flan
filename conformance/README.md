@@ -485,7 +485,12 @@ or <code><i>path</i>:<i>line</i></code> for the command starting at that
 1-based `$` line, ignoring `#` comments and blank lines),
 <code>--xfail-file=<i>path</i></code> marks case files or
 <code><i>path</i>:<i>line</i></code> commands in _path_ as expected failures
-(reporting any that pass as unexpected passes), `--flan-only` runs only `flan`
+(an expected failure counts as `expected-fail` only when the command exits
+normally with an unsupported-feature diagnostic — `not supported yet` or `not
+yet implemented` on stderr, or on stdout when the command has `2>&1`, or a
+non-zero exit with empty stderr when the command has `2>/dev/null`; abnormal
+failures such as timeouts, signal kills, or panics, wrong answers or other
+non-unsupported failures, and listed commands that pass all fail the run), `--flan-only` runs only `flan`
 commands (by default against the JS and native Rust implementations, or the
 chosen `--js`, `--rust`, `--sea`, or `--flan` implementations), `--shell-only`
 restricts the run to the command lines that the in-process run skips, and

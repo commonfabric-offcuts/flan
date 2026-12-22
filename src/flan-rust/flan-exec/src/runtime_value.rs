@@ -860,6 +860,7 @@ impl RuntimeArrayBuilder {
         }
         if self.len == 0 && self.passthrough.is_none() {
             self.passthrough = Some(arr.clone());
+            self.len = add_len;
             return Ok(());
         }
         self.materialize_passthrough();
