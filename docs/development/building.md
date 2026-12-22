@@ -940,7 +940,9 @@ also checks that each `TODO` in the shell scripts under `scripts/` names its
 person, as ESLint does in the JavaScript (see "`TODO` comments" in the coding
 guidelines), and that the package diagram's source,
 `docs/development/packages.dot`, is what the package manifests make (see
-"Rendering the package diagram" below).
+"Rendering the package diagram" below). And it checks that Unicode's data files
+are the listed ones, all of one version (see "Checks" in the
+[README](../../src/vendor/unicode/README.md#checks) of `src/vendor/unicode`).
 
 Rust: `cargo fmt --check` and `cargo clippy` with warnings as errors, and the
 same check of each `TODO`.
@@ -966,7 +968,9 @@ made from, each a script in `src/tester/lint/`:
   source, and the fenced records in `docs/manual/runtime/tty.md` must match them
   byte for byte; and the reserved words of
   `src/flan-js/flan-ast/export/ReservedWords.js` must be those of the table in
-  `docs/manual/flan/grammar.md`, in the same order.
+  `docs/manual/flan/grammar.md`, in the same order; and the version of Unicode
+  which [the manual](../manual/runtime/implementation.md#the-unicode-version)
+  states must be that of the data files in `src/vendor/unicode/`.
 * `check-changelog.js`: every section of `CHANGELOG.md` is a release's,
   <code>## <i>version</i> (<i>date</i>)</code>: it has no section for
   unreleased changes (see "Historical records" in the
@@ -1163,7 +1167,11 @@ way it writes the build's name (`flan-js`) and version (the umbrella
 package's, `src/flan-js/flan/package.json`) into the built
 `@this/std-builtins` package, as `generated/build.js`
 (`src/tester/build/generate-build-info.js`), which `core:implementation`'s
-`build` record holds.
+`build` record holds. And it makes the library's Unicode data from Unicode's own
+files, in [`src/vendor/unicode/`](../../src/vendor/unicode/README.md), into the
+built `@this/unicode` package, as `generated/data.js`
+(`src/tester/build/generate-unicode.js`), so that no build takes that data from
+what runs it.
 
 Rust: builds the workspace in `src/flan-rust` natively and for
 `wasm32-wasip2`. Cargo's own output goes to `out/rust-target`, as the

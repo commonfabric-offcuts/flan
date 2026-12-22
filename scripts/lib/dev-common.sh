@@ -17,6 +17,10 @@ umbrellaName='@this'
 rustDir="${srcDir}/flan-rust"
 rustTargetDir="${outDir}/rust-target"
 
+# Unicode's data files, which the build and the checks take their Unicode data
+# from. See the directory's `README.md`.
+unicodeDataDir="${srcDir}/vendor/unicode"
+
 # Where the standalone build keeps the official Node it builds with. See
 # `src/tester/build/sea-node.js`.
 seaNodeDistDir="${outDir}/node-sea/node-dist"
@@ -1660,6 +1664,7 @@ function sync-tree {
     rsync -a --delete --exclude='/node_modules/' \
         --exclude='/package-lock.json' \
         --exclude='/conformance/generated/' \
+        --exclude='/unicode/generated/' \
         "${srcDir}/${name}/" "${outDir}/${name}/"
 }
 

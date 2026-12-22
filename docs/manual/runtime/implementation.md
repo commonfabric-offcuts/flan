@@ -136,11 +136,12 @@ FVAL1 and JSON, for one, are of fixed sets of code points, and a message
 [changes the case](../flan/errors.md#quoting-in-messages) of ASCII letters
 alone.
 
-This implementation takes its Unicode data from the JavaScript engine which
-runs it, but for East Asian widths, for which it has tables of its own, of
-Unicode 18.0. So the rest of its data is of the host's version: Unicode 17.0 in
-the standalone binaries, whose Node is 26.13.1, and elsewhere that of the engine
-running it, Unicode 18.0 on Node 26.15.0. Where the host's version is not the
-release's, code in a vat can observe the difference, a divergence from the
-specification which the [determinism
+This implementation has Unicode data of its own for messages. For display width,
+it takes its data from the JavaScript engine which runs it, but for East Asian
+widths, for which it has tables of its own, of Unicode 18.0. So the rest of that
+is of the host's version: Unicode 17.0 in the standalone binaries, whose Node is
+26.13.1, and elsewhere that of the engine running it, Unicode 18.0 on Node
+26.15.0. Where the host's version is not the release's, code in a vat can
+observe the difference, a divergence from the specification which the
+[determinism
 shortfalls](../../development/determinism-shortfalls.md#unicode-data) record.

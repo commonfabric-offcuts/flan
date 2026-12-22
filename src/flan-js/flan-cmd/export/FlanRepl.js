@@ -9,6 +9,7 @@ import {
 import { FlanParser } from '@this/flan-parse';
 import { FabricFileSystem, FabricVats } from '@this/std-core';
 import { PrintFormat, TextPrintSink } from '@this/std-print';
+import { StringUtil } from '@this/util';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/std-print').PrintTextStyle} PrintTextStyle */
@@ -166,7 +167,7 @@ export class FlanRepl {
 
     this.#wrotePartialLine = false;
 
-    const trimmed = text.trim();
+    const trimmed = StringUtil.trim(text);
 
     if (trimmed === '') {
       return Object.freeze({ exitStatus: null, wrotePartialLine: false });

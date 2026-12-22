@@ -22,8 +22,13 @@ A set of packages under the umbrella name `@this`, one directory each; see the
 what a package contains and how packages import one another. In dependency
 order, each depending only on those before it:
 
+* `unicode/` (`@this/unicode`): what the implementation needs of Unicode, from
+  data of its own, of the version which the release provides:
+  `UnicodeProperties` (the properties of a character), `GraphemeCluster` (the
+  division of a text into grapheme clusters), and `RgiEmoji` (the emoji
+  recommended for general interchange).
 * `text-syntax/` (`@this/text-syntax`): the basics of Flan's text syntax
-  which the error classes need, with no dependencies of its own:
+  which the error classes need, with no dependency but `@this/unicode`:
   `IdentifierUtil` (the identifier syntax) and `StringEscapes` (a string's
   escapes).
 * `error/` (`@this/error`): the error classes, `FlanError` and its

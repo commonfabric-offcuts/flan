@@ -98,58 +98,35 @@ else make the maker itself fail, which the maker cannot catch.
 
 ## Unicode data
 
-Two things which code can observe depend on the data of the version of Unicode
-which the release provides, 18.0 (see [the Unicode
-version](../manual/runtime/implementation.md#the-unicode-version)):
-
-* Which characters a message [quotes as
-  escapes](../manual/flan/errors.md#quoting-in-messages), which code reads
-  with `errors.messageOf()` of an error it catches. `MessageText`
-  tests them with a regular expression of `\p{C}`, `\p{Zl}`, `\p{Zp}`, and
-  `\p{Zs}`, whose categories are the engine's.
-* A string's [display
-  width](../../src/flan-system/skeletons/core/base/String.flan#display-width),
-  and so a template hole's `minWidth` and `maxWidth`, and a layout to a width.
-  `TextWidth` takes grapheme clusters from `Intl.Segmenter` (the engine's ICU,
-  with the host's default locale), and `string-width` (version 8.3.0), which
-  makes an `Intl.Segmenter` of its own, with the host's default locale too,
-  tests the engine's `\p{RGI_Emoji}`, `\p{Extended_Pictographic}`,
-  `\p{Default_Ignorable_Code_Point}`, and other properties, and takes East
-  Asian width from the tables of `get-east-asian-width` (version 1.7.0), which
-  are of Unicode 18.0.
+A string's [display
+width](../../src/flan-system/skeletons/core/base/String.flan#display-width), and
+so a template hole's `minWidth` and `maxWidth`, and a layout to a width, depend
+on the data of the version of Unicode which the release provides, 18.0 (see [the
+Unicode version](../manual/runtime/implementation.md#the-unicode-version)).
+`TextWidth` takes grapheme clusters from `Intl.Segmenter` (the engine's ICU,
+with the host's default locale), and `string-width` (version 8.3.0), which makes
+an `Intl.Segmenter` of its own, with the host's default locale too, tests the
+engine's `\p{RGI_Emoji}`, `\p{Extended_Pictographic}`,
+`\p{Default_Ignorable_Code_Point}`, and other properties, and takes East Asian
+width from the tables of `get-east-asian-width` (version 1.7.0), which are of
+Unicode 18.0.
 
 So, but for East Asian width, the results follow the Unicode version of the Node
 which runs the JS, by its ICU, which need not be the release's. The standalone
 binary's Node, 26.13.1, has ICU 78.3, of Unicode 17.0, and Node 26.15.0 has ICU
-79.1, of Unicode 18.0: the two differ on whether 13,007 code points are graphic,
-so that the same program's message reads ``Unexpected character: `\u{558}`.``
-under the first and, as the release specifies, ``Unexpected character: `՘`.``
-under the second. An implementation which takes its data from tables of its own
-diverges wherever their version is not the release's: a table of general
-categories of Unicode 16.0 differs from Node's of Unicode 18.0 on 17,810 code
-points.
+79.1, of Unicode 18.0: the two differ on the width of 31 code points, each `1`
+under the first and, as the release specifies, `0` under the second.
 
 The Rust implementation (`src/flan-rust`) takes its Unicode data from crates
 pinned in `Cargo.lock` (Unicode 18.0, matching Node 26.15.0, and so differing
 from the standalone JS build's Node 26.13.1, Unicode 17.0, until aligned).
 
+The JS has data of its own of the release's version, `@this/unicode`, which
+message quoting (`MessageText`) takes the general categories of characters from.
 The escapes of FVAL1 and JSON (`StringEscapes`, `JsonText`) test only `\p{Cc}`
 and `\p{Cs}`, which no version of Unicode changes.
 
-Two places take whitespace by ECMAScript's `String.prototype.trim()` and its
-kin, whose white space includes every code point of the engine's `\p{Zs}`, and
-so follow the Unicode version of the Node which runs the JS too, in principle:
-`SourceText`'s `spanOf()` trims a span to its text, which code sees in an AST's
-spans; and `FlanRepl`'s `evaluate()` trims an entry to tell whether it is blank
-or a command. This is theoretical today: `\p{Zs}` has had the same 17 code
-points since Unicode 6.3, and Node 26.13.1 and 26.15.0 agree on the 25 code
-points which `trim()` takes. Testing for a set of code points written out would
-close it.
-
-Closing it takes the implementation carrying its own Unicode data, of the
-release's version, rather than taking its host's. That means shipping tables,
-which the project prefers not to check in as generated files, so how is a
-design question.
+Closing it takes display width using that data too.
 
 ## `core:implementation`
 

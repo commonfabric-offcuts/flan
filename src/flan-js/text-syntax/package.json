@@ -12,5 +12,7 @@
     "#p/*": "./private/*.js"
   },
 
-  "dependencies": {}
+  "dependencies": {
+    "@this/unicode": "*"
+  }
 }
