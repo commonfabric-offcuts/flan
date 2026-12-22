@@ -1,7 +1,7 @@
 @this/fvi
 =========
 
-The `fvi` command-line tool, per `docs/manual/fvi/README.md`. `bin/fvi.js`
+The `fvi` command-line tool, per `docs/tools/fvi.md`. `bin/fvi.js`
 is the tool's Node-facing layer, and the package exports `Fvi`, the tool
 itself, which runs against an I/O environment it is given, as the
 conformance tests run it. What it shares with the other command-line tools
@@ -16,7 +16,7 @@ paletteOverrides: { border: { background: "#eee" }, rightMargin: { background:
 
 ## References
 
-* The manual's `docs/manual/fvi/README.md` and `terminal-output.md`: the CLI's
+* The manual's `docs/tools/fvi.md` and `terminal-output.md`: the CLI's
   specification, and its terminal output.
 * Node's [single-executable
   applications](https://nodejs.org/api/single-executable-applications.html): the

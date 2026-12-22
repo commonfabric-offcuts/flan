@@ -38,7 +38,7 @@ its I/O as arguments, so the tools run in the browser tests too.
 
 ## References
 
-* The manual's `docs/manual/terminal-output.md`: the terminal output this
+* The manual's `docs/tools/terminal-output.md`: the terminal output this
   implements.
 * [no-color.org](https://no-color.org/): the `NO_COLOR` convention `auto`
   honors.

@@ -115,12 +115,12 @@ $ fvi <<<'[hole * 1, 2, hole * 0x2, hole]'
 ## Flan syntax
 
 In Flan, an element and the count of a hole run are
-[value positions](../../../../../docs/manual/flan/expressions.md#expressions),
+[value positions](../../../../../docs/flan/expressions.md#expressions),
 each holding an expression, and an element may also be a [spread
-entry](../../../../../docs/manual/flan/expressions.md#expressions) or an
-[optional element](../../../../../docs/manual/flan/expressions.md#expressions);
+entry](../../../../../docs/flan/expressions.md#expressions) or an
+[optional element](../../../../../docs/flan/expressions.md#expressions);
 and the literal may end with [indexed
-entries](../../../../../docs/manual/flan/expressions.md#expressions):
+entries](../../../../../docs/flan/expressions.md#expressions):
 
 ```
 array   ::= "[" "]" | "[" element ("," element)* ("," indexed)* "]"
@@ -146,7 +146,7 @@ indexed ::= (int | part) ":" (expression | "hole" | "?" operand)
   `[hole * 3]`, and holes that come together from either side of a spread
   entry are one run, as adjacent holes always are: `[hole, ...[hole], hole]`
   is `[hole * 3]`. A value of another class is converted to an array by
-  [`as`](../../../../../docs/manual/flan/operators.md#spreads-and-as) first, the
+  [`as`](../../../../../docs/flan/operators.md#spreads-and-as) first, the
   spread's own conversion (`intrinsics."infix as"(x, intrinsics.Array)`), so
   `[..."ab"]` is `["a", "b"]`; one which does not convert is that runtime error,
   located at the spread's expression:
@@ -185,7 +185,7 @@ indexed ::= (int | part) ":" (expression | "hole" | "?" operand)
   `[1].append(it).concat(xs, intrinsics.emptyArray(n)).append(it)`, and its
   runtime errors are those methods', located at the element, spread operand,
   or count at fault. [Flan AST
-  types](../../../../../docs/manual/flan/ast/from-text.md#arrays) gives the
+  types](../../../../../docs/flan/ast/from-text.md#arrays) gives the
   details.
 
 ```console
@@ -218,7 +218,7 @@ $ flan
 
 After an expression, `[start..end]` and `[start..!end]` are the
 [slice
-forms](../../../../../docs/manual/flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
+forms](../../../../../docs/flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
 which call the methods `op [..]` and `op [..!]` (see
 [slices](../../../../../docs/manual/data-model/README.md#slices)). At the start
 of an expression, `[` always begins an array literal.
@@ -274,7 +274,7 @@ to look for may not have holes.
 
 A method which makes an array of this one keeps its holes as holes, but for
 `.filter()`, whose result has none. A result longer than an array may be (see
-[limits](../../../../../docs/manual/limits.md#arrays-and-integers)) is an error.
+[limits](../../../../../docs/limits.md#arrays-and-integers)) is an error.
 
 ## References
 
@@ -330,7 +330,7 @@ export final class Array extends Value {
   * args:
     * arrays: The other arrays, any number of them, even none. Anything else is
       an error. Unlike a
-      [spread](../../../../../docs/manual/flan/operators.md#spreads-and-as),
+      [spread](../../../../../docs/flan/operators.md#spreads-and-as),
       this converts nothing.
   * returns: This array's elements and holes, followed by those of each other
     one, in order. A hole stays a hole. An element which is itself an array is
@@ -581,7 +581,7 @@ export final class Array extends Value {
       is called as [`.forEach()`](#foreach) calls it. A result of `void` makes a
       hole, and a function gives `void` only by an explicit `?`, as in `=>
       ?names[k]` (see [producing
-      `void`](../../../../../docs/manual/flan/evaluation.md#producing-void)).
+      `void`](../../../../../docs/flan/evaluation.md#producing-void)).
   * returns: The array, with each result at its element's index. Where every
     result is the element it was called with, it is this array itself.
   ---
@@ -612,7 +612,7 @@ export final class Array extends Value {
 
   ---
   Gets a slice which leaves out its end. The [slice
-  form](../../../../../docs/manual/flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
+  form](../../../../../docs/flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
   `x[start..!end]` calls this.
 
   ```console
@@ -639,7 +639,7 @@ export final class Array extends Value {
 
   ---
   Gets a slice which includes its end. The [slice
-  form](../../../../../docs/manual/flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
+  form](../../../../../docs/flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
   `x[start..end]` calls this, and so does `x[start..]`, which has no end.
 
   ```console
@@ -670,9 +670,9 @@ export final class Array extends Value {
 
   ---
   Converts the array to a `string`, a `blob`, or a `record`. The [coercion
-  operator](../../../../../docs/manual/flan/operators.md#the-coercion-operator-as)
+  operator](../../../../../docs/flan/operators.md#the-coercion-operator-as)
   calls this, as `x as String`, `x as Blob`, and `x as Record`. A
-  [spread](../../../../../docs/manual/flan/operators.md#spreads-and-as) of an
+  [spread](../../../../../docs/flan/operators.md#spreads-and-as) of an
   array in a record, `{ ...pairs }`, uses `as Record`. Each of the three
   converts back with `as Array`.
 

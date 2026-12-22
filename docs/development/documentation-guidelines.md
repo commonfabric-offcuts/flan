@@ -10,35 +10,39 @@ govern documentation as much as code.
 
 ## Where things are stated
 
-* The [manual](../manual/README.md) is the authority on the syntaxes, their
-  semantics, the error texts, and `fvi`'s command line, and on everything else a
-  program can rely on but for what the reference is the authority on. A question
-  the manual leaves open, once settled, is written into the manual page it
-  concerns, with conformance cases to match, not into a README.
-* Each [future direction](../manual/future-directions/README.md) has a page of
+* The [manual](../README.md) is all of `docs/` but for `docs/development/`,
+  together with the **reference**, its part which is made from Flan. Where this
+  page tells the two apart, "the manual" is the Markdown in `docs/`. That is the
+  authority on the syntaxes, their semantics, the error texts, and `fvi`'s
+  command line, and on everything else a program can rely on but for what the
+  reference is the authority on. A question the manual leaves open, once
+  settled, is written into the manual page it concerns, with conformance cases
+  to match, not into a README.
+* Each [future direction](../future-directions/README.md) has a page of
   its own in the manual. The README there lists them, each link being the page's
   title, and says nothing of what is in any one of them.
 * The [reference](../../src/flan-system/) is the doc comments of the system Flan
   modules, and of the [skeletons](./coding-guidelines/flan.md#skeletons) which
   declare what is built in. Its pages are made from them when the site is built,
   and are not in the repository. So it is read on the
-  [site](https://commonfabric-offcuts.github.io/flan/reference/), in a local
+  [site](https://commonfabric-offcuts.github.io/flan/core/), in a local
   build of it with `scripts/dev-build-site` (see
   [building](./building.md#building-the-manual-as-a-site)), or in the `.flan`
   files themselves, which have the same text. It is the authority on what each
   method of a built-in class does, the constructor included. The manual is the
   authority on the rest of what the reference covers. [What goes
   where](#what-goes-where) has the rule for each kind of statement.
-* The [contents](../contents.md) is the one list of the pages of the manual and
-  the reference, in the order to read them in, which the site's navigation is
-  made from (see [building](./building.md#building-the-manual-as-a-site)). A page
-  which is added, moved, or removed is so there too, in the same change.
+* The manual's [`README.md`](../README.md) is the one list of its pages, those
+  of the reference included, in the order to read them in, which the site's
+  navigation is made from (see
+  [building](./building.md#building-the-manual-as-a-site)). A page which is
+  added, moved, or removed is so there too, in the same change.
 * The entries of the manual's [catalog of runtime
-  errors](../manual/flan/errors.md#runtime-error-catalog) are made from the code
+  errors](../flan/errors.md#runtime-error-catalog) are made from the code
   when the site is built: each problem's tag, fields, and messages from
   `ProblemCatalog`, and its description from `ProblemDocs`, both in
   `src/flan-js/error/export/`. A description is written there, as Markdown, with
-  its links relative to `docs/manual/flan/errors.md`; the docs lint checks its
+  its links relative to `docs/flan/errors.md`; the docs lint checks its
   links and examples there (see "Linting" in [building](./building.md#linting)).
   The page itself has, in place of the entries, a paragraph which links to them
   on the site, by its URL, so that a reader of the file on GitHub knows where to
@@ -51,9 +55,9 @@ govern documentation as much as code.
 * The [coding guidelines](./coding-guidelines/README.md) and this page are the
   authority on how the project is written.
 * Where a mechanism follows another language or system, the manual page
-  describing that mechanism says so, with a citation. The manual's
-  top-level References only names the languages Flan takes direction from,
-  without per-language details.
+  describing that mechanism says so, with a citation. The
+  [references](../flan/README.md#references) of the Flan chapter begin with the
+  languages Flan takes direction from, without per-language details.
 
 ### What goes where
 
@@ -148,17 +152,17 @@ every section of the changelog is a release's (`check-changelog.js`).
 A rule is stated once, where it is introduced, and other pages link to it
 rather than restating it, so that a reader learning the system does not
 encounter the same corner on every page. Collecting is not restating: the
-[grammar](../manual/formats/fval1/README.md#grammar) gathers the productions
-each type's page gives, and the [limits](../manual/limits.md) page gathers
+[grammar](../formats/fval1/README.md#grammar) gathers the productions
+each type's page gives, and the [limits](../limits.md) page gathers
 limits, each with a link to where it is defined. What does not belong is a
 bare reminder that a rule exists, scattered across pages ("within its size
 limits", "like every primitive, it can also be written in the long-hand
 form"). After writing a sentence of that kind, search the documentation for
 its phrase, and keep only the statement where the rule is introduced.
 
-The motto is an example: the manual's front page introduces it and states
-where it comes from, and anywhere else it is simply named, with no attribution
-of its own.
+The [motto](../flan/README.md#the-motto) is an example: the Flan chapter
+introduces it and states where it comes from, and anywhere else it is simply
+named, with no attribution of its own.
 
 ## Naming things
 
@@ -190,7 +194,7 @@ of its own.
   backticks (`flan` where a directory name is wanted). `fvi` is one tool that
   evaluates Flan. What evaluates Flan is the language runtime, or just the
   runtime. FVAL names the family of native formats and `fval1` its current
-  version, as the [FVAL1](../manual/formats/fval1/README.md) page defines.
+  version, as the [FVAL1](../formats/fval1/README.md) page defines.
 
 ## Form
 
@@ -264,7 +268,7 @@ of its own.
   * Wherever a name or key is given a type, it is written `name :: Type`, or
     `name :: ?Type` for one which may be absent: `index :: Int`, `why ::
     ?String`. The `?` applies to the whole of the type after it, as it does to a
-    [guard](../manual/flan/guards.md#guards-which-allow-void) in Flan: `width ::
+    [guard](../flan/guards.md#guards-which-allow-void) in Flan: `width ::
     ?Int | @none` is an `Int`, `@none`, or absent. One which may be absent and
     is given no type is written `name?`, as in `{ span, name? }`. That covers
     function arguments, and the fields of a record's, a pickle's, or an AST
@@ -276,9 +280,9 @@ of its own.
     `const`/`let` declarations, `::` with a single guard name, which may have a
     `?` before it, is Flan syntax, and on function results, the same or `::
     void` is (see [argument
-    guards](../manual/flan/functions.md#argument-guards),
-    [guards](../manual/flan/guards.md), and [result
-    guards](../manual/flan/functions.md#result-guards)); compound forms and
+    guards](../flan/functions.md#argument-guards),
+    [guards](../flan/guards.md), and [result
+    guards](../flan/functions.md#result-guards)); compound forms and
     shape fields remain documentation notation. The documentation keeps the word
     "type" (and `type Name = ...` below) for programmer familiarity and
     precedent with TypeScript, even though that syntax is meant to grow into
@@ -315,7 +319,7 @@ of its own.
     `FunctionAst` from `Function`), and its declaration is its shape: `type
     IfAst = #core.flan.ast.If@1 { test :: ExpressionAst, ... }`. The unions
     of node types, such as `ExpressionAst`, are declared in the AST types'
-    [README](../manual/flan/ast/README.md#types). Prose calls a node by its
+    [README](../flan/ast/README.md#types). Prose calls a node by its
     tag's name, "an `If`", "the `Block`'s `result`", and uses the type's
     name where it is about the type, "checked against `ProgramAst`".
 * A method reference (a class's page in the [reference](../../src/flan-system/),
@@ -402,7 +406,7 @@ of its own.
     page's sections follows, and before the summary; but its "References" end
     the page.
 * The Flan in an example follows the manual's
-  [style guide](../manual/flan/style.md). An example which departs from it
+  [style guide](../flan/style.md). An example which departs from it
   on purpose says why, in the prose around it or in a Flan comment (see the
   [Flan coding guidelines](./coding-guidelines/flan.md)).
 

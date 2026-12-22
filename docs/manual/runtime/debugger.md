@@ -2,8 +2,8 @@ Runtime library: `debugger`
 ===========================
 
 `debugger` is the [`object`](./object.md) through which a program renders
-a value in the [`debug` form](../formats/debug.md) **showing object state**:
-an object of a [class a program defines](../flan/classes.md) with its state
+a value in the [`debug` form](../../formats/debug.md) **showing object state**:
+an object of a [class a program defines](../../flan/classes.md) with its state
 after it, a record of its instance variables, `#Point(2) { x: 3, y: 4 }`.
 The `debug` [data format](./data-formats.md) of `core:dataFormats` never
 shows it: an object's state is its own, and a value which reveals it is a
@@ -50,7 +50,7 @@ state of each object of a class a program defines. `debugger` has no `read` or
 `debugger`'s `inspectTo` does. It is how a value showing object state is written
 where a data format is wanted: a host writes its results with it, in the vat
 which made them, as `fvi` does with
-[`--write-format=debug`](../fvi/README.md#debug) (see [top-level
+[`--write-format=debug`](../../tools/fvi.md#debug) (see [top-level
 programs](./vats.md#top-level-programs)).
 
 It is an [object](./object.md), as every data format is, of the class

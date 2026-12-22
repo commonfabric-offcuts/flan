@@ -3,8 +3,8 @@ Runtime library: errors
 
 An error, in a program, is an object of the class `Error`, which
 [`core:base`](./imports.md#core) holds: what a
-[`throw`](../flan/try-and-throw.md#errors-as-values-try-and-throw) throws and a
-`catch` catches. An error carries three things:
+[`throw`](../../flan/try-and-throw.md#errors-as-values-try-and-throw) throws and
+a `catch` catches. An error carries three things:
 
 * `problem`: a
   [pickle](../../../src/flan-system/skeletons/core/base/Pickle.flan), what went
@@ -15,13 +15,13 @@ An error, in a program, is an object of the class `Error`, which
   tagged however it likes.
 * `stack`: an `array` of frames, the calls which were being evaluated where
   the error was made, from the innermost out, each a record `{ span, name? }`:
-  the [span](../flan/ast/spans.md) of what was being evaluated in the frame
+  the [span](../../flan/ast/spans.md) of what was being evaluated in the frame
   (in the first, where the error arose; in each later one, the call of the
   frame inside it), and the name of the function the frame is a call of, as
   a symbol, absent at the top of the program and for an anonymous function.
   Empty if the error was made with `stack: []`.
 * `cause`: the error this one wraps, if it was made with one, else
-  [`void`](../flan/evaluation.md#producing-void).
+  [`void`](../../flan/evaluation.md#producing-void).
 
 ```console
 $ flan
@@ -48,7 +48,7 @@ made.
 ## How errors are made
 
 * By [<code>new Error(<i>problem</i>, cause: <i>c</i>, stack:
-  <i>s</i>)</code>](../flan/expressions.md#construction-new),
+  <i>s</i>)</code>](../../flan/expressions.md#construction-new),
   the class's `op new`, whose arguments its [reference
   entry](../../../src/flan-system/skeletons/core/base/Error.flan#constructor)
   specifies. It captures the stack at the `new` unless given one, its first
@@ -70,7 +70,7 @@ made.
   value JSON cannot write, a closed stream, a file which cannot be opened,
   and so on); and a syntax error which a call raises as the program runs, as
   a data format's `parse` or `read` does (`core.problem.NotWellFormed@1`;
-  the [errors catalog](../flan/errors.md#runtime-errors) names each one's
+  the [errors catalog](../../flan/errors.md#runtime-errors) names each one's
   problem). Its stack is captured as it leaves the function it arose in, or
   at the `try` it reaches first, so its first frame is where it arose (for a
   syntax error, the call which raised it).
@@ -79,7 +79,7 @@ made.
   problem and stack.
 * Never for an error past one of the implementation's limits: that ends the
   run, and no `Error` is made of it (see [errors past the
-  limits](../flan/errors.md#errors-which-end-the-run)).
+  limits](../../flan/errors.md#errors-which-end-the-run)).
 
 Making an error, with its stack, takes time in proportion to how deep the
 calls are; throwing one already made does not.

@@ -1,0 +1,189 @@
+Errors as values: `try` and `throw`
+===================================
+
+A program may catch an error and carry on, and raise one of its own. An error is
+an object of the class `Error` (in [`core:base`](../manual/runtime/error.md)),
+carrying three things: its **problem**, a
+[pickle](../../src/flan-system/skeletons/core/base/Pickle.flan) saying what went
+wrong (the error's data: the system's problems are tagged
+<code>core.problem.<i>Name</i>@1</code>, and a program's own may be tagged
+however it likes); its **stack**, the frames which were being evaluated where
+the error was made; and its **cause**, the error it wraps, if any.
+
+<pre>
+try { <i>body</i> } catch (<i>name</i>) { <i>handler</i> } finally { <i>block</i> }
+try { <i>body</i> } catch { <i>handler</i> }
+throw <i>error-or-problem</i>
+throw { <i>problem</i>, cause: <i>error</i>, stack: <i>frames</i> }
+</pre>
+
+* **`try` is an expression.** It evaluates its body and produces what the
+  body produces, value or `void`. If the body throws an `Error`, and there is
+  a `catch`, the handler is evaluated instead, with the error bound to the
+  name in parentheses (which may be left out, `catch { ... }`), and the `try`
+  produces what the handler produces. The name is in scope in the handler
+  only, and is bound once, as a function's argument is: an assignment to it
+  is a syntax error. A `try` passes `void` through, as an `if` does, and a
+  `=>` in its body or handler whose value goes nowhere is an error, as in an
+  `if`'s blocks.
+* **`finally`** is evaluated on every way out of the `try`: when the body
+  (or the handler) finishes, when it throws, and when a breaker (`return`,
+  `break`, `continue`, `exit`) leaves through it. Its value goes nowhere, so
+  a `=>` in it is always an error. A `try` has a `catch`, a `finally`, or
+  both.
+* **Breakers pass through.** A `catch` catches errors only: `return`,
+  `break`, `continue`, a named block's breaker, and `exit` go through a
+  `try` uncaught (its `finally`, if any, running on the way).
+* **An error past a limit ends the run.** A value or text past one of the
+  implementation's [limits](../limits.md) (an `int` too large, text or an
+  array too long, values nested too deep to compare or write, text nested
+  too deep to read) is outside what is promised, so the run ends at once:
+  no `catch` catches it, and no `finally` runs on its way out, since once
+  the run is ending, as little of the program as possible runs. The limits
+  themselves are values a program can read:
+  `core:implementation`'s [`limits`](../manual/runtime/implementation.md).
+* **A use of an object before it is ready ends the run** the same way: a
+  call of a method of an object of a user-defined class before `new` has
+  returned it, or of a static method of a user-defined class before its
+  static initialization is complete (see
+  [readiness](./initialization.md#readiness)).
+* **A failure of the engine ends the run** the same way: running out of stack,
+  say (see [`EngineFailure`](./errors.md#enginefailure)).
+* **`throw x`** throws: an `Error` again as it is (the same error, its stack
+  unchanged); and a pickle as the problem of a new `Error`, whose stack is
+  captured at the `throw`. Anything else is a runtime error which
+  [ends the run](./errors.md#errors-which-end-the-run), as is a braced
+  form's `cause` or `stack` of the wrong class.
+* **<code>throw { <i>problem</i>, ... }</code>**, the braced form (after
+  `throw`, a `{` always begins it), makes a new `Error` from a problem, which
+  must be a pickle, and the keyword arguments `cause` (an `Error`) and `stack`
+  (an `array` of frames, `[]` for none, in place of the stack captured at the
+  `throw`), each optional, in either order, in any form a call's keyword
+  arguments take but a computed keyword or a spread (`:cause`,
+  `cause: ?c`). They are evaluated in the order
+  written, the problem first. A `cause` or a `stack` does not belong in a
+  problem; these are where they go.
+* **Both are construction**, the same as
+  [<code>new Error(<i>problem</i>, cause: <i>c</i>, stack:
+  <i>s</i>)</code>](./expressions.md#construction-new):
+  <code>throw <i>pickle</i></code> makes what <code>throw new
+  Error(<i>pickle</i>)</code> would, and the braced form what <code>throw new
+  Error(<i>problem</i>, <i>keyword arguments</i>)</code> would, each made at the
+  `throw` (a `throw` is its own node, which makes the `Error` itself, rather
+  than a call of `op new`). An error made with `new` may be kept or passed, and
+  thrown later, with the stack of its `new`.
+* **A `throw` produces no value**, as `return` does not: it is an escape,
+  and it may stand wherever one may.
+
+```console
+$ flan
+> try { => [1][@x] } catch (e) { => e.problem }
+#core.problem.IndexNotInt@1 {
+  className: @Symbol
+}
+> const error = try { throw #my.Oops@1 { x: 1 } } catch (e) { => e }
+> error.problem
+#my.Oops@1 {
+  x: 1
+}
+> error.cause ?? @none
+@none
+```
+
+**The stack** is captured when an error is made, as JS does it: the frames
+from the innermost out, each a record `{ span, name? }`, the span of what
+was being evaluated in the frame (in the first, where the error arose; in
+each later one, the call of the frame inside it) and the name of the
+function the frame is a call of, as a symbol (absent at the top of the
+program and for an anonymous function). Making an error, with its stack,
+takes time in proportion to the depth of the calls; throwing an error
+already made does not.
+
+```console
+$ flan
+> fn f() { throw #a@1(1) }
+> try { => f() } catch (e) { => e.stack }
+[
+  {
+    name: @f,
+    span: {
+      length: 13,
+      path: "entry1",
+      start: 9
+    }
+  },
+  {
+    span: {
+      length: 3,
+      path: "entry2",
+      start: 9
+    }
+  }
+]
+```
+
+**An uncaught error** is reported as any runtime error is (see
+[Errors](./evaluation.md#errors)): at the span of the first frame of its stack
+(without a location if the stack is empty), with its problem's message, which is
+the errors catalog's for a system problem and the compact `debug` form of any
+other pickle. [`core:errors`](../manual/runtime/errors.md) has the functions
+which render these, `messageOf()` and `locationOf()`.
+
+```console
+$ flan
+> throw #my.Oops@1 { x: 1 }
+entry1:1:1-25: #my.Oops@1{x:1}
+```
+
+**What a `catch` catches:** a `catch` catches every `Error` a `throw`
+throws, and of the system's own errors those converted to problems so far: the
+errors of values and calls, such as an index of the wrong class
+(`core.problem.IndexNotInt@1 { className }`), a method or getter a value lacks, a wrong argument or count of arguments, and `void`
+where a value is needed; and the errors of arithmetic, comparison, conversion
+and coercion, and templates, such as division by zero
+(`core.problem.DivisionByZero@1 {}`) and operands of different classes; and
+the errors of options, streams and files, the data formats' writing, and
+hashing, such as a value JSON cannot write
+(`core.problem.ClassNotWritable@1 { formatName, className }`); and a syntax
+error which a call raises as the program runs, as a data format's `parse` or
+`read` does (`core.problem.NotWellFormed@1 { formatName?, message, path?,
+line?, column? }`) (the [errors catalog](./errors.md#runtime-errors) names
+each one's problem).
+The errors past the implementation's limits, and the use of an object
+before it is ready, pass through every `try`, by design (above), and so do a program's own syntax errors, which arise before
+it runs.
+
+## Errors
+
+The syntax errors of `try` and `throw`, each with where it is located. See
+[syntax errors](./errors.md#syntax-errors) for how syntax errors are reported.
+
+* ``Cannot use `<word>` except after the `}` of a `try`'s block, on the
+  same line.`` -- The word `catch` or `finally` (_word_) anywhere but
+  after a [`try`](#errors-as-values-try-and-throw)'s block
+  (and,
+  for `finally`, its `catch`'s block, if any), on the same line as its `}`.
+  Located at the word.
+* ``A `try` must be followed by a `catch`, a `finally`, or both.`` -- A
+  `try` whose block has neither after it. Located at the `try`.
+* ``Cannot use a `try` as an operand without parentheses.``; ``Cannot use a
+  `throw` as an operand without parentheses.`` -- As for an `if`, above.
+* ``A `throw` must be followed by what it throws.`` -- A `throw` followed by
+  what ends it. Located at the `throw`. (A `throw void` is the runtime error
+  for a problem which produces `void`.)
+* ``A braced `throw` must begin with its problem.`` -- A braced
+  [`throw`](#errors-as-values-try-and-throw), `throw { ... }`,
+  which is empty, or whose first item is a keyword argument, a spread, or a
+  `?`-marked value. Located at the `throw`.
+* ``A braced `throw` holds one problem, then any keyword arguments.`` -- A
+  braced `throw` with a second item which is not a keyword argument.
+  Located at the `throw`.
+* ``Cannot use `<key>` in a `throw`: it takes the keyword arguments `cause`
+  and `stack`, each at most once.`` -- A braced `throw`'s keyword argument
+  other than `cause` and `stack`, a keyword spread (_key_ `...:`), or a
+  computed keyword (_key_ `(...):`). The message names every such keyword
+  argument of the `throw`, each once, as written and in the order written,
+  so that `throw { #a@1(1), foo: 1, ...: {}, bar: 2 }` is ``Cannot use
+  `foo`, `...:`, and `bar` in a `throw`: ...`` Located at the first of
+  them. (One given twice is the general ``Cannot give the keyword argument
+  `<key>` twice.``)

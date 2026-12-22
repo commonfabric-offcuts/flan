@@ -136,8 +136,7 @@ export class ReferenceFixture {
    * @param {Array<ReferenceNamespace>} namespaces The namespaces.
    * @returns {{ problems: Array<string>, docAt: (page: string) => SiteDoc,
    *   htmlAt: (page: string) => string }} The problems found, and functions
-   *   which get a page, as a document and as HTML, by its path in
-   *   `reference/`.
+   *   which get a page, as a document and as HTML, by its path.
    */
   static render(namespaces) {
     const paths = new Map([
@@ -149,7 +148,7 @@ export class ReferenceFixture {
     const docs  = new Map(pages.render().map((doc) => [doc.page, doc]));
 
     const docAt = (page) =>
-      /** @type {SiteDoc} */ (docs.get(`reference/${page}`));
+      /** @type {SiteDoc} */ (docs.get(page));
 
     return {
       problems: pages.problems,

@@ -6,7 +6,7 @@ This includes:
 * an implementation of the `flan` library for parsing, stringifying, and
   accessing `FabricValue` values.
 * an implementation of the CLI tool `fvi`, as described in the manual
-  (`docs/manual/fvi/README.md`).
+  (`docs/tools/fvi.md`).
 
 The implementation in this directory is pure JavaScript, using modest
 dependencies available via `npm`. As a standalone tool and library, it is

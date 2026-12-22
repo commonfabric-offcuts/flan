@@ -64,9 +64,9 @@ export final class StreamMark extends Object {
   mark which is further on ends, but not one at the same place.
 
   On a mark which is not live, this is the error
-  [`MarkReleased`](../../../../../docs/manual/flan/errors.md#markreleased), or,
+  [`MarkReleased`](../../../../../docs/flan/errors.md#markreleased), or,
   if the stream is closed,
-  [`StreamClosed`](../../../../../docs/manual/flan/errors.md#streamclosed).
+  [`StreamClosed`](../../../../../docs/flan/errors.md#streamclosed).
 
   ```console
   $ printf 'abc' | flan --eval '

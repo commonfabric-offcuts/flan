@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * The `flan` CLI, per `docs/manual/flan-cmd/README.md`: the Node-facing layer
+ * The `flan` CLI, per `docs/tools/flan.md`: the Node-facing layer
  * only. The tool itself is `FlanCmd.run()`; `@this/cli-node`'s `NodeIo`
  * supplies it with the real stdout, stderr, files, terminal facts, version,
  * and process exit (for a run which ends at once), and this file exits with
