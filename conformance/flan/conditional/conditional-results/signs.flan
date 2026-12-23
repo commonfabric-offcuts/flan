@@ -1,0 +1,32 @@
+const yes = true
+const b   = 1
+
+const byFunction = yes ? (fn () {
+  b.class
+  -1 as Float
+  => b
+}) : 5
+
+const byIf = yes ? (if (yes) {
+  b.class
+  -2 as Float
+  => b
+}) : 5
+
+const inArray = yes ? [
+  {
+    `${b}`
+    -3 as Float
+    => b
+  }
+] : []
+
+const byResult = yes ? (fn () {
+  b.class
+  => -4 + b
+}) : 5
+
+byFunction()
+byIf
+inArray
+byResult()
