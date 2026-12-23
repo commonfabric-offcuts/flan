@@ -5,9 +5,11 @@
 # call, with or without one.
 #
 
+#
 # A call which has no span still has a frame in the stack, with an empty `span`,
 # and the calls outside it have theirs. Here the call of `g` has a span, and
 # those of `f` and `h` have none.
+#
 
 $ flan stack.fval1
 [
@@ -44,7 +46,9 @@ $ flan stack.fval1
 ]
 --
 
+#
 # A block's result which produces `void`, with no span, is located at the block.
+#
 
 $ flan blockResult.fval1
 --
@@ -53,8 +57,10 @@ nowhere@7+20: Cannot use an expression which produces `void` as the result of th
 --
 exit 1
 
+#
 # A superclass which is not a class, with no span, is located at its class; and
 # with one, at itself.
+#
 
 $ flan superclass.fval1
 --
@@ -70,9 +76,11 @@ nowhere@20+1: Cannot use `extends` with a value of class `Int`: it is not a clas
 --
 exit 1
 
+#
 # A `throw`'s keyword arguments which are not a record are the error which a
 # call's are, located at their expression, or at the `throw` if that has no
 # span.
+#
 
 $ flan throwKeywords.fval1
 --
