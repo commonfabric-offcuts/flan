@@ -1,6 +1,7 @@
 //! Canonical 25-node Flan AST (`core.flan.ast.*@1`) types, single-source
 //! schema, iterative drop, and iterative `CoreAst -> Value` serialization.
 
+pub mod from_value;
 pub mod schema;
 pub mod to_value;
 
@@ -9,6 +10,11 @@ use std::mem;
 use flan_data_model::Value;
 use flan_util::{Span, Wtf8String};
 
+pub use from_value::{
+    AstError, PathStep, UNIVERSAL_PRELUDE_CLASS_NAMES, UNIVERSAL_PRELUDE_SOURCE, format_ast_path,
+    free_vars_of_core_expr, is_import_source, is_universal_prelude_name, read_expr_structure,
+    read_node_structure, read_program_structure, universal_prelude_imports_of_used,
+};
 pub use schema::{AST_SCHEMA, FieldSpec, FieldType, NodeKind, NodeSpec, Want};
 pub use to_value::{
     core_expr_to_value, core_node_to_value, core_program_to_value, core_program_to_value_with_path,
@@ -620,6 +626,89 @@ impl CoreExpr {
     pub fn into_literal_value(mut self) -> Option<Value> {
         match &mut self {
             Self::Literal(lit) => Some(mem::replace(&mut lit.value, Value::Null)),
+            _ => None,
+        }
+    }
+
+    /// Consumes a [`CoreExpr::VarRef`] and returns its inner [`CoreVarRef`].
+    pub fn into_var_ref(mut self) -> Option<CoreVarRef> {
+        match &mut self {
+            Self::VarRef(v) => Some(mem::replace(
+                v.as_mut(),
+                CoreVarRef {
+                    name: Wtf8String::empty(),
+                    span: None,
+                },
+            )),
+            _ => None,
+        }
+    }
+
+    /// Consumes a [`CoreExpr::Function`] and returns its boxed [`CoreFunction`].
+    pub fn into_function(mut self) -> Option<Box<CoreFunction>> {
+        match &mut self {
+            Self::Function(f) => Some(mem::replace(
+                f,
+                Box::new(CoreFunction {
+                    name: None,
+                    args: Vec::new(),
+                    result_guard: None,
+                    expr: Box::new(Self::Intrinsics),
+                    doc: None,
+                    result_doc: None,
+                    result_opt: false,
+                    unused: false,
+                    span: None,
+                }),
+            )),
+            _ => None,
+        }
+    }
+
+    /// Consumes a [`CoreExpr::Class`] and returns its boxed [`CoreClass`].
+    pub fn into_class(mut self) -> Option<Box<CoreClass>> {
+        match &mut self {
+            Self::Class(c) => Some(mem::replace(
+                c,
+                Box::new(CoreClass {
+                    name: None,
+                    doc: None,
+                    is_final: false,
+                    superclass: Box::new(Self::Intrinsics),
+                    instance_vars: Vec::new(),
+                    instance_constructor: Box::new(CoreFunction {
+                        name: None,
+                        args: Vec::new(),
+                        result_guard: None,
+                        expr: Box::new(Self::Intrinsics),
+                        doc: None,
+                        result_doc: None,
+                        result_opt: false,
+                        unused: false,
+                        span: None,
+                    }),
+                    instance_methods: Vec::new(),
+                    final_method_names: Vec::new(),
+                    instance_funcs: Vec::new(),
+                    static_vars: Vec::new(),
+                    static_constructor: Box::new(CoreFunction {
+                        name: None,
+                        args: Vec::new(),
+                        result_guard: None,
+                        expr: Box::new(Self::Intrinsics),
+                        doc: None,
+                        result_doc: None,
+                        result_opt: false,
+                        unused: false,
+                        span: None,
+                    }),
+                    static_methods: Vec::new(),
+                    static_final_method_names: Vec::new(),
+                    static_funcs: Vec::new(),
+                    unused: false,
+                    span: None,
+                }),
+            )),
             _ => None,
         }
     }

@@ -10,12 +10,12 @@ use std::collections::{HashMap, HashSet};
 
 use flan_ast::core_ast::{
     CoreArgKind, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreClass, CoreClassVar, CoreExpr,
-    CoreFunction, CoreProgram, CoreVarRef, CoreVarSet,
+    CoreFunction, CoreNode, CoreProgram, CoreVarRef, CoreVarSet,
 };
 use flan_data_model::Value;
 use flan_util::{Span, Wtf8String, content_of_wtf8, name_text_of_wtf8};
 
-use crate::check::{CoreCheckProblem, push_core_expr_children};
+use crate::check::{CoreCheckProblem, NodePtr, push_core_expr_children};
 use crate::parser::reference_text_of;
 
 /// Names of methods every `Object` has (cannot be defined by a user class),
@@ -491,9 +491,10 @@ impl<'a> Checker<'a> {
         class_id: usize,
         phase: u8,
         span: Option<&Span>,
+        target: NodePtr,
         msg: impl Into<String>,
     ) {
-        self.record_err_ex(class_id, phase, span, msg, false);
+        self.record_err_ex(class_id, phase, span, target, msg, false);
     }
 
     #[inline]
@@ -502,6 +503,7 @@ impl<'a> Checker<'a> {
         class_id: usize,
         phase: u8,
         span: Option<&Span>,
+        target: NodePtr,
         msg: impl Into<String>,
         is_of_name: bool,
     ) {
@@ -513,6 +515,7 @@ impl<'a> Checker<'a> {
                     message: msg.into(),
                     span: span.cloned(),
                     is_of_name,
+                    target: Some(target),
                 },
             ));
         }
@@ -545,11 +548,13 @@ impl<'a> Checker<'a> {
         for m in &node.instance_methods {
             let name = m.name.as_ref().expect("method has name");
             let mspan = opt_span_or(m.span.as_ref(), span);
+            let mptr = NodePtr::Function(m);
             if method_names.contains(name) {
                 self.record_err(
                     class_id,
                     PHASE_DECLS,
                     mspan,
+                    mptr,
                     format!("Cannot define method `{}` twice.", name_text_of_wtf8(name)),
                 );
                 break;
@@ -560,6 +565,7 @@ impl<'a> Checker<'a> {
                     class_id,
                     PHASE_DECLS,
                     mspan,
+                    mptr,
                     format!(
                         "Cannot name method `{}` like {}.",
                         name_text_of_wtf8(name),
@@ -576,6 +582,7 @@ impl<'a> Checker<'a> {
                     class_id,
                     PHASE_DECLS,
                     mspan,
+                    mptr,
                     format!(
                         "Cannot define method `{}`: every object has a method of that name.",
                         name_text_of_wtf8(name)
@@ -584,7 +591,7 @@ impl<'a> Checker<'a> {
                 break;
             }
             if !is_built_in && let Some(msg) = method_kind_problem(m, false) {
-                self.record_err(class_id, PHASE_DECLS, mspan, msg);
+                self.record_err(class_id, PHASE_DECLS, mspan, mptr, msg);
                 break;
             }
             method_names.insert(name);
@@ -600,6 +607,7 @@ impl<'a> Checker<'a> {
                         class_id,
                         PHASE_DECLS,
                         opt_span_or(f.span.as_ref(), span),
+                        NodePtr::Function(f),
                         format!(
                             "Cannot name helper function `{}` like {}.",
                             reference_text_of(name),
@@ -623,11 +631,13 @@ impl<'a> Checker<'a> {
             for m in &node.static_methods {
                 let name = m.name.as_ref().expect("static method has name");
                 let mspan = opt_span_or(m.span.as_ref(), span);
+                let mptr = NodePtr::Function(m);
                 if smethod_names.contains(name) {
                     self.record_err(
                         class_id,
                         PHASE_DECLS,
                         mspan,
+                        mptr,
                         format!(
                             "Cannot define static method `{}` twice.",
                             name_text_of_wtf8(name)
@@ -646,6 +656,7 @@ impl<'a> Checker<'a> {
                         class_id,
                         PHASE_DECLS,
                         mspan,
+                        mptr,
                         format!(
                             "Cannot name static method `{}` like {what}.",
                             name_text_of_wtf8(name)
@@ -658,6 +669,7 @@ impl<'a> Checker<'a> {
                         class_id,
                         PHASE_DECLS,
                         mspan,
+                        mptr,
                         format!(
                             "Cannot name static method `{}` like a static helper function.",
                             name_text_of_wtf8(name)
@@ -672,6 +684,7 @@ impl<'a> Checker<'a> {
                         class_id,
                         PHASE_DECLS,
                         mspan,
+                        mptr,
                         format!(
                             "Cannot define static method `{}`: every class has a method of that name.",
                             name_text_of_wtf8(name)
@@ -680,7 +693,7 @@ impl<'a> Checker<'a> {
                     break;
                 }
                 if let Some(msg) = method_kind_problem(m, true) {
-                    self.record_err(class_id, PHASE_DECLS, mspan, msg);
+                    self.record_err(class_id, PHASE_DECLS, mspan, mptr, msg);
                     break;
                 }
                 smethod_names.insert(name);
@@ -707,7 +720,13 @@ impl<'a> Checker<'a> {
                         if let Some(msg) =
                             instance_member_in_guard_msg(g, node, ivar_indices, &ihelpers, owner)
                         {
-                            self.record_err(class_id, PHASE_MEMBER_GUARDS, gspan, msg);
+                            self.record_err(
+                                class_id,
+                                PHASE_MEMBER_GUARDS,
+                                gspan,
+                                NodePtr::VarRef(g),
+                                msg,
+                            );
                             break 'inst_guards;
                         }
                     }
@@ -718,7 +737,13 @@ impl<'a> Checker<'a> {
                     if let Some(msg) =
                         instance_member_in_guard_msg(g, node, ivar_indices, &ihelpers, owner)
                     {
-                        self.record_err(class_id, PHASE_MEMBER_GUARDS, gspan, msg);
+                        self.record_err(
+                            class_id,
+                            PHASE_MEMBER_GUARDS,
+                            gspan,
+                            NodePtr::VarRef(g),
+                            msg,
+                        );
                         break 'inst_guards;
                     }
                 }
@@ -749,6 +774,7 @@ impl<'a> Checker<'a> {
                                 class_id,
                                 PHASE_MEMBER_GUARDS,
                                 gspan,
+                                NodePtr::VarRef(g),
                                 format!(
                                     "Cannot use static helper function `{}` in {owner} guard.",
                                     reference_text_of(&g.name)
@@ -766,6 +792,7 @@ impl<'a> Checker<'a> {
                             class_id,
                             PHASE_MEMBER_GUARDS,
                             gspan,
+                            NodePtr::VarRef(g),
                             format!(
                                 "Cannot use static helper function `{}` in {owner} guard.",
                                 reference_text_of(&g.name)
@@ -790,10 +817,11 @@ impl<'a> Checker<'a> {
         };
         let side = if is_static { "static" } else { "instance" };
 
-        let mut found: Option<(Option<Span>, String)> = None;
+        let mut found: Option<(Option<Span>, NodePtr, String)> = None;
         for v in vars {
             if let Some(ref g) = v.guard {
                 let gspan = opt_span_or(g.span.as_ref(), opt_span_or(v.span.as_ref(), span));
+                let gptr = NodePtr::VarRef(g);
                 if let Some(ScopeBinding::ClassMember {
                     class_idx: owner_idx,
                     kind,
@@ -820,13 +848,18 @@ impl<'a> Checker<'a> {
                         _ => None,
                     };
                     if let Some(word) = wrong_side_word {
-                        found = Some((gspan.cloned(), cross_use_msg(is_static, word, &g.name)));
+                        found = Some((
+                            gspan.cloned(),
+                            gptr,
+                            cross_use_msg(is_static, word, &g.name),
+                        ));
                         break;
                     }
                 }
                 if g.name == v.name {
                     found = Some((
                         gspan.cloned(),
+                        gptr,
                         format!(
                             "Cannot use {side} variable `{}` before it is assigned.",
                             reference_text_of(&v.name)
@@ -837,14 +870,15 @@ impl<'a> Checker<'a> {
                 if g.name.as_str() == Some("class") {
                     found = Some((
                         gspan.cloned(),
+                        gptr,
                         "Cannot use `class` except to begin a class or `class.<name>`.".to_string(),
                     ));
                     break;
                 }
             }
         }
-        if let Some((err_span, msg)) = found {
-            self.record_err(class_id, PHASE_SIDES, err_span.as_ref(), msg);
+        if let Some((err_span, target, msg)) = found {
+            self.record_err(class_id, PHASE_SIDES, err_span.as_ref(), target, msg);
         }
     }
 
@@ -854,14 +888,15 @@ impl<'a> Checker<'a> {
         gspan: Option<&Span>,
         only_ctor_for: Option<usize>,
     ) {
+        let target = NodePtr::VarRef(g);
         if let Some(class_idx) = only_ctor_for {
-            self.check_var_ctor_use(&g.name, gspan, class_idx);
+            self.check_var_ctor_use(&g.name, gspan, target, class_idx);
             return;
         }
-        self.on_var(&g.name, gspan);
+        self.on_var(&g.name, gspan, target);
     }
 
-    fn on_var(&mut self, name: &Wtf8String, span: Option<&Span>) {
+    fn on_var(&mut self, name: &Wtf8String, span: Option<&Span>, target: NodePtr) {
         if self.active_classes.is_empty() {
             return;
         }
@@ -879,6 +914,7 @@ impl<'a> Checker<'a> {
                     class_id,
                     PHASE_SIDES,
                     span,
+                    target,
                     "Cannot use `class` except to begin a class or `class.<name>`.",
                 );
             }
@@ -897,7 +933,7 @@ impl<'a> Checker<'a> {
                     && let Some(parent_idx) = cls.member_of
                     && parent_idx >= self.ctor_active_from
                 {
-                    self.check_outer_ctor_below(name, span, class_idx);
+                    self.check_outer_ctor_below(name, span, target, class_idx);
                 }
             }
             ScopeBinding::ClassMember { class_idx, kind } => {
@@ -931,14 +967,14 @@ impl<'a> Checker<'a> {
                 };
                 if let Some(word) = wrong_side_word {
                     let msg = cross_use_msg(part.is_static(), word, name);
-                    self.record_err(class_id, PHASE_SIDES, span, msg);
+                    self.record_err(class_id, PHASE_SIDES, span, target, msg);
                 }
 
                 if class_idx >= self.ctor_active_from
                     && part.is_ctor()
                     && !self.active_classes[class_idx].assign_state.done
                 {
-                    self.check_member_ctor_use(class_idx, kind, name, span);
+                    self.check_member_ctor_use(class_idx, kind, name, span, target);
                 }
 
                 let cls = &self.active_classes[class_idx];
@@ -960,6 +996,7 @@ impl<'a> Checker<'a> {
                                     parent_id,
                                     phase,
                                     span,
+                                    target,
                                     format!(
                                         "Cannot use static helper function `{}` before every {side} variable is assigned.",
                                         reference_text_of(name)
@@ -968,7 +1005,7 @@ impl<'a> Checker<'a> {
                             }
                         }
                         MemberKind::InstanceVar { .. } | MemberKind::InstanceHelper => {
-                            self.check_outer_ctor_below(name, span, class_idx);
+                            self.check_outer_ctor_below(name, span, target, class_idx);
                         }
                         MemberKind::StaticVar { .. } => {}
                     }
@@ -981,6 +1018,7 @@ impl<'a> Checker<'a> {
         &mut self,
         name: &Wtf8String,
         span: Option<&Span>,
+        target: NodePtr,
         skip_class_idx: usize,
     ) {
         let Some(parent_idx) = self.active_classes[skip_class_idx].member_of else {
@@ -1010,12 +1048,18 @@ impl<'a> Checker<'a> {
         {
             let parent = &self.active_classes[parent_idx];
             if parent.part.is_ctor() && !parent.assign_state.done {
-                self.check_member_ctor_use(parent_idx, kind, name, span);
+                self.check_member_ctor_use(parent_idx, kind, name, span, target);
             }
         }
     }
 
-    fn check_var_ctor_use(&mut self, name: &Wtf8String, span: Option<&Span>, class_idx: usize) {
+    fn check_var_ctor_use(
+        &mut self,
+        name: &Wtf8String,
+        span: Option<&Span>,
+        target: NodePtr,
+        class_idx: usize,
+    ) {
         let cls = &self.active_classes[class_idx];
         if !cls.part.is_ctor() || cls.assign_state.done {
             return;
@@ -1037,7 +1081,7 @@ impl<'a> Checker<'a> {
             } else {
                 MemberKind::InstanceHelper
             };
-            self.check_member_ctor_use(class_idx, kind, name, span);
+            self.check_member_ctor_use(class_idx, kind, name, span, target);
             return;
         }
         let idx_opt = if is_static {
@@ -1051,7 +1095,7 @@ impl<'a> Checker<'a> {
             } else {
                 MemberKind::InstanceVar { idx }
             };
-            self.check_member_ctor_use(class_idx, kind, name, span);
+            self.check_member_ctor_use(class_idx, kind, name, span, target);
         }
     }
 
@@ -1061,6 +1105,7 @@ impl<'a> Checker<'a> {
         kind: MemberKind,
         name: &Wtf8String,
         span: Option<&Span>,
+        target: NodePtr,
     ) {
         let cls = &self.active_classes[class_idx];
         let is_static = cls.part.is_static();
@@ -1076,6 +1121,7 @@ impl<'a> Checker<'a> {
                         class_id,
                         phase,
                         span,
+                        target,
                         format!(
                             "Cannot use helper function `{}` before every {side} variable is assigned.",
                             reference_text_of(name)
@@ -1089,6 +1135,7 @@ impl<'a> Checker<'a> {
                         class_id,
                         phase,
                         span,
+                        target,
                         format!(
                             "Cannot use static helper function `{}` before every {side} variable is assigned.",
                             reference_text_of(name)
@@ -1104,6 +1151,7 @@ impl<'a> Checker<'a> {
                             class_id,
                             phase,
                             span,
+                            target,
                             format!(
                                 "Cannot use member class `{}` before every {side} variable is assigned.",
                                 reference_text_of(name)
@@ -1115,6 +1163,7 @@ impl<'a> Checker<'a> {
                         class_id,
                         phase,
                         span,
+                        target,
                         format!(
                             "Cannot use {side} variable `{}` before it is assigned.",
                             reference_text_of(name)
@@ -1130,6 +1179,7 @@ impl<'a> Checker<'a> {
                             class_id,
                             phase,
                             span,
+                            target,
                             format!(
                                 "Cannot use static member class `{}` before every {side} variable is assigned.",
                                 reference_text_of(name)
@@ -1141,6 +1191,7 @@ impl<'a> Checker<'a> {
                         class_id,
                         phase,
                         span,
+                        target,
                         format!(
                             "Cannot use {side} variable `{}` before it is assigned.",
                             reference_text_of(name)
@@ -1169,6 +1220,7 @@ impl<'a> Checker<'a> {
         let part = cls.part;
         let node = cls.node;
         let aspan = opt_span_or(a.span.as_ref(), where_span);
+        let aptr = NodePtr::VarSet(a);
 
         // Phase 1 (`sides`): static var assigned outside static block.
         if let MemberKind::StaticVar { idx } = kind
@@ -1180,6 +1232,7 @@ impl<'a> Checker<'a> {
                     class_id,
                     PHASE_SIDES,
                     aspan,
+                    aptr,
                     format!(
                         "Cannot assign to static variable `{}` outside a static block.",
                         reference_text_of(&a.name)
@@ -1187,7 +1240,7 @@ impl<'a> Checker<'a> {
                 );
             } else if !part.is_static() {
                 let msg = cross_use_msg(false, "static variable", &a.name);
-                self.record_err(class_id, PHASE_SIDES, aspan, msg);
+                self.record_err(class_id, PHASE_SIDES, aspan, aptr, msg);
             }
         }
 
@@ -1204,6 +1257,7 @@ impl<'a> Checker<'a> {
                     class_id,
                     PHASE_NO_IVAR_ASSIGN,
                     aspan,
+                    aptr,
                     format!(
                         "Cannot assign to {what} `{}` outside the constructor.",
                         reference_text_of(&a.name)
@@ -1219,6 +1273,7 @@ impl<'a> Checker<'a> {
                     class_id,
                     PHASE_NO_IVAR_ASSIGN,
                     aspan,
+                    aptr,
                     format!(
                         "Cannot use {what} `{}` in the class's static code.",
                         reference_text_of(&a.name)
@@ -1256,6 +1311,7 @@ impl<'a> Checker<'a> {
                         class_id,
                         phase,
                         aspan,
+                        aptr,
                         format!(
                             "Cannot assign {side} variable `{}` here: {where_allowed}",
                             reference_text_of(&a.name)
@@ -1266,7 +1322,7 @@ impl<'a> Checker<'a> {
         }
     }
 
-    fn on_bare_super(&mut self, span: Option<&Span>) {
+    fn on_bare_super(&mut self, span: Option<&Span>, target: NodePtr) {
         let Some(cur) = self.active_classes.last() else {
             return;
         };
@@ -1278,11 +1334,12 @@ impl<'a> Checker<'a> {
             class_id,
             PHASE_SIDES,
             span,
+            target,
             "Cannot use `super` except as `super(...)` or `super.<name>`.",
         );
     }
 
-    fn on_super_construct(&mut self, span: Option<&Span>, in_ctor_flow: bool) {
+    fn on_super_construct(&mut self, span: Option<&Span>, target: NodePtr, in_ctor_flow: bool) {
         let Some(cur) = self.active_classes.last() else {
             return;
         };
@@ -1296,6 +1353,7 @@ impl<'a> Checker<'a> {
                 class_id,
                 PHASE_SIDES,
                 span,
+                target,
                 "Cannot call `super(...)` outside the constructor.",
             );
         } else if !in_ctor_flow && !cur.assign_state.done {
@@ -1303,12 +1361,19 @@ impl<'a> Checker<'a> {
                 class_id,
                 PHASE_INSTANCE_CTOR,
                 span,
+                target,
                 "Cannot call `super(...)` here: a constructor calls it only in a statement of its body, or of a block of an `if` there.",
             );
         }
     }
 
-    fn on_static_ref(&mut self, target: &CoreExpr, name: &Wtf8String, span: Option<&Span>) {
+    fn on_static_ref(
+        &mut self,
+        target: &CoreExpr,
+        name: &Wtf8String,
+        span: Option<&Span>,
+        node_ptr: NodePtr,
+    ) {
         let resolved: Option<(usize, bool)> = if let CoreExpr::VarRef(v) = target {
             if v.name == self.class_kw {
                 self.active_classes.last().and_then(|cur| {
@@ -1338,6 +1403,7 @@ impl<'a> Checker<'a> {
                     ),
                     span: span.cloned(),
                     is_of_name: false,
+                    target: Some(node_ptr),
                 });
             }
             return;
@@ -1369,6 +1435,7 @@ impl<'a> Checker<'a> {
                 class_id,
                 PHASE_SIDES,
                 span,
+                node_ptr,
                 format!(
                     "Cannot use `{}` in the class's static code.",
                     static_ref_text(target, name)
@@ -1379,6 +1446,7 @@ impl<'a> Checker<'a> {
                 class_id,
                 PHASE_SIDES,
                 span,
+                node_ptr,
                 format!(
                     "Cannot use `{}`: class `{}` has no static variable, static member class, or static helper function `{}`.",
                     static_ref_text(target, name),
@@ -1391,6 +1459,7 @@ impl<'a> Checker<'a> {
                 class_id,
                 PHASE_SIDES,
                 span,
+                node_ptr,
                 format!(
                     "Cannot use `{}` as the class's static state: the class has a getter of that name.",
                     static_ref_text(target, name)
@@ -1403,6 +1472,7 @@ impl<'a> Checker<'a> {
                 class_id,
                 PHASE_STATIC_CTOR,
                 span,
+                node_ptr,
                 format!(
                     "Cannot use static variable `{}` before it is assigned.",
                     reference_text_of(name)
@@ -1416,6 +1486,7 @@ impl<'a> Checker<'a> {
         target: &CoreExpr,
         shown_member: Option<&Wtf8String>,
         span: Option<&Span>,
+        node_ptr: NodePtr,
     ) {
         let CoreExpr::VarRef(v) = target else {
             return;
@@ -1446,6 +1517,7 @@ impl<'a> Checker<'a> {
                 class_id,
                 PHASE_SIDES,
                 span,
+                node_ptr,
                 format!("Cannot use `{shown}` in the class's static code."),
             );
         }
@@ -1465,7 +1537,13 @@ impl<'a> Checker<'a> {
             if class_idx >= checker.ctor_active_from {
                 let cls = &checker.active_classes[class_idx];
                 if cls.part.is_ctor() && !cls.assign_state.done {
-                    checker.check_member_ctor_use(class_idx, kind, &g.name, gspan);
+                    checker.check_member_ctor_use(
+                        class_idx,
+                        kind,
+                        &g.name,
+                        gspan,
+                        NodePtr::VarRef(g),
+                    );
                 }
             }
         };
@@ -1542,6 +1620,7 @@ impl<'a> Checker<'a> {
                             parent_id,
                             phase,
                             gspan,
+                            NodePtr::VarRef(g),
                             format!(
                                 "Cannot use static helper function `{}` before every {side} variable is assigned.",
                                 reference_text_of(&g.name)
@@ -1573,6 +1652,7 @@ impl<'a> Checker<'a> {
         } else {
             &node.instance_constructor
         };
+        let ctor_ptr = NodePtr::Function(ctor.as_ref());
         let vars = if is_static {
             &node.static_vars
         } else {
@@ -1600,7 +1680,7 @@ impl<'a> Checker<'a> {
                         reference_text_of(&v.name)
                     ),
                 };
-                self.record_err(class_id, phase, vspan, msg);
+                self.record_err(class_id, phase, vspan, NodePtr::ClassVar(v), msg);
                 return;
             }
             if !cls.assign_state.assigned.contains(idx) {
@@ -1626,6 +1706,7 @@ impl<'a> Checker<'a> {
                     class_id,
                     phase,
                     opt_span_or(ctor.span.as_ref(), node.span.as_ref()),
+                    ctor_ptr,
                     msg,
                 );
                 return;
@@ -1644,6 +1725,7 @@ impl<'a> Checker<'a> {
                     class_id,
                     phase,
                     opt_span_or(ctor.span.as_ref(), node.span.as_ref()),
+                    ctor_ptr,
                     msg,
                 );
             }
@@ -1654,7 +1736,7 @@ impl<'a> Checker<'a> {
         let cls = &self.active_classes[class_idx];
         let class_id = cls.class_id;
         let node = cls.node;
-        let mut err: Option<(Option<Span>, String)> = None;
+        let mut err: Option<(Option<Span>, NodePtr, String)> = None;
         'outer: for list in [&node.static_methods, &node.static_funcs] {
             for f in list {
                 let fspan = opt_span_or(f.span.as_ref(), here);
@@ -1678,6 +1760,7 @@ impl<'a> Checker<'a> {
                         err = Some((
                             opt_span_or(g.span.as_ref(), opt_span_or(p.span.as_ref(), fspan))
                                 .cloned(),
+                            NodePtr::VarRef(g),
                             msg,
                         ));
                         break 'outer;
@@ -1702,14 +1785,15 @@ impl<'a> Checker<'a> {
                     let rg_span = f.result_guard.as_ref().and_then(|rg| rg.span());
                     err = Some((
                         opt_span_or(g.span.as_ref(), opt_span_or(rg_span, fspan)).cloned(),
+                        NodePtr::VarRef(g),
                         msg,
                     ));
                     break 'outer;
                 }
             }
         }
-        if let Some((span, msg)) = err {
-            self.record_err(class_id, PHASE_STATIC_CTOR, span.as_ref(), msg);
+        if let Some((span, target, msg)) = err {
+            self.record_err(class_id, PHASE_STATIC_CTOR, span.as_ref(), target, msg);
         }
     }
 }
@@ -1877,6 +1961,28 @@ fn merge_if_states(then_state: AssignState, else_state: &mut AssignState) {
     else_state.maybe.union_with(&then_state.maybe);
 }
 
+/// Checks every `class` in a [`CoreNode`].
+pub(crate) fn check_core_classes_node(
+    root: &CoreNode,
+    built_in_classes: &[&str],
+) -> Result<(), CoreCheckProblem> {
+    match root {
+        CoreNode::Program(p) => check_core_classes(p, built_in_classes),
+        CoreNode::Expr(e) => check_core_classes_in_expr(e, e.span(), built_in_classes),
+        CoreNode::VarDef(v) => {
+            check_core_classes_in_expr(&v.expr, v.span.as_ref(), built_in_classes)
+        }
+        CoreNode::VarSet(vs) => {
+            check_core_classes_in_expr(&vs.expr, vs.span.as_ref(), built_in_classes)
+        }
+        CoreNode::Import(_)
+        | CoreNode::Arg(_)
+        | CoreNode::ClassVar(_)
+        | CoreNode::OptionalGuard(_)
+        | CoreNode::VoidGuard(_) => Ok(()),
+    }
+}
+
 /// Checks every `class` statement and expression in `program` in a single
 /// iterative O(N) pass, reporting the exact same earliest error as JS
 /// `ClassChecks.firstOf`.
@@ -1978,6 +2084,7 @@ pub(crate) fn check_core_classes_in_expr(
         },
         CtorSuperAfterArgs {
             class_idx: usize,
+            target: NodePtr,
             here: Option<&'a Span>,
         },
         CtorThrowDone {
@@ -2054,6 +2161,7 @@ pub(crate) fn check_core_classes_in_expr(
                     class_id,
                     phase,
                     here,
+                    NodePtr::VarSet(a),
                     format!(
                         "Cannot assign {word} `{}` anything but a class.",
                         reference_text_of(&a.name)
@@ -2067,6 +2175,7 @@ pub(crate) fn check_core_classes_in_expr(
                     class_id,
                     phase,
                     here,
+                    NodePtr::VarSet(a),
                     format!(
                         "Cannot assign {word} `{}` anything but a class.",
                         reference_text_of(&a.name)
@@ -2077,6 +2186,7 @@ pub(crate) fn check_core_classes_in_expr(
                     class_id,
                     phase,
                     here,
+                    NodePtr::VarSet(a),
                     format!("Cannot make {word} `{}` twice.", reference_text_of(&a.name)),
                 );
             }
@@ -2174,6 +2284,7 @@ pub(crate) fn check_core_classes_in_expr(
                                     parent_id,
                                     phase,
                                     opt_span_or(sup_ref.span.as_ref(), cspan),
+                                    NodePtr::VarRef(sup_ref.as_ref()),
                                     format!(
                                         "Cannot use {word} `{}` before it is made.",
                                         reference_text_of(&sup_ref.name)
@@ -2445,13 +2556,13 @@ pub(crate) fn check_core_classes_in_expr(
                     if let Some(ref g) = p.guard {
                         let gspan =
                             opt_span_or(g.span.as_ref(), opt_span_or(p.span.as_ref(), part_span));
-                        checker.on_var(&g.name, gspan);
+                        checker.on_var(&g.name, gspan, NodePtr::VarRef(g));
                     }
                 }
                 if let Some(g) = fn_def.result_guard_ref() {
                     let rg_span = fn_def.result_guard.as_ref().and_then(|rg| rg.span());
                     let gspan = opt_span_or(g.span.as_ref(), opt_span_or(rg_span, part_span));
-                    checker.on_var(&g.name, gspan);
+                    checker.on_var(&g.name, gspan, NodePtr::VarRef(g));
                 }
 
                 match part {
@@ -2469,7 +2580,7 @@ pub(crate) fn check_core_classes_in_expr(
                         cls_mut.guarded = VarBits::new(ivar_count);
                         cls_mut.making_var_idx = None;
 
-                        let mut param_shadow_err: Option<(Option<Span>, String)> = None;
+                        let mut param_shadow_err: Option<(Option<Span>, NodePtr, String)> = None;
                         for p in &fn_def.args {
                             if let Some(ref g) = p.guard {
                                 let gspan = opt_span_or(
@@ -2485,6 +2596,7 @@ pub(crate) fn check_core_classes_in_expr(
                                 let v = &node.instance_vars[idx];
                                 param_shadow_err = Some((
                                     opt_span_or(p.span.as_ref(), part_span).cloned(),
+                                    NodePtr::Arg(p),
                                     format!(
                                         "Cannot declare `{}` in the constructor: it is {}'s name.",
                                         reference_text_of(n),
@@ -2494,11 +2606,12 @@ pub(crate) fn check_core_classes_in_expr(
                                 break;
                             }
                         }
-                        if let Some((err_span, msg)) = param_shadow_err {
+                        if let Some((err_span, target, msg)) = param_shadow_err {
                             checker.record_err_ex(
                                 class_id,
                                 PHASE_INSTANCE_CTOR,
                                 err_span.as_ref(),
+                                target,
                                 msg,
                                 true,
                             );
@@ -2795,6 +2908,7 @@ pub(crate) fn check_core_classes_in_expr(
                             class_id,
                             phase,
                             here,
+                            NodePtr::VarSet(assign),
                             format!(
                                 "Cannot assign with `?` to `{}`: it is declared without `?`, so it may not hold `void`.",
                                 reference_text_of(&assign.name)
@@ -2805,6 +2919,7 @@ pub(crate) fn check_core_classes_in_expr(
                             class_id,
                             phase,
                             here,
+                            NodePtr::VarSet(assign),
                             format!(
                                 "Cannot assign {side} variable `{}` twice.",
                                 reference_text_of(&assign.name)
@@ -2813,7 +2928,11 @@ pub(crate) fn check_core_classes_in_expr(
                     }
                 }
             }
-            Frame::CtorSuperAfterArgs { class_idx, here } => {
+            Frame::CtorSuperAfterArgs {
+                class_idx,
+                target,
+                here,
+            } => {
                 let cls = &mut checker.active_classes[class_idx];
                 if !cls.assign_state.done {
                     let super_idx = cls.node.instance_vars.len();
@@ -2826,6 +2945,7 @@ pub(crate) fn check_core_classes_in_expr(
                             class_id,
                             PHASE_INSTANCE_CTOR,
                             here,
+                            target,
                             "Cannot call `super(...)` twice.",
                         );
                     }
@@ -2989,6 +3109,7 @@ pub(crate) fn check_core_classes_in_expr(
                                     class_id,
                                     phase,
                                     opt_span_or(v.span.as_ref(), here),
+                                    NodePtr::VarDef(v),
                                     msg,
                                     true,
                                 );
@@ -3025,6 +3146,7 @@ pub(crate) fn check_core_classes_in_expr(
                                         class_id,
                                         phase,
                                         opt_span_or(f.span(), here),
+                                        NodePtr::BlockDef(f),
                                         msg,
                                         true,
                                     );
@@ -3057,7 +3179,11 @@ pub(crate) fn check_core_classes_in_expr(
                             && checker.scope.this_shadows
                                 == checker.active_classes[class_idx].entry_this_shadows =>
                     {
-                        stack.push(Frame::CtorSuperAfterArgs { class_idx, here });
+                        stack.push(Frame::CtorSuperAfterArgs {
+                            class_idx,
+                            target: NodePtr::Expr(node),
+                            here,
+                        });
                         if let Some(ref kw) = sc.keywords {
                             stack.push(Frame::Expr(kw, here));
                         }
@@ -3136,13 +3262,21 @@ pub(crate) fn check_core_classes_in_expr(
                 match expr {
                     CoreExpr::Literal(_) | CoreExpr::Intrinsics => {}
                     CoreExpr::Super(_) => {
-                        checker.on_bare_super(here);
+                        checker.on_bare_super(here, NodePtr::Expr(expr));
                     }
                     CoreExpr::VarRef(v) => {
-                        checker.on_var(&v.name, opt_span_or(v.span.as_ref(), here));
+                        checker.on_var(
+                            &v.name,
+                            opt_span_or(v.span.as_ref(), here),
+                            NodePtr::VarRef(v.as_ref()),
+                        );
                     }
                     CoreExpr::SuperConstruct(sc) => {
-                        checker.on_super_construct(opt_span_or(sc.span.as_ref(), here), false);
+                        checker.on_super_construct(
+                            opt_span_or(sc.span.as_ref(), here),
+                            NodePtr::Expr(expr),
+                            false,
+                        );
                         if let Some(ref kw) = sc.keywords {
                             stack.push(Frame::Expr(kw, here));
                         }
@@ -3153,6 +3287,7 @@ pub(crate) fn check_core_classes_in_expr(
                             &sr.target,
                             &sr.name,
                             opt_span_or(sr.span.as_ref(), here),
+                            NodePtr::Expr(expr),
                         );
                         if !matches!(sr.target.as_ref(), CoreExpr::VarRef(v) if v.name.as_str() == Some("class"))
                         {
@@ -3170,6 +3305,7 @@ pub(crate) fn check_core_classes_in_expr(
                                 &c.target,
                                 shown,
                                 opt_span_or(c.span.as_ref(), here),
+                                NodePtr::Expr(expr),
                             );
                             stack.push(Frame::Expr(&c.message, here));
                         } else {

@@ -3,6 +3,7 @@
 //! `LanguageValueParser`, `LanguageParser`, `FlanParser`, `IgnoredResults`,
 //! `OwnDeclarationUses`, and `UnusedBindings`).
 
+mod ast_from_value;
 mod check;
 mod class_checks;
 mod doc_section;
@@ -10,6 +11,9 @@ mod lexer;
 mod lower;
 mod parser;
 
+pub use ast_from_value::{
+    check_core_node_for_ast, expr_from_value, node_from_value, program_from_value,
+};
 pub use check::{
     BindingInfo, BindingKind, CoreCheckOptions, CoreCheckProblem, ScopeBindings,
     check_core_program, check_core_syntax, check_core_syntax_with_origin, check_core_unbound,

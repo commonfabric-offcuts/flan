@@ -28,7 +28,7 @@ use flan_ast::{
 use flan_data_model::{MAX_SYMBOL_LENGTH, RuntimeError, Value};
 use flan_fval1::internal::word_form_ahead;
 use flan_fval1::{SyntaxError, SyntaxLocation};
-use flan_util::{Span, Wtf8Buf, Wtf8String, content_of_wtf8, is_identifier};
+use flan_util::{Span, Wtf8Buf, Wtf8String, is_identifier};
 
 use crate::check::{BindingKind, ScopeBindings};
 use crate::doc_section::DocSection;
@@ -124,67 +124,10 @@ impl From<SyntaxError> for ParseError {
     }
 }
 
-/// Reserved words (`ReservedWords.WORDS`).
-pub(crate) const RESERVED_WORDS: &[&str] = &[
-    "true",
-    "false",
-    "null",
-    "undefined",
-    "infinity",
-    "nan",
-    "void",
-    "hole",
-    "delete",
-    "import",
-    "export",
-    "unused",
-    "const",
-    "let",
-    "if",
-    "else",
-    "block",
-    "breaker",
-    "while",
-    "break",
-    "continue",
-    "fn",
-    "return",
-    "try",
-    "catch",
-    "finally",
-    "throw",
-    "new",
-    "class",
-    "final",
-    "public",
-    "static",
-    "this",
-    "extends",
-    "super",
-    "as",
-    "instanceof",
-];
-
 /// Returns `true` if `word` is a reserved word (`ReservedWords.has`).
-pub(crate) fn is_reserved_word(word: &str) -> bool {
-    RESERVED_WORDS.contains(&word)
-}
-
+pub(crate) use flan_ast::is_reserved_word;
 /// Formats a variable name as Flan source (`VarRef.referenceTextOf`).
-pub fn reference_text_of(name: &Wtf8String) -> String {
-    if let Some(s) = name.as_str() {
-        if matches!(s, "this" | "super" | "class") || (is_identifier(s) && !is_reserved_word(s)) {
-            return s.to_string();
-        }
-        if let Some(rest) = s.strip_prefix("break ")
-            && is_identifier(rest)
-            && !is_reserved_word(rest)
-        {
-            return format!("breaker {rest}");
-        }
-    }
-    format!("#ident(\"{}\")", content_of_wtf8(name))
-}
+pub use flan_ast::reference_text_of;
 
 /// Parses `source` in `mode` with the given `prelude` and `prior_bindings`,
 /// returning an AST [`Program`].

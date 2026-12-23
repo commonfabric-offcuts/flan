@@ -7,7 +7,69 @@ use std::collections::HashSet;
 use std::mem;
 
 use flan_data_model::Value;
-use flan_util::{Span, Wtf8String};
+use flan_util::{Span, Wtf8String, content_of_wtf8, is_identifier};
+
+/// Reserved words (`ReservedWords.WORDS`).
+pub const RESERVED_WORDS: &[&str] = &[
+    "true",
+    "false",
+    "null",
+    "undefined",
+    "infinity",
+    "nan",
+    "void",
+    "hole",
+    "delete",
+    "import",
+    "export",
+    "unused",
+    "const",
+    "let",
+    "if",
+    "else",
+    "block",
+    "breaker",
+    "while",
+    "break",
+    "continue",
+    "fn",
+    "return",
+    "try",
+    "catch",
+    "finally",
+    "throw",
+    "new",
+    "class",
+    "final",
+    "public",
+    "static",
+    "this",
+    "extends",
+    "super",
+    "as",
+    "instanceof",
+];
+
+/// Returns `true` if `word` is a reserved word (`ReservedWords.has`).
+pub fn is_reserved_word(word: &str) -> bool {
+    RESERVED_WORDS.contains(&word)
+}
+
+/// Formats a variable name as Flan source (`VarRef.referenceTextOf`).
+pub fn reference_text_of(name: &Wtf8String) -> String {
+    if let Some(s) = name.as_str() {
+        if matches!(s, "this" | "super" | "class") || (is_identifier(s) && !is_reserved_word(s)) {
+            return s.to_string();
+        }
+        if let Some(rest) = s.strip_prefix("break ")
+            && is_identifier(rest)
+            && !is_reserved_word(rest)
+        {
+            return format!("breaker {rest}");
+        }
+    }
+    format!("#ident(\"{}\")", content_of_wtf8(name))
+}
 
 /// One binding in a top-of-program `import` declaration.
 #[derive(Clone, Debug)]
