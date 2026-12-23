@@ -414,7 +414,9 @@ language must implement alike:
   case directory, if it has one, so that `< value.fval` and
   `--read-from=value.fval` find them.
   The case file itself is not copied. The commands never run in the case
-  directory, since some write files. A case of the area
+  directory, since some write files. The commands of a case may run at the same
+  time, in any order, so no command may write a file which another one reads or
+  writes. A case of the area
   `flan/systemFlan/` also gets a copy of the system Flan modules there
   (`src/flan-system/`, the same for every implementation), as
   `flan-system/`, so that it can run a module's functions through `flan`.

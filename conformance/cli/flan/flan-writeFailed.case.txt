@@ -74,8 +74,8 @@ program:1:134-145: Cannot write to `stdout`: EBADF.
 exit 1
 
 $ flan --eval \
-    'const w = fileSystem.openWrite("in.txt"); w.printStr("x"); w.close(); '\
-'const r = fileSystem.openRead("in.txt"); stdout.printStr("a"); '\
+    'const w = fileSystem.openWrite("in2.txt"); w.printStr("x"); w.close(); '\
+'const r = fileSystem.openRead("in2.txt"); stdout.printStr("a"); '\
 'try { r.readByte() } catch (e) { stderr.printStr(`${e.problem.tag} `) }; '\
 'stderr.printStr(`${r.readByte()}\n`)' \
     1< /dev/null
